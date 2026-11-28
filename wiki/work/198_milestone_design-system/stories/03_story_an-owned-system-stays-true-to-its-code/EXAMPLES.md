@@ -1,18 +1,4 @@
 # 198/03 · An owned system stays true to its code — example map
-<!--
-Drafted at refine's discovery beat (2026-11-26). "On, owned" is "work.ui.designSystem" =
-{"enabled": true, "name": "AOF", "mode": "owned", "source": ["apps/ui/src/index.css"]}. "The system"
-is the Design System titled "AOF", https://claude.ai/artifact/5M7UeXXcx16TP3vzVFNDzd, at version
-"2". Its tokens.json holds "color-primary" = {"light": "hsl(174 72% 30%)"} with the usage "Primary
-actions", and "color-legacy" = {"light": "hsl(0 0% 50%)"}. "The code" is index.css, which declares
-"--color-primary: hsl(174 72% 27%)" and "--color-warning: hsl(38 92% 50%)" and no "--color-legacy".
-"The milestone" is a UI milestone being accepted, whose stories are all done.
-ADR-003, ADR-005 and ADR-007 and the story's Notes settle every rule below: the direction is code to
-system only, the re-sync is the type's merge (which keeps usage notes and page edits and lists
-removed tokens before removing them), a name that does not resolve to exactly one system is a stop,
-and drift after the re-sync is a finding. No business question is left for a person. Each
-engineering choice still open is technical, and takes the default it names.
--->
 
 ## R1 · With the practice on, a milestone's DESIGN.md template records design-system changes, and with it off the template is today's
 - E1 · No work.ui block: ".aof/templates/work/milestone/DESIGN.md" is today's template byte for byte [proposed]

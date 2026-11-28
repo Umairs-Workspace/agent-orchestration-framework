@@ -3,10 +3,10 @@ type: milestone
 number: 198
 slug: design-system
 title: "The designer draws a milestone's mocks on the project's design system, and a project can extract that system from the Claude Design mocks it already has"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-11-16
-updated: 2026-11-27
+updated: 2026-11-28
 schema: 1
 aofVersion: 0.1.0
 depends: [192]

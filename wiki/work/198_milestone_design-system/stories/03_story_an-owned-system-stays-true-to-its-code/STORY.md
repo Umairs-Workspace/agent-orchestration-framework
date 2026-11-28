@@ -5,10 +5,10 @@ slug: an-owned-system-stays-true-to-its-code
 title: "When the project owns its design system, accepting a milestone re-syncs the system from the code, and drift that survives the re-sync is a finding"
 parent: 198
 depends: [00, 01, 02]
-status: in-review
+status: done
 owner: product-owner
 created: 2026-11-17
-updated: 2026-11-27
+updated: 2026-11-28
 adrs: [ADR-005, ADR-007]
 reads:
   - wiki/work/198_milestone_design-system/SPEC.md
