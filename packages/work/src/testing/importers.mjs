@@ -6,7 +6,7 @@ import { DEFAULT_SUITE_SUFFIXES, isSuiteFile } from "./suites.mjs";
 // 210/ADR-003: fresh text reads, never evaluation or a graph. The caller supplies the
 // census's workspaceExportMap; config compilation and command policy stay outside this leaf.
 const MODULE = /\.[cm]?[jt]sx?$/u;
-const EXTENSIONS = ["", ".mjs", ".js", ".cjs", ".ts", ".tsx", ".jsx", ".json", "/index.mjs", "/index.js", "/index.ts"];
+const EXTENSIONS = ["", ".mjs", ".js", ".cjs", ".ts", ".tsx", ".jsx", ".json", "/index.mjs", "/index.js", "/index.ts", "/index.tsx"];
 const slash = file => file.replaceAll("\\", "/");
 const relative = file => path.posix.normalize(slash(file)).replace(/^\.\//u, "");
 const inside = file => file !== ".." && !file.startsWith("../") && !path.posix.isAbsolute(file) && !path.win32.isAbsolute(file);
@@ -15,6 +15,46 @@ const escape = text => text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
 // Skip comments and standalone strings before looking for import declarations. This
 // deliberately remains a regex scan: computed specifiers and generated paths are not inferred.
 const TOKENS = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|\b(?:import\s*(?:[\w$*{}\s,]+?\s*from\s*)?|export\s*[\w$*{}\s,]*?\s*from\s*|import\s*\(\s*|require\s*\(\s*)(["'])([^"'\n]+)\1|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`/gu;
+
+// tsconfig is JSON with comments and trailing commas. Strings are kept whole, so a path alias such
+// as "@/*" is never read as the start of a comment.
+const JSONC = /"(?:\\.|[^"\\])*"|\/\/[^\n]*|\/\*[\s\S]*?\*\/|,(?=\s*[}\]])/gu;
+const parseJsonc = text => JSON.parse(text.replace(JSONC, token => token.startsWith("\"") ? token : ""));
+
+// A TypeScript path alias (`"@/*": ["./src/*"]` under compilerOptions.paths) is read from the
+// nearest tsconfig.json at or above the importing file's folder, following a relative `extends` as
+// tsc does: targets resolve from `baseUrl`, or else from the folder of the config declaring `paths`.
+async function readAliases(projectRoot, config, depth = 0) {
+  const text = await readFile(path.resolve(projectRoot, config), "utf8").catch(error => { if (error.code === "ENOENT") return null; throw error; });
+  if (text == null || depth > 8) return null;
+  let json;
+  try { json = parseJsonc(text); } catch { return null; }
+  const dir = path.posix.dirname(config);
+  const extended = typeof json.extends === "string" && json.extends.startsWith(".")
+    ? await readAliases(projectRoot, relative(path.posix.join(dir, json.extends.endsWith(".json") ? json.extends : `${json.extends}.json`)), depth + 1)
+    : null;
+  const options = json.compilerOptions ?? {};
+  const baseUrl = typeof options.baseUrl === "string" ? relative(path.posix.join(dir, options.baseUrl)) : extended?.baseUrl ?? null;
+  const paths = options.paths && typeof options.paths === "object" ? { entries: options.paths, from: dir } : extended?.paths ?? null;
+  return { baseUrl, paths };
+}
+
+function aliasCandidates(aliases, specifier) {
+  if (aliases?.paths == null) return [];
+  let best = null;
+  for (const [pattern, targets] of Object.entries(aliases.paths.entries)) {
+    const star = pattern.indexOf("*");
+    const prefix = star < 0 ? pattern : pattern.slice(0, star);
+    const suffix = star < 0 ? "" : pattern.slice(star + 1);
+    const matches = star < 0 ? specifier === pattern : specifier.startsWith(prefix) && specifier.endsWith(suffix) && specifier.length >= prefix.length + suffix.length;
+    if (matches && Array.isArray(targets) && (best == null || prefix.length > best.prefix.length)) best = { prefix, suffix, star, targets };
+  }
+  if (best == null) return [];
+  const match = best.star < 0 ? "" : specifier.slice(best.prefix.length, specifier.length - best.suffix.length);
+  const from = aliases.baseUrl ?? aliases.paths.from;
+  return best.targets.filter(target => typeof target === "string")
+    .flatMap(target => EXTENSIONS.map(ext => relative(path.posix.join(from, target.replace("*", match))) + ext));
+}
 
 async function modulesUnder(projectRoot, roots, suffixes, exclude) {
   const files = new Set();
@@ -54,6 +94,12 @@ export async function scanImporters({ projectRoot, changed = [], roots = [], suf
     }));
     return present.get(file);
   }
+  const aliasesAt = new Map();
+  function aliasesFor(dir) {
+    if (!aliasesAt.has(dir)) aliasesAt.set(dir, readAliases(projectRoot, relative(path.posix.join(dir, "tsconfig.json"))).then(found =>
+      found ?? (dir === "." || dir === "" ? null : aliasesFor(path.posix.dirname(dir)))));
+    return aliasesAt.get(dir);
+  }
   for (const file of files) {
     const text = await readFile(path.resolve(projectRoot, file), "utf8");
     texts.set(file, text);
@@ -62,7 +108,9 @@ export async function scanImporters({ projectRoot, changed = [], roots = [], suf
       if (isBuiltin(specifier)) continue;
       const mapped = exportMap.get(specifier);
       const base = specifier.startsWith(".") ? relative(path.posix.join(path.posix.dirname(file), specifier)) : null;
-      const candidates = base == null ? (mapped == null ? [] : [relative(mapped)]) : EXTENSIONS.map(ext => base + ext);
+      const candidates = base != null ? EXTENSIONS.map(ext => base + ext)
+        : mapped != null ? [relative(mapped)]
+        : aliasCandidates(await aliasesFor(path.posix.dirname(file)), specifier);
       let target = null;
       for (const candidate of candidates) {
         if (inside(candidate) && (changes.includes(candidate) || await exists(candidate))) { target = candidate; break; }

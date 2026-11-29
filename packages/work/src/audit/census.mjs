@@ -422,8 +422,9 @@ async function workspaceExportMap(repoRoot) {
       const pkg = await readFile(path.join(repoRoot, directory, "package.json"), "utf8").then(JSON.parse).catch(() => null);
       if (typeof pkg?.name !== "string") continue;
       const exports = typeof pkg.exports === "string" ? { ".": pkg.exports } : pkg.exports ?? {};
-      for (const [key, target] of Object.entries(exports)) {
-        if (typeof target !== "string") continue;
+      for (const [key, value] of Object.entries(exports)) {
+        const target = exportTarget(value);
+        if (target == null) continue;
         const specifier = key === "." ? pkg.name : `${pkg.name}/${key.replace(/^\.\//u, "")}`;
         if (key.includes("*") && target.includes("*")) {
           // A subpath pattern (`"./*": "./src/*.ts"`) places every file its target matches, each
@@ -436,6 +437,21 @@ async function workspaceExportMap(repoRoot) {
     }
   }
   return out;
+}
+
+// A conditional export (`{ "types": "./src/index.ts", "default": "./src/index.ts" }`) places the
+// file an import reaches: the first of Node's own conditions in the object's order, nested objects
+// and fallback arrays followed, and `types` only when no runtime condition is declared.
+const RUNTIME_CONDITIONS = new Set(["node", "import", "require", "default"]);
+function exportTarget(value) {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.map(exportTarget).find((target) => target != null) ?? null;
+  if (value == null || typeof value !== "object") return null;
+  for (const [condition, nested] of Object.entries(value)) {
+    const target = RUNTIME_CONDITIONS.has(condition) ? exportTarget(nested) : null;
+    if (target != null) return target;
+  }
+  return "types" in value ? exportTarget(value.types) : null;
 }
 
 // A pnpm project lists its workspaces in `pnpm-workspace.yaml`, under `packages:`, and its

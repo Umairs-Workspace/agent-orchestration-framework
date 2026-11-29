@@ -135,4 +135,34 @@ export const testImporterScanTests = [
       assert.deepEqual((await scan()).selected, ["test/dynamic.test.mjs", "test/reexport.test.mjs"]);
     }),
   },
+  {
+    name: "210 F-21 · a tsconfig path alias resolves from the nearest tsconfig, through a relative extends and into a folder's index.tsx",
+    run: () => withTree({
+      "tsconfig.json": "{\n  // the app's alias, declared once\n  \"compilerOptions\": { \"paths\": { \"@/*\": [\"./app/src/*\"], \"@lib\": [\"./lib/main.ts\"], }, },\n}\n",
+      "app/tsconfig.json": "{ \"extends\": \"../tsconfig\" }",
+      "app/src/lib/tenant-path.ts": "",
+      "app/src/features/buyers/index.tsx": "",
+      "lib/main.ts": "",
+      "app/src/lib/tenant-path.test.ts": "import { tenantPath } from '@/lib/tenant-path';",
+      "app/src/features/buyers/buyers.test.tsx": "import '@/features/buyers'; import '@lib';",
+      "other/src/x.test.ts": "import '@/lib/tenant-path';",
+    }, async ({ scan }) => {
+      const answer = await scan(["app/src/lib/tenant-path.ts", "app/src/features/buyers/index.tsx", "lib/main.ts"], { roots: ["app/src", "other/src"], suffixes: [".test.ts", ".test.tsx"] });
+      assert.deepEqual(answer.selected, ["app/src/features/buyers/buyers.test.tsx", "app/src/lib/tenant-path.test.ts", "other/src/x.test.ts"]);
+      assert.deepEqual(reaching(answer, "app/src/features/buyers/buyers.test.tsx"), [{ file: "app/src/features/buyers/index.tsx", how: "imports" }, { file: "lib/main.ts", how: "imports" }]);
+      assert.deepEqual(answer.unresolved, [], "the root tsconfig's alias also serves other/, which has no tsconfig of its own");
+    }),
+  },
+  {
+    name: "210 F-21 · baseUrl, when declared, is where alias targets resolve from; an alias that names no file stays unresolved",
+    run: () => withTree({
+      "web/tsconfig.json": "{ \"compilerOptions\": { \"baseUrl\": \"src\", \"paths\": { \"~/*\": [\"*\"] } } }",
+      "web/src/util.ts": "",
+      "web/src/util.test.ts": "import '~/util'; import '~/missing';",
+    }, async ({ scan }) => {
+      const answer = await scan(["web/src/util.ts"], { roots: ["web/src"], suffixes: [".test.ts"] });
+      assert.deepEqual(answer.selected, ["web/src/util.test.ts"]);
+      assert.deepEqual(answer.unresolved.map(row => row.specifier), ["~/missing"]);
+    }),
+  },
 ];
