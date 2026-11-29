@@ -170,8 +170,12 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
      system and the canvas every mock is drawn on, and the config is the decision. **This step
      replaces the mock elicitation above:** do not ask how the operator wants the mocks, and do not
      offer the binding checklist alone or the operator's own mocks instead. The one question this
-     step asks is the approval (step 3). This session runs every Artifact call itself: the
-     designer's tools never change.
+     step asks is the approval (step 4). This session runs every Artifact call itself: the
+     designer's tools never change. In orchestrated mode `aof-designer` writes the brief (the
+     surfaces, states, breakpoints and binding checklist) and this session draws from it; in solo
+     mode this session is the designer. Steps 1–5 are the drawing steps
+     `/aof:design-system mocks <milestone>` runs too (212); what follows them is refine's own.
+
      1. **Resolve the system (ADR-005 §4).** An `artifact` link is the system. A `name` is resolved
         here and only here: list the Design System artifacts the operator can open, and take the one
         whose title equals `name` exactly. **No match, or more than one, is a stop** before anything
@@ -191,7 +195,7 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
           publish `<file>` as the canvas's `project/canvas.json`. When its `moved` list is not
           empty, the canvas had no pages and the verb sorted every board onto a page by the
           milestone number its title starts with: show the operator that sort (each page and its
-          board count) in the approval question of step 3, since it changed only each board's
+          board count) in the approval question of step 4, since it changed only each board's
           `page`. Never move, change or remove a board or note on another milestone's page. A
           refusal (the type's limit of 40 pages) is a stop: the operator names a new canvas with
           `use --canvas`.
@@ -209,18 +213,17 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
         - **Hand-made mocks** under `mocks/` (no `Canvas:` line) are a reference for the drawing,
           never the baseline: draw their surfaces on the page with the system.
         - Every board you add carries `"page": "<page>"`. Install the resolved system when the canvas
-          does not hold it yet, following the type's own instructions. In orchestrated mode
-          `aof-designer` writes the brief (the surfaces, states, breakpoints and binding checklist)
-          and this session draws from it; in solo mode this session is the designer. In `reference`
-          mode, what the system lacks is drawn with its existing tokens and named under
-          `## Design-system gaps` in `DESIGN.md`.
+          does not hold it yet, following the type's own instructions. In `reference` mode, what the
+          system lacks is drawn with its existing tokens, and each such gap is noted as one line of
+          plain text for the system's owner: step 5 passes each one to the import as `--gap`.
      4. **Ask for approval** — one question that carries the page's link
         (`<canvas link>#page-<page>`): "Approve these mocks?", answered **Approve**, **Revise** (the
         change is in the answer's text) or **Later**. In a driven session (`AOF_RUN_ID` is set) it
         is one question per ask, which the loop posts. On Revise, revise the same page and ask
         again with the canvas's new version. The question also says, in a line each, any sort step
-        2 made and which existing boards step 3 brought onto the system or changed. `mocks/` is
-        untouched while the question is open: **only an approved canvas becomes a baseline.**
+        2 made, which existing boards step 3 brought onto the system or changed, and every gap.
+        `mocks/` is untouched while the question is open: **only an approved canvas becomes a
+        baseline.**
      5. **On Approve, pull it back and commit it — through the verbs, never by hand.** Read back
         `project/canvas.json`, every board on the milestone's page, every component those boards
         mount with `<dc-import name="X">` (the sibling `project/X.dc.html`, on whatever page it
@@ -228,19 +231,34 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
         the type's `artifact-type/dc-runtime.js` into one directory under the scratchpad, keeping
         their published paths, and note the canvas's version. Then run, in order:
         ```
-        aof design-system mocks import <pulled-dir> --item <NN> --canvas <canvas link> --canvas-version <version> --page <page> --system <system link> --system-version <version> --approval "<reference>" --json
+        aof design-system mocks import <pulled-dir> --item <NN> --canvas <canvas link> --canvas-version <version> --page <page> --system <system link> --system-version <version> --approval "<reference>" [--gap "<gap>"]… --json
         aof design-system mocks capture --item <NN> --json
         ```
-        The approval's reference is `run <runId> ask <n>` in a driven session, and
-        `session <sessionId> <ISO instant>` interactively. A refusal from either verb is a stop:
-        report it. Then name each captured frame in `DESIGN.md` as its surface's conformance source
-        of truth.
-     6. **On Later,** name the page's link in `DESIGN.md` as **awaiting approval**. The surface's
-        binding checklist is its baseline until then, and `aof:verify` puts the canvas to the
-        operator again before it judges.
+        Pass each gap step 3 noted as its own `--gap`, so the import's README lists it under
+        `## Design-system gaps`. The approval's reference is `run <runId> ask <n>` in a driven
+        session, and `session <sessionId> <ISO instant>` interactively. A refusal from either verb is
+        a stop: report it.
 
-     **Nothing is ever published to the system** at refine, in either mode: the canvas installs it,
-     and that is all. The system and the canvas stay two artifacts; never copy one into the other.
+     **On Later, nothing is imported:** `mocks/` is untouched, and the page stays on the canvas,
+     where the next drawing starts from its boards (step 3). **Nothing is ever published to the
+     system** here, in either mode: the canvas installs it, and that is all. The system and the
+     canvas stay two artifacts; never copy one into the other.
+
+     **Refine records the baseline in `DESIGN.md`.** These are refine's own steps, after steps 1–5:
+     - **On Approve,** name each captured frame in `DESIGN.md` as its surface's conformance source
+       of truth.
+     - **With nothing to draw** (step 3: the import in `mocks/` is current, because the page has not
+       changed since its version and the scope still matches), no approval is asked. Still name
+       each frame the import's README lists under `## Frames` in `DESIGN.md` as its surface's
+       conformance source of truth, as on Approve. A milestone whose mocks
+       `/aof:design-system mocks` drew and approved ahead of refine arrives here.
+     - **The gaps.** Copy every gap under `## Design-system gaps` in `mocks/README.md` under
+       `## Design-system gaps` in `DESIGN.md`, on the nothing-to-draw path and when the page is
+       redrawn alike. On Later, name there the gaps step 3 noted.
+     - **On Later,** name the page's link in `DESIGN.md` as **awaiting approval**. The surface's
+       binding checklist is its baseline until then, and `aof:verify` puts the canvas to the
+       operator again before it judges.
+
      Refine's hand-back lists every `## Design-system gaps` entry, for the operator to pass to the
      system's owner.
 

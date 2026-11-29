@@ -11,6 +11,10 @@
 //     board, E18, the size outline, and "the package spawns nothing" (the rasterizer's own rules are
 //     packages/execution/test/diagram-rasterize.suite.mjs; FF-13303 is its arch control)
 //
+// and, from story 212,
+//   tasks/01_an-approved-import-carries-its-design-system-gaps.feature — E13, the no-gap import, the
+//     order of several gaps, capture keeping them, the re-import outline and the bad-gap outline
+//
 // The verbs are built from the package's own factory, with core's collaborators faked: a work stream
 // holding milestone "12" and its story "12/01", a browser ladder, and a page entry that records what
 // it was asked for and writes (or fails to write) each frame. "The pulled dir" is written per case
@@ -54,13 +58,16 @@ function services({ browser = { ok: true, rung: "config", kind: "full", path: "/
   const asked = [];
   const rows = [
     { ref: "12", type: "milestone", slug: "fleet-filter", parent: null, dir: MILESTONE },
-    { ref: "05", type: "milestone", slug: "directory", title: "Directory provider contract and Connect Google", parent: null, dir: "wiki/work/05_milestone_directory" },
+    // As the real enumerator's rows are, no row carries a title: 05's is its SPEC's (212 review close).
+    { ref: "05", type: "milestone", slug: "directory", parent: null, dir: "wiki/work/05_milestone_directory" },
     { ref: "12/01", type: "story", parent: "12", dir: `${MILESTONE}/stories/01_story_chips` },
   ];
   const verbs = createDesignSystemCommands({
     commandError,
     listItemsCacheFirst: async () => rows,
     requireLocalCheckout: (item) => item,
+    recordDoc: (item) => (item.type === "milestone" ? "SPEC.md" : "STORY.md"),
+    parseFrontmatter: (text) => Object.fromEntries((/^---\n([\s\S]*?)\n---/u.exec(text)?.[1] ?? "").split("\n").map((line) => /^([\w-]+):\s*(.*)$/u.exec(line)).filter(Boolean).map(([, key, value]) => [key, value.replace(/^"(.*)"$/u, "$1")])),
     findBrowser: () => browser,
     rasterizePage: async (request) => {
       asked.push(request);
@@ -83,7 +90,7 @@ const write = async (root, files) => {
 async function withProject({ pulled = pulledFiles(), mocks = {}, collaborators = {} } = {}, body) {
   const root = await mkdtemp(path.join(os.tmpdir(), "aof-ds-mocks-"));
   try {
-    await write(root, { [`${MILESTONE}/SPEC.md`]: "---\ntype: milestone\n---\n" });
+    await write(root, { [`${MILESTONE}/SPEC.md`]: "---\ntype: milestone\n---\n", "wiki/work/05_milestone_directory/SPEC.md": '---\ntype: milestone\ntitle: "Directory provider contract and Connect Google"\n---\n' });
     await write(root, Object.fromEntries(Object.entries(mocks).map(([rel, text]) => [`${MOCKS}/${rel}`, text])));
     const pull = async (files, dir = "pulled") => {
       await rm(path.join(root, dir), { recursive: true, force: true });
@@ -111,6 +118,16 @@ async function withProject({ pulled = pulledFiles(), mocks = {}, collaborators =
     await rm(root, { recursive: true, force: true });
   }
 }
+
+// 212/01 — the README's gaps section, and the gaps it lists.
+const GAPS = "\n## Design-system gaps\n";
+const gapsIn = (text) => {
+  const start = text.indexOf(GAPS);
+  if (start < 0) return [];
+  const rest = text.slice(start + GAPS.length);
+  const end = rest.search(/\n## /u);
+  return (end < 0 ? rest : rest.slice(0, end)).split("\n").filter((line) => line.startsWith("- ")).map((line) => line.slice(2));
+};
 
 const refusedWith = (...needles) => (error) => {
   for (const needle of needles) assert.ok(error.message.includes(needle), `"${needle}" in: ${error.message}`);
@@ -519,6 +536,78 @@ export const mocksTests = [
         await assert.rejects(pagesOf({ canvas: "pulled/missing.json", out: "out/c.json" }), (error) => error.code === "design-system-unreadable");
         assert.equal(existsSync(path.join(root, "out")), false, "nothing is written");
       });
+    },
+  },
+  // ── 212 task 01 · an approved import carries its design-system gaps ───────────────────────────
+  {
+    name: "212/01 E13 · an approved import lists the gap it was drawn around",
+    run: () => withProject({}, async ({ importIt, readme }) => {
+      const answer = await importIt({ ...FLAGS, gap: ["no warning colour token"] });
+      assert.equal(answer.changed, true);
+      assert.deepEqual(gapsIn(await readme()), ["no warning colour token"]);
+      assert.deepEqual(answer.gaps, ["no warning colour token"], "its --json answer lists the gap");
+    }),
+  },
+  {
+    name: "212/01 · an import with no gap writes no gaps section, as before this story",
+    run: () => withProject({}, async ({ importIt, readme }) => {
+      const answer = await importIt();
+      assert.equal((await readme()).includes(GAPS), false);
+      assert.deepEqual(answer.gaps, []);
+    }),
+  },
+  {
+    name: "212/01 · several gaps are listed in the order given",
+    run: () => withProject({}, async ({ importIt, readme }) => {
+      await importIt({ ...FLAGS, gap: ["no warning colour token", "no 390-wide type scale"] });
+      assert.deepEqual(gapsIn(await readme()), ["no warning colour token", "no 390-wide type scale"]);
+    }),
+  },
+  {
+    name: "212/01 · capture keeps the gaps",
+    run: () => withProject({}, async ({ importIt, capture, readme }) => {
+      await importIt({ ...FLAGS, gap: ["no warning colour token"] });
+      await capture();
+      const text = await readme();
+      assert.equal(text.split("\n").filter((line) => line.startsWith("| `")).length, 2, "the frame table");
+      assert.deepEqual(gapsIn(text), ["no warning colour token"]);
+      assert.ok(text.indexOf(GAPS) < text.indexOf("## Frames"), "the gaps stand before the frames, which capture rewrites from");
+    }),
+  },
+  {
+    name: "212/01 outline · a re-import replaces the gaps the previous import recorded (3 rows)",
+    run: async () => {
+      for (const [gaps, changed, listed] of [
+        [["no warning colour token"], false, ["no warning colour token"]],
+        [["no 390-wide type scale"], true, ["no 390-wide type scale"]],
+        [undefined, true, []],
+      ]) {
+        await withProject({}, async ({ importIt, readme }) => {
+          await importIt({ ...FLAGS, gap: ["no warning colour token"] });
+          const again = await importIt({ ...FLAGS, ...(gaps ? { gap: gaps } : {}) });
+          assert.equal(again.changed, changed, JSON.stringify(gaps));
+          const text = await readme();
+          assert.deepEqual(gapsIn(text), listed, JSON.stringify(gaps));
+          if (listed.length === 0) assert.equal(text.includes(GAPS), false, "no section");
+        });
+      }
+    },
+  },
+  {
+    name: "212/01 outline · a gap that cannot be a list line is refused before anything is written (2 rows)",
+    run: async () => {
+      for (const gap of ["", "two lines\nof text"]) {
+        await withProject({}, async ({ importIt, snapshot }) => {
+          await assert.rejects(importIt({ ...FLAGS, gap: [gap] }), (error) => error.code === "design-system-mocks-bad-gap");
+          assert.equal(await snapshot(), null, `${JSON.stringify(gap)}: mocks/ is as it was`);
+        });
+        await withProject({}, async ({ importIt, snapshot }) => {
+          await importIt();
+          const before = await snapshot();
+          await assert.rejects(importIt({ ...FLAGS, gap: [gap] }), (error) => error.code === "design-system-mocks-bad-gap");
+          assert.deepEqual(await snapshot(), before, `${JSON.stringify(gap)}: an earlier import is as it was`);
+        });
+      }
     },
   },
 ];

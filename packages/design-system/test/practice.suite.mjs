@@ -15,6 +15,9 @@
 //     alone"
 //   tasks/02_verify-re-syncs-an-owned-system-at-accept.feature — "the shipped bundle carries the
 //     fragment, scoped to Claude"
+// And, from story 212, at the package seam:
+//   tasks/02_one-drawing-body-serves-refine-and-the-mocks-subcommand.feature — "the shipped bundle
+//     declares the second member, scoped to Claude"
 // Core's template and verify sources, and the other practice packages' bundles, are read as files.
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
@@ -61,7 +64,9 @@ async function filesUnder(dir) {
 export const practiceTests = [
   {
     // Amended by 198/02: the practice's first fragments are its three Claude-only ones (02 task 00).
-    name: "198/01 00 (amended 198/02) the bundle declares the design-system practice on its one key, and every fragment it ships is Claude's alone",
+    // Amended by 212/02: refine's designer slot is filled by three sections, and the design-system
+    // command's mocks slot by the one it shares with refine.
+    name: "198/01 00 (amended 198/02, 212/02) the bundle declares the design-system practice on its one key, and every fragment it ships is Claude's alone",
     run: async () => {
       const { practices, members } = await bundle();
       assert.deepEqual(practices.map((practice) => [practice.id, practice.keys]), [["design-system", ["work.ui.designSystem.enabled"]]]);
@@ -69,6 +74,9 @@ export const practiceTests = [
       const fragments = members.filter((member) => member.kind === "fragment");
       assert.deepEqual(fragments.map((fragment) => [fragment.target, fragment.slot]), [
         ["command:refine", "decide.designer"],
+        ["command:refine", "decide.designer"], // 212/02 — the shared drawing steps
+        ["command:refine", "decide.designer"], // 212/02 — refine's own DESIGN.md records
+        ["command:design-system", "mocks.draw"], // 212/02
         ["command:verify", "conformance.baseline"],
         ["command:verify", "checks.design-system"], // 198/03
         ["agent:aof-designer", "ownership.design-system"],
@@ -135,15 +143,16 @@ export const practiceTests = [
     },
   },
   {
-    // Amended by 198/02: the two mocks verbs join the three of 01, and (2026-11-27) the canvas pages verb.
-    name: "198/01 00 (amended 198/02) the contribution is the package's, names its assets, and carries the six verbs",
+    // Amended by 198/02: the two mocks verbs join the three of 01, and (2026-11-27) the canvas pages
+    // verb; amended by 212/00: mocks target joins the mocks verbs.
+    name: "198/01 00 (amended 198/02, 212/00) the contribution is the package's, names its assets, and carries the seven verbs",
     run: () => {
       assert.equal(contribution.id, "design-system");
       assert.equal(contribution.name, "@aof/design-system");
       assert.deepEqual(contribution.assets, { package: "@aof/design-system" });
       const commands = contribution.commands({ commandError: (message) => new Error(message) });
-      assert.deepEqual(commands.map((verb) => verb.id), ["design-system:tokens", "design-system:check", "design-system:use", "design-system:mocks-import", "design-system:mocks-capture", "design-system:canvas-pages"]);
-      assert.deepEqual(commands.map((verb) => verb.cli.route), [["design-system", "tokens"], ["design-system", "check"], ["design-system", "use"], ["design-system", "mocks", "import"], ["design-system", "mocks", "capture"], ["design-system", "canvas", "pages"]]);
+      assert.deepEqual(commands.map((verb) => verb.id), ["design-system:tokens", "design-system:check", "design-system:use", "design-system:mocks-import", "design-system:mocks-capture", "design-system:mocks-target", "design-system:canvas-pages"]);
+      assert.deepEqual(commands.map((verb) => verb.cli.route), [["design-system", "tokens"], ["design-system", "check"], ["design-system", "use"], ["design-system", "mocks", "import"], ["design-system", "mocks", "capture"], ["design-system", "mocks", "target"], ["design-system", "canvas", "pages"]]);
     },
   },
   {
@@ -197,6 +206,22 @@ export const practiceTests = [
       const procedure = /<!-- variant:procedure-verify -->([\s\S]*?)(?:<!-- variant:|$)/u.exec(workflow)?.[1] ?? "";
       assert.equal(procedure.split(marker).length - 1, 1, "Codex's verify procedure holds the marker once");
       assert.equal(workflow.split(marker).length - 1, 1, "and no other Codex section holds it");
+    },
+  },
+  {
+    name: "212/02 · the shipped bundle declares the second member, scoped to Claude, naming the file and section refine's shared member names, and the command carries its slot once",
+    run: async () => {
+      const { members } = await bundle();
+      const fragments = members.filter((member) => member.kind === "fragment");
+      const draw = fragments.find((member) => member.target === "command:design-system" && member.slot === "mocks.draw");
+      assert.ok(draw, "the command's mocks.draw fragment is declared");
+      assert.deepEqual(draw.runtimes, ["claude"]);
+      assert.equal(draw.practice, "design-system");
+      const shared = fragments.filter((member) => member.target === "command:refine" && member.slot === "decide.designer" && member.section === "mocks.draw");
+      assert.equal(shared.length, 1, "refine names the shared section once");
+      assert.deepEqual([draw.file, draw.section], [shared[0].file, shared[0].section]);
+      assert.deepEqual(fragments.filter((member) => member.target === "command:refine").map((member) => member.section ?? member.slot), ["decide.designer", "mocks.draw", "refine.records"], "refine's slot: its preamble, the shared steps, then its own records");
+      assert.equal((await command()).split("<!-- slot:mocks.draw -->").length - 1, 1, "the command carries the slot once");
     },
   },
 ];

@@ -16,6 +16,12 @@
 //     outline and "the sections say what each mode writes"
 //   tasks/02_verify-re-syncs-an-owned-system-at-accept.feature — E17's "slot:" leg (its byte-for-byte
 //     leg is the work-init golden lane), E18, E15, E16, E10–E14 and "never writes to the code"
+// and, from story 212,
+//   tasks/02_one-drawing-body-serves-refine-and-the-mocks-subcommand.feature — every scenario but
+//     "the shipped bundle declares the second member" (the package's suite); the golden baselines'
+//     byte-for-byte leg is the work-init golden lane
+//   tasks/03_the-mocks-subcommand-settles-the-screens-and-lands-only-on-approve.feature — every scenario
+//   tasks/04_refine-starts-from-the-mocks-already-approved.feature — every scenario
 // The package-seam halves (the bundle's own declarations, the command's source) are the package's
 // suite, packages/design-system/test/practice.suite.mjs.
 //
@@ -27,6 +33,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeFileSync } from "node:fs";
 import { practiceFixtureRoot, spawnCliSync } from "../../support/cli-spawn.mjs";
+import { markedRegion } from "../../support/source-slice.mjs";
 import { loadBundle, readDescriptor, renderBundleOutputs } from "../../../packages/core/src/work/bundle.mjs";
 import { practiceStates } from "../../../packages/core/src/work/bundle-compose.mjs";
 import { generateBundleManifest } from "../../../packages/core/src/work/bundle-manifest.mjs";
@@ -92,6 +99,10 @@ const fragmentBody = (file, slot) => {
   const end = rest.indexOf("\n<!-- fragment:");
   return (end < 0 ? rest : rest.slice(0, end)).replace(/^\n+|\n+$/gu, "");
 };
+// 212/02 — refine's designer step is three sections of one file: refine's preamble, the drawing
+// steps it shares with the design-system command, and refine's own DESIGN.md records.
+const SHARED = fragmentBody("refine.md", "mocks.draw");
+const REFINE_OWN = Object.freeze([fragmentBody("refine.md", "decide.designer"), fragmentBody("refine.md", "refine.records")]);
 const BODIES = Object.freeze({
   ".claude/commands/aof/refine.md": fragmentBody("refine.md", "decide.designer"),
   ".claude/commands/aof/verify.md": fragmentBody("verify.md", "conformance.baseline"),
@@ -111,6 +122,43 @@ const flat = (text) => text.replace(/\s+/gu, " ");
 // The body's one sentence no other command carries.
 const BODY_MARK = "Resolve the title before publishing";
 
+// 212 — "On" as the story's features state it, and the command's `mocks` steps: from its heading
+// to the end of its process, cut by the one marked-region helper (F-47-04-ARCH-2).
+const ON_REFERENCE = Object.freeze({ enabled: true, name: "AOF", mode: "reference" });
+const renderedOn = (file) => renderAll({ work: { ui: { designSystem: ON_REFERENCE } } }).get(file);
+const mocksSteps = (text) => {
+  const region = markedRegion(text, "## `mocks <milestone>`", "</process>");
+  assert.ok(region, "the command holds its `mocks` steps, inside its process");
+  return region;
+};
+// Every phrase 198/02 task 00 requires of refine's canvas step.
+const REFINE_CANVAS_PHRASES = Object.freeze([
+  "This step replaces the mock elicitation above",
+  "do not offer the binding checklist alone or the operator's own mocks instead",
+  "aof design-system canvas pages",
+  "Boards already on the page** are the starting point, never redrawn from scratch",
+  "list the Design System artifacts the operator can open",
+  "No match, or more than one, is a stop",
+  "every candidate's title and link",
+  "one question that carries the page's link",
+  "`work.ui.designSystem.canvas` is that canvas",
+  "aof design-system use --canvas",
+  "Every board you add carries `\"page\": \"<page>\"`",
+  "never assume `m<NN>`",
+  "every component those boards", // 198 F-07: a board's <dc-import> components are pulled back too
+  "Never move, change or remove a board or note on another milestone's page",
+  "--page <page>",
+  "**Approve**, **Revise**",
+  "**Later**",
+  "one question per ask",
+  "only an approved canvas becomes a baseline.",
+  "aof design-system mocks import",
+  "aof design-system mocks capture",
+  "Nothing is ever published to the system",
+]);
+// This project's own config, which the repository's render is made with.
+const projectConfig = () => JSON.parse(readFileSync(path.join(repoRoot, ".aof", "aof.config.json"), "utf8"));
+
 export const archTests = [
   {
     // Amended by 198/02 and 198/03: 02's fragments are all Claude-only, but 03's template variant
@@ -126,14 +174,17 @@ export const archTests = [
   },
   {
     // Amended by 198/02: at 01 the practice had no prose, so turning it on changed nothing. It now
-    // changes exactly Claude's three texts its fragments fill, and no other file.
-    name: "198/01 00 E2 (amended 198/02, 198/03) · turning the practice on changes only Claude's refine, verify and aof-designer, and the milestone DESIGN.md template, for claude, codex and opencode",
+    // changes exactly Claude's three texts its fragments fill, and no other file. Amended by 212/02:
+    // the design-system command's `mocks` steps are a fourth Claude text.
+    name: "198/01 00 E2 (amended 198/02, 198/03, 212/02) · turning the practice on changes only Claude's refine, verify, aof-designer and design-system command, and the milestone DESIGN.md template, for claude, codex and opencode",
     run: () => {
       assert.deepEqual([...Object.keys(RUNTIMES)].sort(), ["claude", "codex", "opencode"]);
       const off = renderAll({ work: {} });
-      const on = renderAll({ work: { ui: { designSystem: ON } } });
-      assert.deepEqual([...on.keys()], [...off.keys()], "the same files");
-      assert.deepEqual([...off.keys()].filter((file) => on.get(file) !== off.get(file)).sort(), [...CLAUDE_TEXTS, DESIGN_TEMPLATE].sort());
+      for (const block of [ON, ON_REFERENCE]) {
+        const on = renderAll({ work: { ui: { designSystem: block } } });
+        assert.deepEqual([...on.keys()], [...off.keys()], "the same files");
+        assert.deepEqual([...off.keys()].filter((file) => on.get(file) !== off.get(file)).sort(), [...CLAUDE_TEXTS, COMMAND, DESIGN_TEMPLATE].sort(), block.mode);
+      }
     },
   },
   {
@@ -201,14 +252,16 @@ export const archTests = [
     },
   },
   {
-    name: "198/01 01 the shipped manifest and this repository's render carry the command",
+    // Amended by 212/02: the command now carries a practice slot, so this repository's render is
+    // made with this project's config, as `aof work update` makes it.
+    name: "198/01 01 (amended 212/02) the shipped manifest and this repository's render carry the command",
     run: () => {
       const shipped = JSON.parse(readFileSync(path.join(repoRoot, "packages/acd/assets/manifest.json"), "utf8"));
       const entry = shipped.entries.find((candidate) => candidate.path === COMMAND);
       assert.ok(entry, "the shipped manifest lists the command");
       assert.equal(entry.hash, generateBundleManifest().entries.find((candidate) => candidate.path === COMMAND).hash, "at the bundle's own hash");
       assert.deepEqual(shipped.entries.filter((candidate) => candidate.path.includes("design-system")).map((candidate) => candidate.runtime), ["claude"]);
-      const rendered = renderBundleOutputs(loadBundle({ config: {} }), { runtimes: ["claude"] }).find((output) => posix(output.path) === COMMAND).content;
+      const rendered = renderBundleOutputs(loadBundle({ config: projectConfig() }), { runtimes: ["claude"] }).find((output) => posix(output.path) === COMMAND).content;
       assert.equal(readFileSync(path.join(repoRoot, COMMAND), "utf8").replace(/\r\n/gu, "\n"), rendered.replace(/\r\n/gu, "\n"), "this repository's render is current");
     },
   },
@@ -256,30 +309,7 @@ export const archTests = [
     name: "198/02 00 · Claude's refine says how a canvas is drawn and approved",
     run: () => {
       const text = flat(renderAll({ work: { ui: { designSystem: ON } } }).get(".claude/commands/aof/refine.md"));
-      for (const phrase of [
-        "This step replaces the mock elicitation above",
-        "do not offer the binding checklist alone or the operator's own mocks instead",
-        "aof design-system canvas pages",
-        "Boards already on the page** are the starting point, never redrawn from scratch",
-        "list the Design System artifacts the operator can open",
-        "No match, or more than one, is a stop",
-        "every candidate's title and link",
-        "one question that carries the page's link",
-        "`work.ui.designSystem.canvas` is that canvas",
-        "aof design-system use --canvas",
-        "Every board you add carries `\"page\": \"<page>\"`",
-        "never assume `m<NN>`",
-        "every component those boards", // 198 F-07: a board's <dc-import> components are pulled back too
-        "Never move, change or remove a board or note on another milestone's page",
-        "--page <page>",
-        "**Approve**, **Revise**",
-        "**Later**",
-        "one question per ask",
-        "only an approved canvas becomes a baseline.",
-        "aof design-system mocks import",
-        "aof design-system mocks capture",
-        "Nothing is ever published to the system",
-      ]) assert.ok(text.includes(phrase), phrase);
+      for (const phrase of REFINE_CANVAS_PHRASES) assert.ok(text.includes(phrase), phrase);
     },
   },
   {
@@ -428,6 +458,190 @@ export const archTests = [
         "Drift this second check still reports is logged under `## Findings` with the check's report, and triaged in the findings step like any other finding.",
         "No match, or more than one, stops verify before anything is published: name `name`, and every candidate's title and link.",
       ]) assert.ok(text.includes(phrase), phrase);
+    },
+  },
+  // ── 212 task 02 · one drawing body serves refine and the mocks subcommand ─────────────────────
+  {
+    name: "212/02 · the shared body is rendered into both callers, byte for byte the same, and is written once in the package's fragment files",
+    run: () => {
+      assert.ok(SHARED.length > 0 && SHARED.includes("Resolve the system (ADR-005 §4)"), "the shared section holds the drawing steps");
+      for (const file of [".claude/commands/aof/refine.md", COMMAND]) assert.ok(renderedOn(file).includes(SHARED), `${file} holds the shared body`);
+      const shipped = readdirSync(FRAGMENT_DIR).map((file) => readFileSync(path.join(FRAGMENT_DIR, file), "utf8").replace(/\r\n/gu, "\n"));
+      assert.equal(shipped.reduce((count, text) => count + text.split(SHARED).length - 1, 0), 1, "the shared body is written once");
+      for (const body of REFINE_OWN) assert.equal(SHARED.includes(body), false, "refine's own text is not in it");
+    },
+  },
+  {
+    name: "212/02 · refine's designer step still says everything it said before the split",
+    run: () => {
+      const text = flat(renderedOn(".claude/commands/aof/refine.md"));
+      for (const phrase of REFINE_CANVAS_PHRASES) assert.ok(text.includes(phrase), phrase);
+      const at = [REFINE_OWN[0], SHARED, REFINE_OWN[1]].map((body) => renderedOn(".claude/commands/aof/refine.md").indexOf(body));
+      assert.ok(at.every((index) => index > 0), "the preamble, the shared steps and refine's records are all rendered");
+      assert.deepEqual([...at].sort((a, b) => a - b), at, "in that order");
+    },
+  },
+  {
+    name: "212/02 E11 · with the practice off the command holds no drawing steps, and says to extract first",
+    run: () => {
+      const off = renderAll({ work: {} });
+      const text = off.get(COMMAND);
+      assert.equal(text.includes(SHARED), false, "none of the shared body");
+      assert.equal(text.includes("Resolve the system (ADR-005 §4)"), false, "not even its first step");
+      const steps = flat(mocksSteps(text));
+      for (const phrase of [
+        "`mocks` needs `work.ui.designSystem` on",
+        "With no block, or a block whose `enabled` is not the boolean `true`, stop before drawing and name `/aof:design-system extract`",
+        "a render that holds none of them is the same stop",
+      ]) assert.ok(steps.includes(phrase), phrase);
+      assert.deepEqual([...off].filter(([, rendered]) => rendered.includes("slot:")).map(([file]) => file), []);
+    },
+  },
+  {
+    name: "212/02 · the command takes \"mocks <milestone>\" beside \"extract\", with the practice on and with it off",
+    run: () => {
+      for (const config of [{ work: {} }, { work: { ui: { designSystem: ON_REFERENCE } } }]) {
+        const text = flat(renderAll(config).get(COMMAND));
+        const label = config.work.ui ? "on" : "off";
+        assert.ok(text.includes('argument-hint: "extract [<exported-mocks-dir>…] | mocks <milestone>"'), `${label}: the argument hint names both`);
+        assert.ok(text.includes("the first word is the subcommand, `extract` or `mocks`"), `${label}: the subcommands`);
+        assert.ok(text.includes("Anything else, or no word at all, is a stop: name it and say that the subcommands are `extract` and `mocks <milestone>`"), `${label}: an unknown subcommand names both`);
+        assert.equal(text.includes("This command never draws on it"), false, `${label}: the objective no longer says it never draws`);
+        assert.ok(text.includes("This command draws on it only through `mocks <milestone>`, on that milestone's own page"), `${label}: it draws only through mocks`);
+      }
+    },
+  },
+  {
+    name: "212/02 · this repository's refine and design-system command equal a fresh render with this project's config",
+    run: () => {
+      const config = projectConfig();
+      assert.equal(config.work?.ui?.designSystem?.enabled, true, "this project has the practice on");
+      const rendered = new Map(renderBundleOutputs(loadBundle({ config }), { runtimes: ["claude"] }).map((output) => [posix(output.path), output.content]));
+      for (const file of [COMMAND, ".claude/commands/aof/refine.md"]) {
+        assert.equal(readFileSync(path.join(repoRoot, file), "utf8").replace(/\r\n/gu, "\n"), rendered.get(file).replace(/\r\n/gu, "\n"), `${file} is current`);
+        assert.ok(rendered.get(file).includes(SHARED), `${file} holds the shared body`);
+      }
+    },
+  },
+  // ── 212 task 03 · the mocks subcommand ────────────────────────────────────────────────────────
+  {
+    name: "212/03 · the subcommand asks the verb first, and a refusal is a stop",
+    run: () => {
+      const steps = mocksSteps(renderedOn(COMMAND));
+      const verb = steps.indexOf("aof design-system mocks target --item <milestone> --json");
+      assert.ok(verb > 0, "it runs the verb");
+      assert.ok(verb < steps.indexOf(SHARED), "before the drawing steps, and so before any Artifact call");
+      assert.ok(flat(steps).includes("before any Artifact call"), "it says so");
+      assert.ok(flat(steps).includes("A refusal is a stop: report it, and draw nothing."));
+    },
+  },
+  {
+    name: "212/03 E15 · the screens read from the SPEC are shown and corrected before anything is drawn",
+    run: () => {
+      const steps = mocksSteps(renderedOn(COMMAND));
+      const text = flat(steps);
+      for (const phrase of [
+        "Read the SPEC at the `spec` path the verb answered, and list the surfaces, states and breakpoints it names",
+        "Show that list in one question, to correct or accept, before the first board is drawn",
+        "draw only the list as the operator left it",
+      ]) assert.ok(text.includes(phrase), phrase);
+      assert.ok(steps.indexOf("Settle the screens") < steps.indexOf(SHARED), "the screens are settled before the drawing steps");
+    },
+  },
+  {
+    name: "212/03 E16, E17 · a SPEC that names no screen is answered by asking, and naming none is a stop",
+    run: () => {
+      const text = flat(mocksSteps(renderedOn(COMMAND)));
+      assert.ok(text.includes("When the SPEC names no screen, say so and ask which screens to draw."), "E16");
+      assert.ok(text.includes("When the operator names none, stop: nothing is drawn."), "E17");
+    },
+  },
+  {
+    name: "212/03 E6, E7, E8 · Approve imports and frames with the gaps, Later writes nothing, Revise asks again",
+    run: () => {
+      const text = flat(mocksSteps(renderedOn(COMMAND)));
+      for (const phrase of [
+        "**Approve:** steps 1–5 imported and captured the page into `mocks/`, passing each gap as `--gap`",
+        "[--gap \"<gap>\"]…",
+        "It never writes the milestone's `DESIGN.md`",
+        "**Later:** nothing is written. The page stays on the canvas, and refine will start from its boards.",
+        "On Revise, revise the same page and ask again with the canvas's new version.",
+      ]) assert.ok(text.includes(phrase), phrase);
+    },
+  },
+  {
+    name: "212/03 · the subcommand mints no run and moves no status",
+    run: () => {
+      const steps = mocksSteps(renderedOn(COMMAND));
+      for (const verb of ["aof work run-start", "aof work status"]) assert.equal(steps.includes(verb), false, `no ${verb}`);
+      const text = flat(steps);
+      assert.ok(text.includes("It mints no run on the milestone and writes no status"));
+      assert.ok(text.includes("the approval's reference is `session <sessionId> <ISO instant>`"));
+    },
+  },
+  {
+    name: "212/03 · the hand-back names what landed and what is left to refine",
+    run: () => {
+      const output = flat(/<output>([\s\S]*?)<\/output>/u.exec(renderedOn(COMMAND))?.[1] ?? "");
+      assert.ok(output.includes("For `mocks`, report the page's link, the operator's answer, the files the import wrote or that nothing was written, and every gap. Say that `/aof:refine <milestone>` starts from this page."), output);
+    },
+  },
+  {
+    name: "212/03 E12 · a session the loop drives stops before drawing",
+    run: () => {
+      const steps = mocksSteps(renderedOn(COMMAND));
+      assert.ok(flat(steps).includes("When `AOF_RUN_ID` is set, stop before the verb runs. Say that the subcommand is interactive, and that a driven refine draws the mocks."));
+      assert.ok(steps.indexOf("AOF_RUN_ID") < steps.indexOf("aof design-system mocks target"), "before the verb");
+    },
+  },
+  // ── 212 task 04 · refine starts from the mocks already approved ───────────────────────────────
+  {
+    name: "212/04 E9 · with an unchanged import and nothing to draw, refine still names each frame and asks nothing",
+    run: () => {
+      const text = flat(renderedOn(".claude/commands/aof/refine.md"));
+      for (const phrase of [
+        "**With nothing to draw** (step 3: the import in `mocks/` is current, because the page has not changed since its version and the scope still matches), no approval is asked.",
+        "Still name each frame the import's README lists under `## Frames` in `DESIGN.md` as its surface's conformance source of truth",
+      ]) assert.ok(text.includes(phrase), phrase);
+    },
+  },
+  {
+    name: "212/04 E14 · the import's gaps are copied into DESIGN.md, and the hand-back lists them",
+    run: () => {
+      const text = flat(renderedOn(".claude/commands/aof/refine.md"));
+      for (const phrase of [
+        "Copy every gap under `## Design-system gaps` in `mocks/README.md` under `## Design-system gaps` in `DESIGN.md`, on the nothing-to-draw path and when the page is redrawn alike.",
+        "Refine's hand-back lists every `## Design-system gaps` entry",
+      ]) assert.ok(text.includes(phrase), phrase);
+    },
+  },
+  {
+    name: "212/04 E10 · after a Later, refine starts from the boards already on the page and asks its own approval",
+    run: () => {
+      const text = flat(renderedOn(".claude/commands/aof/refine.md"));
+      for (const phrase of [
+        "**Boards already on the page** are the starting point, never redrawn from scratch",
+        "**Ask for approval** — one question that carries the page's link",
+        "where the next drawing starts from its boards (step 3)",
+      ]) assert.ok(text.includes(phrase), phrase);
+    },
+  },
+  {
+    name: "212/04 · refine's own Approve and Later still write DESIGN.md as before",
+    run: () => {
+      const text = flat(renderedOn(".claude/commands/aof/refine.md"));
+      assert.ok(text.includes("**On Approve,** name each captured frame in `DESIGN.md` as its surface's conformance source of truth."));
+      assert.ok(text.includes("**On Later,** name the page's link in `DESIGN.md` as **awaiting approval**."));
+    },
+  },
+  {
+    name: "212/04 · the refine-only steps are not in the design-system command",
+    run: () => {
+      const text = renderedOn(COMMAND);
+      for (const body of REFINE_OWN) assert.equal(text.includes(body), false, "none of refine's own designer-step text");
+      const mentions = flat(text).split("DESIGN.md").length - 1;
+      assert.equal(mentions, 1, "DESIGN.md is named once");
+      assert.ok(flat(text).includes("It never writes the milestone's `DESIGN.md`"), "and only to say it is never written");
     },
   },
 ];

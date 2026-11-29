@@ -15,6 +15,11 @@
 // tells its own files from a person's (Q5), how capture knows there is an import (E18) and how
 // FF-19805 finds an imported mock (Q12). It lists the files the import wrote and, once captured,
 // the frames, so a re-import removes exactly those and nothing beside them (E14).
+//
+// THE GAPS (212 Q1). In `reference` mode what the system lacks is drawn with its existing tokens;
+// each such gap is a `--gap` on the import and a line under `## Design-system gaps`, after
+// `## Files` and so before `## Frames`, which capture rewrites from. Refine copies them into
+// DESIGN.md, which `/aof:design-system mocks` never writes.
 
 export const MOCKS_DIR = "mocks";
 export const README = "README.md";
@@ -99,6 +104,16 @@ export const frameOf = (board) => `${board.slice(0, -BOARD_SUFFIX.length)}.png`;
 // boards with its `project/` prefix dropped, so the tokens keep their relative path (ADR-006 §2).
 const destinationOf = (rel) => (rel === RUNTIME ? SUPPORT : rel.slice("project/".length));
 
+export const GAPS_HEADING = "Design-system gaps";
+
+// The one reason a `--gap` cannot be a line of the README's gaps list, or null.
+export function gapFault(gap) {
+  const value = String(gap);
+  if (value.trim() === "") return "a gap is empty";
+  if (/[\r\n]/u.test(value)) return "a gap spans more than one line";
+  return null;
+}
+
 // The previous import a README records, or null when it holds no `Canvas:` line (a person's file).
 export function readImport(text) {
   if (typeof text !== "string") return null;
@@ -107,13 +122,14 @@ export function readImport(text) {
   if (!canvas) return null;
   const system = /^(\S+) \(version (.+)\)$/u.exec(line("System") ?? "");
   const page = /^(\S+)(?: \((.*)\))?$/u.exec(line("Page") ?? "");
-  const listed = (heading) => {
+  const section = (heading) => {
     const start = text.indexOf(`\n## ${heading}\n`);
-    if (start < 0) return [];
+    if (start < 0) return "";
     const rest = text.slice(start + heading.length + 5);
     const end = rest.search(/\n## /u);
-    return [...(end < 0 ? rest : rest.slice(0, end)).matchAll(/^(?:- |\| )`([^`]+)`/gmu)].map((match) => match[1]);
+    return end < 0 ? rest : rest.slice(0, end);
   };
+  const listed = (heading) => [...section(heading).matchAll(/^(?:- |\| )`([^`]+)`/gmu)].map((match) => match[1]);
   return {
     canvas: canvas[1],
     canvasVersion: canvas[2],
@@ -123,11 +139,13 @@ export function readImport(text) {
     approval: line("Approval"),
     files: listed("Files"),
     frames: listed("Frames"),
+    gaps: [...section(GAPS_HEADING).matchAll(/^- (.+)$/gmu)].map((match) => match[1].trim()),
   };
 }
 
-// The README an import writes. It names no frame until capture adds them.
-export function importReadme({ canvas, canvasVersion, page, pageName, system, systemVersion, approval, date }, files) {
+// The README an import writes. It names no frame until capture adds them, and no gaps section when
+// the import was given none.
+export function importReadme({ canvas, canvasVersion, page, pageName, system, systemVersion, approval, gaps = [], date }, files) {
   return [
     "# Mocks",
     "",
@@ -145,6 +163,7 @@ export function importReadme({ canvas, canvasVersion, page, pageName, system, sy
     "",
     ...files.map((file) => `- \`${file}\``),
     "",
+    ...(gaps.length > 0 ? [`## ${GAPS_HEADING}`, "", "What the system lacks, drawn with its existing tokens, for its owner. Refine copies them into DESIGN.md.", "", ...gaps.map((gap) => `- ${gap}`), ""] : []),
   ].join("\n");
 }
 
@@ -249,13 +268,16 @@ export function planImport({ pulled, canvasText, texts = {}, existing = [], read
   return { plan: { copies, remove, files, readme: importReadme({ ...provenance, pageName: parsed.page?.name, date }, files), previous } };
 }
 
-// Whether a previous import already records this exact approval of this exact canvas and system.
+// Whether a previous import already records this exact approval of this exact canvas and system,
+// drawn around the same gaps: the same approval with other gaps is a changed import (212/01).
 export function sameImport(previous, provenance) {
+  const gaps = provenance.gaps ?? [];
   return previous != null
     && previous.canvas === provenance.canvas && previous.canvasVersion === provenance.canvasVersion
     && previous.system === provenance.system && previous.systemVersion === provenance.systemVersion
     && previous.page === (provenance.page ?? null)
-    && previous.approval === provenance.approval;
+    && previous.approval === provenance.approval
+    && previous.gaps.length === gaps.length && previous.gaps.every((gap, index) => gap === gaps[index]);
 }
 
 // The capture, decided: each board's frame and size, in canvas order. `existing` is every file under

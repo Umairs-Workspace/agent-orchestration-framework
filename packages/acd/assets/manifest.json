@@ -1308,7 +1308,7 @@
         "id": "design-system",
         "kind": "command"
       },
-      "hash": "sha256:b833cb59d25e901775477cde9ad601522131d01e4304fe82c6b947f4cc20da66"
+      "hash": "sha256:b73c5727d558da0fc3a99666857aee29d6c9bc391e8b6a6f17b5bf0a665898a7"
     },
     {
       "path": ".claude/commands/aof/diagram-review.md",

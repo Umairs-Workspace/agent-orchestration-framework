@@ -1700,6 +1700,12 @@
         },
         "approval": {
           "type": "string"
+        },
+        "gaps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "required": [
@@ -1715,7 +1721,7 @@
         "import"
       ],
       "spec": {
-        "usage": "aof design-system mocks import <pulled-dir> --item <milestone> --canvas <link> --canvas-version <v> [--page <id>] --system <link> --system-version <v> --approval <reference> [--json]",
+        "usage": "aof design-system mocks import <pulled-dir> --item <milestone> --canvas <link> --canvas-version <v> [--page <id>] --system <link> --system-version <v> --approval <reference> [--gap <text>]… [--json]",
         "flags": {
           "item": {
             "type": "string",
@@ -1744,6 +1750,11 @@
           "approval": {
             "type": "string",
             "description": "the approving answer's reference: run <runId> ask <n>, or session <sessionId> <instant>"
+          },
+          "gap": {
+            "type": "string",
+            "repeatable": true,
+            "description": "a design-system gap the boards were drawn around, one line each; listed in the README for refine to copy into DESIGN.md"
           }
         }
       }
@@ -1775,6 +1786,37 @@
           "item": {
             "type": "string",
             "description": "the milestone whose imported canvas is framed"
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "design-system:mocks-target",
+    "input": {
+      "type": "object",
+      "properties": {
+        "item": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "item"
+      ],
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "design-system",
+        "mocks",
+        "target"
+      ],
+      "spec": {
+        "usage": "aof design-system mocks target --item <milestone> [--json]",
+        "flags": {
+          "item": {
+            "type": "string",
+            "description": "the milestone whose mocks are to be drawn ahead of refine: numbered, not-started, and with no story under it"
           }
         }
       }

@@ -6,7 +6,8 @@
 //            practice `design-system`, keyed on `work.ui.designSystem.enabled`, its Claude-only
 //            fragments (198/02: refine's canvas step, verify's pull-back, the designer's system
 //            rule), and the `/aof:design-system` command, Claude's alone
-//   commands the `aof design-system` verbs — tokens, check, use, mocks import and mocks capture —
+//   commands the `aof design-system` verbs — tokens, check, use, mocks import, mocks capture, mocks
+//            target (212/00) and canvas pages —
 //            built from core's injected services (198/ADR-003, 198/01 Q11: a practice's
 //            contribution may carry commands, assembled as an integration's)
 //
@@ -19,7 +20,7 @@ export const contribution = Object.freeze({
   name: "@aof/design-system",
   assets: Object.freeze({ package: "@aof/design-system" }),
   commands(services) {
-    const { tokensCommand, checkCommand, useCommand, mocksImportCommand, mocksCaptureCommand, canvasPagesCommand } = createDesignSystemCommands(services);
-    return [tokensCommand, checkCommand, useCommand, mocksImportCommand, mocksCaptureCommand, canvasPagesCommand];
+    const { tokensCommand, checkCommand, useCommand, mocksImportCommand, mocksCaptureCommand, mocksTargetCommand, canvasPagesCommand } = createDesignSystemCommands(services);
+    return [tokensCommand, checkCommand, useCommand, mocksImportCommand, mocksCaptureCommand, mocksTargetCommand, canvasPagesCommand];
   },
 });

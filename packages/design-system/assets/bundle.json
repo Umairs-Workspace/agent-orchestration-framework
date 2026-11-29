@@ -32,6 +32,42 @@
       "file": "fragments/design-system/refine.md"
     },
     {
+      "id": "design-system-refine-draw",
+      "kind": "fragment",
+      "practice": "design-system",
+      "target": "command:refine",
+      "slot": "decide.designer",
+      "runtimes": [
+        "claude"
+      ],
+      "file": "fragments/design-system/refine.md",
+      "section": "mocks.draw"
+    },
+    {
+      "id": "design-system-refine-records",
+      "kind": "fragment",
+      "practice": "design-system",
+      "target": "command:refine",
+      "slot": "decide.designer",
+      "runtimes": [
+        "claude"
+      ],
+      "file": "fragments/design-system/refine.md",
+      "section": "refine.records"
+    },
+    {
+      "id": "design-system-mocks-draw",
+      "kind": "fragment",
+      "practice": "design-system",
+      "target": "command:design-system",
+      "slot": "mocks.draw",
+      "runtimes": [
+        "claude"
+      ],
+      "file": "fragments/design-system/refine.md",
+      "section": "mocks.draw"
+    },
+    {
       "id": "design-system-verify-pull-back",
       "kind": "fragment",
       "practice": "design-system",

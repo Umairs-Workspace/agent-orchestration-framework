@@ -3,10 +3,12 @@
 // owned system (198/ADR-007, story 03), and `aof design-system mocks import|capture`, the
 // deterministic half of refine's canvas step (198/ADR-006, story 02). The prose calls the Artifact
 // tool and then a verb, and reads the verb's `--json` answer; every parse, comparison, config write
-// and file assembly is here.
+// and file assembly is here. `aof design-system mocks target` (212/00) is the deterministic half of
+// `/aof:design-system mocks <milestone>`: whether a milestone may be drawn ahead of refine.
 //
 // Collaborators are injected by core (`commandError`; the work stream's `listItemsCacheFirst` and
-// `requireLocalCheckout`; the rasterizer's `rasterizePage` and `findBrowser`), so the package owns
+// `requireLocalCheckout`, and its record reader's `recordDoc` and `parseFrontmatter`; the
+// rasterizer's `rasterizePage` and `findBrowser`), so the package owns
 // the schema, argv, behaviour and rendering and spawns nothing (FF-19804): capture reaches a browser
 // only through the page entry core hands it. Ids take the `design-system:` prefix, under the route
 // `["design-system", <verb>]`, `["design-system", "mocks", <verb>]` or `["design-system", "canvas",
@@ -45,13 +47,14 @@ function located(projectRoot, file) {
 
 const listOf = (value) => (value == null ? [] : Array.isArray(value) ? value.map(String) : [String(value)]);
 
-export function createDesignSystemCommands({ commandError, listItemsCacheFirst, requireLocalCheckout, rasterizePage, findBrowser }) {
+export function createDesignSystemCommands({ commandError, listItemsCacheFirst, requireLocalCheckout, recordDoc, parseFrontmatter, rasterizePage, findBrowser }) {
   const refuse = (message, code) => commandError(message, code, 400);
 
   // The milestone `--item` names, and its mocks/ directory. Mocks belong to a milestone (Q6): its
   // folder is the one DESIGN.md and the judge read. A row only the mesh cache knows has no folder
-  // here, and `requireLocalCheckout` refuses it.
-  async function milestoneMocks(ctx, ref) {
+  // here, and `requireLocalCheckout` refuses it. `check` runs on the row before the checkout is
+  // asked for, so `mocks target` refuses a backlog milestone on the stream's own fact first.
+  async function milestoneMocks(ctx, ref, check = () => {}) {
     const { MOCKS_DIR } = await lazy.mocks();
     const rows = await listItemsCacheFirst(ctx.workspace, { globalWorkStoreOptions: ctx.globalWorkStoreOptions ?? {} });
     const item = rows.find((row) => row.ref === ref);
@@ -59,9 +62,41 @@ export function createDesignSystemCommands({ commandError, listItemsCacheFirst, 
     if (item.type !== "milestone" || item.parent != null) {
       throw refuse(`"${ref}" is a ${item.type}: mocks belong to a milestone, whose folder holds mocks/. Pass the milestone's ref.`, "design-system-mocks-not-a-milestone");
     }
+    check(item);
     requireLocalCheckout(item, ref);
-    const dir = path.resolve(ctx.workspace.projectRoot, item.dir, MOCKS_DIR);
-    return { ref, dir, shown: toPosix(path.relative(ctx.workspace.projectRoot, dir)) };
+    const folder = path.resolve(ctx.workspace.projectRoot, item.dir);
+    const dir = path.join(folder, MOCKS_DIR);
+    const shownOf = (absolute) => toPosix(path.relative(ctx.workspace.projectRoot, absolute));
+    return { ref, item, rows, folder: shownOf(folder), absoluteFolder: folder, dir, shown: shownOf(dir) };
+  }
+
+  // 212 R1 — a milestone may be drawn ahead of refine only when it has a number (its canvas page is
+  // `m<NN>` and the import takes `--item <NN>`), is `not-started`, and no story names it as its
+  // parent: `aof:add-story` can put a story under a milestone that is still `not-started` (Q4).
+  // The number is the stream row's; the status is the record doc's, because the enumerator's rows
+  // are read from folder names alone and carry none.
+  function numbered(item) {
+    if (item.backlog != null || item.number === null || !/^\d+$/u.test(String(item.ref))) {
+      throw refuse(`"${item.ref}" is in the backlog and has no number: the canvas page and the import are keyed by the milestone's number. Give it one with "aof work promote ${item.slug ?? item.ref}", then draw its mocks. Nothing was drawn.`, "design-system-mocks-unnumbered");
+    }
+  }
+
+  // The milestone's record-doc frontmatter (`status`, `title`), or {} when it cannot be read.
+  async function recordOf(target) {
+    const doc = recordDoc({ ...target.item, dir: target.absoluteFolder });
+    const text = doc == null ? null : await readOrNull(path.join(target.absoluteFolder, doc));
+    return text == null ? {} : parseFrontmatter(text);
+  }
+
+  function unrefined({ item, rows }, record) {
+    const status = item.archived === true ? "archived" : record.status ?? "unknown";
+    if (status !== "not-started") {
+      throw refuse(`Milestone "${item.ref}" is "${status}": it has been refined, and redrawing a refined milestone's mocks is refine's job. Nothing was drawn.`, "design-system-mocks-refined");
+    }
+    const stories = rows.filter((row) => row.parent === item.ref).map((row) => row.ref);
+    if (stories.length > 0) {
+      throw refuse(`Milestone "${item.ref}" is "not-started", but the story ${stories.map((ref) => `"${ref}"`).join(", ")} already names it as its parent, so it has been refined: redrawing a refined milestone's mocks is refine's job. Nothing was drawn.`, "design-system-mocks-refined");
+    }
   }
 
   // Every file under `root`, as sorted relative POSIX paths, or null when `root` is not a directory.
@@ -390,6 +425,7 @@ export function createDesignSystemCommands({ commandError, listItemsCacheFirst, 
         system: { type: "string" },
         systemVersion: { type: "string" },
         approval: { type: "string" },
+        gaps: { type: "array", items: { type: "string" } },
       },
       required: ["pulled", "item"],
       additionalProperties: false,
@@ -408,6 +444,10 @@ export function createDesignSystemCommands({ commandError, listItemsCacheFirst, 
       for (const [flag, value, whose] of [["--canvas-version", input.canvasVersion, "canvas's"], ["--system-version", input.systemVersion, "system's"]]) {
         if (value === undefined || value.trim() === "") throw refuse(`${flag} is refused: the ${whose} version is empty. Pass the version the read-back answered. Nothing was written.`, "design-system-mocks-empty-version");
       }
+      for (const gap of input.gaps ?? []) {
+        const fault = mocks.gapFault(gap);
+        if (fault) throw refuse(`--gap ${JSON.stringify(gap)} is refused: ${fault}, and each gap is one line of the README's "## ${mocks.GAPS_HEADING}" list. Nothing was written.`, "design-system-mocks-bad-gap");
+      }
       const target = await milestoneMocks(ctx, input.item);
       const pulledRoot = path.resolve(ctx.workspace.projectRoot, toPosix(input.pulled));
       const pulled = await filesUnder(pulledRoot);
@@ -417,6 +457,7 @@ export function createDesignSystemCommands({ commandError, listItemsCacheFirst, 
         ...(input.page !== undefined ? { page: input.page.trim() } : {}),
         system: input.system, systemVersion: input.systemVersion.trim(),
         approval: input.approval.trim(),
+        gaps: (input.gaps ?? []).map((gap) => gap.trim()),
       };
       const date = new Date().toISOString().slice(0, 10);
       const readmePath = path.join(target.dir, mocks.README);
@@ -432,7 +473,7 @@ export function createDesignSystemCommands({ commandError, listItemsCacheFirst, 
       if (refusal) throw refuse(refusal.message, refusal.code);
 
       const shown = (rel) => `${target.shown}/${rel}`;
-      const answer = { item: target.ref, mocks: target.shown, canvas: { link: provenance.canvas, version: provenance.canvasVersion, ...(provenance.page ? { page: provenance.page } : {}) }, system: { link: provenance.system, version: provenance.systemVersion }, approval: provenance.approval };
+      const answer = { item: target.ref, mocks: target.shown, canvas: { link: provenance.canvas, version: provenance.canvasVersion, ...(provenance.page ? { page: provenance.page } : {}) }, system: { link: provenance.system, version: provenance.systemVersion }, approval: provenance.approval, gaps: provenance.gaps };
       if (mocks.sameImport(plan.previous, provenance)) {
         const same = await Promise.all(plan.copies.map(async ({ from, text, to }) => {
           const [incoming, present] = await Promise.all([from !== undefined ? readFile(path.join(pulledRoot, from)) : Buffer.from(text, "utf8"), readFile(path.join(target.dir, to)).catch(() => null)]);
@@ -453,7 +494,7 @@ export function createDesignSystemCommands({ commandError, listItemsCacheFirst, 
     cli: {
       route: [...ROUTE, "mocks", "import"],
       spec: {
-        usage: `${PREFIX} mocks import <pulled-dir> --item <milestone> --canvas <link> --canvas-version <v> [--page <id>] --system <link> --system-version <v> --approval <reference> [--json]`,
+        usage: `${PREFIX} mocks import <pulled-dir> --item <milestone> --canvas <link> --canvas-version <v> [--page <id>] --system <link> --system-version <v> --approval <reference> [--gap <text>]… [--json]`,
         flags: {
           item: { type: "string", description: "the milestone whose mocks/ receives the canvas" },
           canvas: { type: "string", description: "the approved canvas's claude.ai artifact link" },
@@ -462,6 +503,7 @@ export function createDesignSystemCommands({ commandError, listItemsCacheFirst, 
           system: { type: "string", description: "the resolved design system's claude.ai artifact link" },
           systemVersion: { type: "string", description: "the design system's version installed in the canvas" },
           approval: { type: "string", description: "the approving answer's reference: run <runId> ask <n>, or session <sessionId> <instant>" },
+          gap: { type: "string", repeatable: true, description: "a design-system gap the boards were drawn around, one line each; listed in the README for refine to copy into DESIGN.md" },
         },
       },
       argv: (positionals, options = {}) => {
@@ -472,10 +514,11 @@ export function createDesignSystemCommands({ commandError, listItemsCacheFirst, 
           canvas: text(options.canvas), canvasVersion: text(options.canvasVersion), page: text(options.page),
           system: text(options.system), systemVersion: text(options.systemVersion),
           approval: text(options.approval),
+          gaps: options.gap == null ? undefined : listOf(options.gap),
         }).filter(([, value]) => value !== undefined));
       },
       render: (result) => (result.changed
-        ? [`Imported version ${result.canvas.version} of ${result.canvas.link}${result.canvas.page ? `, page "${result.canvas.page}",` : ""} into ${result.mocks}/, approved by ${result.approval}:`, ...result.written.map((file) => `  ${file}`), ...(result.removed.length > 0 ? ["Removed from the previous import:", ...result.removed.map((file) => `  ${file}`)] : []), `Next: ${PREFIX} mocks capture --item ${result.item}`].join("\n")
+        ? [`Imported version ${result.canvas.version} of ${result.canvas.link}${result.canvas.page ? `, page "${result.canvas.page}",` : ""} into ${result.mocks}/, approved by ${result.approval}:`, ...result.written.map((file) => `  ${file}`), ...(result.removed.length > 0 ? ["Removed from the previous import:", ...result.removed.map((file) => `  ${file}`)] : []), ...(result.gaps.length > 0 ? ["Design-system gaps:", ...result.gaps.map((gap) => `  ${gap}`)] : []), `Next: ${PREFIX} mocks capture --item ${result.item}`].join("\n")
         : `${result.mocks}/ already holds version ${result.canvas.version} of ${result.canvas.link}, as approved by ${result.approval}: the import is unchanged.`),
       json: (result) => result,
     },
@@ -543,6 +586,53 @@ export function createDesignSystemCommands({ commandError, listItemsCacheFirst, 
     },
   };
 
+  const mocksTargetCommand = {
+    id: "design-system:mocks-target",
+    input: {
+      type: "object",
+      properties: { item: { type: "string" } },
+      required: ["item"],
+      additionalProperties: false,
+    },
+    async run(input, ctx) {
+      const mocks = await lazy.mocks();
+      const target = await milestoneMocks(ctx, input.item, numbered);
+      const record = await recordOf(target);
+      unrefined(target, record);
+      const previous = mocks.readImport(await readOrNull(path.join(target.dir, mocks.README)));
+      const imported = previous == null ? null : {
+        canvas: { link: previous.canvas, version: previous.canvasVersion, ...(previous.page != null ? { page: previous.page } : {}) },
+        system: { link: previous.system, version: previous.systemVersion },
+        approval: previous.approval,
+        frames: previous.frames.map((frame) => `${target.shown}/${frame}`),
+        gaps: previous.gaps,
+      };
+      return { item: target.ref, title: record.title ?? target.item.title ?? target.item.slug ?? target.ref, status: record.status, spec: `${target.folder}/SPEC.md`, mocks: target.shown, import: imported };
+    },
+    cli: {
+      route: [...ROUTE, "mocks", "target"],
+      spec: {
+        usage: `${PREFIX} mocks target --item <milestone> [--json]`,
+        flags: {
+          item: { type: "string", description: "the milestone whose mocks are to be drawn ahead of refine: numbered, not-started, and with no story under it" },
+        },
+      },
+      argv: (_positionals, options = {}) => {
+        if (options.item == null) throw refuse(`Usage: ${PREFIX} mocks target --item <milestone>`, "usage");
+        return { item: String(options.item) };
+      },
+      render: (result) => [
+        `Milestone ${result.item} (${result.title}) has not been refined: its mocks can be drawn.`,
+        `  SPEC   ${result.spec}`,
+        `  mocks  ${result.mocks}/`,
+        result.import == null
+          ? "  It holds no import."
+          : `  It holds version ${result.import.canvas.version} of ${result.import.canvas.link}${result.import.canvas.page ? `, page "${result.import.canvas.page}"` : ""}, approved by ${result.import.approval}, with ${result.import.frames.length} frame${result.import.frames.length === 1 ? "" : "s"}${result.import.gaps.length > 0 ? ` and the gaps: ${result.import.gaps.join("; ")}` : ""}.`,
+      ].join("\n"),
+      json: (result) => result,
+    },
+  };
+
   const canvasPagesCommand = {
     id: "design-system:canvas-pages",
     input: {
@@ -574,7 +664,13 @@ export function createDesignSystemCommands({ commandError, listItemsCacheFirst, 
         if (item.type !== "milestone" || item.parent != null) throw refuse(`"${input.item}" is a ${item.type}: a canvas page belongs to a milestone. Pass the milestone's ref.`, "design-system-mocks-not-a-milestone");
         itemRef = item.ref;
       }
-      const titles = Object.fromEntries(milestones.map((row) => [row.ref, row.title ?? row.slug ?? ""]));
+      // A page is named for its milestone's title, which is the record doc's: the enumerator's rows
+      // carry none (212 review close). A row with no local folder is named by its slug.
+      const titles = Object.fromEntries(await Promise.all(milestones.map(async (row) => {
+        if (row.dir == null) return [row.ref, row.slug ?? ""];
+        const absoluteFolder = path.resolve(ctx.workspace.projectRoot, row.dir);
+        return [row.ref, (await recordOf({ item: row, absoluteFolder })).title ?? row.slug ?? ""];
+      })));
       const { refusal, canvas, pages, moved, added, page, changed } = mocks.planPages({ canvasText, item: itemRef, titles });
       if (refusal) throw refuse(refusal.message, refusal.code);
       await mkdir(path.dirname(target.absolute), { recursive: true });
@@ -605,7 +701,7 @@ export function createDesignSystemCommands({ commandError, listItemsCacheFirst, 
     },
   };
 
-  return { tokensCommand, checkCommand, useCommand, mocksImportCommand, mocksCaptureCommand, canvasPagesCommand };
+  return { tokensCommand, checkCommand, useCommand, mocksImportCommand, mocksCaptureCommand, mocksTargetCommand, canvasPagesCommand };
 }
 
 // ── rendering ──────────────────────────────────────────────────────────────────────────────────

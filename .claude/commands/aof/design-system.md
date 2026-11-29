@@ -1,7 +1,7 @@
 ---
 aof-generated: true
-description: Extract this project's design system — read its code tokens and its mocks, exported or on the canvases you name, standardise them with you, show the operator the inventory, build a Design System artifact from it once they agree, check it against the code, and name it in work.ui.designSystem. Claude Code only.
-argument-hint: "extract [<exported-mocks-dir>…]"
+description: Extract this project's design system — read its code tokens and its mocks, exported or on the canvases you name, standardise them with you, show the operator the inventory, build a Design System artifact from it once they agree, check it against the code, and name it in work.ui.designSystem. With mocks <milestone>, draw an unrefined milestone's mocks on that system ahead of refine. Claude Code only.
+argument-hint: "extract [<exported-mocks-dir>…] | mocks <milestone>"
 aof-invocation: /aof:design-system
 aof-runtime: claude
 ---
@@ -28,8 +28,12 @@ OpenCode render no `aof:design-system`; say so if asked.
 2026-11-27). An artifact has one type, so one artifact cannot be both:
 - **the Design System**, which this command builds: the tokens, the README and the component cards;
 - **the project's one Design canvas**, where every milestone's mocks are drawn, each milestone on a
-  page of its own. This command never draws on it. It only records its link, when one exists, so
-  refine knows which canvas to add a page to.
+  page of its own. This command draws on it only through `mocks <milestone>`, on that milestone's
+  own page; `extract` only records its link, when one exists, so refine knows which canvas to add a
+  page to.
+
+**`mocks <milestone>` draws a milestone's mocks before anyone refines it** (212), so the operator can
+see and settle what it looks like first, and refine then starts from mocks they already approved.
 </objective>
 
 <conversation>
@@ -42,15 +46,20 @@ anything.
 </conversation>
 
 <config>
-Parse `$ARGUMENTS`: the first word is the subcommand, and `extract` is the only one. Anything else
-is a stop: name it and say that `extract` is the subcommand. The words after `extract` are
-directories of freshly exported mocks (`.dc.html` or `.html`) the operator wants read as well.
+Parse `$ARGUMENTS`: the first word is the subcommand, `extract` or `mocks`. Anything else, or no
+word at all, is a stop: name it and say that the subcommands are `extract` and `mocks <milestone>`.
+- The words after `extract` are directories of freshly exported mocks (`.dc.html` or `.html`) the
+  operator wants read as well.
+- `mocks` takes exactly one word, the milestone's ref. None, or more than one, is a stop that says
+  so.
 
-Read `.aof/aof.config.json` → `work.dir` and `work.ui.designSystem`. This command needs no practice
-switched on: it is what writes the block.
+Read `.aof/aof.config.json` → `work.dir` and `work.ui.designSystem`. `extract` needs no practice
+switched on: it is what writes the block. `mocks` needs it on (below).
 </config>
 
 <process>
+## `extract`
+
 **0. Ask first: what exists, and what the operator wants.** Before any token is read, list the Design
 System and the Design artifacts the operator can open (the Artifact tool's `list`, once with each
 type), and say what the block names now. Then show the two-artifact layout above in two lines, and
@@ -174,11 +183,125 @@ changed. Show the operator the sort, each page with its board count, and ask onc
 it. On yes, publish `<file>` as the canvas's `project/canvas.json`; on no, publish nothing, and the
 first refine that draws asks the same through its approval. A canvas that already has pages is left
 as it is.
+
+## `mocks <milestone>`: draw an unrefined milestone's mocks ahead of refine
+
+This changes the repository only on Approve, and then only the milestone's `mocks/`. It never
+writes the milestone's `DESIGN.md`: naming a surface's source of truth there is the refining
+agent's. It mints no run on the milestone and writes no status: a run's start moves `not-started`
+to `in-progress`, so drawing the mocks would refine the milestone.
+
+**Before anything is drawn:**
+- **A driven session stops.** When `AOF_RUN_ID` is set, stop before the verb runs. Say that the
+  subcommand is interactive, and that a driven refine draws the mocks.
+- **The practice must be on.** `mocks` needs `work.ui.designSystem` on. With no block, or a block
+  whose `enabled` is not the boolean `true`, stop before drawing and name
+  `/aof:design-system extract`, which builds and names the system. Steps 1–5 below are rendered
+  into this command only while the practice is on, so a render that holds none of them is the same
+  stop.
+- **Ask the verb whether the milestone can be drawn, before any Artifact call:**
+  ```
+  aof design-system mocks target --item <milestone> --json
+  ```
+  A refusal is a stop: report it, and draw nothing. It refuses a milestone that has been refined (its
+  status is not `not-started`, or a story is already under it), a backlog milestone with no number
+  (naming `aof work promote`), and anything that is not a milestone. Keep the answer: `item` is
+  `<NN>` below, `spec` is the SPEC to read, `mocks` is the directory, and `import` is what it already
+  holds.
+
+**Settle the screens with the operator.** Read the SPEC at the `spec` path the verb answered, and
+list the surfaces, states and breakpoints it names. Show that list in one question, to correct or
+accept, before the first board is drawn, and draw only the list as the operator left it. When the
+SPEC names no screen, say so and ask which screens to draw. When the operator names none, stop:
+nothing is drawn. The list is held for this session alone and written nowhere.
+
+**Then draw, ask and import with steps 1–5, the same steps refine runs.** `<NN>` is the milestone,
+and the approval's reference is `session <sessionId> <ISO instant>`.
+
+     1. **Resolve the system (ADR-005 §4).** An `artifact` link is the system. A `name` is resolved
+        here and only here: list the Design System artifacts the operator can open, and take the one
+        whose title equals `name` exactly. **No match, or more than one, is a stop** before anything
+        is drawn: name `name`, and every candidate's title and link, and create no canvas. Never
+        guess between two.
+     2. **Find the milestone's page on the project's one canvas** (ADR-006 §0).
+        `work.ui.designSystem.canvas` is that canvas, and every milestone's mocks live on it, never
+        on a canvas of their own.
+        - **No `canvas` yet:** create one from the Design type, titled for the project, and record
+          it at once with `aof design-system use --canvas <its link> --json`.
+        - **The page, through the verb, never by eye.** Read `project/canvas.json` back and run
+          `aof design-system canvas pages <it> --out <file> --item <NN> --json`. It answers the
+          milestone's `page` and the boards already on it: the page the canvas already has for the
+          milestone (`m<NN>`, or one the operator made whose name starts with its number, such as
+          "05 · Directory"), else a new `m<NN>`. That id is `<page>` below; never assume `m<NN>`.
+          When it reports `changed`,
+          publish `<file>` as the canvas's `project/canvas.json`. When its `moved` list is not
+          empty, the canvas had no pages and the verb sorted every board onto a page by the
+          milestone number its title starts with: show the operator that sort (each page and its
+          board count) in the approval question of step 4, since it changed only each board's
+          `page`. Never move, change or remove a board or note on another milestone's page. A
+          refusal (the type's limit of 40 pages) is a stop: the operator names a new canvas with
+          `use --canvas`.
+     3. **Draw on the page, starting from what is there.**
+        - **Boards already on the page** are the starting point, never redrawn from scratch beside
+          them. Bring each onto the system: its colours, type, spacing and radii become the system's
+          tokens where it typed literal values. Then add a board for each surface, state and
+          breakpoint the milestone needs and the page lacks, and change a board only where the
+          milestone's scope differs from it.
+        - **An empty page:** draw one board per surface, state and breakpoint.
+        - **The milestone's `mocks/` already holds an import** of this page (its README has a
+          `Canvas:` line and `Page: <page>`): when the page has not changed since that version and
+          the scope still matches, there is nothing to draw and nothing to ask; the import stays the
+          baseline. Otherwise revise the page, and the approved version replaces the import.
+        - **Hand-made mocks** under `mocks/` (no `Canvas:` line) are a reference for the drawing,
+          never the baseline: draw their surfaces on the page with the system.
+        - Every board you add carries `"page": "<page>"`. Install the resolved system when the canvas
+          does not hold it yet, following the type's own instructions. In `reference` mode, what the
+          system lacks is drawn with its existing tokens, and each such gap is noted as one line of
+          plain text for the system's owner: step 5 passes each one to the import as `--gap`.
+     4. **Ask for approval** — one question that carries the page's link
+        (`<canvas link>#page-<page>`): "Approve these mocks?", answered **Approve**, **Revise** (the
+        change is in the answer's text) or **Later**. In a driven session (`AOF_RUN_ID` is set) it
+        is one question per ask, which the loop posts. On Revise, revise the same page and ask
+        again with the canvas's new version. The question also says, in a line each, any sort step
+        2 made, which existing boards step 3 brought onto the system or changed, and every gap.
+        `mocks/` is untouched while the question is open: **only an approved canvas becomes a
+        baseline.**
+     5. **On Approve, pull it back and commit it — through the verbs, never by hand.** Read back
+        `project/canvas.json`, every board on the milestone's page, every component those boards
+        mount with `<dc-import name="X">` (the sibling `project/X.dc.html`, on whatever page it
+        sits, and the components it mounts in turn), `project/ds/*/tokens.json` and
+        the type's `artifact-type/dc-runtime.js` into one directory under the scratchpad, keeping
+        their published paths, and note the canvas's version. Then run, in order:
+        ```
+        aof design-system mocks import <pulled-dir> --item <NN> --canvas <canvas link> --canvas-version <version> --page <page> --system <system link> --system-version <version> --approval "<reference>" [--gap "<gap>"]… --json
+        aof design-system mocks capture --item <NN> --json
+        ```
+        Pass each gap step 3 noted as its own `--gap`, so the import's README lists it under
+        `## Design-system gaps`. The approval's reference is `run <runId> ask <n>` in a driven
+        session, and `session <sessionId> <ISO instant>` interactively. A refusal from either verb is
+        a stop: report it.
+
+     **On Later, nothing is imported:** `mocks/` is untouched, and the page stays on the canvas,
+     where the next drawing starts from its boards (step 3). **Nothing is ever published to the
+     system** here, in either mode: the canvas installs it, and that is all. The system and the
+     canvas stay two artifacts; never copy one into the other.
+
+**What the answer leaves:**
+- **Approve:** steps 1–5 imported and captured the page into `mocks/`, passing each gap as `--gap`,
+  so its README lists them. Nothing else is written.
+- **Later:** nothing is written. The page stays on the canvas, and refine will start from its boards.
+- **Nothing to draw** (step 3 found the import in `mocks/` current): nothing is asked, and nothing is
+  written.
 </process>
 
 <output>
-Report the system's title and link, its token counts, its components, the `check` verdict, the
-canvas the block names (or that refine will create one) and its pages, and the block `use` wrote.
+For `extract`, report the system's title and link, its token counts, its components, the `check`
+verdict, the canvas the block names (or that refine will create one) and its pages, and the block
+`use` wrote.
+
+For `mocks`, report the page's link, the operator's answer, the files the import wrote or that
+nothing was written, and every gap. Say that `/aof:refine <milestone>` starts from this page.
+
 On a stop, name the step that stopped and what the operator can do next, and say plainly what was
 and was not published or written.
 </output>

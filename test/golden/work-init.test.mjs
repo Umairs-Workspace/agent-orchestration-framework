@@ -204,10 +204,12 @@ const task01 = [
         // 198/02 — the design-system practice's Claude-only prose; no Codex or OpenCode render moves.
         ".claude/commands/aof/verify.md",
         ".claude/agents/aof-designer.md",
+        // 212/02 — the drawing steps the design-system command's `mocks` subcommand shares with refine.
+        ".claude/commands/aof/design-system.md",
         // 198/03 — its variant of the milestone DESIGN.md template, which every runtime's project holds.
         ".aof/templates/work/milestone/DESIGN.md",
       ];
-      assert.equal(renders.length, 21);
+      assert.equal(renders.length, 22);
       const expected = [".aof/aof.config.json", ...renders].map((rel) => `project/${rel}`).sort();
       assert.deepEqual(storedProjectFiles("all-practices").filter(notInstallRecord), expected);
       assert.deepEqual(storedProjectFiles("all-practices").filter((key) => !notInstallRecord(key)), ["project/.aof/aof.lock.json"], "of the install records, the lock alone");
