@@ -156,7 +156,7 @@
     "kind": "child-process",
     "expression": "execFile(\"git\", [...GIT_SAFE_PREFIX, ...args], { cwd, env, timeout, windowsHide: true }, (error, stdout, stderr) =>\n      settleExecFile(error, stdout, stderr, resolve, reject)\n    )",
     "digest": "872a08dde16de4df435130882fe525ea8b116be11ae6903fbf16e981a19227c8",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports. Every spawn pins protocol.ext.allow=never ahead of the caller argv, and an argument naming --upload-pack, --receive-pack or --exec is refused before it."
   },
   {
@@ -164,7 +164,7 @@
     "kind": "child-process",
     "expression": "exec(args, options)",
     "digest": "437f6e6c11c7289afd3343fd7b9b2f8c99d9daba827b24ffe7c6d82251a18424",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The step memo and the commit-tip recorder forward a caller's own git argv to the injected port unchanged (160/ADR-001)."
   },
   {
@@ -172,7 +172,7 @@
     "kind": "child-process",
     "expression": "exec([\"-c\", \"core.abbrev=40\", ...args], options)",
     "digest": "72891f300e127e3c063c250e12c1640fa688d810c97289b275362b195cbb862d",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The commit-tip recorder asks the caller's own commit with a full-length summary id, so no second rev-parse is needed (160/ADR-001 §4)."
   },
   {
@@ -180,7 +180,7 @@
     "kind": "child-process",
     "expression": "exec(args, options)",
     "digest": "437f6e6c11c7289afd3343fd7b9b2f8c99d9daba827b24ffe7c6d82251a18424",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The step memo and the commit-tip recorder forward a caller's own git argv to the injected port unchanged (160/ADR-001)."
   },
   {
@@ -188,7 +188,7 @@
     "kind": "child-process",
     "expression": "exec(args, options)",
     "digest": "437f6e6c11c7289afd3343fd7b9b2f8c99d9daba827b24ffe7c6d82251a18424",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The step memo and the commit-tip recorder forward a caller's own git argv to the injected port unchanged (160/ADR-001)."
   },
   {
@@ -196,7 +196,7 @@
     "kind": "child-process",
     "expression": "exec([\"rev-parse\", \"HEAD\"], { cwd: projectRoot })",
     "digest": "ef928cf85d0dc9e7245e26be6f211753297c98e8a3595c3111d83bf572286481",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -204,7 +204,7 @@
     "kind": "child-process",
     "expression": "exec([\"cat-file\", \"-e\", `${commit}^{commit}`], { cwd: projectRoot })",
     "digest": "442ddd199ea10fc9c6d458e8dfef38cba187428fe9908fcccb5c056e41e44c22",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -212,7 +212,7 @@
     "kind": "child-process",
     "expression": "exec([\"fetch\", \"origin\"], { cwd: projectRoot })",
     "digest": "719be601cf1efe4f7d5dead7c3304c6fef859f0a4e17f062da30c7d2df9c5bf5",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -220,7 +220,7 @@
     "kind": "child-process",
     "expression": "exec([\"show-ref\", \"--verify\", \"--quiet\", `refs/heads/${branch}`], { cwd: projectRoot })",
     "digest": "9e43c2e61779335d8bf83fa45e5438a17f500403d2e6a9a2ea6a6a68dd0a7063",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -228,7 +228,7 @@
     "kind": "child-process",
     "expression": "exec([\"show-ref\", \"--verify\", \"--quiet\", `refs/remotes/origin/${branch}`], { cwd: projectRoot })",
     "digest": "719e74aea7a5c2db3242d53118bcb72ea827270ca1ff0987906574e17f0e2c3b",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -236,7 +236,7 @@
     "kind": "child-process",
     "expression": "exec([\"fetch\", \"origin\", \"--\", branch], { cwd: projectRoot })",
     "digest": "720826f51dcb2590f51149379274fc8817053f09bae1178741de596cc3d20813",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -244,7 +244,7 @@
     "kind": "child-process",
     "expression": "exec([\"branch\", branch, `refs/remotes/origin/${branch}`], { cwd: projectRoot })",
     "digest": "adb307243beb870d7b1e2d22defd73c7b0bd51b222954dc2918aacfca8b13c6d",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -252,7 +252,7 @@
     "kind": "child-process",
     "expression": "exec(args, { cwd: projectRoot })",
     "digest": "2d2d1b7afcd72941de8daf4b41b3e88ec4d667465e2ad0314bc594f240a3d188",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -260,7 +260,7 @@
     "kind": "child-process",
     "expression": "exec(args, { cwd: worktreePath })",
     "digest": "816d6444d908a9c2b0f61e6da58f71886b0d6ddba75aa4de7f5111e59defea57",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -268,7 +268,7 @@
     "kind": "child-process",
     "expression": "exec([\"worktree\", \"list\", \"--porcelain\"], { cwd: projectRoot })",
     "digest": "79e153fde7f3ee1f42362b4fd59b14412198d7918303aa830c9a15be2717c88e",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -908,7 +908,7 @@
     "kind": "child-process",
     "expression": "exec([\"rev-parse\", \"--git-common-dir\"], { cwd: projectRoot })",
     "digest": "121b87ce5897c0288b92e96e574c5d771dd690a02de99f2dab6497930bc922c7",
-    "sourceDigest": "d90e94022cc896a4f62d50e684e13b9744e8bc7842d096dd381361c8cae0446f",
+    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
     "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
   },
   {
@@ -916,7 +916,7 @@
     "kind": "child-process",
     "expression": "exec([\"check-ignore\", \"--\", ...relpaths], { cwd })",
     "digest": "617dfe9c249803c754753f02eddb043e06aecb30e1b02596e1f50a477980f86e",
-    "sourceDigest": "d90e94022cc896a4f62d50e684e13b9744e8bc7842d096dd381361c8cae0446f",
+    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
     "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chore 197 moves the call into `ignoredPaths(exec, cwd, relpaths)`, which a lane's code-graph inheritance also asks; the argv is `check-ignore --` plus repository-relative paths, as before. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
   },
   {
@@ -924,7 +924,7 @@
     "kind": "child-process",
     "expression": "exec([\"status\", \"--porcelain\", \"--untracked-files=all\"], { cwd: worktreePath })",
     "digest": "e68e6401169425f7da5489d2f94a58cc4229b7fbc82bf0d6552be1ed21a6f8a3",
-    "sourceDigest": "d90e94022cc896a4f62d50e684e13b9744e8bc7842d096dd381361c8cae0446f",
+    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
   },
   {
@@ -932,7 +932,7 @@
     "kind": "child-process",
     "expression": "exec([\"rev-parse\", \"HEAD\"], { cwd: options.primaryRoot })",
     "digest": "ab6bee4ca3a1877318b546b6b3d152bcdd0aa46fe5a12544778c9fc40118af2f",
-    "sourceDigest": "d90e94022cc896a4f62d50e684e13b9744e8bc7842d096dd381361c8cae0446f",
+    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
     "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
   },
   {
@@ -940,7 +940,7 @@
     "kind": "child-process",
     "expression": "exec([\"merge-base\", \"HEAD\", line], { cwd: lanePath })",
     "digest": "81e97e771f6ecd433f19d5d933592d3fa25fcad3234d00e92627eec9bbe8c398",
-    "sourceDigest": "d90e94022cc896a4f62d50e684e13b9744e8bc7842d096dd381361c8cae0446f",
+    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
     "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
   },
   {
@@ -948,7 +948,7 @@
     "kind": "child-process",
     "expression": "exec([\"rev-parse\", \"HEAD\"], { cwd: lanePath })",
     "digest": "4ee46cfe22e87fa7fe5a1a931f0737758700ac88b92fe44594fa3f071a30dfa8",
-    "sourceDigest": "d90e94022cc896a4f62d50e684e13b9744e8bc7842d096dd381361c8cae0446f",
+    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
     "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
   },
   {
@@ -956,7 +956,7 @@
     "kind": "child-process",
     "expression": "exec(args, { cwd: primaryRoot })",
     "digest": "b7d45f585dc9037d673e45d8a91b9d14d7b5714f2aadf9fb7346a1d20c57cfb2",
-    "sourceDigest": "d90e94022cc896a4f62d50e684e13b9744e8bc7842d096dd381361c8cae0446f",
+    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
     "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
   },
   {
@@ -1004,7 +1004,7 @@
     "kind": "child-process",
     "expression": "execFileAsync(\"git\", args, { cwd, env, timeout: 10_000, windowsHide: true, encoding: \"utf8\" })",
     "digest": "a71c6610e4891eb53258a408a9c0a696c644478047edea1f55e8f5c65809de8d",
-    "sourceDigest": "731cdac1a1ff34b574df60618bc734ad01ed52988f61e2184cf8bb18193bcf1c",
+    "sourceDigest": "f67af4b9618c1640a860b242f1c96f622dc1d2e0814c19c1ea93262aab4d2d0b",
     "reason": "Git-only process wrapper for loop repository operations, with bounded execution. 181 re-reviewed at the main merge: the loop now refuses an unusable work.rubric.command (rubric-command-unusable) before it starts anything; the audited git call is unchanged. 191/04 task 03 (F-14) re-stamped: the start spend resolves its workspace id through the injected resolveWorkspaceId; the audited git call is byte-identical. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. Re-stamped at the regression gate (2026-11-23): 7eae267f (chore 196, a halt's repair) and 4cac6cd8 (loop-reclaim: --resume --reclaim and the boot horizon) edit this file around it and left this stamp stale; the call, its argv and its 10 s bound are byte-identical (expression digest unchanged). Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
   },
   {

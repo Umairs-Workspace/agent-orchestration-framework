@@ -917,7 +917,9 @@ loopBoundsTests.push(
     ["per-story", "per-story"],
     ["whole-item", "whole-item"],
     ["Whole-Item", "per-story"],
-    ["whole_item", "per-story"],
+    // 2026-11-29 — `whole_item` is the member's alias (it matches `refine_first`), so it answers the member.
+    ["whole_item", "whole-item"],
+    ["Whole_Item", "per-story"],
     [true, "per-story"],
   ].map(([configured, resolved]) => ({
     name: `143/01 task00 work.loop.refine ${configured === undefined ? "unset" : JSON.stringify(configured)} → ${resolved}`,

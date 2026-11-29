@@ -28,6 +28,18 @@ function settleExecFile(error, stdout, stderr, resolve, reject) {
 // applies its default, and the bound must travel with the spawn rather than with that caller.
 const GIT_TIMEOUT_MS = 30000;
 const GIT_COMMIT_TIMEOUT_MS = 5 * 60 * 1000;
+// `worktree add` checks out the whole tree, and a large repo's checkout outlasts GIT_TIMEOUT_MS
+// (measured ~75 s on Windows, three lanes at once, 2026-11-29). It gets the commit verb's bound. On
+// Windows the kill does not even stop the add: `git` resolves to Git for Windows' `cmd\git.exe`
+// launcher, the kill ends the launcher, and the real git finishes the checkout regardless. So
+// the bound decides only when the caller stops waiting, and a short one hands it a half-written tree.
+const GIT_LONG_VERBS = new Set(["commit", "worktree add"]);
+
+// gitTimeoutMs(args) — the bound a spawn of `args` carries when its caller names none.
+export function gitTimeoutMs(args) {
+  const { verb, sub } = gitVerb(args);
+  return GIT_LONG_VERBS.has(verb) || GIT_LONG_VERBS.has(`${verb} ${sub}`) ? GIT_COMMIT_TIMEOUT_MS : GIT_TIMEOUT_MS;
+}
 
 // Git can be made to run a program two ways: the value of --upload-pack, --receive-pack or --exec, and the
 // ext:: transport, whose URL is a command line. So the spawn refuses any argument naming such an option (no
@@ -39,7 +51,7 @@ const GIT_SAFE_PREFIX = Object.freeze(["-c", "protocol.ext.allow=never"]);
 export function defaultGitExec(args, { cwd, env, timeoutMs } = {}) {
   const program = args.find((arg) => GIT_PROGRAM_OPTION.test(String(arg)));
   if (program !== undefined) return Promise.reject(Object.assign(new Error(`git refused: ${program} names a program for git to run`), { code: "git-program-option" }));
-  const timeout = timeoutMs ?? (gitVerb(args).verb === "commit" ? GIT_COMMIT_TIMEOUT_MS : GIT_TIMEOUT_MS);
+  const timeout = timeoutMs ?? gitTimeoutMs(args);
   return new Promise((resolve, reject) => {
     execFile("git", [...GIT_SAFE_PREFIX, ...args], { cwd, env, timeout, windowsHide: true }, (error, stdout, stderr) =>
       settleExecFile(error, stdout, stderr, resolve, reject)
@@ -307,7 +319,21 @@ async function runWorktreeAdd(projectRoot, worktreePath, commitish, options = {}
     : options.checkout
       ? ["worktree", "add", worktreePath, options.checkout]
       : ["worktree", "add", "--detach", worktreePath, commitish];
-  const result = await exec(args, { cwd: projectRoot });
+  let result;
+  try {
+    result = await exec(args, { cwd: projectRoot });
+  } catch (error) {
+    // AN ADD THAT WAS KILLED IS NOT AN ADD THAT GIT REFUSED (2026-11-29). git has already made the
+    // directory and may still be checking it out (on Windows the kill reaches only git's launcher),
+    // and the prepare step below never ran. Every caller that reads `existsSync(<path>)` as a lost
+    // race would hand that tree out as ready, so this is a coded throw of its own, never
+    // `worktree-add-failed`. The tree is left for the operator: a locked, still-writing tree is one
+    // `git worktree remove --force` refuses.
+    if (error?.killed || error?.signal) {
+      throw gitError(`${fault.verb ?? "git worktree add"} was stopped before it finished for ${fault.subject}: ${worktreePath} may be partly checked out and was never prepared. Once git's checkout ends, remove it (git worktree remove --force "${worktreePath}") and resume.`, "worktree-add-interrupted", { ...fault.fields, worktreePath, signal: error.signal ?? null });
+    }
+    throw error;
+  }
   if (result.status !== 0) {
     // `fault.verb` and `fault.code` default to the plain add's, so every existing caller's message
     // and thrown code are byte-unchanged; the reuse door supplies its own two (72/ADR-007 §1).

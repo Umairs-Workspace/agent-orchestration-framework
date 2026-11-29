@@ -156,16 +156,24 @@ export function loopConcurrencyFromConfig(workspace) {
 // `work.autonomous.refine`. Two members: `per-story` — today's loop, one story's contract per refine
 // drive, and what an unset key means, byte-identically — and `whole-item` — the break-down drive of
 // a milestone with no stories runs `/aof:refine <ref> --all`, which breaks it down and
-// authors every story's contract in one session. A member resolves verbatim; anything else — a case
-// variant, an underscore, a boolean — resolves to the default, never a throw.
+// authors every story's contract in one session. A member resolves verbatim, and so does its one
+// alias below; anything else — a case variant, a boolean — resolves to the default, never a throw.
 export const LOOP_REFINE_MODES = Object.freeze(["per-story", "whole-item"]);
 export const DEFAULT_LOOP_REFINE = LOOP_REFINE_MODES[0];
 // The engine, which imports nothing, holds the one other spelling of `whole-item` (FF-14302); the
 // shell never compares against the member, it hands the resolved value on.
 
-export const resolveLoopRefine = (value) => (
-  LOOP_REFINE_MODES.includes(value) ? value : DEFAULT_LOOP_REFINE
-);
+// `whole_item` is a second spelling of `whole-item` (2026-11-29). It matches `refine_first`, the
+// value beside it in `work.loop`, and an operator who wrote one by analogy with the other got
+// `per-story` without being told. `whole-item` is to be deprecated later. The alias resolves TO the
+// member, so every declaration, brief and engine comparison still carries the one member.
+const LOOP_REFINE_ALIASES = Object.freeze({ whole_item: LOOP_REFINE_MODES[1] });
+export const LOOP_REFINE_SPELLINGS = Object.freeze([...LOOP_REFINE_MODES, ...Object.keys(LOOP_REFINE_ALIASES)]);
+
+export const resolveLoopRefine = (value) => {
+  if (LOOP_REFINE_MODES.includes(value)) return value;
+  return typeof value === "string" && Object.hasOwn(LOOP_REFINE_ALIASES, value) ? LOOP_REFINE_ALIASES[value] : DEFAULT_LOOP_REFINE;
+};
 
 export function loopRefineFromConfig(workspace) {
   return resolveLoopRefine(loopConfig(workspace)?.refine);

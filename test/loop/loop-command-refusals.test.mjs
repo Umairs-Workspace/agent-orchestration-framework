@@ -306,6 +306,9 @@ export const loopCommandRefineScopeTests = [
     ["whole-item", undefined, "whole-item"],
     ["whole-item", "per-story", "per-story"],
     [undefined, "whole-item", "whole-item"],
+    // 2026-11-29 — the alias, from config and from the flag, answers the one member.
+    ["whole_item", undefined, "whole-item"],
+    [undefined, "whole_item", "whole-item"],
   ].map(([configured, flag, resolved]) => ({
     name: `143/01 task00 work.loop.refine ${configured ?? "unset"}, --refine ${flag ?? "absent"} → the probe's refine is ${resolved}`,
     async run() {
@@ -377,11 +380,12 @@ export const loopCommandRefineScopeTests = [
   {
     name: "143/01 task00 the usage and the operator guide name the flag",
     async run() {
-      assert.match(loopCommand.cli.spec.usage, /\[--refine per-story\|whole-item\]/u);
+      // 2026-11-29 — the usage and the guide name `whole_item`, the spelling that matches `refine_first`.
+      assert.match(loopCommand.cli.spec.usage, /\[--refine per-story\|whole_item\]/u);
       assert.deepEqual(loopCommand.cli.argv(["03"], { refine: "whole-item" }), { scope: "03", refine: "whole-item" });
       const guide = await readFile(new URL("../../docs/acd.md", import.meta.url), "utf8");
       assert.match(guide, /`work\.loop\.refine`/u);
-      assert.match(guide, /`--refine per-story\|whole-item`/u);
+      assert.match(guide, /`--refine per-story\|whole_item`/u);
     },
   },
 ];

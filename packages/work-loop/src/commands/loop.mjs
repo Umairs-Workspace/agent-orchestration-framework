@@ -51,7 +51,7 @@ import {
   heartbeatFromConfig,
   loopConcurrencyFromConfig,
   loopDispatchConcurrencyFromConfig,
-  LOOP_REFINE_MODES,
+  LOOP_REFINE_SPELLINGS,
   loopRefineFromConfig,
   resolveLoopRefine,
   loopRepairFromConfig,
@@ -458,13 +458,14 @@ export function createLoopShell({
   // `thinking` keeps 141's meaning: the UNPHASED `--thinking` level, or `null`. `explicit` is whether
   // any session flag was given, which is what a resume reads (ADR-004 §3).
   // 143/01 (ADR-002 §2) — `--refine` read against the one vocabulary: the member, `null` when the flag
-  // is absent, and a coded refusal naming both members for anything else, before any registered read.
+  // is absent, and a coded refusal naming every accepted spelling for anything else, before any
+  // registered read. An alias (`whole_item`) answers its member.
   const LOOP_REFINE_UNKNOWN = "loop-refine-unknown";
   const LOOP_RECLAIM_NEEDS_RESUME = "loop-reclaim-needs-resume";
   function requestedRefine(input) {
     if (input?.refine === undefined || input.refine === null) return null;
-    if (LOOP_REFINE_MODES.includes(input.refine)) return input.refine;
-    throw commandError(`--refine "${String(input.refine)}" is not a refine mode. Use one of: ${LOOP_REFINE_MODES.join(", ")}.`, LOOP_REFINE_UNKNOWN, 400);
+    if (LOOP_REFINE_SPELLINGS.includes(input.refine)) return resolveLoopRefine(input.refine);
+    throw commandError(`--refine "${String(input.refine)}" is not a refine mode. Use one of: ${LOOP_REFINE_SPELLINGS.join(", ")}.`, LOOP_REFINE_UNKNOWN, 400);
   }
 
   // 147/00 — repair is on unless `--no-repair` or `work.loop.repair: false`; a non-boolean is refused
@@ -2179,7 +2180,7 @@ export function createLoopShell({
     cli: {
       route: ["work", "loop"],
       spec: {
-        usage: "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--resume] [--reclaim] [--stop] [--hand-off] [--hand-off-start] [--dry-run] [--quiet] [--supervised] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole-item] [--no-repair] [--json]",
+        usage: "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--resume] [--reclaim] [--stop] [--hand-off] [--hand-off-start] [--dry-run] [--quiet] [--supervised] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole_item] [--no-repair] [--json]",
         flags: {
           level: { type: "string", description: "loop level (L1 report-only, L2 assisted, or L3 unattended when its computed gate passes)" },
           cap: { type: "string", description: "override the per-(ref, phase) drive ceiling" },
@@ -2194,7 +2195,7 @@ export function createLoopShell({
           supervised: { type: "boolean", description: "declare this loop supervised, so a restarted node relaunches it; off by default" },
           thinking: { type: "string", repeatable: true, description: "repeatable: [PHASE=]LEVEL — the effort a phase's sessions think at (low, medium, high, xhigh, max; extra-high is xhigh); with no PHASE= it overrides every phase for this run, and a resume inherits it" },
           model: { type: "string", repeatable: true, description: "repeatable: [PHASE=][MODEL][:EFFORT] — the model (and effort) a phase's sessions run on, every phase when no PHASE= is given (refine, continue, verify); overrides the configured per-phase session model and effort for this run, and a resume inherits it" },
-          refine: { type: "string", description: "per-story (one story's contract per refine drive) or whole-item (a milestone's break-down drive authors every contract in one session); overrides work.loop.refine, and a resume inherits it" },
+          refine: { type: "string", description: "per-story (one story's contract per refine drive) or whole_item / whole-item (a milestone's break-down drive authors every contract in one session); overrides work.loop.refine, and a resume inherits it" },
           noRepair: { type: "boolean", description: "do not hand a halt to a repair session (every stop but uat-gate, session-needs-input, operator-interrupt, retry-parked and deadline-exhausted is handed over by default); stop for the operator instead. work.loop.repair: false is the standing form" },
         },
       },

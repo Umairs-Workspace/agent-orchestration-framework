@@ -261,6 +261,7 @@ async function resolveDispatchLane(projectRoot, itemRef, options = {}) {
   }
   await refuseBoardConflict(projectRoot, itemRef, options);
   const lane = await openDispatchLane(projectRoot, itemRef, options);
+  await awaitLaneCheckout(lane.worktree, options);
   const prepareNative = async () => {
     if (typeof prepareRuntimeAssets !== "function") throw Object.assign(new Error("Codex lane asset preparation is unavailable"), { code: "runtime-assets-unavailable" });
     await prepareRuntimeAssets(projectRoot, lane.worktree);
@@ -426,6 +427,51 @@ function assertLaneTree(lanePath) {
   throw error;
 }
 
+// awaitLaneCheckout(worktree, options) — A LANE IS HANDED OUT ONLY ONCE GIT HAS FINISHED CHECKING IT
+// OUT (2026-11-29). `git worktree add` creates the directory and its `.git` marker first, writes
+// `<admin dir>/locked` reading "initializing", checks the tree out, and only then deletes the lock.
+// Every door can meet a tree in that window: door 1 and 2 on a resume that arrives mid-checkout,
+// and the race door on a winner still writing. A large repo's checkout takes over a minute on
+// Windows, and a lane read in that window resolves no item (`lane-ref-unresolved`). So every door
+// waits on git's own marker, bounded, and a checkout that never finishes is a coded refusal. Any
+// other lock reason is an operator's `git worktree lock`, which stops a prune, not a use, so the
+// lane is handed out as before. A `.git` directory (the primary checkout) has no admin dir to read.
+const LANE_CHECKOUT_WAIT_MS = 5 * 60 * 1000;
+const LANE_CHECKOUT_POLL_MS = 1000;
+const CHECKOUT_IN_PROGRESS = "initializing";
+
+async function laneCheckoutLock(worktree) {
+  let marker;
+  try {
+    marker = await readFile(path.join(worktree, ".git"), "utf8");
+  } catch {
+    return null;
+  }
+  const gitdir = /^gitdir:\s*(.+?)\s*$/mu.exec(marker)?.[1];
+  if (gitdir == null) return null;
+  try {
+    return (await readFile(path.join(path.resolve(worktree, gitdir), "locked"), "utf8")).trim();
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+async function awaitLaneCheckout(worktree, options = {}) {
+  const waitMs = options.checkoutWaitMs ?? LANE_CHECKOUT_WAIT_MS;
+  const pollMs = options.checkoutPollMs ?? LANE_CHECKOUT_POLL_MS;
+  const started = Date.now();
+  while ((await laneCheckoutLock(worktree)) === CHECKOUT_IN_PROGRESS) {
+    if (Date.now() - started >= waitMs) {
+      const error = new Error(`${worktree} is still being checked out by git after ${Math.round(waitMs / 1000)} s (its worktree lock reads "${CHECKOUT_IN_PROGRESS}"). If no git process is still running, remove it (git worktree remove --force --force "${worktree}") and resume.`);
+      error.code = "dispatch-lane-checkout-incomplete";
+      error.worktree = worktree;
+      throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, pollMs));
+  }
+}
+
 // openDispatchLane(projectRoot, itemRef, options) — the three doors, exactly as before 129/03
 // gave `resolveDispatchLane` its advance; split out so the advance sits AFTER whichever door
 // answered rather than being spelled once per door.
@@ -452,6 +498,10 @@ async function openDispatchLane(projectRoot, itemRef, options = {}) {
     // its old commit, before its corrected assets/ownership lock can arrive.
     return lane(await addDispatchWorktree(projectRoot, itemRef, options.commitish ?? "HEAD", { exec: options.exec }), true);
   } catch (error) {
+    // Only an add GIT refused can be the losing side of a race. An add that was killed
+    // (`worktree-add-interrupted`) made the directory itself and may still be writing it, so a
+    // tree at the path is the half-checked-out, unprepared one, never a winner's (2026-11-29).
+    if (error?.code !== "worktree-add-failed") throw error;
     // The concurrent-`add` race: the loser reads the winner's tree.
     if (existsSync(lanePath)) {
       reportDegrade("work-dispatch", error);
