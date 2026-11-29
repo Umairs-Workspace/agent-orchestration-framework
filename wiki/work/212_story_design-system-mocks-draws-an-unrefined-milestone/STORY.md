@@ -3,7 +3,7 @@ type: story
 number: 212
 slug: design-system-mocks-draws-an-unrefined-milestone
 title: "`/aof:design-system mocks <milestone>` draws an unrefined milestone's mocks on the design system, outside refine"
-status: in-review
+status: done
 owner: product-owner
 created: 2026-11-29
 updated: 2026-11-29
@@ -74,7 +74,7 @@ refine then starts from mocks I have already approved instead of drawing them fo
 - [x] [02 · One drawing body serves refine and the mocks subcommand](tasks/02_one-drawing-body-serves-refine-and-the-mocks-subcommand.feature)
 - [x] [03 · The mocks subcommand settles the screens and lands only on Approve](tasks/03_the-mocks-subcommand-settles-the-screens-and-lands-only-on-approve.feature)
 - [x] [04 · Refine starts from the mocks already approved](tasks/04_refine-starts-from-the-mocks-already-approved.feature)
-- [ ] [05 · A real milestone is drawn ahead of refine, and refine picks it up](tasks/05_a-real-milestone-is-drawn-ahead-of-refine-and-refine-picks-it-up.feature)
+- [x] [05 · A real milestone is drawn ahead of refine, and refine picks it up](tasks/05_a-real-milestone-is-drawn-ahead-of-refine-and-refine-picks-it-up.feature)
 
 ## Notes
 
