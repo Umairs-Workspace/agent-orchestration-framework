@@ -1,6 +1,6 @@
 import os from "node:os";
 import path from "node:path";
-import { readFile, writeFile, rename } from "node:fs/promises";
+import { access, readFile, writeFile, rename, realpath } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 
 // Composition is inert; application diagnostics remain supplied policy.
@@ -77,9 +77,168 @@ async function ensureWorktreeTrusted(worktreeCwd, options = {}) {
     await writeFile(tmp, JSON.stringify(cfg, null, 2));
     await rename(tmp, cfgPath);
   } catch (error) {
-    // best-effort — leave claude's own dialog in place (the pre-fix behavior).
-      reportDegrade("claude-trust", error); }
+    // best-effort — leave claude's own dialog in place (the pre-fix behavior). The event names the
+    // file (215 E6): a parse error alone does not say which config could not be read.
+      reportDegrade("claude-trust", new Error(`${cfgPath}: ${error?.message ?? error}`)); }
 }
 
-  return { claudeProjectKey, ensureWorktreeTrusted };
+// 215 — THE REPOSITORY'S OWN ANSWER. Claude Code 2.1.312 keys folder trust, and the decisions on the
+// project's `.mcp.json` servers, by the repository's CANONICAL root: a worktree's `.git` file is followed
+// through `commondir` to the main checkout (measured 2026-11-10, again on 2.1.332 on 2026-11-30). So
+// the per-worktree write above no longer stops the dialog, and the fact that would has to be written
+// under the main checkout — which trusts the whole repository, the operator's own sessions in it
+// included. That is why it is behind `work.loop.autoApprove` (215 Q1) and the write above is not (Q4).
+//
+// 2.1.332 MOVES the MCP decisions it finds in `projects[<root>]` into `<root>/.claude/settings.local.json`
+// on its next start, so a decision already made is read from both places, and the settings file wins
+// nothing over the config: either one recording a server is a decision.
+
+// The main checkout's root for `cwd` (215 Q7): the parent of git's common directory, read through the
+// `.git` file and its `commondir` the way `workspace.mjs` finds the main checkout, so nothing is spawned.
+// A plain checkout answers its own top level; a submodule (no `commondir`) answers its own. Spelled
+// through the real path, which is the cwd claude reads. Null outside a repository.
+async function repositoryRootOf(cwd) {
+  for (let at = path.resolve(cwd); ; at = path.dirname(at)) {
+    let text = null;
+    try {
+      text = await readFile(path.join(at, ".git"), "utf8");
+    } catch (error) {
+      if (error?.code === "EISDIR") return await realpath(at).catch(() => at);
+      if (path.dirname(at) === at) return null;
+      continue;
+    }
+    const gitdir = /^gitdir:\s*(.+?)\s*$/mu.exec(text)?.[1];
+    if (gitdir == null) return null;
+    let root = at;
+    try {
+      const commonDir = path.resolve(path.resolve(at, gitdir), (await readFile(path.join(path.resolve(at, gitdir), "commondir"), "utf8")).trim());
+      root = path.dirname(commonDir);
+    } catch {
+      // no commondir: a submodule's own checkout is its root
+    }
+    return await realpath(root).catch(() => root);
+  }
+}
+
+const names = (value) => (Array.isArray(value) ? value.filter((name) => typeof name === "string") : []);
+const isObject = (value) => value != null && typeof value === "object" && !Array.isArray(value);
+
+async function readJsonObject(file) {
+  try {
+    const value = JSON.parse(await readFile(file, "utf8"));
+    return isObject(value) ? value : {};
+  } catch (error) {
+    if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return {};
+    throw new Error(`${file}: ${error.message}`);
+  }
+}
+
+// The server names a project's `.mcp.json` declares, in the file's order; none when it has no file.
+async function mcpServerNames(dir) {
+  const servers = (await readJsonObject(path.join(dir, ".mcp.json"))).mcpServers;
+  return isObject(servers) ? Object.keys(servers) : [];
+}
+
+// What claude has recorded for the repository at `root`: its trust and every MCP decision, from claude's
+// config and from the project's own settings, where 2.1.332 moves them.
+async function recordedDecisions(root, cfgEntry) {
+  const settings = [await readJsonObject(path.join(root, ".claude", "settings.local.json")), await readJsonObject(path.join(root, ".claude", "settings.json"))];
+  const sources = [cfgEntry ?? {}, ...settings];
+  return {
+    trusted: cfgEntry?.hasTrustDialogAccepted === true,
+    enabled: [...new Set(sources.flatMap((source) => names(source.enabledMcpjsonServers)))],
+    disabled: [...new Set(sources.flatMap((source) => names(source.disabledMcpjsonServers)))],
+    enableAll: sources.some((source) => source.enableAllProjectMcpServers === true),
+  };
+}
+
+const configPathFor = (options) => path.join(options.homedir ?? process.env.AOF_TEST_CLAUDE_HOME ?? os.homedir(), ".claude.json");
+
+/**
+ * readRepositoryApprovals(cwd, { homedir, autoApprove }) — what a lane started under `cwd` would be
+ * asked: `{ root, configPath, configPresent, trusted, servers, enabled, disabled, undecided, fault }`.
+ * `undecided` is the root's `.mcp.json` servers that neither claude nor the opt-in's lists decide. No
+ * config at all (`configPresent: false`) is a machine where claude has never run. A config that cannot
+ * be read is a `fault` naming it, and answers nothing as recorded. Never throws.
+ */
+async function readRepositoryApprovals(cwd, options = {}) {
+  const root = (await repositoryRootOf(cwd)) ?? path.resolve(cwd);
+  const configPath = configPathFor(options);
+  let fault = null;
+  let entry = null;
+  let configPresent = true;
+  try {
+    await access(configPath);
+  } catch {
+    configPresent = false;
+  }
+  try {
+    entry = (await readJsonObject(configPath)).projects?.[claudeProjectKey(root)] ?? null;
+  } catch (error) {
+    fault = error.message;
+  }
+  let recorded = { trusted: false, enabled: [], disabled: [], enableAll: false };
+  let servers = [];
+  try {
+    recorded = await recordedDecisions(root, entry);
+    servers = await mcpServerNames(root);
+  } catch (error) {
+    fault ??= error.message;
+  }
+  const optIn = options.autoApprove ?? { enable: [], decline: [] };
+  const decided = new Set([...recorded.enabled, ...recorded.disabled, ...names(optIn.enable), ...names(optIn.decline)]);
+  const undecided = recorded.enableAll ? [] : servers.filter((name) => !decided.has(name));
+  return { root, configPath, configPresent, trusted: recorded.trusted, servers, enabled: recorded.enabled, disabled: recorded.disabled, undecided, fault };
+}
+
+/**
+ * ensureRepositoryApproved(worktreeCwd, autoApprove, { homedir }) — under the opt-in, the trust and the
+ * named MCP decisions, written under the main checkout's key in ONE read-modify-rename of claude's
+ * config. Only a server the lane's `.mcp.json` declares is written, and a decision claude already holds
+ * is never removed or moved: where the opt-in disagrees with it, the recorded one stands and a
+ * `claude-trust` degrade names the server. An entry that already holds everything is not rewritten.
+ * Best-effort, like the worktree write: a config it cannot read is a degrade naming the file, and the
+ * file is left as it was. Never throws.
+ */
+async function ensureRepositoryApproved(worktreeCwd, autoApprove, options = {}) {
+  if (typeof worktreeCwd !== "string" || worktreeCwd.length === 0 || autoApprove?.trust !== true) return;
+  const cfgPath = configPathFor(options);
+  try {
+    const root = (await repositoryRootOf(worktreeCwd)) ?? path.resolve(worktreeCwd);
+    const key = claudeProjectKey(root);
+    const servers = new Set(await mcpServerNames(worktreeCwd));
+    // Read as the worktree write reads it: a missing or unparseable config is a degrade, never a new file.
+    const cfg = JSON.parse(await readFile(cfgPath, "utf8"));
+    if (!isObject(cfg)) throw new Error("not a JSON object");
+    const entry = isObject(cfg.projects?.[key]) ? cfg.projects[key] : {};
+    const recorded = await recordedDecisions(root, entry);
+    const next = { ...entry };
+    let changed = false;
+    if (next.hasTrustDialogAccepted !== true) {
+      next.hasTrustDialogAccepted = true;
+      changed = true;
+    }
+    for (const [list, field, opposite] of [[autoApprove.enable, "enabledMcpjsonServers", recorded.disabled], [autoApprove.decline, "disabledMcpjsonServers", recorded.enabled]]) {
+      for (const name of names(list)) {
+        if (!servers.has(name)) continue;
+        if (opposite.includes(name)) {
+          reportDegrade("claude-trust", new Error(`${cfgPath}: ${name} is already ${field === "enabledMcpjsonServers" ? "declined" : "enabled"} for ${root}; that decision stands over work.loop.autoApprove`));
+          continue;
+        }
+        if (recorded.enabled.includes(name) || recorded.disabled.includes(name)) continue;
+        next[field] = [...names(next[field]), name];
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    cfg.projects = { ...(isObject(cfg.projects) ? cfg.projects : {}), [key]: next };
+    const tmp = `${cfgPath}.aof-trust-${randomUUID()}`;
+    await writeFile(tmp, JSON.stringify(cfg, null, 2));
+    await rename(tmp, cfgPath);
+  } catch (error) {
+    reportDegrade("claude-trust", String(error?.message).startsWith(cfgPath) ? error : new Error(`${cfgPath}: ${error?.message ?? error}`));
+  }
+}
+
+  return { claudeProjectKey, ensureWorktreeTrusted, ensureRepositoryApproved, readRepositoryApprovals, repositoryRootOf };
 }

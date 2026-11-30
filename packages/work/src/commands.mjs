@@ -37,6 +37,7 @@ export const WORK_COMMAND_IDS = Object.freeze([
   "work:prototype",
   "work:promote",
   "work:archive",
+  "work:auto-approve",
   "work:publish-board",
   "work:resync-board",
   "work:board-access",

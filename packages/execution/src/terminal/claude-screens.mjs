@@ -66,17 +66,23 @@ function providerWaitRow(snapshot) {
   return false;
 }
 
-// The v1 registry, in ADR-003's order. `trust` is the one consent: the loop being pointed at this
-// checkout is the operator's answer, which `ensureWorktreeTrusted` pre-writes, so the dialog means
-// the pre-write lost (F24). claude opens it on `No, exit`, and the door walks to the option by the
-// screen (ADR-003 §4 as amended 2026-09-27). The three fails are screens no retry can get past.
+// The v1 registry, in ADR-003's order. `trust` was the one consent until 215: the door walked its menu
+// to "Yes, I trust this folder". On current claude that answer trusts the whole REPOSITORY (trust is
+// keyed by the main checkout, 215), the operator's own sessions and the project's pre-approved
+// permissions included, which nobody agreed to (215 Q2); and on 2026-11-10 the walk entered the
+// dialog and then sat to the 60-second cap, three times per lane. So it is a `fail` like the rest
+// (215 Q5): the only answer aof gives is the pre-write under `work.loop.autoApprove`, and a dialog that
+// appears anyway stops the lane by name. Its newer wording, which lists the permissions the project's
+// `.claude/settings.json` pre-approves, is `trust.permissions.json` (claude 2.1.332); the dialog's line
+// is the same in both. The consent path in `session-screen.mjs` stays for the injected registries
+// that prove it. The fails are screens no retry can get past.
 // `mcp-approval` has two wordings: one server is a three-option menu (`mcp-approval.json`); two or
 // more are a checklist headed `N new MCP servers found in this project` (`mcp-approval.multi.json`,
 // claude 2.1.292, 2026-10-06), which the singular words missed, so a downstream lane timed out on it
 // three times instead of stopping by name.
 export const CLAUDE_SCREENS = Object.freeze([
   Object.freeze({ id: "ready", action: "type", recognise: isInputBox }),
-  Object.freeze({ id: "trust", action: "consent", option: "Yes, I trust this folder", recognise: dialog("Quick safety check") }),
+  Object.freeze({ id: "trust", action: "fail", recognise: dialog("Quick safety check") }),
   Object.freeze({ id: "mcp-approval", action: "fail", recognise: dialog("New MCP server found in this project", "new MCP servers found in this project") }),
   Object.freeze({ id: "first-run", action: "fail", recognise: dialog("Choose the text style that looks best with your terminal") }),
   Object.freeze({ id: "login", action: "fail", recognise: dialog("Select login method") }),

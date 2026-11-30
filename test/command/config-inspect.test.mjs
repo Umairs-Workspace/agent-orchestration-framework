@@ -18,6 +18,8 @@ import { spawnCliSync } from "../support/cli-spawn.mjs";
 import { PICK_EXECUTABLE, STAND_IN, makePickProject } from "../memory/recall-pick-model.test.mjs";
 import { readMemoryConfig } from "@aof/knowledge/memory-config";
 import { operatorLevel, operatorProfileFromConfig } from "@aof/contracts/operator-profile";
+import { MALFORMED_AUTO_APPROVE } from "../loop/loop-bounds.test.mjs";
+import { autoApprovePortal } from "../work/auto-approve-command.test.mjs";
 
 export const configInspectTests = [
   {
@@ -1841,3 +1843,47 @@ async function runtimeAudit() {
   const audit = JSON.parse(await readFile(path.join(repoRoot, "scripts", "workspace-runtime-audit.json"), "utf8"));
   return { audit, report: inspectBoundaries(repoRoot, { runtimeAudit: audit }) };
 }
+
+// ══ story 215, task 00 — the auto-approve opt-in is validated where it lives ══
+//
+// (00_the-opt-in-is-a-per-person-key.feature). In the committed project file `work.loop.autoApprove`
+// is a `config-key-local-only` warning naming the local file (E12); in `.aof/aof.config.local.json` a
+// malformed value is an error at the leaf that is wrong (the outline's `path` column).
+
+async function withAutoApprovePortal(options, body) {
+  const p = await autoApprovePortal(options);
+  try {
+    await body(p);
+  } finally {
+    await p.cleanup();
+  }
+}
+
+configInspectTests.push(
+  {
+    name: "215 task00 E12 — config validation reports a committed opt-in as one that belongs in the local file",
+    run: () => withAutoApprovePortal({}, async (p) => {
+      await writeFile(p.projectConfigPath, JSON.stringify({ work: { dir: "wiki/work", loop: { autoApprove: { trust: true } } } }, null, 2));
+      const found = (await validateConfig(p.root)).filter((entry) => entry.code === "config-key-local-only");
+      assert.equal(found.length, 1);
+      assert.equal(found[0].path, "work.loop.autoApprove");
+      assert.match(found[0].message, /belongs in \.aof\/aof\.config\.local\.json/u);
+      assert.match(found[0].message, /on one machine/u, "because it trusts the repository on one machine only");
+    }),
+  },
+  ...MALFORMED_AUTO_APPROVE.map(([value, at]) => ({
+    name: `215 task00 outline — a malformed opt-in in the local file is an error at its leaf [${JSON.stringify(value)} → ${at}]`,
+    run: () => withAutoApprovePortal({ local: { work: { loop: { autoApprove: value } } } }, async (p) => {
+      const { diagnostics } = await inspectConfig(p.root);
+      const errors = diagnostics.filter((entry) => entry.severity === "error" && entry.layer === "local");
+      assert.ok(errors.some((entry) => entry.path === at), `an error at ${at}: ${JSON.stringify(errors.map((entry) => entry.path))}`);
+    }),
+  })),
+  {
+    name: "215 task00 — a valid opt-in in the local file raises nothing, and is not refused as a non-per-person key",
+    run: () => withAutoApprovePortal({ local: { work: { loop: { autoApprove: { trust: true, mcpServers: { enable: ["aspire"], decline: ["portal-api"] } } } } } }, async (p) => {
+      const { diagnostics } = await inspectConfig(p.root);
+      assert.deepEqual(diagnostics.filter((entry) => entry.layer === "local"), []);
+    }),
+  },
+);

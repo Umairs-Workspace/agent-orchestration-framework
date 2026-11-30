@@ -2,7 +2,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // Traceability: 69/00/tasks/00_the-bounds-resolve.feature. Every scenario and
 // every Examples row is exercised here against the pure declaration leaf.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -51,6 +51,9 @@ import {
   stepProbeFromConfig,
 } from "@aof/contracts/loop-bounds";
 import * as loopBoundsModule from "@aof/contracts/loop-bounds";
+import { defaultWorkspace as _aofWorkspace } from "aof/workspace-services";
+import { AUTO_APPROVE_OFF, loopAutoApproveFromConfig, resolveLoopAutoApprove } from "@aof/contracts/loop-bounds";
+import { autoApprovePortal } from "../work/auto-approve-command.test.mjs";
 import { AGENT_MODE_DEFAULT, agentModeFromConfig, sessionAgentMode } from "@aof/contracts/agent-mode";
 const DEFAULT_ASSIGNMENT_HEARTBEAT_STALE_MS = _aofApplication.mesh.assignmentReclaim.DEFAULT_ASSIGNMENT_HEARTBEAT_STALE_MS;
 const dispatchConcurrencyFromConfig = _aofApplication.loop.work.dispatch.dispatchConcurrencyFromConfig;
@@ -672,9 +675,9 @@ export const clampTests = [
       assert.equal(LOOP_BOUND_VALUE_RESOLVERS["work.loop.concurrency"], resolveLoopConcurrency);
       assert.equal(LOOP_BOUND_CONFIG_RESOLVERS["work.loop.concurrency"], loopConcurrencyFromConfig);
       assert.deepEqual([...LOOP_BOUND_VALUE_KEYS].sort(), [...LOOP_BOUND_CONFIG_KEYS].sort());
-      // 147/00 added repair, 154 the default runtime, and 156 phase runtimes.
-      assert.equal(LOOP_BOUND_VALUE_KEYS.length, 16);
-      assert.equal(LOOP_BOUND_CONFIG_KEYS.length, 16);
+      // 147/00 added repair, 154 the default runtime, 156 phase runtimes, and 215 the auto-approve opt-in.
+      assert.equal(LOOP_BOUND_VALUE_KEYS.length, 17);
+      assert.equal(LOOP_BOUND_CONFIG_KEYS.length, 17);
       // THE NINTH: the eight keys 69 and 61 declared keep their order in both lists, the mode
       // follows them, and 129/07's three follow the mode.
       assert.equal(LOOP_BOUND_CONFIG_KEYS[8], "work.loop.concurrency");
@@ -688,9 +691,10 @@ export const clampTests = [
     name: "129/07 task00 both maps retain the three ordered mode keys alongside later phase policy keys",
     run() {
       const three = ["work.loop.dispatch.concurrency", "work.loop.agents.refine.mode", "work.loop.agents.continue.mode"];
-      // 143/01 appended a thirteenth, `work.loop.refine`, after the three; 147/00 a fourteenth, `work.loop.repair`.
-      assert.equal(LOOP_BOUND_CONFIG_KEYS.length, 16);
-      assert.equal(LOOP_BOUND_VALUE_KEYS.length, 16);
+      // 143/01 appended a thirteenth, `work.loop.refine`, after the three; 147/00 a fourteenth, `work.loop.repair`;
+      // 215 the seventeenth, `work.loop.autoApprove`.
+      assert.equal(LOOP_BOUND_CONFIG_KEYS.length, 17);
+      assert.equal(LOOP_BOUND_VALUE_KEYS.length, 17);
       assert.deepEqual([...LOOP_BOUND_VALUE_KEYS].sort(), [...LOOP_BOUND_CONFIG_KEYS].sort());
       assert.deepEqual(LOOP_BOUND_CONFIG_KEYS.slice(9, 12), three, "indices 9–11 are the three, in order");
       assert.deepEqual(LOOP_BOUND_VALUE_KEYS.slice(9, 12), three, "…in both lists");
@@ -935,17 +939,89 @@ loopBoundsTests.push(
     run() {
       assert.equal(LOOP_BOUND_CONFIG_RESOLVERS["work.loop.refine"], loopRefineFromConfig);
       assert.equal(LOOP_BOUND_VALUE_RESOLVERS["work.loop.refine"], resolveLoopRefine);
-      // The original refine/repair positions remain; 156 adds the phase map before the default runtime.
-      assert.equal(LOOP_BOUND_CONFIG_KEYS.at(-4), "work.loop.refine");
-      assert.equal(LOOP_BOUND_VALUE_KEYS.at(-4), "work.loop.refine");
-      assert.equal(LOOP_BOUND_CONFIG_KEYS.at(-3), "work.loop.repair");
-      assert.equal(LOOP_BOUND_VALUE_KEYS.at(-3), "work.loop.repair");
-      assert.equal(LOOP_BOUND_CONFIG_KEYS.at(-2), "work.loop.runtimes");
-      assert.equal(LOOP_BOUND_VALUE_KEYS.at(-2), "work.loop.runtimes");
-      assert.equal(LOOP_BOUND_CONFIG_KEYS.at(-1), "work.loop.runtime");
-      assert.equal(LOOP_BOUND_VALUE_KEYS.at(-1), "work.loop.runtime");
+      // The original refine/repair positions remain; 156 adds the phase map before the default runtime,
+      // and 215 appends the auto-approve opt-in after it.
+      assert.equal(LOOP_BOUND_CONFIG_KEYS.at(-5), "work.loop.refine");
+      assert.equal(LOOP_BOUND_VALUE_KEYS.at(-5), "work.loop.refine");
+      assert.equal(LOOP_BOUND_CONFIG_KEYS.at(-4), "work.loop.repair");
+      assert.equal(LOOP_BOUND_VALUE_KEYS.at(-4), "work.loop.repair");
+      assert.equal(LOOP_BOUND_CONFIG_KEYS.at(-3), "work.loop.runtimes");
+      assert.equal(LOOP_BOUND_VALUE_KEYS.at(-3), "work.loop.runtimes");
+      assert.equal(LOOP_BOUND_CONFIG_KEYS.at(-2), "work.loop.runtime");
+      assert.equal(LOOP_BOUND_VALUE_KEYS.at(-2), "work.loop.runtime");
+      assert.equal(LOOP_BOUND_CONFIG_KEYS.at(-1), "work.loop.autoApprove");
+      assert.equal(LOOP_BOUND_VALUE_KEYS.at(-1), "work.loop.autoApprove");
       assert.deepEqual([...LOOP_REFINE_MODES], ["per-story", "whole-item"]);
       assert.equal(Object.isFrozen(LOOP_REFINE_MODES), true);
     },
   },
 );
+
+// ── story 215, task 00 — the auto-approve opt-in is a per-person `work.loop` key ──────────────────
+// (00_the-opt-in-is-a-per-person-key.feature). Resolution is asked through the real `loadWorkspace`
+// over a real git checkout, so the project file's copy is dropped and a lane's worktree reaches the
+// main checkout's local file exactly as a loop lane does; the launch refusal through the real loop body.
+const loadWorkspace215 = _aofWorkspace.work.loadWorkspace;
+const runLoopBody215 = _aofApplication.loop.commandTools.loop.runLoopBody;
+const FULL_OPT_IN = { trust: true, mcpServers: { enable: ["aspire"], decline: ["portal-api"] } };
+
+export const MALFORMED_AUTO_APPROVE = Object.freeze([
+  [true, "work.loop.autoApprove"],
+  [{ trust: "yes" }, "work.loop.autoApprove.trust"],
+  [{ mcpServers: { enable: ["aspire"] } }, "work.loop.autoApprove.trust"],
+  [{ trust: true, mcpServers: { enable: "aspire" } }, "work.loop.autoApprove.mcpServers.enable"],
+  [{ trust: true, mcpServers: { enable: ["aspire"], decline: ["aspire"] } }, "work.loop.autoApprove.mcpServers"],
+]);
+
+async function withAutoApprovePortal(options, body) {
+  const p = await autoApprovePortal(options);
+  try {
+    await body(p);
+  } finally {
+    await p.cleanup();
+  }
+}
+
+export const autoApproveKeyTests = [
+  {
+    name: "215 task00 E11 — a teammate's clone carries no opt-in",
+    run: () => withAutoApprovePortal({}, async (p) => {
+      assert.equal(loopAutoApproveFromConfig(await loadWorkspace215(p.root)), AUTO_APPROVE_OFF);
+      assert.equal(resolveLoopAutoApprove(undefined).trust, false, "it answers off");
+    }),
+  },
+  {
+    name: "215 task00 E12 — a committed opt-in is not honoured",
+    run: () => withAutoApprovePortal({}, async (p) => {
+      await writeFile(p.projectConfigPath, JSON.stringify({ work: { dir: "wiki/work", loop: { autoApprove: { trust: true } } } }, null, 2));
+      const workspace = await loadWorkspace215(p.root);
+      assert.equal(workspace.config.work.loop?.autoApprove, undefined, "the project file's copy is never loaded");
+      assert.equal(loopAutoApproveFromConfig(workspace), AUTO_APPROVE_OFF, "it answers off");
+    }),
+  },
+  ...[
+    ["<portal>", (p) => p.root],
+    ["<portal>/.aof/mesh/dispatch-worktrees/dispatch-14-04", (p) => p.worktree],
+  ].map(([label, cwdOf]) => ({
+    name: `215 task00 outline — the local file's opt-in is honoured from the main checkout and from a lane's worktree [${label}]`,
+    run: () => withAutoApprovePortal({ lane: true, local: { work: { loop: { autoApprove: FULL_OPT_IN } } } }, async (p) => {
+      const resolved = loopAutoApproveFromConfig(await loadWorkspace215(cwdOf(p)));
+      assert.deepEqual({ ...resolved, enable: [...resolved.enable], decline: [...resolved.decline] }, { trust: true, enable: ["aspire"], decline: ["portal-api"] });
+      assert.equal(Object.isFrozen(resolved), true);
+    }),
+  })),
+  ...MALFORMED_AUTO_APPROVE.map(([value, at]) => ({
+    name: `215 task00 outline — a malformed opt-in refuses the loop's launch by name [${JSON.stringify(value)} → ${at}]`,
+    run: () => withAutoApprovePortal({ local: { work: { loop: { autoApprove: value } } } }, async (p) => {
+      const workspace = await loadWorkspace215(p.root);
+      assert.equal(loopAutoApproveFromConfig(workspace), null, "it resolves to nothing");
+      let spawned = 0;
+      await assert.rejects(
+        runLoopBody215({ scope: "14" }, { workspace, agentSessionDriverOptions: { ptySpawn: async () => { spawned += 1; throw new Error("no lane opens"); } } }),
+        (error) => error.code === "loop-bound-unresolved" && /work\.loop\.autoApprove/u.test(error.message) && error.detail?.field === "work.loop.autoApprove",
+      );
+      assert.equal(spawned, 0, "refused before any lane opens");
+      await rm(p.localPath, { force: true });
+    }),
+  })),
+];

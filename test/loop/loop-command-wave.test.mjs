@@ -431,7 +431,10 @@ export const loopCommandWaveTests = [
       // 213/04 and 06 add the autonomous declaration at the command and dispatch sites, the
       // walk's per-invocation parked refs, and the returns that preserve independent stops.
       // The ask module owns the readiness scan and the wave module owns lane scheduling.
-      assert.ok(lines <= 2366, `packages/work-loop/src/commands/loop.mjs is ${lines} lines, above the 2366 at 213/06's item-local human waits — extract, or raise this bound with a reason`);
+      // 215 raises it by four: the remedy and the refusal for `work.loop.autoApprove` live in
+      // runtime-invocation.mjs, and the shell keeps only the `trust` collaborator and three call sites (the launch refusal, the
+      // halt line's remedy and the checkout the remedy reads).
+      assert.ok(lines <= 2370, `packages/work-loop/src/commands/loop.mjs is ${lines} lines, above the 2370 at 215's auto-approve halt remedy — extract, or raise this bound with a reason`);
     },
   },
 

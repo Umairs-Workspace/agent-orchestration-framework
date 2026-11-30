@@ -4,7 +4,7 @@ import os from "node:os";
 import { sidecarPathFor, readSidecar, healIdentitySidecar, identityFromRepository as identityFromRepositoryOf } from "@aof/mesh/node-identity";
 import { validateWork as validateRecords } from "@aof/work/validation";
 import { layerOperatorProfile } from "@aof/contracts/operator-profile";
-import { layerLocalConfig, perPersonSources } from "@aof/contracts/local-config";
+import { layerLocalConfig, perPersonSources, withoutLocalOnlyKeys } from "@aof/contracts/local-config";
 import { readLocalConfig } from "../../workspace.mjs";
 import * as api0 from "@aof/work/records";
 import * as api1 from "@aof/work/identity";
@@ -207,8 +207,9 @@ export function assembleWork({ workspaceServices, fsServices, workDigestTemplate
     // 199 — the per-person local file on top: global < project < local, each allowed block by the
     // merge it already has, and a refused key never loaded. An unreadable local file is a fault the
     // caller sees, never a silent skip; a project fault, read first, keeps precedence. No local file
-    // leaves every value exactly as above.
-    config = layerLocalConfig(config, local.allowed);
+    // leaves every value exactly as above. A local-only key the project's file sets is dropped first
+    // (215 Q1), so only this person's own file can switch it on.
+    config = layerLocalConfig(withoutLocalOnlyKeys(config), local.allowed);
     if (configFault == null && local.fault != null) configFault = local.fault;
     // The per-install identity (34/story 00) — read from the MACHINE-WIDE GLOBAL home
     // (globalMeshPaths().identityPath, honoring AOF_GLOBAL_HOME) so one identity is shared

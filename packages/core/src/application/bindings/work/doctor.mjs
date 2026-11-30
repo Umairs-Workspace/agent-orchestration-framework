@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { LOCAL_CONFIG_FILE } from "@aof/contracts/local-config";
+import { AUTO_APPROVE_OFF, loopAutoApproveFromConfig } from "@aof/contracts/loop-bounds";
 
 // 199 — THE LOCAL-CONFIG LANE. `.aof/aof.config.local.json` is one person's settings; `aof work init`
 // and `update` keep it in `.aof/.gitignore`, but a file added before that, or with `git add -f`, is
@@ -38,7 +39,37 @@ function localConfigGroup(snapshot, ctx = {}) {
   }];
 }
 
-export function assembleWorkDoctor({ runStoreServices, workDoctorDiagramsServices, workDoctorExamplesServices, workDoctorPracticesServices = null, configInspectServices, provideWorkExamplesAnswers }) {
+// 215 — THE AUTO-APPROVE LANE. A loop lane meets claude's folder-trust prompt when the repository's main
+// checkout is not trusted, and its MCP prompt when the project's `.mcp.json` names a server nobody has
+// decided; no one is there to answer either, so the lane stops. The opt-in is off by default, so this
+// lane is how a workspace finds that out before a loop is started: one warning, anchored at the work
+// directory, naming the folder, the undecided servers and the command that answers them. Read through
+// claude-trust's own reader, never a second parser of claude's config. A machine with no claude config
+// at all has no claude to stop, and an unreadable one is the claude-trust degrade's, so neither warns.
+export const AUTO_APPROVE_UNDECLARED = "auto-approve-undeclared";
+const AUTO_APPROVE_FACTS = "autoApprove";
+
+function autoApproveGroup(snapshot, ctx = {}) {
+  const facts = ctx.extensions?.[AUTO_APPROVE_FACTS];
+  if (facts == null || facts.configPresent !== true || facts.fault != null || typeof snapshot?.workDir !== "string") return [];
+  const untrusted = facts.trusted !== true && facts.optInTrust !== true;
+  if (!untrusted && facts.undecided.length === 0) return [];
+  const asks = [
+    untrusted ? `claude does not trust ${facts.root}` : null,
+    facts.undecided.length > 0 ? `${facts.undecided.join(", ")} ${facts.undecided.length === 1 ? "is" : "are"} undecided MCP server${facts.undecided.length === 1 ? "" : "s"} for it` : null,
+  ].filter(Boolean);
+  const servers = facts.undecided.length > 0 ? " --enable <server> --decline <server>" : "";
+  return [{
+    code: AUTO_APPROVE_UNDECLARED,
+    severity: "warn",
+    path: snapshot.workDir,
+    root: facts.root,
+    undecided: facts.undecided,
+    message: `A loop lane here would stop on a claude prompt no one is there to answer: ${asks.join(", and ")}. Run \`aof work auto-approve${facts.optInTrust ? "" : " --trust"}${servers}\` to let lanes on this machine answer it (it writes .aof/${LOCAL_CONFIG_FILE}), or run \`claude\` once in ${facts.root} and answer it yourself.`,
+  }];
+}
+
+export function assembleWorkDoctor({ claudeTrustServices, runStoreServices, workDoctorDiagramsServices, workDoctorExamplesServices, workDoctorPracticesServices = null, configInspectServices, provideWorkExamplesAnswers }) {
   // Core composition for work-owned doctor services.
 
   const { readRuns } = runStoreServices;
@@ -67,12 +98,21 @@ export function assembleWorkDoctor({ runStoreServices, workDoctorDiagramsService
     orphanFolderGroup,
     siblingDependencyNumber,
     staleWindowFromConfig,
-  } = createWorkDoctor({ projectExecution, readRuns, diagramsGroup, diagramListing, storyProbe, budgetRows: EXAMPLES_BUDGET_ROWS, extensionGroups: [examplesGroup, operatorGroup, ...(practiceRenderGroup ? [practiceRenderGroup] : []), localConfigGroup] });
+  } = createWorkDoctor({ projectExecution, readRuns, diagramsGroup, diagramListing, storyProbe, budgetRows: EXAMPLES_BUDGET_ROWS, extensionGroups: [examplesGroup, operatorGroup, ...(practiceRenderGroup ? [practiceRenderGroup] : []), localConfigGroup, autoApproveGroup] });
+
+  // 215 — the auto-approve lane's facts: the repository's approvals as claude has them, less what the
+  // opt-in already answers. A malformed opt-in is config validation's to report, and reads as off here.
+  async function readAutoApproveFacts(workspace) {
+    if (typeof workspace?.projectRoot !== "string" || claudeTrustServices?.readRepositoryApprovals == null) return null;
+    const autoApprove = loopAutoApproveFromConfig(workspace) ?? AUTO_APPROVE_OFF;
+    const approvals = await claudeTrustServices.readRepositoryApprovals(workspace.projectRoot, { autoApprove });
+    return { ...approvals, optInTrust: autoApprove.trust === true };
+  }
 
   // What the doctor command hands the engine as `extensions`: every core lane's facts, each under its own key.
   const readPracticeFacts = workDoctorPracticesServices?.readExtensionFacts ?? null;
   async function readExtensionFacts(workspace) {
-    return { ...(readPracticeFacts ? await readPracticeFacts(workspace) : {}), [LOCAL_CONFIG_FACTS]: readLocalConfigFacts(workspace) };
+    return { ...(readPracticeFacts ? await readPracticeFacts(workspace) : {}), [LOCAL_CONFIG_FACTS]: readLocalConfigFacts(workspace), [AUTO_APPROVE_FACTS]: await readAutoApproveFacts(workspace) };
   }
 
   return { readExtensionFacts, CHECK_GROUPS, CONVENTION_DOCS, budgetsFromConfig, buildSnapshot, doctorWork, duplicateDriverNumberGroup, inScope, isDependTarget, isDriver, orphanFolderGroup, siblingDependencyNumber, staleWindowFromConfig };

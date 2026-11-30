@@ -360,6 +360,8 @@ export const yarnInstallationTests = [
         'commands/acceptor.mjs': ['node:path', 'node:os', 'node:fs/promises', '@aof/contracts/loop-bounds'],
         'commands/grade.mjs': ['node:fs', 'node:os', 'node:path', '@aof/contracts/error', '@aof/contracts/loop-bounds', '@aof/contracts/claim-provenance'],
         'commands/archive.mjs': ['node:path', 'node:fs', '@aof/contracts/error'],
+        // 215: the auto-approve opt-in's one writer edits the per-person local file through the key's home.
+        'commands/auto-approve.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/contracts/loop-bounds'],
         'commands/doctor.mjs': ['node:path', 'node:fs', 'node:fs/promises', '@aof/foundation/fs', '@aof/contracts/error'],
         'commands/validate.mjs': ['node:path', 'node:fs/promises'],
         // 210/05: the work's base keeps its prepared trees under the clone's git dir, touched when used and pruned to two.

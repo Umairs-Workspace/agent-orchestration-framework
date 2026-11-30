@@ -167,7 +167,7 @@ export const doctorExamplesLaneTests = [
       // 193/03 put the practice's operator lane directly after it (193/ADR-006 §5); 199 appended core's
       // local-config lane last.
       const at = CHECK_GROUPS.indexOf(examplesGroup);
-      assert.deepEqual([...CHECK_GROUPS.slice(at + 1)].map((group) => group.name), ["operatorGroup", "practiceRenderGroup", "localConfigGroup"], "examplesGroup is followed by 193/03's operator lane, then 192/03's practice-render lane, then 199's local-config lane");
+      assert.deepEqual([...CHECK_GROUPS.slice(at + 1)].map((group) => group.name), ["operatorGroup", "practiceRenderGroup", "localConfigGroup", "autoApproveGroup"], "examplesGroup is followed by 193/03's operator lane, then 192/03's practice-render lane, then 199's local-config lane, then 215's auto-approve lane");
       // 181 appended the rubric configuration lane after diagramsGroup, as the last built-in lane;
       // the examples lane still follows every built-in lane, so it is the eleventh.
       assert.equal(CHECK_GROUPS[at - 1].name, "rubricConfigurationGroup", "…directly after the last built-in lane, 181's rubric configuration lane");

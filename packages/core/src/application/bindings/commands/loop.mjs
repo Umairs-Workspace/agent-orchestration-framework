@@ -14,7 +14,7 @@ import { resolveWorkspaceId } from "@aof/mesh/workspace-identity";
 
 import { claudeModelFamily, resolveExecution, resolveExecutionResume } from "@aof/execution/runtime-selection";
 
-export function assembleCommandsLoop({ runtimeSessionServices, workServices, loopProgressServices, loopCycleServices, commandsResolveServices, commandsGradeServices, runStoreServices, effectsRunTransitionsServices, degradeServices, meshWorktreeServices, loopWaveServices, loopChildDriveServices, loopAskServices, loopDiagServices, notifyNotifyServices, loopStopServices, loopStopRequestServices, provideCommandCore }) {
+export function assembleCommandsLoop({ claudeTrustServices, runtimeSessionServices, workServices, loopProgressServices, loopCycleServices, commandsResolveServices, commandsGradeServices, runStoreServices, effectsRunTransitionsServices, degradeServices, meshWorktreeServices, loopWaveServices, loopChildDriveServices, loopAskServices, loopDiagServices, notifyNotifyServices, loopStopServices, loopStopRequestServices, provideCommandCore }) {
   // Core composition; @aof/work-loop owns the implementation.
 
   const { loadWorkspace } = workServices;
@@ -114,6 +114,8 @@ export function assembleCommandsLoop({ runtimeSessionServices, workServices, loo
     notifications: { buildNotifyEnvelope, notify },
     stops: { handOffLoop, handOffStart, hostBootedAtMs, leftRunningLines, ownerHorizonFor, stopLoop },
     stopRequests: { clearResumeRequest, clearStopRequest, createStopSource, loopResumesDir, loopStartsDir, loopStopsDir, markStopHonoured, readStopRequest, spendStartRequest, stopRequestPath },
+    // 215 — the read a halt on claude's trust or MCP prompt composes its remedy from.
+    trust: { readRepositoryApprovals: claudeTrustServices.readRepositoryApprovals },
     // Core composition: the package never imports the assembled registry.
     invoke: async (id, input, ctx) => {
       const { invoke } = await provideCommandCore();

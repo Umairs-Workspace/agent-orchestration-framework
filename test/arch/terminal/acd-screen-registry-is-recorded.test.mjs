@@ -125,12 +125,13 @@ export const archTests = [
     },
     {
       plant: "`trust`'s `option` set to the empty string",
-      copy: (registry, fixtures) => ({ registry: withEntry(registry, "trust", { option: "" }), fixtures }),
+      // 215 — the shipped `trust` is a fail, so the consent rules are planted on it made a consent again.
+      copy: (registry, fixtures) => ({ registry: withEntry(registry, "trust", { action: "consent", option: "" }), fixtures }),
       named: { entry: "trust", rule: "missing option" },
     },
     {
       plant: "`trust`'s `option` set to `Always trust this folder`",
-      copy: (registry, fixtures) => ({ registry: withEntry(registry, "trust", { option: "Always trust this folder" }), fixtures }),
+      copy: (registry, fixtures) => ({ registry: withEntry(registry, "trust", { action: "consent", option: "Always trust this folder" }), fixtures }),
       named: { fixture: "trust.json", entry: "trust", rule: "option absent from its menu" },
     },
   ].map(({ plant, copy, named }) => ({

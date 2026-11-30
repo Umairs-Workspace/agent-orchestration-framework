@@ -77,7 +77,7 @@ import {
 
 import { readParkedBlockers, waitsOnlyOnParked } from "../ask.mjs";
 import { commandError } from "@aof/contracts/error";
-import { createRuntimeInvocation, decodeExecutionHandoff, phaseRetryKey, compatiblePhaseRetry, notePermissionHalt, permissionHaltLine } from "./runtime-invocation.mjs";
+import { createRuntimeInvocation, decodeExecutionHandoff, phaseRetryKey, compatiblePhaseRetry, autoApproveRefusal, noteApprovalRemedy, notePermissionHalt, permissionHaltLine } from "./runtime-invocation.mjs";
 // 54/03 review finding D3 — "was a rubric DECLARED" is `work:grade`'s own predicate, and it
 // is read here rather than re-derived, so a declared-but-unrunnable grade cannot be mistaken
 // for an unconfigured repository at the one door that tells them apart.
@@ -113,6 +113,7 @@ export function createLoopShell({
   notifications,
   stops,
   stopRequests,
+  trust = null,
   invoke
 }) {
   const { loadWorkspace } = work;
@@ -511,6 +512,7 @@ export function createLoopShell({
     // 143/01 — refused with them too.
     const refine = requestedRefine(input);
     const repair = requestedRepair(input, ctx);
+    if (autoApproveRefusal(ctx.workspace) != null) throwRefusal(autoApproveRefusal(ctx.workspace)); // 215
 
     // Reject malformed settings before paying for any registered read. L3's
     // workspace facts are gathered only after these vocabulary guards pass.
@@ -969,6 +971,7 @@ export function createLoopShell({
 
   async function reportLine(report, state, details = {}, parkedItems) {
     notePermissionHalt(state.act, details);
+    await noteApprovalRemedy(state.act, details, { trust, workspace: report.haltWorkspace, scope: state.scope }); // 215
     for (const row of state.driven) {
       await report(`Driven ${row.ref} — ${row.phase} (${row.outcome}).`);
     }
@@ -1152,6 +1155,7 @@ export function createLoopShell({
     // 147 — wrapped per invocation, so the halt line `reportLine` keeps on it is this body's alone.
     const printer = suppliedCtx.report ?? NO_PRINT;
     const report = (line) => printer(line);
+    report.haltWorkspace = ctx.workspace; // 215 — the checkout a halt on claude's trust or MCP prompt names
     // THE NARRATE SEAM (126/00 ADR-002, AMENDED) — DERIVED from the one injected printer, never a
     // second one and never a second parameter. Derived matters twice: no new `console.log` and so
     // no new PRINTERS row (the roster may only shrink, m42 category 2), and a caller that injects

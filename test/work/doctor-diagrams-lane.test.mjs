@@ -188,10 +188,10 @@ export const doctorDiagramsLaneTests = [
       // Appended after every lane before it. Five entries came after it: 181's rubric configuration
       // lane, the last built-in lane, then the extension groups — 134/04's examples lane, 193/03's
       // operator lane directly after it (193/ADR-006 §5), 192/03's practice-render lane and 199's
-      // local-config lane, appended last.
-      assert.equal(CHECK_GROUPS.at(-6), diagramsGroup, "diagramsGroup is appended after every earlier lane, with only the rubric configuration lane and the extension lanes after it");
-      assert.equal(CHECK_GROUPS.at(-5).name, "rubricConfigurationGroup", "the built-in lane after it is 181's rubric configuration lane");
-      assert.deepEqual([...CHECK_GROUPS.slice(-4)].map((group) => group.name), ["examplesGroup", "operatorGroup", "practiceRenderGroup", "localConfigGroup"], "the last entries are 134/04's examples lane, 193/03's operator lane, 192/03's practice-render lane and 199's local-config lane");
+      // local-config lane, and 215's auto-approve lane, appended last.
+      assert.equal(CHECK_GROUPS.at(-7), diagramsGroup, "diagramsGroup is appended after every earlier lane, with only the rubric configuration lane and the extension lanes after it");
+      assert.equal(CHECK_GROUPS.at(-6).name, "rubricConfigurationGroup", "the built-in lane after it is 181's rubric configuration lane");
+      assert.deepEqual([...CHECK_GROUPS.slice(-5)].map((group) => group.name), ["examplesGroup", "operatorGroup", "practiceRenderGroup", "localConfigGroup", "autoApproveGroup"], "the last entries are 134/04's examples lane, 193/03's operator lane, 192/03's practice-render lane, 199's local-config lane and 215's auto-approve lane");
       const spine = await readFile(path.join(repoRoot, "packages/core/src/application/bindings/work/doctor.mjs"), "utf8");
       assert.ok(dependencySpecifiers(spine).some(edge => edge.parameter === "workDoctorDiagramsServices" && edge.specifier === "./doctor-diagrams.mjs"), "the doctor receives its configured diagrams lane");
       const roster = await readFile(path.join(repoRoot, "test", "arch", "audit", "acd-controls-never-execute.test.mjs"), "utf8");

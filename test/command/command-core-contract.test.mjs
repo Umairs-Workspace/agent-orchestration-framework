@@ -97,6 +97,8 @@ const WORK_IDS = [
   // folders in a checkout it does not own); its `/aof:archive` wrapper is task 04's and is held to
   // parity by acd-work-insert-command-bundle-parity.
   "work:archive",
+  // story 215 — the auto-approve opt-in's one writer, CLI-only: it edits one person's local file.
+  "work:auto-approve",
   "work:upgrade",
   // work:continue (TECH_DEBT item 0 "one door per act") — the SINGLE continue door
   // (CLI, board POST, fleet all route through it; the where-to-run decision lives

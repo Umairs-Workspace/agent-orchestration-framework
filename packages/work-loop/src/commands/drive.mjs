@@ -21,12 +21,12 @@ import { commandError } from "@aof/contracts/error";
 // `run.started`/`run.completed` and inherits none of the declared cascade. Ported to the
 // same doors the sibling caller (`src/mesh/worker-execution.mjs`) has always used.
 
-import { loopBoundsFromConfig, loopPhaseRuntimesSettingFromConfig, executionForPhase } from "@aof/contracts/loop-bounds";
+import { loopAutoApproveFromConfig, loopBoundsFromConfig, loopPhaseRuntimesSettingFromConfig, executionForPhase } from "@aof/contracts/loop-bounds";
 import { validateNativeAssets } from "./runtime-assets.mjs";
 import { createLoopSessionStreams } from "../loop-session-stream.mjs";
 import { sessionAgentMode } from "@aof/contracts/agent-mode";
 
-import { access, readFile } from "node:fs/promises";
+import { access, readFile, realpath } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -49,7 +49,27 @@ export function createPhaseDrivers({
   loopSession = null
 }) {
   const { driveInteractiveClaudeSession, INTERACTIVE_COMMAND_READY_DELAY_MS } = sessionDriver;
-  const { ensureWorktreeTrusted } = trust;
+  const { ensureWorktreeTrusted, ensureRepositoryApproved, repositoryRootOf } = trust;
+
+  // 215 — the lane's trust: the worktree's own entry, as since F24 (Q4), then, only when this person's
+  // `work.loop.autoApprove` resolves on, the main checkout's trust and the MCP decisions it names. Q4
+  // keeps the worktree write because it trusts one worktree and never the repository; a drive that
+  // runs IN the main checkout (a sequential loop) would trust the repository with it, which only the
+  // opt-in may do (Q2), so there it is written only under the opt-in. A malformed opt-in resolves null
+  // and was refused at the launch; here it reads as off.
+  const isMainCheckout = async (cwd) => {
+    const root = await repositoryRootOf(cwd);
+    return root != null && root === await realpath(cwd).catch(() => null);
+  };
+  const laneTrust = (workspace) => async (cwd) => {
+    const autoApprove = loopAutoApproveFromConfig(workspace);
+    if (autoApprove?.trust === true) {
+      await ensureWorktreeTrusted(cwd);
+      await ensureRepositoryApproved(cwd, autoApprove);
+      return;
+    }
+    if (!(await isMainCheckout(cwd))) await ensureWorktreeTrusted(cwd);
+  };
   const { compileBriefForItem } = briefCompiler;
   const { normalizeEffort, resolveSessionLaunch, THINKING_UNKNOWN_LEVEL, thinkingUnknownLevelMessage } = sessions;
   const { reportDegrade } = diagnostics;
@@ -678,8 +698,8 @@ export function createPhaseDrivers({
           // forever with no session, no transcript. claude-trust.mjs exists precisely so
           // BOTH spawn paths (the mesh worker AND the local terminal) pre-write the trust
           // fact. The local drive was the caller that never wired it. Best-effort by
-          // design (a fault degrades to claude's own blocking dialog, never a throw).
-          trustWorktree: baseOptions.trustWorktree ?? ensureWorktreeTrusted,
+          // design (a fault leaves claude's dialog up, which stops the lane by name, 215).
+          trustWorktree: baseOptions.trustWorktree ?? laneTrust(ctx.workspace),
           // The session resolved above: `--model` only when routed, `--effort` always (story 141).
           session: { ...(session.model == null ? {} : { model: session.model }), effort: session.effort },
           // The spawn env's OTel resource attributes (68/ADR-005 §2). `phase` is read

@@ -17,7 +17,13 @@ import { describeOperatorProfile, overlayOperatorProfile } from "./operator-prof
 
 export const LOCAL_CONFIG_FILE = "aof.config.local.json";
 // The paths the local file may hold, each a whole block. Anything else is refused.
-export const LOCAL_CONFIG_KEYS = Object.freeze(["work.operator", "work.notify.channels", "work.agents.session.effort"]);
+export const LOCAL_CONFIG_KEYS = Object.freeze(["work.operator", "work.notify.channels", "work.agents.session.effort", "work.loop.autoApprove"]);
+// 215 Q1 — the allow-listed keys that are ONLY one person's: a decision about one machine (trusting a
+// repository trusts it for that person's own claude sessions too), so the project's committed file
+// cannot make it for everyone. `loadWorkspace` drops the project file's copy before the local file is
+// laid, and the validator reports it there as `config-key-local-only`.
+export const LOCAL_ONLY_KEYS = Object.freeze(["work.loop.autoApprove"]);
+export const LOCAL_ONLY_KEY = "config-key-local-only";
 
 export const LOCAL_KEY_NOT_ALLOWED = "config-local-key-not-allowed";
 export const LOCAL_UNREADABLE = "config-local-unreadable";
@@ -76,15 +82,35 @@ export function filterLocalConfig(raw) {
   return { allowed, refused };
 }
 
+/** `config` without the local-only keys, each removed at its own leaf; a config holding none is returned as it is. */
+export function withoutLocalOnlyKeys(config) {
+  let stripped = config;
+  for (const dotted of LOCAL_ONLY_KEYS) {
+    if (valueAt(stripped, dotted) === undefined) continue;
+    const parent = dotted.split(".").slice(0, -1).join(".");
+    const { [dotted.split(".").at(-1)]: _dropped, ...rest } = valueAt(stripped, parent);
+    stripped = withValueAt(stripped, parent, rest);
+  }
+  return stripped;
+}
+
+/** The `config-key-local-only` message for a local-only key found in the project's file. */
+export function localOnlyMessage(at) {
+  return `${at} trusts this repository for claude on one machine, the operator's own sessions included, so it belongs in .aof/${LOCAL_CONFIG_FILE}, which nobody commits. In the project's .aof/aof.config.json it is not honoured. Run \`aof work auto-approve --trust\` to write it to .aof/${LOCAL_CONFIG_FILE}, then remove it here.`;
+}
+
 /**
  * The loaded config with a local file's ALLOWED blocks laid on top, each by the merge it already
  * has: the operator profile through the profile's own merge (`role` wins whole, `expertise` merges
  * per domain); `work.notify.channels` replaced whole, as the project's replace the machine's; and
- * `work.agents.session.effort` merged per phase. A block that is not an object is left for the
- * validator to report and is not laid. In memory only.
+ * `work.agents.session.effort` merged per phase; and `work.loop.autoApprove` replaced whole, whatever
+ * it holds, so a malformed one reaches the resolver that refuses it. Any other block that is not an
+ * object is left for the validator to report and is not laid. In memory only.
  */
 export function layerLocalConfig(config, allowed) {
   let layered = overlayOperatorProfile(config, allowed);
+  const autoApprove = valueAt(allowed, "work.loop.autoApprove");
+  if (autoApprove !== undefined) layered = withValueAt(layered, "work.loop.autoApprove", structuredClone(autoApprove));
   const channels = valueAt(allowed, "work.notify.channels");
   if (isPlainObject(channels)) layered = withValueAt(layered, "work.notify.channels", structuredClone(channels));
   const effort = valueAt(allowed, "work.agents.session.effort");

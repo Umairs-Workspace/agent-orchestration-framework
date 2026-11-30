@@ -10,18 +10,27 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // an arrow the way claude did in RESEARCH Q5 — the measured redraw that moves `❯` one item — unless a
 // case scripts it to misbehave (QA 3). A synthetic trust menu is `trust.json` followed by a chunk that
 // redraws its menu rows, so the dialog's words stay the recording's (QA 4).
+//
+// 215 (task 01, 01_a-prompt-no-one-can-answer-stops-the-lane-by-name.feature; Q5) moved `trust` from
+// `consent` to `fail` in the shipped registry. The consent WALK stays in the door, and task 02's cases
+// below still prove it, through an injected registry whose `trust` is the consent it was
+// (`CONSENT_REGISTRY`); the shipped registry's own answer to every trust and MCP recording is the
+// 215 outline at the end.
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { CLAUDE_SCREENS } from "@aof/execution/terminal/claude-screens";
 const openSessionScreen = _aofSessions.terminalSessionScreen.openSessionScreen;
 const readConsentMenu = _aofSessions.terminalSessionScreen.readConsentMenu;
 const createScreen = _aofSessions.terminalScreen.createScreen;
 const isRetryable = _aofApplication.execution.runs.isRetryable;
 import { captureDegrades, loadFixture, replay } from "./screen-model.test.mjs";
-import { BRIEF, ESC, SUBMIT_KEY, drive, pasteOf, sleep, waitUntil } from "./session-screen-ready.test.mjs";
+import { BRIEF, ESC, SUBMIT_KEY, drive, pasteOf, sleep, waitUntil, withRegistry } from "./session-screen-ready.test.mjs";
 
 const PROMPT = "❯";
 const OPTION = "Yes, I trust this folder";
 const IDS = ["ready", "trust", "mcp-approval", "first-run", "login", "usage-limit"];
+// The registry the consent walk is proved over: the shipped one, with `trust` the consent it was until 215.
+const CONSENT_REGISTRY = Object.freeze(CLAUDE_SCREENS.map((entry) => (entry.id === "trust" ? Object.freeze({ ...entry, action: "consent", option: OPTION }) : entry)));
 const DOWN = `${ESC}[B`;
 const UP = `${ESC}[A`;
 const chunksOf = async (id) => (await loadFixture(id)).chunks.map((chunk) => chunk.d);
@@ -55,7 +64,7 @@ function trustDrive({ menu, answer = (direction, at) => at + direction, options 
   const state = { at: menu.at };
   const writes = [];
   const run = drive({
-    options,
+    options: { ...withRegistry(CONSENT_REGISTRY), ...options },
     onWrite: (chunk, pty) => {
       writes.push(chunk);
       if (chunk === SUBMIT_KEY && afterEnter != null && !state.entered) {
@@ -98,17 +107,20 @@ const BLOCKED = (id, sessionId = null) => ({ outcome: "failed", failureReason: "
 export const claudeScreensRegistryTests = [
   // ── task 01 — the registry holds the six v1 screens ──────────────────────────────────────────
   {
-    name: "138/01 task01 — the registry is the six v1 entries in ADR-003's order, with their actions and trust's option, and no update-notice",
+    // 215 Q5 — `trust` is a `fail` now, so the shipped registry holds no consent and names no option.
+    name: "138/01 task01 — the registry is the six v1 entries in ADR-003's order, with their actions (trust a fail since 215), and no update-notice",
     run: () => {
       assert.deepEqual(CLAUDE_SCREENS.map((entry) => entry.id), IDS);
-      assert.deepEqual(CLAUDE_SCREENS.map((entry) => entry.action), ["type", "consent", "fail", "fail", "fail", "wait"]);
-      assert.equal(CLAUDE_SCREENS.find((entry) => entry.id === "trust").option, OPTION);
+      assert.deepEqual(CLAUDE_SCREENS.map((entry) => entry.action), ["type", "fail", "fail", "fail", "fail", "wait"]);
+      assert.equal(CLAUDE_SCREENS.find((entry) => entry.id === "trust").option, undefined);
+      assert.equal(CLAUDE_SCREENS.some((entry) => entry.action === "consent"), false);
       assert.equal(CLAUDE_SCREENS.some((entry) => entry.id === "update-notice"), false);
     },
   },
   ...[
     ["ready.json", ["ready"]],
     ["trust.json", ["trust"]],
+    ["trust.permissions.json", ["trust"]],
     ["mcp-approval.json", ["mcp-approval"]],
     ["mcp-approval.multi.json", ["mcp-approval"]],
     ["first-run.json", ["first-run"]],
@@ -201,7 +213,7 @@ export const claudeScreensRegistryTests = [
   ].map(({ label, menu, answer, stepMs, writes }) => ({
     name: `138/01 task02 outline — a navigation that cannot be confirmed on the screen is a named failure [${label}]`,
     run: async () => {
-      const options = stepMs == null ? {} : { openSessionScreen: (door) => openSessionScreen({ ...door, consentStepMs: stepMs }) };
+      const options = stepMs == null ? {} : { openSessionScreen: (door) => openSessionScreen({ ...door, registry: CONSENT_REGISTRY, consentStepMs: stepMs }) };
       const run = trustDrive({ menu, ...(answer == null ? {} : { answer }), options });
       await showTrust(run.pty, menu);
       assert.deepEqual(await run.pending, BLOCKED("trust"));
@@ -279,6 +291,43 @@ export const claudeScreensRegistryTests = [
     run: () => {
       assert.equal(isRetryable("blocked_screen"), false);
       for (const reason of ["runtime_offline", "timeout", "session_limit"]) assert.equal(isRetryable(reason), true, reason);
+    },
+  },
+
+  // ── 215 task 01 — a prompt no one can answer stops the lane by name ──────────────────────────
+  ...[
+    ["trust", "trust"],
+    ["trust.permissions", "trust"],
+    ["mcp-approval", "mcp-approval"],
+    ["mcp-approval.multi", "mcp-approval"],
+  ].map(([fixture, id]) => ({
+    name: `215 task01 outline — the screen registry stops on every recorded trust and MCP wording [${fixture} → ${id}]`,
+    run: async () => {
+      const { pty, pending, stops } = drive();
+      await waitUntil(() => pty.subscribed);
+      const emittedAt = Date.now();
+      pty.emitAll(await chunksOf(fixture));
+      assert.deepEqual(await pending, BLOCKED(id), "the verdict is blocked, by the screen's id");
+      assert.ok(Date.now() - emittedAt < 5000, "it stops on the frame that drew the dialog, never at the readiness cap");
+      assert.equal(stops.find((event) => event.phase === "stop-requested")?.failureReason, "blocked_screen");
+      assert.deepEqual(pty.writes, [], "the door sends no keys: no arrow, no Enter");
+    },
+  })),
+  {
+    // The installed claude 2.1.332 opens this dialog on `No, exit`; the evidence of 2026-11-10 (2.1.312,
+    // the degrade log's `screen-not-ready`) opened it on `No, continue without these permissions`. The
+    // recording is the installed claude's, never a guess, so its first item is read as a `No, …`.
+    name: "215 task01 — the new trust wording is recorded, never guessed: a version, the pre-approved permissions, and a No item above Yes",
+    run: async () => {
+      const recording = JSON.parse(await readFile(new URL("../fixtures/claude-screens/trust.permissions.json", import.meta.url), "utf8"));
+      assert.match(recording.claude, /^\d+\.\d+\.\d+$/u, "the fixture names the claude version it was recorded from");
+      const snapshot = await replay(recording);
+      assert.ok(snapshot.rows.some((row) => /pre-approves \d+ tool permissions in \.claude\/settings\.json/u.test(row)), "the folder pre-approves tool permissions");
+      const items = snapshot.rows.map((row) => row.trim()).filter((row) => /^(❯\s+)?(No, |Yes, I trust this folder)/u.test(row)).map((row) => row.replace(/^❯\s+/u, ""));
+      assert.equal(items.length, 2, `the last frame's menu: ${JSON.stringify(items)}`);
+      assert.match(items[0], /^No, /u);
+      assert.equal(items[1], OPTION);
+      assert.deepEqual(claimedBy(snapshot), ["trust"], "the registry admits it as a recording of trust");
     },
   },
 ];

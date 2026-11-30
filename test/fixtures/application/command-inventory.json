@@ -4958,6 +4958,62 @@
     }
   },
   {
+    "id": "work:auto-approve",
+    "input": {
+      "type": "object",
+      "properties": {
+        "trust": {
+          "type": "boolean"
+        },
+        "enable": {
+          "type": [
+            "array",
+            "string"
+          ]
+        },
+        "decline": {
+          "type": [
+            "array",
+            "string"
+          ]
+        },
+        "off": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "work",
+        "auto-approve"
+      ],
+      "spec": {
+        "usage": "aof work auto-approve [--trust] [--enable <server>]... [--decline <server>]... [--off] [--json]",
+        "flags": {
+          "trust": {
+            "type": "boolean",
+            "description": "let loop lanes on this machine trust this repository's main checkout before they spawn"
+          },
+          "enable": {
+            "type": "string",
+            "repeatable": true,
+            "description": "repeatable: an MCP server of the project's .mcp.json that lanes enable"
+          },
+          "decline": {
+            "type": "string",
+            "repeatable": true,
+            "description": "repeatable: an MCP server of the project's .mcp.json that lanes decline"
+          },
+          "off": {
+            "type": "boolean",
+            "description": "remove the opt-in; trust claude has already recorded stays recorded"
+          }
+        }
+      }
+    }
+  },
+  {
     "id": "work:renumber",
     "input": {
       "type": "object",

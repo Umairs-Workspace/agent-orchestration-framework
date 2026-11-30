@@ -344,6 +344,9 @@ function argsFor(sub) {
     // `{ ok:false, error, code }` document at exit 1 — the same shape as `promote` above, and
     // deliberately so: an archive that SUCCEEDED would MOVE a folder the other probes read.
     case "archive": return ["work", "archive", "999", "--json"];
+    // story 215 — work:auto-approve. `--off` on a fixture with no opt-in answers `changed: false` at
+    // exit 0 and writes nothing: the only form that probes the verb without writing a local file.
+    case "auto-approve": return ["work", "auto-approve", "--off", "--json"];
     case "publish-board": return ["work", "publish-board", "03", "--refinement-complete", "--json"];
     // 209/03: the fixture keeps its tracking in files, so resync answers its local-file-mode skip.
     case "resync-board": return ["work", "resync-board", "03", "--json"];

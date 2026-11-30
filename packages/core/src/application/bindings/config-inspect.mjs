@@ -40,7 +40,8 @@ import { agentModeFromConfig } from "@aof/contracts/agent-mode";
 import { describeOperatorProfile, operatorProfileDiagnostics, operatorProfileFromConfig } from "@aof/contracts/operator-profile";
 import { workDirFor } from "../../aof-gitignore.mjs";
 import { aofDirForConfig, readLocalConfig } from "../../workspace.mjs";
-import { perPersonSources } from "@aof/contracts/local-config";
+import { LOCAL_ONLY_KEY, LOCAL_ONLY_KEYS, localOnlyMessage, perPersonSources } from "@aof/contracts/local-config";
+import { autoApproveDiagnostics, autoApproveSettingIn } from "@aof/contracts/loop-bounds";
 import { designSystemDiagnostics } from "@aof/design-system/config";
 export function assembleConfigInspect({ dslServices, fsServices, workspaceServices, degradeServices, workToolchainServices = null }) {
   const { loadConfig } = dslServices;
@@ -255,6 +256,18 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
     return found;
   }
 
+  // 215 Q1 — the keys only `.aof/aof.config.local.json` may set, found in the project's file, where
+  // `loadWorkspace` drops them. A warning, as a machine's mesh key is: the project still renders.
+  function localOnlyDiagnostics(raw) {
+    const found = [];
+    for (const key of LOCAL_ONLY_KEYS) {
+      let value = raw;
+      for (const part of key.split(".")) value = value != null && typeof value === "object" && !Array.isArray(value) ? value[part] : undefined;
+      if (value !== undefined) found.push(diagnostic("warning", key, localOnlyMessage(key), LOCAL_ONLY_KEY));
+    }
+    return found;
+  }
+
   // 199 — the per-person local file's diagnostics, each naming the file (`file`) and marked
   // `layer: "local"`. Unreadable is `config-local-unreadable`; a key off the allow-list is
   // `config-local-key-not-allowed`, at its leaf; the allowed blocks go through the same validators as
@@ -268,6 +281,9 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
     const diagnostics = local.refused.map((entry) => ofLocal(diagnostic("error", entry.path, entry.message, entry.code)));
     const blocks = [];
     validateWork(local.allowed.work, blocks);
+    // 215 — the auto-approve opt-in is shape-checked here, in the one file that honours it.
+    const autoApprove = autoApproveSettingIn(local.allowed);
+    if (autoApprove !== undefined) for (const entry of autoApproveDiagnostics(autoApprove)) blocks.push(diagnostic("error", entry.path, entry.message, entry.code));
     for (const entry of blocks) diagnostics.push(ofLocal({ ...entry, message: `In ${local.configPath}: ${entry.message}` }));
     return diagnostics;
   }
@@ -368,6 +384,8 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
     } catch (error) { diagnostics.push(diagnostic("error", error.path, error.message, error.code)); }
     // A machine's mesh keys are a warning in the project file only: the global file is their home.
     if (options.project) diagnostics.push(...machineMeshDiagnostics(raw));
+    // 215 Q1 — a per-person key in the committed file is a warning: it is not honoured there.
+    if (options.project) diagnostics.push(...localOnlyDiagnostics(raw));
 
     return diagnostics;
   }

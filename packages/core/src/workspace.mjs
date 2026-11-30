@@ -144,6 +144,15 @@ async function findLocalConfig(aofDir, LOCAL_CONFIG_FILE) {
   return (await exists(there)) ? there : own;
 }
 
+// 215 — where a WRITE of the local file goes: beside the main checkout's config when `aofDir` is inside a
+// linked worktree, so a person's setting made from a loop lane lands where every lane reads it (a
+// lane's checkout holds committed files only), and beside `aofDir` otherwise.
+export async function localConfigWritePath(aofDir) {
+  const { LOCAL_CONFIG_FILE } = await import("@aof/contracts/local-config");
+  const main = await mainCheckoutOf(aofDir);
+  return main == null ? path.join(aofDir, LOCAL_CONFIG_FILE) : path.join(main.root, path.relative(main.worktree, aofDir), LOCAL_CONFIG_FILE);
+}
+
 // `{ root, worktree }` when `dir` is inside a linked worktree: the main checkout's root, and the
 // worktree's own top level. Null otherwise, and on anything it cannot read.
 async function mainCheckoutOf(dir) {
