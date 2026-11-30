@@ -35,7 +35,7 @@ const MOCKS = `${MILESTONE}/mocks`;
 const CANVAS = "https://claude.ai/artifact/9Qm2LrT4vWx8YbN3cK7pZd";
 const SYSTEM = "https://claude.ai/artifact/5M7UeXXcx16TP3vzVFNDzd";
 const APPROVAL = "run 20261126T204530509Z-0000 ask 1";
-const FLAGS = Object.freeze({ item: "12", canvas: CANVAS, canvasVersion: "4", system: SYSTEM, systemVersion: "2", approval: APPROVAL });
+const FLAGS = Object.freeze({ item: "12", canvas: CANVAS, canvasVersion: "4", pulledCanvasVersion: "4", system: SYSTEM, systemVersion: "2", approval: APPROVAL });
 const RUNTIME_BYTES = "/* GENERATED from dc-runtime */\nwindow.DC = {};\n";
 const BOARD = (name) => `<!doctype html>\n<html><head><script src="./support.js"></script></head><body data-board="${name}"></body></html>\n`;
 const BOARDS_V4 = Object.freeze({ "fleet-filter.dc.html": { x: 0, y: 0, w: 1280, h: 884 }, "fleet-filter-390.dc.html": { x: 1340, y: 0, w: 390, h: 274 } });
@@ -113,7 +113,7 @@ async function withProject({ pulled = pulledFiles(), mocks = {}, collaborators =
     const readme = () => readFile(path.join(mocksDir, "README.md"), "utf8");
     const pagesOf = ({ canvas, ...flags }) => verbs.canvasPagesCommand.run(verbs.canvasPagesCommand.cli.argv([canvas], flags), ctx);
     const readJson = async (rel) => JSON.parse(await readFile(path.join(root, rel), "utf8"));
-    return await body({ root, mocksDir, pull, importIt, capture, snapshot, readme, asked, pagesOf, readJson });
+    return await body({ root, ctx, mocksDir, pull, importIt, capture, snapshot, readme, asked, pagesOf, readJson });
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -177,7 +177,7 @@ export const mocksTests = [
         ["project\\fleet-filter.dc.html", 'a path may not hold "\\"'],
         ["/etc/passwd", 'a path may not start with "/"'],
       ]) {
-        const { refusal, plan } = planImport({ pulled: [...listing, file], canvasText, provenance: FLAGS, date: today() });
+        const { refusal, plan } = planImport({ pulledCanvasVersion: FLAGS.pulledCanvasVersion, pulled: [...listing, file], canvasText, provenance: FLAGS, date: today() });
         assert.equal(plan, undefined, `${file}: nothing is planned`);
         assert.ok(refusal.message.includes(file) && refusal.message.includes(reason), refusal.message);
       }
@@ -230,13 +230,29 @@ export const mocksTests = [
       const v5 = { "fleet-filter.dc.html": BOARDS_V4["fleet-filter.dc.html"] };
       await pull(pulledFiles(v5));
       const approval = "session 7f3c 2026-11-27T10:00:00Z";
-      const answer = await importIt({ ...FLAGS, canvasVersion: "5", approval });
+      const answer = await importIt({ ...FLAGS, canvasVersion: "5", pulledCanvasVersion: "5", approval });
       for (const gone of ["fleet-filter-390.dc.html", "fleet-filter-390.png"]) assert.equal(existsSync(path.join(mocksDir, gone)), false, `${gone} is gone`);
       const text = await readme();
       assert.ok(text.includes(`Canvas: ${CANVAS} (version 5)`) && text.includes(`Approval: ${approval}`), text);
       assert.equal(text.includes("## Frames"), false, "no frame table until the next capture");
       assert.equal(await readFile(path.join(mocksDir, "PROMPT.md"), "utf8"), "# The brief\nMine.\n", "PROMPT.md is unchanged");
       assert.ok(answer.removed.includes(`${MOCKS}/fleet-filter-390.dc.html`) && answer.removed.includes(`${MOCKS}/fleet-filter-390.png`), answer.removed.join(", "));
+    }),
+  },
+  {
+    name: "214 F-02 · a newer pull preserves every approved file until that version is reviewed",
+    run: () => withProject({}, async ({ importIt, pull, capture, readme, snapshot }) => {
+      await importIt();
+      await capture();
+      const baseline = await snapshot();
+      await pull({ ...pulledFiles(), "project/fleet-filter.dc.html": BOARD("revised") });
+      await assert.rejects(importIt({ ...FLAGS, pulledCanvasVersion: "5" }), { code: "design-system-mocks-version-mismatch" });
+      await assert.rejects(importIt({ ...FLAGS, pulledCanvasVersion: undefined }), { code: "design-system-mocks-empty-version" });
+      assert.deepEqual(await snapshot(), baseline);
+      const approval = "session next review";
+      const result = await importIt({ ...FLAGS, canvasVersion: "5", pulledCanvasVersion: "5", approval });
+      assert.equal(result.changed, true);
+      assert.ok((await readme()).includes(approval));
     }),
   },
   {
@@ -290,13 +306,17 @@ export const mocksTests = [
     name: "198/02 02 E17 · with no browser, capture is refused with the rasterizer's fix and writes nothing",
     run: () => withProject({
       collaborators: { browser: { ok: false, code: "diagram-png-renderer-missing", message: "No Chromium-family browser was found to render the PNG.", fix: "Install Chrome or Edge, or name a Chromium-family executable with work.diagrams.browser in .aof/aof.config.json or the AOF_DIAGRAM_BROWSER environment variable. aof downloads no browser." } },
-    }, async ({ mocksDir, importIt, capture, readme, asked }) => {
+    }, async ({ ctx, mocksDir, importIt, capture, readme, asked }) => {
       await importIt();
       const before = await readme();
       await assert.rejects(capture(), (error) => refusedWith("work.diagrams.browser", "AOF_DIAGRAM_BROWSER")(error) && error.code === "diagram-png-renderer-missing");
       assert.equal(asked.length, 0, "no page was rendered");
       assert.deepEqual(readdirSync(mocksDir).filter((file) => file.endsWith(".png")), [], "no PNG is written");
       assert.equal(await readme(), before, "README.md is unchanged");
+      const retry = services().verbs.mocksCaptureCommand;
+      const result = await retry.run({ item: "12" }, ctx);
+      assert.equal(result.frames.length, 2);
+      assert.ok((await readme()).includes(before.trimEnd()), "capture retains the original import and approval");
     }),
   },
   {

@@ -3,15 +3,14 @@
 A project's one Design System, named in `.aof/aof.config.json` → `work.ui.designSystem`
 (milestone 198).
 
-- **The practice** `design-system`, on when `work.ui.designSystem.enabled` is `true`. Its fragments
-  are Claude's alone: refine's and verify's canvas steps, the designer brief's system rule, and the
-  design-system command's `mocks` steps (198/02, 212). Its milestone `DESIGN.md` variant reaches
+- **The practice** `design-system`, on when `work.ui.designSystem.enabled` is `true`. Claude and Codex refine share the drawing steps. Claude also receives the verify and designer instructions. Its milestone `DESIGN.md` variant reaches
   every runtime (198/03).
-- **The command** `/aof:design-system`, Claude's alone and always installed. `extract` builds a
+- **The command** `/aof:design-system` is installed for Claude Code. `extract` builds a
   Design System artifact from the code's tokens and the exported mocks, then names it in config.
   `mocks <milestone>` draws an unrefined milestone's mocks on that system ahead of refine (212),
   with the same drawing steps refine's designer step renders: one section of
   `assets/fragments/design-system/refine.md`, named by two fragment members.
+- **In Codex**, use `$aof-design-system extract` to set up the design system, or `$aof-design-system mocks 12` to draw an eligible milestone. Both launch the installed Claude Code command in an interactive terminal and relay its questions through Codex. Install both runtime assets. Extraction accepts optional export directories. Drawing requires the practice to be enabled. Interactive `$aof-refine 12` sends the active milestone brief and drawing steps to Claude directly. Refine records the resulting frames and gaps in `DESIGN.md`.
 - **The verbs** (198/ADR-003), the deterministic half the command calls:
   - `aof design-system tokens <css-file>… [--mocks <dir>]… [--json]` prints the token lists a Design
     System reads, every value it could not place, and the colours only a mock paints;
@@ -20,8 +19,8 @@ A project's one Design System, named in `.aof/aof.config.json` → `work.ui.desi
   - `aof design-system use --name <title> | --artifact <link> --mode owned|reference [--source <css-file>]… [--canvas <link>]`
     writes the block, naming the system by exactly one of its title and its link;
     `use --canvas <link>` alone names the project's one Design canvas and leaves the system as it is.
-  - `aof design-system mocks import <pulled-dir> --item <milestone> … [--page <id>] [--gap <text>]…`
-    commits an approved canvas under the milestone's `mocks/`; with `--page`, only that page's
+  - `aof design-system mocks import <pulled-dir> --item <milestone> … --canvas-version <approved-version> --pulled-canvas-version <read-back-version> [--page <id>] [--gap <text>]…`
+    checks the approved version against the pull receipt before writing to the milestone's `mocks/`; with `--page`, only that page's
     boards, and each `--gap` is listed under `## Design-system gaps` in its README;
   - `aof design-system mocks capture --item <milestone>` frames each imported board at its own size;
   - `aof design-system mocks target --item <milestone>` answers whether a milestone can be drawn

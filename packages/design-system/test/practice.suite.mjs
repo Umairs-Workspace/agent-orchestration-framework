@@ -66,7 +66,7 @@ export const practiceTests = [
     // Amended by 198/02: the practice's first fragments are its three Claude-only ones (02 task 00).
     // Amended by 212/02: refine's designer slot is filled by three sections, and the design-system
     // command's mocks slot by the one it shares with refine.
-    name: "198/01 00 (amended 198/02, 212/02) the bundle declares the design-system practice on its one key, and every fragment it ships is Claude's alone",
+    name: "198/01 00 (amended 198/02, 212/02) the bundle declares the design-system practice on its one key, and scopes each fragment to its supported runtimes",
     run: async () => {
       const { practices, members } = await bundle();
       assert.deepEqual(practices.map((practice) => [practice.id, practice.keys]), [["design-system", ["work.ui.designSystem.enabled"]]]);
@@ -82,18 +82,23 @@ export const practiceTests = [
         ["agent:aof-designer", "ownership.design-system"],
       ]);
       for (const fragment of fragments) {
-        assert.deepEqual(fragment.runtimes, ["claude"], `${fragment.id} is Claude's alone`);
+        const refine = fragment.target === "command:refine";
+        assert.deepEqual(fragment.runtimes, refine ? ["claude", "codex"] : ["claude"], fragment.id);
         assert.equal(fragment.practice, "design-system", fragment.id);
-        assert.equal(fragment.variants, undefined, `${fragment.id} has one common body and no Codex variant`);
+        assert.deepEqual(Object.keys(fragment.variants ?? {}), refine ? ["codex"] : [], fragment.id);
       }
     },
   },
   {
-    name: "198/01 01 the command member is Claude's alone, unmapped, in the aof namespace, and gated by no practice",
+    name: "214 the command has an explicit Codex mocks entry and Claude's original command in the aof namespace",
     run: async () => {
       const { members } = await bundle();
       const member = members.find((candidate) => candidate.id === "design-system");
-      assert.deepEqual(member, { id: "design-system", kind: "command", file: "commands/design-system.md", runtimes: ["claude"], commandNamespace: "aof", mapped: false });
+      assert.deepEqual(member.runtimes, ["claude", "codex"]);
+      assert.equal(member.mapped, false);
+      assert.equal(member.commandNamespace, "aof");
+      assert.equal(member.variants.claude, null);
+      assert.equal(member.variants.codex.argumentHint, "extract [<exported-mocks-dir>…] | mocks <milestone>");
       assert.equal(member.practice, undefined, "installed whether the practice is on or off");
     },
   },

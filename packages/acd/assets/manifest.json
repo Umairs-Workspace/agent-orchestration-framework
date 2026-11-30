@@ -240,6 +240,24 @@
       "hash": "sha256:55e0d28d92767395159405562f5f7c791f0cc86481eec1a1800853419c01b7ed"
     },
     {
+      "path": ".agents/skills/aof-design-system/SKILL.md",
+      "runtime": "codex",
+      "resource": {
+        "id": "aof-design-system",
+        "kind": "skill"
+      },
+      "hash": "sha256:062ea8254fb557f7097d3201eef642a91ee1592fde6c45572d68bf0cf8268f20"
+    },
+    {
+      "path": ".agents/skills/aof-design-system/agents/openai.yaml",
+      "runtime": "codex",
+      "resource": {
+        "id": "aof-design-system",
+        "kind": "skill"
+      },
+      "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce"
+    },
+    {
       "path": ".agents/skills/aof-diagram-review/SKILL.md",
       "runtime": "codex",
       "resource": {
@@ -1317,7 +1335,7 @@
         "id": "design-system",
         "kind": "command"
       },
-      "hash": "sha256:b73c5727d558da0fc3a99666857aee29d6c9bc391e8b6a6f17b5bf0a665898a7"
+      "hash": "sha256:c4daf05bdff1f36d538139c4f74f403ab83eddf2fc9de55cb69e7b005968d8f1"
     },
     {
       "path": ".claude/commands/aof/diagram-review.md",

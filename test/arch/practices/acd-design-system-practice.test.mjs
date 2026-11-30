@@ -101,6 +101,7 @@ const fragmentBody = (file, slot) => {
 };
 // 212/02 — refine's designer step is three sections of one file: refine's preamble, the drawing
 // steps it shares with the design-system command, and refine's own DESIGN.md records.
+const CODEX_REFINE = ".agents/skills/aof-refine/procedure.md";
 const SHARED = fragmentBody("refine.md", "mocks.draw");
 const REFINE_OWN = Object.freeze([fragmentBody("refine.md", "decide.designer"), fragmentBody("refine.md", "refine.records")]);
 const BODIES = Object.freeze({
@@ -176,14 +177,14 @@ export const archTests = [
     // Amended by 198/02: at 01 the practice had no prose, so turning it on changed nothing. It now
     // changes exactly Claude's three texts its fragments fill, and no other file. Amended by 212/02:
     // the design-system command's `mocks` steps are a fourth Claude text.
-    name: "198/01 00 E2 (amended 198/02, 198/03, 212/02) · turning the practice on changes only Claude's refine, verify, aof-designer and design-system command, and the milestone DESIGN.md template, for claude, codex and opencode",
+    name: "198/01 00 E2 (amended 198/02, 198/03, 212/02) · turning the practice on changes the scoped Claude assets, Codex refine and milestone template, for claude, codex and opencode",
     run: () => {
       assert.deepEqual([...Object.keys(RUNTIMES)].sort(), ["claude", "codex", "opencode"]);
       const off = renderAll({ work: {} });
       for (const block of [ON, ON_REFERENCE]) {
         const on = renderAll({ work: { ui: { designSystem: block } } });
         assert.deepEqual([...on.keys()], [...off.keys()], "the same files");
-        assert.deepEqual([...off.keys()].filter((file) => on.get(file) !== off.get(file)).sort(), [...CLAUDE_TEXTS, COMMAND, DESIGN_TEMPLATE].sort(), block.mode);
+        assert.deepEqual([...off.keys()].filter((file) => on.get(file) !== off.get(file)).sort(), [...CLAUDE_TEXTS, COMMAND, CODEX_REFINE, DESIGN_TEMPLATE].sort(), block.mode);
       }
     },
   },
@@ -221,17 +222,23 @@ export const archTests = [
       const entry = generatePackageAssetManifest(repoRoot).find((candidate) => candidate.name === "@aof/design-system");
       assert.ok(entry, "the package asset manifest lists the package");
       const listed = entry.files.map((file) => posix(String(file.rel ?? file)));
-      for (const file of ["bundle.json", "commands/design-system.md"]) assert.ok(listed.includes(file), `${file} rides the payload`);
+      for (const file of ["bundle.json", "commands/design-system.md", "commands/design-system.codex.md"]) assert.ok(listed.includes(file), `${file} rides the payload`);
     },
   },
   {
-    name: "198/01 01 E3 · the command is rendered for Claude and for no other runtime",
+    name: "214/04 · the installed Codex skill launches mocks and extract interactively, including first-time extraction",
     run: () => {
       const root = project("DS_ABSENT");
       assert.ok(existsSync(path.join(root, COMMAND)), `${COMMAND} exists`);
-      const others = [...filesUnder(root, ".agents/skills"), ...filesUnder(root, ".opencode/commands")];
-      assert.ok(others.length > 0, "codex and opencode rendered their own files");
-      assert.deepEqual(others.filter((file) => file.includes("design-system")), [], "no file is named for design-system");
+      const skill = readFileSync(path.join(root, ".agents/skills/aof-design-system/SKILL.md"), "utf8");
+      assert.match(skill, /claude "\/aof:design-system mocks 12"/u);
+      assert.match(skill, /claude "\/aof:design-system extract"/u);
+      assert.ok(skill.includes(`claude '/aof:design-system extract "Brand Mocks" mobile'`));
+      assert.ok(skill.includes("including on a project without a configured design system"));
+      assert.match(skill, /tty: true/u);
+      assert.match(skill, /same session/u);
+      assert.doesNotMatch(skill, /claude (?:-p|--print)\b/u);
+      assert.deepEqual(filesUnder(root, ".opencode/commands").filter((file) => file.includes("design-system")), []);
       const codex = [...filesUnder(root, ".agents/skills"), ...filesUnder(root, ".codex")];
       assert.deepEqual(codex.filter((file) => readFileSync(path.join(root, file), "utf8").includes(BODY_MARK)), [], "no Codex skill's text holds the command's body");
     },
@@ -260,7 +267,8 @@ export const archTests = [
       const entry = shipped.entries.find((candidate) => candidate.path === COMMAND);
       assert.ok(entry, "the shipped manifest lists the command");
       assert.equal(entry.hash, generateBundleManifest().entries.find((candidate) => candidate.path === COMMAND).hash, "at the bundle's own hash");
-      assert.deepEqual(shipped.entries.filter((candidate) => candidate.path.includes("design-system")).map((candidate) => candidate.runtime), ["claude"]);
+      const runtimes = shipped.entries.filter((candidate) => candidate.path.includes("design-system")).map((candidate) => candidate.runtime);
+      assert.deepEqual([...new Set(runtimes)].sort(), ["claude", "codex"]);
       const rendered = renderBundleOutputs(loadBundle({ config: projectConfig() }), { runtimes: ["claude"] }).find((output) => posix(output.path) === COMMAND).content;
       assert.equal(readFileSync(path.join(repoRoot, COMMAND), "utf8").replace(/\r\n/gu, "\n"), rendered.replace(/\r\n/gu, "\n"), "this repository's render is current");
     },
@@ -298,11 +306,29 @@ export const archTests = [
   },
   {
     // Amended by 198/03: the milestone DESIGN.md template is the practice's variant for every runtime.
-    name: "198/02 00 · the Codex and OpenCode renders are unchanged when the practice is on, the DESIGN.md template aside (198/03)",
+    name: "198/02 00 · only Codex refine and the milestone template change outside Claude",
     run: () => {
       const runtimes = ["codex", "opencode"];
-      const render = (config) => renderBundleOutputs(loadBundle({ config }), { runtimes }).map((output) => [posix(output.path), output.content]).filter(([file]) => file !== DESIGN_TEMPLATE);
+      const render = (config) => renderBundleOutputs(loadBundle({ config }), { runtimes }).map((output) => [posix(output.path), output.content]).filter(([file]) => file !== DESIGN_TEMPLATE && file !== CODEX_REFINE);
       assert.deepEqual(render({ work: { ui: { designSystem: ON } } }), render({ work: {} }));
+    },
+  },
+  {
+    name: "214 F-01 · enabled Codex refine launches interactive Claude with the shared steps inside the active milestone",
+    run: () => {
+      const procedure = renderedOn(CODEX_REFINE);
+      const handoff = fragmentBody("refine.codex.md", "decide.designer");
+      assert.ok(procedure.includes(handoff));
+      assert.ok(handoff.includes("launch `claude`") && handoff.includes("`tty: true`"));
+      assert.ok(procedure.indexOf(handoff) < procedure.indexOf(SHARED));
+      assert.ok(procedure.indexOf(SHARED) < procedure.indexOf(REFINE_OWN[1]));
+      assert.ok(!handoff.includes("mocks target") && !handoff.includes("/aof:design-system mocks"));
+      assert.ok(!renderAll({ work: {} }).get(CODEX_REFINE).includes(handoff));
+      for (const file of [CODEX_REFINE, COMMAND]) {
+        const body = renderedOn(file);
+        assert.ok(body.includes("return to step 4") && body.includes("--pulled-canvas-version"));
+        assert.ok(body.includes("Retry capture locally"));
+      }
     },
   },
   {

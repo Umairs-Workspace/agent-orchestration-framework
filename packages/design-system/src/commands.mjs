@@ -421,6 +421,7 @@ export function createDesignSystemCommands({ commandError, listItemsCacheFirst, 
         item: { type: "string" },
         canvas: { type: "string" },
         canvasVersion: { type: "string" },
+        pulledCanvasVersion: { type: "string" },
         page: { type: "string" },
         system: { type: "string" },
         systemVersion: { type: "string" },
@@ -463,6 +464,7 @@ export function createDesignSystemCommands({ commandError, listItemsCacheFirst, 
       const readmePath = path.join(target.dir, mocks.README);
       const { refusal, plan } = mocks.planImport({
         pulled,
+        pulledCanvasVersion: input.pulledCanvasVersion?.trim(),
         canvasText: pulled.includes(mocks.CANVAS) ? await readFile(path.join(pulledRoot, mocks.CANVAS), "utf8") : null,
         texts: Object.fromEntries(await Promise.all(pulled.filter((rel) => rel.endsWith(".dc.html") && mocks.pathFault(rel) == null).map(async (rel) => [rel, await readFile(path.join(pulledRoot, rel), "utf8")]))),
         existing: (await filesUnder(target.dir)) ?? [],
@@ -494,11 +496,12 @@ export function createDesignSystemCommands({ commandError, listItemsCacheFirst, 
     cli: {
       route: [...ROUTE, "mocks", "import"],
       spec: {
-        usage: `${PREFIX} mocks import <pulled-dir> --item <milestone> --canvas <link> --canvas-version <v> [--page <id>] --system <link> --system-version <v> --approval <reference> [--gap <text>]… [--json]`,
+        usage: `${PREFIX} mocks import <pulled-dir> --item <milestone> --canvas <link> --canvas-version <v> --pulled-canvas-version <v> [--page <id>] --system <link> --system-version <v> --approval <reference> [--gap <text>]… [--json]`,
         flags: {
           item: { type: "string", description: "the milestone whose mocks/ receives the canvas" },
           canvas: { type: "string", description: "the approved canvas's claude.ai artifact link" },
           canvasVersion: { type: "string", description: "the canvas version the operator approved" },
+          pulledCanvasVersion: { type: "string", description: "the version returned by the read-back of the pulled files" },
           page: { type: "string", description: "the canvas page that holds this milestone's boards; only they are imported" },
           system: { type: "string", description: "the resolved design system's claude.ai artifact link" },
           systemVersion: { type: "string", description: "the design system's version installed in the canvas" },
@@ -507,11 +510,11 @@ export function createDesignSystemCommands({ commandError, listItemsCacheFirst, 
         },
       },
       argv: (positionals, options = {}) => {
-        if (positionals.length !== 1 || options.item == null) throw refuse(`Usage: ${PREFIX} mocks import <pulled-dir> --item <milestone> --canvas <link> --canvas-version <v> --system <link> --system-version <v> --approval <reference>`, "usage");
+        if (positionals.length !== 1 || options.item == null) throw refuse(`Usage: ${PREFIX} mocks import <pulled-dir> --item <milestone> --canvas <link> --canvas-version <v> --pulled-canvas-version <v> --system <link> --system-version <v> --approval <reference>`, "usage");
         const text = (value) => (value == null ? undefined : String(value));
         return Object.fromEntries(Object.entries({
           pulled: String(positionals[0]), item: String(options.item),
-          canvas: text(options.canvas), canvasVersion: text(options.canvasVersion), page: text(options.page),
+          canvas: text(options.canvas), canvasVersion: text(options.canvasVersion), pulledCanvasVersion: text(options.pulledCanvasVersion), page: text(options.page),
           system: text(options.system), systemVersion: text(options.systemVersion),
           approval: text(options.approval),
           gaps: options.gap == null ? undefined : listOf(options.gap),

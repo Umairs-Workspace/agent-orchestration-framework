@@ -209,6 +209,10 @@ to `in-progress`, so drawing the mocks would refine the milestone.
   `<NN>` below, `spec` is the SPEC to read, `mocks` is the directory, and `import` is what it already
   holds.
 
+**On a capture retry**, when the approved import lacks its frame table or a listed PNG, run
+`aof design-system mocks capture --item <NN> --json` locally and return its result before
+settling the screens or contacting the canvas.
+
 **Settle the screens with the operator.** Read the SPEC at the `spec` path the verb answered, and
 list the surfaces, states and breakpoints it names. Show that list in one question, to correct or
 accept, before the first board is drawn, and draw only the list as the operator left it. When the

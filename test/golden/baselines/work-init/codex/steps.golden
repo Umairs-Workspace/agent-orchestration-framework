@@ -15,7 +15,7 @@
       ],
       "dryRun": false,
       "summary": {
-        "created": 133,
+        "created": 135,
         "updated": 0,
         "skipped": 0,
         "drift-warning": 0,
@@ -386,6 +386,14 @@
         {
           "action": "create",
           "path": ".agents/skills/aof-verify/agents/openai.yaml"
+        },
+        {
+          "action": "create",
+          "path": ".agents/skills/aof-design-system/SKILL.md"
+        },
+        {
+          "action": "create",
+          "path": ".agents/skills/aof-design-system/agents/openai.yaml"
         },
         {
           "action": "create",

@@ -977,6 +977,27 @@
       "hash": "sha256:<hash>"
     },
     {
+      "path": ".agents/skills/aof-design-system/SKILL.md",
+      "runtime": "codex",
+      "resource": {
+        "id": "aof-design-system",
+        "kind": "skill"
+      },
+      "hash": "sha256:<hash>"
+    },
+    {
+      "path": ".agents/skills/aof-design-system/agents/openai.yaml",
+      "runtime": "codex",
+      "resource": {
+        "id": "aof-design-system",
+        "kind": "skill",
+        "artifact": "associated-file",
+        "file": "agents/openai.yaml",
+        "sourceFile": "agents/openai.yaml"
+      },
+      "hash": "sha256:<hash>"
+    },
+    {
       "path": ".codex/hooks.json",
       "runtime": "codex",
       "resource": {

@@ -24,6 +24,8 @@ project/.agents/skills/aof-continue/procedure.md
 project/.agents/skills/aof-delegate/SKILL.md
 project/.agents/skills/aof-delegate/agents/openai.yaml
 project/.agents/skills/aof-delegate/procedure.md
+project/.agents/skills/aof-design-system/SKILL.md
+project/.agents/skills/aof-design-system/agents/openai.yaml
 project/.agents/skills/aof-diagram-review/SKILL.md
 project/.agents/skills/aof-diagram-review/agents/openai.yaml
 project/.agents/skills/aof-explain/SKILL.md

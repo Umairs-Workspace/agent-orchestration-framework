@@ -17,7 +17,7 @@
       "summary": {
         "created": 1,
         "updated": 1,
-        "skipped": 232,
+        "skipped": 234,
         "drift-warning": 0,
         "deleted": 1
       },
@@ -586,6 +586,14 @@
         {
           "action": "skip",
           "path": ".agents/skills/aof-verify/agents/openai.yaml"
+        },
+        {
+          "action": "skip",
+          "path": ".agents/skills/aof-design-system/SKILL.md"
+        },
+        {
+          "action": "skip",
+          "path": ".agents/skills/aof-design-system/agents/openai.yaml"
         },
         {
           "action": "skip",

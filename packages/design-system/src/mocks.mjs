@@ -217,8 +217,12 @@ export function componentsOf(boards, texts = {}) {
   return { components };
 }
 
-export function planImport({ pulled, canvasText, texts = {}, existing = [], readme = null, provenance, date }) {
+export function planImport({ pulled, pulledCanvasVersion, canvasText, texts = {}, existing = [], readme = null, provenance, date }) {
   const refuse = (message, code) => ({ refusal: { message, code } });
+  if (!pulledCanvasVersion) return refuse("Pass --pulled-canvas-version from the read-back receipt before importing.", "design-system-mocks-empty-version");
+  if (pulledCanvasVersion !== provenance.canvasVersion) {
+    return refuse(`The approved canvas version is ${provenance.canvasVersion} and the pull returned ${pulledCanvasVersion}. Review the new version before importing. Nothing was written.`, "design-system-mocks-version-mismatch");
+  }
   for (const rel of pulled) {
     const fault = pathFault(rel);
     if (fault) return refuse(`"${rel}" is refused: ${fault}. Nothing was written.`, "design-system-mocks-bad-path");

@@ -78,7 +78,7 @@ export function scopedLeaks(subject) {
 // render of each target holds each of the practice's fragment bodies, and every other runtime's
 // render holds none of them. It reads every fragment of the practice, scoped or not, so a fragment
 // that loses its `runtimes` is caught here even though the sweep above no longer sees it.
-export function claudeOnlyLeaks(subject, practice = "design-system") {
+export function designSystemLeaks(subject, practice = "design-system") {
   const leaks = [];
   const on = practiceOn(subject.descriptor.practices ?? []);
   const bundle = subject.load(on);
@@ -87,7 +87,8 @@ export function claudeOnlyLeaks(subject, practice = "design-system") {
     for (const [runtime, text] of rendered(bundle, fragment.target)) {
       if (text === "") continue;
       if (runtime === "claude" && !text.includes(body)) leaks.push({ fragment: fragment.id, member: fragment.target, runtime, why: "Claude's render lacks the body" });
-      if (runtime !== "claude" && text.includes(body)) leaks.push({ fragment: fragment.id, member: fragment.target, runtime, why: "a runtime other than Claude renders the body" });
+      const sharedWithCodex = runtime === "codex" && fragment.target === "command:refine" && ["mocks.draw", "refine.records"].includes(fragment.section);
+      if (runtime !== "claude" && !sharedWithCodex && text.includes(body)) leaks.push({ fragment: fragment.id, member: fragment.target, runtime, why: "a runtime other than Claude renders the body" });
     }
   }
   return leaks;
@@ -191,7 +192,7 @@ export const archTests = [
       const designFragments = scopedOf(subject.descriptor).filter((fragment) => fragment.practice === "design-system");
       assert.deepEqual(Object.fromEntries(designFragments.map(({ id, target }) => [id, target])), DESIGN_SYSTEM_TARGETS, "the sweep covers each scoped design-system fragment on its intended target");
       assertNoLeak(scopedLeaks(subject), "the shipped bundle");
-      assertNoLeak(claudeOnlyLeaks(subject), "the design-system practice");
+      assertNoLeak(designSystemLeaks(subject), "the design-system practice");
     },
   },
   // 198/02 task 00 — the same control over the shipped bundle, each red named by fragment and runtime.
@@ -205,7 +206,7 @@ export const archTests = [
     name: `arch/198 FF-19802 red probe · the shipped bundle turns the control red — ${planted}`,
     run: () => {
       const planted = subject();
-      const leaks = [...scopedLeaks(planted), ...claudeOnlyLeaks(planted)];
+      const leaks = [...scopedLeaks(planted), ...designSystemLeaks(planted)];
       assert.ok(leaks.some((leak) => leak.fragment === expected.fragment && leak.member === expected.member && leak.runtime === expected.runtime), `the control names the fragment, the member and the runtime: ${describe(leaks)}`);
       assert.throws(() => assertNoLeak(leaks, "planted"), (error) => Object.values(expected).every((name) => error.message.includes(name)));
     },

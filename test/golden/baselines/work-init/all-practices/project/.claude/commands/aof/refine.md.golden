@@ -180,6 +180,12 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
      mode this session is the designer. Steps 1–5 are the drawing steps
      `/aof:design-system mocks <milestone>` runs too (212); what follows them is refine's own.
 
+     **Resuming an approved import with unfinished capture:** if the milestone's import README
+     records approval and its frame table or a listed PNG is missing, run
+     `aof design-system mocks capture --item <NN> --json` locally first. For a capture retry,
+     return its result without drawing, importing or requesting approval again. For a new draw
+     request, continue with the requested scope after capture succeeds.
+
      1. **Resolve the system (ADR-005 §4).** An `artifact` link is the system. A `name` is resolved
         here and only here: list the Design System artifacts the operator can open, and take the one
         whose title equals `name` exactly. **No match, or more than one, is a stop** before anything
@@ -224,7 +230,9 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
         (`<canvas link>#page-<page>`): "Approve these mocks?", answered **Approve**, **Revise** (the
         change is in the answer's text) or **Later**. In a driven session (`AOF_RUN_ID` is set) it
         is one question per ask, which the loop posts. On Revise, revise the same page and ask
-        again with the canvas's new version. The question also says, in a line each, any sort step
+        again with the canvas's new version. Read the published page and its canvas version before asking, and include both in the first
+        review and each revision. Stop on an unreadable version or an HTML response in place of a
+        canvas. Keep that version with its answer. The question also says, in a line each, any sort step
         2 made, which existing boards step 3 brought onto the system or changed, and every gap.
         `mocks/` is untouched while the question is open: **only an approved canvas becomes a
         baseline.**
@@ -233,15 +241,20 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
         mount with `<dc-import name="X">` (the sibling `project/X.dc.html`, on whatever page it
         sits, and the components it mounts in turn), `project/ds/*/tokens.json` and
         the type's `artifact-type/dc-runtime.js` into one directory under the scratchpad, keeping
-        their published paths, and note the canvas's version. Then run, in order:
+        their published paths. Pin every read to the approved version and check the read-back
+        receipt for that version on every file. If that revision is unavailable, or any receipt
+        identifies another version, discard the scratch pull and return to step 4 with the
+        current page and its readable version. Wait for fresh approval before import or capture.
+        If a receipt is missing, stop and report the failed read. Then run, in order:
         ```
-        aof design-system mocks import <pulled-dir> --item <NN> --canvas <canvas link> --canvas-version <version> --page <page> --system <system link> --system-version <version> --approval "<reference>" [--gap "<gap>"]… --json
+        aof design-system mocks import <pulled-dir> --item <NN> --canvas <canvas link> --canvas-version <approved-version> --pulled-canvas-version <read-back-version> --page <page> --system <system link> --system-version <version> --approval "<reference>" [--gap "<gap>"]… --json
         aof design-system mocks capture --item <NN> --json
         ```
         Pass each gap step 3 noted as its own `--gap`, so the import's README lists it under
         `## Design-system gaps`. The approval's reference is `run <runId> ask <n>` in a driven
         session, and `session <sessionId> <ISO instant>` interactively. A refusal from either verb is
-        a stop: report it.
+        a stop: report it. If capture failed after import, report the approved version as
+        imported with frames pending. Retry capture locally and name frames only after it succeeds.
 
      **On Later, nothing is imported:** `mocks/` is untouched, and the page stays on the canvas,
      where the next drawing starts from its boards (step 3). **Nothing is ever published to the
@@ -261,7 +274,7 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
        changed since its version and the scope still matches), no approval is asked. Still name
        each frame the import's README lists under `## Frames` in `DESIGN.md` as its surface's
        conformance source of truth, as on Approve. A milestone whose mocks
-       `/aof:design-system mocks` drew and approved ahead of refine arrives here.
+       the standalone mocks command drew and approved ahead of refine arrives here.
      - **The gaps.** Copy every gap under `## Design-system gaps` in `mocks/README.md` under
        `## Design-system gaps` in `DESIGN.md`, on the nothing-to-draw path and when the page is
        redrawn alike. On Later, name there the gaps step 3 noted.

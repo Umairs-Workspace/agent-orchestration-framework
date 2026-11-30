@@ -1,0 +1,11 @@
+# 214 · Build plan
+
+Start with the operator's [live-project check](VERIFICATION.md#live-project-check) in task 00. Exercise the installed Codex command so the test covers its interactive launch of Claude Code. In an interactive session, bring workspace trust or sign-in prompts back to the operator. A session ID can resume the conversation. A canvas link, page ID, board identity and observed version identify the draft even if that conversation disappears.
+
+Declare the direct command for Codex explicitly so the operator can run the live test through the installed skill. Its existing bundle member has `mapped: false`, so adding a variant alone cannot install the skill. Compose one Codex drawing fragment into that skill and the refine procedure. Use the target verb for a direct mocks request. Forward an extract request, including any export directories, to the existing interactive Claude extraction command. Both callers use the page verb for canvas identity. Claude handles hosted operations and Codex records the operator's approval.
+
+Compare the version from the fresh read with the one the operator reviewed before invoking import. The import verb accepts its version as an argument, so supplying the reviewed version alongside files pulled from a later revision would give the README false provenance. If import succeeds and capture fails, resume from the approved local files and report frame capture as pending.
+
+Exercise the Codex procedure with a controlled child result for missing tools, cancellation, revision drift and reconnect. Check practice-on and practice-off renders and the existing Claude-only fragments. Run the approved fixture through import and capture and verify that a subsequent refine can reuse its frame. Keep a separate record of the authenticated live result.
+
+Run the design-system cases through the package's registered suite index. For a negative check, return v3 files from the stub after approving v2 and assert the import is never called with that approval. At the render boundary check both installed Codex entry points, the existing Claude drawing procedure, and the absence of the new drawing steps from OpenCode. The general worker driver and the offline CLI verbs retain their existing controls.

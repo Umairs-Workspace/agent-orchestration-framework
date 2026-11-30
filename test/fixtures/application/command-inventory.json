@@ -1689,6 +1689,9 @@
         "canvasVersion": {
           "type": "string"
         },
+        "pulledCanvasVersion": {
+          "type": "string"
+        },
         "page": {
           "type": "string"
         },
@@ -1721,7 +1724,7 @@
         "import"
       ],
       "spec": {
-        "usage": "aof design-system mocks import <pulled-dir> --item <milestone> --canvas <link> --canvas-version <v> [--page <id>] --system <link> --system-version <v> --approval <reference> [--gap <text>]… [--json]",
+        "usage": "aof design-system mocks import <pulled-dir> --item <milestone> --canvas <link> --canvas-version <v> --pulled-canvas-version <v> [--page <id>] --system <link> --system-version <v> --approval <reference> [--gap <text>]… [--json]",
         "flags": {
           "item": {
             "type": "string",
@@ -1734,6 +1737,10 @@
           "canvasVersion": {
             "type": "string",
             "description": "the canvas version the operator approved"
+          },
+          "pulledCanvasVersion": {
+            "type": "string",
+            "description": "the version returned by the read-back of the pulled files"
           },
           "page": {
             "type": "string",

@@ -15,10 +15,19 @@
       "kind": "command",
       "file": "commands/design-system.md",
       "runtimes": [
-        "claude"
+        "claude",
+        "codex"
       ],
       "commandNamespace": "aof",
-      "mapped": false
+      "mapped": false,
+      "variants": {
+        "claude": null,
+        "codex": {
+          "file": "commands/design-system.codex.md",
+          "description": "Run Claude Code interactively from Codex to extract the project's design system or draw a milestone's mocks.",
+          "argumentHint": "extract [<exported-mocks-dir>…] | mocks <milestone>"
+        }
+      }
     },
     {
       "id": "design-system-refine-canvas",
@@ -27,9 +36,15 @@
       "target": "command:refine",
       "slot": "decide.designer",
       "runtimes": [
-        "claude"
+        "claude",
+        "codex"
       ],
-      "file": "fragments/design-system/refine.md"
+      "file": "fragments/design-system/refine.md",
+      "variants": {
+        "codex": {
+          "file": "fragments/design-system/refine.codex.md"
+        }
+      }
     },
     {
       "id": "design-system-refine-draw",
@@ -38,10 +53,17 @@
       "target": "command:refine",
       "slot": "decide.designer",
       "runtimes": [
-        "claude"
+        "claude",
+        "codex"
       ],
       "file": "fragments/design-system/refine.md",
-      "section": "mocks.draw"
+      "section": "mocks.draw",
+      "variants": {
+        "codex": {
+          "file": "fragments/design-system/refine.md",
+          "section": "mocks.draw"
+        }
+      }
     },
     {
       "id": "design-system-refine-records",
@@ -50,10 +72,17 @@
       "target": "command:refine",
       "slot": "decide.designer",
       "runtimes": [
-        "claude"
+        "claude",
+        "codex"
       ],
       "file": "fragments/design-system/refine.md",
-      "section": "refine.records"
+      "section": "refine.records",
+      "variants": {
+        "codex": {
+          "file": "fragments/design-system/refine.md",
+          "section": "refine.records"
+        }
+      }
     },
     {
       "id": "design-system-mocks-draw",

@@ -3,7 +3,7 @@
      for a canvas page link (`<canvas link>#page-<page>`) it names as **awaiting approval**. Under `--autonomous`, judge that surface against its
      binding checklist and name the canvas as still awaiting approval in the hand-back. Leave the
      canvas pending without asking for approval or importing frames. Without the flag, put
-     each one to the operator before the fidelity judge runs, as one question that carries the
+     each one, with its readable canvas version, to the operator before the fidelity judge runs, as one question that carries the
      link, "Approve these mocks?", answered **Approve** or **Later** (one question per ask in a
      driven session).
      - **On Approve,** resolve the system `work.ui.designSystem` names (an `artifact` link is the
@@ -12,8 +12,9 @@
        canvas's `project/canvas.json`, every board on the milestone's page, every component those
        boards mount with `<dc-import name="X">` (the sibling `project/X.dc.html`, transitively), `project/ds/*/tokens.json`
        and the type's `artifact-type/dc-runtime.js` into one scratchpad directory, keeping their
-       published paths. Then run `aof design-system mocks import <pulled-dir> --item <NN> --canvas
-       <link> --canvas-version <version> --page <page> --system <link> --system-version <version> --approval
+       published paths. Pin every read to the reviewed revision. If its files are unavailable or
+       any receipt differs, present the current version for fresh approval before importing. Then run `aof design-system mocks import <pulled-dir> --item <NN> --canvas
+       <link> --canvas-version <approved-version> --pulled-canvas-version <read-back-version> --page <page> --system <link> --system-version <version> --approval
        "<reference>" --json`, then `aof design-system mocks capture --item <NN> --json`, where `<page>` is
        the link's own page id, and name the frames in `DESIGN.md`. **Those frames are the baseline handed to the judge.** A refusal
        from either verb is a stop: report it.

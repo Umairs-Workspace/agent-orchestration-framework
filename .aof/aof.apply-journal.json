@@ -767,7 +767,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:fcdd14ab6487af24877d692f7a59c97b6679043193de2a8329098d688c335229"
+      "hash": "sha256:1c14d78ea55e83541c52e8fa1f8ee0a5859719a65328d026ea65263e16e3ffe6"
     },
     {
       "path": ".agents/skills/aof-refine/agents/openai.yaml",
@@ -969,6 +969,27 @@
       "runtime": "codex",
       "resource": {
         "id": "aof-hyperplan",
+        "kind": "skill",
+        "artifact": "associated-file",
+        "file": "agents/openai.yaml",
+        "sourceFile": "agents/openai.yaml"
+      },
+      "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce"
+    },
+    {
+      "path": ".agents/skills/aof-design-system/SKILL.md",
+      "runtime": "codex",
+      "resource": {
+        "id": "aof-design-system",
+        "kind": "skill"
+      },
+      "hash": "sha256:062ea8254fb557f7097d3201eef642a91ee1592fde6c45572d68bf0cf8268f20"
+    },
+    {
+      "path": ".agents/skills/aof-design-system/agents/openai.yaml",
+      "runtime": "codex",
+      "resource": {
+        "id": "aof-design-system",
         "kind": "skill",
         "artifact": "associated-file",
         "file": "agents/openai.yaml",
