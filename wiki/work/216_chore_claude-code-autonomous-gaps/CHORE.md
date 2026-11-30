@@ -1,6 +1,6 @@
 ---
 type: chore
-number:
+number: 216
 slug: claude-code-autonomous-gaps
 title: "Close the Claude Code gaps in autonomous mode"
 status: not-started
@@ -11,7 +11,7 @@ depends: []
 schema: 1
 aofVersion: 0.1.0
 ---
-# Close the Claude Code gaps in autonomous mode
+# 216 · Close the Claude Code gaps in autonomous mode
 
 ## Intent
 
@@ -61,7 +61,7 @@ there as well.
 
 - Source: the review of 213's delivery on Claude Code, 2026-11-30, after 213 was accepted and
   committed (`b9b1086c`).
-- **Related, and not in scope:** `backlog/story_auto-approve-workspace`. That story covers loop
+- **Related, and not in scope:** `215_story_auto-approve-workspace`. That story covers loop
   workers stuck on Claude's folder-trust and `.mcp.json` prompts, which nobody can answer. It is
   the loop-worker counterpart to the permission item above. It is story-sized, because it adds an
   opt-in key that needs an adoption path, so it stays a story. An unattended autonomous loop on a

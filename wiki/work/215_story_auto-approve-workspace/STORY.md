@@ -1,6 +1,6 @@
 ---
 type: story
-number:
+number: 215
 slug: auto-approve-workspace
 title: "A workspace can opt in to auto-approving claude's repository prompts, so a loop's lanes never sit on a dialog nobody can answer"
 status: not-started
@@ -10,7 +10,7 @@ updated: 2026-11-10
 schema: 1
 aofVersion: 0.1.0
 ---
-# A workspace can opt in to auto-approving claude's repository prompts
+# 215 · A workspace can opt in to auto-approving claude's repository prompts
 
 ## User story
 
