@@ -72,8 +72,8 @@ export const yarnInstallationTests = [
         // 135/04 (ADR-004): the lane parses task features through @aof/work's one feature parser, and the door reads the story's own tasks/.
         'map.mjs': [],
         'answers.mjs': ['node:path'],
-        'doctor-lane.mjs': ['node:path', '@aof/work/lifecycle', '@aof/work/feature-parse'],
-        'story-probe.mjs': ['node:path'],
+        'doctor-lane.mjs': ['node:path', '@aof/work/lifecycle', '@aof/work/feature-parse', '@aof/contracts/decision-record'],
+        'story-probe.mjs': ['node:path', '@aof/contracts/decision-record'],
         'build-door.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error'],
       } : name === 'server' ? {
         'commands/work-ui.mjs': ['node:path'],
@@ -372,7 +372,9 @@ export const yarnInstallationTests = [
         'record.mjs': ['node:crypto', 'node:fs/promises', 'node:os', 'node:path'],
         'observe.mjs': ['node:fs', 'node:fs/promises', 'node:os', 'node:path', '@aof/contracts/error'],
         'debt.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs'],
-        'artifacts.mjs': ['node:crypto'],
+        'artifacts.mjs': ['node:crypto', '@aof/contracts/decision-record'],
+        'doctor/index.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/decision-record'],
+        'doctor/decisions.mjs': ['node:path', '@aof/contracts/decision-record'],
         // 167/00: the cache-first read and the daemon-cost lane count and judge through the cost meter leaf.
         'read.mjs': ['node:path', '@aof/foundation/cost-meter'],
         'doctor/daemon-cost.mjs': ['@aof/foundation/cost-meter'],

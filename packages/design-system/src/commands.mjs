@@ -47,7 +47,7 @@ function located(projectRoot, file) {
 
 const listOf = (value) => (value == null ? [] : Array.isArray(value) ? value.map(String) : [String(value)]);
 
-export function createDesignSystemCommands({ commandError, listItemsCacheFirst, requireLocalCheckout, recordDoc, parseFrontmatter, rasterizePage, findBrowser }) {
+export function createDesignSystemCommands({ commandError, listItemsCacheFirst, requireLocalCheckout, isLiveStreamRow, recordDoc, parseFrontmatter, rasterizePage, findBrowser }) {
   const refuse = (message, code) => commandError(message, code, 400);
 
   // The milestone `--item` names, and its mocks/ directory. Mocks belong to a milestone (Q6): its
@@ -89,7 +89,7 @@ export function createDesignSystemCommands({ commandError, listItemsCacheFirst, 
   }
 
   function unrefined({ item, rows }, record) {
-    const status = item.archived === true ? "archived" : record.status ?? "unknown";
+    const status = isLiveStreamRow(item) ? record.status ?? "unknown" : "archived";
     if (status !== "not-started") {
       throw refuse(`Milestone "${item.ref}" is "${status}": it has been refined, and redrawing a refined milestone's mocks is refine's job. Nothing was drawn.`, "design-system-mocks-refined");
     }

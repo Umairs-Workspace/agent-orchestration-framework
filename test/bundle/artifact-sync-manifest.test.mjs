@@ -82,6 +82,7 @@ export const artifactSyncManifestTests = [
         { name: "ARCHITECTURE", file: "ARCHITECTURE.md" },
         { name: "DESIGN", file: "DESIGN.md" },
         { name: "RESEARCH", file: "RESEARCH.md" },
+        { name: "DECISIONS", file: "DECISIONS.md" },
         { name: "STATE", file: "STATE.md" },
       ];
       for (const row of rows) await writeArtifact(fx.itemDir, row.file, `body of ${row.file}\n`);
@@ -188,7 +189,7 @@ export const artifactSyncManifestTests = [
         "WORK_ITEM_DOC_FILES is the manifest's file-kind entries — one definition, one derived view, never two literal lists",
       );
       // 168/03 widens the set by one, PROTOTYPE.md (9 -> 10).
-      assert.equal(Object.keys(WORK_ITEM_DOC_FILES).length, 10, "…and the view really carries the widened set (non-vacuous)");
+      assert.equal(Object.keys(WORK_ITEM_DOC_FILES).length, 11, "…and the view really carries the widened set (non-vacuous)");
 
       for (const name of ["SPEC", "STORY", "VERIFICATION", "RETROSPECTIVE"]) {
         // The pre-widening mapping, restated literally here so a change to the manifest
@@ -326,7 +327,7 @@ export const artifactSyncManifestTests = [
       for (const key of Object.keys(before)) {
         assert.equal(after[key].updatedAt, before[key].updatedAt, `${key} keeps the updatedAt it had before the three ticks`);
       }
-      for (const name of ["SPEC", "STORY", "VERIFICATION", "RETROSPECTIVE", "ARCHITECTURE", "DESIGN", "RESEARCH", "STATE"]) {
+      for (const name of ["SPEC", "STORY", "VERIFICATION", "RETROSPECTIVE", "ARCHITECTURE", "DESIGN", "RESEARCH", "DECISIONS", "STATE"]) {
         assert.equal((await fx.doc(ITEM_REF, name)).present, true, `${name} is still readable on the control node`);
       }
       assert.equal((await fx.tasks(ITEM_REF)).tasks.length, 6, "…and all six features are still readable");

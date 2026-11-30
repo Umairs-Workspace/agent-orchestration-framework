@@ -345,8 +345,8 @@ export const archTests = [
     },
   },
   ...[
-    ["refine", "contract.discovery"], ["refine", "contract.formulation"], ["refine", "contract.brief"], ["refine", "autonomous.milestone"],
-    ["refine", "output.autonomous"], ["aof-product-owner", "ownership.examples"], ["aof-architect", "ownership.examples"], ["aof-qa", "ownership.examples"],
+    ["refine", "contract.discovery"], ["refine", "contract.formulation"], ["refine", "contract.brief"], ["refine", "all.milestone"],
+    ["refine", "output.all"], ["aof-product-owner", "ownership.examples"], ["aof-architect", "ownership.examples"], ["aof-qa", "ownership.examples"],
   ].map(([id, slot]) => ({
     name: `192/02 02 each slot of the first move is in the Claude source and in the Codex text — ${id} ${slot}`,
     run: () => {

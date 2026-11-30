@@ -37,7 +37,7 @@ chain whose one home is `packages/contracts/src/agent-mode.mjs`.
 </config>
 
 <process>
-Run `aof work loop <range> --level L2`, adding `--cap N` when `--max-attempts N` was supplied.
+Run `aof work loop <range> --level L2 --autonomous`. When `--max-attempts N` was supplied, insert `--cap N` immediately before `--autonomous`.
 The `--json` form is a read-only probe and never launches work; do not add it to this command.
 
 Do not re-implement the loop, the phase mapping, the gate, the retry or the stop conditions; they

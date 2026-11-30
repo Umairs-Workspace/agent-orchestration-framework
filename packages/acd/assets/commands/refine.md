@@ -1,6 +1,6 @@
 ---
-description: Refine a work item — break a milestone into independent stories, or author a story's task features (Three Amigos), producing ARCHITECTURE/DESIGN/RESEARCH as needed. With --all, cascade the whole item (break down + author every contract) and stop once for a single review at the end.
-argument-hint: <item ref — NN or slug> [--all] [--solo | --orchestrated] [--thinking <level>]
+description: Refine a work item — break a milestone into independent stories, or author a story's task features (Three Amigos), producing ARCHITECTURE/DESIGN/RESEARCH as needed. With --all, cascade the whole item (break down + author every contract) and stop once for a single review at the end. With --autonomous, decide from evidence and ask only when blocked.
+argument-hint: <item ref — NN or slug> [--all] [--autonomous] [--solo | --orchestrated] [--thinking <level>]
 allowed-tools: [Read, Grep, Glob, Write, Edit, Bash, Task]
 ---
 <objective>
@@ -10,7 +10,7 @@ author a story's task `.feature` files via Three Amigos.
 
 <config>
 Read `.aof/aof.config.json` → `work.dir`, `work.agents`, `work.tags`. Parse `$ARGUMENTS` into the item
-**ref** (`NN` / `NN/SS` / slug), an optional **`--all`** flag, an optional **`--solo`** or
+**ref** (`NN` / `NN/SS` / slug), optional **`--all`** and **`--autonomous`** flags, an optional **`--solo`** or
 **`--orchestrated`** flag and an optional **`--thinking <level>`**. Resolve the ref by running `aof work find "<ref>" --json` (folder-name
 lookup — never glob `**/*.md`).
 
@@ -294,10 +294,26 @@ story-by-story is needless friction once the breakdown is trusted):
   **documented default decisions** for non-critical open questions (record them in `STATE.md`); **stop
   early only** for a genuine blocking unknown or an unsafe/irreversible decision — a real gate, never
   routine breakdown or contract authoring.
-  <!-- slot:autonomous.milestone -->
+  With `--autonomous`, skip the single end review and present the hand-back without waiting unless a story is blocked.
+  <!-- slot:all.milestone -->
 - **story** → author its full Contract (already a single stage).
 - **spike / chore** → the refuse/redirect above applies unchanged; `--all` has nothing to
   cascade (no sub-stage exists for either type).
+
+**Autonomous decisions (`--autonomous`).** This flag changes who settles a question. The required
+outputs and the `--thinking <level>` stop still apply. Without the flag, ask every question as
+the ordinary procedure directs. With it, settle each question from the project record (SPECs,
+ADRs, prior decisions and the operator profile), the chat and research. Copy the entry format
+from `.aof/templates/work/milestone/DECISIONS.md` into the milestone's `DECISIONS.md` or the
+standalone story's register. Give each decision a unique id and record Settles, Decision,
+Evidence, Why and Taken. Never ask for confirmation of that decision or record it as a person's answer.
+
+Only five conditions completely block a story: missing access or a credential, a contradiction
+the record cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an
+operator-owned question on which the record, chat and research provide no evidence. Reasoning
+alone cannot settle that question. Leave the blocked story at its Contract gate with no `tasks/`
+written and continue every other story in scope. Stop once at the end and name each blocked story
+and its block. Ask an answerable block by its token and report a block no answer can clear.
 
 <amendment_ratification>
 **The Decide stage CLOSES before the Contract fan-out begins.** The ADR set is finished there — every
@@ -366,7 +382,8 @@ Still **doc-producing only**: stop before any build.
 **Default** — report what was produced + what's still open.
 **`--all`** — present the full refined tree (the milestone breakdown + every story's authored
 contract) as a single review surface, calling out any default decisions taken and anything still open.
-<!-- slot:output.autonomous -->
+With `--autonomous`, list every decision (id, question and option) separately from defaults and examples settled by research. Name each story left at the Contract gate and its block.
+<!-- slot:output.all -->
 **spike / chore** — report the decline (nothing to break down/contract) and point at `aof:verify <ref>`
 as the type's own close path; produce nothing on disk.
 Either way — Next: `aof:continue <ref>`. If a story feeds a `uat` gate, restate that the gate is

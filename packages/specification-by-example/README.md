@@ -7,7 +7,7 @@ sets `work.examples.enabled` to `true` (134/ADR-006).
 
 | Export | Responsibility |
 | --- | --- |
-| `map` | The map's closed grammar, its one parser, the pure queries over it and the answer token. A question is a fact (`domain`), a decision (`policy`, or its old spelling `business`) or a `technical` choice, and a fact may be closed by a cited `researched F<n>`. It also reads a research document's findings, the `## F<n> ·` headings that citation names, and says which name a source. |
+| `map` | The map's closed grammar, its one parser, the pure queries over it and the answer token. A question is a fact (`domain`), a decision (`policy`, or its old spelling `business`) or a `technical` choice, and a fact may be closed by a cited `researched F<n>`. It also reads a research document's findings, the `## F<n> ·` headings that citation names, and says which name a source. A `decided D<n>` question or example cites a complete entry in the shared `DECISIONS.md`. The doctor and build door check the token it settles. |
 | `answers` | Reads a person's tokened answers from the harness transcript and the run records. |
 | `doctor-lane` | The doctor's examples lane and the one judgement the door shares with it. |
 | `story-probe` | The doctor snapshot's story probe, and the map's row in the budget family. |

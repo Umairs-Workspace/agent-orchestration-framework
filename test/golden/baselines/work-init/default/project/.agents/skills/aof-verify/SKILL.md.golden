@@ -5,13 +5,13 @@ description: "Verify and accept a work item — run the automated + agent-run ch
 
 <!-- aof-generated: true; aof-runtime: codex -->
 
-Arguments: <item ref> [--url <baseUrl>] [--thinking <level>]
+Arguments: <item ref> [--url <baseUrl>] [--autonomous] [--thinking <level>]
 
 # verify
 
 Use the native skill $aof-verify; $ARGUMENTS is the operator text after its name.
 
-Acceptance requires evidence for every selected executable/manual/UAT lane and no open Blocker. Distinguish observed live behavior from fixtures or inference. A missing native capability or unanswered genuine human UAT remains unverified. The main governing session owns finding ids, retrospective/outcome prose and the acceptance verdict. Require real controls and negative probes, scoped validation/doctor, and a recorded clean regression gate before milestone acceptance. Accept a milestone only when all its stories are accepted. Continue evidence alone is not acceptance.
+With `--autonomous`, accept passing siblings and report the stories awaiting human sign-off together. Acceptance requires evidence for every selected executable/manual/UAT lane and no open Blocker. Distinguish observed live behavior from fixtures or inference. A missing native capability or unanswered genuine human UAT remains unverified. The main governing session owns finding ids, retrospective/outcome prose and the acceptance verdict. Require real controls and negative probes, scoped validation/doctor, and a recorded clean regression gate before milestone acceptance. Accept a milestone only when all its stories are accepted. Continue evidence alone is not acceptance.
 
 ## Codex execution contract
 Use only tools actually exposed by this session. File reading/editing, shell execution, search,

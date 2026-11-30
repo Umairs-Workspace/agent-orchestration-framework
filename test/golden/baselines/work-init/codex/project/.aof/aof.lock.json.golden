@@ -1122,6 +1122,17 @@
         "generatedAt": "<timestamp>"
       },
       {
+        "path": ".aof/templates/work/milestone/DECISIONS.md",
+        "runtime": "codex",
+        "resource": {
+          "id": "milestone",
+          "kind": "template",
+          "file": "DECISIONS.md"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
         "path": ".aof/templates/work/milestone/DESIGN.md",
         "runtime": "codex",
         "resource": {

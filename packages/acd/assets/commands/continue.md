@@ -1,6 +1,6 @@
 ---
 description: Execute/resume a work item — build its tasks to green, then structural + behavioural review. For a milestone, walks every story to built-and-reviewed; refining stays with `aof:refine`, accepting with `aof:verify`.
-argument-hint: "<item ref, or a NN/MM-PP story span> [--solo | --orchestrated] [--thinking <level>]"
+argument-hint: "<item ref, or a NN/MM-PP story span> [--solo | --orchestrated] [--autonomous] [--thinking <level>]"
 allowed-tools: [Read, Grep, Glob, Bash, Edit, Write, Task]
 ---
 <objective>
@@ -14,8 +14,8 @@ story inside it is driven, exactly as every story of a milestone is.
 </objective>
 
 <config>
-Read `.aof/aof.config.json` → `work.dir`, `work.agents`. Resolve the ref by running
-`aof work find "$ARGUMENTS" --json` (folder-name lookup — never glob `**/*.md`; the folder name is the
+Read `.aof/aof.config.json` → `work.dir`, `work.agents`. Extract the item ref from the arguments below. Resolve it by running
+`aof work find "<ref>" --json` (folder-name lookup — never glob `**/*.md`; the folder name is the
 index). Items nest by scope: `milestone/ → stories/<story>/ → tasks/<task>.feature`.
 
 **A ref resolves to one row, or — for a `NN/MM-PP` span — to the several rows it names.** Many rows
@@ -38,7 +38,7 @@ where the operator is and is never dispatched to a worker.)
 </config>
 
 <config>
-Parse `$ARGUMENTS` into the item **ref**, an optional **`--solo`** or **`--orchestrated`** flag and
+Parse `$ARGUMENTS` into the item **ref**, optional **`--autonomous`**, an optional **`--solo`** or **`--orchestrated`** flag and
 an optional **`--thinking <level>`**.
 
 **Execution mode.** Resolve from `work.agents.mode`, which governs the continue an operator types:
@@ -77,6 +77,26 @@ an effort as set when it was not. (A loop-driven session is launched at its effo
 </config>
 
 <process>
+**Autonomous decisions (`--autonomous`).** The flag changes who settles a question. Build the
+same contract and apply every ordinary gate. When any role would ask for a judgement call,
+decide from the project record (SPECs, ADRs, prior decisions and the operator profile), the chat
+and research. Record each decision with its evidence in the item's `DECISIONS.md` (the parent
+milestone's register for a nested story). Copy the entry from
+`.aof/templates/work/milestone/DECISIONS.md` and give it the next decision id.
+
+Only five conditions require the operator: missing access or a credential, a contradiction the
+record cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an
+operator-owned question for which the record, chat and research provide no evidence. Keep an
+answerable question's token for the hand-back.
+
+Under this flag, apply each walk-ending gate to its own story. Set aside a member whose contract
+is unauthored, a member waiting on a story outside the span, a build at the failure-to-progress
+bound, a review at the review-round bound, or a member with a `test-fix-stopped` refusal. Leave
+each at its current build status and record its reason. Continue every other eligible member of
+the original scope. Never widen a span to build its outside dependency. At the end, name every
+blocked member and its reason together, including members waiting on a blocked prerequisite.
+Without the flag, follow the ordinary stops below.
+
 **Re-entry first — before anything else, run `aof work resume`.** This command is the thing an operator
 types after a run died, so the first question is always "was something already in flight?". The sweep
 answers it deterministically: every retryable failed run, its reason, its attempt against the ceiling, and

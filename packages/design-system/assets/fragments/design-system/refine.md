@@ -80,6 +80,12 @@
      canvas stay two artifacts; never copy one into the other.
 
 <!-- fragment:refine.records -->
+     With `--autonomous`, decide step 4 without asking. Choose Approve when every surface, state
+     and breakpoint in scope is drawn on the system. Otherwise choose Later. Never choose Revise
+     without a requested change. Record the decision in the milestone's DECISIONS.md with Settles
+     `refine <NN> mock approval, page <page>` and evidence identifying the canvas version and scope.
+     On Approve run step 5 with `--approval "decision D<n>"`. On Later name the page as awaiting
+     approval in DESIGN.md and use the binding checklist as the baseline.
      **Refine records the baseline in `DESIGN.md`.** These are refine's own steps, after steps 1–5:
      - **On Approve,** name each captured frame in `DESIGN.md` as its surface's conformance source
        of truth.

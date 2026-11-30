@@ -533,6 +533,17 @@
         "generatedAt": "<timestamp>"
       },
       {
+        "path": ".aof/templates/work/milestone/DECISIONS.md",
+        "runtime": "opencode",
+        "resource": {
+          "id": "milestone",
+          "kind": "template",
+          "file": "DECISIONS.md"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
         "path": ".aof/templates/work/milestone/DESIGN.md",
         "runtime": "opencode",
         "resource": {

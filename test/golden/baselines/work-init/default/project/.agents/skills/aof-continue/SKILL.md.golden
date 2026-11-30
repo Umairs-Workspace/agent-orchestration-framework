@@ -5,13 +5,13 @@ description: "Execute/resume a work item — build its tasks to green, then stru
 
 <!-- aof-generated: true; aof-runtime: codex -->
 
-Arguments: <item ref, or a NN/MM-PP story span> [--solo | --orchestrated] [--thinking <level>]
+Arguments: <item ref, or a NN/MM-PP story span> [--solo | --orchestrated] [--autonomous] [--thinking <level>]
 
 # continue
 
 Use the native skill $aof-continue; $ARGUMENTS is the operator text after its name.
 
-Build and review every member of the exact declared scope; never widen a span or accept a story/milestone. Resolve resume/next first, mint each story before code and recall near-misses. Solo means inline, no dispatch or subagent. Read work.test.instructions, choose suites with recorded reasons, check fixes with aof test --failed, and leave the whole tree to the gate. Retain the two-consecutive-no-progress bound. Validate then doctor the same ref before any review. Perform structural, behavioural and craft lenses, plus design when required. Independent review requires a separate supported native role; inline lenses are self-review. Review defaults to one round and caps at three; only reproduced Blockers earn a bounded delta rereview. Tick green tasks, move to in-review with the CLI, settle the owned run, then continue the remaining scoped members.
+With `--autonomous`, record judgement calls and set aside each blocked story with its reason. Build and review every member of the exact declared scope; never widen a span or accept a story/milestone. Resolve resume/next first, mint each story before code and recall near-misses. Solo means inline, no dispatch or subagent. Read work.test.instructions, choose suites with recorded reasons, check fixes with aof test --failed, and leave the whole tree to the gate. Retain the two-consecutive-no-progress bound. Validate then doctor the same ref before any review. Perform structural, behavioural and craft lenses, plus design when required. Independent review requires a separate supported native role; inline lenses are self-review. Review defaults to one round and caps at three; only reproduced Blockers earn a bounded delta rereview. Tick green tasks, move to in-review with the CLI, settle the owned run, then continue the remaining scoped members.
 
 ## Codex execution contract
 Use only tools actually exposed by this session. File reading/editing, shell execution, search,

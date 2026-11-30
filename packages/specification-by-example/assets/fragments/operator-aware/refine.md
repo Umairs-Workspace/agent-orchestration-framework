@@ -128,6 +128,12 @@ included, and a solo session holds the role while it plays those roles.
     Scenario, and no `tasks/` is written; settle the map and run it again. A warn does not stop
     the stage.
 
+  Under `--autonomous`, decide each `policy` question and each `domain` question at `expert` without asking a person. At `working` or `new`, research first and close a fact as `researched F<n>` when a sourced finding settles it. Decide only what research leaves open. List the researched examples in the hand-back without putting the batch to the operator.
+  For each supported decision write a DECISIONS.md entry whose Settles is the question's token.
+  Mark the question `decided D<n>` and each example it settles `[decided D<n>]`. Carry those
+  examples into the contract under their rule. Run doctor as usual. An
+  `example-decision-unanchored` error stops the Contract stage for this story.
+
 <!-- fragment:contract.formulation -->
   **With an applicable example map, formulate from it.** This holds only when the discovery beat
   above ran and the map is not declared not applicable. Otherwise formulation is exactly as this
@@ -145,7 +151,8 @@ included, and a solo session holds the role while it plays those roles.
   restored. A project whose runner does not bind `Rule:` writes one feature per rule instead,
   titled with the rule's id (`Feature: R1 · …`) and holding no `Rule:` line.
 
-<!-- fragment:autonomous.milestone -->
+<!-- fragment:all.milestone -->
+  With `--autonomous`, follow the discovery beat to decide open questions and ask only blocked stories’ questions at the end. Without the flag, use the following end review.
   When `work.examples.enabled` and `work.examples.operatorAware` are both on, a `policy`
   question from a story's example map never takes a default. The cascade runs the discovery beat for
   every story, its research step included, as one researcher pass over every story's `domain`
@@ -162,7 +169,8 @@ included, and a solo session holds the role while it plays those roles.
   not answer — deferred by the person, or refused by the harness — leaves its story at the Contract
   gate with no `tasks/` written; the other stories go on.
 
-<!-- fragment:output.autonomous -->
+<!-- fragment:output.all -->
+With `--autonomous`, list decided questions and blocked stories separately. Without it, use the usual review below.
 When `work.examples.enabled` and `work.examples.operatorAware` are both on, it lists the `policy`
 questions asked and their answers, and what research settled (each researched example with its
 finding), apart from the default decisions taken; names each story a deferred question or batch

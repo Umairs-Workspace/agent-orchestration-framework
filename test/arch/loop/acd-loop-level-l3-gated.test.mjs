@@ -61,7 +61,7 @@ export const archTests = [
       // operator's word on a resume or a hand-off. L3 admission and the closed schema remain unchanged.
       assert.deepEqual(
         Object.keys(loopCommand.input.properties),
-        ["scope", "level", "resume", "cap", "reviewClaims", "dryRun", "quiet", "supervised", "stop", "handOff", "startHandOff", "reclaim", "thinking", "model", "runtime", "refine", "noRepair"],
+        ["scope", "level", "resume", "cap", "reviewClaims", "dryRun", "quiet", "supervised", "stop", "handOff", "startHandOff", "reclaim", "thinking", "model", "runtime", "refine", "autonomous", "noRepair"],
       );
       assert.equal(loopCommand.input.additionalProperties, false);
     },

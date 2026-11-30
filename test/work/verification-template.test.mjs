@@ -55,8 +55,8 @@ const lines = () => source().split("\n");
 // (validate reads it AOF.md-first for a milestone only). Named here at 130's door, where the
 // whole tree first read it (130/VERIFICATION F-20); its own shape is pinned by
 // test/bundle/digest-template-ships.test.mjs.
-const MILESTONE_TEMPLATES_SHIPPED_BEFORE = [
-  "AOF.md", "ARCHITECTURE.md", "COMPLIANCE.md", "DESIGN.md", "RESEARCH.md",
+const OTHER_MILESTONE_TEMPLATES = [
+  "AOF.md", "ARCHITECTURE.md", "COMPLIANCE.md", "DECISIONS.md", "DESIGN.md", "RESEARCH.md",
   "SECURITY.md", "SPEC.md", "STATE.md", "UAT.md",
 ];
 
@@ -139,11 +139,11 @@ function section(text, heading) {
 export const verificationTemplateTests = [
   // ── Scenario Outline: the template takes its place in the bundle's own machinery ──
   {
-    name: "verification-template: `src/bundle/templates/milestone/` holds exactly the templates shipped before, plus VERIFICATION.md (OUTCOME.md left for the type-agnostic `shared` member at story 80)",
+    name: "verification-template: the shipped milestone directory holds VERIFICATION.md alongside its other declared templates",
     run: async () => {
       const files = readdirSync(TEMPLATE_DIR).sort();
-      assert.deepEqual(files, [...MILESTONE_TEMPLATES_SHIPPED_BEFORE, "VERIFICATION.md"].sort());
-      assert.equal(files.length, MILESTONE_TEMPLATES_SHIPPED_BEFORE.length + 1);
+      assert.deepEqual(files, [...OTHER_MILESTONE_TEMPLATES, "VERIFICATION.md"].sort());
+      assert.equal(files.length, OTHER_MILESTONE_TEMPLATES.length + 1);
     },
   },
   {
@@ -303,7 +303,7 @@ export const verificationTemplateTests = [
         assert.ok(mine, "the install plan names the new template");
         assert.equal(mine.action, "create");
         const dir = path.join(repo, ".aof", "templates", "work", "milestone");
-        assert.deepEqual(readdirSync(dir).sort(), [...MILESTONE_TEMPLATES_SHIPPED_BEFORE, "VERIFICATION.md"].sort(), "alongside the other milestone templates");
+        assert.deepEqual(readdirSync(dir).sort(), [...OTHER_MILESTONE_TEMPLATES, "VERIFICATION.md"].sort(), "alongside the other milestone templates");
         assert.ok((await readFile(path.join(dir, "VERIFICATION.md"), "utf8")).startsWith(TEMPLATE_STAMP));
       } finally {
         await rm(repo, { recursive: true, force: true });

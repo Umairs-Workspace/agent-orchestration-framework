@@ -5330,6 +5330,9 @@
         "refine": {
           "type": "string"
         },
+        "autonomous": {
+          "type": "boolean"
+        },
         "noRepair": {
           "type": "boolean"
         }
@@ -5345,7 +5348,7 @@
         "loop"
       ],
       "spec": {
-        "usage": "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--resume] [--reclaim] [--stop] [--hand-off] [--hand-off-start] [--dry-run] [--quiet] [--supervised] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole_item] [--no-repair] [--json]",
+        "usage": "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--resume] [--reclaim] [--stop] [--hand-off] [--hand-off-start] [--dry-run] [--quiet] [--supervised] [--autonomous] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole_item] [--no-repair] [--json]",
         "flags": {
           "level": {
             "type": "string",
@@ -5401,6 +5404,10 @@
             "repeatable": true,
             "description": "repeatable: [PHASE=][MODEL][:EFFORT] — the model (and effort) a phase's sessions run on, every phase when no PHASE= is given (refine, continue, verify); overrides the configured per-phase session model and effort for this run, and a resume inherits it"
           },
+          "autonomous": {
+            "type": "boolean",
+            "description": "settle phase decisions from evidence and ask only when completely blocked; a resume inherits this choice"
+          },
           "refine": {
             "type": "string",
             "description": "per-story (one story's contract per refine drive) or whole_item / whole-item (a milestone's break-down drive authors every contract in one session); overrides work.loop.refine, and a resume inherits it"
@@ -5439,6 +5446,9 @@
         "all": {
           "type": "boolean"
         },
+        "autonomous": {
+          "type": "boolean"
+        },
         "model": {
           "type": "string"
         },
@@ -5461,7 +5471,7 @@
         "refine"
       ],
       "spec": {
-        "usage": "aof work drive refine <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--dry-run] [--json]",
+        "usage": "aof work drive refine <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--autonomous] [--dry-run] [--json]",
         "flags": {
           "dryRun": {
             "type": "boolean",
@@ -5486,6 +5496,10 @@
           "model": {
             "type": "string",
             "description": "the model this session runs on, over the phase's configured session model"
+          },
+          "autonomous": {
+            "type": "boolean",
+            "description": "refine, continue and verify only: record decisions and ask only when completely blocked"
           },
           "all": {
             "type": "boolean",
@@ -5525,6 +5539,9 @@
         "all": {
           "type": "boolean"
         },
+        "autonomous": {
+          "type": "boolean"
+        },
         "model": {
           "type": "string"
         },
@@ -5547,7 +5564,7 @@
         "continue"
       ],
       "spec": {
-        "usage": "aof work drive continue <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--dry-run] [--json]",
+        "usage": "aof work drive continue <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--autonomous] [--dry-run] [--json]",
         "flags": {
           "dryRun": {
             "type": "boolean",
@@ -5572,6 +5589,10 @@
           "model": {
             "type": "string",
             "description": "the model this session runs on, over the phase's configured session model"
+          },
+          "autonomous": {
+            "type": "boolean",
+            "description": "refine, continue and verify only: record decisions and ask only when completely blocked"
           },
           "all": {
             "type": "boolean",
@@ -5611,6 +5632,9 @@
         "all": {
           "type": "boolean"
         },
+        "autonomous": {
+          "type": "boolean"
+        },
         "model": {
           "type": "string"
         },
@@ -5633,7 +5657,7 @@
         "verify"
       ],
       "spec": {
-        "usage": "aof work drive verify <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--dry-run] [--json]",
+        "usage": "aof work drive verify <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--autonomous] [--dry-run] [--json]",
         "flags": {
           "dryRun": {
             "type": "boolean",
@@ -5658,6 +5682,10 @@
           "model": {
             "type": "string",
             "description": "the model this session runs on, over the phase's configured session model"
+          },
+          "autonomous": {
+            "type": "boolean",
+            "description": "refine, continue and verify only: record decisions and ask only when completely blocked"
           },
           "all": {
             "type": "boolean",
@@ -5695,6 +5723,9 @@
           "type": "string"
         },
         "all": {
+          "type": "boolean"
+        },
+        "autonomous": {
           "type": "boolean"
         },
         "model": {
@@ -5745,6 +5776,10 @@
             "type": "string",
             "description": "the model this session runs on, over the phase's configured session model"
           },
+          "autonomous": {
+            "type": "boolean",
+            "description": "refine, continue and verify only: record decisions and ask only when completely blocked"
+          },
           "all": {
             "type": "boolean",
             "description": "refine only: break the item down and author every contract in this one session (/aof:refine --all)"
@@ -5783,6 +5818,9 @@
         "all": {
           "type": "boolean"
         },
+        "autonomous": {
+          "type": "boolean"
+        },
         "model": {
           "type": "string"
         },
@@ -5805,7 +5843,7 @@
         "review"
       ],
       "spec": {
-        "usage": "aof work drive review <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--dry-run] [--json]",
+        "usage": "aof work drive review <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--autonomous] [--dry-run] [--json]",
         "flags": {
           "dryRun": {
             "type": "boolean",
@@ -5830,6 +5868,10 @@
           "model": {
             "type": "string",
             "description": "the model this session runs on, over the phase's configured session model"
+          },
+          "autonomous": {
+            "type": "boolean",
+            "description": "refine, continue and verify only: record decisions and ask only when completely blocked"
           },
           "all": {
             "type": "boolean",

@@ -17,7 +17,7 @@
       "summary": {
         "created": 1,
         "updated": 1,
-        "skipped": 231,
+        "skipped": 232,
         "drift-warning": 0,
         "deleted": 1
       },
@@ -798,6 +798,10 @@
         {
           "action": "skip",
           "path": ".aof/templates/work/milestone/COMPLIANCE.md"
+        },
+        {
+          "action": "skip",
+          "path": ".aof/templates/work/milestone/DECISIONS.md"
         },
         {
           "action": "skip",

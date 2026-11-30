@@ -1,3 +1,5 @@
+import { loopAutonomousUatParkTests } from "./loop-autonomous-uat-parks.test.mjs";
+import { loopAutonomousFlagTests as loopAutonomous } from "./loop-autonomous-flag.test.mjs";
 // THE LOOP SUITES — this directory's index, and the ONE place its membership is
 // written down (119/03, ADR-010). The registry names directories; a directory names its own
 // suites. A new suite here is one import and one spread IN THIS FILE, and `scripts/test.mjs`
@@ -259,6 +261,8 @@ import { loopSuspendNotChargedTests } from "./loop-suspend-not-charged.test.mjs"
 import { loopTimeoutRetryResumesSessionTests } from "./loop-timeout-retry-resumes-session.test.mjs";
 
 export const tests = [
+  ...loopAutonomous,
+  ...loopAutonomousUatParkTests,
   ...loopSuspendNotChargedTests,
   ...loopTimeoutRetryResumesSessionTests,
   // milestone 52 / story 05 — the six behavioural suites and their coverage ledger

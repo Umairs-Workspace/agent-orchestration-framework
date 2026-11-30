@@ -13,8 +13,9 @@ record cannot answer. The PO drafts it at refine's discovery beat, only when
   question's token, `<story ref> Q<n>`.
 - A question is `business` (a person decides it, and it never takes a default) or `technical`
   (it may take a documented default, `defaulted <pointer>`). One you cannot place is `business`.
-- A question's state is open, asked, answered or `defaulted <pointer>`. Only `answered` closes a
+- A question's state is open, asked, answered or `defaulted <pointer>`. In interactive use, only `answered` closes a
   business question.
+- Write `decided D<n>` and `[decided D<n>]` only for an entry in the item's DECISIONS.md that settles that token.
 - Ids are unique across the whole map. Close every comment on its own line.
 
 A story with no rule a person owns replaces this whole map with one line:

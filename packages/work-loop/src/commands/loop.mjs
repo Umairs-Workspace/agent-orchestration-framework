@@ -75,6 +75,7 @@ import {
 // no importer moves. The grade VOCABULARIES (`GRADE_CODES`, FF-5409's never-from-a-message-match
 // rule) ride the same move: the one consumer of `ADVISORY_CODES`/`GRADE_VERDICTS` is the ladder.
 
+import { readParkedBlockers, waitsOnlyOnParked } from "../ask.mjs";
 import { commandError } from "@aof/contracts/error";
 import { createRuntimeInvocation, decodeExecutionHandoff, phaseRetryKey, compatiblePhaseRetry, notePermissionHalt, permissionHaltLine } from "./runtime-invocation.mjs";
 // 54/03 review finding D3 — "was a rubric DECLARED" is `work:grade`'s own predicate, and it
@@ -547,6 +548,7 @@ export function createLoopShell({
       level: requestedLevel.level,
       cap: requestedCap.cap,
       supervised: input?.supervised === true,
+      autonomous: input.autonomous === true,
       thinking,
       // 143/03 — the per-phase table; a resume replaces it below.
       sessions: resolveSessionTable(ctx.workspace?.config, sessionRequest.choices),
@@ -565,6 +567,7 @@ export function createLoopShell({
         level: input.level ?? (resume.lastDeclaration ? undefined : resolved.level),
         cap: input.cap ?? (resume.lastDeclaration ? undefined : resolved.cap),
         supervised: input.supervised,
+        autonomous: input.autonomous,
         thinking,
         explicitSessions: sessionRequest.explicit,
         // The phases a pre-143 declaration's `thinking` is spread over — the leaf's one list.
@@ -582,6 +585,7 @@ export function createLoopShell({
           level: inherited.level ?? resolved.level,
           cap: inherited.cap ?? resolved.cap,
           supervised: inherited.supervised === true,
+          autonomous: inherited.autonomous === true,
           thinking: inherited.thinking ?? null,
           // 143/03 (ADR-004 §3) — the recorded flag choices (or the new flags alone), resolved against
           // the CURRENT config, so a config edit is the operator's standing choice.
@@ -762,7 +766,7 @@ export function createLoopShell({
   // of the same string: one literal, one home, the hand-copied-glyph species F-78-E records.
   const SHELL_LOOP_ID = "loop:autonomous-cascade";
 
-  function declarationFor({ loopRunId, scope, level, cap, l3Gate, phase, cycle, startedAt, supervised, thinking, promotedFrom, refine, sessions, execution }) {
+  function declarationFor({ loopRunId, scope, level, cap, l3Gate, phase, cycle, startedAt, supervised, thinking, promotedFrom, refine, sessions, autonomous, execution }) {
     // The id is an INPUT to the engine, exactly as `loopRunId` and `startedAt` are. Nothing here
     // opens `.aof/loops/` to obtain or validate it: whether it resolves to a declared node is the
     // reader's question, answered as a `ran-undeclared` gap and never as a run-time refusal.
@@ -770,7 +774,7 @@ export function createLoopShell({
     // `supervised` arrives the same way, already resolved by `resolveLoopResume`'s explicit-wins /
     // absent-inherits rule (126/02) — this seam carries it, it does not decide it. `thinking` (141)
     // arrives the same way, already a canonical level or `null`, and so does `promotedFrom` (143/00).
-    return buildLoopDeclaration({ loopRunId, scope, level, cap, l3Gate, phase, cycle, startedAt, supervised, thinking, promotedFrom, refine, sessions, id: SHELL_LOOP_ID, ...(execution == null ? {} : { execution }) });
+    return buildLoopDeclaration({ loopRunId, scope, level, cap, l3Gate, phase, cycle, startedAt, supervised, thinking, promotedFrom, refine, sessions, autonomous, id: SHELL_LOOP_ID, ...(execution == null ? {} : { execution }) });
   }
 
   function haltDecision(stop, ref, producer) {
@@ -963,7 +967,7 @@ export function createLoopShell({
     return ` Details: ${entries.map(([key, value]) => `${key}=${typeof value === "string" ? value : JSON.stringify(value)}`).join("; ")}.`;
   }
 
-  async function reportLine(report, state, details = {}) {
+  async function reportLine(report, state, details = {}, parkedItems) {
     notePermissionHalt(state.act, details);
     for (const row of state.driven) {
       await report(`Driven ${row.ref} — ${row.phase} (${row.outcome}).`);
@@ -977,13 +981,19 @@ export function createLoopShell({
     // 131/03 (ADR-004 §4, DESIGN §4) — A HALT THAT PARKED ASKS PRINTS THEM, whatever the stop: the
     // halt line names each parked entry in four keys and stays one line, and the ask block follows
     // it on `report` — the account — so the answer command is never lost (task 05).
+    if (parkedItems?.size) {
+      const entries = new Map((details.parked ?? []).map(entry => [entry.ref, entry]));
+      for (const [ref, entry] of parkedItems) entries.set(ref, entry);
+      const parked = [...entries.values()];
+      details = { ...details, parked, ...(parked.some(entry => entry.itemType != null) ? { humanSignoff: "required" } : {}) };
+    }
     const parked = Array.isArray(details.parked) && details.parked.length > 0 ? details.parked : null;
-    const shown = parked == null ? details : { ...details, parked: parked.map(({ ref, runId, sessionId, askedAt }) => ({ ref, runId, sessionId, askedAt })) };
+    const shown = parked == null ? details : { ...details, parked: parked.map(({ ref, runId, sessionId, askedAt, itemType, uat }) => itemType == null ? { ref, runId, sessionId, askedAt } : { ref, itemType, uat }) };
     const line = `${renderLoopState(state)}${reportFacts(shown)}`;
     // 147 — the halt line, kept on this body's own printer for the launch's hand-over and re-print.
     if (state.act?.act === "halt") report.lastHalt = { line, details: shown };
     await report(line);
-    if (parked != null) for (const line of askBlockLines(parked)) await report(line);
+    if (parked != null) for (const line of askBlockLines(parked.filter(entry => entry.itemType == null))) await report(line);
   }
 
   async function runL1({ scope, level, cap, loopRunId, startedAt, resume, refine, sessions }, ctx, report) {
@@ -1266,12 +1276,12 @@ export function createLoopShell({
     // on the mark and in `Details`; a `needs-input` drive is not settled and names its session.
     // 131/03 — a stop that arrived DURING a wait parked the ask: `parked` rides the Details, so the
     // account prints the ask block and the answer command is never lost (task 01, QA ruling 3).
-    const haltOnStop = async (next, ref, drive = null, parked = null) => {
+    const haltOnStop = async (next, ref, drive = null, interruptedAsks = null) => {
       const cancelled = drive?.record?.state === "cancelled" ? drive.record.runId : null;
       const sessionId = drive?.outcome?.outcome === "needs-input" ? drive.outcome.sessionId ?? null : null;
       await markHonoured(cancelled);
       const state = endState({ ...resolved, loopRunId, next, act: haltDecision("operator-interrupt", ref, source.producer()), resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
-      await reportLine(report, state, { ...stopFacts(), cancelled, sessionId, ...(parked == null ? {} : { parked }) });
+      await reportLine(report, state, { ...stopFacts(), cancelled, sessionId, ...(interruptedAsks == null ? {} : { parked: interruptedAsks }) }, parked);
       return state;
     };
     // Every drive's ctx carries the source's `signal` beside the caller's own driver options
@@ -1287,6 +1297,7 @@ export function createLoopShell({
     // bound of a wait counts from the later of its ask and THIS invocation's start (ADR-001 §4).
     const ask = askContext({
       ctx,
+      parkImmediately: resolved.autonomous === true,
       stopSource: source,
       narrate,
       bounds: { scheduleToCloseMs, heartbeatMs: stalenessMs },
@@ -1294,6 +1305,40 @@ export function createLoopShell({
       scope: resolved.scope,
       loopRunId,
     });
+
+    // Parked refs belong to one invocation. The run store already owns open asks.
+    const setAside = new Set();
+    const parked = new Map();
+    const park = (entry) => {
+      setAside.add(entry.ref);
+      parked.set(entry.ref, entry);
+    };
+    const parkUat = async (ref, itemType, uat) => {
+      if (parked.has(ref)) return;
+      if (uat == null) {
+        const { tasks } = await invokeRegistered("work:tasks", { ref }, ctx);
+        uat = uatCount(tasks);
+      }
+      park({ ref, itemType, uat });
+      await narrate(`${ref} waits for a human sign-off${uat > 0 ? ` of ${uat} @uat scenario${uat === 1 ? "" : "s"}` : ""}.`);
+    };
+    const humanHalt = () => {
+      const entries = [...parked.values()];
+      const questions = entries.filter(entry => entry.itemType == null);
+      if (questions.length) return parkedHalt(questions, haltDecision).act;
+      const first = entries[0];
+      return haltDecision("uat-gate", first.ref, first.itemType === "uat" ? "work:next:type=uat" : "work:tasks:counts.uat");
+    };
+
+    const parkedEnd = async (next) => {
+      const { independentBlock, details } = await readParkedBlockers({
+        scope: resolved.scope, rows: await invokeRegistered("work:list", {}, ctx),
+        readySet: next.readySet, readNext: ref => invokeRegistered("work:next", { scope: ref }, ctx), parked,
+      });
+      if (!independentBlock) return { act: humanHalt(), details };
+      const { act } = requireDecision(decideLoop({ ...resolved, next: independentBlock }));
+      return { act, details: { ...details, waitingOn: independentBlock.waitingOn } };
+    };
 
     const walk = async () => {
     try {
@@ -1472,7 +1517,7 @@ export function createLoopShell({
                   reviewCap: reviewDecision.cap,
                   blockerClasses: reviewDecision.blockerClasses,
                   workItems: reviewDecision.workItems,
-                });
+                }, parked);
                 return state;
               }
               reviewRounds.set(item.ref, reviewDecision.round);
@@ -1501,7 +1546,7 @@ export function createLoopShell({
             act: resumedProgressHalt,
             resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration },
           });
-          await reportLine(report, state, progressReportFacts(resumedProgressHalt));
+          await reportLine(report, state, progressReportFacts(resumedProgressHalt), parked);
           return state;
         }
       }
@@ -1529,7 +1574,7 @@ export function createLoopShell({
       // the plan counter below (rebuilt by `reconstructCycleCounts` from the run records), and this
       // one is the walk's memory of what it has already asked a planner about. A new invocation is
       // entitled to offer the unit again — that is the outer limit ADR-005 §6 names.
-      const setAside = new Set();
+
       let lastSetAside = null;
       let inFlightRef = null;
 
@@ -1622,13 +1667,13 @@ export function createLoopShell({
       // a human, after the stop source has started and before the first act; asks with no waiting run
       // behind them are swept first. A park halts on the question, before any new drive is minted.
       if (preWalkHalt == null && input.resume === true) {
-        const reentry = await reenterPrimaryAsks({ ctx, primaryRoot: ctx.workspace.projectRoot, scope: resolved.scope, items: resolved.resume.items, ask, bookkeeping, ladderOptions, input, stalenessMs, ownerHorizon, narrate, factsFor });
+        const reentry = await reenterPrimaryAsks({ ctx, resumedAutonomous: resolved.autonomous, primaryRoot: ctx.workspace.projectRoot, scope: resolved.scope, items: resolved.resume.items, park, parkUat, ask, bookkeeping, ladderOptions, input, stalenessMs, ownerHorizon, narrate, factsFor });
         if (reentry.stopped) return await haltOnStop(null, reentry.ref, reentry.drive, reentry.parked);
         preWalkHalt = reentry.halt;
       }
       if (preWalkHalt != null) {
         const state = endState({ ...resolved, loopRunId, next: null, act: preWalkHalt.act, resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
-        await reportLine(report, state, preWalkHalt.details);
+        await reportLine(report, state, preWalkHalt.details, parked);
         return state;
       }
 
@@ -1649,6 +1694,7 @@ export function createLoopShell({
             bookkeeping,
             ladderOptions,
             setAside,
+            parked, park, parkUat,
             narrate,
             report,
             now: input.now,
@@ -1674,7 +1720,7 @@ export function createLoopShell({
             const onStop = built.act.stop === "operator-interrupt";
             if (onStop) await markHonoured(null);
             const state = endState({ ...resolved, loopRunId, next: null, act: built.act, resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
-            await reportLine(report, state, onStop ? { ...stopFacts(), ...built.details } : built.details);
+            await reportLine(report, state, onStop ? { ...stopFacts(), ...built.details } : built.details, parked);
             return state;
           }
           if (built.outcome === "handoff") {
@@ -1690,7 +1736,7 @@ export function createLoopShell({
           continue;
         }
 
-        const unrefined = phase === "refine" && pendingAct == null ? await unrefinedStories(resolved.scope, ctx) : undefined;
+        const unrefined = phase === "refine" && pendingAct == null ? (await unrefinedStories(resolved.scope, ctx)).filter(ref => !parked.has(ref)) : undefined;
         const { next, facts, decision, exhausted } = pendingAct != null
           ? { next: null, facts: { tasks: undefined, stories: undefined }, decision: { act: pendingAct }, exhausted: false }
           : await nextDecision(resolved.scope, resolved.level, resolved.cap, ctx, {
@@ -1707,7 +1753,7 @@ export function createLoopShell({
           if (committed.refused != null) {
             const halt = haltDecision("lane-merge-refused", resolved.scope, `dispatch:commit-own-writes:${committed.refused.code}`);
             const state = endState({ ...resolved, loopRunId, next, act: halt, resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
-            await reportLine(report, state, { message: committed.refused.message });
+            await reportLine(report, state, { message: committed.refused.message }, parked);
             return state;
           }
           await narrate(`Refine phase complete — ${refined} ${refined === 1 ? "story" : "stories"} refined${committed.committed ? `; committed ${committed.sha}` : ""}.`);
@@ -1718,16 +1764,20 @@ export function createLoopShell({
         // walk returns rather than asking `work:next` a further time. `halted`, never `done`: a
         // range whose units were all handed to a planner is not a range anybody closed.
         if (exhausted === true) {
-          const halt = decideReadySetExhausted({ ref: lastSetAside, cap: resolved.cap });
+          if (parked.size && source.level() >= 1) return await haltOnStop(next, inFlightRef ?? next?.ref ?? resolved.scope);
+          let halt;
+          let details;
+          if (parked.size && lastSetAside == null) {
+            ({ act: halt, details } = await parkedEnd(next));
+          } else {
+            halt = decideReadySetExhausted({ ref: lastSetAside, cap: resolved.cap });
+            details = { cap: resolved.cap, findings: await accumulatedRecord(ctx, halt.ref, loopRunId) };
+          }
           const state = endState({
-            ...resolved,
-            loopRunId,
-            next,
-            act: halt,
-            resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration },
-            driven,
+            ...resolved, loopRunId, next, act: halt,
+            resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven,
           });
-          await reportLine(report, state, { cap: resolved.cap, findings: await accumulatedRecord(ctx, halt.ref, loopRunId) });
+          await reportLine(report, state, details, parked);
           return state;
         }
         let act = decision.act;
@@ -1737,6 +1787,12 @@ export function createLoopShell({
         // offer's, else the scope.
         if (source.level() >= 1) return await haltOnStop(next, inFlightRef ?? next?.ref ?? resolved.scope);
         if (act.act === "halt" && act.ref == null) act = { ...act, ref: next?.ref ?? resolved.scope };
+        if (resolved.autonomous && act.stop === "uat-gate") {
+          await parkUat(act.ref, next.type, next.type === "story" ? uatCount(facts.tasks?.tasks ?? []) : null);
+          continue;
+        }
+        const waitingOnPark = parked.size > 0 && act.stop === "dependency-blocked" && waitsOnlyOnParked(next, parked);
+        if (parked.size && (act.act === "done" || waitingOnPark)) act = humanHalt();
         if (act.act === "done" || act.act === "halt") {
           const state = endState({
             ...resolved,
@@ -1753,7 +1809,7 @@ export function createLoopShell({
               : act.stop === "unmapped-item-type"
                 ? { itemType: next?.type }
                 : {};
-          await reportLine(report, state, details);
+          await reportLine(report, state, waitingOnPark ? { waiting: [{ ref: next.ref, waitingOn: next.waitingOn }] } : details, parked);
           return state;
         }
 
@@ -1762,7 +1818,7 @@ export function createLoopShell({
         const boardHalt = act.ref == null ? null : await boardConflictHalt?.(act.ref, ctx);
         if (boardHalt != null) {
           const state = endState({ ...resolved, loopRunId, next, act: boardHalt.act, resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
-          await reportLine(report, state, boardHalt.details);
+          await reportLine(report, state, boardHalt.details, parked);
           return state;
         }
         // ---- 129/04 (ADR-001 §4) — A FRESH `gate` ACT IS HONOURED, not halted. The engine routes
@@ -1778,7 +1834,7 @@ export function createLoopShell({
           });
           if (gated.halt != null) {
             const state = endState({ ...resolved, loopRunId, next, act: gated.halt.act, resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
-            await reportLine(report, state, gated.halt.details);
+            await reportLine(report, state, gated.halt.details, parked);
             return state;
           }
           // The drive the gate decided travels the ordinary drive path below — one existing act
@@ -1792,7 +1848,7 @@ export function createLoopShell({
         if (act.act !== "drive") {
           act = haltDecision("unmapped-item-type", next?.ref ?? resolved.scope, "unexpected-engine-act");
           const state = endState({ ...resolved, loopRunId, next, act, resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
-          await reportLine(report, state, { itemType: next?.type });
+          await reportLine(report, state, { itemType: next?.type }, parked);
           return state;
         }
         // milestone 124 / story 01 — `let` rather than `const` from here to `cycles.set` below,
@@ -1848,7 +1904,7 @@ export function createLoopShell({
             // record is the union over the runs this loop already minted.
             const halt = { ...capDecision, ref: capDecision.ref ?? exhaustedRef };
             const state = endState({ ...resolved, loopRunId, next, act: halt, resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
-            await reportLine(report, state, { cap: resolved.cap, findings: await accumulatedRecord(ctx, exhaustedRef, loopRunId) });
+            await reportLine(report, state, { cap: resolved.cap, findings: await accumulatedRecord(ctx, exhaustedRef, loopRunId) }, parked);
             return state;
           }
           // THE HAND-OFF. The unit is set aside for the rest of this invocation and the act
@@ -1949,7 +2005,7 @@ export function createLoopShell({
             if (resumeDeadline.act === "halt") {
               const halt = { ...resumeDeadline, ref: act.ref };
               const state = endState({ ...resolved, loopRunId, next, act: halt, resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
-              await reportLine(report, state, { deadline: halt.deadline, ceilingMs: halt.ceilingMs, elapsedMs: halt.elapsedMs, disposition: halt.disposition });
+              await reportLine(report, state, { deadline: halt.deadline, ceilingMs: halt.ceilingMs, elapsedMs: halt.elapsedMs, disposition: halt.disposition }, parked);
               return state;
             }
             const resumed = await transitionRunStart(
@@ -1979,7 +2035,7 @@ export function createLoopShell({
                 attempt: resumedLineage.prior.attempt,
                 failureReason: resumedLineage.prior.failureReason,
                 sessionId: resumedLineage.prior.sessionId,
-              });
+              }, parked);
               return state;
             }
             resumeRetries.delete(retryKey);
@@ -1990,7 +2046,7 @@ export function createLoopShell({
         // run and then awaits the PTY session; every fact worth reading is already in scope here.
         await narrateSessions();
         await narrate(`Driving ${act.ref} — ${act.phase}, cycle ${cycle} of ${resolved.cap}, ${resolved.level}.`);
-        let phaseRun = await drivePhase({ ref: act.ref, phase: act.phase, cycle, declaration, brief, retryRecord, fix, gradeAbsent, changeBaseline, progressBaseCommit, autonomous: act.autonomous === true, now: input.now }, ctx);
+        let phaseRun = await drivePhase({ ref: act.ref, phase: act.phase, cycle, declaration, brief, retryRecord, fix, gradeAbsent, changeBaseline, progressBaseCommit, all: act.all === true, autonomous: declaration.autonomous, now: input.now }, ctx);
         // 130/02 (ADR-003 §3, §7) — THE INTERRUPT PATH ALWAYS SETTLES. The order after a drive is
         // settle → interrupt → needs-input → retry: a drive that ended on its own settles as it
         // ended, a drive the source cancelled settles `cancelled`, and only then is the source
@@ -2008,7 +2064,7 @@ export function createLoopShell({
           // over this site's own drive, so no new drive site appears.
           const waited = await awaitAnswer(phaseRun, {
             ...ask.site,
-            drive: (answer) => drivePhase({ ref: act.ref, phase: act.phase, cycle, declaration, brief, retryRecord: phaseRun.record, answer, gradeAbsent, changeBaseline, progressBaseCommit, autonomous: act.autonomous === true, now: input.now }, ctx),
+            drive: (answer) => drivePhase({ ref: act.ref, phase: act.phase, cycle, declaration, brief, retryRecord: phaseRun.record, answer, gradeAbsent, changeBaseline, progressBaseCommit, all: act.all === true, autonomous: declaration.autonomous, now: input.now }, ctx),
             ref: act.ref,
             phase: act.phase,
             item: phaseRun.item,
@@ -2016,9 +2072,13 @@ export function createLoopShell({
           }, ask.deps);
           if (waited.parked != null) {
             if (source.level() >= 1) return await haltOnStop(next, act.ref, phaseRun, [waited.parked]);
+            if (resolved.autonomous) {
+              park(waited.parked);
+              continue;
+            }
             const questionHalt = parkedHalt([waited.parked], haltDecision);
             const state = endState({ ...resolved, loopRunId, next, act: questionHalt.act, resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
-            await reportLine(report, state, questionHalt.details);
+            await reportLine(report, state, questionHalt.details, parked);
             return state;
           }
           phaseRun = await settleDriven(waited.phaseRun, ctx, { now: input.now, narrate });
@@ -2029,7 +2089,7 @@ export function createLoopShell({
 
         {
           const retried = await retryUntilTerminal(phaseRun, {
-            drive: (retryRecord, answer = null) => drivePhase({ ref: act.ref, phase: act.phase, cycle, declaration, brief, retryRecord, fix, answer, gradeAbsent, changeBaseline, progressBaseCommit, autonomous: act.autonomous === true, now: input.now }, ctx),
+            drive: (retryRecord, answer = null) => drivePhase({ ref: act.ref, phase: act.phase, cycle, declaration, brief, retryRecord, fix, answer, gradeAbsent, changeBaseline, progressBaseCommit, all: act.all === true, autonomous: declaration.autonomous, now: input.now }, ctx),
             ref: act.ref,
             phase: act.phase,
             brief,
@@ -2039,11 +2099,15 @@ export function createLoopShell({
           // stands, the question otherwise — through the ladder's own halt below.
           if (retried.parked != null) {
             if (source.level() >= 1) return await haltOnStop(next, act.ref, phaseRun, [retried.parked]);
+            if (resolved.autonomous) {
+              park(retried.parked);
+              continue;
+            }
             retried.halt = parkedHalt([retried.parked], haltDecision);
           }
           if (retried.halt != null) {
             const state = endState({ ...resolved, loopRunId, next, act: retried.halt.act, resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
-            await reportLine(report, state, retried.halt.details);
+            await reportLine(report, state, retried.halt.details, parked);
             return state;
           }
           // The ladder returns to this shell on a level it read after an attempt it settled (ADR-003
@@ -2056,6 +2120,10 @@ export function createLoopShell({
         // loop has own writes to commit before the lanes are cut.
         if (phase === "refine" && act.phase === "refine") refined += 1;
 
+        if (resolved.autonomous && act.phase === "verify" && next?.type === "story" && hasUat(facts.tasks?.tasks ?? [])) {
+          await parkUat(act.ref, next.type, uatCount(facts.tasks.tasks));
+          continue;
+        }
         if (act.phase === "continue") {
           // THE LADDER, EXTRACTED (129/04, ADR-008 §3): grade delta, sampler, review gate, the
           // bookkeeping maps and the cross to verify live in `src/loop/cycle.mjs` and run here
@@ -2074,9 +2142,17 @@ export function createLoopShell({
           // verify names the session, and a cancelled verify names its run.
           await source.poll();
           if (source.level() >= 1) return await haltOnStop(next, act.ref, settled.verified ?? null, settled.parked == null ? null : [settled.parked]);
+          if (resolved.autonomous && settled.parked != null) {
+            park(settled.parked);
+            continue;
+          }
+          if (resolved.autonomous && settled.halt?.act.stop === "uat-gate") {
+            await parkUat(act.ref, "story", settled.halt.details.uatCount);
+            continue;
+          }
           if (settled.next === "halt") {
             const state = endState({ ...resolved, loopRunId, next, act: settled.halt.act, resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
-            await reportLine(report, state, settled.halt.details);
+            await reportLine(report, state, settled.halt.details, parked);
             return state;
           }
         }
@@ -2163,6 +2239,7 @@ export function createLoopShell({
         runtime: { type: ["array", "string"] },
         // 143/01 ADR-002 §2 — the refine mode for this run, in the same three homes.
         refine: { type: "string" },
+        autonomous: { type: "boolean" },
         // 147/00 R1 — repair off for this run, in the same three homes.
         noRepair: { type: "boolean" },
       },
@@ -2180,7 +2257,7 @@ export function createLoopShell({
     cli: {
       route: ["work", "loop"],
       spec: {
-        usage: "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--resume] [--reclaim] [--stop] [--hand-off] [--hand-off-start] [--dry-run] [--quiet] [--supervised] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole_item] [--no-repair] [--json]",
+        usage: "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--resume] [--reclaim] [--stop] [--hand-off] [--hand-off-start] [--dry-run] [--quiet] [--supervised] [--autonomous] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole_item] [--no-repair] [--json]",
         flags: {
           level: { type: "string", description: "loop level (L1 report-only, L2 assisted, or L3 unattended when its computed gate passes)" },
           cap: { type: "string", description: "override the per-(ref, phase) drive ceiling" },
@@ -2195,6 +2272,7 @@ export function createLoopShell({
           supervised: { type: "boolean", description: "declare this loop supervised, so a restarted node relaunches it; off by default" },
           thinking: { type: "string", repeatable: true, description: "repeatable: [PHASE=]LEVEL — the effort a phase's sessions think at (low, medium, high, xhigh, max; extra-high is xhigh); with no PHASE= it overrides every phase for this run, and a resume inherits it" },
           model: { type: "string", repeatable: true, description: "repeatable: [PHASE=][MODEL][:EFFORT] — the model (and effort) a phase's sessions run on, every phase when no PHASE= is given (refine, continue, verify); overrides the configured per-phase session model and effort for this run, and a resume inherits it" },
+          autonomous: { type: "boolean", description: "settle phase decisions from evidence and ask only when completely blocked; a resume inherits this choice" },
           refine: { type: "string", description: "per-story (one story's contract per refine drive) or whole_item / whole-item (a milestone's break-down drive authors every contract in one session); overrides work.loop.refine, and a resume inherits it" },
           noRepair: { type: "boolean", description: "do not hand a halt to a repair session (every stop but uat-gate, session-needs-input, operator-interrupt, retry-parked and deadline-exhausted is handed over by default); stop for the operator instead. work.loop.repair: false is the standing form" },
         },
@@ -2211,6 +2289,7 @@ export function createLoopShell({
         ...(options.handOffStart === true ? { startHandOff: true } : {}),
         ...(options.dryRun === true ? { dryRun: true } : {}),
         ...(options.quiet === true ? { quiet: true } : {}),
+        ...(options.autonomous === true ? { autonomous: true } : {}),
         ...(options.supervised === true ? { supervised: true } : {}),
         ...(options.thinking !== undefined ? { thinking: options.thinking } : {}),
         ...(options.model !== undefined ? { model: options.model } : {}),

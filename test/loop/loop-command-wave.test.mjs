@@ -428,7 +428,10 @@ export const loopCommandWaveTests = [
       // 2278 -> 2286 is 209/03 (ADR-003): the board-conflict halt before any gate, drive or retry mint,
       // and its one destructured name. What a conflict holds and the halt it names live in the cycle
       // (`boardConflictHalt`); what stays is the return, which only the shell can make.
-      assert.ok(lines <= 2286, `packages/work-loop/src/commands/loop.mjs is ${lines} lines, above the 2286 it was at 209/03's board-conflict halt — extract, or raise this bound with a reason`);
+      // 213/04 and 06 add the autonomous declaration at the command and dispatch sites, the
+      // walk's per-invocation parked refs, and the returns that preserve independent stops.
+      // The ask module owns the readiness scan and the wave module owns lane scheduling.
+      assert.ok(lines <= 2366, `packages/work-loop/src/commands/loop.mjs is ${lines} lines, above the 2366 at 213/06's item-local human waits — extract, or raise this bound with a reason`);
     },
   },
 

@@ -160,7 +160,7 @@ export const doctorExamplesLaneTests = [
     // and 193/01 (ADR-002 §2) the seventh, `example-research-unanchored`.
     name: "examples/134-04 00 the lane's codes are exactly ADR-005's five, frozen, and it is the tenth lane",
     run: async () => {
-      assert.deepEqual([...EXAMPLE_LANE_CODES], ["example-question-open", "example-provenance-unanchored", "example-map-malformed", "example-rule-no-example", "example-map-too-many-rules", "example-untraced", "example-research-unanchored"]);
+      assert.deepEqual([...EXAMPLE_LANE_CODES], ["example-question-open", "example-provenance-unanchored", "example-map-malformed", "example-rule-no-example", "example-map-too-many-rules", "example-untraced", "example-research-unanchored", "example-decision-unanchored"]);
       assert.ok(Object.isFrozen(EXAMPLE_LANE_CODES));
       // 192/03 appended core's practice-render lane after it, through the same extension seam
       // (192/ADR-006 §2), so the examples lane is the first extension group rather than the last group;
@@ -353,7 +353,7 @@ export const doctorExamplesLaneTests = [
       const cases = [
         ["on, story, present", { enabled: true }, async (fx) => fx.writeMap(fx.s04, MAP), (rows) => {
           // 193/01 (ADR-002 §3): the row also carries the research document's text — none here.
-          assert.deepEqual(rows["134/04"].extensions?.examples ?? null, { text: MAP, answers: [], research: null });
+          assert.deepEqual(rows["134/04"].extensions?.examples ?? null, { text: MAP, answers: [], research: null, decisions: null });
           assert.deepEqual(rows["134/04"].docSizes[EXAMPLES_DOC], { lines: 3 });
         }],
         ["on, story, absent", { enabled: true }, async () => {}, (rows) => {
@@ -371,7 +371,7 @@ export const doctorExamplesLaneTests = [
           assert.equal(rows["134/02"].extensions?.examples ?? null, null);
         }],
         ["on, empty file", { enabled: true }, async (fx) => fx.writeMap(fx.s04, ""), (rows) => {
-          assert.deepEqual(rows["134/04"].extensions?.examples ?? null, { text: "", answers: [], research: null });
+          assert.deepEqual(rows["134/04"].extensions?.examples ?? null, { text: "", answers: [], research: null, decisions: null });
           assert.deepEqual(rows["134/04"].docSizes[EXAMPLES_DOC], { lines: 0 });
         }],
         ["on, a file in tasks/", { enabled: true }, async (fx) => {
@@ -1037,3 +1037,29 @@ export async function pinMtimes(dir, at) {
     await utimes(target, at, at);
   }
 }
+
+doctorExamplesLaneTests.push({
+  name: "213/02 a standalone story resolves its own decisions and the off setting never judges its citation",
+  async run() {
+    for (const examples of [{ enabled: true }, ABSENT, { enabled: false }, { enabled: "true" }]) {
+      await withExamplesProject({ examples }, async fx => {
+        const ref = "9";
+        const dir = path.join(fx.workDir, "9_story_standalone");
+        await mkdir(dir);
+        await writeFile(path.join(dir, "STORY.md"), "---\ntype: story\nnumber: 9\nslug: standalone\nstatus: in-progress\n---\n");
+        await fx.writeMap({ dir }, mapOf(R(1, E(1)), QUESTIONS(Q(1, "policy", "decided D1"))));
+        const unanchored = () => fx.cli("work", "doctor", ref, "--json").json.findings
+          .filter(finding => finding.code === "example-decision-unanchored");
+        const enabled = examples.enabled === true;
+        assert.equal(unanchored().length, enabled ? 1 : 0);
+        if (enabled) {
+          const register = await readFile(new URL("../../packages/acd/assets/templates/milestone/DECISIONS.md", import.meta.url), "utf8");
+          await writeFile(path.join(dir, "DECISIONS.md"), register.replace("7/2 Q2", "9 Q1"));
+          assert.deepEqual(unanchored(), []);
+        }
+        const door = fx.cli("work", "continue", ref, "--json");
+        assert.equal(door.status, 0, door.stderr || door.stdout);
+      });
+    }
+  },
+});

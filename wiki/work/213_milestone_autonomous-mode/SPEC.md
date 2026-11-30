@@ -1,17 +1,17 @@
 ---
 type: milestone
-number:
+number: 213
 slug: autonomous-mode
 title: "Autonomous mode — refine, continue, verify and the loop decide for themselves, and ask only when blocked"
-status: not-started
+status: done
 owner: product-owner
 created: 2026-11-22
-updated: 2026-11-22
+updated: 2026-11-30
 schema: 1
 aofVersion: 0.1.0
-depends: [193]
+depends: []
 ---
-# Autonomous mode
+# 213 · Autonomous mode
 
 ## Objective
 
@@ -77,12 +77,17 @@ Out of scope:
 
 ## Stories
 
-To be broken down (`aof:refine`).
+- [x] `00_story_the-cascade-is-called-all` — the internal whole-item field and its two slots take the name `all`, and nothing an operator sees changes
+- [x] `01_story_a-decision-is-recorded-with-its-evidence` — an item's `DECISIONS.md` holds every question settled for the operator, and the doctor refuses an entry that names nothing it rests on
+- [x] `02_story_the-map-closes-a-question-by-a-decision` — `decided D<n>` closes a question the operator owns, and the doctor and the build door refuse one that leads nowhere
+- [x] `03_story_refine-decides-and-asks-only-when-blocked` — `/aof:refine --autonomous` settles every question from the record, the chat and research, records each, and stops once for what truly blocks it
+- [x] `04_story_the-loop-carries-autonomous-to-every-phase` — `aof work loop --autonomous` is kept on the declaration, reaches every phase on every drive, and its sessions stop only when completely blocked
+- [x] `05_story_continue-and-verify-decide-and-stop-only-the-blocked-item` — continue and verify settle their calls, stop only the blocked story, leave `@uat` alone for a human, and `/aof:autonomous` passes the flag
+- [x] `06_story_a-uat-parks-only-its-own-item` — an autonomous loop parks a `@uat` item, or one whose session is blocked, drives the rest of its range, and ends with one stop naming every item waiting for a person
+- [x] `07_story_preserve-deferred-uat-in-autonomous-verify` — Autonomous verify leaves a deferred sign-off at the UAT gate.
 
 ## Dependencies
 
-- `193_milestone_operator-aware-discovery` (in progress): it owns the refine discovery fragments
-  this milestone gives an autonomous branch. They should settle before this builds on them.
 - `200_chore_rename-refine-autonomous-to-all` (done): it renamed the operator-facing flag and left
   the internal `autonomous` field this milestone renames first.
 - `181_story_unattended-loops-survive-declines` (done): the current unattended-loop and stop

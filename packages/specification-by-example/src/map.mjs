@@ -25,8 +25,8 @@ export const RESEARCH_DOC = "RESEARCH.md";
 // 193/ADR-001 §1–§3: `domain` is a fact about the world, `policy` a decision only a person makes,
 // and `business` the old spelling of `policy`, kept for good because a delivered map is never
 // rewritten. A fact may be closed by a cited finding, `researched F<n>`, and an example may cite one.
-export const PROVENANCE = Object.freeze(["proposed", "confirmed", "stated", "researched"]);
-export const QUESTION_STATES = Object.freeze(["open", "asked", "answered", "defaulted", "researched"]);
+export const PROVENANCE = Object.freeze(["proposed", "confirmed", "stated", "researched", "decided"]);
+export const QUESTION_STATES = Object.freeze(["open", "asked", "answered", "defaulted", "researched", "decided"]);
 export const QUESTION_CLASSES = Object.freeze(["domain", "policy", "technical", "business"]);
 
 // The reasons a line is reported for — closed, and in the order the contract names them.
@@ -62,9 +62,10 @@ const STATED = /^stated Q([1-9]\d*)$/;
 const FINDING_ID = String.raw`F[1-9]\d*`;
 // A bracket earlier in an example's text is text — unless it holds a provenance label, when the
 // line is `bad-provenance`: two labels are never read as one.
-const EARLIER_LABEL = /\[\s*(?:proposed|confirmed|(?:stated|researched)\b[^\]]*)\s*\]/;
-// The two states that carry a pointer: a default's citation, and the finding a fact was settled by.
+const EARLIER_LABEL = /\[\s*(?:proposed|confirmed|(?:stated|researched|decided)\b[^\]]*)\s*\]/;
+// Pointer-bearing states cite a default, a research finding or a decision.
 // `researched` reads the same `F<n>` as the example label it shares the pattern with.
+const DECIDED = /^decided (D[1-9]\d*)$/;
 const DEFAULTED = /^defaulted (\S+)$/;
 const RESEARCHED = new RegExp(`^researched (${FINDING_ID})$`);
 
@@ -72,7 +73,7 @@ const RESEARCHED = new RegExp(`^researched (${FINDING_ID})$`);
  * Parse an example map's text. Total over strings: every string returns, and a value that is not a
  * string throws `TypeError`. The value is deeply frozen:
  *
- *   { rules: [{ id, line, text, examples: [{ id, line, text, provenance, question, finding }] }],
+ *   { rules: [{ id, line, text, examples: [{ id, line, text, provenance, question, finding, decision }] }],
  *     questions: [{ id, line, class, state, pointer, text }],
  *     notApplicable: <reason> | null,
  *     malformed: [{ line, text, reason }] }
@@ -179,7 +180,7 @@ export function parseExampleMap(text) {
     if (kind === "example") {
       const example = readExample(rest);
       if (typeof example === "string") { report(index, example); continue; }
-      currentRule.examples.push({ id, line: index + 1, ...example });
+      currentRule.examples.push({ id, line: index + 1, decision: null, ...example });
       continue;
     }
 
@@ -234,7 +235,9 @@ function readState(raw) {
   if (defaulted) return { state: "defaulted", pointer: defaulted[1] };
   const researched = RESEARCHED.exec(raw);
   if (researched) return { state: "researched", pointer: researched[1] };
-  if (raw === "defaulted" || raw === "researched" || !QUESTION_STATES.includes(raw)) return null;
+  const decided = DECIDED.exec(raw);
+  if (decided) return { state: "decided", pointer: decided[1] };
+  if (raw === "decided" || raw === "defaulted" || raw === "researched" || !QUESTION_STATES.includes(raw)) return null;
   return { state: raw, pointer: null };
 }
 
@@ -251,6 +254,8 @@ function readExample(rest) {
   if (stated) return { text, provenance: "stated", question: `Q${stated[1]}`, finding: null };
   const researched = RESEARCHED.exec(label);
   if (researched) return { text, provenance: "researched", question: null, finding: researched[1] };
+  const decided = DECIDED.exec(label);
+  if (decided) return { text, provenance: "decided", question: null, finding: null, decision: decided[1] };
   return "bad-provenance";
 }
 
@@ -336,12 +341,12 @@ export function findingNamed(read, id) {
 // question that parsed malformed counts by its fail-closed reading (class `business`, state `open`).
 
 // What closes a question, by who owns it (193/ADR-001 §4). A decision — `policy`, or its old
-// spelling `business` — is closed only by a person's `answered`. A fact — `domain` — is closed by
+// spelling `business` — can close with a human answer or a recorded decision. A fact may also close by
 // `answered` or by a cited finding, and never by a default. A `technical` question is never gated.
 const CLOSED_BY = Object.freeze({
-  policy: Object.freeze(["answered"]),
-  business: Object.freeze(["answered"]),
-  domain: Object.freeze(["answered", "researched"]),
+  policy: Object.freeze(["answered", "decided"]),
+  business: Object.freeze(["answered", "decided"]),
+  domain: Object.freeze(["answered", "researched", "decided"]),
 });
 
 function isOpenQuestion(question) {
@@ -355,7 +360,7 @@ export function openQuestions(map) {
   return map.questions.filter(isOpenQuestion);
 }
 
-// A business question is closed only by `answered`: `defaulted` on a business question is open.
+// Human answers and recorded decisions close business questions. Defaults leave them open.
 // `policy` is the same class newly spelt, so it is read alike (193/ADR-001 §1).
 export function openBusinessQuestions(map) {
   return map.questions.filter((question) => (question.class === "business" || question.class === "policy") && isOpenQuestion(question));
@@ -365,14 +370,22 @@ export function openBusinessQuestions(map) {
 // question in state `researched F<n>`, as `{ id, line, finding }`. A citation is not a person's
 // claim, so it carries no token (193/ADR-001 §6, §9).
 export function researchClaims(map) {
+  return citationClaims(map, "researched", "finding");
+}
+
+export function decisionClaims(map) {
+  return citationClaims(map, "decided", "decision");
+}
+
+function citationClaims(map, state, field) {
   const claims = [];
   for (const rule of map.rules) {
     for (const example of rule.examples) {
-      if (example.provenance === "researched") claims.push({ id: example.id, line: example.line, finding: example.finding });
+      if (example.provenance === state) claims.push({ id: example.id, line: example.line, [field]: example[field] });
     }
   }
   for (const question of map.questions) {
-    if (question.state === "researched") claims.push({ id: question.id, line: question.line, finding: question.pointer });
+    if (question.state === state) claims.push({ id: question.id, line: question.line, [field]: question.pointer });
   }
   return claims.sort((a, b) => a.line - b.line);
 }
@@ -498,15 +511,16 @@ export function contractNamesRules(features) {
  * map order: `{ id, line, rule, provenance, question, finding, foundAt }`, where `foundAt` is the first
  * carrier of the id in a group that does not name its rule (`{ rule, path, line }`, `rule` null for
  * a group naming no rule id), or null when nothing carries it. A `proposed` example is never
- * required. Answers `[]` for a map declared not applicable and for a contract that names no rule.
+ * required. Decided examples require a carrier even before the contract names any rules.
  */
 export function untracedExamples(map, features) {
-  if (map.notApplicable != null || !contractNamesRules(features)) return [];
+  if (map.notApplicable != null) return [];
+  const namesRules = contractNamesRules(features);
   const carriers = carriersOf(features);
   const untraced = [];
   for (const rule of map.rules) {
     for (const example of rule.examples) {
-      if (example.provenance === "proposed") continue;
+      if (example.provenance === "proposed" || (!namesRules && example.provenance !== "decided")) continue;
       const found = carriers.filter((carrier) => carrier.id === example.id);
       if (found.some((carrier) => carrier.rule === rule.id)) continue;
       const [elsewhere] = found;
@@ -517,6 +531,7 @@ export function untracedExamples(map, features) {
         provenance: example.provenance,
         question: example.question,
         finding: example.finding,
+        ...(example.decision ? { decision: example.decision } : {}),
         foundAt: elsewhere ? { rule: elsewhere.rule, path: elsewhere.path, line: elsewhere.line } : null,
       });
     }

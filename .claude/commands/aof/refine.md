@@ -1,7 +1,7 @@
 ---
 aof-generated: true
-description: Refine a work item — break a milestone into independent stories, or author a story's task features (Three Amigos), producing ARCHITECTURE/DESIGN/RESEARCH as needed. With --all, cascade the whole item (break down + author every contract) and stop once for a single review at the end.
-argument-hint: "<item ref — NN or slug> [--all] [--solo | --orchestrated] [--thinking <level>]"
+description: Refine a work item — break a milestone into independent stories, or author a story's task features (Three Amigos), producing ARCHITECTURE/DESIGN/RESEARCH as needed. With --all, cascade the whole item (break down + author every contract) and stop once for a single review at the end. With --autonomous, decide from evidence and ask only when blocked.
+argument-hint: "<item ref — NN or slug> [--all] [--autonomous] [--solo | --orchestrated] [--thinking <level>]"
 aof-invocation: /aof:refine
 aof-runtime: claude
 ---
@@ -13,7 +13,7 @@ author a story's task `.feature` files via Three Amigos.
 
 <config>
 Read `.aof/aof.config.json` → `work.dir`, `work.agents`, `work.tags`. Parse `$ARGUMENTS` into the item
-**ref** (`NN` / `NN/SS` / slug), an optional **`--all`** flag, an optional **`--solo`** or
+**ref** (`NN` / `NN/SS` / slug), optional **`--all`** and **`--autonomous`** flags, an optional **`--solo`** or
 **`--orchestrated`** flag and an optional **`--thinking <level>`**. Resolve the ref by running `aof work find "<ref>" --json` (folder-name
 lookup — never glob `**/*.md`).
 
@@ -244,6 +244,12 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
      system** here, in either mode: the canvas installs it, and that is all. The system and the
      canvas stay two artifacts; never copy one into the other.
 
+     With `--autonomous`, decide step 4 without asking. Choose Approve when every surface, state
+     and breakpoint in scope is drawn on the system. Otherwise choose Later. Never choose Revise
+     without a requested change. Record the decision in the milestone's DECISIONS.md with Settles
+     `refine <NN> mock approval, page <page>` and evidence identifying the canvas version and scope.
+     On Approve run step 5 with `--approval "decision D<n>"`. On Later name the page as awaiting
+     approval in DESIGN.md and use the binding checklist as the baseline.
      **Refine records the baseline in `DESIGN.md`.** These are refine's own steps, after steps 1–5:
      - **On Approve,** name each captured frame in `DESIGN.md` as its surface's conformance source
        of truth.
@@ -409,6 +415,12 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
     Scenario, and no `tasks/` is written; settle the map and run it again. A warn does not stop
     the stage.
 
+  Under `--autonomous`, decide each business question without asking a person.
+  For each supported decision write a DECISIONS.md entry whose Settles is the question's token.
+  Mark the question `decided D<n>` and each example it settles `[decided D<n>]`. Carry those
+  examples into the contract under their rule. Run doctor as usual. An
+  `example-decision-unanchored` error stops the Contract stage for this story.
+
   **Formulation.** PO writes the headline Scenarios; `aof-qa` writes the Examples tables;
   `aof-developer` checks feasibility.
   **With an applicable example map, formulate from it.** This holds only when the discovery beat
@@ -477,6 +489,8 @@ story-by-story is needless friction once the breakdown is trusted):
   **documented default decisions** for non-critical open questions (record them in `STATE.md`); **stop
   early only** for a genuine blocking unknown or an unsafe/irreversible decision — a real gate, never
   routine breakdown or contract authoring.
+  With `--autonomous`, skip the single end review and present the hand-back without waiting unless a story is blocked.
+  With `--autonomous`, follow the discovery beat to decide open questions and ask only blocked stories’ questions at the end. Without the flag, use the following end review.
   When `work.examples.enabled` is on, a business-rule
   question from a story's example map never takes a default. The cascade runs the discovery beat for
   every story, and authors a story's Contract only when its map has no open business question. Every
@@ -491,6 +505,21 @@ story-by-story is needless friction once the breakdown is trusted):
 - **story** → author its full Contract (already a single stage).
 - **spike / chore** → the refuse/redirect above applies unchanged; `--all` has nothing to
   cascade (no sub-stage exists for either type).
+
+**Autonomous decisions (`--autonomous`).** This flag changes who settles a question. The required
+outputs and the `--thinking <level>` stop still apply. Without the flag, ask every question as
+the ordinary procedure directs. With it, settle each question from the project record (SPECs,
+ADRs, prior decisions and the operator profile), the chat and research. Copy the entry format
+from `.aof/templates/work/milestone/DECISIONS.md` into the milestone's `DECISIONS.md` or the
+standalone story's register. Give each decision a unique id and record Settles, Decision,
+Evidence, Why and Taken. Never ask for confirmation of that decision or record it as a person's answer.
+
+Only five conditions completely block a story: missing access or a credential, a contradiction
+the record cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an
+operator-owned question on which the record, chat and research provide no evidence. Reasoning
+alone cannot settle that question. Leave the blocked story at its Contract gate with no `tasks/`
+written and continue every other story in scope. Stop once at the end and name each blocked story
+and its block. Ask an answerable block by its token and report a block no answer can clear.
 
 <amendment_ratification>
 **The Decide stage CLOSES before the Contract fan-out begins.** The ADR set is finished there — every
@@ -559,6 +588,8 @@ Still **doc-producing only**: stop before any build.
 **Default** — report what was produced + what's still open.
 **`--all`** — present the full refined tree (the milestone breakdown + every story's authored
 contract) as a single review surface, calling out any default decisions taken and anything still open.
+With `--autonomous`, list every decision (id, question and option) separately from defaults and examples settled by research. Name each story left at the Contract gate and its block.
+With `--autonomous`, list decided questions and blocked stories separately. Without it, use the usual review below.
 When `work.examples.enabled` is on, it lists the business questions asked and their answers apart from
 the default decisions taken, and names each story a deferred question left at the Contract gate.
 **spike / chore** — report the decline (nothing to break down/contract) and point at `aof:verify <ref>`

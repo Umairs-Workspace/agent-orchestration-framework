@@ -1,6 +1,8 @@
 <!-- fragment:conformance.baseline -->
    - **An approved canvas first (198/ADR-006).** Before the precondition below, read `DESIGN.md`
-     for a canvas page link (`<canvas link>#page-<page>`) it names as **awaiting approval**. Put
+     for a canvas page link (`<canvas link>#page-<page>`) it names as **awaiting approval**. Under `--autonomous`, judge that surface against its
+     binding checklist and name the canvas as still awaiting approval in the hand-back. Leave the
+     canvas pending without asking for approval or importing frames. Without the flag, put
      each one to the operator before the fidelity judge runs, as one question that carries the
      link, "Approve these mocks?", answered **Approve** or **Later** (one question per ask in a
      driven session).

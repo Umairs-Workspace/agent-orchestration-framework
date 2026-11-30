@@ -15,6 +15,8 @@ import { resolveCitedPath } from "../cited-path-resolve.mjs";
 import { usableCommand, declaredRubric } from "../grade.mjs";
 import { rubricTraceabilityGroup, declaredReportFrom } from "./rubric.mjs";
 import { loopRecordLane, EXECUTION_RECORD_BASENAME } from "./loop-record.mjs";
+import { DECISIONS_DOC } from "@aof/contracts/decision-record";
+import { decisionsLane } from "./decisions.mjs";
 import { dependsLane } from "./depends.mjs";
 import { lessonMetaLane } from "./lesson-meta.mjs";
 import { memoryEffectivenessLane } from "./memory-effectiveness.mjs";
@@ -450,6 +452,10 @@ async function buildSnapshot(workDir, { cache = null, selfNode = null, projectRo
     // Additive snapshot DATA (ADR-003, the one allowed snapshot extension): the
     // convention-doc presence/non-emptiness map + the `tasks/`-non-empty flag the
     // lifecycle-completeness group (story 01) reads, probed once here as pure data.
+    if (item.dir && (item.type === "milestone" || (item.type === "story" && item.parent == null))) {
+      const register = await fileState(path.join(item.dir, DECISIONS_DOC));
+      if (register.present) docTexts[DECISIONS_DOC] = register.text;
+    }
     const docs = {};
     for (const name of CONVENTION_DOCS) {
       const state = await fileState(item.dir == null ? null : path.join(item.dir, name));
@@ -937,6 +943,7 @@ const CHECK_GROUPS = [
   // vocabulary. Live lessons are validate's, as errors; an archived source is never back-filled, so
   // this lane reports and never gates. Its codes are a DIFFERENT frozen array from
   // `CONTROL_FINDING_CODES` — the mechanism FF-12402 holds of the class.
+  decisionsLane,
   lessonMetaLane,
   // milestone 153 / story 03 (ADR-003) — THE MEMORY-EFFECTIVENESS LANE, appended as one entry: a lesson
   // that recurred, and an unpromoted lesson aged past the operator-chosen count of later accepted
@@ -1040,9 +1047,11 @@ function filterFindingsToScope(findings, snapshot, scopeRef) {
   if (!scopeRef || scopeRef.trim() === "") return findings;
   const scoped = snapshot.items.filter((item) => inScope(item, scopeRef));
   const dirs = scoped.map((item) => item.dir ?? item.ref);
+  const sharedRegisters = new Set(scoped.filter(item => item.type === "story" && item.parent != null && item.dir)
+    .map(item => path.join(path.dirname(path.dirname(item.dir)), DECISIONS_DOC)));
   return findings.filter(
     (finding) =>
-      finding.path === snapshot.workDir ||
+      finding.path === snapshot.workDir || sharedRegisters.has(finding.path) ||
       dirs.some((dir) => finding.path === dir || finding.path.startsWith(dir + path.sep)),
   );
 }

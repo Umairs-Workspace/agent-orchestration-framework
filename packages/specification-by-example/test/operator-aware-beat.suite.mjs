@@ -609,7 +609,7 @@ const renderTests = [
       for (const label of ["proposed", "confirmed", "stated", "researched"]) assert.ok(provenance.includes(label), label);
       const comment = flat(text.split("<!--").find((block) => block.includes("example map:")).split("-->")[0]);
       assert.match(comment, /One you cannot place is `domain`/u);
-      assert.match(comment, /Only `answered` closes a `policy` question/u);
+      assert.match(comment, /In interactive use, only `answered` closes a `policy` question/u);
       assert.ok(text.trimEnd().split("\n").length <= 50, "at most 50 lines");
     },
   },

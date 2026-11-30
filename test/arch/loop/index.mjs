@@ -1,3 +1,6 @@
+import { archTests as autonomousChoice } from "./acd-loop-autonomous-single-home.test.mjs";
+import { archTests as autonomousOff } from "./acd-loop-autonomous-off-is-today.test.mjs";
+import { archTests as cascadeIsAllTests } from "./acd-loop-cascade-is-all.test.mjs";
 // THE ARCH/LOOP SUITES — this directory's index, and the ONE place its membership is
 // written down (119/03, ADR-010). The registry names directories; a directory names its own
 // suites. A new suite here is one import and one spread IN THIS FILE, and `scripts/test.mjs`
@@ -154,6 +157,8 @@ import { archTests as acdLoopAskAnsweredFromDiscordTests } from "./acd-loop-ask-
 import { archTests as acdLoopGitReadsOncePerStepTests } from "./acd-loop-git-reads-once-per-step.test.mjs";
 
 export const tests = [
+  ...autonomousChoice,
+  ...autonomousOff,
   // milestone 52 / story 04 — the nine loop-registry fitness functions
   ...acdLoopRegistryNotAnItemTypeTests,
   ...acdLoopModuleImportBoundaryTests,
@@ -237,4 +242,5 @@ export const tests = [
   ...acdLoopAskAnsweredFromDiscordTests,
   // milestone 160 / story 00 — FF-16001.
   ...acdLoopGitReadsOncePerStepTests,
+  ...cascadeIsAllTests,
 ];

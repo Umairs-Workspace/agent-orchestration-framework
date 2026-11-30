@@ -35,6 +35,7 @@ import {
   readFindings,
   readMapToken,
   researchClaims,
+  decisionClaims,
   ruleCount,
   rulesWithoutExample,
   untracedExamples,
@@ -247,8 +248,8 @@ const taskGrammarTests = [
     name: "134/02 task 00: the vocabularies are exactly the ones ADR-001 and ADR-004 name, and frozen",
     run: () => {
       // 193/ADR-001 §1–§3 widened each one: the 134 words are all still there, in their order.
-      assert.deepEqual(PROVENANCE, ["proposed", "confirmed", "stated", "researched"]);
-      assert.deepEqual(QUESTION_STATES, ["open", "asked", "answered", "defaulted", "researched"]);
+      assert.deepEqual(PROVENANCE, ["proposed", "confirmed", "stated", "researched", "decided"]);
+      assert.deepEqual(QUESTION_STATES, ["open", "asked", "answered", "defaulted", "researched", "decided"]);
       assert.deepEqual(QUESTION_CLASSES, ["domain", "policy", "technical", "business"]);
       for (const vocabulary of [PROVENANCE, QUESTION_STATES, QUESTION_CLASSES]) {
         assert.ok(Object.isFrozen(vocabulary));
@@ -708,7 +709,7 @@ const MAP_189_00_BEFORE = {
 };
 const withoutFinding = (map) => ({
   ...map,
-  rules: map.rules.map((rule) => ({ ...rule, examples: rule.examples.map(({ finding, ...rest }) => rest) })),
+  rules: map.rules.map((rule) => ({ ...rule, examples: rule.examples.map(({ finding, decision, ...rest }) => rest) })),
 });
 
 // `aof work update --dry-run --json` in this checkout, under an isolated global home: the actions it
@@ -1086,3 +1087,29 @@ export const exampleMapParseTests = [...taskGrammarTests, ...taskQueryTests, ...
     assert.throws(() => mapToken("17", "G0"));
   },
 }];
+
+exampleMapParseTests.push({
+  name: "213/02 decided requires one positive decision id, closes every gated class and identifies no person's claim",
+  run() {
+    const parse = (state, label = "[decided D1]", cls = "policy") => parseExampleMap(
+      `## R1 · Rule\n- E2 · Swap ${label}\n## Questions\n- Q1 · ${cls} · ${state} · Swap?\n- Q2 · technical · decided D3 · Next?`);
+    for (const cls of ["business", "technical", "domain", "policy"]) {
+      assert.deepEqual(openQuestions(parse("decided D1", "[decided D1]", cls)), []);
+    }
+    const map = parse("decided D1");
+    assert.deepEqual(decisionClaims(map), [
+      { id: "E2", line: 2, decision: "D1" }, { id: "Q1", line: 4, decision: "D1" }, { id: "Q2", line: 5, decision: "D3" },
+    ]);
+    assert.deepEqual(provenanceClaims(map, "7/2"), []);
+    assert.equal(readMapToken("7/2 D1 · Is this right?"), null);
+    for (const state of ["decided", "decided D0", "decided D02", "decided F2", "decided D2 D3", "Decided D2"]) {
+      const bad = parse(state);
+      assert.equal(bad.questions[0].state, "open");
+      assert.equal(bad.questions[0].pointer, null);
+      assert.ok(bad.malformed.some(row => row.reason === "bad-state"));
+    }
+    for (const label of ["[decided D0]", "[decided F2]", "[Decided D2]", "[decided D2] [proposed]", "[decided]"]) {
+      assert.ok(parse("open", label).malformed.some(row => row.reason === "bad-provenance"), label);
+    }
+  },
+});

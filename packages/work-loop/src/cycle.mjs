@@ -540,7 +540,7 @@ export function createStoryCycle({
   //
   // 147/00 — `halt` is a REPAIR drive's hand-over: written under the aof home keyed by the run
   // (`loop-repairs/<runId>.json`) before either drive path, and named to the session as `--halt`.
-  async function drivePhase({ ref, phase, cycle, declaration, brief = runBrief(declaration), retryRecord = null, fix = null, answer = null, gradeAbsent = null, changeBaseline = null, progressBaseCommit = null, autonomous = false, halt = null, now }, ctx) {
+  async function drivePhase({ ref, phase, cycle, declaration, brief = runBrief(declaration), retryRecord = null, fix = null, answer = null, gradeAbsent = null, changeBaseline = null, progressBaseCommit = null, all = false, autonomous = false, halt = null, now }, ctx) {
     if (answer != null && retryRecord == null) throw new TypeError("drivePhase: an answer re-drives the run that waited for it, so it needs that run as retryRecord");
     const item = requireLocalCheckout(await resolveItemExact(ctx, ref), ref);
     const opts = transitionOptionsFor(ctx);
@@ -561,6 +561,7 @@ export function createStoryCycle({
     // 141, 143/03 (ADR-004 §4) — the drive is lent the FLAG parts of its own phase's recorded choice,
     // read off the declaration; a part from config or the default is not lent, so the drive resolves it
     // from the same config. A declaration with no `sessions` lends 141's `thinking`.
+    const autonomousPhase = autonomous === true && phase !== "repair" && phase !== "review";
     const lend = sessionLendFor(declaration, phase);
     const thinking = lend.thinking ?? null;
     const model = lend.model ?? null;
@@ -574,7 +575,8 @@ export function createStoryCycle({
         model,
         ...(lend.runtime == null ? {} : { runtime: lend.runtime }),
         // 143/01 (ADR-002 §5) — the whole-item cascade crosses the process boundary on the argv.
-        autonomous: autonomous === true,
+        all: all === true,
+        autonomous: autonomousPhase,
         fix: answer == null ? fix : null,
         answerFile: answer == null ? null : askFileFor(record.runId, askEnvFor(ctx)),
         haltFile,
@@ -594,7 +596,8 @@ export function createStoryCycle({
           ...(thinking == null ? {} : { thinking }),
           ...(model == null ? {} : { model }),
           // 143/01 (ADR-002 §5) — and in-process, on the lend.
-          ...(autonomous === true ? { autonomous: true } : {}),
+          ...(all === true ? { all: true } : {}),
+          ...(autonomousPhase ? { autonomous: true } : {}),
           ...(answer != null ? { answer } : fix == null ? {} : { fix }),
           recordSettlementContext(value) {
             settlementContext = value;
@@ -617,6 +620,7 @@ export function createStoryCycle({
     thinking = null,
     model = null,
     runtime = null,
+    all = false,
     autonomous = false,
     answerFile = null,
     haltFile = null,
@@ -642,7 +646,8 @@ export function createStoryCycle({
         ...(thinking == null ? {} : { thinking }),
         ...(model == null ? {} : { model }),
         ...(runtime == null ? {} : { runtime }),
-        ...(autonomous === true ? { autonomous: true } : {}),
+        ...(all === true ? { all: true } : {}),
+        ...(autonomous ? { autonomous: true } : {}),
         env: {
           ...(typeof process.env.AOF_GLOBAL_HOME === "string" ? { AOF_GLOBAL_HOME: process.env.AOF_GLOBAL_HOME } : {}),
           ...(env ?? {}),
@@ -737,7 +742,7 @@ export function createStoryCycle({
       scope,
     };
     await narrate(`Driving ${ref} — repair of ${act.stop}, run ${record.runId}.`);
-    let driven = await drivePhase({ ref, phase: "repair", cycle: 1, declaration, retryRecord: record, halt: handOver, now }, ctx);
+    let driven = await drivePhase({ ref, phase: "repair", cycle: 1, declaration, autonomous: declaration.autonomous, retryRecord: record, halt: handOver, now }, ctx);
     // SETTLED BEFORE ANY RETURN (130/ADR-003 §3, FF-13002), the cross to verify's shape: a session that
     // asked settles to itself (`settleDriven` passes `needs-input` through untouched), so the wait below
     // starts from a settled binding and a parked question can return without leaving a drive unsettled.
@@ -752,7 +757,7 @@ export function createStoryCycle({
       const ask = askContext({ ctx, narrate, bounds: { scheduleToCloseMs: bounds.scheduleToCloseMs, heartbeatMs: bounds.heartbeatMs }, invokedAt: now, scope, loopRunId });
       const waited = await awaitAnswer(driven, {
         ...ask.site,
-        drive: (answer) => drivePhase({ ref, phase: "repair", cycle: 1, declaration, retryRecord: driven.record, halt: handOver, answer, now }, ctx),
+        drive: (answer) => drivePhase({ ref, phase: "repair", cycle: 1, declaration, autonomous: declaration.autonomous, retryRecord: driven.record, halt: handOver, answer, now }, ctx),
         ref,
         phase: "repair",
         item: driven.item,
@@ -1267,7 +1272,7 @@ export function createStoryCycle({
     const verifyBrief = runBrief(verifyDeclaration, { grade: gradedRecord });
     // THE CROSS TO VERIFY IS A DRIVE, so it announces itself like one.
     await narrate(`Driving ${ref} — verify, cycle ${verifyCycle} of ${resolved.cap}, ${resolved.level}.`);
-    let verified = await drivePhase({ ref, phase: "verify", cycle: verifyCycle, declaration: verifyDeclaration, brief: verifyBrief, now }, ctx);
+    let verified = await drivePhase({ ref, phase: "verify", cycle: verifyCycle, declaration: verifyDeclaration, autonomous: verifyDeclaration.autonomous, brief: verifyBrief, now }, ctx);
     verified = await settleDriven(verified, ctx, { now, narrate, ...(transitionOptions == null ? {} : { transitionOptions }) });
     driven.push(drivenRow(verified));
     // 130/02 — the settled verify rides EVERY answer from here, a halt's included, so the caller's
@@ -1286,7 +1291,7 @@ export function createStoryCycle({
       }
       const waited = await awaitAnswer(verified, {
         ...options.ask?.site,
-        drive: (answer) => drivePhase({ ref, phase: "verify", cycle: verifyCycle, declaration: verifyDeclaration, brief: verifyBrief, retryRecord: verified.record, answer, now }, ctx),
+        drive: (answer) => drivePhase({ ref, phase: "verify", cycle: verifyCycle, declaration: verifyDeclaration, autonomous: verifyDeclaration.autonomous, brief: verifyBrief, retryRecord: verified.record, answer, now }, ctx),
         ref,
         phase: "verify",
         item: verified.item,
@@ -1312,7 +1317,7 @@ export function createStoryCycle({
   // first, then the rest, each in `askedAt` order (ruling 12). An answered one is re-driven under its
   // own record, settled, retried as a first drive would be, and a finished build is graded through the
   // ladder (ruling 16). Answers `{ halt }` (null to walk on), or `{ stopped }` when a stop parked a wait.
-  async function reenterPrimaryAsks({ ctx, primaryRoot, scope, items, ask, bookkeeping, ladderOptions, input, stalenessMs, ownerHorizon = null, narrate, factsFor: readFacts }) {
+  async function reenterPrimaryAsks({ ctx, resumedAutonomous, primaryRoot, scope, items, park, parkUat, ask, bookkeeping, ladderOptions, input, stalenessMs, ownerHorizon = null, narrate, factsFor: readFacts }) {
     const { dir } = ask.deps;
     await sweepStaleAsks({
       dir,
@@ -1335,13 +1340,13 @@ export function createStoryCycle({
     let stopped = null;
     await reenterStandingAsks(pairs, async ({ item, run }) => {
       if (halt != null || stopped != null) return;
-      const declaration = run.brief?.loop ?? null;
+      const declaration = { ...run.brief?.loop, ...(resumedAutonomous === true ? { autonomous: true } : {}) };
       const phase = declaration?.phase ?? "continue";
       const cycle = Number.isInteger(declaration?.cycle) ? declaration.cycle : 1;
       // 143/01 — a re-entered break-down refine keeps its cascade: the answer resumes the same
       // session, but a RETRY starts a fresh one from the composed prompt, which must carry it.
-      const autonomous = isWholeItemCascade({ refine: declaration?.refine, phase, type: item.type });
-      const redrive = (retryRecord, answer = null) => drivePhase({ ref: item.ref, phase, cycle, declaration, brief: run.brief, retryRecord, answer, autonomous, now: input.now }, ctx);
+      const all = isWholeItemCascade({ refine: declaration?.refine, phase, type: item.type });
+      const redrive = (retryRecord, answer = null) => drivePhase({ ref: item.ref, phase, cycle, declaration, brief: run.brief, retryRecord, answer, all, autonomous: declaration.autonomous, now: input.now }, ctx);
       const waiting = { item, record: run, outcome: { outcome: "needs-input", sessionId: run.sessionId }, cycle, phase, settlementContext: null, changeBaseline: null, progressBaseCommit: null, gradeAbsent: null };
       const waited = await awaitAnswer(waiting, { ...ask.site, drive: (answer) => redrive(run, answer), ref: item.ref, phase, item, cwd: primaryRoot, reenter: true }, ask.deps);
       if (waited.parked != null) {
@@ -1361,12 +1366,20 @@ export function createStoryCycle({
         const next = { ref: item.ref, type: "story", state: "ready" };
         const graded = await settleStoryCycle(settled, bookkeeping, ctx, { ...ladderOptions, crossToVerify: true, now: input.now, next, facts: await readFacts(next, ctx) });
         if (graded.parked != null) parked.push(graded.parked);
+        else if (resumedAutonomous && graded.halt?.act.stop === "uat-gate") await parkUat(item.ref, item.type, graded.halt.details.uatCount);
         else if (graded.next === "halt") halt = graded.halt;
+      } else if (resumedAutonomous && phase === "verify" && item.type === "story" && settled.outcome.outcome === "done") {
+        const facts = await readFacts({ ref: item.ref, type: item.type, state: "ready" }, ctx);
+        const count = ladderOptions.uatCount(facts.tasks?.tasks ?? []);
+        if (count > 0) await parkUat(item.ref, item.type, count);
       }
     });
+    if (resumedAutonomous) {
+      for (const entry of parked) park(entry);
+    }
     if (stopped != null) return { stopped: true, ...stopped };
     if (halt != null) return { halt };
-    return { halt: parked.length > 0 ? parkedHalt(parked, ladderOptions.haltDecision) : null };
+    return { halt: !resumedAutonomous && parked.length > 0 ? parkedHalt(parked, ladderOptions.haltDecision) : null };
   }
 
   return Object.freeze({

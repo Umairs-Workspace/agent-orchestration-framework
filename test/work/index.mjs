@@ -1,3 +1,4 @@
+import { workDecisionsTests } from "./work-decisions.test.mjs";
 // THE WORK SUITES — this directory's index, and the ONE place its membership is
 // written down (119/03, ADR-010). The registry names directories; a directory names its own
 // suites. A new suite here is one import and one spread IN THIS FILE, and `scripts/test.mjs`
@@ -230,6 +231,7 @@ export const tests = [
   // milestone 59 / story 01 — the fast-lane-only six, now in what CI executes
   // milestone 72 / story 00 — the declared toolchain (tasks 00–01) plus FF-7201.
   ...workToolchainDeclarationTests,
+  ...workDecisionsTests,
   // story 87 — repo-specific lab hygiene leaves the bundle, and stays here hand-owned
   ...frameworkStopsShippingGuardTests,
   ...workInitConfigTests,

@@ -125,7 +125,7 @@ export function createChildDrive({ getRuntimeRoot, isPackaged, getCliEntry, runB
     return lines.slice(-STDERR_TAIL_LINES);
   }
 
-  // spawnLaneDrive({ ref, phase, runId, lane, fixFile, answerFile, haltFile, thinking, model, autonomous, env, deadlineMs, signal, graceMs, spawnChild, status })
+  // spawnLaneDrive({ ref, phase, runId, lane, fixFile, answerFile, haltFile, thinking, model, all, env, deadlineMs, signal, graceMs, spawnChild, status })
   // → { outcome, document, exitCode, stderrTail, spawn }
   //
   //   outcome   "document" | "refused" | "died" | "timeout" | "aborted"
@@ -151,6 +151,7 @@ export function createChildDrive({ getRuntimeRoot, isPackaged, getCliEntry, runB
     thinking,
     model,
     runtime,
+    all,
     autonomous,
     env,
     deadlineMs,
@@ -189,7 +190,8 @@ export function createChildDrive({ getRuntimeRoot, isPackaged, getCliEntry, runB
       ...(typeof model === "string" && model.length > 0 ? ["--model", model] : []),
       ...(typeof thinking === "string" && thinking.length > 0 ? ["--thinking", thinking] : []),
       // 143/01 (ADR-002 §5) — the whole-item refine cascade; absent passes nothing.
-      ...(autonomous === true ? ["--all"] : []),
+      ...(all === true ? ["--all"] : []),
+      ...(autonomous === true ? ["--autonomous"] : []),
       "--json",
     ];
     const args = isPackaged() ? verb : [getCliEntry(), ...verb];

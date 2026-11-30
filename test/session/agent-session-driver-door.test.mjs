@@ -289,6 +289,8 @@ const NAMES_THE_NEW_MODULE = [
   // lives one directory over from everything 06 declared (119/R3's species again).
   "test/arch/loop/acd-loop-ask-single-home.test.mjs",
   "test/arch/loop/acd-loop-ask-waits-in-place.test.mjs",
+  // 213/04 FF-21303 changes the ordinary producer in a fresh driver to prove its argv check.
+  "test/arch/loop/acd-loop-autonomous-off-is-today.test.mjs",
   // milestone 131 / story 03 (ADR-001 §2) — the loop's own-notices case asserts that `ask.mjs`
   // reaches no PTY: its regex spells the driver's name as a thing the module must NOT contain.
   // A naming consumer, found at the same gate.

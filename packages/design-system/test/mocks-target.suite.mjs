@@ -17,6 +17,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createDesignSystemCommands } from "@aof/design-system/commands";
+import { isLiveStreamRow } from "@aof/work/discovery";
 import { contribution } from "@aof/design-system/contribution";
 import { commandError } from "./tokens.suite.mjs";
 
@@ -31,6 +32,7 @@ const ROWS = Object.freeze([
   { ref: "198", type: "milestone", slug: "design-system", parent: null, dir: "wiki/work/198_milestone_design-system", number: "198" },
   { ref: "215", type: "milestone", slug: "chips", parent: null, dir: "wiki/work/215_milestone_chips", number: "215" },
   { ref: "215/00", type: "story", slug: "chip", parent: "215", dir: "wiki/work/215_milestone_chips/stories/00_story_chip", number: "00" },
+  { ref: "217", type: "milestone", slug: "archived", parent: null, dir: "wiki/work/archive/217_milestone_archived", number: "217", archived: true },
   { ref: "216", type: "milestone", slug: "board", parent: null, dir: "wiki/work/216_milestone_board", number: "216" },
   { ref: "autonomous-mode", type: "milestone", slug: "autonomous-mode", parent: null, dir: "wiki/work/backlog/milestone_autonomous-mode", number: null, backlog: "" },
   { ref: "212", type: "story", slug: "design-system-mocks", parent: null, dir: "wiki/work/212_story_design-system-mocks", number: "212" },
@@ -41,6 +43,7 @@ const SPECS = Object.freeze({
   "214": { title: "Fleet filter", status: "not-started" },
   "198": { title: "Design system", status: "done" },
   "215": { title: "Chips", status: "not-started" },
+  "217": { title: "Archived", status: "not-started" },
   "216": { title: "Board", status: "in-progress" },
   "autonomous-mode": { title: "Autonomous mode", status: "not-started" },
 });
@@ -91,7 +94,7 @@ async function withProject(files, body) {
       await mkdir(path.dirname(path.join(root, rel)), { recursive: true });
       await writeFile(path.join(root, rel), text);
     }
-    const { mocksTargetCommand } = createDesignSystemCommands({ commandError, listItemsCacheFirst: async () => ROWS, requireLocalCheckout: (item) => item, recordDoc, parseFrontmatter });
+    const { mocksTargetCommand } = createDesignSystemCommands({ commandError, listItemsCacheFirst: async () => ROWS, requireLocalCheckout: (item) => item, isLiveStreamRow, recordDoc, parseFrontmatter });
     const ctx = { workspace: { projectRoot: root, config: {} }, env: {} };
     const target = (ref) => mocksTargetCommand.run(mocksTargetCommand.cli.argv([], { item: ref }), ctx);
     const tree = () => Object.fromEntries(readdirSync(root, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => {
@@ -156,6 +159,7 @@ export const mocksTargetTests = [
   {
     name: "212/00 outline · every other milestone that is not unrefined is refused, naming why (2 rows)",
     run: () => withProject({}, async ({ target }) => {
+      await assert.rejects(target("217"), refused("design-system-mocks-refined", '"archived"'));
       await assert.rejects(target("216"), refused("design-system-mocks-refined", '"in-progress"'));
       await assert.rejects(target("999"), refused("ref-not-found", 'No item "999" exists'));
     }),

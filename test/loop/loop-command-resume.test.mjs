@@ -66,6 +66,33 @@ const declaration = {
 const capThree = { ...declaration, cap: 3 };
 
 export const loopCommandResumeTests = [
+  {
+    name: "213/04 a timed-out autonomous run resumes without the flag and lends it to each typed phase",
+    async run() {
+      const fx = await loopFixture({ cap: 3 });
+      try {
+        const item = await resolveItemExact(fx.ctx, "03/01");
+        const seeded = await startRun(item, { brief: { loop: { ...capThree, autonomous: true } }, now: "2026-09-08T10:00:00.000Z" });
+        await completeRun(item, { runId: seeded.runId, outcome: "failed", failureReason: "timeout", now: "2026-09-08T10:00:01.000Z" });
+        const commands = [];
+        const driver = completingDriver(fx, { onCommand(command) {
+          commands.push(command);
+          closing(fx)(command.replace(/ --autonomous$/u, ""));
+        } });
+        const resumedLoop = await runLoopBody({ scope: "03", resume: true, now: "2026-09-08T11:00:00.000Z" },
+          { ...fx.ctx, agentSessionDriverOptions: driver.options, report() {} });
+        assert.ok(commands.some(command => command.startsWith("/aof:continue ")), JSON.stringify({ commands, act: resumedLoop.act }));
+        assert.ok(commands.some(command => command.startsWith("/aof:verify ")), JSON.stringify(commands));
+        for (const command of commands) assert.match(command, / --autonomous$/u);
+        for (const { args } of driver.spawnCalls) assert.match(args[args.indexOf("--append-system-prompt") + 1], /completely blocked/u);
+        const resumed = (await readRuns(item)).filter(row => row.runId !== seeded.runId);
+        assert.ok(resumed.length > 0);
+        for (const row of resumed) assert.equal(row.brief.loop.autonomous, true);
+      } finally {
+        await fx.cleanup();
+      }
+    },
+  },
   { name: "158 task03 E11 — a fresh loop verifies completed work and preserves the historical permission failure", async run() {
     const result = await runRuntimeRegression("codex", { recoverPermissionFailure: true });
     // The supported loop scope verifies the story and then its containing milestone.

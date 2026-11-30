@@ -170,6 +170,18 @@ line ${NEEDS_INPUT_SENTINEL} on its own line, with nothing else on that line, th
 stop. Only use this for a real, blocking judgment call; keep working through every
 task you can complete confidently without it.`;
 
+const AUTONOMOUS_NEEDS_INPUT_INSTRUCTION = `Settle questions from the project record, chat and research.
+Record each decision with its evidence in DECISIONS.md. Ask only when completely blocked by
+missing access or a credential, a contradiction the record cannot settle, an action that cannot
+be undone, or an operator-owned question with no evidence in those sources.
+During autonomous verify, defer a pending human @uat sign-off. Report the story and its
+outstanding scenarios, leave it in review, and finish every other check and item you can.
+When sign-off alone remains, the verify directive is complete: end with the directive-complete
+sentinel. Leave formal approval to the UAT gate. Open a session question only for a separate
+blocker that needs an answer to complete the directive. For that question give four short lines beginning
+"Decision needed:", "Options:", "I would pick:" and "What the answer changes:", followed by
+${NEEDS_INPUT_SENTINEL} on a line of its own. Then stop.`;
+
 // DIRECTIVE_COMPLETE — the DECLARED-completion sentinel pair (m42 follow-up,
 // operator-verified truncation 2026-07-26). "end_turn + transcript silence" is a
 // GUESS about completion, and every guess so far has truncated a live run (the ~3s
@@ -787,7 +799,10 @@ function resolveInteractiveDriverLaunch(driver, options = {}) {
   // future migration to `--system-prompt` loud. The two travel TOGETHER in this one
   // argv builder; a launch that carries the flag but not the append form is a launch
   // whose flag is inert, and FF-7004 refuses it.
-  const args = [...provider.buildArgs(), "--permission-mode", "auto", "--exclude-dynamic-system-prompt-sections", "--append-system-prompt", WORKER_SESSION_INSTRUCTION];
+  const workerInstruction = options.autonomous === true
+    ? `${AUTONOMOUS_NEEDS_INPUT_INSTRUCTION}\n\n${DIRECTIVE_COMPLETE_INSTRUCTION}`
+    : WORKER_SESSION_INSTRUCTION;
+  const args = [...provider.buildArgs(), "--permission-mode", "auto", "--exclude-dynamic-system-prompt-sections", "--append-system-prompt", workerInstruction];
   // milestone 70 / story 01 (ADR-005) — the SESSION model and effort are CHOSEN, not
   // inherited: `--model` and `--effort` resolved per phase (from `work.agents.session`,
   // never `work.agents.models` — see src/session-model.mjs) and passed explicitly so

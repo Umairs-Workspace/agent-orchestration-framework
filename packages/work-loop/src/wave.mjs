@@ -597,6 +597,7 @@ export function createWaveOrchestration({
               // 141, 143/03 (ADR-004 §4) — the continue phase's FLAG parts, to every lane's child, read off
               // the lane's own declaration; absent passes nothing.
               ...sessionLendFor(declaration, "continue"),
+              ...(declaration.autonomous === true ? { autonomous: declaration.autonomous } : {}),
               // The isolated home rides EXPLICITLY (ADR-005 §1): `AOF_GLOBAL_HOME` from this process or
               // the injected store env, so a child's stores are the parent's, never the real home.
               env: {
@@ -833,7 +834,8 @@ export function createWaveOrchestration({
       if (closed.outcome === "parked") {
         // Committed, not merged, not cleaned up, and set aside for this invocation (task 02, ruling 1).
         // Under another lane's drain it rides the drained list as parked (QA ruling 2).
-        parkedLanes.push(closed.parked);
+        if (resolved.autonomous) shell.park(closed.parked);
+        else parkedLanes.push(closed.parked);
         setAside.add(ref);
         if (halted != null || stopping()) drained.push({ ref, parked: true });
         return;
@@ -849,7 +851,7 @@ export function createWaveOrchestration({
     // ---- the ask + dispatch tick ----
     async function tick() {
       const exec = stepExec();
-      const answer = await invokeRegistered("work:next", { scope: resolved.scope, throughReview: true }, ctx);
+      let answer = await invokeRegistered("work:next", { scope: resolved.scope, throughReview: true }, ctx);
       // A level that arrived while the ask was pending — a signal, or a request the poll here reads
       // — stops the tick: nothing is dispatched after the first level (ADR-005 §4), and the halt
       // is reported at the next turn as today.
@@ -881,9 +883,22 @@ export function createWaveOrchestration({
         if (lanes.size > 0) return await wait();
         const question = questionFirst();
         if (question != null) return question;
+        if (resolved.autonomous && answer.state === "blocked" && shell.parked.size) return { done: true };
         const decision = requireDecision(decideLoop({ scope: resolved.scope, level: resolved.level, l3Gate: resolved.l3Gate, cap, next: answer }));
         const act = decision.act.act === "halt" ? decision.act : haltDecision("dependency-blocked", answer.ref ?? resolved.scope, `work:next:state=${answer.state}`);
         return { halt: { act: { ...act, ref: act.ref ?? answer.ref ?? resolved.scope }, details: { waitingOn: answer.waitingOn, skipped: answer.skipped } } };
+      }
+      if (resolved.autonomous) {
+        for (const member of answer.readySet ?? []) {
+          if (member.type === "uat") await shell.parkUat(member.ref, member.type);
+        }
+        // A parked member can occupy the head of the partition (an unbounded write set
+        // holds all later members). Once lanes drain, ask for one still-ready story's
+        // own wave. Dispatch continues through the same admission and conflict checks.
+        if (lanes.size === 0 && answer.wave?.length && answer.wave.every(row => shell.parked.has(row.ref))) {
+          const sibling = answer.heldSet?.find(row => row.type === "story" && !setAside.has(row.ref) && !liveElsewhere.has(row.ref));
+          if (sibling) answer = await invokeRegistered("work:next", { scope: sibling.ref, throughReview: true }, ctx);
+        }
       }
       const wave = decideWave({ wave: answer?.wave, heldSet: answer?.heldSet, live: [...lanes.keys(), ...liveElsewhere], setAside });
       if (wave == null) {
@@ -903,7 +918,9 @@ export function createWaveOrchestration({
         if (wave.hold.length > 0) {
           return { halt: { act: haltDecision("dependency-blocked", wave.hold[0], "engine:wave-empty-held"), details: { skipped: [...wave.hold] } } };
         }
-        const exhausted = decideReadySetExhausted({ ref: [...setAside].at(-1) ?? null, cap });
+        if (resolved.autonomous && shell.parked.size > 0 && [...setAside].every(ref => shell.parked.has(ref))) return { done: true };
+        const capped = [...setAside].filter(ref => !shell.parked?.has(ref));
+        const exhausted = decideReadySetExhausted({ ref: capped.at(-1) ?? null, cap });
         return { halt: { act: exhausted, details: { cap } } };
       }
 

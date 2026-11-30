@@ -17,7 +17,7 @@
       ],
       "dryRun": false,
       "summary": {
-        "created": 237,
+        "created": 238,
         "updated": 0,
         "skipped": 0,
         "drift-warning": 0,
@@ -816,6 +816,10 @@
         {
           "action": "create",
           "path": ".aof/templates/work/milestone/COMPLIANCE.md"
+        },
+        {
+          "action": "create",
+          "path": ".aof/templates/work/milestone/DECISIONS.md"
         },
         {
           "action": "create",

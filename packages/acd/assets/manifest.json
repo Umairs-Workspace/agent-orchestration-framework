@@ -174,7 +174,7 @@
         "id": "aof-autonomous",
         "kind": "skill"
       },
-      "hash": "sha256:2586f026549e898699e1d3cf6dc9834b347d6c4451728504fabe3f87951217c2"
+      "hash": "sha256:9620ff5584fb6b1987bc26905c519b281147356d588308bb27daaf91af716ee9"
     },
     {
       "path": ".agents/skills/aof-autonomous/agents/openai.yaml",
@@ -192,7 +192,7 @@
         "id": "aof-continue",
         "kind": "skill"
       },
-      "hash": "sha256:4a0c7160e58059bdc72ac06be4476de1b6182a61c9b42cf4979f0b063e302b42"
+      "hash": "sha256:30339182d72c79c08f8e4ee9477eb23866ddccf167d9a0d98d33735139cf5437"
     },
     {
       "path": ".agents/skills/aof-continue/agents/openai.yaml",
@@ -210,7 +210,7 @@
         "id": "aof-continue",
         "kind": "skill"
       },
-      "hash": "sha256:b9a770de413e94e81e750bcaa779bfec16741e1ef421bd150aa112dcd69226cb"
+      "hash": "sha256:f42378a4da35531d06b328e513d1214e10ebf2b5afb3cb57e45eccdb36d145db"
     },
     {
       "path": ".agents/skills/aof-delegate/SKILL.md",
@@ -597,7 +597,7 @@
         "id": "aof-refine",
         "kind": "skill"
       },
-      "hash": "sha256:ff599a154e436b73a140248417d0fd670a935c21fa1bc742a1dffc8df0f3d7f8"
+      "hash": "sha256:5663a4b3f5144974f00336af016a8795ffeef686ec5dd64fcdbdccb92e48a047"
     },
     {
       "path": ".agents/skills/aof-refine/agents/openai.yaml",
@@ -615,7 +615,7 @@
         "id": "aof-refine",
         "kind": "skill"
       },
-      "hash": "sha256:fdfe6548e0e1dc9bb424ca87b3c16e345b359b05a2d86419e89aa20cc89a342e"
+      "hash": "sha256:35242e521a8c841dc8f3beb1bacb708d4986a6ea2b334dd00d9bc52614efa48a"
     },
     {
       "path": ".agents/skills/aof-repair/SKILL.md",
@@ -741,7 +741,7 @@
         "id": "aof-verify",
         "kind": "skill"
       },
-      "hash": "sha256:077a2231cbc58570a61420c671891a0c3ba4e48d5fdb4e753efc25ca2ca0240a"
+      "hash": "sha256:131c6d922c5a788e1ccc8bab0a15da07fb042bea20f9b824dcc13cd6dc907426"
     },
     {
       "path": ".agents/skills/aof-verify/agents/openai.yaml",
@@ -759,7 +759,7 @@
         "id": "aof-verify",
         "kind": "skill"
       },
-      "hash": "sha256:b8930bd7d114f6d069287684703246925af040192df08e6a800027a0f5db0ace"
+      "hash": "sha256:69f4f1005130dfd46f8554bc9b00a8713ca9435e1f1e93d727910ba9b0853f8f"
     },
     {
       "path": ".aof/frozen-set.jsonc",
@@ -960,6 +960,15 @@
       "hash": "sha256:81de7f819485c25039975065e2cbc9743cc8d3b801d29f851752e458bb4751e3"
     },
     {
+      "path": ".aof/templates/work/milestone/DECISIONS.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "milestone",
+        "kind": "template"
+      },
+      "hash": "sha256:13ed70478a7be9d10c733306f907315fc1f22548eddac15580f34229af469589"
+    },
+    {
       "path": ".aof/templates/work/milestone/DESIGN.md",
       "runtime": "claude",
       "resource": {
@@ -1065,7 +1074,7 @@
         "id": "story",
         "kind": "template"
       },
-      "hash": "sha256:8cb6baedbd87fada5f224716c5db26460ba812cd937b6964ebce68790dcfe317"
+      "hash": "sha256:8190f10f58a5a6d86af0b1fbf7126d96b67a8c1d36c771bec5e96986df36ef47"
     },
     {
       "path": ".aof/templates/work/story/PLAN.md",
@@ -1281,7 +1290,7 @@
         "id": "autonomous",
         "kind": "command"
       },
-      "hash": "sha256:5fcfe9b60a5a17f110414943692b7c4a719fda16f0c2364ae075b9aa4d3e4649"
+      "hash": "sha256:755b013f5b8ba0a88f37c347f68d170df17ffea8d215de1d7d311bf1d8bdc43e"
     },
     {
       "path": ".claude/commands/aof/continue.md",
@@ -1290,7 +1299,7 @@
         "id": "continue",
         "kind": "command"
       },
-      "hash": "sha256:ee1ac1c7ce490a0a060a64256dd415fd1ba87d0761d4d40cc65324b36d29ebc1"
+      "hash": "sha256:390e61f480ee27cf35dd96051d3fc30d198743d8f162deb6a77f033e463f2c4e"
     },
     {
       "path": ".claude/commands/aof/delegate.md",
@@ -1488,7 +1497,7 @@
         "id": "refine",
         "kind": "command"
       },
-      "hash": "sha256:8073daa3a50ddc568cdf395db71774673f9158bb8615ee24e0ffdbc2ef8c99e6"
+      "hash": "sha256:5167de6db65ef8aa508add5d067047d462dba81d1ff56296cf0d0cd210f049a1"
     },
     {
       "path": ".claude/commands/aof/repair.md",
@@ -1551,7 +1560,7 @@
         "id": "verify",
         "kind": "command"
       },
-      "hash": "sha256:63795ed2d1d51374f29ecab22a36369baaf3c7feeda4d2c5f28a88f47e2f6d7b"
+      "hash": "sha256:9ce3db78bd26e5dc4b5a0cad0ca9b6117671e58453c9b974e1a7cbcca2232550"
     },
     {
       "path": ".claude/hooks/aof/artifact-sync-enqueue.mjs",

@@ -1,0 +1,25 @@
+<!-- aof-generated: bundle -->
+
+---
+doc: decisions
+---
+# Decisions
+
+<!--
+Keep this register beside the milestone's RESEARCH.md, or in a standalone story's folder.
+Replace the worked entry below when starting a register. Give each decision a unique D number.
+Settles names the story and question or example token, or the named question when there is no map.
+Decision records the option taken. Evidence lists one or more pointers separated by ";".
+Use a record path with its anchor, a finding (RESEARCH.md F3), the operator profile
+(operator profile: lending expert), or the chat (session <sessionId> <instant>).
+Why explains how that evidence supports the choice. Taken identifies the run or dated session.
+When nothing bears on the question, it blocks its story. Leave it open and omit it here.
+-->
+
+## D1 · Does a swap at the desk count as one visit?
+
+- **Settles:** 7/2 Q2
+- **Decision:** Count the swap as one visit.
+- **Evidence:** SPEC.md#scope
+- **Why:** The scope defines a visit as one trip to the desk.
+- **Taken:** run 20261129T100000000Z-0000

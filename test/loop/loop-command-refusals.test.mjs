@@ -1,3 +1,4 @@
+// 213/ADR-001 supersedes the cascade field in 143/01.
 import { defaultApplication as _aofApplication } from "aof/default-application";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -9,7 +10,7 @@ const resolveItemExact = _aofApplication.work.commandTools.resolve.resolveItemEx
 const readRuns = _aofApplication.execution.runs.readRuns;
 import { buildLoopDeclaration, isWholeItemCascade, readLoopDeclaration, resolveLoopResume, sessionLendFor } from "../../packages/work-loop/src/engine.mjs";
 import { resolveSessionTable } from "@aof/execution/session-model";
-import { DECLARATION_L1, completingDriver, loopFixture, treeFiles, writeDeclarationRun } from "./loop-command-probe.test.mjs";
+import { DECLARATION_L1, cancellableDriver, completingDriver, loopFixture, treeFiles, writeDeclarationRun } from "./loop-command-probe.test.mjs";
 
 async function refusal(fn, code) {
   await assert.rejects(fn, (error) => error?.code === code);
@@ -411,7 +412,24 @@ loopCommandRefineScopeTests.push(
     },
   })),
   {
-    name: "143/01 review — a walk that drives as a child lends autonomous to the break-down drive only",
+    name: "213/00 a retry of the milestone break-down retains --all",
+    async run() {
+      const fx = await backlogFixture();
+      try {
+        const driver = cancellableDriver(fx, { script: [
+          { outcome: "failed", failureReason: "timeout" },
+          { outcome: "failed", failureReason: "agent_error" },
+        ] });
+        await runLoopBody({ scope: "widget-sync", refine: "whole-item", cap: 2 },
+          { ...fx.ctx, agentSessionDriverOptions: driver.options, report: () => {} });
+        assert.deepEqual(driver.typed, ["/aof:refine 04 --solo --all", "/aof:refine 04 --solo --all"]);
+      } finally {
+        await fx.cleanup();
+      }
+    },
+  },
+  {
+    name: "143/01 review — a walk that drives as a child lends all to the break-down drive only",
     async run() {
       for (const [refine, lent] of [["whole-item", true], ["per-story", false]]) {
         const fx = await backlogFixture();
@@ -425,7 +443,7 @@ loopCommandRefineScopeTests.push(
           assert.ok(calls.length >= 1, `${refine}: the walk drove as a child`);
           assert.equal(calls[0].phase, "refine");
           assert.equal(calls[0].ref, "04");
-          assert.equal(calls[0].autonomous === true, lent, `${refine}: autonomous lent ${lent}`);
+          assert.equal(calls[0].all === true, lent, `${refine}: all lent ${lent}`);
         } finally {
           await fx.cleanup();
         }
@@ -446,7 +464,7 @@ loopCommandRefineScopeTests.push(
       const cycle = await readFile(new URL("../../packages/work-loop/src/cycle.mjs", import.meta.url), "utf8");
       const reentry = cycle.slice(cycle.indexOf("async function reenterPrimaryAsks"));
       assert.match(reentry, /isWholeItemCascade\(\{ refine: declaration\?\.refine, phase, type: item\.type \}\)/u, "the re-entry asks the predicate of the run's own declaration");
-      assert.match(reentry, /drivePhase\(\{[^}]*\bautonomous\b[^}]*\}, ctx\)/u, "…and hands it to every re-drive");
+      assert.match(reentry, /drivePhase\(\{[^}]*\ball\b[^}]*\}, ctx\)/u, "…and hands it to every re-drive");
     },
   },
 );

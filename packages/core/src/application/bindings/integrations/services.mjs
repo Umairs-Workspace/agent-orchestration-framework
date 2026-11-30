@@ -13,7 +13,7 @@ export function assembleIntegrationsServices({ workspaceServices, workServices, 
   // each integration package owns what it builds from them.
 
   const { workspacePaths } = workspaceServices;
-  const { parseFrontmatter, recordDoc } = workServices;
+  const { parseFrontmatter, recordDoc, isLiveStreamRow } = workServices;
   const { listItemsCacheFirst, localItemsOnly, reportReachThroughSkips } = workReadServices;
   const { requireLocalCheckout } = commandsResolveServices;
   const { readRouting, writeRouting, hasRouting, resolveMilestoneFolderByRef } = integrationsRoutingServices;
@@ -23,7 +23,7 @@ export function assembleIntegrationsServices({ workspaceServices, workServices, 
 
   const collaborators = Object.freeze({
     commandError, workspacePaths, descriptorFor, reportDegrade, nodeExecutable: toolkitNode,
-    parseFrontmatter, recordDoc, readWorkItemView, listItemsCacheFirst, localItemsOnly, reportReachThroughSkips, requireLocalCheckout,
+    parseFrontmatter, recordDoc, isLiveStreamRow, readWorkItemView, listItemsCacheFirst, localItemsOnly, reportReachThroughSkips, requireLocalCheckout,
     readRouting, writeRouting, hasRouting, resolveMilestoneFolderByRef, routing: integrationsRoutingServices,
     effectsJournalPath, openEffectsJournal, pendingSteps, drainEffects, LOCAL_LOCI,
   });

@@ -1,7 +1,7 @@
 ---
 aof-generated: true
 description: Verify and accept a work item — run the automated + agent-run checks, bring a human in only for genuine @uat acceptance, log/triage findings, capture process lessons in RETROSPECTIVE, sign off, mark done. A milestone is accepted once its stories are.
-argument-hint: "<item ref> [--url <baseUrl>] [--thinking <level>]"
+argument-hint: "<item ref> [--url <baseUrl>] [--autonomous] [--thinking <level>]"
 aof-invocation: /aof:verify
 aof-runtime: claude
 ---
@@ -13,7 +13,7 @@ checks; pull the human in ONLY when a scenario genuinely needs one (`@uat`).
 
 <config>
 Read `.aof/aof.config.json` → `work.dir`, `work.agents`, `work.ui.baseUrl`. Parse `$ARGUMENTS` into the
-**ref**, an optional **`--url <baseUrl>`** and an optional **`--thinking <level>`**. Resolve the ref by
+**ref**, optional **`--autonomous`**, an optional **`--url <baseUrl>`** and an optional **`--thinking <level>`**. Resolve the ref by
 running `aof work find "<ref>" --json` (never glob `**/*.md`), then detect which verification lanes
 are in scope — `@executable`, `@manual`, `@uat`. The **design-review base URL** = `--url` if given,
 else `work.ui.baseUrl` (may be absent — ACD never boots the app; the project serves it).
@@ -53,6 +53,24 @@ changed, and that the subagents this command spawns inherit the session's effort
 `high`, `xhigh`, `extra-high`, `max` — is named as unknown, with those six listed. Never report
 an effort as set when it was not. (A loop-driven session is launched at its effort by
 `aof work loop --thinking`, and is never handed this flag.)
+
+**Autonomous verification (`--autonomous`).** Run all automated and agent-run checks, including
+those on stories with human acceptance pending. Settle judgement calls from the project record,
+the chat and research. Record each decision with its evidence in the milestone's `DECISIONS.md`
+(the standalone story's own register when applicable), copying the entry from
+`.aof/templates/work/milestone/DECISIONS.md`. Triage and route each finding using the findings
+step and include its route in the decision entry.
+
+Set a story aside when it requires missing access or a credential, a contradiction the record
+cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an operator-owned
+answer for which the record, chat and research provide no evidence. Report each block with its
+story at the end. Include the token for any question the operator can answer.
+
+Defer the human acceptance step for each story with outstanding `@uat` scenarios. Leave that
+story `in-review` pending human sign-off. Skip the QA request to broker those scenarios and
+continue with its siblings. Accept every other story that passes its gates. Keep the milestone
+open while a story awaits acceptance. Report the outstanding sign-offs together at the end,
+naming each story and its scenarios. Without the flag, broker human acceptance as directed below.
 </config>
 
 <spike-chore>

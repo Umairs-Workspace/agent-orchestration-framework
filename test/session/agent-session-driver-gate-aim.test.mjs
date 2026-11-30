@@ -157,7 +157,7 @@ const AIM = [
     subject: "both producers composed into WORKER_SESSION_INSTRUCTION and appended to the launch",
     present: (s) =>
       /WORKER_SESSION_INSTRUCTION\s*=\s*`\$\{\s*NEEDS_INPUT_INSTRUCTION\s*\}[\s\S]*?\$\{\s*DIRECTIVE_COMPLETE_INSTRUCTION\s*\}/.test(s.driver.body)
-      && /["']--append-system-prompt["'][\s\S]{0,40}WORKER_SESSION_INSTRUCTION/.test(s.driver.body),
+      && /["']--append-system-prompt["'],\s*workerInstruction/.test(s.driver.body),
     absent: (s) => /WORKER_SESSION_INSTRUCTION/.test(s.handler.body) === false,
   },
   {
@@ -210,7 +210,7 @@ const PLANT_ANCHORS = [
   { invariant: "invariant 2", owner: "driver", on: "raw", literal: 'const { resolveProvider,' },
   { invariant: "invariant 3", owner: "driver", on: "stripped", literal: "term.write(`${BRACKETED_PASTE_START}${body}${BRACKETED_PASTE_END}`);" },
   { invariant: "invariant 4 producer", owner: "driver", on: "stripped", literal: "options.watchTranscriptSessionId ?? defaultWatchTranscriptSessionId" },
-  { invariant: "invariant 6 (launch append)", owner: "driver", on: "stripped", literal: '"--append-system-prompt", WORKER_SESSION_INSTRUCTION' },
+  { invariant: "invariant 6 (launch append)", owner: "driver", on: "stripped", literal: '"--append-system-prompt", workerInstruction' },
   { invariant: "invariant 6 (composition)", owner: "driver", on: "stripped", literal: "${DIRECTIVE_COMPLETE_INSTRUCTION}" },
 ];
 
@@ -350,7 +350,7 @@ export const agentSessionDriverGateAimTests = [
         { label: "invariant 3 — remove the command write", source: s.driver.stripped, apply: (src) => src.replace(/term\.write\(\s*`\$\{BRACKETED_PASTE_START\}\$\{body\}\$\{BRACKETED_PASTE_END\}`\s*\);/, "/* command intentionally not written */") },
         { label: "invariant 4 — sever the watch-seam wiring", source: s.driver.stripped, apply: (src) => src.replace(/options\.watchTranscriptSessionId\s*\?\?\s*defaultWatchTranscriptSessionId/, "null /* producer removed */") },
         { label: "invariant 4 — revert the done frame to the discard shape", source: s.handler.stripped, apply: (src) => src.replace(/(?:sendAssignmentStatus\?\.|reportSettled)\(\s*assignmentId,\s*["']done["'],\s*\{\s*runId:\s*runRecord\.runId,\s*sessionId[^}]*\}\s*\)/, 'reportSettled(assignmentId, "done", { runId: runRecord.runId })') },
-        { label: "invariant 6 — remove the launch append", source: s.driver.stripped, apply: (src) => src.replace(/["']--append-system-prompt["'],\s*WORKER_SESSION_INSTRUCTION/, "/* session-instruction producers removed */") },
+        { label: "invariant 6 — remove the launch append", source: s.driver.stripped, apply: (src) => src.replace(/["']--append-system-prompt["'],\s*workerInstruction/, "/* session-instruction producers removed */") },
         { label: "invariant 6 — drop DIRECTIVE_COMPLETE from the composition", source: s.driver.stripped, apply: (src) => src.replace(/\$\{\s*DIRECTIVE_COMPLETE_INSTRUCTION\s*\}/, "") },
       ];
       for (const plant of plants) {

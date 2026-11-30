@@ -73,7 +73,7 @@ const SHAPES = [
   ["a rule heading", new RegExp(String.raw`##${SPACE}R${DIGITISH}`)],
   ["a regex source that builds an E/Q/R id", new RegExp(String.raw`(?<![A-Za-z])(?:[EQR]|\[[EQR]{1,3}\])\(?${DIGIT_CLASS}`)],
   ["a `stated Q<n>` bracket", /stated\s+Q/],
-  ["a bracketed provenance label", /\[\s*(?:proposed|confirmed|stated|researched)\b/],
+  ["a bracketed provenance label", /\[\s*(?:proposed|confirmed|stated|researched|decided)\b/],
   ["a `researched F<n>` label or state", /researched\s+F/],
   ["a regex source that builds a finding id", new RegExp(String.raw`(?<![A-Za-z])F(?:\(?${DIGIT_CLASS}|\$\{)`)],
   ["the provenance vocabulary respelt", /["'`]proposed["'`]\s*,\s*["'`]confirmed["'`]/],
@@ -202,8 +202,8 @@ export const archTests = [
     name: "arch/193 FF-19201: the grammar still has one home",
     run: async () => {
       assert.deepEqual(QUESTION_CLASSES, ["domain", "policy", "technical", "business"]);
-      assert.deepEqual(QUESTION_STATES, ["open", "asked", "answered", "defaulted", "researched"]);
-      assert.deepEqual(PROVENANCE, ["proposed", "confirmed", "stated", "researched"]);
+      assert.deepEqual(QUESTION_STATES, ["open", "asked", "answered", "defaulted", "researched", "decided"]);
+      assert.deepEqual(PROVENANCE, ["proposed", "confirmed", "stated", "researched", "decided"]);
       for (const vocabulary of [QUESTION_CLASSES, QUESTION_STATES, PROVENANCE]) assert.ok(Object.isFrozen(vocabulary));
       const { offenders, researchSpellers } = await sweep();
       assert.deepEqual(offenders, [], "no other runtime module spells a researched label or state, or builds a finding id");

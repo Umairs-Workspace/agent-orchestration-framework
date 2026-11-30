@@ -394,7 +394,9 @@ export const archTests = [
       // contribution leaf (192 -> 194).
       // 208/00: workspace store selection adds its resolver and file adapter (194 -> 196).
       for (const name of ["work-item-store", "file-store"]) assert.ok(sinkGraph.seen.has(path.join(root, `packages/work/src/store/${name}.mjs`)), name);
-      assert.equal(sinkGraph.seen.size, 196, "the configured worker facade includes the lane status transition alongside native phases and questions, the drive's loop-session ports, the integration registry's contributions, the awake clock, the operator profile, the graph path, the local config and the methodology registry");
+      // 213/01: work artifacts read decisions through the shared contracts leaf.
+      assert.ok(sinkGraph.seen.has(path.join(root, "packages/contracts/src/decision-record.mjs")), "the work artifact decision reader");
+      assert.equal(sinkGraph.seen.size, 197, "the configured worker facade includes the lane status transition alongside native phases and questions, the drive's loop-session ports, the integration registry's contributions, the awake clock, the operator profile, the graph path, the local config and the methodology registry");
       assert.ok(sinkGraph.seen.size > graph.seen.size, `the session driver reaches ${graph.seen.size} modules versus the sink's ${sinkGraph.seen.size}`);
     },
   },

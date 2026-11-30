@@ -62,7 +62,7 @@
       "kind": "fragment",
       "practice": "discovery",
       "target": "command:refine",
-      "slot": "autonomous.milestone",
+      "slot": "all.milestone",
       "file": "fragments/discovery/refine.md",
       "variants": {
         "codex": {
@@ -75,7 +75,7 @@
       "kind": "fragment",
       "practice": "discovery",
       "target": "command:refine",
-      "slot": "output.autonomous",
+      "slot": "output.all",
       "file": "fragments/discovery/refine.md",
       "variants": {
         "codex": {
@@ -181,7 +181,7 @@
       "kind": "fragment",
       "practice": "operator-aware",
       "target": "command:refine",
-      "slot": "autonomous.milestone",
+      "slot": "all.milestone",
       "replaces": "discovery-refine-autonomous",
       "file": "fragments/operator-aware/refine.md",
       "variants": {
@@ -195,7 +195,7 @@
       "kind": "fragment",
       "practice": "operator-aware",
       "target": "command:refine",
-      "slot": "output.autonomous",
+      "slot": "output.all",
       "replaces": "discovery-refine-output",
       "file": "fragments/operator-aware/refine.md",
       "variants": {

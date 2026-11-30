@@ -301,3 +301,30 @@ export const continueDoorExamplesTests = [
     }),
   },
 ];
+
+continueDoorExamplesTests.push({
+  name: "213/02 doctor and the build door require a unique complete decision settling this token",
+  run: () => withExamplesProject({ milestone: "7", story: "2", examples: { enabled: true } }, async fx => {
+    const ref = fx.s04.ref;
+    const register = await readFile(new URL("../../packages/acd/assets/templates/milestone/DECISIONS.md", import.meta.url), "utf8");
+    const complete = register.replace("7/2 Q2", "7/2 Q1");
+    await fx.writeMap(fx.s04, mapOf(R(1, E(3, "[decided D1]")), QUESTIONS(Q(1, "policy", "decided D1"))));
+    await writeTasks(fx, contract(rule(RULE_1, scenario(E3_NAME))));
+    await writeFile(path.join(fx.s04.dir, "DECISIONS.md"), complete);
+    for (const [text, reason] of [[null, "no unique entry"], [complete.repeat(2), "no unique entry"],
+      [register, "7/2 Q1"], [complete.replace(/^- \*\*Evidence:\*\*.*$/mu, ""), "evidence"], [complete, null]]) {
+      if (text !== null) await writeFile(path.join(fx.milestone.dir, "DECISIONS.md"), text);
+      const doctor = fx.cli("work", "doctor", ref, "--json").json;
+      const findings = doctor.findings.filter(f => f.code === "example-decision-unanchored");
+      const door = fx.cli("work", "continue", ref, "--json");
+      if (reason === null) {
+        assert.deepEqual(findings, []);
+        assert.equal(door.status, 0, door.stderr || door.stdout);
+      } else {
+        assert.ok(findings.some(f => f.severity === "error" && f.message.includes("Q1") && f.message.includes("D1") && f.message.includes(reason)), JSON.stringify(findings));
+        assert.notEqual(door.status, 0);
+        assert.match(door.stdout + door.stderr, /example-decision-unanchored/u);
+      }
+    }
+  }),
+});

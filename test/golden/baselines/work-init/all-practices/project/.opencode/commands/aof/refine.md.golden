@@ -1,5 +1,5 @@
 ---
-description: Refine a work item — break a milestone into independent stories, or author a story's task features (Three Amigos), producing ARCHITECTURE/DESIGN/RESEARCH as needed. With --all, cascade the whole item (break down + author every contract) and stop once for a single review at the end.
+description: Refine a work item — break a milestone into independent stories, or author a story's task features (Three Amigos), producing ARCHITECTURE/DESIGN/RESEARCH as needed. With --all, cascade the whole item (break down + author every contract) and stop once for a single review at the end. With --autonomous, decide from evidence and ask only when blocked.
 ---
 
 <objective>
@@ -9,7 +9,7 @@ author a story's task `.feature` files via Three Amigos.
 
 <config>
 Read `.aof/aof.config.json` → `work.dir`, `work.agents`, `work.tags`. Parse `$ARGUMENTS` into the item
-**ref** (`NN` / `NN/SS` / slug), an optional **`--all`** flag, an optional **`--solo`** or
+**ref** (`NN` / `NN/SS` / slug), optional **`--all`** and **`--autonomous`** flags, an optional **`--solo`** or
 **`--orchestrated`** flag and an optional **`--thinking <level>`**. Resolve the ref by running `aof work find "<ref>" --json` (folder-name
 lookup — never glob `**/*.md`).
 
@@ -377,6 +377,12 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
     Scenario, and no `tasks/` is written; settle the map and run it again. A warn does not stop
     the stage.
 
+  Under `--autonomous`, decide each `policy` question and each `domain` question at `expert` without asking a person. At `working` or `new`, research first and close a fact as `researched F<n>` when a sourced finding settles it. Decide only what research leaves open. List the researched examples in the hand-back without putting the batch to the operator.
+  For each supported decision write a DECISIONS.md entry whose Settles is the question's token.
+  Mark the question `decided D<n>` and each example it settles `[decided D<n>]`. Carry those
+  examples into the contract under their rule. Run doctor as usual. An
+  `example-decision-unanchored` error stops the Contract stage for this story.
+
   **Formulation.** PO writes the headline Scenarios; `aof-qa` writes the Examples tables;
   `aof-developer` checks feasibility.
   **With an applicable example map, formulate from it.** This holds only when the discovery beat
@@ -446,6 +452,8 @@ story-by-story is needless friction once the breakdown is trusted):
   **documented default decisions** for non-critical open questions (record them in `STATE.md`); **stop
   early only** for a genuine blocking unknown or an unsafe/irreversible decision — a real gate, never
   routine breakdown or contract authoring.
+  With `--autonomous`, skip the single end review and present the hand-back without waiting unless a story is blocked.
+  With `--autonomous`, follow the discovery beat to decide open questions and ask only blocked stories’ questions at the end. Without the flag, use the following end review.
   When `work.examples.enabled` and `work.examples.operatorAware` are both on, a `policy`
   question from a story's example map never takes a default. The cascade runs the discovery beat for
   every story, its research step included, as one researcher pass over every story's `domain`
@@ -464,6 +472,21 @@ story-by-story is needless friction once the breakdown is trusted):
 - **story** → author its full Contract (already a single stage).
 - **spike / chore** → the refuse/redirect above applies unchanged; `--all` has nothing to
   cascade (no sub-stage exists for either type).
+
+**Autonomous decisions (`--autonomous`).** This flag changes who settles a question. The required
+outputs and the `--thinking <level>` stop still apply. Without the flag, ask every question as
+the ordinary procedure directs. With it, settle each question from the project record (SPECs,
+ADRs, prior decisions and the operator profile), the chat and research. Copy the entry format
+from `.aof/templates/work/milestone/DECISIONS.md` into the milestone's `DECISIONS.md` or the
+standalone story's register. Give each decision a unique id and record Settles, Decision,
+Evidence, Why and Taken. Never ask for confirmation of that decision or record it as a person's answer.
+
+Only five conditions completely block a story: missing access or a credential, a contradiction
+the record cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an
+operator-owned question on which the record, chat and research provide no evidence. Reasoning
+alone cannot settle that question. Leave the blocked story at its Contract gate with no `tasks/`
+written and continue every other story in scope. Stop once at the end and name each blocked story
+and its block. Ask an answerable block by its token and report a block no answer can clear.
 
 <amendment_ratification>
 **The Decide stage CLOSES before the Contract fan-out begins.** The ADR set is finished there — every
@@ -532,6 +555,8 @@ Still **doc-producing only**: stop before any build.
 **Default** — report what was produced + what's still open.
 **`--all`** — present the full refined tree (the milestone breakdown + every story's authored
 contract) as a single review surface, calling out any default decisions taken and anything still open.
+With `--autonomous`, list every decision (id, question and option) separately from defaults and examples settled by research. Name each story left at the Contract gate and its block.
+With `--autonomous`, list decided questions and blocked stories separately. Without it, use the usual review below.
 When `work.examples.enabled` and `work.examples.operatorAware` are both on, it lists the `policy`
 questions asked and their answers, and what research settled (each researched example with its
 finding), apart from the default decisions taken; names each story a deferred question or batch

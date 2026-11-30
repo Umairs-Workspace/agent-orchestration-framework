@@ -1578,7 +1578,7 @@ chain whose one home is `packages/contracts/src/agent-mode.mjs`.
 </config>
 
 <process>
-Run `aof work loop <range> --level L2`, adding `--cap N` when `--max-attempts N` was supplied.
+Run `aof work loop <range> --level L2 --autonomous`. When `--max-attempts N` was supplied, insert `--cap N` immediately before `--autonomous`.
 The `--json` form is a read-only probe and never launches work; do not add it to this command.
 
 Do not re-implement the loop, the phase mapping, the gate, the retry or the stop conditions; they
@@ -1602,7 +1602,7 @@ position independently.
 
 Use the native skill $aof-continue; $ARGUMENTS is the operator text after its name.
 
-Build and review every member of the exact declared scope; never widen a span or accept a story/milestone. Resolve resume/next first, mint each story before code and recall near-misses. Solo means inline, no dispatch or subagent. Read work.test.instructions, choose suites with recorded reasons, check fixes with aof test --failed, and leave the whole tree to the gate. Retain the two-consecutive-no-progress bound. Validate then doctor the same ref before any review. Perform structural, behavioural and craft lenses, plus design when required. Independent review requires a separate supported native role; inline lenses are self-review. Review defaults to one round and caps at three; only reproduced Blockers earn a bounded delta rereview. Tick green tasks, move to in-review with the CLI, settle the owned run, then continue the remaining scoped members.
+With `--autonomous`, record judgement calls and set aside each blocked story with its reason. Build and review every member of the exact declared scope; never widen a span or accept a story/milestone. Resolve resume/next first, mint each story before code and recall near-misses. Solo means inline, no dispatch or subagent. Read work.test.instructions, choose suites with recorded reasons, check fixes with aof test --failed, and leave the whole tree to the gate. Retain the two-consecutive-no-progress bound. Validate then doctor the same ref before any review. Perform structural, behavioural and craft lenses, plus design when required. Independent review requires a separate supported native role; inline lenses are self-review. Review defaults to one round and caps at three; only reproduced Blockers earn a bounded delta rereview. Tick green tasks, move to in-review with the CLI, settle the owned run, then continue the remaining scoped members.
 
 ## Codex execution contract
 Use only tools actually exposed by this session. File reading/editing, shell execution, search,
@@ -1634,8 +1634,8 @@ story inside it is driven, exactly as every story of a milestone is.
 </objective>
 
 <config>
-Read `.aof/aof.config.json` → `work.dir`, `work.agents`. Resolve the ref by running
-`aof work find "$ARGUMENTS" --json` (folder-name lookup — never glob `**/*.md`; the folder name is the
+Read `.aof/aof.config.json` → `work.dir`, `work.agents`. Extract the item ref from the arguments below. Resolve it by running
+`aof work find "<ref>" --json` (folder-name lookup — never glob `**/*.md`; the folder name is the
 index). Items nest by scope: `milestone/ → stories/<story>/ → tasks/<task>.feature`.
 
 **A ref resolves to one row, or — for a `NN/MM-PP` span — to the several rows it names.** Many rows
@@ -1658,7 +1658,7 @@ where the operator is and is never dispatched to a worker.)
 </config>
 
 <config>
-Parse `$ARGUMENTS` into the item **ref**, an optional **`--solo`** or **`--orchestrated`** flag and
+Parse `$ARGUMENTS` into the item **ref**, optional **`--autonomous`**, an optional **`--solo`** or **`--orchestrated`** flag and
 an optional **`--thinking <level>`**.
 
 **Execution mode.** Resolve from `work.agents.mode`, which governs the continue an operator types:
@@ -1692,6 +1692,26 @@ An explicitly configured role setting must be passed by its native launcher or r
 </config>
 
 <process>
+**Autonomous decisions (`--autonomous`).** The flag changes who settles a question. Build the
+same contract and apply every ordinary gate. When any role would ask for a judgement call,
+decide from the project record (SPECs, ADRs, prior decisions and the operator profile), the chat
+and research. Record each decision with its evidence in the item's `DECISIONS.md` (the parent
+milestone's register for a nested story). Copy the entry from
+`.aof/templates/work/milestone/DECISIONS.md` and give it the next decision id.
+
+Only five conditions require the operator: missing access or a credential, a contradiction the
+record cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an
+operator-owned question for which the record, chat and research provide no evidence. Keep an
+answerable question's token for the hand-back.
+
+Under this flag, apply each walk-ending gate to its own story. Set aside a member whose contract
+is unauthored, a member waiting on a story outside the span, a build at the failure-to-progress
+bound, a review at the review-round bound, or a member with a `test-fix-stopped` refusal. Leave
+each at its current build status and record its reason. Continue every other eligible member of
+the original scope. Never widen a span to build its outside dependency. At the end, name every
+blocked member and its reason together, including members waiting on a blocked prerequisite.
+Without the flag, follow the ordinary stops below.
+
 **Re-entry first — before anything else, run `aof work resume`.** This command is the thing an operator
 types after a run died, so the first question is always "was something already in flight?". The sweep
 answers it deterministically: every retryable failed run, its reason, its attempt against the ceiling, and
@@ -3769,7 +3789,7 @@ author a story's task `.feature` files via Three Amigos.
 
 <config>
 Read `.aof/aof.config.json` → `work.dir`, `work.agents`, `work.tags`. Parse `$ARGUMENTS` into the item
-**ref** (`NN` / `NN/SS` / slug), an optional **`--all`** flag, an optional **`--solo`** or
+**ref** (`NN` / `NN/SS` / slug), optional **`--all`** and **`--autonomous`** flags, an optional **`--solo`** or
 **`--orchestrated`** flag and an optional **`--thinking <level>`**. Resolve the ref by running `aof work find "<ref>" --json` (folder-name
 lookup — never glob `**/*.md`).
 
@@ -4048,10 +4068,26 @@ story-by-story is needless friction once the breakdown is trusted):
   **documented default decisions** for non-critical open questions (record them in `STATE.md`); **stop
   early only** for a genuine blocking unknown or an unsafe/irreversible decision — a real gate, never
   routine breakdown or contract authoring.
-  <!-- slot:autonomous.milestone -->
+  With `--autonomous`, skip the single end review and present the hand-back without waiting unless a story is blocked.
+  <!-- slot:all.milestone -->
 - **story** → author its full Contract (already a single stage).
 - **spike / chore** → the refuse/redirect above applies unchanged; `--all` has nothing to
   cascade (no sub-stage exists for either type).
+
+**Autonomous decisions (`--autonomous`).** This flag changes who settles a question. The required
+outputs and the `--thinking <level>` stop still apply. Without the flag, ask every question as
+the ordinary procedure directs. With it, settle each question from the project record (SPECs,
+ADRs, prior decisions and the operator profile), the chat and research. Copy the entry format
+from `.aof/templates/work/milestone/DECISIONS.md` into the milestone's `DECISIONS.md` or the
+standalone story's register. Give each decision a unique id and record Settles, Decision,
+Evidence, Why and Taken. Never ask for confirmation of that decision or record it as a person's answer.
+
+Only five conditions completely block a story: missing access or a credential, a contradiction
+the record cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an
+operator-owned question on which the record, chat and research provide no evidence. Reasoning
+alone cannot settle that question. Leave the blocked story at its Contract gate with no `tasks/`
+written and continue every other story in scope. Stop once at the end and name each blocked story
+and its block. Ask an answerable block by its token and report a block no answer can clear.
 
 <amendment_ratification>
 **The Decide stage CLOSES before the Contract fan-out begins.** The ADR set is finished there — every
@@ -4120,7 +4156,8 @@ Still **doc-producing only**: stop before any build.
 **Default** — report what was produced + what's still open.
 **`--all`** — present the full refined tree (the milestone breakdown + every story's authored
 contract) as a single review surface, calling out any default decisions taken and anything still open.
-<!-- slot:output.autonomous -->
+With `--autonomous`, list every decision (id, question and option) separately from defaults and examples settled by research. Name each story left at the Contract gate and its block.
+<!-- slot:output.all -->
 **spike / chore** — report the decline (nothing to break down/contract) and point at `$aof-verify <ref>`
 as the type's own close path; produce nothing on disk.
 Either way — Next: `$aof-continue <ref>`. If a story feeds a `uat` gate, restate that the gate is
@@ -4867,7 +4904,7 @@ validate** — never substituted for the keystone or the agent-only layer. Modif
 
 Use the native skill $aof-verify; $ARGUMENTS is the operator text after its name.
 
-Acceptance requires evidence for every selected executable/manual/UAT lane and no open Blocker. Distinguish observed live behavior from fixtures or inference. A missing native capability or unanswered genuine human UAT remains unverified. The main governing session owns finding ids, retrospective/outcome prose and the acceptance verdict. Require real controls and negative probes, scoped validation/doctor, and a recorded clean regression gate before milestone acceptance. Accept a milestone only when all its stories are accepted. Continue evidence alone is not acceptance.
+With `--autonomous`, accept passing siblings and report the stories awaiting human sign-off together. Acceptance requires evidence for every selected executable/manual/UAT lane and no open Blocker. Distinguish observed live behavior from fixtures or inference. A missing native capability or unanswered genuine human UAT remains unverified. The main governing session owns finding ids, retrospective/outcome prose and the acceptance verdict. Require real controls and negative probes, scoped validation/doctor, and a recorded clean regression gate before milestone acceptance. Accept a milestone only when all its stories are accepted. Continue evidence alone is not acceptance.
 
 ## Codex execution contract
 Use only tools actually exposed by this session. File reading/editing, shell execution, search,
@@ -4895,7 +4932,7 @@ checks; pull the human in ONLY when a scenario genuinely needs one (`@uat`).
 
 <config>
 Read `.aof/aof.config.json` → `work.dir`, `work.agents`, `work.ui.baseUrl`. Parse `$ARGUMENTS` into the
-**ref**, an optional **`--url <baseUrl>`** and an optional **`--thinking <level>`**. Resolve the ref by
+**ref**, optional **`--autonomous`**, an optional **`--url <baseUrl>`** and an optional **`--thinking <level>`**. Resolve the ref by
 running `aof work find "<ref>" --json` (never glob `**/*.md`), then detect which verification lanes
 are in scope — `@executable`, `@manual`, `@uat`. The **design-review base URL** = `--url` if given,
 else `work.ui.baseUrl` (may be absent — ACD never boots the app; the project serves it).
@@ -4929,6 +4966,24 @@ without the flag. Never claim the running effort changed. For a driven launch us
 aof work loop <ref> --model <native-model>:<effort> door, which infers Codex from the model and validates native advertised levels.
 An explicitly configured role setting must be passed by its native launcher or refused.
 
+
+**Autonomous verification (`--autonomous`).** Run all automated and agent-run checks, including
+those on stories with human acceptance pending. Settle judgement calls from the project record,
+the chat and research. Record each decision with its evidence in the milestone's `DECISIONS.md`
+(the standalone story's own register when applicable), copying the entry from
+`.aof/templates/work/milestone/DECISIONS.md`. Triage and route each finding using the findings
+step and include its route in the decision entry.
+
+Set a story aside when it requires missing access or a credential, a contradiction the record
+cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an operator-owned
+answer for which the record, chat and research provide no evidence. Report each block with its
+story at the end. Include the token for any question the operator can answer.
+
+Defer the human acceptance step for each story with outstanding `@uat` scenarios. Leave that
+story `in-review` pending human sign-off. Skip the QA request to broker those scenarios and
+continue with its siblings. Accept every other story that passes its gates. Keep the milestone
+open while a story awaits acceptance. Report the outstanding sign-offs together at the end,
+naming each story and its scenarios. Without the flag, broker human acceptance as directed below.
 </config>
 
 <spike-chore>

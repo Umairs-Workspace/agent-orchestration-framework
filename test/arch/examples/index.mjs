@@ -1,3 +1,4 @@
+import { archTests as decisionIdParityTests } from "./acd-decision-id-parity.test.mjs";
 // THE ARCH/EXAMPLES CONTROLS — this directory's index, and the ONE place its membership is written
 // down (119/03, ADR-010). A new control here is one import and one spread IN THIS FILE, and
 // `scripts/test.mjs` is unchanged by its arrival. Membership is IMPORTED AND SPREAD, never derived.
@@ -19,6 +20,7 @@ import { archTests as acdOperatorProfileOneResolverTests } from "./acd-operator-
 
 export const tests = [
   ...acdExampleMapSingleHomeTests,
+  ...decisionIdParityTests,
   ...acdExampleAnswerOneReaderTests,
   ...acdSettleReadsTheTranscriptStoreTests,
   ...acdExamplesOffIsTodayTests,

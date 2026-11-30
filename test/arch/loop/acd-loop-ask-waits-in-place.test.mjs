@@ -1,3 +1,4 @@
+import { sequentialParkAndResume } from "../../loop/loop-autonomous-uat-parks.test.mjs";
 import { defaultApplication as _aofApplication } from "aof/default-application";
 import { defaultSessionDriver as _aofSessions } from "aof/session-services";
 // FF-13104 + FF-13105 — AN ANSWER REACHES A SESSION ONLY AS A RESUMED COMMAND, AND A WAITING LANE
@@ -278,6 +279,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const mergedLine = (ref) => new RegExp(`^Lane ${ref.replace("/", "\\/")} — merge: (fast-forwarded|merged)`, "u");
 
 export const archTests = [
+  { name: "arch/131 FF-13105: autonomous sequential ask parks immediately, drives its sibling and resumes its answered run", run: sequentialParkAndResume },
   {
     name: "arch/131 FF-13104 (acd-loop-ask-waits-in-place): structural — the terminal faces and the driver import neither ask module, and resume.mjs imports no terminal-input module",
     run: async () => {

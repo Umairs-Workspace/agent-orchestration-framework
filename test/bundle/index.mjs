@@ -1,3 +1,5 @@
+import { continueVerifyAutonomousTests } from "./continue-verify-autonomous-prose.test.mjs";
+import { refineAutonomousProseTests } from "./refine-autonomous-prose.test.mjs";
 // THE BUNDLE SUITES — this directory's index, and the ONE place its membership is
 // written down (119/03, ADR-010). The registry names directories; a directory names its own
 // suites. A new suite here is one import and one spread IN THIS FILE, and `scripts/test.mjs`
@@ -149,6 +151,8 @@ export const tests = [
   ...digestTemplateShipsTests,
   // story 150 — /aof:explain ships read-only and says what each item is for (tasks 01, 02).
   ...explainCommandTests,
+  ...refineAutonomousProseTests,
+  ...continueVerifyAutonomousTests,
   ...yarnInstallationTests,
   ...coreWorkspaceTests,
   // milestone 175 / story 01 — install-local's desktop plan, its bundle rotation, and no profile writes.

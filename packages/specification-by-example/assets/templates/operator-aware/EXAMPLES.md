@@ -13,8 +13,9 @@ before any Scenario is written.
 - A question is `domain` (a fact about the world, which a source can settle), `policy` (a choice
   only the operator or their client can make; it never takes a default) or `technical` (it may
   take a documented default, `defaulted <pointer>`). One you cannot place is `domain`.
-- A question's state is open, asked, answered, `researched F<n>` or `defaulted <pointer>`. Only
+- A question's state is open, asked, answered, `researched F<n>` or `defaulted <pointer>`. In interactive use, only
   `answered` closes a `policy` question; a `domain` question closes `answered` or `researched F<n>`.
+- Write `decided D<n>` and `[decided D<n>]` only for an entry in the item's DECISIONS.md that settles that token.
 - Ids are unique across the whole map. Close every comment on its own line.
 
 A story with no rule a person owns replaces this whole map with one line:

@@ -97,12 +97,12 @@ const commandIdsBeforeStory = [
   "design-system",
 ];
 const delegatedCommandRows = [
-  ["c01", "/aof:autonomous 03", "aof work loop 03 --level L2"],
-  ["c02", "/aof:autonomous 03-05", "aof work loop 03-05 --level L2"],
-  ["c03", "/aof:autonomous 03 --max-attempts 5", "aof work loop 03 --level L2 --cap 5"],
-  ["c04", "/aof:autonomous 03 --solo", "aof work loop 03 --level L2"],
+  ["c01", "/aof:autonomous 03", "aof work loop 03 --level L2 --autonomous"],
+  ["c02", "/aof:autonomous 03-05", "aof work loop 03-05 --level L2 --autonomous"],
+  ["c03", "/aof:autonomous 03 --max-attempts 5", "aof work loop 03 --level L2 --cap 5 --autonomous"],
+  ["c04", "/aof:autonomous 03 --solo", "aof work loop 03 --level L2 --autonomous"],
   // c05 and c06 carried `--ship`, removed at 149; c06 keeps its two surviving flags together.
-  ["c06", "/aof:autonomous 03 --solo --max-attempts 5", "aof work loop 03 --level L2 --cap 5"],
+  ["c06", "/aof:autonomous 03 --solo --max-attempts 5", "aof work loop 03 --level L2 --cap 5 --autonomous"],
 ];
 const CHILD_ROWS = ["b01", "b02", "b03", "b04"];
 const REPORT_ROWS = ["h01", "h02", "h03"];
@@ -155,11 +155,12 @@ async function directiveFixture() {
   return { root, globalHome };
 }
 
-function delegatedCommand(invocation) {
+function delegatedCommand(invocation, template) {
   const args = invocation.split(/\s+/u).slice(1);
   const range = args[0];
   const capAt = args.indexOf("--max-attempts");
-  return `aof work loop ${range} --level L2${capAt < 0 ? "" : ` --cap ${args[capAt + 1]}`}`;
+  const command = template.replace("<range>", range);
+  return capAt < 0 ? command : command.replace("--autonomous", `--cap ${args[capAt + 1]} --autonomous`);
 }
 
 async function snapshotTree(root) {
@@ -218,8 +219,9 @@ async function launcherFixture(kind) {
     milestoneFile = path.join(milestoneDir, "SPEC.md");
     await mkdir(path.join(storyDir, "tasks"), { recursive: true });
     await writeFile(milestoneFile, `---\ntype: milestone\nnumber: 3\nslug: fixture\ntitle: Fixture\nstatus: in-progress\ndepends: []\ncreated: 2026-08-17\nupdated: 2026-08-17\nschema: 1\naofVersion: 0.1.0\n---\n# Fixture\n`);
-    await writeFile(path.join(storyDir, "STORY.md"), `---\ntype: story\nnumber: 1\nslug: fixture\ntitle: Fixture\nparent: 3\nstatus: ${kind === "milestone-verify" ? "done" : "in-progress"}\ndepends: []\ncreated: 2026-08-17\nupdated: 2026-08-17\nschema: 1\naofVersion: 0.1.0\n---\n# Fixture\n`);
-    await writeFile(path.join(storyDir, "tasks", "00_fixture.feature"), "@executable\nFeature: Fixture\n  Scenario: fixture\n    Given a fixture\n    When it runs\n    Then it passes\n");
+    await writeFile(path.join(storyDir, "STORY.md"), `---\ntype: story\nnumber: 1\nslug: fixture\ntitle: Fixture\nparent: 3\nstatus: ${kind === "milestone-verify" ? "done" : kind === "deferred-signoff" ? "in-review" : "in-progress"}\ndepends: []\ncreated: 2026-08-17\nupdated: 2026-08-17\nschema: 1\naofVersion: 0.1.0\n---\n# Fixture\n`);
+    const tag = kind === "deferred-signoff" ? "@uat" : "@executable";
+    await writeFile(path.join(storyDir, "tasks", "00_fixture.feature"), tag + "\nFeature: Fixture\n  Scenario: fixture\n    Given a fixture\n    When it runs\n    Then it passes\n");
   }
 
   const providerModule = path.join(shimDir, "provider.mjs");
@@ -252,6 +254,12 @@ process.stdin.on("data", (chunk) => {
     const file = process.env.AOF_TEST_STATUS_FILE;
     writeFileSync(file, readFileSync(file, "utf8").replace(/^status: .*$/mu, "status: done"));
   }
+  if (process.env.AOF_TEST_DEFERRED_SIGNOFF === "1") {
+    const prompt = process.argv[process.argv.indexOf("--append-system-prompt") + 1] ?? "";
+    const outcome = prompt.includes("When sign-off alone remains, the verify directive is complete") ? "AOF_DIRECTIVE_COMPLETE" : "NEEDS_INPUT";
+    process.stdout.write(outcome + "\\r\\n", () => process.exit(0));
+    return;
+  }
   if (process.env.AOF_TEST_NEEDS_INPUT === "1") {
     process.stdout.write("NEEDS_INPUT\\r\\n", () => process.exit(0));
     return;
@@ -270,13 +278,14 @@ process.stdin.on("data", (chunk) => {
     ...process.env,
     AOF_GLOBAL_HOME: globalHome,
     AOF_TEST_PROVIDER_LOG: providerLog,
+    ...(kind === "deferred-signoff" ? { AOF_TEST_DEFERRED_SIGNOFF: "1" } : {}),
     CLAUDE_CONFIG_DIR: claudeHome,
     NODE_NO_WARNINGS: "1",
     PATH: `${shimDir}${path.delimiter}${process.env.PATH ?? ""}`,
     ...(kind === "story" ? { AOF_TEST_NEEDS_INPUT: "1" } : {}),
     ...(kind === "milestone-verify" ? {
       AOF_TEST_STATUS_FILE: milestoneFile,
-      AOF_TEST_STATUS_TRIGGER: "/aof:verify 03",
+      AOF_TEST_STATUS_TRIGGER: "/aof:verify 03 --autonomous",
     } : {}),
   };
   return {
@@ -295,13 +304,11 @@ function runSourceLocalAof(fixture, ...args) {
     encoding: "utf8",
     env: fixture.env,
     shell: process.platform === "win32",
-    // milestone 124 / story 01 raised this from 20s. The budget was sized for a range that ENDED
-    // at its first cap exhaustion; a unit that exhausts is now handed back to its plan for one
-    // refine before the walk terminates, so the `03` fixture below drives one more real phase
-    // than it used to. That extra drive is the behaviour this suite's subject now has, not a
-    // regression to bound — the guard is here to catch a HANG, and 60s still catches one.
-    timeout: 60_000,
+    // The autonomous fixture walks through verify and plan re-entry. Allow the real
+    // CLI and provider processes to finish even on a slow runner, with a finite hang guard.
+    timeout: 240_000,
   });
+  assert.ifError(result.error);
   assert.equal(result.status, 0, `source-local aof ${args.join(" ")} exits zero: ${result.error?.stack ?? result.stderr}`);
   return result;
 }
@@ -321,7 +328,7 @@ export const autonomousShellOutPromptTests = [
     run: () => {
       const { member } = bundleFacts();
       const text = flattened(`${member.description} ${member.body}`);
-      assert.match(text, /Run `aof work loop <range> --level L2`/);
+      assert.match(text, /Run `aof work loop <range> --level L2 --autonomous`/);
       assert.doesNotMatch(text, /aof work loop <range> --level L2 --json/);
       assert.match(text, /The `--json` form is a read-only probe and never launches work; do not add it to this command\./);
       assert.match(text, /Do not re-implement the loop, the phase mapping, the gate, the retry or the stop conditions; they are the shell's\./);
@@ -341,9 +348,13 @@ export const autonomousShellOutPromptTests = [
   {
     name: "autonomous-shell-out/arguments: c01-c04 and c06 delegate the exact no-json command and only max-attempts adds cap",
     run: () => {
+      const prose = flattened(bundleFacts().member.body);
+      const template = /Run `(aof work loop [^`]+)`/u.exec(prose)?.[1];
+      assert.ok(template, "the prompt supplies the command to expand");
+      assert.match(prose, /insert `--cap N` immediately before `--autonomous`/u);
       const exercised = new Set();
       for (const [row, invocation, expected] of delegatedCommandRows) {
-        const actual = delegatedCommand(invocation);
+        const actual = delegatedCommand(invocation, template);
         assert.equal(actual, expected, `${row}: exact delegated command`);
         assert.equal(actual.includes("--json"), false, `${row}: human launcher, never the probe`);
         exercised.add(row);
@@ -359,7 +370,7 @@ export const autonomousShellOutPromptTests = [
 
       const drive = await launcherFixture("story");
       try {
-        const result = runSourceLocalAof(drive, "work", "loop", "03", "--level", "L2");
+        const result = runSourceLocalAof(drive, "work", "loop", "03", "--level", "L2", "--autonomous");
         const calls = await providerCalls(drive.providerLog);
         const runs = await readRuns({ ref: "03/01", dir: drive.storyDir });
         assert.ok(calls.length >= 1, "b01: the real provider path received a phase directive");
@@ -372,20 +383,34 @@ export const autonomousShellOutPromptTests = [
       const halt = await launcherFixture("uat");
       try {
         const before = await snapshotTree(halt.projectRoot);
-        const result = runSourceLocalAof(halt, "work", "loop", "04", "--level", "L2");
+        const result = runSourceLocalAof(halt, "work", "loop", "04", "--level", "L2", "--autonomous");
         assert.deepEqual(await providerCalls(halt.providerLog), [], "b02: a uat halt calls no provider");
         assert.deepEqual(await snapshotTree(halt.projectRoot), before, "b02: the halt mints no run and rewrites nothing");
         assert.match(result.stdout, /halted on uat-gate at 04/u);
+        assert.match(result.stdout, /parked=\[\{"ref":"04","itemType":"uat","uat":0\}\]/u);
         assert.match(result.stdout, /aof work loop 04 --resume/u);
         assert.doesNotMatch(result.stdout, /^\s*\{/u, "b02: stdout is the human report, not JSON");
         childRows.add("b02");
         reportRows.add("h03");
       } finally { await halt.cleanup(); }
 
+      const deferred = await launcherFixture("deferred-signoff");
+      try {
+        const result = runSourceLocalAof(deferred, "work", "loop", "03", "--level", "L2", "--autonomous");
+        assert.deepEqual(await providerCalls(deferred.providerLog), ["/aof:verify 03/01 --autonomous"]);
+        assert.match(result.stdout, /halted on uat-gate at 03\/01/u);
+        assert.match(result.stdout, /"itemType":"story","uat":1/u);
+        assert.doesNotMatch(result.stdout, /aof work answer/u);
+        const runs = await readRuns({ ref: "03/01", dir: deferred.storyDir });
+        assert.equal(runs.length, 1);
+        assert.equal(runs[0].state, "done");
+        assert.equal(runs[0].asks.length, 0);
+      } finally { await deferred.cleanup(); }
+
       const probe = await launcherFixture("story");
       try {
         const before = await snapshotTree(probe.projectRoot);
-        const result = runSourceLocalAof(probe, "work", "loop", "03", "--level", "L2", "--json");
+        const result = runSourceLocalAof(probe, "work", "loop", "03", "--level", "L2", "--autonomous", "--json");
         const document = JSON.parse(result.stdout);
         assert.deepEqual(document.driven, []);
         assert.equal(document.act.act, "drive");
@@ -396,10 +421,10 @@ export const autonomousShellOutPromptTests = [
 
       const completed = await launcherFixture("milestone-verify");
       try {
-        const result = runSourceLocalAof(completed, "work", "loop", "03", "--level", "L2");
+        const result = runSourceLocalAof(completed, "work", "loop", "03", "--level", "L2", "--autonomous");
         const calls = await providerCalls(completed.providerLog);
         const runs = await readRuns({ ref: "03", dir: path.dirname(path.dirname(completed.storyDir)) });
-        assert.deepEqual(calls, ["/aof:verify 03"], "b04: exactly one real verify provider call");
+        assert.deepEqual(calls, ["/aof:verify 03 --autonomous"], "b04: exactly one real verify provider call");
         assert.equal(runs.length, 1, "b04: one completed verify run is recorded on the milestone");
         assert.equal(runs[0].state, "done");
         assert.match(result.stdout, /Driven 03 — verify \(done\)\./u);
@@ -700,7 +725,7 @@ export const autonomousShellOutPromptTests = [
       const body = flattened(member.body);
       assert.doesNotMatch(body, /work\.agents\.mode/u, "verify names no work.agents.mode");
       assert.doesNotMatch(body, /--solo|--orchestrated/u, "nor a mode flag");
-      assert.equal(String(member.argumentHint).replace(/^"|"$/gu, ""), "<item ref> [--url <baseUrl>] [--thinking <level>]", "the argument hint is unchanged");
+      assert.equal(String(member.argumentHint).replace(/^"|"$/gu, ""), "<item ref> [--url <baseUrl>] [--autonomous] [--thinking <level>]", "verify takes the autonomous decision flag");
     },
   },
   ...["refine", "continue"].map((prompt) => ({
@@ -827,7 +852,7 @@ export const autonomousShellOutPromptTests = [
         assert.ok(!text.includes("guided: `<ref>` is yours to build"), `${where} lists no guided: outcome`);
       }
       const member = loadBundle().resources.find((entry) => entry.id === "continue");
-      assert.equal(member.argumentHint, '"<item ref, or a NN/MM-PP story span> [--solo | --orchestrated] [--thinking <level>]"');
+      assert.equal(member.argumentHint, '"<item ref, or a NN/MM-PP story span> [--solo | --orchestrated] [--autonomous] [--thinking <level>]"');
     },
   },
   {

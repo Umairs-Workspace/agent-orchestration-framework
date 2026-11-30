@@ -223,3 +223,14 @@ export const exampleTraceTests = [
     },
   },
 ];
+
+exampleTraceTests.push({
+  name: "213/02 a decided example is required under its rule and can settle its own example token",
+  run() {
+    const text = "## R1 · Lending\n- E3 · swap [decided D2]";
+    const decisions = "## D2 · Swap?\n- **Settles:** 7/2 E3\n- **Decision:** yes\n- **Evidence:** SPEC.md#scope\n- **Why:** same visit\n- **Taken:** run 1";
+    const check = featureTexts => examplesFindings({ ref: "7/2", dir: GHOST, status: "in-progress", text, decisions, featureTexts });
+    assert.deepEqual(check({}).map(f => f.code), ["example-untraced"]);
+    assert.deepEqual(check(contract(rule(RULE_1, scenario(E3_NAME)))), []);
+  },
+});

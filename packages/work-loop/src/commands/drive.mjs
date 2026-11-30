@@ -73,7 +73,7 @@ export function createPhaseDrivers({
   // daemon; the producer has its own module (F-02), the drive only opens it and hangs it on its hooks.
   const { openLoopStream, withLoopStream } = createLoopSessionStreams({ loopSession, readRuns, reportDegrade });
 
-  async function driveNative(phase, item, input, ctx, recorded) {
+  async function driveNative(phase, item, input, ctx, recorded, autonomous) {
     const managedRunId = input.run ?? ctx.loopDrive?.runId ?? null;
     const base = ctx.agentSessionDriverOptions ?? {};
     const cwd = ctx.workspace.projectRoot, env = base.env ?? process.env;
@@ -97,8 +97,8 @@ export function createPhaseDrivers({
     if (answer != null) await admitAnswer(answer, { lentRunId: managedRunId, item });
     const fixSource = answer == null ? (input.fix ? await readFixFile(input.fix) : ctx.loopDrive?.fix) : null;
     const fix = phase === "continue" && fixSource?.buildRun ? fixSource : null;
-    const autonomous = input.all === true || ctx.loopDrive?.autonomous === true;
-    const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { autonomous, halt }).replace(`/aof:${phase}`, `$aof-${phase}`);
+    const all = input.all === true || ctx.loopDrive?.all === true;
+    const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous, halt }).replace(`/aof:${phase}`, `$aof-${phase}`);
     const choice = selected.phases[choicePhase];
     if (input.dryRun === true) return { ref: item.ref, phase, command, execution: selected, effort: { level: choice.effort, source: choice.effortSource }, model: { id: choice.model, source: choice.modelSource } };
     const briefItem = ctx.loopDrive?.briefItem ?? item;
@@ -134,7 +134,7 @@ export function createPhaseDrivers({
       cancel = input.run == null ? null : await armStdinCancel(ctx.stdin ?? process.stdin, base.onPtyLive);
       const signal = cancel == null ? base.signal : base.signal == null ? cancel.signal : AbortSignal.any([base.signal, cancel.signal]);
       const launchCommand = (answer == null ? fix == null ? command : composeFixInput(command, fix) : JSON.stringify({ token: answer.questionToken, question: answer.question, choices: answer.choices, answer: answer.text })) + (role == null ? "" : `\nNative review role ${role}; this is an independent thread. Follow these role instructions and report findings:\n${roleInstructions}`);
-      result = await runtimeSession.drive({ itemRef: item.ref, worktreeCwd: cwd, phase: choicePhase, task: fix == null ? phase : "fix", procedure, arguments: [item.ref], ...(role == null ? {} : { role }), command: launchCommand, ...(resumeSessionId == null ? { context } : {}) }, {
+      result = await runtimeSession.drive({ itemRef: item.ref, worktreeCwd: cwd, phase: choicePhase, task: fix == null ? phase : "fix", procedure, arguments: autonomous ? [item.ref, "--autonomous"] : [item.ref], ...(role == null ? {} : { role }), command: launchCommand, ...(resumeSessionId == null ? { context } : {}) }, {
         ...base, env: { ...env, AOF_RUN_ID: runRecord.runId, AOF_RUN_ITEM_DIR: item.dir },
         execution: selected, signal, ...(resumeSessionId == null ? {} : { resumeSessionId }),
         deadlinePolicy: base.deadlinePolicy ?? loopBoundsFromConfig(ctx.workspace),
@@ -270,10 +270,10 @@ export function createPhaseDrivers({
   // is the cascade `aof:refine --all` already performs. Absent, the command is byte-identical.
   // 147/02 — a REPAIR types `/aof:repair <ref> <hand-over file>`: the file's path is the session's
   // second argument, before any flag. Absent, the command is byte-identical to the other phases'.
-  function phaseCommand(phase, ref, mode = null, { autonomous = false, halt = null } = {}) {
+  function phaseCommand(phase, ref, mode = null, { all = false, autonomous = false, halt = null } = {}) {
     const flag = Object.prototype.hasOwnProperty.call(PHASE_MODE_FLAGS, mode) ? ` ${PHASE_MODE_FLAGS[mode]}` : "";
     const handOver = typeof halt === "string" && halt.length > 0 ? ` ${halt}` : "";
-    return `/aof:${phase} ${ref}${handOver}${flag}${autonomous === true ? " --all" : ""}`;
+    return `/aof:${phase} ${ref}${handOver}${flag}${all === true ? " --all" : ""}${autonomous === true ? " --autonomous" : ""}`;
   }
 
   // 147/02 — `--halt <file>` is the repair session's HAND-OVER across the process boundary: the JSON
@@ -433,6 +433,7 @@ export function createPhaseDrivers({
           thinking: { type: "string" },
           // 143/01 — the whole-item refine: break down and author every contract in this one session.
           all: { type: "boolean" },
+          autonomous: { type: "boolean" },
           // 143/03 — the model this one drive's session runs on, over the phase's configured one.
           model: { type: "string" },
           runtime: { type: "string" },
@@ -461,6 +462,10 @@ export function createPhaseDrivers({
           : typeof ctx.loopDrive?.thinking === "string" && ctx.loopDrive.thinking.length > 0
             ? ctx.loopDrive.thinking
             : null;
+        const autonomous = input.autonomous === true || ctx.loopDrive?.autonomous === true;
+        if (autonomous && (phase === "review" || phase === "repair")) {
+          throw commandError(`--autonomous is supported on refine, continue and verify; the requested phase is ${phase}.`, "drive-autonomous-phase", 400);
+        }
         const inferRuntime = () => execution.resolvePhaseRuntimes(ctx.workspace.config, input.runtime, { choices: { [sessionPhaseOf(phase)]: { model: input.model ?? ctx.loopDrive?.model } }, allowUnproven: true })[sessionPhaseOf(phase)].runtime;
         const inferredRuntime = input.run != null || ctx.loopDrive?.runId != null ? null : ctx.loopDrive?.execution?.runtime ?? inferRuntime();
         const nativeHint = inferredRuntime === "codex" || input.run != null || ctx.loopDrive?.runId != null;
@@ -471,8 +476,8 @@ export function createPhaseDrivers({
 
         // 143/01 (ADR-002 §5) — `--all` wins over the loop's lend, as `--thinking` does. It is
         // a REFINE cascade, so any other phase refuses it at the door, before any read or mint.
-        const autonomous = input.all === true || ctx.loopDrive?.autonomous === true;
-        if (autonomous && phase !== "refine") {
+        const all = input.all === true || ctx.loopDrive?.all === true;
+        if (all && phase !== "refine") {
           throw commandError(`--all is a refine cascade; \`aof work drive ${phase}\` does not take it. Use \`aof work drive refine <ref> --all\`.`, "drive-all-refine-only", 400);
         }
 
@@ -495,11 +500,11 @@ export function createPhaseDrivers({
         if (runtime === "codex" && managed != null && recorded == null) throw commandError("The native lent run has no durable record", "drive-run-not-found", 409);
         if (!["claude", "codex"].includes(input.runtime ?? runtime)) throw commandError("Unsupported runtime", "unsupported-runtime", 400);
         if (recorded != null && input.runtime != null && input.runtime !== runtime) throw commandError("The requested runtime differs from this run", "execution-resume-conflict", 409);
-        if (runtime === "codex") return driveNative(phase, item, input, ctx, recorded);
+        if (runtime === "codex") return driveNative(phase, item, input, ctx, recorded, autonomous);
         if (phase === "review") throw commandError("The independent native review driver requires Codex", "unsupported-runtime", 409);
         if (thinkingGiven != null && normalizeEffort(thinkingGiven) == null) throw commandError(thinkingUnknownLevelMessage(thinkingGiven), THINKING_UNKNOWN_LEVEL, 400);
 
-        const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { autonomous, halt: haltGiven });
+        const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous, halt: haltGiven });
         // milestone 70 / story 01 (ADR-005), story 141 — the SESSION model and effort, resolved per
         // phase from `work.agents.session` (distinct from the render-time role maps
         // `work.agents.models` / `work.agents.effort`; see src/session-model.mjs), with `--thinking`
@@ -743,6 +748,7 @@ export function createPhaseDrivers({
           cancel = lentRunId == null ? null : await armStdinCancel(ctx.stdin ?? process.stdin, baseOptions.onPtyLive);
           result = await driveInteractiveClaudeSession(brief, {
             ...driverOptions,
+            autonomous,
             ...(cancel == null ? {} : { onPtyLive: cancel.onPtyLive, signal: cancel.signal }),
           });
         } finally {
@@ -813,7 +819,7 @@ export function createPhaseDrivers({
         spec: {
           usage: phase === "repair"
             ? "aof work drive repair <ref> --run <id> --halt <file> [--thinking LEVEL] [--model ID] [--dry-run] [--json]"
-            : `aof work drive ${phase} <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--dry-run] [--json]`,
+            : `aof work drive ${phase} <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--autonomous] [--dry-run] [--json]`,
           flags: {
             dryRun: { type: "boolean", description: "report the phase directive without starting an agent session" },
             run: { type: "string", description: "the lent run id: mint and settle nothing, heartbeat this record, and take stdin's end as the stop (a loop's child drive)" },
@@ -821,6 +827,7 @@ export function createPhaseDrivers({
             answer: { type: "string", description: "an answered ask file: resume the lent run's own session with the answer typed as its first input" },
             thinking: { type: "string", description: "the effort this session thinks at (low, medium, high, xhigh, max; extra-high is xhigh), over the phase's configured effort" },
             model: { type: "string", description: "the model this session runs on, over the phase's configured session model" },
+            autonomous: { type: "boolean", description: "refine, continue and verify only: record decisions and ask only when completely blocked" },
             all: { type: "boolean", description: "refine only: break the item down and author every contract in this one session (/aof:refine --all)" },
             halt: { type: "string", description: "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>" },
           },
@@ -833,6 +840,7 @@ export function createPhaseDrivers({
           ...(typeof options.answer === "string" ? { answer: options.answer } : {}),
           ...(typeof options.thinking === "string" ? { thinking: options.thinking } : {}),
           ...(typeof options.model === "string" ? { model: options.model } : {}),
+          ...(options.autonomous === true ? { autonomous: true } : {}),
           ...(options.all === true ? { all: true } : {}),
           ...(typeof options.halt === "string" ? { halt: options.halt } : {}),
         }),

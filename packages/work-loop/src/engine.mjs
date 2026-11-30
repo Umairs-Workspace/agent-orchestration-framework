@@ -1350,9 +1350,9 @@ export function decideLoopPhase(input = {}) {
   if (type === "milestone") {
     const phase = (input.stories?.total ?? 0) === 0 ? "refine" : "verify";
     // 143/01 (ADR-002 §4) — under `whole-item` the BREAK-DOWN drive (a milestone with no stories) is
-    // the cascade: it carries `autonomous: true`. Every other decision is unchanged, so a cascade that
+    // the cascade: it carries `all: true`. Every other decision is unchanged, so a cascade that
     // dies part-way is finished by the ordinary per-story refine decisions, with no resume logic.
-    const cascade = isWholeItemCascade({ refine: input.refine, phase, type }) ? { autonomous: true } : {};
+    const cascade = isWholeItemCascade({ refine: input.refine, phase, type }) ? { all: true } : {};
     return boundedDrive(ref, phase, input.cycle, input.cap, cascade);
   }
   if (type !== "story") {
@@ -1554,6 +1554,7 @@ export function buildLoopDeclaration(input = {}) {
     // and where each came from — `{ refine | continue | verify: { model, modelSource, effort,
     // effortSource } }`, resolved once by the shell — or `null` when the caller passes none.
     sessions: declaredSessions(input.sessions),
+    ...(input.autonomous === true ? { autonomous: true } : {}),
     ...(Object.prototype.hasOwnProperty.call(input, "execution") ? { execution: copyPlain(input.execution) } : {}),
   };
 }
@@ -1663,6 +1664,7 @@ function recoverableDeclaration(loop) {
     refine: declaredString(loop.refine),
     // THE TENTH PROJECTED KEY (143/03), for the same reason; absent reads as `null`.
     sessions: declaredSessions(loop.sessions),
+    ...(loop.autonomous === true ? { autonomous: true } : {}),
     ...(Object.prototype.hasOwnProperty.call(loop, "execution") ? { execution: copyPlain(loop.execution) } : {}),
   };
 }
@@ -1907,6 +1909,7 @@ export function resolveLoopResume(input = {}) {
     // absent one inherits the declaration's, and `null` (none recorded) is the shell's to resolve
     // from config.
     refine: declaredString(input.refine) ?? declaredString(recovered?.refine),
+    ...((input.autonomous ?? recovered?.autonomous) === true ? { autonomous: true } : {}),
     sessionChoices,
     loopRunId: copyPlain(recovered?.loopRunId ?? null),
     scope: scope.scope,

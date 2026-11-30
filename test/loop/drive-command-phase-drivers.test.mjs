@@ -1,3 +1,4 @@
+// 213/ADR-001 supersedes the cascade field in 143/01.
 
 import { defaultApplication as _aofApplication } from "aof/default-application";
 import { defaultWorkspace as _aofWorkspace } from "aof/workspace-services";
@@ -1306,7 +1307,7 @@ export const driveCommandPhaseDriverTests = [
     run() {
       for (const command of [refineDriverCommand, continueDriverCommand, verifyDriverCommand]) {
         // 131/03 (ADR-003 §7) appended the fifth, `answer`, in the same three homes.
-        assert.deepEqual(Object.keys(command.input.properties), ["ref", "dryRun", "run", "fix", "answer", "thinking", "all", "model", "runtime", "halt"], `${command.id}: the closed schema adds runtime in 154/06`);
+        assert.deepEqual(Object.keys(command.input.properties), ["ref", "dryRun", "run", "fix", "answer", "thinking", "all", "autonomous", "model", "runtime", "halt"], `${command.id}: the closed schema includes autonomous decision mode`);
         assert.equal(command.cli.spec.flags.runtime, undefined, "assistant is inferred from the model or recorded run");
         assert.deepEqual(command.input.properties.answer, { type: "string" }, `${command.id}: answer is a string`);
         assert.equal(command.cli.spec.flags.answer.type, "string", `${command.id}: --answer is a string flag`);
@@ -2451,7 +2452,7 @@ async function completeRunFor(item, runId) {
 
 // ── story 143/01, task 01 — THE BREAK-DOWN DRIVE CARRIES --all. The drive composes it after the
 // mode flag, refuses it on any phase but refine before anything is minted, and takes it over both
-// seams: in-process on `ctx.loopDrive.autonomous`, and on a lane child's argv.
+// seams: in-process on `ctx.loopDrive.all`, and on a lane child's argv.
 function driveAutonomousTests() {
   return [
     ...[
@@ -2483,7 +2484,7 @@ function driveAutonomousTests() {
           for (const command of [continueDriverCommand, verifyDriverCommand]) {
             const before = await readdir(storyDir);
             await assert.rejects(command.run({ ref: "03/01", all: true }, { workspace: fx.workspace }), (error) => error?.code === "drive-all-refine-only", command.id);
-            await assert.rejects(command.run({ ref: "03/01" }, { workspace: fx.workspace, loopDrive: { autonomous: true } }), (error) => error?.code === "drive-all-refine-only", `${command.id}: a lent flag too`);
+            await assert.rejects(command.run({ ref: "03/01" }, { workspace: fx.workspace, loopDrive: { all: true } }), (error) => error?.code === "drive-all-refine-only", `${command.id}: a lent flag too`);
             assert.deepEqual(await readdir(storyDir), before, `${command.id}: nothing minted`);
             assert.ok(command.cli.spec.usage.includes("[--all]"), `${command.id}: usage names it`);
           }
@@ -2493,12 +2494,14 @@ function driveAutonomousTests() {
       },
     },
     {
-      name: "143/01 task01 the flag crosses the in-process seam: a lent ctx.loopDrive.autonomous composes the cascade",
+      name: "143/01 task01 the flag crosses the in-process seam: a lent ctx.loopDrive.all composes the cascade",
       async run() {
         const fx = await fixture();
         try {
-          const result = await refineDriverCommand.run({ ref: "03/01", dryRun: true }, { workspace: fx.workspace, loopDrive: { autonomous: true } });
+          const result = await refineDriverCommand.run({ ref: "03/01", dryRun: true }, { workspace: fx.workspace, loopDrive: { all: true } });
           assert.equal(result.command, "/aof:refine 03/01 --solo --all");
+          const autonomous = await refineDriverCommand.run({ ref: "03/01", dryRun: true }, { workspace: fx.workspace, loopDrive: { autonomous: true } });
+          assert.equal(autonomous.command, "/aof:refine 03/01 --solo --autonomous");
         } finally {
           await fx.cleanup();
         }
@@ -2508,15 +2511,15 @@ function driveAutonomousTests() {
       name: "143/01 task01 the flag crosses the child seam: the lane child's argv carries --all only when lent",
       async run() {
         const ending = (double) => double.calls[0].args.slice(double.calls[0].args.indexOf("--run"));
-        for (const [autonomous, expected] of [
+        for (const [all, expected] of [
           [true, ["--run", "r1", "--all", "--json"]],
           [undefined, ["--run", "r1", "--json"]],
           [false, ["--run", "r1", "--json"]],
         ]) {
-          const { double } = await lane({ phase: "refine", ...(autonomous === undefined ? {} : { autonomous }), script: { stdout: JSON.stringify({ ...DOC, phase: "refine", command: "/aof:refine 127/02 --solo --all" }) } });
-          assert.deepEqual(ending(double), expected, String(autonomous));
+          const { double } = await lane({ phase: "refine", ...(all === undefined ? {} : { all }), script: { stdout: JSON.stringify({ ...DOC, phase: "refine", command: "/aof:refine 127/02 --solo --all" }) } });
+          assert.deepEqual(ending(double), expected, String(all));
         }
-        const { double } = await lane({ phase: "refine", autonomous: true, thinking: "xhigh", script: { stdout: JSON.stringify({ ...DOC, phase: "refine" }) } });
+        const { double } = await lane({ phase: "refine", all: true, thinking: "xhigh", script: { stdout: JSON.stringify({ ...DOC, phase: "refine" }) } });
         assert.deepEqual(ending(double), ["--run", "r1", "--thinking", "xhigh", "--all", "--json"], "beside --thinking");
       },
     },

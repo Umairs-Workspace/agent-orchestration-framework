@@ -180,8 +180,10 @@ function hasNeedsInputProducer(strippedCode) {
   const definesInstruction = /const\s+NEEDS_INPUT_INSTRUCTION\s*=/.test(strippedCode);
   const instructionEmbedsSentinel = /NEEDS_INPUT_INSTRUCTION\s*=\s*`[\s\S]*?\$\{\s*NEEDS_INPUT_SENTINEL\s*\}/.test(strippedCode);
   const completeEmbedsSentinel = /DIRECTIVE_COMPLETE_INSTRUCTION\s*=\s*`[\s\S]*?\$\{\s*DIRECTIVE_COMPLETE_SENTINEL\s*\}/.test(strippedCode);
-  const composed = /WORKER_SESSION_INSTRUCTION\s*=\s*`\$\{\s*NEEDS_INPUT_INSTRUCTION\s*\}[\s\S]*?\$\{\s*DIRECTIVE_COMPLETE_INSTRUCTION\s*\}/.test(strippedCode);
-  const appendedToLaunch = /["']--append-system-prompt["'][\s\S]{0,40}WORKER_SESSION_INSTRUCTION/.test(strippedCode);
+  const composed = /WORKER_SESSION_INSTRUCTION\s*=\s*`\$\{\s*NEEDS_INPUT_INSTRUCTION\s*\}[^`]*\$\{\s*DIRECTIVE_COMPLETE_INSTRUCTION\s*\}/.test(strippedCode);
+  const autonomousEmbedsSentinel = /AUTONOMOUS_NEEDS_INPUT_INSTRUCTION\s*=\s*`[^`]*\$\{NEEDS_INPUT_SENTINEL\}/u.test(strippedCode);
+  const selectsInstruction = /workerInstruction\s*=\s*options\.autonomous === true\s*\?\s*`\$\{AUTONOMOUS_NEEDS_INPUT_INSTRUCTION\}[^`]*\$\{DIRECTIVE_COMPLETE_INSTRUCTION\}`\s*:\s*WORKER_SESSION_INSTRUCTION/u.test(strippedCode);
+  const appendedToLaunch = autonomousEmbedsSentinel && selectsInstruction && /["']--append-system-prompt["'],\s*workerInstruction/u.test(strippedCode);
   return definesInstruction && instructionEmbedsSentinel && completeEmbedsSentinel && composed && appendedToLaunch;
 }
 
@@ -386,7 +388,7 @@ export const archTests = [
       );
 
       // Self-check: remove the launch append → the producers no longer reach the spawn.
-      const plantedNoAppend = stripped.replace(/["']--append-system-prompt["'],\s*WORKER_SESSION_INSTRUCTION/, "/* session-instruction producers removed */");
+      const plantedNoAppend = stripped.replace(/["']--append-system-prompt["'],\s*workerInstruction/, "/* session-instruction producers removed */");
       assert.notEqual(plantedNoAppend, stripped, "the plant actually changed the source text");
       assert.equal(hasNeedsInputProducer(plantedNoAppend), false, "a launch that no longer appends the composed session instruction trips the detector");
 

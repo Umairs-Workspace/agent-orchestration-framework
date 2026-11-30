@@ -55,7 +55,7 @@ const WORST = (() => {
     ...R(1, E(1, "[confirmed]")),
     ...R(2, E(2), "- E3 · x [confirmd]"),
     ...R(3, E(4)),
-    ...R(4, E(5)),
+    ...R(4, E(5, "[decided D9]")),
     ...R(5),
     ...QUESTIONS(Q(1, "business", "open")),
   ];
@@ -222,7 +222,7 @@ export const archTests = [
       await writeTasks(fx, WORST_CONTRACT);
       const findings = await doctorWork(fx.workDir, fx.config, undefined, { now: NOW, projectRoot: fx.project, projectsDir: fx.projectsDir });
       const codes = new Set(exampleCodes(findings).filter((finding) => finding.message.startsWith("134/04:")).map((finding) => finding.code));
-      // WORST cites no finding, and stays as 134 wrote it: 193/01's code is held by FF-19202's own
+      // WORST cites a missing decision. The missing research finding is held by FF-19202's own
       // fixture below, so this control keeps proving what it proved.
       const cited = ["example-research-unanchored"];
       assert.deepEqual([...codes].sort(), EXAMPLE_LANE_CODES.filter((code) => !cited.includes(code)).sort(), "every example-* code is reported for 134/04");
@@ -313,3 +313,22 @@ export const archTests = [
     }),
   },
 ];
+
+archTests.push({
+  name: "213/02 the off probe reads no register; a standalone story reads its own register",
+  async run() {
+    const { storyProbe } = createExamplesStoryProbe({
+      examplesEnabledFromConfig: config => config.work?.examples?.enabled === true,
+      collectAnswers: async () => [],
+    });
+    const story = { ref: "9", dir: path.join("work", "09_story_visit") };
+    const paths = [];
+    const fileState = async file => { paths.push(file); return { present: true, lines: 1, text: file }; };
+    for (const config of [{}, { work: { examples: { enabled: false } } }, { work: { examples: { enabled: "true" } } }]) {
+      assert.equal(await storyProbe(story, { config, fileState }), null);
+    }
+    assert.deepEqual(paths, []);
+    const result = await storyProbe(story, { config: { work: { examples: { enabled: true } } }, fileState });
+    assert.equal(result.extensions.examples.decisions, path.join(story.dir, "DECISIONS.md"));
+  },
+});

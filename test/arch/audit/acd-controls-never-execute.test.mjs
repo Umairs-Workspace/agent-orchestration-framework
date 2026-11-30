@@ -105,6 +105,7 @@ const DOCTOR_FAMILY = "packages/work/src/doctor/";
 const DOCTOR_LANE_MODULES = Object.freeze([
   "./coherence.mjs",
   "./freshness.mjs",
+  "./decisions.mjs", // 213/ADR-002 reads decision-register text from the doctor's snapshot.
   "./budget.mjs",
   "./identity.mjs",
   "../audit/controls.mjs",

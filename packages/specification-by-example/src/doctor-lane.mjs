@@ -1,10 +1,13 @@
 import path from "node:path";
+import { DECISIONS_DOC, readDecisions, decisionNamed } from "@aof/contracts/decision-record";
 import { parseFeature } from "@aof/work/feature-parse";
 import { severityFor } from "@aof/work/lifecycle";
 import {
   EXAMPLES_DOC,
   RESEARCH_DOC,
   findingNamed,
+  decisionClaims,
+  mapToken,
   malformedLines,
   openQuestions,
   parseExampleMap,
@@ -69,6 +72,7 @@ const EXAMPLE_LANE_CODES = Object.freeze([
   "example-map-too-many-rules",
   "example-untraced",
   "example-research-unanchored",
+  "example-decision-unanchored",
 ]);
 
 // The split signal is a constant, not config: at discovery there are no tasks to measure a story's
@@ -104,7 +108,19 @@ function unresolvedFinding(read, id, document) {
   return `${document} holds no "## ${id} · " heading`;
 }
 
-function examplesFindings({ ref, status, dir, text, answers, featureTexts = {}, research = null }) {
+function unresolvedDecision(register, map, ref, claim) {
+  const entry = decisionNamed(register, claim.decision);
+  if (!entry) return `${DECISIONS_DOC} has no unique entry for ${claim.decision}`;
+  if (!entry.complete) return `the entry is missing ${entry.missing.join(", ")}`;
+  const token = mapToken(ref, claim.id);
+  if (entry.settles === token) return null;
+  // Sharing the very same decision is the explicit link between an example and its question.
+  if (claim.id.startsWith("E") && map.questions.some(question =>
+    question.state === "decided" && question.pointer === claim.decision && mapToken(ref, question.id) === entry.settles)) return null;
+  return `the entry settles "${entry.settles}" instead of "${token}"`;
+}
+
+function examplesFindings({ ref, status, dir, text, answers, featureTexts = {}, research = null, decisions = null }) {
   const map = parseExampleMap(text);
   const severity = severityFor(status);
   const target = path.join(dir, EXAMPLES_DOC);
@@ -147,6 +163,14 @@ function examplesFindings({ ref, status, dir, text, answers, featureTexts = {}, 
       if (why) push("example-research-unanchored", severity, `${claim.id} (${EXAMPLES_DOC} line ${claim.line}) is researched ${claim.finding}, but ${why}.`);
     }
   }
+  const citations = decisionClaims(map);
+  if (citations.length > 0) {
+    const register = readDecisions(decisions);
+    for (const claim of citations) {
+      const why = unresolvedDecision(register, map, ref, claim);
+      if (why) push("example-decision-unanchored", "error", `${claim.id} (line ${claim.line}) cites ${claim.decision}, but ${why}.`);
+    }
+  }
   return findings;
 }
 
@@ -167,6 +191,7 @@ function examplesGroup(snapshot, ctx = {}) {
       answers: map.answers,
       featureTexts: item.featureTexts,
       research: map.research,
+      decisions: map.decisions,
     }));
   }
   return findings;

@@ -120,9 +120,17 @@ function replacerFixture() {
   });
 }
 
-// The shipped bundle as a subject, and 198/02's design-system targets in it.
+// The scoped design-system fragments shipped by 198 and 212.
 const shipped = () => subjectOf(readDescriptor(), readAssetText);
-const DESIGN_SYSTEM_TARGETS = Object.freeze(["agent:aof-designer", "command:refine", "command:verify", "command:verify"]);
+const DESIGN_SYSTEM_TARGETS = Object.freeze({
+  "design-system-refine-canvas": "command:refine",
+  "design-system-refine-draw": "command:refine",
+  "design-system-refine-records": "command:refine",
+  "design-system-mocks-draw": "command:design-system",
+  "design-system-verify-pull-back": "command:verify",
+  "design-system-verify-re-sync": "command:verify",
+  "design-system-designer-system": "agent:aof-designer",
+});
 
 // A copy of the subject with one scoped fragment made unscoped: `runtimes` dropped, and its common
 // body also given to Codex, whose authored variant carries the slot, so the load accepts it.
@@ -180,7 +188,8 @@ export const archTests = [
     name: "arch/198 FF-19802 · Claude-only prose lands on Claude and nowhere else (two legs) — the shipped leg, every fragment that declares runtimes",
     run: () => {
       const subject = shipped();
-      assert.deepEqual(scopedOf(subject.descriptor).filter((fragment) => fragment.practice === "design-system").map((fragment) => fragment.target).sort(), DESIGN_SYSTEM_TARGETS, "198/02's three fragments and 198/03's re-sync are in the sweep, so the shipped leg is not empty");
+      const designFragments = scopedOf(subject.descriptor).filter((fragment) => fragment.practice === "design-system");
+      assert.deepEqual(Object.fromEntries(designFragments.map(({ id, target }) => [id, target])), DESIGN_SYSTEM_TARGETS, "the sweep covers each scoped design-system fragment on its intended target");
       assertNoLeak(scopedLeaks(subject), "the shipped bundle");
       assertNoLeak(claudeOnlyLeaks(subject), "the design-system practice");
     },
