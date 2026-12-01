@@ -131,7 +131,9 @@ export const archTests = [
         const leaks = practiceProseLeaks([{ file: rel, text: readIn(project("NONE"), rel), words: BOTH_WORDS }]);
         assert.deepEqual(leaks, [], describe(leaks));
       }
-      assert.match(readIn(project("NONE"), ".agents/skills/aof-refine/SKILL.md"), /Scope declared reads\/writes\.\nRetain executable\/manual\/UAT lanes/u, "the entry's second sentence stands alone");
+      // 217 reworded the entry. With nothing on, the discovery line between them is gone, and the
+      // reads/writes sentence still ends its line before the next sentence.
+      assert.match(readIn(project("NONE"), ".agents/skills/aof-refine/SKILL.md"), /Respect declared reads\/writes and delivered features\.\nWith `--all`, record supported technical defaults/u, "the entry's second sentence stands alone");
     },
   },
   {
