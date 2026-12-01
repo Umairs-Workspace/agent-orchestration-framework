@@ -9,7 +9,7 @@ checks; pull the human in ONLY when a scenario genuinely needs one (`@uat`).
 
 <config>
 Read `.aof/aof.config.json` → `work.dir`, `work.agents`, `work.ui.baseUrl`. Parse `$ARGUMENTS` into the
-**ref**, an optional **`--url <baseUrl>`** and an optional **`--thinking <level>`**. Resolve the ref by
+**ref**, optional **`--autonomous`**, an optional **`--url <baseUrl>`** and an optional **`--thinking <level>`**. Resolve the ref by
 running `aof work find "<ref>" --json` (never glob `**/*.md`), then detect which verification lanes
 are in scope — `@executable`, `@manual`, `@uat`. The **design-review base URL** = `--url` if given,
 else `work.ui.baseUrl` (may be absent — ACD never boots the app; the project serves it).
@@ -18,13 +18,22 @@ The ref may be a **milestone**, a **story**, a **uat session**, a **spike**, or 
 session (`type: uat`) is a cross-milestone acceptance gate: its record doc is its own `SESSION.md` (not
 a milestone `VERIFICATION.md`), and the scenarios in scope are the `@manual`/`@uat` ones across the
 milestones it accepts (its `depends:` list). Run one integrated **regression sweep** (green) before
-the manual/human lanes: a single `aof test --scope all` for the whole session, never one run per
+the manual/human lanes: a single `aof test --all` for the whole session, never one run per
 accepted milestone. When the content has not changed since the newest gate run, that sweep is answered
 from the gate run's record, and the answer is the evidence. The same
 steps below apply — just write to `SESSION.md` and read scenarios across the accepted span.
 
 **Spike/chore dispatch (ADR-003) — skip straight to `<spike-chore>` below.** A `spike` or `chore` is
-verified on its **own per-type criterion**, never through the `<process>` steps below (no
+verified on its **own per-type criterion**, never through the `<process>
+
+**Testing step.** Read the file named in `work.test.instructions` before running anything. Choose the suites
+from those instructions and the changed files, then run `aof test <suite>… --reason "<why these suites>"`.
+Use `aof test --suggest` to check importers and path mentions; it cannot see paths built from fragments
+or source-to-source reach through the application assembly. State any deliberate exclusions by
+suite name in the recorded reason. After a fix, check what the fix changed with `aof test --failed`.
+Never run `aof test --all` in story work: the whole tree is the regression gate's.
+
+` steps below (no
 `@executable` suite, no `@manual` scenario run, no design conformance, no human `@uat` step — neither
 type carries a behavioural contract, and a chore/spike folder legitimately has no `tasks/`/`.feature`
 to run). Detect the type from `aof work find` and branch there first.
@@ -40,6 +49,30 @@ changed, and that the subagents this command spawns inherit the session's effort
 `high`, `xhigh`, `extra-high`, `max` — is named as unknown, with those six listed. Never report
 an effort as set when it was not. (A loop-driven session is launched at its effort by
 `aof work loop --thinking`, and is never handed this flag.)
+
+**Autonomous verification (`--autonomous`).** Run all automated and agent-run checks, including
+those on stories with human acceptance pending. Settle judgement calls from the project record,
+the chat and research. Record each decision with its evidence in the milestone's `DECISIONS.md`
+(the standalone story's own register when applicable), copying the entry from
+`.aof/templates/work/milestone/DECISIONS.md`. Its Taken names a real session: `run $AOF_RUN_ID` in
+a driven session, or `session $CLAUDE_CODE_SESSION_ID <instant>` in an interactive Claude Code
+session. A chat pointer in Evidence uses the same session form. Triage and route each finding
+using the findings step and include its route in the decision entry.
+
+Set a story aside when it requires missing access or a credential, a contradiction the record
+cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an operator-owned
+answer for which the record, chat and research provide no evidence. Report each block with its
+story at the end. Include the token for any question the operator can answer. Never call
+`AskUserQuestion` except at the end stop, for a question that completely blocks. Walking away from
+an interactive Claude Code session needs Claude Code's auto permission mode, because the session
+otherwise stops at its first permission prompt. Loop workers already launch with
+`--permission-mode auto`.
+
+Defer the human acceptance step for each story with outstanding `@uat` scenarios. Leave that
+story `in-review` pending human sign-off. Skip the QA request to broker those scenarios and
+continue with its siblings. Accept every other story that passes its gates. Keep the milestone
+open while a story awaits acceptance. Report the outstanding sign-offs together at the end,
+naming each story and its scenarios. Without the flag, broker human acceptance as directed below.
 </config>
 
 <spike-chore>

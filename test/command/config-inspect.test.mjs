@@ -15,6 +15,11 @@ import { realpathSync } from "node:fs";
 import { utimes } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { spawnCliSync } from "../support/cli-spawn.mjs";
+import { PICK_EXECUTABLE, STAND_IN, makePickProject } from "../memory/recall-pick-model.test.mjs";
+import { readMemoryConfig } from "@aof/knowledge/memory-config";
+import { operatorLevel, operatorProfileFromConfig } from "@aof/contracts/operator-profile";
+import { MALFORMED_AUTO_APPROVE } from "../loop/loop-bounds.test.mjs";
+import { autoApprovePortal } from "../work/auto-approve-command.test.mjs";
 
 export const configInspectTests = [
   {
@@ -211,7 +216,92 @@ export const configInspectTests = [
   ...memoryNodeSchemaTests(),
   // 180/01 task 03 — the faces print the memory node's new paths (see `memoryNodeFaceTests`).
   ...memoryNodeFaceTests(),
+  // 201/01 — the recall pick on the faces a project reads: `aof project show`, the schema and the config editor.
+  ...recallPickFaceTests(),
+  // 199 — the per-person local config (see `localConfigTests`).
+  ...localConfigTests(),
+  // A machine's mesh keys committed to the project config (see `machineMeshKeyTests`).
+  ...machineMeshKeyTests(),
+  // 198/01 task 04 R6 — work.ui.designSystem's validator codes (see `designSystemBlockTests`).
+  ...designSystemBlockTests(),
 ];
+
+// 198/01 task 04 — "aof project validate" holds work.ui.designSystem to one named system, each defect
+// under its own code (R6), and the block is never a per-person setting. The validator here is the one
+// `aof project validate` runs (`validateConfig`, and `validateLocalConfig` for the local file).
+function designSystemBlockTests() {
+  const LINK = "https://claude.ai/artifact/5M7UeXXcx16TP3vzVFNDzd";
+  const ABSENT = Symbol("absent");
+  async function withBlock(block, body, { local = ABSENT } = {}) {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "aof-design-system-"));
+    const previous = process.env.AOF_GLOBAL_HOME;
+    process.env.AOF_GLOBAL_HOME = await mkdtemp(path.join(os.tmpdir(), "aof-design-system-home-"));
+    try {
+      const work = { dir: "./wiki/work", ...(block === ABSENT ? {} : { ui: { designSystem: block } }) };
+      await mkdir(path.join(dir, ".aof"), { recursive: true });
+      await writeFile(path.join(dir, ".aof", "aof.config.json"), `${JSON.stringify({ name: "demo", resources: [], work }, null, 2)}\n`, "utf8");
+      if (local !== ABSENT) await writeFile(path.join(dir, ".aof", "aof.config.local.json"), `${JSON.stringify(local, null, 2)}\n`, "utf8");
+      return await body(dir);
+    } finally {
+      await rm(process.env.AOF_GLOBAL_HOME, { recursive: true, force: true });
+      restoreEnv("AOF_GLOBAL_HOME", previous);
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+  const findings = async (dir) => (await validateConfig(dir)).filter((entry) => entry.code?.startsWith("design-system-")).map((entry) => [entry.code, entry.path]);
+  const t = (name, run) => ({ name: `198/01 04 ${name}`, run });
+  return [
+    t("E16 · both forms set is design-system-name-and-artifact", () => withBlock({ enabled: true, name: "AOF", artifact: LINK, mode: "reference" }, async (dir) => {
+      assert.deepEqual(await findings(dir), [["design-system-name-and-artifact", "work.ui.designSystem"]]);
+    })),
+    t("E17 · on with no system named is design-system-unnamed; off with none is clean", async () => {
+      await withBlock({ enabled: true, mode: "reference" }, async (dir) => {
+        assert.deepEqual(await findings(dir), [["design-system-unnamed", "work.ui.designSystem"]]);
+      });
+      await withBlock({ enabled: false }, async (dir) => assert.deepEqual(await findings(dir), []));
+    }),
+    t("E18 · the source follows the mode", async () => {
+      await withBlock({ enabled: true, name: "AOF", mode: "owned" }, async (dir) => {
+        assert.deepEqual(await findings(dir), [["design-system-source-missing", "work.ui.designSystem.source"]]);
+      });
+      await withBlock({ enabled: true, name: "AOF", mode: "reference", source: ["apps/ui/src/index.css"] }, async (dir) => {
+        assert.deepEqual(await findings(dir), [["design-system-source-stray", "work.ui.designSystem.source"]]);
+      });
+    }),
+    t("outline · each other defect has its own code, and no other design-system finding", async () => {
+      const rows = [
+        [{ enabled: true, name: "  ", mode: "reference" }, "design-system-empty-name", "work.ui.designSystem.name"],
+        [{ enabled: true, artifact: "claude.ai/artifact/x", mode: "reference" }, "design-system-bad-artifact", "work.ui.designSystem.artifact"],
+        [{ enabled: true, name: "AOF", mode: "shared" }, "design-system-bad-mode", "work.ui.designSystem.mode"],
+        [{ enabled: true, name: "AOF" }, "design-system-bad-mode", "work.ui.designSystem.mode"],
+        [{ enabled: true, name: "AOF", mode: "owned", source: [] }, "design-system-source-missing", "work.ui.designSystem.source"],
+        [{ enabled: true, name: "AOF", mode: "reference", colour: "teal" }, "design-system-unknown-key", "work.ui.designSystem.colour"],
+        ["on", "design-system-bad-value", "work.ui.designSystem"],
+        [{ enabled: true, name: "AOF", mode: "reference", canvas: "claude.ai/artifact/x" }, "design-system-bad-canvas", "work.ui.designSystem.canvas"],
+        [{ enabled: true, artifact: LINK, mode: "reference", canvas: LINK }, "design-system-canvas-is-system", "work.ui.designSystem.canvas"],
+      ];
+      for (const [block, code, at] of rows) {
+        await withBlock(block, async (dir) => assert.deepEqual(await findings(dir), [[code, at]], JSON.stringify(block)));
+      }
+    }),
+    t("a block use wrote validates clean, and no block raises nothing", async () => {
+      await withBlock({ enabled: true, name: "AOF", mode: "owned", source: ["apps/ui/src/index.css"] }, async (dir) => {
+        assert.deepEqual(await validateConfig(dir), []);
+      });
+      await withBlock({ enabled: true, artifact: LINK, mode: "reference" }, async (dir) => assert.deepEqual(await findings(dir), []));
+      await withBlock({ enabled: true, name: "AOF", mode: "reference", canvas: "https://claude.ai/artifact/NeFyvPA4cnuBx9CXwD8Fpb" }, async (dir) => assert.deepEqual(await findings(dir), []));
+      await withBlock(ABSENT, async (dir) => assert.deepEqual(await findings(dir), []));
+    }),
+    t("the block is never a per-person setting: the local file's block is refused and not honoured", () => withBlock(ABSENT, async (dir) => {
+      const validateLocalConfig = _aofApplication.assets.configInspect.validateLocalConfig;
+      const refused = (await validateLocalConfig(dir)).map((entry) => [entry.code, entry.path]);
+      assert.ok(refused.length > 0, "the local block is reported");
+      assert.ok(refused.every(([code, at]) => code === "config-local-key-not-allowed" && at.startsWith("work.ui.designSystem")), JSON.stringify(refused));
+      const workspace = await _aofApplication.loadWorkspace(dir);
+      assert.equal(workspace.config.work?.ui?.designSystem, undefined, "the local block is not loaded");
+    }, { local: { work: { ui: { designSystem: { enabled: true, name: "Mine", mode: "reference" } } } } })),
+  ];
+}
 
 const DIAGRAMS_ID = generatorIds()[0];
 const DIAGRAMS_DEFAULT = { enabled: false, generator: "off", formats: ["svg", "png"], style: null, browser: null };
@@ -1111,7 +1201,8 @@ function memoryNodeFaceTests() {
         const { memory } = await inspectConfig(project);
         assert.deepEqual(memory.corpora, ["work", "imports", "code", "operator"]);
         assert.equal(memory.corporaSource, "project setting");
-        assert.deepEqual(memory.paths, { backend: "memory.backend", corpora: "memory.corpora", graph: "memory.graph", extraction: "memory.backends.graphify.extractionBackend" });
+        // 201/01 — and the key the recall pick is set under.
+        assert.deepEqual(memory.paths, { backend: "memory.backend", corpora: "memory.corpora", graph: "memory.graph", extraction: "memory.backends.graphify.extractionBackend", recallPick: "memory.recall.pick" });
         assert.deepEqual(memory.legacy, []);
       });
     }),
@@ -1136,8 +1227,9 @@ function memoryNodeFaceTests() {
       });
     }),
     ...[
-      ["E13", "new-shape twin", TWIN, ["corpora: work, imports, code, operator"]],
-      ["E13", "legacy config", LEGACY, ["corpora: work, imports, code, operator", "memory.sources → memory.corpora", "graph.share → memory.graph.share"]],
+      // 201/01 — the recall pick's line follows them (201/ADR-004 §6). This door is in-process, so it names the setting alone.
+      ["E13", "new-shape twin", TWIN, ["corpora: work, imports, code, operator", "recall: pick haiku, 20 s (default)"]],
+      ["E13", "legacy config", LEGACY, ["corpora: work, imports, code, operator", "memory.sources → memory.corpora", "graph.share → memory.graph.share", "recall: pick haiku, 20 s (default)"]],
     ].map(([example, label, config, added]) => t(`${example} · memory status adds the corpora line, and one line per old key — ${label}`, async () => {
       const { result, out } = await status(config);
       const today = seam.renderMemory("status", withoutConfig(result));
@@ -1178,7 +1270,9 @@ function memoryNodeFaceTests() {
             nodes: ["a", "b"].map((id) => ({ id, label: `${id}.mjs`, file_type: "code", source_file: `packages/${id}.mjs`, source_location: "L1" })),
             links: [{ source: "b", target: "a", relation: "imports" }] }));
           await utimes(graphJson, new Date("2026-10-30T00:00:00Z"), new Date("2026-10-30T00:00:00Z"));
-          const env = { ...process.env, NODE_NO_WARNINGS: "1", CLAUDE_CONFIG_DIR: claudeHome, AOF_GLOBAL_HOME: process.env.AOF_GLOBAL_HOME };
+          // 201/01 — a block recall is picked; the stand-in picks the first five cards in order, so the
+          // block is the ranker's and no case here starts the real `claude`.
+          const env = { ...process.env, NODE_NO_WARNINGS: "1", CLAUDE_CONFIG_DIR: claudeHome, AOF_GLOBAL_HOME: process.env.AOF_GLOBAL_HOME, [PICK_EXECUTABLE]: STAND_IN };
           const cli = (argv) => spawnCliSync(process.execPath, [cliPath, ...argv], { cwd: project, encoding: "utf8", windowsHide: true, env });
           if (args[1] === "recall") assert.equal(cli(["memory", "ingest", "--json"]).status, 0);
           const result = cli(args);
@@ -1200,6 +1294,81 @@ function memoryNodeFaceTests() {
 // THE FIXTURE is the feature's: the shipped "schemas/aof.schema.json" compiled with the project's
 // JSON-schema validator (ajv, a declared root dependency). Here rather than in the knowledge package's
 // suite, which declares no ajv (05/R3).
+// Milestone 201 / story 01 — the recall pick on the faces a project already reads (ADR-004 §5–§7).
+//   tasks/02_a-project-sets-the-pick.feature         the schema's node, and the config editor's save
+//   tasks/03_a-project-sees-what-the-pick-is.feature `aof project show`, as JSON and as text
+function recallPickFaceTests() {
+  const t = (name, run) => ({ name: `201/01 ${name}`, run });
+  const saveEditableSections = _aofApplication.assets.configEditor.saveEditableSections;
+  const validator = async () => {
+    const Ajv2020 = (await import("ajv/dist/2020.js")).default;
+    const schema = JSON.parse(await readFile(new URL("../../schemas/aof.schema.json", import.meta.url), "utf8"));
+    return new Ajv2020({ strict: false }).compile(schema);
+  };
+  const withPick = async (memory, fn) => {
+    const fx = await makePickProject({ memory, ingest: false });
+    try { return await fn(fx); } finally { await fx.dispose(); }
+  };
+  return [
+    t("task 03 E15 · project show carries the pick and where each value came from: with no memory.recall, recall.pick is { enabled: true, model: 'haiku', timeoutMs: 20000, source: 'default' }", () => withPick({ backend: "local" }, async (fx) => {
+      const shown = JSON.parse(fx.run(["project", "show", "--json"]).stdout);
+      assert.deepEqual(shown.memory.recall.pick, { enabled: true, model: "haiku", timeoutMs: 20000, source: "default" });
+      assert.equal(shown.memory.paths.recallPick, "memory.recall.pick", "…and names the key a project sets");
+      await fx.writeConfig({ backend: "local", recall: { pick: { model: "sonnet" } } });
+      assert.deepEqual(JSON.parse(fx.run(["project", "show", "--json"]).stdout).memory.recall.pick, { enabled: true, model: "sonnet", timeoutMs: 20000, source: "project setting" });
+    })),
+    t("task 03 · project show names what the pick sends, and to whom: the query and up to 20 records' text to the provider behind claude; with the pick off it says so and names nothing sent", () => withPick({ backend: "local" }, async (fx) => {
+      const on = fx.run(["project", "show"]);
+      assert.equal(on.status, 0, on.stderr);
+      const line = on.stdout.split("\n").find((entry) => entry.startsWith("memory: "));
+      assert.equal(line, "memory: recall pick haiku, 20 s (default) — sends the query and up to 20 records' text to the provider behind claude");
+      assert.equal((await fx.standIn(on)).starts.length, 0, "showing the setting starts no process");
+
+      await fx.writeConfig({ backend: "local", recall: { pick: { enabled: false } } });
+      const off = fx.run(["project", "show"]);
+      assert.equal(off.stdout.split("\n").find((entry) => entry.startsWith("memory: ")), "memory: recall pick off (project setting) — nothing is sent");
+      assert.equal(JSON.parse(fx.run(["project", "show", "--json"]).stdout).memory.recall.sends, null, "the JSON names nothing sent either");
+
+      // A project with memory off has nothing to pick from, so nothing is claimed about a pick.
+      await fx.writeConfig({ backend: "none" });
+      assert.equal(fx.run(["project", "show"]).stdout.split("\n").some((entry) => entry.startsWith("memory: ")), false);
+    })),
+    ...[
+      ["accepts", { backend: "local", recall: {} }],
+      ["accepts", { backend: "local", recall: { pick: {} } }],
+      ["accepts", { recall: { pick: { enabled: false, model: "sonnet", timeoutMs: 45000 } } }],
+      ["accepts", { recall: { pick: { timeoutMs: 1000 } } }],
+      ["accepts", { recall: { pick: { timeoutMs: 120000 } } }],
+      ["refuses", { recall: { pick: { timeoutMs: 999 } } }],
+      ["refuses", { recall: { pick: { timeoutMs: 120001 } } }],
+      ["refuses", { recall: { pick: { timeoutMs: "20000" } } }],
+      ["refuses", { recall: { pick: { model: "" } } }],
+      ["refuses", { recall: { pick: { enabled: "no" } } }],
+      ["refuses", { recall: { pick: { effort: "low" } } }],
+      ["refuses", { recall: { pick: false } }],
+      ["refuses", { recall: { shortlist: 40 } }],
+    ].map(([verdict, memory]) => t(`task 02 outline · the schema judges the three keys as the reader does — ${verdict} ${JSON.stringify(memory)}`, async () => {
+      assert.equal((await validator())({ name: "p", resources: [], memory }), verdict === "accepts");
+      // The reader and the schema agree, so validation and the editor cannot say two things.
+      let refused = null;
+      try { readMemoryConfig({ name: "p", resources: [], memory }); } catch (error) { refused = error.code; }
+      assert.equal(refused, verdict === "refuses" ? "invalid-memory-recall-pick" : null, "the memory reader gives the same verdict");
+    })),
+    t("task 02 · the config editor's Memory section accepts the pick, and judges it the same way: { model: 'sonnet' } is saved, and { timeoutMs: 500 } is refused at memory.recall.pick.timeoutMs", () => withPick({ backend: "local" }, async (fx) => {
+      const options = { env: { ...process.env, AOF_GLOBAL_HOME: fx.home } };
+      const configPath = path.join(fx.root, ".aof", "aof.config.json");
+      const saved = await saveEditableSections(fx.root, { memory: { backend: "local", recall: { pick: { model: "sonnet" } } } }, options);
+      assert.equal(saved.ok, true, JSON.stringify(saved.diagnostics));
+      assert.equal(JSON.parse(await readFile(configPath, "utf8")).memory.recall.pick.model, "sonnet", "the config holds memory.recall.pick.model as sonnet");
+
+      const refused = await saveEditableSections(fx.root, { memory: { backend: "local", recall: { pick: { timeoutMs: 500 } } } }, options);
+      assert.equal(refused.ok, false);
+      assert.deepEqual(refused.diagnostics.map((entry) => [entry.path, entry.code]), [["memory.recall.pick.timeoutMs", "invalid-memory-recall-pick"]]);
+      assert.equal(JSON.parse(await readFile(configPath, "utf8")).memory.recall.pick.model, "sonnet", "…and the refused save changed nothing");
+    })),
+  ];
+}
+
 function memoryNodeSchemaTests() {
   const t = (name, run) => ({ name: `180/01 task 02: ${name}`, run });
   const validator = async () => {
@@ -1227,3 +1396,494 @@ function memoryNodeSchemaTests() {
     })),
   ];
 }
+
+// ══ 199 · each person keeps their own settings in an uncommitted local config ══
+//
+// Traceability wiring for story 199. Covers EVERY @executable scenario in
+//   tasks/00_the-local-file-wins-and-says-where-each-value-came-from.feature
+//   tasks/01_the-local-file-holds-only-per-person-keys.feature
+//   tasks/02_the-local-file-is-never-committed.feature
+//   tasks/03_init-config-writes-the-operator-profile-locally.feature
+//   tasks/04_the-runtime-audit-covers-every-child-process-199-touched.feature (@bug, F-03)
+// One entry per scenario, Scenario Outline rows folded into one entry. Every fixture is a project `P`
+// in a fresh temp directory, its global home another, named through `AOF_GLOBAL_HOME` (199 Q5): no
+// run reads or writes the real `~/.aof`, and the local file is planted as a fixture beside `P`'s config.
+function localConfigTests() {
+  const ABSENT = Symbol("absent");
+  const cliPath = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "packages", "core", "bin", "aof.mjs");
+  const loadWorkspace = _aofApplication.loadWorkspace;
+  const examplesEnabledFromConfig = _aofApplication.assets.configInspect.examplesEnabledFromConfig;
+  const GIT_IDENTITY = ["-c", "user.email=fixture@example.test", "-c", "user.name=Fixture", "-c", "commit.gpgsign=false"];
+
+  // A dotted path's value as a plain object: "work.operator.role" + "P" → { work: { operator: { role: "P" } } }.
+  const at = (dotted, value) => dotted.split(".").reverse().reduce((inner, key) => ({ [key]: inner }), value);
+  const deepMerge = (base, over) => {
+    const merged = { ...base };
+    for (const [key, value] of Object.entries(over)) {
+      merged[key] = value && typeof value === "object" && !Array.isArray(value) && merged[key] && typeof merged[key] === "object" ? deepMerge(merged[key], value) : value;
+    }
+    return merged;
+  };
+  const valueAt = (config, dotted) => dotted.split(".").reduce((value, key) => (value == null ? undefined : value[key]), config);
+
+  // `project` / `local` / `global` are config objects (or ABSENT); `localText` plants raw text instead.
+  // `repo: true` makes `P` a git repository with aof initialised (`aof work init`).
+  async function withLocal({ project = {}, local = ABSENT, localText = null, global = ABSENT, repo = false } = {}, body) {
+    // Real-pathed: on macOS the temp dir is a symlink, and the CLI names files by the path it runs in.
+    const root = realpathSync(await mkdtemp(path.join(os.tmpdir(), "aof-local-config-")));
+    const projectDir = path.join(root, "P");
+    const home = path.join(root, "home");
+    try {
+      await mkdir(path.join(projectDir, ".aof"), { recursive: true });
+      await mkdir(path.join(projectDir, "wiki", "work"), { recursive: true });
+      await mkdir(home, { recursive: true });
+      const configPath = path.join(projectDir, ".aof", "aof.config.json");
+      const localPath = path.join(projectDir, ".aof", "aof.config.local.json");
+      const globalPath = path.join(home, "aof.config.json");
+      await writeFile(configPath, `${JSON.stringify(deepMerge({ name: "fixture", resources: [], work: { dir: "./wiki/work" } }, project), null, 2)}\n`, "utf8");
+      if (localText != null) await writeFile(localPath, localText, "utf8");
+      else if (local !== ABSENT) await writeFile(localPath, `${JSON.stringify(local, null, 2)}\n`, "utf8");
+      if (global !== ABSENT) await writeFile(globalPath, `${JSON.stringify(global, null, 2)}\n`, "utf8");
+      const env = { ...process.env, AOF_GLOBAL_HOME: home, NODE_NO_WARNINGS: "1" };
+      const cli = (...argv) => {
+        const result = spawnCliSync(process.execPath, [cliPath, ...argv], { cwd: projectDir, encoding: "utf8", windowsHide: true, env });
+        let json = null;
+        try { json = JSON.parse(result.stdout); } catch { json = null; }
+        return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "", json };
+      };
+      const git = (...argv) => spawnCliSync("git", [...GIT_IDENTITY, ...argv], { cwd: projectDir, encoding: "utf8", windowsHide: true });
+      if (repo) {
+        assert.equal(git("init", "-q").status, 0);
+        const init = cli("work", "init", "--json");
+        assert.equal(init.status, 0, init.stderr || init.stdout);
+      }
+      const read = async (file) => JSON.parse(await readFile(file, "utf8"));
+      await body({
+        root, project: projectDir, home, env, cli, git, configPath, localPath, globalPath, read,
+        load: (cwd = projectDir) => loadWorkspace(cwd, undefined, { env }),
+        resolved: async (cwd = projectDir) => operatorProfileFromConfig((await loadWorkspace(cwd, undefined, { env })).config),
+        validate: () => cli("project", "validate", "--json"),
+        ignoreLines: async () => (await readFile(path.join(projectDir, ".aof", ".gitignore"), "utf8")).split(/\r?\n/),
+      });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }
+
+  const localCodes = (report) => (report.json?.diagnostics ?? []).filter((entry) => entry.code?.startsWith("config-local-"));
+  const t = (name, run) => ({ name: `199 ${name}`, run });
+
+  return [
+    // ── 00 · the local file wins, and every value says which file it came from ──
+    t("00 E1 · the local operator role wins over the project's", () => withLocal({
+      project: at("work.operator.role", "Builds the mesh"),
+      local: at("work.operator.role", "Product owner, new to the codebase"),
+    }, async (fx) => {
+      assert.equal((await fx.resolved()).role, "Product owner, new to the codebase");
+    })),
+    t("00 E2 · expertise merges per domain, the local entry winning", () => withLocal({
+      project: at("work.operator.expertise", { mesh: "expert", ui: "working" }),
+      local: at("work.operator.expertise", { ui: "new" }),
+    }, async (fx) => {
+      const profile = await fx.resolved();
+      assert.equal(operatorLevel(profile, "mesh"), "expert");
+      assert.equal(operatorLevel(profile, "ui"), "new");
+    })),
+    t("00 E3 · with no local file, every value is today's", async () => {
+      const project = deepMerge(deepMerge(deepMerge(at("work.operator", { role: "P", expertise: { ui: "working" } }), at("work.agents.session.effort", { build: "high" })), at("mesh.fabric", "direct")), at("work.intake", "backlog"));
+      const global = deepMerge(deepMerge(at("work.operator", { role: "G", expertise: { mesh: "expert" } }), at("work.notify.channels", { discord: { type: "discord", channelId: "1" } })), at("mesh.address", "127.0.0.1"));
+      await withLocal({ project, global }, async (fx) => {
+        const workspace = await fx.load();
+        // Today's per-block rules, spelled out: mesh merged, channels replaced, the profile merged by its own rule.
+        const expected = deepMerge(await fx.read(fx.configPath), {
+          mesh: { address: "127.0.0.1", fabric: "direct" },
+          work: { notify: { channels: { discord: { type: "discord", channelId: "1" } } }, operator: { role: "P", expertise: { mesh: "expert", ui: "working" } } },
+        });
+        const { nodeId, salt, ...mesh } = workspace.config.mesh;
+        assert.deepEqual({ ...workspace.config, mesh }, expected);
+        assert.equal(workspace.localConfigPath, null);
+        assert.equal(workspace.configFault, null);
+        assert.deepEqual(Object.values(workspace.configSources).filter((source) => source.layer === "local"), []);
+      });
+    }),
+    t("00 E4 · inspection names the local file as a value's source", () => withLocal({ local: at("work.operator.role", "Product owner") }, async (fx) => {
+      const shown = fx.cli("project", "show", "--json");
+      assert.equal(shown.status, 0, shown.stderr);
+      assert.deepEqual(shown.json.sources["work.operator.role"], { layer: "local", configPath: fx.localPath });
+      assert.equal(shown.json.operator.roleSource, "local");
+      assert.deepEqual(shown.json.local.overrides, ["work.operator.role"]);
+      assert.ok(fx.cli("project", "show").stdout.includes(`local: ${fx.localPath} — overrides work.operator.role`));
+    })),
+    t("00 E5 · a loop lane reads the local file of the checkout that started it", () => withLocal({ local: at("work.operator.role", "Product owner") }, async (fx) => {
+      assert.equal(fx.git("init", "-q").status, 0);
+      assert.equal(fx.git("add", ".aof/aof.config.json").status, 0);
+      assert.equal(fx.git("commit", "-q", "-m", "fixture").status, 0);
+      const lane = path.join(fx.project, ".aof", "mesh", "worktrees", "a1");
+      const added = fx.git("worktree", "add", "-q", "--detach", lane);
+      assert.equal(added.status, 0, added.stderr);
+      await assert.rejects(readFile(path.join(lane, ".aof", "aof.config.local.json")), "the lane holds no local file of its own");
+      assert.equal((await fx.resolved(lane)).role, "Product owner");
+      assert.equal((await fx.load(lane)).localConfigPath, fx.localPath);
+    })),
+    t("00 every layer and every allow-listed key, from the right file", async () => {
+      const rows = [
+        ["work.operator.role", "G", "P", "L", "L", "local"],
+        ["work.operator.role", "G", "P", ABSENT, "P", "project"],
+        ["work.operator.role", "G", ABSENT, ABSENT, "G", "global"],
+        ["work.operator.role", "G", ABSENT, "L", "L", "local"],
+        ["work.notify.channels", { discord: { type: "discord", channelId: "G" } }, { discord: { type: "discord", channelId: "P" } }, { discord: { type: "discord", channelId: "L" } }, { discord: { type: "discord", channelId: "L" } }, "local"],
+        ["work.notify.channels", { discord: { type: "discord", channelId: "G" } }, ABSENT, ABSENT, { discord: { type: "discord", channelId: "G" } }, "global"],
+        ["work.agents.session.effort.build", ABSENT, "high", "xhigh", "xhigh", "local"],
+        ["work.agents.session.effort.build", ABSENT, "high", ABSENT, "high", "project"],
+      ];
+      for (const [key, global, project, local, resolved, source] of rows) {
+        const label = `${key} G=${JSON.stringify(global)} P=${JSON.stringify(project)} L=${JSON.stringify(local)}`;
+        await withLocal({
+          global: global === ABSENT ? ABSENT : at(key, global),
+          project: project === ABSENT ? {} : at(key, project),
+          local: local === ABSENT ? ABSENT : at(key, local),
+        }, async (fx) => {
+          const workspace = await fx.load();
+          assert.deepEqual(valueAt(workspace.config, key), resolved, label);
+          const file = { local: fx.localPath, project: fx.configPath, global: fx.globalPath }[source];
+          assert.deepEqual(workspace.configSources[key], { layer: source, configPath: file }, label);
+        });
+      }
+    }),
+    t("00 an unreadable local file is reported, never silently skipped", () => withLocal({ localText: "{ not json" }, async (fx) => {
+      const [entry, ...rest] = localCodes(fx.validate());
+      assert.deepEqual(rest, []);
+      assert.equal(entry.code, "config-local-unreadable");
+      assert.equal(entry.severity, "error");
+      assert.equal(entry.file, fx.localPath);
+      assert.ok(entry.message.includes(fx.localPath), entry.message);
+      // The load degrades, as it does for a torn project file, but says so: the fault names the file.
+      const workspace = await fx.load();
+      assert.equal(workspace.configFault?.code, "config-local-unreadable");
+      assert.equal(workspace.configFault?.path, fx.localPath);
+      assert.ok(fx.cli("project", "show").stdout.includes(`local: ${fx.localPath} — unreadable`), "inspection says the file is unreadable, not that it overrides nothing");
+    })),
+
+    // ── 01 · the local file holds only per-person keys ──
+    t("01 E6 · an allow-listed key is honoured", () => withLocal({ local: at("work.operator", { role: "Product owner" }) }, async (fx) => {
+      const report = fx.validate();
+      assert.deepEqual(localCodes(report), [], report.stdout);
+      assert.equal((await fx.resolved()).role, "Product owner");
+    })),
+    t("01 E7 · a team key is refused, and the refusal says where it belongs", () => withLocal({
+      project: at("work.intake", "backlog"),
+      local: at("work.intake", "stream"),
+    }, async (fx) => {
+      const [entry, ...rest] = localCodes(fx.validate());
+      assert.deepEqual(rest, []);
+      assert.deepEqual([entry.code, entry.path, entry.severity], ["config-local-key-not-allowed", "work.intake", "error"]);
+      assert.ok(entry.message.includes(".aof/aof.config.json"), entry.message);
+      assert.equal((await fx.load()).config.work.intake, "backlog");
+    })),
+    t("01 E8 · a practice key is refused, so no render or gate differs between teammates", () => withLocal({ repo: true }, async (fx) => {
+      const refine = path.join(fx.project, ".claude", "commands", "aof", "refine.md");
+      assert.equal(fx.cli("work", "update", "--json").status, 0);
+      const without = await readFile(refine, "utf8");
+      await writeFile(fx.localPath, `${JSON.stringify(at("work.examples.enabled", true))}\n`, "utf8");
+      const [entry, ...rest] = localCodes(fx.validate());
+      assert.deepEqual(rest, []);
+      assert.deepEqual([entry.code, entry.path], ["config-local-key-not-allowed", "work.examples.enabled"]);
+      const updated = fx.cli("work", "update", "--json");
+      assert.equal(updated.status, 0, updated.stderr);
+      assert.equal(await readFile(refine, "utf8"), without, "the rendered refine command is byte-for-byte the one rendered with no local file");
+      assert.equal(examplesEnabledFromConfig((await fx.load()).config), false, "the discovery gate resolves off");
+    })),
+    t("01 the allow-list, at its edges", async () => {
+      const rows = [
+        ["work.operator.expertise", { mesh: "expert" }, null],
+        ["work.notify.channels", { discord: { channel: "42" } }, null],
+        ["work.agents.session.effort", { build: "high" }, null],
+        ["work.notify.webhook", "https://example.test", ["config-local-key-not-allowed", "work.notify.webhook"]],
+        ["work.agents.session.models", { build: "opus" }, ["config-local-key-not-allowed", "work.agents.session.models.build"]],
+        ["work.agents.mode", "orchestrated", ["config-local-key-not-allowed", "work.agents.mode"]],
+        ["mesh.address", "127.0.0.1", ["config-local-key-not-allowed", "mesh.address"]],
+        ["work.operator.expertise.mesh", "guru", ["operator-profile-bad-value", "work.operator.expertise.mesh"]],
+      ];
+      for (const [key, value, expected] of rows) {
+        await withLocal({ local: at(key, value) }, async (fx) => {
+          const report = fx.validate();
+          const local = (report.json?.diagnostics ?? []).filter((entry) => entry.layer === "local");
+          if (expected == null) {
+            assert.deepEqual(localCodes(report), [], `${key}: ${report.stdout}`);
+          } else {
+            // A refusal names the leaf that was written (199 F-01): `work.agents.session.models.build`, never its object.
+            const [code, keyPath] = expected;
+            assert.equal(local.length, 1, `${key}: ${report.stdout}`);
+            assert.equal(local[0].code, code, `${key}: ${report.stdout}`);
+            assert.equal(local[0].path, keyPath, `${key}: reported at ${local[0].path}`);
+            assert.ok(local.every((entry) => entry.file === fx.localPath), `${key}: each diagnostic names the local file`);
+          }
+        });
+      }
+    }),
+    t("01 a refused key never reaches the loaded config", () => withLocal({
+      project: at("mesh.address", "127.0.0.1"),
+      local: at("mesh.address", "10.0.0.9"),
+    }, async (fx) => {
+      assert.equal((await fx.load()).config.mesh.address, "127.0.0.1");
+    })),
+
+    // ── 02 · the local file is never committed ──
+    t("02 E9 · init and update add the ignore entry when it is missing", async () => {
+      // An ignore file from before 199: an operator's own line and two of aof's derived entries.
+      const before = ["/work/", "aof.memory.index.json", "notion.work-map.json"];
+      for (const command of [["work", "init"], ["work", "update"]]) {
+        await withLocal({ repo: command[1] === "update" }, async (fx) => {
+          await writeFile(path.join(fx.project, ".aof", ".gitignore"), `${before.join("\n")}\n`, "utf8");
+          const ran = fx.cli(...command, "--json");
+          assert.equal(ran.status, 0, ran.stderr || ran.stdout);
+          const after = await fx.ignoreLines();
+          assert.equal(after.filter((line) => line.trim() === "aof.config.local.json").length, 1, command.join(" "));
+          assert.deepEqual(after.slice(0, before.length), before, `${command.join(" ")}: every line it held before is still there, in order`);
+        });
+      }
+    }),
+    t("02 the entry is not added twice", () => withLocal({ repo: true }, async (fx) => {
+      assert.equal(fx.cli("work", "update", "--json").status, 0);
+      assert.equal(fx.cli("work", "update", "--json").status, 0);
+      assert.equal((await fx.ignoreLines()).filter((line) => line.trim() === "aof.config.local.json").length, 1);
+    })),
+    t("02 E10 · a tracked local file is reported with its fix", () => withLocal({ repo: true, local: at("work.operator.role", "Sam") }, async (fx) => {
+      const added = fx.git("add", "-f", ".aof/aof.config.local.json");
+      assert.equal(added.status, 0, added.stderr);
+      const doctor = fx.cli("work", "doctor", "--json");
+      const findings = (doctor.json?.findings ?? []).filter((finding) => finding.code === "config-local-tracked");
+      assert.equal(findings.length, 1, doctor.stdout || doctor.stderr);
+      assert.equal(findings[0].severity, "warn");
+      assert.ok(findings[0].message.includes(".aof/aof.config.local.json"), findings[0].message);
+      assert.ok(findings[0].message.includes("git rm --cached .aof/aof.config.local.json"), findings[0].message);
+    })),
+    t("02 an ignored local file raises nothing", () => withLocal({ repo: true, local: at("work.operator.role", "Sam") }, async (fx) => {
+      assert.equal(fx.git("check-ignore", "-q", ".aof/aof.config.local.json").status, 0, "the file is ignored");
+      const doctor = fx.cli("work", "doctor", "--json");
+      assert.ok(doctor.json != null, doctor.stdout || doctor.stderr);
+      assert.deepEqual((doctor.json.findings ?? []).filter((finding) => finding.code === "config-local-tracked"), []);
+    })),
+
+    // ── 03 · init-config writes the operator profile to the local file by default ──
+    t("03 E11 · the profile goes to a new local file, and the project file is untouched", () => withLocal({ repo: true }, async (fx) => {
+      const before = await readFile(fx.configPath);
+      const ran = fx.cli("work", "init-config", "--operator-role", "Product owner", "--json");
+      assert.equal(ran.status, 0, ran.stderr || ran.stdout);
+      assert.equal((await fx.read(fx.localPath)).work.operator.role, "Product owner");
+      assert.deepEqual(await readFile(fx.configPath), before, "the project file is byte-for-byte unchanged");
+      assert.equal(ran.json.profileWritten, "local");
+      assert.equal(ran.json.localConfigPath, ".aof/aof.config.local.json");
+      assert.ok(fx.cli("work", "init-config", "--operator-role", "Product owner").stdout.includes(".aof/aof.config.local.json"), "the human output names the local file");
+    })),
+    t("03 E12 · --project writes it to the committed file", () => withLocal({ repo: true }, async (fx) => {
+      const ran = fx.cli("work", "init-config", "--project", "--operator-role", "Product owner", "--json");
+      assert.equal(ran.status, 0, ran.stderr || ran.stdout);
+      assert.equal((await fx.read(fx.configPath)).work.operator.role, "Product owner");
+      await assert.rejects(readFile(fx.localPath), "no local file has been created");
+      assert.equal(ran.json.profileWritten, "project");
+    })),
+    t("03 E13 · a profile already committed is still read, beneath the local one", () => withLocal({
+      repo: true,
+      project: at("work.operator", { role: "Solo dev", expertise: { mesh: "expert" } }),
+    }, async (fx) => {
+      const profile = await fx.resolved();
+      assert.equal(profile.role, "Solo dev");
+      assert.equal(operatorLevel(profile, "mesh"), "expert");
+    })),
+    t("03 profile flags land in the local file, and other settings do not", async () => {
+      const rows = [
+        [["--expertise", "ui=new"], async (fx) => {
+          const local = await fx.read(fx.localPath);
+          assert.equal(local.work.operator.expertise.ui, "new");
+          assert.equal(local.work.operator.role, "Old");
+        }],
+        [["--operator-role", "New"], async (fx) => assert.equal((await fx.read(fx.localPath)).work.operator.role, "New")],
+        [["--operator-aware", "on"], async (fx, before) => {
+          assert.equal((await fx.read(fx.configPath)).work.examples.operatorAware, true);
+          assert.equal(await readFile(fx.localPath, "utf8"), before.local);
+        }],
+        [["--global", "--operator-role", "G"], async (fx, before) => {
+          assert.equal((await fx.read(fx.globalPath)).work.operator.role, "G");
+          assert.equal(await readFile(fx.configPath, "utf8"), before.project);
+          assert.equal(await readFile(fx.localPath, "utf8"), before.local);
+        }],
+        [["--project", "--global", "--operator-role", "X"], async (fx, before, ran) => {
+          assert.notEqual(ran.status, 0);
+          assert.ok(`${ran.stdout}${ran.stderr}`.includes("--project") && `${ran.stdout}${ran.stderr}`.includes("--global"), ran.stdout + ran.stderr);
+          assert.equal(await readFile(fx.configPath, "utf8"), before.project);
+          assert.equal(await readFile(fx.localPath, "utf8"), before.local);
+          await assert.rejects(readFile(fx.globalPath), "nothing changed in the global home");
+        }],
+      ];
+      for (const [flags, check] of rows) {
+        await withLocal({ repo: true, project: at("work.examples.enabled", true), local: at("work.operator.role", "Old") }, async (fx) => {
+          const before = { project: await readFile(fx.configPath, "utf8"), local: await readFile(fx.localPath, "utf8") };
+          const ran = fx.cli("work", "init-config", ...flags, "--json");
+          if (!flags.includes("--project")) assert.equal(ran.status, 0, `${flags.join(" ")}: ${ran.stderr || ran.stdout}`);
+          await check(fx, before, ran);
+        });
+      }
+    }),
+    t("03 the local file it writes is kept out of git", () => withLocal({ repo: true }, async (fx) => {
+      const ignorePath = path.join(fx.project, ".aof", ".gitignore");
+      await writeFile(ignorePath, (await fx.ignoreLines()).filter((line) => line.trim() !== "aof.config.local.json").join("\n"), "utf8");
+      const ran = fx.cli("work", "init-config", "--operator-role", "Product owner", "--json");
+      assert.equal(ran.status, 0, ran.stderr || ran.stdout);
+      assert.ok((await fx.ignoreLines()).includes("aof.config.local.json"));
+      const status = fx.git("status", "--porcelain", "--untracked-files=all");
+      assert.ok(!status.stdout.includes("aof.config.local.json"), status.stdout);
+    })),
+
+    // ── 04 · the runtime audit covers every child process 199 touched (@bug, F-03) ──
+    // The real tree and the real audit, read through the boundary detector `core-workspace` runs, so
+    // these cases stay green or red on 199's own files whatever another package's entries do.
+    t("04 the boundary detector names no file 199 touched", async () => {
+      const { report } = await runtimeAudit();
+      const named = report.findings.filter((finding) => AUDITED_199.some((file) => finding.includes(file)));
+      assert.deepEqual(named, []);
+    }),
+    t("04 the doctor's tracked-file probe is audited with its reason", async () => {
+      const { audit } = await runtimeAudit();
+      const [entry, ...more] = audit.filter((row) => row.file === AUDITED_199[1] && row.kind === "child-process");
+      assert.deepEqual(more, []);
+      assert.ok(entry?.expression.includes('"ls-files", "--error-unmatch"'), entry?.expression);
+      for (const words of ["command edge", "only when that file exists", "constructs no application module"]) {
+        assert.ok(entry.reason.includes(words), `the reason says "${words}": ${entry.reason}`);
+      }
+    }),
+    t("04 config-inspect's audited calls are re-stamped, their reasons naming 199", async () => {
+      const { audit, report } = await runtimeAudit();
+      const rows = audit.filter((row) => row.file === AUDITED_199[0] && row.kind === "child-process");
+      // Two, not three: 210/00 removed the graph-freshness `git log` probe with its doctor check (210/ADR-008).
+      assert.equal(rows.length, 2, rows.map((row) => row.expression).join("\n"));
+      const live = new Set(report.runtime.filter((row) => row.file === AUDITED_199[0]).map((row) => `${row.digest}:${row.sourceDigest}`));
+      for (const row of rows) {
+        assert.ok(live.has(`${row.digest}:${row.sourceDigest}`), `matches the file as it now stands: ${row.expression}`);
+        assert.ok(row.reason.includes("199") && row.reason.includes("this call and its argv are unchanged"), row.reason);
+      }
+    }),
+  ];
+}
+
+// ══ a machine's mesh keys in the committed project config ══
+//
+// A checkout of a repository on a new machine must not inherit another machine's place in a mesh:
+// its identity (`aof mesh identity`, per machine) or its join (`aof mesh join`, to the global
+// config). The project's `mesh` is laid over the machine's own, so a committed relay would also
+// beat what this machine joined. Project validation warns of each such key, naming its home; the
+// repository's own `mesh.workspaceId` and `mesh.repo` raise nothing, and neither does the global
+// file, which is where the machine keys belong.
+function machineMeshKeyTests() {
+  const t = (name, run) => ({ name: `mesh machine keys: ${name}`, run });
+  const MACHINE = {
+    nodeId: "other-mac", salt: "s", address: "10.0.0.9", fabric: "direct", enabled: true,
+    credential: { relayAuth: "secret", nodeId: "other-mac" },
+    relay: { url: "ws://10.0.0.1:4182/ws/relay", controlNode: "other-control" },
+  };
+  const REPO = { workspaceId: "9db1fd84f5895e38", repo: { cloneUrl: "https://example.test/r.git", published: true } };
+
+  async function withConfigs({ project, global = null }, fn) {
+    const root = await mkdtemp(path.join(os.tmpdir(), "aof-mesh-keys-"));
+    const previous = process.env.AOF_GLOBAL_HOME;
+    process.env.AOF_GLOBAL_HOME = path.join(root, "home");
+    try {
+      const dir = path.join(root, "project");
+      await mkdir(path.join(dir, ".aof"), { recursive: true });
+      await mkdir(process.env.AOF_GLOBAL_HOME, { recursive: true });
+      await writeFile(path.join(dir, ".aof", "aof.config.json"), `${JSON.stringify({ name: "p", resources: [], ...project }, null, 2)}\n`);
+      if (global) await writeFile(path.join(process.env.AOF_GLOBAL_HOME, "aof.config.json"), `${JSON.stringify(global, null, 2)}\n`);
+      return await fn(dir);
+    } finally {
+      restoreEnv("AOF_GLOBAL_HOME", previous);
+      await rm(root, { recursive: true, force: true });
+    }
+  }
+  const machineKeys = (diagnostics) => diagnostics.filter((item) => item.code === "config-mesh-machine-key");
+
+  return [
+    t("each machine key in the project file is a warning naming its home, and the config stays valid", () => withConfigs({ project: { mesh: { ...REPO, ...MACHINE } } }, async (dir) => {
+      const warned = machineKeys(await validateConfig(dir));
+      assert.deepEqual(warned.map((item) => item.path).sort(), [
+        "mesh.address", "mesh.credential", "mesh.enabled", "mesh.fabric", "mesh.nodeId", "mesh.relay.controlNode", "mesh.relay.url", "mesh.salt",
+      ]);
+      assert.ok(warned.every((item) => item.severity === "warning"));
+      const message = (key) => warned.find((item) => item.path === key).message;
+      // Deleting a committed id would re-key a machine that takes its id from it, so the message pins first.
+      for (const key of ["mesh.nodeId", "mesh.salt"]) {
+        assert.match(message(key), /Do not just delete it.*aof mesh identity --name <that id>.*then remove/u, key);
+      }
+      assert.match(message("mesh.address"), /aof mesh identity --address <ip>.*~\/\.aof\/mesh\/identity\.json/u);
+      assert.match(message("mesh.relay.url"), /aof mesh join.*~\/\.aof\/aof\.config\.json/u);
+      assert.match(message("mesh.credential"), /secret.*rotate it/u);
+      const report = await doctorConfig(dir);
+      assert.equal(report.checks.find((check) => check.id === "config-valid").severity, "ok");
+      const check = report.checks.find((item) => item.id === "config-mesh-machine-key");
+      assert.equal(check?.severity, "warning");
+      assert.equal(check.details.length, 8);
+    })),
+    t("the repository's own mesh keys raise nothing", () => withConfigs({ project: { mesh: REPO } }, async (dir) => {
+      assert.deepEqual(machineKeys(await validateConfig(dir)), []);
+      assert.equal((await doctorConfig(dir)).checks.find((check) => check.id === "config-mesh-machine-key"), undefined);
+    })),
+    t("the global file is their home, so it raises nothing for them", () => withConfigs({ project: { mesh: REPO }, global: { mesh: MACHINE } }, async () => {
+      assert.deepEqual(machineKeys(await validateGlobalConfig()), []);
+    })),
+  ];
+}
+
+const AUDITED_199 = [
+  "packages/core/src/application/bindings/config-inspect.mjs",
+  "packages/core/src/application/bindings/work/doctor.mjs",
+];
+
+async function runtimeAudit() {
+  const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+  const { inspectBoundaries } = await import("../../scripts/workspace-boundaries.mjs");
+  const audit = JSON.parse(await readFile(path.join(repoRoot, "scripts", "workspace-runtime-audit.json"), "utf8"));
+  return { audit, report: inspectBoundaries(repoRoot, { runtimeAudit: audit }) };
+}
+
+// ══ story 215, task 00 — the auto-approve opt-in is validated where it lives ══
+//
+// (00_the-opt-in-is-a-per-person-key.feature). In the committed project file `work.loop.autoApprove`
+// is a `config-key-local-only` warning naming the local file (E12); in `.aof/aof.config.local.json` a
+// malformed value is an error at the leaf that is wrong (the outline's `path` column).
+
+async function withAutoApprovePortal(options, body) {
+  const p = await autoApprovePortal(options);
+  try {
+    await body(p);
+  } finally {
+    await p.cleanup();
+  }
+}
+
+configInspectTests.push(
+  {
+    name: "215 task00 E12 — config validation reports a committed opt-in as one that belongs in the local file",
+    run: () => withAutoApprovePortal({}, async (p) => {
+      await writeFile(p.projectConfigPath, JSON.stringify({ work: { dir: "wiki/work", loop: { autoApprove: { trust: true } } } }, null, 2));
+      const found = (await validateConfig(p.root)).filter((entry) => entry.code === "config-key-local-only");
+      assert.equal(found.length, 1);
+      assert.equal(found[0].path, "work.loop.autoApprove");
+      assert.match(found[0].message, /belongs in \.aof\/aof\.config\.local\.json/u);
+      assert.match(found[0].message, /on one machine/u, "because it trusts the repository on one machine only");
+    }),
+  },
+  ...MALFORMED_AUTO_APPROVE.map(([value, at]) => ({
+    name: `215 task00 outline — a malformed opt-in in the local file is an error at its leaf [${JSON.stringify(value)} → ${at}]`,
+    run: () => withAutoApprovePortal({ local: { work: { loop: { autoApprove: value } } } }, async (p) => {
+      const { diagnostics } = await inspectConfig(p.root);
+      const errors = diagnostics.filter((entry) => entry.severity === "error" && entry.layer === "local");
+      assert.ok(errors.some((entry) => entry.path === at), `an error at ${at}: ${JSON.stringify(errors.map((entry) => entry.path))}`);
+    }),
+  })),
+  {
+    name: "215 task00 — a valid opt-in in the local file raises nothing, and is not refused as a non-per-person key",
+    run: () => withAutoApprovePortal({ local: { work: { loop: { autoApprove: { trust: true, mcpServers: { enable: ["aspire"], decline: ["portal-api"] } } } } } }, async (p) => {
+      const { diagnostics } = await inspectConfig(p.root);
+      assert.deepEqual(diagnostics.filter((entry) => entry.layer === "local"), []);
+    }),
+  },
+);

@@ -14,7 +14,7 @@ import { resolveWorkspaceId } from "@aof/mesh/workspace-identity";
 
 import { claudeModelFamily, resolveExecution, resolveExecutionResume } from "@aof/execution/runtime-selection";
 
-export function assembleCommandsLoop({ runtimeSessionServices, workServices, loopProgressServices, loopCycleServices, commandsResolveServices, commandsGradeServices, runStoreServices, effectsRunTransitionsServices, degradeServices, meshWorktreeServices, loopWaveServices, loopChildDriveServices, loopAskServices, loopDiagServices, notifyNotifyServices, loopStopServices, loopStopRequestServices, provideCommandCore }) {
+export function assembleCommandsLoop({ claudeTrustServices, runtimeSessionServices, workServices, loopProgressServices, loopCycleServices, commandsResolveServices, commandsGradeServices, runStoreServices, effectsRunTransitionsServices, degradeServices, meshWorktreeServices, loopWaveServices, loopChildDriveServices, loopAskServices, loopDiagServices, notifyNotifyServices, loopStopServices, loopStopRequestServices, provideCommandCore }) {
   // Core composition; @aof/work-loop owns the implementation.
 
   const { loadWorkspace } = workServices;
@@ -26,6 +26,7 @@ export function assembleCommandsLoop({ runtimeSessionServices, workServices, loo
   const { accumulatedRecord } = loopCycleServices;
   const { admitResumeBuildRun } = loopCycleServices;
   const { applyGradeBaseline } = loopCycleServices;
+  const { boardConflictHalt } = loopCycleServices;
   const { budgetElapsedMs } = loopCycleServices;
   const { drivePhase } = loopCycleServices;
   const { drivenRow } = loopCycleServices;
@@ -78,6 +79,9 @@ export function assembleCommandsLoop({ runtimeSessionServices, workServices, loo
   const { notify } = notifyNotifyServices;
   const { handOffLoop } = loopStopServices;
   const { handOffStart } = loopStopServices;
+  const { hostBootedAtMs } = loopStopServices;
+  const { leftRunningLines } = loopStopServices;
+  const { ownerHorizonFor } = loopStopServices;
   const { stopLoop } = loopStopServices;
   const { clearResumeRequest } = loopStopRequestServices;
   const { spendStartRequest } = loopStopRequestServices;
@@ -94,7 +98,7 @@ export function assembleCommandsLoop({ runtimeSessionServices, workServices, loo
     work: { loadWorkspace },
     progress: { decideBuildProgress, evaluateProgressPolicy, readProgressSamples },
     doctor: { CONTROL_FINDING_CODES },
-    cycle: { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, retryUntilTerminal, runBrief, settleDriven, settleStoryCycle, transitionOptionsFor, reenterPrimaryAsks, repairLaneHalt },
+    cycle: { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, retryUntilTerminal, runBrief, settleDriven, settleStoryCycle, transitionOptionsFor, reenterPrimaryAsks, repairLaneHalt },
     sessions: { claudeModelFamily, configuredSessionModels, normalizeEffort, parseSessionChoices, resolveSessionTable, SESSION_PHASES, sessionTableLine, resolveExecution, resolveExecutionResume, runtimeSession: runtimeSessionServices },
     items: { resolveItemExact },
     gradeCommand: { declaredRubric, usableCommand },
@@ -108,8 +112,10 @@ export function assembleCommandsLoop({ runtimeSessionServices, workServices, loo
     asks: { askBlockLines, askContext, askEnvFor, awaitAnswer, isParkedHalt, parkedHalt },
     loopDiagnostics: { installLoopDiagnostics, loopDiagLogDir, loopDiagScopeTag, readLastLoopDiagEvent },
     notifications: { buildNotifyEnvelope, notify },
-    stops: { handOffLoop, handOffStart, stopLoop },
+    stops: { handOffLoop, handOffStart, hostBootedAtMs, leftRunningLines, ownerHorizonFor, stopLoop },
     stopRequests: { clearResumeRequest, clearStopRequest, createStopSource, loopResumesDir, loopStartsDir, loopStopsDir, markStopHonoured, readStopRequest, spendStartRequest, stopRequestPath },
+    // 215 — the read a halt on claude's trust or MCP prompt composes its remedy from.
+    trust: { readRepositoryApprovals: claudeTrustServices.readRepositoryApprovals },
     // Core composition: the package never imports the assembled registry.
     invoke: async (id, input, ctx) => {
       const { invoke } = await provideCommandCore();

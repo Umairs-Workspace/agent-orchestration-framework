@@ -186,7 +186,8 @@ export const archTests = [
         "no-progress", "grade-indeterminate", "session-needs-input", "run-not-retryable", "retry-parked",
         "unmapped-item-type", "operator-interrupt",
         "lane-open-failed", "lane-merge-refused", "lane-merge-conflict",
-      ], "the vocabulary is 124's 12 members in the same order, then 129's 3 lane stops");
+        "board-conflict",
+      ], "the vocabulary is 124's 12 members in the same order, then 129's 3 lane stops, then 209/03's board conflict");
 
       // NO ACT KIND OUTSIDE `{done, drive, gate, halt}` — over every act this story's deciders
       // can mint, plus the exhausted-ready-set terminus.
@@ -283,19 +284,18 @@ export const archTests = [
       // `run-store:attempts-exhausted` is mapped rather than halted, and is still terminal.
       assert.ok(engine.includes("run-store:attempts-exhausted"), "the store refusal keeps its producer");
 
-      // ONLY ONE SITE IN THE SHELL'S WALK DOES NOT RETURN ON A HALT. Every other decision that
-      // answers `halt` returns the state immediately; the hand-off is the single exception, and a
-      // second one would be a stop quietly behaving differently from the eleven beside it.
+      // A cap halt still ends the walk. The only other writer of the set-aside set
+      // records a human wait (213/ADR-006), independently of the cap decision.
       const shell = stripComments(await read(SHELL));
       const handOff = /if \(capDecision\.act === "halt"\) \{[\s\S]{0,1200}?return state;/u.exec(shell);
       assert.ok(handOff != null, "the consult's halt answer returns immediately, exactly as every other stop does");
       assert.equal((shell.match(/capDecision\.act === "halt"/gu) ?? []).length, 1, "…at one site, so no second stop can be routed through the same question");
-      assert.equal((shell.match(/setAside\.add\(/gu) ?? []).length, 1, "exactly one site sets a unit aside");
+      assert.deepEqual([...shell.matchAll(/setAside\.add\(([^)]+)\)/gu)].map(match => match[1]).sort(), ["entry.ref", "exhaustedRef"], "only a parked human wait and the exhausted unit enter the set");
     },
   },
 
   {
-    name: "arch/124/01 FF-12404 leg 9 (task 03): every other stop — the fourteen — still ENDS the range — one return site, and the hand-off is the single exception",
+    name: "arch/124/01 FF-12404 leg 9 (task 03): a cycle cap alone hands off to the plan, and every terminal decision still returns from the walk",
     run: async () => {
       // A STOP VOCABULARY IN WHICH ONE MEMBER QUIETLY BEHAVES DIFFERENTLY IS WORSE THAN AN OPEN
       // ONE, so the others are asserted rather than assumed — and asserted as a CLASS, which is
@@ -314,19 +314,19 @@ export const archTests = [
       assert.equal(returns.length, 1, "exactly one site reads a decision's kind and ends the range");
       assert.ok(/if \(act\.act === "done" \|\| act\.act === "halt"\) \{[\s\S]{0,900}?return state;/u.test(walk), "…and it returns");
 
-      // …AND THE SINGLE EXCEPTION IS THE CYCLE-CAP BRANCH, entered on a CYCLE COUNT rather than
+      // …AND THE HAND-OFF TO THE PLAN IS THE CYCLE-CAP BRANCH, entered on a CYCLE COUNT rather than
       // on a stop's name — so no stop can be routed into it by being renamed, and a second
       // `cap-exhausted` producer (a review-round cap, the store's attempt ceiling) cannot become
       // non-terminal by sharing the word.
-      assert.equal((walk.match(/setAside\.add\(/gu) ?? []).length, 1, "one unit-set-aside site");
+      assert.equal((walk.match(/setAside\.add\(exhaustedRef\)/gu) ?? []).length, 1, "one exhausted-unit hand-off site");
       assert.ok(/if \(cycle > resolved\.cap\) \{/u.test(walk), "…entered on the shell's own cycle count, not on a stop name");
       assert.equal(/setAside\.add\([\s\S]{0,200}?stop/u.test(walk), false, "the hand-off never reads a stop's name");
 
-      // THE FOURTEEN, NAMED. Each is a member of the vocabulary and none of them is the one this
+      // THE FIFTEEN, NAMED. Each is a member of the vocabulary and none of them is the one this
       // story changed — so "the others" is a computed set rather than a list that can drift; the
       // count is pinned so a member added without a home here is noticed.
       const others = LOOP_STOPS.filter((stop) => stop !== "cap-exhausted");
-      assert.equal(others.length, 14, "fourteen other stops — 124's eleven and 129's three lane stops");
+      assert.equal(others.length, 15, "fifteen other stops — 124's eleven, 129's three lane stops and 209/03's board conflict");
       for (const stop of others) {
         assert.ok(LOOP_STOPS.includes(stop));
         // None of them is spelled at the hand-off, in either module.

@@ -1,3 +1,6 @@
+import { archTests as autonomousChoice } from "./acd-loop-autonomous-single-home.test.mjs";
+import { archTests as autonomousOff } from "./acd-loop-autonomous-off-is-today.test.mjs";
+import { archTests as cascadeIsAllTests } from "./acd-loop-cascade-is-all.test.mjs";
 // THE ARCH/LOOP SUITES — this directory's index, and the ONE place its membership is
 // written down (119/03, ADR-010). The registry names directories; a directory names its own
 // suites. A new suite here is one import and one spread IN THIS FILE, and `scripts/test.mjs`
@@ -31,7 +34,7 @@ import { archTests as acdLoopSuiteRegistrationTests } from "./acd-loop-suite-reg
 import { archTests as acdWatcherTaxonomyAdditiveTests } from "./acd-watcher-taxonomy-additive.test.mjs";
 // milestone 58 / story 00 — the FIFTH node kind and the timescale-layer axis: the arbiter's
 // frozen declaration vocabulary (FF-5801), and the endpoint-closed registry fixture every
-// subset copy of `packages/core/assets/loops/` now goes through (FF-5809). The story's behavioural
+// subset copy of `packages/acd/assets/loops/` now goes through (FF-5809). The story's behavioural
 // scenarios extend the loader's own record/value suites, already registered by milestone 52's
 // story-05 block above — 58/00 adds no behavioural suite of its own.
 import { archTests as acdArbiterTaxonomyAdditiveTests } from "./acd-arbiter-taxonomy-additive.test.mjs";
@@ -154,6 +157,8 @@ import { archTests as acdLoopAskAnsweredFromDiscordTests } from "./acd-loop-ask-
 import { archTests as acdLoopGitReadsOncePerStepTests } from "./acd-loop-git-reads-once-per-step.test.mjs";
 
 export const tests = [
+  ...autonomousChoice,
+  ...autonomousOff,
   // milestone 52 / story 04 — the nine loop-registry fitness functions
   ...acdLoopRegistryNotAnItemTypeTests,
   ...acdLoopModuleImportBoundaryTests,
@@ -237,4 +242,5 @@ export const tests = [
   ...acdLoopAskAnsweredFromDiscordTests,
   // milestone 160 / story 00 — FF-16001.
   ...acdLoopGitReadsOncePerStepTests,
+  ...cascadeIsAllTests,
 ];

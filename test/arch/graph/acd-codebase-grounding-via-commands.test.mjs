@@ -29,7 +29,7 @@ import { dependencySpecifiers } from "../../support/workspace/configured-source.
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const srcDir = path.join(repoRoot, "packages", "core", "src");
-const bundleDir = path.join(srcDir, "..", "assets");
+const bundleDir = path.join(srcDir, "..", "..", "acd", "assets");
 const DRIVER_REL = path.join("packages", "knowledge", "src/graphify.mjs");
 
 const SEAMS = {
@@ -82,6 +82,10 @@ const GRAPH_REACHING_ALLOWLIST = new Set([
   // themselves import neither; they receive these from their bindings. Neither builds or spawns.
   path.join("packages/core/src/application/bindings/commands/graph/fetch.mjs"),
   path.join("packages/core/src/application/bindings/commands/graph/publish.mjs"),
+  // Chore 197 (8e85906b) — a dispatch lane opens with a copy of the primary's code graph: this binding
+  // imports the normalizer's `graphJsonPath` and hands it to work-loop's lane factory, which copies the
+  // file by that path. It neither builds, queries nor spawns.
+  path.join("packages/core/src/application/bindings/work/dispatch.mjs"),
 ]);
 
 // The exact 09 scanner: strip line + block comments AND string/template literals so

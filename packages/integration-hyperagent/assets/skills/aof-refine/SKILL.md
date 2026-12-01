@@ -4,7 +4,7 @@ name: aof-refine
 description: Refine a numbered AOF work item — break a milestone into independent stories with researched ADRs, or author a story's task .feature contracts (Three Amigos) — delivered as a draft pull request. AOF planning on Hyperagent.
 ---
 
-Arguments: <item ref - NN or slug> [--autonomous] [--solo | --orchestrated] [--thinking <level>]
+Arguments: <item ref - NN or slug> [--all] [--autonomous] [--solo | --orchestrated] [--thinking <level>]
 
 # aof-refine (Hyperagent)
 
@@ -14,6 +14,15 @@ task `.feature` contracts by playing the Three Amigos in turn. Refine produces d
 contracts; it builds nothing.
 
 $ARGUMENTS is the item ref: `NN` (a milestone), `NN/SS` (a story of milestone NN), or a slug.
+
+When the request includes `--autonomous`, settle each question from the record, conversation
+and research. Write each decision in the plan branch's DECISIONS.md using the template's Settles,
+Decision, Evidence, Why and Taken fields. List its id, question and option in the pull request.
+The ordinary questions below apply without this flag. Under it, ask only when completely blocked
+by missing access or a credential, a contradiction the record cannot settle, an action that
+cannot be undone, human `@uat` sign-off, or an operator-owned question with no evidence. Leave
+that story at Contract with no tasks, finish the other stories, and report all blocks together.
+For a map decision, cite `decided D<n>` on the question and `[decided D<n>]` on its examples.
 
 ## Procedure
 

@@ -146,10 +146,21 @@ export const archTests = [
       // 181: the driver and the Codex adapter read the phase-completion contract from runtime-session.mjs,
       // an execution module whose own imports are node built-ins alone, so 40 -> 41 with no lifecycle,
       // provider or mesh edge.
-      assert.equal(graph.seen.size, 41, "the 31-module assembly plus seven explicitly owned Codex/policy and observation leaves, the cost meter, the byte gate, and the phase-completion contract's module");
+      // 2026-11-12: the driver, the Codex adapter and the bounded spawn seam count their deadlines on the
+      // awake clock (a host suspend is not run time), a zero-import foundation leaf, so 41 -> 42 with no
+      // lifecycle, provider or mesh edge.
+      assert.ok(graph.seen.has(path.join(root, "packages/foundation/src/awake-clock.mjs")), "the awake clock is a zero-import foundation leaf");
+      // Chore 207: the asset seam resolves the methodology's assets through core's methodology
+      // registry, which reads @aof/acd's import-free contribution leaf, so 42 -> 44 with no
+      // lifecycle, provider or mesh edge.
+      assert.ok(graph.seen.has(path.join(root, "packages/acd/src/contribution.mjs")), "chore 207 adds the methodology's contribution leaf through the asset seam");
+      // 208/01: observation reads the selected workspace store (44 -> 47).
+      // The two store modules and their coded-error leaf add no mesh or execution lifecycle edge.
+      for (const leaf of ["packages/work/src/store/work-item-store.mjs", "packages/work/src/store/file-store.mjs", "packages/contracts/src/error.mjs"]) assert.ok(graph.seen.has(path.join(root, leaf)), leaf);
+      assert.equal(graph.seen.size, 47, "the 31-module assembly plus seven explicitly owned Codex/policy and observation leaves, the cost meter, the byte gate, the phase-completion contract's module, the awake clock, and the methodology registry with its contribution leaf");
       assert.deepEqual(specifiers(source).filter(specifier => specifier.startsWith("@aof/")).sort(), ["@aof/execution/otel-attribution", "@aof/execution/pty", "@aof/execution/session-driver", "@aof/work/phase-brief"], "the adapter uses only the two execution APIs");
       const implementation = await walkImports(path.join(root, "packages/execution/src/session-driver.mjs"));
-      assert.deepEqual([...implementation.seen].map(file => path.relative(root, file).replaceAll("\\", "/")).sort(), ["packages/contracts/src/loop-bounds.mjs", "packages/contracts/src/tui-ready.mjs", "packages/execution/src/codex-app-server.mjs", "packages/execution/src/codex-executable.mjs", "packages/execution/src/codex-process-environment.mjs", "packages/execution/src/codex-protocol-profile.mjs", "packages/execution/src/pty.mjs", "packages/execution/src/runtime-events.mjs", "packages/execution/src/runtime-selection.mjs", "packages/execution/src/runtime-session.mjs", "packages/execution/src/session-driver.mjs", "packages/execution/src/session-model.mjs"], "native transport and observation stay in execution; no work, mesh or core import is introduced");
+      assert.deepEqual([...implementation.seen].map(file => path.relative(root, file).replaceAll("\\", "/")).sort(), ["packages/contracts/src/loop-bounds.mjs", "packages/contracts/src/tui-ready.mjs", "packages/execution/src/codex-app-server.mjs", "packages/execution/src/codex-executable.mjs", "packages/execution/src/codex-process-environment.mjs", "packages/execution/src/codex-protocol-profile.mjs", "packages/execution/src/pty.mjs", "packages/execution/src/runtime-events.mjs", "packages/execution/src/runtime-selection.mjs", "packages/execution/src/runtime-session.mjs", "packages/execution/src/session-driver.mjs", "packages/execution/src/session-model.mjs", "packages/foundation/src/awake-clock.mjs"], "native transport and observation stay in execution (beside the zero-import awake clock); no work, mesh or core import is introduced");
       assert.deepEqual(deniedPaths(graph), [], "mesh lifecycle import chains are forbidden from the local session driver");
 
       const terminalWs = path.join(root, "packages/server/src/terminal-ws.mjs");
@@ -167,7 +178,7 @@ export const archTests = [
       // holds observe.mjs to the enumerator), for `aof:verify 127` to ratify.
       assert.deepEqual(incoming(graph, work), [], "the transcript service no longer reaches the core work facade");
       assert.ok(!graph.seen.has(work), "core work composition is absent from the driver closure");
-      assert.deepEqual(incoming(graph, path.join(root, "packages/work/src/discovery.mjs")), ["../../work/src/observe.mjs"], "only the work observer reaches disk discovery");
+      assert.deepEqual(incoming(graph, path.join(root, "packages/work/src/discovery.mjs")), ["../../work/src/store/file-store.mjs"], "the observer reaches disk discovery only through the selected file store");
       assert.deepEqual(incoming(graph, applicationLog), ["application/bindings/degrade.mjs"], "diagnostic path policy is reached only through the reporter adapter");
       assert.deepEqual(incoming(graph, workspace), ["application/paths.mjs"], "workspace.mjs is reached only through diagnostic path policy");
       assert.ok(!graph.seen.has(terminalWs), "local session execution never imports the WebSocket transport");
@@ -368,7 +379,24 @@ export const archTests = [
       // its implementation (186 -> 188). The predicate is a pure config read; neither module is a
       // driver or a lifecycle module, and the driver fences above are unchanged.
       for (const owner of ["packages/core/src/application/bindings/mesh/registry.mjs", "packages/mesh/src/registry.mjs"]) assert.ok(sinkGraph.seen.has(path.join(root, owner)), owner);
-      assert.equal(sinkGraph.seen.size, 188, "the configured worker facade includes the lane status transition alongside native phases and questions, the drive's loop-session ports, and the integration registry's contributions");
+      // 2026-11-12 — every deadline in the drive, the Codex adapter, the bounded spawn seam and the loop's
+      // settle counts awake time through `@aof/foundation/awake-clock`, a zero-import, zero-I/O leaf
+      // (188 -> 189); it reaches no lifecycle module.
+      assert.ok(sinkGraph.seen.has(path.join(root, "packages/foundation/src/awake-clock.mjs")), "the awake clock leaf");
+      // 193/02 — the work binding resolves the operator profile through `@aof/contracts/operator-profile`,
+      // a pure config read (189 -> 190). 2026-11-15 — dispatch's impacted selection names the graph file
+      // through `@aof/knowledge/graph-normalize`'s `graphJsonPath` (190 -> 191). Neither is a driver or
+      // a lifecycle module; the driver fences above are unchanged. 199 — the work binding lays the
+      // per-person local config over the project's through `@aof/contracts/local-config`, a pure leaf
+      // that imports only the operator profile (191 -> 192).
+      for (const leaf of ["packages/contracts/src/operator-profile.mjs", "packages/knowledge/src/graph-normalize.mjs", "packages/contracts/src/local-config.mjs"]) assert.ok(sinkGraph.seen.has(path.join(root, leaf)), leaf);
+      // Chore 207: the asset seam reads the methodology registry and @aof/acd's import-free
+      // contribution leaf (192 -> 194).
+      // 208/00: workspace store selection adds its resolver and file adapter (194 -> 196).
+      for (const name of ["work-item-store", "file-store"]) assert.ok(sinkGraph.seen.has(path.join(root, `packages/work/src/store/${name}.mjs`)), name);
+      // 213/01: work artifacts read decisions through the shared contracts leaf.
+      assert.ok(sinkGraph.seen.has(path.join(root, "packages/contracts/src/decision-record.mjs")), "the work artifact decision reader");
+      assert.equal(sinkGraph.seen.size, 197, "the configured worker facade includes the lane status transition alongside native phases and questions, the drive's loop-session ports, the integration registry's contributions, the awake clock, the operator profile, the graph path, the local config and the methodology registry");
       assert.ok(sinkGraph.seen.size > graph.seen.size, `the session driver reaches ${graph.seen.size} modules versus the sink's ${sinkGraph.seen.size}`);
     },
   },

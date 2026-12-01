@@ -86,10 +86,11 @@ export const archTests = [
       // gate's, the progress halt's, the indeterminate grade's) moved with the ladder and are now
       // ONE site — the shell prints whatever `settleStoryCycle` answered — so the count fell by
       // three; the wave, the reconcile, the refine-end commit and the fresh gate each added one and
-      // the L1 / resume sites are unchanged. The account is printed HERE and nowhere in the family:
+      // the L1 / resume sites are unchanged. 209/03 adds one: the board-conflict halt before a gate or
+      // drive, an account line like every other halt. The account is printed HERE and nowhere in the family:
       // `packages/core/src/loop/` returns halts, it never prints them (the wave drains its lanes first).
       const reportLineCalls = [...shell.matchAll(/await reportLine\(\s*(\w+)/gu)].map((m) => m[1]);
-      assert.equal(reportLineCalls.length, 16, "sixteen reportLine call sites");
+      assert.equal(reportLineCalls.length, 17, "seventeen reportLine call sites");
       for (const rel of FAMILY.slice(1)) assert.doesNotMatch(await source(rel), /reportLine\(/u, `${rel} prints no account line`);
       for (const seam of reportLineCalls) {
         assert.equal(seam, "report", "every reportLine site is handed the account seam");
@@ -149,9 +150,15 @@ export const archTests = [
       // `Thinking:` line that says what effort the loop drives at, before its first drive. 143/00 —
       // fourteen: the `Promoted` line a backlog slug's launch prints before anything is driven.
       // 191/04 — fifteen: the supervised launch's `Cleared the start request` line (191/ADR-005).
+      // `--reclaim` and the boot horizon (2026-11-17) — seventeen: why a reclaim did not wait out the
+      // heartbeat window (`ownerHorizon.line`, under `Reclaimed`), and each run a resume's reclaim left
+      // running (`leftRunningLines`). Both are printed while the walk is still pending, so both are in
+      // flight by the role rule; their sentences are stop.mjs's, and the shell only narrates them.
       const inFlight = calls.filter((call) => call.seam === "narrate");
-      assert.equal(calls.filter((call) => call.seam === "report" && /^`(?:Gate |Driving |Retrying |Resumed |Reclaimed |Lane |Wave |Baseline |Cleared )/u.test(call.text)).length, 0, "no in-flight line is on report anywhere in the family");
-      assert.equal(printCalls(shell).filter((call) => call.seam === "narrate").length, 15, "fifteen in-flight lines in the shell: the two ladder rungs, the fresh gate's three grade lines, Reclaimed, the refine-phase line, the sequential baseline, Resumed, Driving, the cleared stop request, the cleared resume request, the cleared start request, the Thinking line and the Promoted line");
+      assert.equal(calls.filter((call) => call.seam === "report" && /^`(?:Gate |Driving |Retrying |Resumed |Reclaimed |Lane |Wave |Baseline |Cleared |Left |Run )/u.test(call.text)).length, 0, "no in-flight line is on report anywhere in the family");
+      assert.equal(printCalls(shell).filter((call) => call.seam === "narrate").length, 18, "eighteen in-flight lines in the shell including the 213/06 sign-off wait: the two ladder rungs, the fresh gate's three grade lines, Reclaimed and why it did not wait, what a reclaim left running, the refine-phase line, the sequential baseline, Resumed, Driving, the cleared stop request, the cleared resume request, the cleared start request, the Thinking line and the Promoted line");
+      assert.equal(seamOf("waits for a human sign-off"), "narrate", "a parked UAT item is still in flight");
+      assert.equal(seamOf("ownerHorizon.line(entry"), "narrate", "why a reclaim did not wait is in flight");
       assert.equal(seamOf("Cleared the start request for ${spent.scope}"), "narrate", "the cleared start request is in flight (191/04)");
       assert.equal(seamOf("Promoted ${resolved.promotedFrom}"), "narrate", "the Promoted line is in flight (143/00)");
       // 143/03 — the Sessions line replaced the Thinking line, on the same seam.
@@ -256,13 +263,14 @@ export const archTests = [
         // 147/00 — the FOURTEENTH and the THIRTEENTH, `noRepair`, by the same rule.
         // 154/06 — the FIFTEENTH and the FOURTEENTH, runtime, by the same rule.
         // 191/04 — the SIXTEENTH property and the FOURTEENTH flag, `startHandOff` (`--hand-off-start`).
-        ["cap", "dryRun", "handOff", "level", "model", "noRepair", "quiet", "refine", "resume", "reviewClaims", "runtime", "scope", "startHandOff", "stop", "supervised", "thinking"],
+        // The SEVENTEENTH and the FIFTEENTH, `reclaim` (`--reclaim`), by the same rule.
+        ["autonomous", "cap", "dryRun", "handOff", "level", "model", "noRepair", "quiet", "reclaim", "refine", "resume", "reviewClaims", "runtime", "scope", "startHandOff", "stop", "supervised", "thinking"],
         "properties gained exactly one key",
       );
       assert.ok(!("verbose" in schema.properties), "`verbose` is an additional key on a closed schema");
 
       const flags = loopCommand.cli.spec.flags;
-      assert.equal(Object.keys(flags).length, 14, "assistant inferred from --model; execution exposes no runtime flag");
+      assert.equal(Object.keys(flags).length, 16, "assistant inferred from --model; execution exposes no runtime flag");
       assert.equal(flags.quiet.type, "boolean");
       assert.ok(typeof flags.quiet.description === "string" && flags.quiet.description.length > 0);
       assert.match(loopCommand.cli.spec.usage, /\[--quiet\]/u);

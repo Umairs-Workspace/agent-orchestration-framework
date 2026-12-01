@@ -89,11 +89,11 @@ export function coreSourceTexts(read = (file, section) => (section ? sectionOf(f
   const texts = [];
   for (const member of members) {
     const words = CORE_MEMBERS[member.id];
-    texts.push({ file: `packages/core/assets/${member.file}`, text: read(member.file), words, source: true });
+    texts.push({ file: `packages/acd/assets/${member.file}`, text: read(member.file), words, source: true });
     for (const variant of Object.values(member.variants ?? {})) {
       if (!variant?.file) continue;
       for (const { file, section } of [variant, ...(variant.associatedFiles ?? [])]) {
-        texts.push({ file: `packages/core/assets/${file}#${section}`, text: read(file, section), words, source: true });
+        texts.push({ file: `packages/acd/assets/${file}#${section}`, text: read(file, section), words, source: true });
       }
     }
   }
@@ -111,7 +111,7 @@ const regionOf = (text, open, close) => {
   assert.ok(region != null, `the region from ${JSON.stringify(open)} to ${JSON.stringify(close)} is found, in that order`);
   return region.slice(0, region.length - close.length);
 };
-const contractOf = (refine) => regionOf(refine, "- **story — Contract (Three Amigos):**", "**`--autonomous` — cascade");
+const contractOf = (refine) => regionOf(refine, "- **story — Contract (Three Amigos):**", "**`--all` — cascade");
 const lineCount = (text) => text.split("\n").length;
 
 export const archTests = [
@@ -131,7 +131,9 @@ export const archTests = [
         const leaks = practiceProseLeaks([{ file: rel, text: readIn(project("NONE"), rel), words: BOTH_WORDS }]);
         assert.deepEqual(leaks, [], describe(leaks));
       }
-      assert.match(readIn(project("NONE"), ".agents/skills/aof-refine/SKILL.md"), /Scope declared reads\/writes\.\nRetain executable\/manual\/UAT lanes/u, "the entry's second sentence stands alone");
+      // 217 reworded the entry. With nothing on, the discovery line between them is gone, and the
+      // reads/writes sentence still ends its line before the next sentence.
+      assert.match(readIn(project("NONE"), ".agents/skills/aof-refine/SKILL.md"), /Respect declared reads\/writes and delivered features\.\nWith `--all`, record supported technical defaults/u, "the entry's second sentence stands alone");
     },
   },
   {
@@ -197,7 +199,7 @@ export const archTests = [
     },
   },
   ...[
-    ["the sentence \"write no EXAMPLES.md\" written back into core's refine source", "packages/core/assets/commands/refine.md", "EXAMPLES.md",
+    ["the sentence \"write no EXAMPLES.md\" written back into core's refine source", "packages/acd/assets/commands/refine.md", "EXAMPLES.md",
       () => coreSourceTexts((file, section) => {
         const text = section ? sectionOf(file, section) : readAssetText("bundle", file);
         return file === "commands/refine.md" ? text.replace("- **story — Contract (Three Amigos):**", "- **story — Contract (Three Amigos):** When it is off, write no EXAMPLES.md.") : text;
@@ -211,12 +213,12 @@ export const archTests = [
         const outputs = renderBundleOutputs(loadBundle({ descriptor, config: { work: { everywhere: true } } }), { runtimes: ["claude"] });
         return [{ file: ".claude/commands/aof/refine.md", text: outputs.find((output) => output.path.replaceAll("\\", "/") === ".claude/commands/aof/refine.md").content, words: BOTH_WORDS }];
       }],
-    ["the map bullet left in the Codex text of the PO brief", "packages/core/assets/variants/codex/workflow.md#aof-product-owner", "example map",
+    ["the map bullet left in the Codex text of the PO brief", "packages/acd/assets/variants/codex/workflow.md#aof-product-owner", "example map",
       () => coreSourceTexts((file, section) => {
         const text = section ? sectionOf(file, section) : readAssetText("bundle", file);
         return section === "aof-product-owner" ? text.replace("<!-- slot:ownership.examples -->", "- A story's `EXAMPLES.md` — its **example map**, drafted only when `work.examples.enabled` is on.") : text;
       })],
-    ["the build brief's paragraph left in the Codex refine procedure", "packages/core/assets/variants/codex/workflow.md#procedure-refine", "work.plan.enabled",
+    ["the build brief's paragraph left in the Codex refine procedure", "packages/acd/assets/variants/codex/workflow.md#procedure-refine", "work.plan.enabled",
       () => coreSourceTexts((file, section) => {
         const text = section ? sectionOf(file, section) : readAssetText("bundle", file);
         return section === "procedure-refine" ? text.replace("  <!-- slot:contract.brief -->", "  **The build brief — ONLY when the project has turned it on.** Read `work.plan.enabled` from\n  `.aof/aof.config.json`.") : text;
@@ -246,7 +248,7 @@ export const archTests = [
       const at = (needle) => { const index = refine.indexOf(needle); assert.ok(index >= 0, `${needle} is there`); return index; };
       assert.ok(at("Discovery comes first") < at("**Formulation.**"), "the discovery beat comes before Formulation");
       assert.ok(at("**With an applicable example map, formulate from it.**") < at("**Under orchestrated mode"), "the formulation from the map comes before Under orchestrated mode");
-      assert.ok(at("**Finish the story contract") < at("**The build brief") && at("**The build brief") < at("**`--autonomous` — cascade"), "the build brief stands between the finish and the --autonomous block");
+      assert.ok(at("**Finish the story contract") < at("**The build brief") && at("**The build brief") < at("**`--all` — cascade"), "the build brief stands between the finish and the --all block");
     },
   },
   {
@@ -345,8 +347,8 @@ export const archTests = [
     },
   },
   ...[
-    ["refine", "contract.discovery"], ["refine", "contract.formulation"], ["refine", "contract.brief"], ["refine", "autonomous.milestone"],
-    ["refine", "output.autonomous"], ["aof-product-owner", "ownership.examples"], ["aof-architect", "ownership.examples"], ["aof-qa", "ownership.examples"],
+    ["refine", "contract.discovery"], ["refine", "contract.formulation"], ["refine", "contract.brief"], ["refine", "all.milestone"],
+    ["refine", "output.all"], ["aof-product-owner", "ownership.examples"], ["aof-architect", "ownership.examples"], ["aof-qa", "ownership.examples"],
   ].map(([id, slot]) => ({
     name: `192/02 02 each slot of the first move is in the Claude source and in the Codex text — ${id} ${slot}`,
     run: () => {
@@ -368,7 +370,7 @@ export const archTests = [
   {
     name: "192/02 02 the package is a registered practice",
     run: () => {
-      assert.deepEqual(PRACTICES.map((practice) => practice.name), ["@aof/learning", "@aof/specification-by-example"]);
+      assert.deepEqual(PRACTICES.map((practice) => practice.name), ["@aof/learning", "@aof/specification-by-example", "@aof/design-system"]); // 198/01 registers @aof/design-system last
       const offenders = [];
       const walk = (dir) => {
         for (const entry of readdirSync(dir, { withFileTypes: true })) {

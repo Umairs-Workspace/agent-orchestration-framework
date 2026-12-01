@@ -3,7 +3,7 @@
 // never had", @executable).
 //
 // THE ROOT ITEM OF THE FINDING. ACD shipped NO `VERIFICATION.md` template at all — measured at HEAD
-// before this story, `packages/core/assets/templates/milestone/` held nine files (ARCHITECTURE, COMPLIANCE,
+// before this story, `packages/acd/assets/templates/milestone/` held nine files (ARCHITECTURE, COMPLIANCE,
 // DESIGN, OUTCOME, RESEARCH, SECURITY, SPEC, STATE, UAT) — while `work:doctor` checked only that the
 // file existed and was non-empty. You cannot add a "this control was observed failing" field to an
 // evidence model that has no fields.
@@ -34,7 +34,7 @@ import { severityFor } from "@aof/work/lifecycle";
 import { ADR_LITERALS } from "../arch/work/acd-verification-template-shape.test.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const TEMPLATE_DIR = path.join(repoRoot, "packages", "core", "assets", "templates", "milestone");
+const TEMPLATE_DIR = path.join(repoRoot, "packages", "acd", "assets", "templates", "milestone");
 const SOURCE = path.join(TEMPLATE_DIR, "VERIFICATION.md");
 const INSTALLED_PATH = ".aof/templates/work/milestone/VERIFICATION.md";
 
@@ -55,8 +55,8 @@ const lines = () => source().split("\n");
 // (validate reads it AOF.md-first for a milestone only). Named here at 130's door, where the
 // whole tree first read it (130/VERIFICATION F-20); its own shape is pinned by
 // test/bundle/digest-template-ships.test.mjs.
-const MILESTONE_TEMPLATES_SHIPPED_BEFORE = [
-  "AOF.md", "ARCHITECTURE.md", "COMPLIANCE.md", "DESIGN.md", "RESEARCH.md",
+const OTHER_MILESTONE_TEMPLATES = [
+  "AOF.md", "ARCHITECTURE.md", "COMPLIANCE.md", "DECISIONS.md", "DESIGN.md", "RESEARCH.md",
   "SECURITY.md", "SPEC.md", "STATE.md", "UAT.md",
 ];
 
@@ -85,7 +85,7 @@ async function installBase(repo, bundle, runtimes = ["claude"], version = "1.0.0
 
 // The bundle as it shipped BEFORE this task: the same descriptor and the same template member, with
 // `VERIFICATION.md` dropped from the milestone template's file list. A structural edit to the loaded
-// object, never a mutation of `packages/core/assets/` — `updateWork`'s `bundleOverride` seam only chooses
+// object, never a mutation of `packages/acd/assets/` — `updateWork`'s `bundleOverride` seam only chooses
 // WHICH bundle is loaded; every create/update/skip/drift decision still flows through the engine.
 function bundleWithoutVerificationTemplate() {
   const bundle = loadBundle();
@@ -139,11 +139,11 @@ function section(text, heading) {
 export const verificationTemplateTests = [
   // ── Scenario Outline: the template takes its place in the bundle's own machinery ──
   {
-    name: "verification-template: `src/bundle/templates/milestone/` holds exactly the templates shipped before, plus VERIFICATION.md (OUTCOME.md left for the type-agnostic `shared` member at story 80)",
+    name: "verification-template: the shipped milestone directory holds VERIFICATION.md alongside its other declared templates",
     run: async () => {
       const files = readdirSync(TEMPLATE_DIR).sort();
-      assert.deepEqual(files, [...MILESTONE_TEMPLATES_SHIPPED_BEFORE, "VERIFICATION.md"].sort());
-      assert.equal(files.length, MILESTONE_TEMPLATES_SHIPPED_BEFORE.length + 1);
+      assert.deepEqual(files, [...OTHER_MILESTONE_TEMPLATES, "VERIFICATION.md"].sort());
+      assert.equal(files.length, OTHER_MILESTONE_TEMPLATES.length + 1);
     },
   },
   {
@@ -239,7 +239,7 @@ export const verificationTemplateTests = [
       assert.ok(body.split("\n").map((line) => line.trim()).includes(header));
       const columns = header.split("|").map((cell) => cell.trim()).filter(Boolean);
       assert.deepEqual(columns, ["id", "observed", "type", "severity", "triage", "routed-to", "status"]);
-      const verify = readFileSync(path.join(repoRoot, "packages", "core", "assets", "commands", "verify.md"), "utf8").replace(/\s+/g, " ");
+      const verify = readFileSync(path.join(repoRoot, "packages", "acd", "assets", "commands", "verify.md"), "utf8").replace(/\s+/g, " ");
       assert.ok(verify.includes(`(${columns.join(", ")})`), "the same seven, in the same order, as the shipped prompt's prose list");
       assert.ok(body.includes("id ALONE in the first cell"), "which is what makes the duplicate-id check buildable against it");
     },
@@ -303,7 +303,7 @@ export const verificationTemplateTests = [
         assert.ok(mine, "the install plan names the new template");
         assert.equal(mine.action, "create");
         const dir = path.join(repo, ".aof", "templates", "work", "milestone");
-        assert.deepEqual(readdirSync(dir).sort(), [...MILESTONE_TEMPLATES_SHIPPED_BEFORE, "VERIFICATION.md"].sort(), "alongside the other milestone templates");
+        assert.deepEqual(readdirSync(dir).sort(), [...OTHER_MILESTONE_TEMPLATES, "VERIFICATION.md"].sort(), "alongside the other milestone templates");
         assert.ok((await readFile(path.join(dir, "VERIFICATION.md"), "utf8")).startsWith(TEMPLATE_STAMP));
       } finally {
         await rm(repo, { recursive: true, force: true });
@@ -435,7 +435,7 @@ export const verificationTemplateTests = [
       // The SAME sentence ships in `commands/verify.md`: one home for the honesty boundary, so the
       // prompt's copy cannot drift into an over-claim with nothing red.
       assert.ok(
-        readFileSync(path.join(repoRoot, "packages", "core", "assets", "commands", "verify.md"), "utf8").includes(ADR_LITERALS[ask]),
+        readFileSync(path.join(repoRoot, "packages", "acd", "assets", "commands", "verify.md"), "utf8").includes(ADR_LITERALS[ask]),
         "verify.md carries the identical sentence, not a second spelling",
       );
     },

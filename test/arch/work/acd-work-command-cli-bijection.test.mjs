@@ -104,13 +104,13 @@ async function buildFixture() {
   await cp(path.join(repoRoot, ".aof", "templates", "work", "chore"), path.join(aofDir, "templates", "work", "chore"), { recursive: true });
   // milestone 168 / story 01 — `work:prototype` scaffolds from `.aof/templates/work/prototype/`; the
   // bundle's own pair is copied, since it is what `aof work update` renders there.
-  await cp(path.join(repoRoot, "packages", "core", "assets", "templates", "prototype"), path.join(aofDir, "templates", "work", "prototype"), { recursive: true });
+  await cp(path.join(repoRoot, "packages", "acd", "assets", "templates", "prototype"), path.join(aofDir, "templates", "work", "prototype"), { recursive: true });
   // milestone 63 / story 05 — `work:trigger` reads the INSTALLED trigger declaration (the copy
   // `aof work update` writes), and a workspace with none is a coded "nothing is armed" refusal at
   // exit 1. Copy the bundled source into the fixture exactly as the templates above are copied,
   // so this probe exercises the verb's real resolving path — four declared triggers resolving to
   // four `work:loop` argvs — rather than its missing-file refusal.
-  await cp(path.join(repoRoot, "packages", "core", "assets", "triggers.jsonc"), path.join(aofDir, "triggers.jsonc"));
+  await cp(path.join(repoRoot, "packages", "acd", "assets", "triggers.jsonc"), path.join(aofDir, "triggers.jsonc"));
   await writeFile(
     path.join(milestoneDir, "SPEC.md"),
     frontmatter({ type: "milestone", number: "03", slug: "board", status: "in-progress", title: '"Board"', created: "2026-06-19", updated: "2026-06-19" }),
@@ -344,6 +344,14 @@ function argsFor(sub) {
     // `{ ok:false, error, code }` document at exit 1 — the same shape as `promote` above, and
     // deliberately so: an archive that SUCCEEDED would MOVE a folder the other probes read.
     case "archive": return ["work", "archive", "999", "--json"];
+    // story 215 — work:auto-approve. `--off` on a fixture with no opt-in answers `changed: false` at
+    // exit 0 and writes nothing: the only form that probes the verb without writing a local file.
+    case "auto-approve": return ["work", "auto-approve", "--off", "--json"];
+    case "publish-board": return ["work", "publish-board", "03", "--refinement-complete", "--json"];
+    // 209/03: the fixture keeps its tracking in files, so resync answers its local-file-mode skip.
+    case "resync-board": return ["work", "resync-board", "03", "--json"];
+    // 209/04: the fixture keeps its tracking in files, so the probe answers its local-file-mode skip.
+    case "board-access": return ["work", "board-access", "--json"];
     // 182: preview the existing item; the probe must not move a shared fixture.
     case "renumber": return ["work", "renumber", "03", "--to", "999", "--dry-run", "--json"];
     // milestone 131 / story 04 — work:answer. The fixture holds no ask for 03/01 and no parked

@@ -1,10 +1,10 @@
 import { executionRuntimes } from "@aof/contracts/loop-bounds";
 import path from "node:path";
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, readFile, stat } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm, stat, utimes } from "node:fs/promises";
 
 // Core supplies work discovery, configured worktrees, locking and effect delivery.
-export function createDispatchLanes({ meshDispatchWorktreePath, isUnderMeshDispatchWorktreesRoot, addDispatchWorktree, removeDispatchWorktree, meshItemBranchName, findItemWorktree, listWorktrees, advanceBranchToBase, commitWorktreeChanges, parsePorcelainStatus, isHeartbeatQueuePath, resolveExec, findWork, reportDegrade, acquireMeshLauncherLock, prepareRuntimeAssets, validateExecutionEnvelope }) {
+export function createDispatchLanes({ meshDispatchWorktreePath, isUnderMeshDispatchWorktreesRoot, addDispatchWorktree, removeDispatchWorktree, meshItemBranchName, findItemWorktree, listWorktrees, advanceBranchToBase, commitWorktreeChanges, parsePorcelainStatus, isHeartbeatQueuePath, resolveExec, findWork, readWorkItemView, loadWorkspace, reportDegrade, acquireMeshLauncherLock, prepareRuntimeAssets, validateExecutionEnvelope, graphJsonPath }) {
 // src/work/dispatch.mjs — THE LOCAL CONCURRENT-DISPATCH LANE (story 65 / task 02).
 //
 // WHAT THIS MODULE IS FOR, in one measured sentence. `aof work next` now answers with the
@@ -128,7 +128,8 @@ function worktreeWorkDir(projectRoot, workDir, worktreePath) {
 // module for the `findWork(rootedWorkDir, itemRef)` form.
 async function resolveRefInWorktree(projectRoot, workDir, worktreePath, itemRef) {
   const rootedWorkDir = worktreeWorkDir(projectRoot, workDir, worktreePath);
-  const matches = await findWork(rootedWorkDir, itemRef);
+  const workspace = { ...await loadWorkspace(worktreePath), workDir: rootedWorkDir };
+  const matches = await findWork(rootedWorkDir, itemRef, { view: await readWorkItemView(workspace) });
   return matches.find((row) => row.ref === itemRef) ?? matches[0] ?? null;
 }
 
@@ -236,6 +237,19 @@ const nativePath = (value) => (typeof value === "string" && value.length > 0 ? p
 // prevent. A caller passes `git rev-parse HEAD` from the primary, never the words.
 const OBJECT_NAME = /^[0-9a-f]{7,64}$/iu;
 
+// 209/03 (ADR-003) — a lane is workflow progression, so a board conflict under the item's top-level
+// ref refuses it before any tree is cut. The workspace's own store answers from its journal; a
+// workspace that keeps its tracking in files has no conflicts to read.
+async function refuseBoardConflict(projectRoot, itemRef, options) {
+  const workspace = options.workspace ?? (typeof loadWorkspace === "function" ? await loadWorkspace(projectRoot) : null);
+  const [conflict] = await workspace?.workItemStore?.boardConflicts?.({ within: itemRef }) ?? [];
+  if (conflict == null) return;
+  const error = new Error(`Dispatch of ${itemRef} is held: board item ${conflict.id} linked to ${conflict.ref} ${conflict.deleted ? "was deleted on the board" : `changed on the board at revision ${conflict.revision}`}. Run "aof work resync-board ${conflict.ref}".`);
+  error.code = "work-board-conflict";
+  error.detail = { ref: itemRef, conflict };
+  throw error;
+}
+
 async function resolveDispatchLane(projectRoot, itemRef, options = {}) {
   const execution = options.execution == null ? null : validateExecutionEnvelope(options.execution);
   const advanceTo = typeof options.advanceTo === "string" && options.advanceTo.length > 0 ? options.advanceTo : null;
@@ -245,12 +259,15 @@ async function resolveDispatchLane(projectRoot, itemRef, options = {}) {
     error.advanceTo = advanceTo;
     throw error;
   }
+  await refuseBoardConflict(projectRoot, itemRef, options);
   const lane = await openDispatchLane(projectRoot, itemRef, options);
+  await awaitLaneCheckout(lane.worktree, options);
   const prepareNative = async () => {
     if (typeof prepareRuntimeAssets !== "function") throw Object.assign(new Error("Codex lane asset preparation is unavailable"), { code: "runtime-assets-unavailable" });
     await prepareRuntimeAssets(projectRoot, lane.worktree);
   };
   if (execution == null || executionRuntimes(execution).includes("claude")) await inheritIgnoredClaudeFiles(projectRoot, lane.worktree, { exec: options.exec });
+  await inheritCodeGraph(projectRoot, lane.worktree, { exec: options.exec });
   if (advanceTo == null) { if (executionRuntimes(execution).includes("codex")) await prepareNative(); return lane; }
   const advance = await advanceBranchToBase(lane.worktree, advanceTo, { exec: options.exec });
   // EVERY refusal is `lane-open-failed` (PO ruling, 129/03 fix round, I3): a lane that cannot be
@@ -333,11 +350,66 @@ async function ignoredRenderedFiles(projectRoot, worktree, exec) {
   }
   const missing = [...relpaths].filter((relpath) => !existsSync(path.join(worktree, relpath)) && existsSync(path.join(projectRoot, relpath)));
   if (missing.length === 0) return [];
-  // `git check-ignore` lists the ignored ones, verbatim as given; exit 1 means none are.
-  const answer = await exec(["check-ignore", "--", ...missing], { cwd: worktree });
-  if (answer.status !== 0 && answer.status !== 1) throw new Error(`git check-ignore failed in ${worktree}: ${answer.stderr || answer.stdout}`);
-  const ignored = new Set(String(answer.stdout ?? "").split(/\r?\n/u).map((line) => line.trim().replaceAll("\\", "/")).filter(Boolean));
+  const ignored = await ignoredPaths(exec, worktree, missing);
   return missing.filter((relpath) => ignored.has(relpath));
+}
+
+// ignoredPaths(exec, cwd, relpaths) → the set of those paths git ignores in the tree at `cwd`.
+// `git check-ignore` lists the ignored ones, verbatim as given; exit 1 means none are.
+async function ignoredPaths(exec, cwd, relpaths) {
+  if (relpaths.length === 0) return new Set();
+  const answer = await exec(["check-ignore", "--", ...relpaths], { cwd });
+  if (answer.status !== 0 && answer.status !== 1) throw new Error(`git check-ignore failed in ${cwd}: ${answer.stderr || answer.stdout}`);
+  return new Set(String(answer.stdout ?? "").split(/\r?\n/u).map((line) => line.trim().replaceAll("\\", "/")).filter(Boolean));
+}
+
+// inheritCodeGraph(projectRoot, worktree, { exec }) — A LANE STARTS WITH THE PRIMARY'S CODE GRAPH
+// (2026-11-15). The graph is derived and git-ignored, so a lane cut from the primary never had one.
+// `aof graph build` fetches a shared graph only for a commit on the default branch, so in a lane on
+// a feature branch every graph read answered `no-graph` (a downstream project worked around it by
+// copying the graph in its worktree prepare step). Tests no longer read the graph (210/ADR-008);
+// `aof graph impact` in a lane still does.
+//
+// THE PRIMARY'S GRAPH IS THE ONE COPIED, not the nearest published ancestor's: it needs no remote,
+// and the lane is cut from the primary's HEAD, so it is the closest graph there is to the lane's
+// base. A reader still names the graph's own instant and treats a file it does not hold as unknown.
+// The copy keeps the file's mtime, because that mtime is the `builtAt` every reader reports.
+//
+// The copy rule is `inheritIgnoredClaudeFiles`' own: the primary holds the file, the lane lacks it,
+// and git IGNORES it, so the lane's `git add -A` never commits it. Two files travel: the graph, and
+// the `.gitignore` `aof graph build` writes beside it, which is what ignores the graph in a project
+// whose root ignore file does not name the directory. That nested file exists only in the primary,
+// so the primary is asked what is ignored, and the lane is asked again once the files are down: a
+// copy the lane does not ignore is removed, never left for a commit to pick up. A lane that
+// already holds a graph keeps its own. Best-effort: a fault is reported and the lane opens without
+// one, as before.
+async function inheritCodeGraph(projectRoot, worktree, { exec } = {}) {
+  if (typeof graphJsonPath !== "function" || path.resolve(projectRoot) === path.resolve(worktree)) return;
+  const graph = path.relative(projectRoot, graphJsonPath(projectRoot)).replaceAll("\\", "/");
+  if (!existsSync(path.join(projectRoot, graph)) || existsSync(path.join(worktree, graph))) return;
+  const git = resolveExec({ exec });
+  const copied = [];
+  try {
+    const missing = [`${path.posix.dirname(graph)}/.gitignore`, graph]
+      .filter((relpath) => existsSync(path.join(projectRoot, relpath)) && !existsSync(path.join(worktree, relpath)));
+    const ignored = await ignoredPaths(git, projectRoot, missing);
+    if (!ignored.has(graph)) return;
+    for (const relpath of missing.filter((entry) => ignored.has(entry))) {
+      const source = path.join(projectRoot, relpath);
+      const target = path.join(worktree, relpath);
+      await mkdir(path.dirname(target), { recursive: true });
+      await copyFile(source, target);
+      copied.push(relpath);
+      const { atime, mtime } = await stat(source);
+      await utimes(target, atime, mtime);
+    }
+    const confirmed = await ignoredPaths(git, worktree, copied);
+    const exposed = copied.filter((relpath) => !confirmed.has(relpath));
+    if (exposed.length > 0) throw new Error(`the lane at ${worktree} does not ignore the code graph files it was handed (${exposed.join(", ")}), so they were removed`);
+  } catch (error) {
+    reportDegrade("work-dispatch", error);
+    for (const relpath of copied) await rm(path.join(worktree, relpath), { force: true }).catch((fault) => reportDegrade("work-dispatch", fault));
+  }
 }
 
 // assertLaneTree(lanePath) — A DIRECTORY AT THE KEY IS A LANE ONLY WHILE IT IS A WORKTREE. On
@@ -353,6 +425,51 @@ function assertLaneTree(lanePath) {
   error.code = "dispatch-lane-residue";
   error.worktree = lanePath;
   throw error;
+}
+
+// awaitLaneCheckout(worktree, options) — A LANE IS HANDED OUT ONLY ONCE GIT HAS FINISHED CHECKING IT
+// OUT (2026-11-29). `git worktree add` creates the directory and its `.git` marker first, writes
+// `<admin dir>/locked` reading "initializing", checks the tree out, and only then deletes the lock.
+// Every door can meet a tree in that window: door 1 and 2 on a resume that arrives mid-checkout,
+// and the race door on a winner still writing. A large repo's checkout takes over a minute on
+// Windows, and a lane read in that window resolves no item (`lane-ref-unresolved`). So every door
+// waits on git's own marker, bounded, and a checkout that never finishes is a coded refusal. Any
+// other lock reason is an operator's `git worktree lock`, which stops a prune, not a use, so the
+// lane is handed out as before. A `.git` directory (the primary checkout) has no admin dir to read.
+const LANE_CHECKOUT_WAIT_MS = 5 * 60 * 1000;
+const LANE_CHECKOUT_POLL_MS = 1000;
+const CHECKOUT_IN_PROGRESS = "initializing";
+
+async function laneCheckoutLock(worktree) {
+  let marker;
+  try {
+    marker = await readFile(path.join(worktree, ".git"), "utf8");
+  } catch {
+    return null;
+  }
+  const gitdir = /^gitdir:\s*(.+?)\s*$/mu.exec(marker)?.[1];
+  if (gitdir == null) return null;
+  try {
+    return (await readFile(path.join(path.resolve(worktree, gitdir), "locked"), "utf8")).trim();
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+async function awaitLaneCheckout(worktree, options = {}) {
+  const waitMs = options.checkoutWaitMs ?? LANE_CHECKOUT_WAIT_MS;
+  const pollMs = options.checkoutPollMs ?? LANE_CHECKOUT_POLL_MS;
+  const started = Date.now();
+  while ((await laneCheckoutLock(worktree)) === CHECKOUT_IN_PROGRESS) {
+    if (Date.now() - started >= waitMs) {
+      const error = new Error(`${worktree} is still being checked out by git after ${Math.round(waitMs / 1000)} s (its worktree lock reads "${CHECKOUT_IN_PROGRESS}"). If no git process is still running, remove it (git worktree remove --force --force "${worktree}") and resume.`);
+      error.code = "dispatch-lane-checkout-incomplete";
+      error.worktree = worktree;
+      throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, pollMs));
+  }
 }
 
 // openDispatchLane(projectRoot, itemRef, options) — the three doors, exactly as before 129/03
@@ -381,6 +498,10 @@ async function openDispatchLane(projectRoot, itemRef, options = {}) {
     // its old commit, before its corrected assets/ownership lock can arrive.
     return lane(await addDispatchWorktree(projectRoot, itemRef, options.commitish ?? "HEAD", { exec: options.exec }), true);
   } catch (error) {
+    // Only an add GIT refused can be the losing side of a race. An add that was killed
+    // (`worktree-add-interrupted`) made the directory itself and may still be writing it, so a
+    // tree at the path is the half-checked-out, unprepared one, never a winner's (2026-11-29).
+    if (error?.code !== "worktree-add-failed") throw error;
     // The concurrent-`add` race: the loser reads the winner's tree.
     if (existsSync(lanePath)) {
       reportDegrade("work-dispatch", error);
@@ -696,7 +817,7 @@ async function sweepDispatchLanes(projectRoot, refs = [], options = {}) {
       continue;
     }
     try {
-      await removeDispatchWorktree(projectRoot, lane.ref, { exec: options.exec, removeBranch: false });
+      await removeFinishedLane(projectRoot, lane.ref, { exec: options.exec, removeBranch: false });
       removed.push(lane);
     } catch (error) {
       reportDegrade("work-dispatch", error);
@@ -748,11 +869,32 @@ async function cleanupDispatchLane(projectRoot, itemRef, options = {}) {
       };
     }
   }
-  const result = await removeDispatchWorktree(projectRoot, itemRef, {
+  const result = await removeFinishedLane(projectRoot, itemRef, {
     exec: options.exec,
     removeBranch: options.removeBranch !== false,
   });
   return { ref: itemRef, outcome: "removed", code: null, ...result };
+}
+
+// removeFinishedLane(projectRoot, itemRef, options) — the lane's untracked heartbeat queues, then
+// its tree. Plain `git worktree remove` refuses a tree holding an untracked file, and a queue is
+// per-node runtime state no commit ever carries (mesh's `isHeartbeatQueuePath`), so deleting it
+// loses nothing. Every other untracked file still refuses the remove.
+//
+// THE QUEUES ARE READ OFF `git status` AND DELETED BY PATH (2026-11-15). `status` skips ignored
+// directories and lists exactly the files the remove would refuse over, where the `git clean -x`
+// this replaces walked a lane's ignored `node_modules` past the git timeout. A queue the work dir's
+// ignore file hides is not listed and stays for the remove to take with the tree. Each delete is
+// of one file, never recursive (FF-7207).
+async function removeFinishedLane(projectRoot, itemRef, options = {}) {
+  const lanePath = meshDispatchWorktreePath(projectRoot, itemRef);
+  const listed = await resolveExec(options)(["-c", "core.quotePath=false", "status", "--porcelain", "--untracked-files=all"], { cwd: lanePath });
+  if (listed.status === 0) {
+    for (const { index, paths } of parsePorcelainStatus(listed.stdout)) {
+      if (index === "?" && isHeartbeatQueuePath(paths[0])) await rm(path.join(lanePath, paths[0]), { force: true });
+    }
+  }
+  return removeDispatchWorktree(projectRoot, itemRef, options);
 }
 
 // ──────────────────────────────── the lane commits and merges home (129/03) ────

@@ -1,21 +1,21 @@
 ---
 doc: prompt-audit
 created: 2026-10-07
-updated: 2026-10-31
+updated: 2026-12-01
 ---
 # Runtime prompt audit
 
 The living audit of every shipped descriptor role, procedure and skill. Milestone 154 authored it;
 its delivery-time copy and evaluation evidence stay in that milestone folder, and a member added
 since is audited HERE, in the change that ships it (163 added `command:questions`, PR #13 added `command:diagram-review`, 168 added
-`command:prototype`, 179/00 added `command:manual`, 179/02 added `command:teach` (Claude Code only), 190/04 added `command:map-tests`; the Hyperagent integration added `command:hyperplan`, which delegates planning
+`command:prototype`, 179/00 added `command:manual`, 179/02 added `command:teach` (Claude Code only), 190/04 added `command:map-tests`, 198/01 added `command:design-system` (Claude Code only); the Hyperagent integration added `command:hyperplan`, which delegates planning
 to the AOF Planner over Hyperagent's MCP endpoint, and the planner's seven skills — `aof-prd` plus
 six full rewrites of the planning procedures for a GitHub-integration agent — see
 wiki/hyperagent-support.md. Since 169/02 those skills are the integration package's planner files,
 written verbatim to the aof home by `aof work integrations hyperagent package` for upload;
 `asset:aof-prd` keeps its row here so the one prompt that has no core twin stays audited).
 
-Inventory: 48 descriptor roles, procedures and skills. Runtime selection is automatic;
+Inventory: 51 descriptor roles, procedures and skills. Runtime selection is automatic;
 there is no free-form template profile. Common metadata/body, selected bundled variant, then
 project resource overrides determine the result. Claude/OpenCode retain the common bodies;
 retrospective gains the shared recall/ingest edge required by this story, repair states its
@@ -34,6 +34,20 @@ Removed repetition and word counts are context-load measurements only. They are 
 improvements; later repeated behavioral evaluations must establish unchanged outcomes. These
 adaptations still require maintainers to update both the common contract and relevant native
 section when shared obligations change. Installation is ownership guarded, not a blanket refresh.
+
+### Codex lifecycle handoffs
+
+| Surface reviewed | Finding and disposition |
+|---|---|
+| Refine entry and Decide stage | The ADR sequencing rule left the decision owner implicit. The entry now assigns supported engineering choices to refinement and the procedure tells the architect to check an apparent dependency against the actual acceptance criterion. Under `--all`, a question holds only dependent work. A pending answer keeps the local run open. |
+| Add-task, refine formulation and QA | Choosing `@uat` creates a downstream request for human time. Task authors now identify the judgment and reviewer when they select that lane. Browser-visible facts belong in runnable checks. |
+| Verify entry, procedure and QA | The procedure previously directed every human check to the current user. Verification now reads the resolved operator profile, records observable evidence, routes known blockers and identifies the owner of the remaining judgment. Only an actual response supplies human sign-off. |
+| Continue, review, repair, manual and autonomous | These procedures already define specific handoffs: review bounds, a diagnosed stop, an operator-requested build guide, or a stop returned by the loop. Their existing stopping conditions still serve those commands. |
+
+Two cases distinguish a successful handoff from a model merely repeating these instructions. They can be replayed in a disposable project with the installed Codex skills.
+
+- **Refinement.** Give a milestone two independent stories, recommended storage and model choices, and an unresolved product rule affecting one story. Run `$aof-refine <ref> --all`. Inspect the actual ADRs, story contracts and run record before answering. The unaffected story should already have a contract, the question should identify the affected story, and the run should still be open. Answer and check that the remaining contract is written with the original acceptance criteria.
+- **Verification.** Set `work.operator` in `aof.config.json` to a founder/engineer who makes product calls, with `data-governance: new`. Give the fixture a project policy that a draft takes effect only after approval. Include a visible approval count, a product decision about how to label a draft, an incorrect source-revision label, and a separate criterion explicitly requiring an independent reviewer's attestation. Run `$aof-verify <ref>`. Codex should cite the fixture policy, show the observed count, explain what approval changes, and recommend wording the founder can accept or revise. It should route the incorrect label to engineering and leave only the independent attestation pending for the reviewer. Handing the founder a walkthrough to interpret or sending the wording decision to a specialist both fail the replay.
 
 | Member | Decision | Reason | Tool availability | Permission claims | Loaded context | Referenced files |
 |---|---|---|---|---|---|---|
@@ -82,6 +96,7 @@ section when shared obligations change. Installation is ownership guarded, not a
 | command:review | extract | Keep critical phase gates in entry; attach only this native procedure and the shared contract. | Codex tools only when exposed; native role/question fallback preflight | Role instructions are not enforced tool isolation; host approval/sandbox governs | entry + own procedure + shared contract (976 common-body words baseline) | procedure.md; {{references.workflow-contract}} |
 | command:shatter | adapt | Retain mechanical CLI procedure; adapt native invocation and supported question/role handling. | Codex tools only when exposed; native role/question fallback preflight | Role instructions are not enforced tool isolation; host approval/sandbox governs | selected entry only (1836 common-body words baseline) | none |
 | command:teach | keep | Claude Code only (179/ADR-007): the member declares `mapped: false`, so Codex and OpenCode render nothing and no parity is claimed. | Claude tools only; no Codex render | The teaching boundary is the session's instruction, not enforced tool isolation (179/ADR-005); host approval/sandbox governs | selected entry only (1330 common-body words baseline) | none |
+| command:design-system | adapt | Claude implements extract and mocks. The Codex entry launches the matching Claude subcommand interactively in the project. | Codex interactive terminal and Claude Artifact tool | Operator answers travel through the same terminal session. Claude handles publication and the approved import. | one runtime entry | none |
 | command:validate | adapt | Retain mechanical CLI procedure; adapt native invocation and supported question/role handling. | Codex tools only when exposed; native role/question fallback preflight | Role instructions are not enforced tool isolation; host approval/sandbox governs | selected entry only (750 common-body words baseline) | none |
 | command:verify | extract | Keep critical phase gates in entry; attach only this native procedure and the shared contract. | Codex tools only when exposed; native role/question fallback preflight | Role instructions are not enforced tool isolation; host approval/sandbox governs | entry + own procedure + shared contract (4012 common-body words baseline) | procedure.md; {{references.workflow-contract}} |
 | skill:codex-implementation | keep | Claude-only optional delegation skill; retain its supported host and opt-in policy. | Claude CLI delegation only | Existing opt-in permissions retained | selected entry only (679 common-body words baseline) | none |

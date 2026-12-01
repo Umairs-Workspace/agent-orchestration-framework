@@ -36,13 +36,19 @@ chain whose one home is `packages/contracts/src/agent-mode.mjs`.
 </config>
 
 <process>
-Run `aof work loop <range> --level L2`, adding `--cap N` when `--max-attempts N` was supplied.
+Run `aof work loop <range> --level L2 --autonomous`. When `--max-attempts N` was supplied, insert `--cap N` immediately before `--autonomous`.
 The `--json` form is a read-only probe and never launches work; do not add it to this command.
+
+Launch it as one Bash call with `run_in_background: true`, never in the foreground. A drive runs
+for hours, and the Bash tool's 10-minute limit ends a foreground call and the drive with it. Do
+not poll its output and do not start a second copy: the exit notification re-invokes this session
+when the shell ends, and that notification is the shell's return.
 
 Do not re-implement the loop, the phase mapping, the gate, the retry or the stop conditions; they
 are the shell's.
 
-When the shell returns, quote its output rather than calculating a second account. Report the items
+When the shell returns, read the output file the notification names, and quote its output rather
+than calculating a second account. Report the items
 the shell says it drove. If it halted, report the shell's stop id, the ref where it halted, and the
 exact resume command it printed (`aof work loop <range> --resume`). End with the first item still
 needing a human and that resume command. If it completed, report the accepted milestones the shell

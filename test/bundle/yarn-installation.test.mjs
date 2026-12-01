@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, symlinkSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +13,8 @@ function write(dir, file, body) {
   writeFileSync(path.join(dir, file), typeof body === 'string' ? body : JSON.stringify(body));
 }
 async function fixture(run) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'aof-yarn-'));
+  // realpath: macOS's tmpdir is a symlink, and the inventory reports canonical paths.
+  const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'aof-yarn-')));
   try {
     write(dir, '.yarnrc.yml', 'enableScripts: false\nnpmRegistryServer: "https://registry.npmjs.org"\n');
     write(dir, 'package.json', { name: 'fixture', version: '1.0.0' });
@@ -57,7 +58,7 @@ export const yarnInstallationTests = [
         'scene-view.mjs': [],
         'generator-diagram-design.mjs': ['node:fs', 'node:path', '@aof/contracts/error'],
         'doctor-lane.mjs': ['node:path', '@aof/work/lifecycle'],
-        'commands/plan.mjs': ['node:fs', 'node:fs/promises', 'node:os', 'node:path', '@aof/contracts/error', '@aof/work/discovery', '@aof/work/records'],
+        'commands/plan.mjs': ['node:fs', 'node:fs/promises', 'node:os', 'node:path', '@aof/contracts/error', '@aof/work/store/work-item-store'],
         'commands/export.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error'],
         'commands/file.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error'],
         'commands/scene.mjs': ['node:fs/promises', 'node:fs', 'node:crypto', 'node:path', '@aof/contracts/error'],
@@ -71,8 +72,8 @@ export const yarnInstallationTests = [
         // 135/04 (ADR-004): the lane parses task features through @aof/work's one feature parser, and the door reads the story's own tasks/.
         'map.mjs': [],
         'answers.mjs': ['node:path'],
-        'doctor-lane.mjs': ['node:path', '@aof/work/lifecycle', '@aof/work/feature-parse'],
-        'story-probe.mjs': ['node:path'],
+        'doctor-lane.mjs': ['node:path', '@aof/work/lifecycle', '@aof/work/feature-parse', '@aof/contracts/decision-record'],
+        'story-probe.mjs': ['node:path', '@aof/contracts/decision-record'],
         'build-door.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error'],
       } : name === 'server' ? {
         'commands/work-ui.mjs': ['node:path'],
@@ -102,6 +103,9 @@ export const yarnInstallationTests = [
         'graphify-code-backend.mjs': ['node:path', '@aof/contracts/error'],
         'graphify-code-relations.mjs': ['node:fs'],
         'memory/local-retrieval.mjs': ['@aof/work/ref-scope', '@aof/work/memory-vocabulary'],
+        // 201/ADR-005 §1: the recall pick's promoted-lesson filter reads a lesson's promotion pointers
+        // from the vocabulary's one home; the leaf imports nothing else.
+        'memory/recall-pick.mjs': ['@aof/work/memory-vocabulary'],
         // 148/ADR-001: the lesson grammar and its vocabulary have one home, in @aof/work.
         // 178/ADR-002 (178/F-01): `origin:` is read from the item's record doc through work's one frontmatter
         // parser, and the record doc and the archive root are named by work's identity home.
@@ -147,7 +151,8 @@ export const yarnInstallationTests = [
         'sync-work.mjs': ['node:path', 'node:fs/promises'],
         'notion-sync-work.mjs': ['node:fs'],
         } : name === 'execution' ? {
-        "svg-rasterizer.mjs": ["node:child_process","node:fs","node:fs/promises","node:os","node:path","node:url","@aof/contracts/error"],
+        // 198 F-07: a page is served from its own folder on a loopback port for its render (`serveFolder`).
+        "svg-rasterizer.mjs": ["node:child_process","node:fs","node:fs/promises","node:http","node:os","node:path","node:url","@aof/contracts/error"],
         'run-transitions.mjs': [],
         'reconcile.mjs': ["node:fs/promises"],
         'rubric-process.mjs': ['node:child_process'],
@@ -158,10 +163,12 @@ export const yarnInstallationTests = [
         'terminal-sessions.mjs': ['node:fs/promises', 'node:path'],
         // node:fs + node:path restore spawn-helper's execute bit, which Yarn's cache strips (2026-11-10).
         'pty.mjs': ['node:fs', 'node:module', 'node:path', 'node-pty'],
-        'session-driver.mjs': ['node:path', 'node:child_process', 'node:fs/promises', 'node:crypto', '@aof/contracts/loop-bounds', '@aof/contracts/tui-ready'],
-        'codex-app-server.mjs': ['node:child_process', 'node:path', '@aof/contracts/loop-bounds'],
+        'session-driver.mjs': ['node:path', 'node:child_process', 'node:fs/promises', 'node:crypto', '@aof/contracts/loop-bounds', '@aof/contracts/tui-ready', '@aof/foundation/awake-clock'],
+        'codex-app-server.mjs': ['node:child_process', 'node:path', '@aof/contracts/loop-bounds', '@aof/foundation/awake-clock'],
         // 172/ADR-001: the architect's headless conversation spawns one stream-json claude per diagram and ends its tree.
         'conversation-session.mjs': ['node:child_process'],
+        // 201/ADR-004 §4: the one-shot model ask starts its one child in a temp directory of its own.
+        'model-ask.mjs': ['node:child_process', 'node:fs/promises', 'node:os', 'node:path'],
         // 156: Windows Codex discovery (package bin, Store install) and the sandboxed child's PATH.
         'codex-executable.mjs': ['node:fs', 'node:fs/promises', 'node:child_process', 'node:module', 'node:path'],
         'codex-process-environment.mjs': ['node:fs', 'node:path'],
@@ -173,8 +180,11 @@ export const yarnInstallationTests = [
         'claude-screens.mjs': ['@aof/contracts/loop-bounds'],
         'claude-trust.mjs': ['node:os', 'node:path', 'node:fs/promises', 'node:crypto'],
         'worktrees.mjs': ['node:child_process', '@aof/foundation/git-args'],
-        'bounded-process.mjs': ['node:child_process', 'node:fs', 'node:path'],
+        'bounded-process.mjs': ['node:child_process', 'node:fs', 'node:path', '@aof/foundation/awake-clock'],
       } : name === 'mesh' ? {
+        // 208: these tracking consumers receive the selected workspace view.
+        'effects.mjs': ['@aof/work/store/work-item-store'],
+        'park-resume.mjs': ['@aof/work/store/work-item-store'],
         "artifact-sync.mjs": ["node:fs/promises","node:path","@aof/work/artifacts"],
         "node-identity.mjs": ["node:path","node:crypto","@aof/foundation/fs","@aof/foundation/text","node:fs/promises"],
         "workspace-identity.mjs": ["node:crypto","node:fs","node:path"],
@@ -187,9 +197,9 @@ export const yarnInstallationTests = [
         'session-spawn-handler.mjs': ["node:path","node:fs"],
         // 191/02 (ADR-003 §1): the one start core mints the session id and probes locality.
         'session-start.mjs': ["node:crypto","node:fs"],
-        'worker-execution.mjs': ["node:path","node:child_process","node:fs/promises","node:os","@aof/contracts/loop-bounds"],
+        'worker-execution.mjs': ["@aof/work/store/work-item-store","node:path","node:child_process","node:fs/promises","node:os","@aof/contracts/loop-bounds"],
         // 167/03: a backed-off workspace whose files changed is tried at once — the one stat digest.
-        'launcher.mjs': ["node:os","node:path","node:fs","node:fs/promises","@aof/foundation/cost-meter","@aof/work/discovery"],
+        'launcher.mjs': ["node:os","node:path","node:fs","node:fs/promises","@aof/foundation/cost-meter","@aof/work/store/work-item-store"],
         'control-stream-server.mjs': ["ws","node:http"],
         'worker-stream-client.mjs': ["ws"],
         'ui-serve.mjs': ["node:http","node:fs","node:fs/promises","node:path","@aof/server/static-serve","ws","node:crypto","@aof/foundation/cost-meter"],
@@ -217,14 +227,14 @@ export const yarnInstallationTests = [
         'commands/terminal-resume.mjs': ["@aof/contracts/error"],
         'commands/ui.mjs': ["node:path","@aof/foundation/cost-meter"],
         'assignment-reclaim.mjs': ['node:fs', '@aof/contracts/loop-bounds'],
-        'declarations.mjs': ['@aof/contracts/loop-bounds', '@aof/work-loop/engine', '@aof/work-loop/argv'],
+        'declarations.mjs': ['@aof/work/store/work-item-store','@aof/contracts/loop-bounds', '@aof/work-loop/engine', '@aof/work-loop/argv'],
         'presence.mjs': ['node:path', 'node:fs/promises', '@aof/foundation/fs', '@aof/work-loop/engine'],
         'global-node-registry.mjs': ['node:path', 'node:fs/promises', '@aof/foundation/fs'],
         'global-query.mjs': [],
         // 164/00: the sync pass stat-walks the record files and digests what it saw.
-        'publisher.mjs': ['node:path', 'node:fs', '@aof/work/discovery'],
+        'publisher.mjs': ['node:path', 'node:fs', '@aof/work/store/work-item-store'],
         // 164/00: the store asks the one "changed since observed" predicate (FF-16401).
-        'projection-store.mjs': ['node:path', 'node:fs/promises', 'node:os', '@aof/work/item-row', '@aof/work/artifacts', '@aof/work/local-change', '@aof/work/discovery', '@aof/foundation/cost-meter'],
+        'projection-store.mjs': ['node:path', 'node:fs/promises', 'node:os', '@aof/work/item-row', '@aof/work/artifacts', '@aof/work/local-change', '@aof/work/discovery', '@aof/work/store/work-item-store', '@aof/foundation/cost-meter'],
         // 167/06: the store's board-face content reads, moved out under its line ratchet, key artifact docs as the store does.
         'content-reads.mjs': ['@aof/work/artifacts'],
         'assignment-record.mjs': ['node:crypto'],
@@ -255,10 +265,13 @@ export const yarnInstallationTests = [
         'progress.mjs': ['node:child_process', 'node:fs/promises', 'node:path', 'node:util', '@aof/contracts/loop-bounds'],
         'diagnostics.mjs': ['node:fs', 'node:fs/promises', 'node:os', 'node:path'],
         // 163: the lane-tree existence check moved with `runsBehindAsk` from cycle.mjs into ask.mjs.
-        'ask.mjs': ['node:fs', '@aof/contracts/loop-bounds'],
-        'stop.mjs': ['@aof/contracts/loop-bounds'],
-        'cycle.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/loop-bounds'],
-        'wave.mjs': ['node:fs/promises', 'node:fs', 'node:path'],
+        // loop-reclaim (4cac6cd8, 2026-11-18): a resume reclaims a run whose owner is KNOWN gone. ask.mjs and
+        // wave.mjs read the one pure predicate, `ownerGone`, from the contract leaf beside `isStale`; stop.mjs
+        // reads this machine's boot instant (`os.uptime()`) for the horizon. One port per file, no more.
+        'ask.mjs': ['node:fs', '@aof/contracts/loop-bounds', '@aof/contracts/freshness'],
+        'stop.mjs': ['node:os', '@aof/contracts/loop-bounds'],
+        'cycle.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/loop-bounds', '@aof/foundation/awake-clock'],
+        'wave.mjs': ['node:fs/promises', 'node:fs', 'node:path', '@aof/contracts/freshness'],
         // 155/00: the drive composes its mode flag from the session chain's contract leaf.
         'drive.mjs': ['node:fs/promises', 'node:os', 'node:path', '@aof/contracts/error', '@aof/contracts/loop-bounds', '@aof/contracts/agent-mode'],
         'loop.mjs': ['node:crypto', 'node:child_process', 'node:fs/promises', 'node:os', 'node:path', 'node:util', '@aof/contracts/loop-bounds', '@aof/contracts/error'],
@@ -284,6 +297,21 @@ export const yarnInstallationTests = [
         'fs.mjs': ['node:crypto', 'node:fs/promises', 'node:path'],
         'log.mjs': ['node:fs', 'node:path'],
       } : name === 'work' ? {
+        // 208/00: provider selection uses the shared coded error; the file adapter
+        // translates document homes with path operations and reuses local storage readers.
+        'store/work-item-store.mjs': ['node:path', '@aof/contracts/error'],
+        'store/board-definition.mjs': ['node:path', 'node:fs/promises', 'node:url', 'ajv', 'js-yaml', '@aof/contracts/error'],
+        'store/board-store.mjs': ['@aof/contracts/error'],
+        'store/board-links.mjs': ['node:crypto', 'node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/foundation/fs', '@aof/foundation/sqlite-runtime'],
+        'store/board-publication.mjs': ['node:path', 'node:crypto', 'node:fs/promises', 'picomatch', '@aof/contracts/error'],
+        'store/board-placement.mjs': ['@aof/contracts/error'],
+        'store/board-conflicts.mjs': ['node:crypto', '@aof/contracts/error'],
+        'commands/board-publish.mjs': ['@aof/contracts/error'],
+        'store/file-store.mjs': ['node:fs/promises', 'node:path'],
+        // 208: replay checks which workspace owns the item before selecting its store.
+        'effects.mjs': ['node:path'],
+        'store/file-lifecycle.mjs': ['node:path', '@aof/contracts/error'],
+        'store/file-placement.mjs': ['@aof/contracts/error'],
         'citation-history.mjs': ['node:path', 'node:fs/promises'],
         "phase-brief-read.mjs": ["node:fs/promises","node:path"],
         "ready-wave.mjs": ["node:path","node:fs/promises"],
@@ -332,18 +360,23 @@ export const yarnInstallationTests = [
         'commands/acceptor.mjs': ['node:path', 'node:os', 'node:fs/promises', '@aof/contracts/loop-bounds'],
         'commands/grade.mjs': ['node:fs', 'node:os', 'node:path', '@aof/contracts/error', '@aof/contracts/loop-bounds', '@aof/contracts/claim-provenance'],
         'commands/archive.mjs': ['node:path', 'node:fs', '@aof/contracts/error'],
+        // 215: the auto-approve opt-in's one writer edits the per-person local file through the key's home.
+        'commands/auto-approve.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/contracts/loop-bounds'],
         'commands/doctor.mjs': ['node:path', 'node:fs', 'node:fs/promises', '@aof/foundation/fs', '@aof/contracts/error'],
         'commands/validate.mjs': ['node:path', 'node:fs/promises'],
-        'declared.mjs': ['node:path', 'node:fs/promises'],
-        // 190/01: the selector resolves a changed file's literal specifiers by path and matches declared couplings; it reads no file itself.
-        'select.mjs': ['node:path', 'picomatch'],
-        // 190/04: the test-layout check matches a coupling's paths the way the selector does; it reads no file itself.
-        'layout.mjs': ['picomatch'],
+        // 210/05: the work's base keeps its prepared trees under the clone's git dir, touched when used and pruned to two.
+        'baseline.mjs': ['node:path', 'node:fs/promises'],
+        // 210/04: the suite predicate matches declared exclusions; it reads no file itself.
+        'suites.mjs': ['picomatch'],
+        // 210/01: the importer scan reads suite and helper text under the test roots, fresh on every call, and skips builtin specifiers.
+        'importers.mjs': ['node:path', 'node:fs/promises', 'node:module'],
         // 190/00: the test record keys the working tree in a throwaway index under the temp dir, names its lock by a digest, and writes its store.
         'record.mjs': ['node:crypto', 'node:fs/promises', 'node:os', 'node:path'],
         'observe.mjs': ['node:fs', 'node:fs/promises', 'node:os', 'node:path', '@aof/contracts/error'],
         'debt.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs'],
-        'artifacts.mjs': ['node:crypto'],
+        'artifacts.mjs': ['node:crypto', '@aof/contracts/decision-record'],
+        'doctor/index.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/decision-record'],
+        'doctor/decisions.mjs': ['node:path', '@aof/contracts/decision-record'],
         // 167/00: the cache-first read and the daemon-cost lane count and judge through the cost meter leaf.
         'read.mjs': ['node:path', '@aof/foundation/cost-meter'],
         'doctor/daemon-cost.mjs': ['@aof/foundation/cost-meter'],
@@ -402,7 +435,8 @@ export const yarnInstallationTests = [
       assert.deepEqual(report.computed, name === 'work' ? [
         { file: 'packages/work/src/programs/audit-drive.mjs', expression: 'pathToFileURL(control' },
         { file: 'packages/work/src/programs/audit-probe.mjs', expression: 'pathToFileURL(runner' },
-      ] : [], `${name}: only the declared audit children may compute a subject import`);
+        { file: 'packages/work/src/store/board-definition.mjs', expression: 'pathToFileURL(adapter' },
+      ] : [], `${name}: computed imports require a named, reviewed loading boundary`);
       const from = report.family.files[0];
       for (const code of [
         'import { invoke } from "../../../packages/core/src/command-core.mjs";',
@@ -416,7 +450,7 @@ export const yarnInstallationTests = [
       }
       assert.ok(computedDynamicImports('await import(variableName)').length > 0);
       const manifest = JSON.parse(readFileSync(path.join(root, 'packages', name, 'package.json'), 'utf8'));
-      assert.deepEqual(Object.keys(manifest.dependencies ?? {}), name === 'server' ? ['@aof/execution', 'ws'] : name === 'knowledge' ? ['@aof/contracts', '@aof/foundation', '@aof/work'] : name === 'messaging' ? ['@aof/contracts', '@aof/foundation', '@inquirer/prompts', 'ws'] : name === 'execution' ? ['@aof/contracts', '@aof/foundation', '@xterm/headless', 'node-pty'] : name === 'mesh' ? ['@aof/contracts', '@aof/execution', '@aof/foundation', '@aof/server', '@aof/work', '@aof/work-loop', 'ws'] : name === 'work' ? ['@aof/contracts', '@aof/foundation', 'picomatch'] : name === 'work-loop' ? ['@aof/contracts', '@aof/foundation'] : name === 'work-graph' ? ['@aof/contracts', '@aof/foundation', '@aof/work'] : name === 'specification-by-example' ? ['@aof/contracts', '@aof/work'] : name === 'learning' ? ['@aof/contracts'] : name === 'diagrams' ? ['@aof/contracts', '@aof/foundation', '@aof/work'] : [], `${name}: only declared lower-level dependencies`);
+      assert.deepEqual(Object.keys(manifest.dependencies ?? {}), name === 'server' ? ['@aof/execution', 'ws'] : name === 'knowledge' ? ['@aof/contracts', '@aof/foundation', '@aof/work'] : name === 'messaging' ? ['@aof/contracts', '@aof/foundation', '@inquirer/prompts', 'ws'] : name === 'execution' ? ['@aof/contracts', '@aof/foundation', '@xterm/headless', 'node-pty'] : name === 'mesh' ? ['@aof/contracts', '@aof/execution', '@aof/foundation', '@aof/server', '@aof/work', '@aof/work-loop', 'ws'] : name === 'work' ? ['@aof/contracts', '@aof/foundation', 'ajv', 'js-yaml', 'picomatch'] : name === 'work-loop' ? ['@aof/contracts', '@aof/foundation'] : name === 'work-graph' ? ['@aof/contracts', '@aof/foundation', '@aof/work'] : name === 'specification-by-example' ? ['@aof/contracts', '@aof/work'] : name === 'learning' ? ['@aof/contracts'] : name === 'diagrams' ? ['@aof/contracts', '@aof/foundation', '@aof/work'] : [], `${name}: only declared lower-level dependencies`);
       for (const target of Object.values(manifest.exports)) {
         assert.ok(target.startsWith('./src/') && !target.includes('..', 2));
         assert.ok(report.family.files.includes(`packages/${name}/${target.slice(2)}`), 'export points to scanned runtime source');

@@ -37,7 +37,12 @@ import { generatorIds } from "@aof/diagrams/generators";
 import { inspectMemoryConfiguration } from "@aof/knowledge/memory";
 import { legacyMessage } from "@aof/knowledge/memory-config";
 import { agentModeFromConfig } from "@aof/contracts/agent-mode";
+import { describeOperatorProfile, operatorProfileDiagnostics, operatorProfileFromConfig } from "@aof/contracts/operator-profile";
 import { workDirFor } from "../../aof-gitignore.mjs";
+import { aofDirForConfig, readLocalConfig } from "../../workspace.mjs";
+import { LOCAL_ONLY_KEY, LOCAL_ONLY_KEYS, localOnlyMessage, perPersonSources } from "@aof/contracts/local-config";
+import { autoApproveDiagnostics, autoApproveSettingIn } from "@aof/contracts/loop-bounds";
+import { designSystemDiagnostics } from "@aof/design-system/config";
 export function assembleConfigInspect({ dslServices, fsServices, workspaceServices, degradeServices, workToolchainServices = null }) {
   const { loadConfig } = dslServices;
   const { loadProjectConfig } = dslServices;
@@ -103,6 +108,9 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
       });
     }
 
+    // 199 — the per-person local file's diagnostics, after the gate: they are that person's to fix,
+    // and never stop the project from being inspected.
+    diagnostics.push(...await validateLocalConfig(projectDir, options));
     const executionInspection = executionConfig ? inspectExecution(executionConfig, { ...options, roles: [...acdRoleSet()] }) : null;
     if (executionInspection) diagnostics.push(...executionInspection.diagnostics.map(value => ({ severity: "error", ...value })));
 
@@ -137,6 +145,32 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
       executionByRuntime: executionConfig ? Object.fromEntries(["claude", "codex"].map(runtime => [runtime, inspectExecution(executionConfig, { ...options, runtime, roles: [...acdRoleSet()] })])) : {},
       assetRuntimes,
       delegation: executionConfig ? { enabled: readDelegation(executionConfig), model: readDelegationModel(executionConfig) } : null,
+      ...await inspectPerPerson(configPath, options),
+    };
+  }
+
+  // 193/ADR-003 §6 — the resolved operator profile and where each value came from — and 199's
+  // per-person local file: where it is, and the source of every per-person value. Read from the raw
+  // files rather than `executionConfig`, so a profile the validator refuses still answers (a bad level
+  // reads `new`), and an unreadable file is read as holding nothing. The local file contributes its
+  // allowed blocks only, through the loader's own read, so this answer is the loaded workspace's.
+  async function inspectPerPerson(configPath, options) {
+    const readOrEmpty = (target) => readJsonWithDiagnostic(target).catch(() => ({}));
+    const globalPath = globalWorkspacePaths(options).configPath;
+    const global = { config: await readOrEmpty(globalPath), configPath: globalPath };
+    const project = { config: await readOrEmpty(configPath), configPath };
+    const read = await readLocalConfig(aofDirForConfig(configPath));
+    const local = { config: read.allowed, configPath: read.configPath };
+    const sources = perPersonSources({ global, project, local });
+    return {
+      operator: describeOperatorProfile(global.config, project.config, local.config),
+      local: {
+        configPath: read.configPath,
+        present: read.present,
+        fault: read.fault?.message ?? null,
+        overrides: Object.keys(sources).filter((key) => sources[key].layer === "local"),
+      },
+      sources,
     };
   }
 
@@ -186,7 +220,72 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
 
   async function validateConfig(projectDir = process.cwd(), options = {}) {
     const configPath = await findProjectConfig(projectDir, options.config);
-    return validateConfigFile(configPath, { validateGlobalRefs: true, globalOptions: options });
+    return validateConfigFile(configPath, { validateGlobalRefs: true, globalOptions: options, project: true });
+  }
+
+  // The mesh keys that place ONE MACHINE in a mesh. Each has a per-machine home: the identity in
+  // `~/.aof/mesh/identity.json` (`aof mesh identity`), the join in `~/.aof/aof.config.json`
+  // (`aof mesh join`). In the committed project file, every checkout gets the same identity, or the
+  // same relay and control node, and the project's `mesh` is laid OVER the machine's own
+  // (`loadWorkspace`), so it also beats what this machine joined. The repository's own mesh keys,
+  // `mesh.workspaceId` and `mesh.repo`, belong in the project file and are not listed here.
+  //
+  // A committed `mesh.nodeId` or `mesh.salt` is never just deleted: a machine with no identity file of
+  // its own takes its id from it (`deriveNodeId` keeps a present `mesh.nodeId`; the salt hashes to the
+  // same id) and persists nothing, so deleting the key would give that machine a new id, and every
+  // record keyed by the old one would go stale. The message says to pin the id on that machine first.
+  const MACHINE_MESH_KEYS = Object.freeze([
+    ["mesh.nodeId", "identity"], ["mesh.salt", "identity"], ["mesh.address", "address"],
+    ["mesh.credential", "credential"],
+    ["mesh.relay.url", "join"], ["mesh.relay.controlNode", "join"], ["mesh.fabric", "join"], ["mesh.enabled", "join"],
+  ]);
+  const MACHINE_MESH_MESSAGES = {
+    identity: (key) => `${key} is one machine's mesh identity, so committing it gives every checkout of this repository the same node id. Do not just delete it: a machine with no identity file of its own takes its id from it, and would get a new one. First, on each machine already joined with this repository, run \`aof mesh relay --json\` to read its node id and \`aof mesh identity --name <that id>\` to keep it in that machine's ~/.aof/mesh/identity.json; then remove ${key} from the project's .aof/aof.config.json.`,
+    address: (key) => `${key} is one machine's advertised address, so committing it advertises every checkout of this repository at that address. Remove it from the project's .aof/aof.config.json: \`aof mesh identity --address <ip>\` keeps it per machine, in ~/.aof/mesh/identity.json.`,
+    join: (key) => `${key} says how one machine joins a mesh, so committing it points every checkout of this repository at that mesh, over each machine's own setting. Remove it from the project's .aof/aof.config.json: \`aof mesh join\` writes it per machine, to ~/.aof/aof.config.json.`,
+    credential: (key) => `${key} is one machine's enrollment credential, a secret, and it is in the committed config. Remove it from the project's .aof/aof.config.json, rotate it, and run \`aof mesh join\` again, which keeps it in ~/.aof/aof.config.json.`,
+  };
+
+  function machineMeshDiagnostics(raw) {
+    const found = [];
+    for (const [key, kind] of MACHINE_MESH_KEYS) {
+      let value = raw;
+      for (const part of key.split(".")) value = value != null && typeof value === "object" && !Array.isArray(value) ? value[part] : undefined;
+      if (value !== undefined) found.push(diagnostic("warning", key, MACHINE_MESH_MESSAGES[kind](key), "config-mesh-machine-key"));
+    }
+    return found;
+  }
+
+  // 215 Q1 — the keys only `.aof/aof.config.local.json` may set, found in the project's file, where
+  // `loadWorkspace` drops them. A warning, as a machine's mesh key is: the project still renders.
+  function localOnlyDiagnostics(raw) {
+    const found = [];
+    for (const key of LOCAL_ONLY_KEYS) {
+      let value = raw;
+      for (const part of key.split(".")) value = value != null && typeof value === "object" && !Array.isArray(value) ? value[part] : undefined;
+      if (value !== undefined) found.push(diagnostic("warning", key, localOnlyMessage(key), LOCAL_ONLY_KEY));
+    }
+    return found;
+  }
+
+  // 199 — the per-person local file's diagnostics, each naming the file (`file`) and marked
+  // `layer: "local"`. Unreadable is `config-local-unreadable`; a key off the allow-list is
+  // `config-local-key-not-allowed`, at its leaf; the allowed blocks go through the same validators as
+  // the project file's. No file, nothing. Kept apart from `validateConfig`, which gates a render and
+  // a config-editor save: neither reads this file, so one person's file never blocks them.
+  async function validateLocalConfig(projectDir = process.cwd(), options = {}) {
+    const local = await readLocalConfig(aofDirForConfig(await findProjectConfig(projectDir, options.config)));
+    if (!local.present) return [];
+    const ofLocal = (entry) => ({ ...entry, file: local.configPath, layer: "local" });
+    if (local.fault != null) return [ofLocal(diagnostic("error", "config", local.fault.message, local.fault.code))];
+    const diagnostics = local.refused.map((entry) => ofLocal(diagnostic("error", entry.path, entry.message, entry.code)));
+    const blocks = [];
+    validateWork(local.allowed.work, blocks);
+    // 215 — the auto-approve opt-in is shape-checked here, in the one file that honours it.
+    const autoApprove = autoApproveSettingIn(local.allowed);
+    if (autoApprove !== undefined) for (const entry of autoApproveDiagnostics(autoApprove)) blocks.push(diagnostic("error", entry.path, entry.message, entry.code));
+    for (const entry of blocks) diagnostics.push(ofLocal({ ...entry, message: `In ${local.configPath}: ${entry.message}` }));
+    return diagnostics;
   }
 
   async function validateGlobalConfig(options = {}) {
@@ -283,6 +382,10 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
         diagnostics.push(diagnostic("warning", entry.path, legacyMessage(entry), "memory-config-legacy"));
       }
     } catch (error) { diagnostics.push(diagnostic("error", error.path, error.message, error.code)); }
+    // A machine's mesh keys are a warning in the project file only: the global file is their home.
+    if (options.project) diagnostics.push(...machineMeshDiagnostics(raw));
+    // 215 Q1 — a per-person key in the committed file is a warning: it is not honoured there.
+    if (options.project) diagnostics.push(...localOnlyDiagnostics(raw));
 
     return diagnostics;
   }
@@ -308,6 +411,16 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
         severity: "warning",
         message: `${legacyMemory.length} memory setting(s) use an old spelling: ${legacyMemory.map((item) => item.message).join("; ")}.`,
         details: legacyMemory.map(({ path: from, message }) => ({ path: from, message }))
+      });
+    }
+
+    const machineMesh = inspection.diagnostics.filter((item) => item.code === "config-mesh-machine-key");
+    if (machineMesh.length > 0) {
+      checks.push({
+        id: "config-mesh-machine-key",
+        severity: "warning",
+        message: `The committed config holds ${machineMesh.length} mesh setting(s) that belong to one machine (${machineMesh.map((item) => item.path).join(", ")}), so every checkout inherits them.`,
+        details: machineMesh.map(({ path: key, message }) => ({ path: key, message }))
       });
     }
 
@@ -339,7 +452,9 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
         targetDir: projectDir,
         force: Boolean(options.force)
       });
-      const driftCount = actions.filter((item) => item.action === "drift-warning").length;
+      // 204/01: an edit inside aof's recorded entries of a co-authored file (ADR-002) plans as a
+      // refusal rather than a drift-warning, and is drift all the same.
+      const driftCount = actions.filter((item) => item.action === "drift-warning" || item.action === "conflict").length;
       checks.push({
         id: "generated-output-drift",
         severity: driftCount > 0 ? "warning" : "ok",
@@ -425,10 +540,11 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
     // start pays nothing for it (FF-16004).
     const { testLayoutChecks: layoutChecks } = await import("@aof/work/testing/layout");
     const workDir = path.relative(projectDir, workDirFor(projectDir, config)).replaceAll("\\", "/");
+    const declared = config?.work?.test != null;
     return [...layoutChecks({
       compiled: resolveTestToolchain(config, { projectRoot: projectDir }),
       compiledGate: resolveTestGate(config),
-      tracked: config?.work?.test == null ? null : trackedFiles(projectDir),
+      tracked: declared ? trackedFiles(projectDir) : null,
       workDir,
     })];
   }
@@ -1305,6 +1421,11 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
     validateWorkPlan(work.plan, diagnostics);
     validateWorkExamples(work.examples, diagnostics);
     validateWorkDiagrams(work.diagrams, diagnostics);
+    // 193/ADR-003 §2 — the operator profile, for the project file and the global one alike.
+    for (const entry of operatorProfileDiagnostics({ work })) diagnostics.push(diagnostic("error", entry.path, entry.message, entry.code));
+    // 198/ADR-005 §3 — the design system's block, through the one shape check `aof design-system use` shares.
+    const ui = work.ui != null && typeof work.ui === "object" && !Array.isArray(work.ui) ? work.ui : {};
+    for (const entry of designSystemDiagnostics(ui.designSystem)) diagnostics.push(diagnostic("error", entry.path, entry.message, entry.code));
   }
 
   // --- work.diagrams — the diagram generator (milestone 133 / ADR-001) ------------
@@ -1442,10 +1563,18 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
   // continue door (134/04) — and each asks this one resolver. It reads `enabled` alone and never
   // throws, so a config that fails validation still resolves; the diagnostic is the validator's.
   // The object is closed: a misspelt `enable` is diagnosed rather than passing silently as off.
-  const EXAMPLES_KEYS = new Set(["enabled"]);
+  const EXAMPLES_KEYS = new Set(["enabled", "operatorAware"]);
 
   function examplesEnabledFromConfig(config) {
     return config?.work?.examples?.enabled === true;
+  }
+
+  // 193/ADR-006 §1 — the operator-aware switch, the block's second key and its one resolver. The same
+  // rule as the gate: only the boolean `true` turns it on, and it means nothing without discovery, so
+  // it is on only when both keys hold `true`. Callers hand it the PROJECT's config: `loadWorkspace`
+  // layers no global `work.examples`, because a render must not depend on the machine it runs on.
+  function operatorAwareFromConfig(config) {
+    return examplesEnabledFromConfig(config) && config.work.examples.operatorAware === true;
   }
 
   function validateWorkExamples(examples, diagnostics) {
@@ -1464,16 +1593,26 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
       diagnostics.push(diagnostic(
         "error",
         `work.examples.${key}`,
-        `work.examples.${key} is not a known key; work.examples takes only "enabled".`,
+        `work.examples.${key} is not a known key; work.examples takes only "enabled" and "operatorAware".`,
         "examples-gate-unknown-key"
       ));
     }
-    if (examples.enabled !== undefined && typeof examples.enabled !== "boolean") {
+    for (const key of EXAMPLES_KEYS) {
+      if (examples[key] !== undefined && typeof examples[key] !== "boolean") {
+        diagnostics.push(diagnostic(
+          "error",
+          `work.examples.${key}`,
+          `work.examples.${key} must be a boolean when provided.`,
+          "examples-gate-bad-value"
+        ));
+      }
+    }
+    if (examples.operatorAware === true && examples.enabled !== true) {
       diagnostics.push(diagnostic(
         "error",
-        "work.examples.enabled",
-        "work.examples.enabled must be a boolean when provided.",
-        "examples-gate-bad-value"
+        "work.examples.operatorAware",
+        "work.examples.operatorAware is true, but operator-aware discovery means nothing without discovery: set work.examples.enabled to true beside it, or turn the switch off.",
+        "examples-operator-aware-without-discovery"
       ));
     }
   }
@@ -2133,5 +2272,5 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
     };
   }
 
-  return { inspectConfig, inspectExecutionSettings, inspectGlobalConfig, adapterWarningsForConfig, validateConfig, validateGlobalConfig, doctorConfig, notionAuthCheck, testLayoutChecks, managedToolChecks, providerPrereqCheck, toolPlatformCheckFor, toolPlatformChecks, resolveWorkDiagrams, planEnabledFromConfig, examplesEnabledFromConfig };
+  return { inspectConfig, inspectExecutionSettings, inspectGlobalConfig, adapterWarningsForConfig, validateConfig, validateLocalConfig, validateGlobalConfig, doctorConfig, notionAuthCheck, testLayoutChecks, managedToolChecks, providerPrereqCheck, toolPlatformCheckFor, toolPlatformChecks, resolveWorkDiagrams, planEnabledFromConfig, examplesEnabledFromConfig, operatorAwareFromConfig, operatorProfileFromConfig };
 }

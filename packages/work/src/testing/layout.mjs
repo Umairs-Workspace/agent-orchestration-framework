@@ -1,21 +1,13 @@
-import picomatch from "picomatch";
-import { isExcludedTest, isSuiteFile } from "./select.mjs";
+import { isExcludedTest, isSuiteFile } from "./suites.mjs";
 
-// THE TEST-LAYOUT CHECK FAMILY (190/ADR-008 §1, §5). Every key 190 added keeps the old behaviour
-// when it is absent, which is right for the code and silent for a project already on aof: it takes
-// 190 through `aof work update` and keeps widening to the whole tree. This names each part of the
-// declaration that narrowing and resume cannot use, and its repair.
-//
-// ONE PURE FUNCTION, TWO FACES. `aof project doctor` lists the checks and `aof work update` prints
-// the warnings, and both call this, so the two cannot disagree. It takes the COMPILED toolchain and
-// gate (`toolchain.mjs` is the one reader of `work.test.*`, FF-7201), the tracked files git listed
-// at the caller's edge, and the work dir. It reads no record, no graph and no file, and it never
-// runs a test. Suite membership is `isSuiteFile`'s alone (FF-19006).
+// 210/ADR-001: the project doctor and work update share these pure checks over the
+// compiled declaration. The toolchain owns config and filesystem reads; this module
+// owns the messages. Suite membership remains isSuiteFile's decision.
 
 // The one repair every warning names.
 export const TEST_LAYOUT_REPAIR = "/aof:map-tests";
 
-export const TEST_LAYOUT_CHECK_IDS = Object.freeze(["test-layout-suites", "test-layout-couplings", "test-layout-resume"]);
+export const TEST_LAYOUT_CHECK_IDS = Object.freeze(["test-instructions", "test-layout-suites", "test-layout-resume"]);
 
 // THE LANGUAGE-NEUTRAL NAME SET, frozen: what a file that is a test looks like in the runners a
 // project is likely to use. It decides only what is COUNTED; whether a file is a suite is the
@@ -66,15 +58,12 @@ function considered({ tracked, workDir }) {
     .filter((file) => workDir == null || !under(file, workDir));
 }
 
-// The test-shaped files the declaration cannot select. A file a coupling's `paths` matches is
-// accounted for, and so is a file `work.test.exclude` names: the declaration says the runner does
-// not run it (190/ADR-008 §7).
+// Test-shaped files outside the suite predicate are gaps unless explicitly excluded.
 function unselectable({ files, toolchain }) {
   return files
     .filter((file) => isTestShaped(file))
     .filter((file) => !isSuiteFile(file, toolchain.roots, toolchain.suiteSuffixes, toolchain.exclude))
-    .filter((file) => !isExcludedTest(file, toolchain.exclude))
-    .filter((file) => !toolchain.couplings.some((entry) => picomatch.isMatch(file, entry.paths, { dot: true })));
+    .filter((file) => !isExcludedTest(file, toolchain.exclude));
 }
 
 function suitesCheck({ toolchain, tracked, workDir }) {
@@ -88,12 +77,12 @@ function suitesCheck({ toolchain, tracked, workDir }) {
   const seen = considered({ tracked, workDir });
   const files = unselectable({ files: seen, toolchain });
   if (files.length === 0) {
-    // 190/ADR-008 §8 — an empty whole suite is never `ok`: `impacted` would select nothing.
+    // 190/ADR-008 §8 — an empty whole suite is never `ok`: `--all` and the gate would run nothing.
     if (!seen.some((file) => isSuiteFile(file, toolchain.roots, toolchain.suiteSuffixes, toolchain.exclude))) {
       return Object.freeze({
         id: "test-layout-suites",
         severity: "warning",
-        message: `No tracked file is a suite under work.test's roots and suffixes, so the whole suite is empty and \`aof test --scope impacted\` selects nothing. Declare the roots and suffixes the runner's suites use with ${TEST_LAYOUT_REPAIR}.`,
+        message: `No tracked file is a suite under work.test's roots and suffixes, so the whole suite is empty and \`aof test --all\` runs nothing. Declare the roots and suffixes the runner's suites use with ${TEST_LAYOUT_REPAIR}.`,
       });
     }
     return Object.freeze({ id: "test-layout-suites", severity: "ok", message: "Every tracked test file is a suite under the declared roots and suffixes, or is excluded with a reason." });
@@ -106,25 +95,8 @@ function suitesCheck({ toolchain, tracked, workDir }) {
   return Object.freeze({
     id: "test-layout-suites",
     severity: "warning",
-    message: `${files.length} tracked test file${files.length === 1 ? " is" : "s are"} not a suite under work.test's roots and suffixes, so \`aof test --scope impacted\` can never select ${files.length === 1 ? "it" : "them"}: ${listed.join(", ")}${more}. Declare them as suites, or exclude them with a reason where the runner does not run them, with ${TEST_LAYOUT_REPAIR}.`,
+    message: `${files.length} tracked test file${files.length === 1 ? " is" : "s are"} not a suite under work.test's roots and suffixes, so the declared runner cannot select ${files.length === 1 ? "it" : "them"}: ${listed.join(", ")}${more}. Declare them as suites, or exclude them with a reason where the runner does not run them, with ${TEST_LAYOUT_REPAIR}.`,
     details: Object.freeze(ranked.map(([dir, count]) => Object.freeze({ dir, count }))),
-  });
-}
-
-function couplingsCheck({ toolchain }) {
-  if (toolchain.couplingsDeclared === true) {
-    return Object.freeze({
-      id: "test-layout-couplings",
-      severity: "ok",
-      message: toolchain.couplings.length === 0
-        ? "work.test.couplings is declared empty: no suite reads a document."
-        : `work.test.couplings declares ${toolchain.couplings.length} coupling${toolchain.couplings.length === 1 ? "" : "s"}.`,
-    });
-  }
-  return Object.freeze({
-    id: "test-layout-couplings",
-    severity: "warning",
-    message: `work.test.couplings is not declared, so every changed document widens the run to the whole suite. Declare which suites read which documents, or [] when none do, with ${TEST_LAYOUT_REPAIR}.`,
   });
 }
 
@@ -142,13 +114,23 @@ function resumeCheck({ gate }) {
   });
 }
 
-// `compiled` and `compiledGate` are the results of `resolveTestToolchain` and `resolveTestGate`.
-// `tracked` is the tracked file list, or null when it could not be read. With `work.test`
-// undeclared or malformed the family emits nothing: `aof test` already refuses there, naming the key.
+// A missing declared instructions file and a removed key (210/ADR-008) stay visible even though
+// compilation failed: each is reported with the compiler's own message.
 export function testLayoutChecks({ compiled, compiledGate, tracked = null, workDir = null } = {}) {
-  if (compiled?.ok !== true || compiledGate?.ok !== true) return Object.freeze([]);
+  if (compiled?.ok !== true) {
+    if (compiled?.key === "work.test.instructions") {
+      return Object.freeze([Object.freeze({ id: "test-instructions", severity: "error", message: compiled.message })]);
+    }
+    if (compiled?.code === "test-config-key-removed") {
+      return Object.freeze([Object.freeze({ id: "test-config-key-removed", severity: "error", message: compiled.message, details: Object.freeze([compiled.key]) })]);
+    }
+    return Object.freeze([]);
+  }
   const toolchain = compiled.toolchain;
-  const checks = [suitesCheck({ toolchain, tracked, workDir }), couplingsCheck({ toolchain })];
-  if (compiledGate.gate != null) checks.push(resumeCheck({ gate: compiledGate.gate }));
+  const instructions = Object.freeze(toolchain.instructions == null
+    ? { id: "test-instructions", severity: "warning", message: `work.test.instructions is not declared. Draft the project's testing instructions with ${TEST_LAYOUT_REPAIR}.` }
+    : { id: "test-instructions", severity: "ok", message: `Testing instructions: ${toolchain.instructions}.` });
+  const checks = [instructions, suitesCheck({ toolchain, tracked, workDir })];
+  if (compiledGate?.ok === true && compiledGate.gate != null) checks.push(resumeCheck({ gate: compiledGate.gate }));
   return Object.freeze(checks);
 }

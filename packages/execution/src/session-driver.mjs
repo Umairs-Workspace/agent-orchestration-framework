@@ -3,6 +3,7 @@ import { execFile } from "node:child_process";
 import { readdir, stat } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { DEFAULT_HEARTBEAT_MS } from "@aof/contracts/loop-bounds";
+import { processAwakeClock } from "@aof/foundation/awake-clock";
 import { BRACKETED_PASTE_END, BRACKETED_PASTE_START, PASTE_SUBMIT_SETTLE_MS } from "@aof/contracts/tui-ready";
 import { createTerminalSpawn, releasePtyAfterTreeTermination } from "./pty.mjs";
 import { createCodexAppServerAdapter, codexServerCommand } from "./codex-app-server.mjs";
@@ -103,7 +104,7 @@ function buildDriverCommand(driver, brief) {
 // terminal-ws.mjs) — never a hand-rolled second spawn path. cwd = the worktree
 // (task 00).
 //
-// THE WHOLE DIRECTIVE COMMAND STRING (`/aof:refine <ref> --autonomous`,
+// THE WHOLE DIRECTIVE COMMAND STRING (`/aof:refine <ref> --all`,
 // `/aof:continue`, `/aof:verify <ref>`) is typed into that ONE session's PTY stdin as
 // a SINGLE newline-terminated `pty.write` — never baked into the spawn argv as a `-p`
 // prompt (task 01). ONE long-lived interactive session per assignment:
@@ -168,6 +169,19 @@ Instead, print the exact
 line ${NEEDS_INPUT_SENTINEL} on its own line, with nothing else on that line, then
 stop. Only use this for a real, blocking judgment call; keep working through every
 task you can complete confidently without it.`;
+
+const AUTONOMOUS_NEEDS_INPUT_INSTRUCTION = `Settle questions from the project record, chat and research.
+Record each decision with its evidence in DECISIONS.md. Ask only when completely blocked by
+missing access or a credential, a contradiction the record cannot settle, an action that cannot
+be undone, or an operator-owned question with no evidence in those sources.
+Never call AskUserQuestion except at the end stop, for a question that completely blocks.
+During autonomous verify, defer a pending human @uat sign-off. Report the story and its
+outstanding scenarios, leave it in review, and finish every other check and item you can.
+When sign-off alone remains, the verify directive is complete: end with the directive-complete
+sentinel. Leave formal approval to the UAT gate. Open a session question only for a separate
+blocker that needs an answer to complete the directive. For that question give four short lines beginning
+"Decision needed:", "Options:", "I would pick:" and "What the answer changes:", followed by
+${NEEDS_INPUT_SENTINEL} on a line of its own. Then stop.`;
 
 // DIRECTIVE_COMPLETE — the DECLARED-completion sentinel pair (m42 follow-up,
 // operator-verified truncation 2026-07-26). "end_turn + transcript silence" is a
@@ -786,7 +800,10 @@ function resolveInteractiveDriverLaunch(driver, options = {}) {
   // future migration to `--system-prompt` loud. The two travel TOGETHER in this one
   // argv builder; a launch that carries the flag but not the append form is a launch
   // whose flag is inert, and FF-7004 refuses it.
-  const args = [...provider.buildArgs(), "--permission-mode", "auto", "--exclude-dynamic-system-prompt-sections", "--append-system-prompt", WORKER_SESSION_INSTRUCTION];
+  const workerInstruction = options.autonomous === true
+    ? `${AUTONOMOUS_NEEDS_INPUT_INSTRUCTION}\n\n${DIRECTIVE_COMPLETE_INSTRUCTION}`
+    : WORKER_SESSION_INSTRUCTION;
+  const args = [...provider.buildArgs(), "--permission-mode", "auto", "--exclude-dynamic-system-prompt-sections", "--append-system-prompt", workerInstruction];
   // milestone 70 / story 01 (ADR-005) — the SESSION model and effort are CHOSEN, not
   // inherited: `--model` and `--effort` resolved per phase (from `work.agents.session`,
   // never `work.agents.models` — see src/session-model.mjs) and passed explicitly so
@@ -977,6 +994,8 @@ async function driveInteractiveClaudeSession(brief, options = {}) {
     return { outcome: "failed", failureReason: "agent_error", sessionId: null, processStarted: false };
   }
   const attemptStartedAtMs = Date.now();
+  // The clock both per-attempt deadlines count on (a suspend is not run time); injectable for tests.
+  const awakeClock = options.awakeClock ?? processAwakeClock();
   // ADR-004 §3 — this invocation's key for its screen evidence, drawn once: the degrade throttle is
   // per (code, key), so a daemon hosting several sessions keeps every session's screen.
   const screenKey = randomUUID();
@@ -1203,7 +1222,7 @@ async function driveInteractiveClaudeSession(brief, options = {}) {
       if (acceptTimer != null) { clearTimeout(acceptTimer); acceptTimer = null; }
       if (resubmitTimer != null) { clearTimeout(resubmitTimer); resubmitTimer = null; }
       if (livenessTimer != null) { clearInterval(livenessTimer); livenessTimer = null; }
-      if (startToCloseTimer != null) { clearTimeout(startToCloseTimer); startToCloseTimer = null; }
+      if (startToCloseTimer != null) { startToCloseTimer.clear(); startToCloseTimer = null; }
       if (heartbeatTimer != null) { clearTimeout(heartbeatTimer); heartbeatTimer = null; }
       if (killConfirmationTimer != null) { clearTimeout(killConfirmationTimer); killConfirmationTimer = null; }
     };
@@ -1460,11 +1479,13 @@ async function driveInteractiveClaudeSession(brief, options = {}) {
     // kills, and settles through the same stop path as every other forced outcome.
     const deadlinePolicy = options.deadlinePolicy;
     const positiveMs = (value) => Number.isSafeInteger(value) && value > 0;
+    // 2026-11-12 — start-to-close counts AWAKE time from the attempt's start: a timer that wakes
+    // overdue from a host suspend re-arms for what is left rather than killing the session.
     if (positiveMs(deadlinePolicy?.startToCloseMs)) {
-      const deadlineAt = attemptStartedAtMs + deadlinePolicy.startToCloseMs;
-      startToCloseTimer = setTimeout(
+      startToCloseTimer = awakeClock.setTimeout(
         () => stopForOutcome({ outcome: "failed", failureReason: "timeout" }),
-        Math.max(1, deadlineAt - Date.now() + 1),
+        deadlinePolicy.startToCloseMs + 1,
+        { from: attemptStartedAtMs },
       );
     }
 
@@ -1494,7 +1515,10 @@ async function driveInteractiveClaudeSession(brief, options = {}) {
           const silenceStartedAt = Number.isFinite(heartbeatAtMs)
             ? Math.max(graceEndsAt, heartbeatAtMs)
             : graceEndsAt;
-          const refreshedDeadlineAt = silenceStartedAt + deadlinePolicy.heartbeatMs;
+          // 2026-11-12 — a host suspend inside the silence is not the session going quiet: the
+          // window is pushed out by every suspended millisecond the awake clock saw in it, so a
+          // session that resumes after a closed lid is not killed for the hours it was frozen.
+          const refreshedDeadlineAt = silenceStartedAt + deadlinePolicy.heartbeatMs + awakeClock.suspendedMs(silenceStartedAt);
           // A check that fired for its own deadline, with no newer heartbeat moving the deadline
           // past it, has seen the whole window: it expires here. Re-reading the clock instead let a
           // timer that woke a hair early by wall time schedule a second read for the same window.

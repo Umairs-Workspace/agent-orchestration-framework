@@ -1,7 +1,7 @@
 ---
 aof-generated: true
 description: Verify and accept a work item — run the automated + agent-run checks, bring a human in only for genuine @uat acceptance, log/triage findings, capture process lessons in RETROSPECTIVE, sign off, mark done. A milestone is accepted once its stories are.
-argument-hint: "<item ref> [--url <baseUrl>] [--thinking <level>]"
+argument-hint: "<item ref> [--url <baseUrl>] [--autonomous] [--thinking <level>]"
 aof-invocation: /aof:verify
 aof-runtime: claude
 ---
@@ -13,7 +13,7 @@ checks; pull the human in ONLY when a scenario genuinely needs one (`@uat`).
 
 <config>
 Read `.aof/aof.config.json` → `work.dir`, `work.agents`, `work.ui.baseUrl`. Parse `$ARGUMENTS` into the
-**ref**, an optional **`--url <baseUrl>`** and an optional **`--thinking <level>`**. Resolve the ref by
+**ref**, optional **`--autonomous`**, an optional **`--url <baseUrl>`** and an optional **`--thinking <level>`**. Resolve the ref by
 running `aof work find "<ref>" --json` (never glob `**/*.md`), then detect which verification lanes
 are in scope — `@executable`, `@manual`, `@uat`. The **design-review base URL** = `--url` if given,
 else `work.ui.baseUrl` (may be absent — ACD never boots the app; the project serves it).
@@ -22,13 +22,22 @@ The ref may be a **milestone**, a **story**, a **uat session**, a **spike**, or 
 session (`type: uat`) is a cross-milestone acceptance gate: its record doc is its own `SESSION.md` (not
 a milestone `VERIFICATION.md`), and the scenarios in scope are the `@manual`/`@uat` ones across the
 milestones it accepts (its `depends:` list). Run one integrated **regression sweep** (green) before
-the manual/human lanes: a single `aof test --scope all` for the whole session, never one run per
+the manual/human lanes: a single `aof test --all` for the whole session, never one run per
 accepted milestone. When the content has not changed since the newest gate run, that sweep is answered
 from the gate run's record, and the answer is the evidence. The same
 steps below apply — just write to `SESSION.md` and read scenarios across the accepted span.
 
 **Spike/chore dispatch (ADR-003) — skip straight to `<spike-chore>` below.** A `spike` or `chore` is
-verified on its **own per-type criterion**, never through the `<process>` steps below (no
+verified on its **own per-type criterion**, never through the `<process>
+
+**Testing step.** Read the file named in `work.test.instructions` before running anything. Choose the suites
+from those instructions and the changed files, then run `aof test <suite>… --reason "<why these suites>"`.
+Use `aof test --suggest` to check importers and path mentions; it cannot see paths built from fragments
+or source-to-source reach through the application assembly. State any deliberate exclusions by
+suite name in the recorded reason. After a fix, check what the fix changed with `aof test --failed`.
+Never run `aof test --all` in story work: the whole tree is the regression gate's.
+
+` steps below (no
 `@executable` suite, no `@manual` scenario run, no design conformance, no human `@uat` step — neither
 type carries a behavioural contract, and a chore/spike folder legitimately has no `tasks/`/`.feature`
 to run). Detect the type from `aof work find` and branch there first.
@@ -44,6 +53,30 @@ changed, and that the subagents this command spawns inherit the session's effort
 `high`, `xhigh`, `extra-high`, `max` — is named as unknown, with those six listed. Never report
 an effort as set when it was not. (A loop-driven session is launched at its effort by
 `aof work loop --thinking`, and is never handed this flag.)
+
+**Autonomous verification (`--autonomous`).** Run all automated and agent-run checks, including
+those on stories with human acceptance pending. Settle judgement calls from the project record,
+the chat and research. Record each decision with its evidence in the milestone's `DECISIONS.md`
+(the standalone story's own register when applicable), copying the entry from
+`.aof/templates/work/milestone/DECISIONS.md`. Its Taken names a real session: `run $AOF_RUN_ID` in
+a driven session, or `session $CLAUDE_CODE_SESSION_ID <instant>` in an interactive Claude Code
+session. A chat pointer in Evidence uses the same session form. Triage and route each finding
+using the findings step and include its route in the decision entry.
+
+Set a story aside when it requires missing access or a credential, a contradiction the record
+cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an operator-owned
+answer for which the record, chat and research provide no evidence. Report each block with its
+story at the end. Include the token for any question the operator can answer. Never call
+`AskUserQuestion` except at the end stop, for a question that completely blocks. Walking away from
+an interactive Claude Code session needs Claude Code's auto permission mode, because the session
+otherwise stops at its first permission prompt. Loop workers already launch with
+`--permission-mode auto`.
+
+Defer the human acceptance step for each story with outstanding `@uat` scenarios. Leave that
+story `in-review` pending human sign-off. Skip the QA request to broker those scenarios and
+continue with its siblings. Accept every other story that passes its gates. Keep the milestone
+open while a story awaits acceptance. Report the outstanding sign-offs together at the end,
+naming each story and its scenarios. Without the flag, broker human acceptance as directed below.
 </config>
 
 <spike-chore>
@@ -116,6 +149,27 @@ that have content** — no empty "None" placeholders (absence of a section is in
    "run the browser" to "judge the result" — it renders, then hands the screenshot to the read-only
    designer to JUDGE. A green `@executable` suite does **not** prove design fidelity (the litmus keeps
    visual fidelity out of the `.feature`), so catch the drift here. The step:
+   - **An approved canvas first (198/ADR-006).** Before the precondition below, read `DESIGN.md`
+     for a canvas page link (`<canvas link>#page-<page>`) it names as **awaiting approval**. Under `--autonomous`, judge that surface against its
+     binding checklist and name the canvas as still awaiting approval in the hand-back. Leave the
+     canvas pending without asking for approval or importing frames. Without the flag, put
+     each one, with its readable canvas version, to the operator before the fidelity judge runs, as one question that carries the
+     link, "Approve these mocks?", answered **Approve** or **Later** (one question per ask in a
+     driven session).
+     - **On Approve,** resolve the system `work.ui.designSystem` names (an `artifact` link is the
+       system; a `name` is the one Design System you can open with exactly that title, and no
+       match or more than one is a stop naming every candidate's title and link). Read back the
+       canvas's `project/canvas.json`, every board on the milestone's page, every component those
+       boards mount with `<dc-import name="X">` (the sibling `project/X.dc.html`, transitively), `project/ds/*/tokens.json`
+       and the type's `artifact-type/dc-runtime.js` into one scratchpad directory, keeping their
+       published paths. Pin every read to the reviewed revision. If its files are unavailable or
+       any receipt differs, present the current version for fresh approval before importing. Then run `aof design-system mocks import <pulled-dir> --item <NN> --canvas
+       <link> --canvas-version <approved-version> --pulled-canvas-version <read-back-version> --page <page> --system <link> --system-version <version> --approval
+       "<reference>" --json`, then `aof design-system mocks capture --item <NN> --json`, where `<page>` is
+       the link's own page id, and name the frames in `DESIGN.md`. **Those frames are the baseline handed to the judge.** A refusal
+       from either verb is a stop: report it.
+     - **On Later,** nothing is imported, and the binding checklist stays the baseline the judge
+       is handed.
    - **Renderability precondition — evaluated BEFORE any render is attempted, and before anything is spawned.** Resolve both halves: **(a) a base URL** — `--url` when given, else `work.ui.baseUrl`; and **(b) a renderer** — `work.ui.renderer` when declared, else the highest-revision Chromium found by GLOBBING the platform's `ms-playwright` cache. Glob it, never template a path: the cache layout is not stable (`chromium-1187 → chrome-win`, `chromium-1234 → chrome-win64`, plus `chromium_headless_shell-<rev>`), so a templated path is a bug with a release-number fuse. **Resolvable means EXISTS AND IS EXECUTABLE**, not merely that the key is set — a declared path that is not there is this precondition's finding, named with the path that failed, rather than a render-time crash. If either half is unresolved, or the surface declares no `Route`: **attempt no render at any breakpoint** — record the reason naming the missing key, the missing binary or the missing `Route`, return `INCONCLUSIVE`, spawn no designer session and no QA session, and continue the gate. The precondition is per surface, so a surface that resolves is still rendered and judged when a sibling surface does not.
    - **Render** each DESIGN surface by driving the resolved renderer directly, one render per breakpoint — `<renderer> --headless=new --disable-gpu --hide-scrollbars --window-size=<W>,<H> --screenshot="<absolute forward-slash path>" "<baseUrl><Route>"`. The output path is made absolute and forward-slashed on every platform before it is passed. A render that exits non-zero, exits zero but writes no file at the named path, writes a zero-byte file, or does not return within the step's own wait is `INCONCLUSIVE` with that failure recorded as the reason.
    - **Breakpoints.** Take the render at the defined breakpoints — the `390` / `768` / `1280` default (mobile / tablet / desktop), DESIGN-overridable per milestone (a surface's `DESIGN.md` may state its own widths). The breakpoint's width is what `--window-size=` carries, so each breakpoint is one invocation at its own width and one screenshot at its own output path; a render that dropped the width would be rendering a different surface than the one being judged.
@@ -123,6 +177,38 @@ that have content** — no empty "None" placeholders (absence of a section is in
    - **Hand off to the designer.** Spawn `aof-designer` to JUDGE the rendered screenshot they pass it (the ADR-001 hand-off) — give it the screenshot path(s) + the conformance baseline (the committed mock under `mocks/` and/or the binding checklist) and have it return the region-by-region verdict. Do NOT instruct the designer to run the browser itself — it has no `Bash`; it only judges the screenshot it is handed.
    - **Spawn QA.** Spawn `aof-qa` for the browser harness / regression / a11y — QA runs the Playwright harness, owns the `toHaveScreenshot` visual-regression that locks the designer-approved baseline, and the optional axe-core-via-Playwright a11y lane.
    - **Verdict.** The verdict is `CONFORMS` / `GAPS` / `INCONCLUSIVE`. It is `INCONCLUSIVE` when no base URL / screenshot is available or no baseline exists (no committed mock AND no binding checklist). A DESIGN surface with no renderable `Route` collapses to `INCONCLUSIVE` naming the missing `Route`. Name the missing baseline as the gap rather than inferring from component code — never read the component code and call it a `CONFORMS`/`GAPS` verdict; the honest answer is `INCONCLUSIVE` + "produce the missing baseline / render".
+
+   **The design system's re-sync (198/ADR-007) — a milestone's accept only, and only when
+   `work.ui.designSystem.mode` is `owned`.** The code is the system's source of truth: at a
+   milestone's accept the session re-syncs the system from the code, then checks that nothing
+   drifted. It does not run when a story is accepted: the milestone's accept follows. With `"mode":
+   "reference"` nothing is re-synced and nothing is published to the system, whatever the code
+   holds: the system is its owner's. Nothing is ever written from the system back to the code. The
+   steps, in this order:
+   1. **Resolve the system (ADR-005 §4).** An `artifact` link is the system. A `name` is the one
+      Design System you can open whose title equals it exactly. No match, or more than one, stops
+      verify before anything is published: name `name`, and every candidate's title and link.
+   2. **Read the system's `tokens.json` back** into the scratchpad, with its version, and run
+      `aof design-system check --tokens <it> --json` against the configured `source`.
+   3. **When it drifts**, run `aof design-system tokens --merge <it> --out <file> --ref <the
+      accepted commit> --json`. Drift before the re-sync is the expected input, and is not a
+      finding: the code moved, and the system follows it.
+   4. **Record it before publishing,** under `## Design-system re-sync` in `VERIFICATION.md`: the
+      system's link and its version, and what the merge changed, added and removed, as its `--json`
+      answer lists them.
+   5. **Publish the merged tokens** to the system, with the type's own procedure, keeping
+      `"editing": "code"`. Each component `DESIGN.md`'s `## Design-system changes` names has its
+      README and preview updated from the milestone's committed mocks, and is published with the
+      tokens.
+   6. **Read the tokens back and run `aof design-system check` again,** recording the new version
+      under `## Design-system re-sync`. Drift this second check still reports is logged under
+      `## Findings` with the check's report, and triaged in the findings step like any other finding.
+
+   When the first check exits 0 and `## Design-system changes` names no component, nothing is
+   published: `VERIFICATION.md` records the system as in sync at its version. When it exits 0 but
+   `## Design-system changes` names a component, there is no merge: each named component is
+   updated from the milestone's committed mocks and published, its tokens untouched, and the
+   record and the second check follow as above.
 2. **Human acceptance — only if `@uat` scenarios exist.** Spawn `aof-qa` to broker it: **stop and
    prompt the user** to perform each `@uat` procedure, then record their result + sign-off under
    **## User sign-off**. Skip this step entirely when there are no `@uat` scenarios (most

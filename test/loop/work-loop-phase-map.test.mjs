@@ -1,3 +1,4 @@
+// 213/ADR-001 supersedes the cascade field in 143/01.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -407,7 +408,7 @@ export const workLoopPhaseMapTests = [
 ];
 
 // =============================================================================
-// 143/01 task 01 — ONLY THE BREAK-DOWN DECISION CARRIES `autonomous`, AND ONLY UNDER whole-item
+// 143/01 task 01 — ONLY THE BREAK-DOWN DECISION CARRIES `all`, AND ONLY UNDER whole-item
 // =============================================================================
 //
 // `143_milestone_…/stories/01_story_a-whole-item-refine-in-one-drive/tasks/01_the-break-down-drive-carries-autonomous.feature`.
@@ -415,23 +416,23 @@ export const workLoopPhaseMapTests = [
 const noStories = { state: "ready", ref: "143", type: "milestone" };
 workLoopPhaseMapTests.push(
   ...[
-    ["whole-item", "sequential", { next: noStories, stories: { total: 0, done: 0 } }, { act: "drive", ref: "143", phase: "refine", cycle: 1, autonomous: true }],
-    ["whole-item", "refine_first", { next: noStories, stories: { total: 0, done: 0 }, unrefined: [] }, { act: "drive", ref: "143", phase: "refine", cycle: 1, autonomous: true }],
+    ["whole-item", "sequential", { next: noStories, stories: { total: 0, done: 0 } }, { act: "drive", ref: "143", phase: "refine", cycle: 1, all: true }],
+    ["whole-item", "refine_first", { next: noStories, stories: { total: 0, done: 0 }, unrefined: [] }, { act: "drive", ref: "143", phase: "refine", cycle: 1, all: true }],
     ["per-story", "sequential", { next: noStories, stories: { total: 0, done: 0 } }, { act: "drive", ref: "143", phase: "refine", cycle: 1 }],
     [undefined, "sequential", { next: noStories, stories: { total: 0, done: 0 } }, { act: "drive", ref: "143", phase: "refine", cycle: 1 }],
     ["whole-item", "sequential", { next: ready("story", "143/02", "not-started"), ...tasks(0) }, { act: "drive", ref: "143/02", phase: "refine", cycle: 1 }],
     ["whole-item", "refine_first", { next: { state: "ready", ref: "143", type: "milestone" }, stories: { total: 4, done: 0 }, unrefined: ["143/02"] }, { act: "drive", ref: "143/02", phase: "refine", cycle: 1 }],
     ["whole-item", "sequential", { next: { state: "ready", ref: "143", type: "milestone" }, stories: { total: 4, done: 4 } }, { act: "drive", ref: "143", phase: "verify", cycle: 1 }],
   ].map(([refine, concurrency, facts, decision]) => ({
-    name: `143/01 task01 refine ${refine ?? "absent"} × ${concurrency}, head ${facts.next.ref}${facts.stories ? ` (${facts.stories.total} stories)` : ""} → ${decision.phase} ${decision.ref}${decision.autonomous ? " autonomous" : ""}`,
+    name: `143/01 task01 refine ${refine ?? "absent"} × ${concurrency}, head ${facts.next.ref}${facts.stories ? ` (${facts.stories.total} stories)` : ""} → ${decision.phase} ${decision.ref}${decision.all ? " all" : ""}`,
     run() {
       const answer = decideLoopPhase({ ...facts, concurrency, ...(refine === undefined ? {} : { refine }), cap: 3 });
       assert.deepEqual(answer, decision);
-      if (decision.autonomous !== true) assert.equal(Object.hasOwn(answer, "autonomous"), false, "no autonomous key at all");
+      if (decision.all !== true) assert.equal(Object.hasOwn(answer, "all"), false, "no all key at all");
     },
   })),
   {
-    name: "143/01 task01 a cascade that died part-way is finished story by story, never by a second autonomous refine",
+    name: "143/01 task01 a cascade that died part-way is finished story by story, never by a second all refine",
     run() {
       // The break-down wrote stories 00 and 01, gave 00 its tasks, and died: the milestone now has
       // stories, so the milestone branch decides verify — never the break-down refine again — and the
@@ -444,7 +445,7 @@ workLoopPhaseMapTests.push(
       }
       const milestoneAgain = decideLoopPhase({ next: { state: "ready", ref: "143", type: "milestone" }, stories: { total: 2, done: 0 }, concurrency: "sequential", refine: "whole-item", cap: 3 });
       assert.notEqual(milestoneAgain.phase, "refine", "a milestone with stories is never the break-down drive again");
-      assert.equal(Object.hasOwn(milestoneAgain, "autonomous"), false);
+      assert.equal(Object.hasOwn(milestoneAgain, "all"), false);
     },
   },
 );

@@ -97,6 +97,8 @@ const WORK_IDS = [
   // folders in a checkout it does not own); its `/aof:archive` wrapper is task 04's and is held to
   // parity by acd-work-insert-command-bundle-parity.
   "work:archive",
+  // story 215 — the auto-approve opt-in's one writer, CLI-only: it edits one person's local file.
+  "work:auto-approve",
   "work:upgrade",
   // work:continue (TECH_DEBT item 0 "one door per act") — the SINGLE continue door
   // (CLI, board POST, fleet all route through it; the where-to-run decision lives
@@ -193,6 +195,9 @@ const WORK_IDS = [
   "work:questions",
   // milestone 168 / story 01 — work:prototype, the prototype verb (start, ask, log, hand-off).
   "work:prototype",
+  "work:publish-board",
+  "work:resync-board",
+  "work:board-access",
   // milestone 54 / story 01 — work:grade, the declared rubric's ONE impure edge (the
   // milestone's only registering story, 54/ADR-003 §2). Its bare face is a READ (the plan
   // plus the last recorded grade, spawning nothing) and `--run` is the only door to

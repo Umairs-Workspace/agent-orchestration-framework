@@ -1,120 +1,59 @@
 ---
 aof-generated: true
-description: Declare this project's test layout for `aof test` — replay recent commits' test selection, author `work.test` roots, suffixes, couplings and (only where the gate honours it) resume, then replay again and show what changed. `--dry-run` previews and writes nothing.
+description: Draft the project's testing instructions from its test roots, runners, native tests and known hazards, set work.test.instructions, and hand the draft to the operator to edit. On an existing repo it also migrates the removed work.test.couplings into the instructions and deletes the key.
 argument-hint: "[--dry-run]"
 aof-invocation: /aof:map-tests
 aof-runtime: claude
 ---
 
 <objective>
-Make `aof test --scope impacted` and the regression gate's resume work on THIS project's tree, and
-prove it by replay. Every `work.test` key that narrows a run or resumes a gate keeps the old
-behaviour when it is absent, so a project that was on aof before them still widens every run to the
-whole suite, and `aof project doctor` names that as its `test-layout-*` warnings. This command
-declares the missing keys from what the tree really holds, and shows the effect as the before and
-after selection of the project's own recent commits.
-
-**Its only write is `.aof/aof.config.json` `work.test.*`.** It edits no test, no runner config and
-no source, and no other config key. **The report is the replay, never a promise**: it gives counts
-the replay measured and no estimate of time saved.
+Give agents one plain-words file that tells them how this project tests. The project owns the
+choice of suites, the changes that need no run, and the hazards on this machine.
 </objective>
 
 <config>
-Parse "$ARGUMENTS" for one optional flag, **`--dry-run`**. With no flag the command writes the
-declaration, then shows the diff and both replays. **`--dry-run` stops after the before replay and
-the proposed `work.test.*` change**, and leaves `.aof/aof.config.json` byte-identical.
-
-Read `.aof/aof.config.json` → `work.dir` (default `wiki/work`) and the current `work.test` block.
-With no `work.test` declared there is no runner to replay: say so, name `work.test` as the key to
-declare first, and stop. `aof test` refuses there too.
+Read `.aof/aof.config.json`, including `work.test`, `work.dir`, `work.test.instructions` and any
+`work.test.couplings`.
+Use the declared instructions path, or `TESTING.md` under `work.dir` (for example
+`wiki/work/TESTING.md`) when none is declared: `work.dir` is aof's folder in the project. Preserve an existing
+file's useful instructions and the operator's edits. `--dry-run` previews the draft and config diff
+and writes nothing: both files remain byte-identical. With no flag, write the draft and set the key,
+and remove `work.test.couplings` when the repo still has it.
 </config>
 
 <process>
-1. **The before replay — first, before the layout is read.** List the last 30 non-merge commits
-   that touch a file outside the work dir:
-
-   ```
-   git log --no-merges -n 30 --format=%H -- . ":(exclude)<work.dir>"
-   ```
-
-   and for each `<sha>` run:
-
-   ```
-   aof test --scope impacted --commit <sha> --plan --json
-   ```
-
-   `--plan` selects and stops: it launches nothing, writes no record and is answered from none, so
-   the replay costs seconds. Keep each result. From the 30, count:
-   - **widened**: `scope` is `all`; keep every `widened[].reason` with its file;
-   - **narrowed**: `scope` is `impacted`; keep `selected.length`;
-   - **refused**: a `refusal` (for instance `changed-set-empty`); count it apart, never as either;
-   - **the total**: `total`, the whole suite the declaration holds.
-
-   The replay uses today's graph, so a file deleted since its commit widens as `not-in-graph`. That
-   is honest, and it is reported as it is.
-2. **Read the runner and the layout.** Read the declared `work.test.command` and `args` and the
-   program they run, the gate (`work.test.gate`) and the program it runs, and the tracked test files
-   (`git ls-files`). Run `aof project doctor --json` and read its `test-layout-*` checks: they name
-   the test files the declaration cannot select, by directory, and the keys that are absent.
-3. **Roots and suffixes.** Author `work.test.roots` as every directory that holds the runner's
-   suites (the doctor's `test-layout-suites` directories are the candidates), and
-   `work.test.suiteSuffixes` as the suffixes those suites end in, each starting with `.`. Declare a
-   directory or a suffix only when the runner actually runs those files: a test-shaped file the
-   runner never runs is not a suite, and declaring it makes nothing selectable. **Exclude it
-   instead**: author `work.test.exclude` as `[{ paths, why }]`, where `paths` holds globs for the
-   test-shaped files the runner does not run and `why` says what runs them, if anything. An excluded
-   file is never selected, and the doctor stops counting it.
-4. **Couplings, judged, each with its reason.** A coupling `{ paths, suites, why }` is how a
-   changed document (not code) selects the suites that read it. Author each one from a **search of
-   the suites for the coupled paths**: grep the suite files for each candidate document path, both
-   as a literal string and as `path.join` segments, and read the suites that a hit names. Couple a
-   path to exactly the suites shown to read it, and write the `why` from what the search found. When
-   a suite walks a directory or reads a manifest it does not name, couple the directory to it, or
-   declare nothing for those paths, so they keep widening: a coupling built on a guess narrows on a
-   guess. **Write `couplings: []` when no suite reads a document**, because that is the considered
-   answer. Leaving the key absent means nobody asked the question.
-5. **Gate resume, only for a program that honours the resume contract.** The resume contract is:
-   the gate program takes **a newline-separated file list at `{files}`** and plans only those files,
-   and writes **a JSON report at `{report}`** of the shape
-   `{ "units": { "<unit>": ["<file>", …] }, "lanes": …, "notFinished": […], "notStarted": […] }`.
-   Write `work.test.gate.reportArgs` (carrying `{report}`) and `filesArgs` (carrying `{files}`)
-   **only when the gate program is shown to honour that contract**: its source reads the flag and
-   writes that report. When the gate program also takes a flag that skips its lanes (the
-   integration or cargo lanes a resume must not repeat once they finished), declare that flag as
-   `work.test.gate.noLanesArgs` too. Otherwise **say that resume is unavailable for this
-   runner**, name the resume contract as what would change the answer, and **leave the gate
-   unchanged**. A template the program ignores would make `aof work regression-gate --resume` run
-   the whole tree under a resume's name. With no gate declared there is nothing to resume, so
-   declare none.
-6. **The proposed change.** Assemble the new `work.test` block from steps 3–5 and print it as a diff
-   against the current block. **Under `--dry-run`, stop here**: print the before replay and the
-   proposed change, and write nothing. The config is left byte-identical.
-7. **Write `work.test.*` and nothing else.** Edit `.aof/aof.config.json`, replacing only the keys
-   steps 3–5 authored inside `work.test`. Every other key, in `work.test` and outside it, stays as
-   it is. Then run `aof project validate`; a refusal means the edit is wrong, so fix it before going
-   on.
-8. **The after replay.** Run the same 30 commits through the same
-   `aof test --scope impacted --commit <sha> --plan --json` and count them the same way.
-9. **The project doctor, last.** Run `aof project doctor` and keep its `test-layout-*` checks.
+1. **Read the repository.** Read the declared test roots and suite suffixes, runner scripts and
+   package test scripts. Identify native `node:test` packages and how their own runners execute
+   them. Read known hazards from the project's existing testing guidance and work records. Report
+   gaps you cannot establish; do not guess commands or claim a run happened.
+2. **Migrate an existing repo's couplings.** `work.test.couplings` was removed (210/ADR-008), and
+   `aof test` refuses while the key is present. When it is present, carry every entry into the
+   instructions as an area row, so no mapping the project recorded is lost: the entry's `why` is the
+   area, its `paths` are the files the area covers, and its `suites` are the suites to consider.
+   List a long suite list as its directory followed by the file names, so every suite stays named,
+   and merge entries that name the same area. Before the key is deleted, search the project's own
+   code and tests for anything that reads `work.test.couplings`, such as a test that checks every
+   source area is covered. Name each reader, and move it to read the instructions file's area rows,
+   or deleting the key breaks it. Skip this step when the key is absent.
+3. **Draft the instructions file.** Map areas to suites, including consumers reached through the
+   application assembly and suites that construct paths from fragments. Explain record-only and
+   docs-only changes that need no run, native-test commands, slow lanes, and machine hazards such
+   as fixed ports. Say that the whole tree is the regression gate's. Tell agents to read this file
+   before choosing suites, use `aof test <suite>… --reason "<why>"`, check fixes with
+   `aof test --failed`, and consult `aof test --suggest` for importers and path mentions.
+4. **Show the draft.** Under `--dry-run`, stop here with the proposed instructions and config diff.
+   Otherwise write the instructions and set `work.test.instructions` to its project-relative path,
+   and delete `work.test.couplings` from the config in the same write.
+   This command neither authors couplings nor replays commits. It changes no test or runner.
+5. **Check and hand over.** Run `aof project doctor` and report `test-instructions`,
+   `test-layout-suites` and `test-layout-resume`. After a migration, run `aof test --suggest` to
+   confirm `aof test` no longer refuses with `test-config-key-removed`. Ask the operator to edit the draft: they know the
+   project's hazards and coverage gaps. A missing runner or incomplete suite/resume declaration
+   stays a named gap; this draft does not invent runner support.
 </process>
 
 <output>
-Report, in this order:
-
-- **the `work.test.*` diff** this run wrote (under `--dry-run`, the proposed one, saying nothing was
-  written and the config is byte-identical);
-- **the before and after replays**, side by side: of the 30 commits, how many widened, the
-  **median and 75th-percentile selected count** among those that narrowed, and the total. Under
-  `--dry-run`, the before replay only;
-- **every reason that still widens** after, each with the files that caused it;
-- **near-total narrowing, said in one line**: when the narrowed median is within 10% of the total,
-  say the narrowed runs are near-total, and name the composition root a near-total selection keeps
-  reaching (the module that nearly every suite imports) when the replay shows one;
-- **resume**: the templates written (`reportArgs`, `filesArgs` and, when the gate takes one, `noLanesArgs`), or that resume is unavailable for this runner, with the resume
-  contract named;
-- **the doctor's `test-layout-*` checks**, as it printed them.
-
-Give no estimate of time saved: the replay counts suites, and a suite count is not a duration.
-Next: `aof test --scope impacted` on the next change, or re-run `/aof:map-tests` after the test
-layout moves.
+Show the instructions path, the draft, the config diff (`work.test.instructions` set, and
+`work.test.couplings` removed when it was there) and the doctor's checks (or the dry-run preview). Ask the operator to edit the draft before relying on it. Give no
+estimate of time saved and make no claim about tests having passed.
 </output>

@@ -1,6 +1,6 @@
 // The loop's runtime invocation boundary: grammar and pinned resolution, never phase sequencing.
 import { commandError } from '@aof/contracts/error';
-import { loopRuntimeSettingFromConfig, loopPhaseRuntimesSettingFromConfig, executionRuntimes, executionForPhase, parseRuntimeChoices } from '@aof/contracts/loop-bounds';
+import { AUTO_APPROVE_KEY, loopAutoApproveFromConfig, loopRuntimeSettingFromConfig, loopPhaseRuntimesSettingFromConfig, executionRuntimes, executionForPhase, parseRuntimeChoices } from '@aof/contracts/loop-bounds';
 import { validateNativeAssets } from './runtime-assets.mjs';
 
 export const phaseRetryKey = (ref, phase) => `${ref}:${phase}`;
@@ -11,6 +11,51 @@ const PERMISSION_HALT_REMEDY = "This run recorded a native permission failure. C
 export function notePermissionHalt(act, details) {
   if (act?.producer === "run-store:not-retryable" && details.failureReason === "operator_action_required") act.remedy = PERMISSION_HALT_REMEDY;
 }
+// A prompt no one is there to answer (215): the run stopped `blocked_screen` on claude's folder-trust
+// or MCP dialog, which no retry gets past. The halt names the folder claude asks about, what would
+// answer it on this machine, and the loop to start again: a fresh one, since a bare --resume re-reads
+// the same non-retryable run. `facts` is the approvals read for the loop's checkout, `{ root,
+// undecided }`, and `autoApprove` the opt-in as it resolved, so a remedy never asks for the trust the
+// opt-in already gives.
+export const APPROVAL_SCREENS = Object.freeze(["trust", "mcp-approval"]);
+export function isApprovalHalt(act, details) {
+  return act?.producer === "run-store:not-retryable" && details?.failureReason === "blocked_screen" && APPROVAL_SCREENS.includes(details?.screen);
+}
+export function noteApprovalHalt(act, details, { root, undecided = [], autoApprove = null, scope }) {
+  if (!isApprovalHalt(act, details)) return;
+  const trusted = autoApprove?.trust === true;
+  const restart = `Then start the loop again: aof work loop ${scope}.`;
+  if (details.screen === "trust") {
+    act.remedy = `claude is asking whether to trust ${root}, and no one is there to answer it. `
+      + (trusted
+        ? `work.loop.autoApprove is on, so aof should have recorded that trust before the lane spawned: the claude-trust degrade says why it could not. `
+        : `To let loop lanes on this machine answer it, run \`aof work auto-approve --trust\` in ${root}, which writes work.loop.autoApprove to .aof/aof.config.local.json (it trusts the repository for your own claude sessions there too). `)
+      + `Or run \`claude\` once in ${root} and answer the prompt yourself. ${restart}`;
+    return;
+  }
+  const servers = undecided.length > 0 ? `${undecided.join(", ")} ${undecided.length === 1 ? "is" : "are"} undecided for ${root}` : `the project's MCP servers are undecided for ${root}`;
+  act.remedy = `claude is asking which of this project's MCP servers to enable: ${servers}, and no one is there to answer it. `
+    + `To decide them for loop lanes on this machine, run \`aof work auto-approve ${trusted ? "" : "--trust "}--enable <server> --decline <server>\` in ${root}, which writes work.loop.autoApprove to .aof/aof.config.local.json. `
+    + `Or run \`claude\` once in ${root} and decide the servers yourself. ${restart}`;
+}
+
+// The halt's remedy read off the loop's own checkout as the halt is printed, never earlier, so it names
+// what is undecided now. `trust` is claude-trust's reader; a halt of any other kind is left alone.
+export async function noteApprovalRemedy(act, details, { trust, workspace, scope }) {
+  if (!isApprovalHalt(act, details) || trust?.readRepositoryApprovals == null || workspace == null) return;
+  const autoApprove = loopAutoApproveFromConfig(workspace);
+  const facts = await trust.readRepositoryApprovals(workspace.projectRoot, { autoApprove: autoApprove ?? undefined });
+  noteApprovalHalt(act, details, { ...facts, autoApprove, scope });
+}
+
+// A malformed `work.loop.autoApprove` is refused `loop-bound-unresolved`, naming the key, before any lane
+// opens, as `work.loop.repair` is: the lanes would otherwise run as if it were off, and stop on the
+// prompt it was set to answer. Answers the refusal, or null.
+export function autoApproveRefusal(workspace) {
+  if (loopAutoApproveFromConfig(workspace) !== null) return null;
+  return { code: "loop-bound-unresolved", field: AUTO_APPROVE_KEY, message: `${AUTO_APPROVE_KEY} must be { "trust": true, "mcpServers": { "enable": [...], "decline": [...] } } (it is off when unset); \`aof project validate\` names what is wrong with it.` };
+}
+
 export function permissionHaltLine(state) {
   if (state.act.remedy == null || state.act.producer !== "run-store:not-retryable") return null;
   return `${state.scope} — halted on ${state.act.stop} at ${state.act.ref ?? state.scope} (producer ${state.act.producer}). ${state.act.remedy}`;

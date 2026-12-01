@@ -78,6 +78,89 @@ test("dispatch uses its configured admission and worktree services before openin
   assert.equal(registry.getCommand("work:dispatch"), dispatchCommand);
 });
 
+// 2026-11-29 (a downstream loop, milestone 38, `lane-open-failed` / `lane-ref-unresolved`) — a lane is handed out only
+// once git has finished checking it out, and a killed add is never read as the losing side of a race.
+async function laneFixture(t) {
+  const root = await mkdtemp(path.join(os.tmpdir(), "lane-checkout-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const lane = path.join(root, "lane");
+  const admin = path.join(root, "admin", "worktrees", "lane");
+  await mkdir(lane, { recursive: true });
+  await mkdir(admin, { recursive: true });
+  await writeFile(path.join(lane, ".git"), `gitdir: ${admin}\n`);
+  return { root, lane, lock: path.join(admin, "locked") };
+}
+
+function laneApi(lane, overrides = {}) {
+  const degraded = [];
+  const api = createDispatchLanes({
+    meshItemBranchName: () => "aof/mesh/38-01",
+    meshDispatchWorktreePath: () => lane,
+    findItemWorktree: async () => null,
+    resolveExec: () => async () => ({ status: 0, stdout: "", stderr: "" }),
+    reportDegrade: (_scope, error) => degraded.push(error),
+    ...overrides,
+  });
+  return { api, degraded };
+}
+
+test("a killed worktree add is refused, never reused, though its directory exists", async (t) => {
+  const { root, lane } = await laneFixture(t);
+  const interrupted = Object.assign(new Error("stopped"), { code: "worktree-add-interrupted" });
+  const { api, degraded } = laneApi(lane, {
+    meshDispatchWorktreePath: () => path.join(root, "absent-until-add"),
+    addDispatchWorktree: async () => { await mkdir(path.join(root, "absent-until-add")); throw interrupted; },
+  });
+  await assert.rejects(api.resolveDispatchLane(root, "38/01"), (error) => error === interrupted);
+  assert.deepEqual(degraded, [], "not reported as a lost race");
+});
+
+test("an add git refused because a racing add won still reads the winner's tree", async (t) => {
+  const { root } = await laneFixture(t);
+  const lane = path.join(root, "raced");
+  const { api, degraded } = laneApi(lane, {
+    // The winner made the tree between door 2's look and this add, so git refuses this one.
+    addDispatchWorktree: async () => {
+      await mkdir(lane);
+      await writeFile(path.join(lane, ".git"), `gitdir: ${path.join(root, "admin", "worktrees", "raced")}\n`);
+      throw Object.assign(new Error("already exists"), { code: "worktree-add-failed" });
+    },
+  });
+  const opened = await api.resolveDispatchLane(root, "38/01");
+  assert.equal(opened.reused, true);
+  assert.equal(degraded.length, 1);
+});
+
+test("a lane git is still checking out is waited for, then handed out", async (t) => {
+  const { root, lane, lock } = await laneFixture(t);
+  await writeFile(lock, "initializing\n");
+  const { api } = laneApi(lane, { findItemWorktree: async () => lane });
+  setTimeout(() => { rm(lock, { force: true }); }, 60);
+  const started = Date.now();
+  const opened = await api.resolveDispatchLane(root, "38/01", { checkoutPollMs: 10, checkoutWaitMs: 5000 });
+  assert.equal(opened.reused, true);
+  assert.ok(Date.now() - started >= 50, "it waited for the lock to clear");
+});
+
+test("a checkout that never finishes refuses dispatch-lane-checkout-incomplete", async (t) => {
+  const { root, lane, lock } = await laneFixture(t);
+  await writeFile(lock, "initializing");
+  const { api } = laneApi(lane);
+  await assert.rejects(api.resolveDispatchLane(root, "38/01", { checkoutPollMs: 5, checkoutWaitMs: 30 }), (error) => {
+    assert.equal(error.code, "dispatch-lane-checkout-incomplete");
+    assert.equal(error.worktree, lane);
+    return true;
+  });
+});
+
+test("an operator's worktree lock does not hold a lane, and a lane with no lock is not waited on", async (t) => {
+  const { root, lane, lock } = await laneFixture(t);
+  const { api } = laneApi(lane);
+  assert.equal((await api.resolveDispatchLane(root, "38/01", { checkoutWaitMs: 0 })).reused, true);
+  await writeFile(lock, "kept for inspection");
+  assert.equal((await api.resolveDispatchLane(root, "38/01", { checkoutWaitMs: 0 })).reused, true);
+});
+
 test("dispatch's bounded pool keeps processing after a lane fails", async () => {
   const { dispatchReadySet } = createDispatchLanes({});
   let active = 0, peak = 0;
@@ -94,4 +177,41 @@ test("dispatch's bounded pool keeps processing after a lane fails", async () => 
   assert.deepEqual(result.dispatched.map(row => row.ref), [1, 2, 3, 4]);
   assert.equal(result.dispatched[1].error, failure);
   assert.equal(result.dispatched[3].value, 4);
+});
+
+test('208 lane resolution uses the lane selection and a scoped view without deriving a path from the ref', async () => {
+  const store = {}, calls = [];
+  // The lane's work dir is composed with `path`, so it carries the platform's separator (`\lane\custom` on Windows).
+  const laneWorkDir = path.join('/lane', 'custom');
+  const api = createDispatchLanes({
+    loadWorkspace: async root => { calls.push(root); return { projectRoot: root, workItemStore: store, workDir: '/wrong' }; },
+    readWorkItemView: async workspace => { assert.equal(workspace.workItemStore, store); assert.equal(workspace.workDir, laneWorkDir); return { items: [{ ref: 'ticket:pear', dir: '/lane/custom/pear' }] }; },
+    findWork: async (root, ref, { view }) => { assert.equal(root, laneWorkDir); return view.items.filter(item => item.ref === ref); },
+  });
+  assert.equal((await api.resolveRefInWorktree('/primary', '/primary/custom', '/lane', 'ticket:pear')).dir, '/lane/custom/pear');
+  assert.equal(await api.resolveRefInWorktree('/primary', '/primary/custom', '/lane', '../../escape'), null);
+  assert.deepEqual(calls, ['/lane', '/lane']);
+});
+
+test("209/03 a board conflict under the item's top-level ref refuses the lane before any tree is cut", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "board-dispatch-"));
+  const calls = [];
+  const conflicts = [{ ref: "17/02", id: 412, revision: 9, deleted: false }];
+  // The store answers only the conflicts under the asked ref's top-level ref.
+  const workspace = { workItemStore: { boardConflicts: async ({ within } = {}) => conflicts.filter(row => within == null || row.ref.split("/")[0] === String(within).split("/")[0]) } };
+  const api = createDispatchLanes({ validateExecutionEnvelope, meshItemBranchName: () => "item", meshDispatchWorktreePath: () => root,
+    findItemWorktree: async () => { calls.push("open"); return root; }, prepareRuntimeAssets: async () => {},
+    advanceBranchToBase: async () => ({ outcome: "already-current" }),
+    resolveExec: () => { throw Error("Claude ignored-file/consent lookup reached"); },
+  });
+  try {
+    const execution = resolveExecution({}, { runtime: "codex", capabilities: { codex: { models: [{ id: "native", model: "native", isDefault: true, supportedReasoningEfforts: ["high"] }] } } });
+    await assert.rejects(api.resolveDispatchLane(root, "17/03", { workspace, execution }), error =>
+      error.code === "work-board-conflict" && error.message.includes("17/02") && error.message.includes("aof work resync-board 17/02"));
+    assert.deepEqual(calls, [], "no lane door was opened");
+    const lane = await api.resolveDispatchLane(root, "18/00", { workspace, execution, advanceTo: "a".repeat(40) });
+    assert.equal(lane.reused, true);
+    const files = { workItemStore: {} };
+    assert.equal((await api.resolveDispatchLane(root, "17/03", { workspace: files, execution, advanceTo: "a".repeat(40) })).reused, true, "a store with no board answers no conflict");
+  } finally { await rm(root, { recursive: true, force: true }); }
 });

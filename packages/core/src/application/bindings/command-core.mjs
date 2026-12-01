@@ -26,7 +26,7 @@
 // achievable on Windows separators (ADR-002).
 import { createServerContribution } from "@aof/server/commands";
 import { createResyncContribution } from "@aof/mesh/commands";
-import { createWorkContribution } from "@aof/work/commands";
+import { boardAccessCommand, boardPublishCommand, boardResyncCommand, createWorkContribution } from "@aof/work/commands";
 import { createWorkLoopContribution, createTriggerContribution, createDispatchContribution } from "@aof/work-loop/commands";
 import { createWorkGraphContribution } from "@aof/work-graph/commands";
 import { createKnowledgeContribution } from "@aof/knowledge/commands";
@@ -41,6 +41,9 @@ import { createDiagramsContribution } from "@aof/diagrams/contribution";
 // The integrations' verbs — 169/ADR-003: each arrives through its contribution in the one registry,
 // built from the same injected services (git, the work validator, the error and JSON helpers).
 import { INTEGRATIONS } from "../../integrations.mjs";
+// 198/01 Q11 — a practice's contribution may carry verbs too (`@aof/design-system`'s three), assembled
+// exactly as an integration's are, from the same injected services.
+import { PRACTICES } from "../../practices.mjs";
 import { defaultGitExec } from "@aof/execution/worktrees";
 import { commandError as integrationCommandError } from "@aof/contracts/error";
 import { readJson as integrationReadJson } from "@aof/foundation/fs";
@@ -71,15 +74,16 @@ async function integrationZipFiles(fileMap) {
   return zipStored(fileMap);
 }
 
-// One command contribution per registered integration that ships verbs, named by its package. Each is
-// handed the shared services and, when it composes its own (chore 175), what its `services` built.
+// One command contribution per registered integration — or practice (198/01 Q11) — that ships verbs,
+// named by its package. Each is handed the shared services and, when it composes its own (chore 175),
+// what its `services` built.
 export function integrationContributions(services, integrations = INTEGRATIONS, built = {}) {
   return integrations
     .filter((integration) => typeof integration.commands === "function")
     .map((integration) => Object.freeze({ name: integration.name, commands: Object.freeze(integration.commands(services, built[integration.id])) }));
 }
 
-export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshContributionServices, workServices, commandsListServices, commandsLoopsShowServices, commandsLoopsGraphServices, commandsLoopsValidateServices, commandsLoopsGroundednessServices, commandsLoopDocumentServices, commandsLoopRecordServices, commandsContinueServices, commandsDriveServices, commandsLoopServices, commandsResyncServices, commandsDocServices, commandsTasksServices, commandsValidateServices, commandsNextServices, commandsDispatchServices, commandsFeedbackServices, commandsDoctorServices, commandsAuditServices, commandsAcceptorServices, commandsTuneServices, commandsTriggerServices, commandsGradeServices, commandsRatchetServices, commandsCountersServices, commandsGraphBuildServices, commandsGraphQueryServices, commandsGraphTriageServices, commandsGraphExportServices, commandsGraphImportServices, commandsGraphFetchServices, commandsGraphPublishServices, commandsGraphPruneServices, commandsTestServices, commandsImportMilestoneServices, commandsMigrateFolderServices, integrationsServicesServices, commandsRunStartServices, commandsRunCompleteServices, commandsRunStatusServices, commandsItemStatusServices, commandsRegressionGateServices, commandsRunRetryServices, commandsResumeServices, commandsGraphServeServices, commandsDiagramPlanServices, commandsDiagramExportServices, commandsDiagramFileServices, commandsMessagingMessagingServices, commandsWorkUiServices, commandsAssetsUiServices, commandsFindServices, commandsObserveServices, commandsWorkMemoryServices, commandsInitUpdateServices, commandsProjectInitServices, commandsInsertMilestoneServices, commandsInsertUatServices, commandsInsertStoryServices, commandsInsertChoreServices, commandsPrototypeServices, commandsPromoteServices, commandsArchiveServices, commandsRenumberServices, commandsPromoteGapToChoreServices, commandsPromoteFindingToChoreServices, commandsUpgradeServices, commandsAssetsListServices, commandsPackagesListServices, commandsProjectShowServices, commandsAssetsShowServices, commandsAssetsAddServices, commandsAssetsRemoveServices, commandsAssetsRefsServices, commandsAssetsValidateServices, commandsAssetsApplyServices, commandsPackagesShowServices, commandsPackagesValidateServices, commandsPackagesInstallServices, commandsProjectValidateServices, commandsProjectDoctorServices, commandsProjectMigrateServices }) {
+export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshContributionServices, workServices, commandsListServices, commandsLoopsShowServices, commandsLoopsGraphServices, commandsLoopsValidateServices, commandsLoopsGroundednessServices, commandsLoopDocumentServices, commandsLoopRecordServices, commandsContinueServices, commandsDriveServices, commandsLoopServices, commandsResyncServices, commandsDocServices, commandsTasksServices, commandsValidateServices, commandsNextServices, commandsDispatchServices, commandsFeedbackServices, commandsDoctorServices, commandsAuditServices, commandsAcceptorServices, commandsTuneServices, commandsTriggerServices, commandsGradeServices, commandsRatchetServices, commandsCountersServices, commandsGraphBuildServices, commandsGraphQueryServices, commandsGraphTriageServices, commandsGraphExportServices, commandsGraphImportServices, commandsGraphFetchServices, commandsGraphPublishServices, commandsGraphPruneServices, commandsTestServices, commandsImportMilestoneServices, commandsMigrateFolderServices, integrationsServicesServices, diagramsRasterizeServices, commandsRunStartServices, commandsRunCompleteServices, commandsRunStatusServices, commandsItemStatusServices, commandsRegressionGateServices, commandsRunRetryServices, commandsResumeServices, commandsGraphServeServices, commandsDiagramPlanServices, commandsDiagramExportServices, commandsDiagramFileServices, commandsMessagingMessagingServices, commandsWorkUiServices, commandsAssetsUiServices, commandsFindServices, commandsObserveServices, commandsWorkMemoryServices, commandsInitUpdateServices, commandsProjectInitServices, commandsInsertMilestoneServices, commandsInsertUatServices, commandsInsertStoryServices, commandsInsertChoreServices, commandsPrototypeServices, commandsPromoteServices, commandsArchiveServices, commandsAutoApproveServices, commandsRenumberServices, commandsPromoteGapToChoreServices, commandsPromoteFindingToChoreServices, commandsUpgradeServices, commandsAssetsListServices, commandsPackagesListServices, commandsProjectShowServices, commandsAssetsShowServices, commandsAssetsAddServices, commandsAssetsRemoveServices, commandsAssetsRefsServices, commandsAssetsValidateServices, commandsAssetsApplyServices, commandsPackagesShowServices, commandsPackagesValidateServices, commandsPackagesInstallServices, commandsProjectValidateServices, commandsProjectDoctorServices, commandsProjectMigrateServices }) {
 
   const { meshContribution } = commandsMeshContributionServices;
   const { loadWorkspace } = workServices;
@@ -152,6 +156,9 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
   const { migrateFolderCommand } = commandsMigrateFolderServices;
   // The integrations' collaborators and what each composed from them — see ./integrations/services.mjs.
   const { collaborators: integrationCollaborators, built: integrationsBuilt } = integrationsServicesServices;
+  // 198/02 Q7 — `aof design-system mocks capture` reaches a browser only through these: the
+  // rasterizer's page entry and its browser ladder. The package spawns nothing (FF-19804).
+  const { rasterizePage, findBrowser } = diagramsRasterizeServices;
   // work:run-start — see ./commands/run-start.mjs's header.
   const { runStartCommand } = commandsRunStartServices;
   const { runCompleteCommand } = commandsRunCompleteServices;
@@ -206,6 +213,8 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
   // work:archive — milestone 127 / ADR-004 — see ./commands/archive.mjs's header.
   const { renumberCommand } = commandsRenumberServices;
   const { archiveCommand } = commandsArchiveServices;
+  // work:auto-approve — 215 — see ./commands/auto-approve.mjs's header.
+  const { autoApproveCommand } = commandsAutoApproveServices;
   const { promoteGapToChoreCommand } = commandsPromoteGapToChoreServices;
   // work:promote-finding — see ./commands/promote-finding-to-chore.mjs's header.
   const { promoteFindingToChoreCommand } = commandsPromoteFindingToChoreServices;
@@ -291,10 +300,13 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
       importMilestoneCommand,
     ]),
     createWorkContribution([migrateFolderCommand]),
-    ...integrationContributions({ ...integrationCollaborators, commandError: integrationCommandError, gitExec: defaultGitExec, validateWork: commandsValidateServices.validateWork, readJson: integrationReadJson, aofHome: integrationAofHome, readPackageAsset: integrationReadPackageAsset, zipFiles: integrationZipFiles }, INTEGRATIONS, integrationsBuilt),
+    ...integrationContributions({ ...integrationCollaborators, commandError: integrationCommandError, gitExec: defaultGitExec, validateWork: commandsValidateServices.validateWork, readJson: integrationReadJson, aofHome: integrationAofHome, readPackageAsset: integrationReadPackageAsset, zipFiles: integrationZipFiles, rasterizePage, findBrowser }, [...INTEGRATIONS, ...PRACTICES], integrationsBuilt),
     createWorkContribution([
       runStartCommand,
       runCompleteCommand,
+      boardPublishCommand,
+      boardResyncCommand,
+      boardAccessCommand,
       runStatusCommand,
       itemStatusCommand,
       regressionGateCommand,
@@ -339,6 +351,7 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
       prototypeCommand,
       promoteCommand,
       archiveCommand,
+      autoApproveCommand,
       renumberCommand,
       promoteGapToChoreCommand,
       promoteFindingToChoreCommand,

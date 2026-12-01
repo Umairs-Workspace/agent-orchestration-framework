@@ -21,12 +21,12 @@ import { commandError } from "@aof/contracts/error";
 // `run.started`/`run.completed` and inherits none of the declared cascade. Ported to the
 // same doors the sibling caller (`src/mesh/worker-execution.mjs`) has always used.
 
-import { loopBoundsFromConfig, loopPhaseRuntimesSettingFromConfig, executionForPhase } from "@aof/contracts/loop-bounds";
+import { loopAutoApproveFromConfig, loopBoundsFromConfig, loopPhaseRuntimesSettingFromConfig, executionForPhase } from "@aof/contracts/loop-bounds";
 import { validateNativeAssets } from "./runtime-assets.mjs";
 import { createLoopSessionStreams } from "../loop-session-stream.mjs";
 import { sessionAgentMode } from "@aof/contracts/agent-mode";
 
-import { access, readFile } from "node:fs/promises";
+import { access, readFile, realpath } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -49,7 +49,27 @@ export function createPhaseDrivers({
   loopSession = null
 }) {
   const { driveInteractiveClaudeSession, INTERACTIVE_COMMAND_READY_DELAY_MS } = sessionDriver;
-  const { ensureWorktreeTrusted } = trust;
+  const { ensureWorktreeTrusted, ensureRepositoryApproved, repositoryRootOf } = trust;
+
+  // 215 — the lane's trust: the worktree's own entry, as since F24 (Q4), then, only when this person's
+  // `work.loop.autoApprove` resolves on, the main checkout's trust and the MCP decisions it names. Q4
+  // keeps the worktree write because it trusts one worktree and never the repository; a drive that
+  // runs IN the main checkout (a sequential loop) would trust the repository with it, which only the
+  // opt-in may do (Q2), so there it is written only under the opt-in. A malformed opt-in resolves null
+  // and was refused at the launch; here it reads as off.
+  const isMainCheckout = async (cwd) => {
+    const root = await repositoryRootOf(cwd);
+    return root != null && root === await realpath(cwd).catch(() => null);
+  };
+  const laneTrust = (workspace) => async (cwd) => {
+    const autoApprove = loopAutoApproveFromConfig(workspace);
+    if (autoApprove?.trust === true) {
+      await ensureWorktreeTrusted(cwd);
+      await ensureRepositoryApproved(cwd, autoApprove);
+      return;
+    }
+    if (!(await isMainCheckout(cwd))) await ensureWorktreeTrusted(cwd);
+  };
   const { compileBriefForItem } = briefCompiler;
   const { normalizeEffort, resolveSessionLaunch, THINKING_UNKNOWN_LEVEL, thinkingUnknownLevelMessage } = sessions;
   const { reportDegrade } = diagnostics;
@@ -73,7 +93,7 @@ export function createPhaseDrivers({
   // daemon; the producer has its own module (F-02), the drive only opens it and hangs it on its hooks.
   const { openLoopStream, withLoopStream } = createLoopSessionStreams({ loopSession, readRuns, reportDegrade });
 
-  async function driveNative(phase, item, input, ctx, recorded) {
+  async function driveNative(phase, item, input, ctx, recorded, autonomous) {
     const managedRunId = input.run ?? ctx.loopDrive?.runId ?? null;
     const base = ctx.agentSessionDriverOptions ?? {};
     const cwd = ctx.workspace.projectRoot, env = base.env ?? process.env;
@@ -97,8 +117,8 @@ export function createPhaseDrivers({
     if (answer != null) await admitAnswer(answer, { lentRunId: managedRunId, item });
     const fixSource = answer == null ? (input.fix ? await readFixFile(input.fix) : ctx.loopDrive?.fix) : null;
     const fix = phase === "continue" && fixSource?.buildRun ? fixSource : null;
-    const autonomous = input.autonomous === true || ctx.loopDrive?.autonomous === true;
-    const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { autonomous, halt }).replace(`/aof:${phase}`, `$aof-${phase}`);
+    const all = input.all === true || ctx.loopDrive?.all === true;
+    const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous, halt }).replace(`/aof:${phase}`, `$aof-${phase}`);
     const choice = selected.phases[choicePhase];
     if (input.dryRun === true) return { ref: item.ref, phase, command, execution: selected, effort: { level: choice.effort, source: choice.effortSource }, model: { id: choice.model, source: choice.modelSource } };
     const briefItem = ctx.loopDrive?.briefItem ?? item;
@@ -115,7 +135,7 @@ export function createPhaseDrivers({
         coldStartReason = "native-thread-unavailable";
       }
     }
-    const runRecord = recorded ?? (managedRunId == null ? (await transitionRunStart(item, { execution: selected, now: new Date().toISOString() })).record : { runId: managedRunId });
+    const runRecord = recorded ?? (managedRunId == null ? (await transitionRunStart(item, { execution: selected, now: new Date().toISOString() }, { trackingWorkspace: ctx.workspace })).record : { runId: managedRunId });
     const settlementContext = { runtime: "codex", projectsDir: null, transcriptBaseline: null, spendBaselineAvailable: false, reason: "runtime-spend-unavailable" };
     ctx.loopDrive?.recordSettlementContext?.(settlementContext);
     const dir = askRequests.loopAsksDir(nativeAsks.askEnvFor(ctx));
@@ -134,7 +154,7 @@ export function createPhaseDrivers({
       cancel = input.run == null ? null : await armStdinCancel(ctx.stdin ?? process.stdin, base.onPtyLive);
       const signal = cancel == null ? base.signal : base.signal == null ? cancel.signal : AbortSignal.any([base.signal, cancel.signal]);
       const launchCommand = (answer == null ? fix == null ? command : composeFixInput(command, fix) : JSON.stringify({ token: answer.questionToken, question: answer.question, choices: answer.choices, answer: answer.text })) + (role == null ? "" : `\nNative review role ${role}; this is an independent thread. Follow these role instructions and report findings:\n${roleInstructions}`);
-      result = await runtimeSession.drive({ itemRef: item.ref, worktreeCwd: cwd, phase: choicePhase, task: fix == null ? phase : "fix", procedure, arguments: [item.ref], ...(role == null ? {} : { role }), command: launchCommand, ...(resumeSessionId == null ? { context } : {}) }, {
+      result = await runtimeSession.drive({ itemRef: item.ref, worktreeCwd: cwd, phase: choicePhase, task: fix == null ? phase : "fix", procedure, arguments: autonomous ? [item.ref, "--autonomous"] : [item.ref], ...(role == null ? {} : { role }), command: launchCommand, ...(resumeSessionId == null ? { context } : {}) }, {
         ...base, env: { ...env, AOF_RUN_ID: runRecord.runId, AOF_RUN_ITEM_DIR: item.dir },
         execution: selected, signal, ...(resumeSessionId == null ? {} : { resumeSessionId }),
         deadlinePolicy: base.deadlinePolicy ?? loopBoundsFromConfig(ctx.workspace),
@@ -167,7 +187,7 @@ export function createPhaseDrivers({
       await askRequests.parkAsk(dir, runRecord.runId);
       await runs.parkRunAsk(item, runRecord.runId);
     }
-    if (managedRunId == null && result.outcome !== "needs-input") await transitionRunComplete(item, { runId: runRecord.runId, outcome: result.outcome, failureReason: result.failureReason ?? null, now: new Date().toISOString() }, { projectsDir: null, spendSettled: true });
+    if (managedRunId == null && result.outcome !== "needs-input") await transitionRunComplete(item, { runId: runRecord.runId, outcome: result.outcome, failureReason: result.failureReason ?? null, now: new Date().toISOString() }, { trackingWorkspace: ctx.workspace, projectsDir: null, spendSettled: true });
     return { ref: item.ref, phase, command, ...result, settlementContext };
   }
 
@@ -206,6 +226,39 @@ export function createPhaseDrivers({
     }
   }
 
+  // A RETRY OF A TIMED-OUT CONTINUE RESUMES THE SESSION THE DEADLINE CUT (2026-11-12). Measured on
+  // loop 07: two story builds were killed at their one-hour bound mid-work, and each retry opened a
+  // cold session that spent its first half hour re-reading what the killed one already knew. A
+  // deadline is not a verdict on the session's context, so the retry carries it on: the target is
+  // the PARTICULAR prior attempt this run retries (`retryOf`), only when that attempt failed
+  // `timeout`, and only when its transcript is still in this tree — anything else resolves cold,
+  // exactly as ADR-008's fix target does.
+  async function resolveTimeoutResumeTarget({
+    phase,
+    item,
+    recorded,
+    cwd = process.cwd(),
+    env = process.env,
+    isResumable = transcriptExists,
+  } = {}) {
+    if (phase !== "continue" || recorded?.retryOf == null) return null;
+    try {
+      const prior = (await readRuns(item)).find((run) => run.runId === recorded.retryOf);
+      if (prior?.failureReason !== "timeout") return null;
+      const sessionId = typeof prior.sessionId === "string" ? prior.sessionId.trim() : "";
+      if (sessionId.length === 0 || path.basename(sessionId) !== sessionId) return null;
+      return await isResumable({ sessionId, cwd, env, buildRun: prior }) ? sessionId : null;
+    } catch (error) {
+      reportDegrade("drive-timeout-resume", error);
+      return null;
+    }
+  }
+
+  // The turn typed into a session resumed after its deadline: the phase command, and why it is back.
+  function composeTimeoutResumeInput(command) {
+    return `${command}\n\n## RESUMED AFTER THE ATTEMPT DEADLINE\nThe previous attempt of this phase was stopped by its time limit while you were working. This conversation is intact: continue from where you stopped. Check the working tree for what is already done and do not redo it.`;
+  }
+
   function printable(value) {
     if (typeof value === "string") return value;
     try {
@@ -233,14 +286,14 @@ export function createPhaseDrivers({
   // the mode and spells no default of its own.
   const PHASE_MODE_FLAGS = Object.freeze({ solo: "--solo", orchestrated: "--orchestrated" });
 
-  // 143/01 (ADR-002 §5) — a whole-item refine appends `--autonomous` AFTER the mode flag: the prompt
-  // is the cascade `aof:refine --autonomous` already performs. Absent, the command is byte-identical.
+  // 143/01 (ADR-002 §5) — a whole-item refine appends `--all` AFTER the mode flag: the prompt
+  // is the cascade `aof:refine --all` already performs. Absent, the command is byte-identical.
   // 147/02 — a REPAIR types `/aof:repair <ref> <hand-over file>`: the file's path is the session's
   // second argument, before any flag. Absent, the command is byte-identical to the other phases'.
-  function phaseCommand(phase, ref, mode = null, { autonomous = false, halt = null } = {}) {
+  function phaseCommand(phase, ref, mode = null, { all = false, autonomous = false, halt = null } = {}) {
     const flag = Object.prototype.hasOwnProperty.call(PHASE_MODE_FLAGS, mode) ? ` ${PHASE_MODE_FLAGS[mode]}` : "";
     const handOver = typeof halt === "string" && halt.length > 0 ? ` ${halt}` : "";
-    return `/aof:${phase} ${ref}${handOver}${flag}${autonomous === true ? " --autonomous" : ""}`;
+    return `/aof:${phase} ${ref}${handOver}${flag}${all === true ? " --all" : ""}${autonomous === true ? " --autonomous" : ""}`;
   }
 
   // 147/02 — `--halt <file>` is the repair session's HAND-OVER across the process boundary: the JSON
@@ -399,6 +452,7 @@ export function createPhaseDrivers({
           // 141 — the effort this one drive's session thinks at, over the phase's configured one.
           thinking: { type: "string" },
           // 143/01 — the whole-item refine: break down and author every contract in this one session.
+          all: { type: "boolean" },
           autonomous: { type: "boolean" },
           // 143/03 — the model this one drive's session runs on, over the phase's configured one.
           model: { type: "string" },
@@ -428,6 +482,10 @@ export function createPhaseDrivers({
           : typeof ctx.loopDrive?.thinking === "string" && ctx.loopDrive.thinking.length > 0
             ? ctx.loopDrive.thinking
             : null;
+        const autonomous = input.autonomous === true || ctx.loopDrive?.autonomous === true;
+        if (autonomous && (phase === "review" || phase === "repair")) {
+          throw commandError(`--autonomous is supported on refine, continue and verify; the requested phase is ${phase}.`, "drive-autonomous-phase", 400);
+        }
         const inferRuntime = () => execution.resolvePhaseRuntimes(ctx.workspace.config, input.runtime, { choices: { [sessionPhaseOf(phase)]: { model: input.model ?? ctx.loopDrive?.model } }, allowUnproven: true })[sessionPhaseOf(phase)].runtime;
         const inferredRuntime = input.run != null || ctx.loopDrive?.runId != null ? null : ctx.loopDrive?.execution?.runtime ?? inferRuntime();
         const nativeHint = inferredRuntime === "codex" || input.run != null || ctx.loopDrive?.runId != null;
@@ -436,15 +494,15 @@ export function createPhaseDrivers({
           throw commandError(thinkingUnknownLevelMessage(thinkingGiven), THINKING_UNKNOWN_LEVEL, 400);
         }
 
-        // 143/01 (ADR-002 §5) — `--autonomous` wins over the loop's lend, as `--thinking` does. It is
+        // 143/01 (ADR-002 §5) — `--all` wins over the loop's lend, as `--thinking` does. It is
         // a REFINE cascade, so any other phase refuses it at the door, before any read or mint.
-        const autonomous = input.autonomous === true || ctx.loopDrive?.autonomous === true;
-        if (autonomous && phase !== "refine") {
-          throw commandError(`--autonomous is a refine cascade; \`aof work drive ${phase}\` does not take it. Use \`aof work drive refine <ref> --autonomous\`.`, "drive-autonomous-refine-only", 400);
+        const all = input.all === true || ctx.loopDrive?.all === true;
+        if (all && phase !== "refine") {
+          throw commandError(`--all is a refine cascade; \`aof work drive ${phase}\` does not take it. Use \`aof work drive refine <ref> --all\`.`, "drive-all-refine-only", 400);
         }
 
         // 147/02 — `--halt <file>` is the repair session's hand-over, and only a repair takes it: any
-        // other phase refuses it at the door, before any read or mint, as `--autonomous` is refused.
+        // other phase refuses it at the door, before any read or mint, as `--all` is refused.
         const haltGiven = typeof input.halt === "string" && input.halt.length > 0 ? input.halt : null;
         if (haltGiven != null && phase !== "repair") {
           throw commandError(`--halt is the repair session's hand-over; \`aof work drive ${phase}\` does not take it. Use \`aof work drive repair <ref> --run <id> --halt <file>\`.`, "drive-halt-repair-only", 400);
@@ -462,11 +520,11 @@ export function createPhaseDrivers({
         if (runtime === "codex" && managed != null && recorded == null) throw commandError("The native lent run has no durable record", "drive-run-not-found", 409);
         if (!["claude", "codex"].includes(input.runtime ?? runtime)) throw commandError("Unsupported runtime", "unsupported-runtime", 400);
         if (recorded != null && input.runtime != null && input.runtime !== runtime) throw commandError("The requested runtime differs from this run", "execution-resume-conflict", 409);
-        if (runtime === "codex") return driveNative(phase, item, input, ctx, recorded);
+        if (runtime === "codex") return driveNative(phase, item, input, ctx, recorded, autonomous);
         if (phase === "review") throw commandError("The independent native review driver requires Codex", "unsupported-runtime", 409);
         if (thinkingGiven != null && normalizeEffort(thinkingGiven) == null) throw commandError(thinkingUnknownLevelMessage(thinkingGiven), THINKING_UNKNOWN_LEVEL, 400);
 
-        const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { autonomous, halt: haltGiven });
+        const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous, halt: haltGiven });
         // milestone 70 / story 01 (ADR-005), story 141 — the SESSION model and effort, resolved per
         // phase from `work.agents.session` (distinct from the render-time role maps
         // `work.agents.models` / `work.agents.effort`; see src/session-model.mjs), with `--thinking`
@@ -560,7 +618,7 @@ export function createPhaseDrivers({
             : null);
         const ownsRun = managedRunId == null;
         const runRecord = managedRunId == null
-          ? await transitionRunStart(item, { now: new Date().toISOString(), ...(selectedExecution == null ? {} : { execution: selectedExecution }) })
+          ? await transitionRunStart(item, { now: new Date().toISOString(), ...(selectedExecution == null ? {} : { execution: selectedExecution }) }, { trackingWorkspace: ctx.workspace })
             .then(({ record }) => record)
             .catch((error) => {
               reportDegrade("drive", error);
@@ -583,8 +641,22 @@ export function createPhaseDrivers({
         const fixSource = answer == null ? fixFromFile ?? ctx.loopDrive?.fix ?? null : null;
         const fix = phase === "continue" && fixSource?.buildRun ? fixSource : null;
         const launchPhase = fix == null ? phase : "fix";
+        const timeoutResumeId = answer == null && fix == null
+          ? await resolveTimeoutResumeTarget({
+            phase,
+            item,
+            recorded,
+            cwd: ctx.workspace.projectRoot,
+            env: baseOptions.env ?? process.env,
+            ...(typeof baseOptions.resumeSessionAvailable === "function"
+              ? { isResumable: baseOptions.resumeSessionAvailable }
+              : {}),
+          })
+          : null;
         const resumeSessionId = answer != null
           ? answer.sessionId
+          : timeoutResumeId != null
+          ? timeoutResumeId
           : fix?.resumeBuildRun == null
           ? null
           : await resolvePhaseResumeTarget({
@@ -598,6 +670,8 @@ export function createPhaseDrivers({
           });
         const launchCommand = answer != null
           ? answer.text
+          : timeoutResumeId != null
+          ? composeTimeoutResumeInput(command)
           : fix == null
           ? command
           : composeFixInput(command, {
@@ -624,8 +698,8 @@ export function createPhaseDrivers({
           // forever with no session, no transcript. claude-trust.mjs exists precisely so
           // BOTH spawn paths (the mesh worker AND the local terminal) pre-write the trust
           // fact. The local drive was the caller that never wired it. Best-effort by
-          // design (a fault degrades to claude's own blocking dialog, never a throw).
-          trustWorktree: baseOptions.trustWorktree ?? ensureWorktreeTrusted,
+          // design (a fault leaves claude's dialog up, which stops the lane by name, 215).
+          trustWorktree: baseOptions.trustWorktree ?? laneTrust(ctx.workspace),
           // The session resolved above: `--model` only when routed, `--effort` always (story 141).
           session: { ...(session.model == null ? {} : { model: session.model }), effort: session.effort },
           // The spawn env's OTel resource attributes (68/ADR-005 §2). `phase` is read
@@ -694,6 +768,7 @@ export function createPhaseDrivers({
           cancel = lentRunId == null ? null : await armStdinCancel(ctx.stdin ?? process.stdin, baseOptions.onPtyLive);
           result = await driveInteractiveClaudeSession(brief, {
             ...driverOptions,
+            autonomous,
             ...(cancel == null ? {} : { onPtyLive: cancel.onPtyLive, signal: cancel.signal }),
           });
         } finally {
@@ -747,7 +822,7 @@ export function createPhaseDrivers({
             await transitionRunComplete(
               item,
               { runId: runRecord.runId, ...settled, now: new Date().toISOString() },
-              { projectsDir, spendSettled: true },
+              { trackingWorkspace: ctx.workspace, projectsDir, spendSettled: true },
             );
           } catch (error) {
             reportDegrade("drive", error);
@@ -764,7 +839,7 @@ export function createPhaseDrivers({
         spec: {
           usage: phase === "repair"
             ? "aof work drive repair <ref> --run <id> --halt <file> [--thinking LEVEL] [--model ID] [--dry-run] [--json]"
-            : `aof work drive ${phase} <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--autonomous] [--dry-run] [--json]`,
+            : `aof work drive ${phase} <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--autonomous] [--dry-run] [--json]`,
           flags: {
             dryRun: { type: "boolean", description: "report the phase directive without starting an agent session" },
             run: { type: "string", description: "the lent run id: mint and settle nothing, heartbeat this record, and take stdin's end as the stop (a loop's child drive)" },
@@ -772,7 +847,8 @@ export function createPhaseDrivers({
             answer: { type: "string", description: "an answered ask file: resume the lent run's own session with the answer typed as its first input" },
             thinking: { type: "string", description: "the effort this session thinks at (low, medium, high, xhigh, max; extra-high is xhigh), over the phase's configured effort" },
             model: { type: "string", description: "the model this session runs on, over the phase's configured session model" },
-            autonomous: { type: "boolean", description: "refine only: break the item down and author every contract in this one session (/aof:refine --autonomous)" },
+            autonomous: { type: "boolean", description: "refine, continue and verify only: record decisions and ask only when completely blocked" },
+            all: { type: "boolean", description: "refine only: break the item down and author every contract in this one session (/aof:refine --all)" },
             halt: { type: "string", description: "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>" },
           },
         },
@@ -785,6 +861,7 @@ export function createPhaseDrivers({
           ...(typeof options.thinking === "string" ? { thinking: options.thinking } : {}),
           ...(typeof options.model === "string" ? { model: options.model } : {}),
           ...(options.autonomous === true ? { autonomous: true } : {}),
+          ...(options.all === true ? { all: true } : {}),
           ...(typeof options.halt === "string" ? { halt: options.halt } : {}),
         }),
         render(result) {

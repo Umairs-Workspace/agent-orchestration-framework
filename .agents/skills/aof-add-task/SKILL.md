@@ -44,6 +44,7 @@ For: "$ARGUMENTS"
    - Exactly one verification tag — `@executable` (default), `@manual` (an agent-runnable live/technical
      check the suite can't do yet), or `@uat` (genuinely needs a human to judge) — + layer/refinement/
      domain tags from `work.tags`. No `@milestone-NN`.
+     For `@uat`, name the judgment and its reviewer in the scenario. If a browser or endpoint can establish the whole outcome, choose the runnable lane.
    - Background + Scenario(s) + a Scenario Outline + Examples (the case matrix).
    - Apply the **litmus test** (black-box observable) to every line.
 3. Keep it independent of other stories' tasks.

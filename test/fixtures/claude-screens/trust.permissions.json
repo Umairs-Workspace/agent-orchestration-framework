@@ -1,0 +1,31 @@
+{
+  "claude": "2.1.332",
+  "cols": 80,
+  "rows": 24,
+  "chunks": [
+    {
+      "t": 405,
+      "d": "\u001b7\u001b[r\u001b8\u001b[?25h"
+    },
+    {
+      "t": 425,
+      "d": "\u001b[?25l"
+    },
+    {
+      "t": 425,
+      "d": "\u001b[?2004h\u001b[?2031h\u001b[?1004h"
+    },
+    {
+      "t": 436,
+      "d": "\r\r\n\u001b[38;5;137m────────────────────────────────────────────────────────────────────────────────\u001b[39m\r\r\n\u001b[2G\u001b[38;5;137m\u001b[1mAccessing\u001b[12Gworkspace:\u001b[22m\u001b[39m\r\r\n\u001b[2G\u001b[1m/private/tmp/claude-501/-Users-umairbutt-Source-umair-agent-orchestration-fram\u001b[22m\r\r\n\u001b[2G\u001b[1mework/730250ec-f226-4e0a-94a1-42f10a5b0a4a/scratchpad/fixture-repo\u001b[22m\r\r\n\u001b[2GQuick\u001b[8Gsafety\u001b[15Gcheck:\u001b[22GIs\u001b[25Gthis\u001b[30Ga\u001b[32Gproject\u001b[40Gyou\u001b[44Gcreated\u001b[52Gor\u001b[55Gone\u001b[59Gyou\u001b[63Gtrust?\u001b[70G(Like\u001b[76Gyour\r\r\n\u001b[2Gown\u001b[6Gcode,\u001b[12Ga\u001b[14Gwell-known\u001b[25Gopen\u001b[30Gsource\u001b[37Gproject,\u001b[46Gor\u001b[49Gwork\u001b[54Gfrom\u001b[59Gyour\u001b[64Gteam).\u001b[71GIf\u001b[74Gnot,\r\r\n\u001b[2Gtake\u001b[7Ga\u001b[9Gmoment\u001b[16Gto\u001b[19Greview\u001b[26Gwhat's\u001b[33Gin\u001b[36Gthis\u001b[41Gfolder\u001b[48Gfirst.\r\r\n\u001b[2GClaude\u001b[9GCode'll\u001b[17Gbe\u001b[20Gable\u001b[25Gto\u001b[28Gread,\u001b[34Gedit,\u001b[40Gand\u001b[44Gexecute\u001b[52Gfiles\u001b[58Ghere.\r\r\n\u001b[2G\u001b[38;5;137m\u001b[1m⚠\u001b[4GThis\u001b[9Gfolder\u001b[16Gpre-approve"
+    },
+    {
+      "t": 436,
+      "d": "s\u001b[29G5\u001b[31Gtool\u001b[36Gpermissions\u001b[48Gin\u001b[51G.claude/settings.json:\u001b[22m\u001b[39m\r\r\n\u001b[4GBash(ls:*),\u001b[16GBash(git\u001b[25Gstatus:*),\u001b[36GBash(git\u001b[45Gdiff:*),\u001b[54GBash(node\u001b[64G--version),\u001b[76Gand\r\r\n\u001b[2GRead(./**)\r\r\n\u001b[2G\u001b[38;5;241mThese\u001b[8Gwill\u001b[13Gapply\u001b[19Gwithout\u001b[27Gasking.\u001b[35GOnly\u001b[40Gproceed\u001b[48Gif\u001b[51Gyou\u001b[55Gtrust\u001b[61Gthis\u001b[66Gconfiguration.\u001b[39m\r\r\n\u001b[2GTrusting\u001b[11Gthis\u001b[16Gfolder\u001b[23Gloads\u001b[29G.claude/settings.json\u001b[51Gand\u001b[55G.mcp.json\u001b[65Ghere\u001b[70Gor\u001b[73Gabove\r\r\n\u001b[2G(MCP\u001b[7Gservers).\r\r\n\u001b[2G\u001b]8;id=zaxmda;https://code.claude.com/docs/en/security\u0007\u001b[38;5;241mSecurity guide\u001b[39m\u001b]8;;\u0007\r\r\n\r\r\n\u001b[2G\u001b[38;5;105m❯\u001b[4GNo,\u001b[8Gexit\u001b[39m\r\r\n\u001b[4GYes,\u001b[9GI\u001b[11Gtrust\u001b[17Gthis\u001b[22Gfolder\r\r\n\r\r\n\u001b[2G\u001b[38;5;241mEnter\u001b[8Gto\u001b[11Gconfirm\u001b[19G·\u001b[21GEsc\u001b[25Gto\u001b[28Gcancel\u001b[39m\r\r\n\u001b[1C\u001b[4A"
+    },
+    {
+      "t": 438,
+      "d": "\u001b[>0q\u001b[?u\u001b]7501;?\u0007\u001b[c"
+    }
+  ]
+}

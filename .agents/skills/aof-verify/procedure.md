@@ -5,7 +5,7 @@ checks; pull the human in ONLY when a scenario genuinely needs one (`@uat`).
 
 <config>
 Read `.aof/aof.config.json` → `work.dir`, `work.agents`, `work.ui.baseUrl`. Parse `$ARGUMENTS` into the
-**ref**, an optional **`--url <baseUrl>`** and an optional **`--thinking <level>`**. Resolve the ref by
+**ref**, optional **`--autonomous`**, an optional **`--url <baseUrl>`** and an optional **`--thinking <level>`**. Resolve the ref by
 running `aof work find "<ref>" --json` (never glob `**/*.md`), then detect which verification lanes
 are in scope — `@executable`, `@manual`, `@uat`. The **design-review base URL** = `--url` if given,
 else `work.ui.baseUrl` (may be absent — ACD never boots the app; the project serves it).
@@ -14,13 +14,13 @@ The ref may be a **milestone**, a **story**, a **uat session**, a **spike**, or 
 session (`type: uat`) is a cross-milestone acceptance gate: its record doc is its own `SESSION.md` (not
 a milestone `VERIFICATION.md`), and the scenarios in scope are the `@manual`/`@uat` ones across the
 milestones it accepts (its `depends:` list). Run one integrated **regression sweep** (green) before
-the manual/human lanes: a single `aof test --scope all` for the whole session, never one run per
+the manual/human lanes: a single `aof test --all` for the whole session, never one run per
 accepted milestone. When the content has not changed since the newest gate run, that sweep is answered
 from the gate run's record, and the answer is the evidence. The same
 steps below apply — just write to `SESSION.md` and read scenarios across the accepted span.
 
 **Spike/chore dispatch (ADR-003) — skip straight to `<spike-chore>` below.** A `spike` or `chore` is
-verified on its **own per-type criterion**, never through the `<process>` steps below (no
+verified on its **own per-type criterion**, outside the story/milestone process below (no
 `@executable` suite, no `@manual` scenario run, no design conformance, no human `@uat` step — neither
 type carries a behavioural contract, and a chore/spike folder legitimately has no `tasks/`/`.feature`
 to run). Detect the type from `aof work find` and branch there first.
@@ -31,6 +31,24 @@ without the flag. Never claim the running effort changed. For a driven launch us
 aof work loop <ref> --model <native-model>:<effort> door, which infers Codex from the model and validates native advertised levels.
 An explicitly configured role setting must be passed by its native launcher or refused.
 
+
+**Autonomous verification (`--autonomous`).** Run all automated and agent-run checks, including
+those on stories with human acceptance pending. Settle judgement calls from the project record,
+the chat and research. Record each decision with its evidence in the milestone's `DECISIONS.md`
+(the standalone story's own register when applicable), copying the entry from
+`.aof/templates/work/milestone/DECISIONS.md`. Triage and route each finding using the findings
+step and include its route in the decision entry.
+
+Set a story aside when it requires missing access or a credential, a contradiction the record
+cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an operator-owned
+answer for which the record, chat and research provide no evidence. Report each block with its
+story at the end. Include the token for any question the operator can answer.
+
+Defer the human acceptance step for each story with outstanding `@uat` scenarios. Leave that
+story `in-review` pending human sign-off. Skip the QA request to broker those scenarios and
+continue with its siblings. Accept every other story that passes its gates. Keep the milestone
+open while a story awaits acceptance. Report the outstanding sign-offs together at the end,
+naming each story and its scenarios. Without the flag, broker human acceptance as directed below.
 </config>
 
 <spike-chore>
@@ -81,7 +99,11 @@ Record results in the milestone `VERIFICATION.md` (or, for a uat session, in its
 `## Live / environmental checks`, `## Findings`, `## Sign-off / verdict`). **Write only the sections
 that have content** — no empty "None" placeholders (absence of a section is information).
 
-1. **Automated + agent-run (always; no human).** Run the `@executable` suite + fitness functions and
+1. **Automated + agent-run (always; no human).** Read the file named in `work.test.instructions` before running anything.
+   For a story, choose suites from those instructions and the changed files. Check importers with
+   `aof test --suggest`, run `aof test <suite>… --reason "<why these suites>"`, and name any
+   deliberately excluded suites in the reason. After a fix, run `aof test --failed`.
+   Run the `@executable` suite + fitness functions and
    confirm green. For each `@manual` scenario (agent-runnable — run a command, hit an endpoint, inspect
    state), spawn `aof-developer` (or run inline) to execute it and record procedure + result + a
    `verifies →` pointer under **## Verification evidence**. Never restate the outcome.
@@ -110,10 +132,29 @@ that have content** — no empty "None" placeholders (absence of a section is in
    - **Hand off to the designer.** Spawn `aof-designer` to JUDGE the rendered screenshot they pass it (the ADR-001 hand-off) — give it the screenshot path(s) + the conformance baseline (the committed mock under `mocks/` and/or the binding checklist) and have it return the region-by-region verdict. Do NOT instruct the designer to run the browser itself — its role boundary forbids browser execution; it only judges the screenshot it is handed.
    - **Spawn QA.** Spawn `aof-qa` for the browser harness / regression / a11y — QA runs the Playwright harness, owns the `toHaveScreenshot` visual-regression that locks the designer-approved baseline, and the optional axe-core-via-Playwright a11y lane.
    - **Verdict.** The verdict is `CONFORMS` / `GAPS` / `INCONCLUSIVE`. It is `INCONCLUSIVE` when no base URL / screenshot is available or no baseline exists (no committed mock AND no binding checklist). A DESIGN surface with no renderable `Route` collapses to `INCONCLUSIVE` naming the missing `Route`. Name the missing baseline as the gap rather than inferring from component code — never read the component code and call it a `CONFORMS`/`GAPS` verdict; the honest answer is `INCONCLUSIVE` + "produce the missing baseline / render".
-2. **Human acceptance — only if `@uat` scenarios exist.** Spawn `aof-qa` to broker it: **stop and
-   prompt the user** to perform each `@uat` procedure, then record their result + sign-off under
-   **## User sign-off**. Skip this step entirely when there are no `@uat` scenarios (most
-   technical/foundational milestones — so the user is not pestered for nothing).
+2. **Human acceptance — only for contracted `@uat` scenarios.** With `--autonomous`, defer sign-off
+   and report the outstanding judgments together as directed above. Otherwise run the QA role in the selected mode.
+   Exercise observable steps and record the evidence. If a defect prevents a meaningful judgment,
+   route the finding in step 3 now and revisit the affected check after the fix.
+   Read the resolved `operator.role` and `operator.expertise` from `aof project show --json`.
+   Use the role and the acceptance criterion to identify who owns the decision. Use the matching
+   domain's level to decide how to help that person. A founder who owns product calls can accept
+   a product workflow even when their data-governance expertise is `new`.
+   - At `new` (also the default for an unlisted domain), look up the relevant domain facts before
+     asking. Start with applicable project policy and existing research. Check an authoritative
+     primary source for any material claim they leave open. Cite the source and explain in plain
+     language what the rule means for this workflow. At `working`, summarize the evidence and
+     trade-off briefly. At `expert`, lead with the specific decision and evidence.
+   - Show what happened in the walkthrough, what the source establishes, and any uncertainty.
+     Give a recommendation and its practical consequence, then ask one concrete product question.
+     If sources are unavailable or disagree, identify the unresolved fact and how it affects the
+     recommendation. Keep working on the other checks.
+   - A workflow persona identifies whose experience is under test. Only route a separate
+     specialist attestation when the acceptance criterion, applicable policy or explicit assignment
+     requires it. Record that requirement and leave that sign-off pending for its owner.
+     The operator can still decide an independent product question. Finish the remaining triage.
+   Record only an actual reviewer's response under **## User sign-off**. Agent observations cannot
+   close a contracted human check. If its tag needs correction, route a contract amendment.
 3. **Findings.** Log each defect/gap found in either step under **## Findings** (id, observed, type,
    severity, triage, routed-to, status), with the **id ALONE in the first cell** — that is what makes
    the block a register a check can read. Triage (PO): **blocker** → new `@bug` (+ `@finding-<id>`)

@@ -48,7 +48,7 @@ const region = (text, open, close) => {
 };
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const bundle = path.join(root, "packages", "core", "assets");
+const bundle = path.join(root, "packages", "acd", "assets");
 const fm = (fields) => `---\n${Object.entries(fields).map(([key, value]) => `${key}: ${value}`).join("\n")}\n---\n`;
 
 async function withStory({ reads = "[]", files = "[]" } = {}, body) {
@@ -334,7 +334,7 @@ const reviewCommandTests = [
     async run() {
       const text = await reviewText();
       const mint = text.indexOf("**Mint the run before anything else** — `aof work run-start <ref> --json`");
-      const tests = text.indexOf("**Run the story's tests first** — `aof test --scope impacted --story <ref>`");
+      const tests = text.indexOf("**Run the story's tests first.** Read the file named in `work.test.instructions`");
       const ladder = text.indexOf("**Walk the gate ladder**");
       const lanes = text.indexOf("**Run the review lanes**");
       assert.ok(mint >= 0 && tests > mint && ladder > tests && lanes > ladder, "mint, then the tests, then the ladder, then the lanes");
@@ -395,7 +395,7 @@ const reviewCommandTests = [
   ...[
     ["README.md", /`\/aof:manual <ref>` hands you a guide/u],
     ["docs/acd.md", /`\/aof:manual <ref>` hands the operator a guide/u],
-    ["packages/core/assets/commands/review.md", /usually after `aof:manual <ref>` handed them a guide/u],
+    ["packages/acd/assets/commands/review.md", /usually after `aof:manual <ref>` handed them a guide/u],
   ].map(([file, names]) => ({
     name: `179/00 the docs and the review prompt name the manual command [${file}]`,
     async run() {

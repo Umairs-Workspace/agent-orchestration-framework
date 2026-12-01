@@ -37,6 +37,10 @@ export const WORK_COMMAND_IDS = Object.freeze([
   "work:prototype",
   "work:promote",
   "work:archive",
+  "work:auto-approve",
+  "work:publish-board",
+  "work:resync-board",
+  "work:board-access",
   "work:renumber",
   "work:promote-gap",
   "work:promote-finding",
@@ -57,3 +61,99 @@ export function createWorkContribution(commands) {
   }
   return Object.freeze({ name: "@aof/work", commands: Object.freeze([...commands]) });
 }
+
+export const boardPublishCommand = {
+  id: "work:publish-board",
+  input: {
+    type: "object",
+    properties: {
+      ref: { type: "string", minLength: 1 },
+      refinementComplete: { type: "boolean" },
+      descendants: { type: "boolean" },
+    },
+    required: ["ref"],
+    additionalProperties: false,
+  },
+  async run(input, ctx) {
+    const { publishAtRefinementClose } = await import("./commands/board-publish.mjs");
+    return publishAtRefinementClose(input, ctx);
+  },
+  cli: {
+    route: ["work", "publish-board"],
+    spec: {
+      usage: "aof work publish-board <ref> --refinement-complete [--descendants] [--json]",
+      flags: {
+        refinementComplete: { type: "boolean", description: "publish after successful refinement, or retry that publication" },
+        descendants: { type: "boolean", description: "include children whose refinement completed in the same cascade" },
+      },
+    },
+    argv: (positionals, options) => ({
+      ref: positionals[0] ?? "",
+      refinementComplete: options.refinementComplete === true,
+      descendants: options.descendants === true,
+    }),
+    json: result => result,
+    render(result) {
+      if (result.skipped) return "Publication skipped in local file mode.";
+      return result.results.map(row => [
+        row.ref, row.outcome, row.id == null ? null : "board ID " + row.id, row.code,
+      ].filter(Boolean).join(" ")).join("\n");
+    },
+    exit: result => result.published || result.skipped ? 0 : 1,
+  },
+};
+
+export const boardResyncCommand = {
+  id: "work:resync-board",
+  input: {
+    type: "object",
+    properties: { ref: { type: "string", minLength: 1 } },
+    required: ["ref"],
+    additionalProperties: false,
+  },
+  async run(input, ctx) {
+    const { resyncBoardOnRequest } = await import("./commands/board-resync.mjs");
+    return resyncBoardOnRequest(input, ctx);
+  },
+  cli: {
+    route: ["work", "resync-board"],
+    spec: {
+      usage: "aof work resync-board <ref> [--json]",
+      flags: {},
+    },
+    argv: positionals => ({ ref: positionals[0] ?? "" }),
+    json: result => result,
+    render(result) {
+      if (result.skipped) return "Resync skipped in local file mode.";
+      if (result.reason === "no-conflict") return `${result.ref} has no recorded board conflict; nothing was written.`;
+      if (result.reason === "not-linked") return `${result.ref} is not linked to a board item; nothing was written.`;
+      return `${result.ref} resynced: board ID ${result.id} verified at revision ${result.revision}.`;
+    },
+    exit: () => 0,
+  },
+};
+
+export const boardAccessCommand = {
+  id: "work:board-access",
+  input: { type: "object", properties: {}, additionalProperties: false },
+  async run(input, ctx) {
+    const { probeBoardAccess } = await import("./commands/board-access.mjs");
+    return probeBoardAccess(input, ctx);
+  },
+  cli: {
+    route: ["work", "board-access"],
+    spec: {
+      usage: "aof work board-access [--json]",
+      flags: {},
+    },
+    argv: () => ({}),
+    json: result => result,
+    render(result) {
+      if (result.skipped === "local-file-mode") return "Board access not checked: this workspace keeps its tracking in files.";
+      if (result.skipped === "no-access-probe") return `Board access not checked: ${result.manifest} declares no access probe.`;
+      if (result.ok) return `Board access verified for ${result.manifest}.`;
+      return `Board access failed at ${result.stage} for ${result.manifest ?? "the selected board"}${result.code ? ` (${result.code})` : ""}: ${result.message}`;
+    },
+    exit: result => result.ok ? 0 : 1,
+  },
+};

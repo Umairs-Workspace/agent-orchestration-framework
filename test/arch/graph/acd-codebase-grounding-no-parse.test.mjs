@@ -29,7 +29,7 @@ import { dependencySpecifiers } from "../../support/workspace/configured-source.
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const srcDir = path.join(repoRoot, "packages", "core", "src");
-const bundleDir = path.join(srcDir, "..", "assets");
+const bundleDir = path.join(srcDir, "..", "..", "acd", "assets");
 
 // The three wired 11 seams (ADR-002): the architect agent prompt (inherited by
 // continue + review), refine's break-down boundary grounding, and
@@ -73,6 +73,11 @@ const GRAPH_READER_ALLOWLIST = new Set([
   // their three core bindings, left this list: each asks the code corpus's `relations` through the
   // port, so the code backend above is the one reader they share.
   path.join("packages", "knowledge", "src/memory/graphify-backend.mjs"),
+  // Chore 197 (8e85906b) — a dispatch lane opens with a copy of the primary's git-ignored code graph: the
+  // core binding supplies `graphJsonPath` to work-loop's lane factory, which copies the file by that path,
+  // mtime kept. Neither module opens the artifact; the copy is a file copy.
+  path.join("packages/core/src/application/bindings/work/dispatch.mjs"),
+  path.join("packages", "work-loop", "src", "dispatch.mjs"),
 ]);
 
 // Strip line + block comments AND string/template literals (the exact 09/10

@@ -51,7 +51,7 @@ export function createRunTransitions({ completeRun, startRun, retryRun, reclaimR
 //          held execution scope is refused `item-locked-by-assignment`.
 async function transitionRunStart(item, edge = {}, opts = {}) {
   const { mode = "start", runId, sessionId, brief, now, node = null, maxAttempts, force = false } = edge;
-  const { workspace = null, lock, publisherOptions = null, journalOptions = {}, drain = true } = opts;
+  const { workspace = null, trackingWorkspace = null, lock, publisherOptions = null, journalOptions = {}, drain = true } = opts;
 
   // (0) THE LOCK — the ONE enforcement door, in front of the fact. It outranks the
   // store's own refusals (duplicate-run, no-retryable-run …) because a held item's
@@ -80,7 +80,7 @@ async function transitionRunStart(item, edge = {}, opts = {}) {
     // lane, never work on the item, so it neither starts the item nor rolls its status back.
     phase: runPhase(record),
   };
-  return await raise("run.started", payload, record, { workspace, publisherOptions, journalOptions, drain, now });
+  return await raise("run.started", payload, record, { workspace, trackingWorkspace, publisherOptions, journalOptions, drain, now });
 }
 
 // transitionRunComplete(item, edge, opts) — complete the run fact, append
@@ -105,9 +105,10 @@ async function transitionRunStart(item, edge = {}, opts = {}) {
 //          `spendSettled` — the caller settled (or withheld) the spend itself, so it is not
 //          settled again here; the answers are still stamped (134/03, the driven settles).
 //          `env` / `home` — injectable for the resolution, defaulting to the process's.
-async function transitionRunComplete(item, { runId, outcome, failureReason = null, resumeAfter = null, now } = {}, opts = {}) {
+async function transitionRunComplete(item, { runId, outcome, failureReason = null, resumeAfter = null, now, suspended = null } = {}, opts = {}) {
   const {
     workspace = null,
+    trackingWorkspace = null,
     projectsDir = undefined,
     spendSettled = false,
     env = process.env,
@@ -127,6 +128,7 @@ async function transitionRunComplete(item, { runId, outcome, failureReason = nul
     failureReason,
     resumeAfter,
     now,
+    suspended,
     projectsDir: settleProjectsDir({ projectsDir, workspace, env, home }),
     settleSpend: !spendSettled,
   });
@@ -146,7 +148,7 @@ async function transitionRunComplete(item, { runId, outcome, failureReason = nul
     // 147/01 — the completed run's loop phase, as on `run.started` (the rollback reactor reads it).
     phase: runPhase(record),
   };
-  return await raise("run.completed", payload, record, { workspace, publisherOptions, journalOptions, drain, now });
+  return await raise("run.completed", payload, record, { workspace, trackingWorkspace, publisherOptions, journalOptions, drain, now });
 }
 
 // settleProjectsDir — the transcript directory a settle reads (134/ADR-003 §4, FF-13404). The
@@ -179,7 +181,7 @@ function settleProjectsDir({ projectsDir, workspace, env, home }) {
 //   edge — { runId, now }
 //   opts — { workspace, publisherOptions, journalOptions, drain = true }
 async function transitionRunReclaimed(item, { runId, now } = {}, opts = {}) {
-  const { workspace = null, publisherOptions = null, journalOptions = {}, drain = true } = opts;
+  const { workspace = null, trackingWorkspace = null, publisherOptions = null, journalOptions = {}, drain = true } = opts;
 
   // (1) The FACT — the store's ONE reclaim edge.
   const record = await reclaimRun(item, runId, { now });
@@ -200,7 +202,7 @@ async function transitionRunReclaimed(item, { runId, now } = {}, opts = {}) {
     // 147/01 — the completed run's loop phase, as on `run.started` (the rollback reactor reads it).
     phase: runPhase(record),
   };
-  return await raise("run.completed", payload, record, { workspace, publisherOptions, journalOptions, drain, now });
+  return await raise("run.completed", payload, record, { workspace, trackingWorkspace, publisherOptions, journalOptions, drain, now });
 }
 
 // transitionStaleRunsReclaimed(items, edge, opts) — the RESTART-SCAN half over the
@@ -208,14 +210,20 @@ async function transitionRunReclaimed(item, { runId, now } = {}, opts = {}) {
 // staleness rule is never re-derived here), then settle each through
 // transitionRunReclaimed. Returns one { item, record, eventId, effects } per
 // reclaimed run, so the caller can report what it reclaimed without owning any
-// consequence of it.
-async function transitionStaleRunsReclaimed(items, { now, stalenessThreshold } = {}, opts = {}) {
+// consequence of it. `ownerHorizon` rides to the scan untouched; a run it admitted
+// inside its heartbeat window is returned with `ownerGone: true` and the instant it
+// was last alive, which the settled record no longer says when it never beat.
+async function transitionStaleRunsReclaimed(items, { now, stalenessThreshold, ownerHorizon } = {}, opts = {}) {
   const nowIso = now ?? new Date().toISOString();
   const settled = [];
   await Promise.all(items.map((item) => consumeHeartbeatQueue(item)));
-  for (const candidate of await staleRunningRuns(items, { now: nowIso, stalenessThreshold })) {
+  for (const candidate of await staleRunningRuns(items, { now: nowIso, stalenessThreshold, ownerHorizon })) {
     const { item } = candidate;
-    settled.push({ item, ...(await transitionRunReclaimed(item, { runId: candidate.runId, now: nowIso }, opts)) });
+    settled.push({
+      item,
+      ...(await transitionRunReclaimed(item, { runId: candidate.runId, now: nowIso }, opts)),
+      ...(candidate.ownerGone === true ? { ownerGone: true, lastAliveAt: candidate.heartbeatAt ?? candidate.updatedAt } : {}),
+    });
   }
   return settled;
 }
@@ -238,10 +246,11 @@ function runPhase(record) {
   return typeof phase === "string" && phase.length > 0 ? phase : null;
 }
 
-async function raise(name, payload, record, { workspace, publisherOptions, journalOptions, drain, now }) {
+async function raise(name, payload, record, { workspace, trackingWorkspace, publisherOptions, journalOptions, drain, now }) {
   const reactorCtx = {
     ...(publisherOptions ? { publisherOptions } : {}),
     ...(workspace ? { workspace } : {}),
+    ...(trackingWorkspace ? { trackingWorkspace } : {}),
   };
   const reactors = await applicableReactors(name, payload, reactorCtx);
   const loci = reachableLoci(workspace);

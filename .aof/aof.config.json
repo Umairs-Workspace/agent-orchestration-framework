@@ -43,6 +43,7 @@
       "style": ".aof/diagrams/style.md"
     },
     "test": {
+      "instructions": "wiki/work/TESTING.md",
       "command": "node",
       "args": [
         "scripts/test.mjs"
@@ -59,6 +60,7 @@
         "packages/core/test",
         "packages/diagrams-ui/test",
         "packages/diagrams/test",
+        "packages/design-system/test",
         "packages/execution/test",
         "packages/foundation/test",
         "packages/integration-hyperagent/test",
@@ -165,6 +167,13 @@
       "startToCloseMs": 14400000,
       "heartbeatMs": 1800000,
       "scheduleToCloseMs": 43200000
+    },
+    "ui": {
+      "designSystem": {
+        "enabled": true,
+        "artifact": "https://claude.ai/artifact/26W8xGGCgcAmQ7gP3ndhn5",
+        "mode": "reference"
+      }
     }
   },
   "memory": {

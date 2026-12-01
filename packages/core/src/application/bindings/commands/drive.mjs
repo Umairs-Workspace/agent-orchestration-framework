@@ -18,7 +18,7 @@ export function assembleCommandsDrive({ runtimeSessionServices, loopAskServices,
 
   const { driveInteractiveClaudeSession } = agentSessionDriverServices;
   const { INTERACTIVE_COMMAND_READY_DELAY_MS } = agentSessionDriverServices;
-  const { ensureWorktreeTrusted } = claudeTrustServices;
+  const { ensureWorktreeTrusted, ensureRepositoryApproved, repositoryRootOf } = claudeTrustServices;
 
   const { reportDegrade } = degradeServices;
   const { readRuns } = runStoreServices;
@@ -41,7 +41,7 @@ export function assembleCommandsDrive({ runtimeSessionServices, loopAskServices,
     nativeAsks: loopAskServices,
     execution: { resolveExecution, resolveExecutionResume, validateExecutionEnvelope, resolvePhaseRuntimes },
     sessionDriver: { driveInteractiveClaudeSession, INTERACTIVE_COMMAND_READY_DELAY_MS },
-    trust: { ensureWorktreeTrusted },
+    trust: { ensureWorktreeTrusted, ensureRepositoryApproved, repositoryRootOf },
     briefCompiler: { compileBriefForItem },
     sessions: { normalizeEffort, resolveSessionLaunch, THINKING_UNKNOWN_LEVEL, thinkingUnknownLevelMessage },
     diagnostics: { reportDegrade },

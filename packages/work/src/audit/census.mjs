@@ -409,9 +409,10 @@ async function workspaceSuiteRoots(repoRoot, root) {
 async function workspaceExportMap(repoRoot) {
   const out = new Map();
   const manifest = await readFile(path.join(repoRoot, "package.json"), "utf8").then(JSON.parse).catch(() => null);
-  const patterns = Array.isArray(manifest?.workspaces) ? manifest.workspaces : manifest?.workspaces?.packages ?? [];
+  const declared = Array.isArray(manifest?.workspaces) ? manifest.workspaces : manifest?.workspaces?.packages ?? null;
+  const patterns = declared ?? await pnpmWorkspacePatterns(repoRoot);
   for (const pattern of patterns) {
-    if (typeof pattern !== "string" || pattern.includes("..") || path.isAbsolute(pattern)) continue;
+    if (typeof pattern !== "string" || pattern.includes("..") || pattern.startsWith("!") || path.isAbsolute(pattern)) continue;
     const directories = pattern.endsWith("/*")
       ? await readdir(path.join(repoRoot, pattern.slice(0, -2)), { withFileTypes: true })
         .then((entries) => entries.filter((entry) => entry.isDirectory()).map((entry) => `${pattern.slice(0, -2)}/${entry.name}`))
@@ -421,14 +422,84 @@ async function workspaceExportMap(repoRoot) {
       const pkg = await readFile(path.join(repoRoot, directory, "package.json"), "utf8").then(JSON.parse).catch(() => null);
       if (typeof pkg?.name !== "string") continue;
       const exports = typeof pkg.exports === "string" ? { ".": pkg.exports } : pkg.exports ?? {};
-      for (const [key, target] of Object.entries(exports)) {
-        if (typeof target !== "string") continue;
+      for (const [key, value] of Object.entries(exports)) {
+        const target = exportTarget(value);
+        if (target == null) continue;
         const specifier = key === "." ? pkg.name : `${pkg.name}/${key.replace(/^\.\//u, "")}`;
+        if (key.includes("*") && target.includes("*")) {
+          // A subpath pattern (`"./*": "./src/*.ts"`) places every file its target matches, each
+          // under the specifier the same `*` text makes, as Node resolves it.
+          const [before, after, extra] = specifier.split("*");
+          if (extra !== undefined) continue; // Node permits one wildcard in an export key.
+          for (const [match, file] of await patternFiles(repoRoot, directory, target)) {
+            out.set(before + match + after, file);
+          }
+          continue;
+        }
         out.set(specifier, path.posix.join(directory, target).replace(/^\.\//u, ""));
       }
     }
   }
   return out;
+}
+
+// A conditional export (`{ "types": "./src/index.ts", "default": "./src/index.ts" }`) places the
+// file an import reaches: the first of Node's own conditions in the object's order, nested objects
+// and fallback arrays followed, and `types` only when no runtime condition is declared.
+const RUNTIME_CONDITIONS = new Set(["node", "import", "require", "default"]);
+function exportTarget(value) {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return value.map(exportTarget).find((target) => target != null) ?? null;
+  if (value == null || typeof value !== "object") return null;
+  for (const [condition, nested] of Object.entries(value)) {
+    const target = RUNTIME_CONDITIONS.has(condition) ? exportTarget(nested) : null;
+    if (target != null) return target;
+  }
+  return "types" in value ? exportTarget(value.types) : null;
+}
+
+// A pnpm project lists its workspaces in `pnpm-workspace.yaml`, under `packages:`, and its
+// package.json has no `workspaces`. Only that list is read: one `- pattern` per line, quoted or not.
+async function pnpmWorkspacePatterns(repoRoot) {
+  const text = await readFile(path.join(repoRoot, "pnpm-workspace.yaml"), "utf8").catch(() => null);
+  if (text == null) return [];
+  const patterns = [];
+  let inPackages = false;
+  for (const line of text.split(/\r?\n/u)) {
+    if (/^packages:\s*$/u.test(line)) { inPackages = true; continue; }
+    if (!inPackages) continue;
+    const item = /^\s+-\s+["']?([^"'#]+?)["']?\s*(?:#.*)?$/u.exec(line);
+    if (item) patterns.push(item[1]);
+    else if (/^\S/u.test(line)) break;
+  }
+  return patterns;
+}
+
+// The files a pattern export's target (`./src/*.ts`) matches inside one workspace: `[match, file]`,
+// where `match` is the text the `*` stood for. `*` may span directories, as in Node's resolver.
+async function patternFiles(repoRoot, directory, target) {
+  const parts = target.replace(/^\.\//u, "").split("*");
+  const prefix = parts[0];
+  const wildcardCount = parts.length - 1;
+  const literalLength = parts.join("").length;
+  const base = prefix.slice(0, prefix.lastIndexOf("/") + 1);
+  const found = [];
+  async function walk(rel) {
+    const entries = await readdir(path.join(repoRoot, directory, rel), { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      const child = rel === "" ? entry.name : `${rel}/${entry.name}`;
+      if (entry.isDirectory() && entry.name !== "node_modules") await walk(child);
+      else if (entry.isFile() && child.startsWith(prefix)) {
+        // Each wildcard in the target expands to the same subpath, so its length is fixed.
+        const length = (child.length - literalLength) / wildcardCount;
+        if (!Number.isInteger(length) || length <= 0) continue;
+        const match = child.slice(prefix.length, prefix.length + length);
+        if (parts.join(match) === child) found.push([match, path.posix.join(directory, child)]);
+      }
+    }
+  }
+  await walk(base.replace(/\/$/u, ""));
+  return found;
 }
 
 // A workspace's own `test/` directory: its index registers ARRAY suites with the runner, and its

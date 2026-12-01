@@ -431,7 +431,20 @@ export const archTests = [
         // RE-PINNED by 167/06 (ADR-008): one export, `readRun` — the existing one-record read, so the
         // presence seam reads a running run's own record for a loop's last activity. No key, state
         // edge, writer or board/UI reader changed.
-        ["packages/execution/src/runs.mjs", "511dbd743ff50a86496300f07d6b3721dba3a2ea246a2d28442e997dfdd99822"],
+        // RE-PINNED by chore 206 (2026-11-12, host sleep): settle stamps an OPTIONAL `suspended` span
+        // list on the record, and the lineage budget subtracts it. No required key, state edge, writer
+        // or board/UI reader changed; the commit that made the change left this pin stale.
+        // RE-PINNED by `--reclaim` and the boot horizon (2026-11-17): the stale scan and the sweep over
+        // it take an OPTIONAL `ownerHorizon`, and a running run THIS node minted that was last alive
+        // before it is a candidate inside its heartbeat window (`ownerGone`, beside `isStale` in
+        // contracts). Absent, the scan is the threshold's alone, byte for byte. No key, state edge or
+        // writer changed: the reclaim is the one edge it was, and a waiting run is still exempt.
+        // RE-PINNED by the regression gate (2026-11-23): a MOVE, no byte of any body changed. Chore 195
+        // (052dc1df) put `suspendedSpansFor` inside the failure-classification section, between
+        // `RETRYABLE_REASONS` and `isRetryable`, which pushed the three exports the shipped loop records
+        // cite by line (`isRetryable`, `shouldRetry`, `createRunStore`; FF-5810) 19 lines down. It now
+        // sits below the store factory, so those citations hold again. Same exports, same call site.
+        ["packages/execution/src/runs.mjs", "82eeab5ad5c7b8e6a50d0486580fa7dd058470925dd38980f47beb3051ce9652"],
         // RE-PINNED by 126/01 (ADR-003 §4), and the invariant it belongs to is NARROWED in the
         // open rather than quietly worked around: `53/ADR-004`'s intent was that loop state needs
         // no new FACE — which remains true and is why the `--json` document is untouched by that

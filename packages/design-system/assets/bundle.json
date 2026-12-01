@@ -1,0 +1,141 @@
+{
+  "practices": [
+    {
+      "id": "design-system",
+      "title": "Design system",
+      "summary": "Refine draws a UI milestone's mocks as a canvas on the project's one Design System, named in work.ui.designSystem, and commits the approved canvas under mocks/.",
+      "keys": [
+        "work.ui.designSystem.enabled"
+      ]
+    }
+  ],
+  "members": [
+    {
+      "id": "design-system",
+      "kind": "command",
+      "file": "commands/design-system.md",
+      "runtimes": [
+        "claude",
+        "codex"
+      ],
+      "commandNamespace": "aof",
+      "mapped": false,
+      "variants": {
+        "claude": null,
+        "codex": {
+          "file": "commands/design-system.codex.md",
+          "description": "Run Claude Code interactively from Codex to extract the project's design system or draw a milestone's mocks.",
+          "argumentHint": "extract [<exported-mocks-dir>…] | mocks <milestone>"
+        }
+      }
+    },
+    {
+      "id": "design-system-refine-canvas",
+      "kind": "fragment",
+      "practice": "design-system",
+      "target": "command:refine",
+      "slot": "decide.designer",
+      "runtimes": [
+        "claude",
+        "codex"
+      ],
+      "file": "fragments/design-system/refine.md",
+      "variants": {
+        "codex": {
+          "file": "fragments/design-system/refine.codex.md"
+        }
+      }
+    },
+    {
+      "id": "design-system-refine-draw",
+      "kind": "fragment",
+      "practice": "design-system",
+      "target": "command:refine",
+      "slot": "decide.designer",
+      "runtimes": [
+        "claude",
+        "codex"
+      ],
+      "file": "fragments/design-system/refine.md",
+      "section": "mocks.draw",
+      "variants": {
+        "codex": {
+          "file": "fragments/design-system/refine.md",
+          "section": "mocks.draw"
+        }
+      }
+    },
+    {
+      "id": "design-system-refine-records",
+      "kind": "fragment",
+      "practice": "design-system",
+      "target": "command:refine",
+      "slot": "decide.designer",
+      "runtimes": [
+        "claude",
+        "codex"
+      ],
+      "file": "fragments/design-system/refine.md",
+      "section": "refine.records",
+      "variants": {
+        "codex": {
+          "file": "fragments/design-system/refine.md",
+          "section": "refine.records"
+        }
+      }
+    },
+    {
+      "id": "design-system-mocks-draw",
+      "kind": "fragment",
+      "practice": "design-system",
+      "target": "command:design-system",
+      "slot": "mocks.draw",
+      "runtimes": [
+        "claude"
+      ],
+      "file": "fragments/design-system/refine.md",
+      "section": "mocks.draw"
+    },
+    {
+      "id": "design-system-verify-pull-back",
+      "kind": "fragment",
+      "practice": "design-system",
+      "target": "command:verify",
+      "slot": "conformance.baseline",
+      "runtimes": [
+        "claude"
+      ],
+      "file": "fragments/design-system/verify.md"
+    },
+    {
+      "id": "design-system-verify-re-sync",
+      "kind": "fragment",
+      "practice": "design-system",
+      "target": "command:verify",
+      "slot": "checks.design-system",
+      "runtimes": [
+        "claude"
+      ],
+      "file": "fragments/design-system/verify.md"
+    },
+    {
+      "id": "design-system-designer-system",
+      "kind": "fragment",
+      "practice": "design-system",
+      "target": "agent:aof-designer",
+      "slot": "ownership.design-system",
+      "runtimes": [
+        "claude"
+      ],
+      "file": "fragments/design-system/aof-designer.md"
+    },
+    {
+      "id": "design-system-design-template",
+      "kind": "template-variant",
+      "practice": "design-system",
+      "template": "milestone",
+      "name": "DESIGN.md",
+      "file": "templates/milestone/DESIGN.md"
+    }
+  ]
+}

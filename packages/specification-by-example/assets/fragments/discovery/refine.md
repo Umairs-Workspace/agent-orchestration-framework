@@ -57,6 +57,12 @@
     Scenario, and no `tasks/` is written; settle the map and run it again. A warn does not stop
     the stage.
 
+  Under `--autonomous`, decide each business question without asking a person.
+  For each supported decision write a DECISIONS.md entry whose Settles is the question's token.
+  Mark the question `decided D<n>` and each example it settles `[decided D<n>]`. Carry those
+  examples into the contract under their rule. Run doctor as usual. An
+  `example-decision-unanchored` error stops the Contract stage for this story.
+
 <!-- fragment:contract.formulation -->
   **With an applicable example map, formulate from it.** This holds only when the discovery beat
   above ran and the map is not declared not applicable. Otherwise formulation is exactly as this
@@ -73,7 +79,7 @@
   build until it is restored. A project whose runner does not bind `Rule:` writes one feature per
   rule instead, titled with the rule's id (`Feature: R1 · …`) and holding no `Rule:` line.
 
-<!-- fragment:autonomous.milestone -->
+<!-- fragment:all.milestone -->
   When `work.examples.enabled` is on, a business-rule
   question from a story's example map never takes a default. The cascade runs the discovery beat for
   every story, and authors a story's Contract only when its map has no open business question. Every
@@ -86,6 +92,6 @@
   question the person does not answer — deferred by the person, or refused by the harness — leaves
   its story at the Contract gate with no `tasks/` written; the other stories go on.
 
-<!-- fragment:output.autonomous -->
+<!-- fragment:output.all -->
 When `work.examples.enabled` is on, it lists the business questions asked and their answers apart from
 the default decisions taken, and names each story a deferred question left at the Contract gate.

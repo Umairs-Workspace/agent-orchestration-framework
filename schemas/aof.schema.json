@@ -418,6 +418,18 @@
           "type": "string",
           "description": "Path, relative to the repo root, to the flat work-item stream (NN_type_slug folders)."
         },
+        "store": {
+          "oneOf": [
+            { "const": "files" },
+            {
+              "type": "object",
+              "required": ["manifest"],
+              "additionalProperties": false,
+              "properties": { "manifest": { "type": "string", "minLength": 1 } }
+            }
+          ],
+          "description": "The workspace tracking provider. Omit to select files or supply a project-relative board manifest."
+        },
         "agents": {
           "type": "object",
           "description": "How ACD role agents are orchestrated.",
@@ -530,6 +542,18 @@
                 "level": { "enum": ["A", "AA", "AAA"], "description": "WCAG conformance level; default AA when the lane is on. Enum-only (the work.headroom.mode precedent — no separate type:string)." }
               },
               "additionalProperties": false
+            },
+            "designSystem": {
+              "type": "object",
+              "description": "OPTIONAL — the project's one Design System (milestone 198, ADR-005). `enabled: true` turns the design-system practice on. Exactly one of `name` (the system's title) and `artifact` (its claude.ai link) names it; `mode` is \"owned\" (synced from `source`, the project's CSS files) or \"reference\" (someone else's, no `source`). Written by `aof design-system use`; authoritative validation is `aof project validate`. A project key, never per-person. Closed (additionalProperties:false).",
+              "properties": {
+                "enabled": { "type": "boolean", "description": "The design-system practice's one key: only the boolean true is on." },
+                "name": { "type": "string", "description": "The system's title, as the operator sees it. The session resolves it to a link on every run." },
+                "artifact": { "type": "string", "description": "The system's claude.ai link: https://claude.ai/artifact/<id> or https://claude.ai/code/artifact/<uuid>. Survives a rename." },
+                "mode": { "enum": ["owned", "reference"], "description": "owned: synced from this project's code. reference: someone else's system, read as published." },
+                "source": { "type": "array", "items": { "type": "string" }, "description": "Project-relative CSS files an owned system is synced from. Required when owned, refused when reference." }
+              },
+              "additionalProperties": false
             }
           },
           "additionalProperties": false
@@ -557,7 +581,22 @@
           "type": "object",
           "description": "OPTIONAL discovery gate (milestone 134, ADR-006). Absent means off, and off means today: refine runs no discovery beat, and the doctor lane and the continue door read no EXAMPLES.md. Only the boolean true turns it on. Authoritative validation is `aof project validate`. Closed (additionalProperties:false).",
           "properties": {
-            "enabled": { "type": "boolean", "description": "OPTIONAL. true turns the example-map discovery gate on; false or absent leaves it off." }
+            "enabled": { "type": "boolean", "description": "OPTIONAL. true turns the example-map discovery gate on; false or absent leaves it off." },
+            "operatorAware": { "type": "boolean", "description": "OPTIONAL operator-aware discovery switch (milestone 193, ADR-006). Off by default: false or absent leaves it off, and only the boolean true turns it on. It needs enabled: true beside it, and is diagnosed examples-operator-aware-without-discovery without it. Read from the project's config only, never the global config, because rendered commands are committed. `aof work init-config --operator-aware on` turns it on." }
+          },
+          "additionalProperties": false
+        },
+        "operator": {
+          "type": "object",
+          "description": "OPTIONAL operator profile (milestone 193, ADR-003): who the operator is in this project and how well they know each of its domains, so discovery pitches a question at what they actually know. A machine-wide default may sit in the global config (~/.aof/aof.config.json); a project overrides it key by key: its role wins when it has one, and expertise merges per domain, the project's entry winning. A domain the profile does not list is new. Authoritative validation is `aof project validate`. Closed (additionalProperties:false).",
+          "properties": {
+            "role": { "type": "string", "minLength": 1, "maxLength": 500, "description": "OPTIONAL. A sentence or two on who the operator is in this project, at most 500 characters." },
+            "expertise": {
+              "type": "object",
+              "description": "OPTIONAL. Maps a domain, a lowercase kebab slug such as tenancy-law, to the operator's level in it.",
+              "propertyNames": { "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$" },
+              "additionalProperties": { "enum": ["expert", "working", "new"] }
+            }
           },
           "additionalProperties": false
         },
@@ -813,6 +852,35 @@
                 "extractionBackend": {
                   "enum": ["claude", "claude-cli", "gemini", "openai", "kimi", "deepseek", "ollama"],
                   "description": "Existing Graphify extractor selected explicitly. Absent keeps claude-cli as the reported legacy default; the choice does not follow the primary coding assistant or silently fall back."
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "recall": {
+          "type": "object",
+          "description": "What `aof memory recall --block` does beyond ranking (201/ADR-004). OPTIONAL — absent means the pick is on at its defaults, so an existing project has nothing to adopt. `aof memory status` and `aof project show` name what resolves.",
+          "properties": {
+            "pick": {
+              "type": "object",
+              "description": "The recall pick: one `claude` call per block recall that chooses at most five of the 20 best-ranked records, or none. It sends the query and each shortlisted record's line and up to 1,500 characters of its text to the provider behind `claude`. On a node where `claude` cannot answer, the block is the lexical top five and stderr says why.",
+              "properties": {
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Whether the pick runs. Absent means true. `false` turns the model call off: every block is the lexical top five, and nothing is sent."
+                },
+                "model": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "description": "The model the pick asks `claude` for. Absent means `haiku`."
+                },
+                "timeoutMs": {
+                  "type": "integer",
+                  "minimum": 1000,
+                  "maximum": 120000,
+                  "description": "How long the pick may take, in milliseconds, before the child is ended and the block falls back. Absent means 20000."
                 }
               },
               "additionalProperties": false

@@ -102,7 +102,8 @@ export const runtimeSelectionTests = [
       assert.throws(() => resolveExecution({ work: { loop: { runtime: null } } }), refusal("unsupported-runtime", "work.loop.runtime"));
       assert.equal(resolveLoopRuntime(undefined), "claude"); assert.equal(resolveLoopRuntime("opencode"), null);
       assert.equal(loopRuntimeFromConfig({ config: { work: { loop: { runtime: "codex" } } } }), "codex");
-      assert.equal(LOOP_BOUND_CONFIG_KEYS.at(-1), "work.loop.runtime"); assert.deepEqual(LOOP_BOUND_CONFIG_KEYS, LOOP_BOUND_VALUE_KEYS);
+      // 215 appends work.loop.autoApprove after the runtime.
+      assert.equal(LOOP_BOUND_CONFIG_KEYS.at(-2), "work.loop.runtime"); assert.deepEqual(LOOP_BOUND_CONFIG_KEYS, LOOP_BOUND_VALUE_KEYS);
     },
   },
   ...[

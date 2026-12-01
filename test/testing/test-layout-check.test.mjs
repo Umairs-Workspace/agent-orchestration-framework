@@ -15,7 +15,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // node:assert/strict, `{ name, run }` shape.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -79,7 +79,66 @@ const E1_TREE = Object.freeze([
   "packages/core/test/two.test.mjs",
 ]);
 
+// 210/00 supersedes the coupling and graph-freshness checks from 190/04.
+// A runner that answers green without starting anything: these rows read what `--all` counts.
+const GREEN_RUN = Object.freeze({ outcome: "exited", exitCode: 0, stdout: "ok - fixture\n", stderr: "", verdict: "passed", status: 0 });
+
 export const testLayoutCheckTests = [
+  {
+    name: "210/00 E4 · a runner without instructions gets exactly one warning and a repair",
+    async run() {
+      const report = await doctorOver({ test: declaration(), tracked: ["test/a.test.mjs"] });
+      const rows = report.checks.filter(row => row.id === "test-instructions");
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].severity, "warning");
+      assert.match(rows[0].message, /\/aof:map-tests/u);
+    },
+  },
+  {
+    name: "210/00 E5 · missing instructions refuse compilation and report a doctor error",
+    async run() {
+      const root = await project({ test: declaration({ instructions: "docs/TESTS.md" }) });
+      try {
+        const config = { work: { test: declaration({ instructions: "docs/TESTS.md" }) } };
+        const compiled = resolveTestToolchain(config, { projectRoot: root });
+        assert.equal(compiled.ok, false);
+        assert.equal(compiled.code, "test-instructions-missing");
+        assert.match(compiled.message, /docs\/TESTS\.md/u);
+        const row = check(await doctor.run({ target: root }), "test-instructions");
+        assert.equal(row?.severity, "error");
+        assert.match(row.message, /docs\/TESTS\.md/u);
+      } finally { await rm(root, { recursive: true, force: true }); }
+    },
+  },
+  {
+    name: "210/00 · a present instructions file is ok and the obsolete checks are absent",
+    async run() {
+      const report = await doctorOver({ test: declaration({ instructions: "wiki/TESTING.md", gate: GATE }), tracked: ["wiki/TESTING.md", "test/a.test.mjs"] });
+      assert.equal(check(report, "test-instructions")?.severity, "ok");
+      assert.match(check(report, "test-instructions").message, /wiki\/TESTING\.md/u);
+      for (const id of ["test-layout-suites", "test-layout-resume"]) assert.ok(check(report, id), id);
+      for (const id of ["test-layout-couplings", "test-layout-couplings-match", "test-layout-workdir", "test-layout-graph-fresh"]) assert.equal(check(report, id), undefined, id);
+    },
+  },
+  {
+    name: "210/00 E10 E11 · repository instructions declare coverage, no-run records and hazards",
+    async run() {
+      const config = JSON.parse(await readFile(path.join(repoRoot, ".aof/aof.config.json"), "utf8"));
+      assert.equal(config.work.test.instructions, "wiki/work/TESTING.md", "the instructions live under work.dir, with aof's other artifacts");
+      const text = await readFile(path.join(repoRoot, config.work.test.instructions), "utf8");
+      for (const phrase of ["wiki/work/**", "needs no run", "test/store/global-work-propagation.test.mjs", ":4182", "node:test", "node scripts/test-workspace.mjs", "whole tree is the regression gate's"]) assert.ok(text.includes(phrase), phrase);
+    },
+  },
+  {
+    name: "210/00 · instructions must be a nonempty relative file path",
+    async run() {
+      for (const instructions of ["", " ", null, 4, "/tmp/test.md", "../TESTING.md", "C:\\TESTING.md"]) {
+        const out = resolveTestToolchain({ work: { test: declaration({ instructions }) } });
+        assert.equal(out.ok, false, String(instructions));
+        assert.equal(out.key, "work.test.instructions");
+      }
+    },
+  },
   {
     name: "190/04-00 E1 · test files outside the declared roots and suffixes are named",
     async run() {
@@ -115,10 +174,10 @@ export const testLayoutCheckTests = [
     },
   },
   {
-    name: "190/04-00 E4 · a test-shaped file a coupling accounts for is not counted",
+    name: "190/04-00 E4 · an explicitly excluded fixture is not counted",
     async run() {
       const report = await doctorOver({
-        test: declaration({ roots: ["test"], couplings: [{ paths: ["test/fixtures/**"], suites: [], why: "fixtures no suite runs as a suite" }] }),
+        test: declaration({ roots: ["test"], exclude: [{ paths: ["test/fixtures/**"], why: "fixtures no suite runs as a suite" }] }),
         tracked: ["test/fixtures/app/login.spec.ts", "test/a.test.mjs"],
       });
       assert.equal(check(report, "test-layout-suites")?.severity, "ok", check(report, "test-layout-suites")?.message);
@@ -133,23 +192,6 @@ export const testLayoutCheckTests = [
         tracked: ["wiki/work/12_milestone_x/probe.test.mjs", "test/a.test.mjs"],
       });
       assert.equal(check(report, "test-layout-suites")?.severity, "ok", check(report, "test-layout-suites")?.message);
-    },
-  },
-  {
-    name: "190/04-00 E5 · absent couplings are a question nobody has answered",
-    async run() {
-      const report = await doctorOver({ test: declaration(), tracked: ["test/a.test.mjs"] });
-      const couplings = check(report, "test-layout-couplings");
-      assert.equal(couplings?.severity, "warning");
-      assert.match(couplings.message, /every changed document widens the run/u);
-      assert.match(couplings.message, /\/aof:map-tests/u);
-    },
-  },
-  {
-    name: "190/04-00 E6 · empty couplings are the considered answer",
-    async run() {
-      const report = await doctorOver({ test: declaration({ couplings: [] }), tracked: ["test/a.test.mjs"] });
-      assert.equal(check(report, "test-layout-couplings")?.severity, "ok");
     },
   },
   {
@@ -241,9 +283,9 @@ export const testLayoutCheckTests = [
       const test = declaration({ roots: ["src", "test"], suiteSuffixes: [".test.ts"] });
       const root = await project({ test, tracked: tree });
       try {
-        const out = await runTest({ scope: "all", plan: true }, { projectRoot: root, config: { work: { test } } });
+        const out = await runTest({ all: true }, { projectRoot: root, config: { work: { test } }, run: async () => GREEN_RUN });
         assert.equal(out.refusal, null, out.refusal?.message);
-        assert.deepEqual([...out.selected], ["src/cart.test.ts", "test/price.test.ts"], "the plan's whole suite holds both .test.ts files");
+        assert.deepEqual([...out.selected], ["src/cart.test.ts", "test/price.test.ts"], "the whole suite holds both .test.ts files");
         assert.equal(out.total, 2);
       } finally {
         await rm(root, { recursive: true, force: true });
@@ -262,7 +304,7 @@ export const testLayoutCheckTests = [
       const test = declaration({ roots: ["test"], exclude: [{ paths: ["test/native/**"], why: "native" }] });
       const root = await project({ test, tracked: tree });
       try {
-        const out = await runTest({ scope: "all", plan: true }, { projectRoot: root, config: { work: { test } } });
+        const out = await runTest({ all: true }, { projectRoot: root, config: { work: { test } }, run: async () => GREEN_RUN });
         assert.equal(out.refusal, null, out.refusal?.message);
         assert.deepEqual([...out.selected], ["test/a.test.mjs"]);
       } finally {

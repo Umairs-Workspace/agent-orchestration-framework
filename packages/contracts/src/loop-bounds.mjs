@@ -155,23 +155,31 @@ export function loopConcurrencyFromConfig(workspace) {
 // same reason: FF-6901 makes `work.loop.*` the loop's one home, which is why it is not
 // `work.autonomous.refine`. Two members: `per-story` — today's loop, one story's contract per refine
 // drive, and what an unset key means, byte-identically — and `whole-item` — the break-down drive of
-// a milestone with no stories runs `/aof:refine <ref> --autonomous`, which breaks it down and
-// authors every story's contract in one session. A member resolves verbatim; anything else — a case
-// variant, an underscore, a boolean — resolves to the default, never a throw.
+// a milestone with no stories runs `/aof:refine <ref> --all`, which breaks it down and
+// authors every story's contract in one session. A member resolves verbatim, and so does its one
+// alias below; anything else — a case variant, a boolean — resolves to the default, never a throw.
 export const LOOP_REFINE_MODES = Object.freeze(["per-story", "whole-item"]);
 export const DEFAULT_LOOP_REFINE = LOOP_REFINE_MODES[0];
 // The engine, which imports nothing, holds the one other spelling of `whole-item` (FF-14302); the
 // shell never compares against the member, it hands the resolved value on.
 
-export const resolveLoopRefine = (value) => (
-  LOOP_REFINE_MODES.includes(value) ? value : DEFAULT_LOOP_REFINE
-);
+// `whole_item` is a second spelling of `whole-item` (2026-11-29). It matches `refine_first`, the
+// value beside it in `work.loop`, and an operator who wrote one by analogy with the other got
+// `per-story` without being told. `whole-item` is to be deprecated later. The alias resolves TO the
+// member, so every declaration, brief and engine comparison still carries the one member.
+const LOOP_REFINE_ALIASES = Object.freeze({ whole_item: LOOP_REFINE_MODES[1] });
+export const LOOP_REFINE_SPELLINGS = Object.freeze([...LOOP_REFINE_MODES, ...Object.keys(LOOP_REFINE_ALIASES)]);
+
+export const resolveLoopRefine = (value) => {
+  if (LOOP_REFINE_MODES.includes(value)) return value;
+  return typeof value === "string" && Object.hasOwn(LOOP_REFINE_ALIASES, value) ? LOOP_REFINE_ALIASES[value] : DEFAULT_LOOP_REFINE;
+};
 
 export function loopRefineFromConfig(workspace) {
   return resolveLoopRefine(loopConfig(workspace)?.refine);
 }
 
-// 147/00 (R1) — `work.loop.repair`: whether a LANE halt (the engine's `REPAIRABLE_STOPS`) is
+// 147/00 (R1) — `work.loop.repair`: whether a halt (the engine's `REPAIRABLE_STOPS`) is
 // handed to a fresh repair session before the loop stops for the operator. A BOOLEAN with the
 // mode keys' discipline — on unless turned off: unset is `true`, `true`/`false` answer
 // themselves, and anything else (`"false"`, `0`, `null`) answers `null`, which the launch
@@ -182,6 +190,86 @@ export const DEFAULT_LOOP_REPAIR = true;
 export const resolveLoopRepair = (value) => (value === undefined ? DEFAULT_LOOP_REPAIR : typeof value === "boolean" ? value : null);
 export function loopRepairFromConfig(workspace) {
   return resolveLoopRepair(loopConfig(workspace)?.repair);
+}
+
+// ── THE AUTO-APPROVE OPT-IN (215) ─────────────────────────────────────────────
+//
+// `work.loop.autoApprove` lets this machine's loop lanes answer claude's repository prompts: the folder
+// trust of the main checkout, and the project's `.mcp.json` servers the operator names. Its value is
+// `{ "trust": true, "mcpServers": { "enable": [<name>…], "decline": [<name>…] } }`, `mcpServers`
+// optional. Trusting a repository on current claude trusts it for the operator's own sessions too, so
+// the key is per person (215 Q1): it is honoured from `.aof/aof.config.local.json` only, and
+// `loadWorkspace` never loads the project file's copy. It resolves as `work.loop.repair` does: unset is
+// OFF, a valid value answers itself frozen, and anything else is `null`, which the launch refuses
+// `loop-bound-unresolved` naming the key. The shape check is the validator's too, so one rule reports
+// where a value is wrong and decides that it resolves to nothing.
+export const AUTO_APPROVE_KEY = "work.loop.autoApprove";
+export const AUTO_APPROVE_INVALID = "loop-auto-approve-invalid";
+export const AUTO_APPROVE_OFF = Object.freeze({ trust: false, enable: Object.freeze([]), decline: Object.freeze([]) });
+
+const isPlainObject = (value) => value != null && typeof value === "object" && !Array.isArray(value);
+const isNameList = (value) => Array.isArray(value) && value.every((name) => typeof name === "string" && name.trim() !== "");
+
+/** `[{ path, message, code }]` for a set `work.loop.autoApprove`, at the leaf that is wrong; none when valid. */
+export function autoApproveDiagnostics(value) {
+  const found = [];
+  const push = (at, message) => found.push({ path: at, message, code: AUTO_APPROVE_INVALID });
+  if (!isPlainObject(value)) {
+    push(AUTO_APPROVE_KEY, `${AUTO_APPROVE_KEY} must be an object: { "trust": true, "mcpServers": { "enable": [...], "decline": [...] } }.`);
+    return found;
+  }
+  for (const key of Object.keys(value)) {
+    if (!["trust", "mcpServers"].includes(key)) push(`${AUTO_APPROVE_KEY}.${key}`, `"${key}" is not a ${AUTO_APPROVE_KEY} key. The keys are trust and mcpServers.`);
+  }
+  if (value.trust !== true) push(`${AUTO_APPROVE_KEY}.trust`, `${AUTO_APPROVE_KEY}.trust must be true: the opt-in is what lets lanes trust the repository. Remove the key to turn it off.`);
+  const servers = value.mcpServers;
+  if (servers === undefined) return found;
+  if (!isPlainObject(servers)) {
+    push(`${AUTO_APPROVE_KEY}.mcpServers`, `${AUTO_APPROVE_KEY}.mcpServers must be an object holding enable and decline lists.`);
+    return found;
+  }
+  for (const key of Object.keys(servers)) {
+    if (!["enable", "decline"].includes(key)) push(`${AUTO_APPROVE_KEY}.mcpServers.${key}`, `"${key}" is not a ${AUTO_APPROVE_KEY}.mcpServers key. The keys are enable and decline.`);
+  }
+  for (const key of ["enable", "decline"]) {
+    if (servers[key] !== undefined && !isNameList(servers[key])) push(`${AUTO_APPROVE_KEY}.mcpServers.${key}`, `${AUTO_APPROVE_KEY}.mcpServers.${key} must be a list of MCP server names.`);
+  }
+  if (isNameList(servers.enable) && isNameList(servers.decline)) {
+    const both = servers.enable.filter((name) => servers.decline.includes(name));
+    if (both.length > 0) push(`${AUTO_APPROVE_KEY}.mcpServers`, `${both.join(", ")} cannot be both enabled and declined in ${AUTO_APPROVE_KEY}.mcpServers.`);
+  }
+  return found;
+}
+
+export function resolveLoopAutoApprove(value) {
+  if (value === undefined) return AUTO_APPROVE_OFF;
+  if (autoApproveDiagnostics(value).length > 0) return null;
+  return Object.freeze({
+    trust: true,
+    enable: Object.freeze([...new Set(value.mcpServers?.enable ?? [])]),
+    decline: Object.freeze([...new Set(value.mcpServers?.decline ?? [])]),
+  });
+}
+
+export function loopAutoApproveFromConfig(workspace) {
+  return resolveLoopAutoApprove(loopConfig(workspace)?.autoApprove);
+}
+
+// The raw setting in one parsed config file, and a copy of that file with it set or (`undefined`)
+// removed, an emptied `work.loop` and `work` removed with it. For the one verb that edits the local
+// file and the validator that reads it, so no module outside this leaf spells `work.loop` (FF-6901).
+export function autoApproveSettingIn(config) {
+  return loopConfig({ config })?.autoApprove;
+}
+export function withAutoApproveSetting(config, value) {
+  const base = isPlainObject(config) ? config : {};
+  const work = isPlainObject(base.work) ? base.work : {};
+  const { autoApprove: _previous, ...loop } = isPlainObject(work.loop) ? work.loop : {};
+  const nextLoop = value === undefined ? loop : { ...loop, autoApprove: value };
+  const { loop: _loop, ...rest } = work;
+  const nextWork = Object.keys(nextLoop).length === 0 ? rest : { ...rest, loop: nextLoop };
+  const { work: _work, ...top } = base;
+  return Object.keys(nextWork).length === 0 ? top : { ...top, work: nextWork };
 }
 
 // ── THE LOOP'S OWN LANE BOUND AND PHASE MODES (129/07) ───────────────────────
@@ -265,6 +353,8 @@ export const LOOP_BOUND_CONFIG_RESOLVERS = Object.freeze({
   "work.loop.repair": loopRepairFromConfig,
   "work.loop.runtimes": loopPhaseRuntimesFromConfig,
   "work.loop.runtime": loopRuntimeFromConfig,
+  // 215 — the auto-approve opt-in, appended last with the repair switch's discipline.
+  "work.loop.autoApprove": loopAutoApproveFromConfig,
 });
 
 export const LOOP_BOUND_CONFIG_KEYS = Object.freeze(Object.keys(LOOP_BOUND_CONFIG_RESOLVERS));
@@ -330,6 +420,8 @@ export const LOOP_BOUND_VALUE_RESOLVERS = Object.freeze({
   "work.loop.repair": resolveLoopRepair,
   "work.loop.runtimes": resolveLoopPhaseRuntimes,
   "work.loop.runtime": resolveLoopRuntime,
+  // 215 — its value-shaped twin, in the same position.
+  "work.loop.autoApprove": resolveLoopAutoApprove,
 });
 
 export const LOOP_BOUND_VALUE_KEYS = Object.freeze(Object.keys(LOOP_BOUND_VALUE_RESOLVERS));

@@ -1,3 +1,5 @@
+import { loopAutonomousUatParkTests } from "./loop-autonomous-uat-parks.test.mjs";
+import { loopAutonomousFlagTests as loopAutonomous } from "./loop-autonomous-flag.test.mjs";
 // THE LOOP SUITES — this directory's index, and the ONE place its membership is
 // written down (119/03, ADR-010). The registry names directories; a directory names its own
 // suites. A new suite here is one import and one spread IN THIS FILE, and `scripts/test.mjs`
@@ -34,6 +36,8 @@ import { loopCommandProbeTests } from "./loop-command-probe.test.mjs";
 import { loopCommandSequencingTests } from "./loop-command-sequencing.test.mjs";
 import { loopCommandGateTests } from "./loop-command-gate.test.mjs";
 import { loopCommandStopsTests } from "./loop-command-stops.test.mjs";
+// story 215 — a lane stopped on claude's trust or MCP prompt, by name, and the opt-in's pre-write.
+import { loopAutoApproveHaltTests } from "./loop-auto-approve-halt.test.mjs";
 import { loopCommandResumeTests } from "./loop-command-resume.test.mjs";
 // story 163 — `aof work questions`, the read side of `aof work answer`, end to end over real ask
 // files, run records, lanes, descriptors and the mesh store; and its /aof:questions wrapper.
@@ -146,7 +150,7 @@ import { reviewStaysColdTests } from "./review-stays-cold.test.mjs";
 // the key that is two bounds, and the resolver-is-the-answer probe). FF-6111
 // EXTENDS acd-loop-cap-single-home in its existing registered suite above, and
 // this story's own rows ride the loop-bounds suite that already declares them.
-import { loopBoundsTests, clampTests } from "./loop-bounds.test.mjs";
+import { loopBoundsTests, clampTests, autoApproveKeyTests } from "./loop-bounds.test.mjs";
 // 2026-09-11 — the loop's exit-reason recorder (packages/core/src/loop-diag.mjs).
 import { loopDiagTests } from "./loop-diag.test.mjs";
 import { workLoopProductionReviewBoundTests } from "./work-loop-production-review-bound.test.mjs";
@@ -253,8 +257,16 @@ import { loopRecordFixtureShapeTests, loopRecordCommandTests } from "./loop-reco
 // constant severity over every cause × every status, codes structurally outside the gating sets, no
 // door naming the signature, and `done` succeeding over an unsigned record).
 import { loopRecordSignoffShapeTests } from "./loop-record-signoff-shape.test.mjs";
+// 2026-11-12 — a host suspend is charged to nobody (the budget, the record spans, the status line).
+import { loopSuspendNotChargedTests } from "./loop-suspend-not-charged.test.mjs";
+// 2026-11-12 — a retry of a timed-out continue resumes the session the deadline cut.
+import { loopTimeoutRetryResumesSessionTests } from "./loop-timeout-retry-resumes-session.test.mjs";
 
 export const tests = [
+  ...loopAutonomous,
+  ...loopAutonomousUatParkTests,
+  ...loopSuspendNotChargedTests,
+  ...loopTimeoutRetryResumesSessionTests,
   // milestone 52 / story 05 — the six behavioural suites and their coverage ledger
   ...workLoopsRecordTests,
   ...workLoopsValueTests,
@@ -270,6 +282,7 @@ export const tests = [
   ...loopCommandSequencingTests,
   ...loopCommandGateTests,
   ...loopCommandStopsTests,
+  ...loopAutoApproveHaltTests,
   ...loopCommandResumeTests,
   ...loopCommandQuestionsTests,
   ...loopCommandNarrationTests,
@@ -328,6 +341,8 @@ export const tests = [
   // milestone 61 / story 00 — the clamp (tasks 00, 01, 02). FF-6111 rides the
   // already-spread acdLoopCapSingleHomeTests suite above.
   ...clampTests,
+  // story 215 — the auto-approve opt-in's resolution and its launch refusal (task 00).
+  ...autoApproveKeyTests,
   ...workLoopProductionReviewBoundTests,
   ...workLoopsResolvedCeilingsTests,
   // milestone 69 / story 03 — all three executable tasks + FF-6906.

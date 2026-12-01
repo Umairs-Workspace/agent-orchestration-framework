@@ -1,6 +1,41 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createWorktreeOperations, parsePorcelainStatus, defaultGitExec, resolveExec, memoGitReads } from '../src/worktrees.mjs';
+import { createWorktreeOperations, parsePorcelainStatus, defaultGitExec, resolveExec, memoGitReads, gitTimeoutMs } from '../src/worktrees.mjs';
+
+// 2026-11-29 — a large repo's lane checkout (~75 s, Windows) outlasted the 30 s default and the lane was
+// read half-written. `worktree add` carries the commit verb's bound; every other verb keeps the default.
+test('worktree add and commit carry the five-minute git bound, every other verb thirty seconds', () => {
+  const long = 5 * 60 * 1000;
+  assert.equal(gitTimeoutMs(['worktree', 'add', '-b', 'aof/mesh/38-01', 'lane', 'HEAD']), long);
+  assert.equal(gitTimeoutMs(['-C', 'repo', 'worktree', 'add', 'lane', 'existing']), long, 'a leading option is not the verb');
+  assert.equal(gitTimeoutMs(['-c', 'core.abbrev=40', 'commit', '-m', 'x']), long);
+  assert.equal(gitTimeoutMs(['worktree', 'list', '--porcelain']), 30000);
+  assert.equal(gitTimeoutMs(['worktree', 'remove', 'lane']), 30000);
+  assert.equal(gitTimeoutMs(['add', '--', 'file']), 30000, 'git add is not worktree add');
+  assert.equal(gitTimeoutMs(['status', '--porcelain']), 30000);
+});
+
+// 2026-11-29 — a killed add made the directory and was read as the losing side of a race. It is its own
+// coded throw, the prepare step never runs on it, and git's own refusal keeps `worktree-add-failed`.
+test('a killed worktree add throws worktree-add-interrupted and never prepares the tree', async () => {
+  const prepared = [];
+  const api = createWorktreeOperations({ reportDegrade: assert.fail, prepareWorktree: (...args) => prepared.push(args), identityArgs: assert.fail, mergeMessage: assert.fail });
+  const fault = { subject: 'dispatch item "38/01"', fields: { itemRef: '38/01' } };
+  for (const killed of [Object.assign(new Error('timed out'), { killed: true, signal: 'SIGTERM' }), Object.assign(new Error('signalled'), { killed: false, signal: 'SIGKILL' })]) {
+    const exec = async () => { throw killed; };
+    await assert.rejects(api.runWorktreeAdd('repo', 'lane', 'HEAD', { exec, branch: 'aof/mesh/38-01' }, fault), (error) => {
+      assert.equal(error.code, 'worktree-add-interrupted');
+      assert.equal(error.itemRef, '38/01');
+      assert.equal(error.worktreePath, 'lane');
+      assert.match(error.message, /git worktree remove --force "lane"/u);
+      return true;
+    });
+  }
+  const missing = Object.assign(new Error('spawn git ENOENT'), { code: 'ENOENT' });
+  await assert.rejects(api.runWorktreeAdd('repo', 'lane', 'HEAD', { exec: async () => { throw missing; } }, fault), (error) => error === missing, 'a git that cannot start is rethrown as it is');
+  await assert.rejects(api.runWorktreeAdd('repo', 'lane', 'HEAD', { exec: async () => ({ status: 128, stdout: '', stderr: "fatal: 'lane' already exists" }) }, fault), { code: 'worktree-add-failed' });
+  assert.deepEqual(prepared, []);
+});
 
 test('worktree operations are inert and use caller paths, preparation and runner identity', async () => {
   const calls = [];

@@ -1,4 +1,4 @@
-import { isStale } from "@aof/contracts/freshness";
+import { isStale, ownerGone } from "@aof/contracts/freshness";
 // src/run-store.mjs — the run-record store, the state-machine validator, the
 // runs/ path seam, and (milestone 20) the RESILIENCE spine: failure
 // classification + attempt ceiling, the retry-lineage mint, the heartbeat +
@@ -596,6 +596,8 @@ export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnsw
       resumeAfter: raw.resumeAfter ?? null,
       spend: raw.spend ?? null,
       asks: Array.isArray(raw.asks) ? raw.asks : [],
+      // 2026-11-12 — OPTIONAL, present only on a run that lived through a host suspend (below).
+      ...(Array.isArray(raw.suspended) && raw.suspended.length > 0 ? { suspended: raw.suspended } : {}),
       ...(Object.prototype.hasOwnProperty.call(raw, "execution") ? { execution: structuredClone(raw.execution) } : {}),
     };
   }
@@ -819,7 +821,7 @@ export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnsw
   // the classifier failing closed, ADR-002, NOT a store rejection); reclaimedAt is set
   // when the reclaim scan supplies it. The other resilience keys are PRESERVED unless
   // the transition sets them. `now` is the injected UTC-Z clock (20/ADR-007).
-  async function applyTransition(item, runId, toState, { now, failureReason = null, reclaimedAt = null, resumeAfter = null } = {}) {
+  async function applyTransition(item, runId, toState, { now, failureReason = null, reclaimedAt = null, resumeAfter = null, suspended = null } = {}) {
     const record = await readRun(item, runId);
     const from = record.state;
     if (!isLegalTransition(from, toState)) {
@@ -843,6 +845,12 @@ export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnsw
     if (reclaimedAt) {
       updated.reclaimedAt = reclaimedAt;
     }
+    // 2026-11-12 — THE SPANS THE HOST WAS SUSPENDED, observed by the settling process's awake
+    // clock and clipped to this attempt. Instants only, never a derived duration (126/00 leg 9):
+    // the budget subtracts them as it subtracts a wait on a human. An OPTIONAL key, written only
+    // when a span exists, so every record that never slept is byte-identical.
+    const spans = suspendedSpansFor(suspended, record.createdAt, updated.updatedAt);
+    if (spans.length > 0) updated.suspended = [...(Array.isArray(record.suspended) ? record.suspended : []), ...spans];
     await persist(item, updated);
     return updated;
   }
@@ -877,7 +885,7 @@ export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnsw
   // be read (no session id, none there, empty) is reported. `settleSpend: false` skips the spend
   // block while the answers are still stamped — the driven settles, which settle spend themselves
   // against a resume baseline, pass it (through the transition seam's `spendSettled`).
-  async function completeRun(item, { runId, outcome, failureReason = null, resumeAfter = null, now, projectsDir, settleSpend = true } = {}) {
+  async function completeRun(item, { runId, outcome, failureReason = null, resumeAfter = null, now, projectsDir, settleSpend = true, suspended = null } = {}) {
     let targetRunId = runId;
     if (!targetRunId) {
       const running = (await readRuns(item)).filter((run) => run.state === "running");
@@ -889,7 +897,7 @@ export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnsw
       }
       targetRunId = running[0].runId;
     }
-    const settled = await applyTransition(item, targetRunId, outcome, { failureReason, resumeAfter, now });
+    const settled = await applyTransition(item, targetRunId, outcome, { failureReason, resumeAfter, now, suspended });
     if (settled.execution?.runtime === "codex") return settled;
     if (typeof projectsDir !== "string" || projectsDir.length === 0) return settled;
     // One degrade event carries every unread stamp: the reporter throttles per code, so a second
@@ -1225,12 +1233,12 @@ export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnsw
   // is left BYTE-UNCHANGED (19/R4). Returns the list of reclaimed { item, run } entries
   // so the COMMAND layer can call the work.mjs status-rollback writer over them
   // (ADR-005 — the scan ORCHESTRATES, work.mjs WRITES; the store never writes frontmatter).
-  async function reclaimStaleRuns(items, { now, stalenessThreshold = Infinity } = {}) {
+  async function reclaimStaleRuns(items, { now, stalenessThreshold = Infinity, ownerHorizon = null } = {}) {
     const nowIso = now ?? new Date().toISOString();
     const reclaimed = [];
     for (const item of items) {
       await serialized(async current => {
-        for (const run of await staleRunningRuns([current], { now: nowIso, stalenessThreshold })) {
+        for (const run of await staleRunningRuns([current], { now: nowIso, stalenessThreshold, ownerHorizon })) {
           reclaimed.push({ item: current, run: await reclaimRun(current, run.runId, { now: nowIso }) });
         }
       })(item);
@@ -1243,7 +1251,12 @@ export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnsw
   // Split out so the transition seam can select candidates and settle each through the
   // ledger without re-deriving the staleness rule, and so `reclaimStaleRuns` above is
   // visibly scan-then-write rather than one interleaved loop.
-  async function staleRunningRuns(items, { now, stalenessThreshold = Infinity } = {}) {
+  //
+  // `ownerHorizon` (optional, `{ node, beforeMs }`) adds what the caller KNOWS to what silence lets
+  // the threshold infer: a run this node minted and that was last alive before the horizon has no
+  // owner, however fresh its heartbeat (`ownerGone`). Such a candidate carries `ownerGone: true`, so
+  // the caller can say it was not reclaimed on staleness. Absent, the scan is the threshold's alone.
+  async function staleRunningRuns(items, { now, stalenessThreshold = Infinity, ownerHorizon = null } = {}) {
     const nowMs = Date.parse(now ?? new Date().toISOString());
     const candidates = [];
     for (const item of items) {
@@ -1254,8 +1267,9 @@ export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnsw
         // is read, and only a plain object exempts — a corrupt entry never makes an orphan
         // unreclaimable.
         if (openLastAsk(run.asks) != null) continue;
-        if (!isStale(run, nowMs, stalenessThreshold)) continue;
-        candidates.push({ ...run, item });
+        const stale = isStale(run, nowMs, stalenessThreshold);
+        if (!stale && !ownerGone(run, ownerHorizon)) continue;
+        candidates.push({ ...run, item, ...(stale ? {} : { ownerGone: true }) });
       }
     }
     return candidates;
@@ -1329,4 +1343,28 @@ export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnsw
   };
 
   return Object.freeze({ COST_SOURCES, DEFAULT_PARK_MINUTES, EXIT_REASONS, PRICE_TABLE_VERSION, SPEND_ENVELOPE_KEYS, TOKEN_BUCKET_KEYS, answerRunAsk: serialized(answerRunAsk), applyTransition: serialized(applyTransition), completeRun: serialized(completeRun), heartbeat: serialized(heartbeat), isLegalTransition, isRetryable, isRunning, isStale, mapVendorTokensToBuckets, openRunAsk: serialized(openRunAsk), parkRunAsk: serialized(parkRunAsk), parseResumeAfter, priceVendorTokens, pruneRun: serialized(pruneRun), readRun, readRuns, reclaimRun: serialized(reclaimRun), reclaimStaleRuns, recordAnchorReading: serialized(recordAnchorReading), recordAnswers: serialized(recordAnswers), recordSessionId: serialized(recordSessionId), recordRuntimeEvent: serialized(recordRuntimeEvent), retryReadiness, retryRun: serialized(retryRun), rewriteRunItemRef: serialized(rewriteRunItemRef), runNodeRecordPath, runRecordPath, runsDir, settleRun: serialized(settleRun), settleRunFromVendor: serialized(settleRunFromVendor), shouldRetry, staleRunningRuns, startRun: serialized(startRun) });
+}
+
+// ------------------------------------------------ settle helpers (195) ----
+
+// Kept below the store factory, outside the failure classification above: the shipped loop records
+// cite that section's exports by line (`isRetryable`, `shouldRetry`, `createRunStore`; FF-5810).
+//
+// suspendedSpansFor(spans, createdAt, settledAt) — the caller's `[fromMs, toMs]` pairs (an awake
+// clock's own shape), clipped to the attempt's window and written as `{ from, to }` UTC-Z
+// instants. Anything unreadable is dropped; no spans answers `[]`.
+export function suspendedSpansFor(spans, createdAt, settledAt) {
+  if (!Array.isArray(spans)) return [];
+  const startMs = Date.parse(createdAt);
+  const endMs = Date.parse(settledAt);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return [];
+  const out = [];
+  for (const span of spans) {
+    if (!Array.isArray(span) || span.length !== 2) continue;
+    const from = Math.max(Number(span[0]), startMs);
+    const to = Math.min(Number(span[1]), endMs);
+    if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) continue;
+    out.push({ from: new Date(from).toISOString(), to: new Date(to).toISOString() });
+  }
+  return out;
 }

@@ -221,7 +221,7 @@ A declared `work.rubric` must include a non-empty `command` argv array of string
 `aof work` runs as a set of **declared control loops** — build-to-green, review → fix → re-review, verify → triage → accept, the autonomous cascade — each a record in the loop registry (`.aof/loops/`, shipped with the bundle) naming its reference, measurement, actuator, cadence and ceiling. The registry is read-only framework data; these verbs read it and drive it:
 
 ```sh
-aof work loop <ref|NN-MM> [--level L1|L2|L3] [--resume] [--stop]   # the code-owned loop shell: refine → build → verify in dependency order, gates, caps and stop-conditions enforced in code (milestone 53); --stop asks a running loop to halt from any terminal — once drains, twice cancels the in-flight session — and --resume brings it back (milestone 130)
+aof work loop <ref|NN-MM> [--level L1|L2|L3] [--resume [--reclaim]] [--stop]   # the code-owned loop shell: refine → build → verify in dependency order, gates, caps and stop-conditions enforced in code (milestone 53); --stop asks a running loop to halt from any terminal — once drains, twice cancels the in-flight session — and --resume brings it back (milestone 130). A resume after a machine restart settles the dead loop's runs at once; when only the loop's process died, --resume --reclaim does the same on your word instead of waiting out the heartbeat window (15 minutes by default)
 aof work loops show [--id <node-id>]   # the declared records
 aof work loops graph                   # the loop graph as Mermaid
 aof work loops validate                # the registry's checks (grounding, pairing, reference ownership, actuator arbitration, timescale)
@@ -258,7 +258,8 @@ Every memory setting lives in the one `memory` node (milestone 180):
   "backend": "graphify",
   "corpora": ["work", "imports", "code", "operator"],              // absent ≡ work, imports, code
   "graph": { "share": "git-refs", "remote": "origin" },            // the code graph's sharing
-  "backends": { "graphify": { "extractionBackend": "claude-cli" } } // each engine's own settings
+  "backends": { "graphify": { "extractionBackend": "claude-cli" } }, // each engine's own settings
+  "recall": { "pick": { "enabled": true, "model": "haiku", "timeoutMs": 20000 } } // absent ≡ these
 }
 ```
 
@@ -268,6 +269,12 @@ the codebase graph; `memory.backends.graphify.extractionBackend` picks graphify'
 configures egress — `aof memory status` and `aof graph build` report it. The old spellings
 `memory.sources`, `memory.graphify` and a root `graph` still read for one release with a warning in
 `aof project doctor` and `aof memory status`; `aof work update` rewrites them.
+
+`aof memory recall --block` asks `claude` once per recall to pick, from the 20 best-ranked records, the
+ones that apply (at most five, or none). It is on by default and sends the query and those records'
+text to the provider behind `claude`. `memory.recall.pick.enabled: false` turns it off. On a node
+where `claude` cannot answer, the block is the ranker's first five and stderr says why.
+`aof memory status` and `aof project show` name the setting. See [wiki/memory.md](wiki/memory.md#the-recall-pick).
 
 ### Graphify codebase intelligence (milestones 09 · 11)
 

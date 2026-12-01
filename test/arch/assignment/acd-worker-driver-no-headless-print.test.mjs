@@ -180,8 +180,10 @@ function hasNeedsInputProducer(strippedCode) {
   const definesInstruction = /const\s+NEEDS_INPUT_INSTRUCTION\s*=/.test(strippedCode);
   const instructionEmbedsSentinel = /NEEDS_INPUT_INSTRUCTION\s*=\s*`[\s\S]*?\$\{\s*NEEDS_INPUT_SENTINEL\s*\}/.test(strippedCode);
   const completeEmbedsSentinel = /DIRECTIVE_COMPLETE_INSTRUCTION\s*=\s*`[\s\S]*?\$\{\s*DIRECTIVE_COMPLETE_SENTINEL\s*\}/.test(strippedCode);
-  const composed = /WORKER_SESSION_INSTRUCTION\s*=\s*`\$\{\s*NEEDS_INPUT_INSTRUCTION\s*\}[\s\S]*?\$\{\s*DIRECTIVE_COMPLETE_INSTRUCTION\s*\}/.test(strippedCode);
-  const appendedToLaunch = /["']--append-system-prompt["'][\s\S]{0,40}WORKER_SESSION_INSTRUCTION/.test(strippedCode);
+  const composed = /WORKER_SESSION_INSTRUCTION\s*=\s*`\$\{\s*NEEDS_INPUT_INSTRUCTION\s*\}[^`]*\$\{\s*DIRECTIVE_COMPLETE_INSTRUCTION\s*\}/.test(strippedCode);
+  const autonomousEmbedsSentinel = /AUTONOMOUS_NEEDS_INPUT_INSTRUCTION\s*=\s*`[^`]*\$\{NEEDS_INPUT_SENTINEL\}/u.test(strippedCode);
+  const selectsInstruction = /workerInstruction\s*=\s*options\.autonomous === true\s*\?\s*`\$\{AUTONOMOUS_NEEDS_INPUT_INSTRUCTION\}[^`]*\$\{DIRECTIVE_COMPLETE_INSTRUCTION\}`\s*:\s*WORKER_SESSION_INSTRUCTION/u.test(strippedCode);
+  const appendedToLaunch = autonomousEmbedsSentinel && selectsInstruction && /["']--append-system-prompt["'],\s*workerInstruction/u.test(strippedCode);
   return definesInstruction && instructionEmbedsSentinel && completeEmbedsSentinel && composed && appendedToLaunch;
 }
 
@@ -255,7 +257,7 @@ export const archTests = [
       const which = createFakeWhich([]); // nothing on PATH
       const { spawn, spawnCalls } = createFakePtySpawn();
       const result = await driveInteractiveClaudeSession(
-        { itemRef: "38/05", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:refine 38/05 --autonomous" },
+        { itemRef: "38/05", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:refine 38/05 --all" },
         { ptySpawn: spawn, which, watchTranscriptSessionId: async () => null },
       );
       assert.equal(spawnCalls.length, 0, "no spawn attempt is made when the provider's binary does not resolve");
@@ -386,7 +388,7 @@ export const archTests = [
       );
 
       // Self-check: remove the launch append → the producers no longer reach the spawn.
-      const plantedNoAppend = stripped.replace(/["']--append-system-prompt["'],\s*WORKER_SESSION_INSTRUCTION/, "/* session-instruction producers removed */");
+      const plantedNoAppend = stripped.replace(/["']--append-system-prompt["'],\s*workerInstruction/, "/* session-instruction producers removed */");
       assert.notEqual(plantedNoAppend, stripped, "the plant actually changed the source text");
       assert.equal(hasNeedsInputProducer(plantedNoAppend), false, "a launch that no longer appends the composed session instruction trips the detector");
 
@@ -424,7 +426,7 @@ export const archTests = [
       const which = createFakeWhich(["claude"]);
       const { spawn } = createFakePtySpawn({ onWrite: ({ emitData }) => emitData(`...\n${NEEDS_INPUT_SENTINEL}\n`) });
       const result = await driveInteractiveClaudeSession(
-        { itemRef: "38/05", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:refine 38/05 --autonomous" },
+        { itemRef: "38/05", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:refine 38/05 --all" },
         { ptySpawn: spawn, which, watchTranscriptSessionId: async () => null },
       );
       assert.equal(result.outcome, "needs-input");
@@ -467,7 +469,10 @@ export const archTests = [
       assert.deepEqual(forbidden, [], "no src module constructs a turn or budget bound for the model");
 
       const driver = stripComments(await readFile(DRIVER_SOURCE, "utf8"));
-      assert.match(driver, /startToCloseTimer\s*=\s*setTimeout/u);
+      // 2026-11-12 (052dc1df, chore 195) — start-to-close counts AWAKE time: the timer is taken from the
+      // driver's awake clock, so a host suspend re-arms it for what is left instead of killing the session.
+      // It still fires `stopForOutcome` and still kills through the held PTY (asserted below).
+      assert.match(driver, /startToCloseTimer\s*=\s*awakeClock\.setTimeout/u);
       assert.match(driver, /heartbeatTimer\s*=\s*setTimeout/u);
       assert.match(driver, /stopForOutcome\(\{\s*outcome:\s*["']failed["'],\s*failureReason:\s*["']timeout["']\s*\}\)/u);
       // The one release path calls the live handle as `term?.kill?.()` (2026-10-06, one release per PTY).

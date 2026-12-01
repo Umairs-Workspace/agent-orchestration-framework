@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./store/work-item-store": "./src/store/work-item-store.mjs",
     "./effects": "./src/effects.mjs",
     "./records": "./src/records.mjs",
     "./lifecycle": "./src/lifecycle.mjs",
@@ -82,9 +83,10 @@
     "./commands/debt": "./src/commands/debt.mjs",
     "./observe": "./src/observe.mjs",
     "./commands/observe": "./src/commands/observe.mjs",
-    "./testing/select": "./src/testing/select.mjs",
+    "./testing/importers": "./src/testing/importers.mjs",
+    "./testing/suites": "./src/testing/suites.mjs",
+    "./testing/baseline": "./src/testing/baseline.mjs",
     "./testing/changed": "./src/testing/changed.mjs",
-    "./testing/declared": "./src/testing/declared.mjs",
     "./testing/toolchain": "./src/testing/toolchain.mjs",
     "./testing/record": "./src/testing/record.mjs",
     "./testing/layout": "./src/testing/layout.mjs",
@@ -92,6 +94,7 @@
     "./commands/doctor": "./src/commands/doctor.mjs",
     "./commands/validate": "./src/commands/validate.mjs",
     "./commands/archive": "./src/commands/archive.mjs",
+    "./commands/auto-approve": "./src/commands/auto-approve.mjs",
     "./commands/upgrade": "./src/commands/upgrade.mjs",
     "./commands/grade": "./src/commands/grade.mjs",
     "./feedback-records": "./src/feedback-records.mjs",
@@ -140,6 +143,8 @@
   "dependencies": {
     "@aof/contracts": "workspace:*",
     "@aof/foundation": "workspace:*",
+    "ajv": "^8.20.0",
+    "js-yaml": "^4.3.0",
     "picomatch": "4.0.4"
   }
 }

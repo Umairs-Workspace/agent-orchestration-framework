@@ -347,7 +347,9 @@ export const workDoctorControlsTests = [
       );
       // The text really does ride those two reads: `docTexts` is assigned from the
       // record-doc read and from `fileState`'s own result, never from a fresh open.
-      assert.match(spine, /meta = parseFrontmatter\(text\);\s*\n\s*docTexts\[doc\] = text;/, "the record doc's text is kept from the frontmatter read that already happened");
+      assert.match(spine, /const tracking = await view\.record\(item, \{ diagnostics: true \}\);/, "tracking metadata comes from the selected store");
+      assert.match(spine, /let text = tracking\?\.recordText;\s*if \(text === undefined\)/, "the file store's already-read body is reused before the repository fallback");
+      assert.match(spine, /if \(text != null\) \{\s*docTexts\[doc\] = text;/, "the shared record body reaches the document lane");
       assert.match(spine, /if \(state\.present\) docTexts\[name\] = state\.text;/, "…and each convention doc's from the fileState read that already happened");
       // …and the new I/O is exactly the two the contract names.
       assert.deepEqual(
@@ -866,6 +868,32 @@ export const workDoctorControlsTests = [
       assert.deepEqual(only(resolved, "control-unresolved"), [], "a landed .NET test class resolves under leg A");
       const missing = controlGroup(snapshotOf([item({ docs: register })], { probes: { [DOTNET]: false } }), {});
       assert.match(only(missing, "control-unresolved")[0].message, /FF-04 cites tests\/Acme\.Service\.Tests\/Architecture\/ContractsBoundaryTests\.cs, which is not a file on disk \(declared "pending"\)/);
+    },
+  },
+  {
+    name: "control: a Go test file is a control-shaped name — `*_test.go` is cited and resolved, ordinary Go sources are not",
+    run: () => {
+      for (const [name, control] of [
+        ["boundary_test.go", true],
+        ["services/mcp/internal/sandbox/boundary_test.go", true],
+        ["x_test.go", true],
+        ["runner.go", false],
+        ["testing.go", false],
+        ["contest.go", false],
+        ["latest_test_data.go", false],
+        ["boundary_test.go.md", false],
+        ["boundary_test.golden", false],
+      ]) {
+        assert.equal(isControlFileName(name), control, name);
+      }
+      const GO = "services/mcp/internal/sandbox/boundary_test.go";
+      assert.deepEqual(controlPathsIn(`\`${GO}\` — landed 10/01`), [GO]);
+      assert.deepEqual(controlPathsIn("`services/mcp/internal/sandbox/runner.go` holds the kill"), []);
+      const register = { "ARCHITECTURE.md": fitnessRegister(`| **FF-01** | the boundary | \`${GO}\` — landed 10/01 | ADR-002 |`) };
+      const resolved = controlGroup(snapshotOf([item({ docs: register })], { probes: { [GO]: true } }), {});
+      assert.deepEqual(only(resolved, "control-unresolved"), [], "a landed Go test file resolves under leg A");
+      const missing = controlGroup(snapshotOf([item({ docs: register })], { probes: { [GO]: false } }), {});
+      assert.match(only(missing, "control-unresolved")[0].message, /FF-01 cites services\/mcp\/internal\/sandbox\/boundary_test\.go, which is not a file on disk/);
     },
   },
   {

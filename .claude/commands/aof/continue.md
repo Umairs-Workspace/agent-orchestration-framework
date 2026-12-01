@@ -1,7 +1,7 @@
 ---
 aof-generated: true
 description: Execute/resume a work item — build its tasks to green, then structural + behavioural review. For a milestone, walks every story to built-and-reviewed; refining stays with `aof:refine`, accepting with `aof:verify`.
-argument-hint: "<item ref, or a NN/MM-PP story span> [--solo | --orchestrated] [--thinking <level>]"
+argument-hint: "<item ref, or a NN/MM-PP story span> [--solo | --orchestrated] [--autonomous] [--thinking <level>]"
 aof-invocation: /aof:continue
 aof-runtime: claude
 ---
@@ -17,8 +17,8 @@ story inside it is driven, exactly as every story of a milestone is.
 </objective>
 
 <config>
-Read `.aof/aof.config.json` → `work.dir`, `work.agents`. Resolve the ref by running
-`aof work find "$ARGUMENTS" --json` (folder-name lookup — never glob `**/*.md`; the folder name is the
+Read `.aof/aof.config.json` → `work.dir`, `work.agents`. Extract the item ref from the arguments below. Resolve it by running
+`aof work find "<ref>" --json` (folder-name lookup — never glob `**/*.md`; the folder name is the
 index). Items nest by scope: `milestone/ → stories/<story>/ → tasks/<task>.feature`.
 
 **A ref resolves to one row, or — for a `NN/MM-PP` span — to the several rows it names.** Many rows
@@ -41,7 +41,7 @@ where the operator is and is never dispatched to a worker.)
 </config>
 
 <config>
-Parse `$ARGUMENTS` into the item **ref**, an optional **`--solo`** or **`--orchestrated`** flag and
+Parse `$ARGUMENTS` into the item **ref**, optional **`--autonomous`**, an optional **`--solo`** or **`--orchestrated`** flag and
 an optional **`--thinking <level>`**.
 
 **Execution mode.** Resolve from `work.agents.mode`, which governs the continue an operator types:
@@ -80,6 +80,31 @@ an effort as set when it was not. (A loop-driven session is launched at its effo
 </config>
 
 <process>
+**Autonomous decisions (`--autonomous`).** The flag changes who settles a question. Build the
+same contract and apply every ordinary gate. When any role would ask for a judgement call,
+decide from the project record (SPECs, ADRs, prior decisions and the operator profile), the chat
+and research. Record each decision with its evidence in the item's `DECISIONS.md` (the parent
+milestone's register for a nested story). Copy the entry from
+`.aof/templates/work/milestone/DECISIONS.md` and give it the next decision id. Its Taken names a
+real session: `run $AOF_RUN_ID` in a driven session, or `session $CLAUDE_CODE_SESSION_ID <instant>`
+in an interactive Claude Code session. A chat pointer in Evidence uses the same session form.
+
+Only five conditions require the operator: missing access or a credential, a contradiction the
+record cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an
+operator-owned question for which the record, chat and research provide no evidence. Keep an
+answerable question's token for the hand-back. Never call `AskUserQuestion` except at the end
+stop, for a question that completely blocks. Walking away from an interactive Claude Code session
+needs Claude Code's auto permission mode, because the session otherwise stops at its first
+permission prompt. Loop workers already launch with `--permission-mode auto`.
+
+Under this flag, apply each walk-ending gate to its own story. Set aside a member whose contract
+is unauthored, a member waiting on a story outside the span, a build at the failure-to-progress
+bound, a review at the review-round bound, or a member with a `test-fix-stopped` refusal. Leave
+each at its current build status and record its reason. Continue every other eligible member of
+the original scope. Never widen a span to build its outside dependency. At the end, name every
+blocked member and its reason together, including members waiting on a blocked prerequisite.
+Without the flag, follow the ordinary stops below.
+
 **Re-entry first — before anything else, run `aof work resume`.** This command is the thing an operator
 types after a run died, so the first question is always "was something already in flight?". The sweep
 answers it deterministically: every retryable failed run, its reason, its attempt against the ceiling, and
@@ -266,14 +291,18 @@ Dispatch on the item's `type` — or, when the ref was a `NN/MM-PP` span, on the
      `STATE.md` `## Feedback (for retro)` section (distilled into `RETROSPECTIVE.md` at `aof:verify`).
 
      <build_terminator>
-     **Run the tests as `aof test --scope impacted --story <ref>`.** The story's own declared
-     `files:` is the changed set, so the run is the suites this story's write set can actually have
-     touched — the declaration paying for a third time, after the wave planner and `validate`. Do
-     **not** name individual suite files: that is `--scope file` wearing prose, and it is a
-     selection made by judgement rather than by the declaration. A changed file narrows the run only
-     on what is positively known — a new suite selects itself, a new module its changed importer
-     inherits, a declared path not yet written contributes nothing — and anything else WIDENS it, so
-     the narrowing can never be silent, and every widening is named in the summary line.
+     **Run the story's tests on the suites you choose.** Read the file named in
+     `work.test.instructions` before running anything. Choose the suites
+     from those instructions and the changed files, then run `aof test <suite>… --reason "<why these suites>"`.
+     Use `aof test --suggest` to check importers and path mentions; it cannot see paths built from fragments
+     or source-to-source reach through the application assembly. State any deliberate exclusions by
+     suite name in the recorded reason. After a fix, check what the fix changed with `aof test --failed`.
+     Never run `aof test --all` in story work: the whole tree is the regression gate's.
+
+     A `test-fix-stopped` refusal is a hand-over: record a blocker in the item's `STATE.md`, or in a
+     driven session use the loop's question to the operator, and stop. Do not start another automatic
+     fix chain. A failure `aof test` labels pre-existing is recorded by case name under
+     `## Feedback (for retro)` in `STATE.md`; it is not the story's to fix.
 
      **Each run leaves a record, and a repeat on unchanged content is answered from it.** Asking again
      with nothing changed launches nothing: the summary line says `answered from the run of
@@ -407,14 +436,16 @@ Dispatch on the item's `type` — or, when the ref was a `NN/MM-PP` span, on the
      **Concurrency stays inside the dispatch bound.** Never spawn more lanes at once than the `bound`
      `aof work dispatch --list --json` reports, and spawn the remainder as earlier lanes return.
 
-     **A review lane runs `aof test --scope impacted --story <ref>` too, and never names suite files
-     by hand.** The lanes start together on one diff, so they make one run: the first lane's ask
-     launches it, the others wait for it and are answered from its record, and every lane reads the
-     same answer. That answer is the evidence, not a reason to run again. **A story-scoped green does not accept a
-     milestone.** It says this story's suites pass; the milestone's own regression gate is what says
-     the tree does, and 63/R7 is explicit that story-scoped suites are what make that gate
-     load-bearing rather than ceremonial. Never report a narrowed run as a whole one — the summary
-     line states the scope it ran as, and that is the claim to carry.
+     **Each review lane reads the file named in `work.test.instructions` before running anything**
+     and chooses suites with `aof test <suite>… --reason "<why these suites>"`. After a fix use
+     `aof test --failed`; leave the whole tree to the regression gate. An unchanged covering run is
+     answered from its record: that answer is evidence, not a reason to run again.
+
+     **The structural lane checks the choice of suites.** Compare the story's recorded runs and reasons
+     with `aof test --suggest` for the story's changed files. Raise a finding for each suite that imports
+     or names a changed file, appears in no recorded run, and is named by no recorded reason as
+     deliberately left out. A stated exclusion is accepted. Report the actual suites run; a story's green
+     does not accept a milestone and does not call for a whole-tree run here.
      </review_lanes>
 
      Hand every reviewer only the task `.feature` files (criteria), the build diff, and the story's

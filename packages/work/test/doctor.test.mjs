@@ -117,3 +117,29 @@ test('168/00 the coherence and lifecycle lanes report nothing on a prototype in 
     assert.deepEqual(lifecycleCompletenessGroup(snapshot), [], status);
   }
 });
+
+test('213/01 scoped doctor judges the owner register once, including from a nested story', () => scratch(async root => {
+  const doctor = createWorkDoctor({ diagramsGroup: () => [] });
+  const milestone = path.join(root, '07_milestone_library');
+  const story = path.join(milestone, 'stories/02_story_swap');
+  const standalone = path.join(root, '09_story_visit');
+  for (const [dir, record] of [[milestone, 'SPEC'], [story, 'STORY'], [standalone, 'STORY']]) {
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, record + '.md'), '---\nstatus: not-started\n---\n');
+  }
+  const findings = async scope => (await doctor.doctorWork(root, {}, scope)).filter(f => f.code.startsWith('decision-'));
+  assert.deepEqual(await findings('07'), []);
+  const source = await readFile(new URL('../../acd/assets/templates/milestone/DECISIONS.md', import.meta.url), 'utf8');
+  await writeFile(path.join(story, 'DECISIONS.md'), '## D7 · ignored');
+  await writeFile(path.join(milestone, 'DECISIONS.md'), source);
+  assert.deepEqual(await findings('07/02'), []);
+  const broken = source + '\n## D3 · no fields\n' + source.replace('## D1 ·', '## D2 ·').repeat(2);
+  for (const dir of [milestone, standalone]) await writeFile(path.join(dir, 'DECISIONS.md'), broken);
+  for (const [ref, owner] of [['07', milestone], ['07/02', milestone], ['09', standalone]]) {
+    const rows = await findings(ref);
+    assert.deepEqual(rows.map(row => row.code).sort(), ['decision-duplicate', 'decision-incomplete']);
+    assert.ok(rows.every(row => row.severity === 'error' && row.path === path.join(owner, 'DECISIONS.md')));
+    assert.match(rows.find(row => row.code === 'decision-incomplete').message, /D3.*decision/u);
+    assert.match(rows.find(row => row.code === 'decision-duplicate').message, /D2/u);
+  }
+}));

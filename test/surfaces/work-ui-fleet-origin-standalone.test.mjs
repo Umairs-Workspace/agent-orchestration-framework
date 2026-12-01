@@ -38,7 +38,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // full suite.
 import assert from "node:assert/strict";
 import net from "node:net";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, writeFile, realpath } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -64,7 +64,8 @@ const ROUTE = "/api/fleet-origin";
 // A repo whose .aof/aof.config.json points work.dir at wiki/work, with one milestone so
 // the board's work stream is non-empty — work-ui-verb-rename.test.mjs's own fixture.
 async function makeFixture() {
-  const root = await mkdtemp(path.join(os.tmpdir(), "aof-work-ui-origin-"));
+  // realpath: macOS's tmpdir is a symlink, and the CLI child reports the canonical path.
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "aof-work-ui-origin-")));
   const workDir = path.join(root, "wiki", "work");
   await mkdir(path.join(root, ".aof"), { recursive: true });
   await mkdir(path.join(workDir, "03_milestone_board"), { recursive: true });
@@ -141,7 +142,11 @@ function bindBusyPort(port) {
 // Launch `aof work ui …` and wait until it announces its board URL (the readiness line),
 // or until it EXITS (a refusal — returned as { exited } rather than thrown, because six
 // rows below are about exactly that outcome).
-function launchBoard(cwd, args, { timeoutMs = 20000 } = {}) {
+// The timeout is a hang fuse, never a speed assertion: a healthy launch resolves on its
+// readiness line in about two seconds. 20 s lost to whole-tree gate load on this Mac, alone
+// retry included (209/F-05), so the fuse is 90 s.
+const LAUNCH_FUSE_MS = 90_000;
+function launchBoard(cwd, args, { timeoutMs = LAUNCH_FUSE_MS } = {}) {
   return new Promise((resolve, reject) => {
     import("node:child_process").then(({ spawn }) => {
       const started = Date.now();
@@ -196,7 +201,7 @@ function launchBoard(cwd, args, { timeoutMs = 20000 } = {}) {
 }
 
 // `aof work ui --json` — the non-blocking probe. Runs to completion.
-function probeJson(cwd, args, { timeoutMs = 20000 } = {}) {
+function probeJson(cwd, args, { timeoutMs = LAUNCH_FUSE_MS } = {}) {
   return new Promise((resolve, reject) => {
     import("node:child_process").then(({ spawn }) => {
       const child = spawn(process.execPath, [cliPath, ...args, "--json"], {

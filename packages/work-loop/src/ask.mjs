@@ -19,8 +19,33 @@
 // `enqueueHeartbeat`, at the wait's checks.
 
 import { existsSync } from "node:fs";
-import { decideScheduleToClose } from "./engine.mjs";
+import { decideScheduleToClose, loopScopeIncludes } from "./engine.mjs";
 import { DEFAULT_HEARTBEAT_MS } from "@aof/contracts/loop-bounds";
+import { ownerGone } from "@aof/contracts/freshness";
+
+// Driver dependency refs may omit leading zeroes present in the item refs.
+const refKey = ref => String(ref).replace(/\b0+(?=\d)/gu, "");
+
+export function waitsOnlyOnParked(row, parked) {
+  const keys = new Set([...parked.keys()].map(refKey));
+  return row?.waitingOn?.length > 0 && row.waitingOn.every(dep => keys.has(refKey(dep)));
+}
+
+// A ready head hides blocked siblings. Query the readiness owner for each unfinished
+// member outside the ready set so the final halt keeps independent blockers visible.
+export async function readParkedBlockers({ scope, rows, readySet, readNext, parked }) {
+  const offered = new Set(readySet.map(row => row.ref));
+  const waiting = new Map();
+  let independentBlock;
+  for (const row of rows) {
+    if (!loopScopeIncludes(scope, row.ref) || row.status === "done" || offered.has(row.ref)) continue;
+    const answer = await readNext(row.ref);
+    if (answer.state !== "blocked") continue;
+    if (waitsOnlyOnParked(answer, parked)) waiting.set(answer.ref, { ref: answer.ref, waitingOn: answer.waitingOn });
+    else independentBlock ??= answer;
+  }
+  return { independentBlock, details: waiting.size ? { waiting: [...waiting.values()] } : {} };
+}
 
 // Core supplies application services; creating this interface starts no work.
 export function createAskOrchestration({
@@ -302,7 +327,7 @@ export function createAskOrchestration({
         const boundFrom = Math.max(Date.parse(askedAt) || ms(opened), invokedAt == null ? -Infinity : Date.parse(invokedAt) || -Infinity);
         let outcome = null;
         for (;;) {
-          await askWait.next();
+          if (!deps.parkImmediately) await askWait.next();
           const at = askWait.now();
           const file = await askWait.read(runId);
           if (isAnswered(file) && !aborted()) {
@@ -326,7 +351,7 @@ export function createAskOrchestration({
             outcome = { park: { at, bound: false } };
             break;
           }
-          if (askWait.expired(Math.max(0, ms(at) - boundFrom))) {
+          if (deps.parkImmediately || askWait.expired(Math.max(0, ms(at) - boundFrom))) {
             outcome = { park: { at, bound: true } };
             break;
           }
@@ -397,11 +422,12 @@ export function createAskOrchestration({
 
   // liveOwnerHolds(run, file, { stalenessMs, now }) — the `--resume` ownership rule (task 04, ruling
   // 13): a standing ask whose last entry is parked was given up and is re-entered, fresh or stale; an
-  // unparked one on a fresh run has a live owner and is left; on a stale run its owner died.
-  function liveOwnerHolds(run, { stalenessMs, nowMs }) {
+  // unparked one on a fresh run has a live owner and is left; on a stale run its owner died. So did
+  // the owner of a run behind the invocation's `ownerHorizon` (a restart, or `--reclaim`), fresh or not.
+  function liveOwnerHolds(run, { stalenessMs, nowMs, ownerHorizon = null }) {
     const entry = standingAsk(run);
     if (entry == null || entry.parkedAt != null) return false;
-    return !isStale(run, nowMs, stalenessMs);
+    return !isStale(run, nowMs, stalenessMs) && !ownerGone(run, ownerHorizon);
   }
 
   // The aof home's env as a loop and its children see it: this process's, with the injected store env
@@ -419,7 +445,7 @@ export function createAskOrchestration({
   // what every needs-input site of one loop invocation shares: the loop's scope and id and the
   // workspace's id (resolved over the PRIMARY checkout, so the verb finds the ask in an unpinned
   // workspace too), and the composer's seams. `ctx.askWait` and `ctx.notifyOptions` are the suites'.
-  function askContext({ ctx, stopSource, narrate = NO_PRINT, bounds, invokedAt = null, scope = null, loopRunId = null }) {
+  function askContext({ ctx, stopSource, parkImmediately = false, narrate = NO_PRINT, bounds, invokedAt = null, scope = null, loopRunId = null }) {
     const home = askEnvFor(ctx);
     return {
       site: { scope, loopRunId, workspaceId: resolveWorkspaceId(ctx.workspace) },
@@ -428,6 +454,7 @@ export function createAskOrchestration({
         env: ctx.agentSessionDriverOptions?.env ?? process.env,
         notifyOptions: ctx.notifyOptions ?? {},
         ...(ctx.askWait == null ? {} : { askWait: ctx.askWait }),
+        parkImmediately,
         bounds: { scheduleToCloseMs: bounds?.scheduleToCloseMs },
         heartbeatMs: bounds?.heartbeatMs,
         stopping: () => (stopSource?.level() ?? 0) >= 1,

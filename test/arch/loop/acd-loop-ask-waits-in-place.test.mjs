@@ -1,3 +1,4 @@
+import { sequentialParkAndResume } from "../../loop/loop-autonomous-uat-parks.test.mjs";
 import { defaultApplication as _aofApplication } from "aof/default-application";
 import { defaultSessionDriver as _aofSessions } from "aof/session-services";
 // FF-13104 + FF-13105 — AN ANSWER REACHES A SESSION ONLY AS A RESUMED COMMAND, AND A WAITING LANE
@@ -91,6 +92,8 @@ const WAIT_SITES = Object.freeze([
   { file: "packages/work-loop/src/cycle.mjs", fn: "retryUntilTerminal", what: "cycle.mjs's retry ladder" },
   { file: "packages/work-loop/src/cycle.mjs", fn: "settleStoryCycle", what: "cycle.mjs's verify branch" },
   { file: "packages/work-loop/src/wave.mjs", fn: "runLane", what: "wave.mjs's lane branch" },
+  // 2026-11-14 — a repair session may ask the operator a decision or permission; it waits in place too.
+  { file: "packages/work-loop/src/cycle.mjs", fn: "repairLaneHalt", what: "cycle.mjs's repair of a halt" },
 ]);
 const REENTRY_SITE = Object.freeze({ file: "packages/work-loop/src/cycle.mjs", fn: "reenterPrimaryAsks", what: "the --resume re-entry" });
 const HALT_SPELLING = 'haltDecision("session-needs-input"';
@@ -100,6 +103,8 @@ const LOOP_STOPS_AT_130 = Object.freeze([
   "uat-gate", "dependency-blocked", "cap-exhausted", "deadline-exhausted", "progress-exhausted", "no-progress",
   "grade-indeterminate", "session-needs-input", "run-not-retryable", "retry-parked", "unmapped-item-type",
   "operator-interrupt", "lane-open-failed", "lane-merge-refused", "lane-merge-conflict",
+  // 209/03 appends the board conflict, a halt a waiting lane never raises.
+  "board-conflict",
 ]);
 
 function assertRead(what, count, floor, unit = "file(s)") {
@@ -274,6 +279,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const mergedLine = (ref) => new RegExp(`^Lane ${ref.replace("/", "\\/")} — merge: (fast-forwarded|merged)`, "u");
 
 export const archTests = [
+  { name: "arch/131 FF-13105: autonomous sequential ask parks immediately, drives its sibling and resumes its answered run", run: sequentialParkAndResume },
   {
     name: "arch/131 FF-13104 (acd-loop-ask-waits-in-place): structural — the terminal faces and the driver import neither ask module, and resume.mjs imports no terminal-input module",
     run: async () => {

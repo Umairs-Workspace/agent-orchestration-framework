@@ -54,6 +54,7 @@ const COMMAND_IDS = [
   "autonomous",
   "continue",
   "delegate",
+  "design-system",
   "diagram-review",
   "explain",
   "feedback",
@@ -117,10 +118,10 @@ function descriptorMembers() {
   return readDescriptor().members;
 }
 
-// A `fragment` member (192/ADR-002 §2) is prose the loader composes INTO a member's text, never a
-// member it returns: the loaded set is every other kind.
+// Fragments compose resource text. Template variants supply a file on an existing template.
+// Both kinds contribute to another member's output (192/ADR-002 and ADR-004).
 function memberIds() {
-  return descriptorMembers().filter((member) => member.kind !== "fragment").map((member) => member.id);
+  return descriptorMembers().filter((member) => member.kind !== "fragment" && member.kind !== "template-variant").map((member) => member.id);
 }
 
 // ── 149/02 + 149/03 — aof:review joins the bundle and aof:code-review leaves it ──────────────────────
@@ -158,7 +159,7 @@ const reviewCommandBundleTests = [
       const { variants, ...common } = member;
       assert.deepEqual(common, { id: "review", kind: "command", file: "commands/review.md", runtimes: ["claude", "opencode"], commandNamespace: "aof" });
       assert.equal(variants.codex.section, "review", "154/05 adds a native variant without changing the common identity");
-      assert.equal(serializeBundleManifest(generateBundleManifest()), readFileSync(path.join(repoRoot, "packages", "core", "assets", "manifest.json"), "utf8"), "the shipped manifest is byte-identical to the generator's");
+      assert.equal(serializeBundleManifest(generateBundleManifest()), readFileSync(path.join(repoRoot, "packages", "acd", "assets", "manifest.json"), "utf8"), "the shipped manifest is byte-identical to the generator's");
       const edge = readFileSync(path.join(repoRoot, "test", "arch", "memory", "acd-learning-edge-reaches-every-cut.test.mjs"), "utf8");
       assert.ok(edge.includes(`"review.md": "reviews one story's build; cuts nothing"`), "the learning-edge control excludes review.md with its reason");
     },
@@ -192,12 +193,12 @@ const reviewCommandBundleTests = [
       assert.ok(!ids.includes("code-review"), "bundle.json lists no code-review member");
       assert.ok(ids.includes("review"), "…and lists review");
       assert.ok(readShippedManifest().entries.every((entry) => entry.resource.id !== "code-review" && entry.resource.id !== "aof-code-review"), "the manifest holds no entry for code-review");
-      assert.equal(existsSync(path.join(repoRoot, "packages", "core", "assets", "commands", "code-review.md")), false, "commands/code-review.md does not exist");
+      assert.equal(existsSync(path.join(repoRoot, "packages", "acd", "assets", "commands", "code-review.md")), false, "commands/code-review.md does not exist");
     },
   },
   ...[
-    "packages/core/assets/commands/assimilate-code.md",
-    "packages/core/assets/commands/autonomous.md",
+    "packages/acd/assets/commands/assimilate-code.md",
+    "packages/acd/assets/commands/autonomous.md",
     "README.md",
     "docs/acd.md",
     ".aof/aof.config.json",
@@ -212,7 +213,7 @@ const reviewCommandBundleTests = [
   {
     name: "149/03 assimilate-code hands its reviewed story to verify",
     run: () => {
-      const text = readFileSync(path.join(repoRoot, "packages", "core", "assets", "commands", "assimilate-code.md"), "utf8");
+      const text = readFileSync(path.join(repoRoot, "packages", "acd", "assets", "commands", "assimilate-code.md"), "utf8");
       const output = text.slice(text.indexOf("<output>"));
       assert.match(output, /Next: `aof:verify <ref>`/u, "the closing next step names aof:verify <ref>");
     },
@@ -256,7 +257,7 @@ const manualCommandBundleTests = [
       } finally {
         await rm(home, { recursive: true, force: true });
       }
-      assert.equal(serializeBundleManifest(generateBundleManifest()), readFileSync(path.join(repoRoot, "packages", "core", "assets", "manifest.json"), "utf8"), "the shipped manifest is byte-identical to the generator's");
+      assert.equal(serializeBundleManifest(generateBundleManifest()), readFileSync(path.join(repoRoot, "packages", "acd", "assets", "manifest.json"), "utf8"), "the shipped manifest is byte-identical to the generator's");
     },
   },
 ];
@@ -271,7 +272,8 @@ const teachCommandBundleTests = [
       const { PRACTICES } = await import("../src/practices.mjs");
       assert.ok(Object.isFrozen(PRACTICES), "PRACTICES is frozen");
       // 192/02 (ADR-005 §1) registers @aof/specification-by-example second; learning stays first.
-      assert.equal(PRACTICES.length, 2, "two entries, in registration order");
+      // 198/01 registers @aof/design-system third (test/arch/practices/acd-design-system-practice.test.mjs).
+      assert.equal(PRACTICES.length, 3, "three entries, in registration order");
       const { contribution } = await import("@aof/learning/contribution");
       assert.equal(PRACTICES[0], contribution, "…the first is @aof/learning's contribution");
       assert.equal(PRACTICES[0].assets.package, "@aof/learning");
@@ -345,7 +347,7 @@ export const bundleTests = [
   // ====================================================================
 
   {
-    name: "bundle/source-tree: the bundle root holds the complete ACD actor set (8 agents, 39 commands, 8 templates, 3 skills, 12 hooks)",
+    name: "bundle/source-tree: the bundle root holds the complete ACD actor set (8 agents, 40 commands, 8 templates, 3 skills, 12 hooks)",
     run: async () => {
       const ids = new Set(memberIds());
       for (const id of AGENT_IDS) assert.ok(ids.has(id), `missing agent ${id}`);
@@ -355,7 +357,7 @@ export const bundleTests = [
       const byKind = (kind) => descriptorMembers().filter((m) => m.kind === kind).length;
       for (const id of HOOK_IDS) assert.ok(ids.has(id), `missing hook ${id}`);
       assert.equal(byKind("agent"), 8, "8 agents");
-      assert.equal(byKind("command"), 39, "39 commands (teach — teaching, contributed by @aof/learning through the practices registry since 179/02 — hyperplan — the Hyperagent planning delegation, contributed by @aof/integration-hyperagent since 169/01 — incl. the 4 insert-* placement twins, `promote` — the one mint, 127/02 — `archive` — the move, 127/03 — assimilate-code, delegate, observe, init, pay-debt, loop-diagram, 145 — repair, 147 — explain, 150 — add-diagram, 151 — diagram-review, PR #13 — questions, 163 — prototype, 168 — manual, 179/00 — and map-tests, 190/04)");
+      assert.equal(byKind("command"), 40, "40 commands (design-system — extraction, contributed by @aof/design-system through the practices registry since 198/01 — teach — teaching, contributed by @aof/learning through the practices registry since 179/02 — hyperplan — the Hyperagent planning delegation, contributed by @aof/integration-hyperagent since 169/01 — incl. the 4 insert-* placement twins, `promote` — the one mint, 127/02 — `archive` — the move, 127/03 — assimilate-code, delegate, observe, init, pay-debt, loop-diagram, 145 — repair, 147 — explain, 150 — add-diagram, 151 — diagram-review, PR #13 — questions, 163 — prototype, 168 — manual, 179/00 — and map-tests, 190/04)");
       assert.equal(byKind("skill"), 3, "3 codex delegation skills");
       assert.equal(byKind("template"), 8, "milestone/story/task/uat/spike/chore/prototype templates + the type-agnostic `shared` (OUTCOME.md)");
       assert.equal(byKind("hook"), 12, "12 hooks: 3 Codex session-presence + 3 Claude session-presence + 3 OpenCode session-presence + artifact-sync + run-heartbeat + ask-pending (136/03)");
@@ -380,9 +382,9 @@ export const bundleTests = [
       }
       assert.equal(ignored, false, "bundle root is not matched by any git-ignore rule");
       // Tracked: the descriptor + a representative member are known to git.
-      const lsFiles = execFileSync("git", ["ls-files", "packages/core/assets"], { cwd: repoRoot, encoding: "utf8" });
-      assert.ok(lsFiles.includes("packages/core/assets/bundle.json"), "descriptor is git-tracked");
-      assert.ok(lsFiles.includes("packages/core/assets/agents/aof-architect.md"), "agents are git-tracked");
+      const lsFiles = execFileSync("git", ["ls-files", "packages/acd/assets"], { cwd: repoRoot, encoding: "utf8" });
+      assert.ok(lsFiles.includes("packages/acd/assets/bundle.json"), "descriptor is git-tracked");
+      assert.ok(lsFiles.includes("packages/acd/assets/agents/aof-architect.md"), "agents are git-tracked");
     }
   },
   // Scenario Outline: a declared ACD member is present in the bundle root.
@@ -438,7 +440,7 @@ export const bundleTests = [
         // merge). It has been a real member kind since m43 and this list did not
         // admit it — the valid-kind list moves with the code (m46/ADR-006).
         // `fragment` is 192/ADR-002 §2's: a practice's prose for one slot of a target member.
-        assert.ok(["agent", "asset", "command", "fragment", "hook", "skill", "template"].includes(member.kind), `member ${member.id} has a valid kind`);
+        assert.ok(["agent", "asset", "command", "fragment", "hook", "skill", "template", "template-variant"].includes(member.kind), `member ${member.id} has a valid kind`);
       }
       assert.deepEqual(
         members.filter((m) => m.kind === "agent").map((m) => m.id).sort(),
@@ -471,7 +473,7 @@ export const bundleTests = [
     name: "bundle/descriptor: every resource member (agent + command) names one or more target runtimes",
     run: async () => {
       const resourceMembers = descriptorMembers().filter((m) => m.kind === "agent" || m.kind === "command");
-      assert.equal(resourceMembers.length, 47, "47 resource members (8 agents + 39 commands)");
+      assert.equal(resourceMembers.length, 48, "48 resource members (8 agents + 40 commands)");
       for (const member of resourceMembers) {
         assert.ok(Array.isArray(member.runtimes) && member.runtimes.length >= 1, `${member.id} declares >=1 runtime`);
       }
@@ -569,7 +571,7 @@ export const bundleTests = [
       assert.equal(String(bundle.resources.find((member) => member.id === "add-diagram")?.argumentHint).replace(/^"|"$/g, ""), "<ref> [ADR-NNN]");
       // The manifest hashes the claude and codex renders (no opencode entry, as for every command);
       // that each hash is current is the manifest guards' claim, not this row's.
-      const { entries } = JSON.parse(readFileSync(path.join(repoRoot, "packages", "core", "assets", "manifest.json"), "utf8"));
+      const { entries } = JSON.parse(readFileSync(path.join(repoRoot, "packages", "acd", "assets", "manifest.json"), "utf8"));
       for (const expected of [".claude/commands/aof/add-diagram.md", ".agents/skills/aof-add-diagram/SKILL.md"]) {
         assert.match(String(entries.find((entry) => entry.path === expected)?.hash), /^sha256:[0-9a-f]{64}$/, `manifest.json carries ${expected}'s hash`);
       }
@@ -582,7 +584,7 @@ export const bundleTests = [
       const baseline = memberIds().slice().sort();
       const originalCwd = process.cwd();
       const tmp = await mkdtemp(path.join(os.tmpdir(), "aof-bundle-cwd-"));
-      const nested = path.join(repoRoot, "packages", "core", "assets", "agents");
+      const nested = path.join(repoRoot, "packages", "acd", "assets", "agents");
       try {
         for (const cwd of [repoRoot, tmp, nested]) {
           process.chdir(cwd);
@@ -707,8 +709,9 @@ export const bundleTests = [
       const commands = outputs.filter((o) => o.resource.kind === "command" && String(o.path).replaceAll("\\", "/").startsWith(".opencode/commands/"));
       const agents = outputs.filter((o) => o.resource.kind === "agent" && String(o.path).replaceAll("\\", "/").startsWith(".opencode/agents/"));
       const plugins = outputs.filter((o) => o.resource.kind === "hooks" && String(o.path).replaceAll("\\", "/").startsWith(".opencode/plugins/"));
-      // 179/ADR-007 — teach is supported on Claude Code only, so OpenCode renders every command but it.
-      assert.equal(commands.length, COMMAND_IDS.length - 1, "one .opencode/commands output per command member, teach excepted");
+      // 179/ADR-007 — teach is supported on Claude Code only, and so is design-system (198/ADR-003: only
+      // a Claude session holds the Artifact tool), so OpenCode renders every command but those two.
+      assert.equal(commands.length, COMMAND_IDS.length - 2, "one .opencode/commands output per command member, teach and design-system excepted");
       assert.ok(!commands.some((o) => String(o.path).replaceAll("\\", "/") === ".opencode/commands/aof/teach.md"), "no .opencode teach command");
       assert.equal(agents.length, AGENT_IDS.length, "one .opencode/agents output per agent member");
       assert.equal(plugins.length, 3, "one .opencode/plugins output per opencode bundle hook");

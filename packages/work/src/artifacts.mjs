@@ -1,3 +1,4 @@
+import { DECISIONS_DOC } from "@aof/contracts/decision-record";
 import { createHash } from "node:crypto";
 
 // src/work/artifacts.mjs — THE artifact set (milestone 43 / ADR-007).
@@ -47,6 +48,7 @@ export const WORK_ITEM_ARTIFACTS = Object.freeze([
   Object.freeze({ name: "RETROSPECTIVE", file: "RETROSPECTIVE.md" }),
   Object.freeze({ name: "ARCHITECTURE", file: "ARCHITECTURE.md" }),
   Object.freeze({ name: "DESIGN", file: "DESIGN.md" }),
+  Object.freeze({ name: "DECISIONS", file: DECISIONS_DOC }),
   Object.freeze({ name: "RESEARCH", file: "RESEARCH.md" }),
   Object.freeze({ name: "STATE", file: "STATE.md" }),
   Object.freeze({ name: "TASKS", dir: "tasks", ext: ".feature" }),

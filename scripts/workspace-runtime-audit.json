@@ -120,6 +120,22 @@
     "reason": "172/ADR-001: bounded termination of the architect conversation's own process tree on Windows (taskkill /T, the way codex-app-server ends its own), falling back to SIGKILL; explicit argv, no shell, the owned child's pid only. The session itself is spawned through the injected spawnChild with an argument vector and shell:false (FF-17201)."
   },
   {
+    "file": "packages/execution/src/model-ask.mjs",
+    "kind": "child-process",
+    "expression": "execFile(\"taskkill.exe\", [\"/PID\", String(pid), \"/T\", \"/F\"], { timeout: 2000, windowsHide: true }, (error) => { if (error) child.kill(\"SIGKILL\"); resolve(); })",
+    "digest": "7f0ad98ef91eeea870556585d1b6527202df7637a0d464c2e45ffbb84ede3793",
+    "sourceDigest": "8670847e8108e775eab3b60c33c33d43476f8be9b1d30a9bb5db60f8387fc573",
+    "reason": "201/ADR-004 §4: bounded termination of the model ask's own process tree on Windows when its time limit passes (taskkill /T, as the headless conversation ends its own), falling back to SIGKILL; explicit argv, no shell, the owned child's pid only."
+  },
+  {
+    "file": "packages/execution/src/model-ask.mjs",
+    "kind": "child-process",
+    "expression": "spawn(executable.command, [...(executable.args ?? []), ...args], { cwd, env, stdio: [\"pipe\", \"pipe\", \"pipe\"], windowsHide: true, detached: process.platform !== \"win32\", shell: false })",
+    "digest": "61200d7f8c41fd1bd189be1724218d5e4ca57a9ddaaebeb6254e602ae391f2a4",
+    "sourceDigest": "8670847e8108e775eab3b60c33c33d43476f8be9b1d30a9bb5db60f8387fc573",
+    "reason": "201/ADR-004 §4: the recall pick's one `claude` process, started with an argument vector and shell:false from the one launch builder (FF-20103), in a fresh temp directory outside the project, with the calling session's environment keys removed. The executable is the one core resolved through the provider seam; a shell shim is refused before this call."
+  },
+  {
     "file": "packages/execution/src/rubric-process.mjs",
     "kind": "child-process",
     "expression": "spawnChild(program, args, {\n        cwd: options.cwd,\n        env: options.env,\n        stdio: options.stdio,\n        shell: options.shell,\n      })",
@@ -130,17 +146,17 @@
   {
     "file": "packages/execution/src/svg-rasterizer.mjs",
     "kind": "child-process",
-    "expression": "spawn(\n        browser.path,\n        browserArgv({ kind: browser.kind, width, height, scale, userDataDir, pngPath, svgPath }),\n        { stdio: [\"ignore\", \"ignore\", \"pipe\"], windowsHide: true },\n      )",
-    "digest": "f639bb4c7351d22cd145978c63ab44fc7c4a6fff5a53ae6cbb9ba080a3423a02",
-    "sourceDigest": "f34a39ac8fde604c6a0e1cf87f2e766736987b1c0c008829f7007462499b2621",
-    "reason": "Runs a located browser executable with the SVG rasterizer argv; browser paths are external tool inputs."
+    "expression": "spawn(\n        browser.path,\n        browserArgv({ kind: browser.kind, width, height, scale, userDataDir, pngPath, sourcePath, sourceUrl, settleMs }),\n        { stdio: [\"ignore\", \"ignore\", \"pipe\"], windowsHide: true },\n      )",
+    "digest": "0adf671ac705fc6f4bf69708d99c663ad0a665b9f8b042b07178e39169b91957",
+    "sourceDigest": "a4eb3fb3d6b4f7a170e34bc70eb709bfd496e5c37b0af32f2fc34b4b10bf94f9",
+    "reason": "Runs a located browser executable with the rasterizer's one argv (an SVG, or a page at its board size, 198/02); browser paths are external tool inputs."
   },
   {
     "file": "packages/execution/src/worktrees.mjs",
     "kind": "child-process",
     "expression": "execFile(\"git\", [...GIT_SAFE_PREFIX, ...args], { cwd, env, timeout, windowsHide: true }, (error, stdout, stderr) =>\n      settleExecFile(error, stdout, stderr, resolve, reject)\n    )",
     "digest": "872a08dde16de4df435130882fe525ea8b116be11ae6903fbf16e981a19227c8",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports. Every spawn pins protocol.ext.allow=never ahead of the caller argv, and an argument naming --upload-pack, --receive-pack or --exec is refused before it."
   },
   {
@@ -148,7 +164,7 @@
     "kind": "child-process",
     "expression": "exec(args, options)",
     "digest": "437f6e6c11c7289afd3343fd7b9b2f8c99d9daba827b24ffe7c6d82251a18424",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The step memo and the commit-tip recorder forward a caller's own git argv to the injected port unchanged (160/ADR-001)."
   },
   {
@@ -156,7 +172,7 @@
     "kind": "child-process",
     "expression": "exec([\"-c\", \"core.abbrev=40\", ...args], options)",
     "digest": "72891f300e127e3c063c250e12c1640fa688d810c97289b275362b195cbb862d",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The commit-tip recorder asks the caller's own commit with a full-length summary id, so no second rev-parse is needed (160/ADR-001 §4)."
   },
   {
@@ -164,7 +180,7 @@
     "kind": "child-process",
     "expression": "exec(args, options)",
     "digest": "437f6e6c11c7289afd3343fd7b9b2f8c99d9daba827b24ffe7c6d82251a18424",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The step memo and the commit-tip recorder forward a caller's own git argv to the injected port unchanged (160/ADR-001)."
   },
   {
@@ -172,7 +188,7 @@
     "kind": "child-process",
     "expression": "exec(args, options)",
     "digest": "437f6e6c11c7289afd3343fd7b9b2f8c99d9daba827b24ffe7c6d82251a18424",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The step memo and the commit-tip recorder forward a caller's own git argv to the injected port unchanged (160/ADR-001)."
   },
   {
@@ -180,7 +196,7 @@
     "kind": "child-process",
     "expression": "exec([\"rev-parse\", \"HEAD\"], { cwd: projectRoot })",
     "digest": "ef928cf85d0dc9e7245e26be6f211753297c98e8a3595c3111d83bf572286481",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -188,7 +204,7 @@
     "kind": "child-process",
     "expression": "exec([\"cat-file\", \"-e\", `${commit}^{commit}`], { cwd: projectRoot })",
     "digest": "442ddd199ea10fc9c6d458e8dfef38cba187428fe9908fcccb5c056e41e44c22",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -196,7 +212,7 @@
     "kind": "child-process",
     "expression": "exec([\"fetch\", \"origin\"], { cwd: projectRoot })",
     "digest": "719be601cf1efe4f7d5dead7c3304c6fef859f0a4e17f062da30c7d2df9c5bf5",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -204,7 +220,7 @@
     "kind": "child-process",
     "expression": "exec([\"show-ref\", \"--verify\", \"--quiet\", `refs/heads/${branch}`], { cwd: projectRoot })",
     "digest": "9e43c2e61779335d8bf83fa45e5438a17f500403d2e6a9a2ea6a6a68dd0a7063",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -212,7 +228,7 @@
     "kind": "child-process",
     "expression": "exec([\"show-ref\", \"--verify\", \"--quiet\", `refs/remotes/origin/${branch}`], { cwd: projectRoot })",
     "digest": "719e74aea7a5c2db3242d53118bcb72ea827270ca1ff0987906574e17f0e2c3b",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -220,7 +236,7 @@
     "kind": "child-process",
     "expression": "exec([\"fetch\", \"origin\", \"--\", branch], { cwd: projectRoot })",
     "digest": "720826f51dcb2590f51149379274fc8817053f09bae1178741de596cc3d20813",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -228,7 +244,7 @@
     "kind": "child-process",
     "expression": "exec([\"branch\", branch, `refs/remotes/origin/${branch}`], { cwd: projectRoot })",
     "digest": "adb307243beb870d7b1e2d22defd73c7b0bd51b222954dc2918aacfca8b13c6d",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -236,7 +252,7 @@
     "kind": "child-process",
     "expression": "exec(args, { cwd: projectRoot })",
     "digest": "2d2d1b7afcd72941de8daf4b41b3e88ec4d667465e2ad0314bc594f240a3d188",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -244,7 +260,7 @@
     "kind": "child-process",
     "expression": "exec(args, { cwd: worktreePath })",
     "digest": "816d6444d908a9c2b0f61e6da58f71886b0d6ddba75aa4de7f5111e59defea57",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -252,7 +268,7 @@
     "kind": "child-process",
     "expression": "exec([\"worktree\", \"list\", \"--porcelain\"], { cwd: projectRoot })",
     "digest": "79e153fde7f3ee1f42362b4fd59b14412198d7918303aa830c9a15be2717c88e",
-    "sourceDigest": "f92b12dfdef16c011273b9fc8202c3de39211f82b67a01de811f42d6effa9992",
+    "sourceDigest": "3a07ed1a227ed7953202c62298cf724d39747fd4f9ccd536477d737b9f0c5b13",
     "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
   },
   {
@@ -306,10 +322,10 @@
   {
     "file": "packages/mesh/src/commands/desktop-preflight.mjs",
     "kind": "child-process",
-    "expression": "spawn(file, args, { windowsHide: true, ...(spawnOptions?.env ? { env: spawnOptions.env } : {}) })",
-    "digest": "5d30e9e3a26063a12637d6a2691dc9a2146bf2d0681763f22b946fab3cc9cddf",
-    "sourceDigest": "b7d8db594b4a8ca2e1f496f7a0e6f3eb02843f06b8cd8c0edfd81f16955ffe91",
-    "reason": "Preflight process port probes the desktop executable selected by the desktop resolver. Native app paths remain Plan 04 current layout. 175/03 re-reviewed: still the one injected runner, spawning only the file and argv it is handed with no shell; an optional env is passed through so the darwin daemon probe runs `claude auth status` with exactly the LaunchAgent PATH and HOME. 175/F-09 re-reviewed at PR #22: the probe's env gained USER and LOGNAME (launchd's per-user set); the call is the same injected runner over the file and argv it is handed, with no shell. 191/08 re-reviewed: the module gained the `control-relay-loopback` check, a pure config read that spawns nothing; the audited call is byte-identical (same digest)."
+    "expression": "spawn(file, args, { windowsHide: true, ...(spawnOptions?.env ? { env: spawnOptions.env } : {}), ...(spawnOptions?.cwd ? { cwd: spawnOptions.cwd } : {}), ...(spawnOptions?.timeout ? { timeout: spawnOptions.timeout } : {}) })",
+    "digest": "b23fe7988434a94fc8d7e7e921827486b24b3fe8888f8c9e17eb9fbf166a4325",
+    "sourceDigest": "2d47530eac1b27701df66254a8da9b31ecfb56974c36a71e82088e2463ef4fa0",
+    "reason": "Preflight process port probes the desktop executable selected by the desktop resolver. Native app paths remain Plan 04 current layout. 175/03 re-reviewed: still the one injected runner, spawning only the file and argv it is handed with no shell; an optional env is passed through so the darwin daemon probe runs `claude auth status` with exactly the LaunchAgent PATH and HOME. 175/F-09 re-reviewed at PR #22: the probe's env gained USER and LOGNAME (launchd's per-user set); the call is the same injected runner over the file and argv it is handed, with no shell. 191/08 re-reviewed: the module gained the `control-relay-loopback` check, a pure config read that spawns nothing; the audited call is byte-identical (same digest). 209/04 (ADR-004), re-reviewed at 209/05 (2026-11-26): the injected default runner now also forwards a caller's cwd and timeout, which only the board-access check passes (each board workspace's root, and its 60 s BOARD_PROBE_TIMEOUT_MS), and resolves the killing signal so a timed-out probe is reported as one; the file and argv still come from the caller, and no shell is used."
   },
   {
     "file": "packages/mesh/src/fabric.mjs",
@@ -348,24 +364,24 @@
     "kind": "child-process",
     "expression": "execFile(\"git\", args, { cwd, timeout: 5000, windowsHide: true }, (error, stdout) => {\n      resolve(error ? null : String(stdout ?? \"\").trim());\n    })",
     "digest": "2972e2d83bfdc291c23c129de3a54884c93c88ed5fa6ff34f306a2629334c534",
-    "sourceDigest": "cff36bdfcb2c9287a0323a866ec8fd0639a08117ec7dd4899bc725e4e5b4b41a",
-    "reason": "Reads repository identity through Git; no JavaScript child entry."
+    "sourceDigest": "51753b3a9d5538b420f81fdbc9385477e904cebafb646cd55e7ca39037b59a94",
+    "reason": "Reads repository identity through Git; no JavaScript child entry. 3562430f (config writers keep the file's own formatting) swaps this module's config write from writeText to writeJson; this call and its argv are unchanged."
   },
   {
     "file": "packages/mesh/src/worker-repo-admission.mjs",
     "kind": "child-process",
     "expression": "execFile(\"git\", args, { cwd, env, timeout: timeoutMs, windowsHide: true }, (error, stdout, stderr) => {\n      if (error && (error.code === \"ENOENT\" || error.killed || error.signal)) {\n        reject(error);\n        return;\n      }\n      resolve({ stdout: String(stdout ?? \"\"), stderr: String(stderr ?? \"\"), status: error ? (typeof error.code === \"number\" ? error.code : 1) : 0 });\n    })",
     "digest": "9ad28354e3ccdef15c04c6e9e272c1aa2a84311b4eb4902c9671f8f6552abae6",
-    "sourceDigest": "25a5b1019da40f802f76345cda4757566abb2a78c7785d40e67ce1f05e450019",
-    "reason": "The exec port wraps Git clone of the admitted repository using the explicit credential environment. TECH_DEBT 4 (D) re-reviewed at PR #22: the module gained read-only checkout checks (access, readFile) and a reuse path that skips the clone; the git call and its credential environment are unchanged."
+    "sourceDigest": "ba9e0d604008c83aaed1446f44e5415428176489018b7737ba662c3be1cb5a33",
+    "reason": "The exec port wraps Git clone of the admitted repository using the explicit credential environment. TECH_DEBT 4 (D) re-reviewed at PR #22: the module gained read-only checkout checks (access, readFile) and a reuse path that skips the clone; the git call and its credential environment are unchanged. 3562430f (config writers keep the file's own formatting) swaps this module's config write from writeText to writeJson; this call and its argv are unchanged."
   },
   {
     "file": "packages/mesh/src/worker-repo-admission.mjs",
     "kind": "child-process",
     "expression": "exec([\"-c\", \"credential.helper=\", \"clone\", cloneUrl, checkoutPath], { env: cloneEnv })",
     "digest": "666d14055cc86113bc2184c0cac700b9889b101ac3f115f4cc6f442628b13e8b",
-    "sourceDigest": "25a5b1019da40f802f76345cda4757566abb2a78c7785d40e67ce1f05e450019",
-    "reason": "The exec port wraps Git clone of the admitted repository using the explicit credential environment. TECH_DEBT 4 (D) re-reviewed at PR #22: the module gained read-only checkout checks (access, readFile) and a reuse path that skips the clone; the git call and its credential environment are unchanged."
+    "sourceDigest": "ba9e0d604008c83aaed1446f44e5415428176489018b7737ba662c3be1cb5a33",
+    "reason": "The exec port wraps Git clone of the admitted repository using the explicit credential environment. TECH_DEBT 4 (D) re-reviewed at PR #22: the module gained read-only checkout checks (access, readFile) and a reuse path that skips the clone; the git call and its credential environment are unchanged. 3562430f (config writers keep the file's own formatting) swaps this module's config write from writeText to writeJson; this call and its argv are unchanged."
   },
   {
     "file": "packages/server/src/terminal-ws.mjs",
@@ -380,7 +396,7 @@
     "kind": "child-process",
     "expression": "spawn({ command: execPath, args: [probe, target], cwd: repoRoot, deadlineMs })",
     "digest": "159a1145ba46cb74dd73fded47998bda790932b1cd2e00f6b89ca02b16652de0",
-    "sourceDigest": "9c2fb435b651e772e15fdb75b389317b1a17fc66a11fddcb23f09df8c331bd1a",
+    "sourceDigest": "9777553a135189505b5ce660e681a6936693320d14bb46465d676fab56b96d05",
     "reason": "Bounded child invokes the installed audit-probe entry resolved by toolkitProgram; selected target is the governed project runner, intentionally external to AOF."
   },
   {
@@ -396,16 +412,16 @@
     "kind": "child-process",
     "expression": "execFileAsync(\"git\", args, {\n      cwd: projectRoot,\n      encoding: \"utf8\",\n      timeout: 15_000,\n      maxBuffer: 16 * 1024 * 1024,\n      windowsHide: true,\n    })",
     "digest": "db8bfc9168ea05342d42883e266871b0d09482c06a6abd2901b7409da0371584",
-    "sourceDigest": "f7aeecd39876944fe087c7ef5e4a6dce4d12117cccefcec1c5703d506f8bdd9a",
-    "reason": "Bounded Git history reader supplies rename and deleted-forward source as data; it never imports project code."
+    "sourceDigest": "7e2c17285351db78ca746a5ff103d6c1244cdfd2b0485e85da5192354aacd53b",
+    "reason": "Bounded Git history reader supplies rename and deleted-forward source as data; it never imports project code. 208/01 re-review: the command passes its workspace to the selected-store snapshot; this Git call, its argument construction and its execution bounds are unchanged."
   },
   {
     "file": "packages/work/src/commands/grade.mjs",
     "kind": "child-process",
     "expression": "spawn(program, args, options)",
     "digest": "e44dba3173b53fa912603543b89018fb62b8d8c231f59cf9f228b47a14e037c6",
-    "sourceDigest": "295b2d0a18f3d2b9f03042eca99b34e75821f5e7fdb1fde48b70bbc54551907f",
-    "reason": "Injected grading process port executes the declared program, an intentional governed-project external boundary. 181 re-reviewed at the main merge: usableCommand and declaredRubric moved to grade.mjs so the loop can share them; the audited spawn is unchanged."
+    "sourceDigest": "e290ce6ea14b656e23646bd4fc42a62c5d4d1339dd4b67c8e1890b0bc21dfaa4",
+    "reason": "Injected grading process port executes the declared program, an intentional governed-project external boundary. 181 re-reviewed at the main merge: usableCommand and declaredRubric moved to grade.mjs so the loop can share them; the audited spawn is unchanged. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged."
   },
   {
     "file": "packages/work/src/commands/ratchet.mjs",
@@ -416,11 +432,19 @@
     "reason": "Bounded Git reader obtains historical comparisons as data."
   },
   {
+    "file": "packages/work/src/store/board-definition.mjs",
+    "kind": "computed-import",
+    "expression": "import(pathToFileURL(adapter).href)",
+    "digest": "a52b2df54476ae8fa34caa054408653dc317bd82c56e99215c83e4d581d88596",
+    "sourceDigest": "dbdd6d8883e8640220927ff7632db20048ffc176276f6c2ceabaf917909d8e0f",
+    "reason": "209/ADR-001: the opted-in workspace loads its named project adapter only after validating the manifest and resolving that module inside the project's real .aof directory."
+  },
+  {
     "file": "packages/work/src/commands/regression-gate.mjs",
     "kind": "child-process",
     "expression": "execFile(\"git\", args, { cwd, timeout: timeoutMs, windowsHide: true }, (error, stdout, stderr) =>\n      resolve({\n        stdout: String(stdout ?? \"\"),\n        stderr: String(stderr ?? \"\"),\n        status: error ? (typeof error.code === \"number\" ? error.code : 1) : 0,\n      }))",
     "digest": "e45b0aba4f94bfe7a064715e6b6a3ce6e2779a4e682737861598b04cead9420b",
-    "sourceDigest": "57d8a5366bf62e6a8f18b53bdb541469e91893f16de915841f3db8967c6a1630",
+    "sourceDigest": "e9e0da52756e23894443ea8a0c1aba0dc887b6300bae0f72ca9b4ada222d89b4",
     "reason": "Git-only bounded comparison reader; no application module entry."
   },
   {
@@ -444,7 +468,7 @@
     "kind": "child-process",
     "expression": "execFileSync(\"git\", [\"rev-parse\", \"--short\", \"HEAD\"], { cwd: repoRoot, encoding: \"utf8\" })",
     "digest": "e5b76471fa26f27e749c4d4e89ff5e9767b86f8bfa43b4eee809429ea2fc160a",
-    "sourceDigest": "386f1a32ca0ebc9ffe02c440fe8cec04c73e50865cabee4b673494cc2fc0af57",
+    "sourceDigest": "b30e77db959abb6669738c838579e327c4faa45103e74856562a18cbd956e975",
     "reason": "Build orchestration runs declared build steps and the Node SEA generator; package/core entries are resolved through owned staging paths."
   },
   {
@@ -452,7 +476,7 @@
     "kind": "child-process",
     "expression": "execFileSync(\"git\", [\"status\", \"--porcelain\"], { cwd: repoRoot, encoding: \"utf8\" })",
     "digest": "bcb5d022dfff4ea486b70da39afee9842948e82b039add25aaf5b245376f5149",
-    "sourceDigest": "386f1a32ca0ebc9ffe02c440fe8cec04c73e50865cabee4b673494cc2fc0af57",
+    "sourceDigest": "b30e77db959abb6669738c838579e327c4faa45103e74856562a18cbd956e975",
     "reason": "Build orchestration runs declared build steps and the Node SEA generator; package/core entries are resolved through owned staging paths."
   },
   {
@@ -460,7 +484,7 @@
     "kind": "child-process",
     "expression": "execFileSync(step.cmd, step.args, { stdio: \"inherit\" })",
     "digest": "e4a5a03d425cc23f4e865152f7ecc7fb9c068bb93e30fb085e553492cf9b5019",
-    "sourceDigest": "386f1a32ca0ebc9ffe02c440fe8cec04c73e50865cabee4b673494cc2fc0af57",
+    "sourceDigest": "b30e77db959abb6669738c838579e327c4faa45103e74856562a18cbd956e975",
     "reason": "Build orchestration runs declared build steps and the Node SEA generator; package/core entries are resolved through owned staging paths."
   },
   {
@@ -468,7 +492,7 @@
     "kind": "child-process",
     "expression": "execFileSync(process.execPath, [\"--experimental-sea-config\", seaConfigPath], { cwd: outDir, stdio: \"inherit\" })",
     "digest": "520e9086f520a8a34f8f65e25dad7343342b674a6e2672b58d3a7c6bbc1598b2",
-    "sourceDigest": "386f1a32ca0ebc9ffe02c440fe8cec04c73e50865cabee4b673494cc2fc0af57",
+    "sourceDigest": "b30e77db959abb6669738c838579e327c4faa45103e74856562a18cbd956e975",
     "reason": "Build orchestration runs declared build steps and the Node SEA generator; package/core entries are resolved through owned staging paths."
   },
   {
@@ -484,7 +508,7 @@
     "kind": "child-process",
     "expression": "execFileSync(cmd, args, { cwd: repoRoot, stdio: \"inherit\", ...(env ? { env } : {}) })",
     "digest": "6c0e065f874be5002eac80843f45791322d0432d5a88f5e898f1eaa7a2070255",
-    "sourceDigest": "839845a7c11efd008a57cdd24456a5fdb03350dcdaf06823fdf6ab822a172bfa",
+    "sourceDigest": "5896bcb6832eab99c61f12bd68e6e18e889a1d29696bda2f31fc44f3690ad0e9",
     "reason": "Installation orchestration executes explicit build steps (the UI build, the SEA build, the desktop cargo build and, on macOS, the ad-hoc codesign of its bundle — 175/ADR-002), Git metadata queries and the selected WSL installer; copied payload closure is separately tested."
   },
   {
@@ -492,7 +516,7 @@
     "kind": "child-process",
     "expression": "execFileSync(\"git\", [\"rev-parse\", \"--short\", \"HEAD\"], { cwd: repoRoot, encoding: \"utf8\" })",
     "digest": "e5b76471fa26f27e749c4d4e89ff5e9767b86f8bfa43b4eee809429ea2fc160a",
-    "sourceDigest": "839845a7c11efd008a57cdd24456a5fdb03350dcdaf06823fdf6ab822a172bfa",
+    "sourceDigest": "5896bcb6832eab99c61f12bd68e6e18e889a1d29696bda2f31fc44f3690ad0e9",
     "reason": "Installation orchestration executes explicit build steps (the UI build, the SEA build, the desktop cargo build and, on macOS, the ad-hoc codesign of its bundle — 175/ADR-002), Git metadata queries and the selected WSL installer; copied payload closure is separately tested."
   },
   {
@@ -500,7 +524,7 @@
     "kind": "child-process",
     "expression": "execFileSync(\"git\", [\"status\", \"--porcelain\"], { cwd: repoRoot, encoding: \"utf8\" })",
     "digest": "bcb5d022dfff4ea486b70da39afee9842948e82b039add25aaf5b245376f5149",
-    "sourceDigest": "839845a7c11efd008a57cdd24456a5fdb03350dcdaf06823fdf6ab822a172bfa",
+    "sourceDigest": "5896bcb6832eab99c61f12bd68e6e18e889a1d29696bda2f31fc44f3690ad0e9",
     "reason": "Installation orchestration executes explicit build steps (the UI build, the SEA build, the desktop cargo build and, on macOS, the ad-hoc codesign of its bundle — 175/ADR-002), Git metadata queries and the selected WSL installer; copied payload closure is separately tested."
   },
   {
@@ -508,7 +532,7 @@
     "kind": "child-process",
     "expression": "execFileSync(\"wsl.exe\", args, { stdio: \"inherit\" })",
     "digest": "c677935b9ede259885b57613afb2c5e042050ce0246fa6020ececd1a38ecb1db",
-    "sourceDigest": "839845a7c11efd008a57cdd24456a5fdb03350dcdaf06823fdf6ab822a172bfa",
+    "sourceDigest": "5896bcb6832eab99c61f12bd68e6e18e889a1d29696bda2f31fc44f3690ad0e9",
     "reason": "Installation orchestration executes explicit build steps (the UI build, the SEA build, the desktop cargo build and, on macOS, the ad-hoc codesign of its bundle — 175/ADR-002), Git metadata queries and the selected WSL installer; copied payload closure is separately tested."
   },
   {
@@ -524,16 +548,16 @@
     "kind": "child-process",
     "expression": "execFileSync(GPG_BIN, [\"--homedir\", toPosixGpgPath(homedir), \"--list-secret-keys\", \"--with-colons\"], { encoding: \"utf8\" })",
     "digest": "59cf25a5e8db249140a836a8b0f4076ff76578304cdf659c105bd19abf361b11",
-    "sourceDigest": "50a403a0c037ed76c08357d3892e1241ab26562aeb0c52fb83d2c3ac6bad2591",
-    "reason": "Runs GPG for the release fingerprint policy; key material is handled by GPG and never printed by this boundary census."
+    "sourceDigest": "82bbb8c5165769cc9c8c3fc19d3cc1979d6b07020eadb41e251d67171d8d44e8",
+    "reason": "Runs GPG for the release fingerprint policy; key material is handled by GPG and never printed by this boundary census. Re-stamped 2026-11-23: the embedded-key read beside it gained --homedir; this call is byte-identical (expression digest unchanged)."
   },
   {
     "file": "scripts/release/assert-fingerprint-pin.mjs",
     "kind": "child-process",
-    "expression": "execFileSync(\n      GPG_BIN,\n      [\"--with-colons\", \"--import-options\", \"show-only\", \"--import\"],\n      { input: armorMatch[0], encoding: \"utf8\" }\n    )",
-    "digest": "2fa27621c8d05be96b954dd4457fc9174267815ab54d1bce9995674a9df0cc04",
-    "sourceDigest": "50a403a0c037ed76c08357d3892e1241ab26562aeb0c52fb83d2c3ac6bad2591",
-    "reason": "Runs GPG for the release fingerprint policy; key material is handled by GPG and never printed by this boundary census."
+    "expression": "execFileSync(\n      GPG_BIN,\n      [\"--homedir\", toPosixGpgPath(homedir), \"--with-colons\", \"--import-options\", \"show-only\", \"--import\"],\n      { input: armorMatch[0], encoding: \"utf8\" }\n    )",
+    "digest": "53f144af68a6a35fe228523f6c18ccbaf1a403cd15fa04f32b5854f813fd7117",
+    "sourceDigest": "82bbb8c5165769cc9c8c3fc19d3cc1979d6b07020eadb41e251d67171d8d44e8",
+    "reason": "Runs GPG for the release fingerprint policy; key material is handled by GPG and never printed by this boundary census. Re-stamped 2026-11-23: it reads the embedded key in the same --homedir as the CI key, never gpg's default home, so it no longer opens the operator's own keyring and trustdb on a workstation."
   },
   {
     "file": "scripts/release/gpg-sign-manifest.mjs",
@@ -612,7 +636,7 @@
     "kind": "child-process",
     "expression": "execFileSync(\"tar\", [\"--version\"], { encoding: \"utf8\" })",
     "digest": "b495c6a1a07a774c0026e3fa8ef079c54bd1ccbed153b76f3fae4f057d6e97de",
-    "sourceDigest": "c6d4a37fbbed86376a52201a30ce56e92d61b40ccf73a4f2293125144424bd05",
+    "sourceDigest": "79df2fe771b97ae3dced2f8caaeca6252b2113273bc9127b8acc2d168f285358",
     "reason": "Runs platform archivers over the owned staged payload; no application source entry is selected dynamically."
   },
   {
@@ -620,7 +644,7 @@
     "kind": "child-process",
     "expression": "execFileSync(\n        \"powershell\",\n        [\n          \"-NoProfile\", \"-NonInteractive\", \"-Command\",\n          `Compress-Archive -Path '${path.join(stagingDir, \"*\").replaceAll(\"'\", \"''\")}' -DestinationPath '${zipTempPath.replaceAll(\"'\", \"''\")}' -Force`,\n        ],\n        { stdio: \"inherit\" }\n      )",
     "digest": "c6adb8365e503e29caae54590356dfe801491b696e0d71d01f9c30abc2323a25",
-    "sourceDigest": "c6d4a37fbbed86376a52201a30ce56e92d61b40ccf73a4f2293125144424bd05",
+    "sourceDigest": "79df2fe771b97ae3dced2f8caaeca6252b2113273bc9127b8acc2d168f285358",
     "reason": "Runs platform archivers over the owned staged payload; no application source entry is selected dynamically."
   },
   {
@@ -628,7 +652,7 @@
     "kind": "child-process",
     "expression": "execFileSync(\n      \"tar\",\n      [\"-czf\", tarPath(destArchivePath), \"-C\", tarPath(seaOutDir), ...members],\n      { stdio: \"inherit\" }\n    )",
     "digest": "b62253009d31664b95fe214e189c4ef0cc783e91bea37e954286eb278bb6d660",
-    "sourceDigest": "c6d4a37fbbed86376a52201a30ce56e92d61b40ccf73a4f2293125144424bd05",
+    "sourceDigest": "79df2fe771b97ae3dced2f8caaeca6252b2113273bc9127b8acc2d168f285358",
     "reason": "Runs platform archivers over the owned staged payload; no application source entry is selected dynamically."
   },
   {
@@ -724,7 +748,7 @@
     "kind": "child-process",
     "expression": "spawnSync(\"cargo\", [\"--version\"], { stdio: \"ignore\", shell: process.platform === \"win32\" })",
     "digest": "d24dbb7656f802bd2d307ddc79e71edc513cfbabc2388c3db65e0f860f4525c8",
-    "sourceDigest": "d9749fd0554be7aa6069509db7532b9ed6b89111dae683c3909a039621c2adbe",
+    "sourceDigest": "e2b2629a6701fc1cba2d8e1a4d9677528044888f77ebf717120bec2a67b14651",
     "reason": "Repository harness imports explicitly selected suite files and runs the current desktop Cargo lanes; per-case global homes and disposable fixtures remain isolated."
   },
   {
@@ -732,7 +756,7 @@
     "kind": "child-process",
     "expression": "spawnSync(\"cargo\", [\"test\", \"--manifest-path\", cargoManifest], { stdio: \"inherit\", shell: process.platform === \"win32\" })",
     "digest": "e16b72f5c0ed2aab32ae0a49f168e880902c66716f0ab48530871dac2f2ec631",
-    "sourceDigest": "d9749fd0554be7aa6069509db7532b9ed6b89111dae683c3909a039621c2adbe",
+    "sourceDigest": "e2b2629a6701fc1cba2d8e1a4d9677528044888f77ebf717120bec2a67b14651",
     "reason": "Repository harness imports explicitly selected suite files and runs the current desktop Cargo lanes; per-case global homes and disposable fixtures remain isolated."
   },
   {
@@ -740,7 +764,7 @@
     "kind": "child-process",
     "expression": "spawnSync(\"cargo\", [\"check\", \"--manifest-path\", appManifest, \"--quiet\"], { stdio: \"inherit\", shell: process.platform === \"win32\" })",
     "digest": "851b474db0e12fef1c1b6aa885d41db022ee9f2fc6fa548b9e64b6ff28e0f3dc",
-    "sourceDigest": "d9749fd0554be7aa6069509db7532b9ed6b89111dae683c3909a039621c2adbe",
+    "sourceDigest": "e2b2629a6701fc1cba2d8e1a4d9677528044888f77ebf717120bec2a67b14651",
     "reason": "Repository harness imports explicitly selected suite files and runs the current desktop Cargo lanes; per-case global homes and disposable fixtures remain isolated."
   },
   {
@@ -804,7 +828,7 @@
     "kind": "computed-import",
     "expression": "import(pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.meta.url)), \"test.mjs\")).href)",
     "digest": "21a42fb352806b055fe00b19220e5c034f37c3cfb7aedb55d3a7dc625401743f",
-    "sourceDigest": "9b0a4cdcc78e7244489db7355e04e55aa8f57a8bc20e182988260817651122c5",
+    "sourceDigest": "fcf40321927ab8619beaef4328438aeb5fe41fc1754c88ce6036d105c775c716",
     "reason": "Repository test tooling: a selection that holds a suite importing the runner sits on an import ring with that suite's directory index; the entry goes through `scripts/test.mjs` first, exactly as the whole-tree run does, and only for such a selection."
   },
   {
@@ -812,7 +836,7 @@
     "kind": "computed-import",
     "expression": "import(pathToFileURL(resolve(file)).href)",
     "digest": "4c6a4a5db69c974214972265d17a812e422581afba4b3ba8f2c3816b7ad1e3f0",
-    "sourceDigest": "ae35c6b5d192702cad28e52009331ec887008aeb6d2614503c33248c5498f53a",
+    "sourceDigest": "ef1fdf61671d3a9cefa070197896cc7677e91b6953a647d479619fe236496240",
     "reason": "Repository test tooling: `loadSelected` imports exactly the suite files a selection names, by path - for the runner's `--only` and for the shard entry a focused `aof test` launches - and reports an unusable one by path. No production package consumes this dynamic path."
   },
   {
@@ -820,16 +844,16 @@
     "kind": "child-process",
     "expression": "execFile(bin, [\"--version\"], { cwd: options.cwd, env: options.env, signal: options.signal, timeout: 5000, maxBuffer: 65536, windowsHide: true }, (error, stdout) => {\n      if (error) reject(failure(\"runtime_unavailable\"));\n      else { const match = /^codex-cli (\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?)\\s*$/u.exec(String(stdout).trim()); match ? resolve(match[1]) : reject(failure(\"unsupported_profile\")); }\n    })",
     "digest": "27b4673e2938278c4bc521b70f7679f6e2c74ae29dd1187be06a333afd5b5a4b",
-    "sourceDigest": "629e13901d2d8619c88b765822b8cd5884b8c2d3ec19a7ba8fb3531ac3f1cb0e",
-    "reason": "156: probes the resolved Codex binary for its version, admitting a prerelease suffix. A fixed argv, a 5 s timeout and a bounded buffer; the binary path comes from codex-executable discovery, never from a module import. 158 re-review: both audited expressions are unchanged; native reviewer selection, acknowledgement and observation cleanup change the enclosing module. Server spawn remains explicit argv, shell:false, inherited sandbox policy and bounded owned-process cleanup. 181 re-reviewed at the main merge: the turn prompt gained the phase-completion contract (PHASE_COMPLETION_CONTRACT, imported from runtime-session.mjs); both audited calls are unchanged."
+    "sourceDigest": "f5cdf41fe07cda95828a93a12be6df6824fe2d7183a3d691f9ef68db890535f7",
+    "reason": "156: probes the resolved Codex binary for its version, admitting a prerelease suffix. A fixed argv, a 5 s timeout and a bounded buffer; the binary path comes from codex-executable discovery, never from a module import. 158 re-review: both audited expressions are unchanged; native reviewer selection, acknowledgement and observation cleanup change the enclosing module. Server spawn remains explicit argv, shell:false, inherited sandbox policy and bounded owned-process cleanup. 181 re-reviewed at the main merge: the turn prompt gained the phase-completion contract (PHASE_COMPLETION_CONTRACT, imported from runtime-session.mjs); both audited calls are unchanged. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged."
   },
   {
     "file": "packages/execution/src/codex-app-server.mjs",
     "kind": "child-process",
     "expression": "execFile(\"taskkill.exe\", [\"/PID\", String(child.pid), \"/T\", \"/F\"], { timeout: 2000, windowsHide: true }, error => { if (error) child.kill(\"SIGKILL\"); resolve(); })",
     "digest": "b84eecd1f7b48c01c36a21272fa680ca975e45e1208a5e5bab7322cb731d90c1",
-    "sourceDigest": "629e13901d2d8619c88b765822b8cd5884b8c2d3ec19a7ba8fb3531ac3f1cb0e",
-    "reason": "154/02: owned Codex version probe, stdio server or bounded process-tree termination; explicit argv, no shell, approval override or credential access. 158 re-review: both audited expressions are unchanged; native reviewer selection, acknowledgement and observation cleanup change the enclosing module. Server spawn remains explicit argv, shell:false, inherited sandbox policy and bounded owned-process cleanup. 181 re-reviewed at the main merge: the turn prompt gained the phase-completion contract (PHASE_COMPLETION_CONTRACT, imported from runtime-session.mjs); both audited calls are unchanged."
+    "sourceDigest": "f5cdf41fe07cda95828a93a12be6df6824fe2d7183a3d691f9ef68db890535f7",
+    "reason": "154/02: owned Codex version probe, stdio server or bounded process-tree termination; explicit argv, no shell, approval override or credential access. 158 re-review: both audited expressions are unchanged; native reviewer selection, acknowledgement and observation cleanup change the enclosing module. Server spawn remains explicit argv, shell:false, inherited sandbox policy and bounded owned-process cleanup. 181 re-reviewed at the main merge: the turn prompt gained the phase-completion contract (PHASE_COMPLETION_CONTRACT, imported from runtime-session.mjs); both audited calls are unchanged. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged."
   },
   {
     "file": "packages/execution/src/codex-executable.mjs",
@@ -842,146 +866,146 @@
   {
     "file": "packages/mesh/src/worktrees.mjs",
     "kind": "child-process",
-    "expression": "exec([\"clean\", \"-f\", \"-x\", \"-q\", \"--\", ...HEARTBEAT_QUEUE_PATHSPECS], { cwd: worktreePath })",
-    "digest": "ba28086972eba8adef73fe23c09fd72fe414042bfeb8193010376d029f2cc1be",
-    "sourceDigest": "9bde36e83523880da1c362a4adeab6c7e718462d06522d1fe13b88fcf7a5bea3",
-    "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
-  },
-  {
-    "file": "packages/mesh/src/worktrees.mjs",
-    "kind": "child-process",
     "expression": "exec([\"worktree\", \"remove\", worktreePath], { cwd: projectRoot })",
     "digest": "c8d88362cfa72c1d798d3cfd63425371dd015b4a2ed93e5f411b35af858942fa",
-    "sourceDigest": "9bde36e83523880da1c362a4adeab6c7e718462d06522d1fe13b88fcf7a5bea3",
-    "reason": "Injected exec port wraps Git worktree/branch operations; argument vectors carry no private module entry."
+    "sourceDigest": "9593c5295f2148d21721902c4a1bdee77a57ac3a14a0f1a4493257424e0be0ec",
+    "reason": "Injected exec port wraps Git worktree/branch operations; argument vectors carry no private module entry. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged."
   },
   {
     "file": "packages/mesh/src/worktrees.mjs",
     "kind": "child-process",
     "expression": "exec([\"branch\", \"-d\", branch], { cwd: projectRoot })",
     "digest": "06995bb30dac9aef43eaf1f1c466b3fe2e6b02f5085dd21c1f2379eda57586af",
-    "sourceDigest": "9bde36e83523880da1c362a4adeab6c7e718462d06522d1fe13b88fcf7a5bea3",
-    "reason": "Injected exec port wraps Git worktree/branch operations; argument vectors carry no private module entry."
+    "sourceDigest": "9593c5295f2148d21721902c4a1bdee77a57ac3a14a0f1a4493257424e0be0ec",
+    "reason": "Injected exec port wraps Git worktree/branch operations; argument vectors carry no private module entry. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged."
   },
   {
     "file": "packages/mesh/src/worktrees.mjs",
     "kind": "child-process",
     "expression": "exec([\"worktree\", \"remove\", \"--force\", worktreePath], { cwd: projectRoot })",
     "digest": "a258c3c4046f7d4e721740187b9a07f510223e1c747afd70e5aa68bc8f73ac24",
-    "sourceDigest": "9bde36e83523880da1c362a4adeab6c7e718462d06522d1fe13b88fcf7a5bea3",
-    "reason": "Injected exec port wraps Git worktree/branch operations; argument vectors carry no private module entry."
+    "sourceDigest": "9593c5295f2148d21721902c4a1bdee77a57ac3a14a0f1a4493257424e0be0ec",
+    "reason": "Injected exec port wraps Git worktree/branch operations; argument vectors carry no private module entry. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged."
   },
   {
     "file": "packages/mesh/src/worktrees.mjs",
     "kind": "child-process",
     "expression": "exec(args, { cwd: projectRoot })",
     "digest": "2d2d1b7afcd72941de8daf4b41b3e88ec4d667465e2ad0314bc594f240a3d188",
-    "sourceDigest": "9bde36e83523880da1c362a4adeab6c7e718462d06522d1fe13b88fcf7a5bea3",
-    "reason": "Injected exec port wraps Git worktree/branch operations; argument vectors carry no private module entry."
+    "sourceDigest": "9593c5295f2148d21721902c4a1bdee77a57ac3a14a0f1a4493257424e0be0ec",
+    "reason": "Injected exec port wraps Git worktree/branch operations; argument vectors carry no private module entry. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged."
   },
   {
     "file": "packages/mesh/src/worktrees.mjs",
     "kind": "child-process",
     "expression": "exec(args, { cwd: projectRoot })",
     "digest": "2d2d1b7afcd72941de8daf4b41b3e88ec4d667465e2ad0314bc594f240a3d188",
-    "sourceDigest": "9bde36e83523880da1c362a4adeab6c7e718462d06522d1fe13b88fcf7a5bea3",
-    "reason": "Injected exec port wraps Git worktree/branch operations; argument vectors carry no private module entry."
+    "sourceDigest": "9593c5295f2148d21721902c4a1bdee77a57ac3a14a0f1a4493257424e0be0ec",
+    "reason": "Injected exec port wraps Git worktree/branch operations; argument vectors carry no private module entry. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged."
   },
   {
     "file": "packages/work-loop/src/dispatch.mjs",
     "kind": "child-process",
     "expression": "exec([\"rev-parse\", \"--git-common-dir\"], { cwd: projectRoot })",
     "digest": "121b87ce5897c0288b92e96e574c5d771dd690a02de99f2dab6497930bc922c7",
-    "sourceDigest": "c78e40c461b5f6eed3fd7ca2aa923bcff4ec667e1bcbef6ee65f2f40fc1302ff",
-    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout."
+    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
+    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
   },
   {
     "file": "packages/work-loop/src/dispatch.mjs",
     "kind": "child-process",
-    "expression": "exec([\"check-ignore\", \"--\", ...missing], { cwd: worktree })",
-    "digest": "a9f702f4ad3d700af554a87070689ab08b2b183fafd386e73ba82b72fde5485a",
-    "sourceDigest": "c78e40c461b5f6eed3fd7ca2aa923bcff4ec667e1bcbef6ee65f2f40fc1302ff",
-    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout."
+    "expression": "exec([\"check-ignore\", \"--\", ...relpaths], { cwd })",
+    "digest": "617dfe9c249803c754753f02eddb043e06aecb30e1b02596e1f50a477980f86e",
+    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
+    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chore 197 moves the call into `ignoredPaths(exec, cwd, relpaths)`, which a lane's code-graph inheritance also asks; the argv is `check-ignore --` plus repository-relative paths, as before. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
   },
   {
     "file": "packages/work-loop/src/dispatch.mjs",
     "kind": "child-process",
     "expression": "exec([\"status\", \"--porcelain\", \"--untracked-files=all\"], { cwd: worktreePath })",
     "digest": "e68e6401169425f7da5489d2f94a58cc4229b7fbc82bf0d6552be1ed21a6f8a3",
-    "sourceDigest": "c78e40c461b5f6eed3fd7ca2aa923bcff4ec667e1bcbef6ee65f2f40fc1302ff",
-    "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports."
+    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
+    "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
   },
   {
     "file": "packages/work-loop/src/dispatch.mjs",
     "kind": "child-process",
     "expression": "exec([\"rev-parse\", \"HEAD\"], { cwd: options.primaryRoot })",
     "digest": "ab6bee4ca3a1877318b546b6b3d152bcdd0aa46fe5a12544778c9fc40118af2f",
-    "sourceDigest": "c78e40c461b5f6eed3fd7ca2aa923bcff4ec667e1bcbef6ee65f2f40fc1302ff",
-    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout."
+    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
+    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
   },
   {
     "file": "packages/work-loop/src/dispatch.mjs",
     "kind": "child-process",
     "expression": "exec([\"merge-base\", \"HEAD\", line], { cwd: lanePath })",
     "digest": "81e97e771f6ecd433f19d5d933592d3fa25fcad3234d00e92627eec9bbe8c398",
-    "sourceDigest": "c78e40c461b5f6eed3fd7ca2aa923bcff4ec667e1bcbef6ee65f2f40fc1302ff",
-    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout."
+    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
+    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
   },
   {
     "file": "packages/work-loop/src/dispatch.mjs",
     "kind": "child-process",
     "expression": "exec([\"rev-parse\", \"HEAD\"], { cwd: lanePath })",
     "digest": "4ee46cfe22e87fa7fe5a1a931f0737758700ac88b92fe44594fa3f071a30dfa8",
-    "sourceDigest": "c78e40c461b5f6eed3fd7ca2aa923bcff4ec667e1bcbef6ee65f2f40fc1302ff",
-    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout."
+    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
+    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
   },
   {
     "file": "packages/work-loop/src/dispatch.mjs",
     "kind": "child-process",
     "expression": "exec(args, { cwd: primaryRoot })",
     "digest": "b7d45f585dc9037d673e45d8a91b9d14d7b5714f2aadf9fb7346a1d20c57cfb2",
-    "sourceDigest": "c78e40c461b5f6eed3fd7ca2aa923bcff4ec667e1bcbef6ee65f2f40fc1302ff",
-    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout."
+    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
+    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
   },
   {
     "file": "packages/core/src/application/bindings/config-inspect.mjs",
     "kind": "child-process",
     "expression": "spawnSync(locator, [binary], { encoding: \"utf8\" })",
     "digest": "dc5db708145856b8186e5cca621b17108ba30b7c9b88167999c0d2962c14ec42",
-    "sourceDigest": "39b3ca69ac73856ff6612f9b0f2fd79cd990d35f877c26a670c118757e1e88c6",
-    "reason": "The platform locator (where/which) probes the requested external tool; no application module entry is constructed. 154/01 adds runtime execution inspection; the platform binary locator call and its argv are unchanged. 180/01 adds the memory node's legacy warnings and doctor check; the locator call and its argv are unchanged. 190/04 adds the test-layout family's tracked-file read beside it; the locator call and its argv are unchanged."
+    "sourceDigest": "b379335da9f90f5456804f70d6e755d6f3f700c4c819e3cdf03f59025b70bf10",
+    "reason": "The platform locator (where/which) probes the requested external tool; no application module entry is constructed. 154/01 adds runtime execution inspection; the platform binary locator call and its argv are unchanged. 180/01 adds the memory node's legacy warnings and doctor check; the locator call and its argv are unchanged. 190/04 adds the test-layout family's tracked-file read beside it; the locator call and its argv are unchanged. 193/02-03 add the operator profile's diagnostics and the operator-aware switch beside the examples gate; this call and its argv are unchanged. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 199 adds the per-person local config (its provenance, its diagnostics and the local file read beside the project config) around it; this call and its argv are unchanged. The project-only machine-mesh-key warning (`config-mesh-machine-key`) is added beside it; this call and its argv are unchanged. Its identity keys are told to pin the id first, never just delete it; this call and its argv are unchanged. 204/01 counts a co-authored refusal as generated-output drift in the project doctor, beside it; this call and its argv are unchanged. 215 re-stamped it: the file gained the work.loop.autoApprove opt-in (its validation, its doctor lane, its launch refusal and halt remedy); this call and its argv are unchanged."
   },
   {
     "file": "packages/core/src/application/bindings/config-inspect.mjs",
     "kind": "child-process",
     "expression": "spawnSync(\"git\", [\"ls-files\", \"-z\"], { cwd: projectDir, encoding: \"utf8\", timeout: 30_000, maxBuffer: 256 * 1024 * 1024 })",
     "digest": "cd18cc5d7c87dfe071a2d076953b4486b6c2dbe3027cba91c4ec321e7fc5fae0",
-    "sourceDigest": "39b3ca69ac73856ff6612f9b0f2fd79cd990d35f877c26a670c118757e1e88c6",
-    "reason": "190/ADR-008 §1: the project doctor's test-layout family lists the tracked files with `git ls-files` at its own edge, bounded by a timeout, to judge the declared test roots against the tree. It reads names only and constructs no application module."
+    "sourceDigest": "b379335da9f90f5456804f70d6e755d6f3f700c4c819e3cdf03f59025b70bf10",
+    "reason": "190/ADR-008 §1: the project doctor's test-layout family lists the tracked files with `git ls-files` at its own edge, bounded by a timeout, to judge the declared test roots against the tree. It reads names only and constructs no application module. 193/02-03 add the operator profile's diagnostics and the operator-aware switch beside the examples gate; this call and its argv are unchanged. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 199 adds the per-person local config (its provenance, its diagnostics and the local file read beside the project config) around it; this call and its argv are unchanged. The project-only machine-mesh-key warning (`config-mesh-machine-key`) is added beside it; this call and its argv are unchanged. Its identity keys are told to pin the id first, never just delete it; this call and its argv are unchanged. 204/01 counts a co-authored refusal as generated-output drift in the project doctor, beside it; this call and its argv are unchanged. 215 re-stamped it: the file gained the work.loop.autoApprove opt-in (its validation, its doctor lane, its launch refusal and halt remedy); this call and its argv are unchanged."
+  },
+  {
+    "file": "packages/core/src/application/bindings/work/doctor.mjs",
+    "kind": "child-process",
+    "expression": "spawnSync(\"git\", [\"ls-files\", \"--error-unmatch\", \"--\", LOCAL_CONFIG_FILE], { cwd: aofDir, encoding: \"utf8\", timeout: 30_000 })",
+    "digest": "3fb9f2390745f256220cbcada29abc57b196d37643960e2df511f550bfb41bdb",
+    "sourceDigest": "8d14c88888283492fc1d13fd3270535eb4aaf560b11e880669f4e442a3c8b224",
+    "reason": "199: the work doctor's local-config lane asks `git ls-files --error-unmatch` whether `.aof/aof.config.local.json` is tracked, at the command edge before the engine runs, only when that file exists, bounded by a timeout. It reads one path's tracked state and constructs no application module; no git, or no repository, reads as untracked. 215 re-stamped it: the file gained the work.loop.autoApprove opt-in (its validation, its doctor lane, its launch refusal and halt remedy); this call and its argv are unchanged."
   },
   {
     "file": "packages/mesh/src/worker-execution.mjs",
     "kind": "child-process",
     "expression": "execFile(\"git\", args, { cwd, env, timeout: timeoutMs, windowsHide: true }, (error, stdout, stderr) => {\n      if (error && (error.code === \"ENOENT\" || error.killed || error.signal)) {\n        reject(error);\n        return;\n      }\n      resolve({ stdout: String(stdout ?? \"\"), stderr: String(stderr ?? \"\"), status: error ? (typeof error.code === \"number\" ? error.code : 1) : 0 });\n    })",
     "digest": "9ad28354e3ccdef15c04c6e9e272c1aa2a84311b4eb4902c9671f8f6552abae6",
-    "sourceDigest": "f7c51fc981854025101f287f1a4be1b8fa7b38b8bbc8b2dcc34b56caa6b8b552",
-    "reason": "The exec port wraps Git publication of the admitted worker branch; the worker driver is injected separately."
+    "sourceDigest": "bb97604754542687fd94e916fdf21041b2ca10c40a31b7e29b0066a5cf2545f5",
+    "reason": "The exec port wraps Git publication of the admitted worker branch; the worker driver is injected separately. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged."
   },
   {
     "file": "packages/mesh/src/worker-execution.mjs",
     "kind": "child-process",
     "expression": "exec([\"-c\", \"credential.helper=\", \"push\", \"origin\", branch], { cwd: worktreePath, env: pushEnv })",
     "digest": "c394dc1a235712fd4874d2d8271378638a054af8b5dfa11aa9ef9a6d6a391f39",
-    "sourceDigest": "f7c51fc981854025101f287f1a4be1b8fa7b38b8bbc8b2dcc34b56caa6b8b552",
-    "reason": "The exec port wraps Git publication of the admitted worker branch; the worker driver is injected separately."
+    "sourceDigest": "bb97604754542687fd94e916fdf21041b2ca10c40a31b7e29b0066a5cf2545f5",
+    "reason": "The exec port wraps Git publication of the admitted worker branch; the worker driver is injected separately. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged."
   },
   {
     "file": "packages/work-loop/src/commands/loop.mjs",
     "kind": "child-process",
     "expression": "execFileAsync(\"git\", args, { cwd, env, timeout: 10_000, windowsHide: true, encoding: \"utf8\" })",
     "digest": "a71c6610e4891eb53258a408a9c0a696c644478047edea1f55e8f5c65809de8d",
-    "sourceDigest": "0f2ed2ea2cfbd28c2be4f061da6648e7c17d3ee5c147cc823fc6a79c5aa73de0",
-    "reason": "Git-only process wrapper for loop repository operations, with bounded execution. 181 re-reviewed at the main merge: the loop now refuses an unusable work.rubric.command (rubric-command-unusable) before it starts anything; the audited git call is unchanged. 191/04 task 03 (F-14) re-stamped: the start spend resolves its workspace id through the injected resolveWorkspaceId; the audited git call is byte-identical."
+    "sourceDigest": "a25e7882894d5354f2e79c38be0de62129f038ea6f90a169c8a77c2bfa87f82f",
+    "reason": "Git-only process wrapper for loop repository operations, with bounded execution. 181 re-reviewed at the main merge: the loop now refuses an unusable work.rubric.command (rubric-command-unusable) before it starts anything; the audited git call is unchanged. 191/04 task 03 (F-14) re-stamped: the start spend resolves its workspace id through the injected resolveWorkspaceId; the audited git call is byte-identical. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. Re-stamped at the regression gate (2026-11-23): 7eae267f (chore 196, a halt's repair) and 4cac6cd8 (loop-reclaim: --resume --reclaim and the boot horizon) edit this file around it and left this stamp stale; the call, its argv and its 10 s bound are byte-identical (expression digest unchanged). Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged). Milestone 213 adds autonomous phase selection and parked-item reporting. The bounded Git invocation and its callers retain their arguments. 215 re-stamped it: the file gained the work.loop.autoApprove opt-in (its validation, its doctor lane, its launch refusal and halt remedy); this call and its argv are unchanged."
   },
   {
     "file": "packages/work-loop/src/progress.mjs",

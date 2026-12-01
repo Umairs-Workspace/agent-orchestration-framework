@@ -72,7 +72,7 @@ test('seam audit uses supplied graph reads and reports unavailable evidence with
   assert.ok(report.limits.some(limit => /no code graph was available/.test(limit.consequence)));
 }));
 
-test('190/01 the suite walk skips node_modules, a workspace test root counts array suites only, and the export maps are literal', async () => {
+test('190/01 the suite walk skips node_modules, a workspace test root counts array suites only, and the export maps place literal and conditional targets', async () => {
   const root = await mkdtemp(path.join(await realpath(os.tmpdir()), 'aof-190-01-census-'));
   try {
     const write = async (rel, text = 'export const tests = [];\n') => { await mkdir(path.dirname(path.join(root, rel)), { recursive: true }); await writeFile(path.join(root, rel), text); };
@@ -88,7 +88,82 @@ test('190/01 the suite walk skips node_modules, a workspace test root counts arr
     assert.deepEqual(await census.walkSuiteFiles(root, 'packages/work/test'), ['packages/work/test/domain.suite.mjs'], 'declared as a root of its own, a workspace test dir still counts array suites only');
     const exports = await census.workspaceExportMap(root);
     assert.equal(exports.get('@aof/work/testing/record'), 'packages/work/src/testing/record.mjs');
-    assert.equal(exports.has('@aof/work/conditional'), false, 'a conditional export target is not literal');
+    assert.equal(exports.get('@aof/work/conditional'), 'packages/work/src/c.mjs', 'a conditional export places the file its import condition names (210 F-21)');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('210 F-19 a subpath pattern export places every file its target matches, as Node resolves it', async () => {
+  const root = await mkdtemp(path.join(await realpath(os.tmpdir()), 'aof-210-f19-census-'));
+  try {
+    const write = async (rel, text = 'export {};\n') => { await mkdir(path.dirname(path.join(root, rel)), { recursive: true }); await writeFile(path.join(root, rel), text); };
+    await write('package.json', JSON.stringify({ workspaces: ['packages/*'] }));
+    await write('packages/contracts/package.json', JSON.stringify({ name: '@acme/contracts', exports: {
+      '.': './src/index.ts', './*': './src/*.ts', './paired/*': './pairs/*/index-*.ts',
+    } }));
+    await write('packages/contracts/pairs/$&/index-$&.ts');
+    await write('packages/contracts/pairs/left/index-right.ts');
+    await write('packages/contracts/src/index.ts');
+    await write('packages/contracts/src/credential.ts');
+    await write('packages/contracts/src/nested/view.ts');
+    await write('packages/contracts/src/notes.md');
+    await write('packages/contracts/node_modules/dep/src/skip.ts');
+    const census = createAuditCensus({ runBounded: async () => { throw Error('no child'); }, DEFAULT_DEADLINE_MS: 1, isToolkitRoot: () => false, toolkitProgram: () => null, nodeExecutable: () => process.execPath });
+    const exports = await census.workspaceExportMap(root);
+    assert.equal(exports.get('@acme/contracts'), 'packages/contracts/src/index.ts');
+    assert.equal(exports.get('@acme/contracts/credential'), 'packages/contracts/src/credential.ts');
+    assert.equal(exports.get('@acme/contracts/nested/view'), 'packages/contracts/src/nested/view.ts', '* spans directories');
+    assert.deepEqual([...exports].filter(([key]) => key.startsWith('@acme/contracts/paired/')), [
+      ['@acme/contracts/paired/$&', 'packages/contracts/pairs/$&/index-$&.ts'],
+    ]);
+    assert.equal([...exports.keys()].some(key => key.includes('notes') || key.includes('skip')), false, 'only files the target matches, and never node_modules');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('210 F-21 a conditional export places the file a runtime condition names, types only as the fallback', async () => {
+  const root = await mkdtemp(path.join(await realpath(os.tmpdir()), 'aof-210-f21-census-'));
+  try {
+    const write = async (rel, text = 'export {};\n') => { await mkdir(path.dirname(path.join(root, rel)), { recursive: true }); await writeFile(path.join(root, rel), text); };
+    await write('package.json', JSON.stringify({ workspaces: ['packages/*'] }));
+    await write('packages/app/package.json', JSON.stringify({ name: '@acme/app', exports: {
+      '.': { types: './src/index.ts', default: './src/index.ts' },
+      './auth': { types: './dist/auth.d.ts', import: './src/auth.ts', require: './dist/auth.cjs' },
+      './nested': { node: { import: './src/nested.ts' }, default: './src/browser.ts' },
+      './fallback': [{ worker: './src/worker.ts' }, './src/fallback.ts'],
+      './typed': { types: './src/typed.d.ts' },
+      './browser-only': { browser: './src/browser.ts' },
+      './hidden': null,
+    } }));
+    const census = createAuditCensus({ runBounded: async () => { throw Error('no child'); }, DEFAULT_DEADLINE_MS: 1, isToolkitRoot: () => false, toolkitProgram: () => null, nodeExecutable: () => process.execPath });
+    const exports = await census.workspaceExportMap(root);
+    assert.equal(exports.get('@acme/app'), 'packages/app/src/index.ts');
+    assert.equal(exports.get('@acme/app/auth'), 'packages/app/src/auth.ts', 'a runtime condition wins over a types entry declared before it');
+    assert.equal(exports.get('@acme/app/nested'), 'packages/app/src/nested.ts', 'nested conditions are followed in order');
+    assert.equal(exports.get('@acme/app/fallback'), 'packages/app/src/fallback.ts', 'a fallback array takes its first target a runtime condition reaches');
+    assert.equal(exports.get('@acme/app/typed'), 'packages/app/src/typed.d.ts', 'types alone is the fallback');
+    assert.equal(exports.has('@acme/app/browser-only'), false, 'a condition Node does not set places nothing');
+    assert.equal(exports.has('@acme/app/hidden'), false, 'a null export hides the subpath');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test('210 F-20 a pnpm project\'s workspaces are read from pnpm-workspace.yaml', async () => {
+  const root = await mkdtemp(path.join(await realpath(os.tmpdir()), 'aof-210-f20-census-'));
+  try {
+    const write = async (rel, text = 'export {};\n') => { await mkdir(path.dirname(path.join(root, rel)), { recursive: true }); await writeFile(path.join(root, rel), text); };
+    await write('package.json', JSON.stringify({ name: 'pnpm-root' }));
+    await write('pnpm-workspace.yaml', 'packages:\n  - "packages/services/*"\n  - packages/ui # the design system\n  - "!packages/ignored"\nonlyBuiltDependencies:\n  - esbuild\n');
+    await write('packages/services/governance/package.json', JSON.stringify({ name: '@acme/governance', exports: { './catalogue': './src/catalogue.ts' } }));
+    await write('packages/ui/package.json', JSON.stringify({ name: '@acme/ui', exports: { '.': './src/index.ts' } }));
+    const census = createAuditCensus({ runBounded: async () => { throw Error('no child'); }, DEFAULT_DEADLINE_MS: 1, isToolkitRoot: () => false, toolkitProgram: () => null, nodeExecutable: () => process.execPath });
+    const exports = await census.workspaceExportMap(root);
+    assert.equal(exports.get('@acme/governance/catalogue'), 'packages/services/governance/src/catalogue.ts');
+    assert.equal(exports.get('@acme/ui'), 'packages/ui/src/index.ts', 'a trailing comment is not part of the pattern');
+    assert.equal(exports.size, 2, 'a negated pattern and the keys after packages: place nothing');
   } finally {
     await rm(root, { recursive: true, force: true });
   }

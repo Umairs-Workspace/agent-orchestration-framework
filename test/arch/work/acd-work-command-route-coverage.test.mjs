@@ -120,8 +120,19 @@ const BOARD_DEFERRED = new Set([
   // the board HOST move folders in a checkout it does not own. A deliberate carve-out recorded
   // here, not an oversight.
   "archive",
+  // 209/02: the refinement procedure owns publication and retry on the CLI.
+  "publish-board",
+  // 209/03 (ADR-003): resync is an explicit operator request on the CLI; no board-host write route.
+  "resync-board",
+  // 209/04 (ADR-004): the probe answers for the account and environment it runs in, so a served
+  // route would report the board host's sign-in, never the daemon's or the operator's.
+  "board-access",
   // 182/ADR-001: renumber mutates the operator checkout; no board-host write route.
   "renumber",
+  // story 215: auto-approve records the operator's consent for the loop to answer claude's
+  // repository prompts in this workspace. That consent is given at the CLI; a served route would
+  // let the board host grant it. No board affordance was asked for.
+  "auto-approve",
   // milestone 168 / story 01 (168/ADR-004 §1, ADR-001 §4) — `prototype` inherits `promote`'s carve-out:
   // its start move mints a number, and a prototype is built in the operator's OWN session on the
   // current branch. A served `/api/work/prototype` would let the board host mint and move a

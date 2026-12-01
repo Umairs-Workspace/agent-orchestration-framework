@@ -48,6 +48,11 @@ import {
   mapStoreRefusal,
   sessionLendFor,
 } from "./engine.mjs";
+import { ownerGone } from "@aof/contracts/freshness";
+
+// A reclaim that did not wait out the heartbeat window says why, in the shell's own words: the
+// horizon the shell composed (`bounds.ownerHorizon`) carries the sentence, so the wave spells none.
+const ownerGoneLine = (entry, horizon) => (entry.ownerGone === true && typeof horizon?.line === "function" ? horizon.line(entry) : null);
 
 // Core supplies application services; creating this interface starts no work.
 export function createWaveOrchestration({
@@ -146,20 +151,70 @@ export function createWaveOrchestration({
   // cleanupLane(ref, lane, ctx, narrate) — a finished lane is closed through `work:dispatch
   // --cleanup <ref> --remove` (ADR-002 §6: the existing convergence gate, never a bare removal);
   // a refusal there is NARRATED and the lane is left for the sweep — never a halt.
+  //
+  // A REFUSED CLEANUP IS RETRIED, NOT FORGOTTEN (2026-11-12). On Windows a lane's tree is often still
+  // held for a moment after its session dies, so the removal fails and the tree stays a registered
+  // worktree — which admission counts as an occupied slot. Measured on loop 14: three merged lanes
+  // held all three slots and the loop halted `lane-open-failed` / at-capacity over nothing. Every
+  // refusal is remembered here and retried before the next dispatch and before any at-capacity halt.
+  const refusedCleanups = new Map();
   async function cleanupLane(ref, lane, ctx, narrate) {
     try {
       const answer = await invokeRegistered("work:dispatch", { cleanup: true, ref, remove: true }, ctx);
       if (answer?.outcome === "refused") {
+        refusedCleanups.set(lane.worktree, { ref, lane });
         await narrate(`Lane ${ref} — cleanup refused (${answer.code}): ${lane.worktree} left for aof work dispatch --sweep.`);
         return answer;
       }
+      refusedCleanups.delete(lane.worktree);
       await narrate(`Lane ${ref} — cleanup: ${answer?.outcome ?? "removed"}${answer?.branchRemoved ? `, branch ${lane.branch} removed` : ""}.`);
       return answer;
     } catch (error) {
       reportDegrade("loop-lane-cleanup", error);
+      refusedCleanups.set(lane.worktree, { ref, lane });
       await narrate(`Lane ${ref} — cleanup refused (${error?.code ?? "error"}): ${lane.worktree} left for aof work dispatch --sweep.`);
       return { outcome: "refused", code: error?.code ?? "error" };
     }
+  }
+
+  // The remembered refusals that belong to `ctx`'s workspace. The map lives as long as the process,
+  // which may drive more than one checkout (a suite does, in sequence); a lane of another checkout is
+  // never retried through this one's ctx, and never counts as this loop's leftover.
+  function refusedCleanupsOf(ctx) {
+    const root = ctx?.workspace?.projectRoot;
+    if (typeof root !== "string" || root.length === 0) return [...refusedCleanups];
+    return [...refusedCleanups].filter(([worktree]) => {
+      const rel = path.relative(root, worktree);
+      return rel.length > 0 && !rel.startsWith("..") && !path.isAbsolute(rel);
+    });
+  }
+
+  // retryRefusedCleanups(ctx, narrate) → how many lanes it freed. Quiet on a repeat refusal (the
+  // first one was narrated); a lane freed on retry is named.
+  async function retryRefusedCleanups(ctx, narrate) {
+    let freed = 0;
+    for (const [worktree, { ref, lane }] of refusedCleanupsOf(ctx)) {
+      try {
+        const answer = await invokeRegistered("work:dispatch", { cleanup: true, ref, remove: true }, ctx);
+        if (answer?.outcome === "refused") continue;
+        refusedCleanups.delete(worktree);
+        // Freed only when the tree is really gone: an answer that removed nothing must never send the
+        // at-capacity branch round again over the same holder.
+        if (!existsSync(worktree)) freed += 1;
+        await narrate(`Lane ${ref} — cleanup: ${answer?.outcome ?? "removed"} on retry${answer?.branchRemoved ? `, branch ${lane.branch} removed` : ""}.`);
+      } catch (error) {
+        reportDegrade("loop-lane-cleanup", error);
+      }
+    }
+    return freed;
+  }
+
+  // The lane of THIS loop's scope a dispatch-lane branch names (`aof/mesh/14-02` → `14/02`), or null.
+  function scopedLaneRef(branch, scope) {
+    const match = /^aof\/mesh\/(.+)$/u.exec(typeof branch === "string" ? branch : "");
+    if (match == null) return null;
+    const ref = match[1].replace(/-/gu, "/");
+    return ref === scope || ref.startsWith(`${scope}/`) ? ref : null;
   }
 
   // runWaveBuild(shell) → { outcome: "complete" } | { outcome: "halt", act, details } | { outcome: "handoff", act }
@@ -364,7 +419,7 @@ export function createWaveOrchestration({
           await consumeHeartbeatQueue(laneItem);
           const running = (await readRuns(laneItem)).find(isRunning);
           if (running != null) {
-            if (!isStale(running, Date.parse(clock()), bounds.stalenessMs) && !laneReentries.has(ref)) {
+            if (!isStale(running, Date.parse(clock()), bounds.stalenessMs) && !ownerGone(running, bounds.ownerHorizon) && !laneReentries.has(ref)) {
               throw Object.assign(new Error(`a non-terminal run ${running.runId} is still fresh in the lane at ${lanePath}`), { code: "duplicate-run", runId: running.runId });
             }
             advance = false;
@@ -373,6 +428,16 @@ export function createWaveOrchestration({
       }
       const execution = declarationFor({ ...resolved, loopRunId, phase: "continue", cycle: 1, startedAt }).execution;
       return await resolveDispatchLane(primaryRoot, ref, { ...(advance ? { advanceTo: baseCommit } : {}), ...(execution == null ? {} : { execution }), exec });
+    }
+
+    // 209/03 (ADR-003) — dispatch refuses a lane under a board conflict. That is the operator's
+    // stop, never `lane-open-failed`, which a repair session could clear by resyncing on its own.
+    function boardConflictLaneHalt(ref, error) {
+      const conflict = error.detail?.conflict ?? {};
+      return {
+        act: haltDecision("board-conflict", ref, "work-store:work-board-conflict"),
+        details: { conflict: conflict.ref, boardId: conflict.id, revision: conflict.revision, ...(conflict.deleted ? { deleted: true } : {}), resync: `aof work resync-board ${conflict.ref}` },
+      };
     }
 
     // ---- one lane, open → mint → child → settle → ladder → commit ----
@@ -404,10 +469,12 @@ export function createWaveOrchestration({
 
         // EVERY OPEN RECLAIMS FIRST (129/04 ruling): a stale running record in the lane is settled
         // `runtime_offline` before the mint; a still-fresh one refuses the open by name.
-        const reclaimed = await transitionStaleRunsReclaimed([laneItem], { now: clock(), stalenessThreshold: bounds.stalenessMs }, laneOpts);
+        const reclaimed = await transitionStaleRunsReclaimed([laneItem], { now: clock(), stalenessThreshold: bounds.stalenessMs, ownerHorizon: bounds.ownerHorizon }, laneOpts);
         for (const entry of reclaimed) {
           laneRetries.set(ref, { prior: entry.record });
           await narrate(`Reclaimed ${ref} — run ${entry.record.runId} (${entry.record.failureReason}).`);
+          const why = ownerGoneLine(entry, bounds.ownerHorizon);
+          if (why != null) await narrate(why);
         }
         if (!laneReentries.has(ref) && (await readRuns(laneItem)).some(isRunning)) {
           return halt(haltDecision("lane-open-failed", ref, "run-store:duplicate-run"), { lane: open.worktree, branch: open.branch });
@@ -530,6 +597,7 @@ export function createWaveOrchestration({
               // 141, 143/03 (ADR-004 §4) — the continue phase's FLAG parts, to every lane's child, read off
               // the lane's own declaration; absent passes nothing.
               ...sessionLendFor(declaration, "continue"),
+              ...(declaration.autonomous === true ? { autonomous: declaration.autonomous } : {}),
               // The isolated home rides EXPLICITLY (ADR-005 §1): `AOF_GLOBAL_HOME` from this process or
               // the injected store env, so a child's stores are the parent's, never the real home.
               env: {
@@ -546,6 +614,17 @@ export function createWaveOrchestration({
             const document = answer?.document ?? null;
             const outcome = childDriveOutcome(answer);
             const tail = Array.isArray(answer?.stderrTail) ? answer.stderrTail : [];
+            // A child killed before it printed its document carries no session id, but the session it
+            // drove recorded one on the run (2026-11-12: two `no session id (timeout)` lines over
+            // records that each named their session). The record is the fallback, never the guess.
+            if (!outcome.sessionId) {
+              try {
+                const recorded = (await readRuns(laneItem)).find((run) => run.runId === driveRecord.runId)?.sessionId;
+                if (typeof recorded === "string" && recorded.length > 0) outcome.sessionId = recorded;
+              } catch (error) {
+                reportDegrade("loop-lane-session-id", error);
+              }
+            }
             await narrate(`Lane ${ref} — drive: ${outcome.sessionId ? `session ${outcome.sessionId}` : "no session id"} (${answer?.outcome ?? "died"}${outcome.refusal ? `, ${outcome.refusal}` : ""}).`);
             // The tail narrates a drive that went wrong (`stderrTail`'s purpose, child-drive.mjs); a
             // drive that settled `done` has nothing to explain, and printing its stderr put a library's
@@ -755,7 +834,8 @@ export function createWaveOrchestration({
       if (closed.outcome === "parked") {
         // Committed, not merged, not cleaned up, and set aside for this invocation (task 02, ruling 1).
         // Under another lane's drain it rides the drained list as parked (QA ruling 2).
-        parkedLanes.push(closed.parked);
+        if (resolved.autonomous) shell.park(closed.parked);
+        else parkedLanes.push(closed.parked);
         setAside.add(ref);
         if (halted != null || stopping()) drained.push({ ref, parked: true });
         return;
@@ -771,7 +851,7 @@ export function createWaveOrchestration({
     // ---- the ask + dispatch tick ----
     async function tick() {
       const exec = stepExec();
-      const answer = await invokeRegistered("work:next", { scope: resolved.scope, throughReview: true }, ctx);
+      let answer = await invokeRegistered("work:next", { scope: resolved.scope, throughReview: true }, ctx);
       // A level that arrived while the ask was pending — a signal, or a request the poll here reads
       // — stops the tick: nothing is dispatched after the first level (ADR-005 §4), and the halt
       // is reported at the next turn as today.
@@ -803,9 +883,22 @@ export function createWaveOrchestration({
         if (lanes.size > 0) return await wait();
         const question = questionFirst();
         if (question != null) return question;
+        if (resolved.autonomous && answer.state === "blocked" && shell.parked.size) return { done: true };
         const decision = requireDecision(decideLoop({ scope: resolved.scope, level: resolved.level, l3Gate: resolved.l3Gate, cap, next: answer }));
         const act = decision.act.act === "halt" ? decision.act : haltDecision("dependency-blocked", answer.ref ?? resolved.scope, `work:next:state=${answer.state}`);
         return { halt: { act: { ...act, ref: act.ref ?? answer.ref ?? resolved.scope }, details: { waitingOn: answer.waitingOn, skipped: answer.skipped } } };
+      }
+      if (resolved.autonomous) {
+        for (const member of answer.readySet ?? []) {
+          if (member.type === "uat") await shell.parkUat(member.ref, member.type);
+        }
+        // A parked member can occupy the head of the partition (an unbounded write set
+        // holds all later members). Once lanes drain, ask for one still-ready story's
+        // own wave. Dispatch continues through the same admission and conflict checks.
+        if (lanes.size === 0 && answer.wave?.length && answer.wave.every(row => shell.parked.has(row.ref))) {
+          const sibling = answer.heldSet?.find(row => row.type === "story" && !setAside.has(row.ref) && !liveElsewhere.has(row.ref));
+          if (sibling) answer = await invokeRegistered("work:next", { scope: sibling.ref, throughReview: true }, ctx);
+        }
       }
       const wave = decideWave({ wave: answer?.wave, heldSet: answer?.heldSet, live: [...lanes.keys(), ...liveElsewhere], setAside });
       if (wave == null) {
@@ -825,7 +918,9 @@ export function createWaveOrchestration({
         if (wave.hold.length > 0) {
           return { halt: { act: haltDecision("dependency-blocked", wave.hold[0], "engine:wave-empty-held"), details: { skipped: [...wave.hold] } } };
         }
-        const exhausted = decideReadySetExhausted({ ref: [...setAside].at(-1) ?? null, cap });
+        if (resolved.autonomous && shell.parked.size > 0 && [...setAside].every(ref => shell.parked.has(ref))) return { done: true };
+        const capped = [...setAside].filter(ref => !shell.parked?.has(ref));
+        const exhausted = decideReadySetExhausted({ ref: capped.at(-1) ?? null, cap });
         return { halt: { act: exhausted, details: { cap } } };
       }
 
@@ -850,10 +945,13 @@ export function createWaveOrchestration({
           ? ctx.runDispatchLane
           : (member) => openLane(member.ref, baseCommit, exec),
       };
+      // A slot a refused cleanup still holds is retried before admission counts it (see cleanupLane).
+      if (refusedCleanupsOf(ctx).length > 0) await retryRefusedCleanups({ ...ctx, exec }, narrate);
       let dispatched;
       try {
         dispatched = await invokeRegistered("work:dispatch", { refs: wave.dispatch, ...laneBoundAsk }, dispatchCtx);
       } catch (error) {
+        if (error?.code === "work-board-conflict") return { halt: boardConflictLaneHalt(wave.dispatch[0], error) };
         const producer = error?.code === "duplicate-run" ? "run-store:duplicate-run" : `work:dispatch:${error?.code ?? "dispatch-lane-open-error"}`;
         return { halt: { act: haltDecision("lane-open-failed", wave.dispatch[0], producer), details: { error: String(error?.message ?? error) } } };
       }
@@ -865,6 +963,7 @@ export function createWaveOrchestration({
       await narrate(`Wave ${waveOrdinal} — dispatching ${admitted.map((entry) => entry.ref).join(", ") || "nothing"} (bound ${bound})${wave.hold.length > 0 ? `; held: ${wave.hold.join(", ")}` : ""}.`);
       for (const entry of entries) {
         if (!entry.ok) {
+          if (entry.error?.code === "work-board-conflict") return { halt: boardConflictLaneHalt(entry.ref, entry.error) };
           const producer = entry.error?.code === "duplicate-run" ? "run-store:duplicate-run" : `work:dispatch:${entry.error?.code ?? "dispatch-lane-open-error"}`;
           return { halt: { act: haltDecision("lane-open-failed", entry.ref, producer), details: { error: String(entry.error?.message ?? entry.error) } } };
         }
@@ -885,6 +984,24 @@ export function createWaveOrchestration({
       if (admitted.length === 0 && lanes.size === 0 && refused.length > 0) {
         const question = questionFirst();
         if (question != null) return question;
+        // BEFORE HALTING AT CAPACITY WITH NO LANE OF ITS OWN OPEN, the loop frees what it left behind:
+        // its remembered refused cleanups, plus any holder whose branch names a lane of this scope
+        // (a lane an earlier invocation merged and could not remove). Each goes through the gated
+        // cleanup verb, which refuses a lane holding work; a few spaced retries ride out a lock.
+        for (const holder of refused[0].value?.holders ?? []) {
+          const holderRef = scopedLaneRef(holder?.branch, resolved.scope);
+          if (holderRef != null && typeof holder?.worktree === "string" && !refusedCleanups.has(holder.worktree)) {
+            refusedCleanups.set(holder.worktree, { ref: holderRef, lane: { worktree: holder.worktree, branch: holder.branch } });
+          }
+        }
+        const retryDelayMs = Number.isSafeInteger(ctx.cleanupRetryDelayMs) && ctx.cleanupRetryDelayMs >= 0 ? ctx.cleanupRetryDelayMs : 15_000;
+        // The spacing timer is REF'D: it is the one thing the loop is waiting on, and an unref'd wait
+        // lets the process drain and exit mid-halt on `beforeExit` (129's silent death; measured
+        // again here 2026-11-14, where it ended a suite with no summary and exit 0).
+        for (let attempt = 0; attempt < 3 && refusedCleanupsOf(ctx).length > 0; attempt += 1) {
+          if (await retryRefusedCleanups({ ...ctx, exec: stepExec() }, narrate) > 0) return await tick();
+          if (retryDelayMs > 0) await new Promise((resolve) => { setTimeout(resolve, retryDelayMs); });
+        }
         const holders = refused[0].value?.holders ?? [];
         return {
           halt: {
@@ -997,7 +1114,7 @@ export function createWaveOrchestration({
       // its slot and re-enters the wait in the lane's own tree. An unparked ask on a fresh run has a live
       // owner, and is left exactly as a heartbeating lane is.
       if (running != null && standingAsk(running) != null) {
-        if (liveOwnerHolds(running, { stalenessMs: bounds.stalenessMs, nowMs: Date.parse(clock()) })) {
+        if (liveOwnerHolds(running, { stalenessMs: bounds.stalenessMs, nowMs: Date.parse(clock()), ownerHorizon: bounds.ownerHorizon })) {
           liveElsewhere.add(ref);
           await narrate(`Lane ${ref} — live: run ${running.runId} is still heartbeating; left.`);
           continue;
@@ -1007,7 +1124,7 @@ export function createWaveOrchestration({
       }
       if (running != null) {
         const laneWorkspace = await loadWorkspace(lane.worktree, undefined, { env: ctx.globalWorkStoreOptions?.env });
-        const reclaimed = await transitionStaleRunsReclaimed([laneItem], { now: clock(), stalenessThreshold: bounds.stalenessMs }, transitionOptionsFor(ctx, { workspace: laneWorkspace, lockWorkspace: ctx.workspace }));
+        const reclaimed = await transitionStaleRunsReclaimed([laneItem], { now: clock(), stalenessThreshold: bounds.stalenessMs, ownerHorizon: bounds.ownerHorizon }, transitionOptionsFor(ctx, { workspace: laneWorkspace, lockWorkspace: ctx.workspace }));
         if (reclaimed.length === 0) {
           liveElsewhere.add(ref);
           await narrate(`Lane ${ref} — live: run ${running.runId} is still heartbeating; left.`);
@@ -1016,6 +1133,8 @@ export function createWaveOrchestration({
         for (const entry of reclaimed) {
           laneRetries.set(ref, { prior: entry.record });
           await narrate(`Reclaimed ${ref} — run ${entry.record.runId} (${entry.record.failureReason}).`);
+          const why = ownerGoneLine(entry, bounds.ownerHorizon);
+          if (why != null) await narrate(why);
         }
         await narrate(`Lane ${ref} — reclaimed: re-driven from its own tree${lane.dirty ? " with its dirt in place" : ""}.`);
         continue;

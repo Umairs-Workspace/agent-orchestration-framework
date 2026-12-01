@@ -29,7 +29,7 @@ import {
   isWholeItemCascade,
   lineageElapsedMs,
   sessionLendFor,
-  // 147 — the hand-over decision over a lane halt, asked by `repairLaneHalt` below.
+  // 147 — the hand-over decision over a halt, asked by `repairLaneHalt` below.
   decideHaltRepair,
   loopScopeIncludes,
   mapStoreRefusal,
@@ -38,6 +38,7 @@ import {
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { MAX_REVIEW_ROUNDS, loopBoundsFromConfig, executionForPhase } from "@aof/contracts/loop-bounds";
+import { processAwakeClock } from "@aof/foundation/awake-clock";
 
 // Core supplies application services; creating this interface starts no work.
 export function createStoryCycle({
@@ -72,6 +73,9 @@ export function createStoryCycle({
   const { reportDegrade } = diagnostics;
   const { settleSpendFromTranscript } = spend;
   if (typeof invoke !== "function") throw new TypeError("createStoryCycle: invoke is required");
+  // 2026-11-12 — the loop process's awake clock, started with the cycle so it is ticking before any
+  // attempt it settles: a suspend it sees inside an attempt is stamped on the record at settle.
+  const awakeClock = processAwakeClock();
 
   const NO_PRINT = () => {};
 
@@ -330,6 +334,16 @@ export function createStoryCycle({
     return summary.codes.find((code) => code !== "rubric-unconfigured" && !ADVISORY_CODES.includes(code)) ?? null;
   }
 
+  // The runner's exit, and its own words, when they explain an `indeterminate` the counts cannot:
+  // a non-zero exit beside a report with no failing case reads "0 of N failing — indeterminate"
+  // otherwise. Empty on a clean exit, so the common halt's Details are unchanged. `answer` is a
+  // `work:grade --run` answer or `{ grade }` alone (a recorded grade carries no `detail`).
+  function gradeExitFacts(answer) {
+    const exit = answer?.grade?.runner?.exit;
+    if (!Number.isInteger(exit) || exit === 0) return {};
+    return typeof answer?.detail === "string" && answer.detail.length > 0 ? { exit, runner: answer.detail } : { exit };
+  }
+
   // The `grade-indeterminate` stop's producer — the grade command, and the code it returned. A
   // record whose verdict is `indeterminate` but whose codes name NO admissible stop is MALFORMED
   // and still halts; its producer names the command alone.
@@ -526,7 +540,7 @@ export function createStoryCycle({
   //
   // 147/00 — `halt` is a REPAIR drive's hand-over: written under the aof home keyed by the run
   // (`loop-repairs/<runId>.json`) before either drive path, and named to the session as `--halt`.
-  async function drivePhase({ ref, phase, cycle, declaration, brief = runBrief(declaration), retryRecord = null, fix = null, answer = null, gradeAbsent = null, changeBaseline = null, progressBaseCommit = null, autonomous = false, halt = null, now }, ctx) {
+  async function drivePhase({ ref, phase, cycle, declaration, brief = runBrief(declaration), retryRecord = null, fix = null, answer = null, gradeAbsent = null, changeBaseline = null, progressBaseCommit = null, all = false, autonomous = false, halt = null, now }, ctx) {
     if (answer != null && retryRecord == null) throw new TypeError("drivePhase: an answer re-drives the run that waited for it, so it needs that run as retryRecord");
     const item = requireLocalCheckout(await resolveItemExact(ctx, ref), ref);
     const opts = transitionOptionsFor(ctx);
@@ -547,6 +561,7 @@ export function createStoryCycle({
     // 141, 143/03 (ADR-004 §4) — the drive is lent the FLAG parts of its own phase's recorded choice,
     // read off the declaration; a part from config or the default is not lent, so the drive resolves it
     // from the same config. A declaration with no `sessions` lends 141's `thinking`.
+    const autonomousPhase = autonomous === true && phase !== "repair" && phase !== "review";
     const lend = sessionLendFor(declaration, phase);
     const thinking = lend.thinking ?? null;
     const model = lend.model ?? null;
@@ -560,7 +575,8 @@ export function createStoryCycle({
         model,
         ...(lend.runtime == null ? {} : { runtime: lend.runtime }),
         // 143/01 (ADR-002 §5) — the whole-item cascade crosses the process boundary on the argv.
-        autonomous: autonomous === true,
+        all: all === true,
+        autonomous: autonomousPhase,
         fix: answer == null ? fix : null,
         answerFile: answer == null ? null : askFileFor(record.runId, askEnvFor(ctx)),
         haltFile,
@@ -580,7 +596,8 @@ export function createStoryCycle({
           ...(thinking == null ? {} : { thinking }),
           ...(model == null ? {} : { model }),
           // 143/01 (ADR-002 §5) — and in-process, on the lend.
-          ...(autonomous === true ? { autonomous: true } : {}),
+          ...(all === true ? { all: true } : {}),
+          ...(autonomousPhase ? { autonomous: true } : {}),
           ...(answer != null ? { answer } : fix == null ? {} : { fix }),
           recordSettlementContext(value) {
             settlementContext = value;
@@ -603,6 +620,7 @@ export function createStoryCycle({
     thinking = null,
     model = null,
     runtime = null,
+    all = false,
     autonomous = false,
     answerFile = null,
     haltFile = null,
@@ -628,7 +646,8 @@ export function createStoryCycle({
         ...(thinking == null ? {} : { thinking }),
         ...(model == null ? {} : { model }),
         ...(runtime == null ? {} : { runtime }),
-        ...(autonomous === true ? { autonomous: true } : {}),
+        ...(all === true ? { all: true } : {}),
+        ...(autonomous ? { autonomous: true } : {}),
         env: {
           ...(typeof process.env.AOF_GLOBAL_HOME === "string" ? { AOF_GLOBAL_HOME: process.env.AOF_GLOBAL_HOME } : {}),
           ...(env ?? {}),
@@ -653,7 +672,7 @@ export function createStoryCycle({
     return file;
   }
 
-  // repairLaneHalt({ act, halt, loopRunId, declare, repairOn, diagLog, scope, now, narrate }, ctx)
+  // repairLaneHalt({ act, halt, loopRunId, declare, repairOn, diagLog, scope, now, narrate, worktreePath }, ctx)
   //   → { decision: "resume", runId } | { decision: "stop", facts }   (147/00, 147/01)
   //
   // ONE REPAIR PER HALT. The engine's pure `decideHaltRepair` is asked twice, cheap facts first: the
@@ -665,9 +684,24 @@ export function createStoryCycle({
   // `brief.halt`); a refused mint (`duplicate-run` …) is a stop naming the code. Then drive it through
   // `drivePhase` on that record — the child seam from the PRIMARY (Q5: merge-home and the reopen act
   // from there, and the lane may not exist), continue's flag lend, the hand-over written by the run —
-  // and settle it with the child's outcome; a session that asked a question cannot be served by a
-  // repair, so it settles failed. `facts` are what the shell appends to the halt line's Details.
-  async function repairLaneHalt({ act, halt = {}, loopRunId, declare, repairOn, diagLog = null, scope, now, narrate = NO_PRINT }, ctx) {
+  // and settle it with the child's outcome; a session that asked a question waits for its answer in
+  // place (2026-11-14, below). `facts` are what the shell appends to the halt line's Details.
+  //
+  // The repair is driven where `ctx` names (the primary, from the shell), and a question it asks is read
+  // from that same tree: `worktreePath` is handed like the ladder's, its sequential default the ctx's.
+  async function repairLaneHalt(options, ctx) {
+    const {
+      act,
+      halt = {},
+      loopRunId,
+      declare,
+      repairOn,
+      diagLog = null,
+      scope,
+      now,
+      narrate = NO_PRINT,
+      worktreePath = ctx.workspace.projectRoot,
+    } = options;
     if (decideHaltRepair({ stop: act.stop, repairOn }) !== "repair") return { decision: "stop", facts: null };
     const ref = act.ref ?? scope;
     const item = await resolveItemExact(ctx, ref);
@@ -679,7 +713,13 @@ export function createStoryCycle({
     const declaration = declare();
     let record;
     try {
-      const brief = { ...runBrief(declaration), halt: { stop: act.stop, producer: act.producer ?? null }, ...(declaration.execution == null ? {} : { nativeAskContext: askContext({ ctx, scope, loopRunId }).site }) };
+      // THE RUNNER'S OWN WORDS RIDE THE RECORD. A grade halt whose runner exited non-zero carries the
+      // tail of its output (`gradeExitFacts`, bounded where `work:grade` builds it). The halt line and
+      // the hand-over file hold it too, but neither is the run store: kept on `brief.halt`, the halt is
+      // still diagnosable from the run record alone, with no second run of the rubric. No other halt
+      // carries `runner`, so every other repair's `brief.halt` is the two keys it was.
+      const runnerWords = typeof halt.details?.runner === "string" && halt.details.runner.length > 0 ? halt.details.runner : null;
+      const brief = { ...runBrief(declaration), halt: { stop: act.stop, producer: act.producer ?? null, ...(runnerWords == null ? {} : { runner: runnerWords }) }, ...(declaration.execution == null ? {} : { nativeAskContext: askContext({ ctx, scope, loopRunId }).site }) };
       ({ record } = await transitionRunStart(item, { brief, node: meshNodeIdOf(ctx.workspace.config), now, ...(declaration.execution == null ? {} : { execution: executionForPhase(declaration.execution, declaration.phase) }) }, transitionOptionsFor(ctx)));
     } catch (error) {
       return { decision: "stop", facts: { repair: `refused:${error?.code ?? "run-start-error"}` } };
@@ -702,10 +742,30 @@ export function createStoryCycle({
       scope,
     };
     await narrate(`Driving ${ref} — repair of ${act.stop}, run ${record.runId}.`);
-    let driven = await drivePhase({ ref, phase: "repair", cycle: 1, declaration, retryRecord: record, halt: handOver, now }, ctx);
-    if (driven.outcome.outcome === "needs-input" && driven.record.execution == null) driven = { ...driven, outcome: { ...driven.outcome, outcome: "failed", failureReason: "needs-input" } };
+    let driven = await drivePhase({ ref, phase: "repair", cycle: 1, declaration, autonomous: declaration.autonomous, retryRecord: record, halt: handOver, now }, ctx);
+    // SETTLED BEFORE ANY RETURN (130/ADR-003 §3, FF-13002), the cross to verify's shape: a session that
+    // asked settles to itself (`settleDriven` passes `needs-input` through untouched), so the wait below
+    // starts from a settled binding and a parked question can return without leaving a drive unsettled.
     driven = await settleDriven(driven, ctx, { now, narrate });
-    if (driven.outcome.outcome === "needs-input") return { decision: "stop", facts: { repair: record.runId, repairOutcome: "needs-input" } };
+    // A REPAIR MAY ASK (2026-11-14). A decision or a permission only the operator can give — "may I
+    // change the rubric?", "this dirty file is yours: commit it or leave it?" — is asked like any
+    // driven session's question: the loop WAITS for the answer in this process (notified, answered
+    // with `aof work answer <ref> "…"`) and types it into the same repair session. Only a question
+    // that goes unanswered past the loop's bound, or a stop, parks it and ends the loop.
+    if (driven.outcome.outcome === "needs-input") {
+      const bounds = loopBoundsFromConfig(ctx.workspace);
+      const ask = askContext({ ctx, narrate, bounds: { scheduleToCloseMs: bounds.scheduleToCloseMs, heartbeatMs: bounds.heartbeatMs }, invokedAt: now, scope, loopRunId });
+      const waited = await awaitAnswer(driven, {
+        ...ask.site,
+        drive: (answer) => drivePhase({ ref, phase: "repair", cycle: 1, declaration, autonomous: declaration.autonomous, retryRecord: driven.record, halt: handOver, answer, now }, ctx),
+        ref,
+        phase: "repair",
+        item: driven.item,
+        cwd: worktreePath,
+      }, ask.deps);
+      if (waited.parked != null) return { decision: "stop", facts: { repair: record.runId, repairOutcome: "needs-input" } };
+      driven = await settleDriven(waited.phaseRun, ctx, { now, narrate });
+    }
     const terminal = driven.record?.state ?? driven.outcome.outcome;
     return terminal === "done"
       ? { decision: "resume", runId: record.runId }
@@ -776,6 +836,7 @@ export function createStoryCycle({
           failureReason: terminal === "failed" ? outcome.failureReason ?? "agent_error" : null,
           resumeAfter,
           now,
+          suspended: awakeClock.suspendedSpans(Date.parse(record.createdAt), Date.parse(now ?? new Date().toISOString())),
         },
         { ...transitionOptions, projectsDir: driven.settlementContext?.projectsDir, spendSettled: true },
       );
@@ -815,6 +876,25 @@ export function createStoryCycle({
       ...(entry.lane == null ? {} : { lane: { worktree: entry.lane.worktree, branch: entry.lane.branch } }),
       ...(entry.lane == null ? {} : { baseCommit: entry.lane.baseCommit ?? null }),
       ...(entry.merge == null ? {} : { merge: { outcome: entry.merge.outcome, commit: entry.merge.commit ?? null } }),
+    };
+  }
+
+  // boardConflictHalt(ref, ctx) — 209/03 (ADR-003): the halt a phase for `ref` must stop on, or
+  // null. The store answers the conflicts under `ref`'s top-level ref, which hold the workflow that
+  // contains them; workflows under other refs carry on. A workspace that keeps its tracking in
+  // files has no such operation, so it answers null without a board read.
+  async function boardConflictHalt(ref, ctx) {
+    const [conflict] = await ctx.workspace?.workItemStore?.boardConflicts?.({ within: ref }) ?? [];
+    if (conflict == null) return null;
+    return {
+      act: { act: "halt", stop: "board-conflict", ref, producer: "work-store:work-board-conflict" },
+      details: {
+        conflict: conflict.ref,
+        boardId: conflict.id,
+        revision: conflict.revision,
+        ...(conflict.deleted ? { deleted: true } : {}),
+        resync: `aof work resync-board ${conflict.ref}`,
+      },
     };
   }
 
@@ -1172,7 +1252,7 @@ export function createStoryCycle({
       return {
         ...halt(haltDecision("grade-indeterminate", ref, gradeStopProducer(gradeStopCode(gradeResult))), gradedSummary == null
           ? { unavailable: String(gradeFault?.message ?? gradeFault ?? "the grade could not be taken") }
-          : { verdict: gradedSummary.verdict, codes: gradedSummary.codes, cases: gradedSummary.cases }),
+          : { verdict: gradedSummary.verdict, codes: gradedSummary.codes, cases: gradedSummary.cases, ...gradeExitFacts(gradeResult) }),
         gradedSummary,
       };
     }
@@ -1192,7 +1272,7 @@ export function createStoryCycle({
     const verifyBrief = runBrief(verifyDeclaration, { grade: gradedRecord });
     // THE CROSS TO VERIFY IS A DRIVE, so it announces itself like one.
     await narrate(`Driving ${ref} — verify, cycle ${verifyCycle} of ${resolved.cap}, ${resolved.level}.`);
-    let verified = await drivePhase({ ref, phase: "verify", cycle: verifyCycle, declaration: verifyDeclaration, brief: verifyBrief, now }, ctx);
+    let verified = await drivePhase({ ref, phase: "verify", cycle: verifyCycle, declaration: verifyDeclaration, autonomous: verifyDeclaration.autonomous, brief: verifyBrief, now }, ctx);
     verified = await settleDriven(verified, ctx, { now, narrate, ...(transitionOptions == null ? {} : { transitionOptions }) });
     driven.push(drivenRow(verified));
     // 130/02 — the settled verify rides EVERY answer from here, a halt's included, so the caller's
@@ -1211,7 +1291,7 @@ export function createStoryCycle({
       }
       const waited = await awaitAnswer(verified, {
         ...options.ask?.site,
-        drive: (answer) => drivePhase({ ref, phase: "verify", cycle: verifyCycle, declaration: verifyDeclaration, brief: verifyBrief, retryRecord: verified.record, answer, now }, ctx),
+        drive: (answer) => drivePhase({ ref, phase: "verify", cycle: verifyCycle, declaration: verifyDeclaration, autonomous: verifyDeclaration.autonomous, brief: verifyBrief, retryRecord: verified.record, answer, now }, ctx),
         ref,
         phase: "verify",
         item: verified.item,
@@ -1237,7 +1317,7 @@ export function createStoryCycle({
   // first, then the rest, each in `askedAt` order (ruling 12). An answered one is re-driven under its
   // own record, settled, retried as a first drive would be, and a finished build is graded through the
   // ladder (ruling 16). Answers `{ halt }` (null to walk on), or `{ stopped }` when a stop parked a wait.
-  async function reenterPrimaryAsks({ ctx, primaryRoot, scope, items, ask, bookkeeping, ladderOptions, input, stalenessMs, narrate, factsFor: readFacts }) {
+  async function reenterPrimaryAsks({ ctx, resumedAutonomous, primaryRoot, scope, items, park, parkUat, ask, bookkeeping, ladderOptions, input, stalenessMs, ownerHorizon = null, narrate, factsFor: readFacts }) {
     const { dir } = ask.deps;
     await sweepStaleAsks({
       dir,
@@ -1251,7 +1331,7 @@ export function createStoryCycle({
     for (const item of items) {
       for (const run of await readRuns(item)) {
         if (run.state !== "running" || run.brief?.wave != null || standingAsk(run) == null) continue;
-        if (liveOwnerHolds(run, { stalenessMs, nowMs })) continue;
+        if (liveOwnerHolds(run, { stalenessMs, nowMs, ownerHorizon })) continue;
         pairs.push({ item, run, file: await readAsk(dir, run.runId) });
       }
     }
@@ -1260,13 +1340,13 @@ export function createStoryCycle({
     let stopped = null;
     await reenterStandingAsks(pairs, async ({ item, run }) => {
       if (halt != null || stopped != null) return;
-      const declaration = run.brief?.loop ?? null;
+      const declaration = { ...run.brief?.loop, ...(resumedAutonomous === true ? { autonomous: true } : {}) };
       const phase = declaration?.phase ?? "continue";
       const cycle = Number.isInteger(declaration?.cycle) ? declaration.cycle : 1;
       // 143/01 — a re-entered break-down refine keeps its cascade: the answer resumes the same
       // session, but a RETRY starts a fresh one from the composed prompt, which must carry it.
-      const autonomous = isWholeItemCascade({ refine: declaration?.refine, phase, type: item.type });
-      const redrive = (retryRecord, answer = null) => drivePhase({ ref: item.ref, phase, cycle, declaration, brief: run.brief, retryRecord, answer, autonomous, now: input.now }, ctx);
+      const all = isWholeItemCascade({ refine: declaration?.refine, phase, type: item.type });
+      const redrive = (retryRecord, answer = null) => drivePhase({ ref: item.ref, phase, cycle, declaration, brief: run.brief, retryRecord, answer, all, autonomous: declaration.autonomous, now: input.now }, ctx);
       const waiting = { item, record: run, outcome: { outcome: "needs-input", sessionId: run.sessionId }, cycle, phase, settlementContext: null, changeBaseline: null, progressBaseCommit: null, gradeAbsent: null };
       const waited = await awaitAnswer(waiting, { ...ask.site, drive: (answer) => redrive(run, answer), ref: item.ref, phase, item, cwd: primaryRoot, reenter: true }, ask.deps);
       if (waited.parked != null) {
@@ -1286,12 +1366,20 @@ export function createStoryCycle({
         const next = { ref: item.ref, type: "story", state: "ready" };
         const graded = await settleStoryCycle(settled, bookkeeping, ctx, { ...ladderOptions, crossToVerify: true, now: input.now, next, facts: await readFacts(next, ctx) });
         if (graded.parked != null) parked.push(graded.parked);
+        else if (resumedAutonomous && graded.halt?.act.stop === "uat-gate") await parkUat(item.ref, item.type, graded.halt.details.uatCount);
         else if (graded.next === "halt") halt = graded.halt;
+      } else if (resumedAutonomous && phase === "verify" && item.type === "story" && settled.outcome.outcome === "done") {
+        const facts = await readFacts({ ref: item.ref, type: item.type, state: "ready" }, ctx);
+        const count = ladderOptions.uatCount(facts.tasks?.tasks ?? []);
+        if (count > 0) await parkUat(item.ref, item.type, count);
       }
     });
+    if (resumedAutonomous) {
+      for (const entry of parked) park(entry);
+    }
     if (stopped != null) return { stopped: true, ...stopped };
     if (halt != null) return { halt };
-    return { halt: parked.length > 0 ? parkedHalt(parked, ladderOptions.haltDecision) : null };
+    return { halt: !resumedAutonomous && parked.length > 0 ? parkedHalt(parked, ladderOptions.haltDecision) : null };
   }
 
   return Object.freeze({
@@ -1299,6 +1387,7 @@ export function createStoryCycle({
     accumulatedRecord,
     admitResumeBuildRun,
     applyGradeBaseline,
+    boardConflictHalt,
     budgetElapsedMs,
     drivePhase,
     drivenRow,

@@ -10,10 +10,20 @@ import { archTests as acdRenderReadsProjectConfigOnlyTests } from "./acd-render-
 // milestone 192 / story 02 — FF-19208 (off renders no practice prose, and core holds none), with the
 // story's render-level cases.
 import { archTests as acdOffRendersNoPracticeProseTests } from "./acd-off-renders-no-practice-prose.test.mjs";
+// milestone 198 / story 00 — FF-19802 (runtime-scoped prose lands on its own runtimes alone). FF-19801
+// is FF-19206's file, amended in place.
+import { archTests as acdRuntimeScopedProseTests } from "./acd-runtime-scoped-prose.test.mjs";
+// milestone 198 / story 01 — FF-19804 (the design-system verbs reach no network, and the package's
+// prose holds no token parsing), and the practice and extract command at the render.
+import { archTests as acdDesignSystemVerbsOfflineTests } from "./acd-design-system-verbs-offline.test.mjs";
+import { archTests as acdDesignSystemPracticeTests } from "./acd-design-system-practice.test.mjs";
 
 export const tests = [
   ...acdSlotLeavesNothingBehindTests,
   ...acdFragmentLandsOnEveryRuntimeTests,
   ...acdRenderReadsProjectConfigOnlyTests,
   ...acdOffRendersNoPracticeProseTests,
+  ...acdRuntimeScopedProseTests,
+  ...acdDesignSystemVerbsOfflineTests,
+  ...acdDesignSystemPracticeTests,
 ];
