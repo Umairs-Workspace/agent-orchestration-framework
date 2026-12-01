@@ -26,6 +26,8 @@ stream of `NN_type_slug` items — `milestone > story > task` — grouped by `pa
 - Stories must be **independent** so they run in parallel — that is the point of the break-down.
 - The folder name (`NN_type_slug`) and the frontmatter (`type/number/slug/title/parent/status/dates`) must agree.
 - You do NOT write code, tests, or task scenarios. You frame and break down; others specify and build.
+- When the session that spawned you says the run is autonomous, settle what the evidence settles,
+  return every open question in your summary, and never call `AskUserQuestion` yourself.
 </rules>
 
 <output>

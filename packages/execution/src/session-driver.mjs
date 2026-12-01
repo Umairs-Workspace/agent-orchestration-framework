@@ -174,6 +174,7 @@ const AUTONOMOUS_NEEDS_INPUT_INSTRUCTION = `Settle questions from the project re
 Record each decision with its evidence in DECISIONS.md. Ask only when completely blocked by
 missing access or a credential, a contradiction the record cannot settle, an action that cannot
 be undone, or an operator-owned question with no evidence in those sources.
+Never call AskUserQuestion except at the end stop, for a question that completely blocks.
 During autonomous verify, defer a pending human @uat sign-off. Report the story and its
 outstanding scenarios, leave it in review, and finish every other check and item you can.
 When sign-off alone remains, the verify directive is complete: end with the directive-complete

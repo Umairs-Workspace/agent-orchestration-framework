@@ -85,12 +85,17 @@ same contract and apply every ordinary gate. When any role would ask for a judge
 decide from the project record (SPECs, ADRs, prior decisions and the operator profile), the chat
 and research. Record each decision with its evidence in the item's `DECISIONS.md` (the parent
 milestone's register for a nested story). Copy the entry from
-`.aof/templates/work/milestone/DECISIONS.md` and give it the next decision id.
+`.aof/templates/work/milestone/DECISIONS.md` and give it the next decision id. Its Taken names a
+real session: `run $AOF_RUN_ID` in a driven session, or `session $CLAUDE_CODE_SESSION_ID <instant>`
+in an interactive Claude Code session. A chat pointer in Evidence uses the same session form.
 
 Only five conditions require the operator: missing access or a credential, a contradiction the
 record cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an
 operator-owned question for which the record, chat and research provide no evidence. Keep an
-answerable question's token for the hand-back.
+answerable question's token for the hand-back. Never call `AskUserQuestion` except at the end
+stop, for a question that completely blocks. Walking away from an interactive Claude Code session
+needs Claude Code's auto permission mode, because the session otherwise stops at its first
+permission prompt. Loop workers already launch with `--permission-mode auto`.
 
 Under this flag, apply each walk-ending gate to its own story. Set aside a member whose contract
 is unauthored, a member waiting on a story outside the span, a build at the failure-to-progress

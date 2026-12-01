@@ -66,6 +66,7 @@ export const loopAutonomousFlagTests = [{
       "operator-owned", "DECISIONS.md", "Decision needed:", "Options:", "I would pick:", "What the answer changes:",
       driver.NEEDS_INPUT_SENTINEL, driver.DIRECTIVE_COMPLETE_INSTRUCTION]) assert.ok(text.includes(term), term);
     assert.match(text, /When sign-off alone remains, the verify directive is complete/u);
+    assert.match(text, /Never call AskUserQuestion except at the end stop, for a question that completely blocks\./u);
     assert.match(text, /Open a session question only for a separate\s+blocker/u);
     assert.ok(!text.includes(driver.NEEDS_INPUT_INSTRUCTION));
   },

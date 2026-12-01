@@ -80,7 +80,6 @@
   rule instead, titled with the rule's id (`Feature: R1 · …`) and holding no `Rule:` line.
 
 <!-- fragment:all.milestone -->
-  With `--autonomous`, follow the discovery beat to decide open questions and ask only blocked stories’ questions at the end. Without the flag, use the following end review.
   When `work.examples.enabled` is on, a business-rule
   question from a story's example map never takes a default. The cascade runs the discovery beat for
   every story, and authors a story's Contract only when its map has no open business question. Every
@@ -94,6 +93,5 @@
   its story at the Contract gate with no `tasks/` written; the other stories go on.
 
 <!-- fragment:output.all -->
-With `--autonomous`, list decided questions and blocked stories separately. Without it, use the usual review below.
 When `work.examples.enabled` is on, it lists the business questions asked and their answers apart from
 the default decisions taken, and names each story a deferred question left at the Contract gate.

@@ -90,7 +90,9 @@ function passageOf(refine) {
 // The `--all` block: its bold lead to `<amendment_ratification>` (task 01, developer 1).
 function autonomousOf(refine) {
   const start = refine.indexOf("**`--all` — cascade");
-  const end = refine.indexOf("<amendment_ratification>");
+  // 216 — the cascade block ends where 213's separate `--autonomous` block begins; that block names
+  // AskUserQuestion as a core rule, which is not the examples-gated business-question rule this reads.
+  const end = refine.indexOf("**Autonomous decisions (`--autonomous`).**");
   assert.ok(start >= 0 && end > start, "the --all block is found");
   return refine.slice(start, end);
 }

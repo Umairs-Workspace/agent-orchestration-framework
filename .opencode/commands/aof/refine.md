@@ -383,7 +383,6 @@ story-by-story is needless friction once the breakdown is trusted):
   early only** for a genuine blocking unknown or an unsafe/irreversible decision — a real gate, never
   routine breakdown or contract authoring.
   With `--autonomous`, skip the single end review and present the hand-back without waiting unless a story is blocked.
-  With `--autonomous`, follow the discovery beat to decide open questions and ask only blocked stories’ questions at the end. Without the flag, use the following end review.
   When `work.examples.enabled` is on, a business-rule
   question from a story's example map never takes a default. The cascade runs the discovery beat for
   every story, and authors a story's Contract only when its map has no open business question. Every
@@ -406,6 +405,9 @@ ADRs, prior decisions and the operator profile), the chat and research. Copy the
 from `.aof/templates/work/milestone/DECISIONS.md` into the milestone's `DECISIONS.md` or the
 standalone story's register. Give each decision a unique id and record Settles, Decision,
 Evidence, Why and Taken. Never ask for confirmation of that decision or record it as a person's answer.
+Taken names a real session: `run $AOF_RUN_ID` in a driven session, or
+`session $CLAUDE_CODE_SESSION_ID <instant>` in an interactive Claude Code session. A chat pointer in
+Evidence uses the same session form.
 
 Only five conditions completely block a story: missing access or a credential, a contradiction
 the record cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an
@@ -413,6 +415,12 @@ operator-owned question on which the record, chat and research provide no eviden
 alone cannot settle that question. Leave the blocked story at its Contract gate with no `tasks/`
 written and continue every other story in scope. Stop once at the end and name each blocked story
 and its block. Ask an answerable block by its token and report a block no answer can clear.
+Never call `AskUserQuestion` except at the end stop, for a question that completely blocks. When
+`work.agents.productOwner` is `"agent"`, tell each `aof-product-owner` you spawn that the run is
+autonomous: it settles what the evidence settles, returns its open questions to this session and
+never calls `AskUserQuestion` itself. Walking away from an interactive Claude Code session needs
+Claude Code's auto permission mode, because the session otherwise stops at its first permission
+prompt. Loop workers already launch with `--permission-mode auto`.
 
 <amendment_ratification>
 **The Decide stage CLOSES before the Contract fan-out begins.** The ADR set is finished there — every
@@ -482,7 +490,6 @@ Still **doc-producing only**: stop before any build.
 **`--all`** — present the full refined tree (the milestone breakdown + every story's authored
 contract) as a single review surface, calling out any default decisions taken and anything still open.
 With `--autonomous`, list every decision (id, question and option) separately from defaults and examples settled by research. Name each story left at the Contract gate and its block.
-With `--autonomous`, list decided questions and blocked stories separately. Without it, use the usual review below.
 When `work.examples.enabled` is on, it lists the business questions asked and their answers apart from
 the default decisions taken, and names each story a deferred question left at the Contract gate.
 **spike / chore** — report the decline (nothing to break down/contract) and point at `aof:verify <ref>`

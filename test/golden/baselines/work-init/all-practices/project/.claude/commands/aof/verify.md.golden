@@ -58,13 +58,19 @@ an effort as set when it was not. (A loop-driven session is launched at its effo
 those on stories with human acceptance pending. Settle judgement calls from the project record,
 the chat and research. Record each decision with its evidence in the milestone's `DECISIONS.md`
 (the standalone story's own register when applicable), copying the entry from
-`.aof/templates/work/milestone/DECISIONS.md`. Triage and route each finding using the findings
-step and include its route in the decision entry.
+`.aof/templates/work/milestone/DECISIONS.md`. Its Taken names a real session: `run $AOF_RUN_ID` in
+a driven session, or `session $CLAUDE_CODE_SESSION_ID <instant>` in an interactive Claude Code
+session. A chat pointer in Evidence uses the same session form. Triage and route each finding
+using the findings step and include its route in the decision entry.
 
 Set a story aside when it requires missing access or a credential, a contradiction the record
 cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an operator-owned
 answer for which the record, chat and research provide no evidence. Report each block with its
-story at the end. Include the token for any question the operator can answer.
+story at the end. Include the token for any question the operator can answer. Never call
+`AskUserQuestion` except at the end stop, for a question that completely blocks. Walking away from
+an interactive Claude Code session needs Claude Code's auto permission mode, because the session
+otherwise stops at its first permission prompt. Loop workers already launch with
+`--permission-mode auto`.
 
 Defer the human acceptance step for each story with outstanding `@uat` scenarios. Leave that
 story `in-review` pending human sign-off. Skip the QA request to broker those scenarios and

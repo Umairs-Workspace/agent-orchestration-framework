@@ -22,7 +22,9 @@ const cli = fileURLToPath(new URL("../../../../packages/core/bin/aof.mjs", impor
 function runCli(argv) {
   return spawnCliSync(process.execPath, ["--import", new URL("./clock.mjs", import.meta.url).href, cli, ...argv], {
     cwd: subject, windowsHide: true, encoding: "utf8", maxBuffer: 8 * 1024 * 1024,
-    env: { ...process.env, AOF_GLOBAL_HOME: home, NODE_NO_WARNINGS: "1", TZ: "UTC" },
+    // 216 — claude's trust config is the home's: never the machine's ~/.claude.json, whose state
+    // (and a rewrite in flight) would otherwise decide whether doctor warns auto-approve-undeclared.
+    env: { ...process.env, AOF_GLOBAL_HOME: home, AOF_TEST_CLAUDE_HOME: home, NODE_NO_WARNINGS: "1", TZ: "UTC" },
   });
 }
 mkdirSync(subject);

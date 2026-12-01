@@ -506,7 +506,6 @@ story-by-story is needless friction once the breakdown is trusted):
   early only** for a genuine blocking unknown or an unsafe/irreversible decision — a real gate, never
   routine breakdown or contract authoring.
   With `--autonomous`, skip the single end review and present the hand-back without waiting unless a story is blocked.
-  With `--autonomous`, follow the discovery beat to decide open questions and ask only blocked stories’ questions at the end. Without the flag, use the following end review.
   When `work.examples.enabled` is on, a business-rule
   question from a story's example map never takes a default. The cascade runs the discovery beat for
   every story, and authors a story's Contract only when its map has no open business question. Every
@@ -607,7 +606,6 @@ Still **doc-producing only**: stop before any build.
 **`--all`** — present the full refined tree (the milestone breakdown + every story's authored
 contract) as a single review surface, calling out any default decisions taken and anything still open.
 With `--autonomous`, list every decision (id, question and option) separately from defaults and examples settled by research. Name each story left at the Contract gate and its block.
-With `--autonomous`, list decided questions and blocked stories separately. Without it, use the usual review below.
 When `work.examples.enabled` is on, it lists the business questions asked and their answers apart from
 the default decisions taken, and names each story a deferred question left at the Contract gate.
 **spike / chore** — report the decline (nothing to break down/contract) and point at `$aof-verify <ref>`

@@ -152,7 +152,6 @@ included, and a solo session holds the role while it plays those roles.
   titled with the rule's id (`Feature: R1 · …`) and holding no `Rule:` line.
 
 <!-- fragment:all.milestone -->
-  With `--autonomous`, follow the discovery beat to decide open questions and ask only blocked stories’ questions at the end. Without the flag, use the following end review.
   When `work.examples.enabled` and `work.examples.operatorAware` are both on, a `policy`
   question from a story's example map never takes a default. The cascade runs the discovery beat for
   every story, its research step included, as one researcher pass over every story's `domain`
@@ -170,7 +169,6 @@ included, and a solo session holds the role while it plays those roles.
   gate with no `tasks/` written; the other stories go on.
 
 <!-- fragment:output.all -->
-With `--autonomous`, list decided questions and blocked stories separately. Without it, use the usual review below.
 When `work.examples.enabled` and `work.examples.operatorAware` are both on, it lists the `policy`
 questions asked and their answers, and what research settled (each researched example with its
 finding), apart from the default decisions taken; names each story a deferred question or batch

@@ -984,7 +984,7 @@
         "id": "milestone",
         "kind": "template"
       },
-      "hash": "sha256:13ed70478a7be9d10c733306f907315fc1f22548eddac15580f34229af469589"
+      "hash": "sha256:582584b406d2dd0f8ad884e07af5d56888bab625a76d8f1808606458ddabe23c"
     },
     {
       "path": ".aof/templates/work/milestone/DESIGN.md",
@@ -1191,7 +1191,7 @@
         "id": "aof-product-owner",
         "kind": "agent"
       },
-      "hash": "sha256:de3dd6ff14082056ad73b1cd83768754d3ff1a1dff0579d0617f199ec70b985f"
+      "hash": "sha256:94983a4e6012865c23867b112db09fc4acac22d92994f6ad2985d262069080d8"
     },
     {
       "path": ".claude/agents/aof-qa.md",
@@ -1308,7 +1308,7 @@
         "id": "autonomous",
         "kind": "command"
       },
-      "hash": "sha256:755b013f5b8ba0a88f37c347f68d170df17ffea8d215de1d7d311bf1d8bdc43e"
+      "hash": "sha256:89f0719b3c35bf5e1e061fbecf16bad6af5ae157bb98535ad4dbe842b6fd2d8c"
     },
     {
       "path": ".claude/commands/aof/continue.md",
@@ -1317,7 +1317,7 @@
         "id": "continue",
         "kind": "command"
       },
-      "hash": "sha256:390e61f480ee27cf35dd96051d3fc30d198743d8f162deb6a77f033e463f2c4e"
+      "hash": "sha256:e1d7890f0cda24ce9253c848a5ac62d97ac1d4d14f7ca4ad48894626fac2869b"
     },
     {
       "path": ".claude/commands/aof/delegate.md",
@@ -1515,7 +1515,7 @@
         "id": "refine",
         "kind": "command"
       },
-      "hash": "sha256:5167de6db65ef8aa508add5d067047d462dba81d1ff56296cf0d0cd210f049a1"
+      "hash": "sha256:4512224074e3f35938db21d165817d7eee85023ea85f8c260310c4440cb75617"
     },
     {
       "path": ".claude/commands/aof/repair.md",
@@ -1578,7 +1578,7 @@
         "id": "verify",
         "kind": "command"
       },
-      "hash": "sha256:9ce3db78bd26e5dc4b5a0cad0ca9b6117671e58453c9b974e1a7cbcca2232550"
+      "hash": "sha256:54becbd9229ec4df2026223a2d42295e91b3ee2691c58ac3b59d465d5d87b537"
     },
     {
       "path": ".claude/hooks/aof/artifact-sync-enqueue.mjs",

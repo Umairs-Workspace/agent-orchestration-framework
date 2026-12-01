@@ -11,8 +11,9 @@ Replace the worked entry below when starting a register. Give each decision a un
 Settles names the story and question or example token, or the named question when there is no map.
 Decision records the option taken. Evidence lists one or more pointers separated by ";".
 Use a record path with its anchor, a finding (RESEARCH.md F3), the operator profile
-(operator profile: lending expert), or the chat (session <sessionId> <instant>).
-Why explains how that evidence supports the choice. Taken identifies the run or dated session.
+(operator profile: lending expert), or the chat (session $CLAUDE_CODE_SESSION_ID <instant>).
+Why explains how that evidence supports the choice. Taken names a real session: run $AOF_RUN_ID in
+a driven session, or session $CLAUDE_CODE_SESSION_ID <instant> in an interactive Claude Code session.
 When nothing bears on the question, it blocks its story. Leave it open and omit it here.
 -->
 

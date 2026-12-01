@@ -23,8 +23,26 @@ export const refineAutonomousProseTests = [false, true].map(operatorAware => ({
         assert.ok(prose.includes(term), file + " lacks " + term);
       }
       assert.equal(prose.includes("Decide only what research leaves open"), operatorAware, file);
+      // 216: the --all milestone cascade and its hand-back each carry exactly one autonomous line.
+      assert.equal(prose.split("skip the single end review").length, 2, file);
+      assert.equal(prose.split("id, question and option").length, 2, file);
+      for (const gone of ["follow the discovery beat to decide open questions", "use the following end review",
+        "list decided questions and blocked stories separately"]) assert.ok(!prose.includes(gone), file + " keeps " + gone);
       assert.doesNotMatch(prose, /<!-- slot:/u);
     }
+    // 216: the Claude Code gaps, rendered from the shared command source (Codex keeps its own variant).
+    for (const file of [runtimes[0], runtimes[2]]) {
+      const prose = read(dir, file);
+      for (const term of ["Never call `AskUserQuestion` except at the end stop, for a question that completely blocks.",
+        "When `work.agents.productOwner` is `\"agent\"`, tell each `aof-product-owner` you spawn that the run is autonomous",
+        "never calls `AskUserQuestion` itself", "Claude Code's auto permission mode", "`--permission-mode auto`",
+        "`run $AOF_RUN_ID` in a driven session", "`session $CLAUDE_CODE_SESSION_ID <instant>` in an interactive Claude Code session"]) {
+        assert.ok(prose.includes(term), file + " lacks " + term);
+      }
+    }
+    assert.match(read(dir, ".claude/agents/aof-product-owner.md"), /says the run is autonomous.*never call `AskUserQuestion` yourself/u);
+    assert.match(read(dir, ".aof/templates/work/milestone/DECISIONS.md"),
+      /chat \(session \$CLAUDE_CODE_SESSION_ID <instant>\).*Taken names a real session: run \$AOF_RUN_ID in a driven session, or session \$CLAUDE_CODE_SESSION_ID <instant>/u);
     const refine = read(dir, runtimes[0]);
     for (const term of ["decide step 4 without asking", "surface, state and breakpoint",
       "canvas version and scope", '--approval "decision D<n>"', "binding checklist"]) assert.ok(refine.includes(term), term);

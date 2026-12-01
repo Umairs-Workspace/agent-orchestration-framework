@@ -44,6 +44,19 @@ export const continueVerifyAutonomousTests = Object.entries(paths).map(([runtime
       "story `in-review` pending human sign-off", "Skip the QA request", "Accept every other story",
       "Keep the milestone open", "naming each story and its scenarios", "broker human acceptance as directed below",
     ], file("verify"));
+    if (runtime !== "codex") {
+      // 216: the Claude Code gaps, rendered from the shared command source (Codex keeps its own variant).
+      for (const [prose, phase] of [[build, "continue"], [verify, "verify"]]) {
+        for (const text of ["Never call `AskUserQuestion` except at the end stop, for a question that completely blocks.",
+          "Claude Code's auto permission mode", "stops at its first permission prompt", "`--permission-mode auto`",
+          "`run $AOF_RUN_ID` in a driven session", "`session $CLAUDE_CODE_SESSION_ID <instant>` in an interactive Claude Code session"]) {
+          assert.ok(prose.includes(text), `${file(phase)} lacks ${text}`);
+        }
+      }
+      const wrapper = read(dir, file("autonomous"));
+      for (const text of ["`run_in_background: true`, never in the foreground", "10-minute limit", "Do not poll its output",
+        "exit notification"]) assert.ok(wrapper.includes(text), `${file("autonomous")} lacks ${text}`);
+    }
     if (runtime === "claude") {
       assert.match(verify, /Under `--autonomous`, judge that surface against its binding checklist.*name the canvas as still awaiting approval/u);
     }
