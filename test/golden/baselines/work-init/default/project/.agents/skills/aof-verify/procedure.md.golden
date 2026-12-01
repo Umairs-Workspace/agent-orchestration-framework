@@ -20,15 +20,7 @@ from the gate run's record, and the answer is the evidence. The same
 steps below apply — just write to `SESSION.md` and read scenarios across the accepted span.
 
 **Spike/chore dispatch (ADR-003) — skip straight to `<spike-chore>` below.** A `spike` or `chore` is
-verified on its **own per-type criterion**, never through the `<process>
-
-**Testing step.** Read the file named in `work.test.instructions` before running anything. Choose the suites
-from those instructions and the changed files, then run `aof test <suite>… --reason "<why these suites>"`.
-Use `aof test --suggest` to check importers and path mentions; it cannot see paths built from fragments
-or source-to-source reach through the application assembly. State any deliberate exclusions by
-suite name in the recorded reason. After a fix, check what the fix changed with `aof test --failed`.
-Never run `aof test --all` in story work: the whole tree is the regression gate's.
-` steps below (no
+verified on its **own per-type criterion**, outside the story/milestone process below (no
 `@executable` suite, no `@manual` scenario run, no design conformance, no human `@uat` step — neither
 type carries a behavioural contract, and a chore/spike folder legitimately has no `tasks/`/`.feature`
 to run). Detect the type from `aof work find` and branch there first.
@@ -107,7 +99,11 @@ Record results in the milestone `VERIFICATION.md` (or, for a uat session, in its
 `## Live / environmental checks`, `## Findings`, `## Sign-off / verdict`). **Write only the sections
 that have content** — no empty "None" placeholders (absence of a section is information).
 
-1. **Automated + agent-run (always; no human).** Run the `@executable` suite + fitness functions and
+1. **Automated + agent-run (always; no human).** Read the file named in `work.test.instructions` before running anything.
+   For a story, choose suites from those instructions and the changed files. Check importers with
+   `aof test --suggest`, run `aof test <suite>… --reason "<why these suites>"`, and name any
+   deliberately excluded suites in the reason. After a fix, run `aof test --failed`.
+   Run the `@executable` suite + fitness functions and
    confirm green. For each `@manual` scenario (agent-runnable — run a command, hit an endpoint, inspect
    state), spawn `aof-developer` (or run inline) to execute it and record procedure + result + a
    `verifies →` pointer under **## Verification evidence**. Never restate the outcome.
@@ -136,10 +132,29 @@ that have content** — no empty "None" placeholders (absence of a section is in
    - **Hand off to the designer.** Spawn `aof-designer` to JUDGE the rendered screenshot they pass it (the ADR-001 hand-off) — give it the screenshot path(s) + the conformance baseline (the committed mock under `mocks/` and/or the binding checklist) and have it return the region-by-region verdict. Do NOT instruct the designer to run the browser itself — its role boundary forbids browser execution; it only judges the screenshot it is handed.
    - **Spawn QA.** Spawn `aof-qa` for the browser harness / regression / a11y — QA runs the Playwright harness, owns the `toHaveScreenshot` visual-regression that locks the designer-approved baseline, and the optional axe-core-via-Playwright a11y lane.
    - **Verdict.** The verdict is `CONFORMS` / `GAPS` / `INCONCLUSIVE`. It is `INCONCLUSIVE` when no base URL / screenshot is available or no baseline exists (no committed mock AND no binding checklist). A DESIGN surface with no renderable `Route` collapses to `INCONCLUSIVE` naming the missing `Route`. Name the missing baseline as the gap rather than inferring from component code — never read the component code and call it a `CONFORMS`/`GAPS` verdict; the honest answer is `INCONCLUSIVE` + "produce the missing baseline / render".
-2. **Human acceptance — only if `@uat` scenarios exist.** Spawn `aof-qa` to broker it: **stop and
-   prompt the user** to perform each `@uat` procedure, then record their result + sign-off under
-   **## User sign-off**. Skip this step entirely when there are no `@uat` scenarios (most
-   technical/foundational milestones — so the user is not pestered for nothing).
+2. **Human acceptance — only for contracted `@uat` scenarios.** With `--autonomous`, defer sign-off
+   and report the outstanding judgments together as directed above. Otherwise run the QA role in the selected mode.
+   Exercise observable steps and record the evidence. If a defect prevents a meaningful judgment,
+   route the finding in step 3 now and revisit the affected check after the fix.
+   Read the resolved `operator.role` and `operator.expertise` from `aof project show --json`.
+   Use the role and the acceptance criterion to identify who owns the decision. Use the matching
+   domain's level to decide how to help that person. A founder who owns product calls can accept
+   a product workflow even when their data-governance expertise is `new`.
+   - At `new` (also the default for an unlisted domain), look up the relevant domain facts before
+     asking. Start with applicable project policy and existing research. Check an authoritative
+     primary source for any material claim they leave open. Cite the source and explain in plain
+     language what the rule means for this workflow. At `working`, summarize the evidence and
+     trade-off briefly. At `expert`, lead with the specific decision and evidence.
+   - Show what happened in the walkthrough, what the source establishes, and any uncertainty.
+     Give a recommendation and its practical consequence, then ask one concrete product question.
+     If sources are unavailable or disagree, identify the unresolved fact and how it affects the
+     recommendation. Keep working on the other checks.
+   - A workflow persona identifies whose experience is under test. Only route a separate
+     specialist attestation when the acceptance criterion, applicable policy or explicit assignment
+     requires it. Record that requirement and leave that sign-off pending for its owner.
+     The operator can still decide an independent product question. Finish the remaining triage.
+   Record only an actual reviewer's response under **## User sign-off**. Agent observations cannot
+   close a contracted human check. If its tag needs correction, route a contract amendment.
 3. **Findings.** Log each defect/gap found in either step under **## Findings** (id, observed, type,
    severity, triage, routed-to, status), with the **id ALONE in the first cell** — that is what makes
    the block a register a check can read. Triage (PO): **blocker** → new `@bug` (+ `@finding-<id>`)

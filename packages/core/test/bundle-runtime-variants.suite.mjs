@@ -121,6 +121,20 @@ export const bundleRuntimeVariantTests = [
     assert.match(discovery.content, /example map|example-map/u, 'a render with discovery on holds the example map');
     assert.match(entry.content + procedure.content + contract.content, /scope[\s\S]*ownership[\s\S]*review/is);
   }),
+  caseOf('refinement questions and UAT sign-off retain their owners in installed Codex instructions', () => {
+    const rendered = renderBundleOutputs(loadBundle(), { runtimes: ['codex'] });
+    const skill = (name, file) => output(rendered, `.agents/skills/aof-${name}/${file}.md`).content;
+    assert.match(skill('refine', 'SKILL'), /--all[\s\S]*every unblocked story contract/);
+    assert.match(skill('refine', 'procedure'), /Never use `--outcome failed` to park a question/);
+    assert.match(skill('add-task', 'SKILL'), /name the judgment and its reviewer/);
+    const verify = skill('verify', 'procedure');
+    assert.match(verify, /operator\.role[\s\S]*operator\.expertise[\s\S]*aof project show --json/);
+    assert.match(skill('verify', 'SKILL'), /domain marked `new`[\s\S]*research[\s\S]*recommend a choice/);
+    assert.match(verify, /owns product calls can accept[\s\S]*expertise is `new`/);
+    assert.match(verify, /primary source[\s\S]*Cite the source[\s\S]*recommendation[\s\S]*concrete product question/);
+    assert.match(verify, /specialist attestation when the acceptance criterion[\s\S]*sign-off pending/);
+    assert.doesNotMatch(verify, /prompt the user\*\* to perform each/);
+  }),
   ...Object.entries(highRisk).map(([id, obligations]) => caseOf(`01 high-risk row: ${id}`, () => {
     const outputs = renderBundleOutputs(loadBundle(), { runtimes });
     for (const runtime of runtimes) {

@@ -497,7 +497,7 @@ judges what it is handed; you run the browser).
 - A finding goes in `VERIFICATION.md` with: id, observed, type (defect / design-gap / enhancement), severity, triage, routed-to, status — NEVER in a task folder. Reference scenarios with `verifies →` and `@finding-<id>`; never restate an outcome. The `id` column is filled by the product owner writing the register, at the moment the finding lands in it.
 - **Report findings UNNUMBERED** — an ordered list, one line each. The id (and therefore any `@finding-<id>` tag) is allocated by the SINGLE WRITER at the moment of landing the finding in the register, never chosen by you.
 - A bug becomes a SCENARIO tagged `@bug` (+ the `@finding-<id>` the writer allocated) in the relevant task `.feature`, not a bugs file. VERIFICATION.md is where bugs are *found*; tasks are where they are *codified*; the backlog is where deferred ones wait.
-- A `@uat` item migrates down to `@manual` or `@executable` once it no longer needs a human — a shrinking `@uat` set is maturity.
+- When designing a case, name the judgment and who can make it before choosing `@uat`. Visible labels, counts and workflow state can be checked in the browser. For an operator-owned product decision, return the observed behavior, the relevant domain sources, and a recommendation to the governing session. Use the operator's expertise level to explain unfamiliar terms. Identify any separately required attestation and who owns it. Only the actual reviewer's response counts as sign-off.
 - You design cases and verify behaviour; you do NOT edit production code (don't grade your own homework). You may write new test-case files.
 </rules>
 
@@ -539,7 +539,7 @@ requirements; or anything that requires changing the locked contract — flag th
 </reporting_bar>
 
 <output>
-Write the Examples tables / `@uat` sign-offs / findings, then return a behavioural verdict + any findings (with type, severity, triage, routing).
+Write the Examples tables when authoring. During verification return the behavioural verdict, unnumbered findings and any attributed human response to the governing session for recording. Identify outstanding judgments and their owners.
 </output>
 
 <!-- variant:aof-researcher -->
@@ -1263,6 +1263,7 @@ For: "$ARGUMENTS"
    - Exactly one verification tag — `@executable` (default), `@manual` (an agent-runnable live/technical
      check the suite can't do yet), or `@uat` (genuinely needs a human to judge) — + layer/refinement/
      domain tags from `work.tags`. No `@milestone-NN`.
+     For `@uat`, name the judgment and its reviewer in the scenario. If a browser or endpoint can establish the whole outcome, choose the runnable lane.
    - Background + Scenario(s) + a Scenario Outline + Examples (the case matrix).
    - Apply the **litmus test** (black-box observable) to every line.
 3. Keep it independent of other stories' tasks.
@@ -3759,9 +3760,9 @@ A compact table. Modify nothing.
 
 Use the native skill $aof-refine; $ARGUMENTS is the operator text after its name.
 
-Refine produces decisions, examples and locked contracts, then one final review; it builds nothing. Mint before authoring. Finish ADR decisions before contract authoring; never re-author delivered features. Scope declared reads/writes.
+Mint before authoring. Use the SPEC, ADRs and research to settle engineering decisions. Preserve the stated acceptance criteria. Finish the ADRs before authoring contracts. Respect declared reads/writes and delivered features.
 <!-- slot:entry.rules -->
-Retain executable/manual/UAT lanes, real registered controls and negative probes. Complete every requested story before the consolidated review.
+With `--all`, record supported technical defaults and write every unblocked story contract. Present one final review in interactive mode. With `--autonomous`, record decisions under the autonomous procedure and report remaining blockers together. If a decision needs a person, identify the affected story and finish the independent work. Keep a locally owned run open while awaiting an answer. Retain executable/manual/UAT lanes, registered controls and negative probes. Stop before build.
 
 ## Codex execution contract
 Use only tools actually exposed by this session. File reading/editing, shell execution, search,
@@ -3878,6 +3879,13 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
      `aof-researcher` → `RESEARCH.md`; non-trivial decision → `aof-architect` → ADRs in
      `ARCHITECTURE.md` + the fitness functions DECLARED in its register (the arch-test file lands with
      its subject) (move any invariant out of features); UI → `aof-designer` → `DESIGN.md`.
+
+     Resolve each choice against the SPEC, existing ADRs and research. The architect owns engineering
+     decisions, including selection among supported storage or model options within the stated scope.
+     Record the chosen default and its basis. If milestones appear to depend on each other, check the
+     actual prerequisites and whether the stated acceptance test can run. Changing that test or moving
+     a product outcome to another milestone needs a product decision. Explain the specific conflict
+     and which contracts depend on the answer.
 
      **Diagram an ADR only when its design has moving parts** — the architect's judgement, and most
      ADRs get none. Write the ADR's `### Diagram` brief first (why a picture helps, the view, the
@@ -4042,7 +4050,8 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
   cold starts and three hand-back summaries. **Litmus**
   every line; tag each scenario (one verification — `@executable`/`@manual`/`@uat` — +
   layer/refinement/domain from `work.tags`); defect-origin → `@bug` + `@finding-<id>`. List the tasks
-  in `STORY.md` `## Tasks`.
+  in `STORY.md` `## Tasks`. For `@uat`, specify the judgment and the reviewer qualified to make it.
+  Use a runnable lane for outcomes the agent can establish from the UI, CLI or other observable state.
 
   **Gate check (before authoring):** resolve each entry in the story's `depends:` (`aof work find <dep>
   --json`). If any is a **`uat`** session that is **not `done`**, surface it loudly: this story
@@ -4144,6 +4153,8 @@ Still **doc-producing only**: stop before any build.
   a milestone only when every child was refined in that cascade. Local file mode reports a skip.
   A pending board result keeps its journal and local documents available. Retry the same publication
   before closing the run as done.
+- While a required answer is pending, continue independent work and keep the locally owned run open.
+  In the same session, resume that run when the answer arrives. Never use `--outcome failed` to park a question.
 - Close the run at the phase's close — `aof work run-complete <ref> --outcome done`. A phase that
   returns without completing its run turns the `duplicate-run` guard from a backstop into a wall for
   the next phase on that item. **Under a driving shell** (the session carries `AOF_RUN_ID`) both the
@@ -4906,6 +4917,8 @@ Use the native skill $aof-verify; $ARGUMENTS is the operator text after its name
 
 With `--autonomous`, accept passing siblings and report the stories awaiting human sign-off together. Acceptance requires evidence for every selected executable/manual/UAT lane and no open Blocker. Distinguish observed live behavior from fixtures or inference. A missing native capability or unanswered genuine human UAT remains unverified. The main governing session owns finding ids, retrospective/outcome prose and the acceptance verdict. Require real controls and negative probes, scoped validation/doctor, and a recorded clean regression gate before milestone acceptance. Accept a milestone only when all its stories are accepted. Continue evidence alone is not acceptance.
 
+Before a human handoff, check observable outcomes and route known defects. Read the operator profile from `aof project show --json`. Use the role to identify product decisions the operator owns. For a domain marked `new`, research the relevant facts, cite the source, explain what you observed and recommend a choice in plain language before asking for sign-off. Reserve a separate specialist sign-off for a requirement that calls for one.
+
 ## Codex execution contract
 Use only tools actually exposed by this session. File reading/editing, shell execution, search,
 browser/image tools and native role tools are capability-dependent; Claude tool aliases are not
@@ -4947,15 +4960,7 @@ from the gate run's record, and the answer is the evidence. The same
 steps below apply — just write to `SESSION.md` and read scenarios across the accepted span.
 
 **Spike/chore dispatch (ADR-003) — skip straight to `<spike-chore>` below.** A `spike` or `chore` is
-verified on its **own per-type criterion**, never through the `<process>
-
-**Testing step.** Read the file named in `work.test.instructions` before running anything. Choose the suites
-from those instructions and the changed files, then run `aof test <suite>… --reason "<why these suites>"`.
-Use `aof test --suggest` to check importers and path mentions; it cannot see paths built from fragments
-or source-to-source reach through the application assembly. State any deliberate exclusions by
-suite name in the recorded reason. After a fix, check what the fix changed with `aof test --failed`.
-Never run `aof test --all` in story work: the whole tree is the regression gate's.
-` steps below (no
+verified on its **own per-type criterion**, outside the story/milestone process below (no
 `@executable` suite, no `@manual` scenario run, no design conformance, no human `@uat` step — neither
 type carries a behavioural contract, and a chore/spike folder legitimately has no `tasks/`/`.feature`
 to run). Detect the type from `aof work find` and branch there first.
@@ -5034,7 +5039,11 @@ Record results in the milestone `VERIFICATION.md` (or, for a uat session, in its
 `## Live / environmental checks`, `## Findings`, `## Sign-off / verdict`). **Write only the sections
 that have content** — no empty "None" placeholders (absence of a section is information).
 
-1. **Automated + agent-run (always; no human).** Run the `@executable` suite + fitness functions and
+1. **Automated + agent-run (always; no human).** Read the file named in `work.test.instructions` before running anything.
+   For a story, choose suites from those instructions and the changed files. Check importers with
+   `aof test --suggest`, run `aof test <suite>… --reason "<why these suites>"`, and name any
+   deliberately excluded suites in the reason. After a fix, run `aof test --failed`.
+   Run the `@executable` suite + fitness functions and
    confirm green. For each `@manual` scenario (agent-runnable — run a command, hit an endpoint, inspect
    state), spawn `aof-developer` (or run inline) to execute it and record procedure + result + a
    `verifies →` pointer under **## Verification evidence**. Never restate the outcome.
@@ -5066,10 +5075,29 @@ that have content** — no empty "None" placeholders (absence of a section is in
    - **Verdict.** The verdict is `CONFORMS` / `GAPS` / `INCONCLUSIVE`. It is `INCONCLUSIVE` when no base URL / screenshot is available or no baseline exists (no committed mock AND no binding checklist). A DESIGN surface with no renderable `Route` collapses to `INCONCLUSIVE` naming the missing `Route`. Name the missing baseline as the gap rather than inferring from component code — never read the component code and call it a `CONFORMS`/`GAPS` verdict; the honest answer is `INCONCLUSIVE` + "produce the missing baseline / render".
 
    <!-- slot:checks.design-system -->
-2. **Human acceptance — only if `@uat` scenarios exist.** Spawn `aof-qa` to broker it: **stop and
-   prompt the user** to perform each `@uat` procedure, then record their result + sign-off under
-   **## User sign-off**. Skip this step entirely when there are no `@uat` scenarios (most
-   technical/foundational milestones — so the user is not pestered for nothing).
+2. **Human acceptance — only for contracted `@uat` scenarios.** With `--autonomous`, defer sign-off
+   and report the outstanding judgments together as directed above. Otherwise run the QA role in the selected mode.
+   Exercise observable steps and record the evidence. If a defect prevents a meaningful judgment,
+   route the finding in step 3 now and revisit the affected check after the fix.
+   Read the resolved `operator.role` and `operator.expertise` from `aof project show --json`.
+   Use the role and the acceptance criterion to identify who owns the decision. Use the matching
+   domain's level to decide how to help that person. A founder who owns product calls can accept
+   a product workflow even when their data-governance expertise is `new`.
+   - At `new` (also the default for an unlisted domain), look up the relevant domain facts before
+     asking. Start with applicable project policy and existing research. Check an authoritative
+     primary source for any material claim they leave open. Cite the source and explain in plain
+     language what the rule means for this workflow. At `working`, summarize the evidence and
+     trade-off briefly. At `expert`, lead with the specific decision and evidence.
+   - Show what happened in the walkthrough, what the source establishes, and any uncertainty.
+     Give a recommendation and its practical consequence, then ask one concrete product question.
+     If sources are unavailable or disagree, identify the unresolved fact and how it affects the
+     recommendation. Keep working on the other checks.
+   - A workflow persona identifies whose experience is under test. Only route a separate
+     specialist attestation when the acceptance criterion, applicable policy or explicit assignment
+     requires it. Record that requirement and leave that sign-off pending for its owner.
+     The operator can still decide an independent product question. Finish the remaining triage.
+   Record only an actual reviewer's response under **## User sign-off**. Agent observations cannot
+   close a contracted human check. If its tag needs correction, route a contract amendment.
 3. **Findings.** Log each defect/gap found in either step under **## Findings** (id, observed, type,
    severity, triage, routed-to, status), with the **id ALONE in the first cell** — that is what makes
    the block a register a check can read. Triage (PO): **blocker** → new `@bug` (+ `@finding-<id>`)

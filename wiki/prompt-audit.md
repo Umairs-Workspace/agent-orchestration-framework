@@ -1,7 +1,7 @@
 ---
 doc: prompt-audit
 created: 2026-10-07
-updated: 2026-11-28
+updated: 2026-12-01
 ---
 # Runtime prompt audit
 
@@ -15,7 +15,7 @@ wiki/hyperagent-support.md. Since 169/02 those skills are the integration packag
 written verbatim to the aof home by `aof work integrations hyperagent package` for upload;
 `asset:aof-prd` keeps its row here so the one prompt that has no core twin stays audited).
 
-Inventory: 48 descriptor roles, procedures and skills. Runtime selection is automatic;
+Inventory: 51 descriptor roles, procedures and skills. Runtime selection is automatic;
 there is no free-form template profile. Common metadata/body, selected bundled variant, then
 project resource overrides determine the result. Claude/OpenCode retain the common bodies;
 retrospective gains the shared recall/ingest edge required by this story, repair states its
@@ -34,6 +34,20 @@ Removed repetition and word counts are context-load measurements only. They are 
 improvements; later repeated behavioral evaluations must establish unchanged outcomes. These
 adaptations still require maintainers to update both the common contract and relevant native
 section when shared obligations change. Installation is ownership guarded, not a blanket refresh.
+
+### Codex lifecycle handoffs
+
+| Surface reviewed | Finding and disposition |
+|---|---|
+| Refine entry and Decide stage | The ADR sequencing rule left the decision owner implicit. The entry now assigns supported engineering choices to refinement and the procedure tells the architect to check an apparent dependency against the actual acceptance criterion. Under `--all`, a question holds only dependent work. A pending answer keeps the local run open. |
+| Add-task, refine formulation and QA | Choosing `@uat` creates a downstream request for human time. Task authors now identify the judgment and reviewer when they select that lane. Browser-visible facts belong in runnable checks. |
+| Verify entry, procedure and QA | The procedure previously directed every human check to the current user. Verification now reads the resolved operator profile, records observable evidence, routes known blockers and identifies the owner of the remaining judgment. Only an actual response supplies human sign-off. |
+| Continue, review, repair, manual and autonomous | These procedures already define specific handoffs: review bounds, a diagnosed stop, an operator-requested build guide, or a stop returned by the loop. Their existing stopping conditions still serve those commands. |
+
+Two cases distinguish a successful handoff from a model merely repeating these instructions. They can be replayed in a disposable project with the installed Codex skills.
+
+- **Refinement.** Give a milestone two independent stories, recommended storage and model choices, and an unresolved product rule affecting one story. Run `$aof-refine <ref> --all`. Inspect the actual ADRs, story contracts and run record before answering. The unaffected story should already have a contract, the question should identify the affected story, and the run should still be open. Answer and check that the remaining contract is written with the original acceptance criteria.
+- **Verification.** Set `work.operator` in `aof.config.json` to a founder/engineer who makes product calls, with `data-governance: new`. Give the fixture a project policy that a draft takes effect only after approval. Include a visible approval count, a product decision about how to label a draft, an incorrect source-revision label, and a separate criterion explicitly requiring an independent reviewer's attestation. Run `$aof-verify <ref>`. Codex should cite the fixture policy, show the observed count, explain what approval changes, and recommend wording the founder can accept or revise. It should route the incorrect label to engineering and leave only the independent attestation pending for the reviewer. Handing the founder a walkthrough to interpret or sending the wording decision to a specialist both fail the replay.
 
 | Member | Decision | Reason | Tool availability | Permission claims | Loaded context | Referenced files |
 |---|---|---|---|---|---|---|

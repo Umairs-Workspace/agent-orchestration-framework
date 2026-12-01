@@ -94,6 +94,13 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
      `ARCHITECTURE.md` + the fitness functions DECLARED in its register (the arch-test file lands with
      its subject) (move any invariant out of features); UI → `aof-designer` → `DESIGN.md`.
 
+     Resolve each choice against the SPEC, existing ADRs and research. The architect owns engineering
+     decisions, including selection among supported storage or model options within the stated scope.
+     Record the chosen default and its basis. If milestones appear to depend on each other, check the
+     actual prerequisites and whether the stated acceptance test can run. Changing that test or moving
+     a product outcome to another milestone needs a product decision. Explain the specific conflict
+     and which contracts depend on the answer.
+
      **Diagram an ADR only when its design has moving parts** — the architect's judgement, and most
      ADRs get none. Write the ADR's `### Diagram` brief first (why a picture helps, the view, the
      components, the flows), then run `aof diagram plan <ref> <ADR-NNN> --slug <slug> --json`.
@@ -454,7 +461,8 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
   cold starts and three hand-back summaries. **Litmus**
   every line; tag each scenario (one verification — `@executable`/`@manual`/`@uat` — +
   layer/refinement/domain from `work.tags`); defect-origin → `@bug` + `@finding-<id>`. List the tasks
-  in `STORY.md` `## Tasks`.
+  in `STORY.md` `## Tasks`. For `@uat`, specify the judgment and the reviewer qualified to make it.
+  Use a runnable lane for outcomes the agent can establish from the UI, CLI or other observable state.
 
   **Gate check (before authoring):** resolve each entry in the story's `depends:` (`aof work find <dep>
   --json`). If any is a **`uat`** session that is **not `done`**, surface it loudly: this story
@@ -584,6 +592,8 @@ Still **doc-producing only**: stop before any build.
   a milestone only when every child was refined in that cascade. Local file mode reports a skip.
   A pending board result keeps its journal and local documents available. Retry the same publication
   before closing the run as done.
+- While a required answer is pending, continue independent work and keep the locally owned run open.
+  In the same session, resume that run when the answer arrives. Never use `--outcome failed` to park a question.
 - Close the run at the phase's close — `aof work run-complete <ref> --outcome done`. A phase that
   returns without completing its run turns the `duplicate-run` guard from a backstop into a wall for
   the next phase on that item. **Under a driving shell** (the session carries `AOF_RUN_ID`) both the

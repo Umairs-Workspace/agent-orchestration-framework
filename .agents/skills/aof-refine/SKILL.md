@@ -11,9 +11,9 @@ Arguments: <item ref - NN or slug> [--all] [--autonomous] [--solo | --orchestrat
 
 Use the native skill $aof-refine; $ARGUMENTS is the operator text after its name.
 
-Refine produces decisions, examples and locked contracts, then one final review; it builds nothing. Mint before authoring. Finish ADR decisions before contract authoring; never re-author delivered features. Scope declared reads/writes.
+Mint before authoring. Use the SPEC, ADRs and research to settle engineering decisions. Preserve the stated acceptance criteria. Finish the ADRs before authoring contracts. Respect declared reads/writes and delivered features.
 Business-rule questions require actual answers, never autonomous defaults or elapsed-time approval. Doctor the example map before writing tasks.
-Retain executable/manual/UAT lanes, real registered controls and negative probes. Complete every requested story before the consolidated review.
+With `--all`, record supported technical defaults and write every unblocked story contract. Present one final review in interactive mode. With `--autonomous`, record decisions under the autonomous procedure and report remaining blockers together. If a decision needs a person, identify the affected story and finish the independent work. Keep a locally owned run open while awaiting an answer. Retain executable/manual/UAT lanes, registered controls and negative probes. Stop before build.
 
 ## Codex execution contract
 Use only tools actually exposed by this session. File reading/editing, shell execution, search,

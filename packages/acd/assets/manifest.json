@@ -102,7 +102,7 @@
         "id": "aof-add-task",
         "kind": "skill"
       },
-      "hash": "sha256:03b9ba10ca6a6bf10063a5211d03f1d3a94bd7ee2e7a7daebff54986b9a70fe4"
+      "hash": "sha256:55b172ae3d50f3652f96598388d045e2737c615ee10bf861285296362c9035ae"
     },
     {
       "path": ".agents/skills/aof-add-task/agents/openai.yaml",
@@ -615,7 +615,7 @@
         "id": "aof-refine",
         "kind": "skill"
       },
-      "hash": "sha256:5663a4b3f5144974f00336af016a8795ffeef686ec5dd64fcdbdccb92e48a047"
+      "hash": "sha256:68adae9dfc5a70eb70a39b0e2fef6e2162c3da4fb2cd48653088f7f4d2b4f58e"
     },
     {
       "path": ".agents/skills/aof-refine/agents/openai.yaml",
@@ -633,7 +633,7 @@
         "id": "aof-refine",
         "kind": "skill"
       },
-      "hash": "sha256:35242e521a8c841dc8f3beb1bacb708d4986a6ea2b334dd00d9bc52614efa48a"
+      "hash": "sha256:6afb0027770718b1ca621fafd6387b0ace833c380be61da0bfb8534ff361b94d"
     },
     {
       "path": ".agents/skills/aof-repair/SKILL.md",
@@ -759,7 +759,7 @@
         "id": "aof-verify",
         "kind": "skill"
       },
-      "hash": "sha256:131c6d922c5a788e1ccc8bab0a15da07fb042bea20f9b824dcc13cd6dc907426"
+      "hash": "sha256:7ec454e71cc20b508ae445a32af97acfea6f1282c466b4270f2be29bfa43cc1d"
     },
     {
       "path": ".agents/skills/aof-verify/agents/openai.yaml",
@@ -777,7 +777,7 @@
         "id": "aof-verify",
         "kind": "skill"
       },
-      "hash": "sha256:69f4f1005130dfd46f8554bc9b00a8713ca9435e1f1e93d727910ba9b0853f8f"
+      "hash": "sha256:899dd73c30f739e4d9fb3608fca53db12204156d6407c985c98786ae64ffdfbe"
     },
     {
       "path": ".aof/frozen-set.jsonc",
@@ -1686,7 +1686,7 @@
         "id": "aof-qa",
         "kind": "agent"
       },
-      "hash": "sha256:4f133372cfbcab5cb4e1cd2c700467b554b8ab76b85bc907f6875072e1521ac8"
+      "hash": "sha256:1ad18efc7320577e685f0ac320d374c3e10e8b6984d88e902e5ba49960d095de"
     },
     {
       "path": ".codex/agents/aof-researcher.toml",
