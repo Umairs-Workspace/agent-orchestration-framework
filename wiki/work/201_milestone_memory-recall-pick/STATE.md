@@ -9,7 +9,7 @@ doc: state
 - 2026-11-17 — Promoted to 201 and refined with `--all`, solo: ADR-001 to ADR-008, FF-20101 to FF-20106, four stories, 17 task features.
 - 2026-11-17 to 2026-11-18 — All four stories built and reviewed, each in one attempt, solo (runs in `runs/` and each story's `runs/`). Committed as `28d07e22`; verify's F-02 fix followed in `1bb4f84d`.
 - 2026-11-18 — Verify recorded the `@manual` evidence and a red whole-tree gate, every red but F-02 attributed to the parent commit. The milestone then waited at the accept door.
-- 2026-12-01 — Accept verify. The four stories are done. Live use since the ship was read first (VERIFICATION `### Live data since the ship`), and its three findings (F-04 to F-06) are routed to chore `recall-pick-follow-ups`. ADR-004 §2 was amended to the launch as built. The whole-tree gate at `196ac09d` is red on seven cases, every one in story 215's work (VERIFICATION `### Milestone gate`), so the milestone is not yet accepted.
+- 2026-12-01 — Accepted. The four stories are done. Live use since the ship was read first (VERIFICATION `### Live data since the ship`), and its three findings (F-04 to F-06) are routed to chore `recall-pick-follow-ups`. ADR-004 §2 was amended to the launch as built. Gate 2 at `196ac09d` was red only on story 215's work, fixed at `004d3416`. Gate 3 at `e2f58eaa` did not finish under host load, with no failing case, and the files it left passed in a clean worktree. **Accepted** on a recorded gate override (VERIFICATION `## Accept decision`).
 
 ## Decisions
 

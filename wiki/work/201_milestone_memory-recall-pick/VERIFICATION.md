@@ -37,6 +37,24 @@ committed as `28d07e22` before verify began; F-02's fix followed it. No scenario
   No red names a 201 file, and 201's code is unchanged since `1bb4f84d`. 201's own suites
   (`recall-replay`, the model process, the picker) passed, apart from one pooled-load timing case
   logged as not isolated (201/01 task 01 E5), which passed its isolated retry.
+- **215's reds fixed, 2026-12-01** (`004d3416`): `auto-approve` joins the route control's CLI-only
+  carve-out, 131/08's pin moves to 63 with the budget row, FF-5905's pinned doctor port names the
+  auto-approve lane, and `claude-trust.mjs`'s `commondir` read reports a coded degrade instead of
+  swallowing every error. A sweep of every `test/arch` control plus 215's own suites and the
+  claude-trust readers then ran green: 573 suites (test record `20261201T103531330Z-ed868a274371-40779`).
+- **Gate 3, 2026-12-01**, at `e2f58eaa` (the fixes plus this verify's run record), run in the main
+  checkout so the operator's recorded `201 G3` answer could be read: **not-finished** after 212.6 min,
+  with no failing case (`REGRESSION.md` row 3). The host ran at load averages up to 37 (macOS
+  `ReportCrash` and `syspolicyd`), so units met their time limits, and 291 files never ran. A resume
+  was not possible: the record is keyed on the working tree as the run ended, and another session's
+  uncommitted chore-216 edits were in it by then.
+- **The 291 unrun files**, run in the clean worktree at `e2f58eaa` with `node scripts/test-sharded.mjs
+  --files <the row's not-finished list> --no-lanes` and an isolated `AOF_GLOBAL_HOME`: 3,690 of 3,690
+  cases in 8.5 min. One red, `mesh-ui-cli-face/02 … --port binds the chosen free port`, timed out
+  its fixed 15 s launch window in the pool and alone at load; re-run alone at load 6 it passed 3/3.
+  Every other case passed, or passed alone (`167/00`, four 201/01 timing cases). So every case in
+  the tree passed at `e2f58eaa`, across the two runs, and the accept records that as its override
+  reason.
 - **After F-02's fix**, `test/arch/audit/acd-purity-is-external.test.mjs` (12 cases),
   `acd-recall-pick-is-injected.test.mjs` (3) and `acd-recall-pick-single-home.test.mjs` (2) are
   green in the clean copy.
@@ -136,3 +154,14 @@ then restored. Every control was green before its probe.
 | F-04 | Inside Codex's sandbox a pick can never succeed. Reproduced with the VS Code extension's own `codex sandbox -P :workspace --log-denials` around the pick's exact `claude` launch: seatbelt denies `com.apple.SecurityServer` and `com.apple.securityd.xpc` (the login keychain that holds `claude`'s sign-in) and outbound network, so `claude` answers `"Not logged in · Please run /login"` and exits 1 in about 0.9 s. Every Codex session since the ship ran sandboxed, so a Codex agent's block is the lexical one unless the operator lets that command out of the sandbox. The sandbox marks itself: `CODEX_SANDBOX=seatbelt`, `CODEX_SANDBOX_NETWORK_DISABLED=1`. | defect | medium | Non-blocker: the pick fails soft exactly as ADR-003 designed, the block keeps its records, and ADR-004 §7 flagged the Codex case at refine. The fix is to skip the pick in that sandbox under its own announced code. Related prior occurrence of the mechanism, not the incident: m175/F-09, where a `claude` without `USER` could not find its keychain entry and read as logged out. | chore `recall-pick-follow-ups` (backlog) | open |
 | F-05 | The pick's degrade line drops its reason. `claude` writes a failed result as the JSON document on stdout (`"is_error": true, "result": "Not logged in · Please run /login"`) and leaves stderr empty, and `packages/execution/src/model-ask.mjs` reads only stderr on a non-zero exit, so the reason becomes `exit code 1`; core's memory binding then drops even that, and the agent reads only `pick unavailable (pick-failed)`. F-04 took a sandbox repro to diagnose for this reason. | defect | low | Non-blocker: the fallback block is correct, and only the diagnosis is lost. No prior occurrence: m175/F-09 shares the message and not the cause. | chore `recall-pick-follow-ups` (backlog) | open |
 | F-06 | A recall row cannot say whether its block was picked, degraded to the lexical top 5, or picked empty, nor how many records were shortlisted (ADR-006 §1 kept 153's row shape). So a recorded empty block cannot be audited, and F-04's degraded Codex recalls are counted as picked ones in every ledger measure of the pick. | enhancement | low | Non-blocker: the milestone's claim is checked by the replay, which builds both blocks itself. Amends ADR-006 §1, so it is the chore's to carry with a dated amendment. It extends F-01: a per-recall loss like F-01's is exactly what the ledger cannot show. | chore `recall-pick-follow-ups` (backlog) | open |
+
+## Accept decision
+
+**201 · accepted 2026-12-01 on a recorded gate override.** All four stories are done, each built and
+reviewed in one attempt, with their `@manual` evidence above and no `@uat` scenario. No blocker
+finding is open: F-01 and F-03 are in the backlog, and F-04 to F-06 are routed to chore
+`recall-pick-follow-ups`. `aof work validate 201` passes, and `aof work doctor 201` reports no
+`control-unresolved` at either severity. The whole-tree gate has no green row of its own, because
+gate 3 ran out of time on an overloaded host (it did not fail). Every case in the tree passed at
+`e2f58eaa`, between gate 3 and the clean-worktree run of the 291 files it left. That is the
+override's reason, written to `REGRESSION.md` by the status verb.

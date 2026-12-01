@@ -3,7 +3,7 @@ type: milestone
 number: 201
 slug: memory-recall-pick
 title: "Recall hands an agent what applies — the lexical ranker shortlists 20, a model picks at most 5, and the block ends empty when nothing applies"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-10-28
 updated: 2026-12-01
