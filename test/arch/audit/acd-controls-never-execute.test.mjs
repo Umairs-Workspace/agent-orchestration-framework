@@ -167,7 +167,9 @@ const SPINE_PORT = /createWorkDoctor\(\{ projectExecution, readRuns, diagramsGro
 // 193/03 (193/ADR-006 §5) puts the practice's operator lane between the two. 199 appends core's
 // local-config lane last: a pure group over a fact the doctor command reads at its edge (is the
 // per-person local file tracked by git?), defined in this same binding and importing no lane module.
-const CORE_PORT = /createWorkDoctor\(\{ projectExecution, readRuns, diagramsGroup, diagramListing, storyProbe, budgetRows: EXAMPLES_BUDGET_ROWS, extensionGroups: \[examplesGroup, operatorGroup, \.\.\.\(practiceRenderGroup \? \[practiceRenderGroup\] : \[\]\), localConfigGroup\] \}\)/u;
+// 215 appends core's auto-approve lane after it, on the same terms: a pure group over claude-trust
+// facts the doctor command reads at its edge, defined in this binding and importing no lane module.
+const CORE_PORT = /createWorkDoctor\(\{ projectExecution, readRuns, diagramsGroup, diagramListing, storyProbe, budgetRows: EXAMPLES_BUDGET_ROWS, extensionGroups: \[examplesGroup, operatorGroup, \.\.\.\(practiceRenderGroup \? \[practiceRenderGroup\] : \[\]\), localConfigGroup, autoApproveGroup\] \}\)/u;
 const EXAMPLES_LANE = "@aof/specification-by-example/doctor-lane";
 const OPERATOR_LANE = "@aof/specification-by-example/operator-lane";
 // The diagrams lane's module, @aof/diagrams' own: the spine imports it from nowhere and takes the

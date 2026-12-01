@@ -113,8 +113,10 @@ async function repositoryRootOf(cwd) {
     try {
       const commonDir = path.resolve(path.resolve(at, gitdir), (await readFile(path.join(path.resolve(at, gitdir), "commondir"), "utf8")).trim());
       root = path.dirname(commonDir);
-    } catch {
-      // no commondir: a submodule's own checkout is its root
+    } catch (error) {
+      // no commondir: a submodule's own checkout is its root. Any other failure answers the same
+      // root, and says so: the trust it keys may then be written under the wrong folder.
+      if (error?.code !== "ENOENT") reportDegrade("claude-trust", new Error(`${path.join(path.resolve(at, gitdir), "commondir")}: ${error?.message ?? error}`));
     }
     return await realpath(root).catch(() => root);
   }

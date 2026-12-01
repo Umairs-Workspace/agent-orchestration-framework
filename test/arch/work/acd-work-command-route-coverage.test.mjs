@@ -129,6 +129,10 @@ const BOARD_DEFERRED = new Set([
   "board-access",
   // 182/ADR-001: renumber mutates the operator checkout; no board-host write route.
   "renumber",
+  // story 215: auto-approve records the operator's consent for the loop to answer claude's
+  // repository prompts in this workspace. That consent is given at the CLI; a served route would
+  // let the board host grant it. No board affordance was asked for.
+  "auto-approve",
   // milestone 168 / story 01 (168/ADR-004 §1, ADR-001 §4) — `prototype` inherits `promote`'s carve-out:
   // its start move mints a number, and a prototype is built in the operator's OWN session on the
   // current branch. A served `/api/work/prototype` would let the board host mint and move a
