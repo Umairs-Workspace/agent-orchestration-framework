@@ -5,10 +5,10 @@ slug: the-pick-is-a-model-call-a-project-can-see-and-set
 title: "The pick is a model call a project can see and set — one lean claude call at haiku, run outside the project, turned off or retuned under memory.recall.pick, and named by memory status and project show"
 parent: 201
 depends: [00]
-status: in-review
+status: done
 owner: product-owner
 created: 2026-11-17
-updated: 2026-11-17
+updated: 2026-12-01
 adrs: [ADR-003, ADR-004]
 reads:
   - wiki/work/201_milestone_memory-recall-pick/stories/01_story_the-pick-is-a-model-call-a-project-can-see-and-set/EXAMPLES.md

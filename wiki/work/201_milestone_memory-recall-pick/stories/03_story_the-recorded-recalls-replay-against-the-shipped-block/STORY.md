@@ -5,10 +5,10 @@ slug: the-recorded-recalls-replay-against-the-shipped-block
 title: "The recorded recalls replay against the shipped block — a script runs each recorded recall as the lexical block and as the shipped one, so an outsider can see the direction 177 measured"
 parent: 201
 depends: [00, 01]
-status: in-review
+status: done
 owner: product-owner
 created: 2026-11-17
-updated: 2026-11-18
+updated: 2026-12-01
 adrs: [ADR-007]
 reads:
   - wiki/work/201_milestone_memory-recall-pick/stories/03_story_the-recorded-recalls-replay-against-the-shipped-block/EXAMPLES.md

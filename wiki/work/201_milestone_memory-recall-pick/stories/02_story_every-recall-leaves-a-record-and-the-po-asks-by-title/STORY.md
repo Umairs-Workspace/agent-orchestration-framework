@@ -4,10 +4,10 @@ number: 02
 slug: every-recall-leaves-a-record-and-the-po-asks-by-title
 title: "Every recall leaves a record, and the PO asks by title — refine's PO recall is a text recall on the item's title, and the retrospective records both of its recalls, in every runtime's command"
 parent: 201
-status: in-review
+status: done
 owner: product-owner
 created: 2026-11-17
-updated: 2026-11-23
+updated: 2026-12-01
 adrs: [ADR-006]
 reads:
   - wiki/work/201_milestone_memory-recall-pick/stories/02_story_every-recall-leaves-a-record-and-the-po-asks-by-title/EXAMPLES.md

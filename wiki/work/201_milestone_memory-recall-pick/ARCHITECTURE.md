@@ -217,6 +217,15 @@ The pick has one home and no backend knows it (FF-20101). Knowledge starts no mo
    above: print mode, JSON output, no tools, no MCP servers, no slash commands, no session saved,
    no permission prompt, and a system prompt of the pick's own. It never passes `--bare`, which
    refuses the subscription sign-in, and never a permission bypass.
+   - **Amended 2026-12-01, at accept: the launch as built.** No system-prompt flag is passed. 70/FF-7004
+     forbids `--system-prompt` anywhere in source, and 70/FF-7005 forbids `--append-system-prompt`
+     outside the loop's launch seam, so the pick's instruction goes in on stdin, ahead of the
+     request, and the child runs with `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`, which stops a real
+     `claude` from creating a `~/.claude/projects/<temp dir>/memory` directory on every pick.
+     Measured 2026-11-17 (2.1.326, `haiku`, a two-card request): 3,301 tokens read and $0.00054 a
+     pick, against 721 tokens and $0.00023 for the `--system-prompt` launch. FF-20103 pins the
+     as-built flags. The alternative, an exemption from FF-7004 for this one-shot call, was not
+     taken: nobody granted it in the twelve days the pick ran as built.
 3. **Where.** The child's working directory is an empty directory outside the project, and its
    environment is the caller's with the parent session's keys removed (`isSessionAttachmentKey`).
    So no project hook fires, no `CLAUDE.md` is read, and no transcript lands where

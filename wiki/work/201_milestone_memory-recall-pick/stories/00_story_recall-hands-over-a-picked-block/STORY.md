@@ -4,10 +4,10 @@ number: 00
 slug: recall-hands-over-a-picked-block
 title: "Recall hands over a picked block — 20 are shortlisted with promoted lessons dropped, a picker chooses at most 5 or none, and a pick that cannot answer leaves the lexical top 5 and says so"
 parent: 201
-status: in-review
+status: done
 owner: product-owner
 created: 2026-11-17
-updated: 2026-11-17
+updated: 2026-12-01
 adrs: [ADR-002, ADR-003, ADR-005]
 reads:
   - wiki/work/201_milestone_memory-recall-pick/stories/00_story_recall-hands-over-a-picked-block/EXAMPLES.md
