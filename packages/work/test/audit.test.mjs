@@ -99,7 +99,11 @@ test('210 F-19 a subpath pattern export places every file its target matches, as
   try {
     const write = async (rel, text = 'export {};\n') => { await mkdir(path.dirname(path.join(root, rel)), { recursive: true }); await writeFile(path.join(root, rel), text); };
     await write('package.json', JSON.stringify({ workspaces: ['packages/*'] }));
-    await write('packages/contracts/package.json', JSON.stringify({ name: '@acme/contracts', exports: { '.': './src/index.ts', './*': './src/*.ts' } }));
+    await write('packages/contracts/package.json', JSON.stringify({ name: '@acme/contracts', exports: {
+      '.': './src/index.ts', './*': './src/*.ts', './paired/*': './pairs/*/index-*.ts',
+    } }));
+    await write('packages/contracts/pairs/$&/index-$&.ts');
+    await write('packages/contracts/pairs/left/index-right.ts');
     await write('packages/contracts/src/index.ts');
     await write('packages/contracts/src/credential.ts');
     await write('packages/contracts/src/nested/view.ts');
@@ -110,6 +114,9 @@ test('210 F-19 a subpath pattern export places every file its target matches, as
     assert.equal(exports.get('@acme/contracts'), 'packages/contracts/src/index.ts');
     assert.equal(exports.get('@acme/contracts/credential'), 'packages/contracts/src/credential.ts');
     assert.equal(exports.get('@acme/contracts/nested/view'), 'packages/contracts/src/nested/view.ts', '* spans directories');
+    assert.deepEqual([...exports].filter(([key]) => key.startsWith('@acme/contracts/paired/')), [
+      ['@acme/contracts/paired/$&', 'packages/contracts/pairs/$&/index-$&.ts'],
+    ]);
     assert.equal([...exports.keys()].some(key => key.includes('notes') || key.includes('skip')), false, 'only files the target matches, and never node_modules');
   } finally {
     await rm(root, { recursive: true, force: true });

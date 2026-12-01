@@ -51,6 +51,14 @@ const unplacedOf = (result, property) => result.unplaced.find((entry) => entry.p
 
 export const tokensTests = [
   {
+    name: "token extraction preserves declaration line numbers across consecutive and multiline CSS comments",
+    run() {
+      const css = ":root {\n/* --hidden: 1;\n */ /* --also-hidden: 2; */\n--z-top: 1;\n}\n/* unfinished";
+      const result = over(css);
+      assert.deepEqual(result.unplaced.map(({ property, line }) => [property, line]), [["--z-top", 4]]);
+    },
+  },
+  {
     name: "198/01 02 E5 · AOF's own tokens: 20 colours in one light theme, one radius, nothing unplaced",
     run: async () => withProject({ [INDEX_CSS]: await indexCss() }, async ({ tokens }) => {
       const result = await tokens([INDEX_CSS]);

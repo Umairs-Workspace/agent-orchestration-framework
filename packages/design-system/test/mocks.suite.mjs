@@ -26,7 +26,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createDesignSystemCommands } from "@aof/design-system/commands";
-import { planImport } from "../src/mocks.mjs";
+import { planImport, withFrames } from "../src/mocks.mjs";
 import { commandError } from "./tokens.suite.mjs";
 
 const PACKAGE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -135,6 +135,16 @@ const refusedWith = (...needles) => (error) => {
 };
 
 export const mocksTests = [
+  {
+    name: "capture preserves internal blank lines and normalizes the gap before the frame table",
+    run() {
+      const body = "# Mocks\n\n\nNotes with trailing spaces  ";
+      const framed = withFrames(body, []);
+      assert.ok(framed.startsWith(body + "\n\n## Frames\n"));
+      assert.equal(withFrames(body + "\n\n\n", []), framed);
+      assert.equal(withFrames(framed, []), framed);
+    },
+  },
   // ── task 01 · mocks import ────────────────────────────────────────────────────────────────────
   {
     name: "198/02 01 E11 · an approved canvas is imported with its runtime and provenance",

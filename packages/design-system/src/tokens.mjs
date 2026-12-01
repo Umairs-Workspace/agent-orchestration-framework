@@ -27,7 +27,17 @@ const FIRST_THEME = "light";
 
 // The text with every comment blanked to spaces, newlines kept, so a line number still counts.
 function blankComments(text) {
-  return text.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "));
+  const parts = [];
+  let cursor = 0;
+  for (let start = text.indexOf("/*"); start !== -1; start = text.indexOf("/*", cursor)) {
+    const close = text.indexOf("*/", start + 2);
+    if (close === -1) break;
+    parts.push(text.slice(cursor, start), text.slice(start, close + 2).replace(/[^\n]/g, " "));
+    cursor = close + 2;
+  }
+  if (parts.length === 0) return text;
+  parts.push(text.slice(cursor));
+  return parts.join("");
 }
 
 // Every custom-property declaration in the text, each with the stack of block preludes it sits in

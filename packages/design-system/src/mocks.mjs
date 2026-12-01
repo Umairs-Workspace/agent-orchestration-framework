@@ -170,7 +170,9 @@ export function importReadme({ canvas, canvasVersion, page, pageName, system, sy
 // The README with its frame table, replacing any earlier one: capture's only change to it.
 export function withFrames(readme, frames) {
   const start = readme.indexOf("\n## Frames\n");
-  const base = start < 0 ? readme.replace(/\n*$/u, "\n") : readme.slice(0, start + 1);
+  let end = start < 0 ? readme.length : start;
+  while (end > 0 && readme[end - 1] === "\n") end -= 1;
+  const base = readme.slice(0, end) + "\n";
   return [
     base,
     "## Frames",

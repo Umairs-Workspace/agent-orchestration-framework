@@ -429,7 +429,11 @@ async function workspaceExportMap(repoRoot) {
         if (key.includes("*") && target.includes("*")) {
           // A subpath pattern (`"./*": "./src/*.ts"`) places every file its target matches, each
           // under the specifier the same `*` text makes, as Node resolves it.
-          for (const [match, file] of await patternFiles(repoRoot, directory, target)) out.set(specifier.replace("*", match), file);
+          const [before, after, extra] = specifier.split("*");
+          if (extra !== undefined) continue; // Node permits one wildcard in an export key.
+          for (const [match, file] of await patternFiles(repoRoot, directory, target)) {
+            out.set(before + match + after, file);
+          }
           continue;
         }
         out.set(specifier, path.posix.join(directory, target).replace(/^\.\//u, ""));
@@ -474,7 +478,10 @@ async function pnpmWorkspacePatterns(repoRoot) {
 // The files a pattern export's target (`./src/*.ts`) matches inside one workspace: `[match, file]`,
 // where `match` is the text the `*` stood for. `*` may span directories, as in Node's resolver.
 async function patternFiles(repoRoot, directory, target) {
-  const [prefix, suffix] = target.replace(/^\.\//u, "").split("*");
+  const parts = target.replace(/^\.\//u, "").split("*");
+  const prefix = parts[0];
+  const wildcardCount = parts.length - 1;
+  const literalLength = parts.join("").length;
   const base = prefix.slice(0, prefix.lastIndexOf("/") + 1);
   const found = [];
   async function walk(rel) {
@@ -482,8 +489,12 @@ async function patternFiles(repoRoot, directory, target) {
     for (const entry of entries) {
       const child = rel === "" ? entry.name : `${rel}/${entry.name}`;
       if (entry.isDirectory() && entry.name !== "node_modules") await walk(child);
-      else if (entry.isFile() && child.startsWith(prefix) && child.endsWith(suffix) && child.length >= prefix.length + suffix.length) {
-        found.push([child.slice(prefix.length, child.length - suffix.length), path.posix.join(directory, child)]);
+      else if (entry.isFile() && child.startsWith(prefix)) {
+        // Each wildcard in the target expands to the same subpath, so its length is fixed.
+        const length = (child.length - literalLength) / wildcardCount;
+        if (!Number.isInteger(length) || length <= 0) continue;
+        const match = child.slice(prefix.length, prefix.length + length);
+        if (parts.join(match) === child) found.push([match, path.posix.join(directory, child)]);
       }
     }
   }

@@ -52,8 +52,16 @@ function aliasCandidates(aliases, specifier) {
   if (best == null) return [];
   const match = best.star < 0 ? "" : specifier.slice(best.prefix.length, specifier.length - best.suffix.length);
   const from = aliases.baseUrl ?? aliases.paths.from;
-  return best.targets.filter(target => typeof target === "string")
-    .flatMap(target => EXTENSIONS.map(ext => relative(path.posix.join(from, target.replace("*", match))) + ext));
+  const candidates = [];
+  for (const target of best.targets) {
+    if (typeof target !== "string") continue;
+    const [prefix, suffix, extra] = target.split("*");
+    if (extra !== undefined) continue; // TypeScript permits at most one wildcard per substitution.
+    const resolved = suffix === undefined ? target : prefix + match + suffix;
+    const base = relative(path.posix.join(from, resolved));
+    candidates.push(...EXTENSIONS.map(ext => base + ext));
+  }
+  return candidates;
 }
 
 async function modulesUnder(projectRoot, roots, suffixes, exclude) {

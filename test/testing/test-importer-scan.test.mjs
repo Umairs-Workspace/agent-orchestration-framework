@@ -22,6 +22,18 @@ const imported = "import '../../src/record.mjs';\nthrow Error('never execute a s
 
 export const testImporterScanTests = [
   {
+    name: "the importer scan preserves dollar signs in wildcard alias captures",
+    run: () => withTree({
+      "tsconfig.json": JSON.stringify({ compilerOptions: { paths: { "@/*": ["src/*"] } } }),
+      "src/$&.mjs": "",
+      "test/price.test.mjs": "import '@/$&';",
+    }, async ({ scan }) => {
+      const answer = await scan(["src/$&.mjs"]);
+      assert.deepEqual(answer.selected, ["test/price.test.mjs"]);
+      assert.deepEqual(answer.unresolved, []);
+    }),
+  },
+  {
     name: "210/01 E1 · relative import selects the suite as imports without executing it",
     run: () => withTree({ "src/record.mjs": "", "test/testing/record.test.mjs": imported }, async ({ scan }) => {
       const answer = await scan();
@@ -125,7 +137,8 @@ export const testImporterScanTests = [
   {
     name: "210/01 · no graph is read even when a graph path would fail to open",
     run: () => withTree({ "src/record.mjs": "", "test/testing/a.test.mjs": imported }, async ({ projectRoot, scan }) => {
-      await symlink(path.join(projectRoot, "graphify-out"), path.join(projectRoot, "graphify-out"));
+      const graphDir = path.join(projectRoot, "graphify-out");
+      await symlink(graphDir, graphDir, process.platform === "win32" ? "junction" : "dir");
       assert.deepEqual((await scan()).selected, ["test/testing/a.test.mjs"]);
     }),
   },
