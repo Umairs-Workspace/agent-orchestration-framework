@@ -97,8 +97,13 @@ there as well.
 Accepted. Close criteria (ADR-003, chore): all nine `## Definition of Done` boxes are ticked, and
 `aof work validate 216` reports `PASS — 216 is well-formed.` (the whole stream also passes). A
 spot-check of the three named suites (`refine-autonomous-prose`, `continue-verify-autonomous-prose`,
-`refine-discovery-beat`) is green on tree `ed2387f`. The pre-existing red named under Delivery
-(`acd-off-renders-no-practice-prose`) is not this chore's; it is a red the regression gate will meet.
+`refine-discovery-beat`) is green on tree `ed2387f`. The red named under Delivery
+(`acd-off-renders-no-practice-prose`) is not this chore's, and it is no longer red: a fresh run is
+green both at `ba5fe183` (before this chore) and at the accept commit `8aece277`. `ba5fe183` (story
+217's pin move, 19:38 UTC) fixed it after this chore's suite run. A grep of the rendered Claude
+commands confirms each prose box: the end-stop `AskUserQuestion` rule, the auto permission mode and
+the session citation appear in refine, continue and verify. `/aof:autonomous` has no `--autonomous`
+block, because its loop workers already launch with `--permission-mode auto`.
 
 ## Notes
 
