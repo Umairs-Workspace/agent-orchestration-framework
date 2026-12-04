@@ -376,7 +376,7 @@ export const refineDiscoveryBeatTests = [
       const text = flat(poMapOf(await read(PO)));
       assert.match(text, /Every example you write is `proposed`/);
       assert.match(text, /you never write `confirmed` or `stated` without a person's recorded answer for that token/);
-      assert.match(text, /You do not ask the map's questions yourself\. Return them, .* and the main session asks them/);
+      assert.match(text, /You do not ask the map's questions yourself\. Return them, .* for the main session to settle under the active refine mode/);
     },
   },
   {

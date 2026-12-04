@@ -11,7 +11,7 @@ record cannot answer. The PO drafts it at refine's discovery beat, only when
 - `[proposed]` is the agent's. `[confirmed]` is written only after a person's recorded answer to
   the example's own token, `<story ref> E<n>`; `[stated Q<n>]` only after the answer to that
   question's token, `<story ref> Q<n>`.
-- A question is `business` (a person decides it, and it never takes a default) or `technical`
+- A question is `business` (a product or client choice) or `technical`
   (it may take a documented default, `defaulted <pointer>`). One you cannot place is `business`.
 - A question's state is open, asked, answered or `defaulted <pointer>`. In interactive use, only `answered` closes a
   business question.

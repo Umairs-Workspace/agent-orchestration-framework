@@ -12,7 +12,7 @@ Arguments: <item ref - NN or slug> [--all] [--autonomous] [--solo | --orchestrat
 Use the native skill $aof-refine; $ARGUMENTS is the operator text after its name.
 
 Mint before authoring. Use the SPEC, ADRs and research to settle engineering decisions. Preserve the stated acceptance criteria. Finish the ADRs before authoring contracts. Respect declared reads/writes and delivered features.
-Business-rule questions require actual answers, never autonomous defaults or elapsed-time approval. Doctor the example map before writing tasks.
+Without `--autonomous`, business-rule questions require actual answers. With `--autonomous`, decide from evidence and ask only for a blocker under the autonomous procedure. Elapsed time never supplies an answer. Doctor the example map before writing tasks.
 With `--all`, record supported technical defaults and write every unblocked story contract. Present one final review in interactive mode. With `--autonomous`, record decisions under the autonomous procedure and report remaining blockers together. If a decision needs a person, identify the affected story and finish the independent work. Keep a locally owned run open while awaiting an answer. Retain executable/manual/UAT lanes, registered controls and negative probes. Stop before build.
 
 ## Codex execution contract

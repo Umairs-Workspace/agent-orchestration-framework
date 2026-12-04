@@ -3977,6 +3977,9 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
      cross-story coupling to maximise parallelism. For each, create `stories/<SS>_story_<slug>/`
      (`STORY.md`, `parent:` this milestone) and list it in the milestone `SPEC.md` `## Stories`.
 
+     With `--autonomous`, write each proposed policy choice and its supporting evidence in
+     STORY.md Notes as a decision candidate for Contract. A proposal alone is not approval.
+
      **Declare each story's context and write ownership at the same authoring moment.** Populate the
      story frontmatter's inline lists before the breakdown is reviewable:
 
@@ -4094,9 +4097,12 @@ Evidence, Why and Taken. Never ask for confirmation of that decision or record i
 Only five conditions completely block a story: missing access or a credential, a contradiction
 the record cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an
 operator-owned question on which the record, chat and research provide no evidence. Reasoning
-alone cannot settle that question. Leave the blocked story at its Contract gate with no `tasks/`
-written and continue every other story in scope. Stop once at the end and name each blocked story
-and its block. Ask an answerable block by its token and report a block no answer can clear.
+alone cannot settle that question. A value the build can take as configuration is not a block:
+the contract specifies its purpose and limits, and execution supplies the value. Before parking,
+finish the independent rules and examples in the same story. Leave the blocked story at its
+Contract gate with no `tasks/` written and continue every other story in scope.
+Stop once at the end and name each blocked story and its block. Ask an answerable block by its
+token and report a block no answer can clear.
 
 <amendment_ratification>
 **The Decide stage CLOSES before the Contract fan-out begins.** The ADR set is finished there — every
