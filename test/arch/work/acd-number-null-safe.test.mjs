@@ -64,6 +64,9 @@ export const NUMBER_CONSUMER_FILES = Object.freeze([
   "packages/work/src/renumber.mjs",
   // 209/02 maps the local number to board rank with an explicit null guard for backlog rows.
   "packages/work/src/store/board-publication.mjs",
+  // 219/02 orders the backlog last and maps rank and membership for the whole stream, each behind
+  // the same explicit null guard. Guarded; none is allow-listed.
+  "packages/work/src/store/board-migration.mjs",
 ]);
 
 // The sites the rule cannot classify, each with the reason it is admitted. Keyed by file +

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { AzureBoardError, createAzureHttp } from "./http.mjs";
+export { setup } from "./setup.mjs";
 
 const wit = "_apis/wit/";
 const pageSize = 2_000;

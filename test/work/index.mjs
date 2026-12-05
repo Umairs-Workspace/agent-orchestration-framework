@@ -2,6 +2,8 @@ import { workDecisionsTests } from "./work-decisions.test.mjs";
 // story 215 — the auto-approve verb and the doctor lane that names the gap (task 03).
 import { autoApproveCommandTests } from "./auto-approve-command.test.mjs";
 import { doctorAutoApproveLaneTests } from "./doctor-auto-approve-lane.test.mjs";
+// milestone 219 / story 05 — aof work board init and the board command group.
+import { boardInitTests } from "./board-init.test.mjs";
 // THE WORK SUITES — this directory's index, and the ONE place its membership is
 // written down (119/03, ADR-010). The registry names directories; a directory names its own
 // suites. A new suite here is one import and one spread IN THIS FILE, and `scripts/test.mjs`
@@ -308,4 +310,5 @@ export const tests = [
   ...loopWavePlanTests,
   ...autoApproveCommandTests,
   ...doctorAutoApproveLaneTests,
+  ...boardInitTests,
 ];

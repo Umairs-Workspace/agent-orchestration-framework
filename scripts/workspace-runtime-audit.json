@@ -324,8 +324,8 @@
     "kind": "child-process",
     "expression": "spawn(file, args, { windowsHide: true, ...(spawnOptions?.env ? { env: spawnOptions.env } : {}), ...(spawnOptions?.cwd ? { cwd: spawnOptions.cwd } : {}), ...(spawnOptions?.timeout ? { timeout: spawnOptions.timeout } : {}) })",
     "digest": "b23fe7988434a94fc8d7e7e921827486b24b3fe8888f8c9e17eb9fbf166a4325",
-    "sourceDigest": "2d47530eac1b27701df66254a8da9b31ecfb56974c36a71e82088e2463ef4fa0",
-    "reason": "Preflight process port probes the desktop executable selected by the desktop resolver. Native app paths remain Plan 04 current layout. 175/03 re-reviewed: still the one injected runner, spawning only the file and argv it is handed with no shell; an optional env is passed through so the darwin daemon probe runs `claude auth status` with exactly the LaunchAgent PATH and HOME. 175/F-09 re-reviewed at PR #22: the probe's env gained USER and LOGNAME (launchd's per-user set); the call is the same injected runner over the file and argv it is handed, with no shell. 191/08 re-reviewed: the module gained the `control-relay-loopback` check, a pure config read that spawns nothing; the audited call is byte-identical (same digest). 209/04 (ADR-004), re-reviewed at 209/05 (2026-11-26): the injected default runner now also forwards a caller's cwd and timeout, which only the board-access check passes (each board workspace's root, and its 60 s BOARD_PROBE_TIMEOUT_MS), and resolves the killing signal so a timed-out probe is reported as one; the file and argv still come from the caller, and no shell is used."
+    "sourceDigest": "d3e88fa61c88f6426d2f29010befdcdb64dd676e8da2b5ae96878a4520f5ebb7",
+    "reason": "Preflight process port probes the desktop executable selected by the desktop resolver. Native app paths remain Plan 04 current layout. 175/03 re-reviewed: still the one injected runner, spawning only the file and argv it is handed with no shell; an optional env is passed through so the darwin daemon probe runs `claude auth status` with exactly the LaunchAgent PATH and HOME. 175/F-09 re-reviewed at PR #22: the probe's env gained USER and LOGNAME (launchd's per-user set); the call is the same injected runner over the file and argv it is handed, with no shell. 191/08 re-reviewed: the module gained the `control-relay-loopback` check, a pure config read that spawns nothing; the audited call is byte-identical (same digest). 209/04 (ADR-004), re-reviewed at 209/05 (2026-11-26): the injected default runner now also forwards a caller's cwd and timeout, which only the board-access check passes (each board workspace's root, and its 60 s BOARD_PROBE_TIMEOUT_MS), and resolves the killing signal so a timed-out probe is reported as one; the file and argv still come from the caller, and no shell is used. 219/04 re-reviewed: the board-access check skips, on a worker, a board whose definition declares `access: control`, so fewer probes are started; the audited spawn is byte-identical (same digest). 219/05 re-reviewed: the board-access check now runs `aof work board access` (the renamed verb); the audited spawn is byte-identical (same digest)."
   },
   {
     "file": "packages/mesh/src/fabric.mjs",
@@ -436,8 +436,8 @@
     "kind": "computed-import",
     "expression": "import(pathToFileURL(adapter).href)",
     "digest": "a52b2df54476ae8fa34caa054408653dc317bd82c56e99215c83e4d581d88596",
-    "sourceDigest": "dbdd6d8883e8640220927ff7632db20048ffc176276f6c2ceabaf917909d8e0f",
-    "reason": "209/ADR-001: the opted-in workspace loads its named project adapter only after validating the manifest and resolving that module inside the project's real .aof directory."
+    "sourceDigest": "c00c11d9d3fbe8a81e31556d4dd6c617f43900b47ed34bf140dbe07a2fe0389b",
+    "reason": "209/ADR-001: the opted-in workspace loads its named project adapter only after validating the manifest and resolving that module inside the project's real .aof directory. 219/00 re-reviewed: the loader gained the optional guard, poll interval and dryRun capability (219/ADR-001); the audited import is byte-identical (same digest). 219/04 re-reviewed: reading and validating the definition became its own export (readBoardDefinition) and the loader gained `access`; the audited import is byte-identical (same digest). 219/05 re-reviewed: the loader binds the optional setup capability (219/ADR-006); the audited import is byte-identical (same digest)."
   },
   {
     "file": "packages/work/src/commands/regression-gate.mjs",
@@ -908,56 +908,56 @@
     "kind": "child-process",
     "expression": "exec([\"rev-parse\", \"--git-common-dir\"], { cwd: projectRoot })",
     "digest": "121b87ce5897c0288b92e96e574c5d771dd690a02de99f2dab6497930bc922c7",
-    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
-    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
+    "sourceDigest": "e0214ecc0121b91b3af3f22e36edee4e15cad9f9dcb9ddfa26063d18f8bc6a2a",
+    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged). 219/05 re-reviewed: only a held dispatch message changed, to name `aof work board resync`; the audited call is byte-identical (same digest)."
   },
   {
     "file": "packages/work-loop/src/dispatch.mjs",
     "kind": "child-process",
     "expression": "exec([\"check-ignore\", \"--\", ...relpaths], { cwd })",
     "digest": "617dfe9c249803c754753f02eddb043e06aecb30e1b02596e1f50a477980f86e",
-    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
-    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chore 197 moves the call into `ignoredPaths(exec, cwd, relpaths)`, which a lane's code-graph inheritance also asks; the argv is `check-ignore --` plus repository-relative paths, as before. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
+    "sourceDigest": "e0214ecc0121b91b3af3f22e36edee4e15cad9f9dcb9ddfa26063d18f8bc6a2a",
+    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chore 197 moves the call into `ignoredPaths(exec, cwd, relpaths)`, which a lane's code-graph inheritance also asks; the argv is `check-ignore --` plus repository-relative paths, as before. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged). 219/05 re-reviewed: only a held dispatch message changed, to name `aof work board resync`; the audited call is byte-identical (same digest)."
   },
   {
     "file": "packages/work-loop/src/dispatch.mjs",
     "kind": "child-process",
     "expression": "exec([\"status\", \"--porcelain\", \"--untracked-files=all\"], { cwd: worktreePath })",
     "digest": "e68e6401169425f7da5489d2f94a58cc4229b7fbc82bf0d6552be1ed21a6f8a3",
-    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
-    "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
+    "sourceDigest": "e0214ecc0121b91b3af3f22e36edee4e15cad9f9dcb9ddfa26063d18f8bc6a2a",
+    "reason": "The exec port is a Git-only wrapper; worktree paths and refs are arguments to Git, not JavaScript module imports. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged). 219/05 re-reviewed: only a held dispatch message changed, to name `aof work board resync`; the audited call is byte-identical (same digest)."
   },
   {
     "file": "packages/work-loop/src/dispatch.mjs",
     "kind": "child-process",
     "expression": "exec([\"rev-parse\", \"HEAD\"], { cwd: options.primaryRoot })",
     "digest": "ab6bee4ca3a1877318b546b6b3d152bcdd0aa46fe5a12544778c9fc40118af2f",
-    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
-    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
+    "sourceDigest": "e0214ecc0121b91b3af3f22e36edee4e15cad9f9dcb9ddfa26063d18f8bc6a2a",
+    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged). 219/05 re-reviewed: only a held dispatch message changed, to name `aof work board resync`; the audited call is byte-identical (same digest)."
   },
   {
     "file": "packages/work-loop/src/dispatch.mjs",
     "kind": "child-process",
     "expression": "exec([\"merge-base\", \"HEAD\", line], { cwd: lanePath })",
     "digest": "81e97e771f6ecd433f19d5d933592d3fa25fcad3234d00e92627eec9bbe8c398",
-    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
-    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
+    "sourceDigest": "e0214ecc0121b91b3af3f22e36edee4e15cad9f9dcb9ddfa26063d18f8bc6a2a",
+    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged). 219/05 re-reviewed: only a held dispatch message changed, to name `aof work board resync`; the audited call is byte-identical (same digest)."
   },
   {
     "file": "packages/work-loop/src/dispatch.mjs",
     "kind": "child-process",
     "expression": "exec([\"rev-parse\", \"HEAD\"], { cwd: lanePath })",
     "digest": "4ee46cfe22e87fa7fe5a1a931f0737758700ac88b92fe44594fa3f071a30dfa8",
-    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
-    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
+    "sourceDigest": "e0214ecc0121b91b3af3f22e36edee4e15cad9f9dcb9ddfa26063d18f8bc6a2a",
+    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged). 219/05 re-reviewed: only a held dispatch message changed, to name `aof work board resync`; the audited call is byte-identical (same digest)."
   },
   {
     "file": "packages/work-loop/src/dispatch.mjs",
     "kind": "child-process",
     "expression": "exec(args, { cwd: primaryRoot })",
     "digest": "b7d45f585dc9037d673e45d8a91b9d14d7b5714f2aadf9fb7346a1d20c57cfb2",
-    "sourceDigest": "98f858fd12aa462ac8302f59acc44d50a45e808dbfd133f8b3c5270627dc4fe5",
-    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged)."
+    "sourceDigest": "e0214ecc0121b91b3af3f22e36edee4e15cad9f9dcb9ddfa26063d18f8bc6a2a",
+    "reason": "Injected Git exec port operates on explicitly admitted worktrees and refs; it does not import source from the checkout. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged. Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged). 219/05 re-reviewed: only a held dispatch message changed, to name `aof work board resync`; the audited call is byte-identical (same digest)."
   },
   {
     "file": "packages/core/src/application/bindings/config-inspect.mjs",

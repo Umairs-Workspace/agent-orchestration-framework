@@ -300,7 +300,9 @@ export const workUiVerbRenameTests = [
           assert.ok(!otherChannel.includes(lists), `${surface} usage does not leak onto the other channel`);
           // It does not mention the retired verb on the asserted channel. Only the bare verb: 209's
           // `aof work board-access` is a different verb, and `\b` alone matches before its hyphen (209/F-03).
-          assert.ok(!/aof work board(?![\w-])/.test(text), `${surface} does not mention "aof work board"`);
+          // 219/ADR-006 reuses the word for the board command group, so `aof work board <subcommand>`
+          // is not the retired serve verb either.
+          assert.ok(!/aof work board(?![\w-]| (?:init|publish|access|resync)\b)/.test(text), `${surface} does not mention "aof work board"`);
         }
       } finally {
         await rm(root, { recursive: true, force: true });

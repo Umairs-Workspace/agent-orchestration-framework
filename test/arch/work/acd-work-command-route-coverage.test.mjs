@@ -122,11 +122,21 @@ const BOARD_DEFERRED = new Set([
   "archive",
   // 209/02: the refinement procedure owns publication and retry on the CLI.
   "publish-board",
+  // 219/02 (ADR-005): moving a whole stream onto the board is an operator's deliberate CLI act,
+  // previewed by its own dry run; a served route would let the board host publish a checkout.
+  "board-publish-stream",
+  // 219/05 (ADR-006): init signs THIS node in at a terminal and writes its credentials; a served
+  // route would sign the board host in, and would have no terminal to hide a secret in.
+  "board-init",
   // 209/03 (ADR-003): resync is an explicit operator request on the CLI; no board-host write route.
+  // 219/05 kept the shipped name as an alias of `board resync`.
   "resync-board",
+  "resync-board-alias",
   // 209/04 (ADR-004): the probe answers for the account and environment it runs in, so a served
   // route would report the board host's sign-in, never the daemon's or the operator's.
+  // 219/05 kept the shipped name as an alias of `board access`.
   "board-access",
+  "board-access-alias",
   // 182/ADR-001: renumber mutates the operator checkout; no board-host write route.
   "renumber",
   // story 215: auto-approve records the operator's consent for the loop to answer claude's

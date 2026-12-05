@@ -244,7 +244,7 @@ async function refuseBoardConflict(projectRoot, itemRef, options) {
   const workspace = options.workspace ?? (typeof loadWorkspace === "function" ? await loadWorkspace(projectRoot) : null);
   const [conflict] = await workspace?.workItemStore?.boardConflicts?.({ within: itemRef }) ?? [];
   if (conflict == null) return;
-  const error = new Error(`Dispatch of ${itemRef} is held: board item ${conflict.id} linked to ${conflict.ref} ${conflict.deleted ? "was deleted on the board" : `changed on the board at revision ${conflict.revision}`}. Run "aof work resync-board ${conflict.ref}".`);
+  const error = new Error(`Dispatch of ${itemRef} is held: board item ${conflict.id} linked to ${conflict.ref} ${conflict.deleted ? "was deleted on the board" : `changed on the board at revision ${conflict.revision}`}. Run "aof work board resync ${conflict.ref}".`);
   error.code = "work-board-conflict";
   error.detail = { ref: itemRef, conflict };
   throw error;

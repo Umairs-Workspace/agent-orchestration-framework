@@ -1336,6 +1336,8 @@ const ASSIGN_GATE_STATUS = Object.freeze({
   "ref-not-found": 404,
   "assignment-target-unknown": 404,
   "assignment-repo-unavailable": 409,
+  // 219/04 — a control-only board's item offered to a worker; the same conflict class as the repo gate.
+  "assignment-board-control-only": 409,
   "assignment-already-active": 409,
   // m43 / ADR-003 — the SCOPE lock's refusal is the same class of conflict as the
   // exact-ref one (the item's CURRENT state forbids the mint), so it takes the same

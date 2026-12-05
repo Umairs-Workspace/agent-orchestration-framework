@@ -1,0 +1,30 @@
+{
+  "states": {
+    "Backlog": { "type": "backlog", "color": "#bec2c8", "description": "Not yet scheduled. AOF keeps backlog work here until it is promoted." },
+    "Todo": { "type": "unstarted", "color": "#e2e2e2", "description": "Scheduled and ready to start." },
+    "In Progress": { "type": "started", "color": "#f2c94c", "description": "Being built." },
+    "Blocked": { "type": "started", "color": "#eb5757", "description": "Started, but cannot move until something outside it is resolved" },
+    "In Review": { "type": "started", "color": "#0f783c", "description": "Built and waiting for review or acceptance" },
+    "Done": { "type": "completed", "color": "#5e6ad2", "description": "Accepted." }
+  },
+  "projectStatuses": {
+    "Backlog": { "type": "backlog", "color": "#bec2c8", "description": "Not yet scheduled." },
+    "Planned": { "type": "planned", "color": "#e2e2e2", "description": "Scheduled. No work on it has started." },
+    "In Progress": { "type": "started", "color": "#f2c94c", "description": "Work on it has started." },
+    "Blocked": { "type": "started", "color": "#eb5757", "description": "Started, but cannot move until something outside it is resolved" },
+    "In Review": { "type": "started", "color": "#0f783c", "description": "All work is built and waiting for review or acceptance" },
+    "Paused": { "type": "paused", "color": "#95a2b3", "description": "A prototype set aside, to be picked up again." },
+    "Completed": { "type": "completed", "color": "#5e6ad2", "description": "Accepted, or a prototype finished." },
+    "Canceled": { "type": "canceled", "color": "#95a2b3", "description": "A prototype abandoned." }
+  },
+  "labelGroup": { "color": "#5e6ad2", "description": "What kind of work an item is. AOF sets it when it publishes the item." },
+  "labels": {
+    "Epic": { "color": "#5e6ad2", "description": "A deliverable outcome, made of stories." },
+    "Story": { "color": "#26b5ce", "description": "A user-facing piece of an epic, built and accepted on its own." },
+    "Task": { "color": "#4ea7fc", "description": "One acceptance contract within a story." },
+    "Chore": { "color": "#95a2b3", "description": "Housekeeping with a checklist and no new behaviour." },
+    "Research": { "color": "#f2994a", "description": "A time-boxed investigation that ends in a recorded finding." },
+    "Acceptance": { "color": "#4cb782", "description": "A user-acceptance session across delivered epics." },
+    "Prototype": { "color": "#bb87fc", "description": "A quick build to try an idea, outside the delivery process." }
+  }
+}

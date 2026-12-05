@@ -191,6 +191,8 @@ export const yarnInstallationTests = [
         "cache-read.mjs": ["@aof/contracts/cache-provenance","@aof/work/artifacts"],
         "commands/resync.mjs": ["@aof/contracts/error"],
         'assignment-transitions.mjs': [],
+        // 219/04: the control-only gate names the workspace, falling back to its folder's name.
+        'assignment.mjs': ["node:path"],
         'worker-launch.mjs': [],
         'worker-repo-admission.mjs': ["node:path","node:child_process","node:fs/promises","node:crypto","@aof/foundation/fs"],
         'clone-credential-provider.mjs': ["node:crypto","@aof/foundation/text"],
@@ -304,8 +306,12 @@ export const yarnInstallationTests = [
         'store/board-store.mjs': ['@aof/contracts/error'],
         'store/board-links.mjs': ['node:crypto', 'node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/foundation/fs', '@aof/foundation/sqlite-runtime'],
         'store/board-publication.mjs': ['node:path', 'node:crypto', 'node:fs/promises', 'picomatch', '@aof/contracts/error'],
-        'store/board-placement.mjs': ['@aof/contracts/error'],
+        'store/board-placement.mjs': ['node:path', '@aof/contracts/error'],
         'store/board-conflicts.mjs': ['node:crypto', '@aof/contracts/error'],
+        'store/board-migration.mjs': ['@aof/contracts/error'],
+        // 219/05: board init copies a shipped template into the project and asks at the terminal.
+        'store/board-templates.mjs': ['node:path', 'node:fs/promises', 'js-yaml', '@aof/contracts/error'],
+        'commands/board-init.mjs': ['node:os', 'node:path', 'node:fs/promises', 'node:readline/promises', '@aof/foundation/fs', '@aof/contracts/error'],
         'commands/board-publish.mjs': ['@aof/contracts/error'],
         'store/file-store.mjs': ['node:fs/promises', 'node:path'],
         // 208: replay checks which workspace owns the item before selecting its store.

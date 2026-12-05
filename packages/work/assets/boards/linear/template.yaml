@@ -1,0 +1,2 @@
+# A board template that `aof work board init linear` installs (219/ADR-006).
+description: Linear — epics become projects and stories become issues in one team, signed in as an OAuth app.

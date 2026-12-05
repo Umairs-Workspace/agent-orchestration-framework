@@ -86,6 +86,12 @@ async function makeSnapshot({ workspace, board, file, links }, options) {
   };
 }
 
+// The definition's declared `access`, read and validated without importing its adapter (219/04).
+export async function readBoardAccess(workspace, manifest) {
+  const { readBoardDefinition } = await import("./board-definition.mjs");
+  return (await readBoardDefinition(workspace, manifest)).definition.access ?? "any";
+}
+
 export function createBoardWorkItemStore(workspace, manifest) {
   let selection;
   const file = createFileWorkItemStore(workspace.workDir);
@@ -106,8 +112,8 @@ export function createBoardWorkItemStore(workspace, manifest) {
     async readChanges(input) { return (await board()).board.readChanges(input); },
     async applyChanges(input) { return (await board()).board.applyChanges(input); },
     async boardCapabilities() {
-      const { board: { definition, accessProbe, copyAttachment } } = await board();
-      return { attachments: definition.capabilities?.attachments, accessProbe, copyAttachment };
+      const { board: { definition, accessProbe, copyAttachment, dryRun, setup } } = await board();
+      return { attachments: definition.capabilities?.attachments, accessProbe, copyAttachment, dryRun, setup };
     },
     async boardConflicts(options) {
       return listConflicts(await (await board()).links.read(), options);
@@ -119,23 +125,34 @@ export function createBoardWorkItemStore(workspace, manifest) {
       return resyncBoardItem(await board(), input);
     },
     // The launcher arms one observation per workspace. Polls never overlap, and a poll that finds
-    // the journal claimed by a writer waits for the next interval.
+    // the journal claimed by a writer waits for the next interval. The interval is the caller's,
+    // then the definition's `poll.intervalMs`, then the default (219/ADR-001).
     observe(options = {}) {
-      const intervalMs = options.boardPollIntervalMs ?? BOARD_POLL_INTERVAL_MS;
       let running = null;
+      let timer = null;
+      let disposed = false;
+      const report = error => { if (error?.code !== "work-board-busy") options.reportDegrade?.("work-board-poll", error); };
       const tick = () => {
-        running ??= this.pollChanges()
-          .catch(error => { if (error?.code !== "work-board-busy") options.reportDegrade?.("work-board-poll", error); })
-          .finally(() => { running = null; });
+        running ??= this.pollChanges().catch(report).finally(() => { running = null; });
       };
-      const timer = setInterval(tick, intervalMs);
-      timer.unref?.();
-      tick();
-      return { dispose() { clearInterval(timer); } };
+      const interval = options.boardPollIntervalMs != null
+        ? Promise.resolve(options.boardPollIntervalMs)
+        : board().then(({ board: selected }) => selected.pollIntervalMs ?? BOARD_POLL_INTERVAL_MS);
+      interval.then(intervalMs => {
+        if (disposed) return;
+        timer = setInterval(tick, intervalMs);
+        timer.unref?.();
+        tick();
+      }, report);
+      return { dispose() { disposed = true; clearInterval(timer); } };
     },
     async mutate(request, runtime) {
       const context = await board();
       if (request.operation === "publish") return publishRefined(context, request.input);
+      if (request.operation === "publish-stream") {
+        const { previewStream, publishStream } = await import("./board-migration.mjs");
+        return request.input?.dryRun ? previewStream(context) : publishStream(context);
+      }
       if (request.operation === "status" || request.operation === "rollback") return mutateBoardLifecycle(context, request);
       return applyBoardPlacement(context, request, runtime);
     },

@@ -1,0 +1,59 @@
+# 219/01 — the Linear template: one team's projects (top-level items) and issues (nested items).
+# `aof work board init linear` installs it and fills in the workspace and team (219/05).
+# Linear cannot refuse a stale write, so AOF reads before it writes (guard: compare). Only control
+# nodes hold the app's credentials (access: control). The poll interval stays 30 s until A3 is
+# measured (RESEARCH, 219/01 VERIFICATION). A status maps to "<issue state> / <project status>".
+version: 1
+board:
+  workspace: your-workspace
+  team: your-team-key
+  labelGroup: Work type
+  backlog: Backlog
+adapter: ./adapter.mjs
+guard: compare
+access: control
+poll:
+  intervalMs: 30000
+mappings:
+  types:
+    milestone: Epic
+    story: Story
+    task: Task
+    chore: Chore
+    spike: Research
+    uat: Acceptance
+    prototype: Prototype
+  fields:
+    ref: name prefix
+    title: name
+    correlation: id
+    membership: status type
+  states:
+    milestone: &governed
+      not-started: Todo / Planned
+      in-progress: In Progress
+      blocked: Blocked
+      in-review: In Review
+      done: Done / Completed
+    story: *governed
+    task: *governed
+    chore: *governed
+    spike: *governed
+    uat: *governed
+    prototype:
+      active: In Progress
+      paused: Paused
+      done: Completed
+      abandoned: Canceled
+  relations:
+    parent: project or parent issue
+    depends: project dependency or blocks
+  order: sortOrder
+operations:
+  readItems: readItems
+  readChanges: readChanges
+  applyChanges: applyChanges
+capabilities:
+  accessProbe: accessProbe
+  dryRun: previewChanges
+  setup: setup

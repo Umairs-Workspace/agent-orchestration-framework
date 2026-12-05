@@ -886,11 +886,11 @@ export const meshDesktopPreflightMacosTests = [
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 209/04 — board-access: the installed aof's own `work board-access`, started in each board
+// 209/04 — board-access: the installed aof's own `work board access`, started in each board
 // workspace under the daemons' environment. Nothing here reaches a board or the real machine.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const probeLine = (platform = "darwin") => `${path.join(INSTALL_DIR, platform === "win32" ? "aof.exe" : "aof")} work board-access --json`;
+const probeLine = (platform = "darwin") => `${path.join(INSTALL_DIR, platform === "win32" ? "aof.exe" : "aof")} work board access --json`;
 const PROBE = probeLine();
 const BOARD_ROSTER = [
   { workspaceId: "orchard", projectRoot: "/p/orchard" },
@@ -1019,4 +1019,58 @@ meshDesktopPreflightMacosTests.push(
       }
     },
   })),
+);
+
+// 219/04 — on a worker, a board only control nodes may reach is named and not probed: its probe
+// would report a sign-in failure that is expected. Orchard's definition is real on disk, because
+// the check reads its `access` through the same validating read the store uses.
+async function controlOnlyOrchard(run) {
+  const { mkdtemp, mkdir, realpath, rm, writeFile } = await import("node:fs/promises");
+  const os = await import("node:os");
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "aof-219-04-preflight-")));
+  try {
+    await mkdir(path.join(root, ".aof", "boards"), { recursive: true });
+    await writeFile(path.join(root, ".aof", "boards", "team.yaml"), JSON.stringify({
+      version: 1, board: { project: "orchard" }, adapter: "./team.mjs", access: "control",
+      mappings: { types: { story: "Card" }, states: { story: { "not-started": "Todo" } }, fields: { ref: "ref", title: "title", correlation: "key", membership: "lane" }, relations: { parent: "parent", depends: "after" }, order: "rank" },
+      operations: { readItems: "readItems", readChanges: "readChanges", applyChanges: "applyChanges" },
+    }));
+    const roster = [{ workspaceId: "orchard", projectRoot: root }];
+    const configs = { [root]: { mesh: { workspaceId: "orchard" }, work: { store: { manifest: ".aof/boards/team.yaml" } } } };
+    return await run({ root, roster, configs });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+const asNode = (options, nodeId) => ({ ...options, nodeId, meshConfigFn: async () => ({ mesh: { relay: { controlNode: "control-a" } } }) });
+
+meshDesktopPreflightMacosTests.push(
+  {
+    name: "219/04 task02 E8 · a worker's preflight names the control-only board and does not probe it",
+    async run() {
+      await controlOnlyOrchard(async ({ roster, configs }) => {
+        const { runner, options } = boardProbes({ roster, configs });
+        const entry = find(await runPreflight(asNode(options, "aof-wsl")), "board-access");
+        assert.equal(entry.status, "skip", "the row does not fail");
+        assert.match(entry.message, /orchard/);
+        assert.equal(entry.message, "orchard keeps its tracking on a board only control nodes may reach, so this worker does not probe it.");
+        assert.equal(runner.calls.some((call) => call.line === PROBE), false, "no board-access probe was started");
+      });
+    },
+  },
+  {
+    name: "219/04 task02 E9 · the control node probes the control-only board in the daemon's environment, as in 209/04",
+    async run() {
+      await controlOnlyOrchard(async ({ root, roster, configs }) => {
+        const cwds = [];
+        const { options } = boardProbes({ roster, configs, answer: (spawnOptions) => { cwds.push(spawnOptions); return probeAnswer({ ok: true, stage: "board", manifest: ".aof/boards/team.yaml" }); } });
+        const entry = find(await runPreflight(asNode(options, "control-a")), "board-access");
+        assert.equal(entry.status, "pass");
+        assert.deepEqual(cwds.map((spawned) => spawned.cwd), [root]);
+        assert.deepEqual(Object.keys(cwds[0].env).sort(), ["HOME", "LOGNAME", "PATH", "USER"], "the daemon's environment");
+        assert.doesNotMatch(entry.message, /does not probe/);
+      });
+    },
+  },
 );

@@ -27,6 +27,31 @@
       "type": "string",
       "minLength": 1
     },
+    "guard": {
+      "enum": [
+        "provider",
+        "compare"
+      ]
+    },
+    "access": {
+      "enum": [
+        "any",
+        "control"
+      ]
+    },
+    "poll": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "intervalMs"
+      ],
+      "properties": {
+        "intervalMs": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
     "mappings": {
       "type": "object",
       "additionalProperties": false,
@@ -163,6 +188,14 @@
               "minLength": 1
             }
           }
+        },
+        "dryRun": {
+          "type": "string",
+          "minLength": 1
+        },
+        "setup": {
+          "type": "string",
+          "minLength": 1
         }
       }
     }

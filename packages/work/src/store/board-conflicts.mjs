@@ -15,10 +15,10 @@ function topRef(ref) {
 export function conflictError(entry) {
   const { revision, deleted } = entry.conflict;
   const what = deleted
-    ? `Board item ${entry.id} linked to ${entry.ref} was deleted on the board. Restore it from the recycle bin, then run "aof work resync-board ${entry.ref}".`
-    : `Board item ${entry.id} linked to ${entry.ref} was changed on the board at revision ${revision}. Run "aof work resync-board ${entry.ref}" to restore AOF's tracked values.`;
+    ? `Board item ${entry.id} linked to ${entry.ref} was deleted on the board. Restore it there before running "aof work board resync ${entry.ref}".`
+    : `Board item ${entry.id} linked to ${entry.ref} was changed on the board at revision ${revision}. Run "aof work board resync ${entry.ref}" to restore AOF's tracked values.`;
   const error = commandError(what, "work-board-conflict", 409);
-  error.detail = { ref: entry.ref, id: entry.id, revision, deleted: deleted === true, resync: `aof work resync-board ${entry.ref}` };
+  error.detail = { ref: entry.ref, id: entry.id, revision, deleted: deleted === true, resync: `aof work board resync ${entry.ref}` };
   return error;
 }
 
@@ -28,6 +28,29 @@ export function listConflicts(state, { within } = {}) {
   return Object.values(state.links)
     .filter(entry => entry.conflict != null && (within == null || topRef(entry.ref) === topRef(within)))
     .map(entry => ({ ref: entry.ref, id: entry.id, revision: entry.conflict.revision, deleted: entry.conflict.deleted === true }));
+}
+
+// 219/ADR-002: on a compare board an edit landing between AOF's read and its unguarded write is
+// overwritten, and the board's values give no sign of it. Each acknowledged write keeps the window
+// from the revision AOF read to the one it acknowledged; a foreign revision the feed reports inside
+// it is a teammate's overwritten edit. A change after the window is judged by its values, as on a
+// provider board (219/00 Q1). The poll drops a window once the feed has reported past it.
+const WRITE_WINDOW_LIMIT = 16;
+
+export function recordWriteWindow(entry, from, to) {
+  entry.writeWindows = [...(entry.writeWindows ?? []), { from, to }].slice(-WRITE_WINDOW_LIMIT);
+}
+
+function overwritten(entry, revision) {
+  return (entry.writeWindows ?? []).some(({ from, to }) => from < revision && revision <= to);
+}
+
+function pruneWindows(entry, reported) {
+  const kept = (entry.writeWindows ?? []).filter(({ to }) => to > reported);
+  if (kept.length === (entry.writeWindows?.length ?? 0)) return false;
+  if (kept.length) entry.writeWindows = kept;
+  else delete entry.writeWindows;
+  return true;
 }
 
 function latch(entry, revision, deleted = false) {
@@ -68,6 +91,7 @@ async function readLinked(board, ids) {
 // The claim is taken only to classify against the journal as it then stands, so a write AOF
 // acknowledged meanwhile is never mistaken for a teammate's edit.
 export async function pollBoardChanges({ board, links }) {
+  const compare = board.guard === "compare";
   const seen = await links.read();
   const cursor = seen.feed?.cursor ?? null;
   let reply = await board.readChanges(cursor == null ? {} : { cursor });
@@ -78,8 +102,12 @@ export async function pollBoardChanges({ board, links }) {
   }
   const changed = new Map();
   for (const change of reply.changes ?? []) {
-    const previous = changed.get(change.id);
-    changed.set(change.id, { deleted: change.deleted === true || previous?.deleted === true });
+    const previous = changed.get(change.id) ?? { deleted: false, foreign: [], reported: -Infinity };
+    changed.set(change.id, {
+      deleted: previous.deleted || change.deleted === true,
+      foreign: change.foreign === true ? [...previous.foreign, change.revision] : previous.foreign,
+      reported: Math.max(previous.reported, change.revision ?? -Infinity),
+    });
   }
   const linked = Object.values(seen.links).filter(entry => entry.id != null && entry.acknowledged);
   const subjects = new Set((compareAll ? linked : linked.filter(entry => changed.has(entry.id))).map(entry => entry.key));
@@ -90,7 +118,12 @@ export async function pollBoardChanges({ board, links }) {
     let dirty = false;
     for (const entry of Object.values(state.links)) {
       if (!subjects.has(entry.key) || entry.id == null || !entry.acknowledged) continue;
-      const current = changed.get(entry.id)?.deleted ? null : observed.get(entry.id) ?? null;
+      const fed = changed.get(entry.id);
+      if (compare && fed) {
+        for (const revision of fed.foreign) if (overwritten(entry, revision) && latch(entry, revision)) dirty = true;
+        if (pruneWindows(entry, fed.reported)) dirty = true;
+      }
+      const current = fed?.deleted ? null : observed.get(entry.id) ?? null;
       if (classifyObserved(entry, current)) dirty = true;
     }
     if (dirty) await save();
@@ -116,7 +149,7 @@ export async function resyncBoardItem({ workspace, board, file, links }, { ref }
     const [key, item] = found;
     const entry = state.links[key];
     if (entry.conflict == null) return { ref, id: entry.id, resynced: false, reason: "no-conflict" };
-    const desired = await desiredBoardValues(item, local, state.links);
+    const desired = await desiredBoardValues(item, local, state.links, { leftOff: entry.leftOff });
     const [before] = (await board.readItems({ ids: [entry.id] })).items.filter(row => row.id === entry.id);
     if (before == null) {
       latch(entry, entry.conflict.revision, true);
@@ -124,10 +157,14 @@ export async function resyncBoardItem({ workspace, board, file, links }, { ref }
       throw conflictError(entry);
     }
     const operationKey = randomUUID();
+    // A compare board cannot check a revision: the write goes out unguarded and the readback
+    // below decides, and its window lets the next poll catch an edit it overwrote (219/ADR-002).
+    const compare = board.guard === "compare";
     let reply;
     try {
       reply = await board.applyChanges({ changes: [{
-        ...desired, key: operationKey, correlationKey: entry.key, id: entry.id, expectedRevision: before.revision,
+        ...desired, key: operationKey, correlationKey: entry.key, id: entry.id,
+        ...(!compare && { expectedRevision: before.revision }),
       }] });
     } catch {
       reply = null;
@@ -144,6 +181,7 @@ export async function resyncBoardItem({ workspace, board, file, links }, { ref }
       throw conflictError(entry);
     }
     Object.assign(entry, { id: after.id, revision: after.revision, acknowledged: desired, desired, pending: null, conflict: null });
+    if (compare) recordWriteWindow(entry, before.revision, after.revision);
     await save();
     return { ref, id: entry.id, revision: entry.revision, resynced: true };
   });

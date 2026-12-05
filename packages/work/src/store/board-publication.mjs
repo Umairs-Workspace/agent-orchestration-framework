@@ -7,7 +7,7 @@ import { asList } from "../dependencies.mjs";
 import { isLiveStreamRow } from "../discovery.mjs";
 import { statusMoveRefusal } from "../records.mjs";
 import { inside, itemBoardKey } from "./board-links.mjs";
-import { classifyObserved, conflictError } from "./board-conflicts.mjs";
+import { classifyObserved, conflictError, recordWriteWindow } from "./board-conflicts.mjs";
 
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const sortIds = ids => [...(ids ?? [])].sort((a, b) => String(a).localeCompare(String(b)));
@@ -25,7 +25,7 @@ export function matchesTracked(actual, desired) {
   });
 }
 
-function normalizedRef(ref) {
+export function normalizedRef(ref) {
   return /^\d+(?:\/\d+)?$/.test(ref) ? ref.split("/").map(Number).join("/") : ref;
 }
 
@@ -33,20 +33,28 @@ function lookupRef(links, ref) {
   return Object.values(links).find(entry => entry.id != null && normalizedRef(entry.ref) === normalizedRef(ref));
 }
 
-// `dependencies: "omit"` is placement's: a move can leave a sibling's `depends:` naming a ref
-// nothing holds any more (file mode keeps it as written), and the board then carries only the
-// relations it can name. Publication stays strict, so a dependency is linked before its dependent.
-export async function desiredBoardValues(item, local, links, { dependencies = "require" } = {}) {
-  const record = await local.read(item.ref, { documentHome: item.documentHome });
-  if (record?.fault) throw commandError(`The local document for ${item.ref} is unusable.`, "work-board-document-unusable", 409);
-  const meta = record?.metadata ?? {};
-  const dependencyRefs = asList(meta.depends).map(dep => {
+// A story's `depends:` may name a sibling by its bare number.
+export function dependencyRefsOf(item, metadata) {
+  return asList(metadata?.depends).map(dep => {
     const ref = String(dep);
     return item.parent != null && !ref.includes("/") ? `${item.parent}/${ref}` : ref;
   });
+}
+
+// `dependencies: "omit"` is placement's: a move can leave a sibling's `depends:` naming a ref
+// nothing holds any more (file mode keeps it as written), and the board then carries only the
+// relations it can name. Publication stays strict, so a dependency is linked before its dependent.
+// `leftOff` names the dependencies a stream publication left off because the board cannot carry
+// them (219/ADR-005). The link entry records them, so every later write leaves them off too.
+export async function desiredBoardValues(item, local, links, { dependencies = "require", leftOff = [] } = {}) {
+  const record = await local.read(item.ref, { documentHome: item.documentHome });
+  if (record?.fault) throw commandError(`The local document for ${item.ref} is unusable.`, "work-board-document-unusable", 409);
+  const meta = record?.metadata ?? {};
+  const dependencyRefs = dependencyRefsOf(item, meta);
   const parent = item.parent == null ? null : lookupRef(links, item.parent);
   if (item.parent != null && !parent) throw commandError(`Publish parent ${item.parent} before ${item.ref}.`, "work-board-parent-unpublished", 409);
   const dependsIds = dependencyRefs.flatMap(ref => {
+    if (leftOff.some(off => normalizedRef(off) === normalizedRef(ref))) return [];
     const dependency = lookupRef(links, ref);
     if (dependency) return [dependency.id];
     if (dependencies === "omit") return [];
@@ -78,6 +86,23 @@ function acknowledge(entry, record, desired) {
   return resultOf(entry, "verified");
 }
 
+// The board moved under a linked item: a provider refused a guarded write, or a compare board's
+// read found a revision other than the acknowledged one. Classify what moved it before anything
+// else is attempted: a change AOF does not track is acknowledged and the write retried once under
+// the new revision; any other change latches the conflict. `observed` undefined: the read could
+// not answer, so nothing is classified.
+async function boardMoved(board, entry, desired, save, options, observed, code) {
+  if (observed !== undefined && classifyObserved(entry, observed)) {
+    entry.pending = null;
+    await save();
+    if (entry.conflict != null) return resultOf(entry, "pending", "work-board-conflict");
+    if (!options.retried) return reconcileBoardItem(board, entry, desired, save, { ...options, retried: true });
+  }
+  return resultOf(entry, "pending", code);
+}
+
+const readMoved = (board, entry) => readEntry(board, entry).then(item => item ?? null, () => undefined);
+
 export async function reconcileBoardItem(board, entry, desired, save, { verifyExisting = false, retried = false } = {}) {
   if (entry.conflict != null) return resultOf(entry, "pending", "work-board-conflict");
   if (entry.pending && !equal(entry.pending.desired, desired)) {
@@ -92,12 +117,33 @@ export async function reconcileBoardItem(board, entry, desired, save, { verifyEx
       await save();
       return result;
     }
-    if (observed === null || entry.pending?.uncertain || (observed && entry.id == null) || (verifyExisting && alreadyAcknowledged)) {
+    // A create whose reply was lost, found by AOF's own key but not yet as intended: a board whose
+    // create ignores a value and sets it by a later update was interrupted between the two (219,
+    // A2). The item was never acknowledged, so no one else's change is at stake: adopt it and
+    // apply the same intent to it again, as an update.
+    if (observed && entry.id == null && entry.pending?.uncertain) {
+      entry.id = observed.id;
+      entry.revision = observed.revision;
+      await save();
+    } else if (observed === null || entry.pending?.uncertain || (observed && entry.id == null) || (verifyExisting && alreadyAcknowledged)) {
       return resultOf(entry, "pending", observed ? "work-board-values-unverified" : "work-board-readback-pending");
     }
   }
   if (alreadyAcknowledged) {
     return resultOf(entry, "verified");
+  }
+
+  // A compare board cannot refuse a stale write, so AOF reads the linked item first, inside the
+  // claim this write already holds, and the write then carries no expected revision (219/ADR-002).
+  const compare = board.guard === "compare";
+  let read = null;
+  if (compare && entry.id != null && entry.acknowledged) {
+    const observed = await readMoved(board, entry);
+    if (observed === undefined) return resultOf(entry, "pending", "work-board-readback-pending");
+    if (observed === null || observed.revision !== entry.revision) {
+      return boardMoved(board, entry, desired, save, { verifyExisting, retried }, observed, "work-board-refused");
+    }
+    read = observed.revision;
   }
 
   const key = entry.pending?.operationKey ?? (entry.id == null ? entry.key : randomUUID());
@@ -108,7 +154,7 @@ export async function reconcileBoardItem(board, entry, desired, save, { verifyEx
   try {
     reply = await board.applyChanges({ changes: [{
       ...desired, key, correlationKey: entry.key,
-      ...(entry.id != null && { id: entry.id, expectedRevision: entry.revision }),
+      ...(entry.id != null && { id: entry.id, ...(!compare && { expectedRevision: entry.revision }) }),
     }] });
   } catch {
     reply = { writeCode: "work-board-write-uncertain" };
@@ -118,17 +164,7 @@ export async function reconcileBoardItem(board, entry, desired, save, { verifyEx
     entry.pending.uncertain = false;
     await save();
     if (entry.id != null && entry.acknowledged) {
-      // A refusal of a guarded write means the board moved. Classify what moved it before
-      // anything else is attempted: a change AOF does not track is acknowledged and the write
-      // retried once under the new revision; any other change latches the conflict.
-      // undefined: the readback could not answer, so nothing is classified.
-      const observed = await readEntry(board, entry).then(item => item ?? null, () => undefined);
-      if (observed !== undefined && classifyObserved(entry, observed)) {
-        entry.pending = null;
-        await save();
-        if (entry.conflict != null) return resultOf(entry, "pending", "work-board-conflict");
-        if (!retried) return reconcileBoardItem(board, entry, desired, save, { verifyExisting, retried: true });
-      }
+      return boardMoved(board, entry, desired, save, { verifyExisting, retried }, await readMoved(board, entry), write.code ?? "work-board-refused");
     }
     return resultOf(entry, "pending", write.code ?? "work-board-refused");
   }
@@ -142,6 +178,7 @@ export async function reconcileBoardItem(board, entry, desired, save, { verifyEx
     return reply?.writeCode == null ? pending : { ...pending, writeCode: reply.writeCode };
   }
   const result = acknowledge(entry, observed, desired);
+  if (read != null) recordWriteWindow(entry, read, observed.revision);
   await save();
   return result;
 }
@@ -201,7 +238,7 @@ export async function publishRefined({ workspace, board, file, links }, { ref, d
         results.push(resultOf(entry, "pending", "work-board-conflict"));
         break;
       }
-      const desired = await desiredBoardValues(item, local, state.links);
+      const desired = await desiredBoardValues(item, local, state.links, { leftOff: entry.leftOff });
       const outcome = await reconcileBoardItem(board, entry, desired, save, { verifyExisting: true });
       if (outcome.outcome === "verified" && !await copyArtifacts(board, entry, workspace.workDir, save)) {
         results.push(resultOf(entry, "pending", "work-board-attachment-unverified"));

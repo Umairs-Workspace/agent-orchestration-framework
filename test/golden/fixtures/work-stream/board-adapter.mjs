@@ -33,6 +33,8 @@ export function recordedTransport(stateFile, definition) {
     if (init.headers.Authorization !== `Bearer ${token}`) return json({ message: "unauthorized" }, 401);
     const state = boardState(stateFile);
     const save = () => writeFileSync(stateFile, JSON.stringify(state, null, 2) + "\n");
+    // 219/03 — an outage after the Nth create (`failAfterCreates`), for an interrupted publication.
+    if (state.down) throw new Error("recorded outage");
     for (const edit of state.edits ?? []) {
       const target = state.items[edit.id];
       if (!target) continue;
@@ -42,9 +44,14 @@ export function recordedTransport(stateFile, definition) {
     if (state.edits?.length) { state.edits = []; save(); }
     const endpoint = decodeURIComponent(url.pathname).split("/_apis/").at(-1);
     const body = typeof init.body === "string" ? JSON.parse(init.body) : init.body;
-    // The log names each call and, for a write, the state it sets; never a header or a token.
+    // The log names each call, the IDs a batch read asks for and, for a write, the state it sets
+    // and the revision it is guarded by; never a header or a token.
     const setsState = Array.isArray(body) ? body.find(op => op.path === "/fields/System.State")?.value : undefined;
-    state.requests.push({ method: init.method ?? "GET", endpoint, ...(setsState === undefined ? {} : { state: setsState }) });
+    const guardedBy = Array.isArray(body) && body[0]?.op === "test" ? body[0].value : undefined;
+    state.requests.push({ method: init.method ?? "GET", endpoint,
+      ...(endpoint === "wit/workitemsbatch" && { ids: body.ids }),
+      ...(setsState === undefined ? {} : { state: setsState }),
+      ...(guardedBy === undefined ? {} : { expectedRevision: guardedBy }) });
     const { replies } = recordings;
     const items = Object.values(state.items);
     let reply;
@@ -77,6 +84,12 @@ export function recordedTransport(stateFile, definition) {
       }
       state.items[item.id] = item;
       reply = json(item);
+      state.creates = (state.creates ?? 0) + 1;
+      if (state.failAfterCreates != null && state.creates >= state.failAfterCreates) {
+        state.down = true;
+        save();
+        throw new Error("recorded outage after a create was applied");
+      }
     } else {
       const id = Number(endpoint.match(/^wit\/workitems\/(\d+)$/)?.[1]);
       const current = state.items[id];

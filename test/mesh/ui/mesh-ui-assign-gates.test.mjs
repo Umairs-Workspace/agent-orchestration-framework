@@ -17,6 +17,7 @@ import assert from "node:assert/strict";
 const loadWorkspace = _aofWorkspace.work.loadWorkspace;
 const assignWork = _aofApplication.mesh.assignments.assignWork;
 import { withAssignRouteFixture, sameOriginAssign, seedTargetNode, readAssignmentRows } from "../../support/mesh-ui-assign-fixture.mjs";
+import { selectBoard } from "../../support/mesh-assign-fixture.mjs";
 
 async function directAssignCode({ root, globalStoreOptions }, ref, nodeId) {
   const workspace = await loadWorkspace(root, undefined, { env: globalStoreOptions.env });
@@ -138,4 +139,30 @@ export const meshUiAssignGatesTests = [
       });
     },
   },
+
+  // milestone 219 / story 04 — the control-only gate on the fleet UI path: a worker is HTTP 409,
+  // the control node is minted, each matching assignWork's own answer for the same input.
+  ...[
+    ["aof-wsl", 409, "assignment-board-control-only"],
+    ["control-a", 200, null],
+  ].map(([nodeId, status, code]) => ({
+    name: `219/04 task01 [outline] assigning a control-only board's item to ${nodeId === "control-a" ? "the control node" : nodeId} through the fleet UI answers ${code ? `HTTP ${status} with ${code}` : "minted"}`,
+    async run() {
+      await withAssignRouteFixture(async ({ url, home, root, workspaceId }) => {
+        await selectBoard(root, { access: "control" });
+        await seedTargetNode({ home }, { nodeId, workspaceId, member: true, published: true });
+        const res = await sameOriginAssign(url, "38/04", nodeId, "OWN");
+        const body = await res.json();
+        assert.equal(res.status, status, JSON.stringify(body));
+        const minted = await readAssignmentRows({ home }, workspaceId, "38/04");
+        if (code) {
+          assert.equal(body.code, code);
+          assert.equal(minted.length, 0, "no assignment is minted");
+        } else {
+          assert.equal(minted.length, 1, "the assignment is minted");
+          assert.equal(minted[0].target_node_id, "control-a");
+        }
+      });
+    },
+  })),
 ];

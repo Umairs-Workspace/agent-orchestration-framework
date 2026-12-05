@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { desktopLayout, resolveDesktopInstallDir } from "./desktop-layout.mjs";
+import { meshRole } from "../role.mjs";
 export const PREFLIGHT_CHECKS = Object.freeze([
   "claude-authenticated",
   "payload-build",
@@ -50,7 +51,7 @@ export const PREFLIGHT_SEAMS = Object.freeze([
 ]);
 
 // Core supplies configured services; constructing command definitions performs no I/O.
-export function createMeshDesktopPreflightCommands({ readBuildInfo, resolveNodeWorkspaces, readSidecar, globalMeshPaths, workspacePaths, AOF_HOOK_MARKER, CLAUDE_SETTINGS_RELPATH, claudeHookDeclarations, claudeSettingsPath, loopbackRelayUrl, isControlNode }) {
+export function createMeshDesktopPreflightCommands({ readBuildInfo, resolveNodeWorkspaces, readSidecar, globalMeshPaths, workspacePaths, AOF_HOOK_MARKER, CLAUDE_SETTINGS_RELPATH, claudeHookDeclarations, claudeSettingsPath, loopbackRelayUrl, isControlNode, boardAccess }) {
 // The `mesh desktop` PREFLIGHT — the FOUR checks `install` and `run` REPORT and never
 // repair (ADR-007 §4, AMENDED twice: 126/06 appended the fourth, and 126/06's post-hoc
 // review moved the whole preflight out of `desktop.mjs` into this module).
@@ -348,7 +349,7 @@ async function defaultWorkspaceConfigFn(projectRoot) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 // 209/04 (ADR-004). A signed-in terminal says nothing about the account a daemon runs as, so the
-// probe is the installed aof's own read-only `work board-access`, started in each board
+// probe is the installed aof's own read-only `work board access`, started in each board
 // workspace under the daemons' environment: the LaunchAgent's PATH and per-user variables on a
 // Mac, the environment `mesh desktop run` itself was started from elsewhere (the supervisor
 // inherits it). The provider's credential command stays in the project adapter; this check
@@ -377,23 +378,40 @@ async function daemonEnvironment({ platform, files, layout, home, user }) {
   return { env: { PATH, HOME: home, USER: user, LOGNAME: user }, where: `the LaunchAgent's environment (PATH ${PATH})` };
 }
 
-async function checkBoardAccess({ roster, workspaceConfigFn, runner, aofBin, daemon }) {
+// 219/04 — a board whose definition declares `access: control` keeps its credentials on control
+// nodes, so a worker probing it would report a sign-in failure that is expected. On a worker it
+// is named and not probed. A definition this read cannot load is probed as before, so the probe
+// reports why.
+async function controlOnly(root, config) {
+  if (typeof boardAccess !== "function") return false;
+  return (await boardAccess({ projectRoot: root, config }).catch(() => "any")) === "control";
+}
+
+async function checkBoardAccess({ roster, workspaceConfigFn, runner, aofBin, daemon, worker }) {
   if (!roster.ok) return unenumerable(BOARD_ACCESS, roster);
   const boards = [];
+  const notProbed = [];
   for (const workspace of roster.workspaces) {
     const root = workspaceRoot(workspace);
     if (root == null) continue;
     const config = await workspaceConfigFn(root).catch(() => null);
-    if (selectsBoard(config)) boards.push({ root, label: workspaceLabel(workspace), manifest: config.work.store.manifest });
+    if (!selectsBoard(config)) continue;
+    if (worker && await controlOnly(root, config)) notProbed.push(workspaceLabel(workspace));
+    else boards.push({ root, label: workspaceLabel(workspace), manifest: config.work.store.manifest });
   }
-  if (boards.length === 0) return check(BOARD_ACCESS, "skip", "No registered workspace selects a board, so no board was probed.");
+  const one = notProbed.length === 1;
+  const reason = `${notProbed.join(", ")} ${one ? "keeps its" : "keep their"} tracking on a board only control nodes may reach, so this worker does not probe ${one ? "it" : "them"}.`;
+  const skipped = notProbed.length === 0 ? "" : ` ${reason}`;
+  if (boards.length === 0) {
+    return check(BOARD_ACCESS, "skip", notProbed.length === 0 ? "No registered workspace selects a board, so no board was probed." : reason);
+  }
   const environment = await daemon();
   if (environment.skip) return check(BOARD_ACCESS, "skip", environment.skip);
   if (environment.fail) return check(BOARD_ACCESS, "fail", environment.fail);
   const failures = [];
   const passed = [];
   for (const board of boards) {
-    const answer = await runner(aofBin, ["work", "board-access", "--json"], { cwd: board.root, timeout: BOARD_PROBE_TIMEOUT_MS, ...(environment.env ? { env: environment.env } : {}) });
+    const answer = await runner(aofBin, ["work", "board", "access", "--json"], { cwd: board.root, timeout: BOARD_PROBE_TIMEOUT_MS, ...(environment.env ? { env: environment.env } : {}) });
     if (answer?.signal != null) {
       failures.push(`${board.label}: the board probe did not finish within ${BOARD_PROBE_TIMEOUT_MS / 1000}s in ${environment.where}`);
       continue;
@@ -406,7 +424,7 @@ async function checkBoardAccess({ roster, workspaceConfigFn, runner, aofBin, dae
     try {
       result = JSON.parse(String(answer.stdout ?? ""));
     } catch {
-      failures.push(`${board.label}: \`aof work board-access\` exited ${answer.code} with no readable answer`);
+      failures.push(`${board.label}: \`aof work board access\` exited ${answer.code} with no readable answer`);
       continue;
     }
     if (result?.ok === true) {
@@ -417,8 +435,8 @@ async function checkBoardAccess({ roster, workspaceConfigFn, runner, aofBin, dae
     const detail = [result?.code, Number.isInteger(result?.status) ? `HTTP ${result.status}` : null].filter(Boolean).join(", ");
     failures.push(`${board.label} (${result?.manifest ?? board.manifest}): ${stage} in ${environment.where}${detail ? ` [${detail}]` : ""} — ${scrub(result?.message)}`);
   }
-  if (failures.length > 0) return check(BOARD_ACCESS, "fail", `Board access failed — ${nameOffenders(failures)}.`);
-  return check(BOARD_ACCESS, "pass", `Board access verified in ${environment.where} for ${passed.join("; ")}.`);
+  if (failures.length > 0) return check(BOARD_ACCESS, "fail", `Board access failed — ${nameOffenders(failures)}.${skipped}`);
+  return check(BOARD_ACCESS, "pass", `Board access verified in ${environment.where} for ${passed.join("; ")}.${skipped}`);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -877,9 +895,11 @@ async function runPreflight(options = {}) {
   const layout = desktopLayout({ platform, installDir, home });
   const runner = typeof options.runner === "function" ? options.runner : defaultRunner();
   const files = { ...defaultFiles, ...(options.files ?? {}) };
+  const meshConfig = (await Promise.resolve().then(meshConfigFn).catch(() => null)) ?? {};
   checks.push(await guarded(BOARD_ACCESS, () => checkBoardAccess({
     roster,
     workspaceConfigFn,
+    worker: meshRole(meshConfig, meshConfig?.mesh?.nodeId ?? nodeId) === "worker",
     runner,
     aofBin: path.join(installDir, platform === "win32" ? "aof.exe" : "aof"),
     daemon: () => daemonEnvironment({ platform, files, layout, home, user }),
