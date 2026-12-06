@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { LinearBoardError, createLinearGraphql } from "./graphql.mjs";
+import { LinearBoardError, REPO_GROUP, createLinearGraphql } from "./graphql.mjs";
 import { createLinearDocuments } from "./documents.mjs";
 export { setup } from "./setup.mjs";
 
@@ -9,6 +9,11 @@ export { setup } from "./setup.mjs";
 // "<issue state> / <project status>". The board key is the Linear ID, so a lost create is found by
 // reading it. Linear cannot refuse a stale write, so the definition declares `guard: compare` and
 // shared execution reads before it writes (219/ADR-002).
+//
+// A product spans repos on one workspace (219/ADR-008). With `board.repo` set, every item AOF writes
+// carries the label "Repo/<repo>", and every read asks for that label alone, so two repos' refs never
+// meet. With `board.initiative` set, every project AOF writes is added to that initiative. AOF sets
+// only the work type and Repo labels and the initiative it was given, and leaves the rest alone.
 //
 // Rules that rest on RESEARCH's owed evidence (A1–A5) cite it; 219/01's VERIFICATION records each
 // measurement. Until then: every tracked relation's timestamp advances the revision whatever A1
@@ -33,18 +38,23 @@ const page = `pageInfo { hasNextPage endCursor }`;
 export const DOCUMENTS = Object.freeze({
   viewer: "query AofViewer { viewer { id } }",
   team: `query AofTeam($key: String!) {
-  teams(filter: { key: { eq: $key } }) { nodes { id key states { nodes { id name type } } labels { nodes { id name isGroup parent { name } } } } }
+  teams(filter: { key: { eq: $key } }) { nodes { id key states { nodes { id name type } } } }
   projectStatuses { nodes { id name type } }
-  projectLabels { nodes { id name isGroup parent { name } } }
 }`,
-  issues: `query AofIssues($filter: IssueFilter, $after: String, $archived: Boolean) {
-  issues(filter: $filter, first: ${PAGE}, after: $after, includeArchived: $archived) { nodes { ${ISSUE_FIELDS} history(first: ${PAGE}) { nodes { createdAt actorId botActor { id } } } } ${page} }
+  // The labels in reads of their own, 250 at a time, as setup reads them (measured on VoiceVox,
+  // 2026-12-05): a list's default page is 50, and a workspace's labels outgrow it (219/07).
+  teamLabels: "query AofTeamLabels($id: String!) { team(id: $id) { labels(first: 250) { nodes { id name isGroup parent { name } } } } }",
+  projectLabels: "query AofProjectLabels { projectLabels(first: 250) { nodes { id name isGroup parent { name } } } }",
+  issues: `query AofIssues($filter: IssueFilter, $first: Int, $after: String, $archived: Boolean) {
+  issues(filter: $filter, first: $first, after: $after, includeArchived: $archived) { nodes { ${ISSUE_FIELDS} history(first: ${PAGE}) { nodes { createdAt actorId botActor { id } } } } ${page} }
 }`,
-  projects: `query AofProjects($filter: ProjectFilter, $after: String, $archived: Boolean) {
-  projects(filter: $filter, first: ${PAGE}, after: $after, includeArchived: $archived) { nodes { ${PROJECT_FIELDS} } ${page} }
+  projects: `query AofProjects($filter: ProjectFilter, $first: Int, $after: String, $archived: Boolean) {
+  projects(filter: $filter, first: $first, after: $after, includeArchived: $archived) { nodes { ${PROJECT_FIELDS} } ${page} }
 }`,
-  relations: `query AofIssueRelations($filter: IssueRelationFilter, $after: String) {
-  issueRelations(filter: $filter, first: ${PAGE}, after: $after, includeArchived: true) { nodes { id type updatedAt issue { id } relatedIssue { id } } ${page} }
+  // Linear's issueRelations takes no filter; ordered by updatedAt it answers newest first (measured
+  // on VoiceVox, 2026-12-06, 219 F-04), so the feed pages back only to its cursor.
+  relations: `query AofIssueRelations($after: String) {
+  issueRelations(first: ${PAGE}, after: $after, orderBy: updatedAt, includeArchived: true) { nodes { id type updatedAt issue { id } relatedIssue { id } } ${page} }
 }`,
   issueCreate: "mutation AofIssueCreate($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { id } } }",
   issueUpdate: "mutation AofIssueUpdate($id: String!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { success } }",
@@ -54,6 +64,9 @@ export const DOCUMENTS = Object.freeze({
   issueRelationDelete: "mutation AofIssueRelationDelete($id: String!) { issueRelationDelete(id: $id) { success } }",
   projectRelationCreate: "mutation AofProjectRelationCreate($input: ProjectRelationCreateInput!) { projectRelationCreate(input: $input) { success } }",
   projectRelationDelete: "mutation AofProjectRelationDelete($id: String!) { projectRelationDelete(id: $id) { success } }",
+  initiative: "query AofInitiative($name: String!) { initiatives(filter: { name: { eq: $name } }) { nodes { id name } } }",
+  projectInitiatives: "query AofProjectInitiatives($id: String!) { project(id: $id) { initiatives { nodes { id } } } }",
+  initiativeToProjectCreate: "mutation AofInitiativeToProjectCreate($input: InitiativeToProjectCreateInput!) { initiativeToProjectCreate(input: $input) { success } }",
 });
 
 const mappingFault = message => new LinearBoardError(message, { code: "linear-board-mapping" });
@@ -119,15 +132,33 @@ export function createLinearAdapter(definition, transport = {}) {
     }
     const found = data?.teams?.nodes?.[0];
     if (!found) throw new LinearBoardError(`The Linear app cannot reach team ${board.team}. Add the app to the team, or check the team key.`, { code: "linear-board-access" });
+    const issueLabels = (await send(DOCUMENTS.teamLabels, { id: found.id })).team?.labels?.nodes ?? [];
+    const projectLabels = (await send(DOCUMENTS.projectLabels)).projectLabels.nodes;
     const labels = nodes => new Map(nodes.filter(label => !label.isGroup && label.parent?.name).map(label => [`${label.parent.name}/${label.name}`, label.id]));
     const groups = nodes => new Set(nodes.filter(label => label.isGroup).map(label => label.name));
-    return {
+    const loaded = {
       id: found.id,
       states: new Map(found.states.nodes.map(state => [state.name, state])),
       statuses: new Map(data.projectStatuses.nodes.map(status => [status.name, status])),
-      issueLabels: labels(found.labels.nodes), issueGroups: groups(found.labels.nodes),
-      projectLabels: labels(data.projectLabels.nodes), projectGroups: groups(data.projectLabels.nodes),
+      issueLabels: labels(issueLabels), issueGroups: groups(issueLabels),
+      projectLabels: labels(projectLabels), projectGroups: groups(projectLabels),
+      repo: null,
     };
+    // A read without the repo's label would answer every repo's items, so none is made without it.
+    if (board.repo) {
+      const name = `${REPO_GROUP}/${board.repo}`;
+      loaded.repo = { issue: loaded.issueLabels.get(name), project: loaded.projectLabels.get(name) };
+      if (!loaded.repo.issue || !loaded.repo.project) throw mappingFault(`The workspace has no label "${name}" for issues and projects. Run "aof work board init linear" to create it.`);
+    }
+    return loaded;
+  }
+
+  // The product's initiative, looked up once and only by writes: a read never needs it.
+  let initiativeLoad;
+  function initiative() {
+    initiativeLoad ??= send(DOCUMENTS.initiative, { name: board.initiative }).then(data => data.initiatives.nodes[0]?.id ?? null)
+      .catch(error => { initiativeLoad = null; throw error; });
+    return initiativeLoad;
   }
 
   let actor;
@@ -159,6 +190,7 @@ export function createLinearAdapter(definition, transport = {}) {
       const name = `${board.labelGroup}/${label}`;
       need(t.issueLabels.has(name) && t.projectLabels.has(name), `Team ${board.team} has no label "${name}" for issues and projects.`);
     }
+    need(!board.initiative || await initiative(), `The workspace has no initiative "${board.initiative}".`);
     return gaps;
   }
   let mappingCheck;
@@ -169,10 +201,16 @@ export function createLinearAdapter(definition, transport = {}) {
     return mappingCheck;
   }
 
-  const issueFilter = (t, extra) => ({ team: { id: { eq: t.id } }, ...extra });
-  const projectFilter = (t, extra) => ({ accessibleTeams: { id: { eq: t.id } }, ...extra });
-  async function fetchIssues(t, extra, archived = false) { return pages(DOCUMENTS.issues, "issues", { filter: issueFilter(t, extra), archived }); }
-  async function fetchProjects(t, extra, archived = false) { return pages(DOCUMENTS.projects, "projects", { filter: projectFilter(t, extra), archived }); }
+  // Every read is this repo's: `anyRepo` is only for an item's own labels before AOF writes it.
+  const mine = (t, kind) => t.repo && { labels: { some: { id: { eq: t.repo[kind] } } } };
+  const issueFilter = (t, extra, anyRepo = false) => ({ team: { id: { eq: t.id } }, ...(!anyRepo && mine(t, "issue")), ...extra });
+  const projectFilter = (t, extra, anyRepo = false) => ({ accessibleTeams: { id: { eq: t.id } }, ...(!anyRepo && mine(t, "project")), ...extra });
+  // Linear prices a page by the size it asks for, not by what it returns: a projects page of 50 costs
+  // 10,000 points whether it finds one project or none (A3, F-05). A read by ID asks for as many rows
+  // as it names, so reading one issue costs hundreds of points, not twenty thousand.
+  const firstFor = extra => Math.min(PAGE, Math.max(1, extra?.id?.in?.length ?? PAGE));
+  async function fetchIssues(t, extra, archived = false, anyRepo = false) { return pages(DOCUMENTS.issues, "issues", { filter: issueFilter(t, extra, anyRepo), first: firstFor(extra), archived }); }
+  async function fetchProjects(t, extra, archived = false, anyRepo = false) { return pages(DOCUMENTS.projects, "projects", { filter: projectFilter(t, extra, anyRepo), first: firstFor(extra), archived }); }
   const present = raw => !raw.trashed && raw.archivedAt == null;
 
   function identify(raw, kind) {
@@ -234,13 +272,20 @@ export function createLinearAdapter(definition, transport = {}) {
     return extra.filter(entry => present(entry.raw));
   }
 
+  // The refs of related items that are present, and which related IDs are this repo's at all,
+  // archived ones included. Another repo's item is neither: its relation is not read.
   async function refsOf(t, ids, known) {
+    const ours = new Set(known.keys());
     const missing = [...new Set(ids)].filter(id => id != null && !known.has(id));
     if (missing.length) {
-      for (const raw of await fetchIssues(t, { id: { in: missing } })) known.set(raw.id, identify(raw, "issue").ref);
-      for (const raw of await fetchProjects(t, { id: { in: missing } })) known.set(raw.id, identify(raw, "project").ref);
+      for (const [kind, raws] of [["issue", await fetchIssues(t, { id: { in: missing } }, true)], ["project", await fetchProjects(t, { id: { in: missing } }, true)]]) {
+        for (const raw of raws) {
+          ours.add(raw.id);
+          if (present(raw)) known.set(raw.id, identify(raw, kind).ref);
+        }
+      }
     }
-    return known;
+    return { refs: known, ours };
   }
 
   async function readItems({ ids, keys } = {}) {
@@ -253,14 +298,14 @@ export function createLinearAdapter(definition, transport = {}) {
       ...(await fetchProjects(t, filter)).filter(present).map(raw => entryOf(raw, "project")),
     ];
     const rank = ranks(wanted ? [...entries, ...await siblingsOf(t, entries)] : entries);
-    const refs = await refsOf(t, entries.flatMap(entry => [entry.parentId, ...entry.dependsIds]), new Map(entries.map(entry => [entry.raw.id, entry.ref])));
+    const { refs, ours } = await refsOf(t, entries.flatMap(entry => [entry.parentId, ...entry.dependsIds]), new Map(entries.map(entry => [entry.raw.id, entry.ref])));
     const items = entries.map(entry => ({
       id: entry.raw.id, revision: revisionOf(entry.raw, entry.kind), key: entry.raw.id,
       ref: entry.ref, number: entry.number, type: entry.type, slug: slugOf(entry.title ?? entry.raw.id),
       title: entry.title, status: entry.status, membership: entry.membership,
       rank: entry.number == null ? null : rank.get(entry.raw.id) ?? Number(entry.number),
       parent: refs.get(entry.parentId) ?? null, parentId: entry.parentId,
-      depends: entry.dependsIds.map(id => refs.get(id)).filter(ref => typeof ref === "string"), dependsIds: entry.dependsIds,
+      depends: entry.dependsIds.map(id => refs.get(id)).filter(ref => typeof ref === "string"), dependsIds: entry.dependsIds.filter(id => ours.has(id)),
       entity: entry.kind,
       ...(entry.membership === "backlog" && { backlog: "" }),
       ...(entry.message && { fault: { code: "linear-board-record", message: `Linear ${entry.kind} ${entry.raw.id} has ${entry.message}.` } }),
@@ -281,8 +326,14 @@ export function createLinearAdapter(definition, transport = {}) {
     const from = new Date(since - OVERLAP_MS).toISOString();
     const app = await appActor();
     const issues = new Map((await fetchIssues(t, { updatedAt: { gt: from } }, true)).map(raw => [raw.id, raw]));
-    const touched = (await pages(DOCUMENTS.relations, "issueRelations", { filter: { updatedAt: { gt: from } } }))
-      .flatMap(relation => [relation.relatedIssue?.id]).filter(id => id != null && !issues.has(id));
+    const touched = [];
+    for (let after = null; ;) {
+      const { issueRelations: result } = await send(DOCUMENTS.relations, { after });
+      const recent = result.nodes.filter(relation => ms(relation.updatedAt) > ms(from));
+      touched.push(...recent.map(relation => relation.relatedIssue?.id).filter(id => id != null && !issues.has(id)));
+      if (recent.length < result.nodes.length || !result.pageInfo?.hasNextPage) break;
+      after = result.pageInfo.endCursor;
+    }
     if (touched.length) for (const raw of await fetchIssues(t, { id: { in: [...new Set(touched)] } }, true)) issues.set(raw.id, raw);
     const projects = await fetchProjects(t, { updatedAt: { gt: from } }, true);
     const changes = [];
@@ -315,15 +366,30 @@ export function createLinearAdapter(definition, transport = {}) {
     if (mappings.types[change.type] == null) throw mappingFault(`The Linear definition maps no type ${change.type}.`);
     const backlog = change.membership === "backlog";
     const place = backlog ? board.backlog : statusPart(change.type, change.status, kind);
-    const label = (kind === "issue" ? t.issueLabels : t.projectLabels).get(`${board.labelGroup}/${mappings.types[change.type]}`);
     const placeId = (kind === "issue" ? t.states : t.statuses).get(place)?.id;
     if (place == null || placeId == null) throw mappingFault(`The Linear definition has no ${kind === "issue" ? "workflow state" : "project status"} for ${change.type} ${change.status}.`);
     return {
       [kind === "issue" ? "title" : "name"]: `${change.ref} · ${change.title}`,
       [kind === "issue" ? "stateId" : "statusId"]: placeId,
-      labelIds: [label],
       sortOrder: backlog ? null : change.rank,
     };
+  }
+
+  // The labels AOF owns on an item: its work type and its repo. Any other label is a teammate's and
+  // is kept; only a work type label other than the item's own is taken off (219/ADR-008).
+  function labelsFor(t, change, kind, current) {
+    const type = (kind === "issue" ? t.issueLabels : t.projectLabels).get(`${board.labelGroup}/${mappings.types[change.type]}`);
+    const owned = [type, ...(t.repo ? [t.repo[kind]] : [])];
+    const kept = (current?.labels?.nodes ?? []).filter(label => label.parent?.name !== board.labelGroup || label.id === type).map(label => label.id);
+    return [...new Set([...kept, ...owned])];
+  }
+  const sameSet = (a, b) => a.length === b.length && a.every(value => b.includes(value));
+
+  async function fileUnderInitiative(id) {
+    const initiativeId = await initiative();
+    const data = await send(DOCUMENTS.projectInitiatives, { id });
+    if ((data.project?.initiatives?.nodes ?? []).some(entry => entry.id === initiativeId)) return;
+    await send(DOCUMENTS.initiativeToProjectCreate, { input: { initiativeId, projectId: id } });
   }
 
   async function applyOne(t, change) {
@@ -334,6 +400,10 @@ export function createLinearAdapter(definition, transport = {}) {
       if (target && target.kind !== kind) throw relationRefusal(change.ref, kind, target.ref ?? id, target.kind);
     }
     const input = valuesFor(t, change, kind);
+    let current = null;
+    if (change.id != null) [current] = kind === "issue" ? await fetchIssues(t, { id: { in: [change.id] } }, false, true) : await fetchProjects(t, { id: { in: [change.id] } }, false, true);
+    const labelIds = labelsFor(t, change, kind, current);
+    if (!current || !sameSet(labelIds, (current.labels?.nodes ?? []).map(label => label.id))) input.labelIds = labelIds;
     if (kind === "issue") {
       const parent = related.get(change.parentId);
       Object.assign(input, parent?.kind === "project" ? { projectId: change.parentId, parentId: null } : { parentId: change.parentId, projectId: parent?.projectId ?? null });
@@ -353,13 +423,15 @@ export function createLinearAdapter(definition, transport = {}) {
     } else {
       await send(kind === "issue" ? DOCUMENTS.issueUpdate : DOCUMENTS.projectUpdate, { id, input });
     }
+    if (kind === "project" && board.initiative) await fileUnderInitiative(id);
     if (change.dependsIds !== undefined) {
-      const [current] = kind === "issue" ? await fetchIssues(t, { id: { in: [id] } }) : await fetchProjects(t, { id: { in: [id] } });
       const existing = kind === "issue"
         ? (current?.inverseRelations?.nodes ?? []).filter(relation => live(relation) && relation.type === "blocks").map(relation => [relation.id, relation.issue.id])
         : (current?.relations?.nodes ?? []).filter(relation => live(relation) && relation.type === "dependency").map(relation => [relation.id, relation.relatedProject.id]);
+      // Only a relation between this repo's items is AOF's to remove; one to another repo's item is kept.
+      const { ours } = await refsOf(t, existing.map(([, other]) => other), new Map());
       for (const [relationId, other] of existing) {
-        if (!change.dependsIds.includes(other)) await send(kind === "issue" ? DOCUMENTS.issueRelationDelete : DOCUMENTS.projectRelationDelete, { id: relationId });
+        if (!change.dependsIds.includes(other) && ours.has(other)) await send(kind === "issue" ? DOCUMENTS.issueRelationDelete : DOCUMENTS.projectRelationDelete, { id: relationId });
       }
       for (const other of change.dependsIds) {
         if (existing.some(([, linked]) => linked === other)) continue;
@@ -413,7 +485,7 @@ export function createLinearAdapter(definition, transport = {}) {
 
   async function accessProbe() {
     const t = await team();
-    await send(DOCUMENTS.issues, { filter: issueFilter(t, {}), archived: false, after: null });
+    await send(DOCUMENTS.issues, { filter: issueFilter(t, {}), first: 1, archived: false, after: null });
     return { ok: true };
   }
 

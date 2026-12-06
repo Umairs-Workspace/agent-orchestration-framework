@@ -5,16 +5,16 @@ slug: product-and-repo
 title: "A product spans repos on one Linear workspace without their work mixing"
 parent: 219
 depends: [01, 05]
-status: in-progress
+status: done
 adrs: [ADR-003, ADR-004, ADR-006, ADR-008]
 owner: product-owner
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-06
 schema: 1
 aofVersion: 0.1.0
 # Refine replaces these empty inline lists. A named document section is path#anchor.
 reads: [wiki/work/219_milestone_linear-work-store/ARCHITECTURE.md#ADR-003, wiki/work/219_milestone_linear-work-store/ARCHITECTURE.md#ADR-004, wiki/work/219_milestone_linear-work-store/ARCHITECTURE.md#ADR-006, wiki/work/219_milestone_linear-work-store/ARCHITECTURE.md#ADR-008, wiki/work/219_milestone_linear-work-store/RESEARCH.md, packages/work/src/store/board-definition.mjs, packages/work/src/commands/board-init.mjs, packages/work/src/store/board-templates.mjs, packages/work/src/store/board-store.mjs, packages/work/src/store/board-conflicts.mjs]
-files: [packages/work/assets/boards/linear/board.yaml, packages/work/assets/boards/linear/adapter.mjs, packages/work/assets/boards/linear/graphql.mjs, packages/work/assets/boards/linear/setup.mjs, packages/work/assets/boards/linear/setup.json, packages/work/assets/boards/linear/README.md, test/golden/fixtures/work-stream/linear-board.mjs, test/golden/fixtures/work-stream/linear-recordings.json, test/golden/fixtures/work-stream/linear-adapter.test-support.mjs, test/golden/work-stream.test.mjs, test/work/board-init.test.mjs, test/work/board-repo.test.mjs, test/work/index.mjs, test/arch/work/acd-board-templates-load.test.mjs]
+files: [packages/work/src/commands/board-init.mjs, packages/work/src/store/board-store.mjs, packages/work/src/store/board-links.mjs, packages/work/src/store/board-definition.mjs, packages/work/src/store/work-board.schema.json, schemas/work-board.schema.json, packages/work/assets/boards/linear/board.yaml, packages/work/assets/boards/linear/adapter.mjs, packages/work/assets/boards/linear/graphql.mjs, packages/work/assets/boards/linear/setup.mjs, packages/work/assets/boards/linear/setup.json, packages/work/assets/boards/linear/README.md, test/golden/fixtures/work-stream/linear-board.mjs, test/golden/fixtures/work-stream/linear-recordings.json, test/golden/fixtures/work-stream/linear-adapter.test-support.mjs, test/golden/work-stream.test.mjs, test/work/board-init.test.mjs, test/work/board-repo.test.mjs, test/work/index.mjs, test/arch/work/acd-board-templates-load.test.mjs]
 ---
 # 07 · A product spans repos on one Linear workspace without their work mixing
 
@@ -28,10 +28,12 @@ own items.
 
 ## Tasks
 
-- [ ] [Each product is an initiative that holds its projects from every repo](tasks/00_initiative.feature)
-- [ ] [Every item names its repo](tasks/01_repo-label.feature)
-- [ ] [Each repo reads and writes only its own items](tasks/02_own-items.feature)
-- [ ] [software-factory's work sits in its initiative on VoiceVox](tasks/03_live.feature)
+- [x] [Each product is an initiative that holds its projects from every repo](tasks/00_initiative.feature)
+- [x] [Every item names its repo](tasks/01_repo-label.feature)
+- [x] [Each repo reads and writes only its own items](tasks/02_own-items.feature)
+- [x] [software-factory's work sits in its initiative on VoiceVox](tasks/03_live.feature)
+- [x] [A team's own issues that carry no ref are not stream items](tasks/04_a-teams-own-issues-are-not-stream-items.feature) (F-03, `@bug`)
+- [x] [Naming the repo keeps the workspace's links, and init adopts the items it already links](tasks/05_board-values-keep-links.feature) (F-06, `@bug`)
 
 ## Notes
 

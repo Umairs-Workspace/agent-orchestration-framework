@@ -5,11 +5,11 @@ slug: board-only-migration
 title: "software-factory lives on Linear alone"
 parent: 219
 depends: [03, 06, 07, 08]
-status: in-progress
+status: in-review
 adrs: [ADR-005, ADR-007, ADR-008]
 owner: product-owner
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-06
 schema: 1
 aofVersion: 0.1.0
 # Refine replaces these empty inline lists. A named document section is path#anchor.

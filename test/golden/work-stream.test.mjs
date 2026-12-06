@@ -17,6 +17,31 @@ import { exportLinearBoard, linearBoardState, scriptLinearBoard } from "./fixtur
 import { spawnCliSync } from "../support/cli-spawn.mjs";
 import { completingDriver, loopFixture, runCollected } from "../loop/loop-command-probe.test.mjs";
 
+// A board-held file of a driver this archive moved (219/ADR-007): an item's own Markdown documents, a
+// task's .feature and an ADR diagram's SVG, in the driver's folder or one of its stories'. A folder
+// archived before the case began is not this archive's, and keeps its files.
+const BOARD_HELD = /^project\/stream\/files\/archive\/([^/]+)\/((?:stories\/[^/]+\/)?(?:[^/]+\.md|tasks\/[^/]+\.feature|diagrams\/[^/]+\.svg))$/u;
+const boardHeld = (tree, key) => {
+  const match = BOARD_HELD.exec(key);
+  return match != null && tree.has(`project/before/files/${match[1]}/${match[2]}`);
+};
+
+// The file baseline's archive, less what the board holds: every other file, each observation and
+// the steps answer as they do in file mode, and every board-held file of the moved folder is gone.
+function assertArchiveClearsBoardHeld(lane, scenario) {
+  const expected = materialise({ lanes, laneId: lane.id, scenarioId: scenario.id });
+  const actual = captureScenario(lane, scenario);
+  const cleared = [...expected.tree.keys()].filter(key => boardHeld(expected.tree, key));
+  assert.ok(cleared.length > 0, "the baseline archives a folder holding board-held files");
+  for (const key of cleared) assert.equal(actual.tree.has(key), false, `${key} is cleared`);
+  for (const [key, body] of expected.tree) {
+    if (cleared.includes(key) || key === "project/stream/inventory.json") continue;
+    assert.equal(actual.tree.get(key), body, `${key} is as file mode leaves it`);
+  }
+  assert.deepEqual([...actual.tree.keys()].filter(key => !expected.tree.has(key)), [], "nothing beyond file mode's files");
+  assert.equal(actual.steps, expected.steps);
+}
+
 const laneId = "work-stream-fixture";
 const fixture = lanes.find(lane => lane.id === laneId);
 const options = scenarioId => ({ lanes, laneId, scenarioId });
@@ -76,6 +101,12 @@ export const workStreamTests = [
       process.env.AOF_WORK_STREAM_STORE = store;
       try {
         if (scenario.entry.argv[0] !== "archive") return assertScenarioMatches({ lanes, laneId: lane.id, scenarioId: scenario.id });
+        // 219/08 — Linear holds the documents: a refused archive matches file mode byte for byte, and
+        // one that moves is file mode's move less the board-held files it cleared.
+        if (store === "linear") {
+          if (scenario.entry.mode !== "write") return assertScenarioMatches({ lanes, laneId: lane.id, scenarioId: scenario.id });
+          return assertArchiveClearsBoardHeld(lane, scenario);
+        }
         const { tree } = captureScenario(lane, scenario);
         const answer = scenario.format === "json" ? tree.get("project/stdout") : tree.get("project/stderr");
         assert.match(answer, scenario.format === "json" ? /work-board-archive-local-only/ : /only in local file mode/);
@@ -570,7 +601,7 @@ workStreamTests.push(
     await recording.adapter.readItems({});
     await recording.adapter.readItems({});
     const grants = recording.requests.filter(entry => entry.endpoint === "oauth/token");
-    assert.deepEqual(grants, [{ endpoint: "oauth/token", grant: "client_credentials", scope: "read,write" }]);
+    assert.deepEqual(grants, [{ endpoint: "oauth/token", grant: "client_credentials", scope: "read,write,initiative:read,initiative:write" }]);
     const reads = recording.requests.filter(entry => entry.endpoint === "graphql");
     assert.ok(reads.length > 1 && reads.every(entry => entry.token === 1), "every read carries the one app token");
   }) },
@@ -662,9 +693,9 @@ workStreamTests.push(
     assert.equal(results[0].outcome, "applied");
     await recording.adapter.applyChanges({ changes: [linearChange({ key: L.i1702, ref: "17/02", title: "Pay by card", parentId: L.p17 })] });
     const project = recording.projects.get(L.p17);
-    assert.deepEqual([project.name, project.teamIds, project.statusId, project.labelIds], ["17 · Checkout", ["team-eng"], recording.statusId("In Progress"), [recording.labelId("project", "milestone")]]);
+    assert.deepEqual([project.name, project.teamIds, project.statusId, project.labelIds], ["17 · Checkout", ["team-eng"], recording.statusId("In Progress"), [recording.labelId("project", "milestone"), recording.repoLabelId("project")]]);
     const issue = recording.issues.get(L.i1702);
-    assert.deepEqual([issue.title, issue.projectId, issue.parentId, issue.stateId, issue.labelIds], ["17/02 · Pay by card", L.p17, null, recording.stateId("Todo"), [recording.labelId("issue", "story")]]);
+    assert.deepEqual([issue.title, issue.projectId, issue.parentId, issue.stateId, issue.labelIds], ["17/02 · Pay by card", L.p17, null, recording.stateId("Todo"), [recording.labelId("issue", "story"), recording.repoLabelId("issue")]]);
   }) },
   { name: "219/01 task01 E6 · A missing workflow state is named before anything is written", run: () => linear(async recording => {
     const { results } = await recording.adapter.applyChanges({ changes: [linearChange({ key: L.p17, ref: "17", type: "milestone", rank: 17 })] });
@@ -700,7 +731,7 @@ workStreamTests.push(
       const { results } = await recording.adapter.applyChanges({ changes: [linearChange({ key, ref, type, status, parentId: parent ? L.p17 : null })] });
       assert.equal(results[0].outcome, "applied", JSON.stringify(results[0]));
       const raw = (entity === "issue" ? recording.issues : recording.projects).get(key);
-      assert.deepEqual(raw.labelIds, [recording.labelId(entity, type)]);
+      assert.deepEqual(raw.labelIds, [recording.labelId(entity, type), recording.repoLabelId(entity)]);
       if (parent) assert.equal(raw.projectId, L.p17);
       const [item] = (await recording.adapter.readItems({ ids: [key] })).items;
       assert.deepEqual([item.entity, item.type, item.ref, item.parent], [entity, type, ref, parent]);
@@ -893,6 +924,37 @@ workStreamTests.push(
       assert.deepEqual(changes.map(found => [found.id, found.deleted, found.foreign === true]), report);
     }),
   })),
+  // F-05 (verify, 2026-12-06): a read by ID asked for pages of 50, which Linear prices at 10,000 points
+  // for projects whatever they return, and software-factory's push ran out of the hourly budget.
+  { name: "219/01 task02 F-05 · A read by ID asks for as many rows as it names", run: () => linear(async recording => {
+    recording.add.project({ id: L.p17, ref: "17", title: "Checkout" });
+    recording.add.issue({ id: L.i1702, ref: "17/02", title: "Pay by card", projectId: L.p17 });
+    const before = recording.requests.length;
+    await recording.adapter.readItems({ ids: [L.i1702] });
+    const byId = recording.requests.slice(before).filter(entry => /^Aof(?:Issues|Projects)$/u.test(entry.operation ?? "") && entry.variables?.filter?.id?.in);
+    assert.ok(byId.length >= 2, JSON.stringify(byId.map(entry => entry.operation)));
+    for (const entry of byId) assert.equal(entry.variables.first, entry.variables.filter.id.in.length, `${entry.operation} asks for ${entry.variables.first} rows`);
+    const documents = recording.requests.length;
+    await recording.adapter.readDocuments({ items: [{ id: L.i1702, record: "STORY.md" }] });
+    for (const entry of recording.requests.slice(documents).filter(row => /Documents$/u.test(row.operation ?? ""))) assert.equal(entry.variables.first, 1, entry.operation);
+  }) },
+  // F-04 (verify, 2026-12-06): Linear's issueRelations takes no filter, so every live poll failed
+  // with HTTP 400. The feed now reads relations newest first and stops at its cursor.
+  { name: "219/01 task03 F-04 · The feed reads relations newest first and pages back only to its cursor", run: () => linear(async recording => {
+    const old = "2026-12-04T09:00:00Z";
+    recording.add.project({ id: L.p17, ref: "17", title: "Checkout", updatedAt: old });
+    recording.add.issue({ id: L.i1700, ref: "17/00", title: "Basket", projectId: L.p17, updatedAt: old });
+    recording.add.issue({ id: L.i1702, ref: "17/02", title: "Pay by card", projectId: L.p17, updatedAt: old });
+    for (let n = 0; n < 60; n++) recording.add.blocks({ blocker: L.i1700, blocked: L.i1702, at: `2026-12-04T08:${String(n).padStart(2, "0")}:00Z` });
+    recording.add.blocks({ blocker: L.i1700, blocked: L.i1702, at: "2026-12-04T10:00:30Z" });
+    recording.issues.get(L.i1702).history.push({ at: Date.parse("2026-12-04T10:00:30Z"), actor: "user-teammate" });
+    const before = recording.requests.length;
+    const { changes } = await recording.adapter.readChanges({ cursor: "2026-12-04T10:00:00Z" });
+    assert.deepEqual(changes.map(found => [found.id, found.foreign === true]), [[L.i1702, true]]);
+    const reads = recording.requests.slice(before).filter(entry => entry.operation === "AofIssueRelations");
+    assert.equal(reads.length, 1, "one page reaches past the cursor, so no second page is read");
+    assert.ok(!Object.hasOwn(reads[0].variables ?? {}, "filter"), "no filter is sent");
+  }) },
   { name: "219/01 task03 · A cursor the adapter cannot read is reported as lost coverage", run: () => linear(async recording => {
     for (const cursor of ["c18", "12345", "2026-12-04"]) {
       assert.deepEqual(await recording.adapter.readChanges({ cursor }), { changes: [], cursor, coverage: false });

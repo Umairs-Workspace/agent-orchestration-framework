@@ -4,14 +4,17 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { commandError } from "@aof/contracts/error";
 import { RECORD_DOC_BY_TYPE } from "../identity.mjs";
 import { inside, localBoardItems } from "./board-links.mjs";
-import { latchDocuments } from "./board-conflicts.mjs";
+import { conflictError, latchDocuments } from "./board-conflicts.mjs";
 import { normalizedRef, publishTasks } from "./board-publication.mjs";
 
 // 219/ADR-007: a board that declares `documents: board` holds each item's documents, and wiki/work
 // keeps a working copy plus everything else. This module is the one door between them (FF-21904):
 // it decides which files are board-held, hands the adapter text and never a path, keeps each
-// document's base (the text last pulled or pushed) beside the journal, and merges line by line
-// when both sides changed. An overlap is never written in either direction: the item latches a
+// document's base beside the journal, and merges line by line when both sides changed. A base is two
+// texts (219 F-08): wiki/work's as last synced, and the board's as read back after AOF's last write
+// (`rendered`), because a board may store Markdown in its own style (Linear writes `*` bullets,
+// `[X]`, `[url](<url>)`). A local change is the file against the first; a teammate's, the board
+// against the second; and a change pulled in arrives in AOF's own Markdown style. An overlap is never written in either direction: the item latches a
 // document conflict and the board's text is kept beside the file as `<file>.board`.
 
 const MARKDOWN = /^[^/\\]+\.md$/u;
@@ -51,6 +54,32 @@ export function splitDocument(text) {
 
 export function joinDocument({ frontmatter, body }) {
   return (frontmatter ?? "") + (body ?? "");
+}
+
+// A board's Markdown in AOF's style: the rewrites Linear makes on storing a document, measured on
+// VoiceVox (2026-12-06), undone: `*` bullets, `[X]` ticks, a URL or bare domain autolinked as
+// `[text](<url>)`, every link target wrapped in `<…>`, and `#`, `*` and the like escaped.
+export function inAofStyle(text) {
+  return text
+    .replace(/^(\s*)\* /gmu, "$1- ")
+    .replace(/^(\s*- )\[X\] /gmu, "$1[x] ")
+    .replace(/\[([^\]\n]+)\]\(<(?:https?:\/\/)?\1\/?>\)/gu, "$1")
+    .replace(/\]\(<([^>\n]+)>\)/gu, "]($1)")
+    .replace(/\\([\\`*_{}[\]()#+\-.!|<>~])/gu, "$1");
+}
+
+// The same document in AOF's terms: the board's style undone, and what Linear reflows left out:
+// every run of whitespace, line breaks included (Linear joins a code span broken across lines), a
+// table's cell padding and divider dashes, and
+// emphasis marks (Linear writes `_x_` as `*x*`, and closes bold at a line break or a code span).
+// It is the test only where no read-back is kept yet; after a write the board's text is compared exactly.
+export function sameInAofTerms(a, b) {
+  const shape = text => inAofStyle(text).split("\n").map(line => {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("|")) return trimmed;
+    return trimmed.split("|").map(cell => cell.trim()).map(cell => /^:?-{2,}:?$/u.test(cell) ? "---" : cell).join("|");
+  }).map(line => line.replace(/[*_]/gu, "")).join(" ").replace(/\s+/gu, " ").trim();
+  return shape(a) === shape(b);
 }
 
 // ── merging ───────────────────────────────────────────────────────────────────────────────────
@@ -197,16 +226,48 @@ async function documentsOf(group, remote, bases) {
       local: await readText(path.join(group.home, name)),
       remote: onBoard.get(boardName),
       base: bases.items[group.entry.id]?.documents?.[boardName],
+      rendered: bases.items[group.entry.id]?.rendered?.[boardName],
       latched: group.owner.conflict?.documents?.includes(name) === true,
     });
   }
   return rows;
 }
 
-function setBase(bases, row, text) {
+function setBase(bases, row, text, rendered) {
   const item = bases.items[row.group.entry.id] ??= { documents: {}, attachments: {} };
   item.documents ??= {};
   item.documents[row.boardName] = text;
+  if (rendered !== undefined) (item.rendered ??= {})[row.boardName] = rendered;
+}
+
+// What one document needs, from its four texts. `toLocal` and `toBoard` are the texts to write;
+// `pushed` and `pulled` the wiki/work base after a push and after a pull (a pull leaves a local
+// change pending); `rendered` the board base, unless the board is written and then read back.
+function resolve(row) {
+  const { local, remote, base } = row;
+  let { rendered } = row;
+  const union = UNION.has(row.name);
+  if (local === undefined) return remote === undefined ? null : { restore: inAofStyle(remote), rendered: remote };
+  if (remote === undefined) return { toBoard: local, pushed: local, pulled: base };
+  if (rendered === undefined) {
+    // The same document on both sides, or a base kept before the board's text was (219 F-08): the
+    // board's text is taken as its rendering of what AOF last pushed.
+    if (sameInAofTerms(local, remote)) return { pushed: local, pulled: local, rendered: remote, settled: base !== local || row.rendered !== remote };
+    if (base === undefined) return { conflict: true };
+    rendered = remote;
+  }
+  if (remote === rendered) {
+    if (local === base) return row.rendered === rendered ? null : { pushed: local, pulled: local, rendered, settled: true };
+    return { toBoard: local, pushed: local, pulled: base, rendered };
+  }
+  const merged = mergeDocument(inAofStyle(rendered), local, inAofStyle(remote), { union });
+  if (merged.conflict) return { conflict: true };
+  const theirs = local === base ? merged : mergeDocument(inAofStyle(rendered), base ?? local, inAofStyle(remote), { union });
+  return {
+    toLocal: merged.text !== local ? merged.text : null,
+    toBoard: local !== base ? merged.text : null,
+    pushed: merged.text, pulled: theirs.conflict ? merged.text : theirs.text, rendered: remote,
+  };
 }
 
 // ── writing ───────────────────────────────────────────────────────────────────────────────────
@@ -251,7 +312,7 @@ async function writeGroup(board, group, rows, bases, latched) {
     for (const row of [...rows]) {
       const now = again.get(row.boardName);
       if (now === row.remote) continue;
-      const merged = row.remote === undefined ? { conflict: now !== row.merged, text: row.merged } : mergeDocument(row.remote, row.merged, now ?? "", { union: UNION.has(row.name) });
+      const merged = row.remote === undefined ? { conflict: now !== row.merged, text: row.merged } : mergeDocument(inAofStyle(row.remote), row.merged, inAofStyle(now ?? ""), { union: UNION.has(row.name) });
       if (merged.conflict) {
         rows.splice(rows.indexOf(row), 1);
         await conflictOn(row, now ?? "", latched);
@@ -286,67 +347,68 @@ async function writeGroup(board, group, rows, bases, latched) {
     const sent = attachments.find(entry => entry.path === upload.path);
     if (sent && upload.url) item.attachments[upload.path] = { contentKey: sent.contentKey, url: upload.url };
   }
-  return { outcome: "applied", rows };
+  // What the board stored, which is the board side of each base (219 F-08).
+  const readback = (await readBoard(board, [group], bases)).get(group.entry.id) ?? new Map();
+  return { outcome: "applied", rows, readback };
 }
 
 // ── the verbs ─────────────────────────────────────────────────────────────────────────────────
 
 const view = row => ({ ref: row.group.ref, document: row.name });
 
-async function pullRow(row, latched, written) {
-  const { local, remote, base } = row;
-  if (remote === undefined || row.latched) return null;
-  if (local === remote) return remote;
+async function pullRow(row, bases, latched, written) {
+  if (row.remote === undefined || row.latched) return;
+  const plan = resolve(row);
+  if (plan == null) return;
+  if (plan.conflict) {
+    await conflictOn(row, row.remote, latched);
+    return;
+  }
   // A file missing from wiki/work is restored: the board is the copy (story 08 clears wiki/work).
-  if (local === undefined) {
+  if (plan.restore !== undefined) {
     await mkdir(path.dirname(path.join(row.group.home, row.name)), { recursive: true });
-    await writeLocal(row, remote);
+    await writeLocal(row, plan.restore);
     written.push({ ...view(row), to: "wiki/work" });
-    return remote;
+    setBase(bases, row, plan.restore, plan.rendered);
+    return;
   }
-  if (base === undefined) {
-    await conflictOn(row, remote, latched);
-    return base;
-  }
-  if (local === base || remote !== base) {
-    const merged = local === base ? { text: remote } : mergeDocument(base, local, remote, { union: UNION.has(row.name) });
-    if (merged.conflict) {
-      await conflictOn(row, remote, latched);
-      return base;
-    }
-    await writeLocal(row, merged.text);
+  if (plan.toLocal != null) {
+    await writeLocal(row, plan.toLocal);
     written.push({ ...view(row), to: "wiki/work" });
   }
-  return remote;
+  setBase(bases, row, plan.pulled, plan.rendered);
 }
 
 async function push(context, state, save, bases, groups, latched, written, pending) {
   const { board } = context;
   for (const group of groups) {
     const rows = [];
+    const settled = [];
     for (const row of await documentsOf(group, context.remote, bases)) {
-      const { local, remote, base } = row;
-      if (local === undefined || row.latched) continue;
-      if (local === remote) {
-        if (base !== local) setBase(bases, row, local);
+      if (row.local === undefined || row.latched) continue;
+      const plan = resolve(row);
+      if (plan == null) continue;
+      if (plan.conflict) {
+        await conflictOn(row, row.remote, latched);
         continue;
       }
-      let merged;
-      if (remote === undefined || remote === base) merged = { text: local };
-      else if (local === base) merged = { text: remote };
-      else if (base === undefined) merged = { conflict: true };
-      else merged = mergeDocument(base, local, remote, { union: UNION.has(row.name) });
-      if (merged.conflict) {
-        await conflictOn(row, remote, latched);
-        continue;
-      }
-      row.merged = merged.text;
-      rows.push(row);
+      row.plan = plan;
+      if (plan.toBoard != null) {
+        row.merged = plan.toBoard;
+        rows.push(row);
+      } else settled.push(row);
     }
-    const toBoard = rows.filter(row => row.merged !== row.remote);
-    const reply = await writeGroup(board, group, toBoard, bases, latched);
+    for (const row of settled) {
+      if (row.plan.toLocal != null) {
+        await writeLocal(row, row.plan.toLocal);
+        written.push({ ...view(row), to: "wiki/work" });
+      }
+      setBase(bases, row, row.plan.pushed, row.plan.rendered);
+    }
+    const reply = await writeGroup(board, group, rows, bases, latched);
     if (reply.outcome !== "applied") {
       pending.push({ ref: group.ref, code: reply.code, ...(reply.message && { message: reply.message }), documents: reply.rows.map(row => row.name) });
+      await context.links.documents.write(bases);
       continue;
     }
     for (const row of rows) {
@@ -355,8 +417,8 @@ async function push(context, state, save, bases, groups, latched, written, pendi
         await writeLocal(row, row.merged);
         written.push({ ...view(row), to: "wiki/work" });
       }
-      if (row.merged !== row.remote && reply.rows.includes(row)) written.push({ ...view(row), to: "board" });
-      if (reply.rows.includes(row) || row.merged === row.remote) setBase(bases, row, row.merged);
+      written.push({ ...view(row), to: "board" });
+      setBase(bases, row, row.merged, reply.readback.get(row.boardName));
     }
     await context.links.documents.write(bases);
   }
@@ -371,61 +433,130 @@ async function push(context, state, save, bases, groups, latched, written, pendi
 // push first publishes the tasks of each story in scope, so a new task and a changed tick reach
 // the board as its own sub-issue.
 export async function syncBoardDocuments(context, { ref = null, direction, check = false }) {
-  const { links, board } = context;
+  const { links } = context;
   if (check) {
     const [state, bases] = await Promise.all([links.read(), links.documents.read()]);
     const { groups, unlinked } = await plan(context, state, bases, ref);
     if (unlinked) return { ref, direction: "pull", check: true, linked: false, differences: [] };
-    const remote = await readBoard(board, groups, bases);
-    const differences = [];
-    for (const group of groups) {
-      for (const row of await documentsOf(group, remote, bases)) if (row.local !== row.remote) differences.push(view(row));
-    }
-    return { ref, direction: "pull", check: true, differences };
+    return { ref, direction: "pull", check: true, differences: (await compare(context, groups, bases)).differences };
   }
+  return links.claim((state, save) => syncInClaim(context, state, save, { ref, direction }));
+}
+
+// A document is in sync when neither side changed since the last sync: wiki/work holds its base, and
+// the board what it read back then. With no board base, the two must say the same in AOF's terms.
+function inSync({ local, remote, base, rendered }) {
+  if (local === undefined || remote === undefined) return false;
+  return rendered === undefined ? sameInAofTerms(local, remote) : local === base && remote === rendered;
+}
+
+// Every board-held document of the groups against the board's text, and every diagram a document
+// embeds against the upload its base records, by content (story 08). `files` is what was compared.
+async function compare(context, groups, bases) {
+  const remote = await readBoard(context.board, groups, bases);
+  const differences = [];
+  const files = [];
+  for (const group of groups) {
+    for (const row of await documentsOf(group, remote, bases)) {
+      if (!inSync(row)) differences.push(view(row));
+      else files.push(path.join(group.home, row.name));
+      if (row.local === undefined) continue;
+      for (const attachment of await attachmentsOf(row, row.local, bases)) {
+        const source = path.join(group.home, attachment.path);
+        if (attachment.url == null) differences.push({ ref: group.ref, document: attachment.path });
+        else if (!files.includes(source)) files.push(source);
+      }
+    }
+  }
+  return { differences, files };
+}
+
+async function syncInClaim(context, state, save, { ref, direction }) {
+  const { links, board } = context;
+  const bases = await links.documents.read();
+  let planned = await plan(context, state, bases, ref);
+  if (planned.unlinked) return { ref, direction, linked: false, written: [], conflicts: [], pending: [] };
+  const tasks = [];
+  if (direction === "push") {
+    for (const item of planned.scope) {
+      if (item.type !== "story" || state.links[planned.keys.get(item)]?.id == null) continue;
+      const results = await publishTasks(context, board, state, save, item);
+      tasks.push(...results.map(row => ({ ref: row.ref, id: row.id, outcome: row.outcome, ...(row.code && { code: row.code }) })));
+    }
+    planned = await plan(context, state, bases, ref);
+  }
+  const remote = await readBoard(board, planned.groups, bases);
+  const latched = [];
+  const written = [];
+  const pending = tasks.filter(row => row.outcome !== "verified");
+  if (direction === "pull") {
+    for (const group of planned.groups) {
+      for (const row of await documentsOf(group, remote, bases)) await pullRow(row, bases, latched, written);
+    }
+    await links.documents.write(bases);
+    if (latched.length) {
+      latchAll(latched);
+      await save();
+    }
+  } else {
+    await push({ ...context, remote }, state, save, bases, planned.groups, latched, written, pending);
+  }
+  // A document conflict latched before this sync still stops its item, and its documents were
+  // left alone in both directions.
+  const fresh = new Set(latched.map(row => row.group.owner));
+  const stopped = [...new Set(planned.groups.map(group => group.owner))]
+    .filter(owner => owner.conflict?.documents?.length && !fresh.has(owner))
+    .map(owner => ({ ref: owner.ref, documents: owner.conflict.documents, resync: `aof work board resync ${owner.ref}` }));
+  return {
+    ref, direction, written,
+    conflicts: latched.map(row => ({ ...view(row), item: row.group.owner.ref, board: `${row.name}${BOARD_SUFFIX}` })),
+    pending, stopped, ...(tasks.length && { tasks }),
+  };
+}
+
+// Archive on a board that holds the documents (219/ADR-007, story 08), under the journal's claim:
+// a latched conflict refuses it; the drivers and their descendants are pushed; every board-held
+// file must then read back identical; only then is the folder moved (`move`) and the files that read
+// back deleted from where it landed. A failure before the move deletes nothing. A driver never
+// published has nothing on the board, so its files move with it untouched.
+export async function archiveBoardDocuments(context, { names }, move) {
+  const { workspace, links } = context;
   return links.claim(async (state, save) => {
-    const bases = await links.documents.read();
-    let planned = await plan(context, state, bases, ref);
-    if (planned.unlinked) return { ref, direction, linked: false, written: [], conflicts: [], pending: [] };
-    const tasks = [];
-    if (direction === "push") {
-      for (const item of planned.scope) {
-        if (item.type !== "story" || state.links[planned.keys.get(item)]?.id == null) continue;
-        const results = await publishTasks(context, board, state, save, item);
-        tasks.push(...results.map(row => ({ ref: row.ref, id: row.id, outcome: row.outcome, ...(row.code && { code: row.code }) })));
-      }
-      planned = await plan(context, state, bases, ref);
+    const local = await context.file.snapshot();
+    const linked = await localBoardItems(workspace.workDir, local, state.links);
+    const drivers = [...linked].filter(([key, item]) => names.includes(item.documentHome) && state.links[key].id != null);
+    const homes = new Set(drivers.map(([, item]) => item.documentHome));
+    for (const [key, item] of linked) {
+      const entry = state.links[key];
+      if (entry.conflict != null && [...homes].some(home => item.documentHome === home || item.documentHome.startsWith(`${home}/`))) throw conflictError(entry);
     }
-    const remote = await readBoard(board, planned.groups, bases);
-    const latched = [];
-    const written = [];
-    const pending = tasks.filter(row => row.outcome !== "verified");
-    if (direction === "pull") {
-      for (const group of planned.groups) {
-        for (const row of await documentsOf(group, remote, bases)) {
-          const settled = await pullRow(row, latched, written);
-          if (settled !== undefined && settled !== null) setBase(bases, row, settled);
-        }
+    const cleared = [];
+    for (const [, driver] of drivers) {
+      const pushed = await syncInClaim(context, state, save, { ref: driver.ref, direction: "push" });
+      const unsettled = [...pushed.conflicts.map(row => `${row.document} (${row.ref})`), ...pushed.pending.map(row => `${row.ref} (${row.code})`)];
+      if (unsettled.length) {
+        const error = commandError(`${driver.ref} cannot be archived: the push left ${unsettled.join(", ")} unsettled. Nothing was deleted or moved.`, "work-board-archive-unsynced", 409);
+        error.detail = { ref: driver.ref, conflicts: pushed.conflicts, pending: pushed.pending };
+        throw error;
       }
-      await links.documents.write(bases);
-      if (latched.length) {
-        latchAll(latched);
-        await save();
+      const bases = await links.documents.read();
+      const { groups } = await plan(context, state, bases, driver.ref);
+      const { differences, files } = await compare(context, groups, bases);
+      if (differences.length) {
+        const named = differences.map(row => `${row.document} ${row.ref}`).join(", ");
+        const error = commandError(`${driver.ref} cannot be archived: ${named} did not read back identical from the board. Nothing was deleted or moved; run "aof work board pull ${driver.ref}" to see the board's text.`, "work-board-archive-readback", 409);
+        error.detail = { ref: driver.ref, differences };
+        throw error;
       }
-    } else {
-      await push({ ...context, remote }, state, save, bases, planned.groups, latched, written, pending);
+      const from = path.resolve(workspace.workDir, driver.documentHome);
+      cleared.push(...files.map(file => ({ name: driver.documentHome, rel: path.relative(from, file) })));
     }
-    // A document conflict latched before this sync still stops its item, and its documents were
-    // left alone in both directions.
-    const fresh = new Set(latched.map(row => row.group.owner));
-    const stopped = [...new Set(planned.groups.map(group => group.owner))]
-      .filter(owner => owner.conflict?.documents?.length && !fresh.has(owner))
-      .map(owner => ({ ref: owner.ref, documents: owner.conflict.documents, resync: `aof work board resync ${owner.ref}` }));
-    return {
-      ref, direction, written,
-      conflicts: latched.map(row => ({ ...view(row), item: row.group.owner.ref, board: `${row.name}${BOARD_SUFFIX}` })),
-      pending, stopped, ...(tasks.length && { tasks }),
-    };
+    const result = await move();
+    for (const { name, rel } of cleared) {
+      const moved = result.archived?.find(entry => entry.name === name);
+      if (moved) await rm(path.join(moved.to, rel), { force: true });
+    }
+    return { ...result, cleared: cleared.map(({ name, rel }) => `${name}/${rel.replaceAll("\\", "/")}`) };
   });
 }
 
@@ -452,7 +583,7 @@ export async function resyncBoardDocuments(context, { ref }) {
         throw commandError(`The board did not take ${rows.map(row => row.name).join(", ")} for ${ref} (${reply.code}). Retry the resync.`, reply.code ?? "work-board-document-write-uncertain", 409);
       }
       for (const row of rows) {
-        setBase(bases, row, row.local);
+        setBase(bases, row, row.local, reply.readback.get(row.boardName));
         await rm(path.join(group.home, row.name + BOARD_SUFFIX), { force: true });
       }
     }

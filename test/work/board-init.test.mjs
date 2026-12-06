@@ -13,6 +13,8 @@ import { fileURLToPath } from "node:url";
 import { spawnSyncHardened } from "../support/cli-spawn.mjs";
 import { createBoardInitCommand } from "../../packages/work/src/commands.mjs";
 import { createTerminalIo, initBoard } from "../../packages/work/src/commands/board-init.mjs";
+import { loadBoardDefinition } from "../../packages/work/src/store/board-definition.mjs";
+import { createBoardLinks } from "../../packages/work/src/store/board-links.mjs";
 import { FIXTURE_CLIENT, FIXTURE_SECRET, linearRecording } from "../golden/fixtures/work-stream/linear-adapter.test-support.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -21,24 +23,26 @@ const templatesDir = path.join(repoRoot, "packages", "work", "assets", "boards")
 const WORK_TYPES = ["Epic", "Story", "Task", "Chore", "Research", "Acceptance", "Prototype"];
 const VOICEVOX_MISSING = ["label:Work type", ...WORK_TYPES.map(name => `label:Work type/${name}`)];
 
-async function project() {
-  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "aof-219-05-")));
+// The project folder is named after the repo, as a clone is (219/07: init names the repo after it).
+async function project(name = "software-factory") {
+  const scratch = await realpath(await mkdtemp(path.join(os.tmpdir(), "aof-219-05-")));
+  const root = path.join(scratch, name);
   await mkdir(path.join(root, ".aof"), { recursive: true });
   await mkdir(path.join(root, "wiki", "work"), { recursive: true });
   const configPath = path.join(root, ".aof", "aof.config.json");
   await writeFile(configPath, `${JSON.stringify({ name: "orchard", work: { dir: "./wiki/work" } }, null, 2)}\n`);
   const home = path.join(root, "home");
   await mkdir(home);
-  return { root, home, configPath, workspace: { projectRoot: root, configPath, aofDir: path.join(root, ".aof"), config: {} } };
+  return { scratch, root, home, configPath, workspace: { projectRoot: root, configPath, aofDir: path.join(root, ".aof"), config: {} } };
 }
 
-async function withProject(body) {
-  const fx = await project();
+async function withProject(body, name) {
+  const fx = await project(name);
   try {
     return await body(fx);
   } finally {
     delete globalThis.__aof21905;
-    await rm(fx.root, { recursive: true, force: true });
+    await rm(fx.scratch, { recursive: true, force: true });
   }
 }
 
@@ -394,6 +398,89 @@ export const boardInitTests = [
     assert.ok(mutations(recording).length > 0);
     const stored = [await readFile(path.join(fx.home, ".aof", "credentials", "linear.json"), "utf8"), await readFile(path.join(fx.root, ".aof", "boards", "linear", "board.yaml"), "utf8")].join("\n");
     for (const token of recording.tokenValues()) assert.ok(!stored.includes(token));
+  }) },
+
+  // 219/07 · A product is an initiative, and every item names its repo (219/ADR-008)
+  { name: "219/07 task00 E2 · Board init creates the initiative when it is missing and adopts it when it exists", run: () => withProject(async fx => {
+    const recording = await linear(fx);
+    const set = { "board.initiative": "software-factory" };
+    const first = await linearInit(fx, scriptedIo(), { set });
+    assert.ok(first.created.includes('initiative "software-factory"'), JSON.stringify(first.created));
+    assert.deepEqual(recording.initiatives.map(entry => [entry.name, Boolean(entry.description)]), [["software-factory", true]]);
+    assert.match(await readFile(path.join(fx.root, ".aof", "boards", "linear", "board.yaml"), "utf8"), /^ {2}initiative: "software-factory"$/mu);
+    const writes = mutations(recording).length;
+    const again = await linearInit(fx, scriptedIo(), { set });
+    assert.deepEqual(again.created, []);
+    assert.ok(again.adopted.includes("initiative software-factory"));
+    assert.equal(mutations(recording).length, writes, "the second run creates nothing");
+  }) },
+  { name: "219/07 task00 The app's token asks for the initiative scopes", run: () => withProject(async fx => {
+    const recording = await linear(fx);
+    await linearInit(fx, scriptedIo());
+    const grants = recording.requests.filter(entry => entry.endpoint === "oauth/token");
+    assert.ok(grants.length > 0);
+    for (const grant of grants) assert.equal(grant.scope, "read,write,initiative:read,initiative:write");
+  }) },
+  { name: "219/07 task01 E5 · Board init names the repo after its folder", run: () => withProject(async fx => {
+    await linear(fx);
+    const named = await linearInit(fx, scriptedIo());
+    assert.equal(named.values["board.repo"], "software-factory");
+    const file = path.join(fx.root, ".aof", "boards", "linear", "board.yaml");
+    assert.match(await readFile(file, "utf8"), /^ {2}repo: "software-factory"$/mu);
+    await rm(path.join(fx.root, ".aof", "boards"), { recursive: true, force: true });
+    const set = await linearInit(fx, scriptedIo(), { set: { "board.repo": "factory" } });
+    assert.equal(set.values["board.repo"], "factory");
+    assert.match(await readFile(file, "utf8"), /^ {2}repo: "factory"$/mu);
+    assert.ok(set.created.includes('issue label "Repo/factory"') && set.created.includes('project label "Repo/factory"'));
+  }) },
+  // F-06 (verify, 2026-12-06): software-factory's nine items were published before 219/07, carry no
+  // Repo label, and every read asks for it once the repo is named, so init adopts what is linked.
+  { name: "219/07 task04 F-06 · Init labels the items the workspace already links and files its projects under the initiative", run: () => withProject(async fx => {
+    const recording = await linear(fx);
+    const P00 = "a0000000-0000-4000-8000-000000000000";
+    const I0001 = "a0000000-0000-4000-8000-000000000001";
+    recording.add.project({ id: P00, ref: "00", title: "Ingest", repo: null });
+    recording.add.issue({ id: I0001, ref: "00/01", title: "Event feed", projectId: P00, repo: null, labels: ["issue-customer"] });
+    recording.add.issue({ id: "c0000000-0000-4000-8000-000000000009", title: "A teammate's own issue", repo: null });
+    await linearInit(fx, scriptedIo());
+    const board = await loadBoardDefinition(fx.workspace, ".aof/boards/linear/board.yaml");
+    await createBoardLinks(fx.workspace, board.manifestPath, board.definition.board, { identity: board.definition.identity })
+      .claim((state, save) => { Object.assign(state.links, { [P00]: { id: P00 }, [I0001]: { id: I0001 } }); return save(); });
+    const set = { "board.initiative": "software-factory" };
+    const writes = mutations(recording).length;
+    const preview = await linearInit(fx, scriptedIo(), { set, dryRun: true });
+    assert.ok(preview.planned.includes("label 2 linked item(s) Repo/software-factory: 00/01, 00"), JSON.stringify(preview.planned));
+    assert.ok(preview.planned.includes('file 1 linked project(s) under initiative "software-factory": 00'), JSON.stringify(preview.planned));
+    assert.equal(mutations(recording).length, writes, "the dry run writes nothing");
+    const result = await linearInit(fx, scriptedIo(), { set });
+    assert.ok(result.created.includes("Repo/software-factory on 2 linked item(s): 00/01, 00"), JSON.stringify(result.created));
+    assert.ok(result.created.includes('initiative "software-factory" on 1 linked project(s): 00'), JSON.stringify(result.created));
+    assert.ok(recording.projects.get(P00).labelIds.includes("project-repo-software-factory"));
+    assert.deepEqual(recording.projects.get(P00).initiativeIds, [recording.initiatives[0].id]);
+    assert.deepEqual([...recording.issues.get(I0001).labelIds].sort(), ["issue-customer", "issue-repo-software-factory", "issue-story"], "a teammate's label is kept");
+    assert.ok(!recording.issues.get("c0000000-0000-4000-8000-000000000009").labelIds.includes("issue-repo-software-factory"), "an item the workspace does not link is never labelled");
+    const after = mutations(recording).length;
+    const repeat = await linearInit(fx, scriptedIo(), { set, dryRun: true });
+    assert.deepEqual(repeat.planned.filter(line => /^(label|file) /u.test(line)), [], "a repeat dry run adopts nothing");
+    const again = await linearInit(fx, scriptedIo(), { set });
+    assert.deepEqual(again.created, []);
+    assert.equal(mutations(recording).length, after, "a second run changes nothing");
+  }) },
+  { name: "219/07 task01 E6 · Board init creates the Repo label group and the repo's label when they are missing", run: () => withProject(async fx => {
+    const recording = await linear(fx, { missing: ["label:Repo", "label:Repo/software-factory"] });
+    const result = await linearInit(fx, scriptedIo());
+    for (const labels of [recording.team.issueLabels, recording.team.projectLabels]) {
+      const group = labels.find(label => label.isGroup && label.name === "Repo");
+      assert.ok(group?.description, "the Repo group is created with its description");
+      const label = labels.find(entry => entry.name === "software-factory" && entry.parent?.name === "Repo");
+      assert.match(label?.description ?? "", /software-factory/u, "the repo's label is created under Repo with its description");
+    }
+    assert.deepEqual(result.created.sort(), ['issue label "Repo"', 'issue label "Repo/software-factory"', 'project label "Repo"', 'project label "Repo/software-factory"']);
+    assert.equal(result.access.ok, true);
+    const writes = mutations(recording).length;
+    const again = await linearInit(fx, scriptedIo());
+    assert.deepEqual(again.created, []);
+    assert.equal(mutations(recording).length, writes, "a second run creates nothing");
   }) },
 
   // R6 · The board verbs live under "aof work board"

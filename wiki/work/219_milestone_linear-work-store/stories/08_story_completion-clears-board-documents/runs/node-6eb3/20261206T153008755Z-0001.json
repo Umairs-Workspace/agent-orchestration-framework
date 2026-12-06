@@ -1,0 +1,19 @@
+{
+  "runId": "20261206T153008755Z-0001",
+  "itemRef": "219/08",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {},
+  "createdAt": "2026-12-06T15:30:08.755Z",
+  "updatedAt": "2026-12-06T15:55:21.220Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-6eb3",
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

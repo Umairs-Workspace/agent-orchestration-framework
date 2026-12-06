@@ -24,11 +24,11 @@ const GHERKIN = "```gherkin\n";
 const CONTENT_TYPES = { svg: "image/svg+xml", png: "image/png" };
 
 export const DOCUMENT_QUERIES = Object.freeze({
-  issues: `query AofIssueDocuments($filter: IssueFilter) {
-  issues(filter: $filter, first: ${PAGE}) { nodes { id description documents { nodes { id title content } } } }
+  issues: `query AofIssueDocuments($filter: IssueFilter, $first: Int) {
+  issues(filter: $filter, first: $first) { nodes { id description documents { nodes { id title content } } } }
 }`,
-  projects: `query AofProjectDocuments($filter: ProjectFilter) {
-  projects(filter: $filter, first: ${PAGE}) { nodes { id content documents { nodes { id title content } } } }
+  projects: `query AofProjectDocuments($filter: ProjectFilter, $first: Int) {
+  projects(filter: $filter, first: $first) { nodes { id content documents { nodes { id title content } } } }
 }`,
   issueDescription: "mutation AofIssueDescription($id: String!, $input: IssueUpdateInput!) { issueUpdate(id: $id, input: $input) { success } }",
   projectContent: "mutation AofProjectContent($id: String!, $input: ProjectUpdateInput!) { projectUpdate(id: $id, input: $input) { success } }",
@@ -75,9 +75,11 @@ export function createLinearDocuments({ send, upload }) {
   async function located(ids) {
     const found = new Map();
     for (let start = 0; start < ids.length; start += PAGE) {
+      // A page as large as the IDs it names: Linear prices the size asked for (219 F-05).
       const filter = { id: { in: ids.slice(start, start + PAGE) } };
-      for (const raw of (await send(DOCUMENT_QUERIES.issues, { filter })).issues.nodes) found.set(raw.id, { kind: "issue", raw });
-      for (const raw of (await send(DOCUMENT_QUERIES.projects, { filter })).projects.nodes) found.set(raw.id, { kind: "project", raw });
+      const first = filter.id.in.length;
+      for (const raw of (await send(DOCUMENT_QUERIES.issues, { filter, first })).issues.nodes) found.set(raw.id, { kind: "issue", raw });
+      for (const raw of (await send(DOCUMENT_QUERIES.projects, { filter, first })).projects.nodes) found.set(raw.id, { kind: "project", raw });
     }
     return found;
   }

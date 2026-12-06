@@ -6,7 +6,7 @@ title: "A project can keep its work-item tracking in Linear, and the aof work ve
 status: in-progress
 owner: product-owner
 created: 2026-12-04
-updated: 2026-12-05
+updated: 2026-12-06
 depends: [209]
 schema: 1
 aofVersion: 0.1.0
@@ -108,10 +108,10 @@ Out of scope:
 - [x] `02_story_stream-publication` — An operator can move an existing stream onto the selected board.
 - [ ] `03_story_linear-conformance` — The work verbs, the loop and migration are verified against Linear.
 - [x] `04_story_control-only-boards` — A board only control nodes may reach keeps its work off mesh workers.
-- [ ] `05_story_board-init` — An operator connects a project to its board with one command.
+- [x] `05_story_board-init` — An operator connects a project to its board with one command.
 - [ ] `06_story_board-documents` — The board is the only copy of the work: documents live on Linear.
-- [ ] `07_story_product-and-repo` — A product spans repos on one Linear workspace without their work mixing.
-- [ ] `08_story_completion-clears-board-documents` — Completing a milestone leaves no second copy of what Linear holds.
+- [x] `07_story_product-and-repo` — A product spans repos on one Linear workspace without their work mixing.
+- [x] `08_story_completion-clears-board-documents` — Completing a milestone leaves no second copy of what Linear holds.
 - [ ] `09_story_board-only-migration` — software-factory lives on Linear alone.
 
 ## Dependencies

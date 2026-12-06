@@ -14,9 +14,11 @@ export const linearRecordings = recordings;
 
 let definition;
 export async function linearDefinition() {
-  // The shipped template, with the recorded workspace's team filled in as `aof work board init` would.
+  // The shipped template, with the recorded workspace's team and repo filled in as `aof work board
+  // init` would (219/07: every Linear lane runs with its reads filtered to the repo).
   definition ??= yaml.load(await readFile(new URL("../../../../packages/work/assets/boards/linear/board.yaml", import.meta.url), "utf8"), { schema: yaml.JSON_SCHEMA });
   definition.board.team = recordings.team.key;
+  definition.board.repo = recordings.repo;
   return structuredClone(definition);
 }
 
@@ -43,6 +45,12 @@ export async function linearRecording({
   // 219/06 — `logBodies` keeps each request's variables in the persisted log, so a case can show
   // what a CLI process sent (no credential travels in a GraphQL variable).
   logBodies = false,
+  // 219/07 — values over the shared definition's `board:` (board.initiative, another board.repo),
+  // and the initiatives the workspace already holds ({ id, name, description }).
+  board = {}, initiatives: initialInitiatives = [],
+  // 219 F-08 — store text as Linear does: `*` bullets, `[X]` ticks, a bare URL as `[url](<url>)`, and
+  // no leading blank line, with fenced blocks kept as sent (measured on VoiceVox, 2026-12-06).
+  restyle = false,
 } = {}) {
   const { createLinearAdapter } = await import("../../../../packages/work/assets/boards/linear/adapter.mjs");
   const { createLinearSetup } = await import("../../../../packages/work/assets/boards/linear/setup.mjs");
@@ -59,6 +67,7 @@ export async function linearRecording({
   const reachable = teams ?? [{ id: team.id, key: team.key, name: "Engineering" }];
   const issues = new Map();
   const projects = new Map();
+  const initiatives = structuredClone(initialInitiatives);
   const issueRelations = [];
   const projectRelations = [];
   // 219/06 — Linear documents on a project or issue, and the files uploaded for diagrams.
@@ -84,19 +93,37 @@ export async function linearRecording({
   let down = false;
   const state = id => team.states.find(row => row.id === id) ?? recordings.states.find(row => row.id === id);
   const status = id => team.statuses.find(row => row.id === id) ?? recordings.projectStatuses.find(row => row.id === id);
-  const issueLabel = id => recordings.issueLabels.find(label => label.id === id);
-  const projectLabel = id => recordings.projectLabels.find(label => label.id === id);
+  // A label setup or a case created is the team's; the recorded ones render even when a case hid them.
+  const issueLabel = id => team.issueLabels.find(label => label.id === id) ?? recordings.issueLabels.find(label => label.id === id);
+  const projectLabel = id => team.projectLabels.find(label => label.id === id) ?? recordings.projectLabels.find(label => label.id === id);
+  // A label a case put on an item by ID alone (a teammate's own, another repo's) still renders.
+  const unlisted = id => ({ id, name: id, parent: null });
   const labelId = (kind, type) => `${kind}-${type}`;
+  const repoLabelId = (kind, repo = recordings.repo) => `${kind}-repo-${repo}`;
   const stateId = name => recordings.states.find(row => row.name === name)?.id;
   const statusId = name => recordings.projectStatuses.find(row => row.name === name)?.id;
 
   const renderDocument = document => ({ id: document.id, title: document.title, content: document.content });
+  function stored(text) {
+    if (!restyle || typeof text !== "string") return text;
+    let fenced = false;
+    return text.replace(/^\n+/u, "").split("\n").map(line => {
+      if (/^```/u.test(line)) { fenced = !fenced; return line; }
+      if (fenced) return line;
+      return line.replace(/^(\s*)- /u, "$1* ").replace(/^(\s*\* )\[x\] /u, "$1[X] ").replace(/(^|\s)(https?:\/\/[^\s)>\]]+)/gu, "$1[$2](<$2>)");
+    }).join("\n");
+  }
+  function addLabel(raw, labelId, field) {
+    if (!raw) throw Object.assign(new Error("Entity not found"), { graphql: true });
+    if (!raw.labelIds.includes(labelId)) raw.labelIds.push(labelId);
+    return { [field]: { success: true } };
+  }
   function renderIssue(raw) {
     return {
       id: raw.id, title: raw.title, description: raw.description ?? null, updatedAt: iso(raw.updatedAt), archivedAt: iso(raw.archivedAt), trashed: raw.trashed === true,
       sortOrder: raw.sortOrder ?? null, team: { id: raw.teamId }, state: state(raw.stateId),
       documents: { nodes: documents.filter(document => document.issueId === raw.id).map(renderDocument) },
-      labels: { nodes: raw.labelIds.map(issueLabel).filter(Boolean) },
+      labels: { nodes: raw.labelIds.map(id => issueLabel(id) ?? unlisted(id)) },
       project: raw.projectId ? { id: raw.projectId } : null, parent: raw.parentId ? { id: raw.parentId } : null,
       inverseRelations: { nodes: issueRelations.filter(relation => relation.relatedIssueId === raw.id)
         .map(relation => ({ id: relation.id, type: relation.type, createdAt: iso(relation.createdAt), archivedAt: iso(relation.archivedAt), issue: { id: relation.issueId } })) },
@@ -108,7 +135,7 @@ export async function linearRecording({
       id: raw.id, name: raw.name, content: raw.content ?? null, updatedAt: iso(raw.updatedAt), archivedAt: iso(raw.archivedAt), trashed: raw.trashed === true,
       sortOrder: raw.sortOrder ?? null, status: status(raw.statusId),
       documents: { nodes: documents.filter(document => document.projectId === raw.id).map(renderDocument) },
-      labels: { nodes: raw.labelIds.map(projectLabel).filter(Boolean) },
+      labels: { nodes: raw.labelIds.map(id => projectLabel(id) ?? unlisted(id)) },
       relations: { nodes: projectRelations.filter(relation => relation.projectId === raw.id)
         .map(relation => ({ id: relation.id, type: relation.type, createdAt: iso(relation.createdAt), archivedAt: iso(relation.archivedAt), relatedProject: { id: relation.relatedProjectId } })) },
     };
@@ -125,6 +152,7 @@ export async function linearRecording({
     if (filter.parent?.id?.eq && raw.parentId !== filter.parent.id.eq) return false;
     if (filter.parent?.null === true && raw.parentId != null) return false;
     if (filter.project?.id?.eq && raw.projectId !== filter.project.id.eq) return false;
+    if (filter.labels?.some?.id?.eq && !raw.labelIds.includes(filter.labels.some.id.eq)) return false;
     return true;
   }
   function paged(rows, after) {
@@ -168,15 +196,37 @@ export async function linearRecording({
     AofSetupStatusUpdate: ({ id, input }) => ({ projectStatusUpdate: describeRow(team.statuses, id, input) }),
     AofSetupIssueLabelUpdate: ({ id, input }) => ({ issueLabelUpdate: describeRow(team.issueLabels, id, input) }),
     AofSetupProjectLabelUpdate: ({ id, input }) => ({ projectLabelUpdate: describeRow(team.projectLabels, id, input) }),
+    // 219/07 — initiatives: a product's projects from every repo.
+    AofSetupInitiatives: ({ name }) => ({ initiatives: { nodes: initiatives.filter(entry => entry.name === name).map(({ id, name, description }) => ({ id, name, description: description ?? "" })) } }),
+    AofSetupInitiativeCreate: ({ input }) => ({ initiativeCreate: { success: true, initiative: { id: created(initiatives, input) } } }),
+    AofSetupInitiativeUpdate: ({ id, input }) => ({ initiativeUpdate: describeRow(initiatives, id, input) }),
+    // 219 F-06: init adopts the items a workspace already links.
+    AofSetupLinkedIssues: ({ filter }) => ({ issues: { nodes: [...issues.values()].filter(raw => matches(raw, filter, "issue")).map(raw => ({ id: raw.id, title: raw.title, labels: renderIssue(raw).labels })) } }),
+    AofSetupLinkedProjects: ({ filter }) => ({ projects: { nodes: [...projects.values()].filter(raw => matches(raw, filter, "project")).map(raw => ({ id: raw.id, name: raw.name, labels: renderProject(raw).labels, initiatives: { nodes: (raw.initiativeIds ?? []).map(id => ({ id, name: initiatives.find(entry => entry.id === id)?.name ?? null })) } })) } }),
+    AofSetupIssueAddLabel: ({ id, labelId }) => addLabel(issues.get(id), labelId, "issueAddLabel"),
+    AofSetupProjectAddLabel: ({ id, labelId }) => addLabel(projects.get(id), labelId, "projectAddLabel"),
+    AofSetupInitiativeToProject: ({ input }) => operations.AofInitiativeToProjectCreate({ input }),
+    AofInitiative: ({ name }) => ({ initiatives: { nodes: initiatives.filter(entry => entry.name === name).map(({ id, name }) => ({ id, name })) } }),
+    AofProjectInitiatives: ({ id }) => ({ project: projects.has(id) ? { initiatives: { nodes: (projects.get(id).initiativeIds ?? []).map(entry => ({ id: entry })) } } : null }),
+    AofInitiativeToProjectCreate: ({ input }) => {
+      const raw = projects.get(input.projectId);
+      if (!raw || !initiatives.some(entry => entry.id === input.initiativeId)) throw Object.assign(new Error("Entity not found"), { graphql: true });
+      if ((raw.initiativeIds ??= []).includes(input.initiativeId)) throw Object.assign(new Error("Project is already in this initiative"), { graphql: true });
+      raw.initiativeIds.push(input.initiativeId);
+      return { initiativeToProjectCreate: { success: true } };
+    },
     AofTeam: ({ key }) => ({
       teams: { nodes: hideTeam || key !== team.key ? [] : [{ id: team.id, key: team.key, states: { nodes: team.states }, labels: { nodes: team.issueLabels } }] },
       projectStatuses: { nodes: team.statuses },
       projectLabels: { nodes: team.projectLabels },
     }),
+    AofTeamLabels: ({ id }) => ({ team: hideTeam || id !== team.id ? null : { labels: { nodes: team.issueLabels } } }),
+    AofProjectLabels: () => ({ projectLabels: { nodes: team.projectLabels } }),
     AofIssues: ({ filter, after, archived }) => ({ issues: paged([...issues.values()].filter(raw => visible(raw, archived) && matches(raw, filter, "issue")).map(renderIssue), after) }),
     AofProjects: ({ filter, after, archived }) => ({ projects: paged([...projects.values()].filter(raw => visible(raw, archived) && matches(raw, filter, "project")).map(renderProject), after) }),
-    AofIssueRelations: ({ filter, after }) => ({ issueRelations: paged(issueRelations
-      .filter(relation => !filter?.updatedAt?.gt || Math.max(relation.createdAt, relation.archivedAt ?? -Infinity) > Date.parse(filter.updatedAt.gt))
+    // Linear answers issueRelations newest first by updatedAt and has no filter argument (219 F-04).
+    AofIssueRelations: ({ after }) => ({ issueRelations: paged([...issueRelations]
+      .sort((a, b) => Math.max(b.createdAt, b.archivedAt ?? -Infinity) - Math.max(a.createdAt, a.archivedAt ?? -Infinity))
       .map(relation => ({ id: relation.id, type: relation.type, updatedAt: iso(Math.max(relation.createdAt, relation.archivedAt ?? -Infinity)), issue: { id: relation.issueId }, relatedIssue: { id: relation.relatedIssueId } })), after) }),
     AofIssueCreate: ({ input }) => {
       if (issues.has(input.id)) throw Object.assign(new Error("Entity already exists"), { graphql: true });
@@ -226,25 +276,25 @@ export async function linearRecording({
     AofIssueDescription: ({ id, input }) => {
       const raw = issues.get(id);
       if (!raw) throw Object.assign(new Error("Entity not found"), { graphql: true });
-      Object.assign(raw, { description: input.description, updatedAt: tick() });
+      Object.assign(raw, { description: stored(input.description), updatedAt: tick() });
       record(id);
       return { issueUpdate: { success: true } };
     },
     AofProjectContent: ({ id, input }) => {
       const raw = projects.get(id);
       if (!raw) throw Object.assign(new Error("Entity not found"), { graphql: true });
-      Object.assign(raw, { content: input.content, updatedAt: tick() });
+      Object.assign(raw, { content: stored(input.content), updatedAt: tick() });
       return { projectUpdate: { success: true } };
     },
     AofDocumentCreate: ({ input }) => {
       const id = `document-${++sequence}`;
-      documents.push({ id, title: input.title, content: input.content, issueId: input.issueId ?? null, projectId: input.projectId ?? null, updatedAt: tick() });
+      documents.push({ id, title: input.title, content: stored(input.content), issueId: input.issueId ?? null, projectId: input.projectId ?? null, updatedAt: tick() });
       return { documentCreate: { success: true, document: { id } } };
     },
     AofDocumentUpdate: ({ id, input }) => {
       const document = documents.find(row => row.id === id);
       if (!document) throw Object.assign(new Error("Entity not found"), { graphql: true });
-      Object.assign(document, { content: input.content, updatedAt: tick() });
+      Object.assign(document, { content: stored(input.content), updatedAt: tick() });
       return { documentUpdate: { success: true } };
     },
     AofFileUpload: ({ contentType, filename, size }) => {
@@ -259,7 +309,7 @@ export async function linearRecording({
   };
 
   const fields = () => ({
-    issues: [...issues.values()], projects: [...projects.values()], issueRelations, projectRelations, documents, uploads,
+    issues: [...issues.values()], projects: [...projects.values()], issueRelations, projectRelations, documents, uploads, initiatives,
     clock, rotated: secret !== FIXTURE_SECRET, grants, tokens, sequence, edits, failAfterCreates, creates, down,
     requests: stateFile ? (logBodies ? requests : requests.map(({ variables, ...entry }) => entry)) : undefined,
   });
@@ -278,6 +328,7 @@ export async function linearRecording({
     projectRelations.splice(0, Infinity, ...saved.projectRelations);
     documents.splice(0, Infinity, ...saved.documents ?? []);
     uploads.splice(0, Infinity, ...saved.uploads ?? []);
+    if (saved.initiatives) initiatives.splice(0, Infinity, ...saved.initiatives);
     requests.splice(0, Infinity, ...saved.requests ?? []);
     ({ clock, grants, tokens, sequence, edits = [], failAfterCreates = null, creates = 0, down = false } = saved);
     secret = saved.rotated ? `${FIXTURE_SECRET}-rotated` : FIXTURE_SECRET;
@@ -345,6 +396,7 @@ export async function linearRecording({
       if (forced401 > 0) forced401--;
       return json({ errors: [{ message: "Authentication required" }] }, 401);
     }
+    if (operation === "AofIssueRelations" && /\bfilter\b/u.test(query)) return json({ errors: [{ message: "Unknown argument \"filter\" on field \"Query.issueRelations\"." }] }, 400);
     if (forbid.includes(operation)) return json({ errors: [{ message: "You do not have permission to perform this action." }] });
     let data;
     try {
@@ -377,16 +429,30 @@ export async function linearRecording({
   }
 
   await load();
-  const adapter = createLinearAdapter(await linearDefinition(), { request, home, platform, now: () => clock });
+  const defined = async values => { const base = await linearDefinition(); return { ...base, board: { ...base.board, ...board, ...values } }; };
+  const adapter = createLinearAdapter(await defined(), { request, home, platform, now: () => clock });
+  // Another repo's AOF on the same workspace (219/07): the same transport, its own board.repo.
+  const adapterFor = async values => createLinearAdapter(await defined(values), { request, home, platform, now: () => clock });
   const setup = async (input, definition) => createLinearSetup(definition ?? await linearDefinition(), { request, home, platform, now: () => clock }).run(input);
+  // Items seeded as AOF would have written them: the work type label and the repo's label.
   const add = {
-    project({ id, ref, title, type = "milestone", status = "In Progress", sortOrder = Number(ref), updatedAt = clock, teamIds = [team.id] }) {
-      projects.set(id, { id, name: ref == null ? title : `${ref} · ${title}`, teamIds, statusId: statusId(status), labelIds: [labelId("project", type)], sortOrder, updatedAt: Date.parse(iso(updatedAt)) });
+    project({ id, ref, title, type = "milestone", status = "In Progress", sortOrder = Number(ref), updatedAt = clock, teamIds = [team.id], repo = recordings.repo, labels = [] }) {
+      projects.set(id, { id, name: ref == null ? title : `${ref} · ${title}`, teamIds, statusId: statusId(status), labelIds: [labelId("project", type), ...(repo ? [repoLabelId("project", repo)] : []), ...labels], sortOrder, updatedAt: Date.parse(iso(updatedAt)) });
       return id;
     },
-    issue({ id, ref, title, type = "story", state: stateName = "Todo", projectId = null, parentId = null, sortOrder = Number(String(ref).split("/").at(-1)), updatedAt = clock, teamId = team.id }) {
-      issues.set(id, { id, title: ref == null ? title : `${ref} · ${title}`, teamId, stateId: stateId(stateName), labelIds: [labelId("issue", type)], projectId, parentId, sortOrder, updatedAt: Date.parse(iso(updatedAt)), history: [] });
+    issue({ id, ref, title, type = "story", state: stateName = "Todo", projectId = null, parentId = null, sortOrder = Number(String(ref).split("/").at(-1)), updatedAt = clock, teamId = team.id, repo = recordings.repo, labels = [] }) {
+      issues.set(id, { id, title: ref == null ? title : `${ref} · ${title}`, teamId, stateId: stateId(stateName), labelIds: [labelId("issue", type), ...(repo ? [repoLabelId("issue", repo)] : []), ...labels], projectId, parentId, sortOrder, updatedAt: Date.parse(iso(updatedAt)), history: [] });
       return id;
+    },
+    // A workspace label a case needs: another repo's "Repo/<repo>", or a teammate's own label.
+    label({ id, name, group = null }) {
+      for (const [kind, rows] of [["issue", team.issueLabels], ["project", team.projectLabels]]) {
+        rows.push({ id: `${kind}-${id}`, name, isGroup: false, parent: group ? { name: group } : null, description: "" });
+      }
+      return { issue: `issue-${id}`, project: `project-${id}` };
+    },
+    projectRelation({ project, dependsOn, at = clock }) {
+      projectRelations.push({ id: `project-relation-${++sequence}`, type: "dependency", projectId: project, relatedProjectId: dependsOn, createdAt: Date.parse(iso(at)), archivedAt: null });
     },
     blocks({ blocker, blocked, at = clock }) {
       issueRelations.push({ id: `relation-${++sequence}`, type: "blocks", issueId: blocker, relatedIssueId: blocked, createdAt: Date.parse(iso(at)), archivedAt: null });
@@ -399,7 +465,7 @@ export async function linearRecording({
     raw.history?.push({ at: Date.parse(iso(at)), actor });
   }
   return {
-    adapter, setup, requests, issues, projects, issueRelations, projectRelations, documents, uploads, team, add, teammate,
+    adapter, adapterFor, setup, requests, issues, projects, issueRelations, projectRelations, documents, uploads, initiatives, team, add, teammate,
     mints: () => tokens.length,
     tokenValues: () => [...minted],
     advance: seconds => { clock += seconds * 1000; },
@@ -409,7 +475,7 @@ export async function linearRecording({
     force401: count => { forced401 = count; },
     loseReply: operation => { loseNext = operation; },
     mutations: () => requests.filter(entry => entry.operation?.includes("Create") || entry.operation?.includes("Update") || entry.operation?.includes("Delete")),
-    labelId, stateId, statusId,
+    labelId, repoLabelId, stateId, statusId,
     load, save,
   };
 }

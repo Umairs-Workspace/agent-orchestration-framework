@@ -1,5 +1,5 @@
 {
-  "_note": "219/01 — the recorded Linear workspace the example adapter is tested against: team ENG, its workflow states, the project statuses and the Work type label group, sanitized. It holds no secret and no token; the OAuth reply carries only expires_in, and tokens are minted by the test support.",
+  "_note": "219/01 — the recorded Linear workspace the example adapter is tested against: team ENG, its workflow states, the project statuses and the Work type label group, sanitized. It holds no secret and no token; the OAuth reply carries only expires_in, and tokens are minted by the test support. 219/07 adds the workspace \"Repo\" label group with software-factory's label, which the shared definition names as board.repo.",
   "appActor": "app-user-aof",
   "teammate": "user-teammate",
   "team": {
@@ -148,6 +148,20 @@
       "parent": {
         "name": "Work type"
       }
+    },
+    {
+      "id": "issue-repo",
+      "name": "Repo",
+      "isGroup": true,
+      "parent": null
+    },
+    {
+      "id": "issue-repo-software-factory",
+      "name": "software-factory",
+      "isGroup": false,
+      "parent": {
+        "name": "Repo"
+      }
     }
   ],
   "projectLabels": [
@@ -212,10 +226,25 @@
       "parent": {
         "name": "Work type"
       }
+    },
+    {
+      "id": "project-repo",
+      "name": "Repo",
+      "isGroup": true,
+      "parent": null
+    },
+    {
+      "id": "project-repo-software-factory",
+      "name": "software-factory",
+      "isGroup": false,
+      "parent": {
+        "name": "Repo"
+      }
     }
   ],
   "oauth": {
     "expires_in": 2592000,
-    "scope": "read,write"
-  }
+    "scope": "read,write,initiative:read,initiative:write"
+  },
+  "repo": "software-factory"
 }

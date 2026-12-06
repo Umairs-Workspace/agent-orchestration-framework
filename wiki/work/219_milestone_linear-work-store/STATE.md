@@ -58,6 +58,28 @@ doc: state
   FF-21904 was declared `pending`. Build order: 06, then 07 and 08 (07 after 06 because both write
   the Linear adapter), then 09, the operator's live run.
 
+- 2026-12-06 — `aof:verify 219` (second pass): 219/05 and 219/08 accepted, each with OUTCOME and
+  RETROSPECTIVE. 21 suites green (record `20261206T163801376Z-f02206687804-67605`). FF-21904's red
+  probe recorded. F-03 (blocker): two issues on team VOI that AOF never created make every work verb
+  in software-factory refuse with `work-board-ambiguous-ref`; routed to 219/07 task 04, and 07 is
+  back to in-progress. 219/01, 03 and 06 stay in-review on owed live evidence, which writes to
+  VoiceVox and waits on the operator. 219/09 waits on the template refresh and F-03.
+
+- 2026-12-06 — verify, third pass (operator's go for live work): F-03 fixed in 219/07 task 04 and
+  checked live in software-factory. Read-only probes of VoiceVox measured A3, A4 and A5 and found
+  F-04 (every live poll failed: `issueRelations` takes no filter), fixed as 219/01 task 05 and
+  checked live. The poll interval is 75 s from A3. F-05 (the projects page sits at Linear's
+  10,000-point limit) is deferred. software-factory's template copy is refreshed. The payload is
+  installed. The auto-mode classifier refused the real `board init` in software-factory and the
+  desktop restart, so 219/03 E7–E8, 219/06 task04, 219/07 task03 and 219/09 stay owed.
+
+- 2026-12-06 — verify, fourth and fifth passes (the operator ran the live steps): 219/07 accepted
+  after F-06 (journal named by the definition's identity; init adopts linked items) passed live.
+  software-factory's migration found F-08 (Linear restyles Markdown; bases now keep the board's
+  read-back, ADR-007 amended), F-09 (code-span task ticks) and F-05 again (the hourly budget; reads
+  by ID now ask for as many rows as they name), all fixed and checked live. 219/09 E2–E5 pass, and
+  E6 waits on software-factory's milestone 00 and the operator's sign-off.
+
 ## Notes & decisions in flight
 
 - Follows 209 (Azure DevOps). Linear is the second worked example of a project-owned board
@@ -134,6 +156,46 @@ doc: state
     repository journals no step. A push that meets a poll's claim retries five times.
   - The template's adapter is handed `{ name, body, frontmatter }` per document and composes the
     description itself: STORY.md's body, `## Example map`, EXAMPLES.md, then the aof block.
+
+- 219/07 · build decisions (2026-12-06, run `20261206T150946489Z-0001`, session
+  `9aa98c99-bd61-4b4d-ad4c-59e4a7338431`):
+  - `board.repo` and `board.initiative` are optional in the template. Unset, the adapter neither
+    labels nor filters by repo, so an installed copy that predates 07 keeps working until init
+    names its repo. Set, a read is never made without the label: a missing `Repo/<repo>` refuses
+    every read with `linear-board-mapping`, naming init as the fix.
+  - The initiative is looked up lazily, by writes only, so a refused initiative scope cannot stop a
+    read. Every project write checks membership and adds the initiative when it is missing.
+  - A write reads the item's current labels (any repo's view) and sends `labelIds` only when the
+    owned set changed: the work type label, swapped for a stale one from the same group, and the
+    Repo label. Every other label is kept. In steady state no `labelIds` is sent at all.
+  - A relation's other end counts as this repo's when a filtered read finds it, archived included,
+    so `dependsIds` and the relation delete keep their behaviour for this repo's archived items.
+  - `board init` hands setup `project: { name }` (the folder's name). PLAN said shared code changes
+    nothing; setup had no other way to learn the folder. The input names no provider (FF-21901
+    green).
+  - The golden lanes' shared definition now carries `board.repo: software-factory`, and the
+    recording holds that label, so every Linear lane replays with reads filtered (unchanged).
+- 219/08 · build decisions (2026-12-06, run `20261206T153008755Z-0001`):
+  - Inside the claim the order is: refuse a latched conflict, push, check, MOVE, then delete the
+    files that read back, at their archived paths. PLAN put the delete before the move, but the move
+    engine enumerates drivers by their record documents. A failure before the move deletes nothing.
+  - A diagram reads back when the upload its base records was made from the same bytes (the
+    content key, SHA-256 over path and bytes).
+  - The push may bring a board-side change into wiki/work, as every push does. That is a sync, not
+    a deletion; the check then compares the merged text.
+  - An archived folder whose record document was cleared answers `find`/`list` from the board item
+    its `.aof-board-key` links to (`board-store.mjs`, looked up only when the record doc is missing).
+  - The golden Linear lane: a refused archive matches file mode byte for byte; one that moves is
+    compared with the file baseline less the moved folder's board-held files. Azure and alternate
+    still assert `work-board-archive-local-only`.
+
+- 2026-12-06 (operator, at verify, F-06): items published before 219/07 are adopted by `board init`,
+  which adds the Repo label to every item the workspace already links and files its linked projects
+  under the initiative. Publish does not re-add a missing label, so 219/07 E9 stands: a label a
+  teammate removes later still reads as missing. Alongside it, a definition may declare `identity`
+  (the `board:` keys that pick the board), and the link journal is named by those alone. The Linear
+  template declares `[workspace, team]`, and a journal named the old way is adopted at its first
+  write claim. Azure declares none and keeps its naming.
 
 ## Feedback (for retro)
 
@@ -330,6 +392,51 @@ doc: state
     become a committed second copy. It needs its own criteria, beside 08 and 09.
   - E1's replay clause is evidenced by the golden lanes run on their own (azure, alternate and
     linear, 0 failures, tree 3019069), not inside the E1 case.
+
+- 219/07 · declared read set incomplete: `packages/work/src/read.mjs`,
+  `packages/work/src/store/file-store.mjs` and `packages/work/src/discovery.mjs` (which verb
+  surfaces a snapshot's `work-board-linked-item-missing`: `find`, not `list` or `next`). Declared
+  write set incomplete: `packages/work/src/commands/board-init.mjs` (the setup input) and
+  `test/arch/testing/acd-source-directory-budget.test.mjs` (52 -> 54, shared with 08).
+- 219/08 · declared read set incomplete: `packages/work/src/stream-transitions.mjs`,
+  `packages/work/src/archive.mjs` (the move enumerates by record documents, which fixed the
+  order), `packages/work/src/store/work-item-store.mjs` and `packages/work/src/discovery.mjs`.
+  Declared write set incomplete: `packages/work/src/store/board-store.mjs` (a cleared folder
+  answers from the board), `test/arch/testing/acd-source-directory-budget.test.mjs`.
+- 219/08 · process slip: the build began before its run was minted and before the near-miss
+  recall. Both were done late, the same session (run `20261206T153008755Z-0001`; recall
+  `fefdf6bf-c9d4-49d5-80f2-ff6174785a61`, verdicts given after the build).
+- 219/07 task 03 is not run: software-factory's installed copy (`.aof/boards/linear/`) holds the
+  adapter, setup and transport from before 219/06, and `board init` never replaces a file already
+  installed, so a re-run there would not run 07's setup. The repo also carries unrelated
+  uncommitted work. See the review close.
+- 219/07 review close (solo: structural, behavioural, craft; one round, no Blocker):
+  - `fixed`: the adapter read labels with Linear's default page of 50, and 07 makes a missing Repo
+    label refuse every read. Labels are now read 250 at a time in reads of their own, the shapes
+    setup measured on VoiceVox. Unmeasured live for the adapter.
+  - `story (operator)`: an installed board template never receives the template's updates (its
+    adapter, setup and transport), so software-factory runs a pre-06 adapter. It needs criteria for
+    how init refreshes template code while keeping an edited `board.yaml`. It blocks 07 task 03 and
+    09.
+  - recorded: a teammate's label added between AOF's label read and its write is lost, because
+    `labelIds` replaces the set. The window opens only when AOF's owned labels need changing;
+    Linear's `addedLabelIds` would close it for issues.
+- 219/08 review close (solo: structural, behavioural, craft; one round, no Blocker):
+  - `fixed`: E6 ran on a made-up repository board; it now runs on the shipped Azure DevOps
+    definition, as its Given says.
+  - recorded (Nit): `board-documents`, `board-repo` and `board-archive` each carry their own copy of
+    the shim-project fixture.
+  - recorded: a failure between the move and the last delete leaves some board-held files in the
+    archived folder. Nothing is lost (the board holds them); a second copy remains until removed.
+
+- 219/09 · continue (2026-12-06, run `20261206T155533147Z-0001`): no build. It has no `@executable`
+  scenario and no `files:`; all seven scenarios are the operator's live run in software-factory
+  (`@manual`, one `@uat`), which are `aof:verify`'s. The review lanes had no diff to judge. Its
+  first step, `board init linear` in software-factory, will not run 07's setup until the installed
+  template copy is refreshed (219/07 review close): until then, remove the installed
+  `adapter.mjs`, `setup.mjs`, `graphql.mjs`, `setup.json` and `README.md` from
+  software-factory's `.aof/boards/linear/` (keeping `board.yaml`) before re-running init, which
+  copies the missing files and adopts the edited definition. `documents.mjs` is missing there too.
 
 ## Verification
 

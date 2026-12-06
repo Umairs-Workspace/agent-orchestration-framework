@@ -6,6 +6,7 @@ import { writeJson } from "@aof/foundation/fs";
 import { commandError } from "@aof/contracts/error";
 import { loadBoardDefinition } from "../store/board-definition.mjs";
 import { DEFINITION_FILE, installTemplate, listBoardTemplates, planTemplateInstall, resolveBoardTemplate, setBoardValues } from "../store/board-templates.mjs";
+import { createBoardLinks } from "../store/board-links.mjs";
 import { redactCredentials } from "./board-access.mjs";
 
 // 219/ADR-006 — `aof work board init [<template>]`: install a board template into the project,
@@ -77,6 +78,13 @@ function setupFault(error, template) {
   return commandError(message, error?.code ?? "board-init-setup", Number.isInteger(error?.status) && error.status >= 400 ? error.status : 400);
 }
 
+// The board IDs this workspace already links, tasks included: setup adopts them into what it
+// prepares (219 F-06). The journal is read, never claimed, so a dry run writes nothing.
+async function linkedIds(workspace, board) {
+  const links = createBoardLinks(workspace, board.manifestPath, board.definition.board, { identity: board.definition.identity });
+  return [...new Set(Object.values((await links.read()).links).map(entry => entry.id).filter(id => typeof id === "string"))];
+}
+
 export async function initBoard(input, { workspace, templatesDir, io, cwd = process.cwd() }) {
   if (!input.template) return { listed: await listBoardTemplates(templatesDir) };
   const template = await resolveBoardTemplate(templatesDir, input.template, cwd);
@@ -105,7 +113,7 @@ export async function initBoard(input, { workspace, templatesDir, io, cwd = proc
     let outcome = { values: {}, adopted: [], created: [], described: [], missing: [], planned: [] };
     if (typeof board.setup === "function") {
       try {
-        outcome = { ...outcome, ...await board.setup({ io, values: input.set ?? {}, dryRun }) };
+        outcome = { ...outcome, ...await board.setup({ io, values: input.set ?? {}, dryRun, project: { name: path.basename(workspace.projectRoot) }, linked: await linkedIds(workspace, board) }) };
       } catch (error) {
         throw setupFault(error, input.template);
       }

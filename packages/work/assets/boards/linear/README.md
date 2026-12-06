@@ -29,6 +29,24 @@ template (219/ADR-003, ADR-006, FF-21901).
 Linear cannot refuse a stale write, so the definition declares `guard: compare`: AOF reads an item
 before it writes it, and the next poll catches a teammate's edit its write overwrote.
 
+## A product across repos
+
+Linear has no notion of a repo, so the template carries it (219/ADR-008). Several repos can keep
+their work on one team without it mixing:
+
+- **`board.repo`** names this repo. `init` sets it to the project folder's name unless
+  `--set board.repo=<name>` names another. Every project and issue AOF writes, sub-issues included,
+  carries the label `"Repo/<repo>"`, and every read and poll asks only for items with that label.
+  Two repos' refs, which both start at 00, therefore never meet. An item someone takes the label off
+  reads as a missing linked item, and AOF stops on it.
+- **`board.initiative`**, when set, names the product. Every project AOF writes is added to that
+  initiative, so one view in Linear shows the product's whole roadmap across its repos. Set it with
+  `--set board.initiative=<name>`; `init` creates the initiative when it is missing.
+
+AOF sets only the labels and the initiative it owns. A teammate's own labels, another initiative a
+project belongs to, a dependency on another repo's item and a project's own milestones are all left
+as they are. A dependency between two repos is not read as an AOF `depends`.
+
 ## Where the documents live
 
 The definition declares `documents: board`, so Linear is where the work is defined (219/ADR-007).
@@ -74,6 +92,10 @@ and names anything missing.
   `"Work type/Story"`, `"Work type/Task"`, `"Work type/Chore"`, `"Work type/Research"` (spike),
   `"Work type/Acceptance"` (UAT) and `"Work type/Prototype"`. Rename them in `board.yaml` before
   running `init` to use your own.
+- **A workspace label group** named `"Repo"`, for both issues and projects, holding the label
+  `board.repo` names.
+- **The initiative** `board.initiative` names, when it is set. Initiatives must be switched on in
+  the workspace (Linear → Settings → Initiatives).
 - Descriptions for each come from `setup.json`, and fill only an empty description.
 
 Created once by hand, in Linear → Settings → API → OAuth applications:
@@ -83,7 +105,8 @@ Created once by hand, in Linear → Settings → API → OAuth applications:
 
 ## Signing in
 
-Each control node signs in as the app with the client-credentials grant. Its credentials live in
+Each control node signs in as the app with the client-credentials grant, asking for the scopes
+`read`, `write`, `initiative:read` and `initiative:write`. Its credentials live in
 `~/.aof/credentials/linear.json` in the home of the account that runs AOF, outside every
 repository:
 

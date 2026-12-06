@@ -6,11 +6,13 @@ import { chmod, mkdir, readFile, rename, stat, writeFile } from "node:fs/promise
 // Linear's GraphQL endpoint, signed in as the OAuth app with the client-credentials grant. Each
 // control node mints its own app token from the credentials file in the executing user's home,
 // holds it until `expires_in`, and re-mints once on a 401. No secret or token is ever put into an
-// error, a result or a log. Board setup (219/05) mints with the admin scope for its creates alone,
-// and signs in with typed credentials before they are written.
+// error, a result or a log. Board setup (219/05) signs in with typed credentials before they are
+// written. The initiative scopes let AOF file each project under its product (219/ADR-008).
 const GRAPHQL_URL = "https://api.linear.app/graphql";
 const TOKEN_URL = "https://api.linear.app/oauth/token";
-const SCOPE = "read,write";
+export const SCOPE = "read,write,initiative:read,initiative:write";
+// The workspace label group whose label names the repo an item belongs to (219/ADR-008).
+export const REPO_GROUP = "Repo";
 
 export class LinearBoardError extends Error {
   constructor(message, { code, status, uncertain = false } = {}) {

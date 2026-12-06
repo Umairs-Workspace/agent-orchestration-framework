@@ -10,7 +10,7 @@ doc: verification
 | FF-21901 | `test/arch/work/acd-board-provider-boundary.test.mjs` | Green at 219/01 (2026-12-04): Linear's GraphQL and OAuth endpoints, the credentials path, its mutation documents and `@linear/` imports appear only in the example under `test/golden/fixtures/work-stream/linear/`. | Recorded 2026-12-04. `"https://api.linear.app/graphql"` and an `issueUpdate(id: $id, …)` mutation document were appended to `packages/work/src/commands/board-publish-stream.mjs`. Both "provider details stay in the selected project adapter" and the publish-stream case failed, naming `board-publish-stream.mjs:13` and `:14` as "provider-specific call or value". The plant was then removed. The control also keeps a synthetic probe case. |
 | FF-21902 | `test/arch/work/acd-board-writes-through-the-journal.test.mjs`, registered in `test/arch/work/index.mjs` | Green at 219/02 (2026-12-04): `applyChanges` is called only in `board-publication.mjs` and `board-conflicts.mjs`, beside the store interface's forwarding. | Recorded 2026-12-04. `export const probe = store => store.applyChanges({ changes: [] });` was appended to `packages/work/src/commands/board-publish-stream.mjs`. The control failed "applyChanges is called only by the publication journal", naming `packages/work/src/commands/board-publish-stream.mjs:13`. The plant was then removed. The control also keeps a synthetic probe case. |
 | FF-21903 | `test/arch/work/acd-board-templates-load.test.mjs`, registered in `test/arch/work/index.mjs` | Green at 219/05 (2026-12-05): the linear and azure-devops templates load with the shared loader, every declared operation and capability binds, the golden lanes read the shipped definitions, and board init names no template. | Recorded 2026-12-05. `setup: setup` in `packages/work/assets/boards/linear/board.yaml` was changed to `setup: prepareTheBoard`. "every shipped board template loads with the shared definition loader" failed with "Board operation setup requires a callable export named prepareTheBoard". The file was then restored, and the control passed 3/3. The control also keeps a synthetic probe case. |
-| FF-21904 | `test/arch/work/acd-board-document-writes-one-door.test.mjs`, registered in `test/arch/work/index.mjs` | pending — declared at 219/06's contract (2026-12-05); it lands with 219/06. | Owed when it lands: plant a `writeDocuments` call in a command module and record the failure observed. |
+| FF-21904 | `test/arch/work/acd-board-document-writes-one-door.test.mjs`, registered in `test/arch/work/index.mjs` | Green at verify (2026-12-06), 3/3: `writeDocuments` is called only in `board-documents.mjs` and the loader's binding in `board-definition.mjs`, and the Linear template names no work-dir path and reads no file. | Recorded 2026-12-06, on a copy of the working tree (so the running suites never saw the plant). `export const probe = board => board.writeDocuments({ items: [] });` was appended to `packages/work/src/commands/archive.mjs`. "only the document sync writes documents to a board" failed with "writeDocuments is called only by board-documents.mjs", naming `packages/work/src/commands/archive.mjs:284`. The copy was then discarded. The control also keeps a synthetic probe case. |
 
 ## Verification evidence
 
@@ -136,15 +136,227 @@ software-factory.
   is adopted and written again": red with the rule removed (`work-board-values-unverified` on the
   resume), green with it.
 
+### 2026-12-06 · `aof:verify 219` (second pass) · product owner (inline)
+
+Run on the uncommitted working tree on `chore/218-autonomous-refine-decides` (219/07 and 219/08
+uncommitted), with `AOF_GLOBAL_HOME` isolated.
+
+- **No credential in the evidence.** The milestone folder (run records included), the shipped
+  Linear template (`packages/work/assets/`), `test/golden/fixtures/work-stream/`, software-factory's
+  `wiki/` and its `.aof/board-state/` were searched for this node's actual client secret, read
+  from `~/.aof/credentials/linear.json` into a variable and never printed: 0 files hold it. A search
+  for `lin_api_`/`lin_oauth_` token values found none. The field-name search repeats the 2026-12-04
+  result: each hit is a field name in code, a `"…"` placeholder or scenario prose.
+  `~/.aof/credentials/linear.json` is mode `0600`. verifies → 219/03 task03 "No credential appears
+  in the evidence".
+- **Board access in the daemon's environment, by the CLI (partial).** In software-factory, with
+  exactly the LaunchAgent plist's `PATH` plus `HOME`, `USER` and `LOGNAME`, `aof work board access`
+  answered "Board access verified for .aof/boards/linear/board.yaml." (exit 0). The desktop
+  preflight itself was not run: the installed payload is `43bf9e88+dirty.20261115T153559`, built
+  before 219, so the daemons hold no Linear board-access row yet. That needs `install-local` and a
+  desktop restart, which are the operator's to ask for. partly verifies → 219/03 task03 E8.
+- **software-factory's milestone 00 is not accepted, and nothing was cleared.** Its SPEC reads
+  `in-progress` (00/00, 00/01, 00/07 done; 00/02–00/06 in-review). wiki/work still holds its 20
+  Markdown documents, 21 `.feature` files and its mocks, and `archive/` holds nothing. The board
+  state (`.aof/board-state/`, last written 2026-12-05 16:31) holds links only: no document base, so
+  no document push has run there. **Two files are deleted in software-factory's uncommitted
+  tree**: 00/07's `OUTCOME.md` and `RETROSPECTIVE.md`, both committed in `3b693e2`. With no push
+  and no archive run, AOF's document sync is not the cause, and the repo carries other unrelated
+  uncommitted work. They are named here for the operator to check before 219/09 runs. verifies →
+  219/09 task02 E7 (as of today; it is re-read at 09's live run).
+- **F-03 found.** `aof work find 00` in software-factory refused with `work-board-ambiguous-ref`. A
+  read-only `readItems({})` through the installed adapter returned 13 rows: the 9 published items
+  and 4 issues AOF never created, each faulted `linear-board-record` "has a missing ref". See
+  Findings.
+- **The installed template is stale.** software-factory's `.aof/boards/linear/` differs from the
+  shipped template in `adapter.mjs`, `graphql.mjs`, `setup.mjs`, `setup.json`, `README.md` and
+  `board.yaml`, and has no `documents.mjs`. 219/07 task03 and 219/09 cannot run until it is
+  refreshed (STATE, 219/07 review close).
+- **Validate and doctor.** `aof work validate` PASS. `aof work doctor 219` reports no error and no
+  `control-unresolved` at either severity (FF-21904 has landed). Its warnings are stream-wide or
+  advisory: `mtime-ahead-of-updated`, the numbering gap, no `work.controls.runners`, no
+  `work.rubric.report`, unwitnessed `depends:` edges, and 219/05's example map holding 7 rules.
+- **Native `packages/core/test/application.test.mjs`:** 2/2 pass (catalog count with the board
+  verbs).
+- **The array suites.** One `aof test` run of 21 suites, green with no failure (record
+  `20261206T163801376Z-f02206687804-67605`, tree `f022066`, 23m52s wall): the store suite;
+  `test/golden/work-stream.test.mjs` with the Azure, alternate and Linear board lanes, re-run because
+  06–08 changed the Linear adapter and the archive case; `golden-harness`; the 219 board suites
+  `board-init`, `board-documents`, `board-repo` and `board-archive`; `work-archive-is-a-move`; the
+  board and archive arch controls (FF-21901–FF-21904, archive-never-renumbers, FF-12702, the
+  `test/work/` budget, the CLI bijection and route coverage); the bundle censuses
+  (`yarn-installation`, `core-workspace`); and the application assembly and command-core contract.
+  The `core-workspace` case that failed at HEAD on 2026-12-04 now passes (restamped at 219/06).
+  219/04's mesh suites were left out: 04 is accepted and nothing it owns changed since. verifies →
+  every `@executable` scenario of 219/01, 219/03, 219/05, 219/06, 219/07 tasks 00–02 and 219/08.
+
+### 2026-12-06 · `aof:verify 219` (third pass, the operator's go for live work) · product owner (inline)
+
+The operator said to go ahead with the live work. The auto-mode permission classifier then refused
+two actions, and neither was retried another way: the real `aof work board init linear` in
+software-factory (it writes labels and an initiative to VoiceVox), and `aof mesh desktop stop &&
+aof mesh desktop run`. So nothing was written to VoiceVox in this pass. Every Linear call below is a
+read or a token grant.
+
+- **F-03 fixed and checked live.** With `makeSnapshot` skipping an unlinked row with no ref,
+  `aof work find 00` and `aof work list` in software-factory answer milestone 00 and its 8 stories,
+  and none of the team's four issues is listed. verifies → 219/07 task04.
+- **software-factory's template copy refreshed.** The installed copy was backed up to the session
+  scratchpad, then replaced with the shipped template. `board.yaml` kept its two values (`workspace:
+  "voicevox"`, `team: "VOI"`) and gained `documents: board`, the two document operations and the
+  75 s poll. `documents.mjs` was added. `board.repo` and `board.initiative` are still unset, because
+  init did not run.
+- **219/07 task03, the dry run only.** `aof work board init linear --dry-run --set
+  board.initiative=software-factory` would set `board.repo = software-factory` and
+  `board.initiative = software-factory`, keep 19 existing statuses and labels, describe 11
+  statuses, create the issue and project label groups "Repo" with "Repo/software-factory" in each,
+  and create the initiative "software-factory". It wrote nothing. The real run is owed.
+- **A3, A4 and A5 measured, F-04 found and fixed.** Read-only probes through the template's own
+  transport, with `fetch` wrapped to log Linear's `x-complexity` and rate-limit headers and never
+  a token. The results are in 219/01 VERIFICATION. The first poll probe failed with HTTP 400 on
+  `issueRelations(filter:)` (F-04). After the fix, the same probe answered live: 4 requests,
+  10,305 points, coverage true. verifies → 219/01 task04 (A3, A4, A5), 219/01 task05.
+- **The poll interval is now 75 s** in the template and in software-factory's copy, set from A3.
+- **The suites, after F-03 and F-04.** `aof test --failed` after F-03: 3 suites green (tree
+  `da89d51`). Then one run of the 8 suites that drive the Linear template's adapter (the golden
+  work-stream lanes, `board-init`, `board-repo`, `board-documents`, `board-archive`) and the template,
+  boundary and FF-21904 controls: green, no failure (record `20261206T180109982Z-a526978fddeb-19293`,
+  18m10s). The store suite was left out: F-03 is its only shared change, and `board-repo` covers it.
+- **Red probes.** F-03's case failed with `work-board-ambiguous-ref` with the skip removed. F-04's
+  case failed with "Linear answered HTTP 400: Unknown argument "filter" on field
+  "Query.issueRelations"" with the old relations query restored. Each passed again with its fix.
+
+- **The payload is installed** (`02670ef1+dirty.20261206T174307`, `~/.aof/bin/aof --version`), but
+  the daemons still run the old one (the restart was refused). 219/03 E8 is still owed.
+
+- **219/07 task03, live (the operator, 2026-12-06).** In software-factory, `aof work board init
+  linear --set board.initiative=software-factory` set `board.repo = software-factory` and
+  `board.initiative = software-factory`, kept 19 statuses and labels, and **created** the issue label
+  group "Repo" with "Repo/software-factory", the project label group "Repo" with
+  "Repo/software-factory", and the initiative "software-factory". The app was allowed to create
+  each of them. Descriptions were not added to the 11 statuses, because only an admin may edit them
+  (as at 219/05). "Board ready." verifies → 219/07 task03.
+- **F-06 found right after.** `aof work board publish --dry-run` planned `create` for 00 and
+  00/00–00/07. The read-only checks are in Findings. The operator was told not to run the real
+  publish.
+
+- **F-06 fixed (the operator chose init as the adoption path).** A definition may declare `identity`,
+  and the Linear template declares `[workspace, team]`. The journal is named by those keys, and a
+  journal named the old way is adopted at its first write claim. `board init` labels every linked
+  item and files linked projects under the initiative (`issueAddLabel`, `projectAddLabel`,
+  `initiativeToProjectCreate`, introspected on VoiceVox). New cases in `board-repo` and
+  `board-init` (219/07 task 05): each was red with its fix removed (the journal case read `link`,
+  and init made no adoption) and green with it. Suites: 14 suites, record
+  `20261206T190331081Z-290029dcab0f-52413`, 24m43s. Every case passed apart from the runtime audit:
+  `board-definition.mjs`'s source digest was stale after the loader edit. It was restamped with its
+  reason, and `core-workspace` no longer names it (record tree `ae70afe`). That suite still fails on
+  `packages/execution/src/model-ask.mjs`, which another session's uncommitted 221 work is changing.
+  That failure is not 219's.
+- **software-factory after the fix, both dry runs, read-only.** software-factory's copy was synced
+  (every template file identical, and `board.yaml` differs only in its values). `aof work board
+  publish --dry-run` plans `verify` for 00 and 00/00–00/07 by their board IDs, and creates none.
+  `aof work board init linear --dry-run` would "label 9 linked item(s) Repo/software-factory: 00/07,
+  …, 00" and "file 1 linked project(s) under initiative "software-factory": 00". Neither renamed the
+  journal (`3474fa9f…` is still the only one).
+
+- **F-06 checked live (the operator, 2026-12-06).** `aof work board init linear` in software-factory
+  "created Repo/software-factory on 9 linked item(s): 00/07, …, 00" and "created initiative
+  "software-factory" on 1 linked project(s): 00". It kept 24 statuses and labels, and its
+  description note was the same as before. Read back: the Repo-filtered read returns exactly the nine
+  and none of the team's four own issues, and project 00 carries `Repo/software-factory` and
+  `Work type/Epic` and sits in the "software-factory" initiative. The journal kept its name. The run
+  took about two minutes and printed nothing until it finished; the operator took it for a hang.
+  verifies → 219/07 task05 (live).
+- **Init's repeat dry run, fixed.** It still listed "file 1 linked project(s) under initiative"
+  for 00, because a dry run looks no initiative up and compared IDs. It now compares the name as
+  well, and the F-06 init case asserts a repeat dry run adopts nothing (4 suites green, record
+  `20261206T193828158Z-04c65f1c9dde-47139`). Live, the repeat dry run lists nothing to adopt.
+- **219/09 E1, partly (read-only).** `aof work board publish --dry-run` plans `verify` for 00 and
+  00/00–00/07 by their board IDs and creates nothing. `aof work board pull --check` names 19
+  board-held documents that differ: 00's ARCHITECTURE, DESIGN, REGRESSION, RESEARCH, SECURITY, SPEC,
+  STATE and VERIFICATION; the nine STORY.md files; 00/00's OUTCOME and RETROSPECTIVE; and 00/01's
+  OUTCOME. No verb previews the 21 task sub-issues or the diagrams, because `board push` has no dry
+  run. The initiative and the Repo label were added by init, as the operator decided (F-06), not by
+  publish. 00/07's OUTCOME.md and RETROSPECTIVE.md are still deleted in software-factory's working
+  tree, so a push would not carry them.
+
+- **219/09 E2 (the operator, 2026-12-06).** 00/07's OUTCOME.md and RETROSPECTIVE.md were restored
+  with `git checkout` first. `aof work board publish` verified all nine under their 2026-12-05 IDs
+  ("Published 0 item(s) anew; every item is verified on the board"). `aof work board push` pushed
+  21 documents and 21 task files, as listed in its output. Read back: project 00's overview (4,856
+  characters) and its seven record documents (ARCHITECTURE, DESIGN, REGRESSION, RESEARCH,
+  SECURITY, STATE, VERIFICATION); 8 story issues, each with a description; and 21 sub-issues
+  carrying the Repo label, **all in Todo** (F-09). Milestone 00 embeds no diagram and holds no SVG,
+  so no upload was made. E2 passes for the IDs, the sub-issues and the documents, and fails for the
+  task states. verifies → 219/09 task00 E2, in part.
+- **219/09 E4 fails.** `aof work board pull --check`, run straight after the push, names every
+  pushed document as different (F-08). Nothing was pulled.
+
+- **F-08 fixed (the operator chose option 1: wiki/work stays as AOF writes it).** Each document
+  base now keeps the board's read-back beside wiki/work's text, and pull, push, the check, resync and
+  archive resolve from both (ADR-007 amendment). Four new cases (219/06 task 06), run with the
+  recorded workspace restyling text as Linear does: every measured rewrite reads the same in AOF's
+  terms, a restyling board reads as in sync after a push, a teammate's edit arrives in AOF's style,
+  and a base from before the fix is adopted without a write. The three CLI cases fail on the sync
+  as it was before the fix and pass on the new one. The style mapping was built from software-factory's real
+  documents in read-only rounds: every pushed document differing after the push, then 9, then 3, then 1, then
+  none.
+- **The suites, after F-08 and F-09.** One run of the 11 suites that reach the document sync (the
+  four board suites, the store suite, the golden work-stream lanes, FF-21904, the boundary and journal
+  controls, and the import and runtime-audit censuses): green, no failure (record
+  `20261206T202548102Z-3403bdd2aecb-62201`, 28m56s). F-09's own run was green before it (record
+  `20261206T194957953Z-2569dd8dfe07-54919`).
+- **219/09 E4 passes live, read-only.** `aof work board pull --check` in software-factory: "The
+  board and wiki/work hold the same documents for every linked item." (exit 0). Nothing was pulled
+  or pushed.
+
+- **The suites, after F-05.** The 8 suites that drive the Linear template's adapter, and the template
+  and boundary controls: green, no failure (record `20261206T210654396Z-16046ad1fa1e-44747`, 18m55s).
+- **219/09 E2 completed, and E3's push (the operator, 2026-12-06).** The first push after F-08 stopped on
+  Linear's hourly budget (F-05) with 26 of 30 bases read back, no conflict and no write in doubt. Its
+  write claim adopted the old journal under the identity name (`3474fa9f…` became `699f367d…`, 30
+  links), which is F-06's fix working live. After F-05's fix, `aof work board push` answered "Nothing
+  to push: every linked item is in step with the board." Read back: all 21 sub-issues are **Done**,
+  and every one of the 30 bases holds the board's read-back. E2 passes: the nine IDs are unchanged,
+  21 sub-issues follow their ticks, and every document was pushed. verifies → 219/09 task00 E2, and
+  E3 for the push.
+
+- **219/09 E3 passes (the operator, 2026-12-06).** A second `aof work board publish` verified all nine
+  under the same IDs, "Published 0 item(s) anew". The push before it answered "Nothing to push".
+  Neither created or wrote anything. verifies → 219/09 task00 E3.
+- **219/09 E4 passes**, again after the push: `aof work board pull --check` names no difference.
+  verifies → 219/09 task01 E4.
+- **219/09 E5 passes (the operator, 2026-12-06).** The operator added a sentence to 00/02's user
+  story on VoiceVox, then ran `aof work board pull 00/02`: "00/02 STORY.md → wiki/work". `git diff`
+  shows one line changed, the user story's last line, which gained exactly that sentence. Every other
+  byte is as AOF wrote it, and the check then named no difference. The scenario says "a run starts
+  on 00/02"; run start makes the same pull (219/06 E10), and the pull verb was run directly.
+  verifies → 219/09 task01 E5.
+- **219/06 task04, in part, from software-factory's push.** Every call the app made was accepted:
+  project content, project documents (`documentCreate`, `documentUpdate`), story descriptions, and
+  the 21 task sub-issues and their states. Linear refused none. The largest document accepted is
+  00's STATE.md, 20,287 characters as stored. Milestone 00 embeds no diagram, so no upload was made,
+  and how Linear shows an uploaded SVG is still unmeasured.
+
 ### Owed
 
-- **219/01 task04 (A1–A5, three `@manual`) and 219/03 task03 E7, E8, E9.** Each needs a Linear
-  workspace and team, and an OAuth app with client credentials switched on, whose ID and secret are
-  in `~/.aof/credentials/linear.json` on this control node. Since 219/05's live run, all of it is
-  in place: workspace `voicevox`, team `VOI` and the "AOF" app, whose credentials are saved
-  owner-only. E9's project is software-factory, and its real publish waits for the operator's yes.
-- **219/03 task00 "The extra lane stays inside the gate's unit limit".** It is measured in the
-  sharded gate, `aof work regression-gate 219`, which runs at the milestone's accept.
+As of 2026-12-06, third pass. Each item writes to VoiceVox or restarts the desktop app. The
+operator gave the go, and the auto-mode permission classifier refused the first of each kind, so
+each needs the operator to run it or to allow it.
+
+- **219/01 task04 A1.** Which tracked changes advance `updatedAt` needs test edits on team VOI.
+  A3's 50- and 250-item runs are answered from the per-page measurement: a poll reads only what
+  changed, and a page is priced by its shape. Creating 250 test items would only confirm that.
+- **219/03 task03 E7** (a live test stream, a stale change, a conflict and a resync), and **E8**
+  (the desktop preflight's board-access row). E8 needs `node scripts/install-local.mjs --skip-ui`
+  again (the payload installed earlier predates F-03 to F-09) and the desktop app restarted.
+- **219/03 task00, the unit limit.** It is measured in `aof work regression-gate 219`, which needs
+  the 219 work committed.
+- **219/06 task04, the diagram.** A push of a document that embeds an SVG diagram to VoiceVox, and
+  a look at how Linear shows it. Everything else in the task is evidenced by software-factory's push.
+- **219/09 E6, the operator's `@uat`,** once software-factory's milestone 00 is accepted: `aof work
+  archive 00`, then the sign-off that the team works from VoiceVox. E7 (nothing deleted before then)
+  holds today and is read again at E6.
 
 ## Findings
 
@@ -152,6 +364,14 @@ software-factory.
 |---|---|---|---|---|---|---|
 | F-01 | 219/04 task02's "arms board poll" cases (`packages/mesh/test/projections.test.mjs`) waited a fixed 150 ms for the first poll. The control case failed once under suite load at verify and passed 5/5 alone. | defect (test) | low | non-blocker, fixed in this verify: armed cases wait for the poll with a 5 s deadline, and absence cases keep the fixed window. Recall: the same class as m54/F-54-01-1 and m96/F-96-H, in a different place, so a distinct incident. | verifier | fixed: 19/19 under load |
 | F-02 | 219/03 E9: publication stopped at 00/03 with `work-board-values-unverified` and advised a rerun, but an uncertain entry whose read-back differs is never written again, so no rerun could have recovered it. Root cause of the difference: Linear ignores a create's `sortOrder` (A2). | defect | medium | Fixed in this verify: the adapter sets `sortOrder` by update after each create, the fake Linear ignores a create's `sortOrder`, and a lost create found with other values is adopted and written again. | verifier | fixed |
+| F-03 | `aof work find 00` and `aof work list` in software-factory refuse with "The board returned multiple items for ref undefined" (`work-board-ambiguous-ref`). Team VOI holds four issues AOF never created, none with a ref in its title. The adapter reports each one faulted with a missing ref (219/01 E8), and `makeSnapshot` (`packages/work/src/store/board-store.mjs`) adds every unlinked row as a stream item keyed by its ref, so two undefined refs collide. The code is at HEAD, not introduced by 07/08. | defect | high | blocker: every work verb stops once a team holds two issues of its own, which is the normal case once the team works from Linear (219/09). New `@bug` task 219/07 task 04. Recall: no prior finding with this cause (F-87-A, m129 F-07, F-78-K are about other refs), so a distinct incident. | 219/07 task 04 | fixed: `makeSnapshot` skips an unlinked row with no ref. Case red without the fix (`work-board-ambiguous-ref`), green with it; `aof work find 00` and `list` answer live in software-factory |
+| F-04 | Every live poll after the first fails: "Linear answered HTTP 400: Unknown argument \"filter\" on field \"Query.issueRelations\"". The change feed asked for the relations updated since its cursor, and Linear's `issueRelations` takes no filter (introspected: `before, after, first, last, includeArchived, orderBy`). The recorded workspace accepted the filter. So no daemon poll on a Linear board ever completed: a teammate's edit and an overwritten edit were never caught live (ADR-002). | defect | high | blocker: the poll is how ADR-002 catches an edit AOF overwrote. Fixed in this verify: the feed reads `issueRelations(orderBy: updatedAt)`, measured newest first, and pages back only to its cursor; the fake refuses a filter with Linear's 400 and answers newest first. New `@bug` task 219/01 task 05. Recall: no prior finding with this cause (m70 F-21/F-28, m126 F-29, F-69-V20), so a distinct incident. It is the same class as 219/05's "Query too complex" (219/05 R1): the recording accepts what Linear refuses. | 219/01 task 05 | fixed: the live poll answers (4 requests, 10,305 points, coverage true) |
+| F-05 | A projects page costs exactly 10,000 complexity points, Linear's per-query limit, because its nested `labels` and `relations` lists default to 50 nodes for each of 50 projects. One more nested field would make every project read refused as "Query too complex". It also makes a guarded write's reads cost about 20,500 points (two projects pages), so about 97 writes an hour exhaust the app's 2,000,000-point budget on a node that also polls. | risk | high | Re-triaged as a blocker at 2026-12-06 20:46: software-factory's second `aof work board push` stopped with "Linear answered HTTP 429: Rate limit exceeded. Only 2000000 complexity points are allowed per 1 hour" (62,809 points left, refilled over the hour). The cost was in reads by ID, which asked for pages of 50 and so paid 10,000 per projects query for a single item. Fixed: a read by ID asks for as many rows as it names (item reads, document reads), and the access probe for one row. Measured live: a by-ID read of 00/02 costs about 1,080 points, down from 20,477, and a document read 135. The full-page projects read (10,000) that ranks a project among its siblings remains, as does the poll's. New case `219/01 task02 F-05`. | 219/01 task 02 | fixed |
+| F-06 | After `aof work board init linear --set board.initiative=software-factory` (the operator, 2026-12-06), `aof work board publish --dry-run` in software-factory plans to **create** all nine items published on 2026-12-05. Two causes. (a) The link journal's file is named by a hash of the manifest path and the definition's whole `board:` block (`packages/work/src/store/board-links.mjs:22`). Init added `repo` and `initiative`, so the hash moved from `3474fa9f…` to `095544ae…`, and the workspace reads an empty journal while its nine links stay in the old file. (b) With `board.repo` set, every read asks for the Repo label, which no item published before 219/07 carries, so the filtered read returns 0 items. 219/07 E9 reads that as missing, and work stops. 219/09 E1 expects the same nine to be verified and labelled. | defect | high | blocker: a real publish would try to recreate every published item, and editing any `board:` value orphans a workspace's links. (b) is also a contract contradiction between 219/07 E9 and 219/09 E1 for items that predate the label, which the operator settles. Recall: m132 F-2 (an identity change with no invalidation) is the same class with a different cause, so a distinct incident. | 219/07 task 05 | fixed: the journal is named by the definition's `identity` and a legacy journal is adopted at the first claim; `board init` labels every linked item and files linked projects under the initiative (ADR-008 amendment). Both cases red without their fix. software-factory's publish dry run now plans `verify` for all nine |
+| F-07 | `aof work board init linear` in software-factory ran for about two minutes and printed nothing until it finished, so the operator took it for a hang. Its calls include the 11 status descriptions Linear refuses, the reads of the linked items and the nine label adds; the time was not broken down. | usability | low | non-blocker: the run completed correctly. Init should say what it is doing while it waits on Linear. Deferred to the backlog. Recall: no prior finding with this cause (m72 F-72-AG, m53 F-16), so a distinct incident. | backlog | open |
+| F-08 | Linear stores a description or document as rich text and writes it back as Markdown in its own style. Measured on project 00 right after the push: `-` bullets come back as `*`, `[x]` as `[X]`, a leading blank line is dropped, a bare URL becomes `[url](<url>)`, and a blank line is added after an HTML comment. Only SPEC.md matches once bullets and ticks are undone. So `aof work board pull --check` names every pushed document straight after the push, and a pull would rewrite wiki/work in Linear's style, including `* [X]` task lines. ADR-007 and 219/06 E6 rest on a byte-for-byte round trip. | defect (design) | high | blocker: 219/09 E4 fails, and a pull would reformat every board-held file. The fix is a design change to ADR-007, which the operator decides. The operator was told not to run `board pull` in software-factory. Recall: no prior finding. | 219/06 task 06 | fixed: bases keep the board's read-back, and a teammate's change arrives in AOF's style (ADR-007 amendment). software-factory's check now names no difference |
+| F-09 | software-factory's push created all 21 task sub-issues in Todo, though every task is ticked. Its stories list tasks as AOF's STORY template writes them, ``- [x] `tasks/00_store.feature` — …``, and `storyTasks` (`packages/work/src/store/board-publication.mjs`) read a tick only from a Markdown link `(tasks/…feature)`, the form 219's own stories happen to use. | defect | high | blocker: every story written from the template would publish its tasks as not started. Fixed: a code-span task line counts too. New `@bug` task 219/06 task 05, red without the fix and green with it. Recall: m126 F-21 (boxes left unticked) is another cause, so a distinct incident. | 219/06 task 05 | fixed in code; software-factory's 21 sub-issues are still Todo until the next push |
+| F-10 | 219/09 E1 asks the dry run to list the task sub-issues to create and the documents and diagrams to push. `aof work board publish --dry-run` lists items only, and `aof work board push` has no dry run, so the 21 sub-issues were not previewed before the push. `aof work board pull --check` named the documents. | gap | low | non-blocker: the push then did exactly what E2 expects, and the journal makes an interrupted push safe to repeat. A `--dry-run` on `board push` that lists the sub-issues, documents and uploads it would write is deferred to the backlog. Recall: no prior finding with this cause (m129 F-24, 219 F-06). | backlog | open |
 
 ## Accept decision
 
@@ -167,3 +387,58 @@ software-factory.
   Live E7–E9 are owed for the same reason, and the unit-limit measurement belongs to the gate.
 - **219 (milestone) · not accepted.** Two stories are open. No regression-gate row exists, and the
   219 work is uncommitted, so `aof work regression-gate 219` cannot run on a clean checkout yet.
+
+**2026-12-06 · product owner (inline) · `aof:verify 219` (second pass).**
+
+- **219/05 · accepted.** Every `@executable` scenario passes (record `20261206T163801376Z-f02206687804-67605`),
+  FF-21903 passes with its red probe, and both `@manual` scenarios of task 05 passed live on
+  VoiceVox on 2026-12-05. Its two open gaps (refreshing an installed template, the refine-close
+  publication's name) are story shapes for the operator, not defects in what 05 delivered.
+- **219/08 · accepted.** It has only `@executable` scenarios, and all pass in the same run. Its live
+  use is 219/09's.
+- **219/07 · declined, back to `in-progress`.** F-03 is a blocker in the shared snapshot that 07's
+  rule ("each repo reads and writes only its own items") must hold, routed as task 04 (`@bug`).
+  Its task03 is also owed.
+- **219/01, 219/03, 219/06 · stay `in-review`.** Each `@executable` scenario passes. Their live
+  evidence is owed (above), and it writes to VoiceVox, which waits on the operator. This is
+  operator access and consent, not developer rework.
+- **219/09 · stays `in-review`.** It is entirely live and cannot start until software-factory's
+  template copy is refreshed and F-03 is fixed. E7's precondition holds today, apart from two
+  deleted files in software-factory's own uncommitted tree (evidence above).
+- **219 (milestone) · not accepted.** Five stories are open, F-03 is an open blocker, and no
+  regression-gate row exists: the 219/07 and 219/08 work is uncommitted, so
+  `aof work regression-gate 219` cannot run on a clean checkout.
+
+**2026-12-06 · product owner (inline) · `aof:verify 219` (third pass).**
+
+- **219/07 · back to `in-review`.** F-03 is fixed (task 04, red probe recorded) and checked live.
+  Task 03, the real init on VoiceVox, is owed: the classifier refused it.
+- **219/01 · stays `in-review`.** F-04 is fixed (task 05) and the live poll answers. A2–A5 are
+  measured, and A1 is measured only for `sortOrder`. Accepting it waits on A1's test edits on VoiceVox.
+- **219/03, 219/06 · stay `in-review`**, on the owed live runs above.
+- **219/09 · stays `in-review`**, after 07 task03 and software-factory's milestone 00.
+- **219 (milestone) · not accepted.** No blocker finding is open now (F-03 and F-04 are fixed; F-05
+  is a deferred non-blocker), but five stories are open and no regression-gate row exists.
+
+**2026-12-06 · product owner (inline) · `aof:verify 219` (fourth pass).**
+
+- **219/07 · accepted.** Every task is done: task03 passed live, F-03 (task 04) and F-06 (task 05)
+  are fixed with their red probes, and F-06's adoption ran live on VoiceVox. Its suites are green
+  apart from the runtime-audit case that another session's 221 work holds red.
+- **219/09 · stays `in-review`.** E1 passes in part (above). E2 and E3 are the operator's
+  `board publish` and `board push` and their repeat. E4 and E5 follow, and E6 needs
+  software-factory's milestone 00 accepted and the operator's sign-off.
+- **219/01, 219/03, 219/06 · unchanged** (owed live runs, above).
+
+**2026-12-06 · product owner (inline) · `aof:verify 219` (fifth pass).**
+
+- **F-08, F-09 and F-05 fixed** (219/06 tasks 05 and 06, 219/01 task 06), each with a red probe,
+  and checked live in software-factory. F-10 is a deferred non-blocker.
+- **219/06 · stays `in-review`.** Its `@executable` scenarios pass, and software-factory's push
+  evidences its live task apart from the SVG diagram (owed).
+- **219/09 · stays `in-review`, waiting on the operator's sign-off.** E2, E3, E4 and E5 pass live,
+  E1 in part (F-10), and E7 holds today. E6 is the `@uat` acceptance, which needs software-factory's
+  milestone 00 accepted, then `aof work archive 00` and the operator's sign-off.
+- **219/01, 219/03 · unchanged** (A1, E7 and E8 owed).
+- **219 (milestone) · not accepted.** No blocker finding is open. Four stories are open (01, 03, 06,
+  09), and the regression gate cannot run until the 219 work is committed.

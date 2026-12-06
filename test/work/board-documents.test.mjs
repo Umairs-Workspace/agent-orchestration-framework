@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
 import { spawnSyncHardened } from "../support/cli-spawn.mjs";
 import { loadBoardDefinition } from "../../packages/work/src/store/board-definition.mjs";
+import { inAofStyle, sameInAofTerms } from "../../packages/work/src/store/board-documents.mjs";
 import { linearBoardState, scriptLinearBoard } from "../golden/fixtures/work-stream/linear-board.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -69,7 +70,7 @@ async function linearDefinition() {
 }
 
 // A scratch project whose board is the shipped Linear template over the persisted recording.
-async function boardProject(run) {
+async function boardProject(run, { restyle = false } = {}) {
   const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "aof-219-06-")));
   try {
     const home = path.join(root, "home");
@@ -80,7 +81,7 @@ async function boardProject(run) {
     const stateFile = path.join(boards, "linear-board.json");
     writeFileSync(path.join(boards, "shim.mjs"), `
       import { linearRecording } from ${JSON.stringify(support)};
-      const recording = await linearRecording(${JSON.stringify({ home, stateFile, logBodies: true })});
+      const recording = await linearRecording(${JSON.stringify({ home, stateFile, logBodies: true, restyle })});
       export const readItems = input => recording.adapter.readItems(input);
       export const readChanges = input => recording.adapter.readChanges(input);
       export const applyChanges = input => recording.adapter.applyChanges(input);
@@ -287,6 +288,17 @@ export const boardDocumentsTests = [
     assert.deepEqual(listed.filter(ref => ref.split("/").length > 2), [], "no task is a stream item");
     assert.ok(listed.includes("00/01"));
   }) },
+  // F-09 (verify, 2026-12-06): software-factory's stories list their tasks as the STORY template does,
+  // in code spans, and all 21 ticked tasks reached VoiceVox in Todo.
+  { name: "219/06 task01 F-09 · A task ticked in the STORY template's code-span form reaches the board done", run: () => boardProject(async fx => {
+    const file = path.join(fx.root, FEED, "STORY.md");
+    writeFileSync(file, readFileSync(file, "utf8").replace("- [x] [The feed is read](tasks/00_feed.feature)", "- [x] `tasks/00_feed.feature` — the feed is read").replace("- [ ] [The client pages](tasks/01_client.feature)", "- [ ] `tasks/01_client.feature` — the client pages"));
+    fx.publish("00");
+    fx.ok("board", "push", "00/01", "--json");
+    const story = fx.issue("00/01");
+    const tasks = fx.board().issues.filter(raw => raw.parentId === story.id).sort((a, b) => a.title.localeCompare(b.title));
+    assert.deepEqual(tasks.map(raw => raw.stateId), ["state-done", "state-todo"]);
+  }) },
   { name: "219/06 task01 E6 · Frontmatter with no Linear field survives the round trip", run: () => boardProject(async fx => {
     fx.publish("00");
     fx.ok("board", "push", "00/01", "--json");
@@ -432,6 +444,65 @@ boardDocumentsTests.push(
     assert.match(human.stdout, /00 VERIFICATION\.md/u);
     assert.match(human.stdout, /00\/03\/01 tasks\/01_client\.feature/u);
   }) },
+  { name: "219/06 task02 F-08 · Each rewrite measured on VoiceVox reads the same in AOF's terms", run() {
+    const measured = [
+      ["- [x] `tasks/00_store.feature` — done\n", "* [X] `tasks/00_store.feature` — done\n"],
+      ["- See https://linear.app/voicevox\n", "* See [https://linear.app/voicevox](<https://linear.app/voicevox>)\n"],
+      ["- **Source:** developers.linear.app, \"Webhooks\".\n", "* **Source:** [developers.linear.app](<http://developers.linear.app>), \"Webhooks\".\n"],
+      ["[00 Ingest](https://claude.ai/artifact/x#page-m00)\n", "[00 Ingest](<https://claude.ai/artifact/x#page-m00>)\n"],
+      ["| #   | Threat (STRIDE)        |\n|---|---|\n", "| \\# | Threat (STRIDE) |\n| -- | -- |\n"],
+      ["pr.* events\n", "pr.\\* events\n"],
+      ["- **Status:** open\nNo projection reads the feed yet.\n", "* **Status:** open\n  No projection reads the feed yet.\n"],
+      ["- _loading_: the notice.\n", "* *loading*: the notice.\n"],
+      ["- **00/00 `03_event-contract.feature`, all four — pass.**\n", "* **00/00** `03_event-contract.feature`**, all four — pass.**\n"],
+      ["logged `\"the event log is in\nPostgres\"`\n", "logged `\"the event log is in Postgres\"`\n"],
+      ["\n# 00 · Ingest — Design\n", "# 00 · Ingest — Design\n"],
+      ["<!-- generated -->\n# Regression gate\n", "<!-- generated -->\n\n# Regression gate\n"],
+    ];
+    for (const [aof, linear] of measured) assert.ok(sameInAofTerms(aof, linear), JSON.stringify(linear));
+    assert.equal(inAofStyle("* [X] [Feed](tasks/00_feed.feature)\n* See [https://x.io](<https://x.io>)\n"), "- [x] [Feed](tasks/00_feed.feature)\n- See https://x.io\n");
+    assert.ok(!sameInAofTerms("- Events arrive once.\n", "* Events arrive twice.\n"), "a changed word is a difference");
+  } },
+  // F-08 (verify, 2026-12-06): Linear stores Markdown in its own style, so after software-factory's
+  // push every document read back different and a pull would have reformatted wiki/work.
+  { name: "219/06 task02 F-08 · A board that restyles Markdown reads as in sync after the push", run: () => boardProject(async fx => {
+    const spec = fx.read(`${MILESTONE}/SPEC.md`) + "\n## Links\n\n- See https://linear.app/voicevox for the board.\n";
+    fx.write(`${MILESTONE}/SPEC.md`, spec);
+    fx.publish("00");
+    fx.ok("board", "push", "--json");
+    assert.match(fx.project("00").content, /^\* See \[https:\/\/linear\.app\/voicevox\]\(<https:\/\/linear\.app\/voicevox>\)/mu, "the board stored the spec in its own style");
+    assert.match(fx.issue("00/01").description, /^\* \[X\] /mu);
+    assert.deepEqual(fx.ok("board", "pull", "--check", "--json").json().differences, []);
+    const files = snapshot(fx.root);
+    fx.ok("board", "pull", "--json");
+    assert.deepEqual(snapshot(fx.root), files, "a pull leaves every file as AOF wrote it");
+    assert.equal(fx.read(`${MILESTONE}/SPEC.md`), spec);
+  }, { restyle: true }) },
+  { name: "219/06 task03 F-08 · A teammate's edit on a board that restyles Markdown arrives in AOF's style", run: () => boardProject(async fx => {
+    fx.publish("00");
+    fx.ok("board", "push", "--json");
+    const story = fx.read(`${FEED}/STORY.md`);
+    fx.script(state => {
+      const issue = state.issues.find(raw => raw.title.startsWith("00/01 · "));
+      teammate(issue, { description: issue.description.replace("so that no event is missed.\n", "so that no event is missed, even after a restart.\n\n* [X] Agreed with support\n") }, state);
+    });
+    fx.ok("board", "pull", "--json");
+    assert.equal(fx.read(`${FEED}/STORY.md`), story.replace("so that no event is missed.\n", "so that no event is missed, even after a restart.\n\n- [x] Agreed with support\n"));
+    assert.deepEqual(fx.ok("board", "pull", "--check", "--json").json().differences, []);
+  }, { restyle: true }) },
+  { name: "219/06 task02 F-08 · A base kept before the board's read-back is adopted without a write", run: () => boardProject(async fx => {
+    fx.publish("00");
+    fx.ok("board", "push", "--json");
+    const dir = path.join(fx.root, ".aof", "board-state");
+    const file = path.join(dir, readdirSync(dir).find(name => name.endsWith(".documents.json")));
+    const bases = JSON.parse(readFileSync(file, "utf8"));
+    for (const item of Object.values(bases.items)) delete item.rendered;
+    writeFileSync(file, JSON.stringify(bases));
+    assert.deepEqual(fx.ok("board", "pull", "--check", "--json").json().differences, []);
+    const { requests } = fx.during(() => fx.ok("board", "push", "--json"));
+    assert.deepEqual(requests.filter(entry => /Description|Content|Document(?:Create|Update)/u.test(entry.operation ?? "")), [], "nothing is written");
+    assert.ok(Object.values(JSON.parse(readFileSync(file, "utf8")).items).every(item => item.rendered), "every base gains the board's text");
+  }, { restyle: true }) },
   { name: "219/06 task02 E14 · The test run reads a task's scenarios from wiki/work", run: () => pushedProject(async fx => {
     fx.script(state => {
       const task = state.issues.find(raw => raw.title.startsWith("00/03/01 · "));

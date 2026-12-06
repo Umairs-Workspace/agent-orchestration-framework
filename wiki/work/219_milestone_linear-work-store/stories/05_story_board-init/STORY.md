@@ -5,10 +5,10 @@ slug: board-init
 title: "An operator connects a project to its board with one command"
 parent: 219
 depends: [00, 02, 04]
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-06
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-001, ADR-004, ADR-005, ADR-006]

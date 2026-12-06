@@ -207,7 +207,9 @@ export async function storyTasks(workDir, story) {
     throw error;
   }
   const record = await readFile(path.join(home, RECORD_DOC_BY_TYPE.story), "utf8").catch(() => "");
-  const ticked = new Set([...record.matchAll(/^\s*[-*] \[[xX]\] .*?\(tasks\/([^)\s]+\.feature)\)/gmu)].map(match => match[1]));
+  // A task line names its file as a link, `[…](tasks/NN_x.feature)`, or as the STORY template writes
+  // it, a code span `` `tasks/NN_x.feature` `` (219 F-09).
+  const ticked = new Set([...record.matchAll(/^\s*[-*] \[[xX]\] .*?(?:\(|`)tasks\/([^)`\s]+\.feature)[)`]/gmu)].map(match => match[1]));
   return Promise.all(names.map(async name => {
     const text = await readFile(path.join(home, "tasks", name), "utf8");
     return {

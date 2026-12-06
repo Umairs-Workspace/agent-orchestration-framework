@@ -47,7 +47,14 @@ async function promoteOnBoard(context, request, runtime) {
 export async function applyBoardPlacement(context, request, runtime) {
   const { workspace, file, board, links } = context;
   if (request.operation === "archive" || request.operation === "archive-move") {
-    throw commandError("Archive is available only in local file mode.", "work-board-archive-local-only", 400);
+    // A board that holds the documents archives by pushing them, checking they read back, moving the
+    // folder and deleting them from it (219/ADR-007, story 08). Any other board still refuses.
+    if (board.documents !== "board") throw commandError("Archive is available only in local file mode.", "work-board-archive-local-only", 400);
+    if (request.operation === "archive-move" && request.stage === "apply") {
+      const { archiveBoardDocuments } = await import("./board-documents.mjs");
+      return archiveBoardDocuments(context, { names: request.input?.names ?? [] }, () => file.mutate(request, runtime));
+    }
+    return file.mutate(request, runtime);
   }
   if (request.operation === "promote" && request.input?.showCandidates !== true) return promoteOnBoard(context, request, runtime);
   if (request.stage === "plan" && request.operation === "renumber") {

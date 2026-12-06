@@ -1,6 +1,6 @@
 import { commandError } from "@aof/contracts/error";
 import { createFileWorkItemStore } from "./file-store.mjs";
-import { createBoardLinks, localBoardItems } from "./board-links.mjs";
+import { createBoardLinks, itemBoardKey, localBoardItems } from "./board-links.mjs";
 import { mutateBoardLifecycle, publishRefined } from "./board-publication.mjs";
 import { applyBoardPlacement } from "./board-placement.mjs";
 import { BOARD_POLL_INTERVAL_MS, listConflicts, pollBoardChanges, resyncBoardItem } from "./board-conflicts.mjs";
@@ -53,6 +53,8 @@ async function makeSnapshot({ workspace, board, file, links }, options) {
   const localRefs = new Set(items.map(item => item.ref));
   for (const item of reply.items) {
     if (knownIds.has(item.id) || localRefs.has(item.ref)) continue;
+    // An unlinked row with no ref is a team's own item, never AOF's, so it is no stream item (219 F-03).
+    if (item.ref == null) continue;
     if (remote.has(item.ref)) throw commandError(`The board returned multiple items for ref ${item.ref}`, "work-board-ambiguous-ref", 409);
     remote.set(item.ref, item);
     const { ref, number, type, slug, parent, backlog, archived } = item;
@@ -75,6 +77,13 @@ async function makeSnapshot({ workspace, board, file, links }, options) {
       }
       const home = options.documentHome ?? local.items.find(item => item.ref === ref)?.documentHome;
       const entry = tracked.get(home);
+      // A folder with no record document, as archive leaves it on a board that holds the documents
+      // (219/08), answers from the board item its board key links to.
+      if (localRecord.fault?.code === "ENOENT" && home != null) {
+        const key = await itemBoardKey(workspace.workDir, home);
+        const linked = key == null ? null : remoteIds.get(state.links[key]?.id);
+        if (linked) return projectedRecord(linked);
+      }
       if (!entry || localRecord.fault) return localRecord;
       return {
         ...localRecord,
@@ -98,7 +107,7 @@ export function createBoardWorkItemStore(workspace, manifest) {
   const file = createFileWorkItemStore(workspace.workDir);
   const board = () => selection ??= import("./board-definition.mjs").then(async ({ loadBoardDefinition }) => {
     const selected = await loadBoardDefinition(workspace, manifest);
-    return { workspace, board: selected, file, links: createBoardLinks(workspace, selected.manifestPath, selected.definition.board) };
+    return { workspace, board: selected, file, links: createBoardLinks(workspace, selected.manifestPath, selected.definition.board, { identity: selected.definition.identity }) };
   });
 
   return {

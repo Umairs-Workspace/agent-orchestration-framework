@@ -58,6 +58,9 @@ export async function readBoardDefinition(workspace, manifest) {
     const relevant = validate.errors[0];
     throw invalid(`Board manifest ${manifest} ${relevant.instancePath || "/"}: ${relevant.message}`);
   }
+  // The keys that name the board's journal are board: keys the definition sets (219 F-06).
+  const unset = (definition.identity ?? []).filter(name => !Object.hasOwn(definition.board, name));
+  if (unset.length) throw invalid(`Board manifest ${manifest} names identity ${unset.join(", ")}, which board: does not set`);
   // A board that holds the documents names how they are read and written (219/ADR-007).
   if (definition.documents === "board") {
     const missing = ["readDocuments", "writeDocuments"].filter(operation => definition.operations[operation] == null);

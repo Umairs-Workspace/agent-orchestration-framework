@@ -5,11 +5,11 @@ slug: completion-clears-board-documents
 title: "Completing a milestone leaves no second copy of what Linear holds"
 parent: 219
 depends: [06]
-status: in-progress
+status: done
 adrs: [ADR-005, ADR-007]
 owner: product-owner
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-06
 schema: 1
 aofVersion: 0.1.0
 # Refine replaces these empty inline lists. A named document section is path#anchor.
@@ -27,8 +27,8 @@ so that once the work is done Linear is its only copy, and nothing on disk can g
 
 ## Tasks
 
-- [ ] [Archive deletes only what reads back from the board](tasks/00_archive-checks-then-deletes.feature)
-- [ ] [AOF's other files survive completion, and only a document-holding board changes](tasks/01_rest-survives.feature)
+- [x] [Archive deletes only what reads back from the board](tasks/00_archive-checks-then-deletes.feature)
+- [x] [AOF's other files survive completion, and only a document-holding board changes](tasks/01_rest-survives.feature)
 
 ## Notes
 

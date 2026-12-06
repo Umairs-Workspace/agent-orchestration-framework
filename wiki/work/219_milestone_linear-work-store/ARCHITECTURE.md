@@ -243,6 +243,25 @@ file reads back identical, deletes those files from wiki/work, and moves what is
 `archive/` (219/06 Q1, story 08). A failed check deletes nothing and names each file. A board that
 does not hold the documents still refuses archive.
 
+**Amended at verify, 2026-12-06 (F-08, the operator).** Linear does not keep Markdown as sent. It
+stores a description or a document as rich text and writes it back in its own style: `*` bullets,
+`[X]`, `[url](<url>)` and autolinked domains, escaped `#` and `*`, collapsed table padding, rewritten
+emphasis, and reflowed blank lines and indentation (measured on software-factory's push). The
+byte-for-byte round trip above holds for a board that keeps Markdown as sent, and not for Linear.
+The operator chose to keep wiki/work as AOF writes it:
+- **A base is two texts:** wiki/work's as last synced, and the board's as read back right after
+  AOF's last write (`rendered`). A local change is the file against the first, and a teammate's
+  change is the board against the second, so Linear's restyling is never a change.
+- **A teammate's change arrives in AOF's style.** The three-way merge takes the board's read-back
+  and the board's current text with Linear's rewrites undone, so `* [X]` arrives as `- [x]`. Only
+  the changed lines come in, and every other byte of the file stays as AOF wrote it.
+- **Where no read-back is kept yet** (the first sync of a document, or a base from before this
+  amendment), the two sides must say the same in AOF's terms: rewrites undone, and whitespace,
+  table padding and emphasis marks ignored. A base kept before the amendment takes the board's
+  current text as its read-back.
+- **Completion** checks that both sides are unchanged since the last sync, in place of
+  "reads back identical".
+
 ## ADR-008 · A product is an initiative, and each repo reads only its own items
 
 Added at 219/07's contract, 2026-12-05. Linear has no repo concept (RESEARCH, "How Linear lays out
@@ -266,6 +285,19 @@ work"), so AOF carries the repo itself.
   items. An item a teammate removes the label from reads as a missing linked item and stops, as
   209 does today.
 - **Project milestones are the team's.** AOF never sets or clears `projectMilestone` on an issue.
+
+**Amended at verify, 2026-12-06 (F-06, the operator).** Two rules this ADR left out, found when
+software-factory's nine published items met init.
+- **The journal is named by the board's identity.** A definition may declare `identity`, the
+  `board:` keys that pick the board, and the link journal is named by those alone. Adding `repo` or
+  `initiative` then keeps every link. The Linear template declares `[workspace, team]`. A journal
+  named by every `board:` value, as before, is adopted under the new name at its first write claim,
+  and never on a read. A definition without `identity` (Azure) keeps the old naming.
+- **Init is the adoption path.** Items published before the repo was named carry no Repo label.
+  `board init` adds it to every item the workspace's journal links, and files each linked project
+  under the initiative, with Linear's add-one-label mutations so no other label is touched. Its dry
+  run lists both. Publish never re-adds a missing label, so a label removed later still reads as
+  missing.
 
 ## Fitness functions
 

@@ -8,7 +8,7 @@ depends: [00, 04]
 status: in-review
 owner: product-owner
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-06
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-001, ADR-002, ADR-003, ADR-004]
@@ -30,6 +30,8 @@ Linear code to AOF.
 - [x] [Writes use the board key as the Linear ID, and every tracked change advances the revision](tasks/02_reads-and-writes.feature)
 - [x] [The change feed reports every tracked change since its cursor, and who made it](tasks/03_change-feed.feature)
 - [x] [The adapter's assumptions are measured on a live workspace, and Linear stays out of shared code](tasks/04_live-evidence-and-boundary.feature)
+- [x] [The change feed reads relations with the arguments Linear accepts](tasks/05_relations-feed-linear-accepts.feature) (F-04, `@bug`)
+- [x] [A read by ID asks Linear for as many rows as it names](tasks/06_reads-priced-by-page.feature) (F-05, `@bug`)
 
 ## Notes
 

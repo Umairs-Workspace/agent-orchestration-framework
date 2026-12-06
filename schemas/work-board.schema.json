@@ -23,6 +23,16 @@
         "minLength": 1
       }
     },
+    "identity": {
+      "description": "The board: keys that pick the board. The link journal is named by these alone, so another board: value can change without orphaning its links (219 F-06). Without it, every board: value names the journal.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
     "adapter": {
       "type": "string",
       "minLength": 1
