@@ -1,0 +1,64 @@
+{
+  "runId": "20261205T182127758Z-0000",
+  "itemRef": "219/07",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "580fa563-f8bc-4eef-8d18-7bbea57c35b2",
+  "brief": {
+    "answers": [
+      {
+        "token": "219/06 Q1",
+        "question": "219/06 Q1 · With wiki/work no longer committed, AOF (about 100 modules) and every agent session still read and edit specs, stories and .feature files as files. May AOF keep a git-ignored copy in wiki/work, pulled from Linear when a phase starts and pushed back when it ends? Linear stays the only committed or shared copy.",
+        "answer": "I think it's fine to commit working state of wiki/work, as long as it's deleted during milestone completion",
+        "toolUseId": "toolu_01Pm7C99Rrg1bTjebkn2CLzt",
+        "sessionId": "580fa563-f8bc-4eef-8d18-7bbea57c35b2",
+        "at": "2026-12-05T18:53:41.469Z",
+        "entrypoint": "claude-vscode"
+      },
+      {
+        "token": "219/06 Q2",
+        "question": "219/06 Q2 · A teammate on Linear and an AOF phase both rewrite the SAME paragraph of the same document, for example STORY.md 00/03. Edits to different parts are merged automatically. What happens when the phase pushes?",
+        "answer": "Stop, keep both (Recommended)",
+        "toolUseId": "toolu_01Pm7C99Rrg1bTjebkn2CLzt",
+        "sessionId": "580fa563-f8bc-4eef-8d18-7bbea57c35b2",
+        "at": "2026-12-05T18:53:41.469Z",
+        "entrypoint": "claude-vscode"
+      },
+      {
+        "token": "219/06 Q3",
+        "question": "219/06 Q3 · An item folder also holds run records (runs/*.json, per node), a feedback log (FEEDBACK.ndjson, which the retrospective reads) and mock images (mocks/*.png). Where should they live once the work is on the board?",
+        "answer": "I'm now getting worried. Let's discuss this",
+        "toolUseId": "toolu_01Pm7C99Rrg1bTjebkn2CLzt",
+        "sessionId": "580fa563-f8bc-4eef-8d18-7bbea57c35b2",
+        "at": "2026-12-05T18:53:41.469Z",
+        "entrypoint": "claude-vscode"
+      }
+    ]
+  },
+  "createdAt": "2026-12-05T18:21:27.758Z",
+  "updatedAt": "2026-12-05T19:31:47.699Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-6eb3",
+  "resumeAfter": null,
+  "spend": {
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "tokens": {
+      "input": 296,
+      "output": 232504,
+      "cacheRead": 24814063,
+      "cacheCreate": 496889
+    },
+    "costUsd": 12.796000650000002,
+    "costSource": "priced",
+    "priceTable": "price-table-2026-08-v1",
+    "turns": 148,
+    "toolCalls": 70,
+    "exitReason": "final_output"
+  },
+  "asks": []
+}

@@ -1,0 +1,1 @@
+{"kind":"recall","id":"9f265a42-5ce9-4aba-88f1-43475006a92a","at":"2026-12-05T19:24:30.000Z","edge":"refine-architect","actor":"architect","query":"product initiative and repo label on a shared tracker workspace","scope":{"area":"architecture"},"records":[{"item":"34","id":"ADR-010","recordType":"adr","verdict":"irrelevant"}]}
