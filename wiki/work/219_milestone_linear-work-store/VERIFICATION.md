@@ -399,8 +399,8 @@ each needs the operator to run it or to allow it.
 - **219/03 task03 E7** (a live test stream, a stale change, a conflict and a resync), and **E8**
   (the desktop preflight's board-access row). E8 needs the desktop app restarted: the payload
   holding every fix is installed (`7a83fdb6+dirty.20261206T225935`; the dirt is records only).
-- **219/06 task04, the diagram.** The operator's look at the probe's SVG document: does the blue box
-  show? Then the probe's `--cleanup`, which deletes its 3 issues, 2 projects and 4 documents.
+- **219/06 task04, the diagram.** Whether the probe's SVG drew in Linear: the operator's answer. The
+  probe's items were deleted with `--cleanup` (the operator, 2026-12-06), so the document is gone.
 - **219/09 E6, the operator's `@uat`,** once software-factory's milestone 00 is accepted: `aof work
   archive 00`, then the sign-off that the team works from VoiceVox. E7 (nothing deleted before then)
   holds today and is read again at E6.
