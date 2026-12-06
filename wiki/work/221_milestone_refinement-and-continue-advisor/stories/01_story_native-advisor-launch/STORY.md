@@ -5,7 +5,7 @@ slug: native-advisor-launch
 title: "Attach an eligible Claude advisor to a driven session"
 parent: 221
 depends: [00]
-status: in-review
+status: done
 adrs: [ADR-001, ADR-002]
 owner: product-owner
 created: 2026-12-06

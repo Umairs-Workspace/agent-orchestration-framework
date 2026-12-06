@@ -5,7 +5,7 @@ slug: advisor-routing
 title: "Ask the configured advisor from either runtime"
 parent: 221
 depends: []
-status: in-review
+status: done
 adrs: [ADR-001]
 owner: product-owner
 created: 2026-12-06

@@ -3,7 +3,7 @@ type: milestone
 number: 221
 slug: refinement-and-continue-advisor
 title: "Autonomous refine and continue sessions can consult an advisor on either runtime"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-06
 updated: 2026-12-06
@@ -61,9 +61,9 @@ Out of scope:
 
 ## Stories
 
-- [ ] [221/00 · Ask the configured advisor from either runtime](stories/00_story_advisor-routing/STORY.md)
-- [ ] [221/01 · Attach an eligible Claude advisor to a driven session](stories/01_story_native-advisor-launch/STORY.md)
-- [ ] [221/02 · Consult on material refine and continue decisions](stories/02_story_consult-during-refine-and-continue/STORY.md)
+- [x] [221/00 · Ask the configured advisor from either runtime](stories/00_story_advisor-routing/STORY.md)
+- [x] [221/01 · Attach an eligible Claude advisor to a driven session](stories/01_story_native-advisor-launch/STORY.md)
+- [x] [221/02 · Consult on material refine and continue decisions](stories/02_story_consult-during-refine-and-continue/STORY.md)
 
 ## Dependencies
 

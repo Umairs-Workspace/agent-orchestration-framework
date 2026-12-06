@@ -5,7 +5,7 @@ slug: consult-during-refine-and-continue
 title: "Consult on material refine and continue decisions"
 parent: 221
 depends: [00, 01]
-status: in-review
+status: done
 adrs: [ADR-001, ADR-002, ADR-003]
 owner: product-owner
 created: 2026-12-06
@@ -25,4 +25,4 @@ As an operator running autonomous refine or continue, I want the parent to seek 
 
 - [x] [Consult once for a material autonomous decision](tasks/00_triggers.feature)
 - [x] [Check advice against the project record and retain operator authority](tasks/01_ownership.feature)
-- [ ] [Witness consultation in both phases for every runtime pair](tasks/02_live-matrix.feature)
+- [x] [Witness consultation in both phases for every runtime pair](tasks/02_live-matrix.feature)
