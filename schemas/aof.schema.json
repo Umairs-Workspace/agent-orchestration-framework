@@ -453,11 +453,11 @@
             },
             "advisor": {
               "type": "object",
-              "description": "Enable one-shot advice for Codex autonomous refinement. Omit to disable.",
+              "description": "Enable one-shot advice for autonomous refine and continue sessions on either runtime. Omit to disable. runtime is inferred from a known model family when omitted; a Claude advisor consulted from a Claude session is the session's own advisor tool, and every other pairing is one bounded child.",
               "required": ["model"],
               "additionalProperties": false,
               "properties": {
-                "runtime": { "const": "codex" },
+                "runtime": { "enum": ["claude", "codex"] },
                 "model": { "type": "string", "pattern": "\\S" },
                 "effort": { "enum": ["low", "medium", "high", "xhigh"], "default": "high" }
               }

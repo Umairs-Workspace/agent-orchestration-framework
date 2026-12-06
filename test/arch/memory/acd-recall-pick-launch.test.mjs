@@ -89,9 +89,9 @@ export const archTests = [
       }
       assert.deepEqual(spellers, [MODULE], "the launch's flags are spelled in the one builder");
       const advisor = "packages/core/src/commands/advise.mjs";
-      assert.deepEqual(callers.sort(), [BINDING, advisor].sort(), "only the memory pick and Codex advisor use the one-shot launcher");
+      assert.deepEqual(callers.sort(), [BINDING, advisor].sort(), "only the memory pick and the advisor verb use the one-shot launcher");
       const consult = stripComments(await readFile(path.join(repoRoot, advisor), "utf8"));
-      assert.match(consult, /const \{ askCodexAdvisor \} = await import/);
+      assert.match(consult, /const \{ askClaudeAdvisor, askCodexAdvisor \} = await import/);
       assert.doesNotMatch(consult, /\baskModel\b/u, "only the memory binding invokes the Claude ask");
 
       // THE COMPOSITION builds no argv and starts no process of its own.

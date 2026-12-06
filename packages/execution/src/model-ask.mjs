@@ -1,5 +1,5 @@
 // One-shot model calls share directory isolation, deadlines, process cleanup and stdin transport.
-// The Claude memory pick (201) and Codex refinement advisor (220) own their respective arguments and response formats.
+// The Claude memory pick (201) and the refinement advisor (220, 221) own their respective arguments and response formats.
 //
 // The caller hands over an executable, a model, an instruction, the text for stdin and a time
 // limit. This module builds the launch, starts the child in a fresh empty directory under the OS
@@ -34,11 +34,14 @@ export const MODEL_ASK = Object.freeze({ answered: "answered", timeout: "timeout
 
 const nonBlank = (value) => typeof value === "string" && value.trim() !== "";
 
-// modelAskArgs({ model }) -> the argv after the executable. Neither the instruction nor the
-// question is ever here: both go in on stdin, so neither can be read from a process listing.
-export function modelAskArgs({ model } = {}) {
+// modelAskArgs({ model, effort, schema }) -> the argv after the executable. Neither the instruction
+// nor the question is ever here: both go in on stdin, so neither can be read from a process listing.
+// The advisor adds its effort and the JSON schema its answer must satisfy (221/ADR-001).
+export function modelAskArgs({ model, effort, schema } = {}) {
   const args = ["-p", "--output-format", "json", "--tools", "", "--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands", "--permission-prompts", "none"];
   if (nonBlank(model)) args.push("--model", model);
+  if (nonBlank(effort)) args.push("--effort", effort);
+  if (schema !== undefined) args.push("--json-schema", JSON.stringify(schema));
   return args;
 }
 
@@ -124,20 +127,42 @@ const adviceSchema = {
   properties: { kind: { type: "string", enum: adviceKinds }, advice: { type: "string" } },
 };
 
-function readAdvice(stdout) {
-  try {
-    const answer = JSON.parse(stdout);
-    if (adviceKinds.includes(answer?.kind) && nonBlank(answer.advice)) {
-      return { outcome: MODEL_ASK.answered, kind: answer.kind, advice: answer.advice };
-    }
-  } catch { /* An incomplete answer leaves the decision with the parent. */ }
+function adviceFrom(answer) {
+  if (adviceKinds.includes(answer?.kind) && nonBlank(answer.advice)) return { outcome: MODEL_ASK.answered, kind: answer.kind, advice: answer.advice };
   return { outcome: MODEL_ASK.unreadable };
 }
 
-const advisorInstructions = `Advise the parent on one autonomous refinement decision using only its supplied evidence.
+function readAdvice(stdout) {
+  try { return adviceFrom(JSON.parse(stdout)); } catch { /* An incomplete answer leaves the decision with the parent. */ }
+  return { outcome: MODEL_ASK.unreadable };
+}
+
+// Claude prints its answer's summary in `result` and the schema-checked object in `structured_output`.
+// The advisor reads only the object: a summary alone is not an answer.
+export function readClaudeAdvice(stdout) {
+  const answer = readModelAnswer(stdout);
+  if (answer.outcome !== MODEL_ASK.answered) return answer;
+  try {
+    let message = JSON.parse(String(stdout).trim());
+    if (Array.isArray(message)) message = message.findLast((entry) => entry?.type === "result");
+    return adviceFrom(message?.structured_output);
+  } catch { return { outcome: MODEL_ASK.unreadable }; }
+}
+
+const advisorInstructions = `Advise the parent on one autonomous decision using only its supplied evidence.
 Choose supported when a cited source settles the question, check for a specific fact the parent should verify,
 or operator for the smallest unresolved operator-owned question. Explain your reasoning and cite the supplied
 evidence when applicable. Return the schema answer directly. Do not use tools, execute work or grant approval.`;
+
+// The child of an advisor consults nothing and answers as nobody's session: the parent's identity is
+// removed and the guard `aof work advise` honours is set. Claude's own advisor tool is switched off.
+export function advisorEnvironment(env = process.env) {
+  const { CODEX_THREAD_ID, CODEX_SESSION_ID, ...kept } = env;
+  return { ...kept, AOF_ADVISOR_ACTIVE: "1" };
+}
+
+// Native diagnostics can contain the prompt. Keep the public failure envelope small.
+const advisorEnvelope = ({ reason, ...answer }, { runtime, model, effort }, started) => ({ ...answer, runtime, model, effort, elapsedMs: Date.now() - started });
 
 export async function askCodexAdvisor({ model, effort, input, timeoutMs = 60_000, env = process.env, executable }) {
   const started = Date.now();
@@ -148,17 +173,25 @@ export async function askCodexAdvisor({ model, effort, input, timeoutMs = 60_000
       "--sandbox", "read-only", "-c", 'approval_policy="never"', "-c", 'web_search="disabled"',
       ...["shell_tool", "unified_exec", "multi_agent", "multi_agent_v2", "apps", "plugins", "hooks", "image_generation"].flatMap(feature => ["--disable", feature]),
       "--model", model, "-c", `model_reasoning_effort=${JSON.stringify(effort)}`, "--output-schema", schemaPath, "-"];
-    const childEnv = { ...codexProcessEnvironment(env), AOF_ADVISOR_ACTIVE: "1" };
-    delete childEnv.CODEX_THREAD_ID;
-    delete childEnv.CODEX_SESSION_ID;
+    const childEnv = advisorEnvironment(codexProcessEnvironment(env));
     const command = executable ?? { command: (await codexExecutables({ env }).next()).value };
     if (!command.command) return { outcome: MODEL_ASK.failed };
     return launch({ executable: command, args, cwd, env: childEnv, input: modelAskInput({ instruction: advisorInstructions, input }),
       timeoutMs, readAnswer: readAdvice, maxOutputBytes: 65536 });
   }).catch(() => ({ outcome: MODEL_ASK.failed }));
-  // Native diagnostics can contain the prompt. Keep the public failure envelope small.
-  const { reason, ...answer } = result;
-  return { ...answer, model, effort, elapsedMs: Date.now() - started };
+  return advisorEnvelope(result, { runtime: "codex", model, effort }, started);
+}
+
+// A Claude advisor: the print-mode one-shot of the memory pick, with the advice schema, the selected effort
+// and Claude's native advisor disabled so a consultation cannot consult. `executable` is `{ command, args }`.
+export async function askClaudeAdvisor({ model, effort, input, timeoutMs = 60_000, env = process.env, executable }) {
+  const started = Date.now();
+  const result = nonBlank(executable?.command)
+    ? await isolatedAsk(timeoutMs, () => {}, cwd => launch({ executable, args: modelAskArgs({ model, effort, schema: adviceSchema }), cwd,
+      env: { ...advisorEnvironment(modelAskEnvironment(env)), CLAUDE_CODE_DISABLE_ADVISOR_TOOL: "1" },
+      input: modelAskInput({ instruction: advisorInstructions, input }), timeoutMs, readAnswer: readClaudeAdvice, maxOutputBytes: 65536 })).catch(() => ({ outcome: MODEL_ASK.failed }))
+    : { outcome: MODEL_ASK.failed };
+  return advisorEnvelope(result, { runtime: "claude", model, effort }, started);
 }
 
 function launch({ executable, args, input, timeoutMs, cwd, env, readAnswer = readModelAnswer, maxOutputBytes = Infinity }) {

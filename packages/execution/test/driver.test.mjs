@@ -104,3 +104,21 @@ test("a spawn-helper that cannot be read is reported as a degrade, and an absent
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("221/01 the launch seam spells --advisor once, beside --model and --effort, only from the launch data it is handed", () => {
+  const provider = { resolveBinaryPath: () => "claude", buildArgs: () => [], buildEnv: (_id, env) => ({ ...env }) };
+  const driver = createSessionDriver({
+    reportDegrade: assert.fail,
+    transcripts: { claudeProjectsDir: assert.fail, readLastAssistantTurn: assert.fail, NEEDS_INPUT_SENTINEL: "s", HUMAN_INPUT_TOOL_NAMES: [] },
+    launch: { resolveProvider: () => provider, loadNodePty: assert.fail, openSessionScreen: assert.fail, ensureWorktreeTrusted: assert.fail,
+      buildOtelResourceAttributes: assert.fail, composePhaseBriefInput: assert.fail, OTEL_RESOURCE_ATTRIBUTES_ENV_KEY: "r", OTEL_TELEMETRY_ENV_KEY: "t" },
+  });
+  const session = { model: "claude-opus-4-8", effort: "high" };
+  const launch = options => driver.resolveInteractiveDriverLaunch("claude", { env: {}, session, ...options }).args;
+  const count = args => args.filter(arg => arg === "--advisor").length;
+  const attached = launch({ advisor: { model: "claude-sonnet-5-5" } });
+  assert.equal(count(attached), 1);
+  assert.equal(attached[attached.indexOf("--advisor") + 1], "claude-sonnet-5-5");
+  for (const options of [{}, { advisor: null }, { advisor: {} }, { advisor: { model: "" } }]) assert.equal(count(launch(options)), 0, JSON.stringify(options));
+  assert.deepEqual(launch({}), launch({ advisor: undefined }), "no advisor leaves the launch byte-identical");
+});

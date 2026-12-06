@@ -10,7 +10,7 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MODEL_ASK, askCodexAdvisor, askModel, modelAskArgs, modelAskEnvironment, modelAskInput, readModelAnswer } from "../src/model-ask.mjs";
+import { MODEL_ASK, askClaudeAdvisor, askCodexAdvisor, askModel, modelAskArgs, modelAskEnvironment, modelAskInput, readClaudeAdvice, readModelAnswer } from "../src/model-ask.mjs";
 
 const STAND_IN = fileURLToPath(new URL("./fixtures/claude-stand-in.mjs", import.meta.url));
 const EXECUTABLE = { command: process.execPath, args: [STAND_IN] };
@@ -29,10 +29,82 @@ async function ask({ env = {}, timeoutMs = 10_000, input = "Query: q\n", model =
   }
 }
 
+
+// One Claude advisor request against the stand-in. Answers the envelope and what the stand-in logged.
+async function advise({ env = {}, timeoutMs = 10_000, input = "Question: which?\nEvidence: SPEC 2.\n", executable = EXECUTABLE } = {}) {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "aof-advisor-suite-"));
+  const logFile = path.join(dir, "stand-in.log");
+  try {
+    const result = await askClaudeAdvisor({ executable, model: "sonnet", effort: "low", input, timeoutMs, env: { ...process.env, STAND_IN_LOG: logFile, ...env } });
+    const log = (await readFile(logFile, "utf8").catch(() => "")).split("\n").filter(Boolean).map((line) => JSON.parse(line));
+    return { result, log, start: log.find((entry) => entry.start)?.start ?? null, stdin: log.find((entry) => "stdin" in entry)?.stdin ?? null };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+const structured = (kind, advice = "See SPEC section 2.") => JSON.stringify({ kind, advice });
+
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const within = (parent, child) => { const relative = path.relative(parent, child); return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative)); };
 
 export const modelAskTests = [
+  { name: "221/00 task01 E5 · a Claude advisor request returns the structured advice with the requested model, effort and elapsed time", run: async () => {
+    const { result, log, start, stdin } = await advise({ env: { STAND_IN_STRUCTURED: structured("check", "Verify the lockfile."), STAND_IN_ANSWER: "a summary string" } });
+    assert.equal(result.outcome, MODEL_ASK.answered);
+    assert.deepEqual([result.kind, result.advice, result.runtime, result.model, result.effort], ["check", "Verify the lockfile.", "claude", "sonnet", "low"]);
+    assert.ok(result.elapsedMs >= 0);
+    assert.equal(log.filter((entry) => entry.start).length, 1, "one child");
+    assert.ok(stdin.includes("Question: which?"), "the brief rides stdin");
+    assert.ok(!start.argv.some((arg) => arg.includes("Question: which?")), "…and never argv");
+  } },
+  { name: "221/00 task01 outline · every answer kind a Claude child can return is read, and the Codex child reports its runtime", run: async () => {
+    for (const kind of ["supported", "operator"]) {
+      const { result } = await advise({ env: { STAND_IN_STRUCTURED: structured(kind) } });
+      assert.deepEqual([result.outcome, result.kind, result.advice], [MODEL_ASK.answered, kind, "See SPEC section 2."]);
+    }
+    const codex = await askCodexAdvisor({ executable: { command: process.execPath, args: ["-e", `process.stdout.write(${JSON.stringify(structured("operator"))})`, "--"] }, model: "astra", effort: "high", input: "q" });
+    assert.deepEqual([codex.outcome, codex.kind, codex.runtime], ["answered", "operator", "codex"]);
+  } },
+  { name: "221/00 task02 E7 · the Claude advisor child has no parent identity, the advisor guard, its native advisor off, no tools or session, a schema and the selected effort", run: async () => {
+    const parent = { CLAUDECODE: "1", CLAUDE_CODE_ENTRYPOINT: "cli", CLAUDE_CODE_SSE_PORT: "4711", CODEX_THREAD_ID: "t", CODEX_SESSION_ID: "s", CLAUDE_CODE_DISABLE_ADVISOR_TOOL: "0", STAND_IN_STRUCTURED: structured("supported") };
+    const { start } = await advise({ env: parent });
+    for (const key of ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT", "CODEX_THREAD_ID", "CODEX_SESSION_ID"]) assert.ok(!start.env.includes(key), `${key} is removed`);
+    assert.ok(start.env.includes("AOF_ADVISOR_ACTIVE") && start.env.includes("CLAUDE_CODE_DISABLE_ADVISOR_TOOL"));
+    const flag = (name) => start.argv[start.argv.indexOf(name) + 1];
+    assert.equal(flag("--tools"), "");
+    assert.ok(start.argv.includes("--no-session-persistence"));
+    assert.equal(flag("--effort"), "low");
+    assert.deepEqual(JSON.parse(flag("--json-schema")).properties.kind.enum, ["supported", "check", "operator"]);
+    const env = await advisorEnvValues({ CLAUDE_CODE_DISABLE_ADVISOR_TOOL: "0" });
+    assert.deepEqual(env, { AOF_ADVISOR_ACTIVE: "1", CLAUDE_CODE_DISABLE_ADVISOR_TOOL: "1" }, "the override value is the launch's, never the caller's");
+  } },
+  { name: "221/00 task02 E8 · a Claude sign-in failure that echoes the brief returns a failure with no diagnostic and no second launch", run: async () => {
+    const { result, log } = await advise({ input: "SECRET-BRIEF-TEXT", env: { STAND_IN_MODE: "echo-failure" } });
+    assert.equal(result.outcome, MODEL_ASK.failed);
+    assert.ok(!JSON.stringify(result).includes("SECRET-BRIEF-TEXT") && !("reason" in result), "no diagnostic reaches the parent");
+    assert.equal(log.filter((entry) => entry.start).length, 1, "one attempt");
+    const errored = await advise({ env: { STAND_IN_MODE: "error-result" } });
+    assert.ok(errored.result.outcome === MODEL_ASK.failed && !("reason" in errored.result));
+    assert.equal((await advise({ executable: null })).result.outcome, MODEL_ASK.failed, "no claude on the machine is a failure, not a throw");
+  } },
+  { name: "221/00 task02 outline · each bound: stdout over 64 KiB | deadline | invalid kind or blank advice | summary without structured_output", run: async () => {
+    const big = { command: process.execPath, args: ["-e", "process.stdout.write('x'.repeat(70000))", "--"] };
+    assert.equal((await advise({ executable: big })).result.outcome, MODEL_ASK.unreadable);
+    const slow = await advise({ timeoutMs: 800, env: { STAND_IN_DELAY_MS: "30000", STAND_IN_STRUCTURED: structured("supported") } });
+    assert.equal(slow.result.outcome, MODEL_ASK.timeout);
+    for (let waited = 0; alive(slow.start.pid) && waited < 3000; waited += 50) await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(alive(slow.start.pid), false, "the child is terminated at the deadline");
+    for (const structuredOutput of ['{"kind":"grant","advice":"approved"}', '{"kind":"check","advice":"  "}', '{"advice":"x"}', '"text"']) {
+      assert.equal((await advise({ env: { STAND_IN_STRUCTURED: structuredOutput } })).result.outcome, MODEL_ASK.unreadable, structuredOutput);
+    }
+    assert.equal((await advise({ env: { STAND_IN_ANSWER: structured("supported") } })).result.outcome, MODEL_ASK.unreadable, "a summary string alone is not an answer");
+    assert.deepEqual(readClaudeAdvice(JSON.stringify([{ type: "system" }, { type: "result", subtype: "success", result: "s", structured_output: { kind: "check", advice: "ok" } }])), { outcome: "answered", kind: "check", advice: "ok" });
+  } },
+  { name: "221/00 task02 · the memory pick's string answer path is unchanged by the advisor schema flags", run: () => {
+    const args = modelAskArgs({ model: "haiku" });
+    assert.ok(!args.includes("--json-schema") && !args.includes("--effort"), "an ordinary ask carries neither");
+    assert.deepEqual(readModelAnswer('{"type":"result","subtype":"success","result":"[2]","structured_output":{"kind":"check","advice":"x"}}'), { outcome: "answered", text: "[2]" });
+  } },
   { name: "220 advisor asks the selected Codex model once and reads a bounded, typed answer", run: async () => {
     const script = `
       import fs from "node:fs";
@@ -167,3 +239,16 @@ export const modelAskTests = [
 
 async function realTmp() { const { realpath } = await import("node:fs/promises"); return realpath(os.tmpdir()); }
 async function exists(target) { const { access } = await import("node:fs/promises"); return access(target).then(() => true, () => false); }
+
+// The advisor-owned environment values the stand-in saw, through a log of the actual launch.
+async function advisorEnvValues(extra) {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "aof-advisor-env-"));
+  const script = path.join(dir, "env.mjs");
+  await writeFile(script, 'import fs from "node:fs"; fs.readFileSync(0); process.stdout.write(JSON.stringify({ type: "result", subtype: "success", result: "s", structured_output: { kind: "check", advice: JSON.stringify({ AOF_ADVISOR_ACTIVE: process.env.AOF_ADVISOR_ACTIVE, CLAUDE_CODE_DISABLE_ADVISOR_TOOL: process.env.CLAUDE_CODE_DISABLE_ADVISOR_TOOL }) } }));\n');
+  try {
+    const result = await askClaudeAdvisor({ executable: { command: process.execPath, args: [script] }, model: "sonnet", effort: "low", input: "q", timeoutMs: 10_000, env: { ...process.env, ...extra } });
+    return JSON.parse(result.advice);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}

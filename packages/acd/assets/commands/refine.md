@@ -314,6 +314,8 @@ Taken names a real session: `run $AOF_RUN_ID` in a driven session, or
 `session $CLAUDE_CODE_SESSION_ID <instant>` in an interactive Claude Code session. A chat pointer in
 Evidence uses the same session form.
 
+<!-- slot:autonomous.consult -->
+
 Only five conditions completely block a story: missing access or a credential, a contradiction
 the record cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an
 operator-owned question on which the record, chat and research provide no evidence. Reasoning

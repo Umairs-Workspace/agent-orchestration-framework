@@ -443,6 +443,31 @@ export const archTests = [
     },
   },
   {
+    name: "arch/221 FF-22101 (acd-session-driver-single-home, extended): the native advisor's argv is spelled once, in the session launch seam, and only an autonomous refine or continue on a Claude session reaches it",
+    run: async () => {
+      const realFiles = await readRuntimeFiles(root);
+      const implementationPath = path.join(root, "packages/execution/src/session-driver.mjs");
+      const driver = stripComments(readFileSync(implementationPath, "utf8"));
+      const spelled = driver.match(/"--advisor"/gu) ?? [];
+      assert.equal(spelled.length, 1, "the seam spells the flag exactly once, beside --model and --effort");
+      assert.match(driver, /options\.advisor\?\.model/u, "…from the launch data the caller hands it, never from config");
+      assert.deepEqual(findOffenders(realFiles, implementationPath).filter(offender => offender.endsWith("--advisor")), [], "no other module builds --advisor");
+
+      // The loop hands over launch data and spells no flag; the native (Codex) drive never reaches it.
+      const drive = stripComments(readFileSync(path.join(root, "packages/work-loop/src/commands/drive.mjs"), "utf8"));
+      assert.ok(!drive.includes('"--advisor"'), "the loop builds no flag");
+      assert.match(drive, /execution\.nativeAdvisorFor\(/u, "…it asks the shared resolver (non-vacuity)");
+      const native = functionBody(drive, "async function driveNative(");
+      assert.ok(native, "the native drive is found (non-vacuity)");
+      assert.ok(!native.includes("advisor"), "a Codex parent's native drive attaches no advisor");
+
+      // Red probe: a second flag builder in the loop trips the control, and the clean tree restores it.
+      const probe = [...realFiles, { rel: "loop/rogue.mjs", path: path.join(root, "packages", "work-loop", "src", "rogue.mjs"), body: 'const args = ["--advisor", model];\n' }];
+      assert.deepEqual(findOffenders(probe, implementationPath), ["loop/rogue.mjs builds --advisor"]);
+      assert.deepEqual(findOffenders(realFiles, implementationPath), [], "restored");
+    },
+  },
+  {
     name: "arch/119 FF-11907 (acd-session-driver-single-home, extended): the exported surface is identical across item 83's split, in both directions, and every binding a dependent takes is still on it",
     run: async () => {
       const sinkModule = await Promise.resolve(Object.freeze({
@@ -744,7 +769,7 @@ export const archTests = [
 // claude launch signature token. `files` entries may carry an optional pre-read `body`
 // (used by the red probe); otherwise each file is read from disk. Returns a list of
 // `"<rel> builds <token>"` strings, or [].
-const LAUNCH_TOKENS = ["--permission-mode", "--append-system-prompt", "--exclude-dynamic-system-prompt-sections"];
+const LAUNCH_TOKENS = ["--permission-mode", "--append-system-prompt", "--exclude-dynamic-system-prompt-sections", "--advisor"];
 function findOffenders(files, driverPath) {
   const offenders = [];
   for (const file of files) {

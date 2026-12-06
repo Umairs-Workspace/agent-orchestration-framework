@@ -70,7 +70,7 @@ export const workDelegationTests = [
         return { status: result.status, answer: JSON.parse(result.stdout) };
       };
       try {
-        assert.deepEqual(run(["--show"]), { status: 0, answer: { outcome: "configured", model: "test-advisor", effort: "high" } });
+        assert.deepEqual(run(["--show"]), { status: 0, answer: { outcome: "configured", route: "one-shot", runtime: "codex", model: "test-advisor", effort: "high" } });
         assert.equal(run([], "x".repeat(32769), { CLAUDECODE: "1" }).answer.outcome, "ignored");
         assert.equal(run([]).answer.code, "invalid-input");
         assert.equal(run([], "x".repeat(32769)).answer.code, "invalid-input");
@@ -82,21 +82,91 @@ export const workDelegationTests = [
     },
   },
   {
-    name: "220 advisor config is opt-in, validated, and ignored outside a primary Codex session",
+    name: "220 advisor config is opt-in, validated, and ignored outside a primary Claude or Codex session",
     run: async () => {
       const config = { work: { agents: { advisor: { model: "astra" } } } };
       const show = (env, settings = config) => workAdviseCommand.run({ show: true }, { env, workspace: { config: settings } });
       const codex = { CODEX_THREAD_ID: "thread" };
-      assert.deepEqual(await show(codex), { outcome: "configured", model: "astra", effort: "high" });
+      assert.deepEqual(await show(codex), { outcome: "configured", route: "one-shot", runtime: "codex", model: "astra", effort: "high" });
       assert.deepEqual(await show(codex, {}), { outcome: "disabled" });
       for (const env of [{}, { ...codex, CLAUDECODE: "1" }, { ...codex, AOF_ADVISOR_ACTIVE: "1" }]) {
         assert.deepEqual(await show(env), { outcome: "ignored" });
       }
-      for (const advisor of [{ model: " " }, { model: "astra", runtime: "claude" }, { model: "astra", effort: "typo" }]) {
+      for (const advisor of [{ model: " " }, { model: "astra", runtime: "opencode" }, { model: "astra", effort: "typo" }]) {
         const diags = await diagnosticsForConfig({ work: { agents: { advisor } } });
         assert.ok(diags.some(d => d.path === "work.agents.advisor" && d.severity === "error"));
       }
     }
+  },
+  {
+    name: "221/00 task00-02 work advise routes by the runtime pair: native for Claude→Claude, one child for the other three, none for guarded or unknown callers",
+    run: async () => {
+      const root = await fixture({ name: "advisor-routes" });
+      const stand = path.join(root, "claude-advisor.mjs");
+      const log = path.join(root, "starts.log");
+      await writeFile(stand, `import fs from "node:fs"; fs.appendFileSync(process.env.STARTS, "claude\\n"); fs.readFileSync(0);
+process.stdout.write(JSON.stringify({ type: "result", subtype: "success", result: "summary", structured_output: { kind: "check", advice: "Verify it." } }));\n`);
+      const codexStand = path.join(root, "codex-advisor.mjs");
+      await writeFile(codexStand, `import fs from "node:fs"; fs.appendFileSync(process.env.STARTS, "codex\\n"); fs.readFileSync(0);
+process.stdout.write(JSON.stringify({ kind: "supported", advice: "Settled by SPEC." }));\n`);
+      const base = { AOF_GLOBAL_HOME: path.join(root, "home"), STARTS: log, AOF_ADVISOR_CLAUDE_EXECUTABLE: stand, AOF_ADVISOR_CODEX_EXECUTABLE: codexStand };
+      const parents = { codex: { CODEX_THREAD_ID: "t" }, claude: { CLAUDECODE: "1" } };
+      const run = async (parent, advisor, brief) => {
+        const config = { name: "advisor-routes", work: { agents: { advisor } } };
+        const env = { ...base, ...parents[parent] };
+        const answer = await workAdviseCommand.run({ ...(brief ? { brief } : { show: true }) }, { env, workspace: { config } });
+        return answer;
+      };
+      const started = async () => (await readFile(log, "utf8").catch(() => "")).split("\n").filter(Boolean);
+      try {
+        // E4 · Claude parent + Claude advisor → native, no child, whether or not a brief is given.
+        const claude = { runtime: "claude", model: "sonnet", effort: "low" };
+        assert.deepEqual(await run("claude", claude), { outcome: "configured", route: "native", ...claude });
+        assert.deepEqual(await run("claude", claude, "question"), { outcome: "native", ...claude });
+        assert.deepEqual(await started(), [], "native advice starts zero children");
+        const never = { [Symbol.asyncIterator]() { throw new Error("native advice must not read stdin"); } };
+        assert.equal((await workAdviseCommand.run({ stdin: true }, { env: { ...base, ...parents.claude }, stdin: never, workspace: { config: { work: { agents: { advisor: claude } } } } })).outcome, "native");
+        assert.match(workAdviseCommand.cli.render({ outcome: "native", ...claude }), /native advisor/);
+        // E5 · Codex parent + Claude advisor → one structured Claude answer.
+        const fromCodex = await run("codex", claude, "question");
+        assert.deepEqual([fromCodex.outcome, fromCodex.kind, fromCodex.advice, fromCodex.runtime, fromCodex.model, fromCodex.effort], ["answered", "check", "Verify it.", "claude", "sonnet", "low"]);
+        assert.equal(typeof fromCodex.elapsedMs, "number");
+        // E6 · Codex advisor from either parent → one Codex child and the same result contract.
+        const codex = { model: "gpt-6.2-astra" };
+        for (const parent of ["claude", "codex"]) {
+          const answer = await run(parent, codex, "question");
+          assert.deepEqual([answer.outcome, answer.kind, answer.runtime, answer.effort], ["answered", "supported", "codex", "high"], parent);
+        }
+        assert.deepEqual(await started(), ["claude", "codex", "codex"], "one child per consultation");
+        // E9 · unconfigured is disabled; unknown, doubled and guarded callers are ignored, with no process.
+        assert.deepEqual(await workAdviseCommand.run({ brief: "q" }, { env: { ...base, ...parents.codex }, workspace: { config: {} } }), { outcome: "disabled" });
+        for (const env of [{}, { ...parents.codex, ...parents.claude }, { ...parents.claude, AOF_ADVISOR_ACTIVE: "1" }, { ...parents.codex, AOF_ADVISOR_ACTIVE: "1" }]) {
+          assert.deepEqual(await workAdviseCommand.run({ brief: "q" }, { env: { ...base, ...env }, workspace: { config: { work: { agents: { advisor: claude } } } } }), { outcome: "ignored" });
+        }
+        assert.equal((await started()).length, 3, "ignored callers start nothing");
+        // Input over 32 KiB is refused before any model launch.
+        await assert.rejects(workAdviseCommand.run({ brief: "x".repeat(32769) }, { env: { ...base, ...parents.codex }, workspace: { config: { work: { agents: { advisor: claude } } } } }), error => error.code === "invalid-input");
+        assert.equal((await started()).length, 3);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: "221/00 task00 work advise reads the same resolver through the real CLI: show names the runtime, route and effort without a process",
+    run: async () => {
+      const root = await fixture({ name: "advisor-cli", work: { agents: { advisor: { runtime: "claude", model: "sonnet", effort: "low" } } } });
+      const cli = fileURLToPath(new URL("../bin/aof.mjs", import.meta.url));
+      const env = { ...process.env, AOF_GLOBAL_HOME: path.join(root, "home"), CODEX_THREAD_ID: "fixture" };
+      for (const key of ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "AOF_ADVISOR_ACTIVE"]) delete env[key];
+      try {
+        const run = (extra) => JSON.parse(spawnSync(process.execPath, [cli, "work", "advise", "--show", "--json"], { cwd: root, env: { ...env, ...extra }, encoding: "utf8", timeout: 15000 }).stdout);
+        assert.deepEqual(run({}), { outcome: "configured", route: "one-shot", runtime: "claude", model: "sonnet", effort: "low" });
+        assert.deepEqual(run({ CODEX_THREAD_ID: "", CLAUDECODE: "1" }), { outcome: "configured", route: "native", runtime: "claude", model: "sonnet", effort: "low" });
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
   },
   {
     name: "work-delegation: states are off/on and the default is off",

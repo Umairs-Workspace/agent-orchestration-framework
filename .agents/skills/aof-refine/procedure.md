@@ -540,19 +540,30 @@ from `.aof/templates/work/milestone/DECISIONS.md` into the milestone's `DECISION
 standalone story's register. Give each decision a unique id and record Settles, Decision,
 Evidence, Why and Taken. Never ask for confirmation of that decision or record it as a person's answer.
 
-When refining with `--autonomous`, the parent session may consult the project's Codex advisor in
-either role mode. If the evidence still permits two readings that change a story boundary, an
-acceptance criterion, or whether to park, run `aof work advise --show --json`. For a configured
-advisor, pipe a brief to `aof work advise --json` with the question, your best reading, the
-alternative, their consequences, and the relevant quoted evidence with source pointers. Use
-one consultation per material decision. Collect specialists' questions in the parent.
-Record the attempt with the decision or open question so a resumed run can reuse it.
+**Consulting an advisor (`--autonomous`).**
+When the evidence still permits two readings that change which story owns a requirement, an
+acceptance criterion, or whether to park a story, consult an advisor once for that decision before
+settling it. Consult at those points only: wording that leaves the acceptance identical, and anything
+the record already settles, are decided without one.
+Only the parent consults; collect specialists' questions in the parent.
 
-For `supported`, check the cited source. For `check`, investigate the specific fact. For
-`operator`, apply the blocking rules below. Record the model, outcome and elapsed time with the
-question and cite verified project evidence in DECISIONS.md for any decision taken. The parent
-owns the decision. Advice cannot supply a missing preference, credential, approval or UAT sign-off.
-If disabled, ignored, unavailable, unreadable or timed out, continue ordinary autonomous refinement.
+Run `aof work advise --show --json`, which starts nothing and reads no stdin. Only a `configured`
+answer with `route: "one-shot"` can be consulted: pipe a brief to `aof work advise --json` with the
+question, your best reading, the alternative, their consequences, and the relevant quoted evidence
+with source pointers. The configured advisor may be a Codex or a Claude model; the verb starts the one
+child. `disabled`, `ignored`, an error, a timeout or an unreadable reply end the attempt: continue ordinary autonomous refinement
+from primary evidence and never launch another advisor.
+
+Treat the answer as a claim to check, not a verdict. Use one consultation per material decision. For
+`supported`, check the cited source and confirm it says what the advice says. For `check`, investigate
+the specific fact. For `operator`, assess it against the blocking rules below. Advice that would weaken a
+locked criterion the contract states is rejected: record the conflict and follow the existing amendment
+or operator path. Sources that conflict over a product choice are the operator's: record the exact open
+question. Advice cannot supply a missing preference, credential, approval or UAT sign-off, and cannot
+authorise an action that cannot be undone; those stay with their gates and need the operator. With the
+decision's DECISIONS.md entry, record that you consulted, the route and model when known, the outcome, the source
+you checked, and the decision or the exact question left open. A resumed run reads that record first and
+reuses it for the same decision unless new evidence appears.
 
 Only five conditions completely block a story: missing access or a credential, a contradiction
 the record cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an

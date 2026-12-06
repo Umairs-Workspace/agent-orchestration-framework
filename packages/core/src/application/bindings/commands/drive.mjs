@@ -9,7 +9,7 @@ import {
 } from "@aof/execution/session-model";
 import { buildRunAttribution } from "@aof/execution/otel-attribution";
 
-import { resolveExecution, resolveExecutionResume, validateExecutionEnvelope, resolvePhaseRuntimes } from "@aof/execution/runtime-selection";
+import { resolveExecution, resolveExecutionResume, validateExecutionEnvelope, resolvePhaseRuntimes, nativeAdvisorFor } from "@aof/execution/runtime-selection";
 import { resolveWorkspaceId } from "@aof/mesh/workspace-identity";
 import { CLAUDE_HOOK_ASSISTANT } from "@aof/mesh/session-spawn-directive";
 
@@ -39,7 +39,7 @@ export function assembleCommandsDrive({ runtimeSessionServices, loopAskServices,
   const implementation = createPhaseDrivers({
     runtimeSession: runtimeSessionServices,
     nativeAsks: loopAskServices,
-    execution: { resolveExecution, resolveExecutionResume, validateExecutionEnvelope, resolvePhaseRuntimes },
+    execution: { resolveExecution, resolveExecutionResume, validateExecutionEnvelope, resolvePhaseRuntimes, nativeAdvisorFor },
     sessionDriver: { driveInteractiveClaudeSession, INTERACTIVE_COMMAND_READY_DELAY_MS },
     trust: { ensureWorktreeTrusted, ensureRepositoryApproved, repositoryRootOf },
     briefCompiler: { compileBriefForItem },

@@ -746,6 +746,18 @@ const scopedLoadTests = [
     const bundle = scopedFixture().load(NOTES_ON);
     assert.ok(resource(bundle, "demo"), "the load succeeds");
   }),
+  { name: "221/ADR-004 a runtime-scoped fragment that names no practice is always on for the runtimes it names, with no config at all", run: () => {
+    const always = scopedFixture((doc, notes) => { delete notes.practice; });
+    const rendered = renderOf(always.load({}), ["claude", "opencode"], "demo");
+    const claude = rendered.get(".claude/commands/aof/demo.md");
+    assert.ok(claude.includes("Use the Artifact tool."), `Claude renders the body with no practice on: ${claude}`);
+    assert.ok(!rendered.get(".opencode/commands/aof/demo.md").includes("Artifact tool"), "OpenCode, which the fragment does not name, renders none of it");
+    assert.deepEqual([...renderOf(always.load({}), ["claude"], "demo")], [...renderOf(always.load(NOTES_ON), ["claude"], "demo")], "turning the fixture's practice on changes nothing");
+  } },
+  { name: "221/ADR-004 a fragment that names no practice and no runtimes is refused: an always-on fragment must say which runtimes it is for", run: () => {
+    const message = refusal(() => baseFixture().load({}) && scopedFixture((doc, notes) => { delete notes.practice; delete notes.runtimes; notes.variants = { codex: { file: "fragments/notes/claude.codex.md" } }; }).load({}));
+    assertNames(message, '"notes-demo"', "names no practice and no runtimes");
+  } },
   t198("00", "E2 · a body for a runtime the fragment does not name is refused", () => {
     const message = refusal(() => scopedFixture((doc, notes) => { notes.variants = { codex: { file: "fragments/notes/claude.codex.md" } }; }).load());
     assertNames(message, '"notes-demo"', FIRST, "codex", '"demo.notes"', 'does not name "codex" in its runtimes');
@@ -888,12 +900,19 @@ const scopedRenderTests = [
     const deleted = renderOf(withoutScoped().load({}), ALL, ...members);
     assert.deepEqual([...off], [...deleted]);
   }),
-  t198("01", "E8 · the shipped bundle renders one body for Claude and OpenCode, as it does today", () => {
+  t198("01", "E8 · the shipped bundle renders one body for Claude and OpenCode, as it does today, except the 221 consult procedure in refine and continue", () => {
     const bundle = loadBundle({ config: { work: { examples: { enabled: true }, plan: { enabled: true } } } });
-    assert.deepEqual(bundle.resources.filter((entry) => entry.commonBodies).map((entry) => entry.id), [], "no shipped resource has a per-runtime common body");
-    for (const [kind, id] of [["command", "refine"], ["command", "verify"], ["agent", "aof-designer"]]) {
+    assert.deepEqual(bundle.resources.filter((entry) => entry.commonBodies).map((entry) => entry.id).sort(), ["continue", "refine"], "only the always-on consult fragments make a per-runtime common body");
+    for (const [kind, id] of [["command", "verify"], ["agent", "aof-designer"]]) {
       const shipped = bundle.resources.find((entry) => entry.kind === kind && entry.id === id);
       assert.equal(resolveBundleVariant(shipped, "claude").body, resolveBundleVariant(shipped, "opencode").body, `${kind}:${id}`);
+    }
+    for (const id of ["refine", "continue"]) {
+      const shipped = bundle.resources.find((entry) => entry.kind === "command" && entry.id === id);
+      const claude = resolveBundleVariant(shipped, "claude").body;
+      const opencode = resolveBundleVariant(shipped, "opencode").body;
+      assert.ok(claude.includes("Consulting an advisor") && !opencode.includes("Consulting an advisor"), `${id}: only Claude carries the consult procedure`);
+      assert.equal(claude.replace(/\*\*Consulting an advisor[\s\S]*?unless new evidence appears\.\n\n/u, ""), opencode, `${id}: Claude's body is OpenCode's plus the one consult block`);
     }
   }),
   ...[["on", NOTES_ON, lines("Before.", "", "Note one.", "Note two.", "", "After.")], ["off", {}, lines("Before.", "", "After.")]].map(([state, config, composed]) => t198("01", `unscoped fragments still compose one common body for every runtime that renders it — ${state}`, () => {

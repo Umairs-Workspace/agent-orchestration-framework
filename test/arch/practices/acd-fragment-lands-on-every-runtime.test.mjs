@@ -77,7 +77,10 @@ export function landingGaps({ descriptor, readText }) {
   for (const fragment of fragments) {
     const texts = members.get(fragment.target);
     const bodies = new Set([...(fragment.file ? [COMMON] : []), ...Object.keys(fragment.variants ?? {})]);
-    if (!practices.has(fragment.practice)) gaps.push({ fragment: fragment.id, runtime: "-", slot: fragment.slot, why: `its practice "${fragment.practice}" is not declared` });
+    // 221/ADR-004 — a fragment that names no practice is always on, and so must name the runtimes it is for.
+    if (fragment.practice == null) {
+      if (fragment.runtimes === undefined) gaps.push({ fragment: fragment.id, runtime: "-", slot: fragment.slot, why: "it names no practice and no runtimes" });
+    } else if (!practices.has(fragment.practice)) gaps.push({ fragment: fragment.id, runtime: "-", slot: fragment.slot, why: `its practice "${fragment.practice}" is not declared` });
     if (!texts) {
       gaps.push({ fragment: fragment.id, runtime: "-", slot: fragment.slot, why: `its target "${fragment.target}" is not declared` });
       continue;

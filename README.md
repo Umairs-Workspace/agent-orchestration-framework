@@ -130,14 +130,45 @@ separate choices. Resume retains recorded runtime/settings. See the
 conflicts, rollback, explicit memory choices and the limits of deterministic evidence.
 Live lifecycle and repeated prompt-performance acceptance remain pending.
 
-### Codex refinement advisor
+### Advisor for autonomous sessions
 
-For autonomous refinement, set `work.agents.advisor` to `{"model":"gpt-6.2-astra","effort":"high"}`
-in `.aof/aof.config.json`. The setting is optional. In a Codex session, `aof work advise --show --json`
-reports which model the project selected. A refinement session running on Sol can then send a question
-and cited evidence to Astra before changing a contract or parking a story. Sol verifies the evidence
-and records the decision. The consultation uses the installed Codex CLI and requires model access
-from the calling environment. Claude ignores this setting.
+Set `work.agents.advisor` in `.aof/aof.config.json` to name one advisor, for example
+`{"model":"gpt-6.2-astra","effort":"high"}` or `{"runtime":"claude","model":"sonnet","effort":"low"}`.
+The setting is optional. `runtime` is inferred from a known model family when omitted, and an
+existing opaque model id with no runtime stays Codex; a model two catalogues claim is a configuration
+error. In a Claude or Codex session, `aof work advise --show --json` reports the selected runtime,
+model, effort and route without starting anything.
+
+| Parent session | Advisor | Route |
+| --- | --- | --- |
+| Codex | Codex | one bounded Codex child |
+| Claude | Codex | the same Codex child |
+| Codex | Claude | one isolated Claude print request that returns structured advice |
+| Claude | Claude | the session's own native advisor tool; `aof work advise` starts nothing |
+
+A child is limited to a 32 KiB brief and a 64 KiB answer, has no tools, cannot consult an advisor
+itself, and returns `supported`, `check` or `operator` advice with the requested model, effort and
+elapsed time. A failed or unavailable advisor returns control to the parent, which decides from its
+own evidence and records the decision. The consultation needs model access and a signed-in CLI in
+the calling environment.
+
+The installed Claude and Codex `refine` and `continue` procedures (and only those; OpenCode, verify and
+repair keep their bodies) tell the parent when to consult: once for a decision that changes a story
+boundary, an acceptance criterion or whether to park (refine), or when the code cannot meet the written
+contract, the ADRs leave a design choice open, or the same check is still red after one correction
+(continue). Run `aof work update` to receive them; no config key is needed, so a native advisor you attached
+with `/advisor` is used too. The parent checks the advice against the record, keeps grants, sign-offs and
+irreversible actions with their owners, and writes what it consulted, checked and decided in DECISIONS.md.
+
+For the native route, a loop-driven autonomous `refine` or `continue` on a Claude session starts with
+`claude --advisor <model>` when the advisor is a Claude model; no other launch carries it, and a session
+you start yourself keeps whatever advisor you attached with `/advisor`. Claude Code drops an advisor that
+ranks below the session's model without an error, so the loop checks the pair first against Claude Code's
+published eligibility table and refuses a pair it cannot show to be accepted, naming both models. That needs the
+phase's session model set explicitly (`work.agents.session.models.<phase>` or `--model`): a runtime default or
+a model the table does not name is refused rather than guessed. The aliases `fable`, `opus`, `sonnet` and
+`haiku` resolve as Claude Code 2.1.336 resolved them; name a full model id to pin a pair. A native advisor
+takes a model only, so the advisor's `effort` applies to the one-shot routes, not to this one.
 
 ### Planning in Hyperagent (opt-in)
 

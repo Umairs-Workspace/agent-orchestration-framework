@@ -4610,6 +4610,9 @@
         },
         "show": {
           "type": "boolean"
+        },
+        "stdin": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false

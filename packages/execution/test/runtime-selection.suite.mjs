@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { resolveExecution, resolveExecutionResume, inspectExecution, validateExecutionEnvelope, validateExecutionCapabilities } from "../src/runtime-selection.mjs";
+import { nativeAdvisorFor, refinementAdvisor, resolveExecution, resolveExecutionResume, inspectExecution, validateExecutionEnvelope, validateExecutionCapabilities } from "../src/runtime-selection.mjs";
 import { executionForPhase, executionRuntimes, parseRuntimeChoices } from "@aof/contracts/loop-bounds";
 import { normalizeEffort, parseSessionChoices, resolveSessionLaunch } from "../src/session-model.mjs";
 import { loopRuntimeFromConfig, resolveLoopRuntime, LOOP_BOUND_CONFIG_KEYS, LOOP_BOUND_VALUE_KEYS } from "@aof/contracts/loop-bounds";
@@ -10,6 +10,56 @@ const codex = (options = {}) => resolveExecution({}, { runtime: "codex", capabil
 const refusal = (code, path) => error => error.code === code && (!path || error.path === path) && typeof error.source === "string";
 
 export const runtimeSelectionTests = [
+  { name: "221/01 task00 · a native advisor attaches only for an autonomous refine or continue whose advisor is a Claude model; a same-model pair is accepted by name, alias or id", run() {
+    const config = (advisor) => ({ work: { agents: { advisor } } });
+    const attach = (parent, advisor, options = {}) => nativeAdvisorFor(config({ runtime: "claude", model: advisor }), { phase: "continue", autonomous: true, model: parent, ...options });
+    assert.deepEqual(attach("claude-opus-4-8", "claude-sonnet-5-5"), { model: "claude-sonnet-5-5" }, "E1 · the configured name is what is attached");
+    for (const same of ["opus", "claude-opus-5-5", "sonnet", "claude-sonnet-5-5", "haiku", "fable", "claude-fable-5-2", "claude-opus-4-8"]) assert.deepEqual(attach(same, same), { model: same }, `E2 · ${same} with itself`);
+    assert.equal(attach("sonnet", "claude-sonnet-5-5").model, "claude-sonnet-5-5", "an alias and its resolved id are one model");
+    for (const [options, label] of [[{ autonomous: false }, "interactive"], [{ phase: "verify" }, "verify"], [{ phase: "repair" }, "repair"], [{ phase: "review" }, "review"]]) assert.equal(attach("claude-opus-4-8", "claude-sonnet-5-5", options), null, label);
+    assert.equal(nativeAdvisorFor(config({ runtime: "codex", model: "gpt-6.2-astra" }), { phase: "continue", autonomous: true, model: "claude-opus-4-8" }), null, "a Codex advisor is the one-shot route");
+    assert.equal(nativeAdvisorFor({}, { phase: "continue", autonomous: true, model: "claude-opus-4-8" }), null, "no advisor, no attachment");
+  } },
+  { name: "221/01 task01 · the eligibility table: an advisor must rank at or above the session model; a model the table does not name is refused, never guessed", run() {
+    const ok = (parent, advisor) => assert.ok(nativeAdvisorFor({ work: { agents: { advisor: { runtime: "claude", model: advisor } } } }, { phase: "refine", autonomous: true, model: parent }), `${parent} → ${advisor}`);
+    const no = (parent, advisor, ...named) => assert.throws(() => nativeAdvisorFor({ work: { agents: { advisor: { runtime: "claude", model: advisor } } } }, { phase: "refine", autonomous: true, model: parent }),
+      error => error.code === "advisor-ineligible" && error.path === "work.agents.advisor" && named.every(text => error.message.includes(text)), `${parent} ✗ ${advisor}`);
+    // accepted (the published table, row by row)
+    ok("claude-haiku-4-5", "claude-sonnet-4-6"); ok("claude-sonnet-4-6", "claude-opus-4-6"); ok("claude-opus-4-6", "claude-sonnet-5-5");
+    ok("claude-sonnet-5", "claude-opus-4-7"); ok("claude-haiku-5-5", "claude-haiku-5-5"); ok("claude-opus-4-7", "claude-sonnet-5-5");
+    ok("claude-opus-4-8", "claude-opus-4-7"); ok("claude-sonnet-5-5", "claude-opus-5"); ok("claude-opus-5", "fable");
+    ok("claude-fable-5", "claude-fable-5-1"); ok("claude-fable-5-1", "claude-fable-5-2"); ok("claude-fable-5-2", "claude-fable-5-2");
+    // refused: E3 the lower version, the lower rank, Haiku 4.5 as an advisor, and the date-suffixed id form
+    no("claude-sonnet-5-5", "claude-opus-4-8", "claude-sonnet-5-5", "claude-opus-4-8", "rank at or above");
+    no("claude-opus-5-5", "claude-sonnet-5-5"); no("claude-opus-4-8", "claude-opus-4-6"); no("claude-fable-5-2", "claude-fable-5-1"); no("claude-fable-5-1", "claude-fable-5");
+    no("claude-opus-4-8", "claude-haiku-4-5", "claude-haiku-4-5"); no("claude-sonnet-5", "claude-sonnet-4-6");
+    assert.ok(nativeAdvisorFor({ work: { agents: { advisor: { runtime: "claude", model: "claude-sonnet-5-5-20261201" } } } }, { phase: "continue", autonomous: true, model: "claude-opus-4-8[1m]" }), "a dated id and a [1m] variant are the same models");
+    // E5: unidentifiable parent or advisor, and a parent the table does not name
+    no("opusplan", "sonnet", "opusplan"); no("gpt-6.2-astra", "sonnet", "gpt-6.2-astra"); no("claude-opus-4-5", "opus", "claude-opus-4-5"); no("claude-opus-4-8", "private-advisor-7", "private-advisor-7");
+    assert.throws(() => nativeAdvisorFor({ work: { agents: { advisor: { runtime: "claude", model: "opus" } } } }, { phase: "continue", autonomous: true }), error => error.code === "advisor-ineligible" && error.message.includes("work.agents.session.models.continue"));
+  } },
+
+  { name: "221/00 task00 E1 · a project that sets only a known model family gets that family's runtime, default effort, and nothing is read", run() {
+    assert.deepEqual(refinementAdvisor({ work: { agents: { advisor: { model: "gpt-6.2-astra" } } } }), { runtime: "codex", model: "gpt-6.2-astra", effort: "high" });
+    assert.equal(refinementAdvisor({}), null, "an absent advisor is disabled");
+  } },
+  { name: "221/00 task00 E2 · an explicit runtime wins over the model's family", run() {
+    assert.deepEqual(refinementAdvisor({ work: { agents: { advisor: { runtime: "claude", model: "sonnet", effort: "low" } } } }), { runtime: "claude", model: "sonnet", effort: "low" });
+    assert.deepEqual(refinementAdvisor({ work: { agents: { advisor: { runtime: "codex", model: "sonnet" } } } }), { runtime: "codex", model: "sonnet", effort: "high" });
+  } },
+  { name: "221/00 task00 E3 · an existing opaque id with no runtime and no catalogue evidence stays the Codex one-shot", run() {
+    assert.deepEqual(refinementAdvisor({ work: { agents: { advisor: { model: "private-advisor-7" } } } }), { runtime: "codex", model: "private-advisor-7", effort: "high" });
+  } },
+  { name: "221/00 task00 outline · classify advisor settings: inferred Claude | ambiguous | invalid runtime | invalid model | invalid effort", run() {
+    const of = (advisor, options) => () => refinementAdvisor({ work: { agents: { advisor } } }, options);
+    assert.equal(of({ model: "claude-opus-4-8" })().runtime, "claude");
+    const both = { claude: { models: [{ id: "shared-1" }] }, codex: { models: [{ id: "shared-1" }] } };
+    assert.throws(of({ model: "shared-1" }, { capabilities: both }), refusal("ambiguous-model", "work.agents.advisor"));
+    assert.throws(of({ runtime: "opencode", model: "astra" }), refusal("invalid-runtime-settings", "work.agents.advisor"));
+    for (const model of ["", "  ", undefined]) assert.throws(of({ model }), refusal("invalid-runtime-settings", "work.agents.advisor"));
+    assert.throws(of({ model: "astra", effort: "unknown" }), refusal("invalid-runtime-settings", "work.agents.advisor"));
+    assert.throws(of({ model: "astra", route: "x" }), refusal("invalid-runtime-settings"));
+  } },
   { name: "156 — model-only choices infer assistants and preserve exact model, effort and recovery", run() {
     const catalog = { codex: { profile: "codex-app-server-v1", profileVersion: 1, models: [model("gpt-6-astra", ["high"], true)] } };
     const { choices } = parseSessionChoices({ model: ["refine=gpt-6-astra:high", "continue=sonnet:high", "verify=sonnet:high"] });
