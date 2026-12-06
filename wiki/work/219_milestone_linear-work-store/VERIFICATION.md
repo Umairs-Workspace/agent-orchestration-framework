@@ -338,22 +338,69 @@ read or a token grant.
   00's STATE.md, 20,287 characters as stored. Milestone 00 embeds no diagram, so no upload was made,
   and how Linear shows an uploaded SVG is still unmeasured.
 
+### 2026-12-06 · the regression gate · product owner (inline)
+
+- **The pre-gate arch sweep.** All 569 controls under `test/arch` ran, as one named run (record
+  `20261206T212626806Z-4059e003f9f8-68731`), and four were red. 219's stories had not run these:
+  a second Gherkin parse in `board-publication.mjs` (now `parseFeature`), the result field
+  `archived` read as an item's flag (now destructured as `landed`), and a `tasks/` listing with no
+  recorded keeper (now the seventh). The fourth was 221's empty catch in `model-ask.mjs`, an
+  unreadable answer that now returns `MODEL_ASK.unreadable`; behaviour is unchanged. The runtime
+  audit was restamped for both edited sources. The targeted run is green (record
+  `20261206T213049445Z-3abced22ab9f-90212`), committed as `6d6ff1be`.
+- **Gate run 1 is red, on two controls 219/06 left stale** (`6d6ff1be`, 84.6 min, 16,870 cases in
+  262 units, the row in REGRESSION.md). `site-build/01` found `ajv` and `js-yaml` in the site
+  builder's closure. 219/06's `boardDocuments` imports `board-definition.mjs` lazily from
+  `work-item-store.mjs`, and the walk already skips that file's lazy `board-store.mjs` import for
+  the same reason: both load only for a workspace that declares a board. `work-ui-verb-rename/00`
+  allowed `aof work board init|publish|access|resync` and not 219/06's `pull` and `push`. Both
+  controls were fixed and their suites pass (record `20261206T225729880Z-97f90e2b9d56-40163`),
+  committed as `572f7073`. The 9 units that ran red in the pool but green alone (172/00's session
+  idle clock, audit-spawn/03, FF-7706 and others) are load timing in suites 219 did not touch.
+  They do not fail the row.
+- **Gate run 2 was stopped by the operator's decision (2026-12-06): no more gate runs.** It had
+  started at `7a83fdb6` in a clean worktree, since another session's untracked `222` folder made
+  the main checkout dirty. No row was written. Milestone 219 is therefore accepted, when its
+  stories are, on `--gate-override`, whose row cites run 1 and the two fixed controls.
+- **219/03 task00's unit limit, measured in gate run 1.** `test/golden/work-stream.test.mjs` ran in
+  28 chunks, 3,589 s summed. The Linear lane's cases (180 named for Linear) fell in 9 of those
+  chunks. The longest chunk took 447.9 s, and the rest took 2.6–390.1 s, so none comes near the
+  45-minute unit limit. verifies → 219/03 task00 "The extra lane stays inside the gate's unit limit".
+
+### 2026-12-06 · the live probe (the operator) · product owner (inline)
+
+The operator ran a scratchpad probe in software-factory. It made throwaway items on team VOI, named
+"AOF probe …" and carrying no Repo label, so no AOF workspace read them. Its first run stopped on
+"Query too complex" in the probe's own team read, which left `teams` at its default page of 50 with
+250 labels each. That read was narrowed to one team, before anything was created.
+
+- **219/01 task04 A1 is measured.** An issue's title, state, parent, project and label each
+  advance its `updatedAt`. Its sort order does not. A `blocks` relation advances the blocked issue
+  and not the blocking one. A project dependency does not advance the dependent project. The
+  table is in 219/01 VERIFICATION. The revision rule holds on every read, so the write guard sees
+  each of these. The poll misses one: a project dependency (F-11). verifies → 219/01 task04 (A1).
+- **219/06 task04, the size limits.** A project document of 200,000 characters was accepted.
+  400,000 was refused with "Argument Validation Error", and 50,000 and 100,000 were accepted
+  before both. The limit lies between 200,000 and 400,000 characters. The largest description
+  accepted is software-factory's 00/00 STORY.md, 5,478 characters, from its push; no description
+  was refused. The largest document in a wiki/work is far below either. verifies → 219/06 task04
+  (size limit).
+- **219/06 task04, the SVG.** The probe uploaded an SVG through Linear's file upload and embedded it
+  in a project document. Linear placed it as an inline image, with its own image toolbar (copy,
+  crop, full screen), read from the page's accessibility tree. Whether its pixels show is the
+  operator's look (owed below).
+
 ### Owed
 
 As of 2026-12-06, third pass. Each item writes to VoiceVox or restarts the desktop app. The
 operator gave the go, and the auto-mode permission classifier refused the first of each kind, so
 each needs the operator to run it or to allow it.
 
-- **219/01 task04 A1.** Which tracked changes advance `updatedAt` needs test edits on team VOI.
-  A3's 50- and 250-item runs are answered from the per-page measurement: a poll reads only what
-  changed, and a page is priced by its shape. Creating 250 test items would only confirm that.
 - **219/03 task03 E7** (a live test stream, a stale change, a conflict and a resync), and **E8**
-  (the desktop preflight's board-access row). E8 needs `node scripts/install-local.mjs --skip-ui`
-  again (the payload installed earlier predates F-03 to F-09) and the desktop app restarted.
-- **219/03 task00, the unit limit.** It is measured in `aof work regression-gate 219`, which needs
-  the 219 work committed.
-- **219/06 task04, the diagram.** A push of a document that embeds an SVG diagram to VoiceVox, and
-  a look at how Linear shows it. Everything else in the task is evidenced by software-factory's push.
+  (the desktop preflight's board-access row). E8 needs the desktop app restarted: the payload
+  holding every fix is installed (`7a83fdb6+dirty.20261206T225935`; the dirt is records only).
+- **219/06 task04, the diagram.** The operator's look at the probe's SVG document: does the blue box
+  show? Then the probe's `--cleanup`, which deletes its 3 issues, 2 projects and 4 documents.
 - **219/09 E6, the operator's `@uat`,** once software-factory's milestone 00 is accepted: `aof work
   archive 00`, then the sign-off that the team works from VoiceVox. E7 (nothing deleted before then)
   holds today and is read again at E6.
@@ -372,6 +419,7 @@ each needs the operator to run it or to allow it.
 | F-08 | Linear stores a description or document as rich text and writes it back as Markdown in its own style. Measured on project 00 right after the push: `-` bullets come back as `*`, `[x]` as `[X]`, a leading blank line is dropped, a bare URL becomes `[url](<url>)`, and a blank line is added after an HTML comment. Only SPEC.md matches once bullets and ticks are undone. So `aof work board pull --check` names every pushed document straight after the push, and a pull would rewrite wiki/work in Linear's style, including `* [X]` task lines. ADR-007 and 219/06 E6 rest on a byte-for-byte round trip. | defect (design) | high | blocker: 219/09 E4 fails, and a pull would reformat every board-held file. The fix is a design change to ADR-007, which the operator decides. The operator was told not to run `board pull` in software-factory. Recall: no prior finding. | 219/06 task 06 | fixed: bases keep the board's read-back, and a teammate's change arrives in AOF's style (ADR-007 amendment). software-factory's check now names no difference |
 | F-09 | software-factory's push created all 21 task sub-issues in Todo, though every task is ticked. Its stories list tasks as AOF's STORY template writes them, ``- [x] `tasks/00_store.feature` — …``, and `storyTasks` (`packages/work/src/store/board-publication.mjs`) read a tick only from a Markdown link `(tasks/…feature)`, the form 219's own stories happen to use. | defect | high | blocker: every story written from the template would publish its tasks as not started. Fixed: a code-span task line counts too. New `@bug` task 219/06 task 05, red without the fix and green with it. Recall: m126 F-21 (boxes left unticked) is another cause, so a distinct incident. | 219/06 task 05 | fixed in code; software-factory's 21 sub-issues are still Todo until the next push |
 | F-10 | 219/09 E1 asks the dry run to list the task sub-issues to create and the documents and diagrams to push. `aof work board publish --dry-run` lists items only, and `aof work board push` has no dry run, so the 21 sub-issues were not previewed before the push. `aof work board pull --check` named the documents. | gap | low | non-blocker: the push then did exactly what E2 expects, and the journal makes an interrupted push safe to repeat. A `--dry-run` on `board push` that lists the sub-issues, documents and uploads it would write is deferred to the backlog. Recall: no prior finding with this cause (m129 F-24, 219 F-06). | backlog | open |
+| F-11 | A1, measured live: adding a project dependency does not advance the dependent project's `updatedAt`. The poll (`readChanges`, `packages/work/assets/boards/linear/adapter.mjs`) asks for projects updated after its cursor, so it never fetches that project, and a teammate's new or removed milestone dependency is not reported. The adapter's own note says a relation "still moves" the revision, which is true only for items the poll already fetched. Issue `blocks` relations are covered by the relations feed. The fake makes the same assumption as Linear, and no case has a teammate add a project dependency and then poll. | gap | medium | non-blocker: every read of the project computes the revision from its relations, so work verbs show the dependency, and the compare guard refuses AOF's next write to that project as moved (ADR-002). Only the daemon's notice is missed. The fix would page Linear's `projectRelations` the way F-04's feed pages `issueRelations`, and that query's shape is unmeasured (the F-04 lesson). Deferred to the backlog with a live probe of that query first. Recall: F-04 is the same lane with a different cause, so a distinct incident. | backlog | open |
 
 ## Accept decision
 
