@@ -39,6 +39,12 @@
         "control"
       ]
     },
+    "documents": {
+      "enum": [
+        "repository",
+        "board"
+      ]
+    },
     "poll": {
       "type": "object",
       "additionalProperties": false,
@@ -153,6 +159,14 @@
           "minLength": 1
         },
         "applyChanges": {
+          "type": "string",
+          "minLength": 1
+        },
+        "readDocuments": {
+          "type": "string",
+          "minLength": 1
+        },
+        "writeDocuments": {
           "type": "string",
           "minLength": 1
         }

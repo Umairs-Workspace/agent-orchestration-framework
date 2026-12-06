@@ -82,6 +82,52 @@ No Linear workspace was available, so nothing here was measured against a live b
   client secret. Either way, an expired, revoked or replaced grant has to be reported by name.
 - **Source:** https://linear.app/developers/oauth-2-0-authentication
 
+## How Linear lays out work (2026-12-05, for 219/06–08)
+
+Read from Linear's docs and Method, and checked against the VoiceVox workspace's GraphQL schema
+(read-only, plus one token mint).
+
+- **Workspace and teams.** Linear recommends one workspace, and "keeping everyone on one team" as
+  the simplest setup. An issue belongs to one team; a project can be shared across teams, and uses
+  its lead team's statuses. Sub-teams need Business or Enterprise. Sources:
+  https://linear.app/docs/workspaces, https://linear.app/docs/teams, https://linear.app/docs/project-status
+- **Initiative.** It groups "related projects around a broader goal". It holds projects, a
+  description, long-form content, documents and updates. Sub-initiatives, up to five levels, need
+  Enterprise. Initiatives must be enabled in the workspace (done for VoiceVox, 2026-12-05). The app
+  needs `initiative:read`/`initiative:write`: without them a read answers HTTP 400 "Invalid scope:
+  `initiative:read` or `initiative:write` required". The client-credentials grant accepts those
+  scopes (measured). Sources: https://linear.app/docs/initiatives, https://linear.app/docs/sub-initiatives
+- **Project.** "A grouping of issues that have a clear outcome or planned completion date". The
+  Method scopes one to 1–3 weeks and 1–3 people. The lead writes the spec, and the overview "is
+  the source of truth" for it. Schema: `description` (a summary) and `content` (the long
+  description), `documents`, `projectMilestones`, `labels`, `initiatives`, and project
+  dependencies (end → start only). Sources: https://linear.app/docs/projects,
+  https://linear.app/learn/project-planning, https://linear.app/method/scope-projects,
+  https://linear.app/docs/project-dependencies
+- **Project milestone.** "Stages in a project's lifecycle". It belongs to one project; issues are
+  assigned to it (`Issue.projectMilestone`). It cannot be shared across projects. So an AOF
+  milestone is a project, not a project milestone (219/07). Source:
+  https://linear.app/docs/project-milestones
+- **Issue and sub-issue.** An issue has a Markdown `description`, `documents`, attachments, one
+  project and an optional milestone. Sub-issues inherit team, priority and project, not labels, and
+  can be assigned to another team. The docs state no depth limit. Sources:
+  https://linear.app/docs/parent-and-sub-issues, https://linear.app/method/write-issues-not-user-stories
+- **Documents.** "Use documents to plan work, record progress, and take notes". They attach to a
+  project, initiative, issue, team or the workspace (`DocumentCreateInput`: `projectId`,
+  `initiativeId`, `issueId`, `teamId`, `parentDocumentId`), and nest up to five levels. Source:
+  https://linear.app/docs/documents
+- **Labels.** Issue labels are workspace or team labels; project labels are workspace labels on
+  every plan. A label group is single-select by default. Names are unique regardless of case across
+  groups (measured, 219/05). Source: https://linear.app/docs/project-labels
+- **Repos.** Linear has no repo concept. It links PRs by issue ID, and syncs GitHub Issues per
+  team. It publishes no guidance on organising work across repos. So the repo is AOF's to carry,
+  as a label (219/07). Sources: https://linear.app/docs/github, https://linear.app/docs/releases
+- **Templates.** A project template presets the name, description, teams, status, lead,
+  initiatives, milestones and issues (with sub-issues). Source: https://linear.app/docs/project-templates
+- **Not documented, still to measure:** size limits on a description, `content` or document;
+  whether the client-credentials app may create documents, initiatives and the Repo labels;
+  whether a project milestone may hold issues from several teams.
+
 ## Evidence still owed
 
 These need a Linear workspace with a registered OAuth app. 219/01 records them in its

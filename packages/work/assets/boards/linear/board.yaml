@@ -3,6 +3,8 @@
 # Linear cannot refuse a stale write, so AOF reads before it writes (guard: compare). Only control
 # nodes hold the app's credentials (access: control). The poll interval stays 30 s until A3 is
 # measured (RESEARCH, 219/01 VERIFICATION). A status maps to "<issue state> / <project status>".
+# The board holds the documents (219/ADR-007): specs, stories, examples and records, each task as a
+# sub-issue, and the ADR diagrams as uploads. wiki/work keeps a working copy and everything else.
 version: 1
 board:
   workspace: your-workspace
@@ -12,6 +14,7 @@ board:
 adapter: ./adapter.mjs
 guard: compare
 access: control
+documents: board
 poll:
   intervalMs: 30000
 mappings:
@@ -53,6 +56,8 @@ operations:
   readItems: readItems
   readChanges: readChanges
   applyChanges: applyChanges
+  readDocuments: readDocuments
+  writeDocuments: writeDocuments
 capabilities:
   accessProbe: accessProbe
   dryRun: previewChanges

@@ -540,6 +540,8 @@ async function linearProject(run, { options = {}, storyStatus = "not-started", s
       export const previewChanges = input => call("dryRun", input);
       export const accessProbe = input => call("accessProbe", input);
       export const setup = input => recording.setup(input);
+      export const readDocuments = input => call("readDocuments", input);
+      export const writeDocuments = input => call("writeDocuments", input);
     `);
     writeFileSync(path.join(root, ".aof", "aof.config.json"), JSON.stringify({ work: { dir: "./wiki/work", store: { manifest: ".aof/boards/board.yaml" } } }));
     cpSync(fileURLToPath(new URL("../../.aof/templates/work/milestone", import.meta.url)), path.join(root, ".aof/templates/work/milestone"), { recursive: true });

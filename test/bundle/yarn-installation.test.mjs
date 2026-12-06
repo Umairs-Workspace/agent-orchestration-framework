@@ -309,6 +309,8 @@ export const yarnInstallationTests = [
         'store/board-placement.mjs': ['node:path', '@aof/contracts/error'],
         'store/board-conflicts.mjs': ['node:crypto', '@aof/contracts/error'],
         'store/board-migration.mjs': ['@aof/contracts/error'],
+        // 219/06: the documents of a board that holds them, read from and written to wiki/work.
+        'store/board-documents.mjs': ['node:path', 'node:crypto', 'node:fs/promises', '@aof/contracts/error'],
         // 219/05: board init copies a shipped template into the project and asks at the terminal.
         'store/board-templates.mjs': ['node:path', 'node:fs/promises', 'js-yaml', '@aof/contracts/error'],
         'commands/board-init.mjs': ['node:os', 'node:path', 'node:fs/promises', 'node:readline/promises', '@aof/foundation/fs', '@aof/contracts/error'],

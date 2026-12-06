@@ -396,8 +396,8 @@
     "kind": "child-process",
     "expression": "spawn({ command: execPath, args: [probe, target], cwd: repoRoot, deadlineMs })",
     "digest": "159a1145ba46cb74dd73fded47998bda790932b1cd2e00f6b89ca02b16652de0",
-    "sourceDigest": "9777553a135189505b5ce660e681a6936693320d14bb46465d676fab56b96d05",
-    "reason": "Bounded child invokes the installed audit-probe entry resolved by toolkitProgram; selected target is the governed project runner, intentionally external to AOF."
+    "sourceDigest": "5d24388d073a8b99a1b1b87f66c7d6c79b2f5d9fa1df57fed8ea1337762b4d43",
+    "reason": "Bounded child invokes the installed audit-probe entry resolved by toolkitProgram; selected target is the governed project runner, intentionally external to AOF. Re-stamped at 219/06 (2026-12-05): efd9e5e6 taught the workspace export map pnpm workspaces, conditional exports and subpath patterns (file reads only) and left this stamp stale; the spawn and its argv are byte-identical (same digest)."
   },
   {
     "file": "packages/work/src/audit/evidence.mjs",
@@ -436,8 +436,8 @@
     "kind": "computed-import",
     "expression": "import(pathToFileURL(adapter).href)",
     "digest": "a52b2df54476ae8fa34caa054408653dc317bd82c56e99215c83e4d581d88596",
-    "sourceDigest": "c00c11d9d3fbe8a81e31556d4dd6c617f43900b47ed34bf140dbe07a2fe0389b",
-    "reason": "209/ADR-001: the opted-in workspace loads its named project adapter only after validating the manifest and resolving that module inside the project's real .aof directory. 219/00 re-reviewed: the loader gained the optional guard, poll interval and dryRun capability (219/ADR-001); the audited import is byte-identical (same digest). 219/04 re-reviewed: reading and validating the definition became its own export (readBoardDefinition) and the loader gained `access`; the audited import is byte-identical (same digest). 219/05 re-reviewed: the loader binds the optional setup capability (219/ADR-006); the audited import is byte-identical (same digest)."
+    "sourceDigest": "e3e07219631922d15b80f9f23e4ad4ff7edb2c52f82fac4cdf228002b67fa890",
+    "reason": "209/ADR-001: the opted-in workspace loads its named project adapter only after validating the manifest and resolving that module inside the project's real .aof directory. 219/00 re-reviewed: the loader gained the optional guard, poll interval and dryRun capability (219/ADR-001); the audited import is byte-identical (same digest). 219/04 re-reviewed: reading and validating the definition became its own export (readBoardDefinition) and the loader gained `access`; the audited import is byte-identical (same digest). 219/05 re-reviewed: the loader binds the optional setup capability (219/ADR-006); the audited import is byte-identical (same digest). 219/06 re-reviewed: the definition reader refuses `documents: board` without its two document operations before any import, and the loader binds readDocuments and writeDocuments (219/ADR-007); the audited import is byte-identical (same digest)."
   },
   {
     "file": "packages/work/src/commands/regression-gate.mjs",

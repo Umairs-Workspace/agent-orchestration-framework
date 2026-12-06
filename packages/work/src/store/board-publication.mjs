@@ -5,8 +5,9 @@ import picomatch from "picomatch";
 import { commandError } from "@aof/contracts/error";
 import { asList } from "../dependencies.mjs";
 import { isLiveStreamRow } from "../discovery.mjs";
+import { RECORD_DOC_BY_TYPE } from "../identity.mjs";
 import { statusMoveRefusal } from "../records.mjs";
-import { inside, itemBoardKey } from "./board-links.mjs";
+import { inside, itemBoardKey, localBoardItems } from "./board-links.mjs";
 import { classifyObserved, conflictError, recordWriteWindow } from "./board-conflicts.mjs";
 
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -26,7 +27,7 @@ export function matchesTracked(actual, desired) {
 }
 
 export function normalizedRef(ref) {
-  return /^\d+(?:\/\d+)?$/.test(ref) ? ref.split("/").map(Number).join("/") : ref;
+  return /^\d+(?:\/\d+)*$/.test(ref) ? ref.split("/").map(Number).join("/") : ref;
 }
 
 function lookupRef(links, ref) {
@@ -183,6 +184,77 @@ export async function reconcileBoardItem(board, entry, desired, save, { verifyEx
   return result;
 }
 
+// 219/ADR-007: under `documents: board` each task is a tracked child of its story, ref
+// `<story ref>/<NN>` from the file's number, titled by its `Feature:` line, and `done` once its line
+// in the story's `## Tasks` is ticked. A task has no folder, so its board key is derived from its
+// story's and its number, and a lost create is found by it as any item's is. Its link lives in the
+// journal like any item's, and the snapshot never lists it as a stream item.
+const TASK_FILE = /^(\d+)_[^/\\]*\.feature$/u;
+
+export function taskKey(storyKey, ordinal) {
+  const hex = createHash("sha256").update(`${storyKey}/task/${Number(ordinal)}`).digest("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${(8 | (Number.parseInt(hex[16], 16) & 3)).toString(16)}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+export async function storyTasks(workDir, story) {
+  if (story.type !== "story" || !story.documentHome) return [];
+  const home = path.resolve(workDir, story.documentHome);
+  let names;
+  try {
+    names = (await readdir(path.join(home, "tasks"))).filter(name => TASK_FILE.test(name)).sort();
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  }
+  const record = await readFile(path.join(home, RECORD_DOC_BY_TYPE.story), "utf8").catch(() => "");
+  const ticked = new Set([...record.matchAll(/^\s*[-*] \[[xX]\] .*?\(tasks\/([^)\s]+\.feature)\)/gmu)].map(match => match[1]));
+  return Promise.all(names.map(async name => {
+    const text = await readFile(path.join(home, "tasks", name), "utf8");
+    return {
+      name, file: `tasks/${name}`, ordinal: TASK_FILE.exec(name)[1],
+      title: /^\s*Feature:\s*(.+?)\s*$/mu.exec(text)?.[1] ?? name.replace(/\.feature$/u, ""),
+      done: ticked.has(name),
+    };
+  }));
+}
+
+function taskValues(story, task, storyEntry) {
+  return {
+    type: "task", ref: `${story.ref}/${task.ordinal}`, title: task.title, status: task.done ? "done" : "not-started",
+    rank: Number(task.ordinal), membership: story.number == null ? "backlog" : "active",
+    parentId: storyEntry.id, dependsIds: [],
+  };
+}
+
+// The values a linked task entry should hold now, for a resync: its story and its file as they stand.
+export async function taskDesiredValues(workDir, local, links, entry) {
+  const linked = await localBoardItems(workDir, local, links);
+  const story = linked.get(entry.story);
+  const task = story && (await storyTasks(workDir, story)).find(row => row.file === entry.task);
+  if (!task || links[entry.story]?.id == null) throw commandError(`No work item matches ${entry.ref}.`, "ref-not-found", 404);
+  return taskValues(story, task, links[entry.story]);
+}
+
+// Publishes or updates each task of a linked story, in file order, stopping at the first it cannot
+// verify. `verifyExisting` re-reads an acknowledged task, as publication does every item.
+export async function publishTasks({ workspace }, board, state, save, story, { verifyExisting = false } = {}) {
+  const storyKey = await itemBoardKey(workspace.workDir, story.documentHome);
+  const storyEntry = storyKey == null ? null : state.links[storyKey];
+  if (storyEntry?.id == null) return [];
+  const results = [];
+  for (const task of await storyTasks(workspace.workDir, story)) {
+    const key = taskKey(storyKey, task.ordinal);
+    const entry = state.links[key] ??= { key };
+    Object.assign(entry, { ref: `${story.ref}/${task.ordinal}`, documentHome: story.documentHome, task: task.file, story: storyKey });
+    await save();
+    const outcome = entry.conflict != null ? resultOf(entry, "pending", "work-board-conflict")
+      : await reconcileBoardItem(board, entry, taskValues(story, task, storyEntry), save, { verifyExisting });
+    results.push({ ...outcome, type: "task" });
+    if (outcome.outcome !== "verified") break;
+  }
+  return results;
+}
+
 async function artifacts(home, matcher, folder = home) {
   const candidates = [];
   for (const entry of await readdir(folder, { withFileTypes: true })) {
@@ -229,6 +301,7 @@ export async function publishRefined({ workspace, board, file, links }, { ref, d
     if (!root) throw commandError(`No numbered local draft matches ${ref}.`, "work-board-draft-not-found", 404);
     const candidates = descendants ? [root, ...local.items.filter(item => item.parent === root.ref)] : [root];
     const results = [];
+    let done = 0;
     for (const item of candidates) {
       const key = await itemBoardKey(workspace.workDir, item.documentHome, { create: true });
       const entry = state.links[key] ??= { key };
@@ -246,8 +319,13 @@ export async function publishRefined({ workspace, board, file, links }, { ref, d
         results.push(outcome);
       }
       if (results.at(-1).outcome !== "verified") break;
+      if (board.documents === "board") {
+        results.push(...await publishTasks({ workspace }, board, state, save, item, { verifyExisting: true }));
+        if (results.at(-1).outcome !== "verified") break;
+      }
+      done++;
     }
-    return { ref, published: results.length === candidates.length && results.every(row => row.outcome === "verified"), results };
+    return { ref, published: done === candidates.length && results.every(row => row.outcome === "verified"), results };
   });
 }
 

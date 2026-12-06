@@ -26,7 +26,7 @@
 // achievable on Windows separators (ADR-002).
 import { createServerContribution } from "@aof/server/commands";
 import { createResyncContribution } from "@aof/mesh/commands";
-import { boardAccessAliasCommand, boardAccessCommand, boardPublishCommand, boardPublishStreamCommand, boardResyncAliasCommand, boardResyncCommand, createBoardInitCommand, createWorkContribution } from "@aof/work/commands";
+import { boardAccessAliasCommand, boardAccessCommand, boardPublishCommand, boardPublishStreamCommand, boardPullCommand, boardPushCommand, boardResyncAliasCommand, boardResyncCommand, createBoardInitCommand, createWorkContribution } from "@aof/work/commands";
 import { createWorkLoopContribution, createTriggerContribution, createDispatchContribution } from "@aof/work-loop/commands";
 import { createWorkGraphContribution } from "@aof/work-graph/commands";
 import { createKnowledgeContribution } from "@aof/knowledge/commands";
@@ -317,6 +317,8 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
       boardResyncAliasCommand,
       boardAccessCommand,
       boardAccessAliasCommand,
+      boardPullCommand,
+      boardPushCommand,
       runStatusCommand,
       itemStatusCommand,
       regressionGateCommand,

@@ -40,6 +40,9 @@ export async function linearRecording({
   // descriptions an existing state, status or label already carries ("status:In Review": "…").
   // `forbid` names setup operations Linear refuses to the app for want of permission.
   teams = null, refuseAdmin = false, descriptions = {}, forbid = [],
+  // 219/06 — `logBodies` keeps each request's variables in the persisted log, so a case can show
+  // what a CLI process sent (no credential travels in a GraphQL variable).
+  logBodies = false,
 } = {}) {
   const { createLinearAdapter } = await import("../../../../packages/work/assets/boards/linear/adapter.mjs");
   const { createLinearSetup } = await import("../../../../packages/work/assets/boards/linear/setup.mjs");
@@ -58,6 +61,9 @@ export async function linearRecording({
   const projects = new Map();
   const issueRelations = [];
   const projectRelations = [];
+  // 219/06 — Linear documents on a project or issue, and the files uploaded for diagrams.
+  const documents = [];
+  const uploads = [];
   const requests = [];
   let clock = Date.parse(start);
   let secret = FIXTURE_SECRET;
@@ -84,10 +90,12 @@ export async function linearRecording({
   const stateId = name => recordings.states.find(row => row.name === name)?.id;
   const statusId = name => recordings.projectStatuses.find(row => row.name === name)?.id;
 
+  const renderDocument = document => ({ id: document.id, title: document.title, content: document.content });
   function renderIssue(raw) {
     return {
-      id: raw.id, title: raw.title, updatedAt: iso(raw.updatedAt), archivedAt: iso(raw.archivedAt), trashed: raw.trashed === true,
+      id: raw.id, title: raw.title, description: raw.description ?? null, updatedAt: iso(raw.updatedAt), archivedAt: iso(raw.archivedAt), trashed: raw.trashed === true,
       sortOrder: raw.sortOrder ?? null, team: { id: raw.teamId }, state: state(raw.stateId),
+      documents: { nodes: documents.filter(document => document.issueId === raw.id).map(renderDocument) },
       labels: { nodes: raw.labelIds.map(issueLabel).filter(Boolean) },
       project: raw.projectId ? { id: raw.projectId } : null, parent: raw.parentId ? { id: raw.parentId } : null,
       inverseRelations: { nodes: issueRelations.filter(relation => relation.relatedIssueId === raw.id)
@@ -97,8 +105,9 @@ export async function linearRecording({
   }
   function renderProject(raw) {
     return {
-      id: raw.id, name: raw.name, updatedAt: iso(raw.updatedAt), archivedAt: iso(raw.archivedAt), trashed: raw.trashed === true,
+      id: raw.id, name: raw.name, content: raw.content ?? null, updatedAt: iso(raw.updatedAt), archivedAt: iso(raw.archivedAt), trashed: raw.trashed === true,
       sortOrder: raw.sortOrder ?? null, status: status(raw.statusId),
+      documents: { nodes: documents.filter(document => document.projectId === raw.id).map(renderDocument) },
       labels: { nodes: raw.labelIds.map(projectLabel).filter(Boolean) },
       relations: { nodes: projectRelations.filter(relation => relation.projectId === raw.id)
         .map(relation => ({ id: relation.id, type: relation.type, createdAt: iso(relation.createdAt), archivedAt: iso(relation.archivedAt), relatedProject: { id: relation.relatedProjectId } })) },
@@ -211,12 +220,48 @@ export async function linearRecording({
       projectRelations.find(row => row.id === id).archivedAt = tick();
       return { projectRelationDelete: { success: true } };
     },
+    // 219/06 — the documents of a board that holds them.
+    AofIssueDocuments: ({ filter }) => ({ issues: paged([...issues.values()].filter(raw => visible(raw, false) && matches(raw, filter, "issue")).map(renderIssue), null) }),
+    AofProjectDocuments: ({ filter }) => ({ projects: paged([...projects.values()].filter(raw => visible(raw, false) && matches(raw, filter, "project")).map(renderProject), null) }),
+    AofIssueDescription: ({ id, input }) => {
+      const raw = issues.get(id);
+      if (!raw) throw Object.assign(new Error("Entity not found"), { graphql: true });
+      Object.assign(raw, { description: input.description, updatedAt: tick() });
+      record(id);
+      return { issueUpdate: { success: true } };
+    },
+    AofProjectContent: ({ id, input }) => {
+      const raw = projects.get(id);
+      if (!raw) throw Object.assign(new Error("Entity not found"), { graphql: true });
+      Object.assign(raw, { content: input.content, updatedAt: tick() });
+      return { projectUpdate: { success: true } };
+    },
+    AofDocumentCreate: ({ input }) => {
+      const id = `document-${++sequence}`;
+      documents.push({ id, title: input.title, content: input.content, issueId: input.issueId ?? null, projectId: input.projectId ?? null, updatedAt: tick() });
+      return { documentCreate: { success: true, document: { id } } };
+    },
+    AofDocumentUpdate: ({ id, input }) => {
+      const document = documents.find(row => row.id === id);
+      if (!document) throw Object.assign(new Error("Entity not found"), { graphql: true });
+      Object.assign(document, { content: input.content, updatedAt: tick() });
+      return { documentUpdate: { success: true } };
+    },
+    AofFileUpload: ({ contentType, filename, size }) => {
+      const id = ++sequence;
+      uploads.push({ id, filename, contentType, size, received: null });
+      return { fileUpload: { success: true, uploadFile: {
+        uploadUrl: `https://fixture-uploads.linear.test/put/${id}/${filename}`,
+        assetUrl: `https://uploads.linear.app/fixture/${id}/${filename}`,
+        headers: [{ key: "x-fixture-upload", value: String(id) }],
+      } } };
+    },
   };
 
   const fields = () => ({
-    issues: [...issues.values()], projects: [...projects.values()], issueRelations, projectRelations,
+    issues: [...issues.values()], projects: [...projects.values()], issueRelations, projectRelations, documents, uploads,
     clock, rotated: secret !== FIXTURE_SECRET, grants, tokens, sequence, edits, failAfterCreates, creates, down,
-    requests: stateFile ? requests.map(({ variables, ...entry }) => entry) : undefined,
+    requests: stateFile ? (logBodies ? requests : requests.map(({ variables, ...entry }) => entry)) : undefined,
   });
   async function load() {
     if (!stateFile) return;
@@ -231,6 +276,8 @@ export async function linearRecording({
     projects.clear(); for (const raw of saved.projects) projects.set(raw.id, raw);
     issueRelations.splice(0, Infinity, ...saved.issueRelations);
     projectRelations.splice(0, Infinity, ...saved.projectRelations);
+    documents.splice(0, Infinity, ...saved.documents ?? []);
+    uploads.splice(0, Infinity, ...saved.uploads ?? []);
     requests.splice(0, Infinity, ...saved.requests ?? []);
     ({ clock, grants, tokens, sequence, edits = [], failAfterCreates = null, creates = 0, down = false } = saved);
     secret = saved.rotated ? `${FIXTURE_SECRET}-rotated` : FIXTURE_SECRET;
@@ -244,6 +291,13 @@ export async function linearRecording({
   function applyEdit(edit) {
     const raw = edit.id ? issues.get(edit.id) ?? projects.get(edit.id) : byRef(edit.ref);
     if (!raw) return;
+    // 219/06 — a teammate's edit to a document: a description, an overview, or a Linear document.
+    if (edit.document) {
+      const document = documents.find(row => row.title === edit.document && (row.issueId === raw.id || row.projectId === raw.id));
+      if (document) Object.assign(document, { content: edit.content, updatedAt: tick() });
+      raw.history?.push({ at: clock, actor: edit.actor ?? recordings.teammate });
+      return;
+    }
     const values = { ...edit.values };
     if (values.state) { values[raw.stateId !== undefined ? "stateId" : "statusId"] = raw.stateId !== undefined ? stateId(values.state) : statusId(values.state); delete values.state; }
     if (values.title && edit.ref) values[raw.title !== undefined ? "title" : "name"] = `${edit.ref} · ${values.title}`;
@@ -264,6 +318,14 @@ export async function linearRecording({
     if (down) throw new Error("recorded outage");
     for (const edit of edits.filter(entry => entry.stage !== "between")) applyEdit(edit);
     edits = edits.filter(entry => entry.stage === "between");
+    if (url.hostname === "fixture-uploads.linear.test") {
+      const id = Number(url.pathname.split("/")[2]);
+      const entry = uploads.find(row => row.id === id);
+      requests.push({ endpoint: "upload", id, ...(init.headers?.Authorization && { authorization: true }) });
+      if (!entry || init.method !== "PUT") return json({ error: "not found" }, 404);
+      entry.received = Buffer.from(init.body).toString("base64");
+      return new Response(null, { status: 200 });
+    }
     if (url.pathname === "/oauth/token") {
       const body = new URLSearchParams(init.body);
       requests.push({ endpoint: "oauth/token", grant: body.get("grant_type"), scope: body.get("scope") });
@@ -292,9 +354,11 @@ export async function linearRecording({
       throw error;
     }
     // Only a read that names its item by ID is AOF's read before a write; a whole-board read is not.
-    if ((operation === "AofIssues" || operation === "AofProjects") && variables?.filter?.id?.in) {
+    // A document edit (`on: "documents"`) lands after a read of its item's documents instead.
+    const documentRead = operation === "AofIssueDocuments" || operation === "AofProjectDocuments";
+    if ((operation === "AofIssues" || operation === "AofProjects" || documentRead) && variables?.filter?.id?.in) {
       const returned = new Set(Object.values(data)[0].nodes.map(node => node.id));
-      const landing = edits.filter(edit => edit.stage === "between" && returned.has((edit.id ? { id: edit.id } : byRef(edit.ref))?.id));
+      const landing = edits.filter(edit => edit.stage === "between" && (edit.on === "documents") === documentRead && returned.has((edit.id ? { id: edit.id } : byRef(edit.ref))?.id));
       for (const edit of landing) applyEdit(edit);
       edits = edits.filter(edit => !landing.includes(edit));
     }
@@ -335,7 +399,7 @@ export async function linearRecording({
     raw.history?.push({ at: Date.parse(iso(at)), actor });
   }
   return {
-    adapter, setup, requests, issues, projects, issueRelations, projectRelations, team, add, teammate,
+    adapter, setup, requests, issues, projects, issueRelations, projectRelations, documents, uploads, team, add, teammate,
     mints: () => tokens.length,
     tokenValues: () => [...minted],
     advance: seconds => { clock += seconds * 1000; },

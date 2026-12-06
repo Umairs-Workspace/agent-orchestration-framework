@@ -359,6 +359,9 @@ function argsFor(sub) {
     // 209/04: the fixture keeps its tracking in files, so the probe answers its local-file-mode skip.
     case "board-access": return ["work", "board", "access", "--json"];
     case "board-access-alias": return ["work", "board-access", "--json"];
+    // 219/06: the fixture keeps its tracking in files, so both answer their local-file-mode skip.
+    case "board-pull": return ["work", "board", "pull", "--check", "--json"];
+    case "board-push": return ["work", "board", "push", "03", "--json"];
     // 182: preview the existing item; the probe must not move a shared fixture.
     case "renumber": return ["work", "renumber", "03", "--to", "999", "--dry-run", "--json"];
     // milestone 131 / story 04 — work:answer. The fixture holds no ask for 03/01 and no parked

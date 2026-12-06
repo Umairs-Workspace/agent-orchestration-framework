@@ -146,10 +146,13 @@ import { archTests as boardProviderBoundaryTests } from "./acd-board-provider-bo
 import { archTests as boardWritesThroughJournalTests } from "./acd-board-writes-through-the-journal.test.mjs";
 // milestone 219 / story 05 — FF-21903: every shipped board template loads with the shared loader.
 import { archTests as boardTemplatesLoadTests } from "./acd-board-templates-load.test.mjs";
+// milestone 219 / story 06 — FF-21904: only the document sync writes documents to a board.
+import { archTests as boardDocumentWritesOneDoorTests } from "./acd-board-document-writes-one-door.test.mjs";
 export const tests = [
   ...boardProviderBoundaryTests,
   ...boardWritesThroughJournalTests,
   ...boardTemplatesLoadTests,
+  ...boardDocumentWritesOneDoorTests,
   ...workItemStoreBoundaryTests,
   ...acdPhaseDoorNotADriverTests,
   ...workContentFreeDiscoveryTests,

@@ -2175,6 +2175,62 @@
     }
   },
   {
+    "id": "work:board-pull",
+    "input": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "check": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "work",
+        "board",
+        "pull"
+      ],
+      "spec": {
+        "usage": "aof work board pull [<ref>] [--check] [--json]",
+        "flags": {
+          "check": {
+            "type": "boolean",
+            "description": "name each board-held document whose board text differs from wiki/work; write nothing"
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "work:board-push",
+    "input": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "work",
+        "board",
+        "push"
+      ],
+      "spec": {
+        "usage": "aof work board push [<ref>] [--json]",
+        "flags": {}
+      }
+    }
+  },
+  {
     "id": "work:run-status",
     "input": {
       "type": "object",

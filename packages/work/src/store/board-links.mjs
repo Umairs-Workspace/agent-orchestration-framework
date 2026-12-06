@@ -60,7 +60,28 @@ export function createBoardLinks(workspace, manifestPath, coordinates) {
     }
   }
 
-  return { read, claim };
+  // 219/ADR-007: each board-held document's text as last pulled or pushed (its base) and the
+  // uploads its diagrams link to, beside the journal and outside the work tree. It is written only
+  // under the journal's claim.
+  const documentsFile = path.join(root, `${key}.documents.json`);
+  const documents = {
+    async read() {
+      let state;
+      try {
+        state = await readJson(documentsFile);
+      } catch (error) {
+        if (error.code === "ENOENT") return { version: 1, items: {} };
+        throw error;
+      }
+      if (state?.version !== 1 || !state.items || typeof state.items !== "object" || Array.isArray(state.items)) {
+        throw commandError("The workspace board document bases have an unsupported format.", "work-board-journal-invalid", 409);
+      }
+      return state;
+    },
+    write: state => writeText(documentsFile, JSON.stringify(state, null, 2) + "\n"),
+  };
+
+  return { read, claim, documents };
 }
 
 export async function itemBoardKey(workDir, documentHome, { create = false } = {}) {

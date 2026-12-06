@@ -180,6 +180,93 @@ control forbids a `board` branch in the work dispatcher, which a routed group do
 usage-surface check in `test/surfaces/work-ui-verb-rename.test.mjs` is narrowed to the bare serve
 form.
 
+## ADR-007 · A board may hold the documents, and wiki/work keeps the rest
+
+Added at 219/06's contract, 2026-12-05, from the operator's answers to 219/06 Q1–Q3 and the
+discussion after them. It departs from m209's "the repository stays the document home" (recall
+`5c1a8c54-e2ff-4cec-965b-1e0140cebc1d`) for a board that declares otherwise. Azure keeps it.
+
+**The key.** A fifth optional definition key, `documents`, is `repository` (the default, 209's
+behaviour) or `board`. Under `board`, the definition names two more adapter operations,
+`readDocuments` and `writeDocuments`, and the loader refuses it when either is missing.
+
+**What the board holds.** For each item, shared code chooses the board-held files and hands the
+adapter text, never paths. They are:
+
+- the item's Markdown documents, its record document included;
+- each task's `.feature` file;
+- the ADR diagram images in `diagrams/` (`.svg`).
+
+Everything else stays in the item's folder in wiki/work, as it does today. That covers diagram and
+mock sources (`.html`, `.dc.html`, `.excalidraw`), mock PNGs and canvas files, run records,
+observability snapshots, `FEEDBACK.ndjson` and `.aof-board-key`. So do the work dir's own files,
+such as `TESTING.md`, which no item owns.
+
+**A task becomes a tracked item.** Under `board`, each task is published as a child of its story.
+Its ref is `<story ref>/<NN>`, from the file's number, and its title is the `Feature:` line. It is
+`done` when its line in the story's `## Tasks` is ticked, and `not-started` otherwise. Its link
+lives in the publication journal like any item's. It is never listed as a stream item.
+
+**Linear's placement**, the template's alone (FF-21901):
+
+| Document | Linear |
+|---|---|
+| A top-level item's record document (`SPEC.md`, `CHORE.md`, …) | The project's overview (`content`) |
+| `STORY.md`, then `EXAMPLES.md` under `## Example map` | The story issue's description |
+| A `.feature` file | The task sub-issue's description, as one `gherkin` code block |
+| Any other Markdown document | A Linear document on the project or issue, titled by its file name |
+| `diagrams/<stem>.svg`, embedded by ARCHITECTURE.md | An uploaded file. The pushed text links to the upload, and the pulled text links to `diagrams/<stem>.svg` again |
+
+Frontmatter that Linear has no field for (`slug`, `reads`, `files`, `adrs`, …) travels in a fenced
+block titled `aof` at the end of the description or document. The pull strips that block and
+restores the file byte for byte. Whether Linear shows an uploaded SVG inline is unmeasured. The
+live run records it, and the template pushes the diagram's PNG in its place if it does not.
+
+**When documents move.** The `run.started` reactor pulls the run's item, its ancestors and its
+descendants. The `run.completed` reactor pushes the same set. `aof work board pull [<ref>]
+[--check]` and `aof work board push [<ref>]` do the same by hand, and `--check` names every
+difference and writes nothing. A push sends only a document whose text differs from the text last
+pulled or pushed (its base). Bases are kept beside the publication journal, outside the work tree.
+
+**Merging.** A pull or push that finds both sides changed merges them line by line against the
+base. `STATE.md` merges as a union, as `merge=union` does in git today. When both sides changed
+the same lines, that document is not written in either direction. The item latches a
+`work-board-document-conflict` naming the document (219/06 Q2), and the board's text is kept beside
+the local file as `<file>.board`, which is never pushed. The operator edits the local file, then
+`aof work board resync <ref>` pushes it and clears the latch, as 209/ADR-003's resync does for
+tracked values. A `compare` board is read again just before each document write, and a change
+found there is merged again once before the write goes out (ADR-002).
+
+**Completion.** Archive was refused on every board (`work-board-archive-local-only`). Under
+`documents: board`, archive pushes the item and its descendants, checks that every board-held
+file reads back identical, deletes those files from wiki/work, and moves what is left to
+`archive/` (219/06 Q1, story 08). A failed check deletes nothing and names each file. A board that
+does not hold the documents still refuses archive.
+
+## ADR-008 · A product is an initiative, and each repo reads only its own items
+
+Added at 219/07's contract, 2026-12-05. Linear has no repo concept (RESEARCH, "How Linear lays out
+work"), so AOF carries the repo itself.
+
+- **Two definition values**, which the Linear template interprets: `board.initiative`, the
+  product, and `board.repo`, which defaults to the repo's folder name at `board init`.
+- **Initiative.** A project AOF creates or verifies is added to the initiative. AOF never removes a
+  project from an initiative it did not set. Setup creates the initiative when it is missing, and
+  ADR-004's token asks for `initiative:read` and `initiative:write` as well (measured to be granted,
+  2026-12-05).
+- **Repo label.** Every project and issue AOF writes carries `Repo › <repo>`, from a workspace
+  label group "Repo" that setup creates when it is missing. Sub-issues do not inherit labels, so
+  each gets the label itself. Today an update sends `labelIds: [<work type>]`, which replaces
+  every label on the item. Instead, a write sets the item's work type and Repo labels and leaves
+  every other label alone.
+- **Reads are filtered.** Every read and change-feed query adds the Repo label, so two repos'
+  refs, which both start at 00, never meet. A relation to an item without this repo's label is
+  not read as a dependency. A write leaves that relation alone: today the dependency write deletes
+  every relation it did not ask for, and from here it deletes only relations between this repo's
+  items. An item a teammate removes the label from reads as a missing linked item and stops, as
+  209 does today.
+- **Project milestones are the team's.** AOF never sets or clears `projectMilestone` on an issue.
+
 ## Fitness functions
 
 | id | invariant | enforced by (arch-test) | from |
@@ -187,10 +274,12 @@ form.
 | FF-21901 | Linear's endpoint, GraphQL documents, OAuth endpoints and credential paths stay in the Linear template (`packages/work/assets/boards/linear/`, ADR-006). Shared code, including `board publish` and `board init`, names none of them. | `test/arch/work/acd-board-provider-boundary.test.mjs`, extending the m209/FF-20901 control | ADR-003, ADR-004, ADR-005 |
 | FF-21902 | Only the publication journal writes to a board: `applyChanges` is called from `board-publication.mjs` and `board-conflicts.mjs` alone. | `test/arch/work/acd-board-writes-through-the-journal.test.mjs`, registered in `test/arch/work/index.mjs` | ADR-002, ADR-005 |
 | FF-21903 | Every shipped board template loads with the shared definition loader: its definition validates, every declared operation and capability names an adapter export, and the board-init verb names no template or provider. | `test/arch/work/acd-board-templates-load.test.mjs`, registered in `test/arch/work/index.mjs` | ADR-006 |
+| FF-21904 | Only the document sync writes documents to a board: an adapter's `writeDocuments` is called from `board-documents.mjs` alone, and shared code decides which files are board-held. The Linear template names no work-dir path and reads no file (landed at 219/06's build) | `test/arch/work/acd-board-document-writes-one-door.test.mjs`, registered in `test/arch/work/index.mjs` | ADR-007 |
 
 Each control records a red probe in VERIFICATION when it lands. For FF-21901, plant an
 `api.linear.app` URL and an `issueUpdate` document in shared code. For FF-21902, plant an
-`applyChanges` call in a command module.
+`applyChanges` call in a command module. For FF-21904, plant a `writeDocuments` call in a command
+module.
 
 ## Story boundaries
 
@@ -220,3 +309,14 @@ The architecture recall (`6f425a69-201f-4e65-9f37-91410a7f1508`) surfaced 209/03
 read before the write runs inside the write claim, as every 209 write already does, and the poll
 still reads outside it. The product recall (`80f99615-f477-4d46-9647-62b5ee320b42`) placed 205's
 conformance suite last.
+
+Stories 06–09 were added at the contract on 2026-12-05 (ADR-007, ADR-008). The code graph built at
+18:27:57 UTC on 5 December 2026 shows `board-store.mjs` with one dependent, `work-item-store.mjs`,
+and `effects.mjs` with one production dependent, core's effects table. 06 therefore adds one store
+module, `board-documents.mjs`, that the board store composes, plus two reactors in the table that
+`effects.mjs` already feeds. 07 changes only the Linear template, and 08 changes only the archive
+door in `board-placement.mjs` and `archive.mjs`. 06 and 07 both write the Linear adapter, its
+GraphQL documents and its definition, so they are built one after the other, not in parallel. 08
+follows 06, and 09, the live migration, follows all three. The product recall
+(`5c1a8c54-e2ff-4cec-965b-1e0140cebc1d`) surfaced m209's "the repository stays the document home".
+ADR-007 departs from it for a board that declares `documents: board`, and only there.

@@ -396,8 +396,9 @@ const featureZero = [
       // story, key and locus, in cascade order.
       const BEFORE = Object.freeze({
         // 167/ADR-008 — the two run events gained `publish-run` beside `publish-projection`; no other moved.
-        "run.started": [["advance-status", "checkout"], ["publish-projection", "local"], ["publish-run", "local"]],
-        "run.completed": [["rollback-status", "checkout"], ["publish-projection", "local"], ["publish-run", "local"], ["notion-status-sync", "integration:notion"]],
+        // 219/ADR-007 — and a board that holds the documents pulls them at a run's start and pushes them at its end.
+        "run.started": [["advance-status", "checkout"], ["pull-board-documents", "checkout"], ["publish-projection", "local"], ["publish-run", "local"]],
+        "run.completed": [["rollback-status", "checkout"], ["push-board-documents", "checkout"], ["publish-projection", "local"], ["publish-run", "local"], ["notion-status-sync", "integration:notion"]],
         "feedback.recorded": [["publish-projection", "local"]],
         "item-status.changed": [["publish-projection", "local"], ["notion-status-sync", "integration:notion"]],
         "stream.reindexed": [

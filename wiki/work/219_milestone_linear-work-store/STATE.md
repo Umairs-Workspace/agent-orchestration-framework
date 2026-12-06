@@ -52,6 +52,12 @@ doc: state
   type labels are the "Work type" group (Epic, Story, Task, Chore, Research, Acceptance, Prototype).
   FF-21903 landed with its red probe. Task 05 (the live run on VoiceVox) is the operator's.
 
+- 2026-12-05 — 219/06–09 refined (solo, `aof:refine 219/06-08`). The completion story was
+  inserted at 08, so software-factory's migration moved to 09. ADR-007 (a board may hold the
+  documents) and ADR-008 (initiative per product, Repo label) were added at the contract, and
+  FF-21904 was declared `pending`. Build order: 06, then 07 and 08 (07 after 06 because both write
+  the Linear adapter), then 09, the operator's live run.
+
 ## Notes & decisions in flight
 
 - Follows 209 (Azure DevOps). Linear is the second worked example of a project-owned board
@@ -91,8 +97,43 @@ doc: state
   workspace and team, and an OAuth app with client credentials switched on. Its client ID and
   secret go in `~/.aof/credentials/linear.json` (mode 0600) on this control node.
 - Diagram not drawn: `diagram-generator-missing` (ADR-002's brief is kept).
+- 2026-12-05 (operator, at 219/06's contract):
+  - Q1: wiki/work's working state may be committed while an item is in flight, as long as what
+    Linear holds is deleted when the milestone completes. Story 08 makes archive do that.
+  - Q2: when a teammate and a phase change the same lines of a document, the push stops that
+    document, latches a document conflict and keeps both texts. The operator settles it and resyncs.
+  - Q3, after discussion: task files and their content go on Linear (each task a sub-issue whose
+    state follows its tick), and so do the ADR diagrams as SVGs. Mocks and their HTML, diagram
+    sources, observability, run records, feedback and TESTING.md stay in wiki/work.
+  - Facts found at the contract: archive was refused on every board; a Linear update replaced every
+    label on the item, and a dependency write deleted relations it did not ask for. 07 fixes both.
 - The derive proposal has no CLI face, so read and write sets were drawn from `aof graph impact`
   and the 209 stories' declarations (ARCHITECTURE, Story boundaries).
+
+- **2026-12-05 · scope amended by the operator.** The board is the document home: specs, records,
+  acceptance criteria and task scenarios live on Linear, and nothing stays in `wiki/work`. The SPEC
+  had ruled moving documents out of scope, and that was never questioned before software-factory
+  was published, which left half the work on Linear and half on disk. The operator also asked for
+  Linear's layout to be researched rather than assumed (RESEARCH, "How Linear lays out work").
+  Added 219/06 (documents on the board), 219/07 (initiative per product, Repo label) and 219/08
+  (software-factory on Linear alone). 219 stays open until they pass live on VoiceVox.
+
+- 219/06 · build decisions (2026-12-05, run `20261205T193518553Z-0001`):
+  - The `aof` block carries the file's whole frontmatter, verbatim, not only the keys Linear has
+    no field for. That is what makes the pull byte-identical with no local file to restore from
+    (E6). Title and status still reach Linear's own fields through publication.
+  - A pull restores a board-held file missing from wiki/work. The board is the copy, and story 08
+    clears wiki/work at completion. A push never deletes a board document whose file is gone.
+  - A task's board key is derived from its story's key and its number, so it needs no file of its
+    own and a lost create is found by it. A task's document conflict latches on its story, which is
+    the ref `board resync` settles. A task's tracked-value conflict resyncs by the task's ref.
+  - A latch that names only documents carries `tracked: false`. It stops the item like any
+    conflict, with code `work-board-document-conflict`. A later tracked latch keeps its documents.
+  - The run reactors sit after the status reactors (`advance-status`, then the pull; `rollback-status`,
+    then the push), and carry an `applies` predicate, so a workspace whose documents live in the
+    repository journals no step. A push that meets a poll's claim retries five times.
+  - The template's adapter is handed `{ name, body, frontmatter }` per document and composes the
+    description itself: STORY.md's body, `## Example map`, EXAMPLES.md, then the aof block.
 
 ## Feedback (for retro)
 
@@ -255,6 +296,40 @@ doc: state
   installed an older one. The failed live run left the broken `setup.mjs` in software-factory, and
   it was removed by hand. Refreshing AOF's own template modules while keeping `board.yaml` needs a
   rule for a team that has edited its adapter.
+
+- 219/06 · declared read set incomplete: `packages/work/src/identity.mjs` (`RECORD_DOC_BY_TYPE`),
+  `packages/execution/src/run-transitions.mjs` (whether checkout reactors drain before run-start
+  returns, which E10 needs; they do) and `wiki/work/TESTING.md`.
+- 219/06 · declared write set incomplete: `test/golden/fixtures/work-stream/file-adapter.mjs` and
+  `test/work/board-init.test.mjs` (each wraps the Linear template, which now must export
+  `readDocuments` and `writeDocuments`), `test/arch/grade/acd-harness-ruling-ledgered.test.mjs` and
+  `test/grade/harness-ruling-seam.test.mjs` (each pins every event's reactor list), and
+  `packages/work/src/store/board-conflicts.mjs` and `work-item-store.mjs` (the document latch, and
+  `syncDocuments` and `boardDocuments` on the store).
+- 219/06 · pre-existing reds, fixed in this build because it moves the same rows: the
+  `test/work/` budget measured 51 against a ceiling of 50 at HEAD (now 52, with 219/06's suite and
+  the reason), and `scripts/workspace-runtime-audit.json` held a stale stamp for
+  `packages/work/src/audit/census.mjs` since efd9e5e6 (same spawn digest; restamped with the reason).
+  Both were confirmed red on a clean `git archive HEAD` copy before any change was made to them.
+- 219/06 · `.aof/board-state/` is covered by no shipped ignore rule. The bases now hold each
+  document's text there, so a project that commits `.aof/` would commit a second copy of what
+  Linear holds, which is what stories 08 and 09 exist to prevent.
+- 219/06 · reindex and renumber do not rename a moved story's task sub-issues. The next push does,
+  because it publishes each story's tasks under the story's current ref.
+- 219/06 review close (solo: structural, behavioural, craft; one round, no Blocker):
+  - `fixed`: a `board pull` or `push` while a document stop stood answered "nothing to push" at
+    exit 0. Both now list the standing stop (`stopped`) and exit 1. E18 asserts it.
+  - `fixed`: an unused accumulator in the document resync.
+  - recorded: ADR-007 says the `aof` block carries the frontmatter Linear has no field for; the
+    build carries all of it (see build decisions). A superset, chosen for E6's byte-identical pull.
+    Whether ADR-007's wording should say so is the architect's call at verify.
+  - recorded: E8's `.aof-board-key` row. The key IS the Linear ID (ADR-003), so every request
+    names it as the item's ID; the case asserts no request names the file and no document payload
+    carries its content.
+  - `story (operator)`: `.aof/board-state/` needs an ignore rule (see above), so the bases never
+    become a committed second copy. It needs its own criteria, beside 08 and 09.
+  - E1's replay clause is evidenced by the golden lanes run on their own (azure, alternate and
+    linear, 0 failures, tree 3019069), not inside the E1 case.
 
 ## Verification
 

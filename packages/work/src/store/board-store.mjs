@@ -31,7 +31,8 @@ async function makeSnapshot({ workspace, board, file, links }, options) {
   const [reply, local, state] = await Promise.all([board.readItems({}), file.snapshot(options), links.read()]);
   const localByKey = await localBoardItems(workspace.workDir, local, state.links);
   const remoteIds = new Map(reply.items.map(row => [row.id, row]));
-  const knownIds = new Set();
+  // A task's link (219/ADR-007) is never a stream item, whichever store answers.
+  const knownIds = new Set(Object.values(state.links).filter(entry => entry.task != null && entry.id != null).map(entry => entry.id));
   const tracked = new Map();
   for (const [key, item] of localByKey) {
     const entry = state.links[key];
@@ -121,8 +122,26 @@ export function createBoardWorkItemStore(workspace, manifest) {
     async pollChanges() {
       return pollBoardChanges(await board());
     },
+    // A document conflict is settled first, by pushing the operator's text (219/ADR-007); a
+    // conflict on tracked values is then restored as 209/ADR-003 describes.
     async resync(input) {
-      return resyncBoardItem(await board(), input);
+      const context = await board();
+      if (context.board.documents !== "board") return resyncBoardItem(context, input);
+      const { resyncBoardDocuments } = await import("./board-documents.mjs");
+      const documents = await resyncBoardDocuments(context, input);
+      if (documents.reason === "no-document-conflict" || documents.pendingTracked) {
+        const tracked = await resyncBoardItem(context, input);
+        return documents.resynced ? { ...tracked, documents: documents.documents } : tracked;
+      }
+      return documents;
+    },
+    // Pulls or pushes the documents of an item, its ancestors and its descendants, or of every
+    // linked item with no ref. A board that does not hold the documents answers skipped.
+    async syncDocuments(input) {
+      const context = await board();
+      if (context.board.documents !== "board") return { ref: input.ref ?? null, direction: input.direction, skipped: "repository-documents" };
+      const { syncBoardDocuments } = await import("./board-documents.mjs");
+      return syncBoardDocuments(context, input);
     },
     // The launcher arms one observation per workspace. Polls never overlap, and a poll that finds
     // the journal claimed by a writer waits for the next interval. The interval is the caller's,

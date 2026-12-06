@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { LinearBoardError, createLinearGraphql } from "./graphql.mjs";
+import { createLinearDocuments } from "./documents.mjs";
 export { setup } from "./setup.mjs";
 
 // The Linear example (219/ADR-003). A top-level AOF item is a project in the team, a nested item an
@@ -82,7 +83,7 @@ export function createLinearAdapter(definition, transport = {}) {
   for (const key of ["team", "labelGroup", "backlog"]) {
     if (!board[key]) throw mappingFault(`The Linear definition requires board.${key}.`);
   }
-  const { send } = createLinearGraphql(transport);
+  const { send, upload } = createLinearGraphql(transport);
   const now = transport.now ?? Date.now;
   const statusPart = (type, status, kind) => {
     const value = mappings.states[type]?.[status];
@@ -416,7 +417,10 @@ export function createLinearAdapter(definition, transport = {}) {
     return { ok: true };
   }
 
-  return { readItems, readChanges, applyChanges, dryRun, accessProbe };
+  // The documents of a board that holds them (219/ADR-007), placed by documents.mjs.
+  const { readDocuments, writeDocuments } = createLinearDocuments({ send, upload });
+
+  return { readItems, readChanges, applyChanges, dryRun, accessProbe, readDocuments, writeDocuments };
 }
 
 const adapters = new Map();
@@ -430,3 +434,5 @@ export const readChanges = (input, context) => selected(context).readChanges(inp
 export const applyChanges = (input, context) => selected(context).applyChanges(input);
 export const previewChanges = (input, context) => selected(context).dryRun(input);
 export const accessProbe = (input, context) => selected(context).accessProbe(input);
+export const readDocuments = (input, context) => selected(context).readDocuments(input);
+export const writeDocuments = (input, context) => selected(context).writeDocuments(input);

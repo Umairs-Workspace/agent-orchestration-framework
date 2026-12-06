@@ -137,6 +137,10 @@ const BOARD_DEFERRED = new Set([
   // 219/05 kept the shipped name as an alias of `board access`.
   "board-access",
   "board-access-alias",
+  // 219/06 (ADR-007): pull and push move the documents between this checkout's wiki/work and the
+  // board; a served route would move the board host's copy, not the operator's.
+  "board-pull",
+  "board-push",
   // 182/ADR-001: renumber mutates the operator checkout; no board-host write route.
   "renumber",
   // story 215: auto-approve records the operator's consent for the loop to answer claude's

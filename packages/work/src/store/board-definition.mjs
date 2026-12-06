@@ -58,6 +58,11 @@ export async function readBoardDefinition(workspace, manifest) {
     const relevant = validate.errors[0];
     throw invalid(`Board manifest ${manifest} ${relevant.instancePath || "/"}: ${relevant.message}`);
   }
+  // A board that holds the documents names how they are read and written (219/ADR-007).
+  if (definition.documents === "board") {
+    const missing = ["readDocuments", "writeDocuments"].filter(operation => definition.operations[operation] == null);
+    if (missing.length) throw invalid(`Board manifest ${manifest} declares documents: board and names no ${missing.join(" or ")} operation`);
+  }
   return { definition, root, file };
 }
 
@@ -90,10 +95,14 @@ export async function loadBoardDefinition(workspace, manifest) {
     guard: definition.guard ?? "provider",
     // `control`: only control nodes hold the board's credentials (219/ADR-001, amended).
     access: definition.access ?? "any",
+    // `board`: the board holds the item documents, and wiki/work the rest (219/ADR-007).
+    documents: definition.documents ?? "repository",
     pollIntervalMs: definition.poll?.intervalMs,
     readItems: input => invoke(operations.readItems, input),
     readChanges: input => invoke(operations.readChanges, input),
     applyChanges: input => invoke(operations.applyChanges, input),
+    ...(operations.readDocuments && { readDocuments: input => invoke(operations.readDocuments, input) }),
+    ...(operations.writeDocuments && { writeDocuments: input => invoke(operations.writeDocuments, input) }),
     ...(capabilities.accessProbe && { accessProbe: input => invoke(capabilities.accessProbe, input) }),
     ...(capabilities.copyAttachment && { copyAttachment: input => invoke(capabilities.copyAttachment, input) }),
     ...(capabilities.dryRun && { dryRun: input => invoke(capabilities.dryRun, input) }),

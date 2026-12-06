@@ -149,5 +149,17 @@ export function createLinearGraphql({
     return reply.data;
   }
 
-  return { send, credentialsPath: file };
+  // 219/ADR-007: a diagram's bytes go to the signed URL Linear's file upload returned. That URL is
+  // its own credential, so the app's token is never sent with it.
+  async function upload(url, bytes, headers) {
+    let response;
+    try {
+      response = await request(new URL(url), { method: "PUT", redirect: "error", signal: AbortSignal.timeout(60_000), headers, body: bytes });
+    } catch {
+      throw new LinearBoardError("A Linear upload failed before a response was received.", { code: "linear-board-transport", uncertain: true });
+    }
+    if (!response.ok) throw new LinearBoardError(`Linear's upload answered HTTP ${response.status}.`, { code: "linear-board-upload", status: response.status, uncertain: response.status >= 500 });
+  }
+
+  return { send, upload, credentialsPath: file };
 }

@@ -6,7 +6,7 @@ title: "A project can keep its work-item tracking in Linear, and the aof work ve
 status: in-progress
 owner: product-owner
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-05
 depends: [209]
 schema: 1
 aofVersion: 0.1.0
@@ -21,8 +21,11 @@ project's `.aof/`, executed behind `WorkItemStore`, with Azure DevOps as the fir
 This milestone adds Linear as the second worked example, through the same entry point and with
 no Linear-specific code in AOF.
 
-AOF drives the tracked fields on Linear: title, status, parent, dependencies and order. The local
-work folder stays the document home through refinement, execution and completion, as it does for
+AOF drives the tracked fields on Linear: title, status, parent, dependencies and order. **Amended
+2026-12-05 (operator):** the board is also the document home. A remote board exists so the work is
+not on disk, so the spec, records, acceptance criteria and task scenarios live on Linear too, and
+each product is an initiative spanning repos, with every item naming its repo (219/06–09). This
+replaces the earlier rule that the local work folder stays the document home, as it does for
 Azure. Linear differs from Azure DevOps in ways that test the 209 contract. It is a GraphQL API.
 Its auth goes through an OAuth app rather than a CLI sign-in. Its update mutations may carry no
 revision precondition. Where the contract assumed an Azure-shaped provider, this milestone
@@ -45,6 +48,11 @@ It is met when:
 - one command migrates an existing local stream onto the selected board. It can be previewed
   first, resumed after an interruption and repeated without creating duplicates. It is proven
   against both the Linear and Azure recorded boards, and on one real project migrated to Linear.
+- a Linear board holds the work's documents: a milestone's spec and records, each story's user
+  story and example map, each task's scenarios (as a sub-issue) and the ADR diagrams are read and
+  written on the board; a product's projects from several repos sit under one initiative without
+  mixing; and archiving an accepted milestone leaves no second copy of what Linear holds, while
+  mocks, run records and AOF's other files stay in wiki/work (219/06–09, ADR-007, ADR-008).
 
 ## Scope
 
@@ -85,7 +93,6 @@ In scope:
 
 Out of scope:
 - Linear webhooks. They need a publicly reachable endpoint, so polling is the detection path here.
-- Moving the documents (SPEC, ADRs, `.feature`, VERIFICATION) into Linear.
 - Migrating archived (accepted) items. The migration covers live work, and archive stays a local
   file mode operation. Refine can revisit this if a team wants its history on the board.
 - Board-to-board migration, such as Azure DevOps to Linear, and migrating from a board back to
@@ -102,6 +109,10 @@ Out of scope:
 - [ ] `03_story_linear-conformance` — The work verbs, the loop and migration are verified against Linear.
 - [x] `04_story_control-only-boards` — A board only control nodes may reach keeps its work off mesh workers.
 - [ ] `05_story_board-init` — An operator connects a project to its board with one command.
+- [ ] `06_story_board-documents` — The board is the only copy of the work: documents live on Linear.
+- [ ] `07_story_product-and-repo` — A product spans repos on one Linear workspace without their work mixing.
+- [ ] `08_story_completion-clears-board-documents` — Completing a milestone leaves no second copy of what Linear holds.
+- [ ] `09_story_board-only-migration` — software-factory lives on Linear alone.
 
 ## Dependencies
 

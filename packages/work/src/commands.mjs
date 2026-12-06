@@ -45,6 +45,8 @@ export const WORK_COMMAND_IDS = Object.freeze([
   "work:resync-board-alias",
   "work:board-access",
   "work:board-access-alias",
+  "work:board-pull",
+  "work:board-push",
   "work:renumber",
   "work:promote-gap",
   "work:promote-finding",
@@ -209,7 +211,9 @@ export const boardResyncCommand = {
       if (result.skipped) return "Resync skipped in local file mode.";
       if (result.reason === "no-conflict") return `${result.ref} has no recorded board conflict; nothing was written.`;
       if (result.reason === "not-linked") return `${result.ref} is not linked to a board item; nothing was written.`;
-      return `${result.ref} resynced: board ID ${result.id} verified at revision ${result.revision}.`;
+      const documents = result.documents?.length ? ` ${result.documents.join(", ")} pushed from wiki/work, and the document conflict cleared.` : "";
+      if (result.revision === undefined) return `${result.ref} resynced:${documents}`;
+      return `${result.ref} resynced: board ID ${result.id} verified at revision ${result.revision}.${documents}`;
     },
     exit: () => 0,
   },
@@ -237,6 +241,79 @@ export const boardAccessCommand = {
       return `Board access failed at ${result.stage} for ${result.manifest ?? "the selected board"}${result.code ? ` (${result.code})` : ""}: ${result.message}`;
     },
     exit: result => result.ok ? 0 : 1,
+  },
+};
+
+// 219/ADR-007 — the documents of a board that holds them: pulled into wiki/work, or pushed from it.
+function renderDocuments(result) {
+  if (result.skipped === "local-file-mode") return "Nothing to move: this workspace keeps its tracking in files.";
+  if (result.skipped === "repository-documents") return "Nothing to move: the selected board keeps the documents in the repository.";
+  const scope = result.ref ?? "every linked item";
+  if (result.linked === false) return `${scope} is not linked to a board item; nothing was moved.`;
+  if (result.check) {
+    if (!result.differences.length) return `The board and wiki/work hold the same documents for ${scope}.`;
+    return [`These documents differ between the board and wiki/work (nothing was written):`, ...result.differences.map(row => `  ${row.ref} ${row.document}`)].join("\n");
+  }
+  const lines = result.written.length
+    ? result.written.map(row => `  ${row.ref} ${row.document} → ${row.to}`)
+    : [`  Nothing to ${result.direction}: ${scope} is in step with the board.`];
+  for (const row of result.conflicts) lines.push(`  ${row.ref} ${row.document} conflicts: both sides changed the same lines. The board's text is in ${row.board}; settle the file, then run "aof work board resync ${row.item}".`);
+  for (const row of result.stopped ?? []) lines.push(`  ${row.ref} stays stopped on a document conflict in ${row.documents.join(", ")}; those documents were left alone. Settle them, then run "${row.resync}".`);
+  for (const row of result.pending) lines.push(`  ${row.ref} ${row.documents?.join(", ") ?? ""} not written (${row.code}). Run "aof work board ${result.direction}${result.ref ? ` ${result.ref}` : ""}" again.`);
+  return [`Board documents ${result.direction === "pull" ? "pulled" : "pushed"} for ${scope}:`, ...lines].join("\n");
+}
+
+const documentsExit = result => result.skipped || result.linked === false ? 0
+  : result.check ? (result.differences.length ? 1 : 0)
+    : result.conflicts.length || result.pending.length || result.stopped?.length ? 1 : 0;
+
+export const boardPullCommand = {
+  id: "work:board-pull",
+  input: {
+    type: "object",
+    properties: { ref: { type: "string", minLength: 1 }, check: { type: "boolean" } },
+    additionalProperties: false,
+  },
+  async run(input, ctx) {
+    const { syncBoardDocumentsOnRequest } = await import("./commands/board-documents.mjs");
+    return syncBoardDocumentsOnRequest(input, ctx, "pull");
+  },
+  cli: {
+    route: ["work", "board", "pull"],
+    spec: {
+      usage: "aof work board pull [<ref>] [--check] [--json]",
+      flags: {
+        check: { type: "boolean", description: "name each board-held document whose board text differs from wiki/work; write nothing" },
+      },
+    },
+    argv: (positionals, options) => ({ ...(positionals[0] && { ref: positionals[0] }), ...(options.check === true && { check: true }) }),
+    json: result => result,
+    render: renderDocuments,
+    exit: documentsExit,
+  },
+};
+
+export const boardPushCommand = {
+  id: "work:board-push",
+  input: {
+    type: "object",
+    properties: { ref: { type: "string", minLength: 1 } },
+    additionalProperties: false,
+  },
+  async run(input, ctx) {
+    const { syncBoardDocumentsOnRequest } = await import("./commands/board-documents.mjs");
+    return syncBoardDocumentsOnRequest(input, ctx, "push");
+  },
+  cli: {
+    route: ["work", "board", "push"],
+    spec: {
+      usage: "aof work board push [<ref>] [--json]",
+      flags: {},
+    },
+    argv: positionals => (positionals[0] ? { ref: positionals[0] } : {}),
+    json: result => result,
+    render: renderDocuments,
+    exit: documentsExit,
   },
 };
 

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { commandError } from "@aof/contracts/error";
 import { localBoardItems } from "./board-links.mjs";
-import { desiredBoardValues, matchesTracked } from "./board-publication.mjs";
+import { desiredBoardValues, matchesTracked, normalizedRef, taskDesiredValues } from "./board-publication.mjs";
 
 // A conflict is a durable latch on the link entry, distinct from `pending` (AOF's own write in
 // flight) and `acknowledged` (the values AOF last verified). Only a verified resync clears it.
@@ -12,8 +12,29 @@ function topRef(ref) {
   return String(ref).split("/")[0].replace(/^0+(?=\d)/, "");
 }
 
+// A conflict on tracked values, as 209/ADR-003 latches it. A latch that names only documents
+// (219/ADR-007) carries `tracked: false`; a later tracked latch clears that flag and keeps them.
+export function trackedConflict(conflict) {
+  return conflict != null && conflict.tracked !== false;
+}
+
+export function latchDocuments(entry, names) {
+  const documents = [...new Set([...entry.conflict?.documents ?? [], ...names])].sort();
+  entry.conflict = entry.conflict == null
+    ? { revision: entry.revision ?? null, deleted: false, tracked: false, documents, observedAt: new Date().toISOString() }
+    : { ...entry.conflict, documents };
+}
+
 export function conflictError(entry) {
-  const { revision, deleted } = entry.conflict;
+  const { revision, deleted, documents } = entry.conflict;
+  if (!trackedConflict(entry.conflict)) {
+    const named = documents.join(", ");
+    const error = commandError(
+      `${entry.ref}'s ${named} changed on the board and in wiki/work on the same lines; neither side was written. The board's text is beside each as <file>.board. Settle the file in wiki/work, then run "aof work board resync ${entry.ref}".`,
+      "work-board-document-conflict", 409);
+    error.detail = { ref: entry.ref, id: entry.id, documents, resync: `aof work board resync ${entry.ref}` };
+    return error;
+  }
   const what = deleted
     ? `Board item ${entry.id} linked to ${entry.ref} was deleted on the board. Restore it there before running "aof work board resync ${entry.ref}".`
     : `Board item ${entry.id} linked to ${entry.ref} was changed on the board at revision ${revision}. Run "aof work board resync ${entry.ref}" to restore AOF's tracked values.`;
@@ -27,7 +48,10 @@ export function conflictError(entry) {
 export function listConflicts(state, { within } = {}) {
   return Object.values(state.links)
     .filter(entry => entry.conflict != null && (within == null || topRef(entry.ref) === topRef(within)))
-    .map(entry => ({ ref: entry.ref, id: entry.id, revision: entry.conflict.revision, deleted: entry.conflict.deleted === true }));
+    .map(entry => ({
+      ref: entry.ref, id: entry.id, revision: entry.conflict.revision, deleted: entry.conflict.deleted === true,
+      ...(entry.conflict.documents && { documents: entry.conflict.documents }),
+    }));
 }
 
 // 219/ADR-002: on a compare board an edit landing between AOF's read and its unguarded write is
@@ -54,8 +78,9 @@ function pruneWindows(entry, reported) {
 }
 
 function latch(entry, revision, deleted = false) {
-  if (entry.conflict && entry.conflict.deleted === deleted && entry.conflict.revision >= revision) return false;
-  entry.conflict = { revision, deleted, observedAt: new Date().toISOString() };
+  if (trackedConflict(entry.conflict) && entry.conflict.deleted === deleted && entry.conflict.revision >= revision) return false;
+  const documents = entry.conflict?.documents;
+  entry.conflict = { revision, deleted, ...(documents && { documents }), observedAt: new Date().toISOString() };
   return true;
 }
 
@@ -66,7 +91,7 @@ export function classifyObserved(entry, observed) {
   if (observed.revision == null || observed.revision <= entry.revision) return false;
   // AOF's own write can be observed before its response arrives; reconcile acknowledges it.
   if (entry.pending && matchesTracked(observed, entry.pending.desired)) return false;
-  if (entry.conflict == null && matchesTracked(observed, entry.acknowledged)) {
+  if (!trackedConflict(entry.conflict) && matchesTracked(observed, entry.acknowledged)) {
     entry.revision = observed.revision;
     return true;
   }
@@ -142,14 +167,17 @@ export async function resyncBoardItem({ workspace, board, file, links }, { ref }
     const local = await file.snapshot();
     const linkedItems = await localBoardItems(workspace.workDir, local, state.links);
     const found = [...linkedItems].find(([, item]) => item.ref === ref);
-    if (!found) {
+    // A task is linked with no folder of its own (219/ADR-007): found by its ref in the journal.
+    const task = found ? null : Object.values(state.links).find(entry => entry.task != null && entry.id != null && normalizedRef(entry.ref) === normalizedRef(ref));
+    if (!found && !task) {
       if (local.items.some(item => item.ref === ref)) return { ref, resynced: false, reason: "not-linked" };
       throw commandError(`No work item matches ${ref}.`, "ref-not-found", 404);
     }
-    const [key, item] = found;
-    const entry = state.links[key];
-    if (entry.conflict == null) return { ref, id: entry.id, resynced: false, reason: "no-conflict" };
-    const desired = await desiredBoardValues(item, local, state.links, { leftOff: entry.leftOff });
+    const entry = task ?? state.links[found[0]];
+    if (!trackedConflict(entry.conflict)) return { ref, id: entry.id, resynced: false, reason: "no-conflict" };
+    const desired = task
+      ? await taskDesiredValues(workspace.workDir, local, state.links, entry)
+      : await desiredBoardValues(found[1], local, state.links, { leftOff: entry.leftOff });
     const [before] = (await board.readItems({ ids: [entry.id] })).items.filter(row => row.id === entry.id);
     if (before == null) {
       latch(entry, entry.conflict.revision, true);

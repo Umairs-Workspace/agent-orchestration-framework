@@ -29,6 +29,34 @@ template (219/ADR-003, ADR-006, FF-21901).
 Linear cannot refuse a stale write, so the definition declares `guard: compare`: AOF reads an item
 before it writes it, and the next poll catches a teammate's edit its write overwrote.
 
+## Where the documents live
+
+The definition declares `documents: board`, so Linear is where the work is defined (219/ADR-007).
+`documents.mjs` places what AOF hands it:
+
+| Document | Linear |
+|---|---|
+| A top-level item's record (`SPEC.md`, `CHORE.md`, …) | The project's overview |
+| `STORY.md`, then `EXAMPLES.md` under `## Example map` | The story issue's description |
+| A task's `.feature` | Its own sub-issue, titled `<story ref>/<NN> · <Feature line>`, its scenarios in one `gherkin` block. It is Done once the story's `## Tasks` ticks it |
+| Any other Markdown document of the item | A Linear document on the project or issue, titled by its file name |
+| `diagrams/<stem>.svg`, embedded by a document | An uploaded file, linked from the document |
+
+Frontmatter travels in a fenced block titled `aof` at the end of the description or document, so
+the file comes back byte for byte. Mocks, diagram sources, run records, observability, the feedback
+log and the board key stay in `wiki/work`.
+
+A run pulls the board's changes when it starts and pushes its own when it ends, for its item, its
+ancestors and its descendants; `aof work board pull [<ref>] [--check]` and `aof work board push
+[<ref>]` do the same by hand. Edits to different lines are merged (`STATE.md` keeps both sides'
+lines). When a teammate and AOF change the same lines, that document is written to neither side:
+the item stops, the board's text is kept beside the file as `<file>.board`, and `aof work board
+resync <ref>` pushes the text you settle on and clears the stop.
+
+Still to be measured on a live workspace (219/06 task 04): whether Linear shows an uploaded SVG
+inline, how large a description or document it accepts, and whether it returns a description's
+Markdown exactly as written.
+
 ## What the board needs
 
 `init` creates these with the app's own access. Linear lets an app change only some workspace

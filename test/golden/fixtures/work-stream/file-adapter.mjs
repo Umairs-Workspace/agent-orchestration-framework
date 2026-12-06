@@ -43,6 +43,8 @@ export const applyChanges = input => recording.adapter.applyChanges(input);
 export const previewChanges = input => recording.adapter.dryRun(input);
 export const accessProbe = input => recording.adapter.accessProbe(input);
 export const setup = (input, context) => recording.setup(input, context.definition);
+export const readDocuments = input => recording.adapter.readDocuments(input);
+export const writeDocuments = input => recording.adapter.writeDocuments(input);
 ` : selected.factory === "azure" ? `
 import { fileURLToPath } from "node:url";
 import { createAzureAdapter } from ${JSON.stringify(new URL("../../../../packages/work/assets/boards/azure-devops/adapter.mjs", import.meta.url).href)};

@@ -62,11 +62,20 @@ export async function boardAccess(workspace) {
   return readBoardAccess(workspace, manifest);
 }
 
+// Where the workspace's item documents live: `repository` unless its board definition declares
+// `documents: board` (219/ADR-007). The definition is validated, and its adapter is never imported.
+export async function boardDocuments(workspace) {
+  const manifest = boardManifest(workspace);
+  if (manifest == null) return "repository";
+  const { readBoardDefinition } = await import("./board-definition.mjs");
+  return (await readBoardDefinition(workspace, manifest)).definition.documents ?? "repository";
+}
+
 function lazyBoardStore(workspace, manifest) {
   let selected;
   const load = () => selected ??= import("./board-store.mjs")
     .then(({ createBoardWorkItemStore }) => createBoardWorkItemStore(workspace, manifest));
-  const operations = ["snapshot", "changeToken", "readItems", "readChanges", "applyChanges", "boardCapabilities", "boardConflicts", "pollChanges", "resync", "mutate"];
+  const operations = ["snapshot", "changeToken", "readItems", "readChanges", "applyChanges", "boardCapabilities", "boardConflicts", "pollChanges", "resync", "syncDocuments", "mutate"];
   const store = Object.fromEntries(operations.map(operation =>
     [operation, async (...args) => (await load())[operation](...args)]));
   // Observation is synchronous at the launcher's door, so the handle forwards a dispose that
