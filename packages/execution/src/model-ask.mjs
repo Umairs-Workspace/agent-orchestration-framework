@@ -133,8 +133,8 @@ function adviceFrom(answer) {
 }
 
 function readAdvice(stdout) {
-  try { return adviceFrom(JSON.parse(stdout)); } catch { /* An incomplete answer leaves the decision with the parent. */ }
-  return { outcome: MODEL_ASK.unreadable };
+  // An incomplete answer leaves the decision with the parent.
+  try { return adviceFrom(JSON.parse(stdout)); } catch { return { outcome: MODEL_ASK.unreadable }; }
 }
 
 // Claude prints its answer's summary in `result` and the schema-checked object in `structured_output`.

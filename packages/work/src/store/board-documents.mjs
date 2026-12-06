@@ -552,8 +552,10 @@ export async function archiveBoardDocuments(context, { names }, move) {
       cleared.push(...files.map(file => ({ name: driver.documentHome, rel: path.relative(from, file) })));
     }
     const result = await move();
+    // The folders the move landed, as archive names them; not an item's archived flag (FF-12706).
+    const { archived: landed = [] } = result;
     for (const { name, rel } of cleared) {
-      const moved = result.archived?.find(entry => entry.name === name);
+      const moved = landed.find(entry => entry.name === name);
       if (moved) await rm(path.join(moved.to, rel), { force: true });
     }
     return { ...result, cleared: cleared.map(({ name, rel }) => `${name}/${rel.replaceAll("\\", "/")}`) };

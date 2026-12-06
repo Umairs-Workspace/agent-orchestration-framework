@@ -6,6 +6,7 @@ import { commandError } from "@aof/contracts/error";
 import { asList } from "../dependencies.mjs";
 import { isLiveStreamRow } from "../discovery.mjs";
 import { RECORD_DOC_BY_TYPE } from "../identity.mjs";
+import { parseFeature } from "../feature-parse.mjs";
 import { statusMoveRefusal } from "../records.mjs";
 import { inside, itemBoardKey, localBoardItems } from "./board-links.mjs";
 import { classifyObserved, conflictError, recordWriteWindow } from "./board-conflicts.mjs";
@@ -214,7 +215,7 @@ export async function storyTasks(workDir, story) {
     const text = await readFile(path.join(home, "tasks", name), "utf8");
     return {
       name, file: `tasks/${name}`, ordinal: TASK_FILE.exec(name)[1],
-      title: /^\s*Feature:\s*(.+?)\s*$/mu.exec(text)?.[1] ?? name.replace(/\.feature$/u, ""),
+      title: parseFeature(text).feature ?? name.replace(/\.feature$/u, ""),
       done: ticked.has(name),
     };
   }));

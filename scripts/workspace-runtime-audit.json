@@ -124,16 +124,16 @@
     "kind": "child-process",
     "expression": "execFile(\"taskkill.exe\", [\"/PID\", String(pid), \"/T\", \"/F\"], { timeout: 2000, windowsHide: true }, (error) => { if (error) child.kill(\"SIGKILL\"); resolve(); })",
     "digest": "7f0ad98ef91eeea870556585d1b6527202df7637a0d464c2e45ffbb84ede3793",
-    "sourceDigest": "412eb2188975054cfd7cc361ca023cd84ae15302fa53b578109b26ad5790aca6",
-    "reason": "201/ADR-004 §4: bounded termination of the model ask's own process tree on Windows when its time limit passes (taskkill /T, as the headless conversation ends its own), falling back to SIGKILL; explicit argv, no shell, the owned child's pid only."
+    "sourceDigest": "f751a303b812490fc6f001d37e993b8eaaa6f6610e2301ff6f119948785a4db4",
+    "reason": "201/ADR-004 §4: bounded termination of the model ask's own process tree on Windows when its time limit passes (taskkill /T, as the headless conversation ends its own), falling back to SIGKILL; explicit argv, no shell, the owned child's pid only. 219 verify re-reviewed: readAdvice returns its unreadable outcome inside the catch rather than after an empty one (m42-item-3); the audited spawn is byte-identical (same digest)."
   },
   {
     "file": "packages/execution/src/model-ask.mjs",
     "kind": "child-process",
     "expression": "spawn(executable.command, [...(executable.args ?? []), ...args], { cwd, env, stdio: [\"pipe\", \"pipe\", \"pipe\"], windowsHide: true, detached: process.platform !== \"win32\", shell: false })",
     "digest": "61200d7f8c41fd1bd189be1724218d5e4ca57a9ddaaebeb6254e602ae391f2a4",
-    "sourceDigest": "412eb2188975054cfd7cc361ca023cd84ae15302fa53b578109b26ad5790aca6",
-    "reason": "201 and 220: the one-shot Claude memory pick and Codex refinement advisor share this owned, deadline-bounded argv launch in a temporary directory. 221/00 re-reviewed: a Claude advisor request is a second caller of the same launch (effort and schema flags added to the one argv builder, the advisor guard in its environment); the audited spawn is byte-identical (same digest)."
+    "sourceDigest": "f751a303b812490fc6f001d37e993b8eaaa6f6610e2301ff6f119948785a4db4",
+    "reason": "201 and 220: the one-shot Claude memory pick and Codex refinement advisor share this owned, deadline-bounded argv launch in a temporary directory. 221/00 re-reviewed: a Claude advisor request is a second caller of the same launch (effort and schema flags added to the one argv builder, the advisor guard in its environment); the audited spawn is byte-identical (same digest). 219 verify re-reviewed: readAdvice returns its unreadable outcome inside the catch rather than after an empty one (m42-item-3); the audited spawn is byte-identical (same digest)."
   },
   {
     "file": "packages/execution/src/rubric-process.mjs",
