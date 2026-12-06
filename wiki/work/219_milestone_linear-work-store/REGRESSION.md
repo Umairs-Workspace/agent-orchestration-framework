@@ -1,0 +1,15 @@
+<!-- The regression gate's evidence (96/ADR-008). Appended by the gate command; never hand-written. -->
+# Regression gate
+
+## Gate runs
+
+One row per gate run, appended by `aof work regression-gate <ref>`. A rerun APPENDS: the newest row is the one
+the accept door reads, and the earlier rows are the milestone's history. A row whose commit,
+instant, scope or result is missing makes this document UNREADABLE rather than green — repair it
+by hand rather than deleting the row, because a row nobody can read and a gate nobody ran are the
+same fact. A `override` row is a recorded reason for accepting WITHOUT a green gate
+(ADR-008 §4), never a gate result.
+
+| commit | instant | scope | result | detail |
+|---|---|---|---|---|
+| 6d6ff1bed40afa74526582c249ee0660a1cf9916 | 2026-12-06T22:55:44.569Z | all | red | site-build/01 the builder reaches only Node built-ins and public workspace APIs, and deploy installs and audits the locked workspaces before staging, work-ui-verb-rename/00 both usage surfaces read aof work ui (each its own shape) and never aof work board · not isolated: arch/77 FF-7706: the change opens no second route to a child process, and the one seam always arms a deadline, 172/00 task01 E2 · two subscribers on one key share one session and one live turn, 172/00 task01 E4 · a delivery during a turn waits for the turn to end, 172/00 task01 E5 · deliveries queued during one turn are answered in the order they came, 172/00 task01 E6 · the session ends ten minutes after its last subscriber left, closing stdin then the tree, 172/00 task01 · a session one second short of the idle limit still runs, 172/00 task01 E7 · a subscriber returning within ten minutes stops the idle clock, 172/00 task01 · a turn in flight holds the session even with no subscriber, 154/11 D-05 — Windows pipe refusal preserves bounded file capture: exit, audit-spawn/03 the runner's assembled suite comes from a child process, and no project module is imported into the audit's own process, audit-spawn/03 the result carries the exit code the child actually returned and the output it actually produced, audit-spawn/03 arguments carrying characters a shell would interpret reach the child unchanged, and no shell interprets them, mesh-ui-global-scope/00 `aof mesh ui --local` starts the current-workspace filtered view, passing projectDir and printing Project:, 81/00 a runner that outlasts the derived deadline is killed and graded, not reaped, application/registration and CLI help start no process, listener, network request or native PTY and read no credential environment variables, 201/01 task 01 E5 · a claude that does not answer in time is ended: with timeoutMs 1000 the command returns within 5 seconds, stderr names pick-timeout, and the stand-in is no longer running, command-core/workspace packages pass their package-local suites, 201/03 task 00 E1 + outline (seed 177 / seed 178 / no arguments) · a seeded sample is the same sample every time: two runs of --sample 40 --seed 177 replay the same 40 in the same order, seed 178 replays a different 40, and no arguments replays 40 with the seed 177 · sharded · 84.6 min |
