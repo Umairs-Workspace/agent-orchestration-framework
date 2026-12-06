@@ -362,9 +362,10 @@ async function staticImportClosure(entry) {
     seen.set(file, code);
     for (const expression of computedDynamicImports(code)) computed.push(`${path.relative(repoRoot, file)}: import(${expression})`);
     for (const { specifier, dynamic } of importSpecifiers(code)) {
-      // The site builder binds workspace services but never opens a board store.
+      // The site builder binds workspace services but never opens a board store, nor reads a board
+      // definition: both load only for a workspace that declares a board (219/ADR-007's boardDocuments).
       const owner = path.relative(repoRoot, file).split(path.sep).join("/");
-      if (dynamic && owner === "packages/work/src/store/work-item-store.mjs" && specifier === "./board-store.mjs") continue;
+      if (dynamic && owner === "packages/work/src/store/work-item-store.mjs" && (specifier === "./board-store.mjs" || specifier === "./board-definition.mjs")) continue;
       if (specifier.startsWith("node:")) { builtins.add(specifier); continue; }
       if (specifier.startsWith("@aof/") || specifier.startsWith("aof/")) {
         const [scope, name, ...subpath] = specifier.split("/");
