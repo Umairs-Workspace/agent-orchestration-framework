@@ -128,6 +128,7 @@ const WORK_IDS = [
   "work:orchestrator",
   "work:delegation",
   "work:delegation-model",
+  "work:advise",
   // story 65 / task 02 — work:dispatch, the LOCAL concurrent-dispatch door: it resolves a
   // ready story's own worktree on the item's own branch (over the existing mesh-worktree.mjs
   // machinery, in a third lane root), reports the live lanes and the ONE configured

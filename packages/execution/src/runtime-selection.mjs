@@ -21,6 +21,20 @@ function closed(value, keys, path, source = "project") {
   }
 }
 
+// A missing advisor leaves all model routing as configured by the project.
+export function refinementAdvisor(config) {
+  const setting = config?.work?.agents?.advisor;
+  if (setting === undefined) return null;
+  const key = "work.agents.advisor";
+  closed(setting, ["runtime", "model", "effort"], key);
+  if (setting.runtime !== undefined && setting.runtime !== "codex") fail("invalid-runtime-settings", key, "project", "expected runtime codex");
+  if (!named(setting.model)) fail("invalid-runtime-settings", key, "project", "expected a non-empty model id");
+  if (setting.effort !== undefined && !["low", "medium", "high", "xhigh"].includes(setting.effort)) {
+    fail("invalid-runtime-settings", key, "project", "expected effort low, medium, high or xhigh");
+  }
+  return { model: setting.model.trim(), effort: setting.effort ?? "high" };
+}
+
 export function validateRuntimeSettings(config, { roles = null } = {}) {
   const agents = config?.work?.agents;
   if (own(agents, "session")) {

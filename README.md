@@ -130,6 +130,15 @@ separate choices. Resume retains recorded runtime/settings. See the
 conflicts, rollback, explicit memory choices and the limits of deterministic evidence.
 Live lifecycle and repeated prompt-performance acceptance remain pending.
 
+### Codex refinement advisor
+
+For autonomous refinement, set `work.agents.advisor` to `{"model":"gpt-6.2-astra","effort":"high"}`
+in `.aof/aof.config.json`. The setting is optional. In a Codex session, `aof work advise --show --json`
+reports which model the project selected. A refinement session running on Sol can then send a question
+and cited evidence to Astra before changing a contract or parking a story. Sol verifies the evidence
+and records the decision. The consultation uses the installed Codex CLI and requires model access
+from the calling environment. Claude ignores this setting.
+
 ### Planning in Hyperagent (opt-in)
 
 Run `aof work integrations hyperagent package`: it writes the **planning** procedures — `aof-prd`,

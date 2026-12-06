@@ -633,7 +633,7 @@
         "id": "aof-refine",
         "kind": "skill"
       },
-      "hash": "sha256:1fa7b451519443093e24251d1ce9a742b03da8ea8018773e95dabaeee3f88deb"
+      "hash": "sha256:c7a9a2164fbad47360cc5e18f2e70e3f47e1f7fe4fbc72ed8dcbad870f66172f"
     },
     {
       "path": ".agents/skills/aof-repair/SKILL.md",

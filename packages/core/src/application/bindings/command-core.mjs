@@ -49,6 +49,7 @@ import { commandError as integrationCommandError } from "@aof/contracts/error";
 import { readJson as integrationReadJson } from "@aof/foundation/fs";
 import { useHeadroomCommand, unuseHeadroomCommand } from "../../commands/headroom.mjs";
 // work:orchestrator / work:delegation / work:delegation-model — m42 — see ./commands/orchestrator-delegation.mjs's header.
+import { workAdviseCommand } from "../../commands/advise.mjs";
 import { workOrchestratorCommand, workDelegationCommand, workDelegationModelCommand } from "../../commands/orchestrator-delegation.mjs";
 import { planningInitCommand } from "../../commands/planning-init.mjs";
 import { assetsCleanCommand } from "../../commands/assets/clean.mjs";
@@ -352,6 +353,7 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
       workOrchestratorCommand,
       workDelegationCommand,
       workDelegationModelCommand,
+      workAdviseCommand,
       planningInitCommand,
       projectInitCommand,
     ] },

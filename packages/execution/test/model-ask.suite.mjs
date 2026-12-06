@@ -10,7 +10,7 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MODEL_ASK, askModel, modelAskArgs, modelAskEnvironment, modelAskInput, readModelAnswer } from "../src/model-ask.mjs";
+import { MODEL_ASK, askCodexAdvisor, askModel, modelAskArgs, modelAskEnvironment, modelAskInput, readModelAnswer } from "../src/model-ask.mjs";
 
 const STAND_IN = fileURLToPath(new URL("./fixtures/claude-stand-in.mjs", import.meta.url));
 const EXECUTABLE = { command: process.execPath, args: [STAND_IN] };
@@ -33,6 +33,44 @@ const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { retu
 const within = (parent, child) => { const relative = path.relative(parent, child); return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative)); };
 
 export const modelAskTests = [
+  { name: "220 advisor asks the selected Codex model once and reads a bounded, typed answer", run: async () => {
+    const script = `
+      import fs from "node:fs";
+      import assert from "node:assert/strict";
+      const [command, ...args] = process.argv.slice(1);
+      assert.equal(command, "exec");
+      const value = flag => args[args.indexOf(flag) + 1];
+      assert.equal(value("--model"), "astra");
+      assert.equal(value("--sandbox"), "read-only");
+      assert.ok(args.includes('model_reasoning_effort="high"'));
+      assert.ok(args.includes("--ephemeral") && args.includes("--ignore-user-config"));
+      assert.ok(!args.some(arg => arg.includes("uncertain choice")));
+      assert.ok(fs.readFileSync(0, "utf8").includes("uncertain choice"));
+      assert.equal(process.env.AOF_ADVISOR_ACTIVE, "1");
+      assert.equal(process.env.CODEX_THREAD_ID, undefined);
+      assert.equal(fs.readdirSync(".").length, 1);
+      const schema = JSON.parse(fs.readFileSync(value("--output-schema")));
+      assert.deepEqual(schema.properties.kind.enum, ["supported", "check", "operator"]);
+      process.stdout.write(process.env.REPLY);
+    `;
+    const ask = (reply, extra = {}) => askCodexAdvisor({
+      executable: { command: process.execPath, args: ["--input-type=module", "-e", script, "--"] },
+      model: "astra", effort: "high", input: "uncertain choice", env: { ...process.env, REPLY: reply }, ...extra,
+    });
+    for (const kind of ["supported", "check", "operator"]) {
+      const reply = await ask(JSON.stringify({ kind, advice: "See SPEC section 2." }));
+      assert.equal(reply.outcome, "answered"); assert.equal(reply.kind, kind);
+      assert.equal(reply.model, "astra"); assert.ok(reply.elapsedMs >= 0);
+    }
+    for (const text of ["bad", "{}", '{"kind":"grant","advice":"approved"}', "x".repeat(70000)]) {
+      // Generate the large answer inside the child so Windows' environment size limit is immaterial.
+      const overflow = text.length > 65536;
+      const extra = overflow ? { executable: { command: process.execPath, args: ["-e", "process.stdout.write('x'.repeat(70000))", "--"] } } : {};
+      assert.equal((await ask(overflow ? "" : text, extra)).outcome, "unreadable");
+    }
+    assert.equal((await ask("", { executable: { command: "aof-missing-codex-binary" } })).outcome, "failed");
+    assert.equal((await ask("", { executable: { command: process.execPath, args: ["-e", "setTimeout(() => {}, 30000)", "--"] }, timeoutMs: 100 })).outcome, "timeout");
+  } },
   { name: "201/01 task00 · the launch argv is print mode, JSON output, no tools, no session, no MCP, no slash commands and no permission prompt, at the caller's model", run: () => {
     const args = modelAskArgs({ model: "haiku" });
     for (const flag of ["-p", "--no-session-persistence", "--strict-mcp-config", "--disable-slash-commands"]) assert.ok(args.includes(flag), `${flag} is in the launch`);

@@ -7,8 +7,11 @@ import { assets } from "./support/assets-services.mjs";
 //       the validator (packages/core/src/config-inspect.mjs);
 //   (b) the deterministic render floor — the bundled codex-* skills always render
 //       with `disable-model-invocation: true` (packages/core/src/work/bundle.mjs + adapters).
+import { workAdviseCommand } from "../src/commands/advise.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm, writeFile, readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import os from "node:os";
 import path from "node:path";
 import {
@@ -52,6 +55,49 @@ async function diagnosticsForConfig(config) {
 }
 
 export const workDelegationTests = [
+  {
+    name: "220 work advise CLI reads the project opt-in and the caller context before starting an advisor",
+    run: async () => {
+      const root = await fixture({ name: "advisor-fixture", work: { agents: { advisor: { model: "test-advisor" } } } });
+      const cli = fileURLToPath(new URL("../bin/aof.mjs", import.meta.url));
+      const env = { ...process.env, AOF_GLOBAL_HOME: path.join(root, "home"), CODEX_THREAD_ID: "fixture" };
+      for (const key of ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "AOF_ADVISOR_ACTIVE"]) delete env[key];
+      const run = (args, input = "", extraEnv = {}) => {
+        const result = spawnSync(process.execPath, [cli, "work", "advise", "--json", ...args], {
+          cwd: root, env: { ...env, ...extraEnv }, input, encoding: "utf8", timeout: 15000,
+        });
+        assert.ifError(result.error);
+        return { status: result.status, answer: JSON.parse(result.stdout) };
+      };
+      try {
+        assert.deepEqual(run(["--show"]), { status: 0, answer: { outcome: "configured", model: "test-advisor", effort: "high" } });
+        assert.equal(run([], "x".repeat(32769), { CLAUDECODE: "1" }).answer.outcome, "ignored");
+        assert.equal(run([]).answer.code, "invalid-input");
+        assert.equal(run([], "x".repeat(32769)).answer.code, "invalid-input");
+        await writeFile(path.join(root, ".aof", "aof.config.json"), '{"name":"advisor-fixture"}');
+        assert.equal(run([], "question").answer.outcome, "disabled");
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: "220 advisor config is opt-in, validated, and ignored outside a primary Codex session",
+    run: async () => {
+      const config = { work: { agents: { advisor: { model: "astra" } } } };
+      const show = (env, settings = config) => workAdviseCommand.run({ show: true }, { env, workspace: { config: settings } });
+      const codex = { CODEX_THREAD_ID: "thread" };
+      assert.deepEqual(await show(codex), { outcome: "configured", model: "astra", effort: "high" });
+      assert.deepEqual(await show(codex, {}), { outcome: "disabled" });
+      for (const env of [{}, { ...codex, CLAUDECODE: "1" }, { ...codex, AOF_ADVISOR_ACTIVE: "1" }]) {
+        assert.deepEqual(await show(env), { outcome: "ignored" });
+      }
+      for (const advisor of [{ model: " " }, { model: "astra", runtime: "claude" }, { model: "astra", effort: "typo" }]) {
+        const diags = await diagnosticsForConfig({ work: { agents: { advisor } } });
+        assert.ok(diags.some(d => d.path === "work.agents.advisor" && d.severity === "error"));
+      }
+    }
+  },
   {
     name: "work-delegation: states are off/on and the default is off",
     run: async () => {

@@ -1,5 +1,5 @@
-// THE ONE-SHOT MODEL ASK (milestone 201 / ADR-004 §4) — one `claude` process, one question, one
-// answer.
+// One-shot model calls share directory isolation, deadlines, process cleanup and stdin transport.
+// The Claude memory pick (201) and Codex refinement advisor (220) own their respective arguments and response formats.
 //
 // The caller hands over an executable, a model, an instruction, the text for stdin and a time
 // limit. This module builds the launch, starts the child in a fresh empty directory under the OS
@@ -22,9 +22,11 @@
 // This is a different subject from `conversation-session.mjs`, which holds a long-lived
 // stream-json session with tools. The two share only the session-attachment predicate.
 import { execFile, spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { codexExecutables } from "./codex-executable.mjs";
+import { codexProcessEnvironment } from "./codex-process-environment.mjs";
 import { isSessionAttachmentKey } from "./session-model.mjs";
 
 // What an ask can come to. `answered` carries `text`; `failed` carries a `reason`.
@@ -97,6 +99,10 @@ async function terminateTree(child) {
 // throws: a caller's fallback is the answer to every one of these.
 export async function askModel({ executable, model, instruction, input = "", timeoutMs, env = process.env, reportDegrade = () => {} } = {}) {
   if (!nonBlank(executable?.command)) return { outcome: MODEL_ASK.failed, reason: "no executable to launch" };
+  return isolatedAsk(timeoutMs, reportDegrade, cwd => launch({ executable, args: modelAskArgs({ model }), input: modelAskInput({ instruction, input }), timeoutMs, cwd, env: modelAskEnvironment(env) }));
+}
+
+async function isolatedAsk(timeoutMs, reportDegrade, run) {
   // A missing limit would be a timer of zero: an ask that times out before it is asked.
   if (!(Number.isFinite(timeoutMs) && timeoutMs > 0)) return { outcome: MODEL_ASK.failed, reason: "no time limit" };
   let cwd;
@@ -106,13 +112,56 @@ export async function askModel({ executable, model, instruction, input = "", tim
     return { outcome: MODEL_ASK.failed, reason: `no working directory: ${error.message}` };
   }
   try {
-    return await launch({ executable, args: modelAskArgs({ model }), input: modelAskInput({ instruction, input }), timeoutMs, cwd, env: modelAskEnvironment(env) });
+    return await run(cwd);
   } finally {
     try { await rm(cwd, { recursive: true, force: true }); } catch (error) { reportDegrade("model-ask", error); }
   }
 }
 
-function launch({ executable, args, input, timeoutMs, cwd, env }) {
+const adviceKinds = ["supported", "check", "operator"];
+const adviceSchema = {
+  type: "object", additionalProperties: false, required: ["kind", "advice"],
+  properties: { kind: { type: "string", enum: adviceKinds }, advice: { type: "string" } },
+};
+
+function readAdvice(stdout) {
+  try {
+    const answer = JSON.parse(stdout);
+    if (adviceKinds.includes(answer?.kind) && nonBlank(answer.advice)) {
+      return { outcome: MODEL_ASK.answered, kind: answer.kind, advice: answer.advice };
+    }
+  } catch { /* An incomplete answer leaves the decision with the parent. */ }
+  return { outcome: MODEL_ASK.unreadable };
+}
+
+const advisorInstructions = `Advise the parent on one autonomous refinement decision using only its supplied evidence.
+Choose supported when a cited source settles the question, check for a specific fact the parent should verify,
+or operator for the smallest unresolved operator-owned question. Explain your reasoning and cite the supplied
+evidence when applicable. Return the schema answer directly. Do not use tools, execute work or grant approval.`;
+
+export async function askCodexAdvisor({ model, effort, input, timeoutMs = 60_000, env = process.env, executable }) {
+  const started = Date.now();
+  const result = await isolatedAsk(timeoutMs, () => {}, async cwd => {
+    const schemaPath = path.join(cwd, "advice.json");
+    await writeFile(schemaPath, JSON.stringify(adviceSchema));
+    const args = ["exec", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config",
+      "--sandbox", "read-only", "-c", 'approval_policy="never"', "-c", 'web_search="disabled"',
+      ...["shell_tool", "unified_exec", "multi_agent", "multi_agent_v2", "apps", "plugins", "hooks", "image_generation"].flatMap(feature => ["--disable", feature]),
+      "--model", model, "-c", `model_reasoning_effort=${JSON.stringify(effort)}`, "--output-schema", schemaPath, "-"];
+    const childEnv = { ...codexProcessEnvironment(env), AOF_ADVISOR_ACTIVE: "1" };
+    delete childEnv.CODEX_THREAD_ID;
+    delete childEnv.CODEX_SESSION_ID;
+    const command = executable ?? { command: (await codexExecutables({ env }).next()).value };
+    if (!command.command) return { outcome: MODEL_ASK.failed };
+    return launch({ executable: command, args, cwd, env: childEnv, input: modelAskInput({ instruction: advisorInstructions, input }),
+      timeoutMs, readAnswer: readAdvice, maxOutputBytes: 65536 });
+  }).catch(() => ({ outcome: MODEL_ASK.failed }));
+  // Native diagnostics can contain the prompt. Keep the public failure envelope small.
+  const { reason, ...answer } = result;
+  return { ...answer, model, effort, elapsedMs: Date.now() - started };
+}
+
+function launch({ executable, args, input, timeoutMs, cwd, env, readAnswer = readModelAnswer, maxOutputBytes = Infinity }) {
   return new Promise((resolve) => {
     let settled = false;
     let timer = null;
@@ -132,7 +181,15 @@ function launch({ executable, args, input, timeoutMs, cwd, env }) {
     let stdout = "";
     let stderr = "";
     child.stdout?.setEncoding("utf8");
-    child.stdout?.on("data", (chunk) => { stdout += chunk; });
+    let bytes = 0;
+    child.stdout?.on("data", (chunk) => {
+      if (settled) return;
+      bytes += Buffer.byteLength(chunk);
+      if (bytes > maxOutputBytes) {
+        settle({ outcome: MODEL_ASK.unreadable });
+        void terminateTree(child);
+      } else stdout += chunk;
+    });
     child.stderr?.setEncoding("utf8");
     child.stderr?.on("data", (chunk) => { if (stderr.length < 2000) stderr += chunk; });
     // A child that could not start, or that exits before it reads, breaks the pipe. Its `error`
@@ -143,7 +200,7 @@ function launch({ executable, args, input, timeoutMs, cwd, env }) {
     child.on("close", (code, signal) => {
       if (signal) settle({ outcome: MODEL_ASK.failed, reason: `ended by ${signal}` });
       else if (code !== 0) settle({ outcome: MODEL_ASK.failed, reason: stderr.trim().split("\n")[0] || `exit code ${code}` });
-      else settle(readModelAnswer(stdout));
+      else settle(readAnswer(stdout));
     });
     // The limit ends the child, not only the wait. The outcome is settled first, so the `close`
     // the kill causes is not read as a failure.

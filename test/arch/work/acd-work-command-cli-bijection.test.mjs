@@ -203,6 +203,7 @@ function argsFor(sub) {
     // write config, neither of which belongs in a spawn probe.
     case "orchestrator": return ["work", "orchestrator", "--show", "--json"];
     case "delegation": return ["work", "delegation", "--show", "--json"];
+    case "advise": return ["work", "advise", "--show", "--json"];
     case "delegation-model": return ["work", "delegation-model", "--show", "--json"];
     case "loops-show": return ["work", "loops", "show", "--json"];
     case "loops-graph": return ["work", "loops", "graph", "--json"];

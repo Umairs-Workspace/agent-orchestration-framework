@@ -33,6 +33,13 @@ const highRisk = {
 };
 
 export const bundleRuntimeVariantTests = [
+  caseOf('220 only Codex autonomous refinement consults and the parent verifies the answer', () => {
+    const outputs = renderBundleOutputs(loadBundle(), { runtimes: ['codex', 'claude', 'opencode'] });
+    const hits = outputs.filter(item => item.content?.includes('aof work advise'));
+    assert.deepEqual(hits.map(item => portable(item.path)), ['.agents/skills/aof-refine/procedure.md']);
+    for (const rule of ['--autonomous', 'one consultation per material decision', 'check the cited source',
+      'operator', 'UAT sign-off', 'continue ordinary autonomous refinement']) assert.ok(hits[0].content.includes(rule), rule);
+  }),
   ...runtimes.map(runtime => caseOf(`156 advisory graph launch failures remain non-blocking in rendered ${runtime} procedures`, () => {
     const outputs = renderBundleOutputs(loadBundle(), { runtimes: [runtime] });
     const paths = runtime === 'codex'

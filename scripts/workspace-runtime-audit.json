@@ -124,7 +124,7 @@
     "kind": "child-process",
     "expression": "execFile(\"taskkill.exe\", [\"/PID\", String(pid), \"/T\", \"/F\"], { timeout: 2000, windowsHide: true }, (error) => { if (error) child.kill(\"SIGKILL\"); resolve(); })",
     "digest": "7f0ad98ef91eeea870556585d1b6527202df7637a0d464c2e45ffbb84ede3793",
-    "sourceDigest": "8670847e8108e775eab3b60c33c33d43476f8be9b1d30a9bb5db60f8387fc573",
+    "sourceDigest": "8fa7f1c2c8aba22552d83a4b4ca95dc14fb4e38e4ef3b2a865e2b16c72f8f883",
     "reason": "201/ADR-004 §4: bounded termination of the model ask's own process tree on Windows when its time limit passes (taskkill /T, as the headless conversation ends its own), falling back to SIGKILL; explicit argv, no shell, the owned child's pid only."
   },
   {
@@ -132,8 +132,8 @@
     "kind": "child-process",
     "expression": "spawn(executable.command, [...(executable.args ?? []), ...args], { cwd, env, stdio: [\"pipe\", \"pipe\", \"pipe\"], windowsHide: true, detached: process.platform !== \"win32\", shell: false })",
     "digest": "61200d7f8c41fd1bd189be1724218d5e4ca57a9ddaaebeb6254e602ae391f2a4",
-    "sourceDigest": "8670847e8108e775eab3b60c33c33d43476f8be9b1d30a9bb5db60f8387fc573",
-    "reason": "201/ADR-004 §4: the recall pick's one `claude` process, started with an argument vector and shell:false from the one launch builder (FF-20103), in a fresh temp directory outside the project, with the calling session's environment keys removed. The executable is the one core resolved through the provider seam; a shell shim is refused before this call."
+    "sourceDigest": "8fa7f1c2c8aba22552d83a4b4ca95dc14fb4e38e4ef3b2a865e2b16c72f8f883",
+    "reason": "201 and 220: the one-shot Claude memory pick and Codex refinement advisor share this owned, deadline-bounded argv launch in a temporary directory."
   },
   {
     "file": "packages/execution/src/rubric-process.mjs",
@@ -964,7 +964,7 @@
     "kind": "child-process",
     "expression": "spawnSync(locator, [binary], { encoding: \"utf8\" })",
     "digest": "dc5db708145856b8186e5cca621b17108ba30b7c9b88167999c0d2962c14ec42",
-    "sourceDigest": "b379335da9f90f5456804f70d6e755d6f3f700c4c819e3cdf03f59025b70bf10",
+    "sourceDigest": "b119aa6b0b5b756448f30e5a7d2f6668f055628f75f295fcb08b99b5b32f8e64",
     "reason": "The platform locator (where/which) probes the requested external tool; no application module entry is constructed. 154/01 adds runtime execution inspection; the platform binary locator call and its argv are unchanged. 180/01 adds the memory node's legacy warnings and doctor check; the locator call and its argv are unchanged. 190/04 adds the test-layout family's tracked-file read beside it; the locator call and its argv are unchanged. 193/02-03 add the operator profile's diagnostics and the operator-aware switch beside the examples gate; this call and its argv are unchanged. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 199 adds the per-person local config (its provenance, its diagnostics and the local file read beside the project config) around it; this call and its argv are unchanged. The project-only machine-mesh-key warning (`config-mesh-machine-key`) is added beside it; this call and its argv are unchanged. Its identity keys are told to pin the id first, never just delete it; this call and its argv are unchanged. 204/01 counts a co-authored refusal as generated-output drift in the project doctor, beside it; this call and its argv are unchanged. 215 re-stamped it: the file gained the work.loop.autoApprove opt-in (its validation, its doctor lane, its launch refusal and halt remedy); this call and its argv are unchanged."
   },
   {
@@ -972,7 +972,7 @@
     "kind": "child-process",
     "expression": "spawnSync(\"git\", [\"ls-files\", \"-z\"], { cwd: projectDir, encoding: \"utf8\", timeout: 30_000, maxBuffer: 256 * 1024 * 1024 })",
     "digest": "cd18cc5d7c87dfe071a2d076953b4486b6c2dbe3027cba91c4ec321e7fc5fae0",
-    "sourceDigest": "b379335da9f90f5456804f70d6e755d6f3f700c4c819e3cdf03f59025b70bf10",
+    "sourceDigest": "b119aa6b0b5b756448f30e5a7d2f6668f055628f75f295fcb08b99b5b32f8e64",
     "reason": "190/ADR-008 §1: the project doctor's test-layout family lists the tracked files with `git ls-files` at its own edge, bounded by a timeout, to judge the declared test roots against the tree. It reads names only and constructs no application module. 193/02-03 add the operator profile's diagnostics and the operator-aware switch beside the examples gate; this call and its argv are unchanged. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 199 adds the per-person local config (its provenance, its diagnostics and the local file read beside the project config) around it; this call and its argv are unchanged. The project-only machine-mesh-key warning (`config-mesh-machine-key`) is added beside it; this call and its argv are unchanged. Its identity keys are told to pin the id first, never just delete it; this call and its argv are unchanged. 204/01 counts a co-authored refusal as generated-output drift in the project doctor, beside it; this call and its argv are unchanged. 215 re-stamped it: the file gained the work.loop.autoApprove opt-in (its validation, its doctor lane, its launch refusal and halt remedy); this call and its argv are unchanged."
   },
   {

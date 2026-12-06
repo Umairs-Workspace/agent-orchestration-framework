@@ -4601,6 +4601,36 @@
     }
   },
   {
+    "id": "work:advise",
+    "input": {
+      "type": "object",
+      "properties": {
+        "brief": {
+          "type": "string"
+        },
+        "show": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "work",
+        "advise"
+      ],
+      "spec": {
+        "usage": "aof work advise [--show] [--json]",
+        "flags": {
+          "show": {
+            "type": "boolean",
+            "description": "show advisor availability in this session without consulting"
+          }
+        }
+      }
+    }
+  },
+  {
     "id": "planning:init",
     "input": {
       "type": "object",

@@ -451,6 +451,17 @@
               "enum": ["inline", "agent"],
               "description": "inline = the main session authors SPEC/story/acceptance; agent = delegate authoring to the aof-product-owner sub-agent."
             },
+            "advisor": {
+              "type": "object",
+              "description": "Enable one-shot advice for Codex autonomous refinement. Omit to disable.",
+              "required": ["model"],
+              "additionalProperties": false,
+              "properties": {
+                "runtime": { "const": "codex" },
+                "model": { "type": "string", "pattern": "\\S" },
+                "effort": { "enum": ["low", "medium", "high", "xhigh"], "default": "high" }
+              }
+            },
             "delegation": {
               "enum": ["off", "on"],
               "description": "The Codex delegation toggle (default \"off\" when absent). off = Claude does everything itself and the codex-* skills render with disable-model-invocation:true (Claude Code won't auto-trigger them); on = the codex-* skills render auto-invocable so the ACD agents may hand bulk/mechanical work to the configured delegation model (work.agents.delegationModel, default gpt-5.6-sol) via the Codex CLI when it is available. The init/update render honours this flag (applyDelegationToResources); flipping it re-renders the skills. Set with `aof work delegation on|off`."

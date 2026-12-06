@@ -4094,6 +4094,20 @@ from `.aof/templates/work/milestone/DECISIONS.md` into the milestone's `DECISION
 standalone story's register. Give each decision a unique id and record Settles, Decision,
 Evidence, Why and Taken. Never ask for confirmation of that decision or record it as a person's answer.
 
+When refining with `--autonomous`, the parent session may consult the project's Codex advisor in
+either role mode. If the evidence still permits two readings that change a story boundary, an
+acceptance criterion, or whether to park, run `aof work advise --show --json`. For a configured
+advisor, pipe a brief to `aof work advise --json` with the question, your best reading, the
+alternative, their consequences, and the relevant quoted evidence with source pointers. Use
+one consultation per material decision. Collect specialists' questions in the parent.
+Record the attempt with the decision or open question so a resumed run can reuse it.
+
+For `supported`, check the cited source. For `check`, investigate the specific fact. For
+`operator`, apply the blocking rules below. Record the model, outcome and elapsed time with the
+question and cite verified project evidence in DECISIONS.md for any decision taken. The parent
+owns the decision. Advice cannot supply a missing preference, credential, approval or UAT sign-off.
+If disabled, ignored, unavailable, unreadable or timed out, continue ordinary autonomous refinement.
+
 Only five conditions completely block a story: missing access or a credential, a contradiction
 the record cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an
 operator-owned question on which the record, chat and research provide no evidence. Reasoning

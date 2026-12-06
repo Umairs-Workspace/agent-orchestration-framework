@@ -190,6 +190,7 @@ const BOARD_DEFERRED = new Set([
   "orchestrator",
   "delegation",
   "delegation-model",
+  "advise", // Codex parent-session CLI consultation.
   // story 65 / task 02 — `dispatch` is the LOCAL concurrent-dispatch door: it resolves a
   // ready story's own worktree on the item's own branch, reports the live lanes and the
   // configured concurrency bound, sweeps stranded lanes and cleans finished ones. It joins
