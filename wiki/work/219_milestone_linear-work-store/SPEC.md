@@ -109,7 +109,7 @@ Out of scope:
 - [ ] `03_story_linear-conformance` — The work verbs, the loop and migration are verified against Linear.
 - [x] `04_story_control-only-boards` — A board only control nodes may reach keeps its work off mesh workers.
 - [x] `05_story_board-init` — An operator connects a project to its board with one command.
-- [ ] `06_story_board-documents` — The board is the only copy of the work: documents live on Linear.
+- [x] `06_story_board-documents` — The board is the only copy of the work: documents live on Linear.
 - [x] `07_story_product-and-repo` — A product spans repos on one Linear workspace without their work mixing.
 - [x] `08_story_completion-clears-board-documents` — Completing a milestone leaves no second copy of what Linear holds.
 - [ ] `09_story_board-only-migration` — software-factory lives on Linear alone.

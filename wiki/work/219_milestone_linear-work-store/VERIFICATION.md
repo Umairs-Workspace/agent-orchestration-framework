@@ -387,8 +387,13 @@ The operator ran a scratchpad probe in software-factory. It made throwaway items
   (size limit).
 - **219/06 task04, the SVG.** The probe uploaded an SVG through Linear's file upload and embedded it
   in a project document. Linear placed it as an inline image, with its own image toolbar (copy,
-  crop, full screen), read from the page's accessibility tree. Whether its pixels show is the
-  operator's look (owed below).
+  crop, full screen), read from the page's accessibility tree.
+- **219/06 task04: the SVG shows inline (verifier, 2026-12-06, in the browser).** A second probe
+  document held only the image (`--svg`). Linear stored its Markdown unchanged, and the document page
+  drew the blue 240×80 box with "AOF probe SVG" in it, seen in a screenshot. Opened directly, the
+  upload URL downloads the file rather than showing it, which the document does not depend on. So
+  the template keeps pushing SVGs, and no PNG fallback is needed. The probe's project and document
+  were deleted after. verifies → 219/06 task04 (SVG display).
 
 ### Owed
 
@@ -399,8 +404,6 @@ each needs the operator to run it or to allow it.
 - **219/03 task03 E7** (a live test stream, a stale change, a conflict and a resync), and **E8**
   (the desktop preflight's board-access row). E8 needs the desktop app restarted: the payload
   holding every fix is installed (`7a83fdb6+dirty.20261206T225935`; the dirt is records only).
-- **219/06 task04, the diagram.** Whether the probe's SVG drew in Linear: the operator's answer. The
-  probe's items were deleted with `--cleanup` (the operator, 2026-12-06), so the document is gone.
 - **219/09 E6, the operator's `@uat`,** once software-factory's milestone 00 is accepted: `aof work
   archive 00`, then the sign-off that the team works from VoiceVox. E7 (nothing deleted before then)
   holds today and is read again at E6.
@@ -502,3 +505,11 @@ each needs the operator to run it or to allow it.
 - **219 (milestone) · not accepted.** Three stories are open (03, 06, 09). Gate run 1 was red on two
   controls that are now fixed. By the operator's decision there is no second run, and the milestone
   is accepted on `--gate-override`.
+
+**2026-12-06 · product owner (inline) · `aof:verify 219` (seventh pass).**
+
+- **219/06 · accepted.** Every `@executable` scenario passes. F-08 and F-09 are fixed (tasks 05 and
+  06), and task 04 passed live: software-factory's push, the size limits, and an SVG that shows
+  inline. The OUTCOME names two open gaps from its review: the unignored bases, and a renumbered
+  story's sub-issues.
+- **219 (milestone) · not accepted.** Two stories are open: 03 (E7, E8) and 09 (E6).

@@ -5,7 +5,7 @@ slug: board-documents
 title: "The board is the only copy of the work: documents live on Linear"
 parent: 219
 depends: [01, 05]
-status: in-review
+status: done
 adrs: [ADR-001, ADR-002, ADR-003, ADR-005, ADR-007]
 owner: product-owner
 created: 2026-12-05
@@ -31,7 +31,7 @@ so that Linear is the one place the work is defined and tracked, and nothing dup
 - [x] [Documents, tasks and diagrams have one place each on the board](tasks/01_placement.feature)
 - [x] [A phase pulls the board's changes when it starts and pushes its own when it ends](tasks/02_pull-and-push.feature)
 - [x] [An edit made on Linear is never lost](tasks/03_merge-and-conflict.feature)
-- [ ] [Documents, tasks and diagrams live on the VoiceVox workspace](tasks/04_live.feature)
+- [x] [Documents, tasks and diagrams live on the VoiceVox workspace](tasks/04_live.feature)
 - [x] [A task ticked in the STORY template's code-span form reaches the board done](tasks/05_code-span-task-ticks.feature) (F-09, `@bug`)
 - [x] [A board that stores Markdown in its own style keeps wiki/work as AOF wrote it](tasks/06_board-styled-markdown.feature) (F-08, `@bug`)
 
