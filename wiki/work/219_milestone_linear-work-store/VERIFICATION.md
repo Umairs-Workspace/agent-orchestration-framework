@@ -490,3 +490,15 @@ each needs the operator to run it or to allow it.
 - **219/01, 219/03 · unchanged** (A1, E7 and E8 owed).
 - **219 (milestone) · not accepted.** No blocker finding is open. Four stories are open (01, 03, 06,
   09), and the regression gate cannot run until the 219 work is committed.
+
+**2026-12-06 · product owner (inline) · `aof:verify 219` (sixth pass).**
+
+- **219/01 · accepted.** Every `@executable` scenario passes, A1–A5 are measured live, and
+  FF-21901 passes. F-04 and F-05 are fixed. F-11 (a teammate's project dependency is not
+  reported by the poll) is a medium non-blocker, deferred. It stands against rule R4's "every
+  tracked change", so the story's OUTCOME names it as an open gap with its discharge condition.
+- **219/03, 219/06 · unchanged** (E7, E8 and the SVG look owed).
+- **219/09 · unchanged** (E6, the operator's sign-off).
+- **219 (milestone) · not accepted.** Three stories are open (03, 06, 09). Gate run 1 was red on two
+  controls that are now fixed. By the operator's decision there is no second run, and the milestone
+  is accepted on `--gate-override`.

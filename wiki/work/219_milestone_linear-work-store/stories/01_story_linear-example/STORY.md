@@ -5,7 +5,7 @@ slug: linear-example
 title: "A Linear project supplies the mapped reads, guarded writes and its own sign-in"
 parent: 219
 depends: [00, 04]
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-04
 updated: 2026-12-06

@@ -104,7 +104,7 @@ Out of scope:
 ## Stories
 
 - [x] `00_story_compare-guard` — A board that cannot refuse a stale write is still guarded.
-- [ ] `01_story_linear-example` — A Linear project supplies the mapped reads, guarded writes and its own sign-in.
+- [x] `01_story_linear-example` — A Linear project supplies the mapped reads, guarded writes and its own sign-in.
 - [x] `02_story_stream-publication` — An operator can move an existing stream onto the selected board.
 - [ ] `03_story_linear-conformance` — The work verbs, the loop and migration are verified against Linear.
 - [x] `04_story_control-only-boards` — A board only control nodes may reach keeps its work off mesh workers.
