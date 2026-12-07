@@ -1306,8 +1306,9 @@ export const driveCommandPhaseDriverTests = [
     name: "129/02 task00 the closed input schema and the flag spec declare both flags on all three phases",
     run() {
       for (const command of [refineDriverCommand, continueDriverCommand, verifyDriverCommand]) {
-        // 131/03 (ADR-003 §7) appended the fifth, `answer`, in the same three homes.
-        assert.deepEqual(Object.keys(command.input.properties), ["ref", "dryRun", "run", "fix", "answer", "thinking", "all", "autonomous", "model", "runtime", "halt"], `${command.id}: the closed schema includes autonomous decision mode`);
+        // 131/03 (ADR-003 §7) appended the fifth, `answer`, in the same three homes. 222/01 appends
+        // `review`, the code-review drive's pass context, which every other phase refuses (as `halt`).
+        assert.deepEqual(Object.keys(command.input.properties), ["ref", "dryRun", "run", "fix", "answer", "thinking", "all", "autonomous", "model", "runtime", "halt", "review"], `${command.id}: the closed schema includes autonomous decision mode`);
         assert.equal(command.cli.spec.flags.runtime, undefined, "assistant is inferred from the model or recorded run");
         assert.deepEqual(command.input.properties.answer, { type: "string" }, `${command.id}: answer is a string`);
         assert.equal(command.cli.spec.flags.answer.type, "string", `${command.id}: --answer is a string flag`);

@@ -1149,6 +1149,20 @@ export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnsw
   // `updatedAt` and nothing else — not `state`, `outcome`, `attempt`, `heartbeatAt` or
   // `spend`; liveness stays the owner's `heartbeat` call. The `running` check comes first, so a
   // settled run is refused `no-running-run` whatever its asks hold; each refusal persists nothing.
+  // 222/01 (ADR-002) — an independent review's verdict, validated by its driver, rides the review
+  // run's opaque brief as `reviewResult`. Written while the run is still running, before settlement,
+  // so a settled review never lacks its verdict; a repeat write of the same verdict changes nothing.
+  async function recordReviewResult(item, { runId, review } = {}) {
+    if (review == null || typeof review !== "object" || !["complete", "incomplete"].includes(review.status)) {
+      throw runError("a review result needs its status, complete or incomplete", "review-result-invalid", 400);
+    }
+    const record = await readRunningRun(item, runId);
+    if (JSON.stringify(record.brief?.reviewResult ?? null) === JSON.stringify(review)) return record;
+    const updated = { ...record, brief: { ...record.brief, reviewResult: structuredClone(review) } };
+    await persist(item, updated);
+    return updated;
+  }
+
   async function readRunningRun(item, runId) {
     const record = await readRun(item, runId);
     if (record.state !== "running") {
@@ -1342,7 +1356,7 @@ export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnsw
     return pending;
   };
 
-  return Object.freeze({ COST_SOURCES, DEFAULT_PARK_MINUTES, EXIT_REASONS, PRICE_TABLE_VERSION, SPEND_ENVELOPE_KEYS, TOKEN_BUCKET_KEYS, answerRunAsk: serialized(answerRunAsk), applyTransition: serialized(applyTransition), completeRun: serialized(completeRun), heartbeat: serialized(heartbeat), isLegalTransition, isRetryable, isRunning, isStale, mapVendorTokensToBuckets, openRunAsk: serialized(openRunAsk), parkRunAsk: serialized(parkRunAsk), parseResumeAfter, priceVendorTokens, pruneRun: serialized(pruneRun), readRun, readRuns, reclaimRun: serialized(reclaimRun), reclaimStaleRuns, recordAnchorReading: serialized(recordAnchorReading), recordAnswers: serialized(recordAnswers), recordSessionId: serialized(recordSessionId), recordRuntimeEvent: serialized(recordRuntimeEvent), retryReadiness, retryRun: serialized(retryRun), rewriteRunItemRef: serialized(rewriteRunItemRef), runNodeRecordPath, runRecordPath, runsDir, settleRun: serialized(settleRun), settleRunFromVendor: serialized(settleRunFromVendor), shouldRetry, staleRunningRuns, startRun: serialized(startRun) });
+  return Object.freeze({ COST_SOURCES, DEFAULT_PARK_MINUTES, EXIT_REASONS, PRICE_TABLE_VERSION, SPEND_ENVELOPE_KEYS, TOKEN_BUCKET_KEYS, answerRunAsk: serialized(answerRunAsk), applyTransition: serialized(applyTransition), completeRun: serialized(completeRun), heartbeat: serialized(heartbeat), isLegalTransition, isRetryable, isRunning, isStale, mapVendorTokensToBuckets, openRunAsk: serialized(openRunAsk), parkRunAsk: serialized(parkRunAsk), parseResumeAfter, priceVendorTokens, pruneRun: serialized(pruneRun), readRun, readRuns, reclaimRun: serialized(reclaimRun), reclaimStaleRuns, recordAnchorReading: serialized(recordAnchorReading), recordAnswers: serialized(recordAnswers), recordSessionId: serialized(recordSessionId), recordRuntimeEvent: serialized(recordRuntimeEvent), recordReviewResult: serialized(recordReviewResult), retryReadiness, retryRun: serialized(retryRun), rewriteRunItemRef: serialized(rewriteRunItemRef), runNodeRecordPath, runRecordPath, runsDir, settleRun: serialized(settleRun), settleRunFromVendor: serialized(settleRunFromVendor), shouldRetry, staleRunningRuns, startRun: serialized(startRun) });
 }
 
 // ------------------------------------------------ settle helpers (195) ----

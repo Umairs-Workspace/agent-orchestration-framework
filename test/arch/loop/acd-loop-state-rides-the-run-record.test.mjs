@@ -444,7 +444,11 @@ export const archTests = [
         // `RETRYABLE_REASONS` and `isRetryable`, which pushed the three exports the shipped loop records
         // cite by line (`isRetryable`, `shouldRetry`, `createRunStore`; FF-5810) 19 lines down. It now
         // sits below the store factory, so those citations hold again. Same exports, same call site.
-        ["packages/execution/src/runs.mjs", "82eeab5ad5c7b8e6a50d0486580fa7dd058470925dd38980f47beb3051ce9652"],
+        // RE-PINNED by 222/01 (ADR-002): one owner-side writer, `recordReviewResult`, a no-state-change
+        // persist shaped like `recordRuntimeEvent` that puts a review run's validated verdict on its opaque
+        // `brief.reviewResult` while the run is still running. No record key, state edge, existing writer
+        // or board/UI reader changed, and the line-cited exports above it did not move.
+        ["packages/execution/src/runs.mjs", "74844324407d83f0009b29f2220c794b1bafc66a09dd2e66ed1e38c0e9cd631a"],
         // RE-PINNED by 126/01 (ADR-003 §4), and the invariant it belongs to is NARROWED in the
         // open rather than quietly worked around: `53/ADR-004`'s intent was that loop state needs
         // no new FACE — which remains true and is why the `--json` document is untouched by that

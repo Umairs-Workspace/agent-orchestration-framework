@@ -58,6 +58,28 @@ doc: state
   succession rule; the cases were folded into `loop-command-refusals.test.mjs` instead of raising the
   ceiling; the probe state reuses the engine's `declaredCodeReview` instead of restating it, and the
   shell bound was raised 2370 -> 2379 with its reason for what only the shell can pass.
+- 222/01 built 2026-12-07 (run 20261207T040632426Z-0000, solo, autonomous; decisions D5-D12).
+  `aof work drive review` runs the installed review procedure cold on its own runtime: Claude through
+  the PTY driver, Codex through a fresh app-server thread. It types a `## REVIEW PASS` block (the story,
+  build run, change and review run identifiers, plus the report file), the change captured between
+  two `treeKey` snapshots and, on a delta pass, the prior Blockers. The verdict comes only from the
+  report, validated in `packages/work-loop/src/review-result.mjs`, and lands on the review run's
+  `brief.reviewResult` through the new `runs.recordReviewResult`. A review that edits outside
+  `.aof/` or the work dir, or leaves no valid report, is incomplete. Solo review lenses (architect,
+  QA, craft): one Important fixed in the item (repository control characters, such as an ESC that
+  closes the bracketed paste, were typed into the Claude PTY verbatim; now shown as U+FFFD) and one
+  Nit fixed (`readBuildBaseline` renamed `snapshot`). One Nit left open, under the bar: the handoff
+  removal's `rm(...).catch(() => {})` reports nothing, which is harmless because each file is keyed
+  by its run. Controls moved, each with its reason in place: FF-5307 re-pin of `runs.mjs`; FF-5301
+  facade reach 197 -> 200; work-loop import allow-list for the new leaf; the `packages/work-loop/src`
+  directory budget 15 -> 16. FF-16004 is held by importing the leaf lazily.
+- 222/01 grade round (run 20261207T051851049Z-0001): two `work:grade` cases were red and are fixed in
+  the item. (1) FF m42-item-3: the handoff removal's `.catch(() => {})`, the Nit left open by the solo
+  review, is a silent catch; it now reports `review-result-cleanup-failed` through the drive's
+  `reportDegrade`. (2) arch/15 ADR-005: `aof work drive review --model gpt-5-codex --json` answered
+  `unsupported-model` instead of `runtime-asset-missing`, because the review plan probed Codex's
+  capabilities (starting its CLI) before the free native-asset preflight. A review that lands on Codex
+  now checks its installed assets first, and only then probes.
 
 ## Feedback (for retro)
 
@@ -76,6 +98,28 @@ doc: state
   absent` and `… when the file holds a user's top-level key and server`
   (`packages/core/test/codex-ownership.suite.mjs`); `application/closing an application stops its
   owned HTTP server and preserves the other instance` (`test/command/application-assembly.test.mjs`).
+- 222/01: the declared `files:` missed the controls a new run writer and a new work-loop module
+  always move: `test/arch/loop/acd-loop-state-rides-the-run-record.test.mjs` (FF-5307 digest of
+  `runs.mjs`), `test/arch/session/acd-session-driver-mesh-blind.test.mjs` (FF-5301 reach count),
+  `test/bundle/yarn-installation.test.mjs` (the per-file import allow-list),
+  `test/arch/testing/acd-source-directory-budget.test.mjs` (`packages/work-loop/src` at its
+  ceiling), `test/loop/index.mjs` (suite registration) and `test/loop/loop-autonomous-flag.test.mjs`
+  (213/04 pinned review's refusal of `--autonomous`, which the 222/01 outline reverses). A story that
+  adds a run writer or a work-loop module can name these from this note.
+- 222/01: the near-miss memory recall ran after the build, not before it (empty block, recall
+  9819a063 recorded with no verdicts). Nothing was missed this time, but the step is easy to drop
+  when a phase resumes across a context compaction.
+- 222/01: `packages/work-loop/src/commands/loop.mjs` `readBuildBaseline` is still the baselined second
+  producer of the write-tree key (FF-19004). The review now snapshots through `record.mjs` `treeKey`,
+  so the loop's baseline could route through it too and retire the exception. That belongs to 222/02,
+  which wires the loop to the review drive.
+- Windows checkout drift, pre-existing and not 222/01's: `aof work update` on this CRLF checkout
+  re-renders 18 committed copies (CR from committed fragments under
+  `packages/specification-by-example/assets/fragments/discovery/`, and backslash paths in
+  `.aof/aof.apply-journal.json`), so `192/02 01 this checkout's committed copies are what the bundle
+  renders` and `… milestones 134, 135 and 136 still hold` fail here on the base too, and the
+  work-init golden lane reports journal and codex-toml drift on `default`, `codex` and
+  `all-practices`. 222/01 kept only its four review copies and their lock and journal hashes.
 
 ## Verification
 

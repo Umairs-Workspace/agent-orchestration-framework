@@ -49,10 +49,9 @@ export const loopAutonomousFlagTests = [{
       const args = await childArgv(phase, { all, autonomous: true });
       assert.deepEqual(args.slice(6), [...(all ? ["--all"] : []), "--autonomous", "--json"]);
     }
-    for (const phase of ["review", "repair"]) {
-      const door = app.getCommand("work:drive-" + phase);
-      await assert.rejects(door.run({ ref: "missing", autonomous: true }, {}), { code: "drive-autonomous-phase" });
-    }
+    // 222/01 — a review in an autonomous loop is accepted (it decides nothing and carries no flag
+    // into its session); a repair still refuses the flag at the door.
+    await assert.rejects(app.getCommand("work:drive-repair").run({ ref: "missing", autonomous: true }, {}), { code: "drive-autonomous-phase" });
   },
 }, {
   name: "213/04 the autonomous launch retains both sentinels and names exactly when to ask",
