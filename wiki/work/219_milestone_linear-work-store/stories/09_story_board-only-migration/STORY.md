@@ -5,11 +5,11 @@ slug: board-only-migration
 title: "software-factory lives on Linear alone"
 parent: 219
 depends: [03, 06, 07, 08]
-status: in-review
+status: done
 adrs: [ADR-005, ADR-007, ADR-008]
 owner: product-owner
 created: 2026-12-05
-updated: 2026-12-06
+updated: 2026-12-07
 schema: 1
 aofVersion: 0.1.0
 # Refine replaces these empty inline lists. A named document section is path#anchor.
@@ -27,8 +27,8 @@ so that the team works from Linear and no document on disk can go stale beside i
 
 ## Tasks
 
-- [ ] [software-factory's nine published items gain their content without being created twice](tasks/00_publish.feature)
-- [ ] [software-factory's documents read back from VoiceVox](tasks/01_read-back.feature)
+- [x] [software-factory's nine published items gain their content without being created twice](tasks/00_publish.feature)
+- [x] [software-factory's documents read back from VoiceVox](tasks/01_read-back.feature)
 - [ ] [software-factory's milestone 00 completes the new way, with the operator's yes](tasks/02_complete.feature)
 
 ## Notes

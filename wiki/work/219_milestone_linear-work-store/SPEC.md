@@ -3,10 +3,10 @@ type: milestone
 number: 219
 slug: linear-work-store
 title: "A project can keep its work-item tracking in Linear, and the aof work verbs behave as they do over files"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-04
-updated: 2026-12-06
+updated: 2026-12-07
 depends: [209]
 schema: 1
 aofVersion: 0.1.0
@@ -112,7 +112,7 @@ Out of scope:
 - [x] `06_story_board-documents` — The board is the only copy of the work: documents live on Linear.
 - [x] `07_story_product-and-repo` — A product spans repos on one Linear workspace without their work mixing.
 - [x] `08_story_completion-clears-board-documents` — Completing a milestone leaves no second copy of what Linear holds.
-- [ ] `09_story_board-only-migration` — software-factory lives on Linear alone.
+- [x] `09_story_board-only-migration` — software-factory lives on Linear alone.
 
 ## Dependencies
 

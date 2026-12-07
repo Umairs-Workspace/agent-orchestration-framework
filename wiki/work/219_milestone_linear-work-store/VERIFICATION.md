@@ -577,3 +577,20 @@ As of 2026-12-07.
   not have registered.
 - **219 (milestone) · not accepted.** 219/09 is open on E6 alone: the operator's `@uat`, which
   cannot run until software-factory's milestone 00 is accepted.
+
+**2026-12-07 · product owner (inline) · `aof:verify 219` (tenth pass).**
+
+- **219/09 · accepted, with E6 carried as an open gap.** E1–E5 and E7 passed live on VoiceVox (E1
+  in part, F-10). E6 is the operator's `@uat` sign-off after software-factory's milestone 00 is
+  accepted and archived. The operator said 00 is still in progress (2026-12-07), so E6 cannot run,
+  and 219 does not wait on another project's delivery. Task 02 stays unticked. 09's OUTCOME names
+  E6 as an open gap, with its discharge condition, to be recorded here when 00 is accepted. 09
+  writes no RETROSPECTIVE: its live run's lessons belong to the stories whose defects it found
+  (06, 07, 01), and are in their retrospectives.
+- **219 (milestone) · accepted** on `--gate-override`. Every story is done, no blocker finding is
+  open, validate passes, and `aof work doctor 219` reports no unresolved control. Gate run 1
+  (`6d6ff1be`) was red only on two stale controls, fixed at `572f7073` and green in a targeted run.
+  The code changed after it (F-12, `d3ad2479`) was checked by targeted runs. The operator decided
+  against a second 85-minute run (2026-12-06). The verify procedure keeps the override for an
+  environment that cannot host the gate, so this is a recorded exception, not that case. OUTCOME
+  names the green gate row as an open gap.
