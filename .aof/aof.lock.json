@@ -438,7 +438,7 @@
           "id": "review",
           "kind": "command"
         },
-        "hash": "sha256:b20d6feaa59b03dbf3d9be84003c3cad9ab57635ca0cd7529a56704bbf10adc6",
+        "hash": "sha256:bd4c629330b5b4af41dde99f33315f666017e5a353656214c5a422afd119dfbf",
         "generatedAt": "2026-12-06T19:56:33.977Z"
       },
       {
@@ -468,7 +468,7 @@
           "id": "verify",
           "kind": "command"
         },
-        "hash": "sha256:8f708876396c6294ab050d5e0d2a0661dd2b2d26c39fe9d65016f138b29e2f60",
+        "hash": "sha256:40278b9d39ed0a058da8a964316d3b8e5c1cc4ca8d143062fdc05a43c20f4970",
         "generatedAt": "2026-12-06T19:56:33.977Z"
       },
       {
@@ -1478,7 +1478,7 @@
           "file": "procedure.md",
           "sourceFile": "procedure.md"
         },
-        "hash": "sha256:872b703132b6d5ed31e19cc50b53365c387db0e0a18c4bd4f84a972081dff415",
+        "hash": "sha256:ecce2db642701efd7a2f45ed4825ec4e01f9a5e7d10f99617deec2c6d8504c66",
         "generatedAt": "2026-12-06T19:56:33.977Z"
       },
       {
@@ -1547,7 +1547,7 @@
           "id": "aof-verify",
           "kind": "skill"
         },
-        "hash": "sha256:7ec454e71cc20b508ae445a32af97acfea6f1282c466b4270f2be29bfa43cc1d",
+        "hash": "sha256:20a9ce685146594ef7786ad1b0b65df27de0cf5b070168d33e32818e1a6c439f",
         "generatedAt": "2026-12-06T19:56:33.977Z"
       },
       {
@@ -1560,7 +1560,7 @@
           "file": "procedure.md",
           "sourceFile": "procedure.md"
         },
-        "hash": "sha256:899dd73c30f739e4d9fb3608fca53db12204156d6407c985c98786ae64ffdfbe",
+        "hash": "sha256:9338a12cc887fc3e6563b132fa3b701ef52a05b0a13f5a7da5c2835b3755242c",
         "generatedAt": "2026-12-06T19:56:33.977Z"
       },
       {
@@ -2039,7 +2039,7 @@
           "id": "review",
           "kind": "command"
         },
-        "hash": "sha256:f89eba7db141689aab883317f332a50af4ee2092d2def980f4c6faf94a78d37b",
+        "hash": "sha256:d81340fd77a3dff9f37c8c6885bf9e27ba12f7eb21378e44bf15809672bf8874",
         "generatedAt": "2026-12-06T19:56:33.977Z"
       },
       {
@@ -2069,7 +2069,7 @@
           "id": "verify",
           "kind": "command"
         },
-        "hash": "sha256:cb1d344cdac03d82354d73d996b7145bccc95d4a222e5267dcabb34f2770cd26",
+        "hash": "sha256:740d06d7cddc22aa073723d722d45abe2ee85d01353d7527054d5671c8b9f14a",
         "generatedAt": "2026-12-06T19:56:33.977Z"
       },
       {
