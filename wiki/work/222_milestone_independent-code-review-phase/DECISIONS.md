@@ -98,3 +98,43 @@ doc: decisions
 - **Evidence:** test/arch/testing/acd-source-directory-budget.test.mjs ("Raising this number is a decision that needs a stated reason in this table"); test/arch/command/acd-cli-entry-executes.test.mjs (FF-16004: "defer what this verb's path does not use")
 - **Why:** The refine placed the file there. Folding it into `commands/drive.mjs` would have put report parsing and git diffing into the module that only spawns and settles a session, the reason 162 extracted `loop-session-stream.mjs`.
 - **Taken:** run 20261207T040632426Z-0000
+
+## D13 · Where does the loop's code review run, and how does a resume find what is still owed?
+
+- **Settles:** 222/02 (ADR-003 placement and recovery)
+- **Decision:** The review stage is one function in the ladder (`settleCodeReview` in `packages/work-loop/src/cycle.mjs`), reached after the cheap rungs are clean on a loop-built story. The sequential walk, the wave lanes and a `--resume` all call it. What is owed is read from the run records alone (`decideCodeReviewOwed` in the engine): the latest done continue of the loop lineage, the review runs keyed to it by `brief.codeReview.buildRunId`, and the decision recorded with each verdict (`brief.reviewDecision`). A resume never consults the story's status for this.
+- **Evidence:** ARCHITECTURE.md#ADR-003 (one recovery source, the run record); stories/02_story_review-before-verify/tasks/02_recovery.feature (E8–E10 and the reconcile outline); the loop's existing resume reconstruction in `packages/work-loop/src/commands/loop.mjs`, which already rebuilds pending fixes from records.
+- **Why:** One home means the live walk, the lanes and the resume reach the same answer. Recording the decision beside the verdict before the run settles means a resume replays it, so a fix is never admitted twice and a round is never recounted.
+- **Taken:** run 20261207T060415320Z-0000
+
+## D14 · How does the maker learn not to move its own story to in-review?
+
+- **Settles:** 222/02 (the handoff between continue and the loop)
+- **Decision:** A continue drive whose run declaration has code review on gets `AOF_LOOP_CODE_REVIEW=1` in its session environment. Step 6 of the continue procedure (Claude, OpenCode and the Codex variant) tells such a session to leave the story in-progress. The loop moves it to in-review through `work:status` after a clean pass, with `ifApplicable`, so a status write that was replayed is a no-op.
+- **Evidence:** tasks/00_order.feature E1 ("in-progress during review then a single transition to in-review"); the existing `AOF_RUN_ID` handoff in the same step 6; packages/work-loop/src/commands/drive.mjs (`AOF_RUN_ID`/`AOF_RUN_ITEM_DIR` set in the same env object).
+- **Why:** The session already learns from the driving shell through its environment, so the signal follows that convention. Without it, a maker would move the story before review and verify could receive it unreviewed.
+- **Taken:** run 20261207T060415320Z-0000
+
+## D15 · A failed review run must not roll its story back
+
+- **Settles:** 222/02 (found while building the "failed reviewer without a verdict" row)
+- **Decision:** The run-start and run-failure status reactors in `packages/work/src/effects.mjs` skip `review` runs, as they already skip `repair` runs. A review judges a build that is already made, so it neither starts the story nor rolls it back.
+- **Evidence:** Measured: a review run that failed with `agent_error` moved story 03/01 in the fixture from in-progress to not-started through `rollbackStatusIfFailed`. The 147/01 comments on the repair skip give the same reasoning.
+- **Why:** Rolling the story back would send the loop to rebuild work that is finished, which is the cost the review-retry policy is meant to avoid. The file is outside `files:` and is listed in STATE feedback.
+- **Taken:** run 20261207T060415320Z-0000
+
+## D16 · The loop's build baseline uses the one tree-key producer
+
+- **Settles:** 222/02 (ADR-002 change capture and FF-19004)
+- **Decision:** `readBuildBaseline` in the loop shell takes its tree from `treeKey` (`packages/work/src/testing/record.mjs`) through an injected `snapshots` service, and stops spawning `write-tree` itself. FF-19004's baseline shrinks by that entry. The baseline rides the continue run as `brief.codeReview.changeBaseline` while code review is on, so a resumed review is judged from the same tree.
+- **Evidence:** test/arch/testing/acd-test-record-one-writer.test.mjs (the 190 finding that named the loop's snapshot as a second producer of the key); ARCHITECTURE.md#ADR-002 (the review scopes its diff from the build baseline).
+- **Why:** The review is the snapshot's consumer, and that consumer now reaches it through the run record, so this story owns the snapshot. Routing it through the one producer discharges a recorded finding instead of carrying it forward.
+- **Taken:** run 20261207T060415320Z-0000
+
+## D17 · A lane's review runs as the lane's own child
+
+- **Settles:** 222/02 (wave lanes, task 00 E3)
+- **Decision:** The wave passes its ladder a `spawnReviewDrive` built on the lane's own `spawnLaneDrive`, with the lane's cancel signal and status line. The ladder keeps `laneCtx` (FF-12905), and the review child runs in the lane's tree with its pass transport in `loop-reviews/<runId>.json` (`--review <file>`). FF-21304 now lets a forwarder of drivePhase's composed arguments through, provided it sets no autonomy of its own. A plant proves that one which does is still caught.
+- **Evidence:** test/arch/loop/acd-lane-grade-is-lane-scoped.test.mjs (FF-12905); test/arch/loop/acd-loop-autonomous-single-home.test.mjs (FF-21304); 222/01's `--review` argv and the "review stays cold" rule (drivePhase drops autonomy for a review).
+- **Why:** A lane's build already runs as a child in its tree. Running its review in-process would review the wrong checkout and bypass the lane's cancel.
+- **Taken:** run 20261207T060415320Z-0000

@@ -13,6 +13,7 @@ export function assembleLoopChildDrive({ workspaceServices, runStoreServices, wo
   const {
     loopFixFilePath,
     loopRepairFilePath,
+    loopReviewFilePath,
     childDriveOutcome,
     spawnLaneDrive,
     withDriveStatus
@@ -31,5 +32,5 @@ export function assembleLoopChildDrive({ workspaceServices, runStoreServices, wo
     }),
   });
 
-  return { "LANE_CANCEL_GRACE_MS": api0.LANE_CANCEL_GRACE_MS, loopFixFilePath, loopRepairFilePath, childDriveOutcome, spawnLaneDrive, withDriveStatus };
+  return { "LANE_CANCEL_GRACE_MS": api0.LANE_CANCEL_GRACE_MS, loopFixFilePath, loopRepairFilePath, loopReviewFilePath, childDriveOutcome, spawnLaneDrive, withDriveStatus };
 }

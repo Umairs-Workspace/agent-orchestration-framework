@@ -80,6 +80,35 @@ doc: state
   `unsupported-model` instead of `runtime-asset-missing`, because the review plan probed Codex's
   capabilities (starting its CLI) before the free native-asset preflight. A review that lands on Codex
   now checks its installed assets first, and only then probes.
+- 222/02 built 2026-12-07 (run 20261207T060415320Z-0000, solo, autonomous; decisions D13-D17). With
+  code review on, a loop-built story crosses to verify only through a clean independent pass. The
+  stage is `settleCodeReview` in the ladder (`packages/work-loop/src/cycle.mjs`), after the cheap rungs
+  are clean. It drives `review` in a fresh session (a lane's as its own child, `--review <file>`) and
+  reads the validated verdict. The decision goes through the engine's `decideCodeReviewVerdict` →
+  `decideReviewGate` (configured cap, reproduced-Blocker exception, `MAX_REVIEW_ROUNDS`,
+  non-decreasing stop) and is recorded on the review run as `brief.reviewDecision` before it settles.
+  A clean pass, or one with only Important and Nit findings, moves the story to in-review through
+  `work:status`. A Blocker re-drives continue through the existing fix transport, and the next pass is
+  a delta over the admitted Blockers. A resume reads what is owed from the records
+  (`decideCodeReviewOwed`): a pass never started, a stranded reviewer (reclaimed and retried as the
+  same lineage), an admitted fix, or a clean verdict whose status write was lost. Each is finished
+  once, with no rebuild. The maker learns to leave the status move through `AOF_LOOP_CODE_REVIEW=1`;
+  step 6 of continue says so on all three runtimes. The loop's build baseline now comes from
+  `treeKey`, which discharges 222/01's FF-19004 note. Solo review lenses (structural, behavioural,
+  craft): one defect found and fixed in the item. A failed review run rolled its story back to
+  not-started through the run-failure reactor (D15). Two counting fixes were also made: the narrated
+  and the delta-pass Blocker counts are per admitted defect, not per lens. Open, under the bar: the
+  Codex continue's `AOF_LOOP_CODE_REVIEW` (the native drive's env) has no automated case; E13's live
+  witness covers it. Tests: 13 scenario cases plus 10 outline rows and 2 env cases in
+  `test/loop/work-loop-production-review-bound.test.mjs`; E11 in `test/golden/work-update.test.mjs`;
+  FF-22202 and its planted-defect check in `test/arch/loop/acd-loop-cap-single-home.test.mjs`. The
+  @manual E12/E13 live witnesses are the operator's.
+- 222/02 grade round (run 20261207T073207577Z-0001): two `work:grade` cases were red, both on
+  the new FF-22202 check, and are fixed in the item. (1) FF-5311 REG-MUT-10: its two names lacked
+  the traceable `arch/<n> FF-<id> (…)` prefix; they are now `arch/222 FF-22202 (…)`. (2) F-47-04-ARCH-2:
+  it cut `codeReviewDecision` with an `indexOf("});")` sentinel end; it now takes the
+  `decideCodeReviewVerdict({…})` argument block through `matchedBraceBody` and reports NOT FOUND when
+  the cut cannot be made.
 
 ## Feedback (for retro)
 
@@ -120,6 +149,28 @@ doc: state
   renders` and `… milestones 134, 135 and 136 still hold` fail here on the base too, and the
   work-init golden lane reports journal and codex-toml drift on `default`, `codex` and
   `all-practices`. 222/01 kept only its four review copies and their lock and journal hashes.
+- 222/02: the declared `files:` missed four sources and one helper. `packages/work/src/effects.mjs`
+  (the D15 defect), `packages/core/src/application/bindings/loop/child-drive.mjs` (the review
+  transport's path, bound like the fix file's) and `test/support/loop/code-review-fixture.mjs` were
+  undeclared. So were the controls the change moves: FF-12602's ladder narrate count (5 -> 7),
+  FF-5307's `runs.mjs` digest, FF-19004's baseline (it shrinks), FF-21304's forwarder exemption and
+  the `test/support/loop` budget note. FF-7106 asked for continue's tracked renders
+  (`.agents/skills/aof-continue/SKILL.md`, `agents/openai.yaml`,
+  `.codex/aof/workflows/workflow-contract.md`). All were added to 02's `files:`.
+- 222/02: FF-7106 is still red for stories 01 and 03. Their `files:` declare `review.md`/`verify.md`
+  without those members' tracked renders (`.agents/skills/aof-review/…`, `aof-verify/…`,
+  `.codex/aof/workflows/workflow-contract.md`). Those are their own records, left for them.
+- 222/02: the Codex continue procedure is its own variant section (`variant:procedure-continue` in
+  `packages/acd/assets/variants/codex/workflow.md`), not a render of `commands/continue.md`. A
+  procedure-text change has to land in both, and the manifest must be regenerated
+  (`scripts/generate-bundle-manifest.mjs`) before `work update` re-renders the Codex copy.
+- 222/02: a test registry that falls through to the application's own `work:drive-*` launches a real
+  session. A probe hung on a real milestone `refine` until every drive id was stubbed. Code-review
+  fixtures stub every `work:drive-` id.
+- Windows checkout drift, still pre-existing (see the 222/01 note above): 178/02 E5 (lock hash of
+  `.claude/agents/aof-architect.md`), both 192/02 cases and seven 203/01 work-init golden cases
+  (backslash paths in `aof.apply-journal.json`, codex toml) fail here on files 222/02 did not touch.
+  222/02 kept only its five continue/loop copies and their lock and journal hashes.
 
 ## Verification
 

@@ -112,6 +112,9 @@ export function createPhaseDrivers({
     return reviewModule;
   }
   const REVIEWABLE_TYPES = Object.freeze(["story", "task"]);
+  // 222/02 (ADR-003) — a continue the loop drives with code review on is told so in its environment:
+  // the loop moves the story to in-review after its independent review, so the maker leaves it.
+  const loopCodeReviewEnv = (record, phase) => (phase === "continue" && record?.brief?.loop?.codeReview?.on === true ? { AOF_LOOP_CODE_REVIEW: "1" } : {});
 
   // The review's plan: the recorded one on a lent run, the loop's lend, else resolved here through the
   // central resolver — the same one the loop uses — with code review as its own phase whenever a
@@ -245,7 +248,7 @@ export function createPhaseDrivers({
       const signal = cancel == null ? base.signal : base.signal == null ? cancel.signal : AbortSignal.any([base.signal, cancel.signal]);
       const launchCommand = (answer == null ? fix == null ? prepared?.text ?? command : composeFixInput(command, fix) : JSON.stringify({ token: answer.questionToken, question: answer.question, choices: answer.choices, answer: answer.text })) + (role == null ? "" : `\nNative review role ${role}; this is an independent thread. Follow these role instructions and report findings:\n${roleInstructions}`);
       result = await runtimeSession.drive({ itemRef: item.ref, worktreeCwd: cwd, phase: sessionPhase, task: fix == null ? phase : "fix", procedure, arguments: autonomous && !reviewing ? [item.ref, "--autonomous"] : [item.ref], ...(role == null ? {} : { role }), command: launchCommand, ...(resumeSessionId == null ? { context } : {}) }, {
-        ...base, env: { ...env, AOF_RUN_ID: runRecord.runId, AOF_RUN_ITEM_DIR: item.dir, ...(prepared?.env ?? {}) },
+        ...base, env: { ...env, AOF_RUN_ID: runRecord.runId, AOF_RUN_ITEM_DIR: item.dir, ...(prepared?.env ?? {}), ...loopCodeReviewEnv(recorded, phase) },
         execution: selected, signal, ...(resumeSessionId == null ? {} : { resumeSessionId }),
         deadlinePolicy: base.deadlinePolicy ?? loopBoundsFromConfig(ctx.workspace),
         onProcessLive: child => {
@@ -847,7 +850,8 @@ export function createPhaseDrivers({
           }),
           ...(resumeSessionId == null ? {} : { resumeSessionId }),
           // 222/01 — the review session learns its report file from its environment too.
-          ...(prepared == null ? {} : { env: { ...(baseOptions.env ?? process.env), ...prepared.env } }),
+          // 222/02 — and a loop-built continue learns that the loop's code review moves its status.
+          ...(prepared == null && Object.keys(loopCodeReviewEnv(recorded, phase)).length === 0 ? {} : { env: { ...(baseOptions.env ?? process.env), ...(prepared?.env ?? {}), ...loopCodeReviewEnv(recorded, phase) } }),
         };
 
         // The settle seam consumes Claude's transcript DIRECTORY, not the worktree

@@ -14,6 +14,8 @@ export function assembleLoopCycle({ commandsResolveServices, loopChildDriveServi
   const { loopFixFilePath } = loopChildDriveServices;
   // 147 — the repair hand-over's home under the aof home.
   const { loopRepairFilePath } = loopChildDriveServices;
+  // 222/02 — the code review's pass transport, under the aof home beside the other two.
+  const { loopReviewFilePath } = loopChildDriveServices;
   const { askEnvFor } = loopAskServices;
   const { askFileFor } = loopAskServices;
   const { awaitAnswer } = loopAskServices;
@@ -36,6 +38,7 @@ export function assembleLoopCycle({ commandsResolveServices, loopChildDriveServi
   const { isStale } = runStoreServices;
   const { parseResumeAfter } = runStoreServices;
   const { readRuns } = runStoreServices;
+  const { recordReviewResult } = runStoreServices;
   const { transitionRunComplete } = effectsRunTransitionsServices;
   const { transitionRunStart } = effectsRunTransitionsServices;
   const { reportDegrade } = degradeServices;
@@ -44,7 +47,7 @@ export function assembleLoopCycle({ commandsResolveServices, loopChildDriveServi
   const asks = { askContext: loopAskServices.askContext, askEnvFor, askFileFor, awaitAnswer, liveOwnerHolds, parkedHalt, reenterStandingAsks, runsBehindAsk, standingAsk, sweepStaleAsks };
   const implementation = createStoryCycle({
     items: { resolveItemExact, requireLocalCheckout },
-    childDrive: { LANE_CANCEL_GRACE_MS, childDriveOutcome, loopFixFilePath, loopRepairFilePath },
+    childDrive: { LANE_CANCEL_GRACE_MS, childDriveOutcome, loopFixFilePath, loopRepairFilePath, loopReviewFilePath },
     asks,
     askRequests: { readAsk },
     progress: { appendProgressSample, decideBuildProgress, evaluateProgressPolicy, readProgressSamples, sampleWorktreeProgress },
@@ -53,7 +56,7 @@ export function assembleLoopCycle({ commandsResolveServices, loopChildDriveServi
     gradeCommand: { declaredRubric },
     locks: { lockContextFor },
     placement: { meshNodeIdOf },
-    runs: { isStale, parseResumeAfter, readRuns },
+    runs: { isStale, parseResumeAfter, readRuns, recordReviewResult },
     transitions: { transitionRunComplete, transitionRunStart },
     diagnostics: { reportDegrade },
     spend: { settleSpendFromTranscript },
@@ -90,7 +93,8 @@ export function assembleLoopCycle({ commandsResolveServices, loopChildDriveServi
   const runBrief = implementation.runBrief;
   const settleDriven = implementation.settleDriven;
   const settleStoryCycle = implementation.settleStoryCycle;
+  const settleCodeReview = implementation.settleCodeReview;
   const transitionOptionsFor = implementation.transitionOptionsFor;
 
-  return { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, reenterPrimaryAsks, repairLaneHalt, retryUntilTerminal, runBrief, settleDriven, settleStoryCycle, transitionOptionsFor };
+  return { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, reenterPrimaryAsks, repairLaneHalt, retryUntilTerminal, runBrief, settleCodeReview, settleDriven, settleStoryCycle, transitionOptionsFor };
 }

@@ -21,6 +21,11 @@
 // receives every line this module prints.
 
 import {
+  // 222/02 — the independent code review: whether it is on, what the records say is owed, and what a
+  // complete verdict earns.
+  codeReviewOn,
+  decideCodeReviewOwed,
+  decideCodeReviewVerdict,
   decideLoop,
   decideLoopProgress,
   decideReviewGate,
@@ -59,7 +64,7 @@ export function createStoryCycle({
   invoke
 }) {
   const { resolveItemExact, requireLocalCheckout } = items;
-  const { LANE_CANCEL_GRACE_MS, childDriveOutcome, loopFixFilePath, loopRepairFilePath } = childDrive;
+  const { LANE_CANCEL_GRACE_MS, childDriveOutcome, loopFixFilePath, loopRepairFilePath, loopReviewFilePath } = childDrive;
   const { askContext, askEnvFor, askFileFor, awaitAnswer, liveOwnerHolds, parkedHalt, reenterStandingAsks, runsBehindAsk, standingAsk, sweepStaleAsks } = asks;
   const { readAsk } = askRequests;
   const { appendProgressSample, decideBuildProgress, evaluateProgressPolicy, readProgressSamples, sampleWorktreeProgress } = progress;
@@ -68,7 +73,7 @@ export function createStoryCycle({
   const { declaredRubric } = gradeCommand;
   const { lockContextFor } = locks;
   const { meshNodeIdOf } = placement;
-  const { isStale, parseResumeAfter, readRuns } = runs;
+  const { isStale, parseResumeAfter, readRuns, recordReviewResult } = runs;
   const { transitionRunComplete, transitionRunStart } = transitions;
   const { reportDegrade } = diagnostics;
   const { settleSpendFromTranscript } = spend;
@@ -140,6 +145,7 @@ export function createStoryCycle({
     gradeBaseline = null,
     lane = null,
     wave = null,
+    codeReview = null,
   } = {}) {
     const review = {
       ...(isReviewBlockerClaim(admittedBlockerClaim) ? { admittedBlockerClaim } : {}),
@@ -160,6 +166,9 @@ export function createStoryCycle({
         },
       }),
       ...(Object.keys(review).length === 0 ? {} : { review }),
+      // 222/02 (ADR-003) — on a build, the change baseline its review is judged from; on a review run,
+      // the pass identity (`buildRunId`, `pass`). Written only when code review is on.
+      ...(codeReview == null ? {} : { codeReview }),
       ...(progress == null ? {} : {
         progress: {
           resets: progress.resets,
@@ -540,10 +549,10 @@ export function createStoryCycle({
   //
   // 147/00 — `halt` is a REPAIR drive's hand-over: written under the aof home keyed by the run
   // (`loop-repairs/<runId>.json`) before either drive path, and named to the session as `--halt`.
-  async function drivePhase({ ref, phase, cycle, declaration, brief = runBrief(declaration), retryRecord = null, fix = null, answer = null, gradeAbsent = null, changeBaseline = null, progressBaseCommit = null, all = false, autonomous = false, halt = null, now }, ctx) {
+  async function drivePhase({ ref, phase, cycle, declaration, brief = runBrief(declaration), retryRecord = null, fix = null, answer = null, gradeAbsent = null, changeBaseline = null, progressBaseCommit = null, all = false, autonomous = false, halt = null, review = null, transitionOptions = null, now }, ctx) {
     if (answer != null && retryRecord == null) throw new TypeError("drivePhase: an answer re-drives the run that waited for it, so it needs that run as retryRecord");
     const item = requireLocalCheckout(await resolveItemExact(ctx, ref), ref);
-    const opts = transitionOptionsFor(ctx);
+    const opts = transitionOptions ?? transitionOptionsFor(ctx);
     if (declaration.execution != null) brief = { ...brief, nativeAskContext: ctx.nativeAskContext ?? askContext({ ctx, scope: declaration.scope, loopRunId: declaration.loopRunId }).site };
     const { record } = retryRecord == null
       ? await transitionRunStart(
@@ -580,6 +589,7 @@ export function createStoryCycle({
         fix: answer == null ? fix : null,
         answerFile: answer == null ? null : askFileFor(record.runId, askEnvFor(ctx)),
         haltFile,
+        review,
       });
       return { item, record, outcome, cycle, phase, changeBaseline, progressBaseCommit, settlementContext, gradeAbsent };
     }
@@ -599,6 +609,8 @@ export function createStoryCycle({
           ...(all === true ? { all: true } : {}),
           ...(autonomousPhase ? { autonomous: true } : {}),
           ...(answer != null ? { answer } : fix == null ? {} : { fix }),
+          // 222/02 — a code review's pass transport, in-process on the lend as across the argv.
+          ...(review == null ? {} : { review }),
           recordSettlementContext(value) {
             settlementContext = value;
           },
@@ -624,16 +636,19 @@ export function createStoryCycle({
     autonomous = false,
     answerFile = null,
     haltFile = null,
+    review = null,
     worktreePath = ctx.workspace.projectRoot,
   }) {
     const env = ctx.globalWorkStoreOptions?.env;
     const fixFile = fix == null ? null : loopFixFilePath(runId, { env });
+    const reviewFile = review == null ? null : loopReviewFilePath(runId, { env });
     const bounds = loopBoundsFromConfig(ctx.workspace);
     const signal = ctx.agentSessionDriverOptions?.signal;
     try {
-      if (fixFile != null) {
-        await mkdir(path.dirname(fixFile), { recursive: true });
-        await writeFile(fixFile, `${JSON.stringify(fix, null, 2)}\n`, "utf8");
+      for (const [file, value] of [[fixFile, fix], [reviewFile, review]]) {
+        if (file == null) continue;
+        await mkdir(path.dirname(file), { recursive: true });
+        await writeFile(file, `${JSON.stringify(value, null, 2)}\n`, "utf8");
       }
       const answer = await ctx.spawnPhaseDrive({
         ref,
@@ -643,6 +658,7 @@ export function createStoryCycle({
         ...(fixFile == null ? {} : { fixFile }),
         ...(answerFile == null ? {} : { answerFile }),
         ...(haltFile == null ? {} : { haltFile }),
+        ...(reviewFile == null ? {} : { reviewFile }),
         ...(thinking == null ? {} : { thinking }),
         ...(model == null ? {} : { model }),
         ...(runtime == null ? {} : { runtime }),
@@ -659,6 +675,7 @@ export function createStoryCycle({
       return { outcome: childDriveOutcome(answer), settlementContext: answer?.document?.settlementContext ?? null };
     } finally {
       if (fixFile != null) await rm(fixFile, { force: true }).catch((error) => reportDegrade("loop-fix-file", error));
+      if (reviewFile != null) await rm(reviewFile, { force: true }).catch((error) => reportDegrade("loop-review-file", error));
     }
   }
 
@@ -1016,6 +1033,134 @@ export function createStoryCycle({
     return { phaseRun };
   }
 
+  // ===================== 222/02 — THE INDEPENDENT CODE REVIEW (ADR-002, ADR-003) =====================
+  //
+  // settleCodeReview({ item, ref }, bookkeeping, ctx, options) → { next: "verify" | "continue" | "halt", halt? }
+  //
+  // Reached once the deterministic ladder is clean on a loop-built story and code review is on for the
+  // run. What is owed is read off the run records first (`decideCodeReviewOwed`), so a fresh walk, a
+  // lane and a resume take one path. An owed pass is driven in a fresh session (`review`, never resuming
+  // the maker) with its identity on its brief; its validated verdict and the decision over it are
+  // recorded on the review run before it settles, so a resume replays the decision instead of taking it
+  // again. Then the decision is acted on: a clean pass (or one with only Important findings and Nits)
+  // moves the story to in-review through the status verb, once; an admitted fix rides the pending-fix
+  // map back to continue; a halt is returned with its counts. A review that leaves no complete verdict
+  // is a failed attempt, under the existing retry ladder, and never promotes.
+  async function settleCodeReview({ item, ref = item.ref }, bookkeeping, laneOrPrimaryCtx, options = {}) {
+    const { haltDecision, loopRunId, spawnReviewDrive = null } = options;
+    // A lane hands the spawn of its own review child (wave.mjs); the ladder's ctx is otherwise the one.
+    const ctx = typeof spawnReviewDrive === "function" ? { ...laneOrPrimaryCtx, spawnPhaseDrive: spawnReviewDrive } : laneOrPrimaryCtx;
+    const halt = (act, details = {}) => ({ next: "halt", halt: { act, details } });
+    let owed = decideCodeReviewOwed({ runs: await readRuns(item), loopRunId });
+    if (owed.act === "none") return { next: "verify" };
+    if (owed.act === "running") {
+      return halt(haltDecision("run-not-retryable", ref, "review:run-still-running"), { reviewRun: owed.reviewRun.runId });
+    }
+    if (owed.act === "review" || owed.act === "retry") {
+      const reviewed = await driveCodeReview(owed, { item, ref }, bookkeeping, ctx, options);
+      if (reviewed != null) return reviewed;
+      owed = decideCodeReviewOwed({ runs: await readRuns(item), loopRunId });
+    }
+    return await actOnCodeReview(owed, { ref }, bookkeeping, ctx, options);
+  }
+
+  // The verdict's decision, through the existing review-gate policy and its bounds.
+  const codeReviewDecision = (result, ref, { reviewRounds, reviewBlockerCounts }, bounds = {}) => decideCodeReviewVerdict({
+    result,
+    completedRounds: reviewRounds.get(ref) ?? 0,
+    cap: bounds.reviewCap,
+    hardCap: MAX_REVIEW_ROUNDS,
+    previousBlockerCount: reviewBlockerCounts.get(ref),
+  });
+
+  // One review pass, driven to a terminal outcome. Answers null once a complete verdict (and its
+  // decision) is on the record, or the halt that stopped it.
+  async function driveCodeReview(owed, { item, ref }, bookkeeping, ctx, options) {
+    const { narrate = NO_PRINT, now, resolved, loopRunId, startedAt, declarationFor, haltDecision, bounds, transitionOptions = null } = options;
+    const { cycles, driven } = bookkeeping;
+    const key = `${ref}\0review`;
+    const cycle = (cycles.get(key) ?? 0) + 1;
+    cycles.set(key, cycle);
+    const declaration = declarationFor({ ...resolved, loopRunId, phase: "review", cycle, startedAt });
+    const brief = runBrief(declaration, { codeReview: { buildRunId: owed.buildRun.runId, pass: owed.pass } });
+    const review = { buildRun: { runId: owed.buildRun.runId, sessionId: owed.buildRun.sessionId ?? null, node: owed.buildRun.node ?? null }, changeBaseline: owed.baseline, priorBlockers: owed.priorBlockers };
+    const settleOptions = { now, narrate, ...(transitionOptions == null ? {} : { transitionOptions }) };
+    // The verdict is read, and the decision over it recorded on the review run, before the run settles.
+    const judge = async (phaseRun) => {
+      if (phaseRun.outcome.outcome !== "done") return phaseRun;
+      const result = (await readRuns(phaseRun.item)).find((run) => run.runId === phaseRun.record.runId)?.brief?.reviewResult ?? null;
+      if (result?.status !== "complete") {
+        return { ...phaseRun, outcome: { ...phaseRun.outcome, outcome: "failed", failureReason: "agent_error" }, reviewIncomplete: result?.reason ?? "result-missing" };
+      }
+      await recordReviewResult(phaseRun.item, { runId: phaseRun.record.runId, review: result, decision: codeReviewDecision(result, ref, bookkeeping, bounds) });
+      return phaseRun;
+    };
+    // The review's drive answers UNSETTLED, in the shape of the in-process retry seam: `retryUntilTerminal`
+    // settles what it answers, and the first drive is settled below. A review never carries autonomy
+    // (drivePhase drops it for this phase, 222/01); the declaration's is passed as every drive passes it.
+    const driveOnce = (record) => drivePhase({ ref, phase: "review", cycle, declaration, autonomous: declaration.autonomous, brief, retryRecord: record, review, transitionOptions, now }, ctx).then(judge);
+    let phaseRun;
+    if (owed.act === "retry") {
+      phaseRun = { item, record: owed.reviewRun, outcome: { outcome: "failed", failureReason: owed.reviewRun.failureReason ?? "agent_error" }, cycle, phase: "review" };
+    } else {
+      await narrate(`Driving ${ref} — code review pass ${owed.pass} of build ${owed.buildRun.runId}${owed.priorBlockers.length > 0 ? `, a delta over ${owed.priorBlockers.length} prior Blocker(s)` : ""}.`);
+      phaseRun = await settleDriven(await driveOnce(null), ctx, settleOptions);
+      driven.push(drivenRow(phaseRun));
+    }
+    if (phaseRun.outcome.outcome === "failed" && phaseRun.record?.state !== "cancelled") {
+      const retried = await retryUntilTerminal(phaseRun, { drive: (record) => driveOnce(record), ref, phase: "review", brief, item, transitionOptions }, bookkeeping, { ...options, ctx });
+      if (retried.halt != null) return { next: "halt", halt: retried.halt };
+      phaseRun = retried.phaseRun;
+    }
+    if (phaseRun.outcome.outcome === "done") return null;
+    return {
+      next: "halt",
+      halt: {
+        act: haltDecision("run-not-retryable", ref, `review:${phaseRun.reviewIncomplete ?? phaseRun.record?.failureReason ?? phaseRun.outcome.outcome}`),
+        details: { reviewRun: phaseRun.record?.runId ?? null, failureReason: phaseRun.record?.failureReason ?? null, ...(phaseRun.reviewIncomplete == null ? {} : { reviewIncomplete: phaseRun.reviewIncomplete }) },
+      },
+    };
+  }
+
+  // Act on a complete verdict: the recorded decision when there is one, else the decision taken now.
+  async function actOnCodeReview(owed, { ref }, bookkeeping, ctx, options) {
+    const { narrate = NO_PRINT, now, haltDecision, bounds } = options;
+    const { pendingFixes, reviewRounds, reviewBlockerCounts } = bookkeeping;
+    if (!["promote", "evaluate", "fix", "halt"].includes(owed.act)) {
+      return { next: "halt", halt: { act: haltDecision("run-not-retryable", ref, `review:${owed.act}`), details: { reviewRun: owed.reviewRun?.runId ?? null } } };
+    }
+    const decision = owed.act === "promote" ? { act: "promote", workItems: (owed.result?.findings ?? []).map((finding) => ({ finding, disposition: "work-item" })) }
+      : owed.act === "evaluate" ? codeReviewDecision(owed.result, ref, bookkeeping, bounds) : owed.decision;
+    // The count the decision was taken on: one per defect, however many lenses reported it.
+    const blockers = decision.blockerCount ?? owed.result?.blockers?.length ?? 0;
+    await narrate(`Code review ${ref} — ${owed.result?.verdict ?? "complete"}, ${blockers} Blocker(s), pass ${owed.reviewRun.brief?.codeReview?.pass ?? owed.pass - 1} on run ${owed.reviewRun.runId}: ${decision.act}${decision.act === "fix" ? ` round ${decision.round} of ${decision.cap}` : decision.act === "halt" ? ` (${decision.stop})` : ""}.`);
+    if (decision.act === "promote") {
+      await invokeRegistered("work:status", { ref, status: "in-review", ifApplicable: true, ...(typeof now === "string" ? { now } : {}) }, ctx);
+      return { next: "verify", workItems: decision.workItems ?? [] };
+    }
+    if (decision.act === "fix") {
+      reviewRounds.set(ref, decision.round);
+      reviewBlockerCounts.set(ref, decision.blockerCount);
+      pendingFixes.set(ref, fixTransport({
+        buildRun: owed.buildRun,
+        resumeBuildRun: admitResumeBuildRun(owed.buildRun, meshNodeIdOf(ctx.workspace.config)),
+        findings: decision.findings,
+        changeBaseline: owed.buildRun.brief?.codeReview?.changeBaseline ?? null,
+        blocker: decision.blocker,
+        blockers: decision.blockers,
+        blockerCount: decision.blockerCount,
+      }));
+      return { next: "continue" };
+    }
+    return {
+      next: "halt",
+      halt: {
+        act: { ...decision, ref },
+        details: { round: decision.round, reviewCap: decision.cap, blockerCount: decision.blockerCount, previousBlockerCount: decision.previousBlockerCount, blockerClasses: decision.blockerClasses, workItems: decision.workItems, reviewRun: owed.reviewRun.runId },
+      },
+    };
+  }
+
   // ===================== THE LADDER: settleStoryCycle =====================
   //
   // settleStoryCycle(phaseRun, bookkeeping, ctx, options) → answer
@@ -1257,6 +1402,14 @@ export function createStoryCycle({
       };
     }
 
+    // 222/02 (ADR-003) — THE CHEAP RUNGS ARE CLEAN, SO THE PAID ONE MAY RUN: with code review on for
+    // this run, a loop-built story crosses to verify only through a clean independent pass. A pass
+    // with Blockers re-drives continue, under the same review budget the ladder's findings spend.
+    if (phaseRun.phase === "continue" && codeReviewOn(resolved)) {
+      const reviewed = await settleCodeReview({ item: phaseRun.item, ref }, bookkeeping, ctx, options);
+      if (reviewed.next !== "verify") return { ...reviewed, gradeRecord: gradedRecord, gradedSummary };
+    }
+
     if (crossToVerify !== true) {
       return { next: "verify", gradeRecord: gradedRecord, gradedSummary };
     }
@@ -1407,6 +1560,7 @@ export function createStoryCycle({
     repairLaneHalt,
     retryUntilTerminal,
     runBrief,
+    settleCodeReview,
     settleDriven,
     settleStoryCycle,
     transitionOptionsFor

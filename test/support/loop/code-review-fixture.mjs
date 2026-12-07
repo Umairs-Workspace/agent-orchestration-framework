@@ -1,0 +1,127 @@
+// test/support/loop/code-review-fixture.mjs — the loop's independent code review (222/02), driven
+// through the real loop body and the real run store, with the three phase drivers as doubles.
+//
+// The doubles stand where a session would: `work:drive-continue` builds (or fixes) and answers done,
+// `work:drive-review` writes the report a reviewer would and records the verdict the real driver
+// validates (`validateReviewResult` + `runs.recordReviewResult`, exactly the drive's own settle),
+// and `work:drive-verify` accepts. Every other command is the application's own: work:next, the
+// gate ladder, work:grade, work:status and the run transitions are real.
+import { defaultApplication as aof } from "aof/default-application";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+import { validateReviewResult } from "../../../packages/work-loop/src/review-result.mjs";
+import { loopFixture } from "../../loop/loop-command-probe.test.mjs";
+
+const readRuns = aof.execution.runs.readRuns;
+const recordReviewResult = aof.execution.runs.recordReviewResult;
+const resolveItemExact = aof.work.commandTools.resolve.resolveItemExact;
+
+export const STORY = "03/01";
+
+// A Blocker as the reviewer reports it: the gate's claim fields, with its evidence.
+export const blocker = (summary = "the shipped path crashes on an empty list", lens = "structural") => ({
+  severity: "blocker", class: "production-defect", summary, file: "src/list.mjs", line: 12, evidence: "node -e … → TypeError", lens,
+});
+export const important = (summary = "the error message names no file") => ({ severity: "important", summary, lens: "craft" });
+export const nit = (summary = "a variable could be named better") => ({ severity: "nit", summary, lens: "craft" });
+
+export async function codeReviewFixture({ codeReview = {}, reviewRounds, cap = 6, ...rest } = {}) {
+  const fx = await loopFixture({ cap, reviewRounds, ...rest });
+  if (codeReview != null) fx.workspace.config.work.agents = { codeReview };
+  return fx;
+}
+
+export async function storyStatus(fx) {
+  const text = await readFile(path.join(fx.storyDir, "STORY.md"), "utf8");
+  return /^status:\s*(\S+)/mu.exec(text)?.[1] ?? null;
+}
+
+export async function storyRuns(fx) {
+  return await readRuns(await resolveItemExact({ workspace: fx.workspace }, STORY));
+}
+
+// The scripted registry. `reviews` is the reviewers' answers in order: an array of findings (the
+// report it writes), `"no-report"` (a session that ends without writing one), or a thrown error.
+// `onInvoke(id, input, seam)` runs first on every call; a throw there is a process dying at that point.
+// `continues` is the makers' answers in order (a run outcome; done when exhausted).
+// `overrides[id](input, seam)` answers a command in place of the application's own.
+export function codeReviewRegistry(fx, { reviews = [], continues = [], onContinue = null, onInvoke = null, overrides = {}, verifyMoves = true } = {}) {
+  const calls = [];
+  const statuses = [];
+  const seam = async (id, input, ctx) => {
+    await onInvoke?.(id, input, seam);
+    if (typeof overrides[id] === "function") return await overrides[id](input, seam);
+    if (id === "work:status" && typeof input.status === "string") statuses.push({ ref: input.ref, to: input.status, from: await storyStatus(fx) });
+    if (id === "work:drive-continue") {
+      calls.push({ id, ref: input.ref, runId: ctx.loopDrive.runId, fix: ctx.loopDrive.fix ?? null, status: await storyStatus(fx) });
+      await onContinue?.(ctx, calls);
+      return { outcome: "done", sessionId: `maker-${ctx.loopDrive.runId}`, ...(continues.shift() ?? {}) };
+    }
+    if (id === "work:drive-review") {
+      const review = ctx.loopDrive.review;
+      calls.push({ id, ref: input.ref, runId: ctx.loopDrive.runId, review, status: await storyStatus(fx), model: ctx.loopDrive.model ?? null, execution: ctx.loopDrive.execution ?? null });
+      const answer = reviews.shift() ?? [];
+      if (answer instanceof Error) throw answer;
+      if (answer === "no-report") return { outcome: "done", sessionId: `reviewer-${ctx.loopDrive.runId}` };
+      await recordReview(ctx.workspace, { ref: input.ref, runId: ctx.loopDrive.runId, buildRunId: review?.buildRun?.runId ?? null, findings: answer });
+      return { outcome: "done", sessionId: `reviewer-${ctx.loopDrive.runId}` };
+    }
+    if (id === "work:drive-verify") {
+      calls.push({ id, ref: input.ref, runId: ctx.loopDrive.runId, status: await storyStatus(fx) });
+      if (verifyMoves && input.ref === STORY) await aof.invoke("work:status", { ref: input.ref, status: "done" }, { ...ctx, invokeRegistered: undefined });
+      return { outcome: "done", sessionId: `verifier-${ctx.loopDrive.runId}` };
+    }
+    // No other phase may reach a real driver: a fixture never launches a session.
+    if (id.startsWith("work:drive-")) {
+      calls.push({ id, runId: ctx.loopDrive?.runId ?? null, ref: input.ref, status: await storyStatus(fx) });
+      return { outcome: "done", sessionId: `other-${ctx.loopDrive?.runId ?? "none"}` };
+    }
+    return await aof.invoke(id, input, ctx);
+  };
+  seam.calls = calls;
+  seam.statuses = statuses;
+  seam.of = (id) => calls.filter((call) => call.id === id);
+  return seam;
+}
+
+// What the review driver does once its session ends: validate the report the reviewer wrote and
+// record the verdict on the review run (`validateReviewResult` + `runs.recordReviewResult`).
+export async function recordReview(workspace, { ref, runId, buildRunId, findings }) {
+  const item = await resolveItemExact({ workspace }, ref);
+  const identity = { ref, buildRunId, changeId: null, reviewRunId: runId };
+  const verdict = validateReviewResult({ schema: 1, status: "complete", ...identity, findings }, identity);
+  await recordReviewResult(item, { runId, review: verdict });
+}
+
+// A second story beside the fixture's own (`03/02`), for two stories reviewed side by side.
+export async function addStory(fx, { number = 2, slug = "other" } = {}) {
+  const dir = path.join(fx.milestoneDir, "stories", `0${number}_story_${slug}`);
+  await mkdir(path.join(dir, "tasks"), { recursive: true });
+  const story = await readFile(path.join(fx.storyDir, "STORY.md"), "utf8");
+  await writeFile(path.join(dir, "STORY.md"), story.replace(/^number: .*$/mu, `number: ${number}`).replace(/^slug: .*$/mu, `slug: ${slug}`));
+  await writeFile(path.join(dir, "tasks", "00_ready.feature"), await readFile(path.join(fx.storyDir, "tasks", "00_ready.feature"), "utf8"));
+  return { ref: `03/0${number}`, dir };
+}
+
+export async function statusAt(dir) {
+  return /^status:\s*(\S+)/mu.exec(await readFile(path.join(dir, "STORY.md"), "utf8"))?.[1] ?? null;
+}
+
+export const runLoopBody = aof.loop.commandTools.loop.runLoopBody;
+
+export async function runLoop(fx, registry, input = {}) {
+  const lines = [];
+  try {
+    const state = await runLoopBody({ scope: "03", ...input }, { ...fx.ctx, invokeRegistered: registry, report: (line) => { lines.push(String(line)); } });
+    return { state, lines };
+  } catch (error) {
+    // A death the case planted: what was narrated before it rides the error.
+    throw Object.assign(error, { lines });
+  }
+}
+
+export async function setStoryStatus(fx, status) {
+  const file = path.join(fx.storyDir, "STORY.md");
+  await writeFile(file, (await readFile(file, "utf8")).replace(/^status:\s*\S+/mu, `status: ${status}`));
+}

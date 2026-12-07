@@ -448,7 +448,10 @@ export const archTests = [
         // persist shaped like `recordRuntimeEvent` that puts a review run's validated verdict on its opaque
         // `brief.reviewResult` while the run is still running. No record key, state edge, existing writer
         // or board/UI reader changed, and the line-cited exports above it did not move.
-        ["packages/execution/src/runs.mjs", "74844324407d83f0009b29f2220c794b1bafc66a09dd2e66ed1e38c0e9cd631a"],
+        // RE-PINNED by 222/02 (ADR-003): the same writer also records the loop's decision over that
+        // verdict (`brief.reviewDecision`), so a resume replays the decision instead of retaking it.
+        // Same no-state-change persist, same opaque brief; nothing else in the seam moved.
+        ["packages/execution/src/runs.mjs", "c96f9f2a9753758884a5882b26f281822d58972366ff10d52ff7f17f8523fb9f"],
         // RE-PINNED by 126/01 (ADR-003 §4), and the invariant it belongs to is NARROWED in the
         // open rather than quietly worked around: `53/ADR-004`'s intent was that loop state needs
         // no new FACE — which remains true and is why the `--json` document is untouched by that

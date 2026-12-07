@@ -780,6 +780,113 @@ export function decideReviewGate(input = {}) {
   return decision;
 }
 
+// ── THE INDEPENDENT CODE REVIEW OWED (222/02, ADR-003) ─────────────────────────────────────────
+//
+// When code review is on for a loop run, a green continue build is not promotable until a review run
+// of THIS loop lineage has judged THAT build. What is owed is read off the run records alone — never
+// off the story's lifecycle status — so a fresh walk, a wave lane and a resume reach one answer:
+//
+//   none     — nothing is owed here: no completed build in the lineage, or a later continue run that
+//              is not done (the existing build recovery comes first).
+//   review   — the build has no review run: start pass `pass` (a delta pass when `priorBlockers` is
+//              non-empty, judged from `baseline`).
+//   retry    — the build's latest review ended without a complete verdict: the existing retry policy.
+//   running  — that review run is still running: reconcile it, never start another beside it.
+//   promote  — a complete verdict that is clean, or that a recorded decision promoted.
+//   evaluate — a complete verdict with findings and no recorded decision: decide it now, once.
+//   fix/halt — the decision already recorded for that verdict: replay it, never decide it again.
+//
+// `pass` counts the complete verdicts already in the lineage, so it names actual passes; the admitted
+// fix round lives on the decision, never on the pass.
+export function codeReviewOn(declaration) {
+  return declaredCodeReview(declaration?.codeReview)?.on === true;
+}
+
+const lineageRuns = (runs, loopRunId, phase) => (Array.isArray(runs) ? runs : [])
+  .filter((run) => run?.brief?.wave == null && run?.brief?.loop?.loopRunId === loopRunId && run?.brief?.loop?.phase === phase)
+  .sort((left, right) => (left.runId < right.runId ? -1 : left.runId > right.runId ? 1 : 0));
+const completeVerdict = (run) => run?.brief?.reviewResult?.status === "complete" ? run.brief.reviewResult : null;
+// The snapshot a delta pass is judged from: the tree the previous pass reviewed up to.
+const reviewedAfter = (result) => {
+  const changeId = typeof result?.changeId === "string" ? result.changeId : "";
+  const at = changeId.indexOf("..");
+  return at < 0 ? null : changeId.slice(at + 2) || null;
+};
+
+export function decideCodeReviewOwed(input = {}) {
+  const { loopRunId } = input;
+  if (typeof loopRunId !== "string" || loopRunId.length === 0) return { act: "none" };
+  const continues = lineageRuns(input.runs, loopRunId, "continue");
+  const build = [...continues].reverse().find((run) => run.state === "done") ?? null;
+  if (build == null || continues.at(-1) !== build) return { act: "none" };
+  const reviews = lineageRuns(input.runs, loopRunId, "review");
+  const passes = reviews.filter((run) => completeVerdict(run) != null);
+  const prior = [...passes].reverse().find((run) => run.brief?.codeReview?.buildRunId !== build.runId) ?? null;
+  const priorResult = completeVerdict(prior);
+  const owed = {
+    buildRun: build,
+    pass: passes.length + 1,
+    // The Blockers the fix was ADMITTED for (one per defect, however many lenses reported it), else
+    // the verdict's own.
+    priorBlockers: priorResult?.verdict === "blockers" ? copyPlain(prior.brief?.reviewDecision?.blockers ?? priorResult.blockers ?? []) : [],
+    baseline: (priorResult?.verdict === "blockers" ? reviewedAfter(priorResult) : null)
+      ?? build.brief?.codeReview?.changeBaseline
+      ?? build.brief?.lane?.baseCommit
+      ?? null,
+  };
+  const latest = reviews.filter((run) => run.brief?.codeReview?.buildRunId === build.runId).at(-1) ?? null;
+  if (latest == null) return { act: "review", ...owed };
+  const result = completeVerdict(latest);
+  const decision = latest.brief?.reviewDecision ?? null;
+  if (result != null) {
+    if (decision?.act === "fix" || decision?.act === "halt") return { act: decision.act, ...owed, reviewRun: latest, result: copyPlain(result), decision: copyPlain(decision) };
+    if (decision?.act === "promote" || result.verdict === "clean") return { act: "promote", ...owed, reviewRun: latest, result: copyPlain(result) };
+    return { act: "evaluate", ...owed, reviewRun: latest, result: copyPlain(result) };
+  }
+  if (latest.state === "running") return { act: "running", ...owed, reviewRun: latest };
+  return { act: "retry", ...owed, reviewRun: latest };
+}
+
+// decideCodeReviewVerdict({ result, completedRounds, cap, hardCap, previousBlockerCount }) — what a
+// complete verdict earns. A clean pass, and one with only Important findings and Nits, promotes: those
+// keep their ordinary disposition and buy no fix. A Blocker goes to the existing review-gate policy
+// (`decideReviewGate`): the configured limit, the reproduced-Blocker exception, the hard cap and the
+// non-decreasing-count stop are its, never restated here.
+export function decideCodeReviewVerdict(input = {}) {
+  const result = input.result ?? {};
+  const findings = Array.isArray(result.findings) ? copyPlain(result.findings) : [];
+  const blockers = Array.isArray(result.blockers) ? result.blockers.filter(isReviewBlockerClaim).map(copyPlain) : [];
+  if (blockers.length === 0) {
+    return {
+      act: "promote",
+      verdict: result.verdict ?? "clean",
+      workItems: findings.map((finding) => ({ finding, disposition: "work-item" })),
+    };
+  }
+  const gate = decideReviewGate({
+    completedRounds: input.completedRounds,
+    cap: input.cap,
+    hardCap: input.hardCap,
+    previousBlockerCount: input.previousBlockerCount,
+    findings,
+    blockerClaims: blockers,
+  });
+  if (gate.admitted === true) {
+    return {
+      act: "fix",
+      round: gate.round,
+      cap: gate.cap,
+      ...(gate.hardCap === undefined ? {} : { hardCap: gate.hardCap }),
+      blockerCount: gate.blockerCount,
+      ...(Number.isSafeInteger(input.previousBlockerCount) ? { previousBlockerCount: input.previousBlockerCount } : {}),
+      blocker: gate.blocker,
+      blockers: gate.blockers,
+      findings: gate.findings,
+    };
+  }
+  return gate.act === "halt" ? { ...gate, act: "halt" } : gate;
+}
+
 function matchLoopScope(scope) {
   if (typeof scope !== "string") return null;
   if (LOOP_SCOPE_FORMS[0].pattern.test(scope)) return { form: "driver", only: BigInt(scope) };
