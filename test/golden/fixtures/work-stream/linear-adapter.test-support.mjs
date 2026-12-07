@@ -83,6 +83,7 @@ export async function linearRecording({
   const digest = value => createHash("sha256").update(value).digest("hex");
   let forced401 = 0;
   let loseNext = null;
+  let failNext = null;
   let sequence = 0;
   // Linear ignores a create's sortOrder and puts the new issue at the top (measured 2026-12-05).
   let top = 0;
@@ -398,6 +399,11 @@ export async function linearRecording({
     }
     if (operation === "AofIssueRelations" && /\bfilter\b/u.test(query)) return json({ errors: [{ message: "Unknown argument \"filter\" on field \"Query.issueRelations\"." }] }, 400);
     if (forbid.includes(operation)) return json({ errors: [{ message: "You do not have permission to perform this action." }] });
+    // A request that never reached Linear: the transport's deadline ran out before it was sent (219 F-12).
+    if (failNext === operation) {
+      failNext = null;
+      throw new Error("recorded disconnect before the mutation reached Linear");
+    }
     let data;
     try {
       data = operations[operation](variables ?? {});
@@ -474,6 +480,7 @@ export async function linearRecording({
     refuseGrants: () => { grants = false; },
     force401: count => { forced401 = count; },
     loseReply: operation => { loseNext = operation; },
+    failBefore: operation => { failNext = operation; },
     mutations: () => requests.filter(entry => entry.operation?.includes("Create") || entry.operation?.includes("Update") || entry.operation?.includes("Delete")),
     labelId, repoLabelId, stateId, statusId,
     load, save,

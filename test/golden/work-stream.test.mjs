@@ -881,6 +881,32 @@ workStreamTests.push(
     assert.deepEqual(recording.mutations().slice(mutationsBefore).map(entry => entry.operation), ["AofIssueUpdate"]);
     assert.equal(recording.issues.get(id).stateId, recording.stateId("In Review"));
   }, { storyStatus: "in-progress" }) },
+  // 219 F-12, live on VoiceVox: a write whose request never reached Linear left the item at the
+  // revision AOF last acknowledged, and every retry answered work-board-values-unverified.
+  { name: "219/01 task02 F-12 · An update that never reached Linear is written again on retry", run: () => linearProject(async ({ invoke, recording, home }) => {
+    await writeLinearCredentials(home);
+    assert.equal((await invoke("work:publish-board", { ref: "17", refinementComplete: true, descendants: true })).published, true);
+    const id = [...recording.issues.keys()][0];
+    recording.failBefore("AofIssueUpdate");
+    await assert.rejects(invoke("work:status", { ref: "17/02", status: "in-review" }), error => error.code === "work-board-values-unverified");
+    assert.equal(recording.issues.get(id).stateId, recording.stateId("In Progress"), "the first write never landed");
+    await invoke("work:status", { ref: "17/02", status: "in-review" });
+    assert.equal(recording.issues.get(id).stateId, recording.stateId("In Review"), "the retry wrote it");
+  }, { storyStatus: "in-progress" }) },
+  { name: "219/01 task02 F-12 · A teammate's change after an update that never landed stops the item for resync", run: () => linearProject(async ({ invoke, recording, home }) => {
+    await writeLinearCredentials(home);
+    assert.equal((await invoke("work:publish-board", { ref: "17", refinementComplete: true, descendants: true })).published, true);
+    const id = [...recording.issues.keys()][0];
+    recording.failBefore("AofIssueUpdate");
+    await assert.rejects(invoke("work:status", { ref: "17/02", status: "in-review" }), error => error.code === "work-board-values-unverified");
+    recording.advance(30);
+    recording.teammate(id, { title: "17/02 · Pay by card or wallet" });
+    await assert.rejects(invoke("work:status", { ref: "17/02", status: "in-review" }), error => error.code === "work-board-conflict");
+    assert.equal(recording.issues.get(id).title, "17/02 · Pay by card or wallet", "the teammate's title is not overwritten");
+    assert.equal((await invoke("work:resync-board", { ref: "17/02" })).resynced, true);
+    await invoke("work:status", { ref: "17/02", status: "in-review" });
+    assert.deepEqual([recording.issues.get(id).title, recording.issues.get(id).stateId], ["17/02 · Pay by card", recording.stateId("In Review")]);
+  }, { storyStatus: "in-progress" }) },
 
   // task 03 — the change feed
   { name: "219/01 task03 E13 · A teammate's change is marked foreign and the overlap is never reported twice", run: () => linear(async recording => {

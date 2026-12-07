@@ -127,6 +127,13 @@ export async function reconcileBoardItem(board, entry, desired, save, { verifyEx
       entry.id = observed.id;
       entry.revision = observed.revision;
       await save();
+    } else if (observed && entry.pending?.uncertain && entry.acknowledged && observed.revision != null) {
+      // An update whose outcome was lost and which did not land (219 F-12): at the acknowledged
+      // revision nothing has moved, so the same intent is written again; past it, the board moved,
+      // and the move is classified like any other, so a teammate's change stops the item for resync.
+      if (observed.revision !== entry.revision) {
+        return boardMoved(board, entry, desired, save, { verifyExisting, retried }, observed, "work-board-values-unverified");
+      }
     } else if (observed === null || entry.pending?.uncertain || (observed && entry.id == null) || (verifyExisting && alreadyAcknowledged)) {
       return resultOf(entry, "pending", observed ? "work-board-values-unverified" : "work-board-readback-pending");
     }
