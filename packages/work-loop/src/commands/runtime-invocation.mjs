@@ -1,6 +1,6 @@
 // The loop's runtime invocation boundary: grammar and pinned resolution, never phase sequencing.
 import { commandError } from '@aof/contracts/error';
-import { AUTO_APPROVE_KEY, loopAutoApproveFromConfig, loopRuntimeSettingFromConfig, loopPhaseRuntimesSettingFromConfig, executionRuntimes, executionForPhase, parseRuntimeChoices } from '@aof/contracts/loop-bounds';
+import { AUTO_APPROVE_KEY, loopAutoApproveFromConfig, loopRuntimeSettingFromConfig, loopPhaseRuntimesSettingFromConfig, executionRuntimes, executionForPhase, parseRuntimeChoices, phaseChoiceOf } from '@aof/contracts/loop-bounds';
 import { validateNativeAssets } from './runtime-assets.mjs';
 
 export const phaseRetryKey = (ref, phase) => `${ref}:${phase}`;
@@ -74,10 +74,10 @@ export function compatiblePhaseRetry(entry, phase, execution) {
   const record = entry?.prior;
   if (record?.brief?.loop?.phase !== phase) return null;
   if (execution != null && record.execution != null) {
-    const wanted = executionForPhase(execution, phase);
-    const prior = executionForPhase(record.execution, phase);
-    const choice = phase === 'repair' || phase === 'review' ? 'continue' : phase;
-    if (wanted.runtime !== prior.runtime || ['model', 'effort'].some(key => wanted.phases[choice][key] !== prior.phases[choice][key])) return null;
+    // 222/00 — review compares its own pinned choice when the plan carries one, else continue's.
+    const wanted = phaseChoiceOf(execution, phase);
+    const prior = phaseChoiceOf(record.execution, phase);
+    if (wanted.runtime !== prior.runtime || ['model', 'effort'].some(key => wanted[key] !== prior[key])) return null;
   }
   return entry;
 }
@@ -91,7 +91,17 @@ export function decodeExecutionHandoff(text, resolveExecutionResume) {
   return resolveExecutionResume({ execution: value });
 }
 
-export function createRuntimeInvocation({ claudeModelFamily, configuredSessionModels, normalizeEffort, parseSessionChoices, resolveExecution, resolveExecutionResume, runtimeSession, validateAssets = validateNativeAssets }) {
+const INHERITED = "inherit-continue";
+// The sessions-table row for code review: its own pinned choice (runtime included), or — on a plan
+// that pins none — the recorded continue choice, marked as inherited.
+function reviewRow(execution, table) {
+  const own = execution == null ? null : executionForPhase(execution, "review")?.phases?.review;
+  const choice = execution == null ? { ...table.continue } : phaseChoiceOf(execution, "review");
+  if (own != null) return loopSessionTable({ review: choice }).review;
+  return { ...loopSessionTable({ review: choice }).review, modelSource: choice.model == null ? null : INHERITED, effortSource: INHERITED };
+}
+
+export function createRuntimeInvocation({ claudeModelFamily, configuredSessionModels, configuredCodeReview, normalizeEffort, parseSessionChoices, resolveCodeReview, resolveExecution, resolveExecutionResume, runtimeSession, validateAssets = validateNativeAssets }) {
   const flagValues = (value) => (Array.isArray(value) ? value : typeof value === "string" && value.length > 0 ? [value] : []);
   function requestedSessions(input, native = false) {
     const model = flagValues(input?.model);
@@ -109,7 +119,7 @@ export function createRuntimeInvocation({ claudeModelFamily, configuredSessionMo
   // an unknown level is refused before any registered read.
   function codexEligibleModels(input, ctx) {
     const flagged = Object.values(requestedSessions(input, true).choices).map(choice => choice.model);
-    const configured = Object.values(configuredSessionModels(ctx.workspace.config));
+    const configured = [...Object.values(configuredSessionModels(ctx.workspace.config)), configuredCodeReview?.(ctx.workspace.config)?.model];
     return [...flagged, ...configured].some(model => typeof model === "string" && model.trim() !== "" && !claudeModelFamily(model));
   }
 
@@ -121,18 +131,36 @@ export function createRuntimeInvocation({ claudeModelFamily, configuredSessionMo
     return requestedSessions(input, native);
   }
 
+  // A code-review refusal from the resolver, as the command-error contract the loop's door speaks.
+  const CODE_REVIEW_REFUSALS = { "code-review-off": 400, "code-review-conflict": 400, "execution-resume-conflict": 409 };
+  function codeReviewDecision(decide) {
+    try { return decide(); }
+    catch (error) {
+      if (Object.hasOwn(CODE_REVIEW_REFUSALS, error?.code ?? "")) throw commandError(error.message.replace(/^[^:]*\(flag\): /u, ""), error.code, CODE_REVIEW_REFUSALS[error.code]);
+      throw error;
+    }
+  }
+
   async function resolveRuntimeInvocation({ input, ctx, resume, resolved, sessionRequest }) {
     const configured = loopRuntimeSettingFromConfig(ctx.workspace);
-    const hasRuntime = input.runtime !== undefined || configured.present || loopPhaseRuntimesSettingFromConfig(ctx.workspace).value !== undefined
+    // 222/00 — code review on or off, settled before any plan is resolved or run minted.
+    // A resume keeps what its declaration recorded; the owner (FF-15402) decides both cases.
+    const resuming = input.resume === true && resume.lastDeclaration != null;
+    const codeReview = !resuming && ctx.executionHandoff != null ? { on: executionForPhase(ctx.executionHandoff, "review")?.phases?.review != null, source: "plan" }
+      : codeReviewDecision(() => resolveCodeReview(ctx.workspace.config, { choices: sessionRequest.choices, runtime: input.runtime, off: input.noCodeReview === true, recorded: resuming ? resume.lastDeclaration.codeReview : null }));
+    resolved.codeReview = codeReview;
+    const review = codeReview.on === true;
+    // A plan with code review on is always resolved, so its choice is pinned with the declaration.
+    const hasRuntime = review || input.runtime !== undefined || configured.present || loopPhaseRuntimesSettingFromConfig(ctx.workspace).value !== undefined
       || Object.values(sessionRequest.choices).some(choice => choice.model !== undefined) || Object.keys(configuredSessionModels(ctx.workspace.config)).length > 0;
-    if (input.resume === true && resume.lastDeclaration != null) {
+    if (resuming) {
       const pinned = resolveExecutionResume?.(resume.lastDeclaration, { runtime: input.runtime, choices: sessionRequest.choices, ...(ctx.executionHandoff == null ? {} : { execution: ctx.executionHandoff }) });
       if (pinned != null) { resolved.execution = pinned; resolved.sessions = loopSessionTable(pinned.phases); }
     } else if (ctx.executionHandoff != null) {
       const pinned = resolveExecutionResume({ execution: ctx.executionHandoff }, { runtime: input.runtime, choices: sessionRequest.choices });
       resolved.execution = pinned; resolved.sessions = loopSessionTable(pinned.phases);
     } else if (hasRuntime) {
-      const preview = resolveExecution(ctx.workspace.config, { runtime: input.runtime, choices: sessionRequest.choices, allowUnproven: true });
+      const preview = resolveExecution(ctx.workspace.config, { runtime: input.runtime, choices: sessionRequest.choices, allowUnproven: true, review });
       let capabilities = {};
       try {
         if (executionRuntimes(preview).includes("codex")) capabilities = { codex: await runtimeSession.inspectCapabilities("codex", { ...(ctx.agentSessionDriverOptions ?? {}), cwd: ctx.workspace.projectRoot }) };
@@ -140,10 +168,12 @@ export function createRuntimeInvocation({ claudeModelFamily, configuredSessionMo
         if (["runtime_unavailable", "unsupported_profile", "runtime_discovery_failed", "runtime_preflight_failed"].includes(error.code)) throw commandError(error.message, error.code, 409);
         throw error;
       }
-      resolved.execution = resolveExecution(ctx.workspace.config, { runtime: input.runtime, choices: sessionRequest.choices, capabilities });
+      resolved.execution = resolveExecution(ctx.workspace.config, { runtime: input.runtime, choices: sessionRequest.choices, capabilities, review });
       resolved.sessions = loopSessionTable(resolved.execution.phases);
     }
-    for (const phase of ["refine", "continue", "verify"]) {
+    if (review) resolved.sessions = { ...Object.fromEntries(Object.entries(resolved.sessions ?? {}).filter(([phase]) => phase !== "review")), review: reviewRow(resolved.execution, resolved.sessions) };
+    else if (resolved.sessions?.review !== undefined) resolved.sessions = Object.fromEntries(Object.entries(resolved.sessions).filter(([phase]) => phase !== "review"));
+    for (const phase of review ? ["refine", "continue", "verify", "review"] : ["refine", "continue", "verify"]) {
       if (resolved.execution != null && executionForPhase(resolved.execution, phase).runtime === "codex") await validateAssets(ctx.workspace.projectRoot, phase);
     }
   }

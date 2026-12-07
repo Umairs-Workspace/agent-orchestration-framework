@@ -434,7 +434,13 @@ export const loopCommandWaveTests = [
       // 215 raises it by four: the remedy and the refusal for `work.loop.autoApprove` live in
       // runtime-invocation.mjs, and the shell keeps only the `trust` collaborator and three call sites (the launch refusal, the
       // halt line's remedy and the checkout the remedy reads).
-      assert.ok(lines <= 2370, `packages/work-loop/src/commands/loop.mjs is ${lines} lines, above the 2370 at 215's auto-approve halt remedy — extract, or raise this bound with a reason`);
+      // 2370 -> 2379 is 222/00 (ADR-001): `--no-code-review` in its three homes, `codeReview` on the
+      // probe state and through the declaration, and the code-review line narrated beside the Sessions
+      // line and appended to the plan line. Whether code review is on, its resume rule, the review
+      // choice and the line's text were placed in the leaves at build (runtime-selection's
+      // `resolveCodeReview`, session-model's `codeReviewLine`, the engine's `declaredCodeReview`, which
+      // the probe state reuses rather than restating); what stays is the passing, which only the shell can do.
+      assert.ok(lines <= 2379, `packages/work-loop/src/commands/loop.mjs is ${lines} lines, above the 2379 at 222/00's code-review opt-in — extract, or raise this bound with a reason`);
     },
   },
 

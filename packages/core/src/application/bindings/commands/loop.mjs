@@ -2,6 +2,8 @@
 import { createLoopShell } from "@aof/work-loop/commands/loop";
 import { CONTROL_FINDING_CODES } from "@aof/work/audit/controls";
 import {
+  codeReviewLine,
+  configuredCodeReview,
   configuredSessionModels,
   normalizeEffort,
   parseSessionChoices,
@@ -12,7 +14,7 @@ import {
 import { meshNodeIdOf } from "@aof/mesh/commands/gate";
 import { resolveWorkspaceId } from "@aof/mesh/workspace-identity";
 
-import { claudeModelFamily, resolveExecution, resolveExecutionResume } from "@aof/execution/runtime-selection";
+import { claudeModelFamily, resolveCodeReview, resolveExecution, resolveExecutionResume } from "@aof/execution/runtime-selection";
 
 export function assembleCommandsLoop({ claudeTrustServices, runtimeSessionServices, workServices, loopProgressServices, loopCycleServices, commandsResolveServices, commandsGradeServices, runStoreServices, effectsRunTransitionsServices, degradeServices, meshWorktreeServices, loopWaveServices, loopChildDriveServices, loopAskServices, loopDiagServices, notifyNotifyServices, loopStopServices, loopStopRequestServices, provideCommandCore }) {
   // Core composition; @aof/work-loop owns the implementation.
@@ -99,7 +101,7 @@ export function assembleCommandsLoop({ claudeTrustServices, runtimeSessionServic
     progress: { decideBuildProgress, evaluateProgressPolicy, readProgressSamples },
     doctor: { CONTROL_FINDING_CODES },
     cycle: { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, retryUntilTerminal, runBrief, settleDriven, settleStoryCycle, transitionOptionsFor, reenterPrimaryAsks, repairLaneHalt },
-    sessions: { claudeModelFamily, configuredSessionModels, normalizeEffort, parseSessionChoices, resolveSessionTable, SESSION_PHASES, sessionTableLine, resolveExecution, resolveExecutionResume, runtimeSession: runtimeSessionServices },
+    sessions: { claudeModelFamily, codeReviewLine, configuredCodeReview, configuredSessionModels, normalizeEffort, parseSessionChoices, resolveSessionTable, SESSION_PHASES, sessionTableLine, resolveCodeReview, resolveExecution, resolveExecutionResume, runtimeSession: runtimeSessionServices },
     items: { resolveItemExact },
     gradeCommand: { declaredRubric, usableCommand },
     placement: { meshNodeIdOf, resolveWorkspaceId },

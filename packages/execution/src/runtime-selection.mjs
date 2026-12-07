@@ -1,5 +1,5 @@
-import { EXECUTION_RUNTIMES, resolveLoopRuntime, loopRuntimeSettingFromConfig, loopPhaseRuntimesSettingFromConfig, executionForPhase, parseRuntimeChoices } from "@aof/contracts/loop-bounds";
-import { EFFORT_LEVELS, SESSION_PHASES, normalizeEffort, resolveSessionLaunch } from "./session-model.mjs";
+import { EXECUTION_RUNTIMES, resolveLoopRuntime, loopRuntimeSettingFromConfig, loopPhaseRuntimesSettingFromConfig, executionForPhase, parseRuntimeChoices, phaseChoiceOf } from "@aof/contracts/loop-bounds";
+import { EFFORT_LEVELS, SESSION_PHASES, PLAN_PHASES, CODE_REVIEW_PHASE, CODE_REVIEW_FLAG_PHASE, CODE_REVIEW_CONFIG_PATH, normalizeEffort, resolveSessionLaunch } from "./session-model.mjs";
 
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object ?? {}, key);
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -102,6 +102,60 @@ export function nativeAdvisorFor(config, { phase, autonomous, model } = {}) {
   return { model: advisor.model };
 }
 
+// ── CODE REVIEW (222/00, ADR-001) ──
+//
+// `work.agents.codeReview` turns code review on; its optional `model`, `runtime` and `effort` override
+// continue's part by part, and an empty `{}` reviews with continue's own choice. Answers the validated
+// block, or null when it is absent (code review off in settings).
+export function codeReviewSetting(config) {
+  const agents = config?.work?.agents;
+  if (!own(agents, "codeReview")) return null;
+  const key = CODE_REVIEW_CONFIG_PATH;
+  const setting = agents.codeReview;
+  closed(setting, ["runtime", "model", "effort"], key);
+  if (setting.runtime !== undefined && !EXECUTION_RUNTIMES.includes(setting.runtime)) fail("invalid-runtime-settings", `${key}.runtime`, "project", "expected runtime claude or codex");
+  for (const part of ["model", "effort"]) if (setting[part] !== undefined && !named(setting[part])) fail("invalid-runtime-settings", `${key}.${part}`, "project", "must be a non-empty string");
+  return {
+    ...(setting.runtime === undefined ? {} : { runtime: setting.runtime }),
+    ...(setting.model === undefined ? {} : { model: setting.model.trim() }),
+    ...(setting.effort === undefined ? {} : { effort: setting.effort }),
+  };
+}
+
+// resolveCodeReview(config, { choices, runtime, off, recorded }) -> `{ on, source }`, before any plan is resolved.
+// On from the flag (`--model code-review=<model>`, source `flag`) or from settings (source `settings`);
+// off by default (source `default`) or for one run by `--no-code-review` (source `flag`). A code-review
+// effort or runtime alone, with code review off, has nothing to apply to and is refused, naming the flag
+// that turns it on; so is `--no-code-review` given beside a code-review choice.
+//
+// On a RESUME, `recorded` is the declaration's own `codeReview` and a resume keeps it: `--no-code-review`
+// against a recorded "on", or a code-review choice against a recorded "off", is a resume conflict. A
+// declaration that recorded nothing (written before 222, or off by default) resolves as a fresh start
+// would; its review choice is then the recorded continue choice (`resolveExecutionResume`).
+export function resolveCodeReview(config, { choices = {}, runtime, off = false, recorded = null } = {}) {
+  const choice = choices?.[CODE_REVIEW_PHASE] ?? {};
+  const runtimeFlag = parseRuntimeChoices(runtime)[CODE_REVIEW_PHASE];
+  const flagged = choice.model !== undefined || choice.effort !== undefined || runtimeFlag !== undefined;
+  if (object(recorded)) {
+    if (off === true && recorded.on === true) fail("execution-resume-conflict", "--no-code-review", "flag", "this loop was declared with code review on, and a resume keeps it. Start a fresh loop to run without it.");
+    if (flagged && recorded.on !== true) fail("execution-resume-conflict", choice.modelFlag ?? choice.effortFlag ?? "--runtime", "flag", `this loop was declared with code review off, and a resume keeps it: a ${CODE_REVIEW_FLAG_PHASE} model, effort or runtime has nothing to apply to. Start a fresh loop with --model ${CODE_REVIEW_FLAG_PHASE}=<model>[:<effort>].`);
+    return { on: recorded.on === true, source: recorded.source ?? null };
+  }
+  const setting = codeReviewSetting(config);
+  if (off === true) {
+    if (flagged) fail("code-review-conflict", "--no-code-review", "flag", `--no-code-review turns code review off for this run, so it cannot also be given a ${CODE_REVIEW_FLAG_PHASE} model, effort or runtime. Give one.`);
+    return { on: false, source: "flag" };
+  }
+  if (named(choice.model)) return { on: true, source: "flag" };
+  if (setting !== null) return { on: true, source: "settings" };
+  if (flagged) {
+    const given = choice.effort !== undefined ? `${choice.effortFlag ?? "--thinking"} ${CODE_REVIEW_FLAG_PHASE}=${choice.effort}` : `--runtime ${CODE_REVIEW_FLAG_PHASE}=${runtimeFlag}`;
+    fail("code-review-off", choice.effortFlag ?? (choice.effort !== undefined ? "--thinking" : "--runtime"), "flag",
+      `${given} only shapes code review, and code review is off for this run. Turn it on with --model ${CODE_REVIEW_FLAG_PHASE}=<model>[:<effort>], or in settings with ${CODE_REVIEW_CONFIG_PATH}.`);
+  }
+  return { on: false, source: "default" };
+}
+
 export function validateRuntimeSettings(config, { roles = null } = {}) {
   const agents = config?.work?.agents;
   if (own(agents, "session")) {
@@ -124,6 +178,7 @@ export function validateRuntimeSettings(config, { roles = null } = {}) {
       if (!EXECUTION_RUNTIMES.includes(runtime)) fail("unsupported-runtime", `work.loop.runtimes.${phase}`, "project", "expected claude or codex");
     }
   }
+  codeReviewSetting(config);
   if (!own(agents, "runtimes")) return;
   const root = "work.agents.runtimes";
   closed(agents.runtimes, EXECUTION_RUNTIMES, root);
@@ -169,7 +224,25 @@ export function runtimeForModel(model, capabilities = {}, { allowUnproven = fals
   fail("unsupported-model", path, source, "model is not recognized by an assistant; choose an advertised model id");
 }
 
-export function resolvePhaseRuntimes(config, flagged, { choices = {}, capabilities = {}, allowUnproven = false } = {}) {
+// 222/00 — with `review`, code review's runtime is resolved too: its own runtime flag, else its flag
+// model's owner, else the configured `runtime`, else the configured model's owner, else continue's.
+// An unphased `--runtime` reaches the three session phases only, as an unphased `--model` does.
+export function resolvePhaseRuntimes(config, flagged, { choices = {}, capabilities = {}, allowUnproven = false, review = false } = {}) {
+  const selected = sessionPhaseRuntimes(config, flagged, { choices, capabilities, allowUnproven });
+  if (review !== true) return selected;
+  const flags = parseRuntimeChoices(flagged);
+  const setting = codeReviewSetting(config) ?? {};
+  const flagModel = choices?.[CODE_REVIEW_PHASE]?.model;
+  const owner = (model, path, source) => runtimeForModel(model, capabilities, { allowUnproven, path, source });
+  selected[CODE_REVIEW_PHASE] = flags[CODE_REVIEW_PHASE] !== undefined ? { runtime: flags[CODE_REVIEW_PHASE], source: "flag" }
+    : named(flagModel) ? { runtime: owner(flagModel, choices[CODE_REVIEW_PHASE].modelFlag ?? "--model", "flag"), source: "model" }
+    : setting.runtime !== undefined ? { runtime: setting.runtime, source: "project" }
+    : named(setting.model) ? { runtime: owner(setting.model, `${CODE_REVIEW_CONFIG_PATH}.model`, "project"), source: "model" }
+    : { ...selected.continue };
+  return selected;
+}
+
+function sessionPhaseRuntimes(config, flagged, { choices = {}, capabilities = {}, allowUnproven = false } = {}) {
   validateRuntimeSettings(config);
   const flags = parseRuntimeChoices(flagged);
   const configured = loopRuntimeSettingFromConfig({ config });
@@ -186,11 +259,17 @@ export function resolvePhaseRuntimes(config, flagged, { choices = {}, capabiliti
   }));
 }
 
-export function resolveExecution(config, { runtime: flagged, choices = {}, capabilities = {}, roles = null, allowUnproven = false, singleRuntime = false } = {}) {
+// 222/00 (ADR-001) — `review: true` pins code review as a fourth phase of the plan: a v1 envelope gains
+// `phases.review`, and a review on another runtime than its neighbours makes the plan mixed, with its
+// own native envelope in `phaseExecutions.review`. `reviewBase` is internal: the continue choice a review
+// on ANOTHER runtime inherits its effort from (never its model, which is the other runtime's).
+export function resolveExecution(config, { runtime: flagged, choices = {}, capabilities = {}, roles = null, allowUnproven = false, singleRuntime = false, review = false, reviewBase } = {}) {
   validateRuntimeSettings(config, { roles });
-  closed(choices, SESSION_PHASES, "choices", "flag");
+  closed(choices, PLAN_PHASES, "choices", "flag");
+  if (review !== true && own(choices, CODE_REVIEW_PHASE)) fail("code-review-off", `choices.${CODE_REVIEW_PHASE}`, "flag", `code review is off, so a ${CODE_REVIEW_FLAG_PHASE} choice has nothing to apply to`);
   if (!singleRuntime) {
-    const selected = resolvePhaseRuntimes(config, flagged, { choices, capabilities, allowUnproven });
+    const selected = resolvePhaseRuntimes(config, flagged, { choices, capabilities, allowUnproven, review });
+    const reviewChoice = choices[CODE_REVIEW_PHASE];
     // Neutral phase settings work for either provider. Keep their provenance, and
     // keep another provider's choices out of each native validation envelope.
     if (flagged === undefined) choices = Object.fromEntries(SESSION_PHASES.map(phase => [phase, {
@@ -202,23 +281,34 @@ export function resolveExecution(config, { runtime: flagged, choices = {}, capab
     const nativeConfig = runtime => ({ ...config, work: { ...config?.work, agents: { ...config?.work?.agents,
       session: Object.fromEntries(["models", "effort"].map(part => [part, Object.fromEntries(Object.entries(config?.work?.agents?.session?.[part] ?? {}).filter(([phase]) => selected[phase]?.runtime === runtime))])),
     } } });
+    const sessionChoicesOn = runtime => Object.fromEntries(Object.entries(choices).filter(([key]) => key !== CODE_REVIEW_PHASE && selected[key]?.runtime === runtime));
+    const withReview = reviewChoice === undefined ? {} : { [CODE_REVIEW_PHASE]: reviewChoice };
+    const planned = review === true ? PLAN_PHASES : SESSION_PHASES;
     if (new Set(Object.values(selected).map(value => value.runtime)).size > 1) {
       const phaseExecutions = {};
       for (const phase of SESSION_PHASES) {
         const selection = selected[phase];
-        const phaseChoices = Object.fromEntries(Object.entries(choices).filter(([key]) => selected[key]?.runtime === selection.runtime));
         // The native record keeps all of its runtime's settings, never another provider's aliases.
-        phaseExecutions[phase] = resolveExecution(nativeConfig(selection.runtime), { runtime: selection.runtime, choices: phaseChoices, capabilities, roles, allowUnproven, singleRuntime: true });
+        phaseExecutions[phase] = resolveExecution(nativeConfig(selection.runtime), { runtime: selection.runtime, choices: sessionChoicesOn(selection.runtime), capabilities, roles, allowUnproven, singleRuntime: true });
         phaseExecutions[phase].runtimeSource = selection.source;
       }
-      const diagnostics = SESSION_PHASES.flatMap(phase => (phaseExecutions[phase].diagnostics ?? []).map(entry => ({ ...entry, phase })));
+      if (review === true) {
+        const selection = selected[CODE_REVIEW_PHASE];
+        // On continue's runtime the review inherits from that native envelope's own continue; on
+        // another runtime it inherits only continue's effort, checked against its own runtime.
+        const continued = phaseExecutions.continue.phases.continue;
+        const base = selection.runtime === selected.continue.runtime ? undefined : { model: null, modelSource: null, effort: continued.effort, effortSource: "inherit-continue" };
+        phaseExecutions.review = resolveExecution(nativeConfig(selection.runtime), { runtime: selection.runtime, choices: { ...sessionChoicesOn(selection.runtime), ...withReview }, capabilities, roles, allowUnproven, singleRuntime: true, review: true, reviewBase: base });
+        phaseExecutions.review.runtimeSource = selection.source;
+      }
+      const diagnostics = planned.flatMap(phase => (phaseExecutions[phase].diagnostics ?? []).map(entry => ({ ...entry, phase })));
       return { version: 2, runtime: "mixed", runtimeSource: "phase-map",
-        phases: Object.fromEntries(SESSION_PHASES.map(phase => [phase, { ...phaseExecutions[phase].phases[phase], runtime: selected[phase].runtime }])),
+        phases: Object.fromEntries(planned.map(phase => [phase, { ...phaseExecutions[phase].phases[phase], runtime: selected[phase].runtime }])),
         phaseExecutions, ...(diagnostics.length ? { unproven: true, diagnostics } : {}) };
     }
     // Phase-only flags/config can also resolve to one runtime; retain the v1 wire format.
     const choice = selected.continue;
-    const resolved = resolveExecution(nativeConfig(choice.runtime), { runtime: choice.runtime, choices, capabilities, roles, allowUnproven, singleRuntime: true });
+    const resolved = resolveExecution(nativeConfig(choice.runtime), { runtime: choice.runtime, choices: { ...choices, ...withReview }, capabilities, roles, allowUnproven, singleRuntime: true, review });
     resolved.runtimeSource = choice.source;
     return resolved;
   }
@@ -240,8 +330,9 @@ export function resolveExecution(config, { runtime: flagged, choices = {}, capab
     fail("invalid-runtime-capabilities", `execution.${runtime}.models`, "native", "malformed native model catalog");
   }
   const proven = Array.isArray(catalog) && catalog.length > 0;
+  const reviewSetting = review === true ? codeReviewSetting(config) ?? {} : {};
   const unprovenEfforts = runtime === "codex" && !proven && allowUnproven
-    ? [...Object.values(session.effort ?? {}), ...Object.values(scoped.effort ?? {}), ...Object.values(choices).map(choice => choice.effort)].filter(named) : [];
+    ? [...Object.values(session.effort ?? {}), ...Object.values(scoped.effort ?? {}), ...Object.values(choices).map(choice => choice.effort), reviewSetting.effort, reviewBase?.effort].filter(named) : [];
   const levels = [...new Set([...EFFORT_LEVELS, ...unprovenEfforts, ...(catalog ?? []).flatMap(model => model.supportedReasoningEfforts?.map(value => typeof value === "string" ? value : value.reasoningEffort) ?? [])])];
   const diagnostics = [];
   if (runtime === "codex" && !proven) {
@@ -279,6 +370,19 @@ export function resolveExecution(config, { runtime: flagged, choices = {}, capab
     }
     return [phase, compatible({ model: entry.model ?? null, modelSource: entry.modelSource ?? null, effort: entry.effort, effortSource: entry.effortSource }, choices[phase]?.modelFlag ?? modelPath, choices[phase]?.effortFlag ?? effortPath)];
   }));
+  // 222/00 — code review, part by part: its flag, then `work.agents.codeReview`, then continue's
+  // resolved choice (`inherit-continue`), checked against THIS runtime like any other phase.
+  if (review === true) {
+    const choice = choices[CODE_REVIEW_PHASE] ?? {};
+    const base = reviewBase ?? phases.continue;
+    const settingPath = part => `${CODE_REVIEW_CONFIG_PATH}.${part}`;
+    const part = (name, flagWord) => named(choice[name]) ? { value: choice[name], source: choice[`${name}Flag`] ?? flagWord, path: choice[`${name}Flag`] ?? flagWord }
+      : named(reviewSetting[name]) ? { value: reviewSetting[name], source: settingPath(name), path: settingPath(name) }
+      : { value: base[name] ?? null, source: base[name] == null ? null : "inherit-continue", path: settingPath(name) };
+    const model = part("model", "--model");
+    const effort = part("effort", "--thinking");
+    phases[CODE_REVIEW_PHASE] = compatible({ model: model.value, modelSource: model.source, effort: effort.value, effortSource: effort.source }, model.path, effort.path);
+  }
   const legacyRoles = runtime === "claude" ? agents : {};
   const roleModels = { ...(legacyRoles.models ?? {}), ...(scoped.models ?? {}) };
   const roleEffort = { ...(legacyRoles.effort ?? {}), ...(scoped.effort ?? {}) };
@@ -301,10 +405,13 @@ export function resolveExecution(config, { runtime: flagged, choices = {}, capab
     ...(diagnostics.length ? { unproven: true, diagnostics } : {}) };
 }
 
+// 222/00 — an inspection shows the code-review phase whenever settings turn it on.
 export function inspectExecution(config, options = {}) {
-  try { return { execution: resolveExecution(config, { ...options, allowUnproven: true }), diagnostics: [] }; }
+  try { return { execution: resolveExecution(config, { review: own(config?.work?.agents, "codeReview"), ...options, allowUnproven: true }), diagnostics: [] }; }
   catch (error) { return { execution: null, diagnostics: [{ code: error.code, path: error.path, source: error.source, message: error.message }] }; }
 }
+
+const plannedPhases = phases => (object(phases) && own(phases, CODE_REVIEW_PHASE) ? PLAN_PHASES : SESSION_PHASES);
 
 export function validateExecutionEnvelope(value) {
   const invalid = (path, message) => fail("invalid-record", `execution.${path}`, "recorded", message);
@@ -312,10 +419,13 @@ export function validateExecutionEnvelope(value) {
   if (value.version === 2) {
     const keys = ["version", "runtime", "runtimeSource", "phases", "phaseExecutions"];
     if (Object.keys(value).length !== keys.length || keys.some(key => !own(value, key)) || value.runtime !== "mixed" || value.runtimeSource !== "phase-map") invalid("", "invalid phase execution plan");
-    for (const field of ["phases", "phaseExecutions"]) if (!object(value[field]) || Object.keys(value[field]).length !== SESSION_PHASES.length || SESSION_PHASES.some(phase => !own(value[field], phase))) invalid(field, "all three phases are required");
-    for (const phase of SESSION_PHASES) {
+    // 222/00 — a plan with code review on carries `review` in both maps; a three-phase plan stays valid.
+    const planned = plannedPhases(value.phases);
+    for (const field of ["phases", "phaseExecutions"]) if (!object(value[field]) || Object.keys(value[field]).length !== planned.length || planned.some(phase => !own(value[field], phase))) invalid(field, planned === PLAN_PHASES ? "all three phases and the code-review phase are required" : "all three phases are required");
+    for (const phase of planned) {
       if (value.phaseExecutions[phase]?.version !== 1) invalid(`phaseExecutions.${phase}`, "a phase requires a native v1 envelope");
       const native = validateExecutionEnvelope(value.phaseExecutions[phase]);
+      if (!object(native.phases[phase])) invalid(`phaseExecutions.${phase}`, "the native envelope carries no entry for its phase");
       const expected = { ...native.phases[phase], runtime: native.runtime };
       const entry = value.phases[phase];
       if (!object(entry) || Object.keys(entry).length !== Object.keys(expected).length || Object.entries(expected).some(([key, item]) => entry[key] !== item)) invalid(`phases.${phase}`, "phase settings differ from their native envelope");
@@ -330,7 +440,8 @@ export function validateExecutionEnvelope(value) {
     fail("unsupported-profile", "execution.profile", "recorded", "unsupported runtime transport/profile");
   }
   if (!["flag", "project", "default", "model"].includes(value.runtimeSource)) invalid("runtimeSource", "unknown provenance");
-  if (!object(value.phases) || Object.keys(value.phases).length !== SESSION_PHASES.length || SESSION_PHASES.some(phase => !own(value.phases, phase))) invalid("phases", "all three phases are required");
+  const planned = plannedPhases(value.phases);
+  if (!object(value.phases) || Object.keys(value.phases).length !== planned.length || planned.some(phase => !own(value.phases, phase))) invalid("phases", "all three phases are required");
   if (!object(value.roles)) invalid("roles", "must be a role map");
   for (const [path, entry] of [...Object.entries(value.phases).map(([key, entry]) => [`phases.${key}`, entry]), ...Object.entries(value.roles).map(([key, entry]) => [`roles.${key}`, entry])]) {
     const role = path.startsWith("roles.");
@@ -360,10 +471,15 @@ export function resolveExecutionResume(record, { runtime, choices = {}, executio
     const requested = runtimeFlags[phase] ?? runtimeFlags.default;
     if (requested !== undefined && requested !== executionForPhase(pinned, phase).runtime) fail("execution-resume-conflict", "--runtime", "flag", `${phase} runtime differs from the recorded choice`);
   }
+  // 222/00 (ADR-001) — the recorded review choice, which a three-phase record answers with its
+  // recorded continue choice, runtime included. Current settings never replace it.
+  const reviewed = phaseChoiceOf(pinned, CODE_REVIEW_PHASE);
+  if (runtimeFlags[CODE_REVIEW_PHASE] !== undefined && runtimeFlags[CODE_REVIEW_PHASE] !== reviewed.runtime) fail("execution-resume-conflict", "--runtime", "flag", `${CODE_REVIEW_FLAG_PHASE} runtime differs from the recorded choice`);
   for (const [phase, choice] of Object.entries(choices)) {
-    if (!SESSION_PHASES.includes(phase)) fail("execution-resume-conflict", `choices.${phase}`, "flag", "unknown phase");
+    if (!PLAN_PHASES.includes(phase)) fail("execution-resume-conflict", `choices.${phase}`, "flag", "unknown phase");
+    const recorded = phase === CODE_REVIEW_PHASE ? reviewed : pinned.phases[phase];
     for (const part of ["model", "effort"]) {
-      if (choice[part] !== undefined && choice[part] !== pinned.phases[phase][part]) fail("execution-resume-conflict", choice[`${part}Flag`] ?? `choices.${phase}.${part}`, "flag", "choice differs from the recorded value");
+      if (choice[part] !== undefined && choice[part] !== recorded[part]) fail("execution-resume-conflict", choice[`${part}Flag`] ?? `choices.${phase}.${part}`, "flag", phase === CODE_REVIEW_PHASE ? `${CODE_REVIEW_FLAG_PHASE} ${part} differs from the recorded choice` : "choice differs from the recorded value");
     }
   }
   if (execution !== undefined && JSON.stringify(validateExecutionEnvelope(execution)) !== JSON.stringify(pinned)) fail("execution-resume-conflict", "execution", "flag", "recorded envelope cannot be replaced on resume");
@@ -374,7 +490,7 @@ export function resolveExecutionResume(record, { runtime, choices = {}, executio
 export function validateExecutionCapabilities(value, capabilities) {
   const pinned = validateExecutionEnvelope(value);
   if (pinned.version === 2) {
-    for (const phase of SESSION_PHASES) {
+    for (const phase of plannedPhases(pinned.phases)) {
       const native = executionForPhase(pinned, phase);
       validateExecutionCapabilities(native, capabilities?.[native.runtime]);
     }
@@ -386,6 +502,7 @@ export function validateExecutionCapabilities(value, capabilities) {
     models: Object.fromEntries(Object.entries(pinned.roles).filter(([, choice]) => choice.model != null).map(([role, choice]) => [role, choice.model])),
     effort: Object.fromEntries(Object.entries(pinned.roles).filter(([, choice]) => choice.effort != null).map(([role, choice]) => [role, choice.effort])),
   } } } } };
-  resolveExecution(config, { runtime: pinned.runtime, choices, capabilities: { [pinned.runtime]: capabilities } });
+  const review = own(pinned.phases, CODE_REVIEW_PHASE);
+  resolveExecution(config, { runtime: review ? [pinned.runtime, `${CODE_REVIEW_FLAG_PHASE}=${pinned.runtime}`] : pinned.runtime, choices, capabilities: { [pinned.runtime]: capabilities }, review });
   return pinned;
 }

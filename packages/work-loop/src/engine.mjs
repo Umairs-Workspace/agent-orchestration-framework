@@ -1555,11 +1555,21 @@ export function buildLoopDeclaration(input = {}) {
     // effortSource } }`, resolved once by the shell — or `null` when the caller passes none.
     sessions: declaredSessions(input.sessions),
     ...(input.autonomous === true ? { autonomous: true } : {}),
+    // 222/00 (ADR-001) — whether code review is on for this run, `{ on, source }`, appended (before
+    // `execution`) as `autonomous` is: only when it says something a resume must keep — code review
+    // on, or turned off by `--no-code-review`. Off by default records nothing.
+    ...(declaredCodeReview(input.codeReview) === null ? {} : { codeReview: declaredCodeReview(input.codeReview) }),
     ...(Object.prototype.hasOwnProperty.call(input, "execution") ? { execution: copyPlain(input.execution) } : {}),
   };
 }
 
 const declaredString = (value) => (typeof value === "string" && value.length > 0 ? value : null);
+// 222/00 — the one rule for when `codeReview` says something: on, or off by `--no-code-review`.
+export const declaredCodeReview = (value) => {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const source = declaredString(value.source);
+  return value.on === true || (value.on === false && source === "flag") ? { on: value.on, source } : null;
+};
 const declaredThinking = declaredString;
 const declaredSessions = (value) => (value !== null && typeof value === "object" && !Array.isArray(value) ? copyPlain(value) : null);
 
@@ -1598,9 +1608,14 @@ function recordedSessionChoices(declaration, phases = []) {
 // the loop passes nothing" (141) stays true. A declaration with no `sessions` lends 141's `thinking`.
 export function sessionLendFor(declaration, phase) {
   if (declaration?.execution != null) {
-    const selected = phase === "repair" || phase === "review" ? "continue" : phase;
+    // 222/00 — a plan with code review on lends review its OWN pinned choice, every part of it: the
+    // drive cannot re-resolve `work.agents.codeReview` from the session config. Without one, review
+    // runs on continue's recorded choice, as before.
+    const reviewed = phase === "review" && (declaration.execution.version === 2 ? declaration.execution.phaseExecutions.review : declaration.execution.phases.review) != null;
+    const selected = reviewed ? "review" : phase === "repair" || phase === "review" ? "continue" : phase;
     const execution = declaration.execution.version === 2 ? declaration.execution.phaseExecutions[selected] : declaration.execution;
     const entry = execution.phases[selected];
+    if (reviewed) return { runtime: execution.runtime, ...(entry.model == null ? {} : { model: entry.model }), thinking: entry.effort };
     // A native (Codex) drive is pinned to every resolved part (154/06). A Claude drive is lent only
     // its flag-chosen parts and resolves configured ones itself, as 143/03 promised.
     if (execution.runtime !== "claude") return { runtime: execution.runtime, ...(entry.model == null ? {} : { model: entry.model }), thinking: entry.effort };
@@ -1665,6 +1680,8 @@ function recoverableDeclaration(loop) {
     // THE TENTH PROJECTED KEY (143/03), for the same reason; absent reads as `null`.
     sessions: declaredSessions(loop.sessions),
     ...(loop.autonomous === true ? { autonomous: true } : {}),
+    // 222/00 — projected like `autonomous`; a declaration written before 222 has none.
+    ...(declaredCodeReview(loop.codeReview) === null ? {} : { codeReview: declaredCodeReview(loop.codeReview) }),
     ...(Object.prototype.hasOwnProperty.call(loop, "execution") ? { execution: copyPlain(loop.execution) } : {}),
   };
 }

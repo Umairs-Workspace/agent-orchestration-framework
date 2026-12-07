@@ -25,8 +25,9 @@ const requestLoopStop = _aofApplication.loop.stopRequest.requestLoopStop;
 // stop request rides `narrate` by the same role rule, FF-12602's eleventh line.
 // 141 — `Thinking:` joins it: the effort line is printed before the first drive, on `narrate`. 143/03
 // (ADR-004 §5) — `Sessions:` replaced it, superseding 141's narration scenario in the open: the delivered
-// feature is not edited, the new rule is 143/03's task 00.
-const IN_FLIGHT = /^(Driving|Retrying|Resumed|Reclaimed|Gate|Cleared|Sessions:) /u;
+// feature is not edited, the new rule is 143/03's task 00. 222/00 (ADR-001) — `Code review:` joins it
+// beside the Sessions line: whether code review is on for the run, printed before the first drive.
+const IN_FLIGHT = /^(Driving|Retrying|Resumed|Reclaimed|Gate|Cleared|Sessions:|Code review:) /u;
 const isInFlight = (line) => IN_FLIGHT.test(line);
 
 /** Drive the fixture, collecting every line the ONE injected printer receives. */
@@ -200,8 +201,10 @@ export const loopCommandNarrationTests = [
         const { lines } = await collect(fx, { now: "2026-09-08T10:00:00.000Z" }, { onCommand: closingCommands(fx) });
         // 141 — the effort line comes first, then the act line, both before the drive.
         assert.equal(lines[0], "Sessions: refine default model at high (default); continue default model at high (default); verify default model at high (default).");
+        // 222/00 (ADR-001) — the code-review line follows it, still before the drive.
+        assert.match(lines[1], /^Code review: off — /u);
         assert.equal(
-          lines[1],
+          lines[2],
           "Driving 03/01 — continue, cycle 1 of 3, L2.",
           "the collector's first line after the effort line announces the drive",
         );

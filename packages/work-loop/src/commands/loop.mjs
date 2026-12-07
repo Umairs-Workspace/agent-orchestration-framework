@@ -43,6 +43,7 @@ import {
   resolveLoopLevelGate,
   decideLoopScope,
   resolveLoopResume,
+  declaredCodeReview,
 } from "../engine.mjs";
 import {
   MAX_REVIEW_ROUNDS,
@@ -120,7 +121,7 @@ export function createLoopShell({
   const { decideBuildProgress, evaluateProgressPolicy, readProgressSamples } = progress;
   const { CONTROL_FINDING_CODES } = doctor;
   const { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, retryUntilTerminal, runBrief, settleDriven, settleStoryCycle, transitionOptionsFor, reenterPrimaryAsks, repairLaneHalt } = cycle;
-  const { resolveSessionTable, SESSION_PHASES, sessionTableLine } = sessions;
+  const { resolveSessionTable, SESSION_PHASES, sessionTableLine, codeReviewLine } = sessions;
   const { requestedSessions, requestedRuntimeSessions, resolveRuntimeInvocation } = createRuntimeInvocation(sessions);
   const { resolveItemExact } = items;
   const { declaredRubric, usableCommand } = gradeCommand;
@@ -367,7 +368,8 @@ export function createLoopShell({
   // drives (or would drive) under. One document shape for the probe and every end state.
   // 143/03 (ADR-004 §5) — `sessions`, the TWELFTH key, after it: the per-phase table this invocation
   // drives (or would drive) on.
-  function loopState({ scope, level, cap, loopRunId, next, act, resumable, driven = [], refine = null, sessions = null }) {
+  // 222/00 (ADR-001) — `codeReview` after it, only when the engine's rule says it says something.
+  function loopState({ scope, level, cap, loopRunId, next, act, resumable, driven = [], refine = null, sessions = null, codeReview = null }) {
     return {
       scope,
       level,
@@ -381,6 +383,7 @@ export function createLoopShell({
       driven,
       refine,
       sessions,
+      ...(declaredCodeReview(codeReview) === null ? {} : { codeReview: declaredCodeReview(codeReview) }),
     };
   }
 
@@ -680,6 +683,7 @@ export function createLoopShell({
       resumable: { stranded: resume.stranded, lastDeclaration: resume.lastDeclaration },
       refine: resolved.refine,
       sessions: resolved.sessions,
+      codeReview: resolved.codeReview,
     });
   }
 
@@ -768,7 +772,7 @@ export function createLoopShell({
   // of the same string: one literal, one home, the hand-copied-glyph species F-78-E records.
   const SHELL_LOOP_ID = "loop:autonomous-cascade";
 
-  function declarationFor({ loopRunId, scope, level, cap, l3Gate, phase, cycle, startedAt, supervised, thinking, promotedFrom, refine, sessions, autonomous, execution }) {
+  function declarationFor({ loopRunId, scope, level, cap, l3Gate, phase, cycle, startedAt, supervised, thinking, promotedFrom, refine, sessions, autonomous, codeReview, execution }) {
     // The id is an INPUT to the engine, exactly as `loopRunId` and `startedAt` are. Nothing here
     // opens `.aof/loops/` to obtain or validate it: whether it resolves to a declared node is the
     // reader's question, answered as a `ran-undeclared` gap and never as a run-time refusal.
@@ -776,7 +780,7 @@ export function createLoopShell({
     // `supervised` arrives the same way, already resolved by `resolveLoopResume`'s explicit-wins /
     // absent-inherits rule (126/02) — this seam carries it, it does not decide it. `thinking` (141)
     // arrives the same way, already a canonical level or `null`, and so does `promotedFrom` (143/00).
-    return buildLoopDeclaration({ loopRunId, scope, level, cap, l3Gate, phase, cycle, startedAt, supervised, thinking, promotedFrom, refine, sessions, autonomous, id: SHELL_LOOP_ID, ...(execution == null ? {} : { execution }) });
+    return buildLoopDeclaration({ loopRunId, scope, level, cap, l3Gate, phase, cycle, startedAt, supervised, thinking, promotedFrom, refine, sessions, autonomous, codeReview, id: SHELL_LOOP_ID, ...(execution == null ? {} : { execution }) });
   }
 
   function haltDecision(stop, ref, producer) {
@@ -999,7 +1003,7 @@ export function createLoopShell({
     if (parked != null) for (const line of askBlockLines(parked.filter(entry => entry.itemType == null))) await report(line);
   }
 
-  async function runL1({ scope, level, cap, loopRunId, startedAt, resume, refine, sessions }, ctx, report) {
+  async function runL1({ scope, level, cap, loopRunId, startedAt, resume, refine, sessions, codeReview }, ctx, report) {
     const { rows } = await localScopeItems(scope, ctx);
     const first = await nextDecision(scope, level, cap, ctx, { rows, refine });
     const reports = [];
@@ -1029,6 +1033,7 @@ export function createLoopShell({
       resumable: { stranded: resume.stranded, lastDeclaration: resume.lastDeclaration },
       refine,
       sessions,
+      codeReview,
     });
     for (const row of reports) await report(`${row.ref} — ${row.act}${row.phase ? ` ${row.phase}` : ""}${row.stop ? ` (${row.stop})` : ""}`);
     return state;
@@ -1571,6 +1576,7 @@ export function createLoopShell({
         sessionsNarrated = true;
         // 143/03 (ADR-004 §5) — `Sessions:`, replacing 141's `Thinking:` line; the leaf composes it.
         await narrate(sessionTableLine(resolved.sessions));
+        await narrate(codeReviewLine(resolved.codeReview, resolved.sessions));
       };
 
       // milestone 124 / story 01 (ADR-005 §5) — THE UNITS HANDED BACK TO THEIR PLAN, set aside for
@@ -2190,7 +2196,7 @@ export function createLoopShell({
     if (state.act.act === "halt") return permissionHaltLine(state) ?? `${state.scope} — halted on ${state.act.stop} at ${state.act.ref ?? state.scope} (producer ${state.act.producer ?? "unknown"}). Resume with: ${loopResumeCommand(state)}`;
     const target = state.act.ref ? ` ${state.act.ref}` : "";
     const phase = state.act.phase ? ` ${state.act.phase}` : "";
-    return `${state.scope} — ${state.level}, cap ${state.cap}: ${state.act.act}${phase}${target}.`;
+    return `${state.scope} — ${state.level}, cap ${state.cap}: ${state.act.act}${phase}${target}. ${codeReviewLine(state.codeReview ?? null, state.sessions)}`;
   }
 
   // loopResumeCommand(state) — the command a halt tells the operator to run next. A run that has
@@ -2246,6 +2252,7 @@ export function createLoopShell({
         autonomous: { type: "boolean" },
         // 147/00 R1 — repair off for this run, in the same three homes.
         noRepair: { type: "boolean" },
+        noCodeReview: { type: "boolean" },
       },
       required: ["scope"],
       additionalProperties: false,
@@ -2261,7 +2268,7 @@ export function createLoopShell({
     cli: {
       route: ["work", "loop"],
       spec: {
-        usage: "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--resume] [--reclaim] [--stop] [--hand-off] [--hand-off-start] [--dry-run] [--quiet] [--supervised] [--autonomous] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole_item] [--no-repair] [--json]",
+        usage: "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--resume] [--reclaim] [--stop] [--hand-off] [--hand-off-start] [--dry-run] [--quiet] [--supervised] [--autonomous] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole_item] [--no-repair] [--no-code-review] [--json]",
         flags: {
           level: { type: "string", description: "loop level (L1 report-only, L2 assisted, or L3 unattended when its computed gate passes)" },
           cap: { type: "string", description: "override the per-(ref, phase) drive ceiling" },
@@ -2274,11 +2281,12 @@ export function createLoopShell({
           dryRun: { type: "boolean", description: "render the read-only probe instead of entering the loop" },
           quiet: { type: "boolean", description: "silence the in-flight progress lines; the terminal account is printed unchanged" },
           supervised: { type: "boolean", description: "declare this loop supervised, so a restarted node relaunches it; off by default" },
-          thinking: { type: "string", repeatable: true, description: "repeatable: [PHASE=]LEVEL — the effort a phase's sessions think at (low, medium, high, xhigh, max; extra-high is xhigh); with no PHASE= it overrides every phase for this run, and a resume inherits it" },
-          model: { type: "string", repeatable: true, description: "repeatable: [PHASE=][MODEL][:EFFORT] — the model (and effort) a phase's sessions run on, every phase when no PHASE= is given (refine, continue, verify); overrides the configured per-phase session model and effort for this run, and a resume inherits it" },
+          thinking: { type: "string", repeatable: true, description: "repeatable: [PHASE=]LEVEL — the effort a phase's sessions think at (low, medium, high, xhigh, max; extra-high is xhigh); with no PHASE= it overrides every phase for this run (refine, continue, verify; never code-review), and a resume inherits it. code-review=LEVEL sets code review's effort only when code review is on" },
+          model: { type: "string", repeatable: true, description: "repeatable: [PHASE=][MODEL][:EFFORT] — the model (and effort) a phase's sessions run on, every phase when no PHASE= is given (refine, continue, verify); overrides the configured per-phase session model and effort for this run, and a resume inherits it. code-review=MODEL[:EFFORT] turns code review on for this run; an unphased value never does" },
           autonomous: { type: "boolean", description: "settle phase decisions from evidence and ask only when completely blocked; a resume inherits this choice" },
           refine: { type: "string", description: "per-story (one story's contract per refine drive) or whole_item / whole-item (a milestone's break-down drive authors every contract in one session); overrides work.loop.refine, and a resume inherits it" },
           noRepair: { type: "boolean", description: "do not hand a halt to a repair session (every stop but uat-gate, session-needs-input, operator-interrupt, retry-parked and deadline-exhausted is handed over by default); stop for the operator instead. work.loop.repair: false is the standing form" },
+          noCodeReview: { type: "boolean", description: "turn a configured code review (work.agents.codeReview) off for this run; a resume keeps it off" },
         },
       },
       argv: (positionals, options) => ({
@@ -2299,6 +2307,7 @@ export function createLoopShell({
         ...(options.model !== undefined ? { model: options.model } : {}),
         ...(typeof options.refine === "string" ? { refine: options.refine } : {}),
         ...(options.noRepair === true ? { noRepair: true } : {}),
+        ...(options.noCodeReview === true ? { noCodeReview: true } : {}),
       }),
       // 130/02 (ADR-002 §1) — a `--stop` stays on the probe side exactly as `--dry-run` does: it
       // never enters the foreground body, never installs the diag recorder, never reaches a PTY.

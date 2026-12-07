@@ -5,8 +5,8 @@ import { stripComments } from "../../support/source-slice.mjs";
 const owner = "execution/src/runtime-selection.mjs";
 export function assertRuntimeChoiceOwner(source, file) {
   if (file === owner) return;
-  assert.doesNotMatch(stripComments(source), /\bfunction\s+resolveExecution(?:Resume)?\s*\(|\b(?:const|let)\s+resolveExecution(?:Resume)?\s*=/u,
-    "FF-15402: execution choices and resume policy have one owner");
+  assert.doesNotMatch(stripComments(source), /\bfunction\s+(?:resolveExecution(?:Resume)?|resolveCodeReview|resumedCodeReview)\s*\(|\b(?:const|let)\s+(?:resolveExecution(?:Resume)?|resolveCodeReview|resumedCodeReview)\s*=/u,
+    "FF-15402: execution choices, resume policy and whether code review is on (222/00) have one owner");
 }
 export const archTests = [{
   name: "arch/154 FF-15402 — runtime choice and provenance have one owner",
@@ -29,5 +29,8 @@ export const archTests = [{
     assertRuntimeChoiceOwner("export function resolveExecution() {}", owner);
     assert.throws(() => assertRuntimeChoiceOwner("export function resolveExecution() {}", "work-loop/src/engine.mjs"), /FF-15402/);
     assert.throws(() => assertRuntimeChoiceOwner("const resolveExecutionResume = () => {};", "core/src/model.mjs"), /FF-15402/);
+    assert.throws(() => assertRuntimeChoiceOwner("function resolveCodeReview(config) {}", "work-loop/src/commands/runtime-invocation.mjs"), /FF-15402/);
+    assertRuntimeChoiceOwner("export function resolveCodeReview() {}", owner);
+    assert.throws(() => assertRuntimeChoiceOwner("export function resumedCodeReview(recorded) {}", "work-loop/src/commands/runtime-invocation.mjs"), /FF-15402/);
   },
 }];

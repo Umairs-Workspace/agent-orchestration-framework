@@ -5604,6 +5604,9 @@
         },
         "noRepair": {
           "type": "boolean"
+        },
+        "noCodeReview": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -5617,7 +5620,7 @@
         "loop"
       ],
       "spec": {
-        "usage": "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--resume] [--reclaim] [--stop] [--hand-off] [--hand-off-start] [--dry-run] [--quiet] [--supervised] [--autonomous] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole_item] [--no-repair] [--json]",
+        "usage": "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--resume] [--reclaim] [--stop] [--hand-off] [--hand-off-start] [--dry-run] [--quiet] [--supervised] [--autonomous] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole_item] [--no-repair] [--no-code-review] [--json]",
         "flags": {
           "level": {
             "type": "string",
@@ -5666,12 +5669,12 @@
           "thinking": {
             "type": "string",
             "repeatable": true,
-            "description": "repeatable: [PHASE=]LEVEL — the effort a phase's sessions think at (low, medium, high, xhigh, max; extra-high is xhigh); with no PHASE= it overrides every phase for this run, and a resume inherits it"
+            "description": "repeatable: [PHASE=]LEVEL — the effort a phase's sessions think at (low, medium, high, xhigh, max; extra-high is xhigh); with no PHASE= it overrides every phase for this run (refine, continue, verify; never code-review), and a resume inherits it. code-review=LEVEL sets code review's effort only when code review is on"
           },
           "model": {
             "type": "string",
             "repeatable": true,
-            "description": "repeatable: [PHASE=][MODEL][:EFFORT] — the model (and effort) a phase's sessions run on, every phase when no PHASE= is given (refine, continue, verify); overrides the configured per-phase session model and effort for this run, and a resume inherits it"
+            "description": "repeatable: [PHASE=][MODEL][:EFFORT] — the model (and effort) a phase's sessions run on, every phase when no PHASE= is given (refine, continue, verify); overrides the configured per-phase session model and effort for this run, and a resume inherits it. code-review=MODEL[:EFFORT] turns code review on for this run; an unphased value never does"
           },
           "autonomous": {
             "type": "boolean",
@@ -5684,6 +5687,10 @@
           "noRepair": {
             "type": "boolean",
             "description": "do not hand a halt to a repair session (every stop but uat-gate, session-needs-input, operator-interrupt, retry-parked and deadline-exhausted is handed over by default); stop for the operator instead. work.loop.repair: false is the standing form"
+          },
+          "noCodeReview": {
+            "type": "boolean",
+            "description": "turn a configured code review (work.agents.codeReview) off for this run; a resume keeps it off"
           }
         }
       }
