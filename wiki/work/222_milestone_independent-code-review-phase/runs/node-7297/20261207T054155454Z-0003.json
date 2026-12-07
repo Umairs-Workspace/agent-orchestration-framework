@@ -84,9 +84,9 @@
     }
   },
   "createdAt": "2026-12-07T05:41:55.454Z",
-  "updatedAt": "2026-12-07T05:41:55.454Z",
+  "updatedAt": "2026-12-07T07:42:56.845Z",
   "failureReason": null,
-  "heartbeatAt": null,
+  "heartbeatAt": "2026-12-07T07:42:56.845Z",
   "retryOf": null,
   "reclaimedAt": null,
   "node": "node-7297",
