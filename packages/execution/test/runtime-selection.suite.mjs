@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { nativeAdvisorFor, refinementAdvisor, resolveExecution, resolveExecutionResume, inspectExecution, validateExecutionEnvelope, validateExecutionCapabilities } from "../src/runtime-selection.mjs";
-import { executionForPhase, executionRuntimes, parseRuntimeChoices } from "@aof/contracts/loop-bounds";
-import { normalizeEffort, parseSessionChoices, resolveSessionLaunch } from "../src/session-model.mjs";
+import { nativeAdvisorFor, refinementAdvisor, resolveCodeReview, resolveExecution, resolveExecutionResume, inspectExecution, validateExecutionEnvelope, validateExecutionCapabilities } from "../src/runtime-selection.mjs";
+import { executionForPhase, executionRuntimes, parseRuntimeChoices, phaseChoiceOf } from "@aof/contracts/loop-bounds";
+import { normalizeEffort, parseSessionChoices, resolveSessionLaunch, sessionTableLine } from "../src/session-model.mjs";
 import { loopRuntimeFromConfig, resolveLoopRuntime, LOOP_BOUND_CONFIG_KEYS, LOOP_BOUND_VALUE_KEYS } from "@aof/contracts/loop-bounds";
 
 const model = (id, levels = ["low", "medium", "high", "xhigh", "ultra"], isDefault = false) => ({ id, model: id, isDefault, defaultReasoningEffort: "low", supportedReasoningEfforts: levels.map(reasoningEffort => ({ reasoningEffort })) });
@@ -247,4 +247,122 @@ export const runtimeSelectionTests = [
       assert.throws(() => resolveExecutionResume({}, { runtime: "codex" }), refusal("execution-resume-conflict"));
     },
   },
+  // ═══════════ 222/00 — code review is a phase of the execution plan (ADR-001) ═══════════
+  ...(() => {
+    const catalog = { codex: { profile: "codex-app-server-v1", profileVersion: 1, models: [model("gpt-6.2-sol", ["low", "medium", "high", "xhigh"], true), model("gpt-6.2-astra", ["low", "medium", "high", "xhigh"])] } };
+    const project = (codeReview, session = { models: { continue: "gpt-6.2-sol" }, effort: { continue: "medium" } }) => ({ work: { agents: { session, ...(codeReview === undefined ? {} : { codeReview }) } } });
+    const plan = (config, options = {}) => resolveExecution(config, { capabilities: catalog, review: resolveCodeReview(config, options).on, ...options });
+    const pick = (execution, phase) => { const choice = phaseChoiceOf(execution, phase); return [choice.runtime, choice.model, choice.effort]; };
+    return [
+      { name: "222/00 task00 E1 · Choose a stronger review model: continue shows Sol at medium and review shows Astra at high", run() {
+        const execution = plan(project({ model: "gpt-6.2-astra", effort: "high" }));
+        assert.deepEqual(pick(execution, "continue"), ["codex", "gpt-6.2-sol", "medium"]);
+        assert.deepEqual(pick(execution, "review"), ["codex", "gpt-6.2-astra", "high"]);
+        assert.equal(phaseChoiceOf(execution, "review").modelSource, "work.agents.codeReview.model");
+        assert.equal(sessionTableLine(execution.phases).endsWith("code-review gpt-6.2-astra (work.agents.codeReview.model) at high (work.agents.codeReview.effort)."), true, sessionTableLine(execution.phases));
+        assert.deepEqual(validateExecutionEnvelope(execution), execution, "the four-phase plan is a valid record");
+        assert.deepEqual(validateExecutionCapabilities(execution, catalog), execution, "a receiving node re-checks the review choice too");
+      } },
+      { name: "222/00 task00 E2 · Inherit each omitted part: review shows the same Codex model at high effort and continue still shows medium", run() {
+        const execution = plan(project({ effort: "high" }));
+        assert.deepEqual(pick(execution, "review"), ["codex", "gpt-6.2-sol", "high"]);
+        assert.deepEqual(pick(execution, "continue"), ["codex", "gpt-6.2-sol", "medium"]);
+        assert.equal(phaseChoiceOf(execution, "review").modelSource, "inherit-continue");
+        assert.equal(phaseChoiceOf(execution, "review").effortSource, "work.agents.codeReview.effort");
+      } },
+      { name: "222/00 task00 E3 · Route a cross-runtime review: a Claude review model with no review runtime identifies Claude and the effective Claude model", run() {
+        const execution = plan(project({ model: "claude-opus-5-5" }));
+        assert.equal(execution.version, 2, "a review on another runtime makes the plan mixed");
+        assert.deepEqual(pick(execution, "review"), ["claude", "claude-opus-5-5", "medium"], "the model names Claude; effort is continue's, checked against Claude");
+        assert.equal(executionForPhase(execution, "review").runtime, "claude", "the review drive gets its own native envelope");
+        assert.equal(executionForPhase(execution, "review").runtimeSource, "model");
+        assert.deepEqual(pick(execution, "continue"), ["codex", "gpt-6.2-sol", "medium"]);
+        assert.deepEqual(executionRuntimes(execution).sort(), ["claude", "codex"]);
+        assert.deepEqual(validateExecutionEnvelope(execution), execution);
+        assert.deepEqual(validateExecutionCapabilities(execution, catalog), execution);
+      } },
+      { name: "222/00 task00 outline · only continue model and effort, no phase flags → review selects the entire effective continue choice", run() {
+        const execution = plan(project({}));
+        assert.deepEqual(pick(execution, "review"), pick(execution, "continue"));
+        assert.deepEqual([phaseChoiceOf(execution, "review").modelSource, phaseChoiceOf(execution, "review").effortSource], ["inherit-continue", "inherit-continue"]);
+      } },
+      { name: "222/00 task00 outline · review model and effort, a code-review-qualified model flag → the flag model and the configured review effort", run() {
+        const { choices } = parseSessionChoices({ model: ["code-review=gpt-6.2-sol"] });
+        const execution = plan(project({ model: "gpt-6.2-astra", effort: "xhigh" }), { choices });
+        assert.deepEqual(pick(execution, "review"), ["codex", "gpt-6.2-sol", "xhigh"]);
+        assert.equal(phaseChoiceOf(execution, "review").modelSource, "--model");
+        assert.equal(phaseChoiceOf(execution, "review").effortSource, "work.agents.codeReview.effort");
+      } },
+      { name: "222/00 task00 outline · only continue effort, a code-review-qualified thinking flag → the inherited model and the flag effort", run() {
+        const { choices } = parseSessionChoices({ thinking: ["code-review=low"] });
+        const config = project({}, { effort: { continue: "medium" } });
+        const execution = plan(config, { choices });
+        assert.equal(execution.runtime, "claude");
+        assert.deepEqual([execution.phases.review.model, execution.phases.review.effort], [execution.phases.continue.model, "low"]);
+        assert.equal(execution.phases.review.effortSource, "--thinking");
+        assert.equal(execution.phases.continue.effort, "medium");
+      } },
+      { name: "222/00 task00 outline · an unsupported review effort, no phase flags → a validation error before a session starts", run() {
+        assert.throws(() => plan(project({ effort: "ultra" })), refusal("unsupported-effort", "work.agents.codeReview.effort"));
+        assert.throws(() => plan({ work: { agents: { codeReview: { effort: "ultra" } } } }), refusal("unsupported-effort", "work.agents.codeReview.effort"), "Claude's own effort words");
+        assert.throws(() => plan(project({ model: "claude-opus-5-5" }, { models: { continue: "gpt-6.2-sol" }, effort: { continue: "ultra" } }), { capabilities: { codex: { ...catalog.codex, models: [model("gpt-6.2-sol", ["high", "ultra"], true)] } } }), refusal("unsupported-effort", "work.agents.codeReview.effort"), "an inherited effort is checked against the review's own runtime");
+        assert.throws(() => resolveExecution({ work: { agents: { codeReview: { runtime: "opencode" } } } }), refusal("invalid-runtime-settings", "work.agents.codeReview.runtime"));
+        assert.throws(() => resolveExecution({ work: { agents: { codeReview: { model: " " } } } }), refusal("invalid-runtime-settings", "work.agents.codeReview.model"));
+        assert.throws(() => resolveExecution({ work: { agents: { codeReview: { reviewer: "x" } } } }), refusal("invalid-runtime-settings", "work.agents.codeReview.reviewer"));
+        assert.deepEqual(inspectExecution(project({ effort: "ultra" }), { capabilities: catalog }).diagnostics.map(entry => entry.path), ["work.agents.codeReview.effort"], "project validate reports it");
+      } },
+      { name: "222/00 task01 E4 · Resume a new mixed plan after config edits: the resumed review uses the original Claude choice", run() {
+        const config = project({ model: "claude-opus-5-5", effort: "high" });
+        const recorded = plan(config);
+        assert.deepEqual(pick(recorded, "continue")[0], "codex");
+        assert.deepEqual(pick(recorded, "review"), ["claude", "claude-opus-5-5", "high"]);
+        config.work.agents.codeReview = { model: "gpt-6.2-astra", effort: "low" };
+        const bytes = JSON.stringify(recorded);
+        const resumed = resolveExecutionResume({ execution: recorded });
+        assert.deepEqual(pick(resumed, "review"), ["claude", "claude-opus-5-5", "high"]);
+        assert.equal(JSON.stringify(recorded), bytes);
+      } },
+      { name: "222/00 task01 E5 · Read historical three-phase records: review inherits the recorded Sol and medium, and the record stays readable", run() {
+        const historical = resolveExecution(project(undefined), { capabilities: catalog });
+        assert.equal(historical.phases.review, undefined, "a three-phase record");
+        assert.equal(historical.version, 2);
+        const config = project({ model: "claude-opus-5-5", effort: "xhigh" });
+        assert.equal(resolveCodeReview(config).on, true, "the operator has since configured a different review model");
+        const bytes = JSON.stringify(historical);
+        const resumed = resolveExecutionResume({ execution: historical });
+        assert.deepEqual(pick(resumed, "review"), ["codex", "gpt-6.2-sol", "medium"], "the recorded continue choice, runtime included — never the configured review model");
+        assert.deepEqual(validateExecutionEnvelope(historical), historical);
+        assert.equal(JSON.stringify(historical), bytes, "the historical record is not rewritten");
+        const v1 = codex();
+        assert.deepEqual(pick(resolveExecutionResume({ execution: v1 }), "review"), pick(v1, "continue"), "a single-runtime three-phase record reads the same way");
+      } },
+      ...[
+        ["review model", { choices: { review: { model: "claude-sonnet-5-5", modelFlag: "--model" } } }, "--model"],
+        ["review effort", { choices: { review: { effort: "low", effortFlag: "--thinking" } } }, "--thinking"],
+        ["review runtime", { runtime: "code-review=codex" }, "--runtime"],
+      ].map(([part, options, path]) => ({
+        name: `222/00 task01 outline · an explicit override that conflicts with the recorded ${part} is a resume conflict before launching`,
+        run() {
+          const recorded = plan(project({ model: "claude-opus-5-5", effort: "high" }));
+          const bytes = JSON.stringify(recorded);
+          assert.throws(() => resolveExecutionResume({ execution: recorded }, options), refusal("execution-resume-conflict", path));
+          assert.equal(JSON.stringify(recorded), bytes);
+          assert.deepEqual(resolveExecutionResume({ execution: recorded }, { choices: { review: { model: "claude-opus-5-5", effort: "high" } }, runtime: "code-review=claude" }), recorded, "the recorded choice itself is no conflict");
+        },
+      })),
+      { name: "222/00 · a malformed review entry is refused, never read as a three-phase plan", run() {
+        const execution = plan(project({ model: "claude-opus-5-5" }));
+        const missing = structuredClone(execution); delete missing.phaseExecutions.review;
+        assert.throws(() => validateExecutionEnvelope(missing), refusal("invalid-record"));
+        const differs = structuredClone(execution); differs.phases.review.model = "claude-sonnet-5-5";
+        assert.throws(() => validateExecutionEnvelope(differs), refusal("invalid-record"));
+        const single = plan(project({ effort: "high" }));
+        const extra = structuredClone(single); extra.phases.repair = single.phases.review;
+        assert.throws(() => validateExecutionEnvelope(extra), refusal("invalid-record"));
+        assert.throws(() => resolveExecution({}, { choices: { review: { model: "opus" } } }), refusal("code-review-off"), "a review choice on a plan without code review is refused");
+        for (const value of ["code-review=codex", "refine=claude"]) assert.doesNotThrow(() => parseRuntimeChoices(value));
+        assert.throws(() => parseRuntimeChoices("review=codex"), refusal("unsupported-runtime"), "the operator's word is code-review");
+      } },
+    ];
+  })(),
 ];

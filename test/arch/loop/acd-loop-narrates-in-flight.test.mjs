@@ -154,17 +154,20 @@ export const archTests = [
       // heartbeat window (`ownerHorizon.line`, under `Reclaimed`), and each run a resume's reclaim left
       // running (`leftRunningLines`). Both are printed while the walk is still pending, so both are in
       // flight by the role rule; their sentences are stop.mjs's, and the shell only narrates them.
+      // 222/00 (ADR-001) — nineteen: the code-review line beside the Sessions line, saying whether code
+      // review is on for the run, and how to turn it on when it is not. Printed before the first drive.
       const inFlight = calls.filter((call) => call.seam === "narrate");
       assert.equal(calls.filter((call) => call.seam === "report" && /^`(?:Gate |Driving |Retrying |Resumed |Reclaimed |Lane |Wave |Baseline |Cleared |Left |Run )/u.test(call.text)).length, 0, "no in-flight line is on report anywhere in the family");
-      assert.equal(printCalls(shell).filter((call) => call.seam === "narrate").length, 18, "eighteen in-flight lines in the shell including the 213/06 sign-off wait: the two ladder rungs, the fresh gate's three grade lines, Reclaimed and why it did not wait, what a reclaim left running, the refine-phase line, the sequential baseline, Resumed, Driving, the cleared stop request, the cleared resume request, the cleared start request, the Thinking line and the Promoted line");
+      assert.equal(printCalls(shell).filter((call) => call.seam === "narrate").length, 19, "nineteen in-flight lines in the shell including the 213/06 sign-off wait and 222/00's code-review line: the two ladder rungs, the fresh gate's three grade lines, Reclaimed and why it did not wait, what a reclaim left running, the refine-phase line, the sequential baseline, Resumed, Driving, the cleared stop request, the cleared resume request, the cleared start request, the Thinking line and the Promoted line");
       assert.equal(seamOf("waits for a human sign-off"), "narrate", "a parked UAT item is still in flight");
       assert.equal(seamOf("ownerHorizon.line(entry"), "narrate", "why a reclaim did not wait is in flight");
       assert.equal(seamOf("Cleared the start request for ${spent.scope}"), "narrate", "the cleared start request is in flight (191/04)");
       assert.equal(seamOf("Promoted ${resolved.promotedFrom}"), "narrate", "the Promoted line is in flight (143/00)");
       // 143/03 — the Sessions line replaced the Thinking line, on the same seam.
       assert.equal(seamOf("sessionTableLine(resolved.sessions"), "narrate", "the Sessions line is in flight (141, 143/03)");
+      assert.equal(seamOf("codeReviewLine(resolved.codeReview"), "narrate", "the code-review line is in flight beside it (222/00)");
       assert.equal(printCalls(await source("packages/work-loop/src/cycle.mjs")).filter((call) => call.seam === "narrate").length, 5, "five in the ladder: Retrying, the settle conflict, Gate work:grade, Driving verify, and 147's Driving repair");
-      assert.ok(inFlight.length >= 18, `the family narrates at least the eighteen the shell and the ladder hold (${inFlight.length})`);
+      assert.ok(inFlight.length >= 19, `the family narrates at least the nineteen the shell and the ladder hold (${inFlight.length})`);
     },
   },
   {
@@ -264,13 +267,14 @@ export const archTests = [
         // 154/06 — the FIFTEENTH and the FOURTEENTH, runtime, by the same rule.
         // 191/04 — the SIXTEENTH property and the FOURTEENTH flag, `startHandOff` (`--hand-off-start`).
         // The SEVENTEENTH and the FIFTEENTH, `reclaim` (`--reclaim`), by the same rule.
-        ["autonomous", "cap", "dryRun", "handOff", "level", "model", "noRepair", "quiet", "reclaim", "refine", "resume", "reviewClaims", "runtime", "scope", "startHandOff", "stop", "supervised", "thinking"],
+        // 222/00 (ADR-001) — the EIGHTEENTH and the SIXTEENTH, `noCodeReview` (`--no-code-review`).
+        ["autonomous", "cap", "dryRun", "handOff", "level", "model", "noCodeReview", "noRepair", "quiet", "reclaim", "refine", "resume", "reviewClaims", "runtime", "scope", "startHandOff", "stop", "supervised", "thinking"],
         "properties gained exactly one key",
       );
       assert.ok(!("verbose" in schema.properties), "`verbose` is an additional key on a closed schema");
 
       const flags = loopCommand.cli.spec.flags;
-      assert.equal(Object.keys(flags).length, 16, "assistant inferred from --model; execution exposes no runtime flag");
+      assert.equal(Object.keys(flags).length, 17, "assistant inferred from --model; execution exposes no runtime flag");
       assert.equal(flags.quiet.type, "boolean");
       assert.ok(typeof flags.quiet.description === "string" && flags.quiet.description.length > 0);
       assert.match(loopCommand.cli.spec.usage, /\[--quiet\]/u);

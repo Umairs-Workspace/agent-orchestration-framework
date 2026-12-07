@@ -128,6 +128,43 @@ export function resolveSessionLaunch(config, phase, { thinking, choice, effortLe
 // The loop's phases, in the order a refusal names them.
 export const SESSION_PHASES = Object.freeze(["refine", "continue", "verify"]);
 
+// ── CODE REVIEW (222/00, ADR-001) — the fourth phase of the execution plan, opt-in ──
+//
+// The plan keys it `review` (the phase the `aof work drive review` verb drives); the operator spells
+// it `code-review` in flags and messages and `codeReview` in settings, because "review" alone is
+// ambiguous. An unphased `--model`/`--thinking` keeps its reach of SESSION_PHASES and never reaches it.
+export const CODE_REVIEW_PHASE = "review";
+export const CODE_REVIEW_FLAG_PHASE = "code-review";
+export const CODE_REVIEW_CONFIG_PATH = "work.agents.codeReview";
+export const PLAN_PHASES = Object.freeze([...SESSION_PHASES, CODE_REVIEW_PHASE]);
+const FLAG_PHASES = Object.freeze([...SESSION_PHASES, CODE_REVIEW_FLAG_PHASE]);
+
+// The `work.agents.codeReview` block as configured (`undefined` when absent), read here so the loop
+// never reads session config itself (FF-14303). Its validation is runtime-selection's.
+export function configuredCodeReview(config) {
+  const agents = config?.work?.agents;
+  return agents && typeof agents === "object" && Object.prototype.hasOwnProperty.call(agents, "codeReview") ? agents.codeReview : undefined;
+}
+
+// codeReviewLine(codeReview, table) -> the line a loop's start and `--dry-run` print about code review:
+// on (from settings, or for this run from the flag) with its effective model and effort, or off and how
+// to turn it on. `codeReview` is `{ on, source }`; `table` is the sessions table whose `review` row it names.
+export const CODE_REVIEW_TURN_ON = `turn it on in settings with ${CODE_REVIEW_CONFIG_PATH}, or for one run with --model ${CODE_REVIEW_FLAG_PHASE}=<model>[:<effort>]`;
+export function codeReviewLine(codeReview, table) {
+  if (codeReview?.on !== true) {
+    return codeReview?.source === "flag"
+      ? `Code review: off for this run (--no-code-review); ${CODE_REVIEW_CONFIG_PATH} turns it on again for the next one.`
+      : `Code review: off — ${CODE_REVIEW_TURN_ON}.`;
+  }
+  const entry = table?.[CODE_REVIEW_PHASE] ?? {};
+  const runtime = typeof entry.runtime === "string" ? `${entry.runtime} ` : "";
+  const model = entry.model == null ? "default model" : entry.model;
+  const choice = `${runtime}${model} at ${entry.effort ?? DEFAULT_EFFORT}`;
+  if (codeReview.source === "flag") return `Code review: on for this run (--model ${CODE_REVIEW_FLAG_PHASE}=…) — ${choice}.`;
+  if (codeReview.source === "settings") return `Code review: on (${CODE_REVIEW_CONFIG_PATH}) — ${choice}.`;
+  return `Code review: on — ${choice}.`;
+}
+
 // The `work.agents.session.models` map as configured, read here so the loop never reads session
 // config itself (FF-14303). Whether a model is usable stays resolveSessionLaunch's answer.
 export function configuredSessionModels(config) {
@@ -151,9 +188,10 @@ function readChoice(flag, raw, levels) {
   if (at >= 0) {
     phase = value.slice(0, at);
     rest = value.slice(at + 1);
-    if (!SESSION_PHASES.includes(phase)) {
-      return choiceRefusal(SESSION_CHOICE_UNKNOWN_PHASE, `${flag} "${value}": "${phase}" is not a phase. Use one of: ${SESSION_PHASES.join(", ")}.`);
+    if (!FLAG_PHASES.includes(phase)) {
+      return choiceRefusal(SESSION_CHOICE_UNKNOWN_PHASE, `${flag} "${value}": "${phase}" is not a phase. Use one of: ${FLAG_PHASES.join(", ")}.`);
     }
+    if (phase === CODE_REVIEW_FLAG_PHASE) phase = CODE_REVIEW_PHASE;
   }
   if (flag === "--thinking") {
     const effort = normalizeEffort(rest, { levels });
@@ -205,17 +243,18 @@ export function parseSessionChoices({ model = [], thinking = [] } = {}, { effort
       const slot = `${choice.phase ?? "*"}:${part}`;
       const first = slots.get(slot);
       if (first) {
-        const where = choice.phase == null ? "every phase" : choice.phase;
+        const where = choice.phase == null ? "every phase" : choice.phase === CODE_REVIEW_PHASE ? CODE_REVIEW_FLAG_PHASE : choice.phase;
         return choiceRefusal(SESSION_CHOICE_CONFLICT, `${first.flag} "${first.raw}" and ${choice.flag} "${choice.raw}" both set the ${part} for ${where}. Give one.`);
       }
       slots.set(slot, choice);
     }
   }
   const choices = {};
-  for (const phase of SESSION_PHASES) {
+  for (const phase of PLAN_PHASES) {
     const entry = {};
     for (const part of ["model", "effort"]) {
-      const writer = slots.get(`${phase}:${part}`) ?? slots.get(`*:${part}`);
+      // 222/00 — code review is reached only by a value that names it.
+      const writer = slots.get(`${phase}:${part}`) ?? (phase === CODE_REVIEW_PHASE ? undefined : slots.get(`*:${part}`));
       if (writer) Object.assign(entry, { [part]: writer[part], [`${part}Flag`]: writer.flag });
     }
     if (Object.keys(entry).length > 0) choices[phase] = entry;
@@ -237,11 +276,13 @@ export function resolveSessionTable(config, choices = {}) {
 
 // sessionTableLine(table) -> the one line a loop narrates before its first drive (143/03, ADR-004 §5):
 // `Sessions: refine opus (--model) at xhigh (--model); continue default model at high (config); …`.
+// 222/00 — a plan with code review on adds its `code-review` row, last.
 export function sessionTableLine(table) {
-  const phases = SESSION_PHASES.map((phase) => {
+  const shown = table?.[CODE_REVIEW_PHASE] == null ? SESSION_PHASES : PLAN_PHASES;
+  const phases = shown.map((phase) => {
     const entry = table?.[phase] ?? {};
     const model = entry.model == null ? "default model" : `${entry.model} (${entry.modelSource})`;
-    return `${phase} ${model} at ${entry.effort} (${entry.effortSource})`;
+    return `${phase === CODE_REVIEW_PHASE ? CODE_REVIEW_FLAG_PHASE : phase} ${model} at ${entry.effort} (${entry.effortSource})`;
   });
   return `Sessions: ${phases.join("; ")}.`;
 }

@@ -9,6 +9,9 @@
 // already admits to name the driver seam.
 import assert from "node:assert/strict";
 import {
+  CODE_REVIEW_CONFIG_PATH,
+  codeReviewLine,
+  configuredCodeReview,
   DEFAULT_EFFORT,
   EFFORT_SPELLINGS,
   normalizeEffort,
@@ -244,7 +247,7 @@ export const sessionModelTests = [
   })),
   // Scenario Outline: a value it cannot read is refused with a code
   ...[
-    [{ model: ["build=opus"] }, SESSION_CHOICE_UNKNOWN_PHASE, ["build", "refine", "continue", "verify"]],
+    [{ model: ["build=opus"] }, SESSION_CHOICE_UNKNOWN_PHASE, ["build", "refine", "continue", "verify", "code-review"]],
     [{ thinking: ["Refine=high"] }, SESSION_CHOICE_UNKNOWN_PHASE, ["Refine", "refine", "continue", "verify"]],
     [{ model: ["refine=:turbo"] }, THINKING_UNKNOWN_LEVEL, ["turbo", ...EFFORT_SPELLINGS]],
     [{ thinking: ["verify=ultra"] }, THINKING_UNKNOWN_LEVEL, ["ultra", ...EFFORT_SPELLINGS]],
@@ -326,6 +329,41 @@ export const sessionModelTests = [
       const resolved = resolveSessionLaunch(config, "continue", { choice: { effort: "low", effortFlag: "--thinking" } });
       assert.equal(Object.hasOwn(resolved, "model"), false);
       assert.equal(Object.hasOwn(resolved, "modelSource"), false);
+    },
+  },
+  // ═══════════ 222/00 — the code-review phase in the flag grammar and the start line (ADR-001) ═══════════
+  {
+    name: "222/00 task02 E7 + E8 · code-review=MODEL[:EFFORT] reaches code review alone; an unqualified --model never does",
+    run: async () => {
+      assert.deepEqual(parseSessionChoices({ model: ["code-review=opus:high"] }).choices, { review: { model: "opus", modelFlag: "--model", effort: "high", effortFlag: "--model" } });
+      const unqualified = parseSessionChoices({ model: ["opus"], thinking: ["xhigh"] });
+      assert.equal(unqualified.refusal, undefined);
+      assert.deepEqual(Object.keys(parseSessionChoices({ model: ["opus:high"] }).choices), ["refine", "continue", "verify"], "refine, continue and verify, and never code review");
+      assert.deepEqual(parseSessionChoices({ model: ["opus:high", "code-review=sonnet"] }).choices.review, { model: "sonnet", modelFlag: "--model" }, "an unphased effort does not fill code review's part either");
+      assert.deepEqual(parseSessionChoices({ thinking: ["code-review=extra-high"] }).choices, { review: { effort: "xhigh", effortFlag: "--thinking" } });
+      const twice = parseSessionChoices({ model: ["code-review=opus", "code-review=sonnet"] });
+      assert.equal(twice.refusal.code, SESSION_CHOICE_CONFLICT);
+      assert.match(twice.refusal.message, /for code-review\./u, "a refusal speaks the operator's word");
+      const review = parseSessionChoices({ model: ["review=opus"] });
+      assert.equal(review.refusal.code, SESSION_CHOICE_UNKNOWN_PHASE, "review alone is ambiguous, so it is not a phase word");
+      assert.match(review.refusal.message, /refine, continue, verify, code-review/u);
+    },
+  },
+  {
+    name: "222/00 task02 outline · the start line says whether code review is on: from settings | from the flag | off, and how to turn it on",
+    run: async () => {
+      const table = { review: { runtime: "claude", model: "opus", modelSource: "--model", effort: "high", effortSource: "--model" } };
+      assert.equal(codeReviewLine({ on: true, source: "settings" }, table), `Code review: on (${CODE_REVIEW_CONFIG_PATH}) — claude opus at high.`);
+      assert.equal(codeReviewLine({ on: true, source: "flag" }, table), "Code review: on for this run (--model code-review=…) — claude opus at high.");
+      assert.equal(codeReviewLine(null, {}), `Code review: off — turn it on in settings with ${CODE_REVIEW_CONFIG_PATH}, or for one run with --model code-review=<model>[:<effort>].`);
+      assert.equal(codeReviewLine({ on: false, source: "default" }, {}), codeReviewLine(null, {}));
+      assert.match(codeReviewLine({ on: false, source: "flag" }, {}), /^Code review: off for this run \(--no-code-review\)/u);
+      assert.equal(codeReviewLine({ on: true, source: "settings" }, { review: { model: null, effort: "medium" } }), `Code review: on (${CODE_REVIEW_CONFIG_PATH}) — default model at medium.`);
+      const sessions = resolveSessionTable({}, {});
+      assert.equal(sessionTableLine(sessions), "Sessions: refine default model at high (default); continue default model at high (default); verify default model at high (default).", "a plan without code review keeps its three rows");
+      assert.match(sessionTableLine({ ...sessions, review: table.review }), /; code-review opus \(--model\) at high \(--model\)\.$/u);
+      assert.deepEqual(configuredCodeReview({ work: { agents: { codeReview: {} } } }), {});
+      assert.equal(configuredCodeReview({ work: { agents: {} } }), undefined);
     },
   },
 ];

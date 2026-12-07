@@ -462,6 +462,16 @@
                 "effort": { "enum": ["low", "medium", "high", "xhigh"], "default": "high" }
               }
             },
+            "codeReview": {
+              "type": "object",
+              "description": "Turn code review on for loop runs: an independent session reviews each story the loop builds. Omit it and code review is off unless a run passes --model code-review=<model>[:<effort>]. model, runtime and effort override continue's choice part by part; an empty {} reviews with continue's own. runtime is inferred from a known model family when omitted. --no-code-review turns it off for one run.",
+              "additionalProperties": false,
+              "properties": {
+                "runtime": { "enum": ["claude", "codex"] },
+                "model": { "type": "string", "pattern": "\\S" },
+                "effort": { "type": "string", "pattern": "\\S" }
+              }
+            },
             "delegation": {
               "enum": ["off", "on"],
               "description": "The Codex delegation toggle (default \"off\" when absent). off = Claude does everything itself and the codex-* skills render with disable-model-invocation:true (Claude Code won't auto-trigger them); on = the codex-* skills render auto-invocable so the ACD agents may hand bulk/mechanical work to the configured delegation model (work.agents.delegationModel, default gpt-5.6-sol) via the Codex CLI when it is available. The init/update render honours this flag (applyDelegationToResources); flipping it re-renders the skills. Set with `aof work delegation on|off`."

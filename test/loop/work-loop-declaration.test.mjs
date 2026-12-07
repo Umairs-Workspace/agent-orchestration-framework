@@ -358,4 +358,26 @@ export const workLoopDeclarationTests = [
       assert.equal(resolveLoopResume({ scope: "53", declaration: recovered }).thinking, null);
     },
   },
+  {
+    name: "222/00 task01 + task02 E10 — the declaration records whether code review is on, before the plan, and a resume reads it back unchanged",
+    run() {
+      const execution = resolveExecution({ work: { agents: { codeReview: { model: "opus", effort: "high" } } } }, { review: true });
+      const on = buildLoopDeclaration({ ...loop(), codeReview: { on: true, source: "settings" }, execution });
+      assert.deepEqual(Object.keys(on).slice(-2), ["codeReview", "execution"], "appended, with the plan still last");
+      const off = buildLoopDeclaration({ ...loop(), codeReview: { on: false, source: "flag" } });
+      assert.deepEqual(off.codeReview, { on: false, source: "flag" }, "--no-code-review is recorded, so a resume keeps it off");
+      for (const quiet of [undefined, null, { on: false, source: "default" }, { on: "true", source: "flag" }, []]) {
+        assert.equal(Object.hasOwn(buildLoopDeclaration({ ...loop(), codeReview: quiet }), "codeReview"), false, `${JSON.stringify(quiet)} records nothing`);
+      }
+      const records = JSON.parse(JSON.stringify([run("r1", "2026-12-07T00:00:00Z", on), run("r0", "2026-12-06T00:00:00Z", loop())]));
+      const recovered = readLoopDeclaration(records);
+      assert.deepEqual(recovered.codeReview, { on: true, source: "settings" });
+      assert.deepEqual(recovered.execution.phases.review, execution.phases.review);
+      const resumed = resolveLoopResume({ scope: "53", runs: records, resolveExecutionResume });
+      assert.deepEqual(resumed.execution, execution, "the pinned review choice resumes as recorded");
+      assert.equal(Object.hasOwn(readLoopDeclaration([run("r0", "2026-12-06T00:00:00Z", loop())]), "codeReview"), false, "a declaration written before 222 projects none");
+      const conflict = resolveLoopResume({ scope: "53", runs: records, explicitSessions: true, sessionChoices: { review: { model: "sonnet", modelFlag: "--model" } }, resolveExecutionResume });
+      assert.equal(conflict.code, "execution-resume-conflict");
+    },
+  },
 ];

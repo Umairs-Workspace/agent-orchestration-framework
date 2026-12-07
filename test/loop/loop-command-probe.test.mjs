@@ -366,8 +366,9 @@ export const loopCommandProbeTests = [
       // 191/04 (ADR-005 §2) adds `startHandOff` by the same rule: the sixteenth property, the fourteenth flag.
       // `reclaim` (the operator's word that a loop is gone, on a resume or a hand-off) by the same rule:
       // the seventeenth property, the fifteenth flag.
-      assert.deepEqual(Object.keys(command.input.properties).sort(), ["autonomous", "cap", "dryRun", "handOff", "level", "quiet", "reclaim", "resume", "reviewClaims", "scope", "stop", "startHandOff", "supervised", "thinking", "refine", "model", "noRepair", "runtime"].sort(), "the closed loop schema includes autonomous decision mode");
-      assert.equal(Object.keys(command.cli.spec.flags).length, 16, "assistant inferred from --model; no runtime flag");
+      assert.deepEqual(Object.keys(command.input.properties).sort(), ["autonomous", "cap", "dryRun", "handOff", "level", "quiet", "reclaim", "resume", "reviewClaims", "scope", "stop", "startHandOff", "supervised", "thinking", "refine", "model", "noRepair", "noCodeReview", "runtime"].sort(), "the closed loop schema includes autonomous decision mode");
+      // 222/00 (ADR-001) adds `noCodeReview` by the same rule: a configured code review off for one run.
+      assert.equal(Object.keys(command.cli.spec.flags).length, 17, "assistant inferred from --model; no runtime flag");
       assert.equal(command.cli.launch({ dryRun: true }), null);
       assert.equal(command.cli.launch({ stop: true }), null);
     },

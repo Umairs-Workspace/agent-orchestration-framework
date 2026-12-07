@@ -11,6 +11,10 @@ const readRuns = _aofApplication.execution.runs.readRuns;
 import { buildLoopDeclaration, isWholeItemCascade, readLoopDeclaration, resolveLoopResume, sessionLendFor } from "../../packages/work-loop/src/engine.mjs";
 import { resolveSessionTable } from "@aof/execution/session-model";
 import { DECLARATION_L1, cancellableDriver, completingDriver, loopFixture, treeFiles, writeDeclarationRun } from "./loop-command-probe.test.mjs";
+import * as execution from "@aof/execution/runtime-selection";
+import * as sessions from "@aof/execution/session-model";
+import { phaseChoiceOf } from "@aof/contracts/loop-bounds";
+import { createRuntimeInvocation } from "../../packages/work-loop/src/commands/runtime-invocation.mjs";
 
 async function refusal(fn, code) {
   await assert.rejects(fn, (error) => error?.code === code);
@@ -762,3 +766,253 @@ loopCommandRefusalTests.push({
     } finally { await fx.cleanup(); }
   },
 });
+
+// ══════════════ 222/00 — code review's own model, effort and runtime (ADR-001) ══════════════
+// The per-phase session subject again (143/03 above): the plan, the flags, the record and the resume,
+// for the fourth phase. Two doors: the `work:loop` command itself for every Claude-only case, and — for
+// the cases that need a Codex catalogue — the loop's own plan resolver (`createRuntimeInvocation`) one
+// seam in, with the catalogue supplied: the same resolver the command calls, never a copy of it.
+const renderLoopState = _aofApplication.loop.commandTools.loop.renderLoopState;
+
+const SETTINGS = "work.agents.codeReview";
+const OFF_LINE = `Code review: off — turn it on in settings with ${SETTINGS}, or for one run with --model code-review=<model>[:<effort>].`;
+const withCodeReviewAgents = (fx, value) => { fx.workspace.config.work.agents = value; return fx; };
+const probeCodeReview = (fx, input) => loopCommand.run({ scope: "03", dryRun: true, ...input }, fx.ctx);
+const parseLoopArgv = (argv) => {
+  const parsed = _aofApplication.cli.parseSpecArgv(["03", ...argv], loopCommand.cli.spec, loopCommand.id);
+  return loopCommand.cli.argv(parsed._, parsed);
+};
+async function launchCodeReview(fx, input) {
+  const reports = [];
+  const driver = completingDriver(fx);
+  const state = await runLoopBody({ scope: "03", cap: 1, ...input }, { ...fx.ctx, agentSessionDriverOptions: driver.options, report: (line) => reports.push(line) });
+  return { state, reports };
+}
+async function codeReviewDeclarations(fx) {
+  const item = await resolveItemExact(fx.ctx, "03/01");
+  return (await readRuns(item)).map((run) => run.brief?.loop).filter(Boolean);
+}
+const reviewRow = (state) => [state.sessions.review?.model ?? null, state.sessions.review?.effort ?? null];
+
+// The Codex catalogue the plan resolver checks a native choice against, and a resolver that reads it.
+const nativeModel = (id, isDefault = false) => ({ id, model: id, isDefault, supportedReasoningEfforts: ["low", "medium", "high", "xhigh"].map((reasoningEffort) => ({ reasoningEffort })) });
+const CATALOG = { profile: "codex-app-server-v1", profileVersion: 1, models: [nativeModel("gpt-6.2-sol", true), nativeModel("gpt-6.2-astra")] };
+const planResolver = () => createRuntimeInvocation({ ...sessions, ...execution, runtimeSession: { inspectCapabilities: async () => CATALOG }, validateAssets: async () => {} });
+const solProject = (codeReview) => ({ work: { agents: { session: { models: { continue: "gpt-6.2-sol" }, effort: { continue: "medium" } }, ...(codeReview === undefined ? {} : { codeReview }) } } });
+async function planCodeReview(config, input = {}, { resume } = {}) {
+  const resolver = planResolver();
+  const ctx = { workspace: { config, projectRoot: process.cwd() } };
+  const resolved = {};
+  await resolver.resolveRuntimeInvocation({ input: { ...input, ...(resume ? { resume: true } : {}) }, ctx, resolved, resume: resume ? { lastDeclaration: resume } : {}, sessionRequest: resolver.requestedRuntimeSessions(input, ctx) });
+  return resolved;
+}
+const planChoice = (resolved, phase) => { const entry = phaseChoiceOf(resolved.execution, phase); return [entry.runtime, entry.model, entry.effort]; };
+
+export const loopCommandCodeReviewTests = [
+  // ── task 00 — review has its own effective runtime, model and effort ──
+  {
+    name: "222/00 task00 E1 · the loop plan shows continue on Sol at medium and code review on Astra at high",
+    async run() {
+      const resolved = await planCodeReview(solProject({ model: "gpt-6.2-astra", effort: "high" }));
+      assert.deepEqual(planChoice(resolved, "continue"), ["codex", "gpt-6.2-sol", "medium"]);
+      assert.deepEqual(planChoice(resolved, "review"), ["codex", "gpt-6.2-astra", "high"]);
+      assert.deepEqual(resolved.codeReview, { on: true, source: "settings" });
+      assert.equal(sessions.codeReviewLine(resolved.codeReview, resolved.sessions), `Code review: on (${SETTINGS}) — codex gpt-6.2-astra at high.`);
+      assert.match(sessions.sessionTableLine(resolved.sessions), /continue gpt-6\.2-sol \(config\) at medium \(config\); verify default model at high \(default\); code-review gpt-6\.2-astra \(config\) at high \(config\)\.$/u);
+    },
+  },
+  {
+    name: "222/00 task00 E2 · with only a code-review effort, review shows the same Codex model at high and continue still shows medium",
+    async run() {
+      const resolved = await planCodeReview(solProject({ effort: "high" }));
+      assert.deepEqual(planChoice(resolved, "review"), ["codex", "gpt-6.2-sol", "high"]);
+      assert.deepEqual(planChoice(resolved, "continue"), ["codex", "gpt-6.2-sol", "medium"]);
+      assert.equal(resolved.sessions.review.modelSource, "inherit-continue");
+    },
+  },
+  {
+    name: "222/00 task00 E3 · a supported Claude review model with no review runtime routes the review to Claude with that model",
+    async run() {
+      const resolved = await planCodeReview(solProject(undefined), { model: ["code-review=claude-opus-5-5"] });
+      assert.deepEqual(planChoice(resolved, "review"), ["claude", "claude-opus-5-5", "medium"]);
+      assert.deepEqual(planChoice(resolved, "continue"), ["codex", "gpt-6.2-sol", "medium"]);
+      assert.equal(resolved.sessions.review.runtime, "claude");
+      assert.equal(sessions.codeReviewLine(resolved.codeReview, resolved.sessions), "Code review: on for this run (--model code-review=…) — claude claude-opus-5-5 at medium.");
+    },
+  },
+  {
+    name: "222/00 task00 outline · the loop's door refuses an unsupported review effort before a session starts",
+    async run() {
+      const fx = withCodeReviewAgents(await loopFixture(), { codeReview: { effort: "turbo" } });
+      try {
+        await assert.rejects(probeCodeReview(fx, {}), (error) => error.code === "unsupported-effort" && error.path === `${SETTINGS}.effort`);
+        await assert.rejects(launchCodeReview(fx, {}), (error) => error.code === "unsupported-effort");
+        assert.deepEqual(await codeReviewDeclarations(fx), [], "no run was minted");
+      } finally { await fx.cleanup(); }
+    },
+  },
+
+  // ── task 01 — resume the review selection that belongs to the loop ──
+  {
+    name: "222/00 task01 E4 · a loop that builds on Codex and reviews on Claude resumes with its original Claude review after the project changes its review model",
+    async run() {
+      const config = solProject({ model: "claude-opus-5-5", effort: "high" });
+      const first = await planCodeReview(config);
+      assert.deepEqual(planChoice(first, "review"), ["claude", "claude-opus-5-5", "high"]);
+      const declaration = { execution: first.execution, codeReview: first.codeReview, sessions: first.sessions };
+      config.work.agents.codeReview = { model: "gpt-6.2-astra", effort: "low" };
+      const resumed = await planCodeReview(config, {}, { resume: declaration });
+      assert.deepEqual(planChoice(resumed, "review"), ["claude", "claude-opus-5-5", "high"]);
+      assert.deepEqual(resumed.execution, first.execution);
+      assert.deepEqual(resumed.codeReview, { on: true, source: "settings" });
+    },
+  },
+  {
+    name: "222/00 task01 E5 · a historical three-phase declaration resumes with review on the recorded Sol at medium, and the record stays as written",
+    async run() {
+      const historical = execution.resolveExecution(solProject(undefined), { capabilities: { codex: CATALOG } });
+      const declaration = { execution: historical, sessions: null };
+      const bytes = JSON.stringify(declaration);
+      const resumed = await planCodeReview(solProject({ model: "claude-opus-5-5", effort: "xhigh" }), {}, { resume: declaration });
+      assert.deepEqual(resumed.codeReview, { on: true, source: "settings" }, "settings turn code review on for a lineage that recorded nothing");
+      assert.deepEqual(planChoice(resumed, "review"), ["codex", "gpt-6.2-sol", "medium"], "the recorded continue choice — never the configured review model");
+      assert.deepEqual([resumed.sessions.review.model, resumed.sessions.review.effort, resumed.sessions.review.effortSource], ["gpt-6.2-sol", "medium", "inherit-continue"]);
+      assert.equal(resumed.execution.phases.review, undefined, "the pinned plan is not rewritten");
+      assert.equal(JSON.stringify(declaration), bytes);
+    },
+  },
+  ...[
+    ["review model", ["--model", "code-review=claude-sonnet-5-5"]],
+    ["review effort", ["--thinking", "code-review=low"]],
+  ].map(([part, argv]) => ({
+    name: `222/00 task01 outline · the loop's resume refuses an override that conflicts with the recorded ${part}`,
+    async run() {
+      const fx = withCodeReviewAgents(await loopFixture(), { codeReview: { model: "opus", effort: "high" } });
+      try {
+        await launchCodeReview(fx, {});
+        const before = (await codeReviewDeclarations(fx)).length;
+        await assert.rejects(loopCommand.run({ ...parseLoopArgv(argv), resume: true, dryRun: true }, fx.ctx), (error) => error.code === "execution-resume-conflict");
+        await assert.rejects(launchCodeReview(fx, { ...parseLoopArgv(argv), resume: true }), (error) => error.code === "execution-resume-conflict");
+        assert.equal((await codeReviewDeclarations(fx)).length, before, "nothing was launched");
+      } finally { await fx.cleanup(); }
+    },
+  })),
+  {
+    name: "222/00 task01 outline · the loop's resume refuses an override that conflicts with the recorded review runtime",
+    async run() {
+      const config = solProject({ model: "claude-opus-5-5", effort: "high" });
+      const first = await planCodeReview(config);
+      const declaration = { execution: first.execution, codeReview: first.codeReview, sessions: first.sessions };
+      await assert.rejects(planCodeReview(config, { runtime: "code-review=codex" }, { resume: declaration }), (error) => error.code === "execution-resume-conflict" && error.path === "--runtime");
+      await assert.rejects(planCodeReview(config, { noCodeReview: true }, { resume: declaration }), (error) => error.code === "execution-resume-conflict", "a resume keeps a recorded code review on");
+    },
+  },
+
+  // ── task 02 — code review runs only when it is turned on ──
+  {
+    name: "222/00 task02 E6 · settings carrying work.agents.codeReview: {} turn code review on with continue's Sol at medium",
+    async run() {
+      const resolved = await planCodeReview(solProject({}));
+      assert.deepEqual(resolved.codeReview, { on: true, source: "settings" });
+      assert.deepEqual(planChoice(resolved, "review"), ["codex", "gpt-6.2-sol", "medium"]);
+      const fx = withCodeReviewAgents(await loopFixture(), { session: { models: { continue: "opus" }, effort: { continue: "medium" } }, codeReview: {} });
+      try {
+        const state = await probeCodeReview(fx, {});
+        assert.deepEqual(state.codeReview, { on: true, source: "settings" });
+        assert.deepEqual(reviewRow(state), ["opus", "medium"]);
+        assert.equal(Object.keys(state).at(-1), "codeReview", "appended after the sessions table");
+      } finally { await fx.cleanup(); }
+    },
+  },
+  {
+    name: "222/00 task02 E7 · --model code-review=opus:high turns code review on for that run only",
+    async run() {
+      const fx = await loopFixture();
+      try {
+        const input = parseLoopArgv(["--model", "code-review=opus:high"]);
+        const state = await probeCodeReview(fx, input);
+        assert.deepEqual(state.codeReview, { on: true, source: "flag" });
+        assert.deepEqual(reviewRow(state), ["opus", "high"]);
+        await launchCodeReview(fx, input);
+        const [declaration] = await codeReviewDeclarations(fx);
+        assert.deepEqual(declaration.codeReview, { on: true, source: "flag" });
+        assert.deepEqual([declaration.execution.phases.review.model, declaration.execution.phases.review.effort], ["opus", "high"]);
+        assert.deepEqual(Object.keys(declaration).slice(-2), ["codeReview", "execution"]);
+        const next = await probeCodeReview(fx, {});
+        assert.equal(next.codeReview, undefined, "the next run, without the flag, has code review off");
+        assert.equal(next.sessions.review, undefined);
+      } finally { await fx.cleanup(); }
+    },
+  },
+  {
+    name: "222/00 task02 E8 · an unqualified --model opus:high sets refine, continue and verify, and code review stays off",
+    async run() {
+      const fx = await loopFixture();
+      try {
+        const state = await probeCodeReview(fx, parseLoopArgv(["--model", "opus:high"]));
+        for (const phase of ["refine", "continue", "verify"]) assert.deepEqual([state.sessions[phase].model, state.sessions[phase].effort], ["opus", "high"], phase);
+        assert.equal(state.codeReview, undefined);
+        assert.equal(state.sessions.review, undefined);
+        assert.ok(renderLoopState(state).endsWith(OFF_LINE), renderLoopState(state));
+        await launchCodeReview(fx, parseLoopArgv(["--model", "opus:high"]));
+        const [declaration] = await codeReviewDeclarations(fx);
+        assert.equal(declaration.codeReview, undefined, "code review off by default records nothing");
+        assert.equal(declaration.execution?.phases?.review, undefined);
+      } finally { await fx.cleanup(); }
+    },
+  },
+  {
+    name: "222/00 task02 E9 · --thinking code-review=high alone is refused before a run is minted, naming --model code-review=…",
+    async run() {
+      const fx = await loopFixture();
+      try {
+        const input = parseLoopArgv(["--thinking", "code-review=high"]);
+        const refused = (error) => error.code === "code-review-off" && error.message.includes("--model code-review=") && !error.message.includes("(flag)");
+        await assert.rejects(probeCodeReview(fx, input), refused);
+        await assert.rejects(launchCodeReview(fx, input), refused);
+        assert.deepEqual(await codeReviewDeclarations(fx), [], "no run was minted");
+        withCodeReviewAgents(fx, { codeReview: {} });
+        assert.deepEqual(reviewRow(await probeCodeReview(fx, input)), [null, "high"], "with code review on, the same flag only sets its effort");
+      } finally { await fx.cleanup(); }
+    },
+  },
+  {
+    name: "222/00 task02 E10 · --no-code-review turns a configured code review off for that run, and a resume keeps it off",
+    async run() {
+      const fx = withCodeReviewAgents(await loopFixture(), { codeReview: { model: "opus" } });
+      try {
+        const input = parseLoopArgv(["--no-code-review"]);
+        assert.equal(input.noCodeReview, true);
+        const state = await probeCodeReview(fx, input);
+        assert.deepEqual(state.codeReview, { on: false, source: "flag" });
+        assert.equal(state.sessions.review, undefined);
+        assert.match(renderLoopState(state), /Code review: off for this run \(--no-code-review\)/u);
+        await launchCodeReview(fx, input);
+        const [declaration] = await codeReviewDeclarations(fx);
+        assert.deepEqual(declaration.codeReview, { on: false, source: "flag" });
+        const resumed = await loopCommand.run({ scope: "03", resume: true, dryRun: true }, fx.ctx);
+        assert.deepEqual(resumed.codeReview, { on: false, source: "flag" }, "the resume keeps it off while settings still carry the block");
+        await assert.rejects(loopCommand.run({ ...parseLoopArgv(["--model", "code-review=opus"]), resume: true, dryRun: true }, fx.ctx), (error) => error.code === "execution-resume-conflict");
+        await assert.rejects(probeCodeReview(fx, parseLoopArgv(["--no-code-review", "--model", "code-review=opus"])), (error) => error.code === "code-review-conflict");
+      } finally { await fx.cleanup(); }
+    },
+  },
+  ...[
+    ["on from settings", { codeReview: { model: "opus", effort: "high" } }, [], `Code review: on (${SETTINGS}) — claude opus at high.`],
+    ["on from the flag", {}, ["--model", "code-review=opus:high"], "Code review: on for this run (--model code-review=…) — claude opus at high."],
+    ["off", {}, [], OFF_LINE],
+  ].map(([state, settings, argv, line]) => ({
+    name: `222/00 task02 outline · code review ${state}: the start line and --dry-run say so`,
+    async run() {
+      const fx = withCodeReviewAgents(await loopFixture(), settings);
+      try {
+        const dry = renderLoopState(await probeCodeReview(fx, parseLoopArgv(argv)));
+        assert.ok(dry.endsWith(` ${line}`), dry);
+        const { reports } = await launchCodeReview(fx, parseLoopArgv(argv));
+        const sessionsAt = reports.findIndex((entry) => entry.startsWith("Sessions: "));
+        assert.ok(sessionsAt >= 0, reports.join("\n"));
+        assert.equal(reports[sessionsAt + 1], line, "said once at the start, beside the sessions line");
+      } finally { await fx.cleanup(); }
+    },
+  })),
+];
