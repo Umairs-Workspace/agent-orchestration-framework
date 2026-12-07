@@ -434,13 +434,21 @@ are UTC.
 
 verifies → 219/03 task03 E7.
 
+### 2026-12-07 · 219/03 E8, the daemons' board access · verifier (inline)
+
+The operator restarted the desktop app. Both daemons run the installed payload
+(`d3ad2479+dirty.20261207T001143`, `aof mesh ui` and `aof mesh serve --serve`). The preflight's
+board-access row probes each workspace registered in `~/.aof/mesh/workspaces` that selects a board.
+software-factory is not one of the six registered there, so the restart had no board workspace to
+probe. The verifier ran the row's own probe by hand: the installed aof's `work board access` in
+software-factory, under the LaunchAgent's PATH with only `HOME`, `USER` and `LOGNAME` set
+(`env -i`). It answered "Board access verified for .aof/boards/linear/board.yaml" (exit 0).
+verifies → 219/03 task03 E8.
+
 ### Owed
 
-As of 2026-12-07. Both items are the operator's.
+As of 2026-12-07.
 
-- **219/03 E8,** the desktop preflight's board-access row. It needs the desktop app restarted with
-  `aof mesh desktop stop && aof mesh desktop run`. The payload holding every fix, F-12 included, is
-  installed (`d3ad2479+dirty.20261207T001143`; the dirt is records only).
 - **219/09 E6, the operator's `@uat`,** once software-factory's milestone 00 is accepted: `aof work
   archive 00`, then the sign-off that the team works from VoiceVox. E7 (nothing deleted before then)
   holds today and is read again at E6.
@@ -560,3 +568,12 @@ As of 2026-12-07. Both items are the operator's.
   pass (record `20261207T000650594Z-7f05d5ed29a6-20341`).
 - **219/03 · stays `in-review`** on E8 alone.
 - **219/09 · unchanged** (E6).
+
+**2026-12-07 · product owner (inline) · `aof:verify 219` (ninth pass).**
+
+- **219/03 · accepted.** Every `@executable` scenario passes, and E7, E8 and E9 passed live. F-12,
+  found by E7, is fixed. The OUTCOME names two open gaps: an edit overwritten before a workspace's
+  first poll (recorded at review), and the preflight leaving out a board workspace this node does
+  not have registered.
+- **219 (milestone) · not accepted.** 219/09 is open on E6 alone: the operator's `@uat`, which
+  cannot run until software-factory's milestone 00 is accepted.

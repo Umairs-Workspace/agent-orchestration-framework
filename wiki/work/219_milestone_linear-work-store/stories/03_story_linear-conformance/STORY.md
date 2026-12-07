@@ -5,10 +5,10 @@ slug: linear-conformance
 title: "The work verbs, the loop and migration are verified against Linear"
 parent: 219
 depends: [01, 02]
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-07
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-002, ADR-003, ADR-004, ADR-005]
@@ -28,7 +28,7 @@ once on a real workspace, so that I can trust board mode on Linear as I trust it
 - [x] [The accepted work-verb captures replay over a recorded Linear board](tasks/00_replay-over-linear.feature)
 - [x] [The loop over a recorded Linear board stops on a competing edit and resumes after resync](tasks/01_conflict-and-resync.feature)
 - [x] [publish-stream behaves the same over the recorded Linear and Azure boards](tasks/02_publish-stream-recorded.feature)
-- [ ] [Live Linear runs, the daemon's access check and one real migration are recorded](tasks/03_live-linear.feature)
+- [x] [Live Linear runs, the daemon's access check and one real migration are recorded](tasks/03_live-linear.feature)
 
 ## Notes
 
