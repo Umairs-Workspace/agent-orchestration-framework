@@ -32,6 +32,7 @@ Linear code to AOF.
 - [x] [The adapter's assumptions are measured on a live workspace, and Linear stays out of shared code](tasks/04_live-evidence-and-boundary.feature)
 - [x] [The change feed reads relations with the arguments Linear accepts](tasks/05_relations-feed-linear-accepts.feature) (F-04, `@bug`)
 - [x] [A read by ID asks Linear for as many rows as it names](tasks/06_reads-priced-by-page.feature) (F-05, `@bug`)
+- [x] [An update whose outcome was lost is written again, or stops the item for resync](tasks/07_lost-update-written-again.feature) (F-12, `@bug`)
 
 ## Notes
 

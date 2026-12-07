@@ -6,7 +6,7 @@ promotionFrom: 1
 
 ## R1 · A byte-for-byte round trip was assumed of a rich-text store
 
-**Kind:** mistake · **Area:** design · **Stage:** refine · **Owner:** architect · **Raised by:** product owner (live run) · **Promoted to:** none
+**Kind:** mistake · **Area:** architecture · **Stage:** refine · **Owner:** architect · **Raised by:** product owner (live run) · **Promoted to:** none
 
 - **What happened:** ADR-007 and E6 rested on Linear returning the Markdown it was given. Linear stores rich text and writes Markdown in its own style (bullets, ticks, links, escapes, tables). So the first live check named every pushed document as changed, and a pull would have restyled wiki/work (F-08). The fix was a design change: bases keep the board's read-back, and a teammate's edit arrives in AOF's style.
 - **Why:** the recorded workspace stored text verbatim, and no live write was read back before the contract was settled.

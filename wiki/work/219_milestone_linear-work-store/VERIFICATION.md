@@ -395,15 +395,52 @@ The operator ran a scratchpad probe in software-factory. It made throwaway items
   the template keeps pushing SVGs, and no PNG fallback is needed. The probe's project and document
   were deleted after. verifies → 219/06 task04 (SVG display).
 
+### 2026-12-07 · 219/03 E7, live on VoiceVox · verifier (inline)
+
+The verifier ran E7 in a scratch project (`aof-verify-e7`, one milestone and two stories) on team
+VOI, and played the teammate in the operator's browser session. Each Linear request was logged
+with its operation, start and duration by a fetch wrapper, which logged no header or body. Times
+are UTC.
+
+- **Init and publish.** `aof work board init linear --set board.team=VOI` kept 21 statuses and
+  labels, and created "Repo/aof-verify-e7" for issues and projects. The publish created project 00
+  (`11cd6a20-86c8-4f82-bfc4-5bc13b87a05a`) and story 00/00 (VOI-37,
+  `97b64804-cbb3-4ee1-a2fe-d70b7d4a7cd5`), both verified.
+- **A status change.** `status 00/00 in-progress` wrote one `AofIssueUpdate`. From the start of the
+  read before it to the acknowledgement took 369 ms.
+- **A teammate's edit before a write.** VOI-37 was retitled in Linear, where the history names the
+  operator, not the app. `status 00/00 in-review` stopped with no write: "changed on the board at
+  revision 1796601022295". `aof work board resync 00/00` restored AOF's title at revision
+  1796601039862, and the same status change then wrote. Read to acknowledgement: 271 ms and 192 ms.
+- **A write that never left, then a teammate's edit (F-12).** The logger held the next write for
+  45 s. That outlasted the transport's 30 s deadline, so the request was aborted before it was sent.
+  VOI-37 was retitled during the hold. AOF answered "Board update pending … Retry the same status
+  change", and every retry gave the same answer with no request sent, while resync answered "no
+  recorded board conflict". After F-12's fix, the retry stopped for resync at revision
+  1796601071016, resync restored AOF's values (1796602027534), and the status change wrote. Read to
+  acknowledgement: 196 ms and 201 ms.
+- **A teammate's edit during a write.** A second story, 00/01 (VOI-38,
+  `c3c18c15-6e35-40d1-853b-d6999551806d`), was published and polled once, which set the cursor. The
+  logger then held its status write for 20 s, inside the deadline, and VOI-38 was retitled during the
+  hold. The write was sent without a precondition and overwrote the title (ADR-002: a compare board
+  cannot refuse it). One poll, as the daemon runs it, then reported 00/01 as a conflict at revision
+  1796602167515. The next status change stopped. Resync settled it, and the status change wrote.
+- **Without a poll cursor, an overwrite is not caught.** The same mid-write edit on 00/00, before
+  this project had ever been polled, was overwritten and not reported: that first poll only sets
+  the cursor. This is ADR-002 as designed: the daemon's poll is what catches an overwritten edit,
+  and a project without a running daemon gets no such check.
+- **Cleanup.** Both issues, the project and both "Repo/aof-verify-e7" labels were deleted from
+  VoiceVox.
+
+verifies → 219/03 task03 E7.
+
 ### Owed
 
-As of 2026-12-06, third pass. Each item writes to VoiceVox or restarts the desktop app. The
-operator gave the go, and the auto-mode permission classifier refused the first of each kind, so
-each needs the operator to run it or to allow it.
+As of 2026-12-07. Both items are the operator's.
 
-- **219/03 task03 E7** (a live test stream, a stale change, a conflict and a resync), and **E8**
-  (the desktop preflight's board-access row). E8 needs the desktop app restarted: the payload
-  holding every fix is installed (`7a83fdb6+dirty.20261206T225935`; the dirt is records only).
+- **219/03 E8,** the desktop preflight's board-access row. It needs the desktop app restarted with
+  `aof mesh desktop stop && aof mesh desktop run`. The payload holding every fix, F-12 included, is
+  installed (`d3ad2479+dirty.20261207T001143`; the dirt is records only).
 - **219/09 E6, the operator's `@uat`,** once software-factory's milestone 00 is accepted: `aof work
   archive 00`, then the sign-off that the team works from VoiceVox. E7 (nothing deleted before then)
   holds today and is read again at E6.
@@ -423,6 +460,7 @@ each needs the operator to run it or to allow it.
 | F-09 | software-factory's push created all 21 task sub-issues in Todo, though every task is ticked. Its stories list tasks as AOF's STORY template writes them, ``- [x] `tasks/00_store.feature` — …``, and `storyTasks` (`packages/work/src/store/board-publication.mjs`) read a tick only from a Markdown link `(tasks/…feature)`, the form 219's own stories happen to use. | defect | high | blocker: every story written from the template would publish its tasks as not started. Fixed: a code-span task line counts too. New `@bug` task 219/06 task 05, red without the fix and green with it. Recall: m126 F-21 (boxes left unticked) is another cause, so a distinct incident. | 219/06 task 05 | fixed in code; software-factory's 21 sub-issues are still Todo until the next push |
 | F-10 | 219/09 E1 asks the dry run to list the task sub-issues to create and the documents and diagrams to push. `aof work board publish --dry-run` lists items only, and `aof work board push` has no dry run, so the 21 sub-issues were not previewed before the push. `aof work board pull --check` named the documents. | gap | low | non-blocker: the push then did exactly what E2 expects, and the journal makes an interrupted push safe to repeat. A `--dry-run` on `board push` that lists the sub-issues, documents and uploads it would write is deferred to the backlog. Recall: no prior finding with this cause (m129 F-24, 219 F-06). | backlog | open |
 | F-11 | A1, measured live: adding a project dependency does not advance the dependent project's `updatedAt`. The poll (`readChanges`, `packages/work/assets/boards/linear/adapter.mjs`) asks for projects updated after its cursor, so it never fetches that project, and a teammate's new or removed milestone dependency is not reported. The adapter's own note says a relation "still moves" the revision, which is true only for items the poll already fetched. Issue `blocks` relations are covered by the relations feed. The fake makes the same assumption as Linear, and no case has a teammate add a project dependency and then poll. | gap | medium | non-blocker: every read of the project computes the revision from its relations, so work verbs show the dependency, and the compare guard refuses AOF's next write to that project as moved (ADR-002). Only the daemon's notice is missed. The fix would page Linear's `projectRelations` the way F-04's feed pages `issueRelations`, and that query's shape is unmeasured (the F-04 lesson). Deferred to the backlog with a live probe of that query first. Recall: F-04 is the same lane with a different cause, so a distinct incident. | backlog | open |
+| F-12 | 219/03 E7, live: a status write that never reached Linear (aborted at the transport's 30 s deadline) left 00/00 stuck. Every retry answered `work-board-values-unverified`, "Retry the same status change", with no request sent, and `aof work board resync 00/00` answered "no recorded board conflict". `reconcileBoardItem` (`packages/work/src/store/board-publication.mjs`) wrote an uncertain entry again only for a create (F-02). An update whose read-back differed was never written again, and never latched the conflict resync settles. A timeout, a 5xx or a dropped connection on any write leaves its item stuck, with or without a teammate's edit. | defect | high | blocker: one network failure wedges an item with no verb to clear it. Fixed in this verify: at the acknowledged revision nothing has moved, so the same intent is written again; past it, the move is classified, so a teammate's change stops the item for resync. The fake gains `failBefore`. New `@bug` task 219/01 task 07, its two cases red without the fix and green with it. Recall: F-02 is the same path for creates, fixed only there, so this completes it as a distinct incident. | 219/01 task 07 | fixed: live, the stuck item then stopped for resync, resynced and wrote (E7 above) |
 
 ## Accept decision
 
@@ -513,3 +551,12 @@ each needs the operator to run it or to allow it.
   inline. The OUTCOME names two open gaps from its review: the unignored bases, and a renumbered
   story's sub-issues.
 - **219 (milestone) · not accepted.** Two stories are open: 03 (E7, E8) and 09 (E6).
+
+**2026-12-07 · product owner (inline) · `aof:verify 219` (eighth pass).**
+
+- **219/03 E7 passes live** (above). It found F-12, a blocker, which is fixed and checked live. The
+  fix is 219/01 task 07. 219/01 stays accepted: the task is fixed in this verify, its two cases
+  and the 43 guarded-write work-stream cases pass by position, and the board suites and controls
+  pass (record `20261207T000650594Z-7f05d5ed29a6-20341`).
+- **219/03 · stays `in-review`** on E8 alone.
+- **219/09 · unchanged** (E6).
