@@ -246,7 +246,7 @@
         "id": "aof-design-system",
         "kind": "skill"
       },
-      "hash": "sha256:4604bef93f4f8e4244c08f02ec925943c4f104ffe74f830962ff7fd15698ee43"
+      "hash": "sha256:062ea8254fb557f7097d3201eef642a91ee1592fde6c45572d68bf0cf8268f20"
     },
     {
       "path": ".agents/skills/aof-design-system/agents/openai.yaml",
@@ -1335,7 +1335,7 @@
         "id": "design-system",
         "kind": "command"
       },
-      "hash": "sha256:7466852cb10168a7dca9662df7c58aee58a1ed463bc043aa923fe87aaaa51042"
+      "hash": "sha256:c4daf05bdff1f36d538139c4f74f403ab83eddf2fc9de55cb69e7b005968d8f1"
     },
     {
       "path": ".claude/commands/aof/diagram-review.md",
@@ -1560,7 +1560,7 @@
         "id": "teach",
         "kind": "command"
       },
-      "hash": "sha256:cb660beab2913fbd359f67cb6c58df6f09fdb81b7b32c8d2728c1e7205415146"
+      "hash": "sha256:3bf7967ee956e65fe8e3bf4dbb72da5a5807135efb16f9e47bb7396d154667b7"
     },
     {
       "path": ".claude/commands/aof/validate.md",

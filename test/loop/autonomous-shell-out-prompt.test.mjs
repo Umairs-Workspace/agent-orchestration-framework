@@ -725,7 +725,7 @@ export const autonomousShellOutPromptTests = [
       const body = flattened(member.body);
       assert.doesNotMatch(body, /work\.agents\.mode/u, "verify names no work.agents.mode");
       assert.doesNotMatch(body, /--solo|--orchestrated/u, "nor a mode flag");
-      assert.equal(String(member.argumentHint).replace(/^"|"$/gu, ""), "<item ref> [--url <baseUrl>] [--autonomous] [--thinking <level>]", "verify takes the autonomous decision flag");
+      assert.equal(String(member.argumentHint).replace(/^"|"$/gu, ""), "<item ref> [--url <baseUrl>] [--autonomous] [--skip-code-review <reason>] [--thinking <level>]", "verify takes the autonomous decision flag, and 222/03's one-story code-review skip");
     },
   },
   ...["refine", "continue"].map((prompt) => ({
