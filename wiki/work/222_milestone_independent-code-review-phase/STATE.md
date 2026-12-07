@@ -26,7 +26,13 @@ doc: state
   story. A milestone is never code-reviewed, and `--skip-code-review` is refused on a milestone ref.
 - 2026-12-06: these decisions changed the SPEC scope, ADR-001, ADR-003 and story 02's order outline,
   added story 00's enablement task and story 01's drive refusal row, and added story 03 (ADR-004).
-  Story 03's contract was authored with those changes and has not been through refine's review.
+  Story 03's contract was authored with those changes and refined on its own on 2026-12-06.
+- 2026-12-06 (operator, 222/03 Q1): a clean `aof:review` of a story the operator built (manual or
+  teach) counts as its code review at verify. `aof:review` records that verdict in the shape the
+  loop's code review persists, so story 03 takes the review command into its write set.
+- 2026-12-06 (operator, 222/03 E9): `--no-code-review` on a loop run does not exempt its stories
+  when settings carry `work.agents.codeReview`. Verify still refuses them until they are reviewed or
+  skipped with a reason.
 - During refinement on 2026-12-06 the Claude direct-drive refusal was reproduced with a dry run. Existing continue status writes, wave settlement and historical three-phase execution envelopes all affect delivery. See [research](RESEARCH.md).
 - Engineering defaults are field-by-field inheritance from continue, including historical pinned choices, and a validated run-scoped report tied to the reviewed change. A completed review and an admitted fix use separate counts. [Architecture decisions](ARCHITECTURE.md)
 - The SPEC and the existing gate policy settled finding ownership, automatic fix admission and the handoff to verify. No business question is pending.

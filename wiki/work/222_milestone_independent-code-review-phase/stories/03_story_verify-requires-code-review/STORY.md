@@ -5,15 +5,15 @@ slug: verify-requires-code-review
 title: "Verify refuses a story owed a code review"
 parent: 222
 depends: [00, 02]
-status: not-started
+status: in-progress
 adrs: [ADR-003, ADR-004]
 owner: product-owner
 created: 2026-12-06
 updated: 2026-12-06
 schema: 1
 aofVersion: 0.1.0
-reads: [wiki/work/222_milestone_independent-code-review-phase/ARCHITECTURE.md#ADR-003, wiki/work/222_milestone_independent-code-review-phase/ARCHITECTURE.md#ADR-004, wiki/work/222_milestone_independent-code-review-phase/RESEARCH.md, packages/work/src/commands/item-status.mjs, packages/acd/assets/commands/verify.md, packages/acd/assets/variants/codex/workflow.md, packages/work-loop/src/review-result.mjs, packages/execution/src/runs.mjs, packages/execution/src/session-model.mjs, test/run/regression-gate.test.mjs, test/notify/notify-channels.test.mjs, packages/core/test/bundle-runtime-variants.suite.mjs]
-files: [packages/work/src/commands/item-status.mjs, packages/acd/assets/commands/verify.md, packages/acd/assets/variants/codex/workflow.md, packages/acd/assets/manifest.json, .claude/commands/aof/verify.md, .agents/skills/aof-verify/procedure.md, .opencode/commands/aof/verify.md, .aof/aof.lock.json, .aof/aof.apply-journal.json, test/run/regression-gate.test.mjs, test/work/lifecycle/work-code-review-door.test.mjs, test/work/lifecycle/index.mjs, packages/core/test/bundle-runtime-variants.suite.mjs, test/golden/baselines/work-init/default/project/.claude/commands/aof/verify.md.golden, test/golden/baselines/work-init/default/project/.agents/skills/aof-verify/procedure.md.golden, test/golden/baselines/work-init/default/project/.opencode/commands/aof/verify.md.golden, README.md]
+reads: [wiki/work/222_milestone_independent-code-review-phase/ARCHITECTURE.md#ADR-003, wiki/work/222_milestone_independent-code-review-phase/ARCHITECTURE.md#ADR-004, wiki/work/222_milestone_independent-code-review-phase/RESEARCH.md, packages/work/src/commands/item-status.mjs, packages/acd/assets/commands/verify.md, packages/acd/assets/variants/codex/workflow.md, packages/work-loop/src/review-result.mjs, packages/acd/assets/commands/review.md, packages/work/src/commands/counters.mjs, packages/execution/src/runs.mjs, packages/execution/src/session-model.mjs, test/run/regression-gate.test.mjs, test/notify/notify-channels.test.mjs, packages/core/test/bundle-runtime-variants.suite.mjs]
+files: [packages/work/src/commands/item-status.mjs, packages/acd/assets/commands/verify.md, packages/acd/assets/commands/review.md, .claude/commands/aof/review.md, .agents/skills/aof-review/procedure.md, .opencode/commands/aof/review.md, test/golden/baselines/work-init/default/project/.claude/commands/aof/review.md.golden, test/golden/baselines/work-init/default/project/.agents/skills/aof-review/procedure.md.golden, test/golden/baselines/work-init/default/project/.opencode/commands/aof/review.md.golden, packages/acd/assets/variants/codex/workflow.md, packages/acd/assets/manifest.json, .claude/commands/aof/verify.md, .agents/skills/aof-verify/procedure.md, .opencode/commands/aof/verify.md, .aof/aof.lock.json, .aof/aof.apply-journal.json, test/run/regression-gate.test.mjs, test/work/lifecycle/work-code-review-door.test.mjs, test/work/lifecycle/index.mjs, packages/core/test/bundle-runtime-variants.suite.mjs, test/golden/baselines/work-init/default/project/.claude/commands/aof/verify.md.golden, test/golden/baselines/work-init/default/project/.agents/skills/aof-verify/procedure.md.golden, test/golden/baselines/work-init/default/project/.opencode/commands/aof/verify.md.golden, README.md]
 ---
 # 03 · Verify refuses a story owed a code review
 

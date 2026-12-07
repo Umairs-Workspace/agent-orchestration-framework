@@ -26,3 +26,15 @@ Feature: Skip code review for one story with a recorded reason
       Given an autonomous verify reaches story 05, which owes a code review
       When it settles the story
       Then it sets the story aside, never passes the skip itself, and reports the story with the exact skip command at the end
+
+    @executable
+    Scenario Outline: A skip carries a real reason or is refused
+      Given story 05 owes a code review
+      When the operator passes `--skip-code-review <reason>`
+      Then the status verb <answer>
+
+      Examples:
+        | reason | answer |
+        | "reviewed by hand in PR #41" | accepts the story and records that reason |
+        | "   " | refuses as a skip with no reason, and nothing is accepted |
+        | "" | refuses as a skip with no reason, and nothing is accepted |
