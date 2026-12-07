@@ -142,8 +142,17 @@ import { archTests as acdPrototypeStaysLightTests } from "./acd-prototype-stays-
 import { workStreamBoundaryTests } from "./acd-work-stream-golden-boundary.test.mjs";
 import { archTests as workItemStoreBoundaryTests } from "./acd-work-item-store-boundary.test.mjs";
 import { archTests as boardProviderBoundaryTests } from "./acd-board-provider-boundary.test.mjs";
+// milestone 219 / story 02 — FF-21902: only the publication journal writes to a board.
+import { archTests as boardWritesThroughJournalTests } from "./acd-board-writes-through-the-journal.test.mjs";
+// milestone 219 / story 05 — FF-21903: every shipped board template loads with the shared loader.
+import { archTests as boardTemplatesLoadTests } from "./acd-board-templates-load.test.mjs";
+// milestone 219 / story 06 — FF-21904: only the document sync writes documents to a board.
+import { archTests as boardDocumentWritesOneDoorTests } from "./acd-board-document-writes-one-door.test.mjs";
 export const tests = [
   ...boardProviderBoundaryTests,
+  ...boardWritesThroughJournalTests,
+  ...boardTemplatesLoadTests,
+  ...boardDocumentWritesOneDoorTests,
   ...workItemStoreBoundaryTests,
   ...acdPhaseDoorNotADriverTests,
   ...workContentFreeDiscoveryTests,

@@ -7,12 +7,14 @@
 //   STAND_IN_LOG       a JSON-lines file: `start` (argv, cwd, env keys, pid) as soon as it runs,
 //                      `stdin` (everything it was sent) once stdin closes, and `answered` at the end
 //   STAND_IN_ANSWER    the result text (default "[1, 2, 3, 4, 5]", the first five cards in order)
+//   STAND_IN_STRUCTURED a JSON text printed as the document's `structured_output` (the advisor's answer)
 //   STAND_IN_DELAY_MS  how long it waits before it answers (default 0)
 //   STAND_IN_MODE      "answer" (the default), or one of the ways a real one goes wrong:
 //                        not-json       exits 0 with output that is not JSON
 //                        error-result   exits 0 with a result document marked as an error
 //                        no-output      exits 0 with no output
 //                        not-logged-in  prints "Not logged in" on stderr and exits 1
+//                        echo-failure   as not-logged-in, but the diagnostic repeats part of the brief
 //                        signal         is ended by a signal before it answers
 import { appendFileSync } from "node:fs";
 
@@ -32,11 +34,15 @@ if (mode === "not-logged-in") {
   process.stderr.write("Not logged in · Please run /login\n");
   process.exit(1);
 }
+if (mode === "echo-failure") {
+  process.stderr.write(`Not logged in · while reading: ${stdin.slice(-60)}\n`);
+  process.exit(1);
+}
 if (mode === "signal") process.kill(process.pid, "SIGKILL");
 await sleep(Number(env.STAND_IN_DELAY_MS ?? 0));
 if (mode === "not-json") process.stdout.write("Claude Code could not print a result.\n");
 else if (mode === "error-result") process.stdout.write(`${JSON.stringify({ type: "result", subtype: "error_during_execution", is_error: true, result: "API Error: overloaded" })}\n`);
 else if (mode !== "no-output") {
-  process.stdout.write(`${JSON.stringify({ type: "result", subtype: "success", is_error: false, result: env.STAND_IN_ANSWER ?? "[1, 2, 3, 4, 5]", session_id: `stand-in-${process.pid}`, num_turns: 1 })}\n`);
+  process.stdout.write(`${JSON.stringify({ type: "result", subtype: "success", is_error: false, result: env.STAND_IN_ANSWER ?? "[1, 2, 3, 4, 5]", session_id: `stand-in-${process.pid}`, num_turns: 1, ...(env.STAND_IN_STRUCTURED ? { structured_output: JSON.parse(env.STAND_IN_STRUCTURED) } : {}) })}\n`);
 }
 log({ answered: mode });

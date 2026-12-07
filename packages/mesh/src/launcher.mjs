@@ -1075,7 +1075,7 @@ async function startLauncher(ws, options = {}) {
   }
 
   // Publish this node's presence at start, then refresh it on every propagation tick.
-  const { nodeId, issuanceAuthority } = await resolveNodeIdentity(ws);
+  const { nodeId, issuanceAuthority, role: nodeRole } = await resolveNodeIdentity(ws);
   // Declared BEFORE the first publish (finding F11) so a workspace-resolution loud
   // skip on the VERY FIRST presence assembly — not merely a later propagation tick —
   // is still captured on this same accumulator the caller reads off the returned
@@ -1100,7 +1100,9 @@ async function startLauncher(ws, options = {}) {
   // 167/ADR-009 — only `mesh serve` asks for work-tree watches. An object is the watch set's own
   // options (the tests' injected `watch` and clock).
   const workTreeWatches = options?.workTreeWatch
-    ? createWorkItemObservations({ meter: options?.costMeter ?? processCostMeter, reportDegrade, ...(typeof options.workTreeWatch === "object" ? options.workTreeWatch : {}) })
+    // 219/04 — the node's role reaches each workspace's store, so a worker arms no board poll for a
+    // board only control nodes may reach.
+    ? createWorkItemObservations({ meter: options?.costMeter ?? processCostMeter, reportDegrade, nodeRole, ...(typeof options.workTreeWatch === "object" ? options.workTreeWatch : {}) })
     : null;
   // The work dirs a sync pass skipped as not propagating: never armed again in this daemon.
   const notPropagating = new Set();

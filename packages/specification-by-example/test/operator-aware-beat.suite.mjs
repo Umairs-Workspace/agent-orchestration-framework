@@ -135,14 +135,14 @@ const labelTests = [
     run: () => says(passage(), [
       /labels every question `domain`, `policy` or `technical`/u,
       /A `domain` question is a fact about the world/u,
-      /A `policy` question is a choice only the operator or their client can make/u,
+      /A `policy` question is a choice owned by the operator or their client/u,
       /A question the PO cannot place is `domain`/u,
     ], "the passage"),
   },
   {
     name: "examples/193-04 00 E2 · a decision is asked, and never defaulted",
     run: () => says(passage(), [
-      /`policy` question is asked of a person and never takes a default/u,
+      /Without `--autonomous`, a `policy` question is asked of a person and never takes a default/u,
       /`technical` question may still take a documented default, recorded as `defaulted <pointer>`/u,
     ], "the passage"),
   },
@@ -306,7 +306,7 @@ const researchTests = [
   {
     name: "examples/193-04 01 a decision is still never defaulted, and a finding is not a default",
     run: () => {
-      says(passage(), [/`policy` question is asked of a person and never takes a default/u, /A finding with no source settles nothing/u], "the passage");
+      says(passage(), [/Without `--autonomous`, a `policy` question is asked of a person and never takes a default/u, /A finding with no source settles nothing/u], "the passage");
       says(autonomousOf(claudeRefine()), [/a `policy` question from a story's example map never takes a default/u], "the --all block");
     },
   },
@@ -506,7 +506,7 @@ const renderTests = [
       const entry = rules.split("\n").find((line) => line.includes("require actual answers"));
       assert.ok(entry, "the Codex skill's entry rules are found");
       assert.doesNotMatch(entry, /business/iu, "codex skill entry's rules");
-      assert.match(entry, /^Policy questions require actual answers/u);
+      assert.match(entry, /^Without `--autonomous`, policy questions require actual answers/u);
     },
   },
   {

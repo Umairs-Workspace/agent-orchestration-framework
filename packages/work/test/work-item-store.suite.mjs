@@ -4,12 +4,13 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { resolveWorkItemStore, bindWorkItemStore } from "../src/store/work-item-store.mjs";
+import { boardAccess, resolveWorkItemStore, bindWorkItemStore } from "../src/store/work-item-store.mjs";
 import { createWorkReader } from "../src/read.mjs";
-import { seedProject } from "../../../test/golden/fixtures/work-stream/file-adapter.mjs";
+import { seedProject, selectBoard } from "../../../test/golden/fixtures/work-stream/file-adapter.mjs";
 import { defaultApplication as application } from "aof/default-application";
 import { createWorkEffects } from "../src/effects.mjs";
 import { setItemStatus, typeHasRecordDoc } from "../src/records.mjs";
+import { loadBoardDefinition } from "../src/store/board-definition.mjs";
 
 function reader() {
   return createWorkReader({
@@ -27,7 +28,8 @@ async function orchard(run, variation = {}) {
     seedProject(projectRoot, { variation });
     await run({ projectRoot, workDir: path.join(projectRoot, "wiki/work"), config: {} });
   } finally {
-    await rm(projectRoot, { recursive: true, force: true });
+    // An armed board observation may still be finishing its first poll in the project.
+    await rm(projectRoot, { recursive: true, force: true, maxRetries: 5 });
   }
 }
 
@@ -422,7 +424,7 @@ workItemStoreTests.push(
     assert.equal(record.boardId, 71);
     assert.equal(record.revision, 8);
     assert.deepEqual(record.metadata.depends, ["16"]);
-    assert.deepEqual(await store.boardCapabilities(), { attachments: undefined, accessProbe: undefined, copyAttachment: undefined });
+    assert.deepEqual(await store.boardCapabilities(), { attachments: undefined, accessProbe: undefined, copyAttachment: undefined, dryRun: undefined, setup: undefined });
   }) },
   { name: "209/00 task02 · Selected IDs, cursors, guarded changes and refusals cross the bindings", run: () => orchard(async workspace => {
     const fixture = await boardFixture(workspace);
@@ -450,7 +452,11 @@ function workDoc(type, number, slug, { parent, status = "in-progress", depends =
   ].join("\n");
 }
 
-async function publicationFixture(run, { attachments = false, child = false, boardMode = true, accessProbe = false } = {}) {
+// `guard: "compare"` selects a board that cannot refuse a stale write (219/ADR-002): it accepts a
+// write with no expected revision, and its feed also reports AOF's own writes. Every feed row says
+// whether another identity made it (`foreign`), and `calls` logs writes, and reads by ID once
+// `logReads` is set, in order.
+async function publicationFixture(run, { attachments = false, child = false, boardMode = true, accessProbe = false, guard } = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), "aof-publication-"));
   const workspace = { projectRoot: root, workDir: path.join(root, "wiki/work") };
   const boards = path.join(root, ".aof/boards");
@@ -472,25 +478,36 @@ async function publicationFixture(run, { attachments = false, child = false, boa
     const manifest = structuredClone(definition);
     if (attachments) manifest.capabilities = { attachments: { paths: ["diagrams/**/*.png"], copy: "attach" } };
     if (accessProbe) manifest.capabilities = { ...manifest.capabilities, accessProbe: "probe" };
+    if (guard) manifest.guard = guard;
     await writeFile(path.join(boards, "team.yaml"), JSON.stringify(manifest));
     await writeFile(path.join(root, ".aof/aof.config.json"), JSON.stringify({ work: { store: boardMode ? selection : "files" } }));
-    await writeFile(stateFile, JSON.stringify({ items: [], writes: [], copies: [], reads: [], mode: null }));
+    await writeFile(stateFile, JSON.stringify({ items: [], writes: [], copies: [], reads: [], mode: null, feedWrites: guard === "compare", calls: [] }));
     await writeFile(path.join(boards, "team.mjs"), `
       import {readFile,writeFile} from "node:fs/promises";
       import {setTimeout as sleep} from "node:timers/promises";
       const file=new URL("./remote.json", import.meta.url);
       const read=async()=>JSON.parse(await readFile(file,"utf8"));
       const save=state=>writeFile(file,JSON.stringify(state));
+      const feed=(state,event)=>(state.events??=[]).push({seq:(state.events.at(-1)?.seq??0)+1,...event});
       export async function listCards({ids,keys}) {
-        const state=await read();
+        let state=await read();
+        if (state.mode === "slow-read" && ids) {
+          if (state.logReads) { state.calls.push({op:"slow-read",ids}); await save(state); }
+          await sleep(300);
+          state=await read();
+        }
         if (["read-timeout", "commit-unreadable"].includes(state.mode) && (ids || keys)) throw new Error("read timeout");
         const items=structuredClone(state.items.filter(item => (!ids || ids.includes(item.id)) && (!keys || keys.includes(item.key))));
+        if (ids && state.logReads) {
+          state.calls.push({op:"read",ids,revisions:items.map(item=>item.revision)});
+          await save(state);
+        }
         if (state.afterRead && ids) {
-          const {id, values}=state.afterRead;
+          const {id, values, foreign=true}=state.afterRead;
           state.afterRead=null;
           const item=state.items.find(row=>row.id===id);
           Object.assign(item, values, {revision:item.revision+1});
-          (state.events??=[]).push({seq:(state.events.at(-1)?.seq??0)+1,id,revision:item.revision});
+          feed(state,{id,revision:item.revision,foreign});
           await save(state);
         }
         return {items};
@@ -508,25 +525,32 @@ async function publicationFixture(run, { attachments = false, child = false, boa
         const events=state.events??[];
         const after=cursor==null ? -1 : Number(String(cursor).slice(1));
         const position="c"+(events.length ? events.at(-1).seq : 0);
-        return {changes:events.filter(event=>event.seq>after).map(({id,revision,deleted})=>({id,revision,deleted})),cursor:position,coverage:true};
+        return {changes:events.filter(event=>event.seq>after).map(({id,revision,deleted,foreign})=>({id,revision,deleted,foreign})),cursor:position,coverage:true};
       }
       export async function apply({changes}) {
         const state=await read();
         const results=[];
         for (const change of changes) {
-          if (state.mode === "drop-write") {
+          // \`modeRef\` confines a write mode to the changes for that one ref.
+          const mode=state.modeRef == null || change.ref === state.modeRef ? state.mode : null;
+          if (mode === "drop-write") {
             state.mode = null;
             await save(state);
             throw new Error("no reply");
           }
           state.writes.push(change);
-          if (state.mode === "refuse-child" && change.ref === "17/00") {
+          state.calls.push({op:"write",id:change.id??null,expectedRevision:change.expectedRevision});
+          if (mode === "refuse-child" && change.ref === "17/00") {
             results.push({key:change.key,outcome:"refused",code:"fixture-refused"});
             continue;
           }
           const creating=change.id == null;
+          if (mode === "refuse-create" && creating) {
+            results.push({key:change.key,outcome:"refused",code:"fixture-unauthorised"});
+            continue;
+          }
           const item=creating ? {id:410+state.items.length,revision:7} : state.items.find(row=>row.id===change.id);
-          if (!creating && item.revision!==change.expectedRevision) {
+          if (!creating && change.expectedRevision !== undefined && item.revision!==change.expectedRevision) {
             results.push({key:change.key,id:change.id,outcome:"refused",code:"fixture-stale"});
             continue;
           }
@@ -537,15 +561,22 @@ async function publicationFixture(run, { attachments = false, child = false, boa
           item.depends=item.dependsIds.map(id=>state.items.find(row=>row.id===id)?.ref);
           item.slug=item.title;
           if (creating) state.items.push(item);
-          if (state.mode === "wrong-values") item.title="unexpected";
-          if (state.mode === "slow-create") await sleep(4000);
-          if (state.mode === "lose-reply" && !creating) {
+          if (mode === "wrong-values") item.title="unexpected";
+          if (mode === "lose-partial-create" && creating) {
+            item.title = "unexpected";
             state.mode = null;
             await save(state);
             throw new Error("reply lost");
           }
-          if ((state.mode === "lose-child" && item.ref === "17/00") || (state.mode === "lose-status" && !creating)) {
-            if (state.mode === "lose-status") state.mode = "commit-unreadable";
+          if (state.feedWrites) feed(state,{id:item.id,revision:item.revision});
+          if (mode === "slow-create") await sleep(4000);
+          if (mode === "lose-reply" && !creating) {
+            state.mode = null;
+            await save(state);
+            throw new Error("reply lost");
+          }
+          if ((mode === "lose-child" && item.ref === "17/00") || (mode === "lose-status" && !creating) || (mode === "lose-create" && creating)) {
+            if (["lose-status", "lose-create"].includes(mode)) state.mode = "commit-unreadable";
             await save(state);
             throw new Error("reply lost");
           }
@@ -553,6 +584,14 @@ async function publicationFixture(run, { attachments = false, child = false, boa
         }
         await save(state);
         return {results};
+      }
+      // A board whose dry run refuses what Linear cannot carry: an issue (a chore) that depends on
+      // a project (a milestone). Relations name the planned change they point at by its key.
+      export function preview({changes}) {
+        const byKey=new Map(changes.map(change=>[change.key,change]));
+        return {results:changes.map(change=>({key:change.key,representable:true,
+          refused:(change.dependsIds??[]).filter(key=>change.type==="chore"&&byKey.get(key)?.type==="milestone")
+            .map(key=>({relation:"depends",key,reason:"an issue cannot depend on a project"}))}))};
       }
       export async function probe() {
         const state=await read();
@@ -651,6 +690,17 @@ workItemStoreTests.push(
     assert.equal((await state()).writes.filter(change => change.ref === "17").length, 1);
     assert.equal((await state()).writes.filter(change => change.ref === "17/00").length, 2);
   }, { child: true }) },
+  { name: "219/03 F-02 · A lost create found with other values is adopted and written again", run: () => publicationFixture(async ({ publish, state, adjust }) => {
+    await adjust(state => { state.mode = "lose-partial-create"; });
+    const first = await publish();
+    assert.equal(first.published, false);
+    assert.equal(first.results.at(-1).code, "work-board-values-unverified");
+    const resumed = await publish();
+    assert.equal(resumed.published, true, JSON.stringify(resumed.results));
+    const items = (await state()).items;
+    assert.equal(items.filter(item => item.ref === "17").length, 1, "the lost create is adopted, never created twice");
+    assert.deepEqual(items.filter(item => item.title === "unexpected"), [], "the intended values replaced the partial ones");
+  }) },
   { name: "209/02 task01 · Timed-out readback and unexpected values keep publication pending", run: () => publicationFixture(async ({ publish, state, adjust, docHome }) => {
     await adjust(state => { state.mode = "read-timeout"; });
     assert.equal((await publish()).published, false);
@@ -800,17 +850,17 @@ async function conflictFixture(run, { primed = true, ...options } = {}) {
     assert.equal((await publish("17", true)).published, true);
     assert.equal((await publish("18", true)).published, true);
     const item = async ref => (await state()).items.find(row => row.ref === ref);
-    const teammate = (ref, values = {}, { deleted = false, feed = true } = {}) => adjust(next => {
+    const teammate = (ref, values = {}, { deleted = false, feed = true, foreign = true } = {}) => adjust(next => {
       const target = next.items.find(row => row.ref === ref);
       const seq = (next.events?.at(-1)?.seq ?? 0) + 1;
       if (deleted) {
         next.items = next.items.filter(row => row !== target);
-        if (feed) (next.events ??= []).push({ seq, id: target.id, revision: target.revision + 1, deleted: true });
+        if (feed) (next.events ??= []).push({ seq, id: target.id, revision: target.revision + 1, deleted: true, foreign });
         return;
       }
       Object.assign(target, values);
       target.revision += 1;
-      if (feed) (next.events ??= []).push({ seq, id: target.id, revision: target.revision });
+      if (feed) (next.events ??= []).push({ seq, id: target.id, revision: target.revision, foreign });
     });
     // Each call loads the workspace afresh, as a restarted daemon or a new CLI process would.
     const store = async () => resolveWorkItemStore((await context()).workspace);
@@ -828,7 +878,7 @@ async function conflictFixture(run, { primed = true, ...options } = {}) {
   }, options);
 }
 
-const resyncCommand = 'aof work resync-board 17/02';
+const resyncCommand = 'aof work board resync 17/02';
 
 workItemStoreTests.push(
   { name: "209/03 task00 E1 · A state change with no pending edit records a stop", run: () => conflictFixture(async ({ item, teammate, poll, conflicts, invoke }) => {
@@ -1013,7 +1063,8 @@ workItemStoreTests.push(
     await poll();
     const writes = (await state()).writes.length;
     await assert.rejects(invoke("work:resync-board", { ref: "17/02" }), error =>
-      error.code === "work-board-conflict" && /recycle bin/.test(error.message) && error.message.includes(resyncCommand));
+      error.code === "work-board-conflict" && /deleted on the board/.test(error.message) && !/recycle bin/i.test(error.message) &&
+      error.message.includes(resyncCommand));
     assert.equal((await state()).writes.length, writes);
     assert.equal((await conflicts())[0].deleted, true);
   }) },
@@ -1091,7 +1142,7 @@ workItemStoreTests.push(
     const refused = aof("status", "17/02", "in-review");
     assert.notEqual(refused.status, 0);
     assert.match(refused.stdout + refused.stderr, /work-board-conflict/);
-    assert.match(refused.stdout + refused.stderr, /aof work resync-board 17\/02/);
+    assert.match(refused.stdout + refused.stderr, /aof work board resync 17\/02/);
     const resynced = aof("resync-board", "17/02");
     assert.equal(resynced.status, 0, resynced.stderr);
     assert.equal(JSON.parse(resynced.stdout).resynced, true);
@@ -1112,7 +1163,7 @@ workItemStoreTests.push(
       for (const [key, value] of Object.entries(expected)) assert.equal(result[key], value, key);
       assert.doesNotMatch(JSON.stringify(result), /eyJ0eXAi|Bearer eyJ/, "no credential in the answer");
       const cli = fileURLToPath(new URL("../../core/bin/aof.mjs", import.meta.url));
-      const spawned = spawnSync(process.execPath, [cli, "work", "board-access", "--json"], {
+      const spawned = spawnSync(process.execPath, [cli, "work", "board", "access", "--json"], {
         cwd: workspace.projectRoot, encoding: "utf8", timeout: 30_000,
         env: { ...process.env, AOF_GLOBAL_HOME: path.join(workspace.projectRoot, "home") },
       });
@@ -1138,4 +1189,726 @@ workItemStoreTests.push(
   { name: "209/04 [outline] board-access is a skip in local file mode", run: () => publicationFixture(async ({ invoke }) => {
     assert.deepEqual(await invoke("work:board-access", {}), { ok: true, skipped: "local-file-mode" });
   }, { boardMode: false }) },
+);
+
+// milestone 219 / story 00 — a board that cannot refuse a stale write is still guarded. `compare`
+// is the conflict fixture over a board declaring `guard: compare`; on it 17/02 plays L-411.
+
+// The interval the workspace's observation arms, caught at the timer it sets.
+async function armedInterval(workspace, options = {}) {
+  const { setTimeout: sleep } = await import("node:timers/promises");
+  const intervals = [];
+  const original = globalThis.setInterval;
+  globalThis.setInterval = (handler, ms, ...rest) => { intervals.push(ms); return original(handler, ms, ...rest); };
+  const handle = resolveWorkItemStore(workspace).observe({ ...options, reportDegrade() {} });
+  try {
+    for (let tries = 0; tries < 400 && intervals.length === 0; tries++) await sleep(5);
+  } finally {
+    globalThis.setInterval = original;
+    await handle.dispose();
+  }
+  // The armed observation polls once at once; let that poll finish with the project it reads.
+  await sleep(100);
+  return intervals[0];
+}
+
+const declaring = edit => value => { edit(value); return value; };
+const compare = (run, options = {}) => conflictFixture(run, { ...options, guard: "compare" });
+const entryFor = async (journal, ref) => Object.values((await journal()).links).find(entry => entry.ref === ref);
+const story02 = docHome => path.join(docHome, "stories/02_story_packing/STORY.md");
+
+workItemStoreTests.push(
+  { name: "219/00 task00 E1 · Existing definitions load as provider-guarded with the current interval", async run() {
+    for (const board of ["azure", "alternate"]) {
+      const projectRoot = await mkdtemp(path.join(os.tmpdir(), "aof-definition-"));
+      try {
+        const selection = selectBoard(projectRoot, board);
+        const workspace = { projectRoot, workDir: path.join(projectRoot, "wiki/work"), config: { work: { store: selection } } };
+        const loaded = await loadBoardDefinition(workspace, selection.manifest);
+        assert.deepEqual([loaded.definition.guard, loaded.definition.poll, loaded.definition.capabilities?.dryRun], [undefined, undefined, undefined], board);
+        assert.equal(loaded.guard, "provider", board);
+        assert.equal(await armedInterval(workspace), 5_000, board);
+      } finally {
+        await rm(projectRoot, { recursive: true, force: true, maxRetries: 5 });
+      }
+    }
+  } },
+  { name: "219/00 task00 E2 · A declared poll interval is the interval the observation arms", run: () => orchard(async workspace => {
+    const fixture = await boardFixture(workspace, declaring(value => { value.guard = "compare"; value.poll = { intervalMs: 30_000 }; }));
+    assert.equal(await armedInterval(fixture.workspace), 30_000);
+  }) },
+  { name: "219/00 task00 E3 · An unknown guard is refused", run: () => orchard(async workspace => {
+    const fixture = await boardFixture(workspace, declaring(value => { value.guard = "optimistic"; }));
+    await assert.rejects(resolveWorkItemStore(fixture.workspace).snapshot(), { code: "work-board-definition-invalid", message: /\/guard: / });
+  }) },
+  { name: "219/00 task00 E4 · A dry-run capability must name an export", run: () => orchard(async workspace => {
+    const fixture = await boardFixture(workspace, declaring(value => { value.capabilities = { dryRun: "previewChanges" }; }));
+    await assert.rejects(resolveWorkItemStore(fixture.workspace).snapshot(), { code: "work-board-definition-invalid", message: /dryRun.*previewChanges/ });
+  }) },
+  ...[
+    ["absent", "none", 5_000],
+    ["30000", "none", 30_000],
+    ["30000", "50", 50],
+  ].map(([declared, explicit, interval]) => ({
+    name: `219/00 task00 [outline] declared ${declared}, explicit ${explicit}: the observation polls every ${interval} ms`,
+    run: () => orchard(async workspace => {
+      const fixture = await boardFixture(workspace, declaring(value => { if (declared !== "absent") value.poll = { intervalMs: Number(declared) }; }));
+      assert.equal(await armedInterval(fixture.workspace, explicit === "none" ? {} : { boardPollIntervalMs: Number(explicit) }), interval);
+    }),
+  })),
+  ...[
+    ["guard: provider", value => { value.guard = "provider"; }, null],
+    ["guard: compare", value => { value.guard = "compare"; }, null],
+    ["poll.intervalMs: 0", value => { value.poll = { intervalMs: 0 }; }, /\/poll\/intervalMs: /],
+    ['poll.intervalMs: "30s"', value => { value.poll = { intervalMs: "30s" }; }, /\/poll\/intervalMs: /],
+    ["poll with a key other than intervalMs", value => { value.poll = { intervalMs: 30_000, every: "30s" }; }, /\/poll: /],
+    ["capabilities.dryRun naming an exported function", value => { value.capabilities = { dryRun: "previewChanges" }; }, "dryRun"],
+  ].map(([declaration, edit, outcome]) => ({
+    name: `219/00 task00 [outline] a definition declaring ${declaration} is ${outcome instanceof RegExp ? "refused" : "loaded"}`,
+    run: () => orchard(async workspace => {
+      const fixture = await boardFixture(workspace, declaring(edit));
+      await writeFile(path.join(fixture.boards, "team.mjs"), "\nexport function previewChanges({ changes }) { return { results: changes.map(() => ({ representable: true })) }; }\n", { flag: "a" });
+      const store = resolveWorkItemStore(fixture.workspace);
+      if (outcome instanceof RegExp) {
+        await assert.rejects(store.snapshot(), { code: "work-board-definition-invalid", message: outcome });
+        return;
+      }
+      assert.equal((await store.snapshot()).source, "board");
+      const { dryRun } = await store.boardCapabilities();
+      if (outcome === "dryRun") assert.deepEqual(await dryRun({ changes: [{}] }), { results: [{ representable: true }] });
+      else assert.equal(dryRun, undefined);
+    }),
+  })),
+  { name: "219/00 task00 · The published schema copy matches the package schema", async run() {
+    const published = await readFile(new URL("../../../schemas/work-board.schema.json", import.meta.url), "utf8");
+    assert.equal(await readFile(new URL("../src/store/work-board.schema.json", import.meta.url), "utf8"), published);
+  } },
+
+  { name: "219/00 task01 E5 · A tracked change seen before the write stops the workflow and nothing is written", run: () => compare(async ({ item, teammate, adjust, invoke, state, conflicts, docHome }) => {
+    const before = await item("17/02");
+    await teammate("17/02", { title: "retitled" }, { feed: false });
+    await adjust(next => { next.logReads = true; next.calls = []; });
+    await assert.rejects(invoke("work:status", { ref: "17/02", status: "in-review" }), error =>
+      error.code === "work-board-conflict" && error.message.includes("17/02") &&
+      error.message.includes(String(before.id)) && error.message.includes(`revision ${before.revision + 1}`));
+    assert.deepEqual((await state()).calls, [{ op: "read", ids: [before.id], revisions: [before.revision + 1] }]);
+    assert.deepEqual(await conflicts(), [{ ref: "17/02", id: before.id, revision: before.revision + 1, deleted: false }]);
+    assert.match(await readFile(story02(docHome), "utf8"), /status: in-progress/);
+  }) },
+  { name: "219/00 task01 E6 · An untracked change is acknowledged and the write goes ahead once", run: () => compare(async ({ item, teammate, adjust, invoke, state, journal, docHome }) => {
+    const before = await item("17/02");
+    await teammate("17/02", { comment: "Looks good" }, { feed: false });
+    await adjust(next => { next.logReads = true; next.calls = []; });
+    await invoke("work:status", { ref: "17/02", status: "in-review" });
+    const read = { op: "read", ids: [before.id] };
+    assert.deepEqual((await state()).calls, [
+      { ...read, revisions: [before.revision + 1] }, { ...read, revisions: [before.revision + 1] },
+      { op: "write", id: before.id }, { ...read, revisions: [before.revision + 2] },
+    ]);
+    assert.equal(Object.hasOwn((await state()).writes.at(-1), "expectedRevision"), false);
+    const after = await item("17/02");
+    assert.deepEqual([after.status, after.comment], ["in-review", "Looks good"]);
+    const entry = await entryFor(journal, "17/02");
+    assert.deepEqual([entry.revision, entry.acknowledged.status], [after.revision, "in-review"]);
+    assert.match(await readFile(story02(docHome), "utf8"), /status: in-review/);
+  }) },
+  { name: "219/00 task01 E7 · A write is acknowledged only when its readback matches", run: () => compare(async ({ item, adjust, invoke, journal, docHome }) => {
+    const before = await entryFor(journal, "17/02");
+    await adjust(next => { next.mode = "wrong-values"; });
+    await assert.rejects(invoke("work:status", { ref: "17/02", status: "in-review" }), { code: "work-board-values-unverified" });
+    const after = await entryFor(journal, "17/02");
+    assert.deepEqual([after.revision, after.acknowledged], [before.revision, before.acknowledged]);
+    assert.equal((await item("17/02")).title, "unexpected");
+    assert.match(await readFile(story02(docHome), "utf8"), /status: in-progress/);
+  }) },
+  ...[
+    ["revision 6", async () => {}, "writes once and acknowledges the verified readback"],
+    ["revision 7 with a new title", ({ teammate }) => teammate("17/02", { title: "renamed" }, { feed: false }), "writes nothing and records a stop at revision 7"],
+    ["revision 7 with only a comment", ({ teammate }) => teammate("17/02", { comment: "noted" }, { feed: false }), "acknowledges 7, reads again and writes once"],
+    ["revision 7 with only a comment, then 8 on the second read", async ({ teammate, adjust, item }) => {
+      await teammate("17/02", { comment: "noted" }, { feed: false });
+      const { id } = await item("17/02");
+      await adjust(next => { next.afterRead = { id, values: { comment: "noted again" } }; });
+    }, "writes nothing more and reports the change pending after its one retry"],
+    ["no answer from the board", ({ adjust }) => adjust(next => { next.mode = "read-timeout"; }), "writes nothing and reports work-board-readback-pending"],
+    ["the item deleted", ({ teammate }) => teammate("17/02", {}, { deleted: true, feed: false }), "writes nothing and records a stop naming L-411 as deleted"],
+  ].map(([found, arrange, action]) => ({
+    name: `219/00 task01 [outline] a read before the write that finds ${found}: AOF ${action}`,
+    run: () => compare(async fixture => {
+      const { item, invoke, state, conflicts, journal } = fixture;
+      const { id, revision } = await item("17/02");
+      const writes = (await state()).writes.length;
+      await arrange(fixture);
+      const moving = invoke("work:status", { ref: "17/02", status: "in-review" });
+      if (action.startsWith("writes once") || action.startsWith("acknowledges 7")) {
+        await moving;
+        assert.equal((await state()).writes.length - writes, 1);
+        assert.equal((await entryFor(journal, "17/02")).revision, (await item("17/02")).revision);
+        return;
+      }
+      if (action.includes("records a stop")) {
+        await assert.rejects(moving, { code: "work-board-conflict" });
+        const deleted = action.includes("deleted");
+        assert.deepEqual(await conflicts(), [{ ref: "17/02", id, revision: deleted ? revision : revision + 1, deleted }]);
+      } else {
+        await assert.rejects(moving, action.includes("readback-pending")
+          ? { code: "work-board-readback-pending" } : { code: "work-board-refused", message: /pending/ });
+        assert.deepEqual(await conflicts(), []);
+      }
+      assert.equal((await state()).writes.length, writes, "nothing was written");
+    }),
+  })),
+  { name: "219/00 task01 · A create on a compare board is still found again by its correlation key", run: () => publicationFixture(async ({ publish, adjust, state }) => {
+    await adjust(next => { next.mode = "lose-create"; });
+    const lost = await publish();
+    assert.deepEqual([lost.published, lost.results[0].code], [false, "work-board-readback-pending"]);
+    await adjust(next => { next.mode = null; });
+    const retried = await publish();
+    assert.equal(retried.published, true);
+    const items = (await state()).items.filter(row => row.ref === "17");
+    assert.equal(items.length, 1, "the board holds exactly one item for 17");
+    assert.equal(retried.results[0].id, items[0].id);
+    assert.equal((await state()).writes.length, 1, "the retry found the create by its key and sent no second one");
+  }, { guard: "compare" }) },
+  { name: "219/00 task01 · Resync on a compare board reads, writes without an expected revision and verifies", run: () => compare(async ({ item, teammate, poll, adjust, invoke, state, conflicts }) => {
+    await teammate("17/02", { status: "done" });
+    await poll();
+    const before = await item("17/02");
+    await adjust(next => { next.logReads = true; next.calls = []; next.mode = "wrong-values"; });
+    await assert.rejects(invoke("work:resync-board", { ref: "17/02" }), { code: "work-board-conflict" });
+    assert.equal((await conflicts()).length, 1, "a readback without AOF's values leaves the stop");
+    await adjust(next => { next.calls = []; next.mode = null; });
+    const read = (await item("17/02")).revision;
+    const result = await invoke("work:resync-board", { ref: "17/02" });
+    assert.deepEqual(result, { ref: "17/02", id: before.id, revision: read + 1, resynced: true });
+    assert.deepEqual((await state()).calls, [
+      { op: "read", ids: [before.id], revisions: [read] }, { op: "write", id: before.id }, { op: "read", ids: [before.id], revisions: [read + 1] },
+    ]);
+    assert.deepEqual(await conflicts(), []);
+  }) },
+  { name: "219/00 task01 · The read before the write happens inside the journal's write claim", run: () => compare(async ({ adjust, state, invoke, poll, item, journal, conflicts }) => {
+    const { setTimeout: sleep } = await import("node:timers/promises");
+    await adjust(next => { next.mode = "slow-read"; next.logReads = true; next.calls = []; });
+    const moving = invoke("work:status", { ref: "17/02", status: "in-review" });
+    for (let tries = 0; tries < 400 && (await state()).calls.length === 0; tries++) await sleep(5);
+    assert.equal((await state()).calls[0]?.op, "slow-read", "the status change is reading the board");
+    const cursors = (await state()).feedCursors.length;
+    await assert.rejects(poll(), { code: "work-board-busy" });
+    assert.equal((await state()).feedCursors.length, cursors + 1, "the poll read the board without the claim");
+    await moving;
+    await adjust(next => { next.mode = null; });
+    assert.deepEqual((await poll()).conflicts, [], "classified once the status change released the claim");
+    assert.equal((await entryFor(journal, "17/02")).revision, (await item("17/02")).revision);
+    assert.deepEqual(await conflicts(), []);
+  }) },
+
+  { name: "219/00 task02 E8 · A teammate's edit inside the write window is latched although the values match", run: () => compare(async ({ item, adjust, invoke, poll, docHome }) => {
+    const before = await item("17/02");
+    await adjust(next => { next.afterRead = { id: before.id, values: { status: "done" } }; });
+    await invoke("work:status", { ref: "17/02", status: "in-review" });
+    const written = await item("17/02");
+    assert.deepEqual([written.revision, written.status], [before.revision + 2, "in-review"], "AOF's verified write overwrote the edit");
+    assert.deepEqual((await poll()).conflicts, [{ ref: "17/02", id: before.id, revision: before.revision + 1, deleted: false }]);
+    await assert.rejects(invoke("work:status", { ref: "17/02", status: "done" }), { code: "work-board-conflict" });
+    assert.match(await readFile(story02(docHome), "utf8"), /status: in-review/);
+  }) },
+  { name: "219/00 task02 E9 · AOF's own write seen in the feed is not a teammate's edit", run: () => compare(async ({ item, invoke, poll, state }) => {
+    await invoke("work:status", { ref: "17/02", status: "in-review" });
+    const { id, revision } = await item("17/02");
+    assert.ok((await state()).events.some(event => event.id === id && event.revision === revision && !event.foreign));
+    assert.deepEqual((await poll()).conflicts, []);
+  }) },
+  { name: "219/00 task02 E10 · A teammate's later edit to the value AOF intends is acknowledged, as on Azure", run: () => compare(async ({ item, teammate, invoke, poll, journal }) => {
+    await invoke("work:status", { ref: "17/02", status: "in-review" });
+    await teammate("17/02", { status: "in-review" });
+    assert.deepEqual((await poll()).conflicts, []);
+    assert.equal((await entryFor(journal, "17/02")).revision, (await item("17/02")).revision);
+  }) },
+  ...[
+    [7, "another identity", "AOF's values", true],
+    [7, "AOF", "AOF's values", false],
+    [9, "another identity", "AOF's values", false],
+    [9, "another identity", "a different title", true],
+    [9, "AOF", "a different title", true],
+    [6, "another identity", "AOF's values", false],
+  ].map(([revision, actor, values, recorded]) => ({
+    name: `219/00 task02 [outline] a change at revision ${revision} by ${actor}, with the board showing ${values}, is ${recorded ? "recorded" : "not recorded"}`,
+    run: () => compare(async ({ item, adjust, teammate, invoke, poll }) => {
+      const read = await item("17/02");
+      const foreign = actor === "another identity";
+      // AOF reads at `read` (6); an edit lands at 7 before its write is acknowledged at 8.
+      await adjust(next => { next.afterRead = { id: read.id, values: { status: "done" }, foreign: revision === 7 && foreign }; });
+      await invoke("work:status", { ref: "17/02", status: "in-review" });
+      assert.equal((await item("17/02")).revision, read.revision + 2);
+      if (revision === 9) await teammate("17/02", values === "AOF's values" ? { comment: "later" } : { title: "renamed" }, { foreign });
+      if (revision === 6) await adjust(next => { next.events.push({ seq: next.events.at(-1).seq + 1, id: read.id, revision: read.revision, foreign }); });
+      assert.equal((await poll()).conflicts.length, recorded ? 1 : 0);
+    }),
+  })),
+  { name: "219/00 task02 · A foreign change on a provider-guarded board changes nothing", run: () => conflictFixture(async ({ item, invoke, teammate, poll, journal }) => {
+    await invoke("work:status", { ref: "17/02", status: "in-review" });
+    await teammate("17/02", { comment: "seen" }, { foreign: true });
+    const { revision } = await item("17/02");
+    assert.deepEqual((await poll()).conflicts, []);
+    const entry = await entryFor(journal, "17/02");
+    assert.equal(entry.revision, revision);
+    assert.equal(entry.writeWindows, undefined, "a provider board keeps no write window");
+  }) },
+  { name: "219/00 task02 · An overwritten edit is still caught after a restart", run: () => compare(async ({ item, adjust, invoke, poll, journal }) => {
+    const before = await item("17/02");
+    await adjust(next => { next.afterRead = { id: before.id, values: { title: "teammate's" } }; });
+    await invoke("work:status", { ref: "17/02", status: "in-review" });
+    assert.deepEqual((await entryFor(journal, "17/02")).writeWindows, [{ from: before.revision, to: before.revision + 2 }], "the window is durable");
+    // `poll` loads the workspace afresh, as the restarted daemon does.
+    assert.deepEqual((await poll()).conflicts, [{ ref: "17/02", id: before.id, revision: before.revision + 1, deleted: false }]);
+  }) },
+
+  { name: "219/00 task03 E11 · A provider-guarded status change sends one guarded write and no read before it", run: () => conflictFixture(async ({ item, adjust, invoke, state, journal }) => {
+    const before = await item("17/02");
+    await adjust(next => { next.logReads = true; next.calls = []; });
+    await invoke("work:status", { ref: "17/02", status: "in-review" });
+    assert.deepEqual((await state()).calls, [
+      { op: "write", id: before.id, expectedRevision: before.revision },
+      { op: "read", ids: [before.id], revisions: [before.revision + 1] },
+    ]);
+    assert.equal((await entryFor(journal, "17/02")).revision, before.revision + 1);
+  }) },
+  { name: "219/00 task03 E12 · A deleted item's message names the board, not a provider", run: () => compare(async ({ item, teammate, invoke, state }) => {
+    const { id } = await item("17/02");
+    await teammate("17/02", {}, { deleted: true, feed: false });
+    const writes = (await state()).writes.length;
+    await assert.rejects(invoke("work:status", { ref: "17/02", status: "in-review" }), error => {
+      assert.equal(error.code, "work-board-conflict");
+      assert.equal(error.message, `Board item ${id} linked to 17/02 was deleted on the board. Restore it there before running "${resyncCommand}".`);
+      return true;
+    });
+    assert.equal((await state()).writes.length, writes);
+  }) },
+  ...[
+    ["compare", "a status change for 17/02", ({ invoke }) => invoke("work:status", { ref: "17/02", status: "in-review" })],
+    ["provider", "a status change for 17/02", ({ invoke }) => invoke("work:status", { ref: "17/02", status: "in-review" })],
+    ["compare", `"${resyncCommand}"`, ({ invoke }) => invoke("work:resync-board", { ref: "17/02" })],
+    ["provider", "a reindex that moves 17/02", ({ invoke }) => invoke("work:insert-milestone", { slug: "new-driver", at: "17", yes: true })],
+  ].map(([guard, door, enter]) => ({
+    name: `219/00 task03 [outline] ${door} on a ${guard} board names the deleted item the same way`,
+    run: () => conflictFixture(async fixture => {
+      await fixture.teammate("17/02", {}, { deleted: true });
+      await fixture.poll();
+      await assert.rejects(enter(fixture), error =>
+        error.code === "work-board-conflict" && /linked to 17\/02 was deleted on the board/.test(error.message) &&
+        error.message.includes(resyncCommand) && !/recycle bin/i.test(error.message));
+    }, guard === "compare" ? { guard } : {}),
+  })),
+);
+
+// milestone 219 / story 02 — an operator can move an existing stream onto the selected board.
+// `streamFixture` lays out a stream beside the publication fixture's milestone 17 (orchard): each
+// spec row is `[ref, type, slug, { depends, status, archived }]`, a backlog row has a slug ref,
+// and a stream without 17 removes it. The board maps every type the stream uses except `unmapped`.
+const RECORD_DOCS = { milestone: "SPEC.md", story: "STORY.md", chore: "CHORE.md", spike: "SPIKE.md" };
+const GOVERNED = Object.fromEntries(["not-started", "in-progress", "blocked", "in-review", "done"].map(status => [status, status]));
+const E1_STREAM = [
+  ["16", "milestone", "harvest"], ["17", "milestone", "orchard"],
+  ["17/00", "story", "sorting"], ["17/01", "story", "packing", { depends: ["00"] }],
+  ["18", "chore", "crates", { depends: ["17"] }], ["dark-mode", "chore", "dark-mode"],
+];
+
+function recordDoc(type, number, slug, { parent, status = "in-progress", depends = [] } = {}) {
+  return [
+    "---", `type: ${type}`, ...(number == null ? [] : [`number: ${number}`]), `slug: ${slug}`,
+    ...(parent == null ? [] : [`parent: ${parent}`]),
+    `status: ${status}`, `title: "${slug}"`, `depends: [${depends.join(", ")}]`, "schema: 1",
+    "created: 2026-12-04", "updated: 2026-12-04", "---", "", "Decision lives here.", "",
+  ].join("\n");
+}
+
+async function streamFixture(run, { stream = E1_STREAM, unmapped = [], states = {}, dryRun = false } = {}) {
+  return publicationFixture(async fixture => {
+    const { workspace, docHome, root } = fixture;
+    const homes = new Map();
+    if (!stream.some(([ref]) => ref === "17")) await rm(docHome, { recursive: true, force: true });
+    for (const [ref, type, slug, options = {}] of stream) {
+      const [top, child] = ref.split("/");
+      const backlog = !/^\d+$/.test(top);
+      const dir = child != null ? path.join(homes.get(top), "stories", `${child}_${type}_${slug}`)
+        : backlog ? path.join(workspace.workDir, "backlog", `${type}_${slug}`)
+          : path.join(workspace.workDir, options.archived ? "archive" : "", `${top}_${type}_${slug}`);
+      homes.set(ref, dir);
+      await mkdir(dir, { recursive: true });
+      await writeFile(path.join(dir, RECORD_DOCS[type]), recordDoc(type, backlog ? null : child ?? top, slug, {
+        parent: child == null ? undefined : top, status: options.status ?? (backlog ? "not-started" : "in-progress"), depends: options.depends,
+      }));
+    }
+    const manifestFile = path.join(root, ".aof/boards/team.yaml");
+    const manifest = JSON.parse(await readFile(manifestFile, "utf8"));
+    const types = [...new Set([...stream.map(([, type]) => type), "milestone", "story", "chore"])].filter(type => !unmapped.includes(type));
+    manifest.mappings.types = Object.fromEntries(types.map(type => [type, type]));
+    manifest.mappings.states = Object.fromEntries(types.map(type => [type, states[type] ?? GOVERNED]));
+    if (dryRun) manifest.capabilities = { ...manifest.capabilities, dryRun: "preview" };
+    await writeFile(manifestFile, JSON.stringify(manifest));
+    const publishStream = (input = {}) => fixture.invoke("work:board-publish-stream", input);
+    const order = result => result.rows.map(row => row.ref);
+    const row = (result, ref) => result.rows.find(candidate => candidate.ref === ref);
+    const boardItem = async ref => (await fixture.state()).items.find(item => item.ref === ref);
+    const boardFiles = async () => {
+      const { readdir } = await import("node:fs/promises");
+      const found = [];
+      const walk = async dir => {
+        for (const entry of await readdir(dir, { withFileTypes: true })) {
+          if (entry.isDirectory()) await walk(path.join(dir, entry.name));
+          else if (entry.name === ".aof-board-key") found.push(path.relative(workspace.workDir, dir));
+        }
+      };
+      await walk(workspace.workDir);
+      return found.sort();
+    };
+    const journal = async () => {
+      const { readdir } = await import("node:fs/promises");
+      const dir = path.join(root, ".aof/board-state");
+      const name = (await readdir(dir).catch(() => [])).find(file => file.endsWith(".json"));
+      return name == null ? null : JSON.parse(await readFile(path.join(dir, name), "utf8"));
+    };
+    const entryOf = async ref => Object.values((await journal())?.links ?? {}).find(entry => entry.ref === ref);
+    const store = async () => resolveWorkItemStore((await fixture.context()).workspace);
+    const teammate = (ref, values) => fixture.adjust(next => {
+      const target = next.items.find(item => item.ref === ref);
+      Object.assign(target, values, { revision: target.revision + 1 });
+      (next.events ??= []).push({ seq: (next.events.at(-1)?.seq ?? 0) + 1, id: target.id, revision: target.revision, foreign: true });
+    });
+    await run({ ...fixture, homes, publishStream, order, row, boardItem, boardFiles, journal, entryOf, store, teammate });
+  });
+}
+
+workItemStoreTests.push(
+  { name: "219/02 task00 E1 · Every live and backlog item is listed in publication order with its relations", run: () => streamFixture(async ({ publishStream, order, row, state, journal, boardFiles }) => {
+    const plan = await publishStream({ dryRun: true });
+    assert.deepEqual(order(plan), ["16", "17", "17/00", "17/01", "18", "dark-mode"]);
+    assert.deepEqual(plan.rows.map(candidate => candidate.action), Array(6).fill("create"));
+    assert.deepEqual([row(plan, "17/01").parent, row(plan, "17/01").depends], ["17", ["17/00"]]);
+    assert.deepEqual([row(plan, "18").parent, row(plan, "18").depends], [null, ["17"]]);
+    assert.deepEqual(plan.unrepresentable, []);
+    assert.deepEqual((await state()).writes, [], "the board receives reads only");
+    assert.equal(await journal(), null, "the publication journal is unchanged");
+    assert.deepEqual(await boardFiles(), [], "no board key is written");
+  }) },
+  { name: "219/02 task00 E2 · An item published at its refinement close is listed as a verify", run: () => streamFixture(async ({ publish, publishStream, row }) => {
+    assert.equal((await publish("17")).published, true);
+    const plan = await publishStream({ dryRun: true });
+    assert.deepEqual([row(plan, "17").action, row(plan, "17").id], ["verify", 410]);
+    assert.equal(row(plan, "17/00").action, "create");
+  }) },
+  { name: "219/02 task00 E3 · A dependency is published before its dependent, whatever the stream order", run: () => streamFixture(async ({ publishStream, order }) => {
+    const listed = order(await publishStream({ dryRun: true }));
+    assert.deepEqual(listed, ["19", "16", "17", "17/00", "17/01", "18", "dark-mode"]);
+  }, { stream: [["16", "milestone", "harvest", { depends: ["19"] }], ...E1_STREAM.slice(1, 5), ["19", "milestone", "cellar"], E1_STREAM[5]] }) },
+  ...[
+    ["has no board key and no board item", async () => {}, "create"],
+    ["has a board key, and the board holds an item with that key the journal has no ID for", async ({ homes, adjust }) => {
+      const key = "4b2c6a3e-0d6f-4f7e-9a51-2c0e1b7d9f10";
+      await writeFile(path.join(homes.get("17"), ".aof-board-key"), key + "\n");
+      await adjust(next => { next.items.push({ id: 499, revision: 7, key, ref: "17", type: "milestone", title: "orchard", status: "in-progress" }); });
+    }, "link"],
+    ["is linked and acknowledged", async ({ publish }) => { await publish("17"); }, "verify"],
+    ["is linked and has a stop recorded", async ({ publish, teammate, store }) => {
+      await publish("17");
+      await teammate("17", { title: "renamed" });
+      await (await store()).pollChanges();
+    }, "blocked"],
+  ].map(([given, arrange, action]) => ({
+    name: `219/02 task00 [outline] item 17 that ${given} is listed as ${action}`,
+    run: () => streamFixture(async fixture => {
+      await arrange(fixture);
+      const planned = fixture.row(await fixture.publishStream({ dryRun: true }), "17");
+      assert.equal(planned.action, action);
+      if (action === "link") assert.equal(planned.id, 499);
+    }),
+  })),
+  ...[
+    ["16, 17, 17/00", [["16", "milestone", "harvest"], ["17", "milestone", "orchard"], ["17/00", "story", "sorting"]], ["16", "17", "17/00"]],
+    ["16 depending on 17, 17", [["16", "milestone", "harvest", { depends: ["17"] }], ["17", "milestone", "orchard"]], ["17", "16"]],
+    ["17/01 depending on 17/00, 17/00, 17", [["17", "milestone", "orchard"], ["17/00", "story", "sorting"], ["17/01", "story", "packing", { depends: ["00"] }]], ["17", "17/00", "17/01"]],
+    ["backlog dark-mode, 16", [["16", "milestone", "harvest"], ["dark-mode", "chore", "dark-mode"]], ["16", "dark-mode"]],
+    ["16 depending on 17, 17 depending on 16", [["16", "milestone", "harvest", { depends: ["17"] }], ["17", "milestone", "orchard", { depends: ["16"] }]], null],
+  ].map(([items, stream, expected]) => ({
+    name: `219/02 task00 [outline] a stream holding ${items} is ordered ${expected ? expected.join(", ") : "nowhere: the cycle is refused"}`,
+    run: () => streamFixture(async ({ publishStream, order }) => {
+      if (expected) return assert.deepEqual(order(await publishStream({ dryRun: true })), expected);
+      await assert.rejects(publishStream({ dryRun: true }), error =>
+        error.code === "work-board-dependency-cycle" && /16/.test(error.message) && /17/.test(error.message));
+    }, { stream }),
+  })),
+  ...[
+    ["--dry-run", "local file mode"],
+    ["", "local file mode"],
+  ].map(([flags, mode]) => ({
+    name: `219/02 task00 [outline] "aof work publish-stream ${flags}" in ${mode} answers a skip and writes nothing`,
+    run: () => publicationFixture(async ({ workspace, state }) => {
+      const cli = fileURLToPath(new URL("../../core/bin/aof.mjs", import.meta.url));
+      const answer = spawnSync(process.execPath, [cli, "work", "board", "publish", ...(flags ? [flags] : []), "--json"], {
+        cwd: workspace.projectRoot, encoding: "utf8", timeout: 30_000,
+        env: { ...process.env, AOF_GLOBAL_HOME: path.join(workspace.projectRoot, "home") },
+      });
+      assert.equal(answer.status, 0, answer.stderr);
+      const result = JSON.parse(answer.stdout);
+      assert.deepEqual([result.skipped, result.dryRun, result.rows], ["local-file-mode", flags === "--dry-run", []]);
+      assert.deepEqual((await state()).writes, []);
+    }, { boardMode: false }),
+  })),
+  { name: '219/02 task00 [outline] "aof work publish-stream --json" in board mode answers one JSON row per item with its action and outcome', run: () => streamFixture(async ({ workspace }) => {
+    const cli = fileURLToPath(new URL("../../core/bin/aof.mjs", import.meta.url));
+    const answer = spawnSync(process.execPath, [cli, "work", "board", "publish", "--json"], {
+      cwd: workspace.projectRoot, encoding: "utf8", timeout: 30_000,
+      env: { ...process.env, AOF_GLOBAL_HOME: path.join(workspace.projectRoot, "home") },
+    });
+    assert.equal(answer.status, 0, answer.stderr);
+    const result = JSON.parse(answer.stdout);
+    assert.equal(result.published, true);
+    assert.deepEqual(result.rows.map(row => [row.ref, row.action, row.outcome]),
+      ["16", "17", "17/00", "17/01", "18", "dark-mode"].map(ref => [ref, "create", "verified"]));
+  }) },
+
+  { name: "219/02 task01 E4 · An unmapped type refuses the whole run before any write", run: () => streamFixture(async ({ publishStream, state, journal, boardFiles }) => {
+    const plan = await publishStream({ dryRun: true });
+    assert.deepEqual(plan.unrepresentable.map(gap => [gap.ref, gap.reason]), [["18", "type"]]);
+    await assert.rejects(publishStream(), error => error.code === "work-board-unrepresentable" && /\b18\b/.test(error.message));
+    assert.deepEqual((await state()).writes, []);
+    assert.equal(await journal(), null);
+    assert.deepEqual(await boardFiles(), []);
+  }, { stream: [...E1_STREAM.slice(0, 4), ["18", "spike", "crates"], E1_STREAM[5]], unmapped: ["spike"] }) },
+  { name: "219/02 task01 E5 · A dependency on an archived item is left off and listed", run: () => streamFixture(async ({ publishStream, row, boardItem, entryOf, homes }) => {
+    assert.deepEqual(row(await publishStream({ dryRun: true }), "17").leftOff, [{ ref: "12", reason: "12 is archived" }]);
+    const result = await publishStream();
+    assert.equal(result.published, true);
+    assert.deepEqual(row(result, "17").leftOff, [{ ref: "12", reason: "12 is archived" }]);
+    assert.deepEqual((await boardItem("17")).dependsIds, []);
+    assert.deepEqual((await entryOf("17")).leftOff, ["12"]);
+    assert.match(await readFile(path.join(homes.get("17"), "SPEC.md"), "utf8"), /depends: \[12\]/);
+  }, { stream: [["12", "milestone", "cellar", { archived: true }], ["16", "milestone", "harvest"], ["17", "milestone", "orchard", { depends: ["12"] }], ["dark-mode", "chore", "dark-mode"]] }) },
+  // A story's bare `depends:` names a sibling, so no local story can name a milestone; the board's
+  // refusal is exercised on what Linear also cannot carry, a chore (an issue) on a milestone (a project).
+  { name: "219/02 task01 E6 · A dependency the board's own dry run refuses is left off and listed", run: () => streamFixture(async ({ publishStream, row, boardItem }) => {
+    const reason = "an issue cannot depend on a project";
+    assert.deepEqual(row(await publishStream({ dryRun: true }), "18").leftOff, [{ ref: "17", reason }]);
+    const result = await publishStream();
+    assert.equal(result.published, true);
+    assert.deepEqual(row(result, "18").leftOff, [{ ref: "17", reason }]);
+    assert.deepEqual((await boardItem("18")).dependsIds, []);
+    assert.deepEqual((await boardItem("17/01")).dependsIds, [(await boardItem("17/00")).id], "a relation the board carries is kept");
+  }, { dryRun: true }) },
+  ...[
+    ["a type the definition does not map", { stream: [...E1_STREAM.slice(0, 4), ["18", "spike", "crates"]], unmapped: ["spike"] }, ["refused", "18", "type"]],
+    ["a status the definition does not map for its type", { stream: [...E1_STREAM.slice(0, 4), ["18", "chore", "crates", { status: "blocked" }]], states: { chore: { "in-progress": "Doing", "not-started": "Todo" } } }, ["refused", "18", "status"]],
+    ["a dependency on an archived item", { stream: [["12", "milestone", "cellar", { archived: true }], ["17", "milestone", "orchard"], ["18", "chore", "crates", { depends: ["12"] }]] }, ["left off", "18", "12"]],
+    ["a dependency on a ref nothing in the stream holds", { stream: [["17", "milestone", "orchard"], ["18", "chore", "crates", { depends: ["99"] }]] }, ["left off", "18", "99"]],
+    ["a relation the board's dryRun says it cannot carry", { dryRun: true }, ["left off", "18", "17"]],
+    ["a definition with no dryRun and only mapped types and statuses", {}, ["published"]],
+  ].map(([gap, options, [answer, ref, detail]]) => ({
+    name: `219/02 task01 [outline] a stream holding ${gap}: the run ${answer === "refused" ? "is refused before any write" : answer === "left off" ? "publishes the item and lists it as left off" : "publishes every item"}`,
+    run: () => streamFixture(async ({ publishStream, row, state, journal }) => {
+      if (answer === "refused") {
+        await assert.rejects(publishStream(), error => error.code === "work-board-unrepresentable" &&
+          error.detail.unrepresentable.some(found => found.ref === ref && found.reason === detail) &&
+          error.message.includes(ref) && (detail !== "status" || error.message.includes("blocked")));
+        assert.deepEqual((await state()).writes, []);
+        assert.equal(await journal(), null);
+        return;
+      }
+      const result = await publishStream();
+      assert.equal(result.published, true);
+      if (answer === "left off") assert.deepEqual(row(result, ref).leftOff.map(off => off.ref), [detail]);
+      else assert.ok(result.rows.every(candidate => candidate.outcome === "verified" && candidate.leftOff.length === 0));
+    }, options),
+  })),
+  { name: "219/02 task01 · A left-off dependency stays off when the item is next written", run: () => streamFixture(async ({ publishStream, invoke, teammate, store, state, boardItem }) => {
+    assert.equal((await publishStream()).published, true);
+    await invoke("work:status", { ref: "17", status: "in-review" });
+    await teammate("17", { title: "renamed" });
+    await (await store()).pollChanges();
+    assert.equal((await invoke("work:resync-board", { ref: "17" })).resynced, true);
+    const writes = (await state()).writes.filter(change => change.ref === "17");
+    assert.equal(writes.length, 3, "create, status and resync");
+    assert.ok(writes.every(change => change.dependsIds.length === 0), "no write adds a relation for 12");
+    assert.deepEqual([(await boardItem("17")).status, (await boardItem("17")).title], ["in-review", "orchard"]);
+  }, { stream: [["12", "milestone", "cellar", { archived: true }], ["17", "milestone", "orchard", { depends: ["12"] }]] }) },
+
+  { name: "219/02 task02 E7 · A run interrupted after a create resumes from the journal", run: () => streamFixture(async ({ publishStream, row, order, adjust, state }) => {
+    await adjust(next => { next.mode = "lose-create"; next.modeRef = "17/00"; });
+    const stopped = await publishStream();
+    assert.equal(stopped.published, false);
+    assert.deepEqual(order(stopped), ["16", "17", "17/00"], "the run stops at the item it cannot verify");
+    assert.equal(row(stopped, "17/00").code, "work-board-readback-pending");
+    await adjust(next => { next.mode = null; next.modeRef = null; });
+    const resumed = await publishStream();
+    assert.equal(resumed.published, true);
+    assert.deepEqual([row(resumed, "17/00").action, row(resumed, "17/00").outcome], ["link", "verified"]);
+    const refs = (await state()).items.map(item => item.ref).sort();
+    assert.deepEqual(refs, ["16", "17", "17/00", "17/01", "18", "dark-mode"], "exactly one board item for each ref");
+  }) },
+  { name: "219/02 task02 E8 · A repeated complete run creates nothing", run: () => streamFixture(async ({ publishStream, state }) => {
+    assert.equal((await publishStream()).published, true);
+    const writes = (await state()).writes.length;
+    const again = await publishStream();
+    assert.equal(again.published, true);
+    assert.deepEqual(again.rows.map(row => [row.action, row.outcome]), Array(6).fill(["verify", "verified"]));
+    assert.deepEqual(again.newlyPublished, [], "nothing published anew");
+    assert.equal((await state()).writes.length, writes, "no create is sent");
+  }) },
+  { name: "219/02 task02 E9 · A recorded stop halts the run at that item", run: () => streamFixture(async ({ publishStream, teammate, store, state, order, row }) => {
+    await publishStream({ dryRun: false });
+    await teammate("17", { title: "renamed" });
+    await (await store()).pollChanges();
+    const writes = (await state()).writes.length;
+    const result = await publishStream();
+    assert.equal(result.published, false);
+    assert.deepEqual(order(result), ["16", "17"]);
+    assert.equal(row(result, "17").code, "work-board-conflict");
+    assert.equal(row(result, "17").resync, "aof work board resync 17");
+    assert.equal((await state()).writes.length, writes, "none of the items after 17 is published");
+  }) },
+  ...[
+    ["the board answers nothing to the create", "lose-create", async () => {}, "link"],
+    ["the readback shows a different title", "wrong-values", ({ adjust }) => adjust(next => { next.items.find(item => item.ref === "17/00").title = "sorting"; }), "verify"],
+    ["the board refuses the create as unauthorised", "refuse-create", async () => {}, "create"],
+  ].map(([event, mode, recover, action]) => ({
+    name: `219/02 task02 [outline] the run reaches 17/00 and ${event}; the next run publishes it and the items after it`,
+    run: () => streamFixture(async fixture => {
+      const { publishStream, adjust, row, state } = fixture;
+      await adjust(next => { next.mode = mode; next.modeRef = "17/00"; });
+      const stopped = await publishStream();
+      assert.equal(stopped.published, false);
+      assert.equal(row(stopped, "17/00").outcome, "pending");
+      assert.equal(row(stopped, "17/01"), undefined);
+      await adjust(next => { next.mode = null; next.modeRef = null; });
+      await recover(fixture);
+      const resumed = await publishStream();
+      assert.equal(resumed.published, true);
+      assert.deepEqual([row(resumed, "17/00").action, row(resumed, "17/00").outcome], [action, "verified"]);
+      assert.equal((await state()).items.filter(item => item.ref === "17/00").length, 1);
+    }),
+  })),
+  { name: "219/02 task02 · Publication runs inside the journal's write claim", run: () => streamFixture(async ({ publishStream, publish, invoke, adjust, state, entryOf, homes }) => {
+    const { setTimeout: sleep } = await import("node:timers/promises");
+    assert.equal((await publish("16")).published, true);
+    await adjust(next => { next.mode = "slow-create"; });
+    const running = publishStream();
+    for (let tries = 0; tries < 400 && (await entryOf("17"))?.pending == null; tries++) await sleep(10);
+    assert.ok((await entryOf("17"))?.pending, "publication holds the claim while 17's create is in flight");
+    const writes16 = (await state()).writes.filter(change => change.ref === "16").length;
+    await assert.rejects(invoke("work:status", { ref: "16", status: "in-review" }), { code: "work-board-busy" });
+    await adjust(next => { next.mode = null; });
+    assert.equal((await running).published, true);
+    assert.equal((await state()).writes.filter(change => change.ref === "16").length, writes16, "nothing is written twice for 16");
+    assert.match(await readFile(path.join(homes.get("16"), "SPEC.md"), "utf8"), /status: in-progress/);
+  }) },
+
+  { name: "219/02 task03 E10 · Promoting a published backlog item updates the same board item", run: () => streamFixture(async ({ publishStream, invoke, boardItem, entryOf }) => {
+    assert.equal((await publishStream()).published, true);
+    const backlog = await boardItem("dark-mode");
+    assert.deepEqual([backlog.membership, backlog.rank], ["backlog", null]);
+    const promoted = await invoke("work:promote", { slug: "dark-mode" });
+    assert.equal(promoted.created.ref, "19");
+    const item = await boardItem("19");
+    assert.deepEqual([item.id, item.membership, item.rank], [backlog.id, "active", 19]);
+    assert.equal((await entryOf("19")).revision, item.revision, "verified");
+  }) },
+  { name: "219/02 task03 E11 · Promoting into the middle of the stream updates every moved item", run: () => streamFixture(async ({ publishStream, invoke, state, journal }) => {
+    assert.equal((await publishStream()).published, true);
+    const before = new Map((await state()).items.map(item => [item.ref, item.id]));
+    await invoke("work:promote", { slug: "dark-mode", at: "17", yes: true });
+    const after = new Map((await state()).items.map(item => [item.ref, item]));
+    for (const [from, to] of [["dark-mode", "17"], ["17", "18"], ["17/00", "18/00"], ["17/01", "18/01"], ["18", "19"]]) {
+      assert.equal(after.get(to)?.id, before.get(from), `${from} became ${to} on the same board item`);
+    }
+    assert.deepEqual(["16", "17", "18", "19"].map(ref => after.get(ref).rank), [16, 17, 18, 19]);
+    assert.equal(after.get("17").membership, "active");
+    const links = Object.values((await journal()).links);
+    assert.ok(links.every(entry => entry.pending == null && entry.revision === after.get(entry.ref).revision), "every moved item is verified");
+  }) },
+  ...[
+    ["was never published", "promoted locally with no board write"],
+    ["is published and acknowledged", "promoted, its board item verified"],
+    ["is published and has a stop recorded", "refused with work-board-conflict"],
+    ["is published and its board update fails", "promoted locally, naming work-board-placement-pending"],
+  ].map(([given, answer]) => ({
+    name: `219/02 task03 [outline] backlog item dark-mode that ${given} is ${answer}`,
+    run: () => streamFixture(async ({ publishStream, invoke, adjust, teammate, store, state, boardItem, workspace }) => {
+      if (given !== "was never published") assert.equal((await publishStream()).published, true);
+      if (given.includes("stop")) {
+        await teammate("dark-mode", { title: "renamed" });
+        await (await store()).pollChanges();
+      }
+      if (given.includes("fails")) await adjust(next => { next.mode = "lose-status"; });
+      const writes = (await state()).writes.length;
+      const promoting = invoke("work:promote", { slug: "dark-mode" });
+      const promotedHome = path.join(workspace.workDir, "19_chore_dark-mode");
+      const { existsSync } = await import("node:fs");
+      if (given === "was never published") {
+        assert.equal((await promoting).created.ref, "19");
+        assert.equal((await state()).writes.length, writes);
+      } else if (given.includes("acknowledged")) {
+        await promoting;
+        assert.deepEqual([(await boardItem("19")).membership, (await boardItem("19")).rank], ["active", 19]);
+      } else if (given.includes("stop")) {
+        await assert.rejects(promoting, { code: "work-board-conflict" });
+        assert.equal(existsSync(promotedHome), false, "nothing moves");
+        assert.equal((await state()).writes.length, writes);
+      } else {
+        await assert.rejects(promoting, error => error.code === "work-board-placement-pending" && error.detail.created.ref === "19");
+        assert.equal(existsSync(promotedHome), true, "promoted locally");
+      }
+    }),
+  })),
+  { name: "219/02 task03 · A promoted item's board update is recovered by the next stream publication", run: () => streamFixture(async ({ publishStream, invoke, adjust, state, row, boardItem }) => {
+    assert.equal((await publishStream()).published, true);
+    const id = (await boardItem("dark-mode")).id;
+    await adjust(next => { next.mode = "lose-status"; });
+    await assert.rejects(invoke("work:promote", { slug: "dark-mode" }), { code: "work-board-placement-pending" });
+    await adjust(next => { next.mode = null; });
+    const recovered = await publishStream();
+    assert.equal(recovered.published, true);
+    assert.equal(row(recovered, "19").outcome, "verified");
+    const items = (await state()).items.filter(item => item.id === id);
+    assert.deepEqual(items.map(item => [item.ref, item.membership, item.rank]), [["19", "active", 19]]);
+    assert.equal((await state()).items.length, 6, "no second item is created");
+  }) },
+);
+
+// milestone 219 / story 04 — a definition may declare that only control nodes reach its board.
+workItemStoreTests.push(
+  { name: "219/04 task00 E1 · A control-only definition loads and reads as control", run: () => orchard(async workspace => {
+    const fixture = await boardFixture(workspace, declaring(value => { value.access = "control"; }));
+    assert.equal(await boardAccess(fixture.workspace), "control");
+    assert.equal((await loadBoardDefinition(fixture.workspace, selection.manifest)).access, "control");
+  }) },
+  { name: "219/04 task00 E2 · Existing definitions stay reachable from any node", async run() {
+    for (const board of ["azure", "alternate"]) {
+      const projectRoot = await mkdtemp(path.join(os.tmpdir(), "aof-access-"));
+      try {
+        const store = selectBoard(projectRoot, board);
+        assert.equal(await boardAccess({ projectRoot, workDir: path.join(projectRoot, "wiki/work"), config: { work: { store } } }), "any", board);
+      } finally {
+        await rm(projectRoot, { recursive: true, force: true });
+      }
+    }
+  } },
+  { name: "219/04 task00 E3 · An unknown access value is refused", run: () => orchard(async workspace => {
+    const fixture = await boardFixture(workspace, declaring(value => { value.access = "workers"; }));
+    await assert.rejects(boardAccess(fixture.workspace), { code: "work-board-definition-invalid", message: /\/access: / });
+    await assert.rejects(resolveWorkItemStore(fixture.workspace).snapshot(), { code: "work-board-definition-invalid", message: /\/access: / });
+  }) },
+  ...[
+    ["files", null, "none"],
+    ["a manifest declaring access: control", value => { value.access = "control"; }, "control"],
+    ["a manifest declaring no access", value => value, "any"],
+    ["a manifest that fails validation", value => { value.access = "workers"; }, "the refusal"],
+  ].map(([store, edit, access]) => ({
+    name: `219/04 task00 [outline] a workspace whose work.store is ${store} answers ${access} without importing the adapter`,
+    run: () => orchard(async workspace => {
+      if (edit == null) return assert.equal(await boardAccess(workspace), "none");
+      const fixture = await boardFixture(workspace, declaring(edit));
+      if (access === "the refusal") await assert.rejects(boardAccess(fixture.workspace), { code: "work-board-definition-invalid" });
+      else assert.equal(await boardAccess(fixture.workspace), access);
+      await assert.rejects(readFile(fixture.imported), { code: "ENOENT" }, "no adapter module is imported");
+    }),
+  })),
 );

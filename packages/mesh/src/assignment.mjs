@@ -1,3 +1,4 @@
+import path from "node:path";
 import {
   assembleAssignmentRecord,
   findActiveAssignment,
@@ -6,10 +7,11 @@ import {
   listAssignmentsForItem,
 } from "./assignment-record.mjs";
 import { isAssignmentPhase, setAssignmentPhase, DEFAULT_ASSIGNMENT_PHASE } from "./assignment-directive.mjs";
+import { meshRole } from "./role.mjs";
 
 
 // Core supplies configured services and deferred application loaders. Construction is inert.
-export function createMeshAssignments({ openGlobalWorkProjectionStore, resolveWorkspaceId, findWorkCacheFirst, transitionAssignmentState, inspectItemLock, itemLockMessage, openLockableStore, ITEM_LOCKED_CODE }) {
+export function createMeshAssignments({ openGlobalWorkProjectionStore, resolveWorkspaceId, findWorkCacheFirst, transitionAssignmentState, inspectItemLock, itemLockMessage, openLockableStore, ITEM_LOCKED_CODE, boardAccess }) {
 // src/mesh/assignment.mjs — the ASSIGN/WITHDRAW cores (milestone 35 / story 00,
 // ADR-001/003), below the command layer.
 //
@@ -107,6 +109,21 @@ function resolveTarget(store, workspaceId, nodeId) {
   return { ok: true };
 }
 
+// 219/04 (219/ADR-001, amended): the third target gate. A board whose definition declares
+// `access: control` keeps its credentials on control nodes, so its items never go to a worker,
+// which could not record them on the board. The control node, and a node outside any mesh, may
+// take them. Returns { ok:true } or { ok:false, code, message }, never throws for a refusal.
+async function resolveBoardReach(workspace, nodeId) {
+  if (typeof boardAccess !== "function" || meshRole(workspace.config, nodeId) !== "worker") return { ok: true };
+  if (await boardAccess(workspace) !== "control") return { ok: true };
+  const label = workspace.config?.name || path.basename(workspace.projectRoot ?? "") || "this workspace";
+  return {
+    ok: false,
+    code: "assignment-board-control-only",
+    message: `Workspace "${label}" keeps its tracking on a board only control nodes may reach, so its items cannot run on worker "${nodeId}". Assign them to the control node.`,
+  };
+}
+
 // resolveWorkspaceId(workspace, workDir, ref) — resolves the item + its canonical
 // workspaceId together. Exact resolution only (findWork's ref-based match, work.mjs);
 // an unresolvable/typo'd ref refuses coded `ref-not-found`, minting nothing.
@@ -147,6 +164,10 @@ async function assignWork(workspace, ref, nodeId, ctx = {}) {
     const gate = resolveTarget(store, workspaceId, nodeId);
     if (!gate.ok) {
       return { ok: false, error: gate.message, code: gate.code, target: nodeId };
+    }
+    const reach = await resolveBoardReach(workspace, nodeId);
+    if (!reach.ok) {
+      return { ok: false, error: reach.message, code: reach.code, target: nodeId };
     }
 
     // THE SCOPE LOCK (m43/ADR-003), the LAST gate: a milestone running on one node

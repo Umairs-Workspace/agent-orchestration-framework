@@ -17,7 +17,7 @@
         "id": "aof-architect",
         "kind": "agent"
       },
-      "hash": "sha256:4a53500bd9567b93433c25282ab7f3224f1ff42b1eab8ac1a3174cacb6fe60bd"
+      "hash": "sha256:f68e1c45d7cb2268bac631fe560253d27ef9104e6d27e5fdc38743f97e469986"
     },
     {
       "path": ".codex/agents/aof-compliance.toml",
@@ -53,7 +53,7 @@
         "id": "aof-product-owner",
         "kind": "agent"
       },
-      "hash": "sha256:148dff5eed30c88228af8ef1e0543cb211133ad3332240ca84f6e476a28991dc"
+      "hash": "sha256:f0e47b58d7a4a22ab6e201e907315bcf41e93e0a5abc3c971028c4eab3709cb4"
     },
     {
       "path": ".codex/agents/aof-qa.toml",
@@ -290,7 +290,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:f42378a4da35531d06b328e513d1214e10ebf2b5afb3cb57e45eccdb36d145db"
+      "hash": "sha256:211a1307302b3aee89195fb32ffd04a82c46fcb7dad3adb2d24e4e4eea1b0bcd"
     },
     {
       "path": ".agents/skills/aof-continue/agents/openai.yaml",
@@ -755,7 +755,7 @@
         "id": "aof-refine",
         "kind": "skill"
       },
-      "hash": "sha256:dc408422e5c63b2ff04b976ca5d88bf1a8633e23d07bdd662f62279157786301"
+      "hash": "sha256:38f7e272a62e51e7e6208b20d11f2644a39b6d29b0b18fce81b9a559d0e3776d"
     },
     {
       "path": ".agents/skills/aof-refine/procedure.md",
@@ -767,7 +767,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:46c7c8559a92d01e958e69870897b38c4e0114e41f16c0738698b608876e465b"
+      "hash": "sha256:c7f8c5d1685237b3d8db163966c2535366fed6d9a81d4b2e676881b41871be2a"
     },
     {
       "path": ".agents/skills/aof-refine/agents/openai.yaml",

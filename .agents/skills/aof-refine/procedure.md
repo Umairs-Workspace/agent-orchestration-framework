@@ -311,6 +311,9 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
      cross-story coupling to maximise parallelism. For each, create `stories/<SS>_story_<slug>/`
      (`STORY.md`, `parent:` this milestone) and list it in the milestone `SPEC.md` `## Stories`.
 
+     With `--autonomous`, write each proposed policy choice and its supporting evidence in
+     STORY.md Notes as a decision candidate for Contract. A proposal alone is not approval.
+
      **Declare each story's context and write ownership at the same authoring moment.** Populate the
      story frontmatter's inline lists before the breakdown is reviewable:
 
@@ -376,6 +379,15 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
   no `EXAMPLES.md`, ask no question, and author the Contract exactly as the rest of this section
   says; nothing else in the Contract changes. When it is on, before any `.feature` exists:
 
+  Under `--autonomous`, decide each business question that the evidence supports without asking a person.
+  For each supported decision write a DECISIONS.md entry whose Settles is the question's token.
+  Mark the question `decided D<n>` and each example it settles `[decided D<n>]`. Carry those
+  examples into the contract under their rule. Run doctor as usual. An
+  `example-decision-unanchored` error stops the Contract stage for this story.
+  When every question is settled, proceed directly to the Contract after doctor passes.
+  The instructions below for asking, confirming and parking apply without `--autonomous`.
+  In a driven autonomous session, use the ask format only at the end for an answerable blocker.
+
   - **The PO drafts the example map** — one `EXAMPLES.md` in the story's own folder, from the
     story's user story and the milestone SPEC. It holds the rules, two or three key examples per
     rule with real values including the awkward edge, and every question the PO cannot answer from
@@ -391,8 +403,9 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
     really policy as `business`. A technical question may take a documented default, recorded as
     `defaulted <pointer>`; a business question never does.
   - **Strike before asking.** Before any question reaches a person, strike every one the record
-    already answers (the story's user story, title and Notes, the SPEC, the ADRs), and relabel
-    every engineering choice `technical`. A map with no business question left is a good outcome.
+    already answers (the story's user story, title and Notes, the SPEC, the ADRs; a decision
+    candidate in Notes answers nothing), and relabel every engineering choice `technical`.
+    A map with no business question left is a good outcome.
     Each question that remains carries the context the person needs to answer it (what was
     measured, and what each option costs), in the person's terms, never an internal name or number
     they were not given.
@@ -407,6 +420,8 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
     that makes the label hold.
   - **In a driven session, one question per ask.** A driven session is one whose environment
     carries `AOF_RUN_ID`: a loop drives it, and its native question request becomes the loop's ask.
+    If several questions need a person, include the count and the other pending tokens in the
+    first ask so the operator knows what remains. Record each answer against its own token.
     The session stops, the question is posted, and the answer comes back when it resumes. One ask
     carries one answer text, so in a driven session each native question request carries exactly one
     question; the at-most-four rule above is the interactive session's. The question opens with its
@@ -429,12 +444,6 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
     Any error-severity `example-*` finding stops the Contract stage before the first headline
     Scenario, and no `tasks/` is written; settle the map and run it again. A warn does not stop
     the stage.
-
-  Under `--autonomous`, decide each business question without asking a person.
-  For each supported decision write a DECISIONS.md entry whose Settles is the question's token.
-  Mark the question `decided D<n>` and each example it settles `[decided D<n>]`. Carry those
-  examples into the contract under their rule. Run doctor as usual. An
-  `example-decision-unanchored` error stops the Contract stage for this story.
 
   **Formulation.** PO writes the headline Scenarios; `aof-qa` writes the Examples tables;
   `aof-developer` checks feasibility.
@@ -506,6 +515,8 @@ story-by-story is needless friction once the breakdown is trusted):
   early only** for a genuine blocking unknown or an unsafe/irreversible decision — a real gate, never
   routine breakdown or contract authoring.
   With `--autonomous`, skip the single end review and present the hand-back without waiting unless a story is blocked.
+  With `--autonomous`, apply the autonomous decision procedure to every story before reporting
+  any remaining blockers. Without `--autonomous`, use the following review.
   When `work.examples.enabled` is on, a business-rule
   question from a story's example map never takes a default. The cascade runs the discovery beat for
   every story, and authors a story's Contract only when its map has no open business question. Every
@@ -529,12 +540,40 @@ from `.aof/templates/work/milestone/DECISIONS.md` into the milestone's `DECISION
 standalone story's register. Give each decision a unique id and record Settles, Decision,
 Evidence, Why and Taken. Never ask for confirmation of that decision or record it as a person's answer.
 
+**Consulting an advisor (`--autonomous`).**
+When the evidence still permits two readings that change which story owns a requirement, an
+acceptance criterion, or whether to park a story, consult an advisor once for that decision before
+settling it. Consult at those points only: wording that leaves the acceptance identical, and anything
+the record already settles, are decided without one.
+Only the parent consults; collect specialists' questions in the parent.
+
+Run `aof work advise --show --json`, which starts nothing and reads no stdin. Only a `configured`
+answer with `route: "one-shot"` can be consulted: pipe a brief to `aof work advise --json` with the
+question, your best reading, the alternative, their consequences, and the relevant quoted evidence
+with source pointers. The configured advisor may be a Codex or a Claude model; the verb starts the one
+child. `disabled`, `ignored`, an error, a timeout or an unreadable reply end the attempt: continue ordinary autonomous refinement
+from primary evidence and never launch another advisor.
+
+Treat the answer as a claim to check, not a verdict. Use one consultation per material decision. For
+`supported`, check the cited source and confirm it says what the advice says. For `check`, investigate
+the specific fact. For `operator`, assess it against the blocking rules below. Advice that would weaken a
+locked criterion the contract states is rejected: record the conflict and follow the existing amendment
+or operator path. Sources that conflict over a product choice are the operator's: record the exact open
+question. Advice cannot supply a missing preference, credential, approval or UAT sign-off, and cannot
+authorise an action that cannot be undone; those stay with their gates and need the operator. With the
+decision's DECISIONS.md entry, record that you consulted, the route and model when known, the outcome, the source
+you checked, and the decision or the exact question left open. A resumed run reads that record first and
+reuses it for the same decision unless new evidence appears.
+
 Only five conditions completely block a story: missing access or a credential, a contradiction
 the record cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an
 operator-owned question on which the record, chat and research provide no evidence. Reasoning
-alone cannot settle that question. Leave the blocked story at its Contract gate with no `tasks/`
-written and continue every other story in scope. Stop once at the end and name each blocked story
-and its block. Ask an answerable block by its token and report a block no answer can clear.
+alone cannot settle that question. A value the build can take as configuration is not a block:
+the contract specifies its purpose and limits, and execution supplies the value. Before parking,
+finish the independent rules and examples in the same story. Leave the blocked story at its
+Contract gate with no `tasks/` written and continue every other story in scope.
+Stop once at the end and name each blocked story and its block. Ask an answerable block by its
+token and report a block no answer can clear.
 
 <amendment_ratification>
 **The Decide stage CLOSES before the Contract fan-out begins.** The ADR set is finished there — every

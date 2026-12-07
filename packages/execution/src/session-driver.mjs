@@ -813,6 +813,10 @@ function resolveInteractiveDriverLaunch(driver, options = {}) {
   const session = options.session ?? {};
   if (typeof session.model === "string" && session.model.length > 0) args.push("--model", session.model);
   if (typeof session.effort === "string" && session.effort.length > 0) args.push("--effort", session.effort);
+  // 221/ADR-002 — the loop's NATIVE ADVISOR, attached to one driven session. The caller resolves and
+  // checks the pair (`nativeAdvisorFor`) and hands the launch only its model; this is the one place the
+  // flag is spelled (FF-22101). Absent → no flag, byte-identical to before.
+  if (typeof options.advisor?.model === "string" && options.advisor.model.length > 0) args.push("--advisor", options.advisor.model);
   // m42 terminal-resume — the ONE additive launch variation: re-attach to a
   // persisted conversation instead of starting fresh. Everything else about the
   // launch (permission mode, worker instruction, env) is deliberately identical.

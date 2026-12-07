@@ -1,0 +1,46 @@
+{
+  "runId": "20261205T123741082Z-0001",
+  "itemRef": "219/05",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "41bb3167-4be9-4b0d-a004-b43000f818a0",
+  "brief": {
+    "answers": [
+      {
+        "token": "219/05 Q1",
+        "question": "219/05 Q1 · Keep \"aof work board\" as the name of the board command group (init, publish, access, resync), even though \"the board\" also names the local web view that \"aof work ui\" serves?",
+        "answer": "aof work board (Recommended)",
+        "toolUseId": "toolu_011usex7CCAyoUvbxop7EXyz",
+        "sessionId": "41bb3167-4be9-4b0d-a004-b43000f818a0",
+        "at": "2026-12-05T12:37:15.527Z",
+        "entrypoint": "claude-vscode"
+      }
+    ]
+  },
+  "createdAt": "2026-12-05T12:37:41.082Z",
+  "updatedAt": "2026-12-05T12:37:51.621Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-6eb3",
+  "resumeAfter": null,
+  "spend": {
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "tokens": {
+      "input": 882,
+      "output": 340650,
+      "cacheRead": 87047414,
+      "cacheCreate": 1217062
+    },
+    "costUsd": 35.7906027,
+    "costSource": "priced",
+    "priceTable": "price-table-2026-08-v1",
+    "turns": 432,
+    "toolCalls": 260,
+    "exitReason": "final_output"
+  },
+  "asks": []
+}

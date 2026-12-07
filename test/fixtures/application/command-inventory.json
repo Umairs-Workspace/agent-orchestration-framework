@@ -2014,7 +2014,105 @@
     }
   },
   {
+    "id": "work:board-publish-stream",
+    "input": {
+      "type": "object",
+      "properties": {
+        "dryRun": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "work",
+        "board",
+        "publish"
+      ],
+      "spec": {
+        "usage": "aof work board publish [--dry-run] [--json]",
+        "flags": {
+          "dryRun": {
+            "type": "boolean",
+            "description": "list what publication would create, link or verify, and what the board cannot represent; write nothing"
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "work:board-init",
+    "input": {
+      "type": "object",
+      "properties": {
+        "template": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dryRun": {
+          "type": "boolean"
+        },
+        "set": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "work",
+        "board",
+        "init"
+      ],
+      "spec": {
+        "usage": "aof work board init [<template>] [--dry-run] [--set <key>=<value>]... [--json]",
+        "flags": {
+          "dryRun": {
+            "type": "boolean",
+            "description": "list what init would install, select, sign in to and create; write nothing anywhere"
+          },
+          "set": {
+            "type": "string",
+            "repeatable": true,
+            "description": "answer a board value without a prompt, such as board.team=VOI"
+          }
+        }
+      }
+    }
+  },
+  {
     "id": "work:resync-board",
+    "input": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "ref"
+      ],
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "work",
+        "board",
+        "resync"
+      ],
+      "spec": {
+        "usage": "aof work board resync <ref> [--json]",
+        "flags": {}
+      }
+    }
+  },
+  {
+    "id": "work:resync-board-alias",
     "input": {
       "type": "object",
       "properties": {
@@ -2034,7 +2132,7 @@
         "resync-board"
       ],
       "spec": {
-        "usage": "aof work resync-board <ref> [--json]",
+        "usage": "aof work resync-board <ref> [--json] (renamed: aof work board resync)",
         "flags": {}
       }
     }
@@ -2049,10 +2147,85 @@
     "cli": {
       "route": [
         "work",
+        "board",
+        "access"
+      ],
+      "spec": {
+        "usage": "aof work board access [--json]",
+        "flags": {}
+      }
+    }
+  },
+  {
+    "id": "work:board-access-alias",
+    "input": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "work",
         "board-access"
       ],
       "spec": {
-        "usage": "aof work board-access [--json]",
+        "usage": "aof work board-access [--json] (renamed: aof work board access)",
+        "flags": {}
+      }
+    }
+  },
+  {
+    "id": "work:board-pull",
+    "input": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "check": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "work",
+        "board",
+        "pull"
+      ],
+      "spec": {
+        "usage": "aof work board pull [<ref>] [--check] [--json]",
+        "flags": {
+          "check": {
+            "type": "boolean",
+            "description": "name each board-held document whose board text differs from wiki/work; write nothing"
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "work:board-push",
+    "input": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "work",
+        "board",
+        "push"
+      ],
+      "spec": {
+        "usage": "aof work board push [<ref>] [--json]",
         "flags": {}
       }
     }
@@ -4422,6 +4595,39 @@
           "show": {
             "type": "boolean",
             "description": "report the current model without mutating"
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "work:advise",
+    "input": {
+      "type": "object",
+      "properties": {
+        "brief": {
+          "type": "string"
+        },
+        "show": {
+          "type": "boolean"
+        },
+        "stdin": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "work",
+        "advise"
+      ],
+      "spec": {
+        "usage": "aof work advise [--show] [--json]",
+        "flags": {
+          "show": {
+            "type": "boolean",
+            "description": "show advisor availability in this session without consulting"
           }
         }
       }

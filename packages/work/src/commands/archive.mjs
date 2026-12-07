@@ -193,13 +193,14 @@ async function runArchive(ctx, { ref: rawRef, done = false, yes = false } = {}) 
     names = [nameOf(await resolveDriver(workDir, arg))];
   }
 
-  // THE SEAM — lock → move → `stream.archived` → publish. The envelope is the engine's own.
-  const { archived, rewritten } = await transitionStreamArchived(
+  // THE SEAM — lock → move → `stream.archived` → publish. The envelope is the engine's own, plus
+  // the board-held files a board that holds the documents cleared once they read back (219/08).
+  const { archived, rewritten, cleared } = await transitionStreamArchived(
     ctx.workspace,
     { names },
     { publisherOptions: ctx, journalOptions: ctx.effectsJournalOptions ?? {} },
   );
-  return { archived, rewritten };
+  return { archived, rewritten, ...(cleared && { cleared }) };
 }
 
 // ─────────────────────────────────────────────────────────────── the render ──
@@ -210,9 +211,10 @@ const countLine = (rewritten) => {
 };
 
 function renderArchive(result, faceCtx) {
-  const { archived = [], rewritten = [] } = result ?? {};
+  const { archived = [], rewritten = [], cleared } = result ?? {};
   if (archived.length === 0) return "Nothing to archive: no done driver at the stream root.";
   const lines = archived.map((entry) => `Archived ${entry.ref} → ${ARCHIVE_ROOT}/${entry.name} (${countLine(rewritten)}).`);
+  if (cleared) lines.push(`Deleted ${cleared.length} file(s) the board holds; each read back identical first.`);
   // `<NN>` archives one driver and its render is that one line; `--done` is the set, so it
   // closes with the count — an argv fact, read from the faceCtx every render receives.
   if (faceCtx?.options?.done === true) lines.push(`Archived ${archived.length} item(s).`);

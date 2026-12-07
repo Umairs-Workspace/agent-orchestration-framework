@@ -16,7 +16,8 @@
 // ADR-002 §4, §5 — order is declared position; a fragment may replace one of its own contributor's
 // fragments in the same target and slot.
 // ADR-003 §1, §3 — a practice is on when every key it names holds the boolean `true` in the
-// config handed in; `practiceStates` is the one resolver.
+// config handed in; `practiceStates` is the one resolver. 221/ADR-004 — a runtime-scoped fragment
+// may name no practice, and is then always on for the runtimes it names.
 // ADR-004 — a template variant stands in for one file of a template while its practice is on; two
 // on for one file are a conflict, and a variant of a file no template holds is a load fault.
 
@@ -123,7 +124,7 @@ const isFor = (fragment, runtime) => !isScoped(fragment) || (runtime != null && 
 // are worked out, so a scoped replacer replaces only in its own runtimes. A null `runtime` selects
 // the unscoped fragments alone: the body no runtime's own prose is in.
 export function selectFragments(fragments, states, { target, slot, runtime = null }) {
-  const on = fragments.filter((fragment) => fragment.target === target && fragment.slot === slot && states.get(fragment.practice) === true && isFor(fragment, runtime));
+  const on = fragments.filter((fragment) => fragment.target === target && fragment.slot === slot && (fragment.practice == null || states.get(fragment.practice) === true) && isFor(fragment, runtime));
   const replaced = new Set(on.map((fragment) => fragment.replaces).filter(Boolean));
   return on.filter((fragment) => !replaced.has(fragment.id));
 }
@@ -214,7 +215,10 @@ export function contributionFaults({ practices = [], members = new Map(), fragme
   const byId = new Map(fragments.map((fragment) => [fragment.id, fragment]));
   for (const fragment of fragments) {
     const label = `Fragment "${fragment.id}" contributed by ${fragment.contributor}`;
-    if (!practiceIds.has(fragment.practice)) faults.push(`${label} names the practice "${fragment.practice}", which no bundle declares.`);
+    // 221/ADR-004 — a fragment that names no practice is always on, so it may reach only the runtimes it names.
+    if (fragment.practice == null) {
+      if (!isScoped(fragment)) faults.push(`${label} names no practice and no runtimes: a fragment that is always on must name the runtimes it is for.`);
+    } else if (!practiceIds.has(fragment.practice)) faults.push(`${label} names the practice "${fragment.practice}", which no bundle declares.`);
     const member = members.get(fragment.target);
     if (!member) {
       faults.push(`${label} names the target "${fragment.target}", which no bundle declares.`);

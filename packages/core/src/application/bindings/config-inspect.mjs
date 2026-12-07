@@ -27,7 +27,7 @@ import {
 } from "../../model.mjs";
 import { readDescriptor, agentModelMap, AGENT_MODEL_MAP_PATH, AGENT_EFFORT_MAP_PATH } from "../../work/bundle.mjs";
 import { EFFORT_SPELLINGS, normalizeEffort } from "@aof/execution/session-model";
-import { inspectExecution, validateRuntimeSettings } from "@aof/execution/runtime-selection";
+import { inspectExecution, refinementAdvisor, validateRuntimeSettings } from "@aof/execution/runtime-selection";
 import { readDelegation, readDelegationModel } from "../../work/delegation.mjs";
 import { resolveManagedBinary, toolDescriptors } from "../../tool-store.mjs";
 import { delimiter } from "node:path";
@@ -1648,6 +1648,9 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
         "delegation-model-bad-value"
       ));
     }
+
+    try { refinementAdvisor({ work: { agents } }); }
+    catch (error) { diagnostics.push(diagnostic("error", error.path, error.message, error.code)); }
 
     validateAgentModelMap(agents, diagnostics);
     validateAgentEffortMap(agents, diagnostics);

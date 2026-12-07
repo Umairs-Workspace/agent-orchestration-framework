@@ -1,6 +1,6 @@
 import { commandError } from "@aof/contracts/error";
 import { createFileWorkItemStore } from "./file-store.mjs";
-import { createBoardLinks, localBoardItems } from "./board-links.mjs";
+import { createBoardLinks, itemBoardKey, localBoardItems } from "./board-links.mjs";
 import { mutateBoardLifecycle, publishRefined } from "./board-publication.mjs";
 import { applyBoardPlacement } from "./board-placement.mjs";
 import { BOARD_POLL_INTERVAL_MS, listConflicts, pollBoardChanges, resyncBoardItem } from "./board-conflicts.mjs";
@@ -31,7 +31,8 @@ async function makeSnapshot({ workspace, board, file, links }, options) {
   const [reply, local, state] = await Promise.all([board.readItems({}), file.snapshot(options), links.read()]);
   const localByKey = await localBoardItems(workspace.workDir, local, state.links);
   const remoteIds = new Map(reply.items.map(row => [row.id, row]));
-  const knownIds = new Set();
+  // A task's link (219/ADR-007) is never a stream item, whichever store answers.
+  const knownIds = new Set(Object.values(state.links).filter(entry => entry.task != null && entry.id != null).map(entry => entry.id));
   const tracked = new Map();
   for (const [key, item] of localByKey) {
     const entry = state.links[key];
@@ -52,6 +53,8 @@ async function makeSnapshot({ workspace, board, file, links }, options) {
   const localRefs = new Set(items.map(item => item.ref));
   for (const item of reply.items) {
     if (knownIds.has(item.id) || localRefs.has(item.ref)) continue;
+    // An unlinked row with no ref is a team's own item, never AOF's, so it is no stream item (219 F-03).
+    if (item.ref == null) continue;
     if (remote.has(item.ref)) throw commandError(`The board returned multiple items for ref ${item.ref}`, "work-board-ambiguous-ref", 409);
     remote.set(item.ref, item);
     const { ref, number, type, slug, parent, backlog, archived } = item;
@@ -74,6 +77,13 @@ async function makeSnapshot({ workspace, board, file, links }, options) {
       }
       const home = options.documentHome ?? local.items.find(item => item.ref === ref)?.documentHome;
       const entry = tracked.get(home);
+      // A folder with no record document, as archive leaves it on a board that holds the documents
+      // (219/08), answers from the board item its board key links to.
+      if (localRecord.fault?.code === "ENOENT" && home != null) {
+        const key = await itemBoardKey(workspace.workDir, home);
+        const linked = key == null ? null : remoteIds.get(state.links[key]?.id);
+        if (linked) return projectedRecord(linked);
+      }
       if (!entry || localRecord.fault) return localRecord;
       return {
         ...localRecord,
@@ -86,12 +96,18 @@ async function makeSnapshot({ workspace, board, file, links }, options) {
   };
 }
 
+// The definition's declared `access`, read and validated without importing its adapter (219/04).
+export async function readBoardAccess(workspace, manifest) {
+  const { readBoardDefinition } = await import("./board-definition.mjs");
+  return (await readBoardDefinition(workspace, manifest)).definition.access ?? "any";
+}
+
 export function createBoardWorkItemStore(workspace, manifest) {
   let selection;
   const file = createFileWorkItemStore(workspace.workDir);
   const board = () => selection ??= import("./board-definition.mjs").then(async ({ loadBoardDefinition }) => {
     const selected = await loadBoardDefinition(workspace, manifest);
-    return { workspace, board: selected, file, links: createBoardLinks(workspace, selected.manifestPath, selected.definition.board) };
+    return { workspace, board: selected, file, links: createBoardLinks(workspace, selected.manifestPath, selected.definition.board, { identity: selected.definition.identity }) };
   });
 
   return {
@@ -106,8 +122,8 @@ export function createBoardWorkItemStore(workspace, manifest) {
     async readChanges(input) { return (await board()).board.readChanges(input); },
     async applyChanges(input) { return (await board()).board.applyChanges(input); },
     async boardCapabilities() {
-      const { board: { definition, accessProbe, copyAttachment } } = await board();
-      return { attachments: definition.capabilities?.attachments, accessProbe, copyAttachment };
+      const { board: { definition, accessProbe, copyAttachment, dryRun, setup } } = await board();
+      return { attachments: definition.capabilities?.attachments, accessProbe, copyAttachment, dryRun, setup };
     },
     async boardConflicts(options) {
       return listConflicts(await (await board()).links.read(), options);
@@ -115,27 +131,56 @@ export function createBoardWorkItemStore(workspace, manifest) {
     async pollChanges() {
       return pollBoardChanges(await board());
     },
+    // A document conflict is settled first, by pushing the operator's text (219/ADR-007); a
+    // conflict on tracked values is then restored as 209/ADR-003 describes.
     async resync(input) {
-      return resyncBoardItem(await board(), input);
+      const context = await board();
+      if (context.board.documents !== "board") return resyncBoardItem(context, input);
+      const { resyncBoardDocuments } = await import("./board-documents.mjs");
+      const documents = await resyncBoardDocuments(context, input);
+      if (documents.reason === "no-document-conflict" || documents.pendingTracked) {
+        const tracked = await resyncBoardItem(context, input);
+        return documents.resynced ? { ...tracked, documents: documents.documents } : tracked;
+      }
+      return documents;
+    },
+    // Pulls or pushes the documents of an item, its ancestors and its descendants, or of every
+    // linked item with no ref. A board that does not hold the documents answers skipped.
+    async syncDocuments(input) {
+      const context = await board();
+      if (context.board.documents !== "board") return { ref: input.ref ?? null, direction: input.direction, skipped: "repository-documents" };
+      const { syncBoardDocuments } = await import("./board-documents.mjs");
+      return syncBoardDocuments(context, input);
     },
     // The launcher arms one observation per workspace. Polls never overlap, and a poll that finds
-    // the journal claimed by a writer waits for the next interval.
+    // the journal claimed by a writer waits for the next interval. The interval is the caller's,
+    // then the definition's `poll.intervalMs`, then the default (219/ADR-001).
     observe(options = {}) {
-      const intervalMs = options.boardPollIntervalMs ?? BOARD_POLL_INTERVAL_MS;
       let running = null;
+      let timer = null;
+      let disposed = false;
+      const report = error => { if (error?.code !== "work-board-busy") options.reportDegrade?.("work-board-poll", error); };
       const tick = () => {
-        running ??= this.pollChanges()
-          .catch(error => { if (error?.code !== "work-board-busy") options.reportDegrade?.("work-board-poll", error); })
-          .finally(() => { running = null; });
+        running ??= this.pollChanges().catch(report).finally(() => { running = null; });
       };
-      const timer = setInterval(tick, intervalMs);
-      timer.unref?.();
-      tick();
-      return { dispose() { clearInterval(timer); } };
+      const interval = options.boardPollIntervalMs != null
+        ? Promise.resolve(options.boardPollIntervalMs)
+        : board().then(({ board: selected }) => selected.pollIntervalMs ?? BOARD_POLL_INTERVAL_MS);
+      interval.then(intervalMs => {
+        if (disposed) return;
+        timer = setInterval(tick, intervalMs);
+        timer.unref?.();
+        tick();
+      }, report);
+      return { dispose() { disposed = true; clearInterval(timer); } };
     },
     async mutate(request, runtime) {
       const context = await board();
       if (request.operation === "publish") return publishRefined(context, request.input);
+      if (request.operation === "publish-stream") {
+        const { previewStream, publishStream } = await import("./board-migration.mjs");
+        return request.input?.dryRun ? previewStream(context) : publishStream(context);
+      }
       if (request.operation === "status" || request.operation === "rollback") return mutateBoardLifecycle(context, request);
       return applyBoardPlacement(context, request, runtime);
     },

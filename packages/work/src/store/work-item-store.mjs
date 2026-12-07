@@ -43,17 +43,47 @@ export async function readWorkItemView(workspaceOrDir, options) {
   return { items, snapshot, record, frontmatter: async item => (await record(item))?.metadata ?? {} };
 }
 
+function boardManifest(workspace) {
+  const selection = workspace.config?.work?.store;
+  if (selection === undefined || selection === "files") return null;
+  if (selection && Object.keys(selection).length === 1 && typeof selection.manifest === "string" && selection.manifest.trim() !== "") {
+    return selection.manifest;
+  }
+  throw commandError(`Unsupported work.store ${JSON.stringify(selection)}. Use files or a board manifest selection.`, "work-store-unsupported", 400);
+}
+
+// Which nodes may reach the workspace's board: `none` when it keeps its tracking in files, else
+// the definition's `access` (`any`, or `control` when only control nodes hold its credentials,
+// 219/ADR-001). The definition is validated, and its adapter is never imported.
+export async function boardAccess(workspace) {
+  const manifest = boardManifest(workspace);
+  if (manifest == null) return "none";
+  const { readBoardAccess } = await import("./board-store.mjs");
+  return readBoardAccess(workspace, manifest);
+}
+
+// Where the workspace's item documents live: `repository` unless its board definition declares
+// `documents: board` (219/ADR-007). The definition is validated, and its adapter is never imported.
+export async function boardDocuments(workspace) {
+  const manifest = boardManifest(workspace);
+  if (manifest == null) return "repository";
+  const { readBoardDefinition } = await import("./board-definition.mjs");
+  return (await readBoardDefinition(workspace, manifest)).definition.documents ?? "repository";
+}
+
 function lazyBoardStore(workspace, manifest) {
   let selected;
   const load = () => selected ??= import("./board-store.mjs")
     .then(({ createBoardWorkItemStore }) => createBoardWorkItemStore(workspace, manifest));
-  const operations = ["snapshot", "changeToken", "readItems", "readChanges", "applyChanges", "boardCapabilities", "boardConflicts", "pollChanges", "resync", "mutate"];
+  const operations = ["snapshot", "changeToken", "readItems", "readChanges", "applyChanges", "boardCapabilities", "boardConflicts", "pollChanges", "resync", "syncDocuments", "mutate"];
   const store = Object.fromEntries(operations.map(operation =>
     [operation, async (...args) => (await load())[operation](...args)]));
   // Observation is synchronous at the launcher's door, so the handle forwards a dispose that
   // settles once the selected store has armed its own.
+  // A worker arms nothing for a board only control nodes may reach (219/04).
   store.observe = options => {
-    const handle = load().then(selected => selected.observe(options)).catch(error => {
+    const permitted = options?.nodeRole === "worker" ? boardAccess(workspace).then(access => access !== "control") : Promise.resolve(true);
+    const handle = permitted.then(arm => arm ? load().then(selected => selected.observe(options)) : null).catch(error => {
       options?.reportDegrade?.("work-store-observation-unavailable", error);
       return null;
     });
@@ -65,15 +95,8 @@ function lazyBoardStore(workspace, manifest) {
 function workspaceStore(workspace) {
   let store = stores.get(workspace);
   if (store == null) {
-    const selection = workspace.config?.work?.store;
-    if (selection === undefined || selection === "files") {
-      store = createFileWorkItemStore(workspace.workDir);
-    } else if (selection && Object.keys(selection).length === 1 &&
-        typeof selection.manifest === "string" && selection.manifest.trim() !== "") {
-      store = lazyBoardStore(workspace, selection.manifest);
-    } else {
-      throw commandError(`Unsupported work.store ${JSON.stringify(selection)}. Use files or a board manifest selection.`, "work-store-unsupported", 400);
-    }
+    const manifest = boardManifest(workspace);
+    store = manifest == null ? createFileWorkItemStore(workspace.workDir) : lazyBoardStore(workspace, manifest);
     stores.set(workspace, store);
   }
   return store;

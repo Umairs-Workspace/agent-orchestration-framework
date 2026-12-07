@@ -26,7 +26,7 @@
 // achievable on Windows separators (ADR-002).
 import { createServerContribution } from "@aof/server/commands";
 import { createResyncContribution } from "@aof/mesh/commands";
-import { boardAccessCommand, boardPublishCommand, boardResyncCommand, createWorkContribution } from "@aof/work/commands";
+import { boardAccessAliasCommand, boardAccessCommand, boardPublishCommand, boardPublishStreamCommand, boardPullCommand, boardPushCommand, boardResyncAliasCommand, boardResyncCommand, createBoardInitCommand, createWorkContribution } from "@aof/work/commands";
 import { createWorkLoopContribution, createTriggerContribution, createDispatchContribution } from "@aof/work-loop/commands";
 import { createWorkGraphContribution } from "@aof/work-graph/commands";
 import { createKnowledgeContribution } from "@aof/knowledge/commands";
@@ -49,6 +49,7 @@ import { commandError as integrationCommandError } from "@aof/contracts/error";
 import { readJson as integrationReadJson } from "@aof/foundation/fs";
 import { useHeadroomCommand, unuseHeadroomCommand } from "../../commands/headroom.mjs";
 // work:orchestrator / work:delegation / work:delegation-model — m42 — see ./commands/orchestrator-delegation.mjs's header.
+import { workAdviseCommand } from "../../commands/advise.mjs";
 import { workOrchestratorCommand, workDelegationCommand, workDelegationModelCommand } from "../../commands/orchestrator-delegation.mjs";
 import { planningInitCommand } from "../../commands/planning-init.mjs";
 import { assetsCleanCommand } from "../../commands/assets/clean.mjs";
@@ -66,6 +67,12 @@ async function integrationAofHome() {
 async function integrationReadPackageAsset(packageName, relativePath) {
   const { packageAssetClass, readAssetText } = await import("../../asset-base.mjs");
   return readAssetText(packageAssetClass(packageName), relativePath);
+}
+
+// 219/ADR-006 — the board templates @aof/work ships, through its package asset class.
+async function boardTemplatesDir() {
+  const { assetPath, packageAssetClass } = await import("../../asset-base.mjs");
+  return assetPath(packageAssetClass("@aof/work"), "boards");
 }
 
 // 169/ADR-008 — core's deterministic stored-zip writer (165/ADR-005), for an integration that ships one.
@@ -305,8 +312,14 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
       runStartCommand,
       runCompleteCommand,
       boardPublishCommand,
+      boardPublishStreamCommand,
+      createBoardInitCommand({ templatesDir: boardTemplatesDir }),
       boardResyncCommand,
+      boardResyncAliasCommand,
       boardAccessCommand,
+      boardAccessAliasCommand,
+      boardPullCommand,
+      boardPushCommand,
       runStatusCommand,
       itemStatusCommand,
       regressionGateCommand,
@@ -340,6 +353,7 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
       workOrchestratorCommand,
       workDelegationCommand,
       workDelegationModelCommand,
+      workAdviseCommand,
       planningInitCommand,
       projectInitCommand,
     ] },

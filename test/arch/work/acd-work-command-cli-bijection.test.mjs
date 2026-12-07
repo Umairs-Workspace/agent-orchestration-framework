@@ -203,6 +203,7 @@ function argsFor(sub) {
     // write config, neither of which belongs in a spawn probe.
     case "orchestrator": return ["work", "orchestrator", "--show", "--json"];
     case "delegation": return ["work", "delegation", "--show", "--json"];
+    case "advise": return ["work", "advise", "--show", "--json"];
     case "delegation-model": return ["work", "delegation-model", "--show", "--json"];
     case "loops-show": return ["work", "loops", "show", "--json"];
     case "loops-graph": return ["work", "loops", "graph", "--json"];
@@ -348,10 +349,20 @@ function argsFor(sub) {
     // exit 0 and writes nothing: the only form that probes the verb without writing a local file.
     case "auto-approve": return ["work", "auto-approve", "--off", "--json"];
     case "publish-board": return ["work", "publish-board", "03", "--refinement-complete", "--json"];
+    // 219/02: the fixture keeps its tracking in files, so the dry run answers its local-file-mode skip.
+    // 219/05 moved it under the board group as `board publish`.
+    case "board-publish-stream": return ["work", "board", "publish", "--dry-run", "--json"];
+    // 219/05: with no template named, init lists the shipped templates and writes nothing.
+    case "board-init": return ["work", "board", "init", "--json"];
     // 209/03: the fixture keeps its tracking in files, so resync answers its local-file-mode skip.
-    case "resync-board": return ["work", "resync-board", "03", "--json"];
+    case "resync-board": return ["work", "board", "resync", "03", "--json"];
+    case "resync-board-alias": return ["work", "resync-board", "03", "--json"];
     // 209/04: the fixture keeps its tracking in files, so the probe answers its local-file-mode skip.
-    case "board-access": return ["work", "board-access", "--json"];
+    case "board-access": return ["work", "board", "access", "--json"];
+    case "board-access-alias": return ["work", "board-access", "--json"];
+    // 219/06: the fixture keeps its tracking in files, so both answer their local-file-mode skip.
+    case "board-pull": return ["work", "board", "pull", "--check", "--json"];
+    case "board-push": return ["work", "board", "push", "03", "--json"];
     // 182: preview the existing item; the probe must not move a shared fixture.
     case "renumber": return ["work", "renumber", "03", "--to", "999", "--dry-run", "--json"];
     // milestone 131 / story 04 — work:answer. The fixture holds no ask for 03/01 and no parked

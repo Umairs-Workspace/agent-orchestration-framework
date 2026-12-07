@@ -11,7 +11,7 @@ before any Scenario is written.
   question's token, `<story ref> Q<n>`; `[researched F<n>]` only when finding F<n> in the research
   document names its source.
 - A question is `domain` (a fact about the world, which a source can settle), `policy` (a choice
-  only the operator or their client can make; it never takes a default) or `technical` (it may
+  owned by the operator or their client) or `technical` (it may
   take a documented default, `defaulted <pointer>`). One you cannot place is `domain`.
 - A question's state is open, asked, answered, `researched F<n>` or `defaulted <pointer>`. In interactive use, only
   `answered` closes a `policy` question; a `domain` question closes `answered` or `researched F<n>`.

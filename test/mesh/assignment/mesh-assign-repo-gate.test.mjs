@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 const assignWork = _aofApplication.mesh.assignments.assignWork;
-import { withMeshAssignFixture, seedTargetNode, seedAssignment, readAssignmentRows } from "../../support/mesh-assign-fixture.mjs";
+import { withMeshAssignFixture, seedTargetNode, seedAssignment, readAssignmentRows, selectBoard } from "../../support/mesh-assign-fixture.mjs";
 import { spawnCliSync } from "../../support/cli-spawn.mjs";
 
 const NOW = "2026-07-08T12:00:00.000Z";
@@ -127,4 +127,60 @@ export const meshAssignRepoGateTests = [
       assert.ok(rows.every((row) => row.target_node_id !== "worker-b"), "no assignment targeting worker-b was minted");
     }),
   },
+
+  // milestone 219 / story 04 — the third target gate: a board only control nodes may reach keeps
+  // its items off workers. "control-a" is the control; "aof-wsl" a worker holding the repo.
+  {
+    name: "219/04 task01 E4 · assigning a control-only board's item to a worker is refused, minting nothing",
+    run: async () => withMeshAssignFixture(async ({ home, root, workspaceId, workDir, ctx }) => {
+      const workspace = await selectBoard(root, { access: "control" });
+      await seedTargetNode({ home }, { nodeId: "aof-wsl", workspaceId, member: true, published: true, projectRoot: root, workDir });
+      const result = await assignWork(workspace, "35/00", "aof-wsl", { ...ctx, now: NOW });
+      assert.equal(result.ok, false);
+      assert.equal(result.code, "assignment-board-control-only");
+      assert.match(result.error, /"orchard"/);
+      assert.match(result.error, /"aof-wsl"/);
+      assert.equal((await readAssignmentRows({ home }, workspaceId, "35/00")).length, 0, "no assignment is minted");
+    }),
+  },
+  {
+    name: "219/04 task01 E5 · the control node may take a control-only board's item itself",
+    run: async () => withMeshAssignFixture(async ({ home, root, workspaceId, workDir, ctx }) => {
+      const workspace = await selectBoard(root, { access: "control" });
+      await seedTargetNode({ home }, { nodeId: "control-a", workspaceId, member: true, published: true, projectRoot: root, workDir });
+      const result = await assignWork(workspace, "35/00", "control-a", { ...ctx, now: NOW });
+      assert.equal(result.ok, true, result.error);
+      assert.equal(result.targetNodeId, "control-a");
+    }),
+  },
+  {
+    name: "219/04 task01 E6 · a board that declares no access assigns to a worker as before",
+    run: async () => withMeshAssignFixture(async ({ home, root, workspaceId, workDir, ctx }) => {
+      const workspace = await selectBoard(root, { name: "grove" });
+      await seedTargetNode({ home }, { nodeId: "aof-wsl", workspaceId, member: true, published: true, projectRoot: root, workDir });
+      const result = await assignWork(workspace, "35/00", "aof-wsl", { ...ctx, now: NOW });
+      assert.equal(result.ok, true, result.error);
+      assert.equal(result.targetNodeId, "aof-wsl");
+    }),
+  },
+  ...[
+    ["aof-wsl", "assignment-board-control-only"],
+    ["an unknown node", "assignment-target-unknown"],
+  ].map(([target, code]) => ({
+    name: `219/04 task01 [outline] assigning a control-only board's item to ${target} through the CLI is refused with ${code}`,
+    run: async () => withMeshAssignFixture(async ({ home, root, workspaceId, workDir }) => {
+      await selectBoard(root, { access: "control" });
+      const node = target === "aof-wsl" ? "aof-wsl" : "ghost-node";
+      if (node === "aof-wsl") await seedTargetNode({ home }, { nodeId: node, workspaceId, member: true, published: true, projectRoot: root, workDir });
+      const result = spawnCliSync(process.execPath, [cliPath, "mesh", "assign", "35/00", "--to", node, "--json"], {
+        cwd: root,
+        encoding: "utf8",
+        env: { ...process.env, NODE_NO_WARNINGS: "1", AOF_GLOBAL_HOME: home },
+      });
+      assert.notEqual(result.status, 0, "the command exits non-zero");
+      const parsed = JSON.parse(result.stdout);
+      assert.deepEqual([parsed.ok, parsed.code], [false, code]);
+      assert.equal((await readAssignmentRows({ home }, workspaceId, "35/00")).length, 0, "minting nothing");
+    }),
+  })),
 ];

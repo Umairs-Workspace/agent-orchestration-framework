@@ -893,7 +893,7 @@ export function createStoryCycle({
         boardId: conflict.id,
         revision: conflict.revision,
         ...(conflict.deleted ? { deleted: true } : {}),
-        resync: `aof work resync-board ${conflict.ref}`,
+        resync: `aof work board resync ${conflict.ref}`,
       },
     };
   }

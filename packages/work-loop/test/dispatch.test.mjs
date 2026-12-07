@@ -207,7 +207,7 @@ test("209/03 a board conflict under the item's top-level ref refuses the lane be
   try {
     const execution = resolveExecution({}, { runtime: "codex", capabilities: { codex: { models: [{ id: "native", model: "native", isDefault: true, supportedReasoningEfforts: ["high"] }] } } });
     await assert.rejects(api.resolveDispatchLane(root, "17/03", { workspace, execution }), error =>
-      error.code === "work-board-conflict" && error.message.includes("17/02") && error.message.includes("aof work resync-board 17/02"));
+      error.code === "work-board-conflict" && error.message.includes("17/02") && error.message.includes("aof work board resync 17/02"));
     assert.deepEqual(calls, [], "no lane door was opened");
     const lane = await api.resolveDispatchLane(root, "18/00", { workspace, execution, advanceTo: "a".repeat(40) });
     assert.equal(lane.reused, true);

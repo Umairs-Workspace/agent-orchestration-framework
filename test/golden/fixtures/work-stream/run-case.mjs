@@ -11,9 +11,12 @@ const [family, id] = process.argv.slice(2);
 const scenario = workStreamLanes.find(lane => lane.id === family)?.scenarios.find(candidate => candidate.id === id);
 if (!scenario) throw Error(`unknown work-stream case ${family}/${id}`);
 const { entry, format } = scenario;
-// 209/05 — archiving is a local file mode operation: over a board every archive case is refused
-// as local-only and leaves the stream as it found it.
-const boardArchive = isBoardStore(process.env.AOF_WORK_STREAM_STORE) && entry.argv[0] === "archive";
+// 209/05 — archiving is a local file mode operation: over a board that keeps the documents in the
+// repository every archive case is refused as local-only and leaves the stream as it found it. The
+// Linear template holds them (219/ADR-007), so there archive runs as in file mode and clears what the
+// board holds (219/08).
+const DOCUMENTS_ON_BOARD = new Set(["linear"]);
+const boardArchive = isBoardStore(process.env.AOF_WORK_STREAM_STORE) && !DOCUMENTS_ON_BOARD.has(process.env.AOF_WORK_STREAM_STORE) && entry.argv[0] === "archive";
 const mode = boardArchive ? "refuse" : entry.mode;
 const project = process.cwd();
 const subject = path.join(project, "subject");

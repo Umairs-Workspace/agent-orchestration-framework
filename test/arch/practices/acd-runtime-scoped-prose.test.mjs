@@ -66,6 +66,15 @@ export function scopedLeaks(subject) {
       if (text.includes(body)) leak(runtime, "it does not name the runtime, and its render holds the body");
       else if (text !== deletedOn.get(runtime)) leak(runtime, "it does not name the runtime, and its render differs from the render with the fragment deleted");
     }
+    // 221/ADR-004 — a fragment that names no practice is always on: with no config at all, each runtime it
+    // names renders the body, and the "off" comparison below has no practice to turn off.
+    if (fragment.practice == null) {
+      const bare = rendered(subject.load({}), fragment.target);
+      for (const runtime of fragment.runtimes) {
+        if (bare.get(runtime) !== "" && !bare.get(runtime).includes(bodyFor(fragment, runtime, subject.readText))) leak(runtime, "it is always on, and the render with no config lacks the body");
+      }
+      continue;
+    }
     const offConfig = practiceOn(practices.filter((practice) => practice.id !== fragment.practice));
     const off = rendered(subject.load(offConfig), fragment.target);
     const deletedOff = rendered(subject.load(offConfig, [fragment.id]), fragment.target);
@@ -180,7 +189,7 @@ export const archTests = [
     name: "arch/198 FF-19802 · Claude-only prose lands on Claude and nowhere else (two legs) — the fixture leg, a Claude-only fragment in a command and in an agent brief",
     run: () => {
       const subject = fixture();
-      assert.deepEqual(scopedOf(subject.descriptor).map((fragment) => fragment.target).sort(), ["agent:aof-demo", "command:demo"], "the fixture's scoped fragments fill a command and an agent brief");
+      assert.deepEqual(scopedOf(subject.descriptor).filter((fragment) => fragment.practice != null).map((fragment) => fragment.target).sort(), ["agent:aof-demo", "command:demo"], "the fixture's scoped fragments fill a command and an agent brief");
       assertNoLeak(scopedLeaks(subject), "the fixture bundle");
       assertNoLeak(scopedLeaks(replacerFixture()), "the replacer fixture");
     },

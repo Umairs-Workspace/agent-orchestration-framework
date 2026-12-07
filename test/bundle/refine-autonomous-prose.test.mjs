@@ -14,6 +14,11 @@ export const refineAutonomousProseTests = [false, true].map(operatorAware => ({
     const dir = practiceFixtureRoot(repo, `213-refine-${operatorAware}`, {
       examples: { enabled: true, operatorAware }, ui: { designSystem: { enabled: true } },
     });
+    const question = operatorAware ? "policy" : "business-rule";
+    const entry = read(dir, ".agents/skills/aof-refine/SKILL.md");
+    assert.ok(entry.includes(`Without \`--autonomous\`, ${question} questions require actual answers.`));
+    assert.match(entry, /With `--autonomous`, decide from evidence and ask only for a blocker/u);
+    assert.doesNotMatch(entry, /never autonomous defaults/u);
     for (const file of runtimes) {
       const prose = read(dir, file);
       assert.equal(prose.split("Only five conditions completely block a story").length, 2, file);
@@ -23,6 +28,13 @@ export const refineAutonomousProseTests = [false, true].map(operatorAware => ({
         assert.ok(prose.includes(term), file + " lacks " + term);
       }
       assert.equal(prose.includes("Decide only what research leaves open"), operatorAware, file);
+      const discovery = prose.slice(prose.indexOf("Discovery comes first"));
+      assert.match(discovery, /Under `--autonomous`, decide each .*?without asking a person.*?decided D<n>.*?after doctor passes.*?apply without `--autonomous`.*?The main session asks/u);
+      assert.match(prose, /With `--autonomous`, apply the autonomous decision procedure to every story.*?Without `--autonomous`, use the following review/u);
+      for (const term of ["other pending tokens in the first ask", "decision candidate for Contract",
+        "execution supplies the value", "finish the independent rules and examples in the same story"]) {
+        assert.ok(prose.includes(term), file + " lacks " + term);
+      }
       // 216: the --all milestone cascade and its hand-back each carry exactly one autonomous line.
       assert.equal(prose.split("skip the single end review").length, 2, file);
       assert.equal(prose.split("id, question and option").length, 2, file);

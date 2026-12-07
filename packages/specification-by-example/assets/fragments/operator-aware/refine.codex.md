@@ -1,5 +1,5 @@
 <!-- fragment:entry.rules -->
-Policy questions require actual answers, never autonomous defaults or elapsed-time approval. A domain question is researched before it is asked, unless the operator is expert in its domain. Doctor the example map before writing tasks.
+Without `--autonomous`, policy questions require actual answers. With `--autonomous`, decide from evidence and ask only for a blocker under the autonomous procedure. Elapsed time never supplies an answer. A domain question is researched before it is asked, unless the operator is expert in its domain. Doctor the example map before writing tasks.
 
 <!-- fragment:config.roles -->
 When `work.examples.enabled` and `work.examples.operatorAware` are both `true` and the operator's
@@ -15,8 +15,17 @@ included, and a solo session holds the role while it plays those roles.
   and author the Contract exactly as the rest of this section says; nothing else in the Contract
   changes. When it is on and `work.examples.operatorAware` is not, this command was rendered before
   the switch was turned off: skip the research step, the batch and every `Background:` line below,
-  ask every `domain` question as a `policy` one is asked, and tell the operator to run
+  handle each `domain` question as a `policy` question under the active mode, and tell the operator to run
   `aof work update`. When both are on, before any `.feature` exists:
+
+  Under `--autonomous`, decide each `policy` question and each `domain` question at `expert` that the evidence supports without asking a person. For a `domain` question at `working` or `new`, research first and close a fact as `researched F<n>` when a sourced finding settles it. Decide only what research leaves open. List the researched examples in the hand-back without putting the batch to the operator.
+  For each supported decision write a DECISIONS.md entry whose Settles is the question's token.
+  Mark the question `decided D<n>` and each example it settles `[decided D<n>]`. Carry those
+  examples into the contract under their rule. Run doctor as usual. An
+  `example-decision-unanchored` error stops the Contract stage for this story.
+  When every question is settled, proceed directly to the Contract after doctor passes.
+  The instructions below for asking, confirming and parking apply without `--autonomous`.
+  In a driven autonomous session, use the ask format only at the end for an answerable blocker.
 
   - **The PO drafts the example map** — one `EXAMPLES.md` in the story's own folder, from the
     story's user story and the milestone SPEC. It holds the rules, two or three key examples per
@@ -28,7 +37,7 @@ included, and a solo session holds the role while it plays those roles.
     one line, as the template shows.
   - **The PO labels every question `domain`, `policy` or `technical`.** A `domain` question is a
     fact about the world, which a source can settle: a law, a standard, what is normal in the
-    industry. A `policy` question is a choice only the operator or their client can make. A
+    industry. A `policy` question is a choice owned by the operator or their client. A
     `technical` question is an engineering choice. A question the PO cannot place is `domain`, so
     it is looked up before anyone is asked. A map written with `business` still reads, as `policy`.
   - **Which answer licenses which label.** An example's `confirmed` is written only after the
@@ -39,11 +48,12 @@ included, and a solo session holds the role while it plays those roles.
     source.
   - **The architect reviews every question the PO labelled `technical`**, and relabels one that is
     really a fact about the world as `domain` and one that is really a choice as `policy`. A
-    `technical` question may still take a documented default, recorded as `defaulted <pointer>`; a
-    `policy` question is asked of a person and never takes a default.
+    `technical` question may still take a documented default, recorded as `defaulted <pointer>`.
+    Without `--autonomous`, a `policy` question is asked of a person and never takes a default.
   - **Strike before asking.** Before any question reaches a person, strike every one the record
-    already answers (the story's user story, title and Notes, the SPEC, the ADRs), and relabel
-    every engineering choice `technical`. A map with no `policy` question left is a good outcome.
+    already answers (the story's user story, title and Notes, the SPEC, the ADRs; a decision
+    candidate in Notes answers nothing), and relabel every engineering choice `technical`.
+    A map with no `policy` question left is a good outcome.
     Each question that remains carries the context the person needs to answer it (what was
     measured, and what each option costs), in the person's terms, never an internal name or number
     they were not given.
@@ -108,6 +118,8 @@ included, and a solo session holds the role while it plays those roles.
     Contract gate, with no `tasks/` written, as an unanswered question does.
   - **In a driven session, one question per ask.** A driven session is one whose environment
     carries `AOF_RUN_ID`: a loop drives it, and its native question request becomes the loop's ask.
+    If several questions need a person, include the count and the other pending tokens in the
+    first ask so the operator knows what remains. Record each answer against its own token.
     The session stops, the question is posted, and the answer comes back when it resumes. One ask
     carries one answer text, so in a driven session each native question request carries exactly one
     question; the at-most-four rule above is the interactive session's. The question opens with its
@@ -133,12 +145,6 @@ included, and a solo session holds the role while it plays those roles.
     Scenario, and no `tasks/` is written; settle the map and run it again. A warn does not stop
     the stage.
 
-  Under `--autonomous`, decide each `policy` question and each `domain` question at `expert` without asking a person. At `working` or `new`, research first and close a fact as `researched F<n>` when a sourced finding settles it. Decide only what research leaves open. List the researched examples in the hand-back without putting the batch to the operator.
-  For each supported decision write a DECISIONS.md entry whose Settles is the question's token.
-  Mark the question `decided D<n>` and each example it settles `[decided D<n>]`. Carry those
-  examples into the contract under their rule. Run doctor as usual. An
-  `example-decision-unanchored` error stops the Contract stage for this story.
-
 <!-- fragment:contract.formulation -->
   **With an applicable example map, formulate from it.** This holds only when the discovery beat
   above ran and the map is not declared not applicable. Otherwise formulation is exactly as this
@@ -157,6 +163,8 @@ included, and a solo session holds the role while it plays those roles.
   titled with the rule's id (`Feature: R1 · …`) and holding no `Rule:` line.
 
 <!-- fragment:all.milestone -->
+  With `--autonomous`, apply the autonomous decision procedure to every story before reporting
+  any remaining blockers. Without `--autonomous`, use the following review.
   When `work.examples.enabled` and `work.examples.operatorAware` are both on, a `policy`
   question from a story's example map never takes a default. The cascade runs the discovery beat for
   every story, its research step included, as one researcher pass over every story's `domain`

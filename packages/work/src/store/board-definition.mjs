@@ -35,7 +35,9 @@ function adapterOperation(module, operation, binding) {
   return module[binding];
 }
 
-export async function loadBoardDefinition(workspace, manifest) {
+// Reads and validates the selected definition without importing its adapter, so a caller that
+// needs only a declared key (219/04's `access`) runs no project code.
+export async function readBoardDefinition(workspace, manifest) {
   const project = await realpath(workspace.projectRoot);
   let root;
   try {
@@ -56,6 +58,19 @@ export async function loadBoardDefinition(workspace, manifest) {
     const relevant = validate.errors[0];
     throw invalid(`Board manifest ${manifest} ${relevant.instancePath || "/"}: ${relevant.message}`);
   }
+  // The keys that name the board's journal are board: keys the definition sets (219 F-06).
+  const unset = (definition.identity ?? []).filter(name => !Object.hasOwn(definition.board, name));
+  if (unset.length) throw invalid(`Board manifest ${manifest} names identity ${unset.join(", ")}, which board: does not set`);
+  // A board that holds the documents names how they are read and written (219/ADR-007).
+  if (definition.documents === "board") {
+    const missing = ["readDocuments", "writeDocuments"].filter(operation => definition.operations[operation] == null);
+    if (missing.length) throw invalid(`Board manifest ${manifest} declares documents: board and names no ${missing.join(" or ")} operation`);
+  }
+  return { definition, root, file };
+}
+
+export async function loadBoardDefinition(workspace, manifest) {
+  const { definition, root, file } = await readBoardDefinition(workspace, manifest);
   const adapter = await containedFile(root, path.dirname(file), definition.adapter, "board adapter");
   let module;
   try {
@@ -68,16 +83,33 @@ export async function loadBoardDefinition(workspace, manifest) {
   const capabilities = {};
   const probe = definition.capabilities?.accessProbe;
   const attachments = definition.capabilities?.attachments;
+  const dryRun = definition.capabilities?.dryRun;
+  const setup = definition.capabilities?.setup;
   if (probe !== undefined) capabilities.accessProbe = adapterOperation(module, "accessProbe", probe);
   if (attachments !== undefined) capabilities.copyAttachment = adapterOperation(module, "attachments.copy", attachments.copy);
+  if (dryRun !== undefined) capabilities.dryRun = adapterOperation(module, "dryRun", dryRun);
+  if (setup !== undefined) capabilities.setup = adapterOperation(module, "setup", setup);
   const invoke = (handler, input) => handler(input, { definition: structuredClone(definition) });
   return {
     definition,
     manifestPath: path.relative(root, file).replaceAll("\\", "/"),
+    // `provider`: the board refuses a stale write itself. `compare`: it cannot, and shared
+    // execution reads before it writes (219/ADR-002).
+    guard: definition.guard ?? "provider",
+    // `control`: only control nodes hold the board's credentials (219/ADR-001, amended).
+    access: definition.access ?? "any",
+    // `board`: the board holds the item documents, and wiki/work the rest (219/ADR-007).
+    documents: definition.documents ?? "repository",
+    pollIntervalMs: definition.poll?.intervalMs,
     readItems: input => invoke(operations.readItems, input),
     readChanges: input => invoke(operations.readChanges, input),
     applyChanges: input => invoke(operations.applyChanges, input),
+    ...(operations.readDocuments && { readDocuments: input => invoke(operations.readDocuments, input) }),
+    ...(operations.writeDocuments && { writeDocuments: input => invoke(operations.writeDocuments, input) }),
     ...(capabilities.accessProbe && { accessProbe: input => invoke(capabilities.accessProbe, input) }),
     ...(capabilities.copyAttachment && { copyAttachment: input => invoke(capabilities.copyAttachment, input) }),
+    ...(capabilities.dryRun && { dryRun: input => invoke(capabilities.dryRun, input) }),
+    // `aof work board init` signs in and prepares the board through it (219/ADR-006).
+    ...(capabilities.setup && { setup: input => invoke(capabilities.setup, input) }),
   };
 }

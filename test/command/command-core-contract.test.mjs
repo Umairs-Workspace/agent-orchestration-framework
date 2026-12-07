@@ -128,6 +128,7 @@ const WORK_IDS = [
   "work:orchestrator",
   "work:delegation",
   "work:delegation-model",
+  "work:advise",
   // story 65 / task 02 — work:dispatch, the LOCAL concurrent-dispatch door: it resolves a
   // ready story's own worktree on the item's own branch (over the existing mesh-worktree.mjs
   // machinery, in a third lane root), reports the live lanes and the ONE configured
@@ -196,8 +197,17 @@ const WORK_IDS = [
   // milestone 168 / story 01 — work:prototype, the prototype verb (start, ask, log, hand-off).
   "work:prototype",
   "work:publish-board",
+  // milestone 219 / story 02 — an existing stream published to the board; 219/05 renamed it
+  // work:board-publish-stream (`aof work board publish`) and added work:board-init.
+  "work:board-publish-stream",
+  "work:board-init",
   "work:resync-board",
+  "work:resync-board-alias",
   "work:board-access",
+  "work:board-access-alias",
+  // milestone 219 / story 06 — the documents of a board that holds them, pulled and pushed by hand.
+  "work:board-pull",
+  "work:board-push",
   // milestone 54 / story 01 — work:grade, the declared rubric's ONE impure edge (the
   // milestone's only registering story, 54/ADR-003 §2). Its bare face is a READ (the plan
   // plus the last recorded grade, spawning nothing) and `--run` is the only door to

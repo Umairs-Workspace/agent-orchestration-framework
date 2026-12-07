@@ -2028,6 +2028,7 @@ export const driveCommandPhaseDriverTests = [
   },
   ...driveAnswerTests(),
   ...driveThinkingTests(),
+  ...driveAdvisorTests(),
   // 143/01 — the whole-item refine cascade crosses the drive.
   ...driveAutonomousTests(),
   // 143/03 — the drive's --model and each phase's lend.
@@ -2587,5 +2588,140 @@ function driveModelTests() {
         }
       },
     })),
+  ];
+}
+
+// ── 221/01 — THE NATIVE ADVISOR. An autonomous refine or continue on a Claude session whose configured
+// advisor is a Claude model launches with exactly one `--advisor`; every other launch carries none; and a
+// pair Claude Code would silently drop is refused before any session or run exists.
+function driveAdvisorTests() {
+  const advisorFlags = (driver) => driver.spawnCalls[0].args.flatMap((arg, at, args) => (arg === "--advisor" ? [args[at + 1]] : []));
+  const withAgents = (fx, agents) => ({ ...fx.workspace, config: { work: { ...fx.workspace.config.work, agents } } });
+  const claude = (model) => ({ runtime: "claude", model });
+  const pair = (parent, advisor, phase = "continue") => ({ session: { models: { [phase]: parent } }, advisor: claude(advisor) });
+  const launch = async (fx, command, agents, { input = {}, loopDrive } = {}) => {
+    const driver = scriptedDriver();
+    await command.run({ ref: "03/01", ...input }, { workspace: withAgents(fx, agents), agentSessionDriverOptions: driver.options, ...(loopDrive == null ? {} : { loopDrive }) });
+    return driver;
+  };
+  const refusal = async (fx, command, agents, input = {}) => {
+    const driver = scriptedDriver();
+    const error = await command.run({ ref: "03/01", autonomous: true, ...input }, { workspace: withAgents(fx, agents), agentSessionDriverOptions: driver.options }).then(() => null, (thrown) => thrown);
+    assert.equal(error?.code, "advisor-ineligible", error?.message);
+    assert.equal(driver.spawnCalls.length, 0, "no session is spawned");
+    assert.deepEqual(await readRuns(await resolveItemExact({ workspace: fx.workspace }, "03/01")), [], "no run record is written");
+    return error.message;
+  };
+  return [
+    {
+      name: "221/01 task00 E1 · an autonomous refine on Opus 4.8 with a Sonnet 5.5 advisor launches with exactly one --advisor naming the selected advisor",
+      async run() {
+        const fx = await fixture();
+        try {
+          const driver = await launch(fx, refineDriverCommand, pair("claude-opus-4-8", "claude-sonnet-5-5", "refine"), { input: { autonomous: true } });
+          assert.deepEqual(advisorFlags(driver), ["claude-sonnet-5-5"]);
+          assert.equal(driver.spawnCalls[0].args[driver.spawnCalls[0].args.indexOf("--model") + 1], "claude-opus-4-8");
+          const dry = await refineDriverCommand.run({ ref: "03/01", autonomous: true, dryRun: true }, { workspace: withAgents(fx, pair("claude-opus-4-8", "claude-sonnet-5-5", "refine")) });
+          assert.deepEqual(dry.advisor, { model: "claude-sonnet-5-5" }, "the dry run says what it would attach");
+        } finally {
+          await fx.cleanup();
+        }
+      },
+    },
+    {
+      name: "221/01 task00 E2 · the same eligible model on both sides attaches — an autonomous continue on opus with an opus advisor, and on a loop's lent model",
+      async run() {
+        const fx = await fixture();
+        try {
+          assert.deepEqual(advisorFlags(await launch(fx, continueDriverCommand, pair("opus", "opus"), { input: { autonomous: true } })), ["opus"]);
+          assert.deepEqual(advisorFlags(await launch(fx, continueDriverCommand, { advisor: claude("claude-opus-5-5") }, { loopDrive: { autonomous: true, model: "claude-opus-5-5" } })), ["claude-opus-5-5"]);
+        } finally {
+          await fx.cleanup();
+        }
+      },
+    },
+    {
+      name: "221/01 task00 outline · only an autonomous Claude refine or continue with a Claude advisor attaches: Codex advisor | verify | repair | review | interactive refine | no advisor — zero flags",
+      async run() {
+        const fx = await fixture();
+        try {
+          const both = (phase) => pair("claude-opus-4-8", "claude-sonnet-5-5", phase);
+          const rows = [
+            ["autonomous continue, Claude and Codex", continueDriverCommand, { session: { models: { continue: "claude-opus-4-8" } }, advisor: { runtime: "codex", model: "gpt-6.2-astra" } }, { autonomous: true }],
+            ["autonomous verify, Claude and Claude", verifyDriverCommand, both("verify"), { autonomous: true }],
+            ["interactive refine, Claude and Claude", refineDriverCommand, both("refine"), {}],
+            ["autonomous continue, no advisor", continueDriverCommand, { session: { models: { continue: "claude-opus-4-8" } } }, { autonomous: true }],
+          ];
+          for (const [label, command, agents, input] of rows) {
+            assert.deepEqual(advisorFlags(await launch(fx, command, agents, { input })), [], label);
+          }
+          // Repair is never autonomous: its drive refuses the flag, and its launch carries none.
+          await withHandOver(async (halt) => {
+            assert.deepEqual(advisorFlags(await launch(fx, repairDriverCommand, both("continue"), { input: { halt } })), [], "repair, Claude and Claude");
+            const refused = await repairDriverCommand.run({ ref: "03/01", halt, autonomous: true }, { workspace: withAgents(fx, both("continue")), agentSessionDriverOptions: scriptedDriver().options }).then(() => null, (error) => error);
+            assert.equal(refused?.code, "drive-autonomous-phase");
+          });
+        } finally {
+          await fx.cleanup();
+        }
+      },
+    },
+    {
+      name: "221/01 task01 E3 · a lower-version advisor is refused before launch, naming both models and the eligibility problem",
+      async run() {
+        const fx = await fixture();
+        try {
+          const message = await refusal(fx, continueDriverCommand, pair("claude-sonnet-5-5", "claude-opus-4-8"));
+          for (const named of ["claude-sonnet-5-5", "claude-opus-4-8", "rank at or above"]) assert.ok(message.includes(named), `the refusal names ${named}`);
+        } finally {
+          await fx.cleanup();
+        }
+      },
+    },
+    {
+      name: "221/01 task01 E4 · the pair is judged on the phase's effective selection: an override to Sonnet 5.5 over the project's Opus 4.8 is refused with an Opus 4.8 advisor",
+      async run() {
+        const fx = await fixture();
+        try {
+          const agents = pair("claude-opus-4-8", "claude-opus-4-8");
+          assert.deepEqual(advisorFlags(await launch(fx, continueDriverCommand, agents, { input: { autonomous: true } })), ["claude-opus-4-8"], "the project's own parent is accepted");
+          const other = await fixture();
+          try {
+            const message = await refusal(other, continueDriverCommand, agents, { model: "claude-sonnet-5-5" });
+            assert.ok(message.includes("claude-sonnet-5-5") && message.includes("claude-opus-4-8"));
+          } finally {
+            await other.cleanup();
+          }
+        } finally {
+          await fx.cleanup();
+        }
+      },
+    },
+    {
+      name: "221/01 task01 E5 · a runtime default or an unidentifiable model is refused with the selection to set, before launch",
+      async run() {
+        const fx = await fixture();
+        try {
+          const message = await refusal(fx, continueDriverCommand, { advisor: claude("sonnet") });
+          assert.ok(message.includes("work.agents.session.models.continue"), "it names the selection that needs a model");
+          assert.ok((await refusal(fx, continueDriverCommand, pair("opusplan", "sonnet"))).includes("opusplan"));
+        } finally {
+          await fx.cleanup();
+        }
+      },
+    },
+    {
+      name: "221/01 task01 outline · an advisor outside the supported set names the model; a supported alias that resolves to the same eligible model starts",
+      async run() {
+        const fx = await fixture();
+        try {
+          assert.ok((await refusal(fx, continueDriverCommand, pair("claude-opus-4-8", "claude-haiku-4-5"))).includes("claude-haiku-4-5"));
+          assert.ok((await refusal(fx, continueDriverCommand, pair("claude-opus-4-8", "private-advisor-7"))).includes("private-advisor-7"));
+          assert.deepEqual(advisorFlags(await launch(fx, continueDriverCommand, pair("claude-sonnet-5-5", "sonnet"), { input: { autonomous: true } })), ["sonnet"]);
+        } finally {
+          await fx.cleanup();
+        }
+      },
+    },
   ];
 }

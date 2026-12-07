@@ -1,0 +1,73 @@
+# 219/01 — the Linear template: one team's projects (top-level items) and issues (nested items).
+# `aof work board init linear` installs it and fills in the workspace and team (219/05).
+# Linear cannot refuse a stale write, so AOF reads before it writes (guard: compare). Only control
+# nodes hold the app's credentials (access: control). The poll interval stays 30 s until A3 is
+# measured (RESEARCH, 219/01 VERIFICATION). A status maps to "<issue state> / <project status>".
+# The board holds the documents (219/ADR-007): specs, stories, examples and records, each task as a
+# sub-issue, and the ADR diagrams as uploads. wiki/work keeps a working copy and everything else.
+# A product spans repos (219/ADR-008): init adds `repo` (the folder's name), the label every item of
+# this repo carries and every read asks for, and `--set board.initiative=<product>` adds the
+# initiative each project is filed under.
+version: 1
+board:
+  workspace: your-workspace
+  team: your-team-key
+  labelGroup: Work type
+  backlog: Backlog
+# The workspace and team pick the board, and name its link journal: init can add a repo or an
+# initiative without orphaning a single link (219 F-06).
+identity: [workspace, team]
+adapter: ./adapter.mjs
+guard: compare
+access: control
+documents: board
+# A poll costs about 10,300 of the app's 2,000,000 complexity points an hour, whatever the item
+# count: Linear prices a page by its shape, and the projects page alone is 10,000 (A3, measured on
+# VoiceVox 2026-12-06). 75 s is the shortest interval that keeps a node within a quarter of it.
+poll:
+  intervalMs: 75000
+mappings:
+  types:
+    milestone: Epic
+    story: Story
+    task: Task
+    chore: Chore
+    spike: Research
+    uat: Acceptance
+    prototype: Prototype
+  fields:
+    ref: name prefix
+    title: name
+    correlation: id
+    membership: status type
+  states:
+    milestone: &governed
+      not-started: Todo / Planned
+      in-progress: In Progress
+      blocked: Blocked
+      in-review: In Review
+      done: Done / Completed
+    story: *governed
+    task: *governed
+    chore: *governed
+    spike: *governed
+    uat: *governed
+    prototype:
+      active: In Progress
+      paused: Paused
+      done: Completed
+      abandoned: Canceled
+  relations:
+    parent: project or parent issue
+    depends: project dependency or blocks
+  order: sortOrder
+operations:
+  readItems: readItems
+  readChanges: readChanges
+  applyChanges: applyChanges
+  readDocuments: readDocuments
+  writeDocuments: writeDocuments
+capabilities:
+  accessProbe: accessProbe
+  dryRun: previewChanges
+  setup: setup

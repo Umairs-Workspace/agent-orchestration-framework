@@ -13,9 +13,11 @@ const docs = new Set(["ARCHITECTURE", "RETROSPECTIVE", "VERIFICATION", "EXECUTIO
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 // 209/05 — the board a case selects, named by AOF_WORK_STREAM_STORE. `azure` is the shipped Azure
 // definition over the recorded board; `alternate` is a second, project-owned in-memory board.
+// 219/03 adds `linear`: the Linear example over a recorded Linear workspace that persists.
 const BOARD_STORES = Object.freeze({
-  azure: { definition: "./azure-devops/board.yaml", adapter: "./board-adapter.mjs", factory: "azure" },
+  azure: { definition: "../../../../packages/work/assets/boards/azure-devops/board.yaml", adapter: "./board-adapter.mjs", factory: "azure" },
   alternate: { definition: "./alternate-board.yaml", adapter: "./alternate-board.mjs", factory: "alternate" },
+  linear: { definition: "../../../../packages/work/assets/boards/linear/board.yaml", adapter: "./linear-board.mjs", factory: "linear" },
 });
 const BOARD_MANIFEST = ".aof/boards/board.yaml";
 // The board store's own bookkeeping in a document home. It is not a document, so the portable
@@ -27,11 +29,25 @@ export function selectBoard(project, name) {
   const dir = path.join(project, ".aof", "boards");
   const definition = JSON.parse(JSON.stringify(yaml.load(readFileSync(new URL(selected.definition, import.meta.url), "utf8"), { schema: yaml.JSON_SCHEMA })));
   definition.adapter = "./adapter.mjs";
+  // The Linear template ships a placeholder team; the recorded workspace's is ENG, as init fills it.
+  if (selected.factory === "linear") definition.board.team = "ENG";
   write(path.join(dir, "board.yaml"), JSON.stringify(definition, null, 2) + "\n");
   const support = new URL(selected.adapter, import.meta.url).href;
-  write(path.join(dir, "adapter.mjs"), selected.factory === "azure" ? `
+  write(path.join(dir, "adapter.mjs"), selected.factory === "linear" ? `
 import { fileURLToPath } from "node:url";
-import { createAzureAdapter } from ${JSON.stringify(new URL("./azure-devops/adapter.mjs", import.meta.url).href)};
+import { recordedLinear } from ${JSON.stringify(support)};
+const recording = await recordedLinear(fileURLToPath(new URL("./linear-board.json", import.meta.url)), fileURLToPath(new URL("./linear-home", import.meta.url)));
+export const readItems = input => recording.adapter.readItems(input);
+export const readChanges = input => recording.adapter.readChanges(input);
+export const applyChanges = input => recording.adapter.applyChanges(input);
+export const previewChanges = input => recording.adapter.dryRun(input);
+export const accessProbe = input => recording.adapter.accessProbe(input);
+export const setup = (input, context) => recording.setup(input, context.definition);
+export const readDocuments = input => recording.adapter.readDocuments(input);
+export const writeDocuments = input => recording.adapter.writeDocuments(input);
+` : selected.factory === "azure" ? `
+import { fileURLToPath } from "node:url";
+import { createAzureAdapter } from ${JSON.stringify(new URL("../../../../packages/work/assets/boards/azure-devops/adapter.mjs", import.meta.url).href)};
 import { recordedTransport } from ${JSON.stringify(support)};
 const state = fileURLToPath(new URL("./recorded-board.json", import.meta.url));
 let selected;
@@ -41,6 +57,7 @@ export const readChanges = (input, context) => adapter(context).readChanges(inpu
 export const applyChanges = (input, context) => adapter(context).applyChanges(input);
 export const accessProbe = (input, context) => adapter(context).accessProbe(input);
 export const copyAttachment = (input, context) => adapter(context).copyAttachment(input);
+export { setup } from ${JSON.stringify(new URL("../../../../packages/work/assets/boards/azure-devops/setup.mjs", import.meta.url).href)};
 ` : `
 import { fileURLToPath } from "node:url";
 import { createAlternateBoard } from ${JSON.stringify(support)};

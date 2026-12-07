@@ -21,6 +21,87 @@ function closed(value, keys, path, source = "project") {
   }
 }
 
+// A missing advisor leaves all model routing as configured by the project. An explicit runtime
+// wins; otherwise the model's own family or catalogue entry names it (`runtimeForModel`), and an
+// opaque id no catalogue contradicts stays the Codex one-shot it was before a runtime was named.
+export function refinementAdvisor(config, { capabilities = {} } = {}) {
+  const setting = config?.work?.agents?.advisor;
+  if (setting === undefined) return null;
+  const key = "work.agents.advisor";
+  closed(setting, ["runtime", "model", "effort"], key);
+  if (setting.runtime !== undefined && !EXECUTION_RUNTIMES.includes(setting.runtime)) fail("invalid-runtime-settings", key, "project", "expected runtime claude or codex");
+  if (!named(setting.model)) fail("invalid-runtime-settings", key, "project", "expected a non-empty model id");
+  if (setting.effort !== undefined && !["low", "medium", "high", "xhigh"].includes(setting.effort)) {
+    fail("invalid-runtime-settings", key, "project", "expected effort low, medium, high or xhigh");
+  }
+  const model = setting.model.trim();
+  const runtime = setting.runtime ?? runtimeForModel(model, capabilities, { allowUnproven: true, path: key, source: "project" });
+  return { runtime, model, effort: setting.effort ?? "high" };
+}
+
+// ── THE NATIVE ADVISOR PAIR (221/ADR-002) ──
+//
+// A driven Claude session can start with `--advisor <model>`. Claude Code silently drops an advisor
+// that ranks below the session's own model, so the loop checks the pair before it spawns and refuses
+// one it cannot show to be accepted. The table is Claude Code's published eligibility table (read
+// 2026-12-06, https://code.claude.com/docs/en/advisor): an advisor must rank at or above the session
+// model, an equal model is accepted, and a model outside the table is never guessed at.
+//
+// The four aliases resolve to a family's built-in default, which advances with Claude Code. These
+// are what Claude Code 2.1.336 answered when each was run on 2026-12-06 (the `modelUsage` of a
+// no-tools print call). Name a full model id to pin a pair against a later or earlier default.
+const CLAUDE_ALIAS_DEFAULTS = Object.freeze({ fable: "claude-fable-5-2", opus: "claude-opus-5-5", sonnet: "claude-sonnet-5-5", haiku: "claude-haiku-5-5" });
+const ver = (major, minor = 0) => major * 100 + minor;
+const span = (family, lo, hi = lo) => ({ family, lo, hi });
+const atLeast = (family, lo = 0) => span(family, lo, Infinity);
+const HAIKU_5_5 = span("haiku", ver(5, 5));
+const ADVISOR_TABLE = Object.freeze([
+  [span("haiku", ver(4, 5)), [atLeast("fable"), atLeast("opus"), atLeast("sonnet"), HAIKU_5_5]],
+  [span("sonnet", ver(4, 6)), [atLeast("fable"), atLeast("opus"), atLeast("sonnet"), HAIKU_5_5]],
+  [span("opus", ver(4, 6)), [atLeast("fable"), atLeast("opus"), atLeast("sonnet", ver(5)), HAIKU_5_5]],
+  [span("sonnet", ver(5)), [atLeast("fable"), atLeast("opus", ver(4, 7)), atLeast("sonnet", ver(5)), HAIKU_5_5]],
+  [HAIKU_5_5, [atLeast("fable"), atLeast("opus", ver(4, 7)), atLeast("sonnet", ver(5)), HAIKU_5_5]],
+  [span("opus", ver(4, 7), ver(4, 8)), [atLeast("fable"), atLeast("opus", ver(4, 7)), span("sonnet", ver(5, 5))]],
+  [span("sonnet", ver(5, 5)), [atLeast("fable"), atLeast("opus", ver(5)), span("sonnet", ver(5, 5))]],
+  [span("opus", ver(5), ver(5, 5)), [atLeast("fable"), atLeast("opus", ver(5))]],
+  [span("fable", ver(5)), [span("fable", ver(5), ver(5, 2))]],
+  [span("fable", ver(5, 1)), [span("fable", ver(5, 1), ver(5, 2))]],
+  [span("fable", ver(5, 2)), [span("fable", ver(5, 2))]],
+]);
+
+// The family and version a Claude model name stands for, or null when it cannot be told.
+function claudeIdentity(name) {
+  if (!named(name)) return null;
+  const bare = name.trim().replace(/\[1m\]$/u, "");
+  const id = CLAUDE_ALIAS_DEFAULTS[bare] ?? bare;
+  const found = /^claude-(fable|opus|sonnet|haiku)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/u.exec(id);
+  return found == null ? null : { id, family: found[1], version: ver(Number(found[2]), Number(found[3] ?? 0)) };
+}
+const within = (identity, range) => identity.family === range.family && identity.version >= range.lo && identity.version <= range.hi;
+
+// nativeAdvisorFor(config, { phase, autonomous, model }) -> `{ model }` to attach as `--advisor`, or null.
+// Only an autonomous refine or continue on a Claude session whose configured advisor is a Claude model
+// attaches one; every other launch, and every other pairing, returns null. A pair the table does not
+// accept, or one whose models cannot be identified, is refused here, before any session is spawned.
+export function nativeAdvisorFor(config, { phase, autonomous, model } = {}) {
+  if (autonomous !== true || !["refine", "continue"].includes(phase)) return null;
+  const advisor = refinementAdvisor(config);
+  if (advisor?.runtime !== "claude") return null;
+  const refuse = detail => fail("advisor-ineligible", "work.agents.advisor", "project", detail);
+  const settable = `set work.agents.session.models.${phase} (or pass --model) to a Claude model this check can identify, such as claude-opus-4-8`;
+  if (!named(model)) refuse(`the ${phase} session has no explicit model, so its default cannot be matched to the native advisor eligibility table; ${settable}`);
+  const parent = claudeIdentity(model);
+  if (parent == null) refuse(`the ${phase} session model "${model}" is not a Claude model this check can identify; ${settable}`);
+  const chosen = claudeIdentity(advisor.model);
+  if (chosen == null) refuse(`the advisor model "${advisor.model}" is not a Claude model this check can identify as a supported advisor; name an alias (fable, opus, sonnet) or a full id such as claude-sonnet-5-5`);
+  const row = ADVISOR_TABLE.find(([main]) => within(parent, main));
+  if (row == null) refuse(`the ${phase} session model ${model} (${parent.id}) is outside the models Claude Code lets use an advisor`);
+  if (!row[1].some(range => within(chosen, range))) {
+    refuse(`the ${phase} session model ${model} (${parent.id}) cannot use the advisor ${advisor.model} (${chosen.id}): an advisor must rank at or above the session's model, and Claude Code would drop this one silently`);
+  }
+  return { model: advisor.model };
+}
+
 export function validateRuntimeSettings(config, { roles = null } = {}) {
   const agents = config?.work?.agents;
   if (own(agents, "session")) {

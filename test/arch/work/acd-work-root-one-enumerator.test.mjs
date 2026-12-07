@@ -36,13 +36,14 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const ENUMERATOR = "packages/work/src/discovery.mjs";
 const IDENTITY = "packages/work/src/identity.mjs";
 
-// The six keepers, by path and reason (task 01's table; ADR-001 §5 as corrected there).
+// The seven keepers, by path and reason (219/06 added board-publication's task listing) (task 01's table; ADR-001 §5 as corrected there).
 export const KEEPERS = Object.freeze([
   { file: "packages/work/src/doctor/index.mjs", reason: "the orphan lane's raw listing — it exists to see what the enumerator DROPS, so it cannot ask the enumerator; it learns the roots through the exported names" },
   { file: "packages/work/src/legacy-milestone-discovery.mjs", reason: "matches a FOREIGN `NN-slug`/`NN_slug` form (NUMBERED_FOLDER_RE) the shared grammar does not admit" },
   { file: "packages/knowledge/src/import/recovery.mjs", reason: "scans a FOREIGN source tree (AOF_MILESTONE_RE + loose forms); not a work-root scanner" },
   { file: "packages/work/src/commands/migrate-folder.mjs", reason: "scans a FOREIGN source tree's stories/tasks with STORY_FOLDER_RE, read-only; its work-root scan (nextFreeSlot) is retired onto appendPosition" },
   { file: "packages/work/src/tune/provenance.mjs", reason: "a SYNCHRONOUS resolver (resolveCitationAtEmit → emitProposals) that cannot take the async enumerator; a second readdirSync over the SHARED regex, walking root + archive, never a second regex home" },
+  { file: "packages/work/src/store/board-publication.mjs", reason: "lists ONE story's tasks/ folder (TASK_FILE) to publish its tasks as sub-issues (219/06); never the work root, and a task is no stream item" },
   { file: "packages/work/src/commands/ratchet.mjs", reason: "walks an ITEM subtree for files and parses path SEGMENTS with /^(\\d+)_/, never a listing" },
 ]);
 
@@ -184,7 +185,7 @@ export const archTests = [
     },
   },
   {
-    name: "arch/FF-12701 (acd-work-root-one-enumerator): the sweep finds the enumerator's own pairing and no undeclared second one — six keepers by path and reason, each still pairing; local-indexing holds no item-name match",
+    name: "arch/FF-12701 (acd-work-root-one-enumerator): the sweep finds the enumerator's own pairing and no undeclared second one — seven keepers by path and reason, each still pairing; local-indexing holds no item-name match",
     run: async () => {
       const files = await sweepSrc();
       const paired = [];

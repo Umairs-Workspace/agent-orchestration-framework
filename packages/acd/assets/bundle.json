@@ -949,6 +949,32 @@
       }
     },
     {
+      "id": "advisor-consult-refine",
+      "kind": "fragment",
+      "target": "command:refine",
+      "slot": "autonomous.consult",
+      "runtimes": ["claude", "codex"],
+      "file": "fragments/advisor/refine.md",
+      "variants": {
+        "codex": {
+          "file": "fragments/advisor/refine.codex.md"
+        }
+      }
+    },
+    {
+      "id": "advisor-consult-continue",
+      "kind": "fragment",
+      "target": "command:continue",
+      "slot": "autonomous.consult",
+      "runtimes": ["claude", "codex"],
+      "file": "fragments/advisor/continue.md",
+      "variants": {
+        "codex": {
+          "file": "fragments/advisor/continue.codex.md"
+        }
+      }
+    },
+    {
       "id": "build-brief-refine",
       "kind": "fragment",
       "practice": "build-brief",

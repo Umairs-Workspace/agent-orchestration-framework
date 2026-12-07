@@ -33,6 +33,44 @@ const highRisk = {
 };
 
 export const bundleRuntimeVariantTests = [
+  caseOf('221 the Claude and Codex refine and continue procedures consult once at named points and the parent verifies the answer', () => {
+    const outputs = renderBundleOutputs(loadBundle(), { runtimes: ['codex', 'claude', 'opencode'] });
+    const hits = outputs.filter(item => item.content?.includes('aof work advise'));
+    assert.deepEqual(hits.map(item => portable(item.path)).sort(), [
+      '.agents/skills/aof-continue/procedure.md', '.agents/skills/aof-refine/procedure.md',
+      '.claude/commands/aof/continue.md', '.claude/commands/aof/refine.md']);
+    const triggers = {
+      refine: ['which story owns a requirement', 'an acceptance criterion', 'whether to park a story', 'wording that leaves the acceptance identical'],
+      continue: ['cannot satisfy the written contract', 'ADRs leave a design choice open', 'same check is still red after one attempted correction', 'first red with an obvious fix is corrected without one'],
+    };
+    const flat = text => text.replace(/\s+/gu, ' ');
+    for (const hit of hits) {
+      const phase = portable(hit.path).includes('refine') ? 'refine' : 'continue';
+      const content = flat(hit.content);
+      for (const text of triggers[phase]) assert.ok(content.includes(text), `${portable(hit.path)}: ${text}`);
+      for (const rule of ['--autonomous', 'one consultation per material decision', 'check the cited source', 'operator', 'UAT sign-off',
+        'record the conflict', 'follow the existing amendment', 'cannot authorise an action that cannot be undone', 'exact open question',
+        'reuses it for the same decision unless new evidence appears', 'never launch another advisor', 'DECISIONS.md']) {
+        assert.ok(content.toLowerCase().includes(rule.toLowerCase()), `${portable(hit.path)}: ${rule}`);
+      }
+    }
+  }),
+  caseOf('221 the Claude procedures prefer the session tool and the Codex procedures never name one', () => {
+    const outputs = renderBundleOutputs(loadBundle(), { runtimes: ['codex', 'claude'] });
+    for (const id of ['refine', 'continue']) {
+      const claude = output(outputs, `.claude/commands/aof/${id}.md`).content.replace(/\s+/gu, ' ');
+      for (const rule of ['Prefer a native advisor tool when this session shows one', 'attached with `/advisor`', 'never also start `aof work advise`',
+        'route: "native"', 'one-shot', 'decide from the record']) assert.ok(claude.includes(rule), `claude ${id}: ${rule}`);
+      const codex = output(outputs, `.agents/skills/aof-${id}/procedure.md`).content;
+      assert.ok(codex.includes('route: "one-shot"') && !/native advisor tool|\/advisor/u.test(codex), `codex ${id} consults only through the verb`);
+    }
+  }),
+  caseOf('221 OpenCode, verify and repair keep their bodies: no consult directive and no slot marker', () => {
+    const outputs = renderBundleOutputs(loadBundle(), { runtimes: ['codex', 'claude', 'opencode'] });
+    const bodies = outputs.filter(item => /(?:^|[/-])(?:verify|repair)(?:\.md|\/)|opencode/iu.test(portable(item.path)) || item.runtime === 'opencode');
+    assert.ok(bodies.length > 0);
+    for (const item of bodies) assert.ok(!/aof work advise|Consulting an advisor|slot:autonomous/u.test(item.content ?? ''), portable(item.path));
+  }),
   ...runtimes.map(runtime => caseOf(`156 advisory graph launch failures remain non-blocking in rendered ${runtime} procedures`, () => {
     const outputs = renderBundleOutputs(loadBundle(), { runtimes: [runtime] });
     const paths = runtime === 'codex'

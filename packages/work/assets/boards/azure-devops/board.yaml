@@ -46,6 +46,7 @@ operations:
   applyChanges: applyChanges
 capabilities:
   accessProbe: accessProbe
+  setup: setup
   attachments:
     paths: ["diagrams/**/*.png"]
     copy: copyAttachment

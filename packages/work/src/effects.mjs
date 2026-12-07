@@ -1,5 +1,5 @@
 import path from "node:path";
-import { readWorkItemView } from "./store/work-item-store.mjs";
+import { boardDocuments, readWorkItemView, resolveWorkItemStore } from "./store/work-item-store.mjs";
 
 // Domain-owned effect handlers. Core supplies the services; this package imports no assembled application.
 export function createWorkEffects(getServices) {
@@ -89,6 +89,35 @@ export function createWorkEffects(getServices) {
     return { rewritten };
   }
 
+  // 219/ADR-007 — a board that holds the documents: a run pulls the board's changes when it starts
+  // and pushes its own when it ends, for its item, its ancestors and its descendants. A workspace
+  // whose documents live in the repository is owed nothing, so no step is journalled for it.
+  const SYNC_BUSY_RETRIES = 5;
+  const holdsDocuments = async (_payload, ctx = {}) => {
+    const workspace = ctx.workspace ?? ctx.trackingWorkspace;
+    return workspace != null && await boardDocuments(workspace) === "board";
+  };
+  function syncDocuments(direction) {
+    return async (event, ctx = {}) => {
+      const { loadWorkspace } = await getServices();
+      const { ref, phase } = event.payload ?? {};
+      if (phase === "repair") return { skipped: true, reason: "repair-run" };
+      const workspace = await eventWorkspace(event, ctx, loadWorkspace);
+      if (!workspace || !ref) return { skipped: true, reason: "no-workspace" };
+      const store = resolveWorkItemStore(workspace);
+      if (typeof store.syncDocuments !== "function") return { skipped: true, reason: "local-file-mode" };
+      // A poll holds the journal's claim for a moment; the sync waits for it rather than failing.
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return await store.syncDocuments({ ref, direction });
+        } catch (error) {
+          if (error?.code !== "work-board-busy" || attempt >= SYNC_BUSY_RETRIES) throw error;
+          await new Promise(resolve => setTimeout(resolve, 200 * attempt));
+        }
+      }
+    };
+  }
+
   async function stampRulingEvidence(event) {
     const { appendRuling } = await getServices();
     const { workspaceRoot, rulingId, ruling } = event.payload ?? {};
@@ -106,9 +135,11 @@ export function createWorkEffects(getServices) {
   return Object.freeze({ name: '@aof/work', events: Object.freeze({
     "run.started": Object.freeze([
       Object.freeze({ key: "advance-status", locus: "checkout", apply: advanceStatusOnRunStart }),
+      Object.freeze({ key: "pull-board-documents", locus: "checkout", applies: holdsDocuments, apply: syncDocuments("pull") }),
     ]),
     "run.completed": Object.freeze([
       Object.freeze({ key: "rollback-status", locus: "checkout", apply: rollbackStatusIfFailed }),
+      Object.freeze({ key: "push-board-documents", locus: "checkout", applies: holdsDocuments, apply: syncDocuments("push") }),
     ]),
     "stream.reindexed": Object.freeze([
       Object.freeze({ key: "remap-run-refs", locus: "checkout", apply: remapRunRecordRefs }),

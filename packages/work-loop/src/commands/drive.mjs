@@ -547,9 +547,13 @@ export function createPhaseDrivers({
         const pinnedChoice = selectedExecution?.phases[sessionPhaseOf(phase)];
         const session = pinnedChoice == null ? resolveSessionLaunch(ctx.workspace?.config, sessionPhaseOf(phase), { thinking, choice }) : { ...pinnedChoice, model: pinnedChoice.model ?? undefined };
         const effort = { level: session.effort, source: session.effortSource };
+        // 221/ADR-002 — the native advisor, judged BEFORE the dry run and any effect: an autonomous refine
+        // or continue is judged on the ORIGINAL phase (a fix round launches as `continue`'s own session), and
+        // a pair Claude Code would drop is refused here, never launched as if it were attached.
+        const advisor = execution.nativeAdvisorFor(ctx.workspace.config, { phase, autonomous, model: session.model });
         if (input.dryRun === true) {
           const model = session.model === undefined ? null : { id: session.model, source: session.modelSource };
-          return { ref: item.ref, phase, command, effort, model };
+          return { ref: item.ref, phase, command, effort, model, ...(advisor == null ? {} : { advisor }) };
         }
 
         // 129/02 (ADR-005 §2) — the two flags that carry a loop drive across the process
@@ -702,6 +706,7 @@ export function createPhaseDrivers({
           trustWorktree: baseOptions.trustWorktree ?? laneTrust(ctx.workspace),
           // The session resolved above: `--model` only when routed, `--effort` always (story 141).
           session: { ...(session.model == null ? {} : { model: session.model }), effort: session.effort },
+          ...(advisor == null ? {} : { advisor }),
           // The spawn env's OTel resource attributes (68/ADR-005 §2). `phase` is read
           // from the loop's declaration (ADR-002) — a bare local drive declares none, so
           // no phase attribute is fabricated here.

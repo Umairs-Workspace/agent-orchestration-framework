@@ -1,0 +1,2 @@
+# A board template that `aof work board init azure-devops` installs (219/ADR-006).
+description: Azure DevOps — work items in one project under the AOF Agile process, signed in through az.

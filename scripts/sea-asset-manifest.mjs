@@ -74,7 +74,11 @@ export function coreAssetDir(repoRoot) {
 //   the package's own assets/ directory, `files` every file under it, and `sidecar` the directory
 //   under the packaged `bundle/` sidecar the asset-base seam reads it from
 //   (`packages/<package basename>`).
-export function generatePackageAssetManifest(repoRoot, integrations = [...INTEGRATIONS, ...PRACTICES]) {
+// A workspace package that reads its own assets at run time, not as a bundle fragment: @aof/work's
+// board templates (219/ADR-006), which `aof work board init` copies into a project.
+const RUNTIME_ASSET_PACKAGES = Object.freeze([{ assets: { package: "@aof/work" } }]);
+
+export function generatePackageAssetManifest(repoRoot, integrations = [...INTEGRATIONS, ...PRACTICES, ...RUNTIME_ASSET_PACKAGES]) {
   return integrations.filter((integration) => integration.assets?.package).map((integration) => {
     const name = integration.assets.package;
     const from = path.join(workspaceDirectory(repoRoot, name), 'assets');

@@ -205,3 +205,62 @@ for (const type of ['chore', 'milestone']) test(`208/04 · a selected ${type} wi
     assert.deepEqual(services.readWorkspaceItems(store, 'workspace'), []);
   } finally { store.close(); }
 });
+
+// milestone 219 / story 04 — a worker arms no board poll for a board only control nodes may reach.
+// The board's adapter logs every request it answers, so "no poll" is read as "no board request".
+async function boardWorkspace(t, access) {
+  const root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'aof-219-04-')));
+  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }));
+  const boards = path.join(root, '.aof', 'boards');
+  await mkdir(boards, { recursive: true });
+  await mkdir(path.join(root, 'wiki', 'work'), { recursive: true });
+  await writeFile(path.join(boards, 'board.yaml'), JSON.stringify({
+    version: 1, board: { project: 'orchard' }, adapter: './board.mjs', ...(access ? { access } : {}),
+    mappings: { types: { story: 'Card' }, states: { story: { 'not-started': 'Todo' } }, fields: { ref: 'ref', title: 'title', correlation: 'key', membership: 'lane' }, relations: { parent: 'parent', depends: 'after' }, order: 'rank' },
+    operations: { readItems: 'readItems', readChanges: 'readChanges', applyChanges: 'applyChanges' },
+  }));
+  await writeFile(path.join(boards, 'board.mjs'), [
+    'import { appendFileSync } from "node:fs";',
+    'const log = op => appendFileSync(new URL("./requests", import.meta.url), op + "\\n");',
+    'export const readItems = () => { log("readItems"); return { items: [] }; };',
+    'export const readChanges = () => { log("readChanges"); return { changes: [], cursor: null }; };',
+    'export const applyChanges = () => { log("applyChanges"); return { results: [] }; };',
+    '',
+  ].join('\n'));
+  const workspace = { projectRoot: root, workDir: path.join(root, 'wiki', 'work'), config: { work: { store: { manifest: '.aof/boards/board.yaml' } } } };
+  const requests = async () => (await readFile(path.join(boards, 'requests'), 'utf8').catch(() => '')).split('\n').filter(Boolean);
+  return { workspace, requests };
+}
+
+for (const [role, access, armed] of [
+  ['control', 'control', true],
+  ['worker', 'control', false],
+  ['worker', null, true],
+  ['control', null, true],
+]) test(`219/04 task02 [outline] the ${role} serving a workspace whose definition declares ${access ? `access: ${access}` : 'no access key'} ${armed ? 'arms' : 'arms no'} board poll`, async t => {
+  const { workspace, requests } = await boardWorkspace(t, access);
+  const observers = createWorkItemObservations({ nodeRole: role, boardPollIntervalMs: 10 });
+  await observers.arm([workspace]);
+  // An armed poll is waited for, not timed: the first poll loads the definition, which loses a
+  // fixed window under suite load. An unarmed one is read after a fixed window, since absence
+  // cannot be waited for.
+  const deadline = Date.now() + (armed ? 5000 : 150);
+  while (Date.now() < deadline && !(armed && (await requests()).includes('readChanges'))) {
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  await observers.close();
+  const made = await requests();
+  if (armed) assert.ok(made.includes('readChanges'), `the ${role} polled the board: ${made.join(', ')}`);
+  else assert.deepEqual(made, [], 'the worker made no board request');
+});
+
+test('219/04 task02 E7 · worker aof-wsl arms no poll for control-only orchard and makes no board request', async t => {
+  const { workspace, requests } = await boardWorkspace(t, 'control');
+  const reports = [];
+  const observers = createWorkItemObservations({ nodeRole: 'worker', boardPollIntervalMs: 10, reportDegrade: (...args) => reports.push(args) });
+  await observers.arm([workspace]);
+  await new Promise(resolve => setTimeout(resolve, 150));
+  await observers.close();
+  assert.deepEqual(await requests(), []);
+  assert.deepEqual(reports, [], 'a control-only board on a worker is not a degradation');
+});

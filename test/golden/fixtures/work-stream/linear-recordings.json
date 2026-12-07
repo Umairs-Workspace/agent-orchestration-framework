@@ -1,0 +1,250 @@
+{
+  "_note": "219/01 — the recorded Linear workspace the example adapter is tested against: team ENG, its workflow states, the project statuses and the Work type label group, sanitized. It holds no secret and no token; the OAuth reply carries only expires_in, and tokens are minted by the test support. 219/07 adds the workspace \"Repo\" label group with software-factory's label, which the shared definition names as board.repo.",
+  "appActor": "app-user-aof",
+  "teammate": "user-teammate",
+  "team": {
+    "id": "team-eng",
+    "key": "ENG",
+    "otherTeamId": "team-ops"
+  },
+  "states": [
+    {
+      "id": "state-backlog",
+      "name": "Backlog",
+      "type": "backlog"
+    },
+    {
+      "id": "state-todo",
+      "name": "Todo",
+      "type": "unstarted"
+    },
+    {
+      "id": "state-in-progress",
+      "name": "In Progress",
+      "type": "started"
+    },
+    {
+      "id": "state-blocked",
+      "name": "Blocked",
+      "type": "started"
+    },
+    {
+      "id": "state-in-review",
+      "name": "In Review",
+      "type": "started"
+    },
+    {
+      "id": "state-done",
+      "name": "Done",
+      "type": "completed"
+    },
+    {
+      "id": "state-canceled",
+      "name": "Canceled",
+      "type": "canceled"
+    }
+  ],
+  "projectStatuses": [
+    {
+      "id": "status-backlog",
+      "name": "Backlog",
+      "type": "backlog"
+    },
+    {
+      "id": "status-planned",
+      "name": "Planned",
+      "type": "planned"
+    },
+    {
+      "id": "status-in-progress",
+      "name": "In Progress",
+      "type": "started"
+    },
+    {
+      "id": "status-blocked",
+      "name": "Blocked",
+      "type": "started"
+    },
+    {
+      "id": "status-in-review",
+      "name": "In Review",
+      "type": "started"
+    },
+    {
+      "id": "status-completed",
+      "name": "Completed",
+      "type": "completed"
+    },
+    {
+      "id": "status-paused",
+      "name": "Paused",
+      "type": "paused"
+    },
+    {
+      "id": "status-canceled",
+      "name": "Canceled",
+      "type": "canceled"
+    }
+  ],
+  "issueLabels": [
+    {
+      "id": "issue-group",
+      "name": "Work type",
+      "isGroup": true,
+      "parent": null
+    },
+    {
+      "id": "issue-milestone",
+      "name": "Epic",
+      "isGroup": false,
+      "parent": {
+        "name": "Work type"
+      }
+    },
+    {
+      "id": "issue-story",
+      "name": "Story",
+      "isGroup": false,
+      "parent": {
+        "name": "Work type"
+      }
+    },
+    {
+      "id": "issue-task",
+      "name": "Task",
+      "isGroup": false,
+      "parent": {
+        "name": "Work type"
+      }
+    },
+    {
+      "id": "issue-chore",
+      "name": "Chore",
+      "isGroup": false,
+      "parent": {
+        "name": "Work type"
+      }
+    },
+    {
+      "id": "issue-spike",
+      "name": "Research",
+      "isGroup": false,
+      "parent": {
+        "name": "Work type"
+      }
+    },
+    {
+      "id": "issue-uat",
+      "name": "Acceptance",
+      "isGroup": false,
+      "parent": {
+        "name": "Work type"
+      }
+    },
+    {
+      "id": "issue-prototype",
+      "name": "Prototype",
+      "isGroup": false,
+      "parent": {
+        "name": "Work type"
+      }
+    },
+    {
+      "id": "issue-repo",
+      "name": "Repo",
+      "isGroup": true,
+      "parent": null
+    },
+    {
+      "id": "issue-repo-software-factory",
+      "name": "software-factory",
+      "isGroup": false,
+      "parent": {
+        "name": "Repo"
+      }
+    }
+  ],
+  "projectLabels": [
+    {
+      "id": "project-group",
+      "name": "Work type",
+      "isGroup": true,
+      "parent": null
+    },
+    {
+      "id": "project-milestone",
+      "name": "Epic",
+      "isGroup": false,
+      "parent": {
+        "name": "Work type"
+      }
+    },
+    {
+      "id": "project-story",
+      "name": "Story",
+      "isGroup": false,
+      "parent": {
+        "name": "Work type"
+      }
+    },
+    {
+      "id": "project-task",
+      "name": "Task",
+      "isGroup": false,
+      "parent": {
+        "name": "Work type"
+      }
+    },
+    {
+      "id": "project-chore",
+      "name": "Chore",
+      "isGroup": false,
+      "parent": {
+        "name": "Work type"
+      }
+    },
+    {
+      "id": "project-spike",
+      "name": "Research",
+      "isGroup": false,
+      "parent": {
+        "name": "Work type"
+      }
+    },
+    {
+      "id": "project-uat",
+      "name": "Acceptance",
+      "isGroup": false,
+      "parent": {
+        "name": "Work type"
+      }
+    },
+    {
+      "id": "project-prototype",
+      "name": "Prototype",
+      "isGroup": false,
+      "parent": {
+        "name": "Work type"
+      }
+    },
+    {
+      "id": "project-repo",
+      "name": "Repo",
+      "isGroup": true,
+      "parent": null
+    },
+    {
+      "id": "project-repo-software-factory",
+      "name": "software-factory",
+      "isGroup": false,
+      "parent": {
+        "name": "Repo"
+      }
+    }
+  ],
+  "oauth": {
+    "expires_in": 2592000,
+    "scope": "read,write,initiative:read,initiative:write"
+  },
+  "repo": "software-factory"
+}

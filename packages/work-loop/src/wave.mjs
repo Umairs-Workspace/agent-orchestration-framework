@@ -436,7 +436,7 @@ export function createWaveOrchestration({
       const conflict = error.detail?.conflict ?? {};
       return {
         act: haltDecision("board-conflict", ref, "work-store:work-board-conflict"),
-        details: { conflict: conflict.ref, boardId: conflict.id, revision: conflict.revision, ...(conflict.deleted ? { deleted: true } : {}), resync: `aof work resync-board ${conflict.ref}` },
+        details: { conflict: conflict.ref, boardId: conflict.id, revision: conflict.revision, ...(conflict.deleted ? { deleted: true } : {}), resync: `aof work board resync ${conflict.ref}` },
       };
     }
 

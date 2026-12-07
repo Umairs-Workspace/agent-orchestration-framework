@@ -122,11 +122,25 @@ const BOARD_DEFERRED = new Set([
   "archive",
   // 209/02: the refinement procedure owns publication and retry on the CLI.
   "publish-board",
+  // 219/02 (ADR-005): moving a whole stream onto the board is an operator's deliberate CLI act,
+  // previewed by its own dry run; a served route would let the board host publish a checkout.
+  "board-publish-stream",
+  // 219/05 (ADR-006): init signs THIS node in at a terminal and writes its credentials; a served
+  // route would sign the board host in, and would have no terminal to hide a secret in.
+  "board-init",
   // 209/03 (ADR-003): resync is an explicit operator request on the CLI; no board-host write route.
+  // 219/05 kept the shipped name as an alias of `board resync`.
   "resync-board",
+  "resync-board-alias",
   // 209/04 (ADR-004): the probe answers for the account and environment it runs in, so a served
   // route would report the board host's sign-in, never the daemon's or the operator's.
+  // 219/05 kept the shipped name as an alias of `board access`.
   "board-access",
+  "board-access-alias",
+  // 219/06 (ADR-007): pull and push move the documents between this checkout's wiki/work and the
+  // board; a served route would move the board host's copy, not the operator's.
+  "board-pull",
+  "board-push",
   // 182/ADR-001: renumber mutates the operator checkout; no board-host write route.
   "renumber",
   // story 215: auto-approve records the operator's consent for the loop to answer claude's
@@ -176,6 +190,7 @@ const BOARD_DEFERRED = new Set([
   "orchestrator",
   "delegation",
   "delegation-model",
+  "advise", // Codex parent-session CLI consultation.
   // story 65 / task 02 — `dispatch` is the LOCAL concurrent-dispatch door: it resolves a
   // ready story's own worktree on the item's own branch, reports the live lanes and the
   // configured concurrency bound, sweeps stranded lanes and cleans finished ones. It joins

@@ -3,7 +3,7 @@ import { defaultWorkspace as _aofWorkspace } from "aof/workspace-services";
 // Shared fixture builder for the milestone 35 / story 00 assign/withdraw/repo-gate
 // test suites — a hermetic AOF_GLOBAL_HOME v3 store + a resolvable work item + a
 // seeded node registry (the m34 global-store/global-node-registry test convention).
-import { mkdtemp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 const openGlobalWorkProjectionStore = _aofApplication.mesh.store.openGlobalWorkProjectionStore;
@@ -104,4 +104,36 @@ export async function readAssignmentRows({ home }, workspaceId, itemRef) {
   } finally {
     store.close();
   }
+}
+
+// 219/04 — selectBoard(root, { name, access, controlNode }) points the fixture workspace at a
+// minimal project-owned board (an empty board that refuses every write), declaring `access` when
+// given, and names this mesh's control node. A worker is any other known node.
+export async function selectBoard(root, { name = "orchard", access, controlNode = "control-a" } = {}) {
+  const boards = path.join(root, ".aof", "boards");
+  await mkdir(boards, { recursive: true });
+  const definition = {
+    version: 1, board: { project: name }, adapter: "./board.mjs", ...(access === undefined ? {} : { access }),
+    mappings: {
+      types: { milestone: "Epic", story: "Card" },
+      states: { milestone: { "in-progress": "Doing" }, story: { "not-started": "Todo" } },
+      fields: { ref: "ref", title: "title", correlation: "key", membership: "lane" },
+      relations: { parent: "parent", depends: "after" }, order: "rank",
+    },
+    operations: { readItems: "readItems", readChanges: "readChanges", applyChanges: "applyChanges" },
+  };
+  await writeFile(path.join(boards, "board.yaml"), JSON.stringify(definition));
+  await writeFile(path.join(boards, "board.mjs"), [
+    "export const readItems = () => ({ items: [] });",
+    "export const readChanges = () => ({ changes: [], cursor: null });",
+    "export const applyChanges = ({ changes }) => ({ results: changes.map(change => ({ key: change.key, outcome: \"refused\" })) });",
+    "",
+  ].join("\n"));
+  const configFile = path.join(root, ".aof", "aof.config.json");
+  const config = JSON.parse(await readFile(configFile, "utf8"));
+  config.name = name;
+  config.work = { ...config.work, store: { manifest: ".aof/boards/board.yaml" } };
+  config.mesh = { ...config.mesh, relay: { ...config.mesh?.relay, controlNode } };
+  await writeFile(configFile, `${JSON.stringify(config, null, 2)}\n`, "utf8");
+  return loadWorkspace(root, undefined, { env: { AOF_GLOBAL_HOME: path.join(path.dirname(root), "home") } });
 }

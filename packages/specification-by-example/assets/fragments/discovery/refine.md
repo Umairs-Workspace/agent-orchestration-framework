@@ -5,6 +5,15 @@
   no `EXAMPLES.md`, ask no question, and author the Contract exactly as the rest of this section
   says; nothing else in the Contract changes. When it is on, before any `.feature` exists:
 
+  Under `--autonomous`, decide each business question that the evidence supports without asking a person.
+  For each supported decision write a DECISIONS.md entry whose Settles is the question's token.
+  Mark the question `decided D<n>` and each example it settles `[decided D<n>]`. Carry those
+  examples into the contract under their rule. Run doctor as usual. An
+  `example-decision-unanchored` error stops the Contract stage for this story.
+  When every question is settled, proceed directly to the Contract after doctor passes.
+  The instructions below for asking, confirming and parking apply without `--autonomous`.
+  In a driven autonomous session, use the ask format only at the end for an answerable blocker.
+
   - **The PO drafts the example map** — one `EXAMPLES.md` in the story's own folder, from the
     story's user story and the milestone SPEC. It holds the rules, two or three key examples per
     rule with real values including the awkward edge, and every question the PO cannot answer from
@@ -20,8 +29,9 @@
     really policy as `business`. A technical question may take a documented default, recorded as
     `defaulted <pointer>`; a business question never does.
   - **Strike before asking.** Before any question reaches a person, strike every one the record
-    already answers (the story's user story, title and Notes, the SPEC, the ADRs), and relabel
-    every engineering choice `technical`. A map with no business question left is a good outcome.
+    already answers (the story's user story, title and Notes, the SPEC, the ADRs; a decision
+    candidate in Notes answers nothing), and relabel every engineering choice `technical`.
+    A map with no business question left is a good outcome.
     Each question that remains carries the context the person needs to answer it (what was
     measured, and what each option costs), in the person's terms, never an internal name or number
     they were not given.
@@ -36,6 +46,8 @@
     that makes the label hold.
   - **In a driven session, one question per ask.** A driven session is one whose environment
     carries `AOF_RUN_ID`: a loop drives it, and its `AskUserQuestion` call becomes the loop's ask.
+    If several questions need a person, include the count and the other pending tokens in the
+    first ask so the operator knows what remains. Record each answer against its own token.
     The session stops, the question is posted, and the answer comes back when it resumes. One ask
     carries one answer text, so in a driven session each `AskUserQuestion` call carries exactly one
     question; the at-most-four rule above is the interactive session's. The question opens with its
@@ -57,12 +69,6 @@
     Scenario, and no `tasks/` is written; settle the map and run it again. A warn does not stop
     the stage.
 
-  Under `--autonomous`, decide each business question without asking a person.
-  For each supported decision write a DECISIONS.md entry whose Settles is the question's token.
-  Mark the question `decided D<n>` and each example it settles `[decided D<n>]`. Carry those
-  examples into the contract under their rule. Run doctor as usual. An
-  `example-decision-unanchored` error stops the Contract stage for this story.
-
 <!-- fragment:contract.formulation -->
   **With an applicable example map, formulate from it.** This holds only when the discovery beat
   above ran and the map is not declared not applicable. Otherwise formulation is exactly as this
@@ -80,6 +86,8 @@
   rule instead, titled with the rule's id (`Feature: R1 · …`) and holding no `Rule:` line.
 
 <!-- fragment:all.milestone -->
+  With `--autonomous`, apply the autonomous decision procedure to every story before reporting
+  any remaining blockers. Without `--autonomous`, use the following review.
   When `work.examples.enabled` is on, a business-rule
   question from a story's example map never takes a default. The cascade runs the discovery beat for
   every story, and authors a story's Contract only when its map has no open business question. Every
