@@ -153,7 +153,9 @@ import { workVersionReaderTests } from "./work-version-reader.test.mjs";
 // declared ITEM_STATUS_EDGES table + setItemStatus (work.mjs), the automatic
 // not-started -> in-progress on a run mint (the run.started reactor), the `work:status`
 // door, and the phase door's local start.
-import { workItemStatusLifecycleTests } from "./work-item-status-lifecycle.test.mjs";
+// 222/03 — the code-review door at a story's `done` and the operator's one skip, as cases on the
+// status suite (its second binding), which is where test/work/lifecycle's budget row sends them.
+import { workItemStatusLifecycleTests, workCodeReviewDoorTests } from "./work-item-status-lifecycle.test.mjs";
 // story 74 — a refused status move is DATA, not a failure: `--if-applicable` narrows
 // exactly `status-edge-not-applicable` on the write door (task 00), and the three
 // doc-shape faults get their own `record-doc-unusable` code at the shared writer so
@@ -285,6 +287,7 @@ export const tests = [
   ...workVersionReaderTests,
   // 2026-08-16 — the item status lifecycle (writer, run mint, door, phase door)
   ...workItemStatusLifecycleTests,
+  ...workCodeReviewDoorTests,
   // story 74 — the expected refusal as data (--if-applicable) + record-doc-unusable
   ...workItemStatusIfApplicableTests,
   ...verifyOutcomePerTypeTests,

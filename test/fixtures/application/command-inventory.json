@@ -2272,6 +2272,12 @@
         "gateOverride": {
           "type": "string"
         },
+        "skipCodeReview": {
+          "type": "string"
+        },
+        "reviewed": {
+          "type": "string"
+        },
         "now": {
           "type": "string"
         }
@@ -2287,7 +2293,7 @@
         "status"
       ],
       "spec": {
-        "usage": "aof work status <ref> [<status> [--if-applicable] [--gate-override \"<reason>\"]] [--json]",
+        "usage": "aof work status <ref> [<status> [--if-applicable] [--gate-override \"<reason>\"] [--skip-code-review \"<reason>\"] [--reviewed clean|findings]] [--json]",
         "flags": {
           "ifApplicable": {
             "type": "boolean",
@@ -2296,6 +2302,14 @@
           "gateOverride": {
             "type": "string",
             "description": "accept a milestone without a green regression gate, recording this reason as its own row"
+          },
+          "skipCodeReview": {
+            "type": "string",
+            "description": "accept one story that owes a code review without one, writing this reason into its record"
+          },
+          "reviewed": {
+            "type": "string",
+            "description": "on a story's move to in-review: record a hand-run aof:review's clean close (clean or findings) on its run"
           }
         }
       }
@@ -5733,6 +5747,9 @@
         },
         "halt": {
           "type": "string"
+        },
+        "review": {
+          "type": "string"
         }
       },
       "required": [
@@ -5781,6 +5798,10 @@
             "type": "boolean",
             "description": "refine only: break the item down and author every contract in this one session (/aof:refine --all)"
           },
+          "review": {
+            "type": "string",
+            "description": "review only: a JSON file holding the pass context — buildRun, changeBaseline (the tree before the build or fix) and priorBlockers"
+          },
           "halt": {
             "type": "string",
             "description": "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>"
@@ -5825,6 +5846,9 @@
           "type": "string"
         },
         "halt": {
+          "type": "string"
+        },
+        "review": {
           "type": "string"
         }
       },
@@ -5874,6 +5898,10 @@
             "type": "boolean",
             "description": "refine only: break the item down and author every contract in this one session (/aof:refine --all)"
           },
+          "review": {
+            "type": "string",
+            "description": "review only: a JSON file holding the pass context — buildRun, changeBaseline (the tree before the build or fix) and priorBlockers"
+          },
           "halt": {
             "type": "string",
             "description": "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>"
@@ -5918,6 +5946,9 @@
           "type": "string"
         },
         "halt": {
+          "type": "string"
+        },
+        "review": {
           "type": "string"
         }
       },
@@ -5967,6 +5998,10 @@
             "type": "boolean",
             "description": "refine only: break the item down and author every contract in this one session (/aof:refine --all)"
           },
+          "review": {
+            "type": "string",
+            "description": "review only: a JSON file holding the pass context — buildRun, changeBaseline (the tree before the build or fix) and priorBlockers"
+          },
           "halt": {
             "type": "string",
             "description": "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>"
@@ -6011,6 +6046,9 @@
           "type": "string"
         },
         "halt": {
+          "type": "string"
+        },
+        "review": {
           "type": "string"
         }
       },
@@ -6060,6 +6098,10 @@
             "type": "boolean",
             "description": "refine only: break the item down and author every contract in this one session (/aof:refine --all)"
           },
+          "review": {
+            "type": "string",
+            "description": "review only: a JSON file holding the pass context — buildRun, changeBaseline (the tree before the build or fix) and priorBlockers"
+          },
           "halt": {
             "type": "string",
             "description": "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>"
@@ -6105,6 +6147,9 @@
         },
         "halt": {
           "type": "string"
+        },
+        "review": {
+          "type": "string"
         }
       },
       "required": [
@@ -6119,7 +6164,7 @@
         "review"
       ],
       "spec": {
-        "usage": "aof work drive review <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--autonomous] [--dry-run] [--json]",
+        "usage": "aof work drive review <story or task ref> [--run <id>] [--review <file>] [--thinking LEVEL] [--model ID] [--autonomous] [--dry-run] [--json]",
         "flags": {
           "dryRun": {
             "type": "boolean",
@@ -6152,6 +6197,10 @@
           "all": {
             "type": "boolean",
             "description": "refine only: break the item down and author every contract in this one session (/aof:refine --all)"
+          },
+          "review": {
+            "type": "string",
+            "description": "review only: a JSON file holding the pass context — buildRun, changeBaseline (the tree before the build or fix) and priorBlockers"
           },
           "halt": {
             "type": "string",

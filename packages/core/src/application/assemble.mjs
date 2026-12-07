@@ -334,7 +334,7 @@ export function assembleApplication({ env = process.env, base = createBaseServic
   const notifySecret = assembleNotifySecret({  });
   const notifyAskMessages = assembleNotifyAskMessages({ notifySecretServices: notifySecret });
   const notifyNotify = assembleNotifyNotify({ degradeServices: degrade, notifyAskMessagesServices: notifyAskMessages, notifySecretServices: notifySecret });
-  const commandsItemStatus = assembleCommandsItemStatus({ commandsResolveServices: commandsResolve, effectsItemTransitionsServices: effectsItemTransitions, globalWorkPublisherServices: globalWorkPublisher, workDoctorServices: workDoctor, meshWorktreeServices: meshWorktree, notifyNotifyServices: notifyNotify });
+  const commandsItemStatus = assembleCommandsItemStatus({ commandsResolveServices: commandsResolve, effectsItemTransitionsServices: effectsItemTransitions, globalWorkPublisherServices: globalWorkPublisher, workDoctorServices: workDoctor, meshWorktreeServices: meshWorktree, notifyNotifyServices: notifyNotify, runStoreServices: runStore });
   const commandsList = assembleCommandsList({ workReadServices: workRead, boardMeshExecutionServices: boardMeshExecution, cacheReadServices: cacheRead, loopAskRequestServices: loopAskRequest, degradeServices: degrade });
   const commandsLoopDocument = assembleCommandsLoopDocument({ provideCommandCore: async () => { lifetime.assertReady(); return commandCore; } });
   const commandsLoopRecord = assembleCommandsLoopRecord({ workLoopsServices: workLoops, runStoreServices: runStore, commandsResolveServices: commandsResolve });
@@ -549,6 +549,9 @@ export function assembleApplication({ env = process.env, base = createBaseServic
           GATE_MISSING: commandsItemStatus.GATE_MISSING,
           GATE_RED: commandsItemStatus.GATE_RED,
           OVERRIDE_REASON_REQUIRED: commandsItemStatus.OVERRIDE_REASON_REQUIRED,
+          CODE_REVIEW_MISSING: commandsItemStatus.CODE_REVIEW_MISSING,
+          SKIP_REASON_REQUIRED: commandsItemStatus.SKIP_REASON_REQUIRED,
+          SKIP_SCOPE: commandsItemStatus.SKIP_SCOPE,
         }),
         list: Object.freeze({
           applyAskOverlay: commandsList.applyAskOverlay,

@@ -4658,8 +4658,10 @@ Never run `aof test --all` in story work: the whole tree is the regression gate'
      not inside one.
    - **Every finding goes to the operator** — none is routed to a fix at the close.
 7. **Hand back.**
-   - **No Blocker** — `aof work status <ref> in-review`, then
-     `aof work run-complete <ref> --outcome done`. Report the Important findings and Nits for the
+   - **No Blocker** — `aof work status <ref> in-review --reviewed clean` (`--reviewed findings`
+     when Important findings or Nits were reported), then `aof work run-complete <ref> --outcome done`.
+     The flag records the clean review on this run, bound to the story's current change: it is the
+     code review `$aof-verify` reads when code review is required. Report the Important findings and Nits for the
      operator to take or leave. Next: `$aof-verify <ref>`.
    - **A Blocker** — the story is left `in-progress`, and the run is closed with
      `aof work run-complete <ref> --outcome done`. Report each finding with its file and line, its
@@ -4957,7 +4959,7 @@ validate** — never substituted for the keystone or the agent-only layer. Modif
 
 Use the native skill $aof-verify; $ARGUMENTS is the operator text after its name.
 
-With `--autonomous`, accept passing siblings and report the stories awaiting human sign-off together. Acceptance requires evidence for every selected executable/manual/UAT lane and no open Blocker. Distinguish observed live behavior from fixtures or inference. A missing native capability or unanswered genuine human UAT remains unverified. The main governing session owns finding ids, retrospective/outcome prose and the acceptance verdict. Require real controls and negative probes, scoped validation/doctor, and a recorded clean regression gate before milestone acceptance. Accept a milestone only when all its stories are accepted. Continue evidence alone is not acceptance.
+With `--autonomous`, accept passing siblings and report the stories awaiting human sign-off together. Never pass `--skip-code-review` yourself: a story refused `code-review-missing` is set aside and reported with its exact skip command. Acceptance requires evidence for every selected executable/manual/UAT lane and no open Blocker. Distinguish observed live behavior from fixtures or inference. A missing native capability or unanswered genuine human UAT remains unverified. The main governing session owns finding ids, retrospective/outcome prose and the acceptance verdict. Require real controls and negative probes, scoped validation/doctor, and a recorded clean regression gate before milestone acceptance. Accept a milestone only when all its stories are accepted. Continue evidence alone is not acceptance.
 
 Before a human handoff, check observable outcomes and route known defects. Read the operator profile from `aof project show --json`. Use the role to identify product decisions the operator owns. For a domain marked `new`, research the relevant facts, cite the source, explain what you observed and recommend a choice in plain language before asking for sign-off. Reserve a separate specialist sign-off for a requirement that calls for one.
 
@@ -4987,7 +4989,7 @@ checks; pull the human in ONLY when a scenario genuinely needs one (`@uat`).
 
 <config>
 Read `.aof/aof.config.json` → `work.dir`, `work.agents`, `work.ui.baseUrl`. Parse `$ARGUMENTS` into the
-**ref**, optional **`--autonomous`**, an optional **`--url <baseUrl>`** and an optional **`--thinking <level>`**. Resolve the ref by
+**ref**, optional **`--autonomous`**, an optional **`--url <baseUrl>`**, an optional **`--skip-code-review "<reason>"`** and an optional **`--thinking <level>`**. Resolve the ref by
 running `aof work find "<ref>" --json` (never glob `**/*.md`), then detect which verification lanes
 are in scope — `@executable`, `@manual`, `@uat`. The **design-review base URL** = `--url` if given,
 else `work.ui.baseUrl` (may be absent — ACD never boots the app; the project serves it).
@@ -5014,6 +5016,17 @@ aof work loop <ref> --model <native-model>:<effort> door, which infers Codex fro
 An explicitly configured role setting must be passed by its native launcher or refused.
 
 
+**Code review at acceptance (222/03).** A story owes a code review when settings carry
+`work.agents.codeReview`, or when the loop run that built its current change had code review on.
+Its `done` is then refused `code-review-missing` until a clean code review is recorded for that
+change. The refusal is the status verb's, never this procedure's to judge: read it as a finding about
+the story and name its remedy, `aof work drive review <story>`, or `$aof-review <story>` for a story the
+operator built. **`--skip-code-review "<reason>"` is the operator's skip for ONE story.** Pass it
+through unchanged as `aof work status <story> done --skip-code-review "<reason>"`, which accepts the
+story and writes the reason into its record. A skip with no reason is refused, and nothing is
+accepted. On a milestone ref the flag is refused: the status verb answers `code-review-skip-scope`,
+naming the stories that owe a code review. Report that refusal and stop, accepting nothing.
+
 **Autonomous verification (`--autonomous`).** Run all automated and agent-run checks, including
 those on stories with human acceptance pending. Settle judgement calls from the project record,
 the chat and research. Record each decision with its evidence in the milestone's `DECISIONS.md`
@@ -5031,6 +5044,11 @@ story `in-review` pending human sign-off. Skip the QA request to broker those sc
 continue with its siblings. Accept every other story that passes its gates. Keep the milestone
 open while a story awaits acceptance. Report the outstanding sign-offs together at the end,
 naming each story and its scenarios. Without the flag, broker human acceptance as directed below.
+
+A story refused `code-review-missing` is set aside and left `in-review`. **Never pass
+`--skip-code-review` yourself**: the skip is the operator's alone, and `aof work loop` never passes it.
+Report each such story at the end with the exact skip command,
+`$aof-verify <story> --skip-code-review "<reason>"`, beside the code review that would clear it.
 </config>
 
 <spike-chore>
@@ -5292,6 +5310,8 @@ read it as evidence about the item (it never started; it is still blocked), neve
 the file by hand. Whether a STORY has been through `$aof-continue`'s Review gate stays YOUR gate here:
 a story you are accepting should already read `in-review`.
 - **Story** — `aof work status <ref> done`; tick its box in the milestone `SPEC.md` `## Stories`.
+  A story that owes a code review is refused `code-review-missing` here. Pass the operator's
+  `--skip-code-review "<reason>"` through when they gave one, and never add it yourself.
 - **Milestone** — `aof work status <NN> done` **only when ALL its stories are done**; then **compact**
   `STATE.md` (graduate durable decisions into ADRs / the next SPEC; archive the blow-by-blow).
 

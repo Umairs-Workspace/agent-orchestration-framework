@@ -187,6 +187,15 @@ model and effort, or how to turn it on. `--resume` keeps the recorded choice, an
 model, effort, runtime or `--no-code-review` that contradicts it. A loop recorded before code review
 existed resumes with its review on the recorded continue choice.
 
+Once code review is required, a story is not accepted without one. A story owes a code review when
+`work.agents.codeReview` is set, or when the loop run that built its current change had code review on.
+`aof work status <story> done` (and so `aof:verify`) refuses it as `code-review-missing` until a clean
+review is recorded for that change: the loop's own, `aof work drive review <story>`, or a clean
+`aof:review <story>` of a story you built yourself. A later build makes an earlier clean pass stale. To
+accept one story without a review, give a reason: `aof:verify <story> --skip-code-review "<reason>"`
+writes it into the story's record. A skip with no reason is refused, a milestone ref cannot skip, and
+neither the loop nor an autonomous verify ever skips for you.
+
 ### Planning in Hyperagent (opt-in)
 
 Run `aof work integrations hyperagent package`: it writes the **planning** procedures — `aof-prd`,

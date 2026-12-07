@@ -207,7 +207,10 @@ const reviewCommandBundleTests = [
     run: () => {
       const text = readFileSync(path.join(repoRoot, file), "utf8");
       assert.ok(!text.includes("aof:code-review"), `${file} names no aof:code-review`);
-      assert.ok(!text.includes("codeReview"), `${file} names no codeReview`);
+      // 149 removed the `work.codeReview` block (and its `autoComplete`). 222/00 adds a different key,
+      // `work.agents.codeReview`, which turns the code-review phase on, so only the removed key is refused.
+      assert.ok(!/\bwork\.codeReview\b|autoComplete/u.test(text), `${file} names no work.codeReview`);
+      if (file.endsWith(".json")) assert.equal(JSON.parse(text).work?.codeReview, undefined, `${file} carries no work.codeReview block`);
     },
   })),
   {

@@ -1,7 +1,10 @@
 import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { commandError } from "@aof/contracts/error";
 import { itemStatusEdges } from "../lifecycle.mjs";
 import { budgetGroup } from "../doctor/budget.mjs";
+import { recordDoc } from "../records.mjs";
+import { readWorkItemView } from "../store/work-item-store.mjs";
 import { writeText } from "@aof/foundation/fs";
 import {
   COMMIT_UNKNOWN,
@@ -19,8 +22,87 @@ import {
   satisfiesDoor,
 } from "../regression-record.mjs";
 
+// ── THE CODE-REVIEW DOOR (222/03, ADR-004) — pure, over a story's run records ────────────────
+//
+// A story OWES a code review when settings carry `work.agents.codeReview`, or when the loop run that
+// built its current change had code review on. It is read from those two sources, never from status.
+// The story's CURRENT CHANGE is its newest build run — every run that is not a review, not a wave's
+// milestone record, and not a loop refine or verify session: a loop continue or repair, or any run an
+// operator's session minted (a hand-run continue or manual build; a hand-run refine, which carries no
+// phase, counts too, so it can only make a pass stale, never admit one). A
+// review run is the loop's `review` phase, or any run carrying a `reviewResult` (a hand-run
+// `aof:review` records one through `--reviewed`). A clean pass counts only when it is the newest
+// complete verdict bound to that build, so a later build makes an earlier clean pass stale.
+const CODE_REVIEW_MISSING = "code-review-missing";
+const SKIP_REASON_REQUIRED = "code-review-skip-reason-required";
+const SKIP_SCOPE = "code-review-skip-scope";
+const CODE_REVIEW_VERDICTS = Object.freeze(["clean", "findings"]);
+const SKIP_HEADING = "## Code review skipped";
+const NOT_A_CHANGE = Object.freeze(["refine", "verify"]);
+const phaseOf = (run) => run?.brief?.loop?.phase ?? null;
+const isReviewRun = (run) => phaseOf(run) === "review" || (run?.brief?.reviewResult != null && typeof run.brief.reviewResult === "object");
+const isBuildRun = (run) => !isReviewRun(run) && run?.brief?.wave == null && !NOT_A_CHANGE.includes(phaseOf(run));
+const byRunId = (left, right) => (left.runId < right.runId ? -1 : left.runId > right.runId ? 1 : 0);
+const reviewedBuild = (run) => run?.brief?.reviewResult?.buildRunId ?? run?.brief?.codeReview?.buildRunId ?? null;
+const completeVerdict = (run) => (run?.brief?.reviewResult?.status === "complete" ? run.brief.reviewResult : null);
+const isClean = (run) => {
+  const result = completeVerdict(run);
+  if (result == null) return false;
+  return result.verdict === "clean" || result.verdict === "findings" || run.brief?.reviewDecision?.act === "promote";
+};
+
+// The newest build run of a story, or null when none is recorded (an operator build with no run).
+function currentBuildRun(runs, { except = null } = {}) {
+  return [...(Array.isArray(runs) ? runs : [])].filter((run) => run?.runId !== except && isBuildRun(run)).sort(byRunId).at(-1) ?? null;
+}
+
+// codeReviewOwed({ runs, settings }) -> `{ owed, source, build, pass, stale }`. `settings` is whether
+// `work.agents.codeReview` is configured. `owed` is true only when a review is required AND no clean
+// pass is recorded for the current change; `stale` names a clean pass that reviewed an earlier change.
+function codeReviewOwed({ runs = [], settings = false } = {}) {
+  const ordered = [...(Array.isArray(runs) ? runs : [])].filter((run) => typeof run?.runId === "string").sort(byRunId);
+  const build = currentBuildRun(ordered);
+  const source = settings === true ? "settings" : build?.brief?.loop?.codeReview?.on === true ? "run" : null;
+  const buildId = build?.runId ?? null;
+  const verdicts = ordered.filter((run) => isReviewRun(run) && completeVerdict(run) != null);
+  const latest = verdicts.filter((run) => reviewedBuild(run) === buildId).at(-1) ?? null;
+  const pass = latest != null && isClean(latest) ? latest.runId : null;
+  const stale = pass == null ? verdicts.filter((run) => isClean(run) && reviewedBuild(run) !== buildId).at(-1)?.runId ?? null : null;
+  return { owed: source !== null && pass === null, source, build: buildId, pass, stale };
+}
+
+function codeReviewRefusal(item, answer) {
+  const why = answer.source === "settings"
+    ? "work.agents.codeReview is set"
+    : `the loop run ${answer.build} that built it had code review on`;
+  const what = answer.stale != null
+    ? `its clean code review (run ${answer.stale}) was for an earlier change, and its current change (build run ${answer.build ?? "none"}) has none`
+    : answer.build == null ? "no clean code review is recorded for it" : `no clean code review is recorded for its current change (build run ${answer.build})`;
+  const error = commandError(
+    `Acceptance refused for ${item.ref}: it owes a code review (${why}), and ${what}. Run code review — \`aof work drive review ${item.ref}\`, or \`aof:review ${item.ref}\` for a story you built yourself — or accept it with --skip-code-review "<reason>".`,
+    CODE_REVIEW_MISSING,
+    409,
+  );
+  error.detail = { ref: item.ref, ...answer };
+  throw error;
+}
+
+// The skip's reason is written into the story's own record doc, under its own heading, BEFORE the
+// move — as `--gate-override` writes its row — so an accept never lands with its reason lost.
+async function recordCodeReviewSkip(item, reason, now) {
+  const doc = recordDoc(item);
+  const target = path.join(item.dir, doc);
+  const text = await readFile(target, "utf8");
+  const day = (typeof now === "string" && now.length >= 10 ? now : new Date().toISOString()).slice(0, 10);
+  const line = `- ${day} · ${reason.replace(/\s+/gu, " ")}`;
+  const body = text.replace(/\s*$/u, "");
+  const next = body.includes(`\n${SKIP_HEADING}\n`) ? `${body}\n${line}\n` : `${body}\n\n${SKIP_HEADING}\n\n${line}\n`;
+  await writeText(target, next);
+  return { reason, day };
+}
+
 // Core supplies configured resolution, execution, notification and transition services.
-export function createItemStatusCommand({ resolveItem, resolveItemExact, requireLocalCheckout, transitionItemStatus, renderWithPropagationWarnings, threadPropagationWarnings, doctorWork, headCommit, buildNotifyEnvelope, notify }) {
+export function createItemStatusCommand({ resolveItem, resolveItemExact, requireLocalCheckout, transitionItemStatus, renderWithPropagationWarnings, threadPropagationWarnings, doctorWork, headCommit, buildNotifyEnvelope, notify, readRuns = async () => [], recordReviewResult = null, codeReviewConfigured = () => false }) {
 // work:status — read or MOVE an item's lifecycle status, through the one guarded door.
 //
 // THE DEFECT THIS CLOSES (operator, 2026-08-16: "when it starts a story it doesn't mark it
@@ -211,6 +293,69 @@ async function admitThroughRegressionGate(item, input, ctx) {
   return { gate: null, override: row };
 }
 
+// 222/03 (ADR-004) — `--skip-code-review` is the operator's, for ONE story, on its `done`, with a
+// reason. A milestone ref is refused naming the stories that owe a review, and accepts nothing.
+async function storiesOwingReview(milestone, ctx) {
+  const view = await readWorkItemView(ctx.workspace);
+  const settings = codeReviewConfigured(ctx.workspace.config) === true;
+  const owing = [];
+  for (const story of view.items.filter((child) => child.parent === milestone.ref && child.type === "story" && child.dir != null)) {
+    const meta = await view.frontmatter(story);
+    if (meta.status !== "done" && codeReviewOwed({ runs: await readRuns(story), settings }).owed) owing.push(story.ref);
+  }
+  return owing;
+}
+
+async function refuseMisplacedSkip(item, toStatus, reason, ctx) {
+  if (item.type !== "story") {
+    const owing = item.type === "milestone" ? await storiesOwingReview(item, ctx) : [];
+    const named = owing.length > 0
+      ? ` Its stories that owe a code review: ${owing.join(", ")} — skip each by its own ref with \`aof work status <story> done --skip-code-review "<reason>"\`, or review it.`
+      : item.type === "milestone" ? " None of its stories owes a code review." : "";
+    const error = commandError(`--skip-code-review is refused on ${item.ref}: code review is a story-level function, and ${item.ref} is a ${item.type ?? "work item"}.${named}`, SKIP_SCOPE, 400);
+    error.detail = { ref: item.ref, type: item.type ?? null, owing };
+    throw error;
+  }
+  if (toStatus !== "done") {
+    const error = commandError(`--skip-code-review skips a story's owed code review at acceptance; it applies to the move to done, and ${item.ref} was asked to move to ${toStatus}.`, SKIP_SCOPE, 400);
+    error.detail = { ref: item.ref, asked: toStatus };
+    throw error;
+  }
+  if (reason === "") {
+    const error = commandError(`--skip-code-review requires a reason, and ${item.ref} was given none. The reason is written into the story's record; a skip without one is refused, and nothing is accepted.`, SKIP_REASON_REQUIRED, 400);
+    error.detail = { ref: item.ref };
+    throw error;
+  }
+}
+
+// A clean hand-run `aof:review` records its verdict on the review's own running run, in the shape the
+// loop's validated verdict carries, bound to the story's newest build run at the time of the review.
+async function recordHandReview(item, toStatus, verdict, ctx) {
+  const given = typeof verdict === "string" ? verdict.trim() : "";
+  if (item.type !== "story" || toStatus !== "in-review" || !CODE_REVIEW_VERDICTS.includes(given)) {
+    const error = commandError(
+      `--reviewed records a clean code review's close of one story, on its move to in-review, as ${CODE_REVIEW_VERDICTS.join(" or ")}. A Blocker leaves the story in-progress and records nothing.`,
+      "code-review-record-invalid",
+      400,
+    );
+    error.detail = { ref: item.ref, asked: toStatus, verdict: given };
+    throw error;
+  }
+  if (typeof recordReviewResult !== "function") throw commandError("This application records no review results.", "code-review-record-unavailable", 500);
+  const runs = await readRuns(item);
+  const running = [...runs].filter((run) => run?.state === "running").sort(byRunId).at(-1) ?? null;
+  if (running == null) {
+    const error = commandError(`${item.ref} has no running run to record its code review on. aof:review mints one first, with \`aof work run-start ${item.ref}\`.`, "code-review-run-missing", 409);
+    error.detail = { ref: item.ref };
+    throw error;
+  }
+  const build = currentBuildRun(runs, { except: running.runId });
+  await recordReviewResult(item, {
+    runId: running.runId,
+    review: { status: "complete", verdict: given, ref: item.ref, buildRunId: build?.runId ?? null, changeId: null, reviewRunId: running.runId, findings: [], blockers: [], by: "aof:review" },
+  });
+}
+
 const itemStatusCommand = {
   id: "work:status",
   input: {
@@ -228,6 +373,14 @@ const itemStatusCommand = {
       // switch: the reason is written into the record as its own row. Present-with-an-empty-value
       // is refused, so the key's presence alone never permits the move.
       gateOverride: { type: "string" },
+      // 222/03 (ADR-004) — the operator's one skip of a story's owed code review, on the move to
+      // `done`. Like the gate override it is DATA: the reason is written into the story's record,
+      // and an empty one is refused. A story-level function: refused on a milestone or any other ref.
+      skipCodeReview: { type: "string" },
+      // 222/03 (Q1) — a hand-run `aof:review` closing clean records its verdict (`clean` or
+      // `findings`) on its own running run, bound to the story's current change, on the move to
+      // `in-review`. The door then reads one kind of pass whichever way the review ran.
+      reviewed: { type: "string" },
       // `now` (ISO-8601 UTC-Z) is an INJECTED clock (the established white-box test
       // input, never a CLI flag): it stamps the record's `updated:` date, and a gate
       // row's instant.
@@ -265,6 +418,13 @@ const itemStatusCommand = {
     if (!item) throw commandError(`No item resolves to ref "${ref}".`, "ref-not-found", 404);
     requireLocalCheckout(item, ref);
 
+    // 222/03 — the skip and the review record are checked before anything is read or written, so a
+    // refused flag accepts nothing.
+    const skipAsked = Object.hasOwn(input, "skipCodeReview");
+    const skipReason = typeof input.skipCodeReview === "string" ? input.skipCodeReview.trim() : "";
+    if (skipAsked) await refuseMisplacedSkip(item, toStatus, skipReason, ctx);
+    if (Object.hasOwn(input, "reviewed")) await recordHandReview(item, toStatus, input.reviewed, ctx);
+
     // ADR-007 — acceptance is the ONE place an artifact budget binds. The ordinary
     // doctor surface remains advisory; this exact-item preflight runs the SAME group,
     // over the SAME snapshot measurement and resolved config budgets, with only the
@@ -299,6 +459,15 @@ const itemStatusCommand = {
       gateAdmission = await admitThroughRegressionGate(item, input, ctx);
     }
 
+    // 222/03 (ADR-004) — THE CODE-REVIEW DOOR, beside the regression gate's: a story's `done`, on the
+    // legal edge only. A milestone adds no check of its own — it already requires every story done.
+    let codeReviewAdmission = null;
+    if (toStatus === "done" && item.type === "story" && itemStatusEdges(item.status, item.type).includes("done")) {
+      const answer = codeReviewOwed({ runs: await readRuns(item), settings: codeReviewConfigured(ctx.workspace.config) === true });
+      if (answer.owed && !skipAsked) codeReviewRefusal(item, answer);
+      codeReviewAdmission = answer.owed ? { ...answer, skipped: await recordCodeReviewSkip(item, skipReason, input.now) } : answer.source == null ? null : answer;
+    }
+
     try {
       const { record, effects } = await transitionItemStatus(
         item,
@@ -329,6 +498,9 @@ const itemStatusCommand = {
           // move, which is exactly the set of moves the gate does not govern.
           ...(gateAdmission?.gate ? { regressionGate: gateAdmission.gate } : {}),
           ...(gateAdmission?.override ? { gateOverride: gateAdmission.override } : {}),
+          // 222/03 — present only when a code review was required: the pass that admitted it, or the
+          // skip and its recorded reason.
+          ...(codeReviewAdmission == null ? {} : { codeReview: codeReviewAdmission }),
         },
         effects,
       );
@@ -362,7 +534,7 @@ const itemStatusCommand = {
   cli: {
     route: ["work", "status"],
     spec: {
-      usage: "aof work status <ref> [<status> [--if-applicable] [--gate-override \"<reason>\"]] [--json]",
+      usage: "aof work status <ref> [<status> [--if-applicable] [--gate-override \"<reason>\"] [--skip-code-review \"<reason>\"] [--reviewed clean|findings]] [--json]",
       flags: {
         ifApplicable: {
           type: "boolean",
@@ -374,6 +546,16 @@ const itemStatusCommand = {
         gateOverride: {
           type: "string",
           description: "accept a milestone without a green regression gate, recording this reason as its own row",
+        },
+        // 222/03 — string flags for the same reason: a bare `--skip-code-review` is the face's own
+        // `missing-flag-value` refusal, so there is no switch spelling of a skip.
+        skipCodeReview: {
+          type: "string",
+          description: "accept one story that owes a code review without one, writing this reason into its record",
+        },
+        reviewed: {
+          type: "string",
+          description: "on a story's move to in-review: record a hand-run aof:review's clean close (clean or findings) on its run",
         },
       },
     },
@@ -390,13 +572,16 @@ const itemStatusCommand = {
       // `--gate-override "   "` reaches the same refusal a programmatic caller's `""` does rather
       // than being tidied into absence here.
       ...(typeof options.gateOverride === "string" ? { gateOverride: options.gateOverride } : {}),
+      // Verbatim too: `--skip-code-review "   "` reaches the command's own no-reason refusal.
+      ...(typeof options.skipCodeReview === "string" ? { skipCodeReview: options.skipCodeReview } : {}),
+      ...(typeof options.reviewed === "string" ? { reviewed: options.reviewed } : {}),
     }),
 
     render: (result) => {
       const edges = result.edges?.length > 0 ? result.edges.join(", ") : "none (terminal)";
       if (result.moved) {
         return renderWithPropagationWarnings(
-          `${result.ref} — ${result.from ?? "none"} → ${result.status}. Next legal moves: ${edges}.`,
+          `${result.ref} — ${result.from ?? "none"} → ${result.status}. Next legal moves: ${edges}.${result.codeReview?.skipped ? ` Code review skipped, reason recorded: ${result.codeReview.skipped.reason}` : result.codeReview?.pass ? ` Code review: clean pass on run ${result.codeReview.pass}.` : ""}`,
           result,
         );
       }
@@ -414,5 +599,5 @@ const itemStatusCommand = {
   },
 };
 
-return { GATE_MISSING, GATE_RED, OVERRIDE_REASON_REQUIRED, itemStatusCommand };
+return { CODE_REVIEW_MISSING, GATE_MISSING, GATE_RED, OVERRIDE_REASON_REQUIRED, SKIP_REASON_REQUIRED, SKIP_SCOPE, codeReviewOwed, itemStatusCommand };
 }
