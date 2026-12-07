@@ -438,7 +438,7 @@
           "id": "review",
           "kind": "command"
         },
-        "hash": "sha256:1e6f64d1850a1289aa11039d26c67e064e7cb0ab6e70e0b2022205d34ded25f0",
+        "hash": "sha256:b20d6feaa59b03dbf3d9be84003c3cad9ab57635ca0cd7529a56704bbf10adc6",
         "generatedAt": "2026-12-06T19:56:33.977Z"
       },
       {
@@ -1465,7 +1465,7 @@
           "id": "aof-review",
           "kind": "skill"
         },
-        "hash": "sha256:b9bf56e2f77cb35ef4198ce3930e6a09decb840dcfe55dc055a43be9005590ba",
+        "hash": "sha256:94d7630ed1c3a6149d2b0d24ad9dd04c4d070932a0140cd915f89ba743ef8580",
         "generatedAt": "2026-12-06T19:56:33.977Z"
       },
       {
@@ -1478,7 +1478,7 @@
           "file": "procedure.md",
           "sourceFile": "procedure.md"
         },
-        "hash": "sha256:6376a9b985c72e71c40f8580d774925f324d287e4a8b72e69b910090b9fa4c75",
+        "hash": "sha256:872b703132b6d5ed31e19cc50b53365c387db0e0a18c4bd4f84a972081dff415",
         "generatedAt": "2026-12-06T19:56:33.977Z"
       },
       {
@@ -2039,7 +2039,7 @@
           "id": "review",
           "kind": "command"
         },
-        "hash": "sha256:fe17f4a97bc2a8de66627b7e6434a1b0d342cbc85e9d27e13e635d7433a31a54",
+        "hash": "sha256:f89eba7db141689aab883317f332a50af4ee2092d2def980f4c6faf94a78d37b",
         "generatedAt": "2026-12-06T19:56:33.977Z"
       },
       {

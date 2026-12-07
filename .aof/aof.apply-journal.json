@@ -854,7 +854,7 @@
         "id": "aof-review",
         "kind": "skill"
       },
-      "hash": "sha256:b9bf56e2f77cb35ef4198ce3930e6a09decb840dcfe55dc055a43be9005590ba"
+      "hash": "sha256:94d7630ed1c3a6149d2b0d24ad9dd04c4d070932a0140cd915f89ba743ef8580"
     },
     {
       "path": ".agents/skills/aof-review/procedure.md",
@@ -866,7 +866,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:6376a9b985c72e71c40f8580d774925f324d287e4a8b72e69b910090b9fa4c75"
+      "hash": "sha256:872b703132b6d5ed31e19cc50b53365c387db0e0a18c4bd4f84a972081dff415"
     },
     {
       "path": ".agents/skills/aof-review/agents/openai.yaml",
