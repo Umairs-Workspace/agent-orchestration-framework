@@ -358,7 +358,8 @@ export const yarnInstallationTests = [
         'commands/run-complete.mjs': ['@aof/contracts/error'],
         'commands/run-retry.mjs': ['@aof/contracts/error'],
         'commands/run-status.mjs': ['@aof/contracts/error'],
-        'commands/item-status.mjs': ['node:fs/promises', '@aof/contracts/error', '@aof/foundation/fs'],
+        // 222/03: the code-review door writes a skip's reason into the story's record doc beside it.
+        'commands/item-status.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/foundation/fs'],
         'commands/continue.mjs': ['@aof/contracts/error'],
         'commands/resume.mjs': ['@aof/contracts/error', '@aof/contracts/loop-bounds'],
         // 152: the promote candidate list reads the backlog record docs it ranks.

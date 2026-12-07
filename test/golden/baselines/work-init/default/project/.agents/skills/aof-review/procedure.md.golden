@@ -97,8 +97,10 @@ Never run `aof test --all` in story work: the whole tree is the regression gate'
      not inside one.
    - **Every finding goes to the operator** — none is routed to a fix at the close.
 7. **Hand back.**
-   - **No Blocker** — `aof work status <ref> in-review`, then
-     `aof work run-complete <ref> --outcome done`. Report the Important findings and Nits for the
+   - **No Blocker** — `aof work status <ref> in-review --reviewed clean` (`--reviewed findings`
+     when Important findings or Nits were reported), then `aof work run-complete <ref> --outcome done`.
+     The flag records the clean review on this run, bound to the story's current change: it is the
+     code review `$aof-verify` reads when code review is required. Report the Important findings and Nits for the
      operator to take or leave. Next: `$aof-verify <ref>`.
    - **A Blocker** — the story is left `in-progress`, and the run is closed with
      `aof work run-complete <ref> --outcome done`. Report each finding with its file and line, its

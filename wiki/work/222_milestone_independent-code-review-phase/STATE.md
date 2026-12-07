@@ -171,6 +171,36 @@ doc: state
   `.claude/agents/aof-architect.md`), both 192/02 cases and seven 203/01 work-init golden cases
   (backslash paths in `aof.apply-journal.json`, codex toml) fail here on files 222/02 did not touch.
   222/02 kept only its five continue/loop copies and their lock and journal hashes.
+- 222/03: the declared `files:` missed the core binding that injects the door's run reader and settings
+  reader (`packages/core/src/application/bindings/commands/item-status.mjs`, `assemble.mjs`), the
+  package import allow-list (`test/bundle/yarn-installation.test.mjs`, item-status now imports
+  `node:path`), the command inventory (`test/fixtures/application/command-inventory.json`, the
+  `work:status` descriptor), the all-practices verify golden, and FF-7106's tracked renders
+  (`.agents/skills/aof-verify|aof-review/SKILL.md` and `agents/openai.yaml`,
+  `.codex/aof/workflows/workflow-contract.md`). All were added to 03's `files:`.
+- 222/03: `test/fixtures/application/command-inventory.json` was red on the base for 222/01's drive
+  `--review` flag (five `work:drive-*` descriptors). 03 regenerated those entries with its own, so
+  `application/registration preserves every descriptor` is green again.
+- 222/03, pre-existing (labelled so by `aof test`): `arch/71 FF-7106` still names 222/01's STORY.md
+  (`.agents/skills/aof-review/agents/openai.yaml`, `.codex/aof/workflows/workflow-contract.md`), 01's
+  own record; `application/closing an application stops its owned HTTP server …` and
+  `core-workspace/copied core runs …` need `apps/ui/dist`, which a dispatch worktree lacks.
+- 222/03, pre-existing on the base and not this story's: `workspace-boundaries`
+  (`packages/execution/src/codex-app-server.mjs` child process), `204/00 task02` TOML merge (×2),
+  `179/02 no other runtime renders teach` (teach.md render drift), and the 198 and 212 rows already in
+  the loop's baseline.
+- 222/03 fixed at the close: `149/03 nothing in the repository still points at the removed command
+  [README.md]` was red on the base, because README has named `work.agents.codeReview` since 222/00 and
+  the check forbade any `codeReview`. 149 removed `work.codeReview` (with `autoComplete`), a different
+  key, so `packages/core/test/bundle.suite.mjs` now refuses only that key (and a `work.codeReview`
+  block in the config JSON).
+- 222/03 fix round (grade): two controls the first build's chosen suites missed. FF-11904's
+  `test/work/lifecycle` row (ceiling 11) refused a 12th file; its own text sends the next case to the
+  status suite, so the door's cases are now `workCodeReviewDoorTests` in
+  `test/work/work-item-status-lifecycle.test.mjs`. And the grounding control refuses `code-review` in
+  the review procedure, so the hand-review flag is `--reviewed` (D18). Neither suite named a changed
+  file to `aof test --suggest` (the budget test reads directories, the grounding test a seam table),
+  so a story that adds a suite file or edits review.md should run both by hand.
 
 ## Verification
 

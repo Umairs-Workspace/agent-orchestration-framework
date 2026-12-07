@@ -1,0 +1,177 @@
+{
+  "runId": "20261207T080721239Z-0001",
+  "itemRef": "222/03",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "aa7670a7-474c-4d3a-83a0-f89bffe22114",
+  "brief": {
+    "loop": {
+      "loopRunId": "e9cb1be6-c148-48d8-9e87-83ab15cd6701",
+      "scope": "222",
+      "level": "L2",
+      "cap": 3,
+      "phase": "continue",
+      "cycle": 1,
+      "startedAt": "2026-12-07T01:02:34.654Z",
+      "id": "loop:autonomous-cascade",
+      "supervised": false,
+      "thinking": null,
+      "promotedFrom": null,
+      "refine": "whole-item",
+      "sessions": {
+        "continue": {
+          "effort": "high",
+          "effortSource": "--model",
+          "model": "opus",
+          "modelSource": "--model"
+        },
+        "refine": {
+          "effort": "high",
+          "effortSource": "--model",
+          "model": "opus",
+          "modelSource": "--model"
+        },
+        "verify": {
+          "effort": "high",
+          "effortSource": "--model",
+          "model": "opus",
+          "modelSource": "--model"
+        }
+      },
+      "autonomous": true,
+      "execution": {
+        "phases": {
+          "continue": {
+            "effort": "high",
+            "effortSource": "--model",
+            "model": "opus",
+            "modelSource": "--model"
+          },
+          "refine": {
+            "effort": "high",
+            "effortSource": "--model",
+            "model": "opus",
+            "modelSource": "--model"
+          },
+          "verify": {
+            "effort": "high",
+            "effortSource": "--model",
+            "model": "opus",
+            "modelSource": "--model"
+          }
+        },
+        "profile": "claude-pty-v1",
+        "profileVersion": 1,
+        "roles": {},
+        "runtime": "claude",
+        "runtimeSource": "model",
+        "transport": "pty",
+        "version": 1
+      }
+    },
+    "gradeBaseline": {
+      "measuredAt": "2026-12-07T07:49:40.178Z",
+      "priorDrives": 0,
+      "failures": [
+        "arch/71 FF-7106: every OPEN story declaring a bundle member also declares the manifest and every git-tracked render of that member",
+        "179/03 FF-17903 red probe: a dropped entry, a word-only match and a stray trap name each fail",
+        "arch/193 FF-19201: this story changes no bundle asset",
+        "arch/FF-5405 the registered run() spawns nothing unless run === true",
+        "arch/FF-5405 the spawn sets the re-entrancy stamp, and an already-stamped environment is refused",
+        "arch/54 FF-5409 (acd-loop-probe-contract, extended): grade-indeterminate is a closed-set member whose producer is DRAWN FROM a GRADE_CODES member, never from a message match",
+        "arch/222 FF-22202 (acd-loop-cap-single-home): each planted private hard cap on the review path is detected by the detector the real tree is measured by",
+        "arch/129/05 FF-12903 fixture leg: over a real two-member wave the primary's story dirs hold no runs/ record until the merge, each lane holds its own, and the merge brings the same run home done",
+        "arch/129/05 FF-12907 fixture leg: every lane run's brief.loop equals the wave run's except cycle, and decideSupervisedDeclarations over the merged milestone yields exactly one row carrying the loop's id",
+        "arch/131 FF-13105: autonomous sequential ask parks immediately, drives its sibling and resumes its answered run",
+        "arch/131 FF-13105 (acd-loop-ask-waits-in-place): fixture — one lane asks and the other merges while it waits; the waiting record carries the ask and a newer heartbeat, waiting on you is narrated, and the answer re-drives the same run with --answer and clears the file",
+        "arch/131 FF-13105 (acd-loop-ask-waits-in-place): fixture — with an immediate-park wait the lane closes parked and unmerged, session-parked-unanswered is posted once, and the halt is session-needs-input only after the other lane merged",
+        "arch/160 FF-16001 (acd-loop-git-reads-once-per-step): A wave tick hands one memoised port to everything it calls",
+        "arch/160 FF-16001 (acd-loop-git-reads-once-per-step): The memo does not outlive its tick",
+        "arch/160 FF-16001 (acd-loop-git-reads-once-per-step): The loop's own commit reads its tip once",
+        "arch/160 FF-16001 (acd-loop-git-reads-once-per-step): One lane cycle stays under the pinned ceiling",
+        "arch/124/02 FF-12405 leg 9 (task 03): the manifest is a true content address, and it agrees with the lock on every path they both name",
+        "arch/201/02 FF-20106 leg 3 (task 02 E7 + E8 + outline): every runtime's refine carries the title recall and no item-scoped one, every runtime's retrospective names both edges, and each tracked render is the one a fresh render writes, with the lock and the manifest agreeing",
+        "arch/180 FF-18001 + 180/01 task 00: the selection keeps its single read",
+        "arch/175 FF-17502 (acd-desktop-layout-one-home): the desktop app's names are spelled only in the layout module, across every package source and install-local",
+        "arch/175 FF-17502 (acd-desktop-layout-one-home): the layout module is pure, and desktop.mjs takes its names from it with the commandTools shape unchanged",
+        "192/02 01 this checkout's committed copies are what the bundle renders",
+        "192/02 01 milestones 134, 135 and 136 still hold",
+        "198/02 00 E2 · with the practice on, Claude's three texts hold its prose and the others hold none, and no file holds \"slot:\"",
+        "214 F-01 · enabled Codex refine launches interactive Claude with the shared steps inside the active milestone",
+        "198/03 00 E2 · with the practice on the template carries the two sections, and without them it is today's",
+        "198/03 02 E18 · with the practice on, owned, only Claude's verify holds the re-sync, after the design-conformance review and before the findings step",
+        "212/02 · the shared body is rendered into both callers, byte for byte the same, and is written once in the package's fragment files",
+        "212/02 · refine's designer step still says everything it said before the split",
+        "212/02 · this repository's refine and design-system command equal a fresh render with this project's config",
+        "212/03 · the subcommand asks the verb first, and a refusal is a stop",
+        "212/03 E15 · the screens read from the SPEC are shown and corrected before anything is drawn"
+      ],
+      "baseCommit": "9d9c661b663e2e2e6dc93537ebf2280b1eb1dac4"
+    },
+    "lane": {
+      "worktree": "C:\\Source\\umair\\aof\\.aof\\mesh\\dispatch-worktrees\\dispatch-222-03",
+      "branch": "aof/mesh/222-03",
+      "baseCommit": "9d9c661b663e2e2e6dc93537ebf2280b1eb1dac4"
+    },
+    "nativeAskContext": {
+      "scope": "222",
+      "loopRunId": "e9cb1be6-c148-48d8-9e87-83ab15cd6701",
+      "workspaceId": "9db1fd84f5895e38"
+    }
+  },
+  "createdAt": "2026-12-07T08:07:21.239Z",
+  "updatedAt": "2026-12-07T08:33:33.091Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-7297",
+  "resumeAfter": null,
+  "spend": {
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "tokens": {
+      "input": 529,
+      "output": 227336,
+      "cacheRead": 62557212,
+      "cacheCreate": 566642
+    },
+    "costUsd": 24.3036981,
+    "costSource": "priced",
+    "priceTable": "price-table-2026-08-v1",
+    "turns": 265,
+    "toolCalls": 135,
+    "exitReason": "final_output"
+  },
+  "asks": [],
+  "execution": {
+    "phases": {
+      "continue": {
+        "effort": "high",
+        "effortSource": "--model",
+        "model": "opus",
+        "modelSource": "--model"
+      },
+      "refine": {
+        "effort": "high",
+        "effortSource": "--model",
+        "model": "opus",
+        "modelSource": "--model"
+      },
+      "verify": {
+        "effort": "high",
+        "effortSource": "--model",
+        "model": "opus",
+        "modelSource": "--model"
+      }
+    },
+    "profile": "claude-pty-v1",
+    "profileVersion": 1,
+    "roles": {},
+    "runtime": "claude",
+    "runtimeSource": "model",
+    "transport": "pty",
+    "version": 1
+  }
+}

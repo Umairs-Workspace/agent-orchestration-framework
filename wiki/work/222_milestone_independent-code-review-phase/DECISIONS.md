@@ -138,3 +138,27 @@ doc: decisions
 - **Evidence:** test/arch/loop/acd-lane-grade-is-lane-scoped.test.mjs (FF-12905); test/arch/loop/acd-loop-autonomous-single-home.test.mjs (FF-21304); 222/01's `--review` argv and the "review stays cold" rule (drivePhase drops autonomy for a review).
 - **Why:** A lane's build already runs as a child in its tree. Running its review in-process would review the wrong checkout and bypass the lane's cancel.
 - **Taken:** run 20261207T060415320Z-0000
+
+## D18 · A hand-run aof:review records its clean close through the status verb
+
+- **Settles:** 222/03 (task 00 E10, Q1)
+- **Decision:** `aof work status <story> in-review --reviewed clean|findings` records the verdict on the review's own running run, in the loop's validated shape (`brief.reviewResult` with `status: complete`, `verdict`, `buildRunId`), bound to the story's newest build run. `aof:review` passes it on its no-Blocker close; a Blocker records nothing and leaves the story in-progress. The door then reads one kind of pass whichever way the review ran.
+- **Evidence:** STORY.md `files:` (item-status.mjs and review.md, no run-complete.mjs); PLAN.md ("records its verdict bound to the story's current change in the same shape the loop's code review persists"); `runs.recordReviewResult` (packages/execution/src/runs.mjs) is the one writer of `reviewResult`, and it needs a running run, which review.md step 1 mints.
+- **Why:** The status move to in-review is the one verb `aof:review` already calls on a clean close, so the record and the move happen at the same step and nothing new is added to the review's procedure. The flag is `--reviewed`, not `--code-review`: the code-grounding control (`test/arch/graph/acd-codebase-grounding-advisory.test.mjs`) refuses any `code-review` or `codeReview` spelling in the review procedure, the wiring 149 removed, and the first build's spelling turned it red at grade.
+- **Taken:** run 20261207T080721239Z-0001
+
+## D19 · A story's current change is its newest build run
+
+- **Settles:** 222/03 (task 00 E4, outline rows 3-5; Q3)
+- **Decision:** The door orders the story's runs by id. Its current change is the newest run that is not a review (loop phase `review`, or any run carrying `reviewResult`), not a wave record and not a loop refine or verify session. A clean pass counts only when it is the newest complete verdict bound to that build (`reviewResult.buildRunId`, else `brief.codeReview.buildRunId`) and carries no Blocker. A hand-run refine has no phase and counts as a change, so it can only make a pass stale.
+- **Evidence:** ARCHITECTURE.md#ADR-003 ("reviewed build/change identity … using the loop's run records"); `decideCodeReviewOwed` in packages/work-loop/src/engine.mjs binds a review to `buildRunId` the same way; EXAMPLES.md Q3.
+- **Why:** The tree id cannot be the identity at the door: verify writes its own records before `done`, so the tree always differs from the one reviewed. Run ids survive that, and a later build, whoever ran it, makes the earlier pass stale.
+- **Taken:** run 20261207T080721239Z-0001
+
+## D20 · A skip's reason is written into STORY.md under its own heading
+
+- **Settles:** 222/03 (task 01 E5; Q2)
+- **Decision:** `--skip-code-review "<reason>"` appends `- <date> · <reason>` under `## Code review skipped` in the story's record doc, before the move, as `--gate-override` writes its row first. It is written only when the story owes a review; a skip on a story that owes none records nothing. A milestone (or any non-story) ref is refused `code-review-skip-scope`, naming the stories that owe a review.
+- **Evidence:** ARCHITECTURE.md#ADR-004 ("writes the reason into its record, as `--gate-override` does at the milestone door"); EXAMPLES.md Q2; item-status.mjs `admitThroughRegressionGate` (row written before the move).
+- **Why:** The record doc is the story's identity record and is read at accept; a frontmatter key would need a schema change validate does not carry.
+- **Taken:** run 20261207T080721239Z-0001
