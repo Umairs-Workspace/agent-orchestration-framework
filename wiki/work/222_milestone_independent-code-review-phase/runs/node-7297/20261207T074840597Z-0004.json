@@ -1,9 +1,9 @@
 {
   "runId": "20261207T074840597Z-0004",
   "itemRef": "222",
-  "state": "running",
+  "state": "done",
   "attempt": 1,
-  "outcome": null,
+  "outcome": "done",
   "sessionId": null,
   "brief": {
     "loop": {
@@ -84,7 +84,7 @@
     }
   },
   "createdAt": "2026-12-07T07:48:40.597Z",
-  "updatedAt": "2026-12-07T08:59:38.778Z",
+  "updatedAt": "2026-12-07T09:08:55.411Z",
   "failureReason": null,
   "heartbeatAt": "2026-12-07T08:59:38.778Z",
   "retryOf": null,

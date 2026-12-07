@@ -11,11 +11,13 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { nativePhaseFixture } from "../../packages/work-loop/test/runtime/phases.suite.mjs";
 import { codexFixture } from "../../packages/execution/test/codex-app-server.suite.mjs";
 import { resolveExecution } from "../../packages/execution/src/runtime-selection.mjs";
 import { executionForPhase } from "../../packages/contracts/src/loop-bounds.mjs";
-import { composeReviewInput, reviewResultPath, settleReviewResult, validateReviewResult } from "../../packages/work-loop/src/review-result.mjs";
+import { composeReviewInput, REVIEW_DIFF_CHARS, reviewResultPath, settleReviewResult, validateReviewResult } from "../../packages/work-loop/src/review-result.mjs";
+import { CODEX_PROFILE } from "../../packages/execution/src/codex-protocol-profile.mjs";
 
 const BUILD = { runId: "build-run", sessionId: "build-session", node: "node-a" };
 
@@ -442,6 +444,45 @@ export const independentReviewDriveTests = [
       } finally {
         await f.cleanup();
       }
+    },
+  },
+  {
+    // 222/02 F-03: the turn text carried the launch command twice (once in its metadata line), so a
+    // review with a typed diff and the installed QA role overran the native input and never started.
+    name: "222/02 task04 E14 · A Codex review whose change fills the typed diff and carries the installed QA role starts its turn with the pass sent once",
+    async run() {
+      const f = await nativePhaseFixture();
+      try {
+        const installedRole = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", ".codex", "agents", "aof-qa.toml"), "utf8");
+        writeFileSync(path.join(f.root, ".codex", "agents", "aof-qa.toml"), installedRole);
+        initRepoAt(f.root);
+        const baseline = snapshot(f.root);
+        mkdirSync(path.join(f.root, "src"), { recursive: true });
+        const line = "export const value = 1; // a line of the change that fills the typed diff\n";
+        writeFileSync(path.join(f.root, "src", "large.mjs"), line.repeat(Math.floor((REVIEW_DIFF_CHARS - 2400) / (line.length + 1))));
+        const source = { buildRun: { runId: "build-run", sessionId: "maker-thread" }, changeBaseline: baseline };
+        const result = await f.drivers.createPhaseDriverCommand("review").run({ ref: f.item.ref }, { ...f.ctx, loopDrive: { review: source } });
+        assert.equal(result.outcome, "done", JSON.stringify(result));
+        const text = f.probes.at(-1).calls.find((call) => call.method === "turn/start").params.input[0].text;
+        assert.ok(text.includes("a line of the change that fills the typed diff"), `the diff itself is typed, not only named: ${/The diff is \d+ characters/u.exec(text)?.[0] ?? "no diff"}`);
+        assert.ok(text.includes("developer_instructions"), "the installed role instructions are carried");
+        assert.equal(text.split("## REVIEW PASS").length - 1, 1, "the review pass is sent once");
+        assert.ok(Buffer.byteLength(text) <= CODEX_PROFILE.resultBytes, `${Buffer.byteLength(text)} bytes fit the native input`);
+      } finally {
+        await f.cleanup();
+      }
+    },
+  },
+  {
+    // 222/02 F-04: a live Claude reviewer reported the change as its after tree alone, and its
+    // complete review was recorded stale. The pass now names the whole value it must copy.
+    name: "222/02 task05 E15 · The review pass names the whole change id the report must echo, both trees and the separator",
+    async run() {
+      const text = composeReviewInput("$aof-review 01/00", { ref: "01/00", buildRun: { runId: "build-run" }, change: { changeId: "faa2f8c9..c9a93ed8", baseline: "faa2f8c9", after: "c9a93ed8" }, reviewRunId: "review-run", resultFile: "report.json" });
+      assert.match(text, /^Change: faa2f8c9\.\.c9a93ed8$/mu, "the identity line carries the whole id");
+      assert.match(text, /copied exactly and whole \(the change is "faa2f8c9\.\.c9a93ed8": both trees and the "\.\." between them, never one tree of it\)/u);
+      assert.equal(validateReviewResult({ schema: 1, status: "complete", ref: "01/00", buildRunId: "build-run", changeId: "c9a93ed8", reviewRunId: "review-run", findings: [] }, { ref: "01/00", buildRunId: "build-run", changeId: "faa2f8c9..c9a93ed8", reviewRunId: "review-run" }).reason, "result-stale", "one tree of it is still not the change");
+      assert.doesNotMatch(composeReviewInput("$aof-review 01/00", { ref: "01/00", reviewRunId: "review-run", resultFile: "report.json" }), /the change is/u, "a pass with no change names none");
     },
   },
   {

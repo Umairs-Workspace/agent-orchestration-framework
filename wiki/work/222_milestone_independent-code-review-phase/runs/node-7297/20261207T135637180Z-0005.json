@@ -1,0 +1,128 @@
+{
+  "runId": "20261207T135637180Z-0005",
+  "itemRef": "222",
+  "state": "running",
+  "attempt": 1,
+  "outcome": null,
+  "sessionId": "d66ab1d7-53fa-495e-a2b1-71e4239c8916",
+  "brief": {
+    "loop": {
+      "loopRunId": "e9cb1be6-c148-48d8-9e87-83ab15cd6701",
+      "scope": "222",
+      "level": "L2",
+      "cap": 3,
+      "phase": "verify",
+      "cycle": 1,
+      "startedAt": "2026-12-07T01:02:34.654Z",
+      "id": "loop:autonomous-cascade",
+      "supervised": false,
+      "thinking": null,
+      "promotedFrom": null,
+      "refine": "whole-item",
+      "sessions": {
+        "continue": {
+          "effort": "high",
+          "effortSource": "--model",
+          "model": "opus",
+          "modelSource": "--model"
+        },
+        "refine": {
+          "effort": "high",
+          "effortSource": "--model",
+          "model": "opus",
+          "modelSource": "--model"
+        },
+        "verify": {
+          "effort": "high",
+          "effortSource": "--model",
+          "model": "opus",
+          "modelSource": "--model"
+        }
+      },
+      "autonomous": true,
+      "execution": {
+        "phases": {
+          "continue": {
+            "effort": "high",
+            "effortSource": "--model",
+            "model": "opus",
+            "modelSource": "--model"
+          },
+          "refine": {
+            "effort": "high",
+            "effortSource": "--model",
+            "model": "opus",
+            "modelSource": "--model"
+          },
+          "verify": {
+            "effort": "high",
+            "effortSource": "--model",
+            "model": "opus",
+            "modelSource": "--model"
+          }
+        },
+        "profile": "claude-pty-v1",
+        "profileVersion": 1,
+        "roles": {},
+        "runtime": "claude",
+        "runtimeSource": "model",
+        "transport": "pty",
+        "version": 1
+      }
+    },
+    "nativeAskContext": {
+      "scope": "222",
+      "loopRunId": "e9cb1be6-c148-48d8-9e87-83ab15cd6701",
+      "workspaceId": "9db1fd84f5895e38"
+    }
+  },
+  "createdAt": "2026-12-07T13:56:37.180Z",
+  "updatedAt": "2026-12-07T13:59:31.189Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-07T13:59:31.189Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-7297",
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [
+    {
+      "question": "Milestone 222 isn't accepted yet. All four stories are done and the milestone checks pass, but it needs a whole-tree regression run before it can be marked done. That run needs your go.\n\n- **Checks:** `aof work validate 222` passes. `aof work doctor 222` reports no unresolved controls, only advisory warnings.\n- **Not done yet:** 222 has no regression-gate result, so the done step would refuse the milestone. There has been no green whole-tree run since the code changed (103 files, about 5,100 lines since 221's override). I haven't written the retrospective or outcome or compacted STATE, so the folder doesn't look closed while its status says in-progress.\n- **Uncommitted fixes:** the four test and code fixes found while verifying 222/02 (F-01 to F-04) are still uncommitted in 5 files. The gate refuses a dirty checkout, so a run has to commit them first. The `223_chore_loop-reclaim` changes belong to another item and stay out of that commit.\n- **Likely failures:** the STATE notes list failures that were already there before 222: `179/02` teach render drift, `204/00 task02` ×2, `workspace-boundaries`, and 13 `203/02` golden cases. A whole-tree run will probably hit them and need repairs before it goes green.\n- **Recorded:** the hold decision is D26 in `DECISIONS.md`, and the milestone's hold line is under the Accept decision in `VERIFICATION.md`.\n- **Open finding:** F-05 is low-severity and on the backlog. It doesn't block the milestone.\n\nDecision needed: whether to run the whole-tree gate for milestone 222 (about 85 min, plus fixing the failures that were already there), or record an override as you did for 219 and 221.\nOptions: (a) go: I commit 222's fixes on this branch, run `aof work regression-gate 222` from a clean separate worktree, fix the earlier failures, then close; (b) an override with your reason, recorded with focused suites instead of the whole tree.\nI would pick: (a). 222 changed the shared loop, execution and status code, and nothing has run the whole tree since.\nWhat the answer changes: (a) leads to a gate result, then the retrospective, outcome and `aof work status 222 done`. (b) records your reason as the gate row and closes without the whole-tree run.",
+      "phase": "verify",
+      "askedAt": "2026-12-07T13:59:30.636Z",
+      "parkedAt": "2026-12-07T13:59:31.189Z",
+      "answer": null,
+      "answeredAt": null,
+      "by": null
+    }
+  ],
+  "execution": {
+    "phases": {
+      "continue": {
+        "effort": "high",
+        "effortSource": "--model",
+        "model": "opus",
+        "modelSource": "--model"
+      },
+      "refine": {
+        "effort": "high",
+        "effortSource": "--model",
+        "model": "opus",
+        "modelSource": "--model"
+      },
+      "verify": {
+        "effort": "high",
+        "effortSource": "--model",
+        "model": "opus",
+        "modelSource": "--model"
+      }
+    },
+    "profile": "claude-pty-v1",
+    "profileVersion": 1,
+    "roles": {},
+    "runtime": "claude",
+    "runtimeSource": "model",
+    "transport": "pty",
+    "version": 1
+  }
+}

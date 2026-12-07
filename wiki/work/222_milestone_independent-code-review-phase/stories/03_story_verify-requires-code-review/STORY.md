@@ -5,7 +5,7 @@ slug: verify-requires-code-review
 title: "Verify refuses a story owed a code review"
 parent: 222
 depends: [00, 02]
-status: in-review
+status: done
 adrs: [ADR-003, ADR-004]
 owner: product-owner
 created: 2026-12-06

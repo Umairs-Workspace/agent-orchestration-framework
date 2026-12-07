@@ -846,8 +846,10 @@ function reviewCapViolations(sources) {
   if (!/\bhardCap:\s*MAX_REVIEW_ROUNDS\b/u.test(decision)) found.push("packages/work-loop/src/cycle.mjs: the review decision is not handed the shared hard cap (MAX_REVIEW_ROUNDS)");
   return found;
 }
+// Read LF-normalised: the plants anchor across a line break, and a Windows checkout
+// (core.autocrlf) holds these files with CRLF.
 async function reviewPathSources() {
-  return Object.fromEntries(await Promise.all(REVIEW_PATH.map(async ({ rel }) => [rel, await readFile(path.join(root, rel), "utf8")])));
+  return Object.fromEntries(await Promise.all(REVIEW_PATH.map(async ({ rel }) => [rel, (await readFile(path.join(root, rel), "utf8")).replace(/\r\n/gu, "\n")])));
 }
 
 archTests.push(

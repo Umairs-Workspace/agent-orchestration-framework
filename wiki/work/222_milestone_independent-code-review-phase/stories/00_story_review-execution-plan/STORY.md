@@ -5,7 +5,7 @@ slug: review-execution-plan
 title: "Select and resume the review model independently"
 parent: 222
 depends: []
-status: in-review
+status: done
 adrs: [ADR-001]
 owner: product-owner
 created: 2026-12-06

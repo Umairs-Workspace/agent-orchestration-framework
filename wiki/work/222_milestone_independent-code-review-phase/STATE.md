@@ -201,6 +201,22 @@ doc: state
   the review procedure, so the hand-review flag is `--reviewed` (D18). Neither suite named a changed
   file to `aof test --suggest` (the budget test reads directories, the grounding test a seam table),
   so a story that adds a suite file or edits review.md should run both by hand.
+- 222/02 verify (2026-12-07): two of 02's own cases were red on HEAD, and both were fixed in the
+  item (VERIFICATION F-01, F-02). FF-22202's plant anchor spans `\n`, so it failed on this CRLF
+  checkout and passed in the LF lane. The legacy-story outline row broke when 222/03's door, merged
+  after 02, refused the fixture verify double's real `done`. A control that anchors across lines
+  should read its sources LF-normalised. A story that adds a refusal at `work:status` should run the
+  code-review fixture's suite. Pre-existing on the base and labelled so by `aof test` (Windows
+  journal drift): the 13 `203/02` cases of `test/golden/work-update.test.mjs` (task00 E1, E2 ×5,
+  task01, task01 E4, task02, E7–E10).
+- 222/02 live witnesses (2026-12-07): the first live runs found two blockers that every fixture
+  missed, because a fixture's commands are one line and its doubles copy identifiers exactly. F-03:
+  the Codex turn text sent the review's launch command twice, which put it over 64 KiB. F-04: a real
+  reviewer shortened the change id and its whole review was recorded stale. A Codex-path change that
+  lengthens the launch text should test it at real sizes (the installed role plus a full typed diff).
+  An identifier a model must echo should be named whole in the prompt. Witness setup lessons: a
+  hand-written story needs `reads:`/`files:` or the maker stops before building. A loop `--resume`
+  does not carry `--no-repair`. A failed review halts `run-not-retryable`, and resume hands that to repair.
 
 ## Verification
 

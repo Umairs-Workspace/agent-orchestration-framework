@@ -6,7 +6,7 @@ title: "The loop runs an independent code review after continue, on either runti
 status: in-progress
 owner: product-owner
 created: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-07
 depends: [221]
 schema: 1
 aofVersion: 0.1.0
@@ -74,10 +74,10 @@ Out of scope:
 
 ## Stories
 
-- [ ] [222/00 · Select and resume the review model independently](stories/00_story_review-execution-plan/STORY.md)
-- [ ] [222/01 · Review a story in a fresh Claude or Codex session](stories/01_story_independent-review-drive/STORY.md)
-- [ ] [222/02 · Require a clean independent pass before verify](stories/02_story_review-before-verify/STORY.md)
-- [ ] [222/03 · Verify refuses a story owed a code review](stories/03_story_verify-requires-code-review/STORY.md)
+- [x] [222/00 · Select and resume the review model independently](stories/00_story_review-execution-plan/STORY.md)
+- [x] [222/01 · Review a story in a fresh Claude or Codex session](stories/01_story_independent-review-drive/STORY.md)
+- [x] [222/02 · Require a clean independent pass before verify](stories/02_story_review-before-verify/STORY.md)
+- [x] [222/03 · Verify refuses a story owed a code review](stories/03_story_verify-requires-code-review/STORY.md)
 
 ## Dependencies
 

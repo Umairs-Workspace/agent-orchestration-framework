@@ -69,7 +69,11 @@ export function codeReviewRegistry(fx, { reviews = [], continues = [], onContinu
     }
     if (id === "work:drive-verify") {
       calls.push({ id, ref: input.ref, runId: ctx.loopDrive.runId, status: await storyStatus(fx) });
-      if (verifyMoves && input.ref === STORY) await aof.invoke("work:status", { ref: input.ref, status: "done" }, { ...ctx, invokeRegistered: undefined });
+      // A story that owes a code review is refused at the door (222/03); a verify session sets it aside, in-review.
+      if (verifyMoves && input.ref === STORY) {
+        await aof.invoke("work:status", { ref: input.ref, status: "done" }, { ...ctx, invokeRegistered: undefined })
+          .catch((error) => { if (error?.code !== "code-review-missing") throw error; });
+      }
       return { outcome: "done", sessionId: `verifier-${ctx.loopDrive.runId}` };
     }
     // No other phase may reach a real driver: a fixture never launches a session.

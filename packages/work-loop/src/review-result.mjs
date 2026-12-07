@@ -121,7 +121,8 @@ export function composeReviewInput(command, { ref, buildRun = null, change = nul
     `Change: ${change?.changeId ?? "none"}`,
     `Review run: ${reviewRunId}`,
     `Report file: ${resultFile} (also in $${REVIEW_RESULT_ENV})`,
-    "This is a loop-owned review, in a session of its own: the builder's conversation is not yours. Write the report to the report file, as the installed review procedure's loop-owned section defines it, with the four identifiers above copied exactly. Report findings only. Do not edit implementation, tests or task contracts, do not move any status, and start no fix.",
+    // 222/02 F-04: a live reviewer shortened the change to its after tree, and its whole review was stale.
+    `This is a loop-owned review, in a session of its own: the builder's conversation is not yours. Write the report to the report file, as the installed review procedure's loop-owned section defines it, with the four identifiers above copied exactly and whole${change?.changeId == null ? "" : ` (the change is "${change.changeId}": both trees and the ".." between them, never one tree of it)`}. Report findings only. Do not edit implementation, tests or task contracts, do not move any status, and start no fix.`,
   ];
   if (delta) {
     lines.push("", "## PRIOR BLOCKERS", "A fix was made for these. Judge whether the fix delta below resolves each, and report any new defect the delta introduces.");
