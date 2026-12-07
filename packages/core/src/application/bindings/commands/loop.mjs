@@ -12,6 +12,8 @@ import {
   sessionTableLine,
 } from "@aof/execution/session-model";
 import { meshNodeIdOf } from "@aof/mesh/commands/gate";
+import { createTestRecord } from "@aof/work/testing/record";
+import { runBounded } from "@aof/execution/bounded-process";
 import { resolveWorkspaceId } from "@aof/mesh/workspace-identity";
 
 import { claudeModelFamily, resolveCodeReview, resolveExecution, resolveExecutionResume } from "@aof/execution/runtime-selection";
@@ -48,6 +50,7 @@ export function assembleCommandsLoop({ claudeTrustServices, runtimeSessionServic
   const { runBrief } = loopCycleServices;
   const { settleDriven } = loopCycleServices;
   const { settleStoryCycle } = loopCycleServices;
+  const { settleCodeReview } = loopCycleServices;
   const { transitionOptionsFor } = loopCycleServices;
   const { reenterPrimaryAsks } = loopCycleServices;
   // 147 — the repair of a lane halt, the launch's.
@@ -100,7 +103,7 @@ export function assembleCommandsLoop({ claudeTrustServices, runtimeSessionServic
     work: { loadWorkspace },
     progress: { decideBuildProgress, evaluateProgressPolicy, readProgressSamples },
     doctor: { CONTROL_FINDING_CODES },
-    cycle: { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, retryUntilTerminal, runBrief, settleDriven, settleStoryCycle, transitionOptionsFor, reenterPrimaryAsks, repairLaneHalt },
+    cycle: { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, retryUntilTerminal, runBrief, settleCodeReview, settleDriven, settleStoryCycle, transitionOptionsFor, reenterPrimaryAsks, repairLaneHalt },
     sessions: { claudeModelFamily, codeReviewLine, configuredCodeReview, configuredSessionModels, normalizeEffort, parseSessionChoices, resolveSessionTable, SESSION_PHASES, sessionTableLine, resolveCodeReview, resolveExecution, resolveExecutionResume, runtimeSession: runtimeSessionServices },
     items: { resolveItemExact },
     gradeCommand: { declaredRubric, usableCommand },
@@ -115,6 +118,8 @@ export function assembleCommandsLoop({ claudeTrustServices, runtimeSessionServic
     loopDiagnostics: { installLoopDiagnostics, loopDiagLogDir, loopDiagScopeTag, readLastLoopDiagEvent },
     notifications: { buildNotifyEnvelope, notify },
     stops: { handOffLoop, handOffStart, hostBootedAtMs, leftRunningLines, ownerHorizonFor, stopLoop },
+    // 222/02 — the build baseline is the one worktree-key producer's snapshot (FF-19004).
+    snapshots: { treeKey: createTestRecord({ runBounded, reportDegrade }).treeKey },
     stopRequests: { clearResumeRequest, clearStopRequest, createStopSource, loopResumesDir, loopStartsDir, loopStopsDir, markStopHonoured, readStopRequest, spendStartRequest, stopRequestPath },
     // 215 — the read a halt on claude's trust or MCP prompt composes its remedy from.
     trust: { readRepositoryApprovals: claudeTrustServices.readRepositoryApprovals },

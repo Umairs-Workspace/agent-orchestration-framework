@@ -1152,13 +1152,20 @@ export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnsw
   // 222/01 (ADR-002) — an independent review's verdict, validated by its driver, rides the review
   // run's opaque brief as `reviewResult`. Written while the run is still running, before settlement,
   // so a settled review never lacks its verdict; a repeat write of the same verdict changes nothing.
-  async function recordReviewResult(item, { runId, review } = {}) {
+  // 222/02 (ADR-003) — the loop's decision over that verdict (promote, an admitted fix with its round
+  // and prior Blocker count, or a halt) rides beside it as `reviewDecision`, written before the run
+  // settles, so a resume reads the decision instead of taking it twice.
+  async function recordReviewResult(item, { runId, review, decision = null } = {}) {
     if (review == null || typeof review !== "object" || !["complete", "incomplete"].includes(review.status)) {
       throw runError("a review result needs its status, complete or incomplete", "review-result-invalid", 400);
     }
+    if (decision != null && (typeof decision !== "object" || typeof decision.act !== "string")) {
+      throw runError("a review decision needs its act", "review-result-invalid", 400);
+    }
     const record = await readRunningRun(item, runId);
-    if (JSON.stringify(record.brief?.reviewResult ?? null) === JSON.stringify(review)) return record;
-    const updated = { ...record, brief: { ...record.brief, reviewResult: structuredClone(review) } };
+    const same = (left, right) => JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+    if (same(record.brief?.reviewResult, review) && (decision == null || same(record.brief?.reviewDecision, decision))) return record;
+    const updated = { ...record, brief: { ...record.brief, reviewResult: structuredClone(review), ...(decision == null ? {} : { reviewDecision: structuredClone(decision) }) } };
     await persist(item, updated);
     return updated;
   }

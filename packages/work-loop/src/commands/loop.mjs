@@ -12,8 +12,6 @@
 //   milestone 53 / story 02 — launcher probe/body plus the executor family.
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -24,6 +22,8 @@ import {
   decideLoopProgress,
   decideScheduleToClose,
   decideReviewGate,
+  // 222/02 — whether a run has code review on (the ladder owns the review itself).
+  codeReviewOn,
   // milestone 124 / story 01 (ADR-005 §2) — the cycle-cap decision, and the walk's own
   // "nothing left to offer". Both live in the engine, which is why this module no longer
   // spells `cap-exhausted` anywhere: the shell consults, it does not decide.
@@ -114,13 +114,14 @@ export function createLoopShell({
   notifications,
   stops,
   stopRequests,
+  snapshots = {},
   trust = null,
   invoke
 }) {
   const { loadWorkspace } = work;
   const { decideBuildProgress, evaluateProgressPolicy, readProgressSamples } = progress;
   const { CONTROL_FINDING_CODES } = doctor;
-  const { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, retryUntilTerminal, runBrief, settleDriven, settleStoryCycle, transitionOptionsFor, reenterPrimaryAsks, repairLaneHalt } = cycle;
+  const { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, retryUntilTerminal, runBrief, settleCodeReview, settleDriven, settleStoryCycle, transitionOptionsFor, reenterPrimaryAsks, repairLaneHalt } = cycle;
   const { resolveSessionTable, SESSION_PHASES, sessionTableLine, codeReviewLine } = sessions;
   const { requestedSessions, requestedRuntimeSessions, resolveRuntimeInvocation } = createRuntimeInvocation(sessions);
   const { resolveItemExact } = items;
@@ -131,6 +132,8 @@ export function createLoopShell({
   const { reportDegrade } = diagnostics;
   const { commitWorktreeChanges, recordCommitTip, resolveExec } = worktrees;
   const { reconcileLanes, runWaveBuild } = wave;
+  // 222/02 — the one producer of the worktree key (FF-19004), for the build baseline.
+  const { treeKey } = snapshots;
   const { spawnLaneDrive, withDriveStatus = (spawn) => spawn } = childDrive;
   const { askBlockLines, askContext, askEnvFor, awaitAnswer, isParkedHalt, parkedHalt } = asks;
   const { installLoopDiagnostics, loopDiagLogDir, loopDiagScopeTag, readLastLoopDiagEvent } = loopDiagnostics;
@@ -151,32 +154,19 @@ export function createLoopShell({
     return stdout;
   }
 
-  // Snapshot the complete visible worktree into a git tree without touching the real
-  // index. This makes pre-build staged, unstaged, and untracked content part of the
-  // baseline, so the later review diff contains only content introduced by the build.
-  // If the snapshot cannot be made, attribution is not reliable and the caller omits
-  // the diff rather than charging ambient operator changes to the build.
+  // Snapshot the complete visible worktree — staged, unstaged and untracked content — so the
+  // later review diff contains only content introduced by the build. 222/02: the tree comes from
+  // the ONE producer of the worktree key (`treeKey`, FF-19004), the same snapshot the review drive
+  // takes. If it cannot be made, attribution is not reliable and the caller omits the diff rather
+  // than charging ambient operator changes to the build.
   async function readBuildBaseline(cwd) {
-    let temporaryIndexDir = null;
     try {
-      const head = await gitOutput(cwd, ["rev-parse", "--verify", "HEAD"]);
-      if (typeof head !== "string" || !/^[0-9a-f]{40,64}$/iu.test(head.trim())) return null;
-      temporaryIndexDir = await mkdtemp(path.join(os.tmpdir(), "aof-loop-index-"));
-      const env = { ...process.env, GIT_INDEX_FILE: path.join(temporaryIndexDir, "index") };
-      await gitOutput(cwd, ["read-tree", head.trim()], { env });
-      await gitOutput(cwd, ["add", "-A", "--"], { env });
-      const tree = await gitOutput(cwd, ["write-tree"], { env });
-      return typeof tree === "string" && /^[0-9a-f]{40,64}$/iu.test(tree.trim())
-        ? { tree: tree.trim(), commit: head.trim() }
-        : null;
+      const head = String(await gitOutput(cwd, ["rev-parse", "--verify", "HEAD"]) ?? "");
+      const keyed = /^[0-9a-f]{40,64}$/iu.test(head.trim()) ? await treeKey({ projectRoot: cwd }) : null;
+      return keyed?.ok === true ? { tree: keyed.key, commit: head.trim() } : null;
     } catch (error) {
       reportDegrade("loop-change-baseline-unavailable", error);
       return null;
-    } finally {
-      if (temporaryIndexDir != null) {
-        await rm(temporaryIndexDir, { recursive: true, force: true })
-          .catch((error) => reportDegrade("loop-change-baseline-cleanup", error));
-      }
     }
   }
 
@@ -1231,6 +1221,7 @@ export function createLoopShell({
     // it carries is this shell's own bookkeeping, and it leaves the loop as a declared absence
     // on the driven row.
     const reconstructedFixes = new Set();
+    const owedReviews = new Map(); // 222/02 — in-scope stories a resume found still owing a code review
     // Engine cycles and findings-driven review rounds are independent budgets.
     // Only explicit resume reconstructs either from this loop lineage; an
     // ordinary invocation's fresh id makes both maps start empty.
@@ -1543,7 +1534,7 @@ export function createLoopShell({
               }));
               // 81/02 — reconstructed by the resume path, so no grade was taken for it either.
               reconstructedFixes.add(item.ref);
-            }
+            } else if (codeReviewOn(resolved)) owedReviews.set(item.ref, item);
           }
         }
         if (resumedProgressHalt != null) {
@@ -1680,6 +1671,13 @@ export function createLoopShell({
         const reentry = await reenterPrimaryAsks({ ctx, resumedAutonomous: resolved.autonomous, primaryRoot: ctx.workspace.projectRoot, scope: resolved.scope, items: resolved.resume.items, park, parkUat, ask, bookkeeping, ladderOptions, input, stalenessMs, ownerHorizon, narrate, factsFor });
         if (reentry.stopped) return await haltOnStop(null, reentry.ref, reentry.drive, reentry.parked);
         preWalkHalt = reentry.halt;
+      }
+      // 222/02 (ADR-003) — a resume settles the code review its records still owe (a pass not yet run,
+      // a clean verdict not yet promoted, a fix already admitted) before its first act: nothing is rebuilt.
+      for (const [ref, item] of preWalkHalt == null ? owedReviews : []) {
+        await narrateSessions();
+        const reviewed = await settleCodeReview({ item, ref }, bookkeeping, ctx, { ...ladderOptions, now: input.now });
+        if (reviewed.next === "halt") { preWalkHalt = reviewed.halt; break; }
       }
       if (preWalkHalt != null) {
         const state = endState({ ...resolved, loopRunId, next: null, act: preWalkHalt.act, resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
@@ -1997,6 +1995,8 @@ export function createLoopShell({
           ? null
           : fix?.changeBaseline ?? (typeof roundBaseline === "string" ? roundBaseline : roundBaseline?.tree ?? null);
         const progressBaseCommit = typeof roundBaseline === "object" ? roundBaseline?.commit ?? null : null;
+        // 222/02 — a build's review is judged from this baseline, so it rides the build's own record.
+        if (act.phase === "continue" && codeReviewOn(resolved) && changeBaseline != null) brief.codeReview = { changeBaseline };
 
         let retryRecord = null;
         const retryKey = phaseRetryKey(act.ref, act.phase);

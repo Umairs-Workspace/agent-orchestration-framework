@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { hashContent } from "../../packages/core/src/lock.mjs";
 import { captureScenario } from "../support/golden/harness.mjs";
-import { DEFAULT_BASELINE_ROOT, INSTALL_RECORDS, compareTrees, materialise, readStored, rebuild, renderReport } from "../support/golden/baseline-store.mjs";
+import { DEFAULT_BASELINE_ROOT, INSTALL_RECORDS, compareTrees, materialise, readStored, rebuild, rehash, renderReport } from "../support/golden/baseline-store.mjs";
 import { normaliseContext, normaliseSteps, normaliseText } from "../support/golden/normalise.mjs";
 import { LANES, findScenario } from "../support/golden/lanes.mjs";
 import workInit from "./work-init.lane.mjs";
@@ -349,4 +349,58 @@ const task03 = [
   },
 ];
 
-export const workUpdateTests = [...task00, ...task01, ...task02, ...task03];
+// ── 222/02 task03 · R4 · the code-review handoff arrives through an ordinary update ───────────
+//
+// The previous release is work-init/default with the handoff text taken out of each installed copy
+// (Claude's, Codex's and OpenCode's continue, and the loop record), every install record re-hashed so
+// update reads the tree as that release's output, plus the operator's own code-review settings.
+// The session's signal in each continue copy; the loop record names the stage that owns the move.
+const handoffOf = (rel) => (rel.endsWith("review-fix-rereview.md") ? /settleCodeReview/u : /AOF_LOOP_CODE_REVIEW/u);
+const HANDOFF_COPIES = Object.freeze([
+  ".agents/skills/aof-continue/SKILL.md",
+  ".agents/skills/aof-continue/procedure.md",
+  ".aof/loops/review-fix-rereview.md",
+  ".claude/commands/aof/continue.md",
+  ".opencode/commands/aof/continue.md",
+]);
+const OPERATOR_CONFIG = Object.freeze({ work: { agents: { codeReview: { runtime: "codex", model: "astra", effort: "high" } }, loop: { reviewRounds: 2 } } });
+const withoutHandoff = (rel, text) => {
+  const older = rel.endsWith("SKILL.md")
+    ? text.replace(" (with AOF_LOOP_CODE_REVIEW=1 leave it in-progress: the loop's independent review moves it)", "")
+    : rel.endsWith("review-fix-rereview.md")
+      ? text.replace(/\*\*With code review on for a loop run[\s\S]*?`settleCodeReview`\)\.\n\n/u, "")
+      : text.replace(/ {5}\*\*Under a loop with code review on\*\*[\s\S]*?only the status move is the loop's\.\n/u, "");
+  assert.notEqual(older, text, `the previous release's ${rel} lacks the handoff`);
+  assert.doesNotMatch(older, handoffOf(rel), `${rel}: no handoff left`);
+  return older;
+};
+function previousRelease(values) {
+  const tree = rebuildInit("default", values);
+  for (const rel of HANDOFF_COPIES) tree.set(`project/${rel}`, withoutHandoff(rel, tree.get(`project/${rel}`)));
+  tree.set("project/.aof/aof.config.json", `${JSON.stringify(OPERATOR_CONFIG, null, 2)}\n`);
+  return rehash(tree, "the release before 222/02");
+}
+
+const task222 = [
+  {
+    name: "222/02 task03 E11 · Update an existing project — the first update installs the review handoff, the second is idempotent, the operator's model choices are kept",
+    run: async () => {
+      const actual = once("222-02-handoff", () => capture(workUpdate, { id: "222-02-handoff", files: (values) => startingFiles(previousRelease(values)), steps: [UPDATE_STEP, UPDATE_STEP] }));
+      const [first, second] = actual.records.map((record) => record.envelope);
+      // What an update writes over this release's own tree is the control: a checkout's line-ending
+      // drift shows there too, and the previous release must add the handoff copies and nothing else.
+      const control = updateEnvelope(runOver("rebuilt-default", (values) => startingFiles(rebuildInit("default", values)))).actions.filter((entry) => entry.action !== "skip").map((entry) => entry.path);
+      const changed = first.actions.filter((entry) => entry.action !== "skip" && !control.includes(entry.path));
+      assert.deepEqual(changed.map((entry) => [entry.action, entry.path]).sort(), HANDOFF_COPIES.map((rel) => ["update", rel]), "the first update writes exactly the handoff copies");
+      assert.equal(first.summary["drift-warning"], 0, "none is reported as the operator's edit");
+      for (const rel of HANDOFF_COPIES) {
+        assert.match(actual.tree.get(`project/${rel}`), handoffOf(rel), `${rel} carries the handoff`);
+        assert.equal(actual.tree.get(`project/${rel}`), defaultFile(rel), `${rel} is this release's copy`);
+      }
+      assert.ok(second.actions.length > 0 && second.actions.every((entry) => entry.action === "skip"), `the second update changes nothing: ${JSON.stringify(second.summary)}`);
+      assert.deepEqual(JSON.parse(actual.tree.get("project/.aof/aof.config.json")), OPERATOR_CONFIG, "the operator's code-review model and bounds are untouched");
+    },
+  },
+];
+
+export const workUpdateTests = [...task00, ...task01, ...task02, ...task03, ...task222];

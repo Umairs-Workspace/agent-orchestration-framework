@@ -729,6 +729,9 @@ export function createWaveOrchestration({
             gradeBaseline: laneBaseline,
             transitionOptions: laneOpts,
             worktreePath: open.worktree,
+            // 222/02 — a code review the ladder owes runs as this lane's own child, in this lane's tree,
+            // under this lane's cancel signal, through the same spawn seam as its build.
+            spawnReviewDrive: (args) => spawnLaneDrive({ ...args, signal: lane.controller.signal, status: { narrate, item: laneItem } }),
           });
           const gradeWords = settled.gradedSummary != null
             ? `${settled.gradedSummary.verdict}${settled.gradedSummary.codes?.length > 0 ? ` (${settled.gradedSummary.codes.join(", ")})` : ""}, ${settled.gradedSummary.cases.failed} of ${settled.gradedSummary.cases.total} case(s) failing`

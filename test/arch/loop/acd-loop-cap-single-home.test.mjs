@@ -807,3 +807,74 @@ export const archTests = [
     },
   },
 ];
+
+// ── FF-22202 (222/02, ADR-003) — the independent review's fix admission spends the SHARED bound ──
+//
+// The loop's code review decides through the engine's `decideReviewGate`, handed the configured cap
+// (`bounds.reviewCap`) and the one hard cap (`MAX_REVIEW_ROUNDS`). A literal ceiling anywhere on the
+// review path, or a decision that skips the gate, is a private second home for the cap.
+const REVIEW_PATH = Object.freeze([
+  { rel: "packages/work-loop/src/engine.mjs", headers: ["export function decideCodeReviewVerdict(", "export function decideCodeReviewOwed("] },
+  { rel: "packages/work-loop/src/cycle.mjs", headers: ["async function settleCodeReview(", "async function driveCodeReview(", "async function actOnCodeReview("] },
+]);
+const PRIVATE_CAP = Object.freeze([
+  { label: "a round or count compared with a literal", pattern: /\b(?:round|rounds|completedRounds|blockerCount|pass)\s*(?:[<>]=?|===?)\s*\d/u },
+  { label: "a cap property given a literal", pattern: /\b(?:cap|hardCap|reviewCap|maxRounds)\s*:\s*\d/u },
+  { label: "a private cap constant", pattern: /\bconst\s+\w*(?:CAP|ROUNDS|Cap|Rounds)\w*\s*=\s*\d/u },
+]);
+function reviewCapViolations(sources) {
+  const found = [];
+  for (const { rel, headers } of REVIEW_PATH) {
+    const code = stripComments(sources[rel]);
+    for (const header of headers) {
+      const start = code.indexOf(header);
+      const params = start < 0 ? null : matchedParenSpan(code, start);
+      const body = params == null ? null : matchedBraceBody(code, params.close);
+      if (body == null) { found.push(`${rel}: ${header} is missing`); continue; }
+      for (const { label, pattern } of PRIVATE_CAP) if (pattern.test(body)) found.push(`${rel}: ${header} holds ${label}`);
+    }
+  }
+  const engine = stripComments(sources["packages/work-loop/src/engine.mjs"]);
+  const verdict = matchedBraceBody(engine, matchedParenSpan(engine, engine.indexOf("export function decideCodeReviewVerdict(")).close);
+  if (!/\bdecideReviewGate\(/u.test(verdict)) found.push("packages/work-loop/src/engine.mjs: decideCodeReviewVerdict does not decide through decideReviewGate");
+  const cycle = stripComments(sources["packages/work-loop/src/cycle.mjs"]);
+  const at = cycle.indexOf("const codeReviewDecision = ");
+  const decisionCall = at < 0 ? -1 : cycle.indexOf("decideCodeReviewVerdict(", at);
+  const decision = decisionCall < 0 ? null : matchedBraceBody(cycle, decisionCall);
+  if (decision == null) { found.push("packages/work-loop/src/cycle.mjs: the review decision (codeReviewDecision → decideCodeReviewVerdict({…})) is NOT FOUND"); return found; }
+  if (!/\bcap:\s*bounds\.reviewCap\b/u.test(decision)) found.push("packages/work-loop/src/cycle.mjs: the review decision is not handed the configured cap (bounds.reviewCap)");
+  if (!/\bhardCap:\s*MAX_REVIEW_ROUNDS\b/u.test(decision)) found.push("packages/work-loop/src/cycle.mjs: the review decision is not handed the shared hard cap (MAX_REVIEW_ROUNDS)");
+  return found;
+}
+async function reviewPathSources() {
+  return Object.fromEntries(await Promise.all(REVIEW_PATH.map(async ({ rel }) => [rel, await readFile(path.join(root, rel), "utf8")])));
+}
+
+archTests.push(
+  {
+    name: "arch/222 FF-22202 (acd-loop-cap-single-home): the independent review's fix admission uses the shared review bound and holds no private cap",
+    run: async () => {
+      assert.deepEqual(reviewCapViolations(await reviewPathSources()), []);
+    },
+  },
+  {
+    name: "arch/222 FF-22202 (acd-loop-cap-single-home): each planted private hard cap on the review path is detected by the detector the real tree is measured by",
+    run: async () => {
+      const sources = await reviewPathSources();
+      const ENGINE = "packages/work-loop/src/engine.mjs";
+      const CYCLE = "packages/work-loop/src/cycle.mjs";
+      const plants = [
+        [ENGINE, "export function decideCodeReviewVerdict(input = {}) {", "export function decideCodeReviewVerdict(input = {}) {\n  if (input.completedRounds >= 3) return { act: \"halt\" };", /compared with a literal/u],
+        [ENGINE, "export function decideCodeReviewVerdict(input = {}) {", "export function decideCodeReviewVerdict(input = {}) {\n  const REVIEW_HARD_CAP = 3;", /private cap constant/u],
+        [CYCLE, "cap: bounds.reviewCap,\n    hardCap: MAX_REVIEW_ROUNDS,", "cap: bounds.reviewCap,\n    hardCap: 3,", /shared hard cap/u],
+        [CYCLE, "cap: bounds.reviewCap,", "cap: 2,", /configured cap/u],
+        [ENGINE, "const gate = decideReviewGate(", "const gate = ({ act: \"fix\" }) || (", /does not decide through decideReviewGate/u],
+      ];
+      for (const [rel, from, to, expected] of plants) {
+        assert.ok(sources[rel].includes(from), `the plant's anchor is present in ${rel}: ${from.split("\n")[0]}`);
+        const planted = reviewCapViolations({ ...sources, [rel]: sources[rel].replace(from, to) });
+        assert.ok(planted.some((line) => expected.test(line)), `the planted ${expected} is caught: ${JSON.stringify(planted)}`);
+      }
+    },
+  },
+);
