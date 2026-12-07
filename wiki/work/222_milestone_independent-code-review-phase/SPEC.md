@@ -3,7 +3,7 @@ type: milestone
 number: 222
 slug: independent-code-review-phase
 title: "The loop runs an independent code review after continue, on either runtime, with its own model"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-06
 updated: 2026-12-07
