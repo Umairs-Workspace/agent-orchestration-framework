@@ -739,6 +739,31 @@ export const runStoreRecordTests = [
       }
     },
   },
+  {
+    name: "222/01 recordReviewResult puts a review run's verdict on its brief while running, adds no record key, and refuses a settled run or a status-less result",
+    async run() {
+      const { repo, workDir } = await makeRepo();
+      try {
+        const runs = _aofApplication.execution.runs;
+        const item = await storyItem(workDir);
+        const record = await runs.startRun(item);
+        await assert.rejects(runs.recordReviewResult(item, { runId: record.runId, review: { verdict: "clean" } }), { code: "review-result-invalid" });
+        const review = { status: "complete", verdict: "blockers", ref: "19/00", buildRunId: "build", changeId: "a..b", reviewRunId: record.runId, findings: [], blockers: [] };
+        const written = await runs.recordReviewResult(item, { runId: record.runId, review });
+        assert.deepEqual(written.brief.reviewResult, review);
+        assert.equal(written.state, "running", "no state change");
+        const again = await runs.recordReviewResult(item, { runId: record.runId, review });
+        assert.equal(again.updatedAt, written.updatedAt, "an identical verdict is not rewritten");
+        const stored = JSON.parse(await readFile(path.join(item.dir, "runs", `${record.runId}.json`), "utf8"));
+        assert.deepEqual(Object.keys(stored), FROZEN_KEYS, "the verdict rides the brief; no key is added");
+        assert.deepEqual(stored.brief.reviewResult, review);
+        await runs.completeRun(item, { outcome: "done" });
+        await assert.rejects(runs.recordReviewResult(item, { runId: record.runId, review }), { code: "no-running-run" });
+      } finally {
+        await rm(repo, { recursive: true, force: true });
+      }
+    },
+  },
   ...runAskTests(),
 ];
 

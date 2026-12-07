@@ -260,11 +260,15 @@ export function createCodexAppServerAdapter({ spawnChild = spawn, readVersion = 
         const phaseChoice = execution.phases[phase];
         if (!phaseChoice) throw failure("invalid_phase");
         const roleChoice = brief.role == null ? null : execution.roles[brief.role];
-        const choice = { ...phaseChoice, model: roleChoice?.model ?? phaseChoice.model, effort: roleChoice?.effort ?? phaseChoice.effort };
+        // 222/01 — a code-review model or effort selected for the review outranks the QA role's
+        // default; a part the review only inherited from continue still yields to the role.
+        const selectedForReview = part => phase === "review" && ![null, undefined, "inherit-continue", "runtime-default"].includes(phaseChoice[`${part}Source`]);
+        const choice = { ...phaseChoice, model: selectedForReview("model") ? phaseChoice.model : roleChoice?.model ?? phaseChoice.model, effort: selectedForReview("effort") ? phaseChoice.effort : roleChoice?.effort ?? phaseChoice.effort };
         // Revalidate pinned choices against this server without rewriting their provenance.
         const choices = Object.fromEntries(Object.entries(execution.phases).map(([key, value]) => [key, { model: value.model, effort: value.effort }]));
-        resolveExecution({}, { runtime: "codex", choices, capabilities: { codex: { models: catalog.data } } });
-        if (roleChoice != null) resolveExecution({}, { runtime: "codex", choices: { ...choices, [phase]: { model: choice.model, effort: choice.effort } }, capabilities: { codex: { models: catalog.data } } });
+        const review = Object.prototype.hasOwnProperty.call(execution.phases, "review");
+        resolveExecution({}, { runtime: "codex", choices, capabilities: { codex: { models: catalog.data } }, review });
+        if (roleChoice != null) resolveExecution({}, { runtime: "codex", choices: { ...choices, [phase]: { model: choice.model, effort: choice.effort } }, capabilities: { codex: { models: catalog.data } }, review });
         const resumed = options.resumeSessionId;
         if (resumed !== undefined && !named(resumed)) throw failure("resume_unavailable");
         let response;

@@ -71,6 +71,17 @@ export const bundleRuntimeVariantTests = [
     assert.ok(bodies.length > 0);
     for (const item of bodies) assert.ok(!/aof work advise|Consulting an advisor|slot:autonomous/u.test(item.content ?? ''), portable(item.path));
   }),
+  caseOf('222/01 every installed review procedure carries the loop-owned contract and never starts a fix', () => {
+    const outputs = renderBundleOutputs(loadBundle(), { runtimes: ['claude', 'codex', 'opencode'] });
+    for (const name of ['.claude/commands/aof/review.md', '.opencode/commands/aof/review.md', '.agents/skills/aof-review/procedure.md']) {
+      const body = output(outputs, name)?.content ?? '';
+      assert.ok(body.length > 0, `${name} is rendered`);
+      for (const obligation of [/<loop_owned>/u, /## REVIEW PASS/u, /\$AOF_REVIEW_RESULT/u, /Move no status/u, /Edit nothing/u,
+        /never starts\s+`[$/]?aof[:-]continue`/u, /aof[:-]teach/u, /locked-contract-violation/u, /"reviewRunId"/u,
+        /refuses a milestone/u, /moves the story to `in-review`/u, /no status is moved/u]) assert.match(body, obligation, `${name}: ${obligation}`);
+    }
+    assert.match(output(outputs, '.agents/skills/aof-review/SKILL.md')?.content ?? '', /loop-owned review[\s\S]*\$AOF_REVIEW_RESULT/u);
+  }),
   ...runtimes.map(runtime => caseOf(`156 advisory graph launch failures remain non-blocking in rendered ${runtime} procedures`, () => {
     const outputs = renderBundleOutputs(loadBundle(), { runtimes: [runtime] });
     const paths = runtime === 'codex'
