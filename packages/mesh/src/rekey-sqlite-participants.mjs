@@ -8,6 +8,7 @@
 // The places come from the workspace-keyed register and the collision rule from its
 // `collisionWinner`; nothing here spells a table list or a winner of its own. The dispatch words
 // that make a row a blocker are imported from the modules that own them.
+import { stat } from "node:fs/promises";
 import { ACTIVE_ASSIGNMENT_STATES } from "./assignment-record.mjs";
 import { RECOVERY_PUSH_DISPATCHED, RECOVERY_PUSH_REQUESTED } from "./recovery-push.mjs";
 import { RESYNC_DISPATCHED, RESYNC_REQUESTED } from "./resync.mjs";
@@ -284,16 +285,22 @@ export function applyJournalRekey(db, ids) {
 
 // --------------------------------------------------------------------- the participants ----
 
-// createRekeySqliteParticipants({ openGlobalWorkProjectionStore, openEffectsJournal }) — the two
-// participants over the stores core opens, at the paths core resolves: the journal is opened
-// through the effects binding's opener and never at a path of this module's own. `options` is
-// what the opener takes (`env`, `paths`), plus `from` and `to`.
-export function createRekeySqliteParticipants({ openGlobalWorkProjectionStore, openEffectsJournal }) {
-  for (const [name, port] of Object.entries({ openGlobalWorkProjectionStore, openEffectsJournal })) {
+const nothingApplied = () => ({ applied: true, entries: [], blockers: [], losers: [], moved: 0 });
+
+// createRekeySqliteParticipants({ openGlobalWorkProjectionStore, openEffectsJournal,
+// projectionStorePath, effectsJournalPath }) — the two participants over the stores core opens,
+// at the paths core resolves: the journal is opened through the effects binding's opener and never
+// at a path of this module's own. `options` is what the opener takes (`env`, `paths`), plus
+// `from` and `to`.
+export function createRekeySqliteParticipants({ openGlobalWorkProjectionStore, openEffectsJournal, projectionStorePath, effectsJournalPath }) {
+  for (const [name, port] of Object.entries({ openGlobalWorkProjectionStore, openEffectsJournal, projectionStorePath, effectsJournalPath })) {
     if (typeof port !== "function") throw new TypeError(`createRekeySqliteParticipants requires ${name}.`);
   }
-  async function over(open, options, fn) {
+  // A store this node never created holds nothing under any id. It is not opened, because opening
+  // creates it, and a preview writes nothing (224 VERIFICATION F-01).
+  async function over(open, storePath, options, fn, absent) {
     assertIds(options);
+    if (!(await stat(storePath(options)).then(() => true, () => false))) return absent;
     const handle = await open(options);
     try {
       return fn(handle.db, { from: options.from, to: options.to });
@@ -303,13 +310,13 @@ export function createRekeySqliteParticipants({ openGlobalWorkProjectionStore, o
   }
   const projection = Object.freeze({
     name: "projection",
-    plan: (options) => over(openGlobalWorkProjectionStore, options, planProjectionRekey),
-    apply: (options) => over(openGlobalWorkProjectionStore, options, applyProjectionRekey),
+    plan: (options) => over(openGlobalWorkProjectionStore, projectionStorePath, options, planProjectionRekey, []),
+    apply: (options) => over(openGlobalWorkProjectionStore, projectionStorePath, options, applyProjectionRekey, nothingApplied()),
   });
   const journal = Object.freeze({
     name: "journal",
-    plan: (options) => over(openEffectsJournal, options, planJournalRekey),
-    apply: (options) => over(openEffectsJournal, options, applyJournalRekey),
+    plan: (options) => over(openEffectsJournal, effectsJournalPath, options, planJournalRekey, []),
+    apply: (options) => over(openEffectsJournal, effectsJournalPath, options, applyJournalRekey, nothingApplied()),
   });
   return Object.freeze({ projection, journal });
 }

@@ -193,6 +193,8 @@ export const yarnInstallationTests = [
         // 224/03: the rekey engine records the move and asks whether the canonical id is known here.
         'workspace-rekey.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs'],
         "commands/rekey.mjs": ["@aof/contracts/error"],
+        // 224 verify (F-01): the SQLite participants ask whether a store exists before opening it.
+        'rekey-sqlite-participants.mjs': ['node:fs/promises'],
         "cache-read.mjs": ["@aof/contracts/cache-provenance","@aof/work/artifacts"],
         "commands/resync.mjs": ["@aof/contracts/error"],
         'assignment-transitions.mjs': [],

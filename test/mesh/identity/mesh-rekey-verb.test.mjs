@@ -20,7 +20,7 @@ import { spawnCliSync } from "../../support/cli-spawn.mjs";
 const loadWorkspace = _aofWorkspace.work.loadWorkspace;
 const globalMeshPaths = _aofApplication.paths.globalMeshPaths;
 const { openGlobalWorkProjectionStore, upsertWorkItems } = _aofApplication.mesh.store;
-const { openEffectsJournal, appendEvent } = _aofApplication.effects.journal;
+const { openEffectsJournal, appendEvent, effectsJournalPath } = _aofApplication.effects.journal;
 const askRequests = _aofApplication.loop.askRequest;
 const { meshLauncherLockPaths } = _aofApplication.mesh.launcherLock;
 
@@ -28,6 +28,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const cliPath = path.join(repoRoot, "packages", "core", "bin", "aof.mjs");
 const AUGUST = "2026-08-01T10:00:00.000Z";
 const SEPTEMBER = "2026-09-01T10:00:00.000Z";
+const exists = (file) => stat(file).then(() => true, () => false);
 
 async function withNode(fn, { seed = true } = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), "aof-rekey-verb-"));
@@ -149,6 +150,18 @@ export const meshRekeyVerbTests = [
         assert.equal(result.status, 0, result.stderr);
         assert.equal(result.stdout.trim(), "Nothing names q7 on this node.");
       });
+    },
+  },
+  {
+    name: "mesh-rekey-verb (224/03): A preview on a node with no stores creates none",
+    async run() {
+      await withNode(async ({ env, paths, rekey }) => {
+        const result = rekey("--from", "q7", "--to", "c9");
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(result.stdout.trim(), "Nothing names q7 on this node.");
+        assert.equal(await exists(paths.databasePath), false, "the preview created no projection store");
+        assert.equal(await exists(effectsJournalPath({ env })), false, "the preview created no journal");
+      }, { seed: false });
     },
   },
   {

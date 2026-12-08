@@ -8,7 +8,7 @@ import { createRecoveryPush } from "@aof/mesh/recovery-push";
 import { createMeshResync } from "@aof/mesh/resync";
 import { createRekeySqliteParticipants } from "@aof/mesh/rekey-sqlite-participants";
 import { workspaceKeyedTables } from "@aof/mesh/workspace-keyed-places";
-import { globalWorkStoreServices, unreached } from "./support/mesh-services.mjs";
+import { globalMeshPaths, globalWorkStoreServices, unreached } from "./support/mesh-services.mjs";
 
 // The projection store moves a duplicate id's rows onto the canonical id (224/01, task 00;
 // ADR-002, ADR-003, ADR-004). The store is opened by the production opener, and its lazily created
@@ -32,7 +32,7 @@ async function withStore(fn, { lazy = true } = {}) {
   const env = { AOF_GLOBAL_HOME: home };
   const store = await openGlobalWorkProjectionStore({ env });
   if (lazy) createLazyTables(store);
-  const participants = createRekeySqliteParticipants({ openGlobalWorkProjectionStore, openEffectsJournal: unreached("rekey-sqlite-participants.suite", "openEffectsJournal") });
+  const participants = createRekeySqliteParticipants({ openGlobalWorkProjectionStore, openEffectsJournal: unreached("rekey-sqlite-participants.suite", "openEffectsJournal"), projectionStorePath: (options) => globalMeshPaths(options).databasePath, effectsJournalPath: unreached("rekey-sqlite-participants.suite", "effectsJournalPath") });
   const ids = { env, from: FROM, to: TO };
   try {
     return await fn({

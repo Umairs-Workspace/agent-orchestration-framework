@@ -15,6 +15,8 @@ const openEffectsJournal = _aofApplication.effects.journal.openEffectsJournal;
 const appendEvent = _aofApplication.effects.journal.appendEvent;
 const readEventSteps = _aofApplication.effects.journal.readEventSteps;
 const openGlobalWorkProjectionStore = _aofApplication.mesh.store.openGlobalWorkProjectionStore;
+const effectsJournalPath = _aofApplication.effects.journal.effectsJournalPath;
+const unreachedPath = () => { throw new Error("the journal participant reads no projection store path"); };
 
 const FROM = "a1";
 const TO = "c9";
@@ -24,7 +26,7 @@ async function withJournal(fn) {
   const home = await mkdtemp(path.join(os.tmpdir(), "aof-rekey-journal-"));
   const env = { AOF_GLOBAL_HOME: home };
   const journal = await openEffectsJournal({ env });
-  const { journal: participant } = createRekeySqliteParticipants({ openGlobalWorkProjectionStore, openEffectsJournal });
+  const { journal: participant } = createRekeySqliteParticipants({ openGlobalWorkProjectionStore, openEffectsJournal, projectionStorePath: unreachedPath, effectsJournalPath });
   const ids = { env, from: FROM, to: TO };
   try {
     return await fn({

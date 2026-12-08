@@ -63,7 +63,10 @@ async function fileExists(file) {
 export function createKnownOnNode({ openGlobalWorkProjectionStore, globalMeshPaths }) {
   return async function isKnownOnNode(options) {
     const { to } = options;
-    if (await fileExists(workspaceDescriptorPath(globalMeshPaths(options).workspacesRoot, to))) return true;
+    const paths = options.paths ?? globalMeshPaths(options);
+    if (await fileExists(workspaceDescriptorPath(paths.workspacesRoot, to))) return true;
+    // No projection store means nothing here holds `to`; opening it would create it (F-01).
+    if (!(await fileExists(paths.databasePath))) return false;
     const store = await openGlobalWorkProjectionStore(options);
     try {
       const present = new Set(store.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name));

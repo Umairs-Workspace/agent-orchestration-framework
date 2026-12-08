@@ -8,7 +8,7 @@ export function assembleCommandsMeshRekey({ globalWorkStoreServices, workspaceSe
   const { openGlobalWorkProjectionStore } = globalWorkStoreServices;
   const { globalMeshPaths } = workspaceServices;
   const { loadWorkspace } = workServices;
-  const { openEffectsJournal } = effectsJournalServices;
+  const { openEffectsJournal, effectsJournalPath } = effectsJournalServices;
   const { pinWorkspaceIdInCheckout, meshCheckoutPath } = meshWorkerRepoAdmissionServices;
   const { acquireMeshLauncherLock } = meshLauncherLockServices;
 
@@ -23,7 +23,7 @@ export function assembleCommandsMeshRekey({ globalWorkStoreServices, workspaceSe
       import("@aof/mesh/workspace-rekey"),
       import("@aof/mesh/workspace-identity"),
     ]);
-    const sqlite = createRekeySqliteParticipants({ openGlobalWorkProjectionStore, openEffectsJournal });
+    const sqlite = createRekeySqliteParticipants({ openGlobalWorkProjectionStore, openEffectsJournal, projectionStorePath: (options) => (options.paths ?? globalMeshPaths(options)).databasePath, effectsJournalPath });
     const files = createRekeyFileParticipants({ globalMeshPaths, askRequests: loopAskRequestServices, stopRequests: loopStopRequestServices, askMessages: notifyAskMessagesServices, loadWorkspace, resolveWorkspaceId, pinWorkspaceIdInCheckout, meshCheckoutPath });
     const stores = [
       { name: "projection", participant: sqlite.projection },
