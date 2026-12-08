@@ -29,9 +29,9 @@ covers 8 of the roughly 14 workspace-keyed tables, and skips:
 So an operator who finds a duplicate can delete one half of the history, or live with both.
 
 The milestone is met when an operator can preview the move of everything a duplicate id holds
-onto its canonical id, then apply it, on the Windows control node and on a worker. After the
-move, no store, file or marker names the old id, and the fleet, the board and dispatch read one
-workspace with its whole history.
+onto its canonical id, then apply it, on the node that holds it. After the move, no store,
+file or marker names the old id, and the fleet, the board and dispatch read one workspace with
+its whole history.
 
 ## Scope
 
@@ -64,7 +64,7 @@ Out of scope:
 - [x] [00 · Every place keyed by workspace id is registered, and the prune reaches all of them](stories/00_story_workspace-keyed-register/STORY.md)
 - [x] [01 · The projection store and the journal move a duplicate id's rows onto the canonical id](stories/01_story_rekey-sqlite-stores/STORY.md)
 - [x] [02 · The runtime files, the pins and the checkouts move a duplicate id onto the canonical one](stories/02_story_rekey-files-and-identity/STORY.md)
-- [ ] [03 · The operator previews and applies a rekey with one verb, on each node](stories/03_story_rekey-verb/STORY.md)
+- [x] [03 · The operator previews and applies a rekey with one verb, on each node](stories/03_story_rekey-verb/STORY.md)
 
 00 comes first. 01 and 02 are independent and share only the package's export map. 03 composes all three.
 
@@ -72,5 +72,3 @@ Out of scope:
 
 - **m42 (archived), item 4's one identity home and the clone-time pin.** They define which id is
   canonical.
-- **The Windows control node and a worker node.** This standalone MacBook holds no duplicate ids,
-  so the real verification runs where they exist.

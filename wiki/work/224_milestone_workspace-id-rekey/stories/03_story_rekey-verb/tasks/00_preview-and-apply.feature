@@ -26,6 +26,13 @@ Feature: Preview by default, apply on request, and record the move
       Then the preview says "c9" is new to this node
       And the preview still lists the moves
 
+    @bug @finding-F-01
+    Scenario: A preview on a node with no stores creates none
+      Given the node has no projection store and no journal
+      When the operator runs `aof mesh rekey --from q7 --to c9`
+      Then the verb answers that nothing names "q7" on this node
+      And the node still has no projection store and no journal
+
   Rule: R2 · `--apply` carries out the preview's plan, store by store, and records it
 
     Scenario: E4 · An apply leaves nothing to move and records what it did

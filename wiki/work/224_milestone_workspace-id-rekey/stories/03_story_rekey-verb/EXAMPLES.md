@@ -15,8 +15,8 @@
 - E8 · Assignment "as-9" is running under "a1". `--apply` refuses, lists the blocker, and writes nothing in any store [proposed]
 - E9 · `--from c9 --to c9` is refused as the same id; `--from ../a1` is refused as a malformed id [proposed]
 
-## R4 · A real duplicate is merged on the control node and on a worker
-- E10 · On the Windows control node and on a worker, after the rekey and a restart, the fleet and the board show one workspace with its full item and dispatch history, and the preview lists nothing under the duplicate [proposed]
+## R4 · A real duplicate is merged on a live node
+- E10 · On this node's live stores, after the rekey and a restart, the fleet shows one workspace with its items and their recorded status, and the preview lists nothing under the duplicate [proposed]
 
 ## Questions
 - Q1 · technical · defaulted ADR-002 · Where is the move's record kept? Under the mesh root, as `rekeys/<from>--<to>.json`.

@@ -246,4 +246,4 @@ No store module imports another, so one participant per store cuts no edge.
 - **01** (stage 2) covers the two SQLite stores.
 - **02** (stage 2, parallel with 01) covers the runtime files and the identity.
 - **03** (stage 3) is the verb. It composes both sets of participants, takes the lock, writes the
-  rekey record, and carries the live check on the Windows control node and a worker.
+  rekey record, and carries the live check on this node.

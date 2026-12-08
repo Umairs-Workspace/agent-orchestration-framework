@@ -36,16 +36,34 @@ tree `ab439aa`, green). After the sweep's fixes, the same suites ran with every 
 - **`packages/work-loop/test/services.test.mjs`** (native, `node --test`): the record homes'
   `rekeyWorkspaceRecords`, 7 of 7 green.
 
-### 224/03 · The verb (verified 2026-12-08, the live scenario outstanding)
+### 224/03 · The verb (verified 2026-12-08)
 
-- **`test/mesh/identity/mesh-rekey-verb.test.mjs`**: R1–R3, E1–E9, through the real CLI, 13 cases
-  green before and after the binding's engine was deferred (F-05).
+- **`test/mesh/identity/mesh-rekey-verb.test.mjs`**: R1–R3, E1–E9 and the `@bug @finding-F-01` case,
+  through the real CLI, 14 cases green. The F-01 case was red with the store check removed and
+  green with it.
   `verifies → stories/03_story_rekey-verb/tasks/00_preview-and-apply.feature`,
   `stories/03_story_rekey-verb/tasks/01_apply-refusals.feature`
 - **FF-22403**: green, 3 cases, with a red probe below.
-- **Not run: `tasks/02_live-rekey.feature` E10 (`@manual`).** It needs a real duplicate on the
-  Windows control node and on a worker. This MacBook is a standalone node in no mesh, holds no
-  duplicate, and cannot reach either machine.
+- **`tasks/02_live-rekey.feature` E10 (`@manual`), run live on this node, 2026-12-08.** The
+  scenario first named the Windows control node and a worker. It was rewritten to this node: the
+  milestone's claim is about any node that holds a duplicate.
+  - *Procedure.* A scratch project `rekey-live` carrying `mesh.repo.published` and no pin
+    published under its path-derived id `5e4a6ffa3abce736`, and item 01 moved to `in-review`.
+    It was then pinned to `c0ffee0000224e10` (`mesh.workspaceId` and the repo marker) and
+    published again. The live stores held both ids in seven tables and two descriptors, and
+    `/api/mesh/status` listed `rekey-live` twice. The payload was deployed
+    (`install-local --skip-ui`, build `57decd1e+dirty.20261208T113523`). The preview listed
+    7 projection collisions, 2 journal moves, 1 descriptor collision and the history ADR-007 keeps.
+    Then `aof mesh desktop stop`, `--apply`, a re-preview, and `aof mesh desktop run`.
+  - *Result.* The apply exited 0 and wrote `~/.aof/mesh/rekeys/5e4a6ffa3abce736--c0ffee0000224e10.json`
+    (projection 7 losers, journal 0, files 1). The re-preview, before and after the relaunch,
+    answered "Nothing names 5e4a6ffa3abce736 on this node outside the history the rekey leaves",
+    and no `5e4a…` descriptor came back. `/api/mesh/status` listed `rekey-live` once, under
+    `c0ffee0000224e10`, with item 01 still `in-review`. Both daemons came back under the new
+    payload. Cleanup: the scratch project was deleted and
+    `prune-projection.mjs --workspace c0ffee0000224e10 --apply` removed its rows and descriptor.
+    The fleet is back to its five workspaces.
+  `verifies → stories/03_story_rekey-verb/tasks/02_live-rekey.feature`
 
 ### Pre-gate sweep (2026-12-08)
 
@@ -74,7 +92,7 @@ tree `ab439aa`, green). After the sweep's fixes, the same suites ran with every 
 
 | id | observed | type | severity | triage | routed-to | status |
 | --- | --- | --- | --- | --- | --- | --- |
-| F-01 | The preview opens the projection store and the journal, so on a node that has neither it creates two empty databases (224/03 review close). | defect (product) | low | Non-blocker. Recall: no candidate shares the cause (m126/F-26, m219/F-06, m63/F-63-M are irrelevant). A distinct incident. | backlog | open |
+| F-01 | The preview opens the projection store and the journal, so on a node that has neither it creates two empty databases (224/03 review close). | defect (product) | low | Non-blocker, fixed in this verify at the operator's direction. The SQLite participants take each store's path and plan nothing, opening nothing, when its file is absent, and `isKnownOnNode` does the same. `@bug @finding-F-01` scenario in task 00. Recall: no candidate shares the cause (m126/F-26, m219/F-06, m63/F-63-M are irrelevant). A distinct incident. | verifier | fixed: the F-01 case red without the check, green with it |
 | F-02 | A coded refusal under `--json` exits 0 with `ok: false`, while the human face exits non-zero (224/03 review close). | consistency | low | Non-blocker, no change. The verb follows `recover-push`'s deliberate shape (the coded result printed verbatim at exit 0), which the bijection control documents. Recall: m143/F-143-01 is the `--json` face as a read-only probe, a different cause. A distinct incident. | none | closed: by design |
 | F-03 | `packages/mesh/test/commands.test.mjs` (native, run by `command-core-contract`) still pinned the package's twenty command definitions and id list, so `mesh:rekey` turned it red. 224/03's review never ran the mesh package's native suite. | defect (test) | medium | Blocked the gate, so fixed in this verify: the pin names `rekey`, `mesh:rekey` and 21. Recall: m147/F-147-01, m210/F-16 and m164/F-01 are the same class, a new command leaving a count pin that no story lane selects; each was fixed at the pin, as this one is (honoured). A distinct incident. | verifier | fixed: green in fix round `20261208T110809600Z` |
 | F-04 | `test/arch/mesh/acd-mesh-command-cli-bijection.test.mjs` threw "unmapped subcommand rekey": the bijection's `--json` probe has no argv for the new verb. | defect (test) | medium | Fixed in this verify. The probe is a preview (`--from probe-from --to probe-to --json`), never `--apply`: a bijection probe must not perform the act it names. Recall: m128/F-128-B is the same class for `work:promote` (honoured). A distinct incident. | verifier | fixed: green in fix round `20261208T110809600Z` |

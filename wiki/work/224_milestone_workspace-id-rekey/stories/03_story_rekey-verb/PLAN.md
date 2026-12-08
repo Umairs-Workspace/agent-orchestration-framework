@@ -38,8 +38,8 @@ again. The last run must say that nothing names "a1". Next, hold the launcher lo
 process and run `--apply`. It must refuse and name that pid. A green run with the lock held means
 the engine took a lock under some name other than the launcher's.
 
-Then make the live run (task 02) on the Windows control node and on a worker. It needs a real
-duplicate, and this MacBook has none.
+Then make the live run (task 02) on this node. Publish a scratch project under its path-derived
+id, pin a canonical id and publish it again: that is a real duplicate in the live stores.
 
 ## Out of scope
 

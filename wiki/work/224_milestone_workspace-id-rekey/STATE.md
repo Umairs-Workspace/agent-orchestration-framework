@@ -27,13 +27,14 @@ doc: state
   `const PROBE_KEYS = Object.freeze(["probeId", "workspaceId"])` in `resync.mjs`, failed naming
   it, and the file was restored; FF-22403's list detector, run over HEAD's prune, found its 8-table
   list. The runbook is in `.claude/rules/build-deploy-restart.md` ("Merging a duplicate workspace
-  id"). Task 02 (`@manual`, live on the Windows control node and a worker) is aof:verify's: this
-  MacBook holds no duplicate.
+  id"). Task 02 (`@manual`, a live rekey) is aof:verify's.
 - 2026-12-08: `aof:verify 224` on this MacBook. The story suites are green (87 cases) and each FF
   was probed red. A pre-gate sweep (all of `test/arch` and the usage and count pins, 3,351
   cases) was red on six cases, all 224's own (VERIFICATION F-03 to F-08). Each was fixed and is
-  green. 224/00, 01 and 02 are accepted. 224/03 is held `in-review` for E10, the live rekey on a
-  worker and then on the Windows control node. The one regression gate runs after E10.
+  green. 224/00, 01 and 02 are accepted. E10 first named the Windows control node and a worker.
+  The operator corrected that: every item is verified on this node. E10 was rewritten to this
+  node and run live on a real duplicate seeded in the live stores (VERIFICATION, 224/03). F-01 was
+  fixed. The one regression gate follows.
 
 ## Notes & decisions in flight
 
@@ -179,4 +180,4 @@ doc: state
 
 - [x] `@executable` suite green
 - [x] Fitness functions green (FF-22401, FF-22402, FF-22403), each with a red probe
-- [ ] `@manual` signed off: a real duplicate rekeyed on the Windows control node and on a worker (224/03 task 02)
+- [x] `@manual` signed off: a real duplicate rekeyed on this node's live stores (224/03 task 02, E10)

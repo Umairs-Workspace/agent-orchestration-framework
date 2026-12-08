@@ -5,7 +5,7 @@ slug: rekey-verb
 title: "The operator previews and applies a rekey with one verb, on each node"
 parent: 224
 depends: [224/00, 224/01, 224/02]
-status: in-review
+status: done
 adrs: [ADR-001, ADR-002, ADR-005, ADR-007]
 owner: product-owner
 created: 2026-12-07
@@ -20,19 +20,19 @@ files: [packages/mesh/src/workspace-rekey.mjs, packages/mesh/src/commands/rekey.
 ## User story
 
 As the operator, I want `aof mesh rekey --from <duplicate> --to <canonical>` to show me everything
-it would move, and to move it only when I add `--apply`, so that I can merge a duplicate id on the
-Windows control node and on each worker without losing history or leaving the old id behind.
+it would move, and to move it only when I add `--apply`, so that I can merge a duplicate id on any
+node without losing history or leaving the old id behind.
 
 ## Tasks
 
 - [x] [Preview by default, apply on request, and record the move](tasks/00_preview-and-apply.feature)
 - [x] [The apply refuses when it cannot be safe](tasks/01_apply-refusals.feature)
-- [ ] [A real duplicate is rekeyed on the control node and on a worker](tasks/02_live-rekey.feature)
+- [x] [A real duplicate is rekeyed on this node's live stores](tasks/02_live-rekey.feature)
 
 ## Notes
 
 - FF-22403 lands with this story, because its subject is the composition of every participant.
 - The runbook goes into `.claude/rules/build-deploy-restart.md`, next to the restart flow it uses:
   quit the app, preview, apply, relaunch, with the workers before the control.
-- This MacBook holds no duplicate ids, so task 02 is run on the Windows control node and on a
-  worker (SPEC, Dependencies).
+- Task 02 runs on this node: a scratch project published under its path-derived id and then
+  under a pinned canonical id is a real duplicate in the live stores (224 verify).
