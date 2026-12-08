@@ -37,10 +37,12 @@ function balancedArgs(code, open) {
 }
 
 // keyListsIn(code) → the names of the frozen key lists that carry "workspaceId". A key list is an
-// array of string literals and nothing else, which keeps a frozen array of objects out.
+// array of string literals and nothing else, which keeps a frozen array of objects out. The comma
+// between literals is required, so a list matches one way only: an optional comma let `"" ""`
+// split many ways and backtrack exponentially (CodeQL js/redos, PR #30).
 export function keyListsIn(code) {
   const names = [];
-  for (const match of code.matchAll(/(?:const|let)\s+([A-Z][A-Z0-9_]*)\s*=\s*Object\.freeze\(\[((?:\s*["'][^"'\n]*["']\s*,?)+\s*)\]/g)) {
+  for (const match of code.matchAll(/(?:const|let)\s+([A-Z][A-Z0-9_]*)\s*=\s*Object\.freeze\(\[(\s*["'][^"'\n]*["'](?:\s*,\s*["'][^"'\n]*["'])*\s*,?\s*)\]/g)) {
     if (/["']workspaceId["']/.test(match[2])) names.push(match[1]);
   }
   return names;
