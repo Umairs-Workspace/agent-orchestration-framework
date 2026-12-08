@@ -104,6 +104,9 @@ jobs:
             --shard ${{ matrix.shard }}/${{ env.SHARDS }} \
             --report-json reports/shard-${{ matrix.shard }}.json < /dev/null
 
+      # overwrite: a re-run job's report REPLACES the failed attempt's. Without it the run holds two
+      # `test-report-<n>` artifacts, the summary's merged download keeps the old one, and a shard
+      # re-run green still reads as red (PR #30, 2026-12-08).
       - name: Upload the shard's report
         if: always()
         uses: actions/upload-artifact@v4
@@ -111,6 +114,7 @@ jobs:
           name: test-report-${{ matrix.shard }}
           path: reports/shard-${{ matrix.shard }}.json
           if-no-files-found: warn
+          overwrite: true
 
       - name: Upload the shard's unit logs
         if: failure()
@@ -119,6 +123,7 @@ jobs:
           name: test-logs-${{ matrix.shard }}
           path: .tmp/test-sharded/
           if-no-files-found: ignore
+          overwrite: true
 
   summary:
     name: suite (10-minute budget)
