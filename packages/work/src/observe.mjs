@@ -305,10 +305,15 @@ function lastSegments(p, n = 3) {
     .join("/");
 }
 
+// 225/ADR-003 §6 — the key one message's usage is counted under. Claude Code writes one row per
+// content block and repeats the message's `usage` on every row, so rows sharing a `message.id` are
+// one message, counted once. A row with no id stands alone (`row`, its line index).
+const messageKey = (o, row) => (typeof o.message?.id === "string" && o.message.id.length > 0 ? `id:${o.message.id}` : `row:${row}`);
+
 // Parse one transcript (main session or subagent) into a stats record + a rich
 // `diagnostics` block that explains WHY an agent was slow (toolchain-wait, loop /
 // thrash, edit↔test interleaving, model-vs-tool time). Pure over `text`, so it is
-// trivially unit-testable with a fixture string.
+// trivially unit-testable with a fixture string. Usage and turns count each message once.
 function analyzeTranscript(text, { stallMs = DEFAULT_STALL_MS } = {}) {
   const lines = text.split("\n").filter(Boolean);
   const events = [];
@@ -328,8 +333,9 @@ function analyzeTranscript(text, { stallMs = DEFAULT_STALL_MS } = {}) {
   const editCounts = {};
   const readCounts = {};
   const cmdCounts = {}; // signature -> { count, ids: [] }
+  const counted = new Set(); // the messages whose usage is already in the sums
 
-  for (const line of lines) {
+  for (const [row, line] of lines.entries()) {
     const o = safeParse(line);
     if (!o) continue;
     const ts = o.timestamp ? Date.parse(o.timestamp) : null;
@@ -340,7 +346,9 @@ function analyzeTranscript(text, { stallMs = DEFAULT_STALL_MS } = {}) {
     }
     if (o.type === "assistant" && o.message) {
       const u = o.message.usage;
-      if (u) {
+      const key = messageKey(o, row);
+      if (u && !counted.has(key)) {
+        counted.add(key);
         turns += 1;
         out += u.output_tokens || 0;
         inp += u.input_tokens || 0;
@@ -834,31 +842,110 @@ function analyzeWaves(agents = []) {
 // review is making a depth trade the operator never got to price. Splitting the
 // output tokens by role turns "it took all day" into "40% of it was governance".
 
-// The roles that WRITE the product. Everything else (contract authoring, review,
-// design, research, compliance) is governance around that build.
-const BUILD_ROLES = new Set(["aof-developer"]);
+// 225/ADR-003 §1, §2 — the ONE declared table of agent type → bucket. `build` is the work that
+// writes the product; `governance` is everything around it (contract authoring, review, design,
+// research, compliance, the judge's lenses). An agent type the table does not name (Claude Code's
+// own Explore or general-purpose, an untyped helper) is unattributed: never folded into either.
+// Type names are unique across prompt versions, so nothing here reads the project's version (§5).
+const AGENT_TIERS = Object.freeze({
+  "aof-developer": "build",
+  "aof-helper-light": "build",
+  "aof-helper-standard": "build",
+  "aof-judge": "governance",
+  "aof-architect": "governance",
+  "aof-qa": "governance",
+  "aof-product-owner": "governance",
+  "aof-designer": "governance",
+  "aof-researcher": "governance",
+  "aof-security": "governance",
+  "aof-compliance": "governance",
+});
+const tierOf = (agentType) => (Object.hasOwn(AGENT_TIERS, agentType) ? AGENT_TIERS[agentType] : null);
 
-function tokenSplit(agents = []) {
+// The roles that WRITE the product, read from the table (the report names them on its build line).
+const BUILD_ROLES = new Set(Object.keys(AGENT_TIERS).filter((agentType) => AGENT_TIERS[agentType] === "build"));
+
+const pctOf = (part, whole) => (whole ? Math.round((part / whole) * 100) : 0);
+
+// 225/ADR-003 §3, §4 — agent output by bucket, beside the session's own output (`inlineOut`, which
+// is never split) and the runs whose inline output could not be read (`inlineUnmeasuredRuns`). The
+// build and governance percentages are taken over build plus governance only (`splitOut`), and
+// `governancePct` is null when there is neither. `totalOut` and each role's share are over all output.
+function tokenSplit(agents = [], { inlineOut = 0, inlineUnmeasuredRuns = 0 } = {}) {
   let buildOut = 0;
   let governanceOut = 0;
+  let unattributedOut = 0;
   const byRole = {};
   for (const a of agents) {
     const out = a.tokens?.out || 0;
     const role = a.agentType || "unknown";
     byRole[role] = (byRole[role] || 0) + out;
-    if (BUILD_ROLES.has(role)) buildOut += out;
-    else governanceOut += out;
+    const tier = tierOf(role);
+    if (tier === "build") buildOut += out;
+    else if (tier === "governance") governanceOut += out;
+    else unattributedOut += out;
   }
-  const totalOut = buildOut + governanceOut;
+  const splitOut = buildOut + governanceOut;
+  const totalOut = splitOut + unattributedOut + inlineOut;
   return {
     buildOut,
     governanceOut,
+    splitOut,
+    unattributedOut,
+    inlineOut,
+    inlineUnmeasuredRuns,
     totalOut,
-    governancePct: totalOut ? Math.round((governanceOut / totalOut) * 100) : 0,
+    governancePct: splitOut ? pctOf(governanceOut, splitOut) : null,
     byRole: Object.entries(byRole)
-      .map(([role, out]) => ({ role, out, pct: totalOut ? Math.round((out / totalOut) * 100) : 0 }))
+      .map(([role, out]) => ({ role, out, pct: pctOf(out, totalOut) }))
       .sort((a, b) => b.out - a.out),
   };
+}
+
+// 225/ADR-003 §3, §6 — the session's OWN output: each main-thread message (no sidechain row) whose
+// timestamp falls inside one of `windows` (`[from, to]`, `to` null while the run is still running),
+// keyed by message so a message inside two runs' windows is one message. Pure over `text`.
+function inlineMessages(text, windows) {
+  const messages = new Map();
+  for (const [row, line] of String(text).split("\n").entries()) {
+    if (!line) continue;
+    const o = safeParse(line);
+    if (!o || o.type !== "assistant" || o.isSidechain === true || !o.message?.usage) continue;
+    const ts = o.timestamp ? Date.parse(o.timestamp) : NaN;
+    if (Number.isNaN(ts) || !windows.some(([from, to]) => ts >= from && (to == null || ts <= to))) continue;
+    const key = messageKey(o, row);
+    if (!messages.has(key)) messages.set(key, o.message.usage.output_tokens || 0);
+  }
+  return messages;
+}
+
+// The inline output of `runs` (the target items' Claude runs): each run's window on the session its
+// record names, read from `<projectsDir>/<sessionId>.jsonl`. A run whose record names no session, or
+// whose window or transcript cannot be read, is counted as not measured, never as 0.
+async function collectInlineOutput({ projectsDir, runs = [] } = {}) {
+  const bySession = new Map();
+  let inlineUnmeasuredRuns = 0;
+  for (const run of runs) {
+    const from = Date.parse(run?.createdAt);
+    const to = run?.state === "running" ? null : Date.parse(run?.updatedAt);
+    if (typeof run?.sessionId !== "string" || run.sessionId.length === 0 || Number.isNaN(from) || Number.isNaN(to)) {
+      inlineUnmeasuredRuns += 1;
+      continue;
+    }
+    bySession.set(run.sessionId, [...(bySession.get(run.sessionId) ?? []), [from, to]]);
+  }
+  let inlineOut = 0;
+  for (const [sessionId, windows] of bySession) {
+    let text;
+    try {
+      text = await fsp.readFile(path.join(projectsDir, `${sessionId}.jsonl`), "utf8");
+    } catch {
+      inlineUnmeasuredRuns += windows.length;
+      continue;
+    }
+    for (const out of inlineMessages(text, windows).values()) inlineOut += out;
+  }
+  return { inlineOut, inlineUnmeasuredRuns };
 }
 
 // ---- attribution: a JOIN on sessionId, never a text match ------------------
@@ -1293,17 +1380,30 @@ function renderReportMarkdown({ id, folder, story = null, kind = "milestone", ag
   }
   // Build vs governance — the depth trade, priced. A milestone spending most of its
   // generation on contract authoring and review made a choice the operator never saw.
-  if (split && split.totalOut) {
+  // 225/ADR-003 §4 — the percentages are over build plus governance only; inline and unattributed
+  // output stands beside them, in tokens and as a share of all output.
+  if (split && (split.totalOut || split.inlineUnmeasuredRuns)) {
     L.push("## Where the generation went — build vs governance");
     L.push("");
-    L.push(`- **Build** (${[...BUILD_ROLES].join(", ")}): **${fmtK(split.buildOut)}** (${100 - split.governancePct}%)`);
-    L.push(`- **Governance** (contract authoring, review, design, research): **${fmtK(split.governanceOut)}** (**${split.governancePct}%**)`);
+    if (split.governancePct == null) {
+      L.push("- No build or governance output to split, so no build or governance percentage is stated.");
+    } else {
+      L.push(`- **Build** (${[...BUILD_ROLES].join(", ")}): **${fmtK(split.buildOut)}** (${100 - split.governancePct}%)`);
+      L.push(`- **Governance** (contract authoring, review, design, research): **${fmtK(split.governanceOut)}** (**${split.governancePct}%**)`);
+    }
+    if (split.inlineOut) L.push(`- **Inline** (the session's own work, unsplit): **${fmtK(split.inlineOut)}** (${pctOf(split.inlineOut, split.totalOut)}% of all output)`);
+    if (split.unattributedOut) L.push(`- **Unattributed** (agent types the tier table does not name): **${fmtK(split.unattributedOut)}** (${pctOf(split.unattributedOut, split.totalOut)}% of all output)`);
+    if (split.inlineUnmeasuredRuns) L.push(`- The inline output of ${split.inlineUnmeasuredRuns} run${split.inlineUnmeasuredRuns === 1 ? " is" : "s are"} not measured: the run record names no session, or its transcript is not here.`);
     L.push("");
-    L.push("| role | out tok | share |");
-    L.push("|------|---------|-------|");
-    for (const r of split.byRole) L.push(`| ${r.role} | ${fmtK(r.out)} | ${r.pct}% |`);
+    L.push("_The build and governance percentages are taken over build plus governance only. Inline and unattributed output is shown beside them, as a share of all output._");
     L.push("");
-    if (split.governancePct >= 40) {
+    if (split.byRole.length) {
+      L.push("| role | out tok | share of all output |");
+      L.push("|------|---------|-------|");
+      for (const r of split.byRole) L.push(`| ${r.role} | ${fmtK(r.out)} | ${r.pct}% |`);
+      L.push("");
+    }
+    if (split.governancePct != null && split.governancePct >= 40) {
       L.push(`> ⚖️ **Governance took ${split.governancePct}% of the generation.** Worth checking that depth was priced with the operator before the run, not discovered after it.`);
       L.push("");
     }
@@ -1861,10 +1961,15 @@ async function observeMilestone({
   const item = { ref: kind === "story" ? `${id}/${story}` : id, dir: path.join(workDir, folder) };
   const runs = await readItemRuns(item);
   const nativeRuns = [];
+  // 225/ADR-003 §3 — the Claude runs of every target item, whose sessions hold the inline output.
+  const targetRuns = [];
   for (const row of (await readWorkItemView(workspace ?? workDirOf(cwd))).items.filter((row) => row.dir != null)) {
     if (!targetItemRefs.has(observeRefOf(row))) continue;
     for (const run of await readItemRuns(row)) {
-      if (run.execution?.runtime !== "codex") continue;
+      if (run.execution?.runtime !== "codex") {
+        targetRuns.push(run);
+        continue;
+      }
       const observation = run.brief?.runtimeObservation;
       const itemRef = typeof run.itemRef === "string" && run.itemRef.length ? run.itemRef : null;
       nativeRuns.push({ runId: run.runId, attributedTo: itemRef, runtime: "codex", sessionId: run.sessionId ?? null,
@@ -1897,7 +2002,7 @@ async function observeMilestone({
       })
     : { infraKills: [], quietGaps: [], humanWaits: [], deadAir: [], humanTurns: [], blockedOnHumanMs: 0, deadAirMs: 0, blockedAfterInfraKillMs: 0 };
   const concurrency = analyzeWaves(agents);
-  const split = tokenSplit(agents);
+  const split = tokenSplit(agents, await collectInlineOutput({ projectsDir, runs: targetRuns }));
   const report = renderReportMarkdown({ id, folder, story, kind, agents, sessions, generatedAt, stallMs, lostTime, concurrency, split, phaseRollup, nativeRuns, unattributedAgentRuns, unattributedAgents });
   const json = {
     milestone: id,
@@ -2022,5 +2127,5 @@ function observabilityEnabled(config) {
   return config?.work?.observability?.enabled !== false;
 }
 
-return { BUILD_ROLES, DEFAULT_HUMAN_WAIT_MS, DEFAULT_STALL_MS, HUMAN_INPUT_TOOL_NAMES, NEEDS_INPUT_SENTINEL, PRE68_DERIVATION_MARKER, PRE68_JSON_KEY, PRE68_MINER, analyzeSessionThread, analyzeTranscript, analyzeWaves, applyCacheTarget, askQuestionFromTurn, buildSessionItemIndex, cacheTargetIsHonourable, classifyToolCallResult, claudeProjectsDir, clusterInfraKills, collectMilestoneAgents, collectSessionSignals, fmtDur, humanTurnText, markLegacySnapshot, markLegacySnapshots, mergeIntervals, observabilityEnabled, observeMilestone, overlapMs, pre68DerivationHeader, pre68JsonHeader, projectSlug, readAskQuestion, readLastAssistantTurn, readLatestSnapshot, readPendingAsk, renderReportMarkdown, resolveMilestoneFolder, rollupRunsByPhase, snapshotTimestamp, tokenSplit, unionMs, verdictForCacheBucket };
+return { AGENT_TIERS, BUILD_ROLES, DEFAULT_HUMAN_WAIT_MS, DEFAULT_STALL_MS, HUMAN_INPUT_TOOL_NAMES, NEEDS_INPUT_SENTINEL, PRE68_DERIVATION_MARKER, PRE68_JSON_KEY, PRE68_MINER, analyzeSessionThread, analyzeTranscript, analyzeWaves, applyCacheTarget, askQuestionFromTurn, buildSessionItemIndex, cacheTargetIsHonourable, classifyToolCallResult, claudeProjectsDir, clusterInfraKills, collectInlineOutput, collectMilestoneAgents, collectSessionSignals, fmtDur, humanTurnText, inlineMessages, markLegacySnapshot, markLegacySnapshots, mergeIntervals, observabilityEnabled, observeMilestone, overlapMs, pre68DerivationHeader, pre68JsonHeader, projectSlug, readAskQuestion, readLastAssistantTurn, readLatestSnapshot, readPendingAsk, renderReportMarkdown, resolveMilestoneFolder, rollupRunsByPhase, snapshotTimestamp, tokenSplit, unionMs, verdictForCacheBucket };
 }

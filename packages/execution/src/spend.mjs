@@ -79,10 +79,17 @@ export function createRunSpendIngest({ readRuns, settleRunFromVendor }) {
   //   `toolCalls` counts tool_use content blocks; `models`/`efforts` are the distinct
   //   per-turn values (a session that changed model partway through records both,
   //   never silently the last one).
+  //
+  // 225/06 — Claude Code writes one row per content block, and every row of one message
+  // repeats that message's `usage`. A message is therefore counted once, by its
+  // `message.id`, across the whole body (the tree is joined before this runs), which is
+  // what makes `turns` count messages rather than rows. A row with no id stands alone.
+  // Each tool_use block is written on its own row once, so blocks are counted per row.
   function parseTranscriptText(text) {
     const vendorTokens = Object.fromEntries(VENDOR_USAGE_KEYS.map((key) => [key, 0]));
     const models = new Set();
     const efforts = new Set();
+    const messageIds = new Set();
     let turns = 0;
     let toolCalls = 0;
     for (const line of String(text ?? "").split("\n")) {
@@ -95,7 +102,9 @@ export function createRunSpendIngest({ readRuns, settleRunFromVendor }) {
       }
       if (!o || o.type !== "assistant" || !o.message) continue;
       const usage = o.message.usage;
-      if (usage) {
+      const id = typeof o.message.id === "string" && o.message.id.length > 0 ? o.message.id : null;
+      if (usage && !(id && messageIds.has(id))) {
+        if (id) messageIds.add(id);
         turns += 1;
         for (const key of VENDOR_USAGE_KEYS) {
           const value = usage[key];

@@ -229,6 +229,90 @@ export function compileFrozenSet(declaration) {
   return Object.freeze({ members: compiledMembers, hooks, permissions, permissionCatalogue, agentScopes, unattendedLaunch, installed, deferred, escaped });
 }
 
+// --- the prompt version 2 overlay (225/ADR-002) -----------------------------------------------
+// Version 2 installs agents the shipped declaration cannot name: at version 1 they are not
+// installed, so a scope for them would refuse the compile. The overlay adds their grants to
+// existing agent-tool-scope members, by id, and is merged only into what `loadBundle` compiles at
+// version 2. `bundledFrozenSet()` and `readFrozenSet()` never see it, so the acceptor criterion,
+// the worker launch and the settings merge go on reading the shipped base.
+//
+// The merge refuses, before it returns anything, every entry that cannot mean what it says: a
+// member the base does not declare, one not enforced at agent tool scope, a key other than an
+// agent grant, an empty grant, an agent any base member already scopes, and an agent named twice.
+// An agent the version 2 bundle does not install is left to `applyFrozenAgentScopes`, which already
+// refuses it where the resources are known.
+export const FROZEN_SET_OVERLAY_FILE = methodologyFile("frozenSetOverlay");
+
+export function readFrozenSetOverlayText() {
+  return readAssetText("bundle", FROZEN_SET_OVERLAY_FILE);
+}
+
+const OVERLAY_ENTRY_KEYS = Object.freeze(["id", "rule"]);
+const OVERLAY_RULE_KEYS = Object.freeze(["agents"]);
+
+export function mergeFrozenSetOverlay(declaration, readOverlayText = readFrozenSetOverlayText, file = FROZEN_SET_OVERLAY_FILE) {
+  const refuse = (memberId, message, details = {}) => {
+    throw new FrozenSetError("frozen-set-overlay-invalid", memberId, `Refusing frozen-set overlay ${file}: ${message}`, { path: file, ...details });
+  };
+  let overlay;
+  try {
+    overlay = parseDeclaration(readOverlayText());
+  } catch (error) {
+    refuse(null, error instanceof SyntaxError ? "it is not parseable JSON." : `it cannot be read (${error?.message ?? error}).`);
+  }
+  if (overlay == null || typeof overlay !== "object" || Array.isArray(overlay) || !Array.isArray(overlay.members)) {
+    refuse(null, "members must be an array.");
+  }
+
+  const base = new Map(declaration.members.map((member) => [member?.id, member]));
+  const scopedBy = new Map();
+  for (const member of declaration.members) {
+    if (member?.enforcementPoint !== "agent tool scope") continue;
+    for (const agentId of Object.keys(member?.rule?.agents ?? {})) scopedBy.set(agentId, member.id);
+  }
+
+  const grants = new Map();
+  const granted = new Map();
+  for (const entry of overlay.members) {
+    if (entry == null || typeof entry !== "object" || Array.isArray(entry) || typeof entry.id !== "string" || entry.id.length === 0) {
+      refuse(null, "every entry must be an object naming the id of a member it adds agent grants to.");
+    }
+    const { id } = entry;
+    const extra = Object.keys(entry).filter((key) => !OVERLAY_ENTRY_KEYS.includes(key));
+    if (extra.length > 0) refuse(id, `entry "${id}" carries ${extra.map((key) => `"${key}"`).join(", ")}; an entry adds agent grants to an existing member and carries only ${OVERLAY_ENTRY_KEYS.join(" and ")}.`);
+    if (grants.has(id)) refuse(id, `entry "${id}" is named more than once.`);
+    const member = base.get(id);
+    if (member == null) refuse(id, `entry "${id}" names a member the shipped declaration does not declare; the overlay declares no new member.`);
+    if (member.enforcementPoint !== "agent tool scope") {
+      refuse(id, `entry "${id}" names a member enforced at "${member.enforcementPoint}"; the overlay adds grants only to members enforced at agent tool scope.`);
+    }
+    const rule = entry.rule;
+    if (rule == null || typeof rule !== "object" || Array.isArray(rule)) refuse(id, `entry "${id}" must carry rule.agents.`);
+    const ruleExtra = Object.keys(rule).filter((key) => !OVERLAY_RULE_KEYS.includes(key));
+    if (ruleExtra.length > 0) refuse(id, `entry "${id}" carries rule ${ruleExtra.map((key) => `"${key}"`).join(", ")}; an entry's rule carries only agents.`);
+    const agents = rule.agents;
+    if (agents == null || typeof agents !== "object" || Array.isArray(agents) || Object.keys(agents).length === 0) {
+      refuse(id, `entry "${id}" must grant at least one agent under rule.agents.`);
+    }
+    for (const [agentId, tools] of Object.entries(agents)) {
+      if (!Array.isArray(tools) || tools.length === 0 || tools.some((tool) => typeof tool !== "string" || tool.length === 0)) {
+        refuse(id, `the grant to agent "${agentId}" under "${id}" must be a non-empty array of tool names.`, { agentId });
+      }
+      if (scopedBy.has(agentId)) refuse(id, `agent "${agentId}" is already scoped by the shipped member "${scopedBy.get(agentId)}".`, { agentId });
+      if (granted.has(agentId)) refuse(id, `agent "${agentId}" is granted under both "${granted.get(agentId)}" and "${id}".`, { agentId });
+      granted.set(agentId, id);
+    }
+    grants.set(id, agents);
+  }
+
+  return {
+    ...declaration,
+    members: declaration.members.map((member) => (grants.has(member?.id)
+      ? { ...member, rule: { ...member.rule, agents: { ...member.rule.agents, ...structuredClone(grants.get(member.id)) } } }
+      : member)),
+  };
+}
+
 export function applyFrozenAgentScopes(resources, compiled) {
   const byId = new Map(resources.map((resource) => [resource.id, resource]));
   for (const [agentId, scope] of Object.entries(compiled.agentScopes ?? {})) {

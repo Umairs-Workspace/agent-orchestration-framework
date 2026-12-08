@@ -71,7 +71,12 @@ export const practiceTests = [
       const { practices, members } = await bundle();
       assert.deepEqual(practices.map((practice) => [practice.id, practice.keys]), [["design-system", ["work.ui.designSystem.enabled"]]]);
       assert.equal(practices[0].runtimes, undefined, "the practice entry declares no runtimes: its fragments do (Q14)");
-      const fragments = members.filter((member) => member.kind === "fragment");
+      // 225/01 — the version 2 twin of the designer brief is judged on its own, below.
+      const fragments = members.filter((member) => member.kind === "fragment" && member.promptVersions === undefined);
+      const twins = members.filter((member) => member.kind === "fragment" && member.promptVersions !== undefined);
+      assert.deepEqual(twins.map((twin) => [twin.id, twin.target, twin.slot, twin.promptVersions, twin.runtimes, twin.file, twin.section, twin.variants]), [
+        ["design-system-designer-v2", "command:refine", "decide.designer", [2], ["claude"], "fragments/design-system/v2.md", "designer", undefined],
+      ], "the designer brief's twin is for version 2 and Claude alone, as its brief is");
       assert.deepEqual(fragments.map((fragment) => [fragment.target, fragment.slot]), [
         ["command:refine", "decide.designer"],
         ["command:refine", "decide.designer"], // 212/02 — the shared drawing steps
@@ -217,7 +222,7 @@ export const practiceTests = [
     name: "212/02 · the shipped bundle declares the second member, scoped to Claude, naming the file and section refine's shared member names, and the command carries its slot once",
     run: async () => {
       const { members } = await bundle();
-      const fragments = members.filter((member) => member.kind === "fragment");
+      const fragments = members.filter((member) => member.kind === "fragment" && member.promptVersions === undefined);
       const draw = fragments.find((member) => member.target === "command:design-system" && member.slot === "mocks.draw");
       assert.ok(draw, "the command's mocks.draw fragment is declared");
       assert.deepEqual(draw.runtimes, ["claude"]);

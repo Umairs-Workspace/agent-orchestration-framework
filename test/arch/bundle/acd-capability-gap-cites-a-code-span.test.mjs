@@ -22,6 +22,10 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 //       closed — is the single change that would undo the whole design, and a token compared
 //       inline is a change no reviewer sees. So every program token and every role word is
 //       asserted to appear in ITS OWN DECLARATION and nowhere else in the module's code.
+//       (225/ADR-004 §1) The role map's declaration is `ROLE_WORDS` together with the ONE
+//       `HELPER_WORDS` block it spreads: prompt version 2's helpers are declared there so the
+//       audit's routing can tell a helper from a role (`HELPER_AGENTS`, derived from that block)
+//       without a second spelling of any id. Every token still appears in exactly one of the two.
 //
 //   (B) ATTRIBUTION IS DRIVEN FROM BOTH SIDES. One bolded role word attributes; zero and two do
 //       not. A control that only drove the positive would pass over a rule that attributed
@@ -143,8 +147,11 @@ export const archTests = [
       // appear NOWHERE ELSE in the module's code as a string literal — which is the structural
       // form of "not a literal at a comparison site".
       const programBody = declarationBody(code, "const CAPABILITY_PROGRAMS");
-      const roleBody = declarationBody(code, "const ROLE_WORDS");
-      const elsewhere = code.split(programBody).join(" ").split(roleBody).join(" ");
+      const ownRoleBody = declarationBody(code, "const ROLE_WORDS");
+      const helperBody = declarationBody(code, "const HELPER_WORDS");
+      assert.equal(ownRoleBody.includes("...HELPER_WORDS"), true, "ROLE_WORDS spreads the helper block, so the helpers are rows of the one role map");
+      const roleBody = `${ownRoleBody}\n${helperBody}`;
+      const elsewhere = code.split(programBody).join(" ").split(ownRoleBody).join(" ").split(helperBody).join(" ");
       assert.equal(elsewhere.length > SOURCE_FLOOR / 2, true, "the module outside the two declarations is still substantial, so the claim below is not cut away");
 
       for (const token of programs) {
@@ -155,6 +162,7 @@ export const archTests = [
       }
       for (const token of [...roleWords, ...Object.keys(ROLE_WORDS)]) {
         assert.equal(roleBody.includes(`"${token}"`), true, `the role token \`${token}\` is declared in ROLE_WORDS`);
+        assert.equal(ownRoleBody.includes(`"${token}"`) && helperBody.includes(`"${token}"`), false, `the role token \`${token}\` is declared once, in ROLE_WORDS or in the HELPER_WORDS block it spreads`);
         for (const quote of ['"', "'"]) {
           assert.equal(elsewhere.includes(`${quote}${token}${quote}`), false, `the role token \`${token}\` is spelled nowhere else in ${MODULE_REL}`);
         }

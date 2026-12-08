@@ -37,6 +37,10 @@ import { workObserveScopeTests } from "./work-observe-scope.test.mjs";
 // features trace to test/work/lifecycle/work-observe-cache-economics.test.mjs; this story declares no
 // fitness function of its own.
 import { workObserveCacheEconomicsTests } from "./work-observe-cache-economics.test.mjs";
+// milestone 225 / story 02 — the cost report splits agent output by a declared tier table, reports
+// the session's own output as inline, and counts each message once (225/ADR-003). The three task
+// features trace to test/work/lifecycle/work-observe-tiers.test.mjs.
+import { workObserveTiersTests } from "./work-observe-tiers.test.mjs";
 import { workNextReadySetTests } from "./work-next-ready-set.test.mjs";
 import { workDispatchLaneTests } from "./work-dispatch-lanes.test.mjs";
 // milestone 96 / story 03 — the test run matches the story. One behavioural suite over all three
@@ -65,6 +69,7 @@ export const tests = [
   // milestone 70 / story 02 — cache-economics (the two @executable task features;
   // no fitness function of its own).
   ...workObserveCacheEconomicsTests,
+  ...workObserveTiersTests,
   ...workNextReadySetTests,
   ...workDispatchLaneTests,
   // milestone 96 / story 03 — the story-scoped test run and its one control (see the import note).

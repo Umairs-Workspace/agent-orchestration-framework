@@ -427,6 +427,11 @@ Dispatch on the item's `type` — or, when the ref was a `NN/MM-PP` span, on the
      carries `AOF_RUN_ID`), both verbs answer "driven by the shell … nothing written" and exit 0:
      the shell minted this run before the session and settles it when the session ends. That
      answer is success — never retry it, never reach for `--run`, never settle the run by hand.
+     **Under a loop with code review on** (the session carries `AOF_LOOP_CODE_REVIEW=1`), leave the
+     story `in-progress`: do not run `aof work status <ref> in-review`. The loop sends the change to
+     an independent code review in a session of its own, returns any reproduced Blocker to continue
+     as a fix, and moves the story to `in-review` itself once a pass is clean. Your own review lenses
+     still run, and their confirmed fixes are still applied; only the status move is the loop's.
 - **task** — build that single task to green, then review.
 </process>
 

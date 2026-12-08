@@ -21,7 +21,7 @@ import { mkdtemp, rm, mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-const { readRuns, startRun, completeRun, settleRun, PRICE_TABLE_VERSION } = await Promise.resolve(Object.freeze({
+const { readRuns, startRun, completeRun, settleRun, priceVendorTokens, PRICE_TABLE_VERSION } = await Promise.resolve(Object.freeze({
   COST_SOURCES: _aofApplication.execution.runs.COST_SOURCES,
   DEFAULT_PARK_MINUTES: _aofApplication.execution.runs.DEFAULT_PARK_MINUTES,
   EXIT_REASONS: _aofApplication.execution.runs.EXIT_REASONS,
@@ -60,7 +60,7 @@ const { readRuns, startRun, completeRun, settleRun, PRICE_TABLE_VERSION } = awai
   startRun: _aofApplication.execution.runs.startRun,
   shouldRetry: _aofApplication.execution.runs.shouldRetry,
 }));
-const { settleSpendFromTranscript, readTranscriptTree } = await Promise.resolve(Object.freeze({
+const { settleSpendFromTranscript, readTranscriptTree, snapshotTranscriptTree } = await Promise.resolve(Object.freeze({
   readTranscriptTree: _aofApplication.execution.runSpendIngest.readTranscriptTree,
   settleSpendFromTranscript: _aofApplication.execution.runSpendIngest.settleSpendFromTranscript,
   snapshotTranscriptTree: _aofApplication.execution.runSpendIngest.snapshotTranscriptTree,
@@ -155,6 +155,27 @@ async function writeSubagent(projectsDir, sessionId, rel, lines) {
   const body = lines.map((l) => (typeof l === "string" ? l : assistantLine(l))).join("\n");
   await writeFile(target, body, "utf8");
 }
+
+// 225/06 — one message as Claude Code writes it: one row per content block, every row repeating
+// the message's id and its `usage`. `blocks` names each row's block type; a row with
+// `id: null` carries no message id.
+function messageRows({ id, usage, blocks }) {
+  return blocks.map((type, index) => JSON.stringify({
+    type: "assistant",
+    sessionId: "sess",
+    effort: "high",
+    message: {
+      model: "claude-opus",
+      ...(id === null ? {} : { id }),
+      usage,
+      content: [type === "tool_use"
+        ? { type, id: `${id ?? "row"}-tool-${index}`, name: "Bash", input: { command: "echo hi" } }
+        : type === "thinking" ? { type, thinking: "…" } : { type, text: "ok" }],
+    },
+    timestamp: "2026-12-08T10:00:00.000Z",
+  }));
+}
+const out = (output_tokens) => ({ input_tokens: 0, output_tokens, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 });
 
 async function startSession(item, sessionId, now = "2026-08-20T10:00:00.000Z") {
   return startRun(item, { sessionId: sessionId ?? null, now });
@@ -525,4 +546,174 @@ export const runSpendIngestTests = [
       }
     },
   },
+  ...messageOnceTests(),
 ];
+
+// ══ 225/06 · A run's recorded spend counts each message once ══
+// tasks/00_settle-counts-each-message-once.feature and tasks/01_stamped-records-keep-their-numbers.feature.
+function messageOnceTests() {
+  // Settle a fresh run of `sessionId` whose parent transcript is `parent` and whose subagent
+  // transcripts are `subagents` ({ rel: rows }), and hand back the stamped envelope.
+  const settled = async (sessionId, parent, subagents = {}) => {
+    const { repo, item, projectsDir } = await makeItem();
+    try {
+      await writeParent(projectsDir, sessionId, parent);
+      for (const [rel, rows] of Object.entries(subagents)) await writeSubagent(projectsDir, sessionId, rel, rows);
+      const record = await startSession(item, sessionId);
+      const result = await settleSpendFromTranscript(item, { runId: record.runId, projectsDir });
+      assert.equal(result.stamped, true, "the spend is ingested");
+      return result.envelope;
+    } finally {
+      await rm(repo, { recursive: true, force: true });
+    }
+  };
+  // The spend stamped before this fix on 225/00's run: 80,019 output, $5.66.
+  const preFixSpend = () => ({
+    model: "claude-opus-5-5", effort: "high",
+    tokens: { input: 286, output: 80019, cacheRead: 9616457, cacheCreate: 341129 },
+    costUsd: 5.66, costSource: "priced", priceTable: PRICE_TABLE_VERSION,
+    turns: 101, toolCalls: 48, exitReason: "final_output",
+  });
+  // A transcript of 37 messages that, counted once each, totals 23,960 output tokens.
+  const onceCounted = () => Array.from({ length: 37 }, (_, index) => messageRows({
+    id: `msg_${index}`, usage: out(index === 0 ? 23960 - 36 * 647 : 647), blocks: ["thinking", "text", "tool_use"],
+  })).flat();
+
+  return [
+    {
+      name: "225/06 00 E1 · one message written as three rows is one turn and one count",
+      async run() {
+        const envelope = await settled("sess-e1", messageRows({ id: "msg_a", usage: out(260), blocks: ["thinking", "text", "tool_use"] }));
+        assert.equal(envelope.tokens.output, 260);
+        assert.equal(envelope.turns, 1);
+      },
+    },
+    {
+      name: "225/06 00 E4 · every bucket is taken once per message, and the cost is priced from those",
+      async run() {
+        const usage = { input_tokens: 2, output_tokens: 260, cache_read_input_tokens: 40000, cache_creation_input_tokens: 1000 };
+        const envelope = await settled("sess-e4", messageRows({ id: "msg_a", usage, blocks: ["thinking", "text", "tool_use"] }));
+        assert.deepEqual(envelope.tokens, { input: 2, output: 260, cacheRead: 40000, cacheCreate: 1000 });
+        assert.equal(envelope.costUsd, priceVendorTokens(usage), "priced from the four buckets counted once");
+        assert.equal(envelope.priceTable, PRICE_TABLE_VERSION);
+      },
+    },
+    {
+      name: "225/06 00 each bucket is counted once however many rows repeat it (outline: 4 rows)",
+      async run() {
+        for (const [rows, field, bucket] of [
+          [2, "output_tokens", "output"], [5, "input_tokens", "input"],
+          [3, "cache_read_input_tokens", "cacheRead"], [3, "cache_creation_input_tokens", "cacheCreate"],
+        ]) {
+          // Output 1 on every row keeps the record a real turn when the bucket under test is another one.
+          const usage = { ...out(field === "output_tokens" ? 40 : 1), [field]: 40 };
+          const envelope = await settled(`sess-${bucket}`, messageRows({ id: "msg_a", usage, blocks: Array(rows).fill("text") }));
+          assert.equal(envelope.tokens[bucket], 40, `${rows} rows of ${field} 40 record ${bucket} 40`);
+        }
+      },
+    },
+    {
+      name: "225/06 00 two messages are two counts, whatever their rows",
+      async run() {
+        const envelope = await settled("sess-two", [
+          ...messageRows({ id: "msg_a", usage: out(100), blocks: ["thinking", "text"] }),
+          ...messageRows({ id: "msg_b", usage: out(50), blocks: ["thinking", "text", "tool_use"] }),
+        ]);
+        assert.equal(envelope.tokens.output, 150);
+        assert.equal(envelope.turns, 2);
+      },
+    },
+    {
+      name: "225/06 00 E3 · a row with usage but no message id is its own message",
+      async run() {
+        const envelope = await settled("sess-e3", messageRows({ id: null, usage: out(30), blocks: ["text", "text"] }));
+        assert.equal(envelope.tokens.output, 60);
+        assert.equal(envelope.turns, 2);
+      },
+    },
+    {
+      name: "225/06 00 E5 · three tool calls in one message are three tool calls and one turn",
+      async run() {
+        const envelope = await settled("sess-e5", messageRows({ id: "msg_a", usage: out(90), blocks: ["tool_use", "tool_use", "tool_use"] }));
+        assert.equal(envelope.toolCalls, 3);
+        assert.equal(envelope.turns, 1);
+      },
+    },
+    {
+      name: "225/06 00 E6 · a parent and a subagent transcript are counted message by message",
+      async run() {
+        const four = (prefix) => [0, 1, 2, 3].flatMap((index) => messageRows({ id: `${prefix}_${index}`, usage: out(10), blocks: ["thinking", "text"] }));
+        const envelope = await settled("sess-e6", four("parent"), { "subagents/agent-1.jsonl": four("child") });
+        assert.equal(envelope.tokens.output, 80);
+        assert.equal(envelope.turns, 8);
+      },
+    },
+    {
+      name: "225/06 00 a message id seen in two files of the tree is counted once",
+      async run() {
+        const envelope = await settled("sess-shared",
+          messageRows({ id: "msg_shared", usage: out(70), blocks: ["text"] }),
+          { "subagents/agent-1.jsonl": messageRows({ id: "msg_shared", usage: out(70), blocks: ["text", "tool_use"] }) });
+        assert.equal(envelope.tokens.output, 70);
+        assert.equal(envelope.turns, 1);
+      },
+    },
+    {
+      name: "225/06 00 E7 · a resumed run counts only the messages after its snapshot, each once",
+      async run() {
+        const { repo, item, projectsDir } = await makeItem();
+        try {
+          const before = messageRows({ id: "msg_a", usage: out(100), blocks: ["thinking", "text", "tool_use"] });
+          await writeParent(projectsDir, "sess-e7", `${before.join("\n")}\n`);
+          const baseline = await snapshotTranscriptTree(projectsDir, "sess-e7");
+          const after = messageRows({ id: "msg_b", usage: out(40), blocks: ["thinking", "text", "tool_use"] });
+          await writeParent(projectsDir, "sess-e7", `${[...before, ...after].join("\n")}\n`);
+          const record = await startSession(item, "sess-e7");
+          const { stamped, envelope } = await settleSpendFromTranscript(item, { runId: record.runId, projectsDir, baseline });
+          assert.equal(stamped, true);
+          assert.equal(envelope.tokens.output, 40);
+          assert.equal(envelope.turns, 1);
+        } finally {
+          await rm(repo, { recursive: true, force: true });
+        }
+      },
+    },
+    {
+      name: "225/06 01 E8 · a run stamped with the row-counted spend is not re-stamped",
+      async run() {
+        const { repo, item, projectsDir } = await makeItem();
+        try {
+          const record = await startSession(item, "sess-e8");
+          await settleRun(item, { runId: record.runId, spend: preFixSpend() });
+          await writeParent(projectsDir, "sess-e8", onceCounted());
+          const again = await settleSpendFromTranscript(item, { runId: record.runId, projectsDir });
+          assert.equal(again.stamped, false);
+          assert.equal(again.reason, "already-settled");
+          const stored = (await readRuns(item)).find((run) => run.runId === record.runId);
+          assert.equal(stored.spend.tokens.output, 80019);
+          assert.equal(stored.spend.costUsd, 5.66);
+          // The transcript on disk would now stamp 23,960: the fix is not what kept the record.
+          const fresh = await settled("sess-e8-fresh", onceCounted());
+          assert.equal(fresh.tokens.output, 23960);
+        } finally {
+          await rm(repo, { recursive: true, force: true });
+        }
+      },
+    },
+    {
+      name: "225/06 01 a read returns the stamped numbers without recounting",
+      async run() {
+        const { repo, item, projectsDir } = await makeItem();
+        try {
+          const record = await startSession(item, "sess-read");
+          await settleRun(item, { runId: record.runId, spend: preFixSpend() });
+          await writeParent(projectsDir, "sess-read", onceCounted());
+          const stored = (await readRuns(item)).find((run) => run.runId === record.runId);
+          assert.deepEqual(stored.spend, preFixSpend(), "exactly as stamped");
+        } finally {
+          await rm(repo, { recursive: true, force: true });
+        }
+      },
+    },
+  ];
+}

@@ -24,13 +24,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createWorkDoctor } from "@aof/work/doctor";
 import { readAssetText } from "../src/asset-base.mjs";
-import { loadBundle, readDescriptor } from "../src/work/bundle.mjs";
-import { PRACTICE_NO_EFFECT, PRACTICE_RENDER_STALE, PRACTICE_RENDER_UNRECORDED, practiceList, practiceRenderFindings, practiceStates } from "../src/work/bundle-compose.mjs";
+import { applyPromptVersion, loadBundle, readDescriptor } from "../src/work/bundle.mjs";
+import { PRACTICE_BRIEF_ONLY, PRACTICE_NO_EFFECT, PRACTICE_RENDER_STALE, PRACTICE_RENDER_UNRECORDED, practiceList, practiceRenderFindings, practiceRuntimes, practiceStates } from "../src/work/bundle-compose.mjs";
 import { updateWork } from "../src/work/update.mjs";
 import { PRACTICES } from "../src/practices.mjs";
 import { practiceLines } from "../src/application/bindings/commands/init-update.mjs";
 import { assembleWorkDoctorPractices } from "../src/application/bindings/work/doctor-practices.mjs";
-import { FIRST, SCOPED_FILES, baseFixture, contribution, demoMember, fragment, notesPractice, only, variantMember } from "./bundle-compose.suite.mjs";
+import { FIRST, SCOPED_FILES, baseFixture, contribution, demoMember, fragment, notesPractice, only, practiceOn, variantMember } from "./bundle-compose.suite.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const CLI = path.join(repoRoot, "packages", "core", "bin", "aof.mjs");
@@ -596,5 +596,134 @@ const scopedPracticeTests = [
   }),
 ];
 
-export const practiceRenderLaneTests = [...listTests, ...staleTests, ...unrecordedTests, ...groupTests, ...scopedPracticeTests];
+// ── 225/01 task 02 — the doctor reports a practice whose role prose reaches no version 2 session ──
+//
+// Covers the @executable scenarios of milestone 225 / story 01's
+//   tasks/02_doctor-reports-brief-only-prose.feature
+// and task 01's "a twin does not widen the runtimes a practice reaches". "PLANTED" is a scratch
+// project whose bundle is the shipped one with the fixture package FIRST registered beside the
+// shipped practice packages: the practice "planted", whose brief fragment fills the aof-architect
+// brief and which may declare a version 2 fragment. Its lock records the runtimes it renders and its
+// own config sets "version". The doctor runs the work-doctor engine with the lane's own facts.
+
+const PLANTED_KEY = "work.planted.enabled";
+const plantedPractice = () => notesPractice([PLANTED_KEY], "planted");
+const plantedBrief = (runtimes) => ({ id: "planted-architect", kind: "fragment", practice: "planted", target: "agent:aof-architect", slot: "ownership.examples", file: "planted.md", ...(runtimes ? { runtimes } : {}) });
+const plantedTwin = (runtimes) => ({ id: "planted-v2", kind: "fragment", practice: "planted", target: "command:refine", slot: "contract.discovery", promptVersions: [2], runtimes, file: "planted-v2.md" });
+
+function plantedDescriptor(members) {
+  const doc = { practices: [plantedPractice()], members };
+  const readFragment = (assetClass) => (assetClass === FIRST_CLASS ? structuredClone(doc) : JSON.parse(readAssetText(assetClass, "bundle.json")));
+  return readDescriptor({ practices: [...PRACTICES, contribution(FIRST)], readFragment });
+}
+
+// A scratch project at prompt `version` that renders `runtimes`, with `work` as its config's work.
+function versioned(version, runtimes, work = {}) {
+  const where = scratch("v2");
+  writeJson(configPath(where), { name: "p", resources: [], version: String(version), work });
+  writeJson(lockPath(where), { work: { runtimes, files: [], practices: {} } });
+  return where;
+}
+
+// The doctor's findings of `code` in `where`, with `descriptor` as the declared bundle.
+async function laneFindings(where, descriptor = readDescriptor(), code = PRACTICE_BRIEF_ONLY) {
+  const { readPracticeRenderFacts, practiceRenderGroup } = assembleWorkDoctorPractices({ descriptor: () => descriptor });
+  const facts = await readPracticeRenderFacts(where.project);
+  const { doctorWork } = createWorkDoctor({ projectExecution: () => ({}), readRuns: async () => [], diagramsGroup: () => [] });
+  const findings = await doctorWork(notesWorkTree(where), {}, null, { groups: [practiceRenderGroup], extensions: { practiceRender: facts } });
+  return findings.filter((finding) => finding.code === code);
+}
+const plantedOn = (state = true) => ({ planted: { enabled: state } });
+const RUNTIME_SETS = { "Claude Code": ["claude"], OpenCode: ["opencode"], "Claude, Codex": ["claude", "codex"], Codex: ["codex"], "Claude, OpenCode": ["claude", "opencode"] };
+const t225 = (task, name, run) => ({ name: `225/01 task ${task} · ${name}`, run });
+
+const briefOnlyTests = [
+  t225("02", "a practice package with a brief fragment and no version 2 fragment is reported", async () => {
+    const findings = await laneFindings(versioned(2, ["claude"], plantedOn()), plantedDescriptor([plantedBrief()]));
+    assert.equal(findings.length, 1, JSON.stringify(findings));
+    const [finding] = findings;
+    assert.equal(finding.code, "practice-brief-only");
+    assert.equal(finding.severity, "warn");
+    for (const named of ['"planted"', "the aof-architect brief", "Claude Code", "a version 2 session reads no brief"]) assert.ok(finding.message.includes(named), `names ${named}: ${finding.message}`);
+  }),
+  ...[
+    [2, "Claude Code", true, null, null, ["Claude Code"]],
+    [2, "OpenCode", true, null, null, ["OpenCode"]],
+    [2, "Claude, Codex", true, null, null, ["Claude Code"]],
+    [2, "Codex", true, null, null, []],
+    [2, "Claude Code", false, null, null, []],
+    [1, "Claude Code", true, null, null, []],
+    [2, "Claude Code", true, null, ["claude"], []],
+    [2, "Claude, OpenCode", true, null, ["claude"], ["OpenCode"]],
+    [2, "OpenCode", true, ["claude"], null, []],
+  ].map(([version, runtimes, state, briefRuntimes, twinRuntimes, reported]) => t225("02", `when practice-brief-only is reported — version ${version}, ${runtimes}, ${state ? "on" : "off"}, a brief for ${briefRuntimes ? "Claude only" : "every runtime"}, ${twinRuntimes ? "a version 2 fragment for Claude Code" : "no version 2 fragment"}: ${reported.length > 0 ? `reported, naming ${reported.join(", ")} only` : "not reported"}`, async () => {
+    const members = [plantedBrief(briefRuntimes ?? undefined), ...(twinRuntimes ? [plantedTwin(twinRuntimes)] : [])];
+    const findings = await laneFindings(versioned(version, RUNTIME_SETS[runtimes], plantedOn(state)), plantedDescriptor(members));
+    const named = Object.keys(RUNTIME_SETS).filter((name) => !name.includes(",")).filter((name) => name !== "Codex");
+    assert.equal(findings.length, reported.length, JSON.stringify(findings));
+    for (const [index, runtime] of reported.entries()) {
+      assert.ok(findings[index].message.includes(runtime), `names ${runtime}: ${findings[index].message}`);
+      for (const other of named.filter((name) => name !== runtime)) assert.ok(!findings[index].message.includes(other), `names ${runtime} only: ${findings[index].message}`);
+    }
+  })),
+  t225("02", "the bundled practices report nothing once their twins ship", async () => {
+    const descriptor = readDescriptor();
+    const every = practiceOn(descriptor.practices).work;
+    assert.deepEqual(await laneFindings(versioned(2, ["claude", "opencode"], every)), []);
+    // The same project without the twins is told, which is what makes the empty answer mean something.
+    const withoutTwins = { ...descriptor, members: descriptor.members.filter((member) => member.promptVersions === undefined) };
+    const told = await laneFindings(versioned(2, ["claude", "opencode"], every), withoutTwins);
+    assert.deepEqual([...new Set(told.map((finding) => finding.message.match(/^practice "([^"]+)"/u)[1]))].sort(), ["design-system", "discovery", "operator-aware"]);
+  }),
+  t225("02", "a version 1 project's doctor output is unchanged", async () => {
+    const descriptor = readDescriptor();
+    const where = versioned(1, ["claude", "opencode"], practiceOn(descriptor.practices).work);
+    const { readPracticeRenderFacts } = assembleWorkDoctorPractices({ descriptor: () => descriptor });
+    const facts = await readPracticeRenderFacts(where.project);
+    // The facts as the lane read them before this change: no version, and no briefs or twins.
+    const { promptVersion: _version, runtimeNames: _names, ...before } = facts;
+    before.practices = facts.practices.map(({ briefs: _briefs, twins: _twins, ...practice }) => practice);
+    assert.deepEqual(practiceRenderFindings(facts, "/w"), practiceRenderFindings(before, "/w"));
+    assert.ok(!practiceRenderFindings(facts, "/w").some((finding) => finding.code === PRACTICE_BRIEF_ONLY));
+  }),
+  t225("02", "the lane stays pure, reading the prompt version from the project's own config", async () => {
+    const { readPracticeRenderFacts } = assembleWorkDoctorPractices({ descriptor: () => plantedDescriptor([plantedBrief()]) });
+    for (const [version, read] of [["2", 2], [2, 2], ["1", 1], ["v2", 1]]) {
+      const where = versioned(1, ["claude"], plantedOn());
+      writeJson(configPath(where), { name: "p", resources: [], version, work: plantedOn() });
+      assert.equal((await readPracticeRenderFacts(where.project)).promptVersion, read, `"version": ${JSON.stringify(version)} reads as ${read}`);
+    }
+    const facts = await readPracticeRenderFacts(versioned(2, ["claude"], plantedOn()).project);
+    const frozen = structuredClone(facts);
+    const findings = practiceRenderFindings(frozen, "/w");
+    assert.deepEqual(findings.filter((finding) => finding.code === PRACTICE_BRIEF_ONLY).length, 1, "decided from the facts alone");
+    assert.deepEqual(frozen, facts, "the judgement changes nothing it was handed");
+    const source = readFileSync(path.join(repoRoot, "packages", "core", "src", "work", "bundle-compose.mjs"), "utf8");
+    assert.doesNotMatch(source, /^import /mu, "the judgement's module imports nothing, so it reads no disk");
+    const binding = readFileSync(path.join(repoRoot, "packages", "core", "src", "application", "bindings", "work", "doctor-practices.mjs"), "utf8");
+    assert.match(binding, /promptVersion: promptVersionFromConfig\(config\)/u, "the version is read through promptVersionFromConfig");
+  }),
+  // task 01 — a twin does not widen the runtimes a practice reaches. The scenario's own example is
+  // design-system, but design-system ships a template variant, which reaches every runtime, so no
+  // shipped practice reports runtimes and none is told "practice-no-effect" (flagged in STATE.md).
+  // The shipped leg holds that the twins change that answer at neither version; the scoped leg is
+  // 198's Claude-only "notes" practice, given a Claude-only twin.
+  t225("01", "a twin does not widen the runtimes a practice reaches", async () => {
+    const descriptor = readDescriptor();
+    const order = ["claude", "codex", "opencode"];
+    const withoutTwins = descriptor.members.filter((member) => member.promptVersions === undefined);
+    for (const members of [descriptor.members, applyPromptVersion(descriptor, { version: "2" }).members]) {
+      assert.deepEqual([...practiceRuntimes(members, order)], [...practiceRuntimes(withoutTwins, order)], "the twins change no shipped practice's runtimes");
+    }
+    const where = versioned(1, ["opencode"], { ui: { designSystem: { enabled: true } } });
+    const told = async (declared) => (await laneFindings(where, declared, PRACTICE_NO_EFFECT)).map((finding) => finding.message);
+    assert.deepEqual(await told(descriptor), await told({ ...descriptor, members: withoutTwins }), "an OpenCode-only version 1 project with design-system on is told what it was told before the twins");
+    const twin = { id: "notes-v2", kind: "fragment", practice: "notes", target: "command:refine", slot: "contract.discovery", promptVersions: [2], runtimes: ["claude"], file: "fragments/notes/claude.md" };
+    const scoped = [...notesMembers(), twin];
+    assert.deepEqual(practiceRuntimes(scoped, order).get("notes"), ["claude"], "a Claude-only twin leaves a Claude-only practice Claude-only");
+    assert.equal((await notesNoEffect(NOTES(["opencode"], notesOn), { members: scoped })).length, 1, "an OpenCode-only project with that practice on is still told practice-no-effect");
+  }),
+];
+
+export const practiceRenderLaneTests = [...listTests, ...staleTests, ...unrecordedTests, ...groupTests, ...scopedPracticeTests, ...briefOnlyTests];
 

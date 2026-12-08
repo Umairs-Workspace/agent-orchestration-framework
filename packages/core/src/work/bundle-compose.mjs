@@ -118,15 +118,37 @@ export function practiceStates(practices, config) {
 export const isScoped = (fragment) => fragment?.runtimes !== undefined;
 const isFor = (fragment, runtime) => !isScoped(fragment) || (runtime != null && fragment.runtimes.includes(runtime));
 
+// 225/ADR-001 §1 — a fragment that declares `promptVersions` is for those prompt versions alone; one
+// that does not is for every version, as before.
+export const isForVersion = (fragment, promptVersion) => fragment?.promptVersions === undefined || (Array.isArray(fragment.promptVersions) && fragment.promptVersions.includes(promptVersion));
+// A fragment no version 1 render can select: its prose reaches a version 2 session alone.
+export const isVersionTwoOnly = (fragment) => fragment?.promptVersions !== undefined && !isForVersion(fragment, 1) && isForVersion(fragment, 2);
+
 // The fragments that fill one slot of one target for one runtime, in declared order, with every
 // replaced fragment dropped while its replacer is on (ADR-002 §4, §5). `fragments` is already in
 // declared order. 198/ADR-001 §3 — a fragment not for `runtime` is dropped BEFORE the replacements
 // are worked out, so a scoped replacer replaces only in its own runtimes. A null `runtime` selects
-// the unscoped fragments alone: the body no runtime's own prose is in.
-export function selectFragments(fragments, states, { target, slot, runtime = null }) {
-  const on = fragments.filter((fragment) => fragment.target === target && fragment.slot === slot && (fragment.practice == null || states.get(fragment.practice) === true) && isFor(fragment, runtime));
+// the unscoped fragments alone: the body no runtime's own prose is in. 225/ADR-001 §2 — so is a
+// fragment not for `promptVersion`, so a version-scoped replacer replaces only at its own versions.
+export function selectFragments(fragments, states, { target, slot, runtime = null, promptVersion = 1 }) {
+  const on = fragments.filter((fragment) => fragment.target === target && fragment.slot === slot && (fragment.practice == null || states.get(fragment.practice) === true) && isFor(fragment, runtime) && isForVersion(fragment, promptVersion));
   const replaced = new Set(on.map((fragment) => fragment.replaces).filter(Boolean));
   return on.filter((fragment) => !replaced.has(fragment.id));
+}
+
+// 225/ADR-001 §1 — the faults in a `promptVersions` list itself, checked on every fragment at every
+// version: a list, not empty, each entry one of the known versions (`promptVersionNames`, handed in
+// by the loader), and none named twice.
+function promptVersionsListFaults(label, promptVersions, promptVersionNames) {
+  const known = promptVersionNames.join(", ");
+  const fix = `name the prompt versions it is for, as [2], or leave the field out for every version (${known})`;
+  if (!Array.isArray(promptVersions)) return [`${label} declares "promptVersions" as ${JSON.stringify(promptVersions)}, which is not a list: ${fix}.`];
+  if (promptVersions.length === 0) return [`${label} declares an empty "promptVersions", which names no prompt version: ${fix}.`];
+  const faults = promptVersions.filter((version) => !promptVersionNames.includes(version))
+    .map((version) => `${label} names ${JSON.stringify(version)} in its "promptVersions": ${JSON.stringify(version)} is not a known prompt version (${known}).`);
+  const repeated = [...new Set(promptVersions.filter((version, index) => promptVersions.indexOf(version) !== index))];
+  for (const version of repeated) faults.push(`${label} names ${JSON.stringify(version)} more than once in its "promptVersions": name each prompt version once.`);
+  return faults;
 }
 
 // 198/ADR-001 §1 — the faults in a `runtimes` list itself, checked before any body: a list, not
@@ -192,8 +214,11 @@ function scopedBodyFaults(label, fragment, member) {
 // carry `contributor` and `bodies: Map<runtimeKey, string | null>` (null: the file or section is
 // missing, with `problems` saying which). Every fault names what failed and the package it came from.
 // `runtimeNames` are the capability matrix's runtimes, which a fragment's `runtimes` must name
-// (198/ADR-001 §1); the loader hands them in, so this module imports nothing.
-export function contributionFaults({ practices = [], members = new Map(), fragments = [], runtimeNames = [] }) {
+// (198/ADR-001 §1); the loader hands them in, so this module imports nothing. 225/ADR-001 §1 —
+// likewise `promptVersionNames`, the versions a `promptVersions` may name. A fragment that is not
+// for `promptVersion` is judged on its lists alone: its target, slot and bodies are those of
+// another version's texts, which this load does not hold.
+export function contributionFaults({ practices = [], members = new Map(), fragments = [], runtimeNames = [], promptVersion = 1, promptVersionNames = [] }) {
   const faults = [];
   const practiceIds = new Set();
   for (const practice of practices) {
@@ -219,6 +244,14 @@ export function contributionFaults({ practices = [], members = new Map(), fragme
     if (fragment.practice == null) {
       if (!isScoped(fragment)) faults.push(`${label} names no practice and no runtimes: a fragment that is always on must name the runtimes it is for.`);
     } else if (!practiceIds.has(fragment.practice)) faults.push(`${label} names the practice "${fragment.practice}", which no bundle declares.`);
+    if (fragment.promptVersions !== undefined) {
+      const versionFaults = promptVersionsListFaults(label, fragment.promptVersions, promptVersionNames);
+      if (versionFaults.length > 0) {
+        faults.push(...versionFaults);
+        continue;
+      }
+    }
+    if (!isForVersion(fragment, promptVersion)) continue;
     const member = members.get(fragment.target);
     if (!member) {
       faults.push(`${label} names the target "${fragment.target}", which no bundle declares.`);
@@ -363,7 +396,28 @@ export function practiceTargets(members) {
 export const PRACTICE_RENDER_STALE = "practice-render-stale";
 export const PRACTICE_RENDER_UNRECORDED = "practice-render-unrecorded";
 export const PRACTICE_NO_EFFECT = "practice-no-effect";
+export const PRACTICE_BRIEF_ONLY = "practice-brief-only";
 const RUN_UPDATE = "Run `aof work update`.";
+
+// 225/ADR-001 §3 — the runtimes whose session reads version 2 text at prompt version 2. Codex's
+// version 2 bodies are codex-prompt-v2's, so a Codex session still reads the version 1 skill.
+export const PROMPT_V2_SESSION_RUNTIMES = Object.freeze(["claude", "opencode"]);
+
+// 225/ADR-001 §5 — each practice's brief fragments (those a version 2 load selects for an agent
+// brief) and its version-2-only fragments, as `{ target, runtimes? }`, the facts `practice-brief-only`
+// is judged on. No field pairs a brief with its twin, so the two lists are kept apart.
+export function practiceBriefs(members) {
+  const byPractice = new Map();
+  for (const member of members ?? []) {
+    if (member.kind !== "fragment" || member.practice == null) continue;
+    const entry = byPractice.get(member.practice) ?? { briefs: [], twins: [] };
+    const fact = { target: member.target, ...(Array.isArray(member.runtimes) ? { runtimes: [...member.runtimes] } : {}) };
+    if (isVersionTwoOnly(member)) entry.twins.push(fact);
+    else if (String(member.target).startsWith("agent:") && isForVersion(member, 2)) entry.briefs.push(fact);
+    byPractice.set(member.practice, entry);
+  }
+  return byPractice;
+}
 
 // "a", "a and b", "a, b and c".
 function joinAnd(items) {
@@ -405,13 +459,39 @@ function noEffectFindings(facts, anchor) {
     }));
 }
 
+// 225/ADR-001 §5 — at prompt version 2 a session reads no brief. A practice that is on, with a brief
+// fragment for a runtime this project renders a version 2 session on, and no version-2-only fragment
+// for that runtime, reaches no session there. One warning per practice and runtime.
+const reachesRuntime = (fact, runtime) => !Array.isArray(fact.runtimes) || fact.runtimes.includes(runtime);
+function briefOnlyFindings(facts, anchor) {
+  if (facts.promptVersion !== 2) return [];
+  const project = Array.isArray(facts.runtimes) ? facts.runtimes : [];
+  const named = (runtime) => facts.runtimeNames?.[runtime] ?? runtime;
+  const findings = [];
+  for (const practice of (facts.practices ?? []).filter((entry) => entry.on === true)) {
+    for (const runtime of PROMPT_V2_SESSION_RUNTIMES.filter((entry) => project.includes(entry))) {
+      const briefs = (practice.briefs ?? []).filter((brief) => reachesRuntime(brief, runtime));
+      if (briefs.length === 0 || (practice.twins ?? []).some((twin) => reachesRuntime(twin, runtime))) continue;
+      findings.push({
+        code: PRACTICE_BRIEF_ONLY,
+        severity: "warn",
+        path: anchor,
+        message: `practice "${practice.id}" is on, but on ${named(runtime)} its role prose lands only in ${targetPhrase(briefs.map((brief) => brief.target))}, and a version 2 session reads no brief: this project is at prompt version 2, so that prose reaches no session there. The practice's package needs a fragment with "promptVersions": [2] in a version 2 command for ${named(runtime)}; until it ships one, set "version" to "1" in .aof/aof.config.json to keep what the practice does.`,
+      });
+    }
+  }
+  return findings;
+}
+
 // ADR-006 §2, §3 — the lane's judgement, a pure function of the facts core read at the doctor's edge:
-//   { installed, recorded, runtimes, practices: [{ id, keys, on, targets, runtimes? }] }
+//   { installed, recorded, runtimes, promptVersion?, runtimeNames?,
+//     practices: [{ id, keys, on, targets, runtimes?, briefs?, twins? }] }
 // `installed` false (no `work` section) is no install to judge; `recorded` null is an install that
 // predates the record, told once; otherwise each DECLARED practice is compared with the record, a
 // practice the record does not name counting as rendered off. Every finding is anchored at `anchor`
 // (the work directory), so a scoped doctor run reports it once. 198/ADR-001 §5 — an on practice that
-// reaches none of the project's runtimes is told too, whether or not the install has a record.
+// reaches none of the project's runtimes is told too, whether or not the install has a record, and
+// so, at prompt version 2, is one whose role prose lands only in briefs (225/ADR-001 §5).
 export function practiceRenderFindings(facts, anchor) {
   if (facts == null || facts.installed !== true) return [];
   const findings = [];
@@ -422,7 +502,7 @@ export function practiceRenderFindings(facts, anchor) {
       path: anchor,
       message: "this install does not record which practices its commands were rendered with (it was rendered before aof recorded them), so the doctor cannot tell whether a practice key has changed since. " + RUN_UPDATE,
     });
-    return [...findings, ...noEffectFindings(facts, anchor)];
+    return [...findings, ...noEffectFindings(facts, anchor), ...briefOnlyFindings(facts, anchor)];
   }
   for (const practice of facts.practices ?? []) {
     const rendered = facts.recorded[practice.id] === true;
@@ -445,5 +525,5 @@ export function practiceRenderFindings(facts, anchor) {
         message: `practice "${practice.id}" is off (${keys} ${plural ? "are not all" : "is not"} true in .aof/aof.config.json), but the commands still hold its prose: ${where} were rendered with it on. ${RUN_UPDATE}`,
       });
   }
-  return [...findings, ...noEffectFindings(facts, anchor)];
+  return [...findings, ...noEffectFindings(facts, anchor), ...briefOnlyFindings(facts, anchor)];
 }

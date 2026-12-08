@@ -2,9 +2,10 @@ import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { readWorkItemView } from "../store/work-item-store.mjs";
 import { limitRecord } from "../audit/reads.mjs";
+import { agentModeFromConfig, promptVersionFromConfig } from "@aof/contracts/agent-mode";
 
 // Core supplies configured graph, audit and application policy services.
-export function createAuditCommand({ loadLoops, AUDIT_ENVELOPE_KEYS, escalates, runAudit, AOF_HOOK_MARKER, claudeSettingsPath, ROLE_WORDS, declaredBoundValues }) {
+export function createAuditCommand({ loadLoops, AUDIT_ENVELOPE_KEYS, escalates, runAudit, AOF_HOOK_MARKER, claudeSettingsPath, ROLE_WORDS, HELPER_AGENTS = [], declaredBoundValues }) {
 // work:audit — THE INSTRUMENT AUDIT. Milestone 59 / story 04. ADR-002 §1/§2, ADR-006, ADR-007 §1.
 //
 // A SIBLING of `work:doctor` on the SAME command core, and deliberately not a sixth doctor lane.
@@ -106,15 +107,24 @@ async function readAuditedSettings(projectRoot) {
  * been declared as spawned — so the conservative rung is the inline one. That is not leniency for
  * its own sake: the severity of a capability gap is "is a subagent really being started without the
  * verb it was told to use", and a project that never said it starts one has not made that true.
+ *
+ * Prompt version 2's helpers are routed by the resolved mode instead (225/ADR-004 §3): a version 2
+ * session whose mode resolves to `orchestrated`, an unset mode included, decides for itself when to
+ * start them, so a gap there is a gap in a helper that is really started. At `solo` nothing is, and
+ * at version 1 they are not installed.
  */
 function resolveRoleRouting(config) {
   const agents = config?.work?.agents;
   const routing = {};
-  if (agents == null || typeof agents !== "object" || agents.mode === "solo") return Object.freeze(routing);
-  // The one camelCase alias the ACD commands read, mapped to the agent id a grant is read against.
-  if (agents.productOwner === "agent") routing["aof-product-owner"] = "agent";
-  for (const id of Object.keys(ROLE_WORDS)) {
-    if (agents[id] === "agent") routing[id] = "agent";
+  if (agents != null && typeof agents === "object" && agents.mode !== "solo") {
+    // The one camelCase alias the ACD commands read, mapped to the agent id a grant is read against.
+    if (agents.productOwner === "agent") routing["aof-product-owner"] = "agent";
+    for (const id of Object.keys(ROLE_WORDS)) {
+      if (!HELPER_AGENTS.includes(id) && agents[id] === "agent") routing[id] = "agent";
+    }
+  }
+  if (promptVersionFromConfig(config) === 2 && agentModeFromConfig({ config }) === "orchestrated") {
+    for (const id of HELPER_AGENTS) routing[id] = "agent";
   }
   return Object.freeze(routing);
 }

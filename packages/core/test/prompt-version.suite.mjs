@@ -334,6 +334,28 @@ export const promptVersionTests = [
     },
   },
   {
+    // 225/00 finding 1: the version 2 texts were written before 222 merged, and lost its code review.
+    // The version 1 pins (bundle-runtime-variants 222/01, story-context-contract E9) read only version 1.
+    name: "prompt-version: version 2 verify, review and continue keep milestone 222's code review on Claude Code and OpenCode",
+    run: () => {
+      for (const runtime of [".claude", ".opencode"]) {
+        const text = (id) => flat(V2.get(`${runtime}/commands/aof/${id}.md`));
+        const verify = text("verify");
+        // OpenCode renders no argument line; Codex's comes from this text and is held by the case above.
+        if (runtime === ".claude") assert.match(V2.get(".claude/commands/aof/verify.md"), /^argument-hint: "[^"\n]*\[--skip-code-review <reason>\]/mu, "claude verify takes the skip flag");
+        for (const needle of ["`code-review-missing`", "`code-review-skip-scope`", "`aof work status <story> done --skip-code-review \"<reason>\"`",
+          "**Never pass `--skip-code-review` yourself**"]) assert.ok(verify.includes(needle), `${runtime} verify: ${needle}`);
+        const review = text("review");
+        for (const obligation of [/<loop_owned>/u, /## REVIEW PASS/u, /\$AOF_REVIEW_RESULT/u, /Move no status/u, /Edit nothing/u,
+          /never starts `aof:continue`/u, /locked-contract-violation/u, /"reviewRunId"/u,
+          /`aof work status <ref> in-review --reviewed clean` \(`--reviewed findings` when Important findings or Nits were reported\)/u,
+        ]) assert.match(review, obligation, `${runtime} review: ${obligation}`);
+        assert.ok(text("continue").includes("the session carries `AOF_LOOP_CODE_REVIEW=1`), leave the story `in-progress`"),
+          `${runtime} continue leaves the status move to a loop with code review on`);
+      }
+    },
+  },
+  {
     name: "prompt-version: the default agent mode is solo at version 1 and orchestrated at version 2; an explicit mode always wins",
     run: () => {
       assert.equal(AGENT_MODE_DEFAULT, "solo");
@@ -424,4 +446,157 @@ export const promptVersionTests = [
       for (const member of [...overlay.replace, ...overlay.add]) assert.ok(String(member.file).startsWith("v2/"), `${member.id} reads from v2/`);
     },
   },
+  ...narrowedKeyTests(),
 ];
+
+// 225/05 — `agent-key-narrowed`: at version 2 validate names what a role-steering key lost and what it
+// still reaches. The command lists asserted by name are the ones the example map read from today's
+// render; E9 is what holds the derivation to the render itself.
+function narrowedKeyTests() {
+  const PO = "work.agents.productOwner";
+  const narrowed = (diagnostics, at) => diagnostics.filter((entry) => entry.code === "agent-key-narrowed" && (at === undefined || entry.path === at));
+  const one = (diagnostics, at) => {
+    const found = narrowed(diagnostics, at);
+    assert.equal(found.length, 1, `one agent-key-narrowed warning at ${at}`);
+    assert.equal(found[0].severity, "warning");
+    return found[0];
+  };
+  const project = (fields, agents) => ({ name: "p", resources: [], ...fields, work: { agents } });
+  const v2 = (agents, runtimes = ["claude"]) => project({ version: "2", runtimes }, agents);
+  // A path's value, set as nested keys: work.agents.models.aof-qa -> { models: { "aof-qa": value } }.
+  const agentsAt = (keyPath, value) => {
+    const parts = keyPath.split(".").slice(2);
+    return parts.reduceRight((inner, part) => ({ [part]: inner }), value);
+  };
+  const says = (entry, lost, still) => {
+    assert.deepEqual(entry.lost, lost);
+    assert.deepEqual(entry.still, still);
+    for (const id of [...lost, ...still]) assert.ok(entry.message.includes(id), `the message names ${id}: ${entry.message}`);
+  };
+  const STILL_READ_PO = ["add-milestone", "add-story", "insert-milestone", "insert-story", "shatter"];
+
+  // An independent scan: which command or skill, by its rendered path, names `needle`.
+  const reachByPath = (config, runtimes, needle) => {
+    const outputs = renderBundleOutputsWithConfig(loadBundle({ config }), config, { runtimes });
+    const ids = new Set();
+    for (const output of outputs) {
+      const at = norm(output.path).match(/^\.(?:claude|opencode)\/(?:commands\/(?:[^/]+\/)?([^/]+)\.md|skills\/([^/]+)\/)/u);
+      if (at && output.content.includes(needle)) ids.add(at[1] ?? at[2]);
+    }
+    return ids;
+  };
+
+  return [
+    {
+      name: "225/05 E1/E3: productOwner at version 2 is reported whatever its value: refine lost it, five commands still read it",
+      run: async () => {
+        for (const value of ["agent", "inline"]) {
+          const entry = one(await diagnosticsFor(v2({ productOwner: value })), PO);
+          says(entry, ["refine"], STILL_READ_PO);
+          assert.match(entry.message, /refine no longer reads work\.agents\.productOwner/u);
+          assert.match(entry.message, /still read by add-milestone, add-story, insert-milestone, insert-story and shatter/u);
+        }
+      },
+    },
+    {
+      name: "225/05 E2/E4: productOwner is not reported at version 1, and solo does not silence it at version 2",
+      run: async () => {
+        assert.deepEqual(narrowed(await diagnosticsFor(project({ runtimes: ["claude"] }, { productOwner: "agent" }))), []);
+        says(one(await diagnosticsFor(v2({ mode: "solo", productOwner: "agent" })), PO), ["refine"], STILL_READ_PO);
+      },
+    },
+    {
+      name: "225/05 E5-E8: a role-keyed model or effort entry names the commands that lost it and the ones it still reaches",
+      run: async () => {
+        says(one(await diagnosticsFor(v2({ models: { "aof-architect": "opus" } })), "work.agents.models.aof-architect"),
+          ["continue", "refine"], ["assimilate-code", "migrate"]);
+        says(one(await diagnosticsFor(v2({ effort: { "aof-qa": "high" } })), "work.agents.effort.aof-qa"),
+          ["continue", "refine", "verify"], ["assimilate-code"]);
+        const designer = one(await diagnosticsFor(v2({ models: { "aof-designer": "sonnet" } })), "work.agents.models.aof-designer");
+        says(designer, ["continue", "refine", "verify"], []);
+        assert.match(designer.message, /continue, refine and verify no longer name aof-designer/u);
+        assert.match(designer.message, /now reaches no installed command/u);
+        const security = one(await diagnosticsFor(v2({ models: { "aof-security": "opus" } })), "work.agents.models.aof-security");
+        says(security, [], []);
+        assert.match(security.message, /reaches no installed command/u);
+      },
+    },
+    {
+      name: "225/05: each role-keyed map at version 2 is reported at its own path",
+      run: async () => {
+        for (const [runtimes, keyPath, value] of [
+          [["claude"], "work.agents.models.aof-researcher", "opus"],
+          [["claude"], "work.agents.effort.aof-developer", "high"],
+          [["opencode"], "work.agents.models.aof-product-owner", "opus"],
+          [["claude", "codex"], "work.agents.runtimes.claude.models.aof-qa", "opus"],
+          [["claude", "codex"], "work.agents.runtimes.claude.effort.aof-designer", "high"],
+        ]) one(await diagnosticsFor(v2(agentsAt(keyPath, value), runtimes)), keyPath);
+      },
+    },
+    {
+      name: "225/05 E9: every command a warning names is read from the rendered text at version 1 and version 2",
+      run: async () => {
+        const runtimes = ["claude", "opencode"];
+        const config = v2({ productOwner: "agent", models: Object.fromEntries(ROLE_AGENTS.map((role) => [role, "opus"])) }, runtimes);
+        const warnings = narrowed(await diagnosticsFor(config));
+        const v1Config = { ...config };
+        delete v1Config.version;
+        for (const [keyPath, needle] of [[PO, PO], ...ROLE_AGENTS.map((role) => [`work.agents.models.${role}`, role])]) {
+          const after = reachByPath(config, runtimes, needle);
+          const before = reachByPath(v1Config, runtimes, needle);
+          const lost = [...before].filter((id) => !after.has(id)).sort();
+          const entry = warnings.find((warning) => warning.path === keyPath);
+          // Today every role key is narrowed on these runtimes; a key that is not must not be warned about.
+          if (lost.length === 0 && after.size > 0) { assert.equal(entry, undefined, `${keyPath} was not narrowed`); continue; }
+          assert.ok(entry, `${keyPath} is reported`);
+          assert.deepEqual(entry.still, [...after].sort(), `${keyPath}: still reached is exactly what the version 2 render names`);
+          assert.deepEqual(entry.lost, lost, `${keyPath}: lost is exactly what version 1 names and version 2 does not`);
+        }
+      },
+    },
+    {
+      name: "225/05 E13: a narrowed key leaves the config valid",
+      run: async () => {
+        for (const [keyPath, value] of [
+          [PO, "agent"], [PO, "inline"], ["work.agents.models.aof-architect", "opus"], ["work.agents.effort.aof-qa", "high"],
+          ["work.agents.models.aof-designer", "sonnet"], ["work.agents.models.aof-security", "opus"],
+        ]) {
+          const diagnostics = await diagnosticsFor(v2(agentsAt(keyPath, value)));
+          one(diagnostics, keyPath);
+          assert.deepEqual(codes(diagnostics, "error"), [], `${keyPath} reports no error`);
+        }
+      },
+    },
+    {
+      name: "225/05 E10-E12: helper entries, an unnarrowed Codex entry and a solo role entry are not reported",
+      run: async () => {
+        assert.deepEqual(narrowed(await diagnosticsFor(v2({ models: { "aof-helper-standard": "sonnet", "aof-judge": "opus" } }))), []);
+        const codex = await diagnosticsFor(v2({ runtimes: { codex: { models: { "aof-architect": "gpt-5.6" } } } }, ["claude", "codex"]));
+        assert.deepEqual(narrowed(codex, "work.agents.runtimes.codex.models.aof-architect"), []);
+        const solo = await diagnosticsFor(v2({ mode: "solo", models: { "aof-architect": "opus" } }));
+        assert.ok(codes(solo, "info").includes("model-map-inert-under-solo"));
+        assert.deepEqual(narrowed(solo, "work.agents.models.aof-architect"), []);
+      },
+    },
+    {
+      name: "225/05: version 1 reports nothing new for any role-steering key",
+      run: async () => {
+        for (const [runtimes, keyPath, value] of [
+          [["claude"], PO, "agent"],
+          [["claude"], "work.agents.models.aof-designer", "sonnet"],
+          [["claude"], "work.agents.models.aof-security", "opus"],
+          [["claude"], "work.agents.effort.aof-qa", "high"],
+          [["claude", "codex"], "work.agents.runtimes.codex.models.aof-architect", "gpt-5.6"],
+        ]) assert.deepEqual(narrowed(await diagnosticsFor(project({ runtimes }, agentsAt(keyPath, value)))), [], `${keyPath} at version 1`);
+      },
+    },
+    {
+      name: "225/05: a key named by no role is left to the unknown-role error",
+      run: async () => {
+        const diagnostics = await diagnosticsFor(v2({ models: { "aof-archtect": "opus" } }));
+        assert.ok(diagnostics.some((entry) => entry.code === "model-map-unknown-role" && entry.path === "work.agents.models.aof-archtect"));
+        assert.deepEqual(narrowed(diagnostics, "work.agents.models.aof-archtect"), []);
+      },
+    },
+  ];
+}

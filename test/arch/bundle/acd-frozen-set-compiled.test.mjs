@@ -23,8 +23,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { PROMPT_VERSIONS } from "@aof/contracts/agent-mode";
 import { bundledFrozenSet, compileFrozenSet, FROZEN_OWNERSHIP_MARKER } from "../../../packages/core/src/frozen-set.mjs";
 import { loadBundle } from "../../../packages/core/src/work/bundle.mjs";
+import { shippedOverlay } from "../../../packages/core/test/frozen-set-compiled.suite.mjs";
 
 // A value embedded as a string literal in generated JavaScript: JSON.stringify, plus the characters JSON
 // leaves raw that still mean something in a script context (`<`, `>`, `/`, U+2028, U+2029) as \uXXXX.
@@ -150,6 +152,46 @@ const HOOK_MEMBER = Object.freeze({
 });
 
 const withHookMember = (declaration) => ({ ...declaration, members: [...declaration.members, structuredClone(HOOK_MEMBER)] });
+
+// FF-22502 — at each prompt version, every agent the bundle installs is scoped by exactly one
+// frozen-set member (milestone 225 / story 03, 225/ADR-002).
+//
+// Three legs, over the shipped bundle loaded at every prompt version:
+//   - the coverage leg: the installed agents and the compiled frozen set's agent scopes are the same
+//     set. "Exactly one" is the compile's own refusal of an agent two members scope, so a scope set
+//     equal to the agent set is one member per agent;
+//   - the version 1 leg: the version 1 compile deep-equals the compile of the shipped declaration
+//     alone, so the overlay never reaches a version 1 project;
+//   - the judge leg: aof-judge's grant at version 2 holds no tool outside Read, Grep and Glob.
+// The red probes feed the loader a test-only overlay text, never a flag in production code: one that
+// drops a helper (an unscoped helper) and one that grants the judge Edit (a write grant).
+// Folded here from its own file at `aof:verify 225`: test/arch/bundle is held at 23 controls by
+// FF-12405 leg 10, and a new control goes to the suite that owns its artefact, the frozen set.
+
+const JUDGE = "aof-judge";
+const JUDGE_MAY = new Set(["Read", "Grep", "Glob"]);
+
+const overlayText = (overlay) => JSON.stringify(overlay);
+
+// Every way the bundle loaded at `version` breaks the invariant, each named.
+export function frozenSetCoverageProblems(version, { readFrozenOverlay } = {}) {
+  const bundle = loadBundle({ config: { version: String(version) }, ...(readFrozenOverlay ? { readFrozenOverlay } : {}) });
+  const problems = [];
+  const agents = bundle.resources.filter((resource) => resource.kind === "agent").map((resource) => resource.id);
+  const scoped = Object.keys(bundle.frozenSet.agentScopes);
+  for (const agent of agents.filter((id) => !scoped.includes(id))) problems.push(`version ${version}: ${agent} is installed and scoped by no frozen-set member`);
+  for (const agent of scoped.filter((id) => !agents.includes(id))) problems.push(`version ${version}: ${agent} is scoped and not installed`);
+  if (version === 1) {
+    try {
+      assert.deepEqual(bundle.frozenSet, compileFrozenSet(bundledFrozenSet()));
+    } catch {
+      problems.push("version 1: the compiled frozen set is not the compile of the shipped declaration alone");
+    }
+  }
+  const judge = bundle.frozenSet.agentScopes[JUDGE];
+  for (const tool of (judge?.tools ?? []).filter((name) => !JUDGE_MAY.has(name))) problems.push(`version ${version}: ${JUDGE} is granted ${tool}, outside ${[...JUDGE_MAY].join(", ")}`);
+  return problems;
+}
 
 export const archTests = [
   {
@@ -319,6 +361,36 @@ export const archTests = [
       );
       assert.notEqual(mutated, source, "the red probe changed the real merge line");
       assert.ok(permissionMergeProblems(mutated).some((problem) => problem.includes("destructive")), "FF-5505 reports the planted overwrite path");
+    },
+  },
+  {
+    name: "arch/225 FF-22502 · at each prompt version every installed agent is scoped by exactly one frozen-set member, version 1 compiles the shipped declaration alone, and the judge is read-only",
+    run: () => {
+      const versions = [...PROMPT_VERSIONS].map(Number);
+      assert.ok(versions.includes(1) && versions.includes(2), "the control walks both prompt versions");
+      const problems = versions.flatMap((version) => frozenSetCoverageProblems(version));
+      assert.deepEqual(problems, [], problems.join("; "));
+      const v2 = loadBundle({ config: { version: "2" } });
+      assert.ok(v2.frozenSet.agentScopes[JUDGE], "the judge is installed and scoped at version 2, so the judge leg is never vacuous");
+    },
+  },
+  {
+    name: "arch/225 FF-22502 red probe · an overlay that drops a helper leaves it unscoped, and the control names it",
+    run: () => {
+      const overlay = shippedOverlay();
+      const lockedContract = overlay.members.find((entry) => entry.id === "locked-contract");
+      delete lockedContract.rule.agents["aof-helper-light"];
+      const problems = frozenSetCoverageProblems(2, { readFrozenOverlay: () => overlayText(overlay) });
+      assert.deepEqual(problems, ["version 2: aof-helper-light is installed and scoped by no frozen-set member"]);
+    },
+  },
+  {
+    name: "arch/225 FF-22502 red probe · an overlay that grants the judge Edit turns the control red by name",
+    run: () => {
+      const overlay = shippedOverlay();
+      overlay.members.find((entry) => entry.id === "litmus").rule.agents[JUDGE].push("Edit");
+      const problems = frozenSetCoverageProblems(2, { readFrozenOverlay: () => overlayText(overlay) });
+      assert.deepEqual(problems, [`version 2: ${JUDGE} is granted Edit, outside Read, Grep, Glob`]);
     },
   },
 ];

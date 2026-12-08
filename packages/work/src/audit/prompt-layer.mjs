@@ -95,6 +95,16 @@ const CAPABILITY_PROGRAMS = Object.freeze({
 // THE DECLARED ROLE MAP (ADR-003 §4) — the one hand-maintained artifact in this milestone, living
 // here and nowhere else so a reviewer sees it change. Keyed by the agent id a grant is read against,
 // valued by the bolded words that attribute to it.
+//
+// Prompt version 2's helpers are rows of the same map (225/ADR-004 §1), declared in their own frozen
+// block that the map spreads, so the audit's routing can tell a helper from a role through
+// `HELPER_AGENTS` without a second spelling of any id or word.
+const HELPER_WORDS = Object.freeze({
+  "aof-judge": Object.freeze(["judge"]),
+  "aof-helper-light": Object.freeze(["light helper"]),
+  "aof-helper-standard": Object.freeze(["standard helper"]),
+});
+
 const ROLE_WORDS = Object.freeze({
   "aof-product-owner": Object.freeze(["product owner", "po"]),
   "aof-architect": Object.freeze(["architect"]),
@@ -104,7 +114,10 @@ const ROLE_WORDS = Object.freeze({
   "aof-researcher": Object.freeze(["researcher"]),
   "aof-security": Object.freeze(["security"]),
   "aof-compliance": Object.freeze(["compliance"]),
+  ...HELPER_WORDS,
 });
+
+const HELPER_AGENTS = Object.freeze(Object.keys(HELPER_WORDS));
 
 // THE SENTENCE FLOOR (ADR-004 §3). Declared once, never a literal at a comparison site, and
 // reported in the run's own limit as the value that run applied.
@@ -175,7 +188,8 @@ async function collectMarkdown(dir, kindId, into, runtimeId) {
  * `agentId` is the identity a grant is read against and is set for an AGENT-kind document only —
  * its own `name:` frontmatter, falling back to its basename. `tools` is the document's declared
  * grant, or null when it declares none; the distinction is load-bearing, because a document with
- * no `tools:` key grants nothing rather than granting everything.
+ * no `tools:` key grants nothing rather than granting everything. An OpenCode document declares its
+ * grant as a `permission:` block in place of `tools:` (225/ADR-004 §2), and is read from that.
  */
 async function readInstalledPromptLayer(root) {
   const found = [];
@@ -192,7 +206,7 @@ async function readInstalledPromptLayer(root) {
       runtime: entry.runtimeId,
       kind: entry.kindId,
       agentId: isAgent ? (front.get("name") ?? path.basename(entry.full, ".md")) : null,
-      tools: isAgent ? toolList(front.get("tools")) : null,
+      tools: isAgent ? declaredGrant(front, entry.text) : null,
       text: entry.text,
     });
   });
@@ -203,14 +217,61 @@ async function readInstalledPromptLayer(root) {
 // A leading `---` block as a map of scalar keys. Deliberately not a YAML parser: the two keys this
 // lane reads are scalars, and a parser would be a dependency this family may not take.
 function frontmatter(text) {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
   const keys = new Map();
-  if (match == null) return keys;
-  for (const line of match[1].split(/\r?\n/)) {
+  for (const line of frontmatterLines(text) ?? []) {
     const pair = /^([A-Za-z][\w-]*)\s*:\s*(.*)$/.exec(line);
     if (pair != null) keys.set(pair[1], pair[2].trim());
   }
   return keys;
+}
+
+function frontmatterLines(text) {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
+  return match == null ? null : match[1].split(/\r?\n/);
+}
+
+// The grant an agent document declares: its `tools:` key, else its `permission:` block. Only the
+// OpenCode rendering writes that block, in place of `tools:`, so the fallback names no runtime.
+function declaredGrant(front, text) {
+  const tools = toolList(front.get("tools"));
+  if (tools != null) return tools;
+  const permission = permissionBlock(text);
+  return permission == null ? null : openCodeGrant(permission);
+}
+
+// The entries of a leading `---` block's `permission:` key, as a map of key → value, or null when
+// the block is absent. A line reader like `frontmatter`, for the one nested key this lane reads:
+// OpenCode's rendering writes `"*": deny` and then one `<tool>: allow` per granted tool. Only the
+// block's own level is read, so a hand-written per-tool pattern map (`bash:` over `"git *": allow`)
+// cannot answer for the block's `"*"`; such a tool's value is `NESTED`.
+const NESTED = Symbol("nested");
+
+function permissionBlock(text) {
+  const lines = frontmatterLines(text) ?? [];
+  const at = lines.findIndex((line) => /^permission\s*:\s*$/.test(line));
+  if (at === -1) return null;
+  const entries = new Map();
+  let indent = null;
+  for (const line of lines.slice(at + 1)) {
+    if (!/^\s/.test(line)) break;
+    const pair = /^(\s+)(?:"([^"]+)"|'([^']+)'|([^\s:]+))\s*:\s*(\S*)\s*$/.exec(line);
+    if (pair == null) continue;
+    indent ??= pair[1].length;
+    if (pair[1].length === indent) entries.set(pair[2] ?? pair[3] ?? pair[4], pair[5] === "" ? NESTED : pair[5]);
+  }
+  return entries;
+}
+
+// The capabilities a permission block grants. OpenCode names a tool's permission by the tool's
+// lower-case name for every capability the program map holds (`OPENCODE_TOOL_PERMISSION`,
+// `packages/core/src/adapters.mjs`); the tool's own entry decides, else the `"*"` entry, else it is
+// not granted. A tool whose entry is a pattern map allows some of its uses, and an unknown may not
+// narrow to a claim, so it counts as granted: the rule under-reports.
+function openCodeGrant(permission) {
+  return Object.freeze(Object.keys(CAPABILITY_PROGRAMS).filter((capability) => {
+    const decided = permission.get(capability.toLowerCase()) ?? permission.get("*");
+    return decided === "allow" || decided === NESTED;
+  }));
 }
 
 // The grant, or null when the key is absent. An empty list is a DECLARED empty grant and is not the
@@ -453,5 +514,5 @@ async function runPromptLayer({
   return Object.freeze({ findings: Object.freeze(findings), reads: Object.freeze(reads), limits: Object.freeze(limits) });
 }
 
-return { CAPABILITY_PROGRAMS, PROMPT_LAYER_FINDING_CODES, PROMPT_LAYER_SWEEPS, ROLE_WORDS, SENTENCE_FLOOR, runPromptLayer };
+return { CAPABILITY_PROGRAMS, HELPER_AGENTS, PROMPT_LAYER_FINDING_CODES, PROMPT_LAYER_SWEEPS, ROLE_WORDS, SENTENCE_FLOOR, runPromptLayer };
 }

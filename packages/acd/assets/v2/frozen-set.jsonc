@@ -1,0 +1,22 @@
+// aof-generated: bundle — prompt version 2 frozen-set overlay (225/ADR-002)
+{
+  "members": [
+    {
+      "id": "locked-contract",
+      "rule": {
+        "agents": {
+          "aof-helper-light": ["Read", "Grep", "Glob", "Bash", "Edit", "Write"],
+          "aof-helper-standard": ["Read", "Grep", "Glob", "Bash", "Edit", "Write"]
+        }
+      }
+    },
+    {
+      "id": "litmus",
+      "rule": {
+        "agents": {
+          "aof-judge": ["Read", "Grep", "Glob"]
+        }
+      }
+    }
+  ]
+}

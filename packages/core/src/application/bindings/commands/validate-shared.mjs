@@ -82,6 +82,8 @@ export function assembleCommandsValidateShared({ configInspectServices }) {
     if (report.valid) {
       lines.push(`valid: ${successMessage}`);
       if (report.warnings > 0) lines.push(`warnings: ${report.warnings}`);
+      // 225/05 — a warning a valid config still carries is said, not only counted.
+      for (const item of report.diagnostics.filter((entry) => entry.severity === "warning")) lines.push(`${item.severity}: ${item.path} ${item.message}`);
       lines.push(...adapterWarningLines(adapterWarnings));
     } else {
       const reason = report.errors > 0

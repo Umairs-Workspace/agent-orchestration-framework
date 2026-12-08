@@ -238,6 +238,13 @@ export const SOURCE_DIRECTORY_BUDGETS = Object.freeze([
     why: "created by 119/03's own diff and budgeted in it: the 23 arch controls of this subject plus the index that names them. ITEM 63's layer had 591 and 439 flat siblings because no row existed to make anybody choose; a subject directory born unmetered would rebuild that one level down, which is the blind spot ADR-009 leg 2 exists to close. The next file here should be a case on the suite that owns the artefact it concerns — the manifest, the installer, the adapters and the hooks each already have one — and if it is genuinely a new subject, that is a new row and a new directory, stated rather than drifted into. This row is also held from BELOW by 124/02's FF-12405 leg 10, which freezes the parity controls here at 23 with a ceiling that may only fall — so a new control of another subject that happens to concern a shipped artefact goes to its subject's directory, never here (story 125 first placed two here, and moved them).",
   }),
   Object.freeze({
+    directory: "test/arch/practices",
+    counts: "direct-children",
+    ceiling: 9,
+    allowance: 0,
+    why: "the practice-prose controls, exempt as a small layer until 225/01 added FF-22501 `acd-version-scoped-prose` and took it past the flat-layer threshold (raised at `aof:verify 225`): the index and eight controls, milestone 192's four (FF-19205 `acd-slot-leaves-nothing-behind`, FF-19206 `acd-fragment-lands-on-every-runtime`, FF-19207 `acd-render-reads-project-config-only`, FF-19208 `acd-off-renders-no-practice-prose`), 198's two design-system controls, 198's `acd-runtime-scoped-prose` and 225's version leg. The next file here should be a case on the control whose axis it shares (runtime, version, slot, off), and a practice's own render cases belong to its package's suites; a genuinely new axis is a new row, stated rather than drifted into.",
+  }),
+  Object.freeze({
     directory: "test/arch/command",
     counts: "direct-children",
     ceiling: 32,
@@ -583,9 +590,9 @@ export const SOURCE_DIRECTORY_BUDGETS = Object.freeze([
   Object.freeze({
     directory: "test/work/lifecycle",
     counts: "direct-children",
-    ceiling: 11,
+    ceiling: 12,
     allowance: 0,
-    why: "created by 119/03's own diff and budgeted in it: the 15 suites of this subject plus the index that names them. ITEM 63's layer had 591 and 439 flat siblings because no row existed to make anybody choose; a subject directory born unmetered would rebuild that one level down, which is the blind spot ADR-009 leg 2 exists to close. The next file here should be a case on the run, status or dispatch suite; the item lifecycle is a state machine and its edges already have homes — and if it is genuinely a new subject, that is a new row and a new directory, stated rather than drifted into. 142/09 moved owned suites out to their workspace (15 -> 14); a ceiling that shrinks with the tree is the ratchet working, never headroom. 142/09 moved owned suites out to their workspace (14 -> 10); a ceiling that shrinks with the tree is the ratchet working, never headroom. 10 -> 12 is 190/04 (ADR-008 §3, §5): `work-update-test-layout.test.mjs`, `aof work update` printing the test-layout warnings over a real install, and `map-tests-command.test.mjs`, the `/aof:map-tests` prose and its renders. Both sit with `work-test-declared` and `work-test-select`, the story-scoped selection they extend. 210/04 (210/ADR-008): 12 -> 11 removes work-test-select.test.mjs with the selector it drove.",
+    why: "created by 119/03's own diff and budgeted in it: the 15 suites of this subject plus the index that names them. ITEM 63's layer had 591 and 439 flat siblings because no row existed to make anybody choose; a subject directory born unmetered would rebuild that one level down, which is the blind spot ADR-009 leg 2 exists to close. The next file here should be a case on the run, status or dispatch suite; the item lifecycle is a state machine and its edges already have homes — and if it is genuinely a new subject, that is a new row and a new directory, stated rather than drifted into. 142/09 moved owned suites out to their workspace (15 -> 14); a ceiling that shrinks with the tree is the ratchet working, never headroom. 142/09 moved owned suites out to their workspace (14 -> 10); a ceiling that shrinks with the tree is the ratchet working, never headroom. 10 -> 12 is 190/04 (ADR-008 §3, §5): `work-update-test-layout.test.mjs`, `aof work update` printing the test-layout warnings over a real install, and `map-tests-command.test.mjs`, the `/aof:map-tests` prose and its renders. Both sit with `work-test-declared` and `work-test-select`, the story-scoped selection they extend. 210/04 (210/ADR-008): 12 -> 11 removes work-test-select.test.mjs with the selector it drove. 225/02 (225/ADR-003): 11 -> 12 for `work-observe-tiers.test.mjs`, the cost report's build, governance, unattributed and inline split and its per-message count. It sits with `work-observe-scope` and `work-observe-cache-economics`, the registered observe suites it extends; the native `work-observe.test.mjs` beside them is unregistered, so a case there would gate nothing. No allowance.",
   }),
   Object.freeze({
     directory: "test/work/record",
@@ -694,7 +701,6 @@ export const SOURCE_DIRECTORY_EXEMPTIONS = Object.freeze([
   // and 05 add files without touching a budget line.
   
   Object.freeze({ directory: "test/examples", why: "milestone 134's example-map suites, seven by the milestone's end: the index, `example-map-parse` and `examples-config-gate` (story 02), `example-answers` (story 03), `doctor-examples-lane` and `continue-door-examples` (story 04), and `refine-discovery-beat` (story 05). 193/02 adds the eighth, `operator-profile`: the operator profile is a new config subject beside the examples gate, not a case on the gate's suite. At the threshold of eight; a ninth is a case on one of these or a row." }),
-  Object.freeze({ directory: "test/arch/practices", why: "milestone 192's practice-prose controls: the index, FF-19205 `acd-slot-leaves-nothing-behind`, FF-19206 `acd-fragment-lands-on-every-runtime` and FF-19207 `acd-render-reads-project-config-only` (story 00); 192/02 adds FF-19208. Four members, under the threshold." }),
   // milestone 138 — the terminal family (138/ADR-001 §6), founded by story 00 as FOUR exemptions on
   // 133's precedent. Each names every member the milestone plans for it, story 01's included, so 01
   // adds its files without touching a budget line. A member named here and not yet landed is not a

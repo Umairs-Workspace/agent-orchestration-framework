@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { readDescriptor, bundleRoot, PROMPT_OVERLAY_FILE } from "../../../packages/core/src/work/bundle.mjs";
+import { FROZEN_SET_OVERLAY_FILE } from "../../../packages/core/src/frozen-set.mjs";
 import { assetPath, readAssetText } from "../../../packages/core/src/asset-base.mjs";
 
 // 169/ADR-004 — a member is read from its OWN package's assets: core's members from the bundle root,
@@ -49,8 +50,9 @@ const ACD_AGENT_IDS = [
   "aof-security"
 ].sort();
 
-// Files in the bundle root that are bundle MACHINERY, not declared members.
-const NON_MEMBER_FILES = new Set(["bundle.json", "manifest.json", PROMPT_OVERLAY_FILE]);
+// Files in the bundle root that are bundle MACHINERY, not declared members. The version 2
+// frozen-set overlay (225/ADR-002) is read by the loader at compile time and never installed.
+const NON_MEMBER_FILES = new Set(["bundle.json", "manifest.json", PROMPT_OVERLAY_FILE, FROZEN_SET_OVERLAY_FILE]);
 
 function declaredBundleFiles(descriptor, root) {
   const files = new Set();

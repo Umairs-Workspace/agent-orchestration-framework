@@ -7,6 +7,7 @@ export function assembleWorkAuditPromptLayer({  } = {}) {
 
   const {
     CAPABILITY_PROGRAMS,
+    HELPER_AGENTS,
     PROMPT_LAYER_FINDING_CODES,
     PROMPT_LAYER_SWEEPS,
     ROLE_WORDS,
@@ -14,5 +15,5 @@ export function assembleWorkAuditPromptLayer({  } = {}) {
     runPromptLayer,
   } = createAuditPromptLayer({ RESOURCE_KINDS, RUNTIMES });
 
-  return { CAPABILITY_PROGRAMS, PROMPT_LAYER_FINDING_CODES, PROMPT_LAYER_SWEEPS, ROLE_WORDS, SENTENCE_FLOOR, runPromptLayer };
+  return { CAPABILITY_PROGRAMS, HELPER_AGENTS, PROMPT_LAYER_FINDING_CODES, PROMPT_LAYER_SWEEPS, ROLE_WORDS, SENTENCE_FLOOR, runPromptLayer };
 }

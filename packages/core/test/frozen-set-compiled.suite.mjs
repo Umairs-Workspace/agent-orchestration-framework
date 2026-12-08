@@ -17,8 +17,14 @@ import {
   compileFrozenSet,
   FROZEN_ENFORCEMENT_POINTS,
   FROZEN_MEMBER_MARKER,
+  FROZEN_SET_OVERLAY_FILE,
+  FROZEN_SET_RELPATH,
   FrozenSetError,
+  readFrozenSet,
+  readFrozenSetOverlayText,
 } from "../src/frozen-set.mjs";
+import { readAssetText } from "../src/asset-base.mjs";
+import { applyPromptVersion, loadBundle, readDescriptor, renderBundleOutputsWithConfig } from "../src/work/bundle.mjs";
 import {
   AOF_HOOK_MARKER,
   applyClaudeSettingsMerge,
@@ -67,6 +73,186 @@ const frozenEntries = (settings) => Object.entries(settings?.hooks ?? {}).flatMa
 function withoutMember(declaration, id) {
   return { ...declaration, members: declaration.members.filter((member) => member.id !== id) };
 }
+
+// ── 225/03 — the frozen set protects the version 2 helpers' tool grants (225/ADR-002) ──────────
+// Covers the @executable scenarios of 225/03's
+//   tasks/00_the-overlay-scopes-the-helpers.feature
+//   tasks/01_an-overlay-that-cannot-mean-what-it-says-is-refused.feature
+// against the REAL loader and renderer. A broken overlay, or a hand-edited helper source, is handed
+// in through the loader's text seams (`readFrozenOverlay`, `readText`); nothing in the package is
+// written.
+const t22503 = (task, name, run) => ({ name: `225/03 task ${task} · ${name}`, run });
+const RUNTIMES = ["claude", "codex", "opencode"];
+const HELPERS = ["aof-helper-light", "aof-helper-standard", "aof-judge"];
+const norm = (value) => String(value).replaceAll("\\", "/");
+const versionConfig = (version) => ({ version: String(version) });
+
+function renderedAt(version, options = {}) {
+  const config = versionConfig(version);
+  const outputs = renderBundleOutputsWithConfig(loadBundle({ config, ...options }), config, { runtimes: RUNTIMES });
+  return new Map(outputs.map((output) => [norm(output.path), output.content]));
+}
+
+export const shippedOverlay = () => JSON.parse(readFrozenSetOverlayText().replace(/^\s*\/\/[^\r\n]*(?:\r?\n|$)/u, ""));
+const overlayReader = (overlay) => () => JSON.stringify(overlay);
+
+// The version 2 source file of a helper, as the descriptor names it, and the tools its frontmatter grants.
+const helperFile = (agent) => applyPromptVersion(readDescriptor(), versionConfig(2)).members.find((member) => member.kind === "agent" && member.id === agent).file;
+const toolsLine = (text) => text.match(/^tools: (.*)$/mu)?.[1];
+const sourceTools = (agent) => toolsLine(readAssetText("bundle", helperFile(agent))).split(",").map((tool) => tool.trim());
+
+// The keys an OpenCode agent render allows under its permission block.
+const openCodeAllows = (text) => [...text.matchAll(/^ {2}([a-z]+): allow$/gmu)].map((match) => match[1]).sort();
+
+// Loads at version 2 with `overlay`, renders only if the load returned, and answers the refusal.
+function refusalAt2(overlayText) {
+  let outputs;
+  let refusal;
+  try {
+    outputs = renderBundleOutputsWithConfig(loadBundle({ config: versionConfig(2), readFrozenOverlay: () => overlayText }), versionConfig(2), { runtimes: RUNTIMES });
+  } catch (error) {
+    refusal = error;
+  }
+  assert.ok(refusal, "the version 2 load is refused");
+  assert.equal(outputs, undefined, "nothing is rendered");
+  return refusal;
+}
+
+const overlayWith = (mutate) => { const overlay = shippedOverlay(); mutate(overlay); return JSON.stringify(overlay); };
+const entry = (overlay, id) => overlay.members.find((candidate) => candidate.id === id);
+
+const OVERLAY_REFUSALS = [
+  ["the member \"test-isolation\", which the shipped declaration does not declare", "frozen-set-overlay-invalid", "\"test-isolation\"",
+    (overlay) => overlay.members.push({ id: "test-isolation", rule: { agents: { "aof-helper-heavy": ["Read"] } } })],
+  ["the member \"gate-order\", enforced at the worker launch envelope", "frozen-set-overlay-invalid", "\"gate-order\"",
+    (overlay) => overlay.members.push({ id: "gate-order", rule: { agents: { "aof-helper-heavy": ["Read"] } } })],
+  ["the member \"anchors\", enforced by permission denials", "frozen-set-overlay-invalid", "\"anchors\"",
+    (overlay) => overlay.members.push({ id: "anchors", rule: { agents: { "aof-helper-heavy": ["Read"] } } })],
+  ["aof-developer under \"locked-contract\", which the shipped member already scopes", "frozen-set-overlay-invalid", "\"aof-developer\"",
+    (overlay) => { entry(overlay, "locked-contract").rule.agents["aof-developer"] = ["Read"]; }],
+  ["aof-qa under \"locked-contract\", while the shipped \"litmus\" scopes aof-qa", "frozen-set-overlay-invalid", "\"aof-qa\"",
+    (overlay) => { entry(overlay, "locked-contract").rule.agents["aof-qa"] = ["Read"]; }],
+  ["aof-judge under \"litmus\" and again under \"tag-vocabulary\"", "frozen-set-overlay-invalid", "\"aof-judge\"",
+    (overlay) => overlay.members.push({ id: "tag-vocabulary", rule: { agents: { "aof-judge": ["Read"] } } })],
+  ["an entry for \"litmus\" that also carries \"protects\"", "frozen-set-overlay-invalid", "\"protects\"",
+    (overlay) => { entry(overlay, "litmus").protects = "something else"; }],
+  ["an entry for \"litmus\" that also carries a \"deny\" rule", "frozen-set-overlay-invalid", "\"deny\"",
+    (overlay) => { entry(overlay, "litmus").rule.deny = ["Edit(**)"]; }],
+  ["a grant to aof-judge of an empty tool list", "frozen-set-overlay-invalid", "\"aof-judge\"",
+    (overlay) => { entry(overlay, "litmus").rule.agents["aof-judge"] = []; }],
+  ["a grant to aof-helper-heavy, which the version 2 bundle does not install", "frozen-set-compile-refused", "\"aof-helper-heavy\"",
+    (overlay) => { entry(overlay, "locked-contract").rule.agents["aof-helper-heavy"] = ["Read"]; }],
+];
+
+const helperScopeTests = [
+  ...[
+    [2, "aof-helper-light", "locked-contract", "Read, Grep, Glob, Bash, Edit, Write"],
+    [2, "aof-helper-standard", "locked-contract", "Read, Grep, Glob, Bash, Edit, Write"],
+    [2, "aof-judge", "litmus", "Read, Grep, Glob"],
+    [2, "aof-developer", "locked-contract", "Read, Grep, Glob, Bash, Edit, Write"],
+    [2, "aof-product-owner", "tag-vocabulary", "Read, Grep, Glob, Write, Edit, AskUserQuestion"],
+    [1, "aof-developer", "locked-contract", "Read, Grep, Glob, Bash, Edit, Write"],
+    [1, "aof-qa", "litmus", "Read, Grep, Glob, Bash, Write, Edit"],
+  ].map(([version, agent, member, tools]) => t22503("00", `each installed agent is scoped by one member — ${agent} at version ${version} by ${member}`, () => {
+    const bundle = loadBundle({ config: versionConfig(version) });
+    const resource = bundle.resources.find((candidate) => candidate.kind === "agent" && candidate.id === agent);
+    assert.equal(resource.frozenMember, member);
+    assert.equal(bundle.frozenSet.agentScopes[agent].memberId, member);
+    assert.equal(resource.tools.join(", "), tools);
+  })),
+  t22503("00", "every agent the version 2 bundle installs is scoped, and no member is added", () => {
+    const v1 = loadBundle({ config: versionConfig(1) });
+    const v2 = loadBundle({ config: versionConfig(2) });
+    const agents = v2.resources.filter((resource) => resource.kind === "agent").map((resource) => resource.id).sort();
+    assert.equal(agents.length, 11, "the version 2 bundle installs eleven agents");
+    assert.deepEqual(Object.keys(v2.frozenSet.agentScopes).sort(), agents, "each is scoped, and the compile refuses an agent two members scope");
+    assert.deepEqual(v2.frozenSet.installed, v1.frozenSet.installed);
+    assert.equal(v2.frozenSet.installed.length, 6);
+  }),
+  ...[
+    ["aof-judge", "Read, Grep, Glob, Bash, Edit", "Read, Grep, Glob", "glob, grep, read"],
+    ["aof-judge", "Read", "Read, Grep, Glob", "glob, grep, read"],
+    ["aof-helper-standard", "Read, Grep", "Read, Grep, Glob, Bash, Edit, Write", "bash, edit, glob, grep, read"],
+  ].map(([agent, edited, held, opencode]) => t22503("00", `a hand edit to a helper's source grant does not reach the render — ${agent} edited to "${edited}"`, () => {
+    const file = helperFile(agent);
+    const readText = (assetClass, relativePath) => {
+      const text = readAssetText(assetClass, relativePath);
+      return relativePath === file ? text.replace(/^tools: .*$/mu, `tools: ${edited}`) : text;
+    };
+    assert.equal(toolsLine(readText("bundle", file)), edited, "the source the loader reads carries the edit");
+    const outputs = renderedAt(2, { readText });
+    assert.equal(toolsLine(outputs.get(`.claude/agents/${agent}.md`)), held);
+    assert.deepEqual(openCodeAllows(outputs.get(`.opencode/agents/${agent}.md`)), opencode.split(", "));
+  })),
+  t22503("00", "the overlay grants the helpers what their own source frontmatter grants today", () => {
+    const grants = Object.assign({}, ...shippedOverlay().members.map((overlayEntry) => overlayEntry.rule.agents));
+    const v2 = renderedAt(2);
+    for (const agent of HELPERS) {
+      assert.deepEqual(grants[agent], sourceTools(agent), `${agent}: the overlay grant lists its source tools, in order`);
+      assert.equal(toolsLine(v2.get(`.claude/agents/${agent}.md`)), toolsLine(readAssetText("bundle", helperFile(agent))), `${agent}: the render declares its source tools line`);
+    }
+  }),
+  t22503("00", "the judge stays absent on Codex, and its grant does not make the load refuse", () => {
+    const bundle = loadBundle({ config: versionConfig(2) });
+    assert.equal(bundle.frozenSet.agentScopes["aof-judge"].memberId, "litmus");
+    const outputs = renderBundleOutputsWithConfig(bundle, versionConfig(2), { runtimes: ["codex"] });
+    assert.ok(outputs.length > 0, "the Codex render is not empty");
+    assert.ok(!outputs.some((output) => norm(output.path) === ".codex/agents/aof-judge.toml"), "no Codex judge is rendered");
+  }),
+  t22503("00", "version 1 compiles exactly the shipped declaration and never reads the overlay", () => {
+    let reads = 0;
+    const bundle = loadBundle({ config: versionConfig(1), readFrozenOverlay: () => { reads += 1; throw new Error("the overlay cannot be read"); } });
+    assert.equal(reads, 0, "the overlay is never read at version 1");
+    assert.deepEqual(bundle.frozenSet, compileFrozenSet(bundledFrozenSet()));
+    const baseMembers = new Set(bundledFrozenSet().members.map((member) => member.id));
+    for (const resource of bundle.resources.filter((candidate) => candidate.kind === "agent")) {
+      assert.ok(baseMembers.has(resource.frozenMember), `${resource.id} is scoped by a shipped member`);
+    }
+  }),
+  t22503("00", "every other reader of the declaration still reads the base at version 2", async () => {
+    const v1 = renderedAt(1).get(FROZEN_SET_RELPATH);
+    const v2 = renderedAt(2).get(FROZEN_SET_RELPATH);
+    assert.ok(v2, "a version 2 project is rendered its frozen-set declaration");
+    assert.equal(v2, v1, "byte-identical to a version 1 project's");
+    for (const helper of HELPERS) assert.ok(!v2.includes(helper), `the rendered declaration names no ${helper}`);
+    const dir = await mkdtemp(path.join(os.tmpdir(), "aof-frozen-set-v2-"));
+    try {
+      await mkdir(path.join(dir, ".aof"), { recursive: true });
+      await writeFile(path.join(dir, ".aof", "aof.config.json"), `${JSON.stringify(versionConfig(2), null, 2)}\n`, "utf8");
+      await writeFile(path.join(dir, ...FROZEN_SET_RELPATH.split("/")), v2, "utf8");
+      const readBack = await readFrozenSet(dir);
+      assert.deepEqual(readBack, bundledFrozenSet(), "the declaration read back from the project is the shipped base");
+      for (const declaration of [bundledFrozenSet(), readBack]) {
+        const named = JSON.stringify(declaration);
+        for (const helper of HELPERS) assert.ok(!named.includes(helper), `the base names no ${helper}`);
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }),
+  ...OVERLAY_REFUSALS.map(([described, code, named, mutate]) => t22503("01", `an overlay entry that cannot be merged refuses the version 2 load — ${described}`, () => {
+    const refusal = refusalAt2(overlayWith(mutate));
+    assert.ok(refusal instanceof FrozenSetError, refusal.message);
+    assert.equal(refusal.code, code, refusal.message);
+    assert.ok(refusal.message.includes(named), `the refusal names ${named}: ${refusal.message}`);
+    if (code === "frozen-set-overlay-invalid") assert.ok(refusal.message.includes(FROZEN_SET_OVERLAY_FILE), `the refusal names the overlay file: ${refusal.message}`);
+  })),
+  t22503("01", "an overlay that is not parseable is refused by name at version 2", () => {
+    const refusal = refusalAt2("{ \"members\": [ ");
+    assert.equal(refusal.code, "frozen-set-overlay-invalid", refusal.message);
+    assert.ok(refusal.message.includes(FROZEN_SET_OVERLAY_FILE), refusal.message);
+  }),
+  t22503("01", "a refused overlay leaves version 1 untouched", () => {
+    const broken = overlayWith((overlay) => { entry(overlay, "locked-contract").rule.agents["aof-developer"] = ["Read"]; });
+    refusalAt2(broken);
+    const bundle = loadBundle({ config: versionConfig(1), readFrozenOverlay: () => broken });
+    assert.deepEqual(bundle.frozenSet, compileFrozenSet(bundledFrozenSet()));
+  }),
+  t22503("01", "the shipped overlay merges cleanly", () => {
+    assert.doesNotThrow(() => loadBundle({ config: versionConfig(2) }));
+    assert.deepEqual(shippedOverlay().members.map((overlayEntry) => overlayEntry.id), ["locked-contract", "litmus"]);
+  }),
+];
 
 export const frozenSetCompiledTests = [
   {
@@ -321,4 +507,5 @@ export const frozenSetCompiledTests = [
       assert.equal(frozenEntries(await readSettings(settingsPath)).some((candidate) => candidate.entry.args[0] === "operator-owned.mjs"), true);
     }),
   },
+  ...helperScopeTests,
 ];

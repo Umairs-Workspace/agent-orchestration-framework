@@ -16,10 +16,15 @@
 // texts. The control reads the descriptor and the raw texts itself — it never asks the loader,
 // whose refusal is what it audits — and runs over the shipped bundle and 192/00's fixture bundle,
 // so it is never empty while the shipped bundle declares no fragment.
+//
+// 225/ADR-001 — a fragment is judged against the texts of a prompt version it is for: a version 2
+// twin ("promptVersions": [2]) against the members the version 2 overlay installs, every other
+// fragment against version 1's, as before. A twin's slot is in a version 2 text, which a version 1
+// descriptor does not hold.
 import assert from "node:assert/strict";
 import { readAssetText } from "../../../packages/core/src/asset-base.mjs";
 import { RUNTIMES } from "../../../packages/core/src/model.mjs";
-import { readDescriptor } from "../../../packages/core/src/work/bundle.mjs";
+import { applyPromptVersion, readDescriptor } from "../../../packages/core/src/work/bundle.mjs";
 import { slotsOf } from "../../../packages/core/src/work/bundle-compose.mjs";
 import { BASE_FILES, baseFixture, scopedFixture } from "../../../packages/core/test/bundle-compose.suite.mjs";
 
@@ -68,14 +73,25 @@ function scopedGaps(fragment, texts, bodies, carrying) {
   return gaps;
 }
 
-// Each gap, named by fragment, runtime and slot.
-export function landingGaps({ descriptor, readText }) {
-  const members = memberTexts(descriptor, readText);
+// The prompt version a fragment is judged at: the first it names, so a version 2 twin is judged
+// against version 2's texts; a fragment for every version, or for version 1, at version 1.
+const versionOf = (fragment) => (Array.isArray(fragment.promptVersions) && !fragment.promptVersions.includes(1) ? fragment.promptVersions[0] : 1);
+const atVersionTwo = (descriptor) => applyPromptVersion(descriptor, { version: "2" });
+
+// Each gap, named by fragment, runtime and slot. `overlay` is the version 2 descriptor of a base
+// descriptor; it is read only when a fragment is for version 2 alone.
+export function landingGaps({ descriptor, readText, overlay = atVersionTwo }) {
+  const byVersion = new Map([[1, memberTexts(descriptor, readText)]]);
+  const membersAt = (version) => {
+    if (!byVersion.has(version)) byVersion.set(version, memberTexts(overlay(descriptor), readText));
+    return byVersion.get(version);
+  };
+  const members = byVersion.get(1);
   const practices = new Set((descriptor.practices ?? []).map((practice) => practice.id));
   const fragments = descriptor.members.filter((member) => member.kind === "fragment");
   const gaps = [];
   for (const fragment of fragments) {
-    const texts = members.get(fragment.target);
+    const texts = membersAt(versionOf(fragment)).get(fragment.target);
     const bodies = new Set([...(fragment.file ? [COMMON] : []), ...Object.keys(fragment.variants ?? {})]);
     // 221/ADR-004 — a fragment that names no practice is always on, and so must name the runtimes it is for.
     if (fragment.practice == null) {
@@ -175,4 +191,29 @@ export const archTests = [
       assert.throws(() => assertLands(gaps, "planted"), (error) => [expected.fragment, expected.slot].every((name) => error.message.includes(name)));
     },
   })),
+  // 225/01 task 01 — a version 2 twin is judged against the version 2 texts, and passes; one that
+  // names a runtime it has no body for still turns the control red.
+  {
+    name: "arch/225 FF-19801 · each version 2 twin is judged against the texts the version 2 overlay installs",
+    run: () => {
+      const subject = shipped();
+      const twins = subject.descriptor.members.filter((member) => member.kind === "fragment" && Array.isArray(member.promptVersions));
+      assert.equal(twins.length, 7, "the shipped bundle declares the seven twins");
+      let judgedAtTwo = false;
+      const gaps = landingGaps({ ...subject, overlay: (base) => { judgedAtTwo = true; return applyPromptVersion(base, { version: "2" }); } });
+      assert.ok(judgedAtTwo, "the twins were judged against the version 2 descriptor");
+      assertLands(gaps, "the shipped bundle with its twins");
+    },
+  },
+  {
+    name: "arch/225 FF-19801 red probe · a twin that names Codex with no Codex body, for a slot the version 2 Codex text carries, turns the control red",
+    run: () => {
+      const subject = shipped();
+      const descriptor = { ...subject.descriptor, members: subject.descriptor.members.map((member) => (member.id === "discovery-product-owner-v2" ? { ...member, runtimes: ["claude", "opencode", "codex"] } : member)) };
+      const gaps = landingGaps({ descriptor, readText: subject.readText });
+      const expected = { fragment: "discovery-product-owner-v2", runtime: "codex", slot: "contract.discovery" };
+      assert.ok(gaps.some((gap) => gap.fragment === expected.fragment && gap.runtime === expected.runtime && gap.slot === expected.slot), `the control names the twin, the runtime and the slot: ${describe(gaps)}`);
+      assert.throws(() => assertLands(gaps, "planted"), (error) => Object.values(expected).every((name) => error.message.includes(name)));
+    },
+  },
 ];

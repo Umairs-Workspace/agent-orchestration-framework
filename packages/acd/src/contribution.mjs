@@ -20,5 +20,6 @@ export const contribution = Object.freeze({
     manifest: "manifest.json",
     digestTemplate: "templates/milestone/AOF.md",
     promptOverlay: "v2/bundle.json",
+    frozenSetOverlay: "v2/frozen-set.jsonc",
   }),
 });

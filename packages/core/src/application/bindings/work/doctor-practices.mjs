@@ -14,8 +14,9 @@ import { readLock } from "../../../lock.mjs";
 import { RUNTIMES } from "../../../model.mjs";
 import { workspacePaths } from "../../../workspace.mjs";
 import { readDescriptor } from "../../../work/bundle.mjs";
-import { practiceList, practiceRenderFindings, practiceRuntimes, practiceStates, practiceTargets } from "../../../work/bundle-compose.mjs";
+import { practiceBriefs, practiceList, practiceRenderFindings, practiceRuntimes, practiceStates, practiceTargets } from "../../../work/bundle-compose.mjs";
 import { readConfig } from "../../../work/headroom.mjs";
+import { promptVersionFromConfig } from "@aof/contracts/agent-mode";
 
 export const PRACTICE_RENDER_FACTS = "practiceRender";
 
@@ -29,6 +30,9 @@ export function assembleWorkDoctorPractices({ descriptor = readDescriptor } = {}
     const declared = descriptor();
     const practices = declared.practices ?? [];
     const targets = practiceTargets(declared.members);
+    // 225/ADR-001 §5 — each practice's brief fragments and version-2-only fragments, judged against
+    // the prompt version the project's own config selects.
+    const briefs = practiceBriefs(declared.members);
     // 198/ADR-001 §5 — the runtimes this install renders, as the update reads them from the lock
     // (Claude when a legacy lock names none), and the runtimes each scoped practice reaches.
     const runtimes = Array.isArray(work.runtimes) && work.runtimes.length > 0 ? work.runtimes : ["claude"];
@@ -36,8 +40,13 @@ export function assembleWorkDoctorPractices({ descriptor = readDescriptor } = {}
       installed: true,
       recorded: work.practices ?? null,
       runtimes,
+      promptVersion: promptVersionFromConfig(config),
+      runtimeNames: Object.fromEntries(Object.values(RUNTIMES).map((runtime) => [runtime.id, runtime.name])),
       practices: practiceList(practices, practiceStates(practices, config), practiceRuntimes(declared.members, Object.keys(RUNTIMES)))
-        .map(({ id, keys, on, runtimes: reaches }) => ({ id, keys, on, targets: targets.get(id) ?? [], ...(reaches ? { runtimes: reaches } : {}) })),
+        .map(({ id, keys, on, runtimes: reaches }) => ({
+          id, keys, on, targets: targets.get(id) ?? [], ...(reaches ? { runtimes: reaches } : {}),
+          briefs: briefs.get(id)?.briefs ?? [], twins: briefs.get(id)?.twins ?? [],
+        })),
     };
   }
 

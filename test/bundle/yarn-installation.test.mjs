@@ -360,7 +360,8 @@ export const yarnInstallationTests = [
         'commands/ratchet.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error'],
         // 168: the prototype verb reads and writes its own folder's PROTOTYPE.md and log.
         'commands/prototype.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error', '@aof/foundation/fs', '@aof/foundation/markdown'],
-        'commands/audit.mjs': ['node:path', 'node:fs/promises'],
+        // 225/04: the role routing resolves the prompt version and the agent mode through the one resolver.
+        'commands/audit.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/agent-mode'],
         'commands/run-start.mjs': ['node:fs/promises', '@aof/contracts/error', '@aof/contracts/loop-bounds'],
         'commands/run-complete.mjs': ['@aof/contracts/error'],
         'commands/run-retry.mjs': ['@aof/contracts/error'],

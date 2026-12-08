@@ -15,6 +15,9 @@
 // control is never empty, and the shipped bundle's every scoped fragment, of which there is none
 // until 198/02 ships the design-system practice. The planted cases feed the control a faulty
 // composer through a test-only wrapper around the real load, never a flag in production code.
+//
+// 225/ADR-001 — each fragment is judged at a prompt version it is for: a version 2 twin
+// ("promptVersions": [2]) against a version 2 load, every other fragment at version 1, as before.
 import assert from "node:assert/strict";
 import { readAssetText } from "../../../packages/core/src/asset-base.mjs";
 import { loadBundle, readDescriptor, renderBundleOutputs } from "../../../packages/core/src/work/bundle.mjs";
@@ -26,9 +29,15 @@ const ALL = Object.keys(RUNTIMES);
 const scopedOf = (descriptor) => descriptor.members.filter((member) => member.kind === "fragment" && Array.isArray(member.runtimes));
 
 // A subject is `{ descriptor, readText, load(config, drop) }`: `load` composes the bundle for
-// `config` with the fragments `drop` names deleted from the descriptor.
+// `config` with the fragments `drop` names deleted from the descriptor. A fragment that replaces a
+// deleted one replaces nothing (225/01: a twin replaces another twin).
 function subjectOf(descriptor, readText) {
-  const load = (config, drop = []) => loadBundle({ descriptor: { ...descriptor, members: descriptor.members.filter((member) => !drop.includes(member.id)) }, config, readText });
+  const kept = (drop) => descriptor.members.filter((member) => !drop.includes(member.id)).map((member) => {
+    if (!drop.includes(member.replaces)) return member;
+    const { replaces: _deleted, ...rest } = member;
+    return rest;
+  });
+  const load = (config, drop = []) => loadBundle({ descriptor: { ...descriptor, members: kept(drop) }, config, readText });
   return { descriptor, readText, load };
 }
 
@@ -47,14 +56,22 @@ function bodyFor(fragment, runtime, readText) {
   return fragmentSection(text, source.section ?? fragment.slot);
 }
 
+// The config that selects the prompt version a fragment is judged at: version 2 for a fragment no
+// version 1 render selects, else none (version 1).
+const atVersion = (fragment, config) => (Array.isArray(fragment.promptVersions) && !fragment.promptVersions.includes(1) ? { ...config, version: String(fragment.promptVersions[0]) } : config);
+
 // Each leak, named by fragment, member and runtime.
 export function scopedLeaks(subject) {
   const leaks = [];
   const practices = subject.descriptor.practices ?? [];
   for (const fragment of scopedOf(subject.descriptor)) {
     const leak = (runtime, why) => leaks.push({ fragment: fragment.id, member: fragment.target, runtime, why });
-    const on = rendered(subject.load(practiceOn(practices)), fragment.target);
-    const deletedOn = rendered(subject.load(practiceOn(practices), [fragment.id]), fragment.target);
+    // On is every practice on except that of a fragment replacing this one, which would drop it
+    // (operator-aware's twins replace discovery's).
+    const replacers = new Set(subject.descriptor.members.filter((member) => member.replaces === fragment.id && member.practice !== fragment.practice).map((member) => member.practice));
+    const onConfig = atVersion(fragment, practiceOn(practices.filter((practice) => !replacers.has(practice.id))));
+    const on = rendered(subject.load(onConfig), fragment.target);
+    const deletedOn = rendered(subject.load(onConfig, [fragment.id]), fragment.target);
     for (const runtime of ALL) {
       const text = on.get(runtime);
       if (text === "") continue;
@@ -69,13 +86,16 @@ export function scopedLeaks(subject) {
     // 221/ADR-004 — a fragment that names no practice is always on: with no config at all, each runtime it
     // names renders the body, and the "off" comparison below has no practice to turn off.
     if (fragment.practice == null) {
-      const bare = rendered(subject.load({}), fragment.target);
+      const bare = rendered(subject.load(atVersion(fragment, {})), fragment.target);
       for (const runtime of fragment.runtimes) {
         if (bare.get(runtime) !== "" && !bare.get(runtime).includes(bodyFor(fragment, runtime, subject.readText))) leak(runtime, "it is always on, and the render with no config lacks the body");
       }
       continue;
     }
-    const offConfig = practiceOn(practices.filter((practice) => practice.id !== fragment.practice));
+    // Off is every other practice on except one that shares a key with this one, which would turn
+    // it back on (operator-aware's keys hold discovery's).
+    const ownKeys = practices.find((practice) => practice.id === fragment.practice)?.keys ?? [];
+    const offConfig = atVersion(fragment, practiceOn(practices.filter((practice) => practice.id !== fragment.practice && !(practice.keys ?? []).some((key) => ownKeys.includes(key)))));
     const off = rendered(subject.load(offConfig), fragment.target);
     const deletedOff = rendered(subject.load(offConfig, [fragment.id]), fragment.target);
     for (const runtime of ALL) if (off.get(runtime) !== deletedOff.get(runtime)) leak(runtime, "its practice is off, and the render differs from the render with the fragment deleted");
@@ -90,10 +110,15 @@ export function scopedLeaks(subject) {
 export function designSystemLeaks(subject, practice = "design-system") {
   const leaks = [];
   const on = practiceOn(subject.descriptor.practices ?? []);
-  const bundle = subject.load(on);
+  const loads = new Map();
+  const loadAt = (config) => {
+    const key = JSON.stringify(config);
+    if (!loads.has(key)) loads.set(key, subject.load(config));
+    return loads.get(key);
+  };
   for (const fragment of subject.descriptor.members.filter((member) => member.kind === "fragment" && member.practice === practice)) {
     const body = bodyFor({ ...fragment, variants: undefined }, "claude", subject.readText);
-    for (const [runtime, text] of rendered(bundle, fragment.target)) {
+    for (const [runtime, text] of rendered(loadAt(atVersion(fragment, on)), fragment.target)) {
       if (text === "") continue;
       if (runtime === "claude" && !text.includes(body)) leaks.push({ fragment: fragment.id, member: fragment.target, runtime, why: "Claude's render lacks the body" });
       const sharedWithCodex = runtime === "codex" && fragment.target === "command:refine" && ["mocks.draw", "refine.records"].includes(fragment.section);
@@ -140,6 +165,7 @@ const DESIGN_SYSTEM_TARGETS = Object.freeze({
   "design-system-verify-pull-back": "command:verify",
   "design-system-verify-re-sync": "command:verify",
   "design-system-designer-system": "agent:aof-designer",
+  "design-system-designer-v2": "command:refine",
 });
 
 // A copy of the subject with one scoped fragment made unscoped: `runtimes` dropped, and its common
@@ -229,6 +255,28 @@ export const archTests = [
     run: () => {
       const leaks = scopedLeaks(subject());
       assert.ok(leaks.some((leak) => leak.fragment === expected.fragment && leak.member === expected.member && leak.runtime === expected.runtime), `the control names the fragment, the member and the runtime: ${describe(leaks)}`);
+      assert.throws(() => assertNoLeak(leaks, "planted"), (error) => Object.values(expected).every((name) => error.message.includes(name)));
+    },
+  })),
+  // 225/01 task 01 — the shipped twins are judged against a version 2 load, and pass; a twin whose
+  // body goes missing for a runtime it names still turns the control red.
+  {
+    name: "arch/225 FF-19802 · each version 2 twin is judged at version 2, and lands on the runtimes it names alone",
+    run: () => {
+      const twins = scopedOf(shipped().descriptor).filter((fragment) => Array.isArray(fragment.promptVersions));
+      assert.equal(twins.length, 7, "the sweep covers the seven twins");
+      for (const twin of twins) assert.deepEqual(twin.promptVersions, [2], `${twin.id} is for version 2 alone`);
+      assertNoLeak(scopedLeaks(shipped()).filter((leak) => twins.some((twin) => twin.id === leak.fragment)), "the twins");
+    },
+  },
+  ...[
+    ["a composer that drops every scoped fragment, so OpenCode's render lacks a twin's body", { fragment: "discovery-product-owner-v2", member: "command:refine", runtime: "opencode" }],
+    ["a composer that drops every scoped fragment, so Claude's render lacks a twin's body", { fragment: "design-system-designer-v2", member: "command:refine", runtime: "claude" }],
+  ].map(([planted, expected]) => ({
+    name: `arch/225 FF-19802 red probe · a twin whose body is missing for a runtime it names turns the control red — ${planted}`,
+    run: () => {
+      const leaks = scopedLeaks(dropsScoped(shipped()));
+      assert.ok(leaks.some((leak) => leak.fragment === expected.fragment && leak.member === expected.member && leak.runtime === expected.runtime), `the control names the twin, the member and the runtime: ${describe(leaks)}`);
       assert.throws(() => assertNoLeak(leaks, "planted"), (error) => Object.values(expected).every((name) => error.message.includes(name)));
     },
   })),

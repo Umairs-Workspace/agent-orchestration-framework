@@ -18,13 +18,15 @@
 // Every case runs on fixture packages handed to `readDescriptor` through `readFragment`, with their
 // texts handed to `loadBundle` through `readText`: the shipped bundle declares no practice yet.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readAssetText } from "../src/asset-base.mjs";
 import { loadBundle, readDescriptor, renderBundleOutputs, renderBundleTemplateOutputs } from "../src/work/bundle.mjs";
 import { generateBundleManifest, readShippedManifest, serializeBundleManifest } from "../src/work/bundle-manifest.mjs";
-import { composeText, practiceStates, slotOnLine } from "../src/work/bundle-compose.mjs";
+import { composeText, fragmentSection, practiceStates, slotOnLine } from "../src/work/bundle-compose.mjs";
+import { assembleWorkAuditPromptLayer } from "../src/application/bindings/work-audit/prompt-layer.mjs";
 import { resolveBundleVariant } from "../src/work/bundle-runtime.mjs";
 import { DEFAULT_DELEGATION_MODEL, applyDelegationModelToResources } from "../src/work/delegation.mjs";
 
@@ -981,4 +983,202 @@ const scopedReferenceTests = [
   }),
 ];
 
-export const bundleComposeTests = [...slotTests, ...orderTests, ...runtimeTests, ...refusalTests, ...referenceTests, ...variantTests, ...variantReferenceTests, ...scopedLoadTests, ...scopedRenderTests, ...scopedReferenceTests];
+// ── milestone 225 / story 01 — a practice's role prose reaches a version 2 session ──────────────
+//
+// Covers the @executable scenarios of 225/01's
+//   tasks/00_a-fragment-names-its-prompt-versions.feature (FF-22501 is in test/arch/practices)
+//   tasks/01_role-prose-reaches-the-v2-session.feature    (the render cases; the controls' cases are
+//     FF-19801's and FF-19802's files, and the "does not widen" case is the doctor lane's suite)
+// Task 00 runs on a fixture of its own: the command "demo" carries "demo.notes" and "demo.old" at
+// version 1, and its version 2 text, which the fixture's own overlay installs, carries "demo.notes"
+// alone. Task 01 runs on the shipped bundle.
+
+const VERSION_FILES = {
+  "commands/demo.md": "---\ndescription: Demo\n---\nBefore.\n\n<!-- slot:demo.notes -->\n\n<!-- slot:demo.old -->\n\nAfter.\n",
+  "v2/demo.md": "---\ndescription: Demo, version 2\n---\nBefore, version 2.\n\n<!-- slot:demo.notes -->\n\nAfter, version 2.\n",
+  "variants/codex.md": "<!-- variant:demo -->\nRun the demo.\n\n<!-- slot:demo.notes -->\n\n<!-- slot:demo.old -->\n",
+  "variants/codex-v2.md": "<!-- variant:demo -->\nRun the demo, version 2.\n\n<!-- slot:demo.notes -->\n",
+  "planted.md": "The planted fragment's body.\n",
+  "a.md": "Body A.\n",
+  "b.md": "Body B.\n",
+};
+const PLANTED_BODY = "The planted fragment's body.";
+const versionDemo = (file, codex) => ({ id: "demo", kind: "command", file, runtimes: ["claude", "opencode"], commandNamespace: "aof", variants: { claude: null, opencode: null, codex: { file: codex, section: "demo" } } });
+const planted = (extra = {}) => fragment("planted", "notes", "demo.notes", { file: "planted.md", variants: { codex: { file: "planted.md" } } }, extra);
+
+// The fixture package with `fragments`; `loadAt(version, config)` loads it at that prompt version,
+// through the fixture's own overlay, which replaces "demo" with its version 2 text. That overlay
+// installs none of the shipped version 2 helpers, so its frozen-set overlay scopes none (225/ADR-002).
+function versionFixture(fragments, practices = [notesPractice()]) {
+  const load = fixtureLoad([{ name: FIRST, fragment: { practices, members: [versionDemo("commands/demo.md", "variants/codex.md"), ...fragments] }, files: VERSION_FILES }]);
+  const overlay = { replace: [{ ...versionDemo("v2/demo.md", "variants/codex-v2.md"), assetClass: `package:${FIRST}` }] };
+  const loadAt = (version, config = NOTES_ON) => loadBundle({ descriptor: load.descriptor(), config: { ...config, version: String(version) }, readText: load.readText, readOverlay: () => structuredClone(overlay), readFrozenOverlay: () => '{ "members": [] }' });
+  return { ...load, loadAt };
+}
+const demoAt = (fixture, version, runtime = "claude", config) => {
+  const rendered = renderOf(fixture.loadAt(version, config), [runtime], "demo");
+  return [...rendered.values()].join("\n");
+};
+const t225 = (task, name, run) => ({ name: `225/01 task ${task} · ${name}`, run });
+
+// Every key of every declared practice set true, at `version`.
+const everyPracticeOn = (descriptor, version) => ({ ...practiceOn(descriptor.practices ?? []), ...(version ? { version: String(version) } : {}) });
+const withoutTwins = (descriptor) => ({ ...descriptor, members: descriptor.members.filter((member) => member.promptVersions === undefined) });
+const renderAll = (descriptor, config, runtimes = ALL) => new Map(renderBundleOutputs(loadBundle({ descriptor, config }), { runtimes }).map((output) => [output.path.replaceAll("\\", "/"), output.content]));
+
+const versionLoadTests = [
+  ...[
+    [undefined, 1, true], [undefined, 2, true], [[2], 1, false], [[2], 2, true],
+    [[1], 1, true], [[1], 2, false], [[1, 2], 1, true], [[1, 2], 2, true],
+  ].map(([declared, version, holds]) => t225("00", `a fragment's promptVersions decides which versions render it — ${declared ? JSON.stringify(declared) : "absent"} at version ${version} ${holds ? "holds" : "does not hold"}`, () => {
+    const fixture = versionFixture([planted(declared ? { promptVersions: declared } : {})]);
+    for (const runtime of ALL) assert.equal(demoAt(fixture, version, runtime).includes(PLANTED_BODY), holds, `${runtime}: ${demoAt(fixture, version, runtime)}`);
+  })),
+  ...[
+    ["[]", [], "it names no prompt version", "names no prompt version"],
+    ['"2"', "2", "it is not a list", "which is not a list"],
+    ["[3]", [3], "3 is not a known prompt version (1, 2)", "3 is not a known prompt version (1, 2)"],
+    ['["2"]', ["2"], '"2" is not a known prompt version (1, 2)', '"2" is not a known prompt version (1, 2)'],
+    ["[2, 2]", [2, 2], "it names 2 more than once", "names 2 more than once"],
+  ].map(([label, value, why, said]) => t225("00", `a promptVersions value the loader cannot mean is refused at load, by name — ${label}: ${why}`, () => {
+    const message = refusal(() => versionFixture([planted({ promptVersions: value })]).loadAt(1));
+    assertNames(message, '"planted"', FIRST, said);
+  })),
+  t225("00", "a version 2 fragment that targets a slot no version 2 text carries is refused at a version 2 load", () => {
+    const fixture = versionFixture([fragment("planted", "notes", "demo.old", { file: "planted.md", variants: { codex: { file: "planted.md" } } }, { promptVersions: [2] })]);
+    const message = refusal(() => fixture.loadAt(2));
+    assertNames(message, '"planted"', '"demo.old"');
+    assert.ok(resource(fixture.loadAt(1), "demo"), "a load at prompt version 1 is not refused for it");
+  }),
+  t225("00", "a replacing twin replaces only at the versions it is for", () => {
+    const fixture = versionFixture([
+      fragment("a", "notes", "demo.notes", { file: "a.md", variants: { codex: { file: "a.md" } } }, { promptVersions: [2] }),
+      fragment("b", "plus", "demo.notes", { file: "b.md", variants: { codex: { file: "b.md" } } }, { promptVersions: [2], replaces: "a" }),
+    ], [notesPractice(), notesPractice(["work.plus.enabled"], "plus")]);
+    const both = { work: { notes: { enabled: true }, plus: { enabled: true } } };
+    const two = demoAt(fixture, 2, "claude", both);
+    assert.ok(two.includes("Body B.") && !two.includes("Body A."), two);
+    const one = demoAt(fixture, 1, "claude", both);
+    assert.ok(!one.includes("Body B.") && !one.includes("Body A."), one);
+  }),
+  t225("00", "the runtimes rule still applies inside a version", () => {
+    const fixture = versionFixture([fragment("planted", "notes", "demo.notes", { file: "planted.md" }, { promptVersions: [2], runtimes: ["claude"] })]);
+    assert.ok(demoAt(fixture, 2, "claude").includes(PLANTED_BODY), "the Claude Code text holds it");
+    for (const runtime of ["opencode", "codex"]) assert.ok(!demoAt(fixture, 2, runtime).includes(PLANTED_BODY), `the ${runtime} text does not`);
+  }),
+  t225("00", "a version 1 render with every practice on is byte-identical to the render with every version 2 fragment deleted (the golden baselines are test/golden/work-init.test.mjs's)", () => {
+    const descriptor = readDescriptor();
+    assert.ok(descriptor.members.some((member) => Array.isArray(member.promptVersions) && member.promptVersions.includes(2) && !member.promptVersions.includes(1)), "the shipped bundle declares version 2 fragments, so the case is not vacuous");
+    const config = everyPracticeOn(descriptor);
+    const shipped = renderAll(descriptor, config);
+    const deleted = renderAll(withoutTwins(descriptor), config);
+    assert.deepEqual([...shipped.keys()].sort(), [...deleted.keys()].sort());
+    for (const [file, content] of shipped) assert.equal(content, deleted.get(file), file);
+  }),
+];
+
+// ── task 01 — each brief's twin lands in the version 2 refine, at its step ──────────────────────
+
+const EXAMPLES_ON = ["work.examples.enabled"];
+const OPERATOR_AWARE_ON = ["work.examples.enabled", "work.examples.operatorAware"];
+const DESIGN_SYSTEM_ON = ["work.ui.designSystem.enabled"];
+// brief, the keys it is on with, the twin, its slot, the brief fragment, the agent the brief is.
+const TWINS = [
+  ["discovery product owner", EXAMPLES_ON, "discovery-product-owner-v2", "contract.discovery", "discovery-product-owner", "aof-product-owner"],
+  ["discovery architect", EXAMPLES_ON, "discovery-architect-v2", "contract.discovery", "discovery-architect", "aof-architect"],
+  ["discovery QA", EXAMPLES_ON, "discovery-qa-v2", "contract.formulation", "discovery-qa", "aof-qa"],
+  ["operator-aware PO", OPERATOR_AWARE_ON, "operator-aware-product-owner-v2", "contract.discovery", "operator-aware-product-owner", "aof-product-owner"],
+  ["operator-aware architect", OPERATOR_AWARE_ON, "operator-aware-architect-v2", "contract.discovery", "operator-aware-architect", "aof-architect"],
+  ["operator-aware researcher", OPERATOR_AWARE_ON, "operator-aware-researcher-v2", "contract.discovery", "operator-aware-researcher", "aof-researcher"],
+  ["design-system designer", DESIGN_SYSTEM_ON, "design-system-designer-v2", "decide.designer", "design-system-designer-system", "aof-designer"],
+];
+const SBE_TWINS = TWINS.filter(([, keys]) => keys !== DESIGN_SYSTEM_ON).map(([, , twin]) => twin);
+const DESIGNER_TWIN = "design-system-designer-v2";
+
+const keysOn = (keys, version) => ({ ...practiceOn([{ keys }]), ...(version ? { version: String(version) } : {}) });
+// The shipped body of a declared fragment, for the runtimes that render its common source.
+function shippedBody(id) {
+  const member = readDescriptor().members.find((entry) => entry.id === id);
+  assert.ok(member, `the shipped bundle declares ${id}`);
+  return fragmentSection(readAssetText(member.assetClass, member.file), member.section ?? member.slot);
+}
+const shippedRender = (config, runtimes = ["claude"]) => renderAll(readDescriptor(), config, runtimes);
+const refineFiles = (rendered, runtime) => [...rendered].filter(([file]) => ({ claude: file === ".claude/commands/aof/refine.md", opencode: file === ".opencode/commands/aof/refine.md", codex: file.startsWith(".agents/skills/aof-refine/") })[runtime]).map(([, content]) => content).join("\n");
+// The lines a slot sits between in the version 2 refine source: the nearest text above and below.
+function slotNeighbours(slot) {
+  const lines = readAssetText("bundle", "v2/commands/refine.md").split("\n").map((line) => line.trim());
+  const at = lines.indexOf(`<!-- slot:${slot} -->`);
+  assert.ok(at !== -1, `the version 2 refine carries the slot ${slot}`);
+  const above = lines.slice(0, at).reverse().find((line) => line !== "" && !line.startsWith("<!-- slot:"));
+  const below = lines.slice(at + 1).find((line) => line !== "" && !line.startsWith("<!-- slot:"));
+  return [above, below];
+}
+
+const twinRenderTests = [
+  ...TWINS.map(([brief, keys, twin, slot, briefFragment, agent]) => t225("01", `each brief's twin lands in the version 2 command at its step — ${brief}: refine, ${slot}`, () => {
+    const v2 = shippedRender(keysOn(keys, 2));
+    const refine = v2.get(".claude/commands/aof/refine.md");
+    const body = shippedBody(twin);
+    const [above, below] = slotNeighbours(slot);
+    const where = refine.indexOf(body);
+    assert.ok(where !== -1, `the version 2 refine holds ${twin}'s body`);
+    assert.ok(refine.lastIndexOf(above, where) !== -1 && refine.indexOf(below, where) !== -1, `${twin}'s body sits in the slot ${slot}, between "${above}" and "${below}"`);
+    const agentFile = `.claude/agents/${agent}.md`;
+    assert.ok(v2.get(agentFile).includes(shippedBody(briefFragment)), `the ${agent} brief still holds ${briefFragment}`);
+    assert.equal(v2.get(agentFile), shippedRender(keysOn(keys)).get(agentFile), `the ${agent} brief is the one version 1 renders`);
+  })),
+  t225("01", "operator-aware's twins replace discovery's, as its briefs replace discovery's briefs", () => {
+    const refine = shippedRender(keysOn(OPERATOR_AWARE_ON, 2)).get(".claude/commands/aof/refine.md");
+    for (const twin of ["operator-aware-product-owner-v2", "operator-aware-architect-v2", "discovery-qa-v2"]) assert.ok(refine.includes(shippedBody(twin)), `holds ${twin}`);
+    for (const twin of ["discovery-product-owner-v2", "discovery-architect-v2"]) assert.ok(!refine.includes(shippedBody(twin)), `does not hold ${twin}`);
+  }),
+  ...[
+    ["claude", true, true], ["opencode", true, false], ["codex", false, false],
+  ].map(([runtime, specByExample, designer]) => t225("01", `a twin reaches the runtimes its brief reaches, within Claude Code and OpenCode — ${runtime}`, () => {
+    const descriptor = readDescriptor();
+    const refine = refineFiles(renderAll(descriptor, everyPracticeOn(descriptor, 2), [runtime]), runtime);
+    assert.ok(refine.length > 0, `${runtime} renders refine`);
+    // With every practice on, operator-aware's twins stand in for discovery's product owner and architect twins.
+    for (const twin of SBE_TWINS.filter((id) => !["discovery-product-owner-v2", "discovery-architect-v2"].includes(id))) assert.equal(refine.includes(shippedBody(twin)), specByExample, `${runtime}: ${twin}`);
+    assert.equal(refine.includes(shippedBody(DESIGNER_TWIN)), designer, `${runtime}: ${DESIGNER_TWIN}`);
+  })),
+  t225("01", "a twin carries only what the version 2 command and its guides do not already say", async () => {
+    const descriptor = readDescriptor();
+    const config = everyPracticeOn(descriptor, 2);
+    const without = renderAll(withoutTwins(descriptor), config, ["claude"]);
+    const root = mkdtempSync(path.join(os.tmpdir(), "aof-225-01-audit-"));
+    try {
+      const commands = path.join(root, ".claude", "commands");
+      mkdirSync(commands, { recursive: true });
+      writeFileSync(path.join(commands, "refine.md"), without.get(".claude/commands/aof/refine.md"));
+      for (const [file, content] of without) if (file.startsWith(".aof/guides/")) writeFileSync(path.join(commands, `guide-${path.basename(file)}`), content);
+      const twins = descriptor.members.filter((member) => Array.isArray(member.promptVersions));
+      for (const twin of twins) writeFileSync(path.join(commands, `twin-${twin.id}.md`), `${shippedBody(twin.id)}\n`);
+      assert.ok(readdirSync(commands).some((file) => file.startsWith("guide-")), "the version 2 guides are in the corpus");
+      const { runPromptLayer } = assembleWorkAuditPromptLayer();
+      const { findings } = await runPromptLayer({ root });
+      const shared = findings.filter((finding) => finding.code === "audit-instruction-duplicated" && /\/twin-[^/]+\.md/u.test(finding.message) && !/twin-[^ ]+ and [^ ]*\/twin-/u.test(finding.message));
+      assert.deepEqual(shared.map((finding) => finding.message), [], "no sentence is held by a twin and by the command or a guide");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }),
+  ...["claude", "opencode"].map((runtime) => t225("01", `with the practices off, a version 2 render holds none of the twins — ${runtime}`, () => {
+    const descriptor = readDescriptor();
+    const shipped = refineFiles(renderAll(descriptor, { version: "2" }, [runtime]), runtime);
+    const deleted = refineFiles(renderAll(withoutTwins(descriptor), { version: "2" }, [runtime]), runtime);
+    assert.ok(shipped.length > 0);
+    assert.equal(shipped, deleted);
+  })),
+  t225("01", "the version 2 description says where practice prose goes, naming the seven twins and the slot each fills", () => {
+    const text = readFileSync(path.join(repoRoot, "wiki", "planning", "work-prompts-v2", "prompt-version-2.md"), "utf8");
+    assert.match(text.replace(/\s+/gu, " "), /prose a practice adds to a brief reaches that session through a twin/u);
+    for (const [, , twin, slot] of TWINS) {
+      const row = text.split("\n").find((line) => line.startsWith(`| \`${twin}\``));
+      assert.ok(row, `the description names ${twin}`);
+      assert.ok(row.includes(`\`${slot}\``), `${twin}'s row names its slot ${slot}`);
+    }
+  }),
+];
+
+export const bundleComposeTests = [...slotTests, ...orderTests, ...runtimeTests, ...refusalTests, ...referenceTests, ...variantTests, ...variantReferenceTests, ...scopedLoadTests, ...scopedRenderTests, ...scopedReferenceTests, ...versionLoadTests, ...twinRenderTests];

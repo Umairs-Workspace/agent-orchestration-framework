@@ -130,6 +130,21 @@
       "file": "fragments/design-system/aof-designer.md"
     },
     {
+      "id": "design-system-designer-v2",
+      "kind": "fragment",
+      "practice": "design-system",
+      "target": "command:refine",
+      "slot": "decide.designer",
+      "promptVersions": [
+        2
+      ],
+      "runtimes": [
+        "claude"
+      ],
+      "file": "fragments/design-system/v2.md",
+      "section": "designer"
+    },
+    {
       "id": "design-system-design-template",
       "kind": "template-variant",
       "practice": "design-system",

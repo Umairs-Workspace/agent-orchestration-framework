@@ -25,7 +25,7 @@ import {
   supportedRuntimes,
   supportedTrustModes
 } from "../../model.mjs";
-import { readDescriptor, applyPromptVersion, agentModelMap, AGENT_MODEL_MAP_PATH, AGENT_EFFORT_MAP_PATH } from "../../work/bundle.mjs";
+import { readDescriptor, applyPromptVersion, agentModelMap, loadBundle, renderBundleOutputsWithConfig, AGENT_MODEL_MAP_PATH, AGENT_EFFORT_MAP_PATH } from "../../work/bundle.mjs";
 import { EFFORT_SPELLINGS, normalizeEffort } from "@aof/execution/session-model";
 import { inspectExecution, refinementAdvisor, validateRuntimeSettings } from "@aof/execution/runtime-selection";
 import { readDelegation, readDelegationModel } from "../../work/delegation.mjs";
@@ -36,7 +36,7 @@ import { statSync } from "node:fs";
 import { generatorIds } from "@aof/diagrams/generators";
 import { inspectMemoryConfiguration } from "@aof/knowledge/memory";
 import { legacyMessage } from "@aof/knowledge/memory-config";
-import { agentModeFromConfig, PROMPT_VERSION_PATH, isKnownPromptVersion } from "@aof/contracts/agent-mode";
+import { agentModeFromConfig, PROMPT_VERSION_PATH, isKnownPromptVersion, promptVersionFromConfig } from "@aof/contracts/agent-mode";
 import { describeOperatorProfile, operatorProfileDiagnostics, operatorProfileFromConfig } from "@aof/contracts/operator-profile";
 import { workDirFor } from "../../aof-gitignore.mjs";
 import { aofDirForConfig, readLocalConfig } from "../../workspace.mjs";
@@ -379,6 +379,7 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
     validatedVersion = { [PROMPT_VERSION_PATH]: raw[PROMPT_VERSION_PATH] };
     try { validateWork(raw.work, diagnostics); }
     finally { validatedVersion = {}; }
+    validateNarrowedAgentKeys(raw, diagnostics);
     // 180/ADR-001 — an old memory key is a warning naming its new home; the config stays valid.
     try {
       for (const entry of inspectMemoryConfiguration(raw).legacy) {
@@ -1420,6 +1421,91 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
       "unknown-prompt-version"
     ));
   }
+
+  // 225/ADR-005 — at version 2 a role-steering key is not inert: commands with no version 2 text
+  // still read it. It is reported by what version 2 took from it and what it still reaches, both
+  // read from the rendered commands and skills, never from a hand list. A role agent is one both
+  // versions install; an agent only version 2 installs is a tier helper, in use, and not reported.
+  // An unknown key is the unknown-role error's, and under solo a role entry has the inert notice.
+  function validateNarrowedAgentKeys(raw, diagnostics) {
+    if (promptVersionFromConfig(raw) !== 2) return;
+    const agents = raw.work?.agents;
+    if (!isPlainObject(agents)) return;
+    const projectRuntimes = (Array.isArray(raw.runtimes) && raw.runtimes.length > 0 ? raw.runtimes : ["claude"])
+      .filter((runtime) => Object.hasOwn(RUNTIMES, runtime));
+    const agentIds = (config) => applyPromptVersion(readDescriptor(), config).members.filter((member) => member.kind === "agent").map((member) => member.id);
+    const v2Agents = new Set(agentIds(raw));
+    const roles = new Set(agentIds({}).filter((id) => v2Agents.has(id)));
+
+    const keys = [];
+    if (agents.productOwner !== undefined) {
+      keys.push({ path: "work.agents.productOwner", needle: "work.agents.productOwner", runtimes: projectRuntimes, verb: "read" });
+    }
+    if (agentModeFromConfig({ config: raw }) !== "solo") {
+      const roleEntries = (map, mapPath, runtimes) => {
+        if (!isPlainObject(map) || runtimes.length === 0) return;
+        for (const role of Object.keys(map).filter((key) => roles.has(key))) {
+          keys.push({ path: `${mapPath}.${role}`, needle: role, runtimes, verb: "name" });
+        }
+      };
+      // work.agents.models and .effort are applied to the Claude Code and OpenCode agents only
+      // (projectBundleResources); a per-runtime map only to its own runtime.
+      const legacy = projectRuntimes.filter((runtime) => runtime === "claude" || runtime === "opencode");
+      roleEntries(agents.models, AGENT_MODEL_MAP_PATH, legacy);
+      roleEntries(agents.effort, AGENT_EFFORT_MAP_PATH, legacy);
+      for (const [runtime, settings] of Object.entries(isPlainObject(agents.runtimes) ? agents.runtimes : {})) {
+        if (!projectRuntimes.includes(runtime) || !isPlainObject(settings)) continue;
+        roleEntries(settings.models, `work.agents.runtimes.${runtime}.models`, [runtime]);
+        roleEntries(settings.effort, `work.agents.runtimes.${runtime}.effort`, [runtime]);
+      }
+    }
+    if (keys.length === 0) return;
+
+    // Rendered only when version 2 has a key to judge, once per version and runtime.
+    const v1Config = { ...raw };
+    delete v1Config[PROMPT_VERSION_PATH];
+    const renders = new Map();
+    const commandTexts = (config, runtime) => {
+      const cacheKey = `${config === raw ? 2 : 1}:${runtime}`;
+      if (!renders.has(cacheKey)) {
+        const outputs = renderBundleOutputsWithConfig(loadBundle({ config }), config, { runtimes: [runtime] });
+        // A command Codex renders as a skill keeps its command id (`_aofMappedFrom`).
+        renders.set(cacheKey, outputs.flatMap((output) => {
+          const origin = output.source?._aofMappedFrom ?? output.resource ?? {};
+          return origin.kind === "command" || origin.kind === "skill" ? [{ id: origin.id, content: output.content }] : [];
+        }));
+      }
+      return renders.get(cacheKey);
+    };
+    const reach = (config, key) => new Set(key.runtimes.flatMap((runtime) =>
+      commandTexts(config, runtime).filter((text) => text.content.includes(key.needle)).map((text) => text.id)));
+
+    let narrowed;
+    try {
+      narrowed = keys.map((key) => {
+        const still = reach(raw, key);
+        return { key, still: [...still].sort(), lost: [...reach(v1Config, key)].filter((id) => !still.has(id)).sort() };
+      });
+    } catch {
+      // A config the bundle cannot render is reported by the checks that own that failure.
+      return;
+    }
+    for (const { key, still, lost } of narrowed) {
+      if (lost.length === 0 && still.length > 0) continue;
+      // productOwner is read by name; a role entry reaches a command that names its agent.
+      const took = lost.length > 0
+        ? `At prompt version 2, ${joinAnd(lost)} no longer ${key.verb}${lost.length === 1 ? "s" : ""} ${key.needle}.`
+        : `At prompt version 2, no installed command ${key.verb}s ${key.needle}.`;
+      const subject = key.verb === "read" ? "It" : key.path;
+      const left = still.length === 0 ? `${subject} now reaches no installed command.`
+        : key.verb === "read" ? `It is still read by ${joinAnd(still)}.` : `${subject} still reaches ${joinAnd(still)}.`;
+      diagnostics.push({ ...diagnostic("warning", key.path, `${took} ${left}`, "agent-key-narrowed"), lost, still });
+    }
+  }
+
+  // "a", "a and b", "a, b and c".
+  const joinAnd = (items) => items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+  const isPlainObject = (value) => value != null && typeof value === "object" && !Array.isArray(value);
 
   // raw.work is otherwise unvalidated today; this hook validates the net-new per-role
   // model map (story 30) and the story build-brief gate (milestone 96). It stays

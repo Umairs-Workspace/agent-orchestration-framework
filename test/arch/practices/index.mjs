@@ -17,6 +17,9 @@ import { archTests as acdRuntimeScopedProseTests } from "./acd-runtime-scoped-pr
 // prose holds no token parsing), and the practice and extract command at the render.
 import { archTests as acdDesignSystemVerbsOfflineTests } from "./acd-design-system-verbs-offline.test.mjs";
 import { archTests as acdDesignSystemPracticeTests } from "./acd-design-system-practice.test.mjs";
+// milestone 225 / story 01 — FF-22501 (no version 2 prose leaks into a version 1 render, and every
+// version 2 fragment targets a member the version 2 overlay installs or replaces).
+import { archTests as acdVersionScopedProseTests } from "./acd-version-scoped-prose.test.mjs";
 
 export const tests = [
   ...acdSlotLeavesNothingBehindTests,
@@ -26,4 +29,5 @@ export const tests = [
   ...acdRuntimeScopedProseTests,
   ...acdDesignSystemVerbsOfflineTests,
   ...acdDesignSystemPracticeTests,
+  ...acdVersionScopedProseTests,
 ];

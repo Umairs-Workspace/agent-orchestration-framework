@@ -22,9 +22,11 @@ import os from "node:os";
 import path from "node:path";
 
 import { readFinding, sweepDeclarationProblems } from "@aof/work/audit/reads";
+import { loadBundle, renderBundleOutputsWithConfig } from "../../../packages/core/src/work/bundle.mjs";
 const CAPABILITY_PROGRAMS = _aofApplication.work.audit.promptLayer.CAPABILITY_PROGRAMS;
 const PROMPT_LAYER_SWEEPS = _aofApplication.work.audit.promptLayer.PROMPT_LAYER_SWEEPS;
 const ROLE_WORDS = _aofApplication.work.audit.promptLayer.ROLE_WORDS;
+const HELPER_AGENTS = _aofApplication.work.audit.promptLayer.HELPER_AGENTS;
 const SENTENCE_FLOOR = _aofApplication.work.audit.promptLayer.SENTENCE_FLOOR;
 const runPromptLayer = _aofApplication.work.audit.promptLayer.runPromptLayer;
 
@@ -80,6 +82,147 @@ function sentenceOfBytes(bytes, seed = "alpha") {
 
 const OVER_FLOOR = sentenceOfBytes(SENTENCE_FLOOR + 40, "graphify");
 const clauseOf = (message) => message.slice(message.indexOf("The clause:"));
+
+// ── 225/04 — the judge and the build helpers in the role map, and the OpenCode grant ─────────────
+// Covers the @executable scenarios of 225/04's
+//   tasks/00_the-helpers-are-in-the-role-map.feature
+//   tasks/01_an-opencode-grant-is-read-from-its-permission-block.feature
+// (task 02, the routing, is `test/audit/audit-command.test.mjs`'s).
+const t22504 = (task, name, run) => ({ name: `225/04 task ${task} · ${name}`, run });
+const JUDGE = "aof-judge";
+const LIGHT = "aof-helper-light";
+const STANDARD = "aof-helper-standard";
+const READ_ONLY = "Read, Grep, Glob";
+
+// An OpenCode agent document, its grant written as the OpenCode rendering writes it: a `permission:`
+// block of `<key>: <allow|deny>` lines, given as "key: value, key: value", and no `tools:` key.
+const openCodeDoc = (name, block, body = "") =>
+  `---\ndescription: ${name}\nmode: subagent\n${block == null ? "" : `permission:\n${block.split(", ").map((entry) => `  ${entry}`).join("\n")}\n`}---\n\n${body}\n`;
+
+// The bundle rendered for `config` on every runtime into a fresh project root.
+function renderedProject(config) {
+  const outputs = renderBundleOutputsWithConfig(loadBundle({ config }), config, { runtimes: ["claude", "codex", "opencode"] });
+  return project(Object.fromEntries(outputs.map((output) => [output.path, output.content])));
+}
+
+const helperRoleMapTests = [
+  ...[
+    [JUDGE, "Before the verdict, the **judge** runs `aof work debt src/a.mjs`."],
+    [LIGHT, "The **light helper** runs `npm test` once the edit lands."],
+    [STANDARD, "The **standard helper** runs `git commit -m \"build\"` at the end."],
+  ].map(([agent, clause]) => t22504("00", `one bolded helper word attributes the clause to that helper — ${agent}`, async () => {
+    await withProject({ [`.claude/agents/${agent}.md`]: agentDoc(agent, READ_ONLY), ".claude/commands/order.md": clause }, async (root) => {
+      const found = capability(await runPromptLayer({ root }));
+      assert.equal(found.length, 1, found.map((finding) => finding.message).join("\n"));
+      assert.match(found[0].message, new RegExp(`\`${agent}\``, "u"));
+      assert.match(found[0].message, /does not grant `Bash`/u);
+    });
+  })),
+  ...[
+    "The **helper** runs `aof work debt src/a.mjs`.",
+    "The **the judge** runs `aof work debt src/a.mjs`.",
+    "The judge runs `aof work debt src/a.mjs`.",
+    "The **judge** and the **developer** run `aof work debt src/a.mjs`.",
+    "The **judge** reads `aof work debt src/a.mjs` in the report.",
+  ].map((clause) => t22504("00", `a helper word that does not attribute reports nothing — ${clause}`, async () => {
+    await withProject({ [`.claude/agents/${JUDGE}.md`]: agentDoc(JUDGE, READ_ONLY), ".claude/agents/aof-developer.md": agentDoc("aof-developer", READ_ONLY), ".claude/commands/order.md": clause }, async (root) => {
+      assert.deepEqual(capability(await runPromptLayer({ root })), []);
+    });
+  })),
+  t22504("00", "the judge's own document attributes to itself", async () => {
+    await withProject({ [`.claude/agents/${JUDGE}.md`]: agentDoc(JUDGE, READ_ONLY, "Before you judge, run `aof work debt <the files under review>`.") }, async (root) => {
+      const found = capability(await runPromptLayer({ root }));
+      assert.equal(found.length, 1);
+      assert.match(found[0].message, /`aof-judge`/u);
+    });
+  }),
+  t22504("00", "a helper granted Bash is not reported", async () => {
+    await withProject({ [`.claude/agents/${STANDARD}.md`]: agentDoc(STANDARD, "Read, Grep, Glob, Bash, Edit, Write"), ".claude/commands/order.md": "The **standard helper** runs `npm test` once the edit lands." }, async (root) => {
+      assert.deepEqual(capability(await runPromptLayer({ root })), []);
+    });
+  }),
+  t22504("00", "a helper that is not installed has no grant to check", async () => {
+    await withProject({ ".claude/commands/order.md": "Before the verdict, the **judge** runs `aof work debt src/a.mjs`.", ".opencode/commands/order.md": "Before the verdict, the **judge** runs `aof work debt src/a.mjs`." }, async (root) => {
+      assert.deepEqual(capability(await runPromptLayer({ root })), []);
+    });
+  }),
+  t22504("00", "the role map is the eight roles and the three helpers, each frozen", () => {
+    assert.deepEqual(Object.keys(ROLE_WORDS).sort(), [
+      "aof-architect", "aof-compliance", "aof-designer", "aof-developer", "aof-product-owner", "aof-qa", "aof-researcher", "aof-security",
+      JUDGE, LIGHT, STANDARD,
+    ].sort());
+    assert.deepEqual(ROLE_WORDS[JUDGE], ["judge"]);
+    assert.deepEqual(ROLE_WORDS[LIGHT], ["light helper"]);
+    assert.deepEqual(ROLE_WORDS[STANDARD], ["standard helper"]);
+    assert.deepEqual([...HELPER_AGENTS].sort(), [JUDGE, LIGHT, STANDARD].sort(), "the helpers the routing reads are exactly the three helper rows");
+    assert.ok(Object.isFrozen(ROLE_WORDS) && Object.isFrozen(HELPER_AGENTS));
+    for (const words of Object.values(ROLE_WORDS)) assert.ok(Object.isFrozen(words));
+  }),
+  ...[
+    ["\"*\": deny, bash: allow, edit: allow, glob: allow, grep: allow, read: allow", 0],
+    ["\"*\": deny, glob: allow, grep: allow, read: allow", 1],
+    ["\"*\": allow", 0],
+    ["\"*\": allow, bash: deny", 1],
+    ["\"*\": deny, bash: deny", 1],
+  ].map(([block, count]) => t22504("01", `the permission block decides whether an OpenCode agent is granted Bash — ${block}`, async () => {
+    await withProject({ [`.opencode/agents/${LIGHT}.md`]: openCodeDoc(LIGHT, block, "Before you report, run `npm test`.") }, async (root) => {
+      const found = capability(await runPromptLayer({ root })).filter((finding) => finding.path.endsWith(`.opencode/agents/${LIGHT}.md`));
+      assert.equal(found.length, count, found.map((finding) => finding.message).join("\n"));
+    });
+  })),
+  t22504("01", "only the permission block's own level is read, and a hand-written pattern map for bash counts as granted", async () => {
+    const nested = (top) => `---\ndescription: ${LIGHT}\nmode: subagent\npermission:\n  "*": ${top}\n  bash:\n    "*": deny\n    "git status": allow\n---\n\nBefore you report, run \`npm test\`.\n`;
+    for (const top of ["allow", "deny"]) {
+      await withProject({ [`.opencode/agents/${LIGHT}.md`]: nested(top) }, async (root) => {
+        assert.deepEqual(capability(await runPromptLayer({ root })), [], `the nested "*" never answers for the block's "*": ${top}, and some bash use is allowed, so nothing is claimed`);
+      });
+    }
+  }),
+  t22504("01", "an OpenCode agent with neither a permission block nor a tools: key grants nothing, as a Claude Code one does", async () => {
+    await withProject({ [`.opencode/agents/${LIGHT}.md`]: openCodeDoc(LIGHT, null, "Before you report, run `npm test`.") }, async (root) => {
+      const found = capability(await runPromptLayer({ root })).filter((finding) => finding.path.endsWith(`.opencode/agents/${LIGHT}.md`));
+      assert.equal(found.length, 1);
+    });
+  }),
+  t22504("01", "the grant is read per runtime, so one runtime's rendering never answers for another", async () => {
+    const clause = "Before the verdict, the **judge** runs `aof work debt src/a.mjs`.";
+    await withProject({
+      [`.claude/agents/${JUDGE}.md`]: agentDoc(JUDGE, "Read, Grep, Glob, Bash"),
+      [`.opencode/agents/${JUDGE}.md`]: openCodeDoc(JUDGE, "\"*\": deny, glob: allow, grep: allow, read: allow"),
+      ".opencode/commands/order.md": clause,
+      ".claude/commands/order.md": clause,
+    }, async (root) => {
+      const found = capability(await runPromptLayer({ root }));
+      assert.equal(found.length, 1, found.map((finding) => finding.message).join("\n"));
+      assert.ok(found[0].path.endsWith(".opencode/commands/order.md"), found[0].path);
+    });
+  }),
+  t22504("01", "the bundle's own version 1 render reports no gap for an agent its runtime grants Bash", async () => {
+    const root = renderedProject({});
+    try {
+      const found = capability(await runPromptLayer({ root }));
+      assert.ok(!found.some((finding) => finding.message.includes("`aof-architect`")), "no capability finding names aof-architect");
+      for (const finding of found) {
+        const [, agent] = /orders `([^`]+)`/u.exec(finding.message);
+        const runtimeRoot = finding.path.slice(root.split(path.sep).join("/").length + 1).split("/")[0];
+        const grant = readFileSync(path.join(root, runtimeRoot, "agents", `${agent}.md`), "utf8");
+        const grantsBash = /^tools: .*\bBash\b/mu.test(grant) || /^ {2}bash: allow$/mu.test(grant);
+        assert.equal(grantsBash, false, `${finding.path} names ${agent}, whose ${runtimeRoot} document grants no Bash`);
+      }
+      const refine = found.filter((finding) => finding.message.includes("`aof-product-owner`") && /\/commands\/aof\/refine\.md$/u.test(finding.path));
+      assert.deepEqual(refine.map((finding) => finding.path.split("/").at(-4)).sort(), [".claude", ".opencode"], "the product owner's memory-recall clause in refine is reported once for Claude Code and once for OpenCode");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }),
+  t22504("01", "a Claude Code grant is read exactly as before", async () => {
+    await withProject({ ".claude/agents/aof-product-owner.md": agentDoc(PO, "Read, Grep, Glob, Write"), ".claude/commands/order.md": "The **PO** runs `aof work audit` now." }, async (root) => {
+      const found = capability(await runPromptLayer({ root }));
+      assert.equal(found.length, 1);
+      assert.match(found[0].message, /`aof-product-owner`.*`Bash`/u);
+    });
+  }),
+];
 
 export const promptLayerTests = [
   // ── TASK 00 — THE CAPABILITY GAP ───────────────────────────────────────────────────────────
@@ -182,7 +325,7 @@ export const promptLayerTests = [
           if (expected === 1) assert.match(found[0].message, /`aof-product-owner`/u, "…naming that role");
         });
       }
-      assert.equal(Object.keys(ROLE_WORDS).length, 8, "the role map is the declared eight rows");
+      assert.equal(Object.keys(ROLE_WORDS).length, 11, "the role map is the declared eight roles and prompt version 2's three helpers (225/04)");
     },
   },
   {
@@ -836,4 +979,5 @@ export const promptLayerTests = [
       }
     },
   },
+  ...helperRoleMapTests,
 ];

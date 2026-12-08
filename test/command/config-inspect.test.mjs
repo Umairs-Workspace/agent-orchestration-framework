@@ -1887,3 +1887,18 @@ configInspectTests.push(
     }),
   },
 );
+
+// 225/05 — a warning a valid config still carries is printed by `aof project validate`, not only
+// counted: the narrowed-key warning names commands the operator must read to act on it.
+configInspectTests.push({
+  name: "225/05: project validate prints each warning of a valid config, with its path and message",
+  run: async () => {
+    const render = _aofApplication.getCommand("project:validate").cli.render;
+    const message = "At prompt version 2, refine no longer reads work.agents.productOwner. It is still read by shatter.";
+    const text = render({ valid: true, errors: 0, warnings: 1, adapterWarnings: [], diagnostics: [
+      { severity: "warning", path: "work.agents.productOwner", message, code: "agent-key-narrowed" },
+      { severity: "info", path: "work.agents.models", message: "ignored under solo", code: "model-map-inert-under-solo" },
+    ] });
+    assert.equal(text, `valid: config passed validation\nwarnings: 1\nwarning: work.agents.productOwner ${message}`);
+  },
+});

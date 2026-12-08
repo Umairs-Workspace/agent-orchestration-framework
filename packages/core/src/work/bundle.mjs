@@ -26,8 +26,8 @@ import { assetBase, readAssetText, listAssetMembers, packageAssetClass } from ".
 import { INTEGRATIONS } from "../integrations.mjs";
 import { PRACTICES } from "../practices.mjs";
 import { methodologyFile } from "../methodology.mjs";
-import { promptVersionFromConfig } from "@aof/contracts/agent-mode";
-import { applyFrozenAgentScopes, bundledFrozenSet, compileFrozenSet } from "../frozen-set.mjs";
+import { PROMPT_VERSIONS, promptVersionFromConfig } from "@aof/contracts/agent-mode";
+import { applyFrozenAgentScopes, bundledFrozenSet, compileFrozenSet, mergeFrozenSetOverlay, readFrozenSetOverlayText } from "../frozen-set.mjs";
 import { COMMON, composeText, contributionFaults, fragmentSection, practiceStates, selectFragments, templateVariantFaults, templateVariantsOn } from "./bundle-compose.mjs";
 
 // ADR-005 comment-form stamp: every template-rendered file declares itself
@@ -251,13 +251,19 @@ function splitFrontmatter(raw) {
 // ever sees a slot marker. The default config is empty: every practice off, the canonical render the
 // shipped manifest catalogues. `readText` is the asset seam, a parameter so a test can hand in the
 // texts of a fixture package no installed package ships.
-export function loadBundle({ descriptor: baseDescriptor = readDescriptor(), config = {}, readText = readAssetText, readOverlay } = {}) {
+//
+// 225/ADR-002 — at version 2 the frozen set compiled here is the shipped declaration merged with
+// the methodology's frozen-set overlay, which scopes the helpers version 2 installs; at version 1
+// it is the shipped declaration alone, and the overlay is never read. `readFrozenOverlay` is the
+// overlay's text seam, a parameter so a test can hand in an overlay the package does not ship.
+export function loadBundle({ descriptor: baseDescriptor = readDescriptor(), config = {}, readText = readAssetText, readOverlay, readFrozenOverlay = readFrozenSetOverlayText } = {}) {
   // The prompt version is applied to the descriptor before anything reads a member: version 1 hands
   // back the same object, so the default render is byte-for-byte the manifest's.
   const descriptor = applyPromptVersion(baseDescriptor, config, readOverlay ? { readOverlay } : {});
   const variantCache = new Map();
   const authored = new Map();
-  const frozenSet = compileFrozenSet(bundledFrozenSet());
+  const declaration = descriptor.promptVersion === 2 ? mergeFrozenSetOverlay(bundledFrozenSet(), readFrozenOverlay) : bundledFrozenSet();
+  const frozenSet = compileFrozenSet(declaration);
   const resources = [];
   const templates = [];
   const hooks = [];
@@ -416,11 +422,14 @@ function composeResources(resources, authored, descriptor, { config, readText })
   const fragments = descriptor.members.filter((member) => member.kind === "fragment").map((member) => ({
     ...member, contributor: contributorOf(member), ...fragmentBodies(member, readText, cache),
   }));
-  const faults = contributionFaults({ practices: descriptor.practices ?? [], members, fragments, runtimeNames });
+  // 225/ADR-001 §2 — the version `applyPromptVersion` stamped, else 1: a fragment is selected, and
+  // judged on its target, slot and bodies, only at the versions it is for.
+  const promptVersion = descriptor.promptVersion ?? 1;
+  const faults = contributionFaults({ practices: descriptor.practices ?? [], members, fragments, runtimeNames, promptVersion, promptVersionNames: [...PROMPT_VERSIONS] });
   if (faults.length > 0) throw new Error(faults.join("\n"));
   const states = practiceStates(descriptor.practices ?? [], config);
   for (const [target, { resource }] of members) {
-    const fill = (key, runtime) => (text) => composeText(text, (slot) => selectFragments(fragments, states, { target, slot, runtime }).map((fragment) => fragment.bodies.get(key)));
+    const fill = (key, runtime) => (text) => composeText(text, (slot) => selectFragments(fragments, states, { target, slot, runtime, promptVersion }).map((fragment) => fragment.bodies.get(key)));
     const own = authored.get(resource) ?? [];
     const common = resource.body;
     const filled = runtimeNames.filter((runtime) => !own.includes(runtime)).map((runtime) => [runtime, fill(COMMON, runtime)(common)]);

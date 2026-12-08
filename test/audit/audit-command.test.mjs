@@ -18,7 +18,8 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // itself about a grammar the loader might refuse.
 import assert from "node:assert/strict";
 import path from "node:path";
-import { readFile, readdir } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
 
 const auditCommand = _aofApplication.getCommand("work:audit");
@@ -27,6 +28,8 @@ const resolveRoleRouting = _aofApplication.work.commandTools.audit.resolveRoleRo
 const DEFAULT_ANCHOR_STALE_DAYS = _aofApplication.work.commandTools.audit.DEFAULT_ANCHOR_STALE_DAYS;
 import { AOF_HOOK_MARKER } from "../../packages/core/src/claude-settings.mjs";
 import { runHookWiring } from "@aof/work/audit/hook-wiring";
+import { loadBundle, renderBundleOutputsWithConfig } from "../../packages/core/src/work/bundle.mjs";
+const runPromptLayer = _aofApplication.work.audit.promptLayer.runPromptLayer;
 const runDeclaredBounds = _aofApplication.work.audit.declaredBounds.runDeclaredBounds;
 const getCommand = _aofApplication.getCommand;
 const listCommands = _aofApplication.listCommands;
@@ -162,6 +165,88 @@ const renderedCodes = (text) => text
   .map((line) => line.match(/^(?:warn|error): ([a-z-]+) — /u))
   .filter(Boolean)
   .map((match) => match[1]);
+
+// ── 225/04 task 02 — at version 2 the audit routes the helpers by the project's resolved mode ─────
+// Covers the @executable scenarios of 225/04's tasks/02_helpers-route-by-the-resolved-mode.feature,
+// through the face's own resolver and the real prompt layer.
+const t22504 = (name, run) => ({ name: `225/04 task 02 · ${name}`, run });
+const HELPERS = ["aof-judge", "aof-helper-light", "aof-helper-standard"];
+const UNSET = Symbol("unset");
+
+// A project config from the feature's columns: a version and a mode, either of which may be unset.
+function versionModeConfig(version, mode) {
+  const config = {};
+  if (version !== UNSET) config.version = version;
+  if (mode !== UNSET) config.work = { agents: { mode } };
+  return config;
+}
+
+async function withFiles(files, run) {
+  const root = await mkdtemp(path.join(os.tmpdir(), "aof-audit-routing-"));
+  try {
+    for (const [rel, text] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(root, rel)), { recursive: true });
+      await writeFile(path.join(root, rel), text);
+    }
+    return await run(root);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+// The severity a read-only judge's capability gap is reported at under `routing`.
+const judgeGapSeverity = (routing) => withFiles({
+  ".claude/agents/aof-judge.md": "---\nname: aof-judge\ntools: Read, Grep, Glob\n---\n",
+  ".claude/commands/order.md": "Before the verdict, the **judge** runs `aof work debt src/a.mjs`.\n",
+}, async (root) => {
+  const gaps = (await runPromptLayer({ root, roleRouting: routing })).findings.filter((finding) => finding.code === "audit-agent-capability-gap");
+  assert.equal(gaps.length, 1, "the judge's gap is reported");
+  assert.match(gaps[0].message, /`aof-judge`/u);
+  return gaps[0].severity;
+});
+
+const helperRoutingTests = [
+  ...[
+    ["2", "orchestrated", true, "error"],
+    ["2", UNSET, true, "error"],
+    [2, "orchestrated", true, "error"],
+    ["2", "solo", false, "warn"],
+    ["2", "inline", true, "error"],
+    [UNSET, "orchestrated", false, "warn"],
+    ["1", UNSET, false, "warn"],
+    ["3", "orchestrated", false, "warn"],
+  ].map(([version, mode, routed, severity]) => t22504(`the helpers' routing follows the prompt version and the resolved mode — version ${version === UNSET ? "unset" : JSON.stringify(version)}, mode ${mode === UNSET ? "unset" : JSON.stringify(mode)}`, async () => {
+    const routing = resolveRoleRouting(versionModeConfig(version, mode));
+    for (const helper of HELPERS) assert.equal(routing[helper], routed ? "agent" : undefined, `${helper} is ${routed ? "" : "not "}routed as an agent`);
+    assert.equal(await judgeGapSeverity(routing), severity);
+  })),
+  t22504("the roles' routing is unchanged at either version", () => {
+    const routing = resolveRoleRouting({ version: "2", work: { agents: { mode: "orchestrated", productOwner: "agent" } } });
+    assert.deepEqual(routing, { "aof-product-owner": "agent", "aof-judge": "agent", "aof-helper-light": "agent", "aof-helper-standard": "agent" });
+  }),
+  t22504("a version 1 project resolves exactly the routing it resolved before", async () => {
+    const own = JSON.parse(await readFile(path.join(repoRoot, ".aof", "aof.config.json"), "utf8"));
+    for (const [config, expected, what] of [
+      [{ work: { agents: { mode: "orchestrated", productOwner: "agent" } } }, { "aof-product-owner": "agent" }, "productOwner agent"],
+      [{ work: { agents: { mode: "orchestrated", productOwner: "inline" } } }, {}, "productOwner inline"],
+      [{ work: { agents: { mode: "solo", productOwner: "agent" } } }, {}, "solo"],
+      [{}, {}, "no work.agents"],
+      [{ work: { agents: { mode: "orchestrated", "aof-architect": "agent" } } }, { "aof-architect": "agent" }, "aof-architect agent"],
+      [own, {}, "this repository's own config"],
+    ]) assert.deepEqual(resolveRoleRouting(config), expected, what);
+  }),
+  t22504("the live version 2 text holds no capability error", async () => {
+    const config = { version: "2" };
+    const outputs = renderBundleOutputsWithConfig(loadBundle({ config }), config, { runtimes: ["claude", "codex", "opencode"] });
+    await withFiles(Object.fromEntries(outputs.map((output) => [output.path, output.content])), async (root) => {
+      const routing = resolveRoleRouting(config);
+      assert.deepEqual(Object.keys(routing).sort(), [...HELPERS].sort(), "the helpers are routed as agents, so a gap would be an error");
+      const gaps = (await runPromptLayer({ root, roleRouting: routing })).findings.filter((finding) => finding.code === "audit-agent-capability-gap");
+      assert.deepEqual(gaps.filter((finding) => finding.severity === "error").map((finding) => finding.message), []);
+      assert.deepEqual(gaps.filter((finding) => HELPERS.some((helper) => finding.message.includes(`\`${helper}\``))).map((finding) => finding.message), []);
+    });
+  }),
+];
 
 export const auditCommandTests = [
   // ───────────────────────────────────────────────────────────────────────────────────────────
@@ -1259,4 +1344,5 @@ export const auditCommandTests = [
       }
     },
   },
+  ...helperRoutingTests,
 ];
