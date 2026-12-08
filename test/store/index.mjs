@@ -81,6 +81,9 @@ import { syncDoctorShowsLagTests } from "./sync-doctor-shows-lag.test.mjs";
 
 import { issuesTests } from "./issues.test.mjs";
 
+// milestone 224 / story 01 — the journal participant of the workspace-id rekey (ADR-007).
+import { rekeyJournalTests } from "./rekey-journal.test.mjs";
+
 export const tests = [
   ...issuesTests,
   ...cacheStableLaunchTests,
@@ -111,4 +114,5 @@ export const tests = [
   ...syncCommandSyncsOwnWorkspaceTests,
   ...cacheReadOwnRecordsFromDiskTests,
   ...syncDoctorShowsLagTests,
+  ...rekeyJournalTests,
 ];

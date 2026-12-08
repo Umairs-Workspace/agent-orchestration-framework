@@ -36,6 +36,40 @@ aof mesh desktop run
 Agents: only do this when the operator explicitly asks for a restart; otherwise install and hand
 back ("restart to pick this up"). Never force-kill the process.
 
+## Merging a duplicate workspace id (`aof mesh rekey`, milestone 224)
+
+One repo published under two ids (TECH_DEBT item 4) shows twice in the fleet and splits its
+history. `aof mesh rekey` moves the duplicate (`--from`) onto the canonical id (`--to`) on ONE node:
+the projection store, the journal, the mesh-root files, then the pins, the repo marker and
+`checkouts/<id>`, in that order. It previews by default and writes nothing. Nothing travels over
+the wire, so run it on every node that holds the duplicate, **every worker before the control**:
+a worker that still pins the duplicate re-creates it on the control.
+
+On each node:
+
+```
+# 1. QUIT the desktop app (its own UI). --apply takes the launcher lock the daemons hold,
+#    so it refuses with `rekey-daemon-running` and the pid while they run.
+aof mesh rekey --from <duplicate> --to <canonical>            # 2. preview: read it
+aof mesh rekey --from <duplicate> --to <canonical> --apply    # 3. apply exactly that plan
+aof mesh rekey --from <duplicate> --to <canonical>            # 4. must say "Nothing names <duplicate>"
+aof mesh desktop run                                          # 5. relaunch
+```
+
+- A **blocker** refuses the whole apply before its first write: an assignment still running, a
+  recovery push or resync still pending, a checkout held under both ids (the rekey never deletes a
+  checkout: remove one yourself), or a project configured only by a root `aof.config.json`.
+- "`<canonical>` is new to this node" is a warning, not a refusal: check `--to` for a typo.
+- A row or file held under both ids keeps the newer one (a tie goes to `--to`). Every losing
+  record, and the plan, are kept in `<meshRoot>/rekeys/<from>--<to>.json`.
+- An apply that fails part way names the store that failed. The workspace still resolves the
+  duplicate (the identity moves last), and running the same `--apply` again finishes the move.
+- Journal event ids and the run records committed under the work tree keep the old id as history
+  (ADR-007); the preview lists them.
+- A re-pinned project's `.aof/aof.config.json` shows up as a diff. Committing it is yours.
+- On the Mac worker, quitting and relaunching are the operator's at the machine (never over SSH);
+  the rekey itself is a plain CLI run and is fine over SSH while the daemons are stopped.
+
 ## Verify at the source — never assume the deploy landed
 
 - `~/.aof/bin/aof.exe --version` → `0.1.0 (payload <buildId>)`. `embedded` or a stale buildId means

@@ -188,6 +188,11 @@ export const yarnInstallationTests = [
         "artifact-sync.mjs": ["node:fs/promises","node:path","@aof/work/artifacts"],
         "node-identity.mjs": ["node:path","node:crypto","@aof/foundation/fs","@aof/foundation/text","node:fs/promises"],
         "workspace-identity.mjs": ["node:crypto","node:fs","node:path"],
+        // 224/02: the file rekey reads, renames and rewrites the descriptors and checkouts it moves.
+        'rekey-file-participants.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs'],
+        // 224/03: the rekey engine records the move and asks whether the canonical id is known here.
+        'workspace-rekey.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs'],
+        "commands/rekey.mjs": ["@aof/contracts/error"],
         "cache-read.mjs": ["@aof/contracts/cache-provenance","@aof/work/artifacts"],
         "commands/resync.mjs": ["@aof/contracts/error"],
         'assignment-transitions.mjs': [],

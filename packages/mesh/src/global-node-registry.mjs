@@ -6,6 +6,17 @@ import { writeText } from "@aof/foundation/fs";
 
 
 // Application policy enters explicitly; constructing the service opens no stores or timers.
+function flatLeaf(id) {
+  return String(id).replace(/[\\/]/g, "-").replace(/\.\.+/g, "-");
+}
+
+// workspaceDescriptorPath(workspacesRoot, workspaceId) — the one place a workspace descriptor's
+// file name is built from its id, through `flatLeaf`'s trust boundary. The snapshot writes there,
+// and the rekey (224/02) reads and renames there.
+export function workspaceDescriptorPath(workspacesRoot, workspaceId) {
+  return path.join(workspacesRoot, `${flatLeaf(workspaceId)}.json`);
+}
+
 export function createGlobalNodeRegistry({ globalMeshPaths, resolveWorkspaceId, readNodeRecords, readPresenceRecords, readPresenceRecord, assemblePresenceRecord, resolveCloneUrl, reportDegrade }) {
 // milestone 38 / story 00 / task 08 (finding F6) — `readPresenceRecord` +
 // `assemblePresenceRecord` are the SAME seam mesh:status's diskPresence read
@@ -161,11 +172,9 @@ async function assembleGlobalRegistrySnapshot(workspace, options = {}) {
     publishedAt: now,
     memberNodeIds: nodeIds,
   };
-  const workspaceDescriptorPath = path.join(paths.workspacesRoot, `${flatLeaf(workspaceId)}.json`);
-
   return {
     workspaceDescriptor,
-    workspaceDescriptorPath,
+    workspaceDescriptorPath: workspaceDescriptorPath(paths.workspacesRoot, workspaceId),
     nodeDescriptors,
     unreadableNodeRecords,
   };
@@ -430,10 +439,6 @@ function safeString(value) {
 
 function safeStringArray(value) {
   return Array.isArray(value) ? value.filter((entry) => typeof entry === "string") : [];
-}
-
-function flatLeaf(id) {
-  return String(id).replace(/[\\/]/g, "-").replace(/\.\.+/g, "-");
 }
 
 return { publishGlobalRegistryDescriptorsToStore, assembleGlobalRegistrySnapshot, queryGlobalRegistry, upsertGlobalRegistryRows, forgetNodeWorkspace, redactDescriptor };

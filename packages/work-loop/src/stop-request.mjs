@@ -482,5 +482,64 @@ export function createStopRequests({ getRuntimeRoot, reportDegrade }) {
     };
   }
 
-  return Object.freeze({ loopStopsDir, loopResumesDir, stopRequestPath, readStopRequest, requestLoopStop, markStopHonoured, clearStopRequest, resumeRequestPath, readResumeRequest, requestLoopResume, clearResumeRequest, loopStartsDir, startRequestPath, readStartRequests, requestLoopStart, clearStartRequest, spendStartRequest, createStopSource });
+  // ── the workspace rekey (224/02, ADR-002) ───────────────────────────────────────────────────────
+
+  // The `.json` names a record directory holds, without the suffix. An absent directory is none.
+  async function recordNames(dir) {
+    try {
+      return (await readdir(dir)).filter((name) => name.endsWith(".json")).map((name) => name.slice(0, -".json".length)).sort();
+    } catch (error) {
+      if (error?.code === "ENOENT") return [];
+      throw error;
+    }
+  }
+
+  // rekeyWorkspaceRecords({ from, to, apply, winner, env }) → { entries, losers } — every stop,
+  // resume and start request naming workspace `from`, listed as a move of its `record` kind (`stop`,
+  // `resume` or `start`), and with `apply` rewritten to
+  // name `to` with its key order kept. A stop or a resume is keyed by its loop and cannot collide. A
+  // start is keyed by workspace and scope, so it is renamed too, and a start already held under `to`
+  // for the same scope is a collision: `winner(fromRecord, toRecord)`, the rekey's one rule, decides
+  // it from each request's `requestedAt`, and the losing request is handed back whole.
+  async function rekeyWorkspaceRecords({ from, to, apply = false, winner, env = process.env } = {}) {
+    if (typeof winner !== "function") throw new TypeError("rekeyWorkspaceRecords: winner is required");
+    const entries = [];
+    const losers = [];
+    for (const [kind, dir, read, pathOf] of [
+      ["stop", loopStopsDir(env), readStopRequest, stopRequestPath],
+      ["resume", loopResumesDir(env), readResumeRequest, resumeRequestPath],
+    ]) {
+      for (const loopRunId of await recordNames(dir)) {
+        const record = await read(dir, loopRunId);
+        if (record?.workspaceId !== from) continue;
+        entries.push({ kind: "move", record: kind, key: loopRunId });
+        if (apply) await writeRecord(pathOf(dir, loopRunId), { ...record, workspaceId: to });
+      }
+    }
+    const startsDir = loopStartsDir(env);
+    for (const record of await readStartRequests(startsDir, { workspaceId: from })) {
+      const fromPath = startRequestPath(startsDir, { workspaceId: from, scope: record.scope });
+      const toPath = startRequestPath(startsDir, { workspaceId: to, scope: record.scope });
+      const held = await readStartFile(toPath);
+      const moved = { ...record, workspaceId: to };
+      if (held == null) {
+        entries.push({ kind: "move", record: "start", key: record.scope });
+        if (apply) {
+          await writeRecord(toPath, moved);
+          await unlink(fromPath);
+        }
+        continue;
+      }
+      const won = winner({ at: record.requestedAt }, { at: held.requestedAt });
+      entries.push({ kind: "collision", record: "start", key: record.scope, winner: won, from: record, to: held });
+      if (apply) {
+        if (won === "from") await writeRecord(toPath, moved);
+        await unlink(fromPath);
+        losers.push({ record: "start", key: record.scope, winner: won, row: won === "from" ? held : record });
+      }
+    }
+    return { entries, losers };
+  }
+
+  return Object.freeze({ loopStopsDir, loopResumesDir, stopRequestPath, readStopRequest, requestLoopStop, markStopHonoured, clearStopRequest, resumeRequestPath, readResumeRequest, requestLoopResume, clearResumeRequest, loopStartsDir, startRequestPath, readStartRequests, requestLoopStart, clearStartRequest, spendStartRequest, createStopSource, rekeyWorkspaceRecords });
 }

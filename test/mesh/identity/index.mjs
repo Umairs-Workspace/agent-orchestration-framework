@@ -50,6 +50,12 @@ import { globalNodeIdentityTests } from "./global-node-identity.test.mjs";
 // milestone 126 / story 02, task 03 — the declarations answer riding mesh:status behind a flag:
 // the flagless document byte-identical, and one additive key when asked for. FF-12605 driven half.
 import { meshStatusDeclarationsTests } from "./mesh-status-declarations.test.mjs";
+// milestone 224 / story 00 — the prune takes its tables from the workspace-keyed register.
+import { pruneProjectionTests } from "./prune-projection.test.mjs";
+// milestone 224 / story 02 — the runtime files, the pins and the checkouts move a duplicate id.
+import { workspaceRekeyFilesTests } from "./workspace-rekey-files.test.mjs";
+// milestone 224 / story 03 — `aof mesh rekey` previews, applies, records and refuses.
+import { meshRekeyVerbTests } from "./mesh-rekey-verb.test.mjs";
 
 export const tests = [
   // milestone 59 / story 01 — the twenty-six re-armed (ADR-003 §3). 117 test entries that had
@@ -66,4 +72,7 @@ export const tests = [
   // the legacy/opaque predicates, the descriptor's hostname key and the fabric join).
   ...runRecordsNodeIdUnitTests,
   ...runRecordsNodeIdCliTests,
+  ...pruneProjectionTests,
+  ...workspaceRekeyFilesTests,
+  ...meshRekeyVerbTests,
 ];

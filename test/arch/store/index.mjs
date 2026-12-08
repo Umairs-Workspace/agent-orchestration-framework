@@ -59,6 +59,13 @@ import { archTests as acdSyncRidesTheEffectsJournalTests } from "./acd-sync-ride
 import { archTests as acdStoreNeverWritesRecordsTests } from "./acd-store-never-writes-records.test.mjs";
 // milestone 164 / story 02 — FF-16402: the stream view and doctor ask one "does the cache answer" predicate.
 import { archTests as acdCacheAnswersSinglePredicateTests } from "./acd-cache-answers-single-predicate.test.mjs";
+// milestone 224 / story 00 — FF-22401 and FF-22402: every place keyed by workspace id is in the
+// one register (ADR-001), tables and runtime records alike.
+import { archTests as acdWorkspaceKeyedTablesCensusTests } from "./acd-workspace-keyed-tables-census.test.mjs";
+import { archTests as acdWorkspaceKeyedRecordsCensusTests } from "./acd-workspace-keyed-records-census.test.mjs";
+// milestone 224 / story 03 — FF-22403: the rekey and the prune read the register, and every place
+// it owes a move is claimed by exactly one participant.
+import { archTests as acdRekeyReadsTheRegisterTests } from "./acd-rekey-reads-the-register.test.mjs";
 
 export const tests = [
   ...codexOutputOwnershipTests,
@@ -82,4 +89,7 @@ export const tests = [
   ...acdSyncRidesTheEffectsJournalTests,
   ...acdStoreNeverWritesRecordsTests,
   ...acdCacheAnswersSinglePredicateTests,
+  ...acdWorkspaceKeyedTablesCensusTests,
+  ...acdWorkspaceKeyedRecordsCensusTests,
+  ...acdRekeyReadsTheRegisterTests,
 ];

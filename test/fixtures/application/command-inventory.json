@@ -3085,6 +3085,52 @@
     }
   },
   {
+    "id": "mesh:rekey",
+    "input": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "apply": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "mesh",
+        "rekey"
+      ],
+      "spec": {
+        "usage": "aof mesh rekey --from <duplicate> --to <canonical> [--apply] [--json]",
+        "workspace": false,
+        "flags": {
+          "from": {
+            "type": "string",
+            "description": "the duplicate workspace id to move away from"
+          },
+          "to": {
+            "type": "string",
+            "description": "the canonical workspace id to move onto"
+          },
+          "apply": {
+            "type": "boolean",
+            "description": "carry out the preview's plan (quit the desktop app first)"
+          }
+        }
+      }
+    }
+  },
+  {
     "id": "mesh:repo-publish",
     "input": {
       "type": "object",

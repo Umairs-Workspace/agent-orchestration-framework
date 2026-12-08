@@ -328,5 +328,19 @@ export function createAskRequests({ getRuntimeRoot, reportDegrade, acquireLock =
     return { ask: () => ask, poll, start, stop };
   }
 
-  return Object.freeze({ loopAsksDir, askRequestPath, readAsk, readAsks, openAsk, parkAsk, clearAsk, answerAsk, createAskPoll, normalizeNativeQuestion, beginNativeDelivery, acknowledgeNativeDelivery });
+  // rekeyWorkspaceRecords({ from, to, apply, env }) → { entries, losers } — 224/02 (ADR-002): every
+  // ask naming workspace `from` is listed as a move of an `ask` record, and with `apply` rewritten to name
+  // `to`, every other field and the key order kept. An ask is keyed by its run, so one run's ask
+  // cannot be held under both ids and nothing collides. The rekey's participant composes this.
+  async function rekeyWorkspaceRecords({ from, to, apply = false, env = process.env } = {}) {
+    const dir = loopAsksDir(env);
+    const entries = [];
+    for (const record of await readAsks(dir, { workspaceId: from })) {
+      entries.push({ kind: "move", record: "ask", key: record.runId });
+      if (apply) await writeRecord(askRequestPath(dir, record.runId), { ...record, workspaceId: to });
+    }
+    return { entries, losers: [] };
+  }
+
+  return Object.freeze({ loopAsksDir, askRequestPath, readAsk, readAsks, openAsk, parkAsk, clearAsk, answerAsk, createAskPoll, normalizeNativeQuestion, beginNativeDelivery, acknowledgeNativeDelivery, rekeyWorkspaceRecords });
 }

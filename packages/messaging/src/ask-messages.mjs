@@ -128,5 +128,28 @@ async function findAskMessage({ workspaceId, ref } = {}) {
   return latest;
 }
 
-return { ASK_MESSAGE_KEYS, ASK_MESSAGE_TTL_MS, askMessagesDir, recordAskMessage, readIndexedMessage, readAskMessage, findAskMessage };
+// rekeyWorkspaceRecords({ from, to, apply }) → { entries, losers } — 224/03 (ADR-002): a reply is
+// routed by its record's `(workspaceId, ref)`, so every indexed message naming workspace `from` is
+// listed as a move of a `discord-ask` record, and with `apply` rewritten to name `to`, its keys and
+// their order kept. A record is keyed by its message, so nothing collides.
+async function rekeyWorkspaceRecords({ from, to, apply = false } = {}) {
+  let names;
+  try {
+    names = await readdir(askMessagesDir());
+  } catch (error) {
+    if (error?.code === "ENOENT") return { entries: [], losers: [] };
+    throw error;
+  }
+  const entries = [];
+  for (const name of names.sort()) {
+    if (!RECORD_FILE_RE.test(name)) continue;
+    const record = await readIndexedMessage(name.slice(0, -".json".length));
+    if (record?.workspaceId !== from) continue;
+    entries.push({ kind: "move", record: "discord-ask", key: record.messageId });
+    if (apply) await writeText(path.join(askMessagesDir(), name), `${JSON.stringify({ ...record, workspaceId: to }, null, 2)}\n`);
+  }
+  return { entries, losers: [] };
+}
+
+return { ASK_MESSAGE_KEYS, ASK_MESSAGE_TTL_MS, askMessagesDir, recordAskMessage, readIndexedMessage, readAskMessage, findAskMessage, rekeyWorkspaceRecords };
 }

@@ -23,6 +23,8 @@ import { meshSessionTtlLivenessTests } from "./mesh-session-ttl-liveness.suite.m
 import { meshTerminalMirrorReconnectTests } from "./mesh-terminal-mirror-reconnect.suite.mjs";
 import { meshTerminalStreamRelayTransportWiredTests } from "./mesh-terminal-stream-relay-transport-wired.suite.mjs";
 import { workerStreamClientTests } from "./worker-stream-client.suite.mjs";
+import { workspaceKeyedPlacesTests } from "./workspace-keyed-places.suite.mjs";
+import { rekeySqliteParticipantsTests } from "./rekey-sqlite-participants.suite.mjs";
 
 export const tests = [
   ...meshFabricSeamTests,
@@ -50,4 +52,6 @@ export const tests = [
   ...meshTerminalMirrorReconnectTests,
   ...meshTerminalStreamRelayTransportWiredTests,
   ...workerStreamClientTests,
+  ...workspaceKeyedPlacesTests,
+  ...rekeySqliteParticipantsTests,
 ];
