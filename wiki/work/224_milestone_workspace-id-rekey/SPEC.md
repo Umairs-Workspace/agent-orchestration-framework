@@ -1,16 +1,16 @@
 ---
 type: milestone
-number:
+number: 224
 slug: workspace-id-rekey
 title: "A duplicate workspace id can be moved onto the canonical one across every store, and nothing is lost or left behind"
-status: not-started
+status: in-progress
 owner: product-owner
 created: 2026-10-30
-updated: 2026-10-30
+updated: 2026-12-07
 schema: 1
 aofVersion: 0.1.0
 ---
-# A duplicate workspace id can be moved onto the canonical one across every store, and nothing is lost or left behind
+# 224 · A duplicate workspace id can be moved onto the canonical one across every store, and nothing is lost or left behind
 
 ## Objective
 
@@ -61,7 +61,12 @@ Out of scope:
 
 ## Stories
 
-To be broken down by `aof:refine`.
+- [ ] [00 · Every place keyed by workspace id is registered, and the prune reaches all of them](stories/00_story_workspace-keyed-register/STORY.md)
+- [ ] [01 · The projection store and the journal move a duplicate id's rows onto the canonical id](stories/01_story_rekey-sqlite-stores/STORY.md)
+- [ ] [02 · The runtime files, the pins and the checkouts move a duplicate id onto the canonical one](stories/02_story_rekey-files-and-identity/STORY.md)
+- [ ] [03 · The operator previews and applies a rekey with one verb, on each node](stories/03_story_rekey-verb/STORY.md)
+
+00 comes first. 01 and 02 are independent and share only the package's export map. 03 composes all three.
 
 ## Dependencies
 
