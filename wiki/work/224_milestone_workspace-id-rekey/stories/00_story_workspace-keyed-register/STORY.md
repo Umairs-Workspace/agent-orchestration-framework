@@ -5,11 +5,11 @@ slug: workspace-keyed-register
 title: "Every place keyed by workspace id is registered, and the prune reaches all of them"
 parent: 224
 depends: []
-status: not-started
+status: done
 adrs: [ADR-001]
 owner: product-owner
 created: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-08
 schema: 1
 aofVersion: 0.1.0
 reads: [wiki/work/224_milestone_workspace-id-rekey/ARCHITECTURE.md#ADR-001, wiki/work/224_milestone_workspace-id-rekey/ARCHITECTURE.md#ADR-002, wiki/work/224_milestone_workspace-id-rekey/ARCHITECTURE.md#ADR-007, packages/mesh/src/projection-store.mjs, packages/mesh/src/store-metadata.mjs, packages/mesh/src/assignment-directive.mjs, packages/mesh/src/recovery-push.mjs, packages/mesh/src/resync.mjs, packages/mesh/src/global-node-registry.mjs, packages/mesh/src/worker-repo-admission.mjs, packages/mesh/src/session.mjs, packages/mesh/src/presence.mjs, packages/mesh/src/publisher.mjs, packages/effects/src/journal.mjs, packages/work-loop/src/ask-request.mjs, packages/work-loop/src/stop-request.mjs, packages/mesh/src/workspace-identity.mjs, test/support/read-src-files.mjs, test/arch/store/acd-workspace-identity-single-home.test.mjs, packages/mesh/test/support/mesh-services.mjs]
@@ -25,7 +25,7 @@ five today.
 
 ## Tasks
 
-- [ ] [The prune reaches every workspace-keyed table](tasks/00_prune-reaches-every-table.feature)
+- [x] [The prune reaches every workspace-keyed table](tasks/00_prune-reaches-every-table.feature)
 
 ## Notes
 

@@ -213,9 +213,9 @@ mentions it leaves.
 
 | id | invariant | enforced by (arch-test) | from |
 | --- | --- | --- | --- |
-| FF-22401 | Every SQLite table that any `packages/*/src` module creates or alters with a `workspace_id` column is in the register with a disposition. An unregistered table must be detected. | `test/arch/store/acd-workspace-keyed-tables-census.test.mjs` — pending | ADR-001 |
-| FF-22402 | Every runtime-root record whose key list carries `workspaceId`, and every path built from a workspace id, is in the register with a disposition. An unregistered segment must be detected. | `test/arch/store/acd-workspace-keyed-records-census.test.mjs` — pending | ADR-001 |
-| FF-22403 | The rekey and `prune-projection.mjs` spell no list of table names of their own, and every `move` place in the register is claimed by exactly one rekey participant. A second list or an unclaimed place must be detected. | `test/arch/store/acd-rekey-reads-the-register.test.mjs` — pending | ADR-001, ADR-002 |
+| FF-22401 | Every SQLite table that any `packages/*/src` module creates or alters with a `workspace_id` column is in the register with a disposition. An unregistered table must be detected. | `test/arch/store/acd-workspace-keyed-tables-census.test.mjs` (224/00) | ADR-001 |
+| FF-22402 | Every runtime-root record whose key list carries `workspaceId`, and every path built from a workspace id, is in the register with a disposition. An unregistered segment must be detected. | `test/arch/store/acd-workspace-keyed-records-census.test.mjs` (224/00) | ADR-001 |
+| FF-22403 | The rekey and `prune-projection.mjs` spell no list of table names of their own, and every `move` place in the register is claimed by exactly one rekey participant. A second list or an unclaimed place must be detected. | `test/arch/store/acd-rekey-reads-the-register.test.mjs` (224/03) | ADR-001, ADR-002 |
 
 ## Earlier decisions
 

@@ -5,11 +5,11 @@ slug: rekey-files-and-identity
 title: "The runtime files, the pins and the checkouts move a duplicate id onto the canonical one"
 parent: 224
 depends: [224/00]
-status: not-started
+status: done
 adrs: [ADR-002, ADR-003, ADR-006]
 owner: product-owner
 created: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-08
 schema: 1
 aofVersion: 0.1.0
 reads: [wiki/work/224_milestone_workspace-id-rekey/ARCHITECTURE.md#ADR-001, wiki/work/224_milestone_workspace-id-rekey/ARCHITECTURE.md#ADR-002, wiki/work/224_milestone_workspace-id-rekey/ARCHITECTURE.md#ADR-003, wiki/work/224_milestone_workspace-id-rekey/ARCHITECTURE.md#ADR-006, packages/mesh/src/workspace-keyed-places.mjs, packages/mesh/src/global-node-registry.mjs, packages/mesh/src/worker-repo-admission.mjs, packages/mesh/src/repo-marker.mjs, packages/mesh/src/workspace-identity.mjs, packages/foundation/src/fs.mjs, packages/core/src/application/bindings/loop/ask-request.mjs, packages/core/src/application/bindings/loop/stop-request.mjs, packages/core/src/application/bindings/mesh/worker-repo-admission.mjs, packages/mesh/test/support/mesh-services.mjs, test/mesh/identity/mesh-identity-cli-face.test.mjs]
@@ -25,8 +25,8 @@ on the node resolves the canonical id and nothing re-creates the duplicate.
 
 ## Tasks
 
-- [ ] [The descriptor files and the loop records move](tasks/00_runtime-records-move.feature)
-- [ ] [The pin, the repo marker and the managed checkout move](tasks/01_identity-moves.feature)
+- [x] [The descriptor files and the loop records move](tasks/00_runtime-records-move.feature)
+- [x] [The pin, the repo marker and the managed checkout move](tasks/01_identity-moves.feature)
 
 ## Notes
 

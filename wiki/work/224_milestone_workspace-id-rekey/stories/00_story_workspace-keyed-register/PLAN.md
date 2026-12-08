@@ -9,7 +9,7 @@ it without a cycle. It also exports the plan-entry constructors the participants
 so 01, 02 and 03 agree on the shape without importing each other.
 
 The two census tests read source, not a live database. Use `readRuntimeFiles` from
-`test/support/read-src-files.mjs`, which the other `test/arch/store` controls use.
+`test/support/read-src-files.mjs`, which the other store controls use.
 - FF-22401 finds every `CREATE TABLE` and `ALTER TABLE … ADD COLUMN` whose column list holds
   `workspace_id`, including the lazily created side tables.
 - FF-22402 finds every runtime-root record whose frozen key list carries `workspaceId`, and every
