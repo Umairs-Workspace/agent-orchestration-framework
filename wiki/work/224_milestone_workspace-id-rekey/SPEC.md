@@ -3,7 +3,7 @@ type: milestone
 number: 224
 slug: workspace-id-rekey
 title: "A duplicate workspace id can be moved onto the canonical one across every store, and nothing is lost or left behind"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-10-30
 updated: 2026-12-08

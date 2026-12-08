@@ -80,10 +80,23 @@ function spawnDispatchProcess(root, refs, bound, { marker = "", delayMs = 0 } = 
 // 2026-08-24, VERIFICATION F-69-V22: `timed out waiting for …/.first-lane-opened` at 14
 // concurrent workers). A longer deadline costs a healthy run nothing, because the wait ends
 // on the marker appearing, never on the clock.
-async function waitForPath(target, timeoutMs = 30000) {
+//
+// 30000ms lost the same way on macOS (224 verify, 2026-12-08): while this file runs, syspolicyd
+// sits at 64-85% CPU and a bare `node -e 0` takes 10-26s to boot, so the child had not run its
+// first line when the deadline fired, and the gate and its solo retry both went red. The wait now
+// also ends when the child exits, which names its stderr instead of waiting out the fuse. A failed
+// wait reaps the child and reads its result before the fixture removes the repository, so the
+// child's rejection is never left unhandled to end the whole unit ("executed -1").
+async function waitForPath(target, launched, timeoutMs = 300_000) {
   const deadline = Date.now() + timeoutMs;
+  const settled = launched.done.then(() => null, (error) => error);
   while (!existsSync(target)) {
-    if (Date.now() >= deadline) throw new Error(`timed out waiting for ${target}`);
+    const exited = launched.child.exitCode !== null || launched.child.signalCode !== null;
+    if (exited || Date.now() >= deadline) {
+      if (!exited) launched.child.kill();
+      const error = await settled;
+      throw new Error(`${exited ? "the child exited before writing" : "timed out waiting for"} ${target}${error ? `: ${error.message}` : ""}`);
+    }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
@@ -275,7 +288,7 @@ export const laneIsLocalSlotTests = [
     run: () => withDispatchRepo(async ({ root }) => {
       const marker = path.join(root, ".first-lane-opened");
       const first = spawnDispatchProcess(root, ["53/00", "53/01"], 2, { marker, delayMs: 150 });
-      await waitForPath(marker);
+      await waitForPath(marker, first);
       const second = spawnDispatchProcess(root, ["53/02"], 2);
       const [firstResult, secondResult] = await Promise.all([first.done, second.done]);
       assert.equal(firstResult.dispatched.filter((entry) => entry.value?.created).length, 2);
@@ -296,7 +309,7 @@ export const laneIsLocalSlotTests = [
 
       const marker = path.join(root, ".reclaimed-first-lane-opened");
       const first = spawnDispatchProcess(root, ["53/00", "53/01"], 2, { marker, delayMs: 150 });
-      await waitForPath(marker);
+      await waitForPath(marker, first);
       await Promise.all(Array.from({ length: 8 }, () => stale.release()));
       const second = spawnDispatchProcess(root, ["53/02"], 2);
       const [firstResult, secondResult] = await Promise.all([first.done, second.done]);

@@ -34,6 +34,12 @@ const validateConfig = assets.configInspect.validateConfig;
 
 const silent = () => {};
 
+// A liveness fuse for each real `aof` CLI child, never a speed assertion: no case here asserts
+// how fast the CLI answers. 15000ms lost at 224's gate on macOS (2026-12-08), where syspolicyd
+// held a bare `node -e 0` at 10-26s to boot while the neighbouring suites ran, and the 220 case
+// timed out in the pool and again in its solo retry. A healthy run ends on the child's exit.
+const CLI_FUSE_MS = 120_000;
+
 async function fixture(config) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "aof-delegation-"));
   await mkdir(path.join(dir, ".aof"), { recursive: true });
@@ -64,7 +70,7 @@ export const workDelegationTests = [
       for (const key of ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "AOF_ADVISOR_ACTIVE"]) delete env[key];
       const run = (args, input = "", extraEnv = {}) => {
         const result = spawnSync(process.execPath, [cli, "work", "advise", "--json", ...args], {
-          cwd: root, env: { ...env, ...extraEnv }, input, encoding: "utf8", timeout: 15000,
+          cwd: root, env: { ...env, ...extraEnv }, input, encoding: "utf8", timeout: CLI_FUSE_MS,
         });
         assert.ifError(result.error);
         return { status: result.status, answer: JSON.parse(result.stdout) };
@@ -160,7 +166,7 @@ process.stdout.write(JSON.stringify({ kind: "supported", advice: "Settled by SPE
       const env = { ...process.env, AOF_GLOBAL_HOME: path.join(root, "home"), CODEX_THREAD_ID: "fixture" };
       for (const key of ["CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "AOF_ADVISOR_ACTIVE"]) delete env[key];
       try {
-        const run = (extra) => JSON.parse(spawnSync(process.execPath, [cli, "work", "advise", "--show", "--json"], { cwd: root, env: { ...env, ...extra }, encoding: "utf8", timeout: 15000 }).stdout);
+        const run = (extra) => JSON.parse(spawnSync(process.execPath, [cli, "work", "advise", "--show", "--json"], { cwd: root, env: { ...env, ...extra }, encoding: "utf8", timeout: CLI_FUSE_MS }).stdout);
         assert.deepEqual(run({}), { outcome: "configured", route: "one-shot", runtime: "claude", model: "sonnet", effort: "low" });
         assert.deepEqual(run({ CODEX_THREAD_ID: "", CLAUDECODE: "1" }), { outcome: "configured", route: "native", runtime: "claude", model: "sonnet", effort: "low" });
       } finally {

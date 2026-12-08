@@ -80,6 +80,17 @@ tree `ab439aa`, green). After the sweep's fixes, the same suites ran with every 
   `test/arch` controls that read store metadata, the assembly, the bindings or a `PLAN.md`: 810 of
   810 cases, 0 failures.
 
+### Regression gate (2026-12-08)
+
+- **`aof work regression-gate 224`** at `888051de`, in the main checkout beside the live daemons:
+  17,025 of 17,060 registered cases in 242 units, sharded on 8 workers, 82.6 min. Red on two cases
+  and one unit, all F-09. The 16 `not isolated` units (red in the pool, green alone) do not fail the
+  row.
+- **The fix round:** both red units replayed with the same files in the same order, run at the
+  same time: unit 42 (six files, with `work-delegation.suite.mjs`) 120 of 120, and
+  `test/loop/lane-is-local-slot.test.mjs` 35 of 35. The dispatch case had been red alone, run after
+  the file's 28 earlier cases, before the fix.
+
 ## Fitness functions
 
 | id | enforced by | result | red probe |
@@ -100,6 +111,7 @@ tree `ab439aa`, green). After the sweep's fixes, the same suites ran with every 
 | F-06 | FF-9603 (2): 224/00's `PLAN.md:11` restated the declared path `test/arch/store`. | defect (record) | low | Fixed in this verify: reworded to "the other store controls". Recall: m203/F-04, m127/F-19, m172/F-172-07 and m144/F-02 are the same cause in other plans, each fixed by rewording (honoured). A distinct incident. | verifier | fixed: green in fix round `20261208T110809600Z` |
 | F-07 | m42-item-3: `packages/mesh/src/workspace-rekey.mjs` held two new silent catch sites: a comment-only `catch` in `idRefusal`, and `.catch(() => {})` on the failed apply's record write. | defect (product) | medium | Fixed in this verify. `isWorkspaceId` returns `false` from its catch. The failed apply now names a record it could not write (`recordError`, and in the refusal's text) rather than swallowing it, and names the record's path when it was written. Recall: m135/F-135-05 (a comment-only catch) and m57/F-57-M-8 are the same ratchet's reds (honoured). A distinct incident. | verifier | fixed: green in fix round `20261208T110809600Z` |
 | F-08 | m42-d5: `packages/mesh/src/rekey-sqlite-participants.mjs` mutates `events` without being one of its declared writers. It also rewrites and deletes rows in eight projection fact tables through templated SQL (`UPDATE ${item.table}`), which the control's matcher cannot see. | defect (product) | medium | Fixed in this verify. The participant is declared a writer of `events` (`packages/effects/src/store-metadata.mjs`) and of the eight fact tables the register moves (`packages/mesh/src/store-metadata.mjs`), citing 224/ADR-002. The matcher's blind spot for templated table names stays: it was found here and is not 224's to close. Recall: no candidate shares the cause. A distinct incident. | verifier | fixed: green in fix round `20261208T110809600Z` |
+| F-09 | The regression gate at `888051de` was red on 220's `work advise CLI reads the project opt-in…` (`spawnSync … ETIMEDOUT` at its 15 s limit), on 69/04's `independent dispatch processes observe inspect-plan-materialise atomically` (`timed out waiting for …/.first-lane-opened` at 30 s), and on `lane-is-local-slot.test.mjs: executed -1`, both red again in their solo retries. Measured: while these suites run, macOS `syspolicyd` holds 64–85% CPU and a bare `node -e 0` takes 10–26 s to boot (0.1 s idle). The dispatch child had not run its first line when the wait gave up. The fixture then removed its repository, and the child's unhandled rejection ended the unit. The dispatch red was already in 222's gate row and was not fixed by 222's override. | defect (test) | medium | Blocked the gate, so fixed in this verify. Neither wait asserts speed. `waitForPath` now also ends when the child exits (naming its stderr), has a 300 s liveness fuse, and on failure reaps the child and reads its result, so nothing is left unhandled. The advise suite's two CLI children take a 120 s fuse (`CLI_FUSE_MS`). Not 224's code: no file 224 changed is on either path. Recall: m222/F-10, m54/F-54-01-1, m172/F-172-13 and m69/F-69-V22 are the same class, a fixed window losing to node's process creation under load (honoured); m96/F-96-H is a sleep-synchronised row (irrelevant). A recurrence of m222/F-10's cause. | verifier | fixed: both units replayed green, 120/120 and 35/35 |
 
 ## Accept decision
 
@@ -112,11 +124,13 @@ tree `ab439aa`, green). After the sweep's fixes, the same suites ran with every 
   `control-unresolved`, no blocker is open and no code review is owed.
 - **224/02**: accepted 2026-12-08. Its suites are green (16 cases, plus 7 native). Validate
   passes, doctor reports no `control-unresolved`, no blocker is open and no code review is owed.
-- **224/03**: held `in-review` 2026-12-08. Its automated scenarios are green (13 cases), FF-22403
-  was probed red, then green, and F-03, F-04, F-05 and F-07 were fixed in this verify. E10
-  (`tasks/02_live-rekey.feature`, `@manual`) is still owed: a real duplicate rekeyed on a worker
-  and then on the Windows control node, through the runbook in
-  `.claude/rules/build-deploy-restart.md`. It cannot run from this MacBook.
-- **224 (milestone)**: held `in-progress`. It is accepted once 224/03 is, after one regression
-  gate (`aof work regression-gate 224`) on the content that E10 leaves. The gate waits for E10
-  because a fix found on the live nodes would change the content under it.
+- **224/03**: accepted 2026-12-08. Its automated scenarios are green (14 cases, with the
+  F-01 case), FF-22403 was probed red, then green, and F-01, F-03, F-04, F-05 and F-07 were fixed
+  in this verify. E10 (`tasks/02_live-rekey.feature`, `@manual`) was rewritten to this node and run
+  live on a real duplicate seeded in its stores (evidence above). Validate passes, doctor reports
+  no `control-unresolved`, no blocker is open and no code review is owed.
+- **224 (milestone)**: accepted 2026-12-08 on a recorded override. One regression gate ran, at
+  `888051de`: red on F-09 alone, two cases and one unit, none in 224's code, and fixed in this
+  verify with both units replayed green. No second gate was run. The four stories are accepted,
+  F-02 is closed by design, and every other finding is fixed. OUTCOME names one open gap, the
+  fact-writer control's blindness to templated SQL.
