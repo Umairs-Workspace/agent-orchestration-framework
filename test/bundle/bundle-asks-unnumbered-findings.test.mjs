@@ -158,7 +158,9 @@ export const bundleAsksUnnumberedFindingsTests = [
     name: "bundle-ask (unnumbered): the two bundle files that restate the seven columns each say who fills the `id` column, and when",
     run: async () => {
       const columns = FINDINGS_HEADER_ROW.split("|").map((cell) => cell.trim()).filter(Boolean);
-      const restating = ["commands/verify.md", "agents/aof-qa.md"];
+      // Prompt version 2's `verify` (`v2/commands/verify.md`) restates the columns as version 1's does,
+      // so it is held to the same rule.
+      const restating = ["commands/verify.md", "agents/aof-qa.md", "v2/commands/verify.md"];
       for (const file of restating) {
         const text = flat(file);
         for (const column of columns) {

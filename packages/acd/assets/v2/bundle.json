@@ -1,0 +1,291 @@
+{
+  "remove": [],
+  "replace": [
+    {
+      "id": "continue",
+      "kind": "command",
+      "file": "v2/commands/continue.md",
+      "runtimes": [
+        "claude",
+        "opencode"
+      ],
+      "commandNamespace": "aof",
+      "variants": {
+        "claude": null,
+        "opencode": null,
+        "codex": {
+          "file": "variants/codex/workflow.md",
+          "section": "continue",
+          "associatedFiles": [
+            {
+              "path": "procedure.md",
+              "file": "variants/codex/workflow.md",
+              "section": "procedure-continue"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "refine",
+      "kind": "command",
+      "file": "v2/commands/refine.md",
+      "runtimes": [
+        "claude",
+        "opencode"
+      ],
+      "commandNamespace": "aof",
+      "variants": {
+        "claude": null,
+        "opencode": null,
+        "codex": {
+          "file": "variants/codex/workflow.md",
+          "section": "refine",
+          "associatedFiles": [
+            {
+              "path": "procedure.md",
+              "file": "variants/codex/workflow.md",
+              "section": "procedure-refine"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "verify",
+      "kind": "command",
+      "file": "v2/commands/verify.md",
+      "runtimes": [
+        "claude",
+        "opencode"
+      ],
+      "commandNamespace": "aof",
+      "variants": {
+        "claude": null,
+        "opencode": null,
+        "codex": {
+          "file": "variants/codex/workflow.md",
+          "section": "verify",
+          "associatedFiles": [
+            {
+              "path": "procedure.md",
+              "file": "variants/codex/workflow.md",
+              "section": "procedure-verify"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "review",
+      "kind": "command",
+      "file": "v2/commands/review.md",
+      "runtimes": [
+        "claude",
+        "opencode"
+      ],
+      "commandNamespace": "aof",
+      "variants": {
+        "claude": null,
+        "opencode": null,
+        "codex": {
+          "file": "variants/codex/workflow.md",
+          "section": "review",
+          "associatedFiles": [
+            {
+              "path": "procedure.md",
+              "file": "variants/codex/workflow.md",
+              "section": "procedure-review"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "add": [
+    {
+      "id": "aof-helper-light",
+      "kind": "agent",
+      "file": "v2/agents/aof-helper-light.md",
+      "runtimes": [
+        "claude",
+        "codex",
+        "opencode"
+      ]
+    },
+    {
+      "id": "aof-helper-standard",
+      "kind": "agent",
+      "file": "v2/agents/aof-helper-standard.md",
+      "runtimes": [
+        "claude",
+        "codex",
+        "opencode"
+      ]
+    },
+    {
+      "id": "aof-judge",
+      "kind": "agent",
+      "file": "v2/agents/aof-judge.md",
+      "runtimes": [
+        "claude",
+        "opencode"
+      ]
+    },
+    {
+      "id": "guide-delegation",
+      "kind": "asset",
+      "file": "v2/guides/delegation.md",
+      "target": ".aof/guides/delegation.md",
+      "runtimes": [
+        "claude",
+        "codex",
+        "opencode"
+      ]
+    },
+    {
+      "id": "guide-reporting-bar",
+      "kind": "asset",
+      "file": "v2/guides/reporting-bar.md",
+      "target": ".aof/guides/reporting-bar.md",
+      "runtimes": [
+        "claude",
+        "codex",
+        "opencode"
+      ]
+    },
+    {
+      "id": "guide-build",
+      "kind": "asset",
+      "file": "v2/guides/build.md",
+      "target": ".aof/guides/build.md",
+      "runtimes": [
+        "claude",
+        "codex",
+        "opencode"
+      ]
+    },
+    {
+      "id": "guide-structural-review",
+      "kind": "asset",
+      "file": "v2/guides/structural-review.md",
+      "target": ".aof/guides/structural-review.md",
+      "runtimes": [
+        "claude",
+        "codex",
+        "opencode"
+      ]
+    },
+    {
+      "id": "guide-behavioural-review",
+      "kind": "asset",
+      "file": "v2/guides/behavioural-review.md",
+      "target": ".aof/guides/behavioural-review.md",
+      "runtimes": [
+        "claude",
+        "codex",
+        "opencode"
+      ]
+    },
+    {
+      "id": "guide-contract",
+      "kind": "asset",
+      "file": "v2/guides/contract.md",
+      "target": ".aof/guides/contract.md",
+      "runtimes": [
+        "claude",
+        "codex",
+        "opencode"
+      ]
+    },
+    {
+      "id": "guide-design",
+      "kind": "asset",
+      "file": "v2/guides/design.md",
+      "target": ".aof/guides/design.md",
+      "runtimes": [
+        "claude",
+        "codex",
+        "opencode"
+      ]
+    },
+    {
+      "id": "guide-framing",
+      "kind": "asset",
+      "file": "v2/guides/framing.md",
+      "target": ".aof/guides/framing.md",
+      "runtimes": [
+        "claude",
+        "codex",
+        "opencode"
+      ]
+    },
+    {
+      "id": "guide-research",
+      "kind": "asset",
+      "file": "v2/guides/research.md",
+      "target": ".aof/guides/research.md",
+      "runtimes": [
+        "claude",
+        "codex",
+        "opencode"
+      ]
+    },
+    {
+      "id": "guide-security",
+      "kind": "asset",
+      "file": "v2/guides/security.md",
+      "target": ".aof/guides/security.md",
+      "runtimes": [
+        "claude",
+        "codex",
+        "opencode"
+      ]
+    },
+    {
+      "id": "guide-compliance",
+      "kind": "asset",
+      "file": "v2/guides/compliance.md",
+      "target": ".aof/guides/compliance.md",
+      "runtimes": [
+        "claude",
+        "codex",
+        "opencode"
+      ]
+    },
+    {
+      "id": "guide-continue-milestone",
+      "kind": "asset",
+      "file": "v2/guides/continue-milestone.md",
+      "target": ".aof/guides/continue-milestone.md",
+      "runtimes": [
+        "claude",
+        "codex",
+        "opencode"
+      ]
+    },
+    {
+      "id": "guide-finding-triage",
+      "kind": "asset",
+      "file": "v2/guides/finding-triage.md",
+      "target": ".aof/guides/finding-triage.md",
+      "runtimes": [
+        "claude",
+        "codex",
+        "opencode"
+      ]
+    },
+    {
+      "id": "guide-design-conformance",
+      "kind": "asset",
+      "file": "v2/guides/design-conformance.md",
+      "target": ".aof/guides/design-conformance.md",
+      "runtimes": [
+        "claude",
+        "codex",
+        "opencode"
+      ]
+    }
+  ],
+  "references": []
+}
