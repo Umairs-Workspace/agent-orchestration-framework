@@ -25,7 +25,7 @@ import {
   supportedRuntimes,
   supportedTrustModes
 } from "../../model.mjs";
-import { readDescriptor, agentModelMap, AGENT_MODEL_MAP_PATH, AGENT_EFFORT_MAP_PATH } from "../../work/bundle.mjs";
+import { readDescriptor, applyPromptVersion, agentModelMap, AGENT_MODEL_MAP_PATH, AGENT_EFFORT_MAP_PATH } from "../../work/bundle.mjs";
 import { EFFORT_SPELLINGS, normalizeEffort } from "@aof/execution/session-model";
 import { inspectExecution, refinementAdvisor, validateRuntimeSettings } from "@aof/execution/runtime-selection";
 import { readDelegation, readDelegationModel } from "../../work/delegation.mjs";
@@ -36,7 +36,7 @@ import { statSync } from "node:fs";
 import { generatorIds } from "@aof/diagrams/generators";
 import { inspectMemoryConfiguration } from "@aof/knowledge/memory";
 import { legacyMessage } from "@aof/knowledge/memory-config";
-import { agentModeFromConfig } from "@aof/contracts/agent-mode";
+import { agentModeFromConfig, PROMPT_VERSION_PATH, isKnownPromptVersion } from "@aof/contracts/agent-mode";
 import { describeOperatorProfile, operatorProfileDiagnostics, operatorProfileFromConfig } from "@aof/contracts/operator-profile";
 import { workDirFor } from "../../aof-gitignore.mjs";
 import { aofDirForConfig, readLocalConfig } from "../../workspace.mjs";
@@ -111,7 +111,7 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
     // 199 — the per-person local file's diagnostics, after the gate: they are that person's to fix,
     // and never stop the project from being inspected.
     diagnostics.push(...await validateLocalConfig(projectDir, options));
-    const executionInspection = executionConfig ? inspectExecution(executionConfig, { ...options, roles: [...acdRoleSet()] }) : null;
+    const executionInspection = executionConfig ? inspectExecution(executionConfig, { ...options, roles: [...acdRoleSet(executionConfig)] }) : null;
     if (executionInspection) diagnostics.push(...executionInspection.diagnostics.map(value => ({ severity: "error", ...value })));
 
     return {
@@ -142,7 +142,7 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
       adapterWarnings,
       memory: executionConfig ? inspectMemoryConfiguration(executionConfig) : null,
       execution: executionInspection?.execution ?? null,
-      executionByRuntime: executionConfig ? Object.fromEntries(["claude", "codex"].map(runtime => [runtime, inspectExecution(executionConfig, { ...options, runtime, roles: [...acdRoleSet()] })])) : {},
+      executionByRuntime: executionConfig ? Object.fromEntries(["claude", "codex"].map(runtime => [runtime, inspectExecution(executionConfig, { ...options, runtime, roles: [...acdRoleSet(executionConfig)] })])) : {},
       assetRuntimes,
       delegation: executionConfig ? { enabled: readDelegation(executionConfig), model: readDelegationModel(executionConfig) } : null,
       ...await inspectPerPerson(configPath, options),
@@ -375,7 +375,10 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
     validateHooks(Array.isArray(raw.hooks) ? raw.hooks : [], diagnostics);
     await validateProjectDocs(Array.isArray(raw.projectDocs) ? raw.projectDocs : [], baseDir, diagnostics);
     validateSettings(raw.settings, diagnostics);
-    validateWork(raw.work, diagnostics);
+    validatePromptVersion(raw, diagnostics);
+    validatedVersion = { [PROMPT_VERSION_PATH]: raw[PROMPT_VERSION_PATH] };
+    try { validateWork(raw.work, diagnostics); }
+    finally { validatedVersion = {}; }
     // 180/ADR-001 — an old memory key is a warning naming its new home; the config stays valid.
     try {
       for (const entry of inspectMemoryConfiguration(raw).legacy) {
@@ -1392,12 +1395,30 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
   // bundle descriptor's agent members (readDescriptor) — not a 4th hardcoded copy
   // of the list. Matched case-sensitively and untrimmed: only an exact member id
   // is a valid override key.
-  function acdRoleSet() {
+  //
+  // The set follows the config's prompt version (`@aof/contracts/agent-mode`): version 2 adds
+  // the tier helpers, which take a model through the same map. The version being validated is held
+  // in `validatedVersion` for the length of one validation — set from the raw config before its
+  // `work` block is walked, and reset after — because the walkers below receive `work` alone.
+  let validatedVersion = {};
+  function acdRoleSet(config = validatedVersion) {
     return new Set(
-      readDescriptor().members
+      applyPromptVersion(readDescriptor(), config).members
         .filter((member) => member.kind === "agent")
         .map((member) => member.id)
     );
+  }
+
+  // The top-level prompt version: absent, or a spelling of a known version. Anything else is
+  // reported, because it resolves to version 1 and a typo there silently installs the other set.
+  function validatePromptVersion(raw, diagnostics) {
+    if (isKnownPromptVersion(raw?.[PROMPT_VERSION_PATH])) return;
+    diagnostics.push(diagnostic(
+      "error",
+      PROMPT_VERSION_PATH,
+      `${PROMPT_VERSION_PATH} must be "1" or "2" when provided; ${JSON.stringify(raw[PROMPT_VERSION_PATH])} is not a known prompt version and would be rendered as version 1.`,
+      "unknown-prompt-version"
+    ));
   }
 
   // raw.work is otherwise unvalidated today; this hook validates the net-new per-role
@@ -1678,7 +1699,7 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
         diagnostics.push(diagnostic(
           "error",
           keyPath,
-          `"${key}" is not an ACD role. A per-role model override key must be one of the 8 ACD roles: ${[...validRoles].sort().join(", ")}.`,
+          `"${key}" is not an ACD role. A per-role model override key must be one of the ${validRoles.size} ACD roles: ${[...validRoles].sort().join(", ")}.`,
           "model-map-unknown-role"
         ));
       }
@@ -1719,7 +1740,7 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
 
   // 155 — the inert-map notices follow the EFFECTIVE hand-run mode from the chain's one home, so
   // an unset `work.agents.mode` (which resolves to solo) is reported, not only an explicit one.
-  const effectiveAgentMode = (agents) => agentModeFromConfig({ config: { work: { agents } } });
+  const effectiveAgentMode = (agents) => agentModeFromConfig({ config: { ...validatedVersion, work: { agents } } });
   const isEffectivelySolo = (agents) => effectiveAgentMode(agents) === "solo";
 
   // An explicit key is named as set; an unset or unrecognised one is named as the default.
@@ -1753,7 +1774,7 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
         diagnostics.push(diagnostic(
           "error",
           keyPath,
-          `"${key}" is not an ACD role. A per-role effort key must be one of the 8 ACD roles: ${[...validRoles].sort().join(", ")}.`,
+          `"${key}" is not an ACD role. A per-role effort key must be one of the ${validRoles.size} ACD roles: ${[...validRoles].sort().join(", ")}.`,
           "effort-map-unknown-role"
         ));
       }
@@ -2268,7 +2289,7 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
   // The editor uses this same resolver for absent configuration and save validation.
   // Inspection cannot prove a native model catalog that has not been supplied.
   function inspectExecutionSettings(config, options = {}) {
-    const settings = { ...options, roles: [...acdRoleSet()] };
+    const settings = { ...options, roles: [...acdRoleSet(config)] };
     return {
       ...inspectExecution(config, settings),
       executionByRuntime: Object.fromEntries(["claude", "codex"].map(runtime => [runtime, inspectExecution(config, { ...settings, runtime })])),

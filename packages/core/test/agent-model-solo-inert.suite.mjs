@@ -134,7 +134,7 @@ export const agentModelSoloInertTests = [
       const { readFile } = await import("node:fs/promises");
       const source = await readFile(new URL("../src/application/bindings/config-inspect.mjs", import.meta.url), "utf8");
       const code = source.replace(/\/\*[^]*?\*\//gu, "").replace(/(^|[^:"'`\\])\/\/.*$/gmu, "$1");
-      assert.match(code, /import \{ agentModeFromConfig \} from "@aof\/contracts\/agent-mode";/u);
+      assert.match(code, /import \{ agentModeFromConfig(?:, [^}]+)? \} from "@aof\/contracts\/agent-mode";/u);
       for (const notice of ["model-map-inert-under-solo", "effort-map-inert-under-solo"]) {
         const at = code.indexOf(`"${notice}"`);
         const guard = code.lastIndexOf("if (", at);

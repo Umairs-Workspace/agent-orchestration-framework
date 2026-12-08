@@ -25,6 +25,8 @@ import { normalizeEffort } from "@aof/execution/session-model";
 import { assetBase, readAssetText, listAssetMembers, packageAssetClass } from "../asset-base.mjs";
 import { INTEGRATIONS } from "../integrations.mjs";
 import { PRACTICES } from "../practices.mjs";
+import { methodologyFile } from "../methodology.mjs";
+import { promptVersionFromConfig } from "@aof/contracts/agent-mode";
 import { applyFrozenAgentScopes, bundledFrozenSet, compileFrozenSet } from "../frozen-set.mjs";
 import { COMMON, composeText, contributionFaults, fragmentSection, practiceStates, selectFragments, templateVariantFaults, templateVariantsOn } from "./bundle-compose.mjs";
 
@@ -110,6 +112,72 @@ export function readDescriptor({ integrations = INTEGRATIONS, practices = PRACTI
   return descriptor;
 }
 
+// --- prompt version ----------------------------------------------------------
+// A project's top-level `"version"` selects a generation of the bundle's prompts
+// (`@aof/contracts/agent-mode`). Version 1 is the descriptor above, untouched: this function
+// returns the very object it was handed, so every reader that passes no config, and every project
+// that never wrote the key, is rendered what it always was.
+//
+// Version 2 is that descriptor with ONE overlay applied, the methodology's `promptOverlay` file
+// (named on its contribution, so this module spells no asset path of the methodology's):
+//
+//   - `remove`  — `kind:id` keys of members version 2 does not install;
+//   - `replace` — members that stand in for the member of the same kind and id, at its position,
+//                 so a command keeps its place in every listing while its text changes;
+//   - `add`     — members only version 2 installs, appended after the base's.
+//
+// The overlay is refused at load, by name, when it cannot mean what it says: a `remove` or
+// `replace` that names no member, an `add` whose kind and id are already declared, or one key
+// named twice. A silent no-op there would install the first generation's file under the second's
+// name. Overlay members are the methodology's own (the `bundle` asset class), so they carry no
+// `assetClass`; their files live beside the overlay and no version 1 file is edited to make room.
+export const PROMPT_OVERLAY_FILE = methodologyFile("promptOverlay");
+
+const readPromptOverlay = () => JSON.parse(readAssetText("bundle", PROMPT_OVERLAY_FILE));
+const memberKey = (member) => `${member.kind}:${member.id}`;
+
+export function applyPromptVersion(descriptor, config = {}, { readOverlay = readPromptOverlay } = {}) {
+  if (promptVersionFromConfig(config) !== 2) return descriptor;
+  const overlay = readOverlay();
+  const refuse = (message) => { throw new Error(`Prompt version 2 overlay (${PROMPT_OVERLAY_FILE}): ${message}`); };
+  const base = new Set(descriptor.members.map(memberKey));
+  const named = new Set();
+  const once = (key, list) => {
+    if (named.has(key)) refuse(`"${key}" is named more than once; one member can be removed, replaced or added once.`);
+    named.add(key);
+    return list;
+  };
+  const removed = new Set();
+  for (const key of overlay.remove ?? []) {
+    once(key, "remove");
+    if (!base.has(key)) refuse(`remove names "${key}", which no bundle member declares.`);
+    removed.add(key);
+  }
+  const replaced = new Map();
+  for (const member of overlay.replace ?? []) {
+    const key = memberKey(member);
+    once(key, "replace");
+    if (!base.has(key)) refuse(`replace names "${key}", which no bundle member declares; a new member belongs under add.`);
+    replaced.set(key, member);
+  }
+  const added = [];
+  for (const member of overlay.add ?? []) {
+    const key = memberKey(member);
+    once(key, "add");
+    if (base.has(key)) refuse(`add names "${key}", which is already declared; a changed member belongs under replace.`);
+    added.push(member);
+  }
+  const members = descriptor.members
+    .filter((member) => !removed.has(memberKey(member)))
+    .map((member) => (replaced.has(memberKey(member)) ? { ...replaced.get(memberKey(member)) } : member));
+  return {
+    ...descriptor,
+    members: [...members, ...added.map((member) => ({ ...member }))],
+    references: [...(descriptor.references ?? []), ...(overlay.references ?? [])],
+    promptVersion: 2,
+  };
+}
+
 // The asset class a member's own files are read from: its package's, core's own (`core`), or the
 // methodology's (`bundle`).
 function memberClass(member) {
@@ -183,7 +251,10 @@ function splitFrontmatter(raw) {
 // ever sees a slot marker. The default config is empty: every practice off, the canonical render the
 // shipped manifest catalogues. `readText` is the asset seam, a parameter so a test can hand in the
 // texts of a fixture package no installed package ships.
-export function loadBundle({ descriptor = readDescriptor(), config = {}, readText = readAssetText } = {}) {
+export function loadBundle({ descriptor: baseDescriptor = readDescriptor(), config = {}, readText = readAssetText, readOverlay } = {}) {
+  // The prompt version is applied to the descriptor before anything reads a member: version 1 hands
+  // back the same object, so the default render is byte-for-byte the manifest's.
+  const descriptor = applyPromptVersion(baseDescriptor, config, readOverlay ? { readOverlay } : {});
   const variantCache = new Map();
   const authored = new Map();
   const frozenSet = compileFrozenSet(bundledFrozenSet());

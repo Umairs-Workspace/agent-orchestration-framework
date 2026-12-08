@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { readDescriptor, bundleRoot } from "../../../packages/core/src/work/bundle.mjs";
+import { readDescriptor, bundleRoot, PROMPT_OVERLAY_FILE } from "../../../packages/core/src/work/bundle.mjs";
 import { assetPath, readAssetText } from "../../../packages/core/src/asset-base.mjs";
 
 // 169/ADR-004 — a member is read from its OWN package's assets: core's members from the bundle root,
@@ -26,6 +26,13 @@ function memberRoots(descriptor) {
     }
     roots.get(assetClass).descriptor.members.push(member);
   }
+  // The prompt version 2 overlay (`v2/bundle.json`) declares members too: the ones that stand in
+  // for a version 1 member and the ones only version 2 installs. They are the methodology's own, so
+  // their files are checked against the bundle root exactly as a base member's are — a version 2
+  // file nothing declares is as undeclared as a version 1 one.
+  const overlay = JSON.parse(readAssetText("bundle", PROMPT_OVERLAY_FILE));
+  for (const member of [...(overlay.replace ?? []), ...(overlay.add ?? [])]) roots.get("bundle").descriptor.members.push(member);
+  roots.get("bundle").descriptor.references.push(...(overlay.references ?? []));
   return [...roots.values()];
 }
 
@@ -43,7 +50,7 @@ const ACD_AGENT_IDS = [
 ].sort();
 
 // Files in the bundle root that are bundle MACHINERY, not declared members.
-const NON_MEMBER_FILES = new Set(["bundle.json", "manifest.json"]);
+const NON_MEMBER_FILES = new Set(["bundle.json", "manifest.json", PROMPT_OVERLAY_FILE]);
 
 function declaredBundleFiles(descriptor, root) {
   const files = new Set();

@@ -1,5 +1,6 @@
 import { buildInfoTests } from "./build-info.suite.mjs";
 import { bundleModelMapTests } from "./bundle-model-map.suite.mjs";
+import { promptVersionTests } from "./prompt-version.suite.mjs";
 import { bundleSpikeChoreMembershipTests } from "./bundle-spike-chore-membership.suite.mjs";
 import { bundleTests } from "./bundle.suite.mjs";
 import { bundleComposeTests } from "./bundle-compose.suite.mjs";
@@ -46,6 +47,7 @@ import { practiceRenderLaneTests } from "./practice-render-lane.suite.mjs";
 export const tests = [
   ...buildInfoTests,
   ...bundleModelMapTests,
+  ...promptVersionTests,
   ...bundleSpikeChoreMembershipTests,
   ...bundleTests,
   ...bundleComposeTests,

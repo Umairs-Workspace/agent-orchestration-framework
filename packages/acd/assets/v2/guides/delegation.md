@@ -1,0 +1,96 @@
+# Delegation
+
+How a session splits its work. The command decides WHAT is produced; this file says who may do it.
+Nothing here changes a gate, a document or a contract.
+
+## The two modes
+
+- **`orchestrated`** — you decide how to tackle the work: do it all in this session, hand parts of it
+  to helpers, or run independent parts in parallel. Deciding to do everything inline is a valid
+  answer, and for a small or well-understood change it is usually the right one: a helper starts
+  cold, re-reads what you already hold, and hands back a summary you then re-read.
+- **`solo`** — start no helper at all. Every part of the work is done in this session, in turn. Solo
+  exists for a runtime with no helper tool, for a cost cap, and for a session the loop wants kept to
+  one context.
+
+The mode changes only WHO does the work, never WHAT is produced: the same documents, the same
+contract, the same gates and the same review lenses.
+
+## When a helper pays for itself
+
+Reach for a helper when one of these is true, and say which in your report:
+
+- **Independent parts** — two or more pieces of work that write different files and share no
+  decision, so running them together saves wall-clock time.
+- **An independent judgement** — a review of work this session wrote. A reviewer that did not write
+  the code cannot be talked into liking it.
+- **A wide, shallow search** — a question whose answer is small but whose search is large, so the
+  search's reading stays out of this session's context.
+
+Otherwise work inline. Never start a helper for a wave of one, and never to re-derive something this
+session already knows.
+
+## The helpers
+
+Three helpers are installed. They carry a model and a tool boundary, not a role: the guidance a
+helper needs is the lens file you hand it.
+
+| Helper | For | Tools |
+| --- | --- | --- |
+| `aof-helper-light` | searches, mechanical edits, simple fixes and updates | read and write |
+| `aof-helper-standard` | ordinary code changes | read and write |
+| `aof-judge` | a review lens, a design-fidelity judgement — anything that decides | read-only |
+
+- **Pick the lowest tier that fits the work.** The model each tier runs on is the project's choice
+  (`work.agents.models`, keyed by the helper's name), never this session's guess.
+- **Judging never goes below this session's own model.** `aof-judge` inherits it unless the project
+  pins another. A weak reviewer is worse than none, because its clean result gets trusted.
+- **Escalate once.** When a helper's work fails the tests, the retry goes up one tier — or back to
+  this session — and is never repeated on the same tier.
+- A runtime that can start a helper with a named model may do so for one task that fits no tier;
+  say which model, and why, in the report. A runtime that cannot start a helper at all works solo
+  and says so — it never claims an independent review it did not get.
+
+## Rules every delegation keeps
+
+1. **Only this session writes the record.** The run mint, every `aof work status` move, `STATE.md`,
+   `DECISIONS.md`, `VERIFICATION.md` and `OUTCOME.md` are written here, never by a helper. A helper
+   returns what it found or built; this session records it.
+2. **Helpers that write code in parallel never share a tree.** Either their declared files are
+   disjoint, or each works in its own worktree from `aof work dispatch <ref> --json`. Never exceed
+   the `bound` that `aof work dispatch --list --json` reports, and never invent the number.
+3. **Hand over a path and an anchor, never an inlined file.** A helper is told which lens file to
+   read (`.aof/guides/<lens>.md`), which task `.feature` files and `reads:` entries are its scope, and
+   what to return.
+4. **A helper's report is a claim, not evidence.** Before a task is ticked or a status moves, this
+   session re-runs the tests itself (`aof test --failed`, or the story's chosen suites). A green
+   that only the helper saw is not a green.
+5. **A helper that judges does not also fix.** A review lens reports; the fix is applied by the
+   session that owns the build. Hand a judgement to `aof-judge`, which cannot edit.
+6. **No more helpers at once than the dispatch bound**, whatever they are doing. Agents spend a
+   large share of their time waiting on the toolchain, so an unbounded fan-out trades a
+   serialisation problem for a contention one.
+7. **A session the loop drives never fans out across stories.** When `AOF_RUN_ID` is set, the loop
+   owns the lanes: this session works on its one item, and may still use helpers inside it.
+
+## Handing work to another assistant
+
+- Helpers stay on the primary assistant. An enabled toggle is not a task request: cross-assistant
+  work requires a separate explicit request as well as enabled delegation.
+- It is GATED by the operator toggle `work.agents.delegation` (default **off**). When it is **off**,
+  do everything on this assistant's own model — do not shell out to another assistant's CLI (the
+  `codex-*` skills are rendered non-auto-invocable in this state). Only when it is **on** may work
+  be handed across, and only when that CLI is actually installed; if it is not, do the work here and
+  never block on its absence.
+- When delegation is **on**: bulk, mechanical, clear-spec implementation (scaffolds, migrations,
+  wiring many similar step definitions) and bulk fact-gathering are its lane — hand them over
+  through the **codex-implementation** skill, then review the diff, or verify the facts and
+  sources, and run verification yourself before reporting.
+- When delegation is **on**: app or UI verification that needs a running app, browser, simulator
+  or screenshots goes through the **codex-computer-use** skill; never present its screenshots as
+  proof of a behaviour it did not exercise.
+- Whenever work is handed across, be explicit: state which model is being handed the work before
+  the run, and name it again when reporting the result.
+- Always keep judgement work — contract interpretation, ADR conformance, deviation calls, what a
+  finding *means* for the design — on this session's own model; hand over only the mechanical
+  residue.

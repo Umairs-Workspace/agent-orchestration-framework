@@ -6,6 +6,10 @@
   "required": ["name", "resources"],
   "properties": {
     "name": { "type": "string" },
+    "version": {
+      "description": "Prompt version. Unset or \"1\" renders the bundle's first generation of prompts unchanged; \"2\" renders the second (lens guides and tier helpers, and a session that decides its own delegation).",
+      "enum": ["1", "2", 1, 2]
+    },
     "resources": {
       "type": "array",
       "items": { "$ref": "#/$defs/resource" }
