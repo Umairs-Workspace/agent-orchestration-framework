@@ -1,0 +1,46 @@
+{
+  "runId": "20261208T211413903Z-0000",
+  "itemRef": "225/06",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "cbbf7432-ddc9-461f-96dc-13074dc17b0c",
+  "brief": {
+    "answers": [
+      {
+        "token": "225/06 Q1",
+        "question": "225/06 Q1 · What happens to run records already stamped with the row-counted (2–5× too high) spend and cost?",
+        "answer": "Leave them (Recommended)",
+        "toolUseId": "toolu_015eRNd5ccQMmoMCHLFSHwNe",
+        "sessionId": "cbbf7432-ddc9-461f-96dc-13074dc17b0c",
+        "at": "2026-12-08T21:20:33.157Z",
+        "entrypoint": "claude-vscode"
+      }
+    ]
+  },
+  "createdAt": "2026-12-08T21:14:13.903Z",
+  "updatedAt": "2026-12-08T21:24:11.595Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-6eb3",
+  "resumeAfter": null,
+  "spend": {
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "tokens": {
+      "input": 240,
+      "output": 145170,
+      "cacheRead": 20200919,
+      "cacheCreate": 521882
+    },
+    "costUsd": 10.195603199999999,
+    "costSource": "priced",
+    "priceTable": "price-table-2026-08-v1",
+    "turns": 120,
+    "toolCalls": 60,
+    "exitReason": "final_output"
+  },
+  "asks": []
+}

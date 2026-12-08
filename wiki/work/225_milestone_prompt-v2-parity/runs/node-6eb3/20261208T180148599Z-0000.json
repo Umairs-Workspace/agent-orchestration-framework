@@ -1,0 +1,34 @@
+{
+  "runId": "20261208T180148599Z-0000",
+  "itemRef": "225",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "a82033a6-83f2-44ab-8496-c023d986c274",
+  "brief": {},
+  "createdAt": "2026-12-08T18:01:48.599Z",
+  "updatedAt": "2026-12-08T18:13:27.801Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-6eb3",
+  "resumeAfter": null,
+  "spend": {
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "tokens": {
+      "input": 230,
+      "output": 128928,
+      "cacheRead": 15279289,
+      "cacheCreate": 329927
+    },
+    "costUsd": 7.75562295,
+    "costSource": "priced",
+    "priceTable": "price-table-2026-08-v1",
+    "turns": 115,
+    "toolCalls": 68,
+    "exitReason": "final_output"
+  },
+  "asks": []
+}

@@ -74,6 +74,27 @@ it for one run.
 `continue` moves its milestone walk, finding triage and design-conformance procedure into guides, so
 a session building one story no longer loads them.
 
+**Practice prose.** A session at version 2 reads no role brief, so the prose a practice adds to a
+brief reaches that session through a twin: a fragment with `"promptVersions": [2]` that fills a slot
+of the version 2 `refine` command, at the step that acts on it. A twin carries only what the command
+and its guides do not already say, and the brief keeps its own fragment, because other commands
+still spawn the role agents. A twin reaches the runtimes its brief reaches, within Claude Code and
+OpenCode.
+
+| Twin | Brief it carries for | Slot in the version 2 `refine` | Runtimes |
+| --- | --- | --- | --- |
+| `discovery-product-owner-v2` | discovery, `aof-product-owner` | `contract.discovery` | Claude Code, OpenCode |
+| `discovery-architect-v2` | discovery, `aof-architect` | `contract.discovery` | Claude Code, OpenCode |
+| `discovery-qa-v2` | discovery, `aof-qa` | `contract.formulation` | Claude Code, OpenCode |
+| `operator-aware-product-owner-v2` | operator-aware, `aof-product-owner` (replaces discovery's) | `contract.discovery` | Claude Code, OpenCode |
+| `operator-aware-architect-v2` | operator-aware, `aof-architect` (replaces discovery's) | `contract.discovery` | Claude Code, OpenCode |
+| `operator-aware-researcher-v2` | operator-aware, `aof-researcher` | `contract.discovery` | Claude Code, OpenCode |
+| `design-system-designer-v2` | design-system, `aof-designer` | `decide.designer` | Claude Code |
+
+A fragment with no `promptVersions` is for every version, as before, and a version 1 render never
+selects a twin. At version 2, `aof work doctor` warns `practice-brief-only` when a practice that is
+on has a brief fragment for Claude Code or OpenCode and no version 2 fragment for that runtime.
+
 ## What version 2 does not change yet
 
 - **Codex.** The four lifecycle commands still render their version 1 Codex text. The guides and two build helpers are installed for Codex. The judge is deliberately not shipped there: the existing TOML renderer does not enforce its no-shell tool grant. Claude family aliases are not portable model IDs; check the generated runtime configuration before relying on cost tiers.
@@ -81,5 +102,5 @@ a session building one story no longer loads them.
   `manual`, the `add-` and `insert-` commands) still name them. They are removed once every command
   that names one has a version 2 text.
 - **Concurrency:** the three-story maximum is a command instruction for interactive milestone walks, not a new hard scheduler limit. The loop’s existing dispatch bound is unchanged.
-- **Practice fragments** that add prose to a role brief (specification by example, the design
-  system) still target the briefs.
+- **Practice prose for Codex.** The twins name no Codex body yet; a Codex session at version 2
+  still reads its version 1 text, which the practice's version 1 fragments fill.

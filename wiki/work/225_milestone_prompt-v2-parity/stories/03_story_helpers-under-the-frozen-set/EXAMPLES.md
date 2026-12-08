@@ -1,0 +1,1 @@
+Not applicable: every rule in this story is a frozen-set mechanic that ADR-002 settles (the overlay file, its merge at version 2, its refusals and the judge's read-only grant), so no person owns a choice in it.

@@ -1,0 +1,1 @@
+Not applicable: every rule in this story is an audit mechanic that ADR-004 settles (the role map's three new rows, the grant read per runtime and the routing at version 2), so no person owns a choice in it.
