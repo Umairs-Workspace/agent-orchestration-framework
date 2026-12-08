@@ -338,7 +338,8 @@ const reviewCommandTests = [
       const ladder = text.indexOf("**Walk the gate ladder**");
       const lanes = text.indexOf("**Run the review lanes**");
       assert.ok(mint >= 0 && tests > mint && ladder > tests && lanes > ladder, "mint, then the tests, then the ladder, then the lanes");
-      assert.match(text, /\*\*No Blocker\*\* — `aof work status <ref> in-review`, then `aof work run-complete <ref> --outcome done`/u);
+      // 222/03 adds `--reviewed clean|findings` to the move, which records the review verify reads.
+      assert.match(text, /\*\*No Blocker\*\* — `aof work status <ref> in-review --reviewed clean` \(`--reviewed findings` when Important findings or Nits were reported\), then `aof work run-complete <ref> --outcome done`/u);
       assert.match(text, /operator to take or leave\. Next: `aof:verify <ref>`/u);
     },
   },

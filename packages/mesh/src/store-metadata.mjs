@@ -1,5 +1,7 @@
 // Facts are authored/durable reports; projections may be rebuilt; meta is storage bookkeeping.
 // Writer paths identify SQL implementations. refRemap assigns the permitted rewrite locus.
+// 224/ADR-002: the rekey participant (rekey-sqlite-participants.mjs) is a writer of every fact
+// table the workspace-keyed register moves: it rewrites workspace_id and deletes a collision loser.
 export const TABLE_CLASSIFICATION = Object.freeze({
   aof_schema: Object.freeze({
     class: "meta"
@@ -13,7 +15,7 @@ export const TABLE_CLASSIFICATION = Object.freeze({
   }),
   work_items: Object.freeze({
     class: "fact",
-    writers: Object.freeze(["packages/mesh/src/projection-store.mjs"])
+    writers: Object.freeze(["packages/mesh/src/projection-store.mjs", "packages/mesh/src/rekey-sqlite-participants.mjs"])
   }),
   projection_errors: Object.freeze({
     class: "projection",
@@ -33,7 +35,7 @@ export const TABLE_CLASSIFICATION = Object.freeze({
   }),
   global_assignments: Object.freeze({
     class: "fact",
-    writers: Object.freeze(["packages/mesh/src/assignment-record.mjs", "packages/mesh/src/projection-store.mjs"]),
+    writers: Object.freeze(["packages/mesh/src/assignment-record.mjs", "packages/mesh/src/projection-store.mjs", "packages/mesh/src/rekey-sqlite-participants.mjs"]),
     refRemap: Object.freeze({
       column: "item_ref",
       locus: "control-store"
@@ -45,7 +47,7 @@ export const TABLE_CLASSIFICATION = Object.freeze({
   }),
   global_item_branches: Object.freeze({
     class: "fact",
-    writers: Object.freeze(["packages/mesh/src/assignment-directive.mjs", "packages/mesh/src/projection-store.mjs"]),
+    writers: Object.freeze(["packages/mesh/src/assignment-directive.mjs", "packages/mesh/src/projection-store.mjs", "packages/mesh/src/rekey-sqlite-participants.mjs"]),
     refRemap: Object.freeze({
       column: "item_ref",
       locus: "control-store"
@@ -53,15 +55,15 @@ export const TABLE_CLASSIFICATION = Object.freeze({
   }),
   global_recovery_pushes: Object.freeze({
     class: "fact",
-    writers: Object.freeze(["packages/mesh/src/recovery-push.mjs"])
+    writers: Object.freeze(["packages/mesh/src/recovery-push.mjs", "packages/mesh/src/rekey-sqlite-participants.mjs"])
   }),
   global_resync_requests: Object.freeze({
     class: "fact",
-    writers: Object.freeze(["packages/mesh/src/resync.mjs"])
+    writers: Object.freeze(["packages/mesh/src/resync.mjs", "packages/mesh/src/rekey-sqlite-participants.mjs"])
   }),
   work_item_docs: Object.freeze({
     class: "fact",
-    writers: Object.freeze(["packages/mesh/src/projection-store.mjs"]),
+    writers: Object.freeze(["packages/mesh/src/projection-store.mjs", "packages/mesh/src/rekey-sqlite-participants.mjs"]),
     refRemap: Object.freeze({
       column: "ref",
       locus: "local"
@@ -69,7 +71,7 @@ export const TABLE_CLASSIFICATION = Object.freeze({
   }),
   work_item_runs: Object.freeze({
     class: "fact",
-    writers: Object.freeze(["packages/mesh/src/projection-store.mjs"]),
+    writers: Object.freeze(["packages/mesh/src/projection-store.mjs", "packages/mesh/src/rekey-sqlite-participants.mjs"]),
     refRemap: Object.freeze({
       column: "ref",
       locus: "local"
@@ -83,6 +85,6 @@ export const TABLE_CLASSIFICATION = Object.freeze({
   // successful write advances it — but never swept: a sweep would read as "never observed".
   work_item_observations: Object.freeze({
     class: "fact",
-    writers: Object.freeze(["packages/mesh/src/projection-store.mjs"])
+    writers: Object.freeze(["packages/mesh/src/projection-store.mjs", "packages/mesh/src/rekey-sqlite-participants.mjs"])
   })
 });

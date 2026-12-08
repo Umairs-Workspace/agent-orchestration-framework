@@ -1,0 +1,125 @@
+{
+  "runId": "20261207T054155454Z-0003",
+  "itemRef": "222",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "loop": {
+      "loopRunId": "e9cb1be6-c148-48d8-9e87-83ab15cd6701",
+      "scope": "222",
+      "level": "L2",
+      "cap": 3,
+      "phase": "continue",
+      "cycle": 1,
+      "startedAt": "2026-12-07T01:02:34.654Z",
+      "id": "loop:autonomous-cascade",
+      "supervised": false,
+      "thinking": null,
+      "promotedFrom": null,
+      "refine": "whole-item",
+      "sessions": {
+        "continue": {
+          "effort": "high",
+          "effortSource": "--model",
+          "model": "opus",
+          "modelSource": "--model"
+        },
+        "refine": {
+          "effort": "high",
+          "effortSource": "--model",
+          "model": "opus",
+          "modelSource": "--model"
+        },
+        "verify": {
+          "effort": "high",
+          "effortSource": "--model",
+          "model": "opus",
+          "modelSource": "--model"
+        }
+      },
+      "autonomous": true,
+      "execution": {
+        "phases": {
+          "continue": {
+            "effort": "high",
+            "effortSource": "--model",
+            "model": "opus",
+            "modelSource": "--model"
+          },
+          "refine": {
+            "effort": "high",
+            "effortSource": "--model",
+            "model": "opus",
+            "modelSource": "--model"
+          },
+          "verify": {
+            "effort": "high",
+            "effortSource": "--model",
+            "model": "opus",
+            "modelSource": "--model"
+          }
+        },
+        "profile": "claude-pty-v1",
+        "profileVersion": 1,
+        "roles": {},
+        "runtime": "claude",
+        "runtimeSource": "model",
+        "transport": "pty",
+        "version": 1
+      }
+    },
+    "wave": {
+      "members": [
+        "222/02"
+      ],
+      "baseCommit": "dd4c838672c24e0c1faf4753ccc78f96485de571",
+      "bound": 3
+    },
+    "nativeAskContext": {
+      "scope": "222",
+      "loopRunId": "e9cb1be6-c148-48d8-9e87-83ab15cd6701",
+      "workspaceId": "9db1fd84f5895e38"
+    }
+  },
+  "createdAt": "2026-12-07T05:41:55.454Z",
+  "updatedAt": "2026-12-07T07:48:38.647Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-07T07:42:56.845Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-7297",
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "phases": {
+      "continue": {
+        "effort": "high",
+        "effortSource": "--model",
+        "model": "opus",
+        "modelSource": "--model"
+      },
+      "refine": {
+        "effort": "high",
+        "effortSource": "--model",
+        "model": "opus",
+        "modelSource": "--model"
+      },
+      "verify": {
+        "effort": "high",
+        "effortSource": "--model",
+        "model": "opus",
+        "modelSource": "--model"
+      }
+    },
+    "profile": "claude-pty-v1",
+    "profileVersion": 1,
+    "roles": {},
+    "runtime": "claude",
+    "runtimeSource": "model",
+    "transport": "pty",
+    "version": 1
+  }
+}

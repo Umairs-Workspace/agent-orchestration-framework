@@ -147,6 +147,7 @@ import { assembleCommandsMeshServe } from './bindings/commands/mesh/serve.mjs';
 import { assembleCommandsMeshLogs } from './bindings/commands/mesh/logs.mjs';
 import { assembleCommandsMeshTerminalResume } from './bindings/commands/mesh/terminal-resume.mjs';
 import { assembleCommandsMeshRecoverPush } from './bindings/commands/mesh/recover-push.mjs';
+import { assembleCommandsMeshRekey } from './bindings/commands/mesh/rekey.mjs';
 import { assembleCommandsMeshRepo } from './bindings/commands/mesh/repo.mjs';
 import { assembleGlobalMeshQuery } from './bindings/global-mesh-query.mjs';
 import { assembleMeshUiServe } from './bindings/mesh/ui-serve.mjs';
@@ -334,7 +335,7 @@ export function assembleApplication({ env = process.env, base = createBaseServic
   const notifySecret = assembleNotifySecret({  });
   const notifyAskMessages = assembleNotifyAskMessages({ notifySecretServices: notifySecret });
   const notifyNotify = assembleNotifyNotify({ degradeServices: degrade, notifyAskMessagesServices: notifyAskMessages, notifySecretServices: notifySecret });
-  const commandsItemStatus = assembleCommandsItemStatus({ commandsResolveServices: commandsResolve, effectsItemTransitionsServices: effectsItemTransitions, globalWorkPublisherServices: globalWorkPublisher, workDoctorServices: workDoctor, meshWorktreeServices: meshWorktree, notifyNotifyServices: notifyNotify });
+  const commandsItemStatus = assembleCommandsItemStatus({ commandsResolveServices: commandsResolve, effectsItemTransitionsServices: effectsItemTransitions, globalWorkPublisherServices: globalWorkPublisher, workDoctorServices: workDoctor, meshWorktreeServices: meshWorktree, notifyNotifyServices: notifyNotify, runStoreServices: runStore });
   const commandsList = assembleCommandsList({ workReadServices: workRead, boardMeshExecutionServices: boardMeshExecution, cacheReadServices: cacheRead, loopAskRequestServices: loopAskRequest, degradeServices: degrade });
   const commandsLoopDocument = assembleCommandsLoopDocument({ provideCommandCore: async () => { lifetime.assertReady(); return commandCore; } });
   const commandsLoopRecord = assembleCommandsLoopRecord({ workLoopsServices: workLoops, runStoreServices: runStore, commandsResolveServices: commandsResolve });
@@ -381,6 +382,7 @@ export function assembleApplication({ env = process.env, base = createBaseServic
   const commandsMeshLogs = assembleCommandsMeshLogs({ diagnosticsLogServices: diagnosticsLog, globalWorkStoreServices: globalWorkStore, workspaceServices: workspace });
   const commandsMeshTerminalResume = assembleCommandsMeshTerminalResume({ globalWorkStoreServices: globalWorkStore, meshAssignmentReclaimServices: meshAssignmentReclaim, workDispatchServices: workDispatch, workspaceServices: workspace, meshTerminalRelayBridgeServices: meshTerminalRelayBridge, effectsJournalServices: effectsJournal, degradeServices: degrade });
   const commandsMeshRecoverPush = assembleCommandsMeshRecoverPush({ globalWorkStoreServices: globalWorkStore, workspaceServices: workspace, meshRecoveryPushServices: meshRecoveryPush });
+  const commandsMeshRekey = assembleCommandsMeshRekey({ globalWorkStoreServices: globalWorkStore, workspaceServices: workspace, workServices: work, effectsJournalServices: effectsJournal, loopAskRequestServices: loopAskRequest, loopStopRequestServices: loopStopRequest, notifyAskMessagesServices: notifyAskMessages, meshWorkerRepoAdmissionServices: meshWorkerRepoAdmission, meshLauncherLockServices: meshLauncherLock });
   const commandsMeshRepo = assembleCommandsMeshRepo({ globalWorkPublisherServices: globalWorkPublisher });
   const globalMeshQuery = assembleGlobalMeshQuery({ workspaceServices: workspace, globalWorkStoreServices: globalWorkStore, globalNodeRegistryServices: globalNodeRegistry, globalWorkPublisherServices: globalWorkPublisher });
   const meshUiServe = assembleMeshUiServe({ boardServeServices: boardServe, globalMeshQueryServices: globalMeshQuery, workServices: work, meshAssignmentServices: meshAssignment, loopStopServices: loopStop, meshTerminalMirrorServices: meshTerminalMirror, meshTerminalRelayBridgeServices: meshTerminalRelayBridge, terminalProvidersServices: terminalProviders, degradeServices: degrade });
@@ -389,7 +391,7 @@ export function assembleApplication({ env = process.env, base = createBaseServic
   const commandsMeshDesktopPreflight = assembleCommandsMeshDesktopPreflight({ meshPresenceServices: meshPresence, workspaceServices: workspace, meshTerminalRelayBridgeServices: meshTerminalRelayBridge, meshRegistryServices: meshRegistry });
   const commandsMeshDesktop = assembleCommandsMeshDesktop({ commandsMeshDesktopPreflightServices: commandsMeshDesktopPreflight });
   const commandsMeshSessionVerbs = assembleCommandsMeshSessionVerbs({ globalMeshQueryServices: globalMeshQuery, workServices: work, meshTerminalRelayBridgeServices: meshTerminalRelayBridge, meshTerminalMirrorServices: meshTerminalMirror, meshSessionServices: meshSession, degradeServices: degrade, commandPort });
-  const commandsMeshContribution = assembleCommandsMeshContribution({ commandsMeshIdentityServices: commandsMeshIdentity, commandsMeshHeartbeatServices: commandsMeshHeartbeat, commandsMeshRelayServices: commandsMeshRelay, commandsMeshInviteServices: commandsMeshInvite, commandsMeshJoinServices: commandsMeshJoin, commandsMeshRevokeServices: commandsMeshRevoke, commandsMeshServeServices: commandsMeshServe, commandsMeshLogsServices: commandsMeshLogs, commandsMeshTerminalResumeServices: commandsMeshTerminalResume, commandsMeshSessionVerbsServices: commandsMeshSessionVerbs, commandsMeshAssignServices: commandsMeshAssign, commandsMeshRecoverPushServices: commandsMeshRecoverPush, commandsMeshRepoServices: commandsMeshRepo, commandsMeshUiServices: commandsMeshUi, commandsMeshDesktopServices: commandsMeshDesktop });
+  const commandsMeshContribution = assembleCommandsMeshContribution({ commandsMeshIdentityServices: commandsMeshIdentity, commandsMeshHeartbeatServices: commandsMeshHeartbeat, commandsMeshRelayServices: commandsMeshRelay, commandsMeshInviteServices: commandsMeshInvite, commandsMeshJoinServices: commandsMeshJoin, commandsMeshRevokeServices: commandsMeshRevoke, commandsMeshServeServices: commandsMeshServe, commandsMeshLogsServices: commandsMeshLogs, commandsMeshTerminalResumeServices: commandsMeshTerminalResume, commandsMeshSessionVerbsServices: commandsMeshSessionVerbs, commandsMeshAssignServices: commandsMeshAssign, commandsMeshRecoverPushServices: commandsMeshRecoverPush, commandsMeshRekeyServices: commandsMeshRekey, commandsMeshRepoServices: commandsMeshRepo, commandsMeshUiServices: commandsMeshUi, commandsMeshDesktopServices: commandsMeshDesktop });
   const commandsMessagingMessaging = assembleCommandsMessagingMessaging({ notifyNotifyServices: notifyNotify, notifySecretServices: notifySecret, provideWork: async () => { lifetime.assertReady(); return work; } });
   const commandsMigrateFolder = assembleCommandsMigrateFolder({ importRecoveryServices: importRecovery, importStoreServices: importStore });
   const commandsNext = assembleCommandsNext({ workReadServices: workRead, itemLockServices: itemLock });
@@ -549,6 +551,9 @@ export function assembleApplication({ env = process.env, base = createBaseServic
           GATE_MISSING: commandsItemStatus.GATE_MISSING,
           GATE_RED: commandsItemStatus.GATE_RED,
           OVERRIDE_REASON_REQUIRED: commandsItemStatus.OVERRIDE_REASON_REQUIRED,
+          CODE_REVIEW_MISSING: commandsItemStatus.CODE_REVIEW_MISSING,
+          SKIP_REASON_REQUIRED: commandsItemStatus.SKIP_REASON_REQUIRED,
+          SKIP_SCOPE: commandsItemStatus.SKIP_SCOPE,
         }),
         list: Object.freeze({
           applyAskOverlay: commandsList.applyAskOverlay,
@@ -680,6 +685,10 @@ export function assembleApplication({ env = process.env, base = createBaseServic
           }),
           recoverPush: Object.freeze({
             recoverPush: commandsMeshRecoverPush.recoverPush,
+          }),
+          rekey: Object.freeze({
+            previewRekey: commandsMeshRekey.previewRekey,
+            applyRekey: commandsMeshRekey.applyRekey,
           }),
           repo: Object.freeze({
             publishRepoToMesh: commandsMeshRepo.publishRepoToMesh,

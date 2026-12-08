@@ -780,6 +780,113 @@ export function decideReviewGate(input = {}) {
   return decision;
 }
 
+// ── THE INDEPENDENT CODE REVIEW OWED (222/02, ADR-003) ─────────────────────────────────────────
+//
+// When code review is on for a loop run, a green continue build is not promotable until a review run
+// of THIS loop lineage has judged THAT build. What is owed is read off the run records alone — never
+// off the story's lifecycle status — so a fresh walk, a wave lane and a resume reach one answer:
+//
+//   none     — nothing is owed here: no completed build in the lineage, or a later continue run that
+//              is not done (the existing build recovery comes first).
+//   review   — the build has no review run: start pass `pass` (a delta pass when `priorBlockers` is
+//              non-empty, judged from `baseline`).
+//   retry    — the build's latest review ended without a complete verdict: the existing retry policy.
+//   running  — that review run is still running: reconcile it, never start another beside it.
+//   promote  — a complete verdict that is clean, or that a recorded decision promoted.
+//   evaluate — a complete verdict with findings and no recorded decision: decide it now, once.
+//   fix/halt — the decision already recorded for that verdict: replay it, never decide it again.
+//
+// `pass` counts the complete verdicts already in the lineage, so it names actual passes; the admitted
+// fix round lives on the decision, never on the pass.
+export function codeReviewOn(declaration) {
+  return declaredCodeReview(declaration?.codeReview)?.on === true;
+}
+
+const lineageRuns = (runs, loopRunId, phase) => (Array.isArray(runs) ? runs : [])
+  .filter((run) => run?.brief?.wave == null && run?.brief?.loop?.loopRunId === loopRunId && run?.brief?.loop?.phase === phase)
+  .sort((left, right) => (left.runId < right.runId ? -1 : left.runId > right.runId ? 1 : 0));
+const completeVerdict = (run) => run?.brief?.reviewResult?.status === "complete" ? run.brief.reviewResult : null;
+// The snapshot a delta pass is judged from: the tree the previous pass reviewed up to.
+const reviewedAfter = (result) => {
+  const changeId = typeof result?.changeId === "string" ? result.changeId : "";
+  const at = changeId.indexOf("..");
+  return at < 0 ? null : changeId.slice(at + 2) || null;
+};
+
+export function decideCodeReviewOwed(input = {}) {
+  const { loopRunId } = input;
+  if (typeof loopRunId !== "string" || loopRunId.length === 0) return { act: "none" };
+  const continues = lineageRuns(input.runs, loopRunId, "continue");
+  const build = [...continues].reverse().find((run) => run.state === "done") ?? null;
+  if (build == null || continues.at(-1) !== build) return { act: "none" };
+  const reviews = lineageRuns(input.runs, loopRunId, "review");
+  const passes = reviews.filter((run) => completeVerdict(run) != null);
+  const prior = [...passes].reverse().find((run) => run.brief?.codeReview?.buildRunId !== build.runId) ?? null;
+  const priorResult = completeVerdict(prior);
+  const owed = {
+    buildRun: build,
+    pass: passes.length + 1,
+    // The Blockers the fix was ADMITTED for (one per defect, however many lenses reported it), else
+    // the verdict's own.
+    priorBlockers: priorResult?.verdict === "blockers" ? copyPlain(prior.brief?.reviewDecision?.blockers ?? priorResult.blockers ?? []) : [],
+    baseline: (priorResult?.verdict === "blockers" ? reviewedAfter(priorResult) : null)
+      ?? build.brief?.codeReview?.changeBaseline
+      ?? build.brief?.lane?.baseCommit
+      ?? null,
+  };
+  const latest = reviews.filter((run) => run.brief?.codeReview?.buildRunId === build.runId).at(-1) ?? null;
+  if (latest == null) return { act: "review", ...owed };
+  const result = completeVerdict(latest);
+  const decision = latest.brief?.reviewDecision ?? null;
+  if (result != null) {
+    if (decision?.act === "fix" || decision?.act === "halt") return { act: decision.act, ...owed, reviewRun: latest, result: copyPlain(result), decision: copyPlain(decision) };
+    if (decision?.act === "promote" || result.verdict === "clean") return { act: "promote", ...owed, reviewRun: latest, result: copyPlain(result) };
+    return { act: "evaluate", ...owed, reviewRun: latest, result: copyPlain(result) };
+  }
+  if (latest.state === "running") return { act: "running", ...owed, reviewRun: latest };
+  return { act: "retry", ...owed, reviewRun: latest };
+}
+
+// decideCodeReviewVerdict({ result, completedRounds, cap, hardCap, previousBlockerCount }) — what a
+// complete verdict earns. A clean pass, and one with only Important findings and Nits, promotes: those
+// keep their ordinary disposition and buy no fix. A Blocker goes to the existing review-gate policy
+// (`decideReviewGate`): the configured limit, the reproduced-Blocker exception, the hard cap and the
+// non-decreasing-count stop are its, never restated here.
+export function decideCodeReviewVerdict(input = {}) {
+  const result = input.result ?? {};
+  const findings = Array.isArray(result.findings) ? copyPlain(result.findings) : [];
+  const blockers = Array.isArray(result.blockers) ? result.blockers.filter(isReviewBlockerClaim).map(copyPlain) : [];
+  if (blockers.length === 0) {
+    return {
+      act: "promote",
+      verdict: result.verdict ?? "clean",
+      workItems: findings.map((finding) => ({ finding, disposition: "work-item" })),
+    };
+  }
+  const gate = decideReviewGate({
+    completedRounds: input.completedRounds,
+    cap: input.cap,
+    hardCap: input.hardCap,
+    previousBlockerCount: input.previousBlockerCount,
+    findings,
+    blockerClaims: blockers,
+  });
+  if (gate.admitted === true) {
+    return {
+      act: "fix",
+      round: gate.round,
+      cap: gate.cap,
+      ...(gate.hardCap === undefined ? {} : { hardCap: gate.hardCap }),
+      blockerCount: gate.blockerCount,
+      ...(Number.isSafeInteger(input.previousBlockerCount) ? { previousBlockerCount: input.previousBlockerCount } : {}),
+      blocker: gate.blocker,
+      blockers: gate.blockers,
+      findings: gate.findings,
+    };
+  }
+  return gate.act === "halt" ? { ...gate, act: "halt" } : gate;
+}
+
 function matchLoopScope(scope) {
   if (typeof scope !== "string") return null;
   if (LOOP_SCOPE_FORMS[0].pattern.test(scope)) return { form: "driver", only: BigInt(scope) };
@@ -1555,11 +1662,21 @@ export function buildLoopDeclaration(input = {}) {
     // effortSource } }`, resolved once by the shell — or `null` when the caller passes none.
     sessions: declaredSessions(input.sessions),
     ...(input.autonomous === true ? { autonomous: true } : {}),
+    // 222/00 (ADR-001) — whether code review is on for this run, `{ on, source }`, appended (before
+    // `execution`) as `autonomous` is: only when it says something a resume must keep — code review
+    // on, or turned off by `--no-code-review`. Off by default records nothing.
+    ...(declaredCodeReview(input.codeReview) === null ? {} : { codeReview: declaredCodeReview(input.codeReview) }),
     ...(Object.prototype.hasOwnProperty.call(input, "execution") ? { execution: copyPlain(input.execution) } : {}),
   };
 }
 
 const declaredString = (value) => (typeof value === "string" && value.length > 0 ? value : null);
+// 222/00 — the one rule for when `codeReview` says something: on, or off by `--no-code-review`.
+export const declaredCodeReview = (value) => {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const source = declaredString(value.source);
+  return value.on === true || (value.on === false && source === "flag") ? { on: value.on, source } : null;
+};
 const declaredThinking = declaredString;
 const declaredSessions = (value) => (value !== null && typeof value === "object" && !Array.isArray(value) ? copyPlain(value) : null);
 
@@ -1598,9 +1715,14 @@ function recordedSessionChoices(declaration, phases = []) {
 // the loop passes nothing" (141) stays true. A declaration with no `sessions` lends 141's `thinking`.
 export function sessionLendFor(declaration, phase) {
   if (declaration?.execution != null) {
-    const selected = phase === "repair" || phase === "review" ? "continue" : phase;
+    // 222/00 — a plan with code review on lends review its OWN pinned choice, every part of it: the
+    // drive cannot re-resolve `work.agents.codeReview` from the session config. Without one, review
+    // runs on continue's recorded choice, as before.
+    const reviewed = phase === "review" && (declaration.execution.version === 2 ? declaration.execution.phaseExecutions.review : declaration.execution.phases.review) != null;
+    const selected = reviewed ? "review" : phase === "repair" || phase === "review" ? "continue" : phase;
     const execution = declaration.execution.version === 2 ? declaration.execution.phaseExecutions[selected] : declaration.execution;
     const entry = execution.phases[selected];
+    if (reviewed) return { runtime: execution.runtime, ...(entry.model == null ? {} : { model: entry.model }), thinking: entry.effort };
     // A native (Codex) drive is pinned to every resolved part (154/06). A Claude drive is lent only
     // its flag-chosen parts and resolves configured ones itself, as 143/03 promised.
     if (execution.runtime !== "claude") return { runtime: execution.runtime, ...(entry.model == null ? {} : { model: entry.model }), thinking: entry.effort };
@@ -1665,6 +1787,8 @@ function recoverableDeclaration(loop) {
     // THE TENTH PROJECTED KEY (143/03), for the same reason; absent reads as `null`.
     sessions: declaredSessions(loop.sessions),
     ...(loop.autonomous === true ? { autonomous: true } : {}),
+    // 222/00 — projected like `autonomous`; a declaration written before 222 has none.
+    ...(declaredCodeReview(loop.codeReview) === null ? {} : { codeReview: declaredCodeReview(loop.codeReview) }),
     ...(Object.prototype.hasOwnProperty.call(loop, "execution") ? { execution: copyPlain(loop.execution) } : {}),
   };
 }

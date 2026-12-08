@@ -696,7 +696,10 @@ export const doctorExamplesLaneTests = [
   {
     name: "examples/135-04 01 the live stream gains no trace finding when this story lands",
     run: () => {
-      const result = spawnSync(process.execPath, [cliPath, "work", "doctor", "--json"], { cwd: repoRoot, encoding: "utf8", env: { ...process.env, NODE_NO_WARNINGS: "1" } });
+      // The whole checkout's report passed spawnSync's 1 MiB default as the stream grew (1,061,431
+      // bytes at 224, PR #30): the read stopped part way, and JSON.parse failed on CI.
+      const result = spawnSync(process.execPath, [cliPath, "work", "doctor", "--json"], { cwd: repoRoot, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, env: { ...process.env, NODE_NO_WARNINGS: "1" } });
+      assert.ifError(result.error);
       const json = JSON.parse(result.stdout);
       assert.ok(Array.isArray(json.findings), "the doctor answered");
       assert.deepEqual(untracedOf(json), []);

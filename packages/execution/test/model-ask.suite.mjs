@@ -15,8 +15,14 @@ import { MODEL_ASK, askClaudeAdvisor, askCodexAdvisor, askModel, modelAskArgs, m
 const STAND_IN = fileURLToPath(new URL("./fixtures/claude-stand-in.mjs", import.meta.url));
 const EXECUTABLE = { command: process.execPath, args: [STAND_IN] };
 
+// The default limit only bounds a case that answers. Under the regression gate on macOS, a neighbouring
+// suite that writes and runs fresh executables keeps syspolicyd busy, and every `node` launch stalls
+// at `_dyld_start` for up to ~15 s (measured at 222's gate, 2026-12-07): a 10 s limit read that stall
+// as a timeout. A case about the limit passes its own.
+const ANSWER_LIMIT_MS = 60_000;
+
 // One ask against the stand-in. Answers the outcome and what the stand-in logged.
-async function ask({ env = {}, timeoutMs = 10_000, input = "Query: q\n", model = "haiku", instruction = "Pick.", executable = EXECUTABLE } = {}) {
+async function ask({ env = {}, timeoutMs = ANSWER_LIMIT_MS, input = "Query: q\n", model = "haiku", instruction = "Pick.", executable = EXECUTABLE } = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "aof-model-ask-suite-"));
   const logFile = path.join(dir, "stand-in.log");
   try {
@@ -31,7 +37,7 @@ async function ask({ env = {}, timeoutMs = 10_000, input = "Query: q\n", model =
 
 
 // One Claude advisor request against the stand-in. Answers the envelope and what the stand-in logged.
-async function advise({ env = {}, timeoutMs = 10_000, input = "Question: which?\nEvidence: SPEC 2.\n", executable = EXECUTABLE } = {}) {
+async function advise({ env = {}, timeoutMs = ANSWER_LIMIT_MS, input = "Question: which?\nEvidence: SPEC 2.\n", executable = EXECUTABLE } = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "aof-advisor-suite-"));
   const logFile = path.join(dir, "stand-in.log");
   try {
@@ -246,7 +252,7 @@ async function advisorEnvValues(extra) {
   const script = path.join(dir, "env.mjs");
   await writeFile(script, 'import fs from "node:fs"; fs.readFileSync(0); process.stdout.write(JSON.stringify({ type: "result", subtype: "success", result: "s", structured_output: { kind: "check", advice: JSON.stringify({ AOF_ADVISOR_ACTIVE: process.env.AOF_ADVISOR_ACTIVE, CLAUDE_CODE_DISABLE_ADVISOR_TOOL: process.env.CLAUDE_CODE_DISABLE_ADVISOR_TOOL }) } }));\n');
   try {
-    const result = await askClaudeAdvisor({ executable: { command: process.execPath, args: [script] }, model: "sonnet", effort: "low", input: "q", timeoutMs: 10_000, env: { ...process.env, ...extra } });
+    const result = await askClaudeAdvisor({ executable: { command: process.execPath, args: [script] }, model: "sonnet", effort: "low", input: "q", timeoutMs: ANSWER_LIMIT_MS, env: { ...process.env, ...extra } });
     return JSON.parse(result.advice);
   } finally {
     await rm(dir, { recursive: true, force: true });

@@ -396,7 +396,13 @@ export const archTests = [
       for (const name of ["work-item-store", "file-store"]) assert.ok(sinkGraph.seen.has(path.join(root, `packages/work/src/store/${name}.mjs`)), name);
       // 213/01: work artifacts read decisions through the shared contracts leaf.
       assert.ok(sinkGraph.seen.has(path.join(root, "packages/contracts/src/decision-record.mjs")), "the work artifact decision reader");
-      assert.equal(sinkGraph.seen.size, 197, "the configured worker facade includes the lane status transition alongside native phases and questions, the drive's loop-session ports, the integration registry's contributions, the awake clock, the operator profile, the graph path, the local config and the methodology registry");
+      // 222/01 (ADR-002) — the independent review drive snapshots the worktree with the ONE content-key
+      // producer (`@aof/work/testing/record`, FF-19004) over the bounded spawn seam, so the closure gains
+      // those and the record's regression-row leaf (197 -> 200). Its own leaf, `review-result.mjs`, is
+      // imported lazily on a review's first pass, so no other verb evaluates it. None is a driver or a
+      // lifecycle module.
+      for (const leaf of ["packages/work/src/testing/record.mjs", "packages/work/src/regression-record.mjs", "packages/execution/src/bounded-process.mjs"]) assert.ok(sinkGraph.seen.has(path.join(root, leaf)), leaf);
+      assert.equal(sinkGraph.seen.size, 200, "the configured worker facade includes the lane status transition alongside native phases and questions, the drive's loop-session ports and review snapshot, the integration registry's contributions, the awake clock, the operator profile, the graph path, the local config and the methodology registry");
       assert.ok(sinkGraph.seen.size > graph.seen.size, `the session driver reaches ${graph.seen.size} modules versus the sink's ${sinkGraph.seen.size}`);
     },
   },

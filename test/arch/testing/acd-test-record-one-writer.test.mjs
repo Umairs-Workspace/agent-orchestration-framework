@@ -18,12 +18,10 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 //
 // ── THE BASELINE IS NAMED AND SHRINK-ONLY ────────────────────────────────────────────────────
 //
-// Two modules spelled the key's mechanism before this control existed, and both are named here
-// with their reason rather than silently admitted:
-//   · `packages/work-loop/src/commands/loop.mjs` — `readBuildBaseline` snapshots the whole visible
-//     worktree into a tree id to scope the review diff. It IS a second producer of this key, found
-//     at 190/00's build; routing it through `record.mjs` is outside 190/00's write set and is
-//     recorded as a finding in 190's STATE.md.
+// Two modules spelled the key's mechanism before this control existed, and both were named here
+// with their reason rather than silently admitted. 222/02 routed the loop's build baseline
+// (`readBuildBaseline` in `packages/work-loop/src/commands/loop.mjs`, 190's finding) through
+// `treeKey`, so one is left:
 //   · `packages/integration-hyperagent/src/check.mjs` — sets `GIT_INDEX_FILE` to EXTRACT a plan
 //     branch's tree (`read-tree` + `checkout-index`). It computes no key; it is admitted for the
 //     variable, not for `write-tree`, which it does not spawn.
@@ -44,7 +42,6 @@ const RECORD_MODULE = "packages/work/src/testing/record.mjs";
 const VERDICT_FIELDS = Object.freeze(["result", "failures", "record"]);
 
 const KEY_BASELINE = Object.freeze({
-  "packages/work-loop/src/commands/loop.mjs": "the build baseline's worktree snapshot — a second producer of the key, recorded as a 190 finding",
   "packages/integration-hyperagent/src/check.mjs": "extracts a plan branch through a private index; computes no key",
 });
 

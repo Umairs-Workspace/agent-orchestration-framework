@@ -167,6 +167,10 @@ function argsFor(sub) {
     case "assign": return ["mesh", "assign", "03/01", "--to", "node-x", "--json"];
     case "recover-push": return ["mesh", "recover-push", "assign-nope", "--json"];
     case "repo-publish": return ["mesh", "repo", "publish", "--json"];
+    // milestone 224 / story 03 — rekey: probed as a preview, never with --apply. The hermetic
+    // global home holds neither id, so it answers { ok:true, nothing:true } at exit 0 and writes
+    // no move: a bijection probe must never perform the act it names.
+    case "rekey": return ["mesh", "rekey", "--from", "probe-from", "--to", "probe-to", "--json"];
     // m42 wave (d) leg d1 (wave-3 tail, part 2) — the launcher seam + the desktop
     // three-word routes. ui: --json is the NON-BLOCKING probe by FACE POLICY (the
     // seam's probe rule — --json never launches), so the spawn returns with the

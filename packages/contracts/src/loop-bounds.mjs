@@ -530,9 +530,21 @@ export function loopPhaseRuntimesSettingFromConfig(workspace) {
 }
 
 // A loop owns the complete plan; a driven session owns one native envelope.
+// 222/00 (ADR-001) — a plan with code review on carries a `review` phase. One without it (code review
+// off, or a record written before 222) answers review with its recorded continue envelope.
 export function executionForPhase(execution, phase) {
-  const selected = phase === "repair" || phase === "review" || phase === "build" ? "continue" : phase;
+  const reviewed = phase === "review" && execution?.version === 2 && execution.phaseExecutions?.review != null;
+  const selected = reviewed ? "review" : phase === "repair" || phase === "review" || phase === "build" ? "continue" : phase;
   return execution?.version === 2 ? execution.phaseExecutions[selected] : execution;
+}
+// The resolved `{ runtime, model, modelSource, effort, effortSource }` a phase runs on. Review reads its
+// own entry when the plan pins one, and otherwise the recorded continue choice, runtime included.
+export function phaseChoiceOf(execution, phase) {
+  if (execution == null) return null;
+  const native = executionForPhase(execution, phase);
+  const key = phase === "review" && native?.phases?.review != null ? "review" : phase === "repair" || phase === "review" || phase === "build" ? "continue" : phase;
+  const entry = native?.phases?.[key];
+  return entry == null ? null : { runtime: native.runtime, model: entry.model, modelSource: entry.modelSource, effort: entry.effort, effortSource: entry.effortSource };
 }
 export function executionRuntimes(execution) {
   return execution == null ? [] : [...new Set(execution.version === 2
@@ -549,9 +561,10 @@ export function parseRuntimeChoices(value) {
   for (const raw of Array.isArray(value) ? value : [value]) {
     if (!named(raw)) fail("unsupported-runtime", "--runtime", "flag", "expected [PHASE=]claude or codex");
     const parts = raw.split("=");
-    const phase = parts.length === 1 ? "default" : parts[0];
+    // 222/00 — the operator spells the code-review phase `code-review`; the plan keys it `review`.
+    const phase = parts.length === 1 ? "default" : parts[0] === "code-review" ? "review" : parts[0];
     const runtime = parts.at(-1);
-    if (parts.length > 2 || (parts.length === 2 && phase === "default") || !["default", ...SESSION_PHASES].includes(phase) || !EXECUTION_RUNTIMES.includes(runtime)) fail("unsupported-runtime", "--runtime", "flag", "expected [refine|continue|verify=]claude or codex");
+    if (parts.length > 2 || (parts.length === 2 && phase === "default") || !["default", ...SESSION_PHASES, "code-review"].includes(parts.length === 1 ? "default" : parts[0]) || !EXECUTION_RUNTIMES.includes(runtime)) fail("unsupported-runtime", "--runtime", "flag", "expected [refine|continue|verify|code-review=]claude or codex");
     if (own(result, phase)) fail("unsupported-runtime", "--runtime", "flag", `duplicate ${phase} runtime`);
     result[phase] = runtime;
   }

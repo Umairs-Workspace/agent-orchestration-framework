@@ -60,6 +60,12 @@ export function createChildDrive({ getRuntimeRoot, isPackaged, getCliEntry, runB
     return path.join(getRuntimeRoot(env), "loop-repairs", `${runId}.json`);
   }
 
+  // 222/02 — THE REVIEW TRANSPORT'S HOME: `loop-reviews/<runId>.json` beside the other two, keyed by
+  // the REVIEW run's id — the build run, the change baseline and, on a delta pass, the prior Blockers.
+  function loopReviewFilePath(runId, { env } = {}) {
+    return path.join(getRuntimeRoot(env), "loop-reviews", `${runId}.json`);
+  }
+
   // childDriveOutcome(answer) — a `spawnLaneDrive` answer read as the driver outcome the settle
   // consumes: the document's own outcome when one parsed, `died` → `failed / runtime_offline`,
   // `timeout` → `failed / timeout`, `aborted` → `cancelled`, a refusal → `failed / agent_error`
@@ -148,6 +154,7 @@ export function createChildDrive({ getRuntimeRoot, isPackaged, getCliEntry, runB
     fixFile,
     answerFile,
     haltFile,
+    reviewFile,
     thinking,
     model,
     runtime,
@@ -178,6 +185,10 @@ export function createChildDrive({ getRuntimeRoot, isPackaged, getCliEntry, runB
     // on every drive, the answering one included.
     const withHalt = typeof haltFile === "string" && haltFile.length > 0;
     if (withHalt && withFix) throw new TypeError("spawnLaneDrive: \"haltFile\" rides a repair drive without \"fixFile\".");
+    // 222/02 — a CODE REVIEW drive names its pass transport; a review fixes nothing, so a fix beside it
+    // is a caller error.
+    const withReview = typeof reviewFile === "string" && reviewFile.length > 0;
+    if (withReview && withFix) throw new TypeError("spawnLaneDrive: \"reviewFile\" rides a review drive without \"fixFile\".");
     const verb = [
       "work", "drive", phase, ref,
       "--run", runId,
@@ -185,6 +196,7 @@ export function createChildDrive({ getRuntimeRoot, isPackaged, getCliEntry, runB
       ...(withFix ? ["--fix", fixFile] : []),
       // 147/00 — the repair session's hand-over, by path; absent passes nothing.
       ...(withHalt ? ["--halt", haltFile] : []),
+      ...(withReview ? ["--review", reviewFile] : []),
       // 141 — the loop's effort override; the child's own door validates it.
       // 143/03 (ADR-004 §4) — the lent model, before the lent effort; absent passes nothing.
       ...(typeof model === "string" && model.length > 0 ? ["--model", model] : []),
@@ -237,5 +249,5 @@ export function createChildDrive({ getRuntimeRoot, isPackaged, getCliEntry, runB
     return answer(document.ok === false ? "refused" : "document");
   }
 
-  return Object.freeze({ loopFixFilePath, loopRepairFilePath, childDriveOutcome, spawnLaneDrive, withDriveStatus });
+  return Object.freeze({ loopFixFilePath, loopRepairFilePath, loopReviewFilePath, childDriveOutcome, spawnLaneDrive, withDriveStatus });
 }

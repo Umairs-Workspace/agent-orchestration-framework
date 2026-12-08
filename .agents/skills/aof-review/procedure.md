@@ -1,8 +1,11 @@
 <objective>
 The operator built this story by hand — usually after `$aof-manual <ref>` handed them a
-guide. Review that build exactly as an agent's build is reviewed, and hand every finding back to the
-operator, who fixes it. Build nothing, fix nothing, and edit none of the operator's code: a clean
-review moves the story to `in-review`, ready for `$aof-verify <ref>`.
+guide, or after `$aof-teach <ref>` taught them through it. Review that build exactly as an agent's
+build is reviewed, and hand every finding back to the operator, who fixes it. Build nothing, fix
+nothing, and edit none of the operator's code: a clean review moves the story to `in-review`, ready
+for `$aof-verify <ref>`. A Blocker goes back to the operator; this skill never starts
+`$aof-continue` or any other fix. When the loop launches it as a build's independent reviewer, the
+`<loop_owned>` region below governs instead, and the report goes to the loop.
 </objective>
 
 <config>
@@ -20,6 +23,30 @@ review lenses; solo performs each lens in this session, in turn.
 </config>
 
 <where>Use the shared workflow contract referenced by the entry for the validate/doctor ladder, native capability preflight, independent review lanes and bounded delta rereviews. Read no neighbouring procedure to obtain these obligations.</where>
+
+<loop_owned>
+**A loop-owned review.** When the launch opens with a `## REVIEW PASS` block and `$AOF_REVIEW_RESULT`
+names a report file, the loop that owns this build launched you as its independent reviewer, in a
+fresh session that did not build the change. The shell owns the run, the status and any fix:
+
+- **Skip steps 1 and 7.** Mint nothing and close nothing: the run is the shell's (`AOF_RUN_ID`), and
+  its `run-start`/`run-complete` answer "driven by the shell". **Move no status**, and start no fix,
+  no ``$aof-continue`` and no developer.
+- **The change under review is the block's**, never step 3's merge-base diff: the build's captured
+  change, or on a delta pass the fix delta and the prior Blockers it answers. A change already in
+  the block's baseline is not the builder's, and is never reviewed as theirs.
+- **Edit nothing.** Implementation, tests and task contracts stay exactly as you found them. The
+  driver compares the worktree before and after the session, and any edit outside the work records
+  makes the review incomplete.
+- **Write the report, then finish.** Write ONE JSON object to the report file. Without it the pass is
+  incomplete, whatever the session says:
+  `{"schema": 1, "ref": "<Story>", "buildRunId": "<Build run>", "changeId": "<Change>", "reviewRunId": "<Review run>", "status": "complete", "findings": []}`.
+  Copy the four identifiers from the block exactly, as `null` where it says `none`. Each finding is
+  `{"severity": "blocker" | "important" | "nit", "lens": "...", "summary": "...", "file": "...", "line": 12, "evidence": "...", "class": "..."}`.
+  A **Blocker** carries `file`, `line`, `evidence` (what you ran or read that reproduces it) and
+  `class` — `production-defect`, `guard-protects-nothing` or `locked-contract-violation`. A Blocker
+  without them makes the whole report incomplete. A clean review is `"findings": []`.
+</loop_owned>
 
 <process>
 1. **Mint the run before anything else** — `aof work run-start <ref> --json`, exactly as continue's
@@ -70,8 +97,10 @@ Never run `aof test --all` in story work: the whole tree is the regression gate'
      not inside one.
    - **Every finding goes to the operator** — none is routed to a fix at the close.
 7. **Hand back.**
-   - **No Blocker** — `aof work status <ref> in-review`, then
-     `aof work run-complete <ref> --outcome done`. Report the Important findings and Nits for the
+   - **No Blocker** — `aof work status <ref> in-review --reviewed clean` (`--reviewed findings`
+     when Important findings or Nits were reported), then `aof work run-complete <ref> --outcome done`.
+     The flag records the clean review on this run, bound to the story's current change: it is the
+     code review `$aof-verify` reads when code review is required. Report the Important findings and Nits for the
      operator to take or leave. Next: `$aof-verify <ref>`.
    - **A Blocker** — the story is left `in-progress`, and the run is closed with
      `aof work run-complete <ref> --outcome done`. Report each finding with its file and line, its

@@ -170,6 +170,32 @@ a model the table does not name is refused rather than guessed. The aliases `fab
 `haiku` resolve as Claude Code 2.1.336 resolved them; name a full model id to pin a pair. A native advisor
 takes a model only, so the advisor's `effort` applies to the one-shot routes, not to this one.
 
+### Code review in the loop (opt-in)
+
+Code review is off unless you turn it on. Add `work.agents.codeReview` to `.aof/aof.config.json` to turn
+it on for every loop run: `{}` reviews with continue's own model and effort, and `model`, `runtime` and
+`effort` each override continue's part on their own, so `{"effort":"high"}` keeps continue's model and
+`{"model":"claude-opus-5-5"}` reviews on Claude while a Codex model builds. `runtime` is inferred from a
+known model family when omitted. For one run, `aof work loop <ref> --model code-review=<model>[:<effort>]`
+turns it on, `--thinking code-review=<level>` sets its effort only when it is already on, and
+`--no-code-review` turns a configured code review off. An unqualified `--model` or `--thinking` still
+reaches refine, continue and verify, and never turns code review on.
+
+The loop checks the review choice against its own runtime before anything starts, pins it with the
+loop's declaration, and says on its start line and in `--dry-run` whether code review is on, with its
+model and effort, or how to turn it on. `--resume` keeps the recorded choice, and refuses a code-review
+model, effort, runtime or `--no-code-review` that contradicts it. A loop recorded before code review
+existed resumes with its review on the recorded continue choice.
+
+Once code review is required, a story is not accepted without one. A story owes a code review when
+`work.agents.codeReview` is set, or when the loop run that built its current change had code review on.
+`aof work status <story> done` (and so `aof:verify`) refuses it as `code-review-missing` until a clean
+review is recorded for that change: the loop's own, `aof work drive review <story>`, or a clean
+`aof:review <story>` of a story you built yourself. A later build makes an earlier clean pass stale. To
+accept one story without a review, give a reason: `aof:verify <story> --skip-code-review "<reason>"`
+writes it into the story's record. A skip with no reason is refused, a milestone ref cannot skip, and
+neither the loop nor an autonomous verify ever skips for you.
+
 ### Planning in Hyperagent (opt-in)
 
 Run `aof work integrations hyperagent package`: it writes the **planning** procedures — `aof-prd`,

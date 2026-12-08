@@ -17,12 +17,13 @@ export function assembleLoopAskRequest({ workspaceServices, degradeServices, mes
     parkAsk,
     clearAsk,
     answerAsk,
-    createAskPoll, normalizeNativeQuestion, beginNativeDelivery, acknowledgeNativeDelivery
+    createAskPoll, normalizeNativeQuestion, beginNativeDelivery, acknowledgeNativeDelivery,
+    rekeyWorkspaceRecords
   } = createAskRequests({
     getRuntimeRoot: (env) => globalMeshPaths({ env }).meshRoot,
     reportDegrade,
     acquireLock: meshLauncherLockServices?.acquireMeshLauncherLock,
   });
 
-  return { "ASK_STATES": api0.ASK_STATES, loopAsksDir, askRequestPath, readAsk, readAsks, openAsk, parkAsk, clearAsk, answerAsk, createAskPoll, normalizeNativeQuestion, beginNativeDelivery, acknowledgeNativeDelivery };
+  return { "ASK_STATES": api0.ASK_STATES, loopAsksDir, askRequestPath, readAsk, readAsks, openAsk, parkAsk, clearAsk, answerAsk, createAskPoll, normalizeNativeQuestion, beginNativeDelivery, acknowledgeNativeDelivery, rekeyWorkspaceRecords };
 }

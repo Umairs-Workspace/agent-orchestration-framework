@@ -27,6 +27,11 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, mkdir, writeFile, readFile, readdir, realpath } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
+import { appendRegressionRow, regressionRecordPath } from "@aof/work/regression-record";
+import { createItemStatusCommand } from "@aof/work/commands/item-status";
 const setItemStatus = _aofWorkspace.work.setItemStatus;
 const rollbackItemStatus = _aofWorkspace.work.rollbackItemStatus;
 const loadWorkspace = _aofWorkspace.work.loadWorkspace;
@@ -432,6 +437,316 @@ export const workItemStatusLifecycleTests = [
         assert.match(await readFile(storyPath, "utf8"), /^status: in-review$/m, "an in-review item is not dragged back to the bench");
       } finally {
         await rm(root, { recursive: true, force: true });
+      }
+    },
+  },
+];
+
+// ══════════════ 222/03 — THE CODE-REVIEW DOOR at a story's `done` (ADR-004) ══════════════
+//
+// Every row drives the REAL `work:status`
+// command over a hermetic fixture with its own `AOF_GLOBAL_HOME`, with run records written through the
+// application's own run store — the same records the loop and a hand-run `aof:review` write.
+//
+// Task 00 (R1) — a story owes a code review when settings carry `work.agents.codeReview`, or when the
+// loop run that built its current change had code review on; without a clean pass for that change its
+// `done` is refused `code-review-missing`. Task 01 (R2) — `--skip-code-review "<reason>"` is the
+// operator's skip for one story, with a reason written into its record; refused without one, and on a
+// milestone ref. The installed verify procedures pass the skip through and never take it themselves.
+const git = promisify(execFile);
+const runs = _aofApplication.execution.runs;
+const itemStatus = _aofApplication.work.commandTools.itemStatus;
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+const LOOP = "c0de0000-0000-4000-8000-000000000222";
+const COMMIT = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
+const instant = (minute) => `2026-12-07T10:${String(minute).padStart(2, "0")}:00.000Z`;
+
+const reviewSpecDoc = (status) => [
+  "---", "type: milestone", "number: 22", "slug: review", 'title: "Review"',
+  `status: ${status}`, "created: 2026-12-01", "updated: 2026-12-01", "depends: []", "---",
+  "# 22 · Review", "",
+].join("\n");
+const reviewStoryDoc = (number, status) => [
+  "---", "type: story", `number: ${number}`, `slug: s${number}`, "parent: 22", `title: "Story ${number}"`,
+  `status: ${status}`, "created: 2026-12-01", "updated: 2026-12-01", "---",
+  `# 22/${number} · Story ${number}`, "",
+].join("\n");
+
+async function withReviewFixture({ codeReview = false, status = "in-progress", stories = { "05": "in-review", "06": "in-review" } } = {}, body) {
+  const tmp = await realpath(await mkdtemp(path.join(os.tmpdir(), "aof-code-review-door-")));
+  const home = path.join(tmp, "home");
+  const root = path.join(tmp, "repo");
+  const mDir = path.join(root, "wiki", "work", "22_milestone_review");
+  await mkdir(home, { recursive: true });
+  await mkdir(path.join(root, ".aof"), { recursive: true });
+  const work = { dir: "./wiki/work", ...(codeReview ? { agents: { codeReview: {} } } : {}) };
+  await writeFile(path.join(root, ".aof", "aof.config.json"), `${JSON.stringify({ name: "fixture", work }, null, 2)}\n`, "utf8");
+  await mkdir(mDir, { recursive: true });
+  await writeFile(path.join(mDir, "SPEC.md"), reviewSpecDoc(status), "utf8");
+  const items = {};
+  for (const [number, storyStatus] of Object.entries(stories)) {
+    const dir = path.join(mDir, "stories", `${number}_story_s${number}`);
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, "STORY.md"), reviewStoryDoc(number, storyStatus), "utf8");
+    items[number] = { ref: `22/${number}`, type: "story", dir };
+  }
+  await git("git", ["init", "-q", "-b", "main"], { cwd: root });
+  await git("git", ["-c", "user.email=fixture@aof.local", "-c", "user.name=fixture", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "fixture"], { cwd: root });
+  const env = { AOF_GLOBAL_HOME: home };
+  const workspace = await loadWorkspace(root, undefined, { env });
+  const ctx = { workspace, globalWorkStoreOptions: { env }, effectsJournalOptions: { env } };
+  try {
+    await body({ root, ctx, mDir, items });
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+}
+
+// A loop continue build, settled done. `codeReview` is the loop declaration's own `{ on, source }`.
+async function loopBuild(item, minute, codeReview = null) {
+  const loop = { loopRunId: LOOP, scope: "22", phase: "continue", ...(codeReview == null ? {} : { codeReview }) };
+  const run = await runs.startRun(item, { brief: { loop }, now: instant(minute) });
+  await runs.completeRun(item, { runId: run.runId, outcome: "done", now: instant(minute) });
+  return run.runId;
+}
+// An operator's own build (aof:manual / a hand-run continue): a run with no loop brief.
+async function operatorBuild(item, minute) {
+  const run = await runs.startRun(item, { brief: {}, now: instant(minute) });
+  await runs.completeRun(item, { runId: run.runId, outcome: "done", now: instant(minute) });
+  return run.runId;
+}
+// The loop's independent review of `buildRunId`, with its validated verdict.
+async function loopReview(item, minute, buildRunId, verdict) {
+  const run = await runs.startRun(item, { brief: { loop: { loopRunId: LOOP, scope: "22", phase: "review" }, codeReview: { buildRunId, pass: 1 } }, now: instant(minute) });
+  const blockers = verdict === "blockers"
+    ? [{ class: "production-defect", finding: "the door admits a stale pass", file: "src/door.mjs", line: 12, evidence: "ran the fixture" }]
+    : [];
+  const findings = verdict === "clean" ? [] : [{ severity: verdict === "blockers" ? "blocker" : "important", summary: "a finding" }];
+  await runs.recordReviewResult(item, { runId: run.runId, review: { status: "complete", verdict, ref: item.ref, buildRunId, changeId: null, reviewRunId: run.runId, findings, blockers } });
+  await runs.completeRun(item, { runId: run.runId, outcome: "done", now: instant(minute) });
+  return run.runId;
+}
+// A hand-run `aof:review`: it mints its run, and a clean close records through the status verb's
+// `--reviewed` on the move to in-review; a Blocker closes the run with nothing recorded.
+async function handReview(ctx, item, minute, verdict) {
+  const run = await runs.startRun(item, { brief: {}, now: instant(minute) });
+  if (verdict !== "blockers") await invoke("work:status", { ref: item.ref, status: "in-review", reviewed: verdict, now: instant(minute) }, ctx);
+  await runs.completeRun(item, { runId: run.runId, outcome: "done", now: instant(minute) });
+  return run.runId;
+}
+
+async function refusalOf(fn) {
+  try {
+    await fn();
+  } catch (error) {
+    return error;
+  }
+  assert.fail("expected a refusal");
+}
+const statusOf = async (item) => (await readFile(path.join(item.dir, "STORY.md"), "utf8")).match(/^status: (.+)$/m)[1];
+const moveDone = (ctx, item, extra = {}) => invoke("work:status", { ref: item.ref, status: "done", now: instant(59), ...extra }, ctx);
+
+async function assertRefused(ctx, item, extra = {}) {
+  const error = await refusalOf(() => moveDone(ctx, item, extra));
+  assert.equal(error.code, itemStatus.CODE_REVIEW_MISSING, error.message);
+  assert.equal(await statusOf(item), "in-review", "the story stays in-review");
+  return error;
+}
+
+export const workCodeReviewDoorTests = [
+  // ── task 00 · R1 ──────────────────────────────────────────────────────────────────────────────
+  {
+    name: "222/03 00 E1 · settings require code review: a green build with no review is refused code-review-missing, naming the story and the remedy",
+    run: () => withReviewFixture({ codeReview: true }, async ({ ctx, items }) => {
+      await loopBuild(items["05"], 1);
+      const error = await assertRefused(ctx, items["05"]);
+      assert.match(error.message, /22\/05/u);
+      assert.match(error.message, /aof work drive review 22\/05/u, "names running code review as the remedy");
+      assert.match(error.message, /--skip-code-review "<reason>"/u, "and the skip with a reason");
+      assert.match(error.message, /work\.agents\.codeReview is set/u);
+    }),
+  },
+  {
+    name: "222/03 00 E2 · code review off in settings, but the building loop run had code review on: refused",
+    run: () => withReviewFixture({ codeReview: false }, async ({ ctx, items }) => {
+      const build = await loopBuild(items["05"], 1, { on: true, source: "flag" });
+      const error = await assertRefused(ctx, items["05"]);
+      assert.match(error.message, new RegExp(`loop run ${build} that built it had code review on`, "u"));
+    }),
+  },
+  {
+    name: "222/03 00 E3 · a clean code review for the current change admits the story",
+    run: () => withReviewFixture({ codeReview: true }, async ({ ctx, items }) => {
+      const build = await loopBuild(items["05"], 1, { on: true, source: "settings" });
+      const pass = await loopReview(items["05"], 2, build, "clean");
+      const moved = await moveDone(ctx, items["05"]);
+      assert.equal(moved.moved, true);
+      assert.equal(moved.status, "done");
+      assert.equal(moved.codeReview.pass, pass, "the result names the pass that admitted it");
+      assert.equal(moved.codeReview.owed, false);
+    }),
+  },
+  {
+    name: "222/03 00 E4 · a stale clean pass does not admit a changed story: a hand-run status move is refused",
+    run: () => withReviewFixture({ codeReview: true }, async ({ ctx, items }) => {
+      const first = await loopBuild(items["05"], 1, { on: true, source: "settings" });
+      const pass = await loopReview(items["05"], 2, first, "clean");
+      const later = await loopBuild(items["05"], 3, { on: true, source: "settings" });
+      const error = await assertRefused(ctx, items["05"]);
+      assert.match(error.message, new RegExp(`clean code review \\(run ${pass}\\) was for an earlier change`, "u"));
+      assert.match(error.message, new RegExp(`build run ${later}`, "u"));
+    }),
+  },
+  {
+    name: "222/03 00 E9 · a run with --no-code-review does not exempt its stories from settings",
+    run: () => withReviewFixture({ codeReview: true }, async ({ ctx, items }) => {
+      await loopBuild(items["05"], 1, { on: false, source: "flag" });
+      const error = await assertRefused(ctx, items["05"]);
+      assert.match(error.message, /work\.agents\.codeReview is set/u, "settings still require it");
+    }),
+  },
+  {
+    name: "222/03 00 E10 · a clean aof:review of an operator-built story counts as its code review",
+    run: () => withReviewFixture({ codeReview: true, stories: { "05": "in-progress" } }, async ({ ctx, items }) => {
+      const build = await operatorBuild(items["05"], 1);
+      const review = await handReview(ctx, items["05"], 2, "clean");
+      const recorded = (await runs.readRuns(items["05"])).find((run) => run.runId === review);
+      assert.equal(recorded.brief.reviewResult.verdict, "clean");
+      assert.equal(recorded.brief.reviewResult.buildRunId, build, "bound to the story's current change");
+      assert.equal(await statusOf(items["05"]), "in-review");
+      const moved = await moveDone(ctx, items["05"]);
+      assert.equal(moved.status, "done");
+      assert.equal(moved.codeReview.pass, review);
+    }),
+  },
+  {
+    name: "222/03 00 outline · only a requirement makes a story owe a code review",
+    run: async () => {
+      const rows = [
+        ["no codeReview block and a building run with code review off", { codeReview: false }, async ({ items }) => { await loopBuild(items["05"], 1, { on: false, source: "flag" }); }, "admits"],
+        ["no codeReview block and an operator-built story", { codeReview: false }, async ({ items }) => { await operatorBuild(items["05"], 1); }, "admits"],
+        ["a codeReview block and a story with only a Blocker-bearing code review", { codeReview: true }, async ({ items }) => {
+          const build = await loopBuild(items["05"], 1, { on: true, source: "settings" });
+          await loopReview(items["05"], 2, build, "blockers");
+        }, "refuses"],
+        ["a codeReview block and an operator-built story whose clean aof:review predates its latest change", { codeReview: true, stories: { "05": "in-progress" } }, async ({ ctx, items }) => {
+          await operatorBuild(items["05"], 1);
+          await handReview(ctx, items["05"], 2, "clean");
+          await operatorBuild(items["05"], 3);
+        }, "refuses"],
+        ["a codeReview block and an operator-built story whose aof:review reported a Blocker", { codeReview: true }, async ({ ctx, items }) => {
+          await operatorBuild(items["05"], 1);
+          await handReview(ctx, items["05"], 2, "blockers");
+        }, "refuses"],
+      ];
+      for (const [label, options, arrange, answer] of rows) {
+        await withReviewFixture(options, async (fixture) => {
+          await arrange(fixture);
+          if (answer === "admits") {
+            const moved = await moveDone(fixture.ctx, fixture.items["05"]);
+            assert.equal(moved.status, "done", label);
+            assert.equal(moved.codeReview, undefined, `${label}: no code-review answer where none was required`);
+          } else {
+            await assertRefused(fixture.ctx, fixture.items["05"]);
+          }
+        });
+      }
+      // The last row: a codeReview block on a milestone whose stories are all done admits it, with no
+      // code-review check of its own (its regression gate is the existing one).
+      await withReviewFixture({ codeReview: true, stories: { "05": "done", "06": "done" } }, async ({ ctx, mDir }) => {
+        await writeFile(regressionRecordPath(mDir), appendRegressionRow(null, { commit: COMMIT, instant: "2026-12-07T10:00:00Z", scope: "all", result: "green", detail: null }), "utf8");
+        const moved = await invoke("work:status", { ref: "22", status: "done" }, ctx);
+        assert.equal(moved.status, "done");
+        assert.equal(moved.codeReview, undefined, "a milestone adds no code-review check");
+      });
+    },
+  },
+  {
+    name: "222/03 00 · a hand-run review records only a clean close, on the move to in-review, on its own running run",
+    run: () => withReviewFixture({ codeReview: true, stories: { "05": "in-progress" } }, async ({ ctx, items }) => {
+      const blocked = await refusalOf(() => invoke("work:status", { ref: "22/05", status: "in-review", reviewed: "blockers" }, ctx));
+      assert.equal(blocked.code, "code-review-record-invalid", "a Blocker records nothing");
+      const missing = await refusalOf(() => invoke("work:status", { ref: "22/05", status: "in-review", reviewed: "clean" }, ctx));
+      assert.equal(missing.code, "code-review-run-missing", "there is no running review run to record on");
+      assert.equal(await statusOf(items["05"]), "in-progress", "and nothing moved");
+    }),
+  },
+
+  // ── task 01 · R2 ──────────────────────────────────────────────────────────────────────────────
+  {
+    name: "222/03 01 E5 · a skip with a reason accepts the story and writes the reason into its record",
+    run: () => withReviewFixture({ codeReview: true }, async ({ ctx, items }) => {
+      await loopBuild(items["05"], 1);
+      const moved = await moveDone(ctx, items["05"], { skipCodeReview: "reviewed by hand in PR #41" });
+      assert.equal(moved.status, "done");
+      assert.equal(moved.codeReview.skipped.reason, "reviewed by hand in PR #41");
+      const record = await readFile(path.join(items["05"].dir, "STORY.md"), "utf8");
+      assert.match(record, /## Code review skipped\n\n- 2026-12-07 · reviewed by hand in PR #41\n/u);
+    }),
+  },
+  {
+    name: "222/03 01 E6 · a skip needs a reason: refused, and nothing is accepted",
+    run: () => withReviewFixture({ codeReview: true }, async ({ ctx, items }) => {
+      await loopBuild(items["05"], 1);
+      const error = await refusalOf(() => moveDone(ctx, items["05"], { skipCodeReview: "" }));
+      assert.equal(error.code, itemStatus.SKIP_REASON_REQUIRED);
+      assert.equal(await statusOf(items["05"]), "in-review");
+      assert.doesNotMatch(await readFile(path.join(items["05"].dir, "STORY.md"), "utf8"), /Code review skipped/u);
+      // The CLI face passes the flag through verbatim, so a blank reason reaches the same refusal.
+      const argv = createItemStatusCommand({}).itemStatusCommand.cli.argv(["22/05", "done"], { skipCodeReview: "   " });
+      assert.equal(argv.skipCodeReview, "   ");
+      assert.equal(createItemStatusCommand({}).itemStatusCommand.cli.spec.flags.skipCodeReview.type, "string", "no bare switch spelling of a skip");
+    }),
+  },
+  {
+    name: "222/03 01 E7 · a milestone ref cannot skip code review: refused naming the stories that owe one, accepting nothing",
+    run: () => withReviewFixture({ codeReview: true }, async ({ ctx, items, mDir }) => {
+      await loopBuild(items["05"], 1);
+      const build = await loopBuild(items["06"], 2);
+      await loopReview(items["06"], 3, build, "clean");
+      const error = await refusalOf(() => invoke("work:status", { ref: "22", status: "done", skipCodeReview: "<reason>" }, ctx));
+      assert.equal(error.code, itemStatus.SKIP_SCOPE);
+      assert.deepEqual(error.detail.owing, ["22/05"], "names the story that owes a review, and not the reviewed one");
+      assert.match(error.message, /22\/05/u);
+      assert.match(await readFile(path.join(mDir, "SPEC.md"), "utf8"), /^status: in-progress$/m, "nothing accepted");
+      assert.equal(await statusOf(items["05"]), "in-review");
+    }),
+  },
+  {
+    name: "222/03 01 E8 · every installed verify procedure passes the skip through and never takes it under --autonomous",
+    run: async () => {
+      const sources = [
+        "packages/acd/assets/commands/verify.md",
+        ".claude/commands/aof/verify.md",
+        ".opencode/commands/aof/verify.md",
+        ".agents/skills/aof-verify/procedure.md",
+      ];
+      for (const file of sources) {
+        const body = (await readFile(path.join(repoRoot, file), "utf8")).replace(/\s+/gu, " ");
+        assert.ok(body.includes('aof work status <story> done --skip-code-review "<reason>"'), `${file}: passes the skip through`);
+        assert.ok(body.includes("Never pass `--skip-code-review` yourself"), `${file}: never skips itself`);
+        assert.match(body, /`[$]?aof[:-]verify <story> --skip-code-review "<reason>"`/u, `${file}: reports the exact skip command`);
+        assert.ok(body.includes("`code-review-skip-scope`"), `${file}: a milestone ref is refused`);
+      }
+    },
+  },
+  {
+    name: "222/03 01 outline · a skip carries a real reason or is refused",
+    run: async () => {
+      for (const [reason, accepted] of [["reviewed by hand in PR #41", true], ["   ", false], ["", false]]) {
+        await withReviewFixture({ codeReview: true }, async ({ ctx, items }) => {
+          await loopBuild(items["05"], 1);
+          if (accepted) {
+            const moved = await moveDone(ctx, items["05"], { skipCodeReview: reason });
+            assert.equal(moved.status, "done");
+            assert.match(await readFile(path.join(items["05"].dir, "STORY.md"), "utf8"), new RegExp(`· ${reason}`, "u"));
+          } else {
+            const error = await refusalOf(() => moveDone(ctx, items["05"], { skipCodeReview: reason }));
+            assert.equal(error.code, itemStatus.SKIP_REASON_REQUIRED, `reason ${JSON.stringify(reason)}`);
+            assert.equal(await statusOf(items["05"]), "in-review");
+          }
+        });
       }
     },
   },

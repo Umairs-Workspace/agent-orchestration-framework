@@ -56,11 +56,14 @@ function scratch(prefix) {
   return { root, project, home };
 }
 
+// maxBuffer: the doctor's report on this checkout passed spawnSync's 1 MiB default as the stream
+// grew (1,061,431 bytes at 224, PR #30), so its JSON arrived cut short; an overflow now says so.
 function aof(where, args, { cwd = where.project } = {}) {
   const result = spawnSync(process.execPath, [CLI, ...args], {
-    cwd, encoding: "utf8", windowsHide: true,
+    cwd, encoding: "utf8", windowsHide: true, maxBuffer: 64 * 1024 * 1024,
     env: { ...process.env, AOF_GLOBAL_HOME: where.home, NODE_NO_WARNINGS: "1" },
   });
+  assert.ifError(result.error);
   return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
 }
 

@@ -1,23 +1,23 @@
 ---
 type: chore
-number:
+number: 223
 slug: loop-reclaim
 title: "A resume settles a dead loop's runs without waiting out the heartbeat window"
-status: not-started
+status: done
 owner: developer
 created: 2026-11-18
-updated: 2026-11-18
+updated: 2026-12-08
 depends: []
 schema: 1
 aofVersion: 0.1.0
 ---
-# A resume settles a dead loop's runs without waiting out the heartbeat window
+# 223 · A resume settles a dead loop's runs without waiting out the heartbeat window
 
 ## Intent
 
 A loop that dies without settling its runs leaves them `running`, and for a whole heartbeat window
 (`work.loop.heartbeatMs`, 15 minutes by default) aof reads the loop as alive. On 2026-11-17 a restart
-at 21:24:36Z killed loop 25 in voice-vox-company-portal; resumes at 21:31Z and 21:35Z each died on
+at 21:24:36Z killed loop 25 in a downstream project; resumes at 21:31Z and 21:35Z each died on
 *a non-terminal run already exists for this item*, and the first one spent its lane's reclaim before
 dying, so the second merged the half-built 25/01 home instead of re-driving it. This chore lets a
 resume settle those runs at once when it knows the owner is gone: after a restart on its own, and on
@@ -43,7 +43,7 @@ the operator's word with `--reclaim`, from a terminal or from Discord.
 - [x] Tests for each path (`test/loop/loop-command-resume`, `-reconcile`,
       `test/run/run-heartbeat-reclaim`, `test/discord/discord-commands`), and the affected loop, run,
       Discord and command suites green
-- [ ] Deployed to the daemons (`node scripts/install-local.mjs --skip-ui`, then a restart), so the
+- [x] Deployed to the daemons (`node scripts/install-local.mjs --skip-ui`, then a restart), so the
       supervisor's relaunch and the Discord bot carry it
 - [x] `aof work validate` is green (no regression)
 
@@ -61,5 +61,19 @@ the operator's word with `--reclaim`, from a terminal or from Discord.
   run), and releasing a loop the desktop app is holding after a duplicate-run exit (a Rust change in
   `apps/desktop`). Until then a held loop restarts only from the app's Start, or an app restart, which
   then applies the standing reclaim request.
+- **Deployed 2026-12-07:** payload `4edaff6f+dirty.20261207T010835` (code identical to main; dirty =
+  wiki only), `aof --version` and the payload's `work loop --help` both carry it. The restart that
+  ticks the deploy box is the operator's.
 - **Not exercised by a real restart:** the boot path is tested with an injected boot instant, and the
   launch seam's reading was checked against `kern.boottime` (within 2 s, erring early).
+- **Restart confirmed 2026-12-08 (at verify):** the desktop app and both daemons restarted on
+  2026-12-07 at 13:43–13:44Z onto payload `d3ad2479+dirty.20261207T001143` (`~/.aof/bin/BUILD_ID.json`;
+  `mesh-serve.log` `daemon-started … build payload d3ad2479…` at 13:44:14Z). That payload carries
+  `ownerGone`, `hostBootedAtMs` and `--reclaim` (`aof work loop --help`), and the reclaim paths and
+  `discord-commands.mjs` are unchanged between `d3ad2479` and HEAD `7ddd1c0f`. The `4edaff6f` build
+  named above is not the one installed on this MacBook.
+
+## Accept decision
+
+Accepted 2026-12-08 by `aof:verify 223`: every `## Definition of Done` box is ticked, and
+`aof work validate 223` and the whole-stream `aof work validate` both read PASS.

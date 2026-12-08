@@ -1603,7 +1603,7 @@ position independently.
 
 Use the native skill $aof-continue; $ARGUMENTS is the operator text after its name.
 
-With `--autonomous`, record judgement calls and set aside each blocked story with its reason. Build and review every member of the exact declared scope; never widen a span or accept a story/milestone. Resolve resume/next first, mint each story before code and recall near-misses. Solo means inline, no dispatch or subagent. Read work.test.instructions, choose suites with recorded reasons, check fixes with aof test --failed, and leave the whole tree to the gate. Retain the two-consecutive-no-progress bound. Validate then doctor the same ref before any review. Perform structural, behavioural and craft lenses, plus design when required. Independent review requires a separate supported native role; inline lenses are self-review. Review defaults to one round and caps at three; only reproduced Blockers earn a bounded delta rereview. Tick green tasks, move to in-review with the CLI, settle the owned run, then continue the remaining scoped members.
+With `--autonomous`, record judgement calls and set aside each blocked story with its reason. Build and review every member of the exact declared scope; never widen a span or accept a story/milestone. Resolve resume/next first, mint each story before code and recall near-misses. Solo means inline, no dispatch or subagent. Read work.test.instructions, choose suites with recorded reasons, check fixes with aof test --failed, and leave the whole tree to the gate. Retain the two-consecutive-no-progress bound. Validate then doctor the same ref before any review. Perform structural, behavioural and craft lenses, plus design when required. Independent review requires a separate supported native role; inline lenses are self-review. Review defaults to one round and caps at three; only reproduced Blockers earn a bounded delta rereview. Tick green tasks, move to in-review with the CLI (with AOF_LOOP_CODE_REVIEW=1 leave it in-progress: the loop's independent review moves it), settle the owned run, then continue the remaining scoped members.
 
 ## Codex execution contract
 Use only tools actually exposed by this session. File reading/editing, shell execution, search,
@@ -2207,6 +2207,11 @@ Dispatch on the item's `type` — or, when the ref was a `NN/MM-PP` span, on the
      carries `AOF_RUN_ID`), both verbs answer "driven by the shell … nothing written" and exit 0:
      the shell minted this run before the session and settles it when the session ends. That
      answer is success — never retry it, never reach for `--run`, never settle the run by hand.
+     **Under a loop with code review on** (the session carries `AOF_LOOP_CODE_REVIEW=1`), leave the
+     story `in-progress`: do not run `aof work status <ref> in-review`. The loop sends the change to
+     an independent code review in a session of its own, returns any reproduced Blocker to continue
+     as a fix, and moves the story to `in-review` itself once a pass is clean. Your own review lenses
+     still run, and their confirmed fixes are still applied; only the status move is the loop's.
 - **task** — build that single task to green, then review.
 </process>
 
@@ -4533,7 +4538,7 @@ lesson; note whether an `observability/` snapshot was written (or skipped: `work
 
 Use the native skill $aof-review; $ARGUMENTS is the operator text after its name.
 
-Review the operator build; do not implement. Mint the owned run, read work.test.instructions and choose suites with recorded reasons, then validate and doctor the same ref before review. Structural, behavioural and craft lenses remain mandatory; design joins for UI. In orchestrated mode each independent reviewer must be a supported native role that did not build the patch. Solo records inline self-review honestly. One review round per invocation; bounded rereviews belong to continue and admit only reproduced Blockers, never a whole-story restart. Close the owned run even when findings remain and hand back the actual verdict.
+Review the operator build; do not implement. Mint the owned run, read work.test.instructions and choose suites with recorded reasons, then validate and doctor the same ref before review. Structural, behavioural and craft lenses remain mandatory; design joins for UI. In orchestrated mode each independent reviewer must be a supported native role that did not build the patch. Solo records inline self-review honestly. One review round per invocation; bounded rereviews belong to continue and admit only reproduced Blockers, never a whole-story restart. Close the owned run even when findings remain and hand back the actual verdict. A loop-owned review (a `## REVIEW PASS` block, with `$AOF_REVIEW_RESULT` set) mints and closes nothing, moves no status, edits nothing and writes its JSON report to that file.
 
 ## Codex execution contract
 Use only tools actually exposed by this session. File reading/editing, shell execution, search,
@@ -4556,9 +4561,12 @@ Read {{files.procedure.md}} for this procedure and {{references.workflow-contrac
 <!-- variant:procedure-review -->
 <objective>
 The operator built this story by hand — usually after `$aof-manual <ref>` handed them a
-guide. Review that build exactly as an agent's build is reviewed, and hand every finding back to the
-operator, who fixes it. Build nothing, fix nothing, and edit none of the operator's code: a clean
-review moves the story to `in-review`, ready for `$aof-verify <ref>`.
+guide, or after `$aof-teach <ref>` taught them through it. Review that build exactly as an agent's
+build is reviewed, and hand every finding back to the operator, who fixes it. Build nothing, fix
+nothing, and edit none of the operator's code: a clean review moves the story to `in-review`, ready
+for `$aof-verify <ref>`. A Blocker goes back to the operator; this skill never starts
+`$aof-continue` or any other fix. When the loop launches it as a build's independent reviewer, the
+`<loop_owned>` region below governs instead, and the report goes to the loop.
 </objective>
 
 <config>
@@ -4576,6 +4584,30 @@ review lenses; solo performs each lens in this session, in turn.
 </config>
 
 <where>Use the shared workflow contract referenced by the entry for the validate/doctor ladder, native capability preflight, independent review lanes and bounded delta rereviews. Read no neighbouring procedure to obtain these obligations.</where>
+
+<loop_owned>
+**A loop-owned review.** When the launch opens with a `## REVIEW PASS` block and `$AOF_REVIEW_RESULT`
+names a report file, the loop that owns this build launched you as its independent reviewer, in a
+fresh session that did not build the change. The shell owns the run, the status and any fix:
+
+- **Skip steps 1 and 7.** Mint nothing and close nothing: the run is the shell's (`AOF_RUN_ID`), and
+  its `run-start`/`run-complete` answer "driven by the shell". **Move no status**, and start no fix,
+  no ``$aof-continue`` and no developer.
+- **The change under review is the block's**, never step 3's merge-base diff: the build's captured
+  change, or on a delta pass the fix delta and the prior Blockers it answers. A change already in
+  the block's baseline is not the builder's, and is never reviewed as theirs.
+- **Edit nothing.** Implementation, tests and task contracts stay exactly as you found them. The
+  driver compares the worktree before and after the session, and any edit outside the work records
+  makes the review incomplete.
+- **Write the report, then finish.** Write ONE JSON object to the report file. Without it the pass is
+  incomplete, whatever the session says:
+  `{"schema": 1, "ref": "<Story>", "buildRunId": "<Build run>", "changeId": "<Change>", "reviewRunId": "<Review run>", "status": "complete", "findings": []}`.
+  Copy the four identifiers from the block exactly, as `null` where it says `none`. Each finding is
+  `{"severity": "blocker" | "important" | "nit", "lens": "...", "summary": "...", "file": "...", "line": 12, "evidence": "...", "class": "..."}`.
+  A **Blocker** carries `file`, `line`, `evidence` (what you ran or read that reproduces it) and
+  `class` — `production-defect`, `guard-protects-nothing` or `locked-contract-violation`. A Blocker
+  without them makes the whole report incomplete. A clean review is `"findings": []`.
+</loop_owned>
 
 <process>
 1. **Mint the run before anything else** — `aof work run-start <ref> --json`, exactly as continue's
@@ -4626,8 +4658,10 @@ Never run `aof test --all` in story work: the whole tree is the regression gate'
      not inside one.
    - **Every finding goes to the operator** — none is routed to a fix at the close.
 7. **Hand back.**
-   - **No Blocker** — `aof work status <ref> in-review`, then
-     `aof work run-complete <ref> --outcome done`. Report the Important findings and Nits for the
+   - **No Blocker** — `aof work status <ref> in-review --reviewed clean` (`--reviewed findings`
+     when Important findings or Nits were reported), then `aof work run-complete <ref> --outcome done`.
+     The flag records the clean review on this run, bound to the story's current change: it is the
+     code review `$aof-verify` reads when code review is required. Report the Important findings and Nits for the
      operator to take or leave. Next: `$aof-verify <ref>`.
    - **A Blocker** — the story is left `in-progress`, and the run is closed with
      `aof work run-complete <ref> --outcome done`. Report each finding with its file and line, its
@@ -4925,7 +4959,7 @@ validate** — never substituted for the keystone or the agent-only layer. Modif
 
 Use the native skill $aof-verify; $ARGUMENTS is the operator text after its name.
 
-With `--autonomous`, accept passing siblings and report the stories awaiting human sign-off together. Acceptance requires evidence for every selected executable/manual/UAT lane and no open Blocker. Distinguish observed live behavior from fixtures or inference. A missing native capability or unanswered genuine human UAT remains unverified. The main governing session owns finding ids, retrospective/outcome prose and the acceptance verdict. Require real controls and negative probes, scoped validation/doctor, and a recorded clean regression gate before milestone acceptance. Accept a milestone only when all its stories are accepted. Continue evidence alone is not acceptance.
+With `--autonomous`, accept passing siblings and report the stories awaiting human sign-off together. Never pass `--skip-code-review` yourself: a story refused `code-review-missing` is set aside and reported with its exact skip command. Acceptance requires evidence for every selected executable/manual/UAT lane and no open Blocker. Distinguish observed live behavior from fixtures or inference. A missing native capability or unanswered genuine human UAT remains unverified. The main governing session owns finding ids, retrospective/outcome prose and the acceptance verdict. Require real controls and negative probes, scoped validation/doctor, and a recorded clean regression gate before milestone acceptance. Accept a milestone only when all its stories are accepted. Continue evidence alone is not acceptance.
 
 Before a human handoff, check observable outcomes and route known defects. Read the operator profile from `aof project show --json`. Use the role to identify product decisions the operator owns. For a domain marked `new`, research the relevant facts, cite the source, explain what you observed and recommend a choice in plain language before asking for sign-off. Reserve a separate specialist sign-off for a requirement that calls for one.
 
@@ -4955,7 +4989,7 @@ checks; pull the human in ONLY when a scenario genuinely needs one (`@uat`).
 
 <config>
 Read `.aof/aof.config.json` → `work.dir`, `work.agents`, `work.ui.baseUrl`. Parse `$ARGUMENTS` into the
-**ref**, optional **`--autonomous`**, an optional **`--url <baseUrl>`** and an optional **`--thinking <level>`**. Resolve the ref by
+**ref**, optional **`--autonomous`**, an optional **`--url <baseUrl>`**, an optional **`--skip-code-review "<reason>"`** and an optional **`--thinking <level>`**. Resolve the ref by
 running `aof work find "<ref>" --json` (never glob `**/*.md`), then detect which verification lanes
 are in scope — `@executable`, `@manual`, `@uat`. The **design-review base URL** = `--url` if given,
 else `work.ui.baseUrl` (may be absent — ACD never boots the app; the project serves it).
@@ -4982,6 +5016,17 @@ aof work loop <ref> --model <native-model>:<effort> door, which infers Codex fro
 An explicitly configured role setting must be passed by its native launcher or refused.
 
 
+**Code review at acceptance (222/03).** A story owes a code review when settings carry
+`work.agents.codeReview`, or when the loop run that built its current change had code review on.
+Its `done` is then refused `code-review-missing` until a clean code review is recorded for that
+change. The refusal is the status verb's, never this procedure's to judge: read it as a finding about
+the story and name its remedy, `aof work drive review <story>`, or `$aof-review <story>` for a story the
+operator built. **`--skip-code-review "<reason>"` is the operator's skip for ONE story.** Pass it
+through unchanged as `aof work status <story> done --skip-code-review "<reason>"`, which accepts the
+story and writes the reason into its record. A skip with no reason is refused, and nothing is
+accepted. On a milestone ref the flag is refused: the status verb answers `code-review-skip-scope`,
+naming the stories that owe a code review. Report that refusal and stop, accepting nothing.
+
 **Autonomous verification (`--autonomous`).** Run all automated and agent-run checks, including
 those on stories with human acceptance pending. Settle judgement calls from the project record,
 the chat and research. Record each decision with its evidence in the milestone's `DECISIONS.md`
@@ -4999,6 +5044,11 @@ story `in-review` pending human sign-off. Skip the QA request to broker those sc
 continue with its siblings. Accept every other story that passes its gates. Keep the milestone
 open while a story awaits acceptance. Report the outstanding sign-offs together at the end,
 naming each story and its scenarios. Without the flag, broker human acceptance as directed below.
+
+A story refused `code-review-missing` is set aside and left `in-review`. **Never pass
+`--skip-code-review` yourself**: the skip is the operator's alone, and `aof work loop` never passes it.
+Report each such story at the end with the exact skip command,
+`$aof-verify <story> --skip-code-review "<reason>"`, beside the code review that would clear it.
 </config>
 
 <spike-chore>
@@ -5260,6 +5310,8 @@ read it as evidence about the item (it never started; it is still blocked), neve
 the file by hand. Whether a STORY has been through `$aof-continue`'s Review gate stays YOUR gate here:
 a story you are accepting should already read `in-review`.
 - **Story** — `aof work status <ref> done`; tick its box in the milestone `SPEC.md` `## Stories`.
+  A story that owes a code review is refused `code-review-missing` here. Pass the operator's
+  `--skip-code-review "<reason>"` through when they gave one, and never add it yourself.
 - **Milestone** — `aof work status <NN> done` **only when ALL its stories are done**; then **compact**
   `STATE.md` (graduate durable decisions into ADRs / the next SPEC; archive the blow-by-blow).
 

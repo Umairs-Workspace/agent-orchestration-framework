@@ -33,6 +33,9 @@ export function createWorkEffects(getServices) {
     // move in the primary would both lie about it and collide with the lane's record when the repair
     // merges it home. Bookkeeping about the lane, never work on the item: nothing is owed.
     if (phase === "repair") return { skipped: true, reason: "repair-run" };
+    // 222/02 — nor does a code review run: it judges a build already made, so the item was started
+    // by that build and the review owes its status nothing.
+    if (phase === "review") return { skipped: true, reason: "review-run" };
     // …and neither does an item whose TYPE carries none. An adhoc top-level `task` is a
     // folder holding one `.feature` and nothing else — "a task has no status field"
     // (add-task) — so there is no status to advance and no fault in there not being one.
@@ -57,6 +60,9 @@ export function createWorkEffects(getServices) {
     // 147/01 — the mirror of the start: a repair run that failed did not start its item, so it has
     // nothing to roll back; the item's status is the lane's and is left exactly as it stands.
     if (phase === "repair") return { skipped: true, reason: "repair-run" };
+    // 222/02 — a failed code review leaves the build it judged standing: the story stays where that
+    // build put it, and the loop's retry or halt decides what happens next.
+    if (phase === "review") return { skipped: true, reason: "review-run" };
     // The advance-status mirror: an item type that carries no record doc was never owed a
     // rollback either, and must not be reported as a document fault.
     if (!typeHasRecordDoc(itemType)) return { skipped: true, reason: "type-has-no-record-doc" };

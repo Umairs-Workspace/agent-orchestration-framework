@@ -162,3 +162,33 @@ test("child drive uses supplied CLI only for Node and preserves subprocess argum
   await services.spawnLaneDrive({ ...input, phase: "repair", haltFile: repairFile, answerFile: "answer" });
   assert.deepEqual(calls[3].args, ["work", "drive", "repair", "42/01", "--run", "r1", "--answer", "answer", "--halt", repairFile, "--json"]);
 });
+
+test("224/02: each loop record home moves its own records from one workspace id to another", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "aof-work-loop-rekey-"));
+  try {
+    const asks = createAskRequests({ getRuntimeRoot: () => root, reportDegrade: () => assert.fail("unexpected degradation") });
+    const stops = createStopRequests({ getRuntimeRoot: () => root, reportDegrade: () => assert.fail("unexpected degradation") });
+    const at = (iso) => () => new Date(iso);
+    await asks.openAsk(asks.loopAsksDir(), { runId: "r-1", ref: "1", workspaceId: "a1", question: "q", now: at("2026-08-01T00:00:00.000Z") });
+    await stops.requestLoopStop(stops.loopStopsDir(), { loopRunId: "lp-1", scope: "1", workspaceId: "a1", by: "op", now: at("2026-08-01T00:00:00.000Z") });
+    const older = await stops.requestLoopStart(stops.loopStartsDir(), { scope: "224", workspaceId: "a1", by: "op", now: at("2026-08-01T00:00:00.000Z") });
+    await stops.requestLoopStart(stops.loopStartsDir(), { scope: "224", workspaceId: "c9", by: "op", now: at("2026-09-01T00:00:00.000Z") });
+    const winner = (from, to) => (Date.parse(from.at) > Date.parse(to.at) ? "from" : "to");
+
+    const askPlan = await asks.rekeyWorkspaceRecords({ from: "a1", to: "c9" });
+    assert.deepEqual(askPlan.entries, [{ kind: "move", record: "ask", key: "r-1" }]);
+    assert.equal((await asks.readAsk(asks.loopAsksDir(), "r-1")).workspaceId, "a1", "a plan writes nothing");
+    const stopPlan = await stops.rekeyWorkspaceRecords({ from: "a1", to: "c9", winner });
+    assert.deepEqual(stopPlan.entries.map(({ kind, record, key }) => [kind, record, key]), [["move", "stop", "lp-1"], ["collision", "start", "224"]]);
+    await assert.rejects(stops.rekeyWorkspaceRecords({ from: "a1", to: "c9" }), /winner is required/);
+
+    await asks.rekeyWorkspaceRecords({ from: "a1", to: "c9", apply: true });
+    const applied = await stops.rekeyWorkspaceRecords({ from: "a1", to: "c9", winner, apply: true });
+    assert.equal((await asks.readAsk(asks.loopAsksDir(), "r-1")).workspaceId, "c9");
+    assert.equal((await stops.readStopRequest(stops.loopStopsDir(), "lp-1")).workspaceId, "c9");
+    assert.deepEqual(applied.losers, [{ record: "start", key: "224", winner: "to", row: older }]);
+    assert.deepEqual((await stops.readStartRequests(stops.loopStartsDir())).map((record) => [record.workspaceId, record.requestedAt]), [["c9", "2026-09-01T00:00:00.000Z"]]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

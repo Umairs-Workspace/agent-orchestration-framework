@@ -9,9 +9,11 @@ import {
 } from "@aof/execution/session-model";
 import { buildRunAttribution } from "@aof/execution/otel-attribution";
 
-import { resolveExecution, resolveExecutionResume, validateExecutionEnvelope, resolvePhaseRuntimes, nativeAdvisorFor } from "@aof/execution/runtime-selection";
+import { resolveExecution, resolveExecutionResume, validateExecutionEnvelope, resolvePhaseRuntimes, nativeAdvisorFor, codeReviewSetting } from "@aof/execution/runtime-selection";
 import { resolveWorkspaceId } from "@aof/mesh/workspace-identity";
 import { CLAUDE_HOOK_ASSISTANT } from "@aof/mesh/session-spawn-directive";
+import { createTestRecord } from "@aof/work/testing/record";
+import { runBounded } from "@aof/execution/bounded-process";
 
 export function assembleCommandsDrive({ runtimeSessionServices, loopAskServices, agentSessionDriverServices, claudeTrustServices, degradeServices, runStoreServices, loopAskRequestServices, runHeartbeatConsumptionServices, effectsRunTransitionsServices, runSessionCaptureServices, commandsResolveServices, workObserveServices, runSpendIngestServices, meshStoreServices, meshTerminalRelayBridgeServices, meshSessionServices, commandsMeshSessionServices }) {
   // Core composition; @aof/work-loop owns the implementation.
@@ -36,16 +38,20 @@ export function assembleCommandsDrive({ runtimeSessionServices, loopAskServices,
   const { settleSpendFromTranscript } = runSpendIngestServices;
   const { snapshotTranscriptTree } = runSpendIngestServices;
 
+  // 222/01 — a review's change is snapshot with the ONE worktree content-key producer (FF-19004).
+  const { treeKey } = createTestRecord({ runBounded, reportDegrade });
+
   const implementation = createPhaseDrivers({
+    snapshots: { treeKey },
     runtimeSession: runtimeSessionServices,
     nativeAsks: loopAskServices,
-    execution: { resolveExecution, resolveExecutionResume, validateExecutionEnvelope, resolvePhaseRuntimes, nativeAdvisorFor },
+    execution: { resolveExecution, resolveExecutionResume, validateExecutionEnvelope, resolvePhaseRuntimes, nativeAdvisorFor, codeReviewSetting },
     sessionDriver: { driveInteractiveClaudeSession, INTERACTIVE_COMMAND_READY_DELAY_MS },
     trust: { ensureWorktreeTrusted, ensureRepositoryApproved, repositoryRootOf },
     briefCompiler: { compileBriefForItem },
     sessions: { normalizeEffort, resolveSessionLaunch, THINKING_UNKNOWN_LEVEL, thinkingUnknownLevelMessage },
     diagnostics: { reportDegrade },
-    runs: { readRuns, recordSessionId, recordRuntimeEvent: runStoreServices.recordRuntimeEvent, parkRunAsk: runStoreServices.parkRunAsk },
+    runs: { readRuns, recordSessionId, recordRuntimeEvent: runStoreServices.recordRuntimeEvent, parkRunAsk: runStoreServices.parkRunAsk, recordReviewResult: runStoreServices.recordReviewResult },
     askRequests: { ...loopAskRequestServices, ASK_STATES, readAsk },
     heartbeats: { readConsumedHeartbeatAt, enqueueHeartbeat: runHeartbeatConsumptionServices.enqueueHeartbeat },
     transitions: { transitionRunStart, transitionRunComplete },

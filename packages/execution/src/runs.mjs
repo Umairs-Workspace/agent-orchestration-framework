@@ -1149,6 +1149,27 @@ export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnsw
   // `updatedAt` and nothing else — not `state`, `outcome`, `attempt`, `heartbeatAt` or
   // `spend`; liveness stays the owner's `heartbeat` call. The `running` check comes first, so a
   // settled run is refused `no-running-run` whatever its asks hold; each refusal persists nothing.
+  // 222/01 (ADR-002) — an independent review's verdict, validated by its driver, rides the review
+  // run's opaque brief as `reviewResult`. Written while the run is still running, before settlement,
+  // so a settled review never lacks its verdict; a repeat write of the same verdict changes nothing.
+  // 222/02 (ADR-003) — the loop's decision over that verdict (promote, an admitted fix with its round
+  // and prior Blocker count, or a halt) rides beside it as `reviewDecision`, written before the run
+  // settles, so a resume reads the decision instead of taking it twice.
+  async function recordReviewResult(item, { runId, review, decision = null } = {}) {
+    if (review == null || typeof review !== "object" || !["complete", "incomplete"].includes(review.status)) {
+      throw runError("a review result needs its status, complete or incomplete", "review-result-invalid", 400);
+    }
+    if (decision != null && (typeof decision !== "object" || typeof decision.act !== "string")) {
+      throw runError("a review decision needs its act", "review-result-invalid", 400);
+    }
+    const record = await readRunningRun(item, runId);
+    const same = (left, right) => JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+    if (same(record.brief?.reviewResult, review) && (decision == null || same(record.brief?.reviewDecision, decision))) return record;
+    const updated = { ...record, brief: { ...record.brief, reviewResult: structuredClone(review), ...(decision == null ? {} : { reviewDecision: structuredClone(decision) }) } };
+    await persist(item, updated);
+    return updated;
+  }
+
   async function readRunningRun(item, runId) {
     const record = await readRun(item, runId);
     if (record.state !== "running") {
@@ -1342,7 +1363,7 @@ export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnsw
     return pending;
   };
 
-  return Object.freeze({ COST_SOURCES, DEFAULT_PARK_MINUTES, EXIT_REASONS, PRICE_TABLE_VERSION, SPEND_ENVELOPE_KEYS, TOKEN_BUCKET_KEYS, answerRunAsk: serialized(answerRunAsk), applyTransition: serialized(applyTransition), completeRun: serialized(completeRun), heartbeat: serialized(heartbeat), isLegalTransition, isRetryable, isRunning, isStale, mapVendorTokensToBuckets, openRunAsk: serialized(openRunAsk), parkRunAsk: serialized(parkRunAsk), parseResumeAfter, priceVendorTokens, pruneRun: serialized(pruneRun), readRun, readRuns, reclaimRun: serialized(reclaimRun), reclaimStaleRuns, recordAnchorReading: serialized(recordAnchorReading), recordAnswers: serialized(recordAnswers), recordSessionId: serialized(recordSessionId), recordRuntimeEvent: serialized(recordRuntimeEvent), retryReadiness, retryRun: serialized(retryRun), rewriteRunItemRef: serialized(rewriteRunItemRef), runNodeRecordPath, runRecordPath, runsDir, settleRun: serialized(settleRun), settleRunFromVendor: serialized(settleRunFromVendor), shouldRetry, staleRunningRuns, startRun: serialized(startRun) });
+  return Object.freeze({ COST_SOURCES, DEFAULT_PARK_MINUTES, EXIT_REASONS, PRICE_TABLE_VERSION, SPEND_ENVELOPE_KEYS, TOKEN_BUCKET_KEYS, answerRunAsk: serialized(answerRunAsk), applyTransition: serialized(applyTransition), completeRun: serialized(completeRun), heartbeat: serialized(heartbeat), isLegalTransition, isRetryable, isRunning, isStale, mapVendorTokensToBuckets, openRunAsk: serialized(openRunAsk), parkRunAsk: serialized(parkRunAsk), parseResumeAfter, priceVendorTokens, pruneRun: serialized(pruneRun), readRun, readRuns, reclaimRun: serialized(reclaimRun), reclaimStaleRuns, recordAnchorReading: serialized(recordAnchorReading), recordAnswers: serialized(recordAnswers), recordSessionId: serialized(recordSessionId), recordRuntimeEvent: serialized(recordRuntimeEvent), recordReviewResult: serialized(recordReviewResult), retryReadiness, retryRun: serialized(retryRun), rewriteRunItemRef: serialized(rewriteRunItemRef), runNodeRecordPath, runRecordPath, runsDir, settleRun: serialized(settleRun), settleRunFromVendor: serialized(settleRunFromVendor), shouldRetry, staleRunningRuns, startRun: serialized(startRun) });
 }
 
 // ------------------------------------------------ settle helpers (195) ----

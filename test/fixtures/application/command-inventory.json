@@ -2272,6 +2272,12 @@
         "gateOverride": {
           "type": "string"
         },
+        "skipCodeReview": {
+          "type": "string"
+        },
+        "reviewed": {
+          "type": "string"
+        },
         "now": {
           "type": "string"
         }
@@ -2287,7 +2293,7 @@
         "status"
       ],
       "spec": {
-        "usage": "aof work status <ref> [<status> [--if-applicable] [--gate-override \"<reason>\"]] [--json]",
+        "usage": "aof work status <ref> [<status> [--if-applicable] [--gate-override \"<reason>\"] [--skip-code-review \"<reason>\"] [--reviewed clean|findings]] [--json]",
         "flags": {
           "ifApplicable": {
             "type": "boolean",
@@ -2296,6 +2302,14 @@
           "gateOverride": {
             "type": "string",
             "description": "accept a milestone without a green regression gate, recording this reason as its own row"
+          },
+          "skipCodeReview": {
+            "type": "string",
+            "description": "accept one story that owes a code review without one, writing this reason into its record"
+          },
+          "reviewed": {
+            "type": "string",
+            "description": "on a story's move to in-review: record a hand-run aof:review's clean close (clean or findings) on its run"
           }
         }
       }
@@ -3067,6 +3081,52 @@
         "usage": "aof mesh recover-push <assignmentId> [--json]",
         "workspace": false,
         "flags": {}
+      }
+    }
+  },
+  {
+    "id": "mesh:rekey",
+    "input": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "apply": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "mesh",
+        "rekey"
+      ],
+      "spec": {
+        "usage": "aof mesh rekey --from <duplicate> --to <canonical> [--apply] [--json]",
+        "workspace": false,
+        "flags": {
+          "from": {
+            "type": "string",
+            "description": "the duplicate workspace id to move away from"
+          },
+          "to": {
+            "type": "string",
+            "description": "the canonical workspace id to move onto"
+          },
+          "apply": {
+            "type": "boolean",
+            "description": "carry out the preview's plan (quit the desktop app first)"
+          }
+        }
       }
     }
   },
@@ -5604,6 +5664,9 @@
         },
         "noRepair": {
           "type": "boolean"
+        },
+        "noCodeReview": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -5617,7 +5680,7 @@
         "loop"
       ],
       "spec": {
-        "usage": "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--resume] [--reclaim] [--stop] [--hand-off] [--hand-off-start] [--dry-run] [--quiet] [--supervised] [--autonomous] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole_item] [--no-repair] [--json]",
+        "usage": "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--resume] [--reclaim] [--stop] [--hand-off] [--hand-off-start] [--dry-run] [--quiet] [--supervised] [--autonomous] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole_item] [--no-repair] [--no-code-review] [--json]",
         "flags": {
           "level": {
             "type": "string",
@@ -5666,12 +5729,12 @@
           "thinking": {
             "type": "string",
             "repeatable": true,
-            "description": "repeatable: [PHASE=]LEVEL — the effort a phase's sessions think at (low, medium, high, xhigh, max; extra-high is xhigh); with no PHASE= it overrides every phase for this run, and a resume inherits it"
+            "description": "repeatable: [PHASE=]LEVEL — the effort a phase's sessions think at (low, medium, high, xhigh, max; extra-high is xhigh); with no PHASE= it overrides every phase for this run (refine, continue, verify; never code-review), and a resume inherits it. code-review=LEVEL sets code review's effort only when code review is on"
           },
           "model": {
             "type": "string",
             "repeatable": true,
-            "description": "repeatable: [PHASE=][MODEL][:EFFORT] — the model (and effort) a phase's sessions run on, every phase when no PHASE= is given (refine, continue, verify); overrides the configured per-phase session model and effort for this run, and a resume inherits it"
+            "description": "repeatable: [PHASE=][MODEL][:EFFORT] — the model (and effort) a phase's sessions run on, every phase when no PHASE= is given (refine, continue, verify); overrides the configured per-phase session model and effort for this run, and a resume inherits it. code-review=MODEL[:EFFORT] turns code review on for this run; an unphased value never does"
           },
           "autonomous": {
             "type": "boolean",
@@ -5684,6 +5747,10 @@
           "noRepair": {
             "type": "boolean",
             "description": "do not hand a halt to a repair session (every stop but uat-gate, session-needs-input, operator-interrupt, retry-parked and deadline-exhausted is handed over by default); stop for the operator instead. work.loop.repair: false is the standing form"
+          },
+          "noCodeReview": {
+            "type": "boolean",
+            "description": "turn a configured code review (work.agents.codeReview) off for this run; a resume keeps it off"
           }
         }
       }
@@ -5725,6 +5792,9 @@
           "type": "string"
         },
         "halt": {
+          "type": "string"
+        },
+        "review": {
           "type": "string"
         }
       },
@@ -5774,6 +5844,10 @@
             "type": "boolean",
             "description": "refine only: break the item down and author every contract in this one session (/aof:refine --all)"
           },
+          "review": {
+            "type": "string",
+            "description": "review only: a JSON file holding the pass context — buildRun, changeBaseline (the tree before the build or fix) and priorBlockers"
+          },
           "halt": {
             "type": "string",
             "description": "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>"
@@ -5818,6 +5892,9 @@
           "type": "string"
         },
         "halt": {
+          "type": "string"
+        },
+        "review": {
           "type": "string"
         }
       },
@@ -5867,6 +5944,10 @@
             "type": "boolean",
             "description": "refine only: break the item down and author every contract in this one session (/aof:refine --all)"
           },
+          "review": {
+            "type": "string",
+            "description": "review only: a JSON file holding the pass context — buildRun, changeBaseline (the tree before the build or fix) and priorBlockers"
+          },
           "halt": {
             "type": "string",
             "description": "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>"
@@ -5911,6 +5992,9 @@
           "type": "string"
         },
         "halt": {
+          "type": "string"
+        },
+        "review": {
           "type": "string"
         }
       },
@@ -5960,6 +6044,10 @@
             "type": "boolean",
             "description": "refine only: break the item down and author every contract in this one session (/aof:refine --all)"
           },
+          "review": {
+            "type": "string",
+            "description": "review only: a JSON file holding the pass context — buildRun, changeBaseline (the tree before the build or fix) and priorBlockers"
+          },
           "halt": {
             "type": "string",
             "description": "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>"
@@ -6004,6 +6092,9 @@
           "type": "string"
         },
         "halt": {
+          "type": "string"
+        },
+        "review": {
           "type": "string"
         }
       },
@@ -6053,6 +6144,10 @@
             "type": "boolean",
             "description": "refine only: break the item down and author every contract in this one session (/aof:refine --all)"
           },
+          "review": {
+            "type": "string",
+            "description": "review only: a JSON file holding the pass context — buildRun, changeBaseline (the tree before the build or fix) and priorBlockers"
+          },
           "halt": {
             "type": "string",
             "description": "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>"
@@ -6098,6 +6193,9 @@
         },
         "halt": {
           "type": "string"
+        },
+        "review": {
+          "type": "string"
         }
       },
       "required": [
@@ -6112,7 +6210,7 @@
         "review"
       ],
       "spec": {
-        "usage": "aof work drive review <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--autonomous] [--dry-run] [--json]",
+        "usage": "aof work drive review <story or task ref> [--run <id>] [--review <file>] [--thinking LEVEL] [--model ID] [--autonomous] [--dry-run] [--json]",
         "flags": {
           "dryRun": {
             "type": "boolean",
@@ -6145,6 +6243,10 @@
           "all": {
             "type": "boolean",
             "description": "refine only: break the item down and author every contract in this one session (/aof:refine --all)"
+          },
+          "review": {
+            "type": "string",
+            "description": "review only: a JSON file holding the pass context — buildRun, changeBaseline (the tree before the build or fix) and priorBlockers"
           },
           "halt": {
             "type": "string",

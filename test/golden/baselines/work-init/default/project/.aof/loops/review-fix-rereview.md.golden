@@ -27,6 +27,14 @@ narrowest actuator is `packages/acd/assets/agents/aof-developer.md:1`, byte-iden
 shared lever. The ceiling points to `config:work.loop.reviewRounds`, whose resolver owns the number;
 RESEARCH found no loop owner, hence the uncited and honest `owner: unknown`.
 
+**With code review on for a loop run, the measurement gains an independent pass.** After the
+build's cheap checks are clean, the loop runs the installed review procedure in a session of its own
+and reads its validated verdict. A reproduced Blocker returns to continue as a fix under the same
+`config:work.loop.reviewRounds` ceiling, its hard cap and its non-decreasing-count stop, and a fresh
+reviewer checks the fix delta; only a clean pass moves the story to in-review. The pass, its verdict
+and the decision over it ride the review run's record, so a resumed loop finishes the review or fix
+still owed instead of rebuilding (`packages/work-loop/src/cycle.mjs`, `settleCodeReview`).
+
 `optimizing: true` means this iterative loop drives the open-finding count toward zero through an
 actuator that can change that count. That differs from verify-triage-accept: review loops through fixes
 and re-review, whereas verify is a terminal acceptance gate. No independent watcher or arbiter is cited,

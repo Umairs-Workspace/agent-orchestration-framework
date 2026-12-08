@@ -21,7 +21,7 @@ import { commandError } from "@aof/contracts/error";
 // `run.started`/`run.completed` and inherits none of the declared cascade. Ported to the
 // same doors the sibling caller (`src/mesh/worker-execution.mjs`) has always used.
 
-import { loopAutoApproveFromConfig, loopBoundsFromConfig, loopPhaseRuntimesSettingFromConfig, executionForPhase } from "@aof/contracts/loop-bounds";
+import { loopAutoApproveFromConfig, loopBoundsFromConfig, loopPhaseRuntimesSettingFromConfig, executionForPhase, phaseChoiceOf } from "@aof/contracts/loop-bounds";
 import { validateNativeAssets } from "./runtime-assets.mjs";
 import { createLoopSessionStreams } from "../loop-session-stream.mjs";
 import { sessionAgentMode } from "@aof/contracts/agent-mode";
@@ -46,6 +46,7 @@ export function createPhaseDrivers({
   items,
   transcripts,
   spend, runtimeSession, nativeAsks, execution,
+  snapshots = {},
   loopSession = null
 }) {
   const { driveInteractiveClaudeSession, INTERACTIVE_COMMAND_READY_DELAY_MS } = sessionDriver;
@@ -93,20 +94,111 @@ export function createPhaseDrivers({
   // daemon; the producer has its own module (F-02), the drive only opens it and hangs it on its hooks.
   const { openLoopStream, withLoopStream } = createLoopSessionStreams({ loopSession, readRuns, reportDegrade });
 
-  async function driveNative(phase, item, input, ctx, recorded, autonomous) {
+  // ── THE INDEPENDENT REVIEW (222/01, ADR-001 + ADR-002) ──
+  //
+  // A review runs the installed review procedure in a FRESH session on the runtime its own choice
+  // selects — Claude through the PTY driver, Codex through the native driver — and never resumes the
+  // maker's or an earlier reviewer's conversation. It is handed the build's captured change (on a
+  // delta pass, the fix delta and the prior Blockers) and a run-scoped report file, and its verdict
+  // is what that report validates to: an exit alone, or a missing, stale or mismatched report, is an
+  // incomplete pass. The drive records the verdict on the review run and moves no status.
+  // Loaded on a review's first pass only: no other phase, and no other verb, evaluates it.
+  let reviewModule = null;
+  async function reviewKit() {
+    if (reviewModule == null) {
+      const loaded = await import("../review-result.mjs");
+      reviewModule = { ...loaded, change: loaded.createReviewChange({ treeKey: snapshots.treeKey ?? (async () => ({ ok: false, reason: "no snapshot service" })), reportDegrade }) };
+    }
+    return reviewModule;
+  }
+  const REVIEWABLE_TYPES = Object.freeze(["story", "task"]);
+  // 222/02 (ADR-003) — a continue the loop drives with code review on is told so in its environment:
+  // the loop moves the story to in-review after its independent review, so the maker leaves it.
+  const loopCodeReviewEnv = (record, phase) => (phase === "continue" && record?.brief?.loop?.codeReview?.on === true ? { AOF_LOOP_CODE_REVIEW: "1" } : {});
+
+  // The review's plan: the recorded one on a lent run, the loop's lend, else resolved here through the
+  // central resolver — the same one the loop uses — with code review as its own phase whenever a
+  // review choice or `work.agents.codeReview` names one. A choice no runtime can launch is refused
+  // here, before any run is minted or any session spawned.
+  async function resolveReviewPlan(input, ctx, recorded) {
+    const choice = {
+      ...(typeof input.model === "string" && input.model.length > 0 ? { model: input.model, modelFlag: "--model" } : {}),
+      ...(typeof input.thinking === "string" && input.thinking.length > 0 ? { effort: input.thinking === "extra-high" ? "xhigh" : input.thinking, effortFlag: "--thinking" } : {}),
+    };
+    if (recorded != null) return execution.resolveExecutionResume(recorded, { runtime: input.runtime, choices: Object.keys(choice).length > 0 ? { review: choice } : {} });
+    if (ctx.loopDrive?.execution != null) return execution.validateExecutionEnvelope(ctx.loopDrive.execution);
+    const config = ctx.workspace?.config;
+    const review = Object.keys(choice).length > 0 || execution.codeReviewSetting(config) != null;
+    const choices = review ? { review: choice } : {};
+    const runtimes = execution.resolvePhaseRuntimes(config, input.runtime, { choices, allowUnproven: true, review });
+    const needsCodex = Object.values(runtimes).some((selected) => selected.runtime === "codex");
+    // A review that runs on Codex refuses a missing native asset first: that answer is free, and the
+    // capability probe below starts the Codex CLI.
+    if ((runtimes.review ?? runtimes.continue)?.runtime === "codex") await validateNativeAssets(ctx.workspace.projectRoot, "review");
+    const base = ctx.agentSessionDriverOptions ?? {};
+    const capabilities = needsCodex ? { codex: await runtimeSession.inspectCapabilities("codex", { ...base, cwd: ctx.workspace.projectRoot, env: base.env ?? process.env }) } : {};
+    return execution.resolveExecution(config, { runtime: input.runtime, choices, capabilities, review });
+  }
+
+  // `--review <file>` — the review transport across the process boundary: `{ buildRun, changeBaseline,
+  // priorBlockers }`. Every way it fails to be a JSON object is `drive-review-unreadable`, before any mint.
+  async function readReviewFile(file) {
+    let parsed;
+    try {
+      parsed = JSON.parse(await readFile(file, "utf8"));
+    } catch (error) {
+      throw commandError(`The review file "${file}" could not be read as a JSON object: ${error?.message ?? String(error)}`, "drive-review-unreadable", 400);
+    }
+    if (parsed == null || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw commandError(`The review file "${file}" must hold a JSON object (the review transport).`, "drive-review-unreadable", 400);
+    }
+    return parsed;
+  }
+
+  // Before the session: capture the change under review and the tree the review must leave as it
+  // found it, and compose the launch text. The pass identity is what the report must echo.
+  async function prepareReview({ item, ctx, command, runId, source }) {
+    const cwd = ctx.workspace.projectRoot;
+    const { change: reviewChange, REVIEW_RESULT_ENV, composeReviewInput, reviewResultPath } = await reviewKit();
+    const change = await reviewChange.captureReviewChange(cwd, source?.changeBaseline ?? null);
+    const before = change?.after ?? (await reviewChange.snapshot(cwd))?.tree ?? null;
+    const resultFile = reviewResultPath(cwd, runId);
+    const buildRun = source?.buildRun ?? null;
+    const expected = { ref: item.ref, buildRunId: buildRun?.runId ?? null, changeId: change?.changeId ?? null, reviewRunId: runId };
+    const text = composeReviewInput(command, { ref: item.ref, buildRun, change, reviewRunId: runId, resultFile, priorBlockers: source?.priorBlockers ?? [] });
+    return { change, before, resultFile, expected, text, env: { [REVIEW_RESULT_ENV]: resultFile } };
+  }
+
+  // After the session: prove the tree outside the work records is untouched, validate the report,
+  // and record the verdict on the (still running) review run.
+  async function settleReview({ item, ctx, runId, prepared, outcome }) {
+    const cwd = ctx.workspace.projectRoot;
+    const { change: reviewChange, reviewModifiedPaths, reviewWritableRoots, settleReviewResult } = await reviewKit();
+    const after = prepared.before == null ? null : (await reviewChange.snapshot(cwd))?.tree ?? null;
+    const changed = after == null ? null : await reviewChange.changedPaths(cwd, prepared.before, after);
+    const modifiedPaths = changed == null ? null : reviewModifiedPaths(changed, reviewWritableRoots({ projectRoot: cwd, workDir: ctx.workspace.workDir }));
+    const review = await settleReviewResult({ file: prepared.resultFile, expected: prepared.expected, sessionOutcome: outcome, modifiedPaths, reportDegrade });
+    await runs.recordReviewResult(item, { runId, review });
+    return review;
+  }
+
+  async function driveNative(phase, item, input, ctx, recorded, autonomous, { reviewPlan = null, reviewSource = null } = {}) {
     const managedRunId = input.run ?? ctx.loopDrive?.runId ?? null;
     const base = ctx.agentSessionDriverOptions ?? {};
     const cwd = ctx.workspace.projectRoot, env = base.env ?? process.env;
-    const choicePhase = sessionPhaseOf(phase);
+    const reviewing = phase === "review";
+    const choicePhase = reviewing ? "review" : sessionPhaseOf(phase);
     const { procedure, role, roleInstructions } = await validateNativeAssets(cwd, phase);
     const supplied = { ...(input.model == null ? {} : { model: input.model }), ...(input.thinking == null ? {} : { effort: input.thinking === "extra-high" ? "xhigh" : input.thinking }) };
-    let selected = recorded == null ? ctx.loopDrive?.execution ?? null : execution.resolveExecutionResume(recorded, { ...(input.runtime == null ? {} : { runtime: input.runtime }), choices: { [choicePhase]: supplied } });
+    let selected = reviewing ? reviewPlan : recorded == null ? ctx.loopDrive?.execution ?? null : execution.resolveExecutionResume(recorded, { ...(input.runtime == null ? {} : { runtime: input.runtime }), choices: { [choicePhase]: supplied } });
     if (selected == null) {
       const capabilities = await runtimeSession.inspectCapabilities("codex", { ...base, cwd, env });
       selected = execution.resolveExecution(ctx.workspace.config, { runtime: input.runtime, choices: { [choicePhase]: supplied }, capabilities: { codex: capabilities } });
     }
     selected = executionForPhase(execution.validateExecutionEnvelope(selected), choicePhase);
     if (selected.runtime !== "codex") throw commandError("The native drive differs from the recorded runtime", "execution-resume-conflict", 409);
+    // 222/01 — a review runs on its own pinned entry; a plan written before 222 answers with continue's.
+    const sessionPhase = reviewing && selected.phases.review != null ? "review" : sessionPhaseOf(phase);
     const halt = input.halt ?? null;
     if (phase === "repair") {
       if (!halt) throw commandError("A repair requires its hand-over file", "drive-repair-halt-required", 400);
@@ -118,8 +210,8 @@ export function createPhaseDrivers({
     const fixSource = answer == null ? (input.fix ? await readFixFile(input.fix) : ctx.loopDrive?.fix) : null;
     const fix = phase === "continue" && fixSource?.buildRun ? fixSource : null;
     const all = input.all === true || ctx.loopDrive?.all === true;
-    const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous, halt }).replace(`/aof:${phase}`, `$aof-${phase}`);
-    const choice = selected.phases[choicePhase];
+    const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous: autonomous && !reviewing, halt }).replace(`/aof:${phase}`, `$aof-${phase}`);
+    const choice = selected.phases[sessionPhase];
     if (input.dryRun === true) return { ref: item.ref, phase, command, execution: selected, effort: { level: choice.effort, source: choice.effortSource }, model: { id: choice.model, source: choice.modelSource } };
     const briefItem = ctx.loopDrive?.briefItem ?? item;
     const context = await compileBriefForItem({ itemRef: briefItem.ref, phase, itemType: briefItem.type, itemDir: briefItem.dir, milestoneDir: briefItem.type === "story" ? path.dirname(path.dirname(briefItem.dir)) : briefItem.dir });
@@ -136,6 +228,7 @@ export function createPhaseDrivers({
       }
     }
     const runRecord = recorded ?? (managedRunId == null ? (await transitionRunStart(item, { execution: selected, now: new Date().toISOString() }, { trackingWorkspace: ctx.workspace })).record : { runId: managedRunId });
+    const prepared = reviewing ? await prepareReview({ item, ctx, command, runId: runRecord.runId, source: reviewSource }) : null;
     const settlementContext = { runtime: "codex", projectsDir: null, transcriptBaseline: null, spendBaselineAvailable: false, reason: "runtime-spend-unavailable" };
     ctx.loopDrive?.recordSettlementContext?.(settlementContext);
     const dir = askRequests.loopAsksDir(nativeAsks.askEnvFor(ctx));
@@ -153,9 +246,9 @@ export function createPhaseDrivers({
     try {
       cancel = input.run == null ? null : await armStdinCancel(ctx.stdin ?? process.stdin, base.onPtyLive);
       const signal = cancel == null ? base.signal : base.signal == null ? cancel.signal : AbortSignal.any([base.signal, cancel.signal]);
-      const launchCommand = (answer == null ? fix == null ? command : composeFixInput(command, fix) : JSON.stringify({ token: answer.questionToken, question: answer.question, choices: answer.choices, answer: answer.text })) + (role == null ? "" : `\nNative review role ${role}; this is an independent thread. Follow these role instructions and report findings:\n${roleInstructions}`);
-      result = await runtimeSession.drive({ itemRef: item.ref, worktreeCwd: cwd, phase: choicePhase, task: fix == null ? phase : "fix", procedure, arguments: autonomous ? [item.ref, "--autonomous"] : [item.ref], ...(role == null ? {} : { role }), command: launchCommand, ...(resumeSessionId == null ? { context } : {}) }, {
-        ...base, env: { ...env, AOF_RUN_ID: runRecord.runId, AOF_RUN_ITEM_DIR: item.dir },
+      const launchCommand = (answer == null ? fix == null ? prepared?.text ?? command : composeFixInput(command, fix) : JSON.stringify({ token: answer.questionToken, question: answer.question, choices: answer.choices, answer: answer.text })) + (role == null ? "" : `\nNative review role ${role}; this is an independent thread. Follow these role instructions and report findings:\n${roleInstructions}`);
+      result = await runtimeSession.drive({ itemRef: item.ref, worktreeCwd: cwd, phase: sessionPhase, task: fix == null ? phase : "fix", procedure, arguments: autonomous && !reviewing ? [item.ref, "--autonomous"] : [item.ref], ...(role == null ? {} : { role }), command: launchCommand, ...(resumeSessionId == null ? { context } : {}) }, {
+        ...base, env: { ...env, AOF_RUN_ID: runRecord.runId, AOF_RUN_ITEM_DIR: item.dir, ...(prepared?.env ?? {}), ...loopCodeReviewEnv(recorded, phase) },
         execution: selected, signal, ...(resumeSessionId == null ? {} : { resumeSessionId }),
         deadlinePolicy: base.deadlinePolicy ?? loopBoundsFromConfig(ctx.workspace),
         onProcessLive: child => {
@@ -187,8 +280,9 @@ export function createPhaseDrivers({
       await askRequests.parkAsk(dir, runRecord.runId);
       await runs.parkRunAsk(item, runRecord.runId);
     }
+    const review = prepared != null && result.outcome !== "needs-input" ? await settleReview({ item, ctx, runId: runRecord.runId, prepared, outcome: result.outcome }) : null;
     if (managedRunId == null && result.outcome !== "needs-input") await transitionRunComplete(item, { runId: runRecord.runId, outcome: result.outcome, failureReason: result.failureReason ?? null, now: new Date().toISOString() }, { trackingWorkspace: ctx.workspace, projectsDir: null, spendSettled: true });
-    return { ref: item.ref, phase, command, ...result, settlementContext };
+    return { ref: item.ref, phase, command, ...result, ...(review == null ? {} : { review }), settlementContext };
   }
 
   function recordedSessionForFix({ phase, buildRun }) {
@@ -459,6 +553,8 @@ export function createPhaseDrivers({
           runtime: { type: "string" },
           // 147/02 — the repair session's hand-over file; repair only.
           halt: { type: "string" },
+          // 222/01 — the code-review drive's pass context: the build run, change baseline and prior Blockers.
+          review: { type: "string" },
         },
         required: ["ref"],
         additionalProperties: false,
@@ -483,8 +579,14 @@ export function createPhaseDrivers({
             ? ctx.loopDrive.thinking
             : null;
         const autonomous = input.autonomous === true || ctx.loopDrive?.autonomous === true;
-        if (autonomous && (phase === "review" || phase === "repair")) {
-          throw commandError(`--autonomous is supported on refine, continue and verify; the requested phase is ${phase}.`, "drive-autonomous-phase", 400);
+        // 222/01 — a review in an autonomous loop is accepted: it decides nothing, so it carries no
+        // `--autonomous` into its session and never attaches an advisor. A repair still refuses it.
+        if (autonomous && phase === "repair") {
+          throw commandError(`--autonomous is supported on refine, continue, verify and review; the requested phase is ${phase}.`, "drive-autonomous-phase", 400);
+        }
+        const reviewGiven = typeof input.review === "string" && input.review.length > 0 ? input.review : null;
+        if (reviewGiven != null && phase !== "review") {
+          throw commandError(`--review is the code-review drive's pass context; \`aof work drive ${phase}\` does not take it.`, "drive-review-only", 400);
         }
         const inferRuntime = () => execution.resolvePhaseRuntimes(ctx.workspace.config, input.runtime, { choices: { [sessionPhaseOf(phase)]: { model: input.model ?? ctx.loopDrive?.model } }, allowUnproven: true })[sessionPhaseOf(phase)].runtime;
         const inferredRuntime = input.run != null || ctx.loopDrive?.runId != null ? null : ctx.loopDrive?.execution?.runtime ?? inferRuntime();
@@ -513,18 +615,28 @@ export function createPhaseDrivers({
           throw commandError(`No item resolves to ref "${ref}".`, "ref-not-found", 404);
         }
         requireLocalCheckout(item, ref);
+        const reviewing = phase === "review";
+        // 222/01 — a code review judges one story's or one task's change; a milestone, span, uat,
+        // spike or chore is refused here, before any run is minted or any session spawned.
+        if (reviewing && !REVIEWABLE_TYPES.includes(item.type)) {
+          throw commandError(`${item.ref} is a ${item.type ?? "work item"}; code review takes a story or a task. Review each story by its own ref.`, "drive-review-scope", 400);
+        }
+        const reviewSource = reviewing ? (reviewGiven != null ? await readReviewFile(reviewGiven) : ctx.loopDrive?.review ?? null) : null;
 
         const managed = input.run ?? ctx.loopDrive?.runId ?? null;
         const recorded = managed == null ? null : (await readRuns(item)).find(run => run.runId === managed);
-        const runtime = recorded == null ? ctx.loopDrive?.execution?.runtime ?? input.runtime ?? inferredRuntime ?? inferRuntime() : recorded.execution?.runtime ?? "claude";
+        // 222/01 — the review's runtime is its OWN choice's: a Codex build may be reviewed on Claude,
+        // and a Claude build on Codex, on the model the review selected.
+        const reviewPlan = reviewing ? await resolveReviewPlan({ ...input, model: input.model ?? ctx.loopDrive?.model, thinking: thinkingGiven ?? undefined }, ctx, recorded) : null;
+        const runtime = reviewing ? phaseChoiceOf(reviewPlan, "review")?.runtime ?? "claude"
+          : recorded == null ? ctx.loopDrive?.execution?.runtime ?? input.runtime ?? inferredRuntime ?? inferRuntime() : recorded.execution?.runtime ?? "claude";
         if (runtime === "codex" && managed != null && recorded == null) throw commandError("The native lent run has no durable record", "drive-run-not-found", 409);
-        if (!["claude", "codex"].includes(input.runtime ?? runtime)) throw commandError("Unsupported runtime", "unsupported-runtime", 400);
-        if (recorded != null && input.runtime != null && input.runtime !== runtime) throw commandError("The requested runtime differs from this run", "execution-resume-conflict", 409);
-        if (runtime === "codex") return driveNative(phase, item, input, ctx, recorded, autonomous);
-        if (phase === "review") throw commandError("The independent native review driver requires Codex", "unsupported-runtime", 409);
+        if (!reviewing && !["claude", "codex"].includes(input.runtime ?? runtime)) throw commandError("Unsupported runtime", "unsupported-runtime", 400);
+        if (!reviewing && recorded != null && input.runtime != null && input.runtime !== runtime) throw commandError("The requested runtime differs from this run", "execution-resume-conflict", 409);
+        if (runtime === "codex") return driveNative(phase, item, input, ctx, recorded, autonomous, { reviewPlan, reviewSource });
         if (thinkingGiven != null && normalizeEffort(thinkingGiven) == null) throw commandError(thinkingUnknownLevelMessage(thinkingGiven), THINKING_UNKNOWN_LEVEL, 400);
 
-        const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous, halt: haltGiven });
+        const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous: autonomous && !reviewing, halt: haltGiven });
         // milestone 70 / story 01 (ADR-005), story 141 — the SESSION model and effort, resolved per
         // phase from `work.agents.session` (distinct from the render-time role maps
         // `work.agents.models` / `work.agents.effort`; see src/session-model.mjs), with `--thinking`
@@ -539,12 +651,12 @@ export function createPhaseDrivers({
             : null;
         const choice = modelGiven == null ? undefined : { model: modelGiven, modelFlag: "--model" };
         const explicitChoice = { ...(input.model == null ? {} : { model: input.model }), ...(input.thinking == null ? {} : { effort: normalizeEffort(input.thinking) }) };
-        const selectedExecution = recorded?.execution != null
+        const selectedExecution = reviewing ? reviewPlan : recorded?.execution != null
           ? execution.resolveExecutionResume(recorded, { runtime: input.runtime, choices: { [sessionPhaseOf(phase)]: explicitChoice } })
           : ctx.loopDrive?.execution ?? (input.runtime !== undefined || ctx.workspace?.config?.work?.agents?.runtimes?.claude != null || loopPhaseRuntimesSettingFromConfig(ctx.workspace).value != null
             ? execution.resolveExecution(ctx.workspace.config, { runtime: input.runtime ?? "claude", choices: { [sessionPhaseOf(phase)]: explicitChoice } })
             : null);
-        const pinnedChoice = selectedExecution?.phases[sessionPhaseOf(phase)];
+        const pinnedChoice = reviewing ? phaseChoiceOf(selectedExecution, "review") : selectedExecution?.phases[sessionPhaseOf(phase)];
         const session = pinnedChoice == null ? resolveSessionLaunch(ctx.workspace?.config, sessionPhaseOf(phase), { thinking, choice }) : { ...pinnedChoice, model: pinnedChoice.model ?? undefined };
         const effort = { level: session.effort, source: session.effortSource };
         // 221/ADR-002 — the native advisor, judged BEFORE the dry run and any effect: an autonomous refine
@@ -625,6 +737,8 @@ export function createPhaseDrivers({
           ? await transitionRunStart(item, { now: new Date().toISOString(), ...(selectedExecution == null ? {} : { execution: selectedExecution }) }, { trackingWorkspace: ctx.workspace })
             .then(({ record }) => record)
             .catch((error) => {
+              // 222/01 — a review's verdict is bound to its run, so a review without one does not start.
+              if (reviewing) throw error;
               reportDegrade("drive", error);
               return null;
             })
@@ -672,8 +786,12 @@ export function createPhaseDrivers({
               ? { isResumable: baseOptions.resumeSessionAvailable }
               : {}),
           });
+        // 222/01 — a review is always a fresh session: it is handed the pass, never a prior conversation.
+        const prepared = reviewing && answer == null ? await prepareReview({ item, ctx, command, runId: runRecord.runId, source: reviewSource }) : null;
         const launchCommand = answer != null
           ? answer.text
+          : prepared != null
+          ? prepared.text
           : timeoutResumeId != null
           ? composeTimeoutResumeInput(command)
           : fix == null
@@ -731,6 +849,9 @@ export function createPhaseDrivers({
             onCaptured: baseOptions.onSessionIdCaptured,
           }),
           ...(resumeSessionId == null ? {} : { resumeSessionId }),
+          // 222/01 — the review session learns its report file from its environment too.
+          // 222/02 — and a loop-built continue learns that the loop's code review moves its status.
+          ...(prepared == null && Object.keys(loopCodeReviewEnv(recorded, phase)).length === 0 ? {} : { env: { ...(baseOptions.env ?? process.env), ...(prepared?.env ?? {}), ...loopCodeReviewEnv(recorded, phase) } }),
         };
 
         // The settle seam consumes Claude's transcript DIRECTORY, not the worktree
@@ -811,6 +932,9 @@ export function createPhaseDrivers({
                   failureReason: result.outcome === "failed" ? (result.failureReason ?? "agent_error") : null,
                 }
               : { outcome: "failed", failureReason: "needs-input" };
+          // 222/01 — the verdict is recorded on the review run before it settles; it is what the
+          // report validates to, never what the exit says.
+          if (prepared != null) result = { ...result, review: await settleReview({ item, ctx, runId: runRecord.runId, prepared, outcome: result.outcome }) };
           if (ownsRun) try {
             const spend = spendBaselineAvailable ? await settleSpendFromTranscript(item, {
               runId: runRecord.runId,
@@ -844,7 +968,9 @@ export function createPhaseDrivers({
         spec: {
           usage: phase === "repair"
             ? "aof work drive repair <ref> --run <id> --halt <file> [--thinking LEVEL] [--model ID] [--dry-run] [--json]"
-            : `aof work drive ${phase} <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--autonomous] [--dry-run] [--json]`,
+            : phase === "review"
+              ? "aof work drive review <story or task ref> [--run <id>] [--review <file>] [--thinking LEVEL] [--model ID] [--autonomous] [--dry-run] [--json]"
+              : `aof work drive ${phase} <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--autonomous] [--dry-run] [--json]`,
           flags: {
             dryRun: { type: "boolean", description: "report the phase directive without starting an agent session" },
             run: { type: "string", description: "the lent run id: mint and settle nothing, heartbeat this record, and take stdin's end as the stop (a loop's child drive)" },
@@ -854,6 +980,7 @@ export function createPhaseDrivers({
             model: { type: "string", description: "the model this session runs on, over the phase's configured session model" },
             autonomous: { type: "boolean", description: "refine, continue and verify only: record decisions and ask only when completely blocked" },
             all: { type: "boolean", description: "refine only: break the item down and author every contract in this one session (/aof:refine --all)" },
+            review: { type: "string", description: "review only: a JSON file holding the pass context — buildRun, changeBaseline (the tree before the build or fix) and priorBlockers" },
             halt: { type: "string", description: "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>" },
           },
         },
@@ -868,6 +995,7 @@ export function createPhaseDrivers({
           ...(options.autonomous === true ? { autonomous: true } : {}),
           ...(options.all === true ? { all: true } : {}),
           ...(typeof options.halt === "string" ? { halt: options.halt } : {}),
+          ...(typeof options.review === "string" ? { review: options.review } : {}),
         }),
         render(result) {
           if (result.outcome == null) {
@@ -876,7 +1004,11 @@ export function createPhaseDrivers({
           }
           const session = result.sessionId == null ? "no session id" : `session ${result.sessionId}`;
           const failure = result.failureReason == null ? "" : ` (${result.failureReason})`;
-          return `${result.ref} — drive ${result.phase}: ${result.outcome}${failure}, ${session}.`;
+          // 222/01 — a review names its verdict: the validated report's, or why the pass is incomplete.
+          const review = result.review == null ? ""
+            : result.review.status === "complete" ? ` Review: ${result.review.verdict} (${result.review.findings.length} finding(s), ${result.review.blockers.length} Blocker(s)).`
+            : ` Review: incomplete (${result.review.reason}).`;
+          return `${result.ref} — drive ${result.phase}: ${result.outcome}${failure}, ${session}.${review}`;
         },
         json: (result) => result,
       },

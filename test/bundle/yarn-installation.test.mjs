@@ -188,6 +188,13 @@ export const yarnInstallationTests = [
         "artifact-sync.mjs": ["node:fs/promises","node:path","@aof/work/artifacts"],
         "node-identity.mjs": ["node:path","node:crypto","@aof/foundation/fs","@aof/foundation/text","node:fs/promises"],
         "workspace-identity.mjs": ["node:crypto","node:fs","node:path"],
+        // 224/02: the file rekey reads, renames and rewrites the descriptors and checkouts it moves.
+        'rekey-file-participants.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs'],
+        // 224/03: the rekey engine records the move and asks whether the canonical id is known here.
+        'workspace-rekey.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs'],
+        "commands/rekey.mjs": ["@aof/contracts/error"],
+        // 224 verify (F-01): the SQLite participants ask whether a store exists before opening it.
+        'rekey-sqlite-participants.mjs': ['node:fs/promises'],
         "cache-read.mjs": ["@aof/contracts/cache-provenance","@aof/work/artifacts"],
         "commands/resync.mjs": ["@aof/contracts/error"],
         'assignment-transitions.mjs': [],
@@ -273,6 +280,9 @@ export const yarnInstallationTests = [
         'ask.mjs': ['node:fs', '@aof/contracts/loop-bounds', '@aof/contracts/freshness'],
         'stop.mjs': ['node:os', '@aof/contracts/loop-bounds'],
         'cycle.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/loop-bounds', '@aof/foundation/awake-clock'],
+        // 222/01: the review's change and result leaf diffs snapshot trees with git and reads, then removes,
+        // its run-scoped report file; the snapshot itself is composed in (FF-19004), never spawned here.
+        'review-result.mjs': ['node:child_process', 'node:fs/promises', 'node:path', 'node:util'],
         'wave.mjs': ['node:fs/promises', 'node:fs', 'node:path', '@aof/contracts/freshness'],
         // 155/00: the drive composes its mode flag from the session chain's contract leaf.
         'drive.mjs': ['node:fs/promises', 'node:os', 'node:path', '@aof/contracts/error', '@aof/contracts/loop-bounds', '@aof/contracts/agent-mode'],
@@ -355,7 +365,8 @@ export const yarnInstallationTests = [
         'commands/run-complete.mjs': ['@aof/contracts/error'],
         'commands/run-retry.mjs': ['@aof/contracts/error'],
         'commands/run-status.mjs': ['@aof/contracts/error'],
-        'commands/item-status.mjs': ['node:fs/promises', '@aof/contracts/error', '@aof/foundation/fs'],
+        // 222/03: the code-review door writes a skip's reason into the story's record doc beside it.
+        'commands/item-status.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/foundation/fs'],
         'commands/continue.mjs': ['@aof/contracts/error'],
         'commands/resume.mjs': ['@aof/contracts/error', '@aof/contracts/loop-bounds'],
         // 152: the promote candidate list reads the backlog record docs it ranks.

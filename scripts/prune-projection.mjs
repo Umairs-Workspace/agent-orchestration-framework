@@ -16,20 +16,15 @@
 // DRY-RUN BY DEFAULT: prints exactly what would be deleted, per table. --apply
 // performs the deletion in one transaction. Only explicit ids are ever touched —
 // there is no pattern matching and no "clean everything" mode.
+//
+// 224/ADR-001: the tables come from the workspace-keyed register, never from a list spelled
+// here. A list of its own reached 8 of the 13 tables. A table created lazily by its own module
+// may be absent from an old store, so it is skipped rather than refused, and an assignment's
+// directive (keyed by assignment id, holding no workspace id) is deleted with its assignment.
 import path from "node:path";
 import { existsSync, unlinkSync } from "node:fs";
 import os from "node:os";
-
-const WORKSPACE_TABLES = [
-  "workspaces",
-  "global_workspace_descriptors",
-  "global_node_workspaces",
-  "projection_metadata",
-  "projection_errors",
-  "work_items",
-  "work_item_docs",
-  "work_item_runs",
-];
+import { assignmentFollowingTables, workspaceKeyedTables } from "@aof/mesh/workspace-keyed-places";
 
 function parseArgs(argv) {
   const o = { workspaces: [], nodes: [], apply: false };
@@ -63,9 +58,17 @@ async function main() {
   const mode = o.apply ? "DELETE" : "DRY-RUN";
   console.log(`${mode} against ${dbPath}`);
 
+  const present = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((row) => row.name));
   const actions = [];
   for (const ws of o.workspaces) {
-    for (const table of WORKSPACE_TABLES) {
+    // Followers first: their rows are found through the assignments the same apply deletes.
+    if (present.has("global_assignments")) {
+      for (const table of assignmentFollowingTables().filter((name) => present.has(name))) {
+        const n = db.prepare(`SELECT COUNT(*) c FROM ${table} WHERE assignment_id IN (SELECT assignment_id FROM global_assignments WHERE workspace_id = ?)`).get(ws).c;
+        if (n > 0) actions.push({ kind: "follows-assignment", table, id: ws, count: n });
+      }
+    }
+    for (const table of workspaceKeyedTables().filter((name) => present.has(name))) {
       const n = db.prepare(`SELECT COUNT(*) c FROM ${table} WHERE workspace_id = ?`).get(ws).c;
       if (n > 0) actions.push({ kind: "sql", table, column: "workspace_id", id: ws, count: n });
     }
@@ -88,6 +91,7 @@ async function main() {
   }
   for (const a of actions) {
     if (a.kind === "sql") console.log(`  ${a.table}: ${a.count} row(s) for ${a.id}`);
+    else if (a.kind === "follows-assignment") console.log(`  ${a.table}: ${a.count} row(s) following ${a.id}'s assignments`);
     else console.log(`  file: ${a.path}`);
   }
 
@@ -100,8 +104,8 @@ async function main() {
   db.exec("BEGIN IMMEDIATE");
   try {
     for (const a of actions) {
-      if (a.kind !== "sql") continue;
-      db.prepare(`DELETE FROM ${a.table} WHERE ${a.column} = ?`).run(a.id);
+      if (a.kind === "follows-assignment") db.prepare(`DELETE FROM ${a.table} WHERE assignment_id IN (SELECT assignment_id FROM global_assignments WHERE workspace_id = ?)`).run(a.id);
+      else if (a.kind === "sql") db.prepare(`DELETE FROM ${a.table} WHERE ${a.column} = ?`).run(a.id);
     }
     db.exec("COMMIT");
   } catch (error) {

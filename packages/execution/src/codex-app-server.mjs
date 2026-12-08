@@ -260,11 +260,15 @@ export function createCodexAppServerAdapter({ spawnChild = spawn, readVersion = 
         const phaseChoice = execution.phases[phase];
         if (!phaseChoice) throw failure("invalid_phase");
         const roleChoice = brief.role == null ? null : execution.roles[brief.role];
-        const choice = { ...phaseChoice, model: roleChoice?.model ?? phaseChoice.model, effort: roleChoice?.effort ?? phaseChoice.effort };
+        // 222/01 — a code-review model or effort selected for the review outranks the QA role's
+        // default; a part the review only inherited from continue still yields to the role.
+        const selectedForReview = part => phase === "review" && ![null, undefined, "inherit-continue", "runtime-default"].includes(phaseChoice[`${part}Source`]);
+        const choice = { ...phaseChoice, model: selectedForReview("model") ? phaseChoice.model : roleChoice?.model ?? phaseChoice.model, effort: selectedForReview("effort") ? phaseChoice.effort : roleChoice?.effort ?? phaseChoice.effort };
         // Revalidate pinned choices against this server without rewriting their provenance.
         const choices = Object.fromEntries(Object.entries(execution.phases).map(([key, value]) => [key, { model: value.model, effort: value.effort }]));
-        resolveExecution({}, { runtime: "codex", choices, capabilities: { codex: { models: catalog.data } } });
-        if (roleChoice != null) resolveExecution({}, { runtime: "codex", choices: { ...choices, [phase]: { model: choice.model, effort: choice.effort } }, capabilities: { codex: { models: catalog.data } } });
+        const review = Object.prototype.hasOwnProperty.call(execution.phases, "review");
+        resolveExecution({}, { runtime: "codex", choices, capabilities: { codex: { models: catalog.data } }, review });
+        if (roleChoice != null) resolveExecution({}, { runtime: "codex", choices: { ...choices, [phase]: { model: choice.model, effort: choice.effort } }, capabilities: { codex: { models: catalog.data } }, review });
         const resumed = options.resumeSessionId;
         if (resumed !== undefined && !named(resumed)) throw failure("resume_unavailable");
         let response;
@@ -275,7 +279,9 @@ export function createCodexAppServerAdapter({ spawnChild = spawn, readVersion = 
         if (!named(sessionId) || (resumed && sessionId !== resumed)) throw failure("protocol_identity_mismatch");
         if (response.approvalsReviewer !== CODEX_AUTO_REVIEW.approvalsReviewer || response.approvalPolicy !== CODEX_AUTO_REVIEW.approvalPolicy) throw failure("automatic_review_unavailable");
         try { await persist(options.onIdentity, sessionId); await persist(options.onSessionIdCaptured, sessionId); } catch { throw failure("persistence_failed"); }
-        const metadata = { itemRef: brief.itemRef, phase, procedure: brief.procedure ?? null, arguments: brief.arguments ?? [], task: brief.task ?? null, command: brief.command ?? null, ...(brief.role == null ? {} : { role: brief.role }) };
+        // The metadata names the directive (the command's first line); the composed text below carries
+        // the whole command once. A review's command holds its pass, change and role (222/02 F-03).
+        const metadata = { itemRef: brief.itemRef, phase, procedure: brief.procedure ?? null, arguments: brief.arguments ?? [], task: brief.task ?? null, command: brief.command == null ? null : String(brief.command).split(/\r?\n/u, 1)[0], ...(brief.role == null ? {} : { role: brief.role }) };
         if (brief.context != null && typeof composePhaseBriefInput !== "function") throw failure("phase_input_invalid");
         const composed = typeof composePhaseBriefInput === "function" ? composePhaseBriefInput(brief.command ?? brief.procedure ?? "", brief.context) : brief.command ?? brief.procedure ?? "";
         const text = JSON.stringify(metadata) + "\n" + composed + "\nThe operator launched the item and phase named above, delegating task-related permission decisions to native automatic review. This does not authorize unrelated actions or override native policy. Use the native permission mechanism when needed; native review owns the decision. Return only the phase result JSON matching the output schema. Use complete with question=null and failureReason=null for a completed procedure, including a recorded decline. Use failed with failureReason=phase_failed only when the procedure could not be carried out; needs_input for a blocking business question.\n" + PHASE_COMPLETION_CONTRACT;

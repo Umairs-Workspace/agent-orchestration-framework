@@ -77,7 +77,9 @@ export function assembleMeshWorkerExecution({ workServices, runStoreServices, ru
       if (executionRuntimes(execution).includes("codex")) {
         await prepareCodexWorktree(ws.projectRoot, worktreePath);
         if (!launchDeclared && phase == null) throw Object.assign(new Error("Codex assignment names no supported phase"), { code: "native-phase-unavailable" });
-        for (const selected of launchDeclared ? ["refine", "continue", "verify"] : [phase]) if (executionForPhase(execution, selected)?.runtime === "codex") await nativeExecution.inspectPhase({ item, worktreeItem, worktreePath, ws, execution, phase: selected }, options);
+        // 222/00 — a declared plan with code review on carries a fourth, `review`, phase to inspect.
+        const declared = executionForPhase(execution, "review")?.phases?.review != null ?["refine", "continue", "verify", "review"] : ["refine", "continue", "verify"];
+        for (const selected of launchDeclared ? declared : [phase]) if (executionForPhase(execution, selected)?.runtime === "codex") await nativeExecution.inspectPhase({ item, worktreeItem, worktreePath, ws, execution, phase: selected }, options);
       }
       // A declared launch carries the whole plan; a single-phase directive runs on its phase's envelope.
       return { phase, execution: launchDeclared ? execution : executionForPhase(execution, phase) };

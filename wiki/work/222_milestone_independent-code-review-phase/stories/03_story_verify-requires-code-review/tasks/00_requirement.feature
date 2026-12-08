@@ -28,6 +28,19 @@ Feature: Refuse acceptance of a story owed a code review
       Then the status verb refuses with `code-review-missing`, because the clean pass was for an earlier change
 
     @executable
+    Scenario: E9 · A run with code review off does not exempt its stories from settings
+      Given settings carry `work.agents.codeReview`, and the operator ran the loop that built story 05 with `--no-code-review`
+      When the operator runs `aof:verify 05`
+      Then verify stops on `code-review-missing`, because settings still require a code review
+
+    @executable
+    Scenario: E10 · A clean aof:review of an operator-built story counts as its code review
+      Given settings carry `work.agents.codeReview`, and the operator built story 05 with `aof:teach`
+      And a clean `aof:review 05` has run on its current change
+      When the operator runs `aof:verify 05`
+      Then acceptance proceeds as it does today
+
+    @executable
     Scenario Outline: Only a requirement makes a story owe a code review
       Given <requirement>
       When story 05 is moved to `done`
@@ -38,4 +51,6 @@ Feature: Refuse acceptance of a story owed a code review
         | no codeReview block and a building run with code review off | admits it as today |
         | no codeReview block and an operator-built story | admits it as today |
         | a codeReview block and a story with only a Blocker-bearing code review | refuses with `code-review-missing` |
+        | a codeReview block and an operator-built story whose clean `aof:review` predates its latest change | refuses with `code-review-missing` |
+        | a codeReview block and an operator-built story whose `aof:review` reported a Blocker | refuses with `code-review-missing` |
         | a codeReview block on a milestone whose stories are all done | admits the milestone with no code-review check of its own |

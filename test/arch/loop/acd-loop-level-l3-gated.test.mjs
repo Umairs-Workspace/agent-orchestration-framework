@@ -59,9 +59,10 @@ export const archTests = [
       // and 131/11 (ADR-009 §6) adds `handOff`. 141 adds `thinking`, and 147 adds `noRepair`.
       // 154/06 adds runtime selection; 191/04 the start request (`startHandOff`); then `reclaim`, the
       // operator's word on a resume or a hand-off. L3 admission and the closed schema remain unchanged.
+      // 222/00 (ADR-001) adds `noCodeReview`, a configured code review off for one run.
       assert.deepEqual(
         Object.keys(loopCommand.input.properties),
-        ["scope", "level", "resume", "cap", "reviewClaims", "dryRun", "quiet", "supervised", "stop", "handOff", "startHandOff", "reclaim", "thinking", "model", "runtime", "refine", "autonomous", "noRepair"],
+        ["scope", "level", "resume", "cap", "reviewClaims", "dryRun", "quiet", "supervised", "stop", "handOff", "startHandOff", "reclaim", "thinking", "model", "runtime", "refine", "autonomous", "noRepair", "noCodeReview"],
       );
       assert.equal(loopCommand.input.additionalProperties, false);
     },

@@ -1,0 +1,229 @@
+{
+  "runId": "20261207T073207577Z-0001",
+  "itemRef": "222/02",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "e68c1aa3-305c-4591-8af4-522bd3c8a717",
+  "brief": {
+    "loop": {
+      "loopRunId": "e9cb1be6-c148-48d8-9e87-83ab15cd6701",
+      "scope": "222",
+      "level": "L2",
+      "cap": 3,
+      "phase": "continue",
+      "cycle": 1,
+      "startedAt": "2026-12-07T01:02:34.654Z",
+      "id": "loop:autonomous-cascade",
+      "supervised": false,
+      "thinking": null,
+      "promotedFrom": null,
+      "refine": "whole-item",
+      "sessions": {
+        "continue": {
+          "effort": "high",
+          "effortSource": "--model",
+          "model": "opus",
+          "modelSource": "--model"
+        },
+        "refine": {
+          "effort": "high",
+          "effortSource": "--model",
+          "model": "opus",
+          "modelSource": "--model"
+        },
+        "verify": {
+          "effort": "high",
+          "effortSource": "--model",
+          "model": "opus",
+          "modelSource": "--model"
+        }
+      },
+      "autonomous": true,
+      "execution": {
+        "phases": {
+          "continue": {
+            "effort": "high",
+            "effortSource": "--model",
+            "model": "opus",
+            "modelSource": "--model"
+          },
+          "refine": {
+            "effort": "high",
+            "effortSource": "--model",
+            "model": "opus",
+            "modelSource": "--model"
+          },
+          "verify": {
+            "effort": "high",
+            "effortSource": "--model",
+            "model": "opus",
+            "modelSource": "--model"
+          }
+        },
+        "profile": "claude-pty-v1",
+        "profileVersion": 1,
+        "roles": {},
+        "runtime": "claude",
+        "runtimeSource": "model",
+        "transport": "pty",
+        "version": 1
+      }
+    },
+    "grade": {
+      "ref": "222/02",
+      "verdict": "fail",
+      "codes": [
+        "case-failed"
+      ],
+      "runner": {
+        "command": [
+          "node",
+          "scripts/test-rubric.mjs"
+        ],
+        "cwd": "C:\\Source\\umair\\aof\\.aof\\mesh\\dispatch-worktrees\\dispatch-222-02",
+        "exit": 1,
+        "durationMs": 859515
+      },
+      "report": {
+        "format": "tap",
+        "path": null,
+        "floor": 500
+      },
+      "cases": {
+        "total": 2611,
+        "failed": 2,
+        "skipped": 0
+      },
+      "failures": [
+        {
+          "case": "arch/53 FF-5311 (acd-loop-suite-registration): all eleven gates export non-empty exact name/run arrays with traceable names",
+          "message": "  error: \"Expected values to be strictly deep-equal:\\n+ actual - expected\\n\\n+ [\\n+   `REG-MUT-10: loop/acd-loop-cap-single-home.test.mjs exports \\\"222/02 FF-22202 (acd-loop-cap-single-home): the independent review's fix admission uses the shared review bound and holds no private cap\\\", which carries no traceable FF id — a failing run would name no invariant`,\\n+   'REG-MUT-10: loop/acd-loop-cap-single-home.test.mjs exports \\\"222/02 FF-22202 (acd-loop-cap-single-home): each planted private hard cap on the review path is detected by the detector the real tree is measured by\\\", which carries no traceable FF id — a failing run would name no invariant'\\n+ ]\\n- []\\n\"",
+          "scenario": null,
+          "file": null
+        },
+        {
+          "case": "arch/47 F-47-04-ARCH-2 (acd-test-suite-registration): no fitness function grows a NEW positional slice over source text — a fixed character window, or a slice whose end is a second indexOf sentinel; the surviving instances are ledgered and may only shrink",
+          "message": "  error: \"these fitness functions cut source POSITIONALLY, beyond what the ledger allows:\\n  test/arch/loop/acd-loop-cap-single-home.test.mjs → 1 positional slice(s), ledgered for 0:\\n      [sentinel end] const decision = at < 0 ? \\\"\\\" : cycle.slice(at, cycle.indexOf(\\\"});\\\", at));\\n\\nA fixed character window measures the LENGTH of the region containing the thing the rule is about; an `indexOf` sentinel end assumes a DECLARATION ORDER nothing pins. Both have produced, in this repo, a confident red about a rule on a tree that honours it, and a silent green over a tree that does not — six instruments found wrong about the tree across milestones 45-47.\\nTHE FIX IS THE ONE HOME — `test/support/source-slice.mjs`: `functionBody(code, header)` for a declaration, `matchedBraceBody(code, from)` for a block, `enclosingParenGroup(code, at)` for the call a callback belongs to, `blockOrStatementAfter(code, from)` for a loop body. Each returns null when the cut cannot be made, and the caller then reports NOT FOUND — loudly — instead of asserting over the wrong region.\\nIf an instance is genuinely justified (a deliberate reconstruction of a retired instrument, say), add it to POSITIONAL_SLICE_LEDGER above WITH ITS REASON.\\n+ actual - expected\\n\\n+ [\\n+   'test/arch/loop/acd-loop-cap-single-home.test.mjs → 1 positional slice(s), ledgered for 0:\\\\n' +\\n+     '      [sentinel end] const decision = at < 0 ? \\\"\\\" : cycle.slice(at, cycle.indexOf(\\\"});\\\", at));'\\n+ ]\\n- []\\n\"",
+          "scenario": null,
+          "file": null
+        }
+      ],
+      "gradedAt": "2026-12-07T07:17:47.474Z",
+      "provenance": {
+        "node": "node-7297",
+        "run": "20261207T060415320Z-0000",
+        "commit": "57897b03cfa978afb12500ea8e03bcdb047f6508",
+        "at": "2026-12-07T07:17:47.474Z"
+      }
+    },
+    "gradeBaseline": {
+      "measuredAt": "2026-12-07T05:42:58.420Z",
+      "priorDrives": 0,
+      "failures": [
+        "arch/71 FF-7106: every OPEN story declaring a bundle member also declares the manifest and every git-tracked render of that member",
+        "179/03 FF-17903 red probe: a dropped entry, a word-only match and a stray trap name each fail",
+        "arch/193 FF-19201: this story changes no bundle asset",
+        "arch/FF-5405 the registered run() spawns nothing unless run === true",
+        "arch/FF-5405 the spawn sets the re-entrancy stamp, and an already-stamped environment is refused",
+        "arch/54 FF-5409 (acd-loop-probe-contract, extended): grade-indeterminate is a closed-set member whose producer is DRAWN FROM a GRADE_CODES member, never from a message match",
+        "arch/129/05 FF-12903 fixture leg: over a real two-member wave the primary's story dirs hold no runs/ record until the merge, each lane holds its own, and the merge brings the same run home done",
+        "arch/129/05 FF-12907 fixture leg: every lane run's brief.loop equals the wave run's except cycle, and decideSupervisedDeclarations over the merged milestone yields exactly one row carrying the loop's id",
+        "arch/131 FF-13105: autonomous sequential ask parks immediately, drives its sibling and resumes its answered run",
+        "arch/131 FF-13105 (acd-loop-ask-waits-in-place): fixture — one lane asks and the other merges while it waits; the waiting record carries the ask and a newer heartbeat, waiting on you is narrated, and the answer re-drives the same run with --answer and clears the file",
+        "arch/131 FF-13105 (acd-loop-ask-waits-in-place): fixture — with an immediate-park wait the lane closes parked and unmerged, session-parked-unanswered is posted once, and the halt is session-needs-input only after the other lane merged",
+        "arch/160 FF-16001 (acd-loop-git-reads-once-per-step): A wave tick hands one memoised port to everything it calls",
+        "arch/160 FF-16001 (acd-loop-git-reads-once-per-step): The memo does not outlive its tick",
+        "arch/160 FF-16001 (acd-loop-git-reads-once-per-step): The loop's own commit reads its tip once",
+        "arch/160 FF-16001 (acd-loop-git-reads-once-per-step): One lane cycle stays under the pinned ceiling",
+        "arch/124/02 FF-12405 leg 9 (task 03): the manifest is a true content address, and it agrees with the lock on every path they both name",
+        "arch/201/02 FF-20106 leg 3 (task 02 E7 + E8 + outline): every runtime's refine carries the title recall and no item-scoped one, every runtime's retrospective names both edges, and each tracked render is the one a fresh render writes, with the lock and the manifest agreeing",
+        "arch/180 FF-18001 + 180/01 task 00: the selection keeps its single read",
+        "arch/175 FF-17502 (acd-desktop-layout-one-home): the desktop app's names are spelled only in the layout module, across every package source and install-local",
+        "arch/175 FF-17502 (acd-desktop-layout-one-home): the layout module is pure, and desktop.mjs takes its names from it with the commandTools shape unchanged",
+        "192/02 01 this checkout's committed copies are what the bundle renders",
+        "192/02 01 milestones 134, 135 and 136 still hold",
+        "198/02 00 E2 · with the practice on, Claude's three texts hold its prose and the others hold none, and no file holds \"slot:\"",
+        "214 F-01 · enabled Codex refine launches interactive Claude with the shared steps inside the active milestone",
+        "198/03 00 E2 · with the practice on the template carries the two sections, and without them it is today's",
+        "198/03 02 E18 · with the practice on, owned, only Claude's verify holds the re-sync, after the design-conformance review and before the findings step",
+        "212/02 · the shared body is rendered into both callers, byte for byte the same, and is written once in the package's fragment files",
+        "212/02 · refine's designer step still says everything it said before the split",
+        "212/02 · this repository's refine and design-system command equal a fresh render with this project's config",
+        "212/03 · the subcommand asks the verb first, and a refusal is a stop",
+        "212/03 E15 · the screens read from the SPEC are shown and corrected before anything is drawn"
+      ],
+      "baseCommit": "635b6de670d42267582c51770b18aa51a1f4dab2"
+    },
+    "progress": {
+      "resets": 0,
+      "attemptRunId": "20261207T060415320Z-0000",
+      "summary": null,
+      "continuation": true
+    },
+    "lane": {
+      "worktree": "C:\\Source\\umair\\aof\\.aof\\mesh\\dispatch-worktrees\\dispatch-222-02",
+      "branch": "aof/mesh/222-02",
+      "baseCommit": "635b6de670d42267582c51770b18aa51a1f4dab2"
+    },
+    "nativeAskContext": {
+      "scope": "222",
+      "loopRunId": "e9cb1be6-c148-48d8-9e87-83ab15cd6701",
+      "workspaceId": "9db1fd84f5895e38"
+    }
+  },
+  "createdAt": "2026-12-07T07:32:07.577Z",
+  "updatedAt": "2026-12-07T07:33:58.534Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-7297",
+  "resumeAfter": null,
+  "spend": {
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "tokens": {
+      "input": 36,
+      "output": 8349,
+      "cacheRead": 2613637,
+      "cacheCreate": 19763
+    },
+    "costUsd": 0.98354535,
+    "costSource": "priced",
+    "priceTable": "price-table-2026-08-v1",
+    "turns": 18,
+    "toolCalls": 9,
+    "exitReason": "final_output"
+  },
+  "asks": [],
+  "execution": {
+    "phases": {
+      "continue": {
+        "effort": "high",
+        "effortSource": "--model",
+        "model": "opus",
+        "modelSource": "--model"
+      },
+      "refine": {
+        "effort": "high",
+        "effortSource": "--model",
+        "model": "opus",
+        "modelSource": "--model"
+      },
+      "verify": {
+        "effort": "high",
+        "effortSource": "--model",
+        "model": "opus",
+        "modelSource": "--model"
+      }
+    },
+    "profile": "claude-pty-v1",
+    "profileVersion": 1,
+    "roles": {},
+    "runtime": "claude",
+    "runtimeSource": "model",
+    "transport": "pty",
+    "version": 1
+  }
+}

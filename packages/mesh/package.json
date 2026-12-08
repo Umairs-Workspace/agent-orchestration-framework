@@ -52,6 +52,7 @@
     "./commands/join": "./src/commands/join.mjs",
     "./commands/logs": "./src/commands/logs.mjs",
     "./commands/recover-push": "./src/commands/recover-push.mjs",
+    "./commands/rekey": "./src/commands/rekey.mjs",
     "./commands/relay": "./src/commands/relay.mjs",
     "./commands/repo": "./src/commands/repo.mjs",
     "./commands/revoke": "./src/commands/revoke.mjs",
@@ -78,6 +79,10 @@
     "./commands/resync": "./src/commands/resync.mjs",
     "./journal-queries": "./src/journal-queries.mjs",
     "./store-metadata": "./src/store-metadata.mjs",
+    "./workspace-keyed-places": "./src/workspace-keyed-places.mjs",
+    "./rekey-sqlite-participants": "./src/rekey-sqlite-participants.mjs",
+    "./rekey-file-participants": "./src/rekey-file-participants.mjs",
+    "./workspace-rekey": "./src/workspace-rekey.mjs",
     "./effect-frames": "./src/effect-frames.mjs"
   },
   "files": [
