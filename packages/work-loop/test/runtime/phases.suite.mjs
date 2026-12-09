@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -17,6 +17,7 @@ import { createMeshLauncherLock } from "../../../mesh/src/launcher-lock.mjs";
 import { resolveWorkspaceId } from "../../../mesh/src/workspace-identity.mjs";
 import { createChildDrive } from "../../src/child-drive.mjs";
 import { buildLoopDeclaration, sessionLendFor, decideLoopAction, decideScheduleToClose, decideHaltRepair } from "../../src/engine.mjs";
+import { loadBundle, renderBundleOutputsWithConfig } from "../../../core/src/work/bundle.mjs";
 import { createRuntimeInvocation } from "../../src/commands/runtime-invocation.mjs";
 import { createWorkResolvers } from "../../../work/src/commands/resolve.mjs";
 import { createRunStartCommand } from "../../../work/src/commands/run-start.mjs";
@@ -67,7 +68,92 @@ export async function nativePhaseFixture({ scenario = "complete", available = tr
   return { root, dir, item, workspace, ctx, drivers, requests, asks, selected, mint, probes, runtimeSession, setScenario: value => { driveScenario = value; }, cleanup: () => rm(root, { recursive: true, force: true }) };
 }
 
+export async function installV2Review(f) {
+  f.workspace.config.version = 2;
+  const bundle = loadBundle({ config: f.workspace.config });
+  const outputs = renderBundleOutputsWithConfig(bundle, f.workspace.config, { runtimes: ["codex"] });
+  for (const { path: file, content } of outputs) {
+    const target = path.join(f.root, file);
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, content);
+  }
+}
+
 export const runtimePhaseTests = [
+  { name: "227/02 Codex v2 starts a fresh review with the phase effort and installed guides", async run() {
+    const f = await nativePhaseFixture();
+    try {
+      await installV2Review(f);
+      f.workspace.config.work.agents.runtimes.codex.effort = { "aof-qa": "xhigh" };
+      await writeFile(path.join(f.root, ".codex/agents/aof-qa.toml"), "LEGACY_QA_SENTINEL");
+      const ctx = { ...f.ctx, agentSessionDriverOptions: { resumeSessionId: "previous-build-thread" } };
+      const result = await f.drivers.createPhaseDriverCommand("review").run({ ref: f.item.ref, thinking: "high" }, ctx);
+      assert.equal(result.outcome, "done", JSON.stringify(result));
+      const calls = f.probes.at(-1).calls;
+      assert.ok(calls.some(call => call.method === "thread/start"));
+      assert.ok(!calls.some(call => call.method === "thread/resume"));
+      const turn = calls.find(call => call.method === "turn/start").params;
+      assert.equal(turn.effort, "high");
+      const text = turn.input[0].text;
+      assert.match(text, /aof-review/u);
+      assert.match(text, /reporting-bar/u);
+      assert.doesNotMatch(text, /LEGACY_QA_SENTINEL|"role":"aof-qa"/u);
+    } finally { await f.cleanup(); }
+  } },
+  { name: "227/02 fresh and resumed Codex loops check the installed review before driving the phase", async run() {
+    const f = await nativePhaseFixture();
+    try {
+      await installV2Review(f);
+      f.workspace.config.work.agents.codeReview = {};
+      await rm(path.join(f.root, ".codex/agents/aof-qa.toml"));
+      const resolver = createRuntimeInvocation({ ...sessions, ...execution, runtimeSession: f.runtimeSession });
+      const fresh = { runtime: "codex" };
+      const resolved = {};
+      const preflight = (input, lastDeclaration, result = {}) => resolver.resolveRuntimeInvocation({
+        input, ctx: f.ctx, resume: { lastDeclaration }, resolved: result, sessionRequest: resolver.requestedSessions(input, true),
+      });
+      await preflight(fresh, null, resolved);
+      assert.equal(resolved.codeReview.on, true);
+      const file = path.join(f.root, ".aof/guides/reporting-bar.md");
+      await rm(file);
+      const missing = error => error.code === "runtime-asset-missing" && error.message.includes(file);
+      await assert.rejects(() => preflight(fresh, null), missing);
+      await assert.rejects(() => preflight({ resume: true }, resolved), missing);
+      assert.deepEqual(await a.execution.runs.readRuns(f.item), []);
+      assert.ok(f.probes.every(probe => probe.calls.every(call => call.method !== "thread/start")));
+    } finally { await f.cleanup(); }
+  } },
+  { name: "227/02 direct drive rejects each absent or mixed v2 review asset before mint or launch", async run() {
+    const f = await nativePhaseFixture();
+    try {
+      await installV2Review(f);
+      const files = [
+        ...["review", "continue"].flatMap(command => ["SKILL.md", "procedure.md"].map(file => `.agents/skills/aof-${command}/${file}`)),
+        ".codex/aof/workflows/workflow-contract-v2.md",
+        ...["reporting-bar", "structural-review", "behavioural-review"].map(guide => `.aof/guides/${guide}.md`),
+      ];
+      for (const file of files) {
+        const target = path.join(f.root, file);
+        const saved = await readFile(target, "utf8");
+        await rm(target);
+        const run = () => f.drivers.createPhaseDriverCommand("review").run({ ref: f.item.ref }, f.ctx);
+        const refusal = code => error => error.code === code && error.message.includes(target) && error.message.includes("aof work update");
+        await assert.rejects(run, refusal("runtime-asset-missing"));
+        if (file.startsWith(".agents")) {
+          await writeFile(target, saved.replace("<!-- aof-prompt-version: 2 -->", ""));
+          await assert.rejects(run, refusal("runtime-asset-incompatible"));
+          if (file.endsWith("SKILL.md")) {
+            await writeFile(target, saved.replace("aof-runtime: codex", "aof-runtime: claude"));
+            await assert.rejects(run, refusal("runtime-asset-incompatible"));
+          }
+        }
+        await writeFile(target, saved);
+      }
+      assert.deepEqual(await a.execution.runs.readRuns(f.item), []);
+      assert.ok(f.probes.every(probe => probe.calls.every(call => call.method !== "thread/start")));
+    } finally { await f.cleanup(); }
+  } },
+
   { name: "Newer Codex prerelease completes a native phase and persists its run", async run() {
     const f = await nativePhaseFixture({ version: "0.162.0-alpha.17.2" });
     try {

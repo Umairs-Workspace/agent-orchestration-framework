@@ -174,7 +174,7 @@ export function createRuntimeInvocation({ claudeModelFamily, configuredSessionMo
     if (review) resolved.sessions = { ...Object.fromEntries(Object.entries(resolved.sessions ?? {}).filter(([phase]) => phase !== "review")), review: reviewRow(resolved.execution, resolved.sessions) };
     else if (resolved.sessions?.review !== undefined) resolved.sessions = Object.fromEntries(Object.entries(resolved.sessions).filter(([phase]) => phase !== "review"));
     for (const phase of review ? ["refine", "continue", "verify", "review"] : ["refine", "continue", "verify"]) {
-      if (resolved.execution != null && executionForPhase(resolved.execution, phase).runtime === "codex") await validateAssets(ctx.workspace.projectRoot, phase);
+      if (resolved.execution != null && executionForPhase(resolved.execution, phase).runtime === "codex") await validateAssets(ctx.workspace.projectRoot, phase, ctx.workspace.config);
     }
   }
   return Object.freeze({ requestedSessions, requestedRuntimeSessions, resolveRuntimeInvocation });

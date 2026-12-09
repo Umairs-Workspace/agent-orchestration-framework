@@ -14,8 +14,7 @@ const at = (rel) => fileURLToPath(new URL(`../${rel}`, import.meta.url));
 const read = (rel) => readFileSync(at(rel), "utf8").replace(/\r\n/gu, "\n");
 const descriptor = () => JSON.parse(read("assets/bundle.json"));
 // 193/04 declared a second practice in the same descriptor; this file holds discovery's own members.
-// 225/01 — a version 2 twin ("promptVersions": [2]) has no Codex body yet (codex-prompt-v2); it is
-// judged by its own case below.
+// Version 2 twins supply runtime-neutral sections at the point of use in refine.
 const isTwin = (member) => member.promptVersions !== undefined;
 const discoveryMembers = () => descriptor().members.filter((member) => member.practice === "discovery" && !isTwin(member));
 const twins = () => descriptor().members.filter(isTwin);
@@ -43,13 +42,13 @@ export const discoveryFragmentTests = [
     },
   },
   {
-    name: "225/01 every version 2 twin has its own body, for Claude Code and OpenCode alone, in its practice's v2.md",
+    name: "225/01 every version 2 twin has its own body, for Claude Code, OpenCode and Codex, in its practice's v2.md",
     run: () => {
       assert.ok(twins().length > 0, "the package ships its twins");
       for (const member of twins()) {
         assert.deepEqual(member.promptVersions, [2], `${member.id} is for version 2 alone`);
-        assert.deepEqual(member.runtimes, ["claude", "opencode"], `${member.id} reaches the runtimes its brief reaches, within Claude Code and OpenCode`);
-        assert.equal(member.variants, undefined, `${member.id} has no Codex body`);
+        assert.deepEqual(member.runtimes, ["claude", "opencode", "codex"], `${member.id} reaches every supported runtime`);
+        assert.deepEqual(member.variants.codex, { file: member.file, section: member.section });
         assert.equal(member.file, `fragments/${member.practice}/v2.md`, `${member.id}: one version 2 body file per practice folder`);
         assert.ok(bodyOf(read(`assets/${member.file}`), member.section).length > 0, `${member.id}: its body is not empty`);
       }

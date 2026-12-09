@@ -268,7 +268,7 @@ export const yarnInstallationTests = [
         'dispatch.mjs': ['node:path', 'node:fs', 'node:fs/promises', '@aof/contracts/loop-bounds'],
         'commands/dispatch.mjs': ['node:path', 'node:fs', '@aof/contracts/error'],
         // 156: the native-asset preflight reads the installed runtime assets before an attempt exists.
-        'commands/runtime-assets.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error'],
+        'commands/runtime-assets.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/agent-mode', '@aof/contracts/error'],
         'trigger/declaration.mjs': ['node:path', 'node:fs/promises'],
         'commands/trigger.mjs': ['@aof/contracts/error'],
         'progress.mjs': ['node:child_process', 'node:fs/promises', 'node:path', 'node:util', '@aof/contracts/loop-bounds'],

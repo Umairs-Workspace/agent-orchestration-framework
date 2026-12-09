@@ -1133,8 +1133,8 @@ const twinRenderTests = [
     for (const twin of ["discovery-product-owner-v2", "discovery-architect-v2"]) assert.ok(!refine.includes(shippedBody(twin)), `does not hold ${twin}`);
   }),
   ...[
-    ["claude", true, true], ["opencode", true, false], ["codex", false, false],
-  ].map(([runtime, specByExample, designer]) => t225("01", `a twin reaches the runtimes its brief reaches, within Claude Code and OpenCode — ${runtime}`, () => {
+    ["claude", true, true], ["opencode", true, false], ["codex", true, true],
+  ].map(([runtime, specByExample, designer]) => t225("01", `a twin reaches the runtimes its brief reaches, on its selected runtimes — ${runtime}`, () => {
     const descriptor = readDescriptor();
     const refine = refineFiles(renderAll(descriptor, everyPracticeOn(descriptor, 2), [runtime]), runtime);
     assert.ok(refine.length > 0, `${runtime} renders refine`);

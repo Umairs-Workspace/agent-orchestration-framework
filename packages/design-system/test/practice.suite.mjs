@@ -75,8 +75,8 @@ export const practiceTests = [
       const fragments = members.filter((member) => member.kind === "fragment" && member.promptVersions === undefined);
       const twins = members.filter((member) => member.kind === "fragment" && member.promptVersions !== undefined);
       assert.deepEqual(twins.map((twin) => [twin.id, twin.target, twin.slot, twin.promptVersions, twin.runtimes, twin.file, twin.section, twin.variants]), [
-        ["design-system-designer-v2", "command:refine", "decide.designer", [2], ["claude"], "fragments/design-system/v2.md", "designer", undefined],
-      ], "the designer brief's twin is for version 2 and Claude alone, as its brief is");
+        ["design-system-designer-v2", "command:refine", "decide.designer", [2], ["claude", "codex"], "fragments/design-system/v2.md", "designer", { codex: { file: "fragments/design-system/v2.md", section: "designer" } }],
+      ], "the version 2 designer guidance reaches Claude and Codex refine");
       assert.deepEqual(fragments.map((fragment) => [fragment.target, fragment.slot]), [
         ["command:refine", "decide.designer"],
         ["command:refine", "decide.designer"], // 212/02 — the shared drawing steps

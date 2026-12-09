@@ -649,8 +649,8 @@ const briefOnlyTests = [
   ...[
     [2, "Claude Code", true, null, null, ["Claude Code"]],
     [2, "OpenCode", true, null, null, ["OpenCode"]],
-    [2, "Claude, Codex", true, null, null, ["Claude Code"]],
-    [2, "Codex", true, null, null, []],
+    [2, "Claude, Codex", true, null, null, ["Claude Code", "Codex"]],
+    [2, "Codex", true, null, null, ["Codex"]],
     [2, "Claude Code", false, null, null, []],
     [1, "Claude Code", true, null, null, []],
     [2, "Claude Code", true, null, ["claude"], []],
@@ -659,7 +659,7 @@ const briefOnlyTests = [
   ].map(([version, runtimes, state, briefRuntimes, twinRuntimes, reported]) => t225("02", `when practice-brief-only is reported — version ${version}, ${runtimes}, ${state ? "on" : "off"}, a brief for ${briefRuntimes ? "Claude only" : "every runtime"}, ${twinRuntimes ? "a version 2 fragment for Claude Code" : "no version 2 fragment"}: ${reported.length > 0 ? `reported, naming ${reported.join(", ")} only` : "not reported"}`, async () => {
     const members = [plantedBrief(briefRuntimes ?? undefined), ...(twinRuntimes ? [plantedTwin(twinRuntimes)] : [])];
     const findings = await laneFindings(versioned(version, RUNTIME_SETS[runtimes], plantedOn(state)), plantedDescriptor(members));
-    const named = Object.keys(RUNTIME_SETS).filter((name) => !name.includes(",")).filter((name) => name !== "Codex");
+    const named = Object.keys(RUNTIME_SETS).filter((name) => !name.includes(","));
     assert.equal(findings.length, reported.length, JSON.stringify(findings));
     for (const [index, runtime] of reported.entries()) {
       assert.ok(findings[index].message.includes(runtime), `names ${runtime}: ${findings[index].message}`);
@@ -669,10 +669,10 @@ const briefOnlyTests = [
   t225("02", "the bundled practices report nothing once their twins ship", async () => {
     const descriptor = readDescriptor();
     const every = practiceOn(descriptor.practices).work;
-    assert.deepEqual(await laneFindings(versioned(2, ["claude", "opencode"], every)), []);
+    assert.deepEqual(await laneFindings(versioned(2, ["claude", "opencode", "codex"], every)), []);
     // The same project without the twins is told, which is what makes the empty answer mean something.
     const withoutTwins = { ...descriptor, members: descriptor.members.filter((member) => member.promptVersions === undefined) };
-    const told = await laneFindings(versioned(2, ["claude", "opencode"], every), withoutTwins);
+    const told = await laneFindings(versioned(2, ["claude", "opencode", "codex"], every), withoutTwins);
     assert.deepEqual([...new Set(told.map((finding) => finding.message.match(/^practice "([^"]+)"/u)[1]))].sort(), ["design-system", "discovery", "operator-aware"]);
   }),
   t225("02", "a version 1 project's doctor output is unchanged", async () => {

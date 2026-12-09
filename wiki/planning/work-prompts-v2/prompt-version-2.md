@@ -44,7 +44,7 @@ session decide how to split its own work.
 | `continue-milestone.md` | `continue` on a milestone or a story span |
 | `finding-triage.md` | the close of a review with surviving non-Blocker findings |
 
-**Three tier helpers.** They carry a model and a tool boundary, not a role; the guidance a helper
+**Helper tiers on Claude Code and OpenCode.** They carry a model and a tool boundary, not a role; the guidance a helper
 needs is the guide it is handed.
 
 | Helper | Default model | Tools | For |
@@ -78,29 +78,29 @@ a session building one story no longer loads them.
 brief reaches that session through a twin: a fragment with `"promptVersions": [2]` that fills a slot
 of the version 2 `refine` command, at the step that acts on it. A twin carries only what the command
 and its guides do not already say, and the brief keeps its own fragment, because other commands
-still spawn the role agents. A twin reaches the runtimes its brief reaches, within Claude Code and
-OpenCode.
+still spawn the role agents. A twin reaches the runtimes its brief reaches, including Codex.
 
 | Twin | Brief it carries for | Slot in the version 2 `refine` | Runtimes |
 | --- | --- | --- | --- |
-| `discovery-product-owner-v2` | discovery, `aof-product-owner` | `contract.discovery` | Claude Code, OpenCode |
-| `discovery-architect-v2` | discovery, `aof-architect` | `contract.discovery` | Claude Code, OpenCode |
-| `discovery-qa-v2` | discovery, `aof-qa` | `contract.formulation` | Claude Code, OpenCode |
-| `operator-aware-product-owner-v2` | operator-aware, `aof-product-owner` (replaces discovery's) | `contract.discovery` | Claude Code, OpenCode |
-| `operator-aware-architect-v2` | operator-aware, `aof-architect` (replaces discovery's) | `contract.discovery` | Claude Code, OpenCode |
-| `operator-aware-researcher-v2` | operator-aware, `aof-researcher` | `contract.discovery` | Claude Code, OpenCode |
-| `design-system-designer-v2` | design-system, `aof-designer` | `decide.designer` | Claude Code |
+| `discovery-product-owner-v2` | discovery, `aof-product-owner` | `contract.discovery` | Claude Code, OpenCode, Codex |
+| `discovery-architect-v2` | discovery, `aof-architect` | `contract.discovery` | Claude Code, OpenCode, Codex |
+| `discovery-qa-v2` | discovery, `aof-qa` | `contract.formulation` | Claude Code, OpenCode, Codex |
+| `operator-aware-product-owner-v2` | operator-aware, `aof-product-owner` (replaces discovery's) | `contract.discovery` | Claude Code, OpenCode, Codex |
+| `operator-aware-architect-v2` | operator-aware, `aof-architect` (replaces discovery's) | `contract.discovery` | Claude Code, OpenCode, Codex |
+| `operator-aware-researcher-v2` | operator-aware, `aof-researcher` | `contract.discovery` | Claude Code, OpenCode, Codex |
+| `design-system-designer-v2` | design-system, `aof-designer` | `decide.designer` | Claude Code, Codex |
 
 A fragment with no `promptVersions` is for every version, as before, and a version 1 render never
 selects a twin. At version 2, `aof work doctor` warns `practice-brief-only` when a practice that is
-on has a brief fragment for Claude Code or OpenCode and no version 2 fragment for that runtime.
+on has a brief fragment for a selected runtime and no version 2 fragment for that runtime.
+
+## Codex
+
+The native skills are `$aof-refine`, `$aof-continue`, `$aof-review` and `$aof-verify`. Select `aof-helper-light` or `aof-helper-standard` by name for build work. Pin each tier in `work.agents.runtimes.codex.models` using a native model ID. Unpinned tiers inherit the session model. Codex custom agents inherit the parent sandbox, so the judge is absent. Interactive review is labelled **inline self-review**. Independent loop review uses a fresh Codex session for the captured build.
 
 ## What version 2 does not change yet
 
-- **Codex.** The four lifecycle commands still render their version 1 Codex text. The guides and two build helpers are installed for Codex. The judge is deliberately not shipped there: the existing TOML renderer does not enforce its no-shell tool grant. Claude family aliases are not portable model IDs; check the generated runtime configuration before relying on cost tiers.
 - **The role agents are still installed.** Other commands (`assimilate-code`, `shatter`, `migrate`,
   `manual`, the `add-` and `insert-` commands) still name them. They are removed once every command
   that names one has a version 2 text.
 - **Concurrency:** the three-story maximum is a command instruction for interactive milestone walks, not a new hard scheduler limit. The loop’s existing dispatch bound is unchanged.
-- **Practice prose for Codex.** The twins name no Codex body yet; a Codex session at version 2
-  still reads its version 1 text, which the practice's version 1 fragments fill.

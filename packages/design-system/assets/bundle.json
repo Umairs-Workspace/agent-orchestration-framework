@@ -139,10 +139,17 @@
         2
       ],
       "runtimes": [
-        "claude"
+        "claude",
+        "codex"
       ],
       "file": "fragments/design-system/v2.md",
-      "section": "designer"
+      "section": "designer",
+      "variants": {
+        "codex": {
+          "file": "fragments/design-system/v2.md",
+          "section": "designer"
+        }
+      }
     },
     {
       "id": "design-system-design-template",

@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { nativePhaseFixture } from "../../packages/work-loop/test/runtime/phases.suite.mjs";
+import { nativePhaseFixture, installV2Review } from "../../packages/work-loop/test/runtime/phases.suite.mjs";
 import { codexFixture } from "../../packages/execution/test/codex-app-server.suite.mjs";
 import { resolveExecution } from "../../packages/execution/src/runtime-selection.mjs";
 import { executionForPhase } from "../../packages/contracts/src/loop-bounds.mjs";
@@ -519,6 +519,44 @@ export const independentReviewDriveTests = [
       }
     },
   },
+  ...[
+    ["matching", null], ["stale", "result-stale"], ["edited", "review-modified-tree"],
+    ["missing", "result-missing"], ["wrong story", "result-mismatch"], ["wrong build", "result-mismatch"],
+  ].map(([answer, reason]) => ({
+    name: `227/02 a native v2 review settles the captured change with a ${answer} report`,
+    async run() {
+      const f = await nativePhaseFixture();
+      try {
+        await installV2Review(f);
+        rmSync(path.join(f.root, ".codex/agents/aof-qa.toml"));
+        initRepoAt(f.root);
+        const baseline = snapshot(f.root);
+        const source = path.join(f.root, "app.mjs");
+        writeFileSync(source, "export const built = true;\n");
+        const ctx = { ...f.ctx, loopDrive: { review: { buildRun: { runId: "builder", sessionId: "build-thread" }, changeBaseline: baseline } },
+          agentSessionDriverOptions: { onTurnStarted: async () => {
+            const turn = f.probes.at(-1).calls.find(call => call.method === "turn/start");
+            const pass = passOf(turn.params.input[0].text);
+            assert.equal(pass.buildRunId, "builder");
+            assert.match(pass.changeId, /^[0-9a-f]{40}\.\.[0-9a-f]{40}$/u);
+            if (answer === "missing") return;
+            const body = report(pass);
+            if (answer === "stale") body.changeId = "old..change";
+            if (answer === "wrong story") body.ref = "99/00";
+            if (answer === "wrong build") body.buildRunId = "earlier-build";
+            if (answer === "edited") writeFileSync(source, "export const changed = true;\n");
+            mkdirSync(path.dirname(pass.file), { recursive: true });
+            writeFileSync(pass.file, JSON.stringify(body));
+          } } };
+        const result = await f.drivers.createPhaseDriverCommand("review").run({ ref: f.item.ref }, ctx);
+        assert.equal(result.review.status, reason === null ? "complete" : "incomplete", JSON.stringify(result));
+        if (reason === null) assert.equal(result.review.verdict, "clean");
+        else assert.equal(result.review.reason, reason);
+        const [run] = await runStore.readRuns(f.item);
+        assert.deepEqual(run.brief.reviewResult, result.review);
+      } finally { await f.cleanup(); }
+    },
+  })),
   {
     name: "222/01 task00 · a Codex review's written report validates against its own pass and is recorded on the review run",
     async run() {
