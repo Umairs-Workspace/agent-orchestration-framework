@@ -21,6 +21,7 @@ import { hashContent } from "../lock.mjs";
 import { renderConfigOutputs } from "../adapters.mjs";
 import { RUNTIMES } from "../model.mjs";
 import { installableBundleResources } from "./bundle-runtime.mjs";
+import { claudeModelFamily } from "@aof/execution/runtime-selection";
 import { normalizeEffort } from "@aof/execution/session-model";
 import { assetBase, readAssetText, listAssetMembers, packageAssetClass } from "../asset-base.mjs";
 import { INTEGRATIONS } from "../integrations.mjs";
@@ -622,6 +623,10 @@ export function renderBundleOutputsWithConfig(bundle, projectConfig, options = {
   return renderBundleOutputs({ ...bundle, resources: projectBundleResources(bundle.resources, projectConfig) }, options);
 }
 
+export function incompatibleCodexHelperModel(id, model) {
+  return (id === "aof-helper-light" || id === "aof-helper-standard") && typeof model === "string" && claudeModelFamily(model);
+}
+
 export function projectBundleResources(bundleResources, projectConfig) {
   const overrides = agentModelMap(projectConfig);
   const efforts = agentEffortMap(projectConfig);
@@ -632,7 +637,10 @@ export function projectBundleResources(bundleResources, projectConfig) {
     if (resource.kind !== "agent") return Object.keys(patched.overrides).length ? patched : resource;
     for (const [runtime, settings] of Object.entries(projectConfig?.work?.agents?.runtimes ?? {})) {
       const role = {};
-      if (own(settings.models, resource.id)) role.model = settings.models[resource.id];
+      if (own(settings.models, resource.id)) {
+        const pin = settings.models[resource.id];
+        role.model = runtime === "codex" && incompatibleCodexHelperModel(resource.id, pin) ? "inherit" : pin;
+      }
       if (own(settings.effort, resource.id)) role.effort = normalizeEffort(settings.effort[resource.id]) ?? settings.effort[resource.id];
       if (Object.keys(role).length) patched.overrides[runtime] = { ...patched.overrides[runtime], ...role };
     }

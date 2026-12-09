@@ -399,9 +399,8 @@ export const PRACTICE_NO_EFFECT = "practice-no-effect";
 export const PRACTICE_BRIEF_ONLY = "practice-brief-only";
 const RUN_UPDATE = "Run `aof work update`.";
 
-// 225/ADR-001 §3 — the runtimes whose session reads version 2 text at prompt version 2. Codex's
-// version 2 bodies are codex-prompt-v2's, so a Codex session still reads the version 1 skill.
-export const PROMPT_V2_SESSION_RUNTIMES = Object.freeze(["claude", "opencode"]);
+// Runtimes whose native lifecycle reads version 2 practice contributions.
+export const PROMPT_V2_SESSION_RUNTIMES = Object.freeze(["claude", "opencode", "codex"]);
 
 // 225/ADR-001 §5 — each practice's brief fragments (those a version 2 load selects for an agent
 // brief) and its version-2-only fragments, as `{ target, runtimes? }`, the facts `practice-brief-only`

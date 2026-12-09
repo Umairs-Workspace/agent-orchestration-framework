@@ -121,7 +121,7 @@ export function designSystemLeaks(subject, practice = "design-system") {
     for (const [runtime, text] of rendered(loadAt(atVersion(fragment, on)), fragment.target)) {
       if (text === "") continue;
       if (runtime === "claude" && !text.includes(body)) leaks.push({ fragment: fragment.id, member: fragment.target, runtime, why: "Claude's render lacks the body" });
-      const sharedWithCodex = runtime === "codex" && fragment.target === "command:refine" && ["mocks.draw", "refine.records"].includes(fragment.section);
+      const sharedWithCodex = runtime === "codex" && fragment.target === "command:refine" && (["mocks.draw", "refine.records"].includes(fragment.section) || fragment.id === "design-system-designer-v2");
       if (runtime !== "claude" && !sharedWithCodex && text.includes(body)) leaks.push({ fragment: fragment.id, member: fragment.target, runtime, why: "a runtime other than Claude renders the body" });
     }
   }

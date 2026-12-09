@@ -14,12 +14,12 @@
         "claude": null,
         "opencode": null,
         "codex": {
-          "file": "variants/codex/workflow.md",
+          "file": "v2/variants/codex/workflow.md",
           "section": "continue",
           "associatedFiles": [
             {
               "path": "procedure.md",
-              "file": "variants/codex/workflow.md",
+              "file": "v2/variants/codex/workflow.md",
               "section": "procedure-continue"
             }
           ]
@@ -39,12 +39,12 @@
         "claude": null,
         "opencode": null,
         "codex": {
-          "file": "variants/codex/workflow.md",
+          "file": "v2/variants/codex/workflow.md",
           "section": "refine",
           "associatedFiles": [
             {
               "path": "procedure.md",
-              "file": "variants/codex/workflow.md",
+              "file": "v2/variants/codex/workflow.md",
               "section": "procedure-refine"
             }
           ]
@@ -64,12 +64,12 @@
         "claude": null,
         "opencode": null,
         "codex": {
-          "file": "variants/codex/workflow.md",
+          "file": "v2/variants/codex/workflow.md",
           "section": "verify",
           "associatedFiles": [
             {
               "path": "procedure.md",
-              "file": "variants/codex/workflow.md",
+              "file": "v2/variants/codex/workflow.md",
               "section": "procedure-verify"
             }
           ]
@@ -89,12 +89,12 @@
         "claude": null,
         "opencode": null,
         "codex": {
-          "file": "variants/codex/workflow.md",
+          "file": "v2/variants/codex/workflow.md",
           "section": "review",
           "associatedFiles": [
             {
               "path": "procedure.md",
-              "file": "variants/codex/workflow.md",
+              "file": "v2/variants/codex/workflow.md",
               "section": "procedure-review"
             }
           ]
@@ -287,5 +287,13 @@
       ]
     }
   ],
-  "references": []
+  "references": [
+    {
+      "id": "workflow-contract-v2",
+      "file": "v2/references/workflow-contract-v2.md",
+      "runtimes": [
+        "codex"
+      ]
+    }
+  ]
 }

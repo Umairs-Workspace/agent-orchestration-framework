@@ -134,7 +134,7 @@ export function createPhaseDrivers({
     const needsCodex = Object.values(runtimes).some((selected) => selected.runtime === "codex");
     // A review that runs on Codex refuses a missing native asset first: that answer is free, and the
     // capability probe below starts the Codex CLI.
-    if ((runtimes.review ?? runtimes.continue)?.runtime === "codex") await validateNativeAssets(ctx.workspace.projectRoot, "review");
+    if ((runtimes.review ?? runtimes.continue)?.runtime === "codex") await validateNativeAssets(ctx.workspace.projectRoot, "review", config);
     const base = ctx.agentSessionDriverOptions ?? {};
     const capabilities = needsCodex ? { codex: await runtimeSession.inspectCapabilities("codex", { ...base, cwd: ctx.workspace.projectRoot, env: base.env ?? process.env }) } : {};
     return execution.resolveExecution(config, { runtime: input.runtime, choices, capabilities, review });
@@ -188,7 +188,7 @@ export function createPhaseDrivers({
     const cwd = ctx.workspace.projectRoot, env = base.env ?? process.env;
     const reviewing = phase === "review";
     const choicePhase = reviewing ? "review" : sessionPhaseOf(phase);
-    const { procedure, role, roleInstructions } = await validateNativeAssets(cwd, phase);
+    const { procedure, role, roleInstructions, reviewGuidance } = await validateNativeAssets(cwd, phase, ctx.workspace.config);
     const supplied = { ...(input.model == null ? {} : { model: input.model }), ...(input.thinking == null ? {} : { effort: input.thinking === "extra-high" ? "xhigh" : input.thinking }) };
     let selected = reviewing ? reviewPlan : recorded == null ? ctx.loopDrive?.execution ?? null : execution.resolveExecutionResume(recorded, { ...(input.runtime == null ? {} : { runtime: input.runtime }), choices: { [choicePhase]: supplied } });
     if (selected == null) {
@@ -246,10 +246,10 @@ export function createPhaseDrivers({
     try {
       cancel = input.run == null ? null : await armStdinCancel(ctx.stdin ?? process.stdin, base.onPtyLive);
       const signal = cancel == null ? base.signal : base.signal == null ? cancel.signal : AbortSignal.any([base.signal, cancel.signal]);
-      const launchCommand = (answer == null ? fix == null ? prepared?.text ?? command : composeFixInput(command, fix) : JSON.stringify({ token: answer.questionToken, question: answer.question, choices: answer.choices, answer: answer.text })) + (role == null ? "" : `\nNative review role ${role}; this is an independent thread. Follow these role instructions and report findings:\n${roleInstructions}`);
+      const launchCommand = (answer == null ? fix == null ? prepared?.text ?? command : composeFixInput(command, fix) : JSON.stringify({ token: answer.questionToken, question: answer.question, choices: answer.choices, answer: answer.text })) + (reviewGuidance ? `\n${reviewGuidance}` : "") + (role == null ? "" : `\nNative review role ${role}; this is an independent thread. Follow these role instructions and report findings:\n${roleInstructions}`);
       result = await runtimeSession.drive({ itemRef: item.ref, worktreeCwd: cwd, phase: sessionPhase, task: fix == null ? phase : "fix", procedure, arguments: autonomous && !reviewing ? [item.ref, "--autonomous"] : [item.ref], ...(role == null ? {} : { role }), command: launchCommand, ...(resumeSessionId == null ? { context } : {}) }, {
         ...base, env: { ...env, AOF_RUN_ID: runRecord.runId, AOF_RUN_ITEM_DIR: item.dir, ...(prepared?.env ?? {}), ...loopCodeReviewEnv(recorded, phase) },
-        execution: selected, signal, ...(resumeSessionId == null ? {} : { resumeSessionId }),
+        execution: selected, signal, ...(reviewing || resumeSessionId != null ? { resumeSessionId: resumeSessionId ?? undefined } : {}),
         deadlinePolicy: base.deadlinePolicy ?? loopBoundsFromConfig(ctx.workspace),
         onProcessLive: child => {
           cancel?.onPtyLive(child); base.onProcessLive?.(child); beat();

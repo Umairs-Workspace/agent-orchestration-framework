@@ -11,9 +11,10 @@
 //      version 2 rendered set (the guides a session is told to read, or the commands).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { spawnCliSync } from "../../../test/support/cli-spawn.mjs";
 import { assets } from "./support/assets-services.mjs";
 import { fileURLToPath } from "node:url";
 import {
@@ -187,11 +188,82 @@ export const promptVersionTests = [
     },
   },
   {
-    name: "prompt-version: version 2 removes nothing, and changes only the four lifecycle commands on Claude Code and OpenCode",
+    name: "227/00 the installed Codex procedures preserve their guides, gate ownership and review routing",
+    run() {
+      const procedure = command => V2.get(`.agents/skills/aof-${command}/procedure.md`);
+      const contract = V2.get(".codex/aof/workflows/workflow-contract-v2.md");
+      for (const [cmd, guides] of Object.entries({
+        refine: ["framing", "research", "security", "compliance", "contract"],
+        continue: ["build", "continue-milestone", "reporting-bar"],
+        review: ["structural-review", "behavioural-review", "reporting-bar"],
+        verify: ["design-conformance", "design"],
+      })) {
+        for (const name of guides) {
+          assert.ok(procedure(cmd).includes(`${name}.md`), `${cmd} points to ${name}`);
+          assert.ok(V2.has(`.aof/guides/${name}.md`));
+        }
+      }
+      for (const needle of ["--solo", "zero helpers", "question token", "recorded answer", "independent", "fresh Codex session"]) assert.ok(contract.includes(needle), needle);
+      for (const needle of ["<gate_ladder>", "AOF_LOOP_CODE_REVIEW=1", "in-progress", "inline self-review"]) assert.ok(procedure("continue").includes(needle), needle);
+      for (const needle of [".agents/skills/aof-continue/procedure.md", "inline self-review", "AOF_REVIEW_RESULT", "changeId", "reviewRunId"]) assert.ok(procedure("review").includes(needle), needle);
+      for (const needle of ["@executable", "@manual", "@uat", "code-review-missing", "--skip-code-review", "inline self-review"]) assert.ok(procedure("verify").includes(needle), needle);
+      assert.doesNotMatch(procedure("review"), /\.codex\/skills|aof-judge|aof-qa/u);
+    },
+  },
+  {
+    name: "227/00 switching an installed Codex project to version 2 and back preserves its managed bytes and operator files",
+    async run() {
+      const root = await mkdtemp(path.join(os.tmpdir(), "aof-codex-switch-"));
+      const cwd = path.join(root, "project");
+      const cli = fileURLToPath(new URL("../bin/aof.mjs", import.meta.url));
+      const config = path.join(cwd, ".aof/aof.config.json");
+      const run = (...args) => {
+        const result = spawnCliSync(process.execPath, [cli, "work", ...args, "--json"], {
+          cwd, encoding: "utf8", env: { ...process.env, AOF_GLOBAL_HOME: path.join(root, "home") },
+        });
+        assert.equal(result.status, 0, result.stderr || result.stdout);
+      };
+      const snapshot = async () => {
+        const files = new Map();
+        for (const dir of [".agents/skills", ".codex/agents", ".codex/aof/workflows", ".aof/guides"]) {
+          const entries = await readdir(path.join(cwd, dir), { recursive: true, withFileTypes: true }).catch(error => {
+            if (error.code === "ENOENT") return [];
+            throw error;
+          });
+          for (const entry of entries.filter(entry => entry.isFile())) {
+            const file = path.join(entry.parentPath, entry.name);
+            files.set(norm(path.relative(cwd, file)), await readFile(file, "utf8"));
+          }
+        }
+        return files;
+      };
+      try {
+        await mkdir(cwd);
+        run("init", "--runtime", "codex");
+        await writeFile(path.join(cwd, ".agents/skills/aof-review/operator-note.md"), "operator note");
+        const legacy = await snapshot();
+        const initial = JSON.parse(await readFile(config, "utf8").catch(error => {
+          if (error.code === "ENOENT") return "{}";
+          throw error;
+        }));
+        await writeFile(config, JSON.stringify({ ...initial, version: 2 }));
+        run("update");
+        const current = await snapshot();
+        const changed = [...legacy].filter(([file, text]) => current.get(file) !== text).map(([file]) => file);
+        assert.deepEqual(changed.sort(), LIFECYCLE.flatMap(cmd => ["SKILL.md", "procedure.md"].map(file => `.agents/skills/aof-${cmd}/${file}`)).sort());
+        assert.ok(current.get(".codex/aof/workflows/workflow-contract-v2.md").includes("inline self-review"));
+        await writeFile(config, JSON.stringify({ ...initial, version: "1" }));
+        run("update");
+        assert.deepEqual(await snapshot(), legacy);
+      } finally { await rm(root, { recursive: true, force: true }); }
+    },
+  },
+  {
+    name: "prompt-version: version 2 removes nothing, and changes only the four lifecycle commands on all three runtimes",
     run: () => {
       for (const path of V1.keys()) assert.ok(V2.has(path), `${path} is still rendered at version 2`);
       const changed = [...V1.keys()].filter((path) => V2.get(path) !== V1.get(path)).sort();
-      const expected = LIFECYCLE.flatMap((id) => [`.claude/commands/aof/${id}.md`, `.opencode/commands/aof/${id}.md`]).sort();
+      const expected = LIFECYCLE.flatMap((id) => [`.claude/commands/aof/${id}.md`, `.opencode/commands/aof/${id}.md`, `.agents/skills/aof-${id}/SKILL.md`, `.agents/skills/aof-${id}/procedure.md`]).sort();
       assert.deepEqual(changed, expected);
       // The role agents stay installed until every command that names one has a version 2 text.
       for (const role of ROLE_AGENTS) assert.equal(V2.get(`.claude/agents/${role}.md`), V1.get(`.claude/agents/${role}.md`), `${role} is unchanged`);
@@ -202,6 +274,7 @@ export const promptVersionTests = [
     run: () => {
       const added = [...V2.keys()].filter((path) => !V1.has(path)).sort();
       const expected = [
+        ".codex/aof/workflows/workflow-contract-v2.md",
         ...GUIDES.map((name) => `.aof/guides/${name}.md`),
         ...HELPERS.flatMap((id) => [`.claude/agents/${id}.md`, `.opencode/agents/${id}.md`, ...(id === "aof-judge" ? [] : [`.codex/agents/${id}.toml`])]),
       ].sort();
@@ -336,7 +409,7 @@ export const promptVersionTests = [
   {
     // 225/00 finding 1: the version 2 texts were written before 222 merged, and lost its code review.
     // The version 1 pins (bundle-runtime-variants 222/01, story-context-contract E9) read only version 1.
-    name: "prompt-version: version 2 verify, review and continue keep milestone 222's code review on Claude Code and OpenCode",
+    name: "prompt-version: version 2 verify, review and continue keep milestone 222's code review on all three runtimes",
     run: () => {
       for (const runtime of [".claude", ".opencode"]) {
         const text = (id) => flat(V2.get(`${runtime}/commands/aof/${id}.md`));
@@ -568,11 +641,11 @@ function narrowedKeyTests() {
       },
     },
     {
-      name: "225/05 E10-E12: helper entries, an unnarrowed Codex entry and a solo role entry are not reported",
+      name: "227/00 native Codex role reach follows the versioned lifecycle while helpers and solo retain their own diagnostics",
       run: async () => {
         assert.deepEqual(narrowed(await diagnosticsFor(v2({ models: { "aof-helper-standard": "sonnet", "aof-judge": "opus" } }))), []);
         const codex = await diagnosticsFor(v2({ runtimes: { codex: { models: { "aof-architect": "gpt-5.6" } } } }, ["claude", "codex"]));
-        assert.deepEqual(narrowed(codex, "work.agents.runtimes.codex.models.aof-architect"), []);
+        says(one(codex, "work.agents.runtimes.codex.models.aof-architect"), ["continue", "refine"], ["assimilate-code", "migrate"]);
         const solo = await diagnosticsFor(v2({ mode: "solo", models: { "aof-architect": "opus" } }));
         assert.ok(codes(solo, "info").includes("model-map-inert-under-solo"));
         assert.deepEqual(narrowed(solo, "work.agents.models.aof-architect"), []);

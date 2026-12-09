@@ -272,10 +272,17 @@
       ],
       "runtimes": [
         "claude",
-        "opencode"
+        "opencode",
+        "codex"
       ],
       "file": "fragments/discovery/v2.md",
-      "section": "product-owner"
+      "section": "product-owner",
+      "variants": {
+        "codex": {
+          "file": "fragments/discovery/v2.md",
+          "section": "product-owner"
+        }
+      }
     },
     {
       "id": "discovery-architect-v2",
@@ -288,10 +295,17 @@
       ],
       "runtimes": [
         "claude",
-        "opencode"
+        "opencode",
+        "codex"
       ],
       "file": "fragments/discovery/v2.md",
-      "section": "architect"
+      "section": "architect",
+      "variants": {
+        "codex": {
+          "file": "fragments/discovery/v2.md",
+          "section": "architect"
+        }
+      }
     },
     {
       "id": "discovery-qa-v2",
@@ -304,10 +318,17 @@
       ],
       "runtimes": [
         "claude",
-        "opencode"
+        "opencode",
+        "codex"
       ],
       "file": "fragments/discovery/v2.md",
-      "section": "qa"
+      "section": "qa",
+      "variants": {
+        "codex": {
+          "file": "fragments/discovery/v2.md",
+          "section": "qa"
+        }
+      }
     },
     {
       "id": "operator-aware-product-owner-v2",
@@ -320,11 +341,18 @@
       ],
       "runtimes": [
         "claude",
-        "opencode"
+        "opencode",
+        "codex"
       ],
       "replaces": "discovery-product-owner-v2",
       "file": "fragments/operator-aware/v2.md",
-      "section": "product-owner"
+      "section": "product-owner",
+      "variants": {
+        "codex": {
+          "file": "fragments/operator-aware/v2.md",
+          "section": "product-owner"
+        }
+      }
     },
     {
       "id": "operator-aware-architect-v2",
@@ -337,11 +365,18 @@
       ],
       "runtimes": [
         "claude",
-        "opencode"
+        "opencode",
+        "codex"
       ],
       "replaces": "discovery-architect-v2",
       "file": "fragments/operator-aware/v2.md",
-      "section": "architect"
+      "section": "architect",
+      "variants": {
+        "codex": {
+          "file": "fragments/operator-aware/v2.md",
+          "section": "architect"
+        }
+      }
     },
     {
       "id": "operator-aware-researcher-v2",
@@ -354,10 +389,17 @@
       ],
       "runtimes": [
         "claude",
-        "opencode"
+        "opencode",
+        "codex"
       ],
       "file": "fragments/operator-aware/v2.md",
-      "section": "researcher"
+      "section": "researcher",
+      "variants": {
+        "codex": {
+          "file": "fragments/operator-aware/v2.md",
+          "section": "researcher"
+        }
+      }
     }
   ]
 }

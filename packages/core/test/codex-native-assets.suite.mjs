@@ -8,6 +8,7 @@ import { assets } from "./support/assets-services.mjs";
 import { renderConfigOutputs } from "../src/adapters.mjs";
 import { createRenderPlan } from "../src/render-plan.mjs";
 import { collectAdapterWarnings } from "../src/adapter-warnings.mjs";
+import { loadBundle, renderBundleOutputsWithConfig } from "../src/work/bundle.mjs";
 import { runtimeAssetRoot } from "../src/model.mjs";
 import { installableBundleResources } from "../src/work/bundle-runtime.mjs";
 
@@ -18,6 +19,33 @@ const output = (plan, file) => plan.find(item => portable(item.path) === file);
 const planFor = resources => createRenderPlan({ resources: resources.map(resource => ({ runtimes: ["codex"], ...resource })) }, { targetDir, runtimes: ["codex"] });
 
 export const codexNativeAssetTests = [
+  ...[
+    [undefined, undefined], [undefined, "gpt-6.2-sol"], ["gpt-6-luna", "gpt-6.2-sol"],
+    ["gpt-6.2-sol", "sonnet"], ["opus", undefined], ["fable", "haiku"],
+  ].map(([light, standard]) => ({ name: `227/01 named Codex tier pins: light ${light}, standard ${standard}`, async run() {
+    const tiers = ["aof-helper-light", "aof-helper-standard"];
+    const pins = Object.fromEntries(tiers.map((tier, i) => [tier, [light, standard][i]]).filter(([, value]) => value !== undefined));
+    const config = { name: "tier-fixture", version: 2, resources: [], runtimes: ["codex", "claude"], work: { agents: {
+      models: { "aof-helper-light": "sonnet", "aof-helper-standard": "sonnet" }, runtimes: { codex: { models: pins } },
+    } } };
+    const plan = renderBundleOutputsWithConfig(loadBundle({ config }), config, { runtimes: config.runtimes });
+    const root = await mkdtemp(path.join(os.tmpdir(), "aof-codex-tier-"));
+    try {
+      await mkdir(path.join(root, ".aof"));
+      await writeFile(path.join(root, ".aof/aof.config.json"), JSON.stringify(config));
+      const diagnostics = await assets.configInspect.validateConfig(root);
+      assert.ok(!diagnostics.some(entry => entry.code === "invalid-runtime-settings"), JSON.stringify(diagnostics));
+      for (const tier of tiers) {
+        const native = pins[tier]?.startsWith("gpt-");
+        const field = output(plan, `.codex/agents/${tier}.toml`).content.match(/^model = "([^"]+)"$/mu)?.[1];
+        assert.equal(field, native ? pins[tier] : undefined);
+        const diagnostic = diagnostics.find(entry => entry.code === "codex-helper-model-incompatible" && entry.path === `work.agents.runtimes.codex.models.${tier}`);
+        assert.equal(Boolean(diagnostic), Boolean(pins[tier] && !native));
+        assert.match(output(plan, `.claude/agents/${tier}.md`).content, /^model: sonnet$/mu);
+      }
+    } finally { await rm(root, { recursive: true, force: true }); }
+  } })),
+
   { name: "154/03 native fixture fallback cannot hide a stale or missing git-tracked output", async run() {
     const fixture = await mkdtemp(path.join(os.tmpdir(), "aof-native-tracking-"));
     const rel = ".agents/skills/probe/SKILL.md";

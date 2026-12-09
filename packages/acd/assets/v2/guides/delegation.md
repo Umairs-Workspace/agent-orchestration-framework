@@ -22,7 +22,7 @@ Reach for a helper when one of these is true, and say which in your report:
 
 - **Independent parts** — two or more pieces of work that write different files and share no
   decision, so running them together saves wall-clock time.
-- **An independent judgement** — a review of work this session wrote. A reviewer that did not write
+- **An independent judgement on a runtime that installs a read-only judge** — a review of work this session wrote. A reviewer that did not write
   the code cannot be talked into liking it.
 - **A wide, shallow search** — a question whose answer is small but whose search is large, so the
   search's reading stays out of this session's context.
@@ -32,8 +32,7 @@ session already knows.
 
 ## The helpers
 
-Three helpers are installed. They carry a model and a tool boundary, not a role: the guidance a
-helper needs is the lens file you hand it.
+Claude Code and OpenCode install three helpers. Codex installs the two build helpers. Its custom agents inherit the parent sandbox, so interactive Codex judgements use labelled **inline self-review** and an independent loop review runs in a fresh Codex session. Give each helper the guide for its assigned work.
 
 | Helper | For | Tools |
 | --- | --- | --- |
@@ -42,7 +41,7 @@ helper needs is the lens file you hand it.
 | `aof-judge` | a review lens, a design-fidelity judgement — anything that decides | read-only |
 
 - **Pick the lowest tier that fits the work.** The model each tier runs on is the project's choice
-  (`work.agents.models`, keyed by the helper's name), never this session's guess.
+  (`work.agents.models`, keyed by the helper's name). For Codex, pin the named build helper in `work.agents.runtimes.codex.models` or let it inherit the session model.
 - **Judging never goes below this session's own model.** `aof-judge` inherits it unless the project
   pins another. A weak reviewer is worse than none, because its clean result gets trusted.
 - **Escalate once.** When a helper's work fails the tests, the retry goes up one tier — or back to
@@ -66,7 +65,7 @@ helper needs is the lens file you hand it.
    session re-runs the tests itself (`aof test --failed`, or the story's chosen suites). A green
    that only the helper saw is not a green.
 5. **A helper that judges does not also fix.** A review lens reports; the fix is applied by the
-   session that owns the build. Hand a judgement to `aof-judge`, which cannot edit.
+   session that owns the build. On runtimes that install it, hand a judgement to `aof-judge`, which cannot edit.
 6. **No more helpers at once than the dispatch bound**, whatever they are doing. Agents spend a
    large share of their time waiting on the toolchain, so an unbounded fan-out trades a
    serialisation problem for a contention one.

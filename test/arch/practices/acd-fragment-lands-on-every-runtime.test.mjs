@@ -209,7 +209,7 @@ export const archTests = [
     name: "arch/225 FF-19801 red probe · a twin that names Codex with no Codex body, for a slot the version 2 Codex text carries, turns the control red",
     run: () => {
       const subject = shipped();
-      const descriptor = { ...subject.descriptor, members: subject.descriptor.members.map((member) => (member.id === "discovery-product-owner-v2" ? { ...member, runtimes: ["claude", "opencode", "codex"] } : member)) };
+      const descriptor = { ...subject.descriptor, members: subject.descriptor.members.map((member) => (member.id === "discovery-product-owner-v2" ? { ...member, variants: {} } : member)) };
       const gaps = landingGaps({ descriptor, readText: subject.readText });
       const expected = { fragment: "discovery-product-owner-v2", runtime: "codex", slot: "contract.discovery" };
       assert.ok(gaps.some((gap) => gap.fragment === expected.fragment && gap.runtime === expected.runtime && gap.slot === expected.slot), `the control names the twin, the runtime and the slot: ${describe(gaps)}`);
