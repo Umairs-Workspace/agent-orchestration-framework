@@ -3,10 +3,10 @@ type: milestone
 number: 225
 slug: prompt-v2-parity
 title: "A version 2 project loses nothing a version 1 project has"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/work-prompts-v2/README.md
@@ -77,3 +77,13 @@ is delivered as ADR-005 corrects it: at version 2 those keys are narrowed, not i
 ## Dependencies
 
 - PR #31 on `feature/prompt-version-2`. This milestone is built on that branch.
+
+## Accept decision
+
+**Accepted 2026-12-09 by `aof:verify 225`.** All seven stories are accepted (00 on 2026-12-08 by
+`aof:verify 225/00`, 01–06 by this run). The regression gate ran once, on a clean tree at `6e91e309`,
+and is green (`REGRESSION.md`). Both fitness functions are green and were probed red. The three
+`@manual` scenarios were run on this MacBook. No `@uat` scenario and no UI surface. Findings F-01 to
+F-04 are fixed, and none is open. `aof:validate 225` PASS; `aof work doctor 225` reports no
+`control-unresolved`. Evidence in `VERIFICATION.md`, outcome in `OUTCOME.md`, lessons in
+`RETROSPECTIVE.md`.
