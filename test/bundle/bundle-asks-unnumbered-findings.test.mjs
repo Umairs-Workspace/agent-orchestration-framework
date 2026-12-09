@@ -155,7 +155,7 @@ export const bundleAsksUnnumberedFindingsTests = [
 
   // ── Scenario: wherever the seven findings columns are restated, the allocation rule travels ──
   {
-    name: "bundle-ask (unnumbered): the two bundle files that restate the seven columns each say who fills the `id` column, and when",
+    name: "bundle-ask (unnumbered): bundle prompts that restate the seven columns say who fills the `id` column, and when",
     run: async () => {
       const columns = FINDINGS_HEADER_ROW.split("|").map((cell) => cell.trim()).filter(Boolean);
       // Prompt version 2's `verify` (`v2/commands/verify.md`) restates the columns as version 1's does,
@@ -171,8 +171,7 @@ export const bundleAsksUnnumberedFindingsTests = [
           `${file} says WHO fills the id column and WHEN — a file that restates the columns without the rule is exactly the drift this catches`,
         );
       }
-      // The other bundle files do NOT restate the columns, so the pair above is the whole population
-      // rather than a sample. Measured here, at run time, instead of asserted from memory.
+      // Native workflow files contain multiple sections. Check the installed reviewer sections below.
       const all = [];
       const walk = (dir, prefix) => {
         for (const name of readdirSync(dir, { withFileTypes: true })) {
@@ -189,15 +188,17 @@ export const bundleAsksUnnumberedFindingsTests = [
       });
       assert.deepEqual(
         restaters.sort(),
-        [...restating, "templates/milestone/VERIFICATION.md", "variants/codex/workflow.md"].sort(),
+        [...restating, "templates/milestone/VERIFICATION.md", "variants/codex/workflow.md", "v2/variants/codex/workflow.md"].sort(),
         "the legacy prompts, their native variants and the template are the whole population",
       );
-      const resources = loadBundle().resources;
-      for (const id of ["aof-qa", "verify"]) {
-        const native = resolveBundleVariant(resources.find(resource => resource.id === id), "codex");
-        const text = [native.body, ...(native.associatedFiles ?? []).map(file => file.content)].join("\n").replace(/\s+/gu, " ");
-        for (const column of columns) assert.ok(text.includes(column), `${id}: native context retains ${column}`);
-        assert.match(text, /at the moment of landing|at the moment the finding lands/u, `${id}: native context identifies the writer's allocation moment`);
+      for (const version of [1, 2]) {
+        const resources = loadBundle({ config: { version } }).resources;
+        for (const id of ["aof-qa", "verify"]) {
+          const native = resolveBundleVariant(resources.find(resource => resource.id === id), "codex");
+          const text = [native.body, ...(native.associatedFiles ?? []).map(file => file.content)].join("\n").replace(/\s+/gu, " ");
+          for (const column of columns) assert.ok(text.includes(column), `v${version} ${id}: native context retains ${column}`);
+          assert.match(text, /at the moment of landing|at the moment the finding lands/u, `v${version} ${id}: native context identifies the writer's allocation moment`);
+        }
       }
     },
   },
