@@ -6,7 +6,7 @@ title: "Version 2 renders for Codex"
 status: in-progress
 owner: product-owner
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/work-prompts-v2/README.md
@@ -49,9 +49,9 @@ Out of scope:
 
 ## Stories
 
-- [ ] [00 · The four Codex lifecycle skills run the version 2 workflow](stories/00_story_native-lifecycle-skills/STORY.md)
-- [ ] [01 · Codex build helpers honour native tier models](stories/01_story_native-helper-models/STORY.md)
-- [ ] [02 · The loop reviews a Codex build with the assets it installed](stories/02_story_review-drive-assets/STORY.md)
+- [x] [00 · The four Codex lifecycle skills run the version 2 workflow](stories/00_story_native-lifecycle-skills/STORY.md)
+- [x] [01 · Codex build helpers honour native tier models](stories/01_story_native-helper-models/STORY.md)
+- [x] [02 · The loop reviews a Codex build with the assets it installed](stories/02_story_review-drive-assets/STORY.md)
 
 The operator selected the conditional judge outcome after checking the native grant. Interactive Codex reviews are labelled inline self-review. Independent loop reviews use a fresh Codex session. See [ADR-002](ARCHITECTURE.md#adr-002-keep-interactive-and-independent-reviews-distinguishable).
 

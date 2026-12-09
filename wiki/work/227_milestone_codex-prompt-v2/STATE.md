@@ -38,8 +38,10 @@ The two agent-run checks cover the actual driven spawn signature and an installe
 
 - [x] `@executable` suite green
 - [x] Fitness functions green
-- [ ] `@manual` signed off
+- [x] `@manual` signed off
 
 ## Feedback (for retro)
 
 - The autonomous shell-out black-box case (`b01-b04 and h01-h03`) hit its 240-second subprocess timeout on both this checkout and the baseline. AOF classified it as pre-existing in record `20261209T002130305Z-dcfb31d91a1f-54224`.
+
+2026-12-09 · All three stories accepted. Both agent-run checks passed under their contracted criteria. The named helper selector was unavailable on the live turn. The full regression gate is running on merged commit `265532d3`. See [verification](VERIFICATION.md).

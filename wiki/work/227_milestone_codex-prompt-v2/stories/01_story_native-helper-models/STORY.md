@@ -4,7 +4,7 @@ number: 01
 slug: native-helper-models
 title: "Codex build helpers honour native tier models"
 parent: 227
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-08
 updated: 2026-12-09
@@ -29,3 +29,7 @@ As an operator assigning models to light and standard build work, I want each in
 ## Notes
 
 Check both generated TOMLs and the operator-facing project validation result. Include conflicting legacy/native settings, no native pin, a valid native pin and a Claude alias in the Codex tier map. Preserve v1 validation and rendering. Reuse projection and warning paths that already work. During manual verification record the actual driven spawn-tool schema and whether it offers a per-call model, separately from model/list. A named tier must remain usable wherever the launcher can select that agent without a per-call override.
+
+## Accept decision
+
+Accepted on 2026-12-09. The native rendering and diagnostic cases passed. The driven turn supplied E6’s observed capability limit. See the milestone verification record.

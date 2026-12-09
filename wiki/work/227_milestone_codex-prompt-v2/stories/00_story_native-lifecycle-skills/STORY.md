@@ -4,7 +4,7 @@ number: 00
 slug: native-lifecycle-skills
 title: "The four Codex lifecycle skills run the version 2 workflow"
 parent: 227
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-08
 updated: 2026-12-09
@@ -32,3 +32,7 @@ As an operator switching a Codex project to version 2, I want refine, continue, 
 ## Notes
 
 Exercise real Codex installs and updates in both directions. Follow the entry, attached procedure, shared contract and guide paths. Cover strict solo, the unset v2 mode, shell-owned runs and gates, optional practices on/off and the approved interactive self-review label. The review and design paths must work with the judge absent. Retain role agents used by other commands and the v1 golden baselines. This story owns FF-22701 and FF-22702 and the capability table in the operator guide.
+
+## Accept decision
+
+Accepted on 2026-12-09. The installed round trip, all six tasks and both architecture controls passed. See the milestone verification record.

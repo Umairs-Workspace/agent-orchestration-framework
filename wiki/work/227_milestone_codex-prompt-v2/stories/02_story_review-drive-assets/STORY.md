@@ -4,7 +4,7 @@ number: 02
 slug: review-drive-assets
 title: "The loop reviews a Codex build with the assets it installed"
 parent: 227
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-08
 updated: 2026-12-09
@@ -29,3 +29,7 @@ As an operator driving Codex through the loop, I want an independent review to u
 ## Notes
 
 Exercise both the loop preflight and the drive in its own checkout, including a direct review. A complete v2 install with QA removed can review. A leftover v1 QA file cannot mask a missing v2 guide or stale procedure. Inspect the launched input and model selection as well as the refusal path, before spending a run. Verify fresh review context, report identities, edit detection and the existing v1 QA path. Driver fixtures use the agreed v2 marker and asset paths. The final manual check runs a real reviewed story against an installed v2 checkout.
+
+## Accept decision
+
+Accepted on 2026-12-09. The installed loop produced a separate review thread and a matching clean report. Its captured implementation diff matched the committed build. See the milestone verification record.
