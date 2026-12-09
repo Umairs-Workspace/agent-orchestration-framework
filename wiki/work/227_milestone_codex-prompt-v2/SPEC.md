@@ -3,7 +3,7 @@ type: milestone
 number: 227
 slug: codex-prompt-v2
 title: "Version 2 renders for Codex"
-status: blocked
+status: in-progress
 owner: product-owner
 created: 2026-12-08
 updated: 2026-12-08

@@ -4,10 +4,10 @@ number: 01
 slug: native-helper-models
 title: "Codex build helpers honour native tier models"
 parent: 227
-status: not-started
+status: in-review
 owner: product-owner
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-003]
@@ -22,9 +22,9 @@ As an operator assigning models to light and standard build work, I want each in
 
 ## Tasks
 
-- [ ] [00 · Pin the named build tiers](tasks/00_pin-the-named-build-tiers.feature)
-- [ ] [01 · Report incompatible tier pins](tasks/01_report-incompatible-tier-pins.feature)
-- [ ] [02 · Verify the driven spawn surface](tasks/02_verify-the-driven-spawn-surface.feature)
+- [x] [00 · Pin the named build tiers](tasks/00_pin-the-named-build-tiers.feature)
+- [x] [01 · Report incompatible tier pins](tasks/01_report-incompatible-tier-pins.feature)
+- [x] [02 · Verify the driven spawn surface](tasks/02_verify-the-driven-spawn-surface.feature)
 
 ## Notes
 
