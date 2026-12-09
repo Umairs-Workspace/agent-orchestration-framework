@@ -1,13 +1,14 @@
 ---
 doc: state
+updated: 2026-12-09
 ---
 # 227 · Version 2 renders for Codex — State
 
 ## Progress
 
-- [ ] [00 · The four Codex lifecycle skills run the version 2 workflow](stories/00_story_native-lifecycle-skills/STORY.md)
-- [ ] [01 · Codex build helpers honour native tier models](stories/01_story_native-helper-models/STORY.md)
-- [ ] [02 · The loop reviews a Codex build with the assets it installed](stories/02_story_review-drive-assets/STORY.md)
+- [x] [00 · The four Codex lifecycle skills run the version 2 workflow](stories/00_story_native-lifecycle-skills/STORY.md)
+- [x] [01 · Codex build helpers honour native tier models](stories/01_story_native-helper-models/STORY.md)
+- [x] [02 · The loop reviews a Codex build with the assets it installed](stories/02_story_review-drive-assets/STORY.md)
 
 2026-12-08 · All three story contracts are ready for review. The lifecycle story has six task features, the helper-model story has three, and the loop-review story has three. Each story has an example map and a build brief. Implementation is blocked on milestone 225, which supplies the version-scoped practice and helper baseline.
 
@@ -44,4 +45,4 @@ The two agent-run checks cover the actual driven spawn signature and an installe
 
 - The autonomous shell-out black-box case (`b01-b04 and h01-h03`) hit its 240-second subprocess timeout on both this checkout and the baseline. AOF classified it as pre-existing in record `20261209T002130305Z-dcfb31d91a1f-54224`.
 
-2026-12-09 · All three stories accepted. Both agent-run checks passed under their contracted criteria. The named helper selector was unavailable on the live turn. The full regression gate is running on merged commit `265532d3`. See [verification](VERIFICATION.md).
+2026-12-09 · All three stories accepted. Both agent-run checks passed under their contracted criteria. The named helper selector was unavailable on the live turn. The initial gate on `265532d3` exposed F-01, a stale audit record. The boundary scan and both owning suites passed after the repair. The full gate on `2519b8c3` exposed F-02 and F-03. All three findings have passing focused checks. Milestone acceptance awaits the confirming gate. See [verification](VERIFICATION.md).

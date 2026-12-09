@@ -7,8 +7,8 @@ doc: verification
 
 | ID | Enforced by | Result | Red probe |
 | --- | --- | --- | --- |
-| FF-22701 | `test/arch/bundle/acd-codex-v2-lifecycle.test.mjs` | Passed | Redirecting the review attachment to v1 triggered `review procedure needs the v2 marker`. |
-| FF-22702 | `test/arch/bundle/acd-codex-v2-lifecycle.test.mjs` | Passed | Adding Codex to the judge member triggered `unexpected Codex judge TOML`. |
+| FF-22701 | `test/arch/bundle/acd-bundle-membership.test.mjs` | Passed | Redirecting the review attachment to v1 triggered `review procedure needs the v2 marker`. |
+| FF-22702 | `test/arch/bundle/acd-bundle-membership.test.mjs` | Passed | Adding Codex to the judge member triggered `unexpected Codex judge TOML`. |
 
 ## Verification on the merged branch
 
@@ -39,3 +39,15 @@ The v2 Codex fixture’s ordinary L2 loop built and reviewed story `00/00` with 
 | Settled report | `00/00`, matching build run, change ID and review run, `complete`, `clean`, zero findings and blockers. The loop promoted the story on pass 1. |
 
 Compared the contracted files in the captured change with the fixture’s committed build diff from `8f58034` to `7cfed8a`. Both diffs modified `greet.mjs` and added `spawn-observation.md`. The patches matched byte for byte (SHA-256 `58ef6273364e42e593ba1199ee00298d10c045eb4c54e1088539270f71d4ec5e`). Those two files and `greet.test.mjs` also matched the captured tree after review. AOF’s full tree comparison admitted the report.
+
+## Findings
+
+| id | observed | type | severity | triage | routed-to | status |
+| --- | --- | --- | --- | --- | --- | --- |
+| F-01 | The first whole-tree run failed the existing 199/04 audit checks. Adding the helper diagnostic to `config-inspect.mjs` changed the file digest for two child-process calls. Both expressions, argument lists and their expression digests still matched the previous revision. | Audit record | Blocker | Recurrence of 199/F-03 on the same file. 222/F-08 documents the same fingerprint rule on a different file. | 227/01 | Fixed in `2519b8c3`. The full boundary scan went from four findings to zero after re-stamping the two reviewed entries. |
+| F-02 | FF-11904 found 25 children in `test/arch/bundle`, which has a ceiling of 24. FF-12405 leg 10 also detected the extra parity-control file. | Control placement | Blocker | Recurrence of 225/F-03 in the same directory. The existing membership suite covers installed bundle members. | 227/00 | Fixed in `b40eb91c`. Both 227 controls and their red probes now run in the membership suite. The membership and directory-budget suites passed 15 cases in `20261209T082759039Z-e2526c064a93-95252`. The parity suite passed 20 in `20261209T082802139Z-e2526c064a93-17089`. |
+| F-03 | The findings ownership suite detected the new v2 Codex workflow outside its exact file inventory. The installed procedure already assigns finding IDs to the verifier when they land. | Test coverage | Blocker | The stale census matches the failure class in 164/F-01. The observed native text already carried the rule. | 227/00 | Fixed in `6dfd58a8`. The suite now checks both installed native versions. All 16 cases passed in `20261209T083943056Z-5159ad742ea7-56914`. |
+
+The first gate was stopped after recording the audit failure. Several UI launch tests also identified a missing `apps/ui/dist` in its scratch checkout. The replacement gate ran on `2519b8c3` after the immutable install and UI build. The two owning audit suites passed all 116 cases in AOF test record `20261209T080959698Z-79a65a10d7e1-56671`.
+
+The completed gate on `2519b8c3` executed all 17,289 cases in 34.9 minutes. Its eight failures map to F-02 and F-03. Three additional cases passed when the runner retried them alone. The original row is preserved in [REGRESSION.md](REGRESSION.md).
