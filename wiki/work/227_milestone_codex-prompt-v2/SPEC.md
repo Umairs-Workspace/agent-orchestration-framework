@@ -3,7 +3,7 @@ type: milestone
 number: 227
 slug: codex-prompt-v2
 title: "Version 2 renders for Codex"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-08
 updated: 2026-12-09
@@ -58,3 +58,7 @@ The operator selected the conditional judge outcome after checking the native gr
 ## Dependencies
 
 - `prompt-v2-parity`: the guides, helpers, tier-aware observe and frozen-set coverage this builds on.
+
+## Accept decision
+
+Accepted on 2026-12-09 after all three stories passed, both live scenarios produced evidence, and the whole-tree gate recorded green on `bb3fabe7`. The live helper profile-selection limit is recorded with E6. [Verification](VERIFICATION.md) · [Regression gate](REGRESSION.md)

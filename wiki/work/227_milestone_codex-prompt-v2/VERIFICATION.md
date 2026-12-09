@@ -51,3 +51,9 @@ Compared the contracted files in the captured change with the fixture’s commit
 The first gate was stopped after recording the audit failure. Several UI launch tests also identified a missing `apps/ui/dist` in its scratch checkout. The replacement gate ran on `2519b8c3` after the immutable install and UI build. The two owning audit suites passed all 116 cases in AOF test record `20261209T080959698Z-79a65a10d7e1-56671`.
 
 The completed gate on `2519b8c3` executed all 17,289 cases in 34.9 minutes. Its eight failures map to F-02 and F-03. Three additional cases passed when the runner retried them alone. The original row is preserved in [REGRESSION.md](REGRESSION.md).
+
+## Milestone sign-off
+
+All three stories are accepted. The two agent-run scenarios have observed results. The contract has no human acceptance scenarios. Both fitness functions passed their negative probes. F-01, F-02 and F-03 are closed.
+
+The confirming gate on `bb3fabe7` ran all 17,289 registered cases in 251 units and 31.0 minutes. AOF recorded green at 09:13 UTC on 2026-12-09 with zero failed units and zero unfinished units. The 201/03 ungraded-recall case and 154/11 D-05 Windows pipe exit case failed in the parallel pool and passed on the isolated retry. [Gate history](REGRESSION.md)
