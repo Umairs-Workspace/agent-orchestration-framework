@@ -42,10 +42,7 @@ import { archTests as acdArtifactSyncHookDerivationFreeTests } from "./acd-artif
 // a whole-file render (m42 leg d4's writeLock defect class, one file over).
 import { archTests as acdClaudeSettingsCoAuthoredTests } from "./acd-claude-settings-co-authored.test.mjs";
 
-import { archTests as codexLifecycleTests } from "./acd-codex-v2-lifecycle.test.mjs";
-
 export const tests = [
-  ...codexLifecycleTests,
   ...acdFrozenSetCompiledTests,
   ...acdFrozenSetTamperCodedTests,
   ...acdRunsEolPinnedTests,

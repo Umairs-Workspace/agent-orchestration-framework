@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { readDescriptor, bundleRoot, PROMPT_OVERLAY_FILE } from "../../../packages/core/src/work/bundle.mjs";
+import { readDescriptor, bundleRoot, loadBundle, renderBundleOutputsWithConfig, PROMPT_OVERLAY_FILE } from "../../../packages/core/src/work/bundle.mjs";
 import { FROZEN_SET_OVERLAY_FILE } from "../../../packages/core/src/frozen-set.mjs";
 import { assetPath, readAssetText } from "../../../packages/core/src/asset-base.mjs";
 
@@ -89,6 +89,38 @@ function bundleFiles(root) {
   return files;
 }
 
+// FF-22701 and FF-22702 exercise the installed Codex members and their versioned attachments.
+const commands = ["continue", "refine", "review", "verify"];
+const marker = "<!-- aof-prompt-version: 2 -->";
+const contract = ".codex/aof/workflows/workflow-contract-v2.md";
+
+function renderCodexMembers(config, change) {
+  const readOverlay = () => {
+    const overlay = JSON.parse(readAssetText("bundle", PROMPT_OVERLAY_FILE));
+    change?.(overlay);
+    return overlay;
+  };
+  const bundle = loadBundle({ config, readOverlay });
+  return new Map(renderBundleOutputsWithConfig(bundle, config, { runtimes: ["codex"] })
+    .map(({ path, content }) => [path.replaceAll("\\", "/"), content]));
+}
+
+function checkLifecycle(files) {
+  assert.ok(files.has(contract), contract);
+  for (const command of commands) {
+    const dir = `.agents/skills/aof-${command}`;
+    const entry = files.get(`${dir}/SKILL.md`);
+    assert.ok(entry.includes(marker) && entry.includes(contract) && entry.includes("procedure.md"), command);
+    assert.ok(files.get(`${dir}/procedure.md`)?.includes(marker), `${command} procedure needs the v2 marker`);
+  }
+}
+
+function checkReview(files) {
+  assert.ok(!files.has(".codex/agents/aof-judge.toml"), "unexpected Codex judge TOML");
+  assert.match(files.get(contract), /inline self-review/u);
+  assert.match(files.get(contract), /fresh Codex session/u);
+}
+
 export const archTests = [
   {
     name: "arch/ADR-001: the bundle declares exactly the 8 ACD agents",
@@ -137,5 +169,21 @@ export const archTests = [
         for (const target of targets) assert.doesNotThrow(() => statSync(path.join(root, target)), `member ${member.id} exists at ${target}`);
       }
     }
-  }
+  },
+  { name: "arch/FF-22701 Codex v2 installs four native skills and their versioned attachments", run() {
+    const legacy = renderCodexMembers({});
+    assert.deepEqual(renderCodexMembers({ version: 1 }), legacy);
+    assert.ok(!legacy.has(contract));
+    checkLifecycle(renderCodexMembers({ version: 2 }));
+    const stale = renderCodexMembers({ version: 2 }, overlay => {
+      overlay.replace.find(member => member.id === "review").variants.codex.associatedFiles[0].file = "variants/codex/workflow.md";
+    });
+    assert.throws(() => checkLifecycle(stale), /review procedure needs the v2 marker/u);
+  } },
+  { name: "arch/FF-22702 Codex review follows the installed route even with a judge model pin", run() {
+    const config = { version: 2, work: { agents: { runtimes: { codex: { models: { "aof-judge": "gpt-6.2-sol" } } } } } };
+    checkReview(renderCodexMembers(config));
+    const exposed = renderCodexMembers(config, overlay => overlay.add.find(member => member.id === "aof-judge").runtimes.push("codex"));
+    assert.throws(() => checkReview(exposed), /unexpected Codex judge TOML/u);
+  } },
 ];

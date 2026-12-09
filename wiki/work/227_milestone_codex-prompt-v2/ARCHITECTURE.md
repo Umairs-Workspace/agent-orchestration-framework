@@ -35,10 +35,10 @@ For v2 pass the native review skill and guide references into the existing revie
 
 | ID | Invariant | Enforced by and planned red probe | Source |
 | --- | --- | --- | --- |
-| FF-22701 | The four v2 Codex lifecycle skills resolve their native entries, procedures and shared contract. An unset or v1 selector reproduces the legacy output. | `test/arch/bundle/acd-codex-v2-lifecycle.test.mjs`. Redirect only the v2 review attachment to the v1 section and require the control to identify review. | ADR-001 |
-| FF-22702 | The Codex render omits the unenforced judge, including under a judge model pin. Generated instructions send judgements to the agreed review route. | `test/arch/bundle/acd-codex-v2-lifecycle.test.mjs`. Enable Codex on the judge member in a fixture and require the unexpected TOML to fail the control. | ADR-002 |
+| FF-22701 | The four v2 Codex lifecycle skills resolve their native entries, procedures and shared contract. An unset or v1 selector reproduces the legacy output. | `test/arch/bundle/acd-bundle-membership.test.mjs`. Redirect only the v2 review attachment to the v1 section and require the control to identify review. | ADR-001 |
+| FF-22702 | The Codex render omits the unenforced judge, including under a judge model pin. Generated instructions send judgements to the agreed review route. | `test/arch/bundle/acd-bundle-membership.test.mjs`. Enable Codex on the judge member in a fixture and require the unexpected TOML to fail the control. | ADR-002 |
 
-Story 00 registers the new control file in `test/arch/bundle/index.mjs` alongside its subject. The existing prompt-version suite owns the functional render cases. Record the actual failure messages in VERIFICATION.md when the controls land.
+Story 00 adds both controls to the registered bundle-membership suite. The existing prompt-version suite owns the functional render cases. Record the actual failure messages in VERIFICATION.md when the controls land.
 
 ## Story boundaries
 
