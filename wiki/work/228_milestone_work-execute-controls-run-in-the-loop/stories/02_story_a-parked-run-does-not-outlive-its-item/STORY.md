@@ -1,0 +1,39 @@
+---
+type: story
+number: 02
+slug: a-parked-run-does-not-outlive-its-item
+title: "A parked run does not outlive its accepted item"
+parent: 228
+status: not-started
+owner: product-owner
+created: 2026-12-09
+updated: 2026-12-09
+schema: 1
+aofVersion: 0.1.0
+adrs: [ADR-003]
+reads: [wiki/work/228_milestone_work-execute-controls-run-in-the-loop/ARCHITECTURE.md#adr-003-treat-a-parked-run-on-an-accepted-item-as-an-orphan-that-reclaim-must-reach, wiki/work/228_milestone_work-execute-controls-run-in-the-loop/RESEARCH.md, packages/execution/src/run-transitions.mjs, packages/contracts/src/freshness.mjs, packages/work/src/effects.mjs, packages/work/src/lifecycle.mjs, packages/acd/assets/loops/run-resilience.md, packages/core/src/application/bindings/run-store.mjs, packages/core/src/application/bindings/commands/run-start.mjs, wiki/work/222_milestone_independent-code-review-phase/runs/node-7297/20261207T135637180Z-0005.json, test/arch/work/acd-status-rollback-bounded.test.mjs]
+files: [packages/execution/src/runs.mjs, packages/work/src/commands/run-start.mjs, packages/work/src/doctor/index.mjs, packages/execution/test/runs.test.mjs, packages/execution/test/run-store-state-machine.suite.mjs, packages/work/test/run-commands.test.mjs, test/run/run-heartbeat-reclaim.test.mjs, test/run/run-lifecycle-restart.test.mjs, test/arch/run/acd-parked-run-on-done-item-reclaimable.test.mjs, test/arch/run/index.mjs, wiki/work/222_milestone_independent-code-review-phase/runs/node-7297/20261207T135637180Z-0005.json]
+---
+# 02 · A parked run does not outlive its accepted item
+
+## User story
+
+As an operator reading run status after a merge,
+I want a run left waiting on a question for an item that has since been accepted to be closed by the ordinary reclaim,
+so that `aof work run-status` shows only work that is really in flight, and a stale run on a finished item never misleads me or the loop.
+
+## Tasks
+
+To be authored at the Contract stage (`aof:refine 228/02`).
+
+## Notes
+
+- The cause was measured at refine (RESEARCH R4). The 222 verify run is parked on an unanswered
+  ask. Three rules combine to keep it open: `staleRunningRuns` exempts every parked run; reclaim
+  scans only items being minted on; and a foreign node with no presence record here is "hands off".
+- The fix lives in reclaim, as the SPEC places it (ADR-003). The exemption ends at `done`, and the
+  run-start sweep reaches `done` items. Staleness still applies, so a verify session that has just
+  accepted its item is never reclaimed.
+- The run record for 222 is in `files:` because the story's verification is that the next
+  `run-start` reclaims it. The reclaim edge writes the record, and nobody edits it by hand.
+- The doctor warning for a `done` item holding a `running` run is in ADR-003's Consequences.

@@ -3,10 +3,10 @@ type: milestone
 number: 228
 slug: work-execute-controls-run-in-the-loop
 title: "The controls aof already built run inside the loop"
-status: not-started
+status: in-progress
 owner: product-owner
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/PRD-graph-engineering.md
@@ -86,7 +86,22 @@ Out of scope:
 
 ## Stories
 
-To be broken down.
+- [ ] [00 · A build cannot reach review by shrinking its own contract](stories/00_story_the-build-cannot-shrink-its-contract/STORY.md)
+- [ ] [01 · Acceptance refuses unsigned @uat work and a red milestone audit](stories/01_story_acceptance-gates-run-in-code/STORY.md)
+- [ ] [02 · A parked run does not outlive its accepted item](stories/02_story_a-parked-run-does-not-outlive-its-item/STORY.md)
+- [ ] [03 · Each loop phase is credited to the loop it runs](stories/03_story_each-phase-is-credited-to-its-loop/STORY.md)
+- [ ] [04 · Tune and the acceptor commit a proposal or are removed](stories/04_story_tune-earns-its-place-or-goes/STORY.md)
+- [ ] [05 · The control family is aof work controls](stories/05_story_the-family-is-aof-work-controls/STORY.md)
+
+Each story owns one control and its ADR. Measured at refine, the ratchet as built resolves no base
+for any recent story, so 00 captures its base when the build starts
+([ADR-001](ARCHITECTURE.md#adr-001-capture-the-ratchets-base-when-the-build-starts-and-run-the-ratchet-on-the-move-to-review)).
+The 222 run stays open because it is parked on a question no one answered after 222 was accepted, so
+02 fixes reclaim
+([ADR-003](ARCHITECTURE.md#adr-003-treat-a-parked-run-on-an-accepted-item-as-an-orphan-that-reclaim-must-reach)).
+00 and 01 both change the status verb, so they build in separate waves. 05 renames everything the
+others touch, so it lands last. See [RESEARCH.md](RESEARCH.md) for the measurements.
+
 
 ## Dependencies
 
