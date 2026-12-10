@@ -47,6 +47,33 @@ looped and interactive builds raise before any code is written is `run.started` 
    "a finding through the existing fix cycle, or a halt": it is the fix cycle first and the
    existing halt at its bound.
 
+**Amended at Contract, 2026-12-10 (228/00 Q1, the operator's answer).** A `--base` that would
+replace a story's pinned snapshot also needs `--base-reason "<why>"`, written into the story's
+record the way `--gate-override` is, so review and acceptance see it. Without a reason, that move
+refuses. A `--base` supplied where no base resolves needs no reason.
+
+**Amended at build, 2026-12-10 (228/00 review, the operator's answers).** Review found four cases
+the decision above did not consider. The operator settled each in session 30b176e5-d9ae-41bf-aa96-ca3091424abd.
+1. *Unclassified findings are reported, not refused.* §3's list of refusal codes no longer includes
+   `ratchet-unclassified`. An edit the engine cannot classify (an expected value changed, or a table row
+   that looks like an assertion) has no discharge route, because an authority discharges only a fired
+   leg. Refusing it would force `--base` onto ordinary edits. The move carries such findings in its
+   result as data, and review reads them there. A *fired* leg still refuses.
+2. *No git, no ratchet.* A project that is not a git work tree, or a repository whose branch has no
+   commit yet, is admitted as `skipped` with the reason. No base can exist there, and no
+   `--base <commit>` could be named. Any other git failure (a refused `safe.directory`, git missing, a
+   timeout) refuses the move as `ratchet-git-unavailable`. A broken git never reads as "no git".
+3. *The ratchet also runs on a story's `in-progress -> done`.* That edge is legal and skips
+   `in-review`. Left ungated, it would let a refused story be accepted directly. It runs the same
+   door, with the same codes, `--base` and `--base-reason`.
+4. *Both prompt versions carry the guidance.* The sentence telling a build what a `ratchet-...`
+   refusal means is in the version 1 and version 2 `continue` prompts and the Codex variant. The stale
+   line calling a refused move to `in-review` "genuinely surprising" is corrected wherever it stands.
+
+The Invariant reads accordingly. The move of a story to `in-review` or `done` cannot succeed without
+a ratchet result whose legs are clean, discharged or unclassified, unless the project has no git
+history to measure against (FF-22801).
+
 **Alternatives considered.**
 - *Run the ratchet in the loop shell after a `continue` phase.* Rejected: an interactive
   `aof:continue` never passes through the shell, so half of all builds would go unwatched.
@@ -112,6 +139,21 @@ record and the document budget (`item-status.mjs`).
 **Consequences.** Accepting a milestone now takes a few extra seconds. A story whose `@uat`
 scenario is genuinely impossible to perform still needs a decision. The contract is amended through
 the existing route, which removes the `@uat` tag and so the gate; there is no bypass.
+
+**Amended at build, 2026-12-10 (228/01 review, the operator's answer).** Review found that §2 and E10
+contradict each other. When a milestone declares no fitness register, the scoped audit raises the
+`evidence-no-register` warning. For the same reason it also raises the evidence sweep's floor finding,
+`audit-ran-on-nothing`, as an error. E10 says that milestone is accepted. The operator settled it in
+session 30b176e5-d9ae-41bf-aa96-ca3091424abd:
+- *Every error-severity finding refuses*, wherever it is anchored. That includes the audit's registry
+  error `audit-escalation-undeclared`, which only a project missing the auditor record that
+  `aof work init` installs can raise. An audit with no one to escalate to is a blind instrument, and
+  it refuses.
+- *One exception:* the `audit-ran-on-nothing` whose root is the milestone's own ref, beside that
+  milestone's `evidence-no-register`, is the warning's fact told twice. It is reported as `explained`
+  and refuses nothing. The same floor finding without that warning still refuses.
+- *Rejected at review:* refusing only errors anchored inside the milestone's folder. It had no basis in
+  §2, and it mislabelled the floor finding as the repository's.
 
 **Invariant.** The move to `done` reaches the sign-off reader for a story and the scoped audit for a
 milestone. The sign-off grammar has one home (FF-22802).
@@ -237,6 +279,13 @@ That works only if the wiring and the test are fixed now, before anyone builds.
 3. **The outsider check stays the SPEC's:** `aof work tune` either commits a proposal or no longer
    exists.
 
+**Amended at Contract, 2026-12-10 (228/04 Q1, the operator's answer).** The wiring in §1 is not
+built. Measured while writing the contract, the one knob proposal (`work.loop.reviewRounds`) is
+already admitted. It is refused at construction by `no-step-proposed`, with `patch-part-missing` and
+an unmeasurable metric beside it, and neither (a) nor (b) touches those. The build measures tune
+and the acceptor as they stand, records the numbers in the story's `VERIFICATION.md`, and applies
+the §2 test to that measurement. The keep and delete outcomes and the outsider check are unchanged.
+
 **Alternatives considered.**
 - *Delete now on the 57-of-60 evidence.* Rejected by the SPEC's explicit instruction.
 - *Wire every obstacle.* Rejected: that turns a keep-or-delete test into an open-ended rebuild of a
@@ -281,6 +330,11 @@ delivered as verbatim asset members, with the bundle as the single source.
    `aof-generated` marker, and removes the folder once it is empty. A file without the marker stays,
    and is reported by path. `wiki/work/loops.md` is regenerated as `controls.md`, and the old file is
    removed under the same marker rule.
+   *Amended at Contract, 2026-12-10 (228/05 Q2, a technical default).* An installed record that
+   someone edited still carries its marker, so for `.aof/loops/*.md` "edited by hand" is judged by
+   the lock's recorded hash, through `aof work update`'s existing stale-file rule. A file the lock
+   never recorded also stays and is named. The marker rule still judges `wiki/work/loops.md`, which
+   no lock records.
 5. **Help.** `aof work controls --help` lists the five verbs. `aof work`'s help lists the family.
 6. **The rename lands last** and sweeps every name the other stories add.
 

@@ -12,6 +12,7 @@ import path from "node:path";
 
 import { validateReviewResult } from "../../../packages/work-loop/src/review-result.mjs";
 import { loopFixture } from "../../loop/loop-command-probe.test.mjs";
+import { CLEAN_RATCHET } from "../work/ratchet-fixture.mjs";
 
 const readRuns = aof.execution.runs.readRuns;
 const recordReviewResult = aof.execution.runs.recordReviewResult;
@@ -46,7 +47,9 @@ export async function storyRuns(fx) {
 // `onInvoke(id, input, seam)` runs first on every call; a throw there is a process dying at that point.
 // `continues` is the makers' answers in order (a run outcome; done when exhausted).
 // `overrides[id](input, seam)` answers a command in place of the application's own.
-export function codeReviewRegistry(fx, { reviews = [], continues = [], onContinue = null, onInvoke = null, overrides = {}, verifyMoves = true } = {}) {
+// `realRatchet` runs the application's own ratchet on the move to in-review (228/00 task 02: the fixture is then a
+// real git repository); every other case hands that move a clean ratchet, since its subject is not the contract.
+export function codeReviewRegistry(fx, { reviews = [], continues = [], onContinue = null, onInvoke = null, overrides = {}, verifyMoves = true, realRatchet = false } = {}) {
   const calls = [];
   const statuses = [];
   const seam = async (id, input, ctx) => {
@@ -69,10 +72,11 @@ export function codeReviewRegistry(fx, { reviews = [], continues = [], onContinu
     }
     if (id === "work:drive-verify") {
       calls.push({ id, ref: input.ref, runId: ctx.loopDrive.runId, status: await storyStatus(fx) });
-      // A story that owes a code review is refused at the door (222/03); a verify session sets it aside, in-review.
+      // A story that owes a code review is refused at the door (222/03), and so is one whose `@uat` task carries no
+      // human sign-off (228/ADR-002); a verify session sets either aside, in-review.
       if (verifyMoves && input.ref === STORY) {
         await aof.invoke("work:status", { ref: input.ref, status: "done" }, { ...ctx, invokeRegistered: undefined })
-          .catch((error) => { if (error?.code !== "code-review-missing") throw error; });
+          .catch((error) => { if (error?.code !== "code-review-missing" && error?.code !== "uat-unsigned") throw error; });
       }
       return { outcome: "done", sessionId: `verifier-${ctx.loopDrive.runId}` };
     }
@@ -81,7 +85,7 @@ export function codeReviewRegistry(fx, { reviews = [], continues = [], onContinu
       calls.push({ id, runId: ctx.loopDrive?.runId ?? null, ref: input.ref, status: await storyStatus(fx) });
       return { outcome: "done", sessionId: `other-${ctx.loopDrive?.runId ?? "none"}` };
     }
-    return await aof.invoke(id, input, ctx);
+    return await aof.invoke(id, input, id === "work:status" && !realRatchet ? { ...ctx, ...CLEAN_RATCHET } : ctx);
   };
   seam.calls = calls;
   seam.statuses = statuses;

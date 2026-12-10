@@ -70,6 +70,17 @@ doc: verification
 |---|---|---|---|---|---|---|
 | <F-NN> | <what was observed, concretely> | defect \| design-gap \| enhancement \| test-gap | <low \| medium \| high> | <blocker → `@bug` scenario + fix; non-blocker → backlog; design-gap → DESIGN rule first> | <role / item> | <open \| closed> |
 
+## User sign-off
+
+<!-- One bullet per task that holds a `@uat` scenario, written once the HUMAN has performed and accepted it.
+     The move to `done` reads this block (228/ADR-002): a story whose `@uat` task has no PASS bullet here is
+     refused `uat-unsigned`. The bold head is the whole claim — it starts with the story ref and the two-digit
+     task number and ends with the verdict, inside the bold. Only `PASS` signs; a later bullet for the same
+     task replaces an earlier one, so a `FAIL` written after a `PASS` withdraws it. A standalone story keeps
+     this block in its own VERIFICATION.md. Delete this section when no `@uat` scenario exists. -->
+
+- **<story ref> task <NN> — <title>: PASS** (<who>, <date>)
+
 ## Accept decision
 
 <!-- The verdict, its date, and what it rests on: the lanes that ran green, the human sign-off if any

@@ -2278,6 +2278,12 @@
         "reviewed": {
           "type": "string"
         },
+        "base": {
+          "type": "string"
+        },
+        "baseReason": {
+          "type": "string"
+        },
         "now": {
           "type": "string"
         }
@@ -2293,7 +2299,7 @@
         "status"
       ],
       "spec": {
-        "usage": "aof work status <ref> [<status> [--if-applicable] [--gate-override \"<reason>\"] [--skip-code-review \"<reason>\"] [--reviewed clean|findings]] [--json]",
+        "usage": "aof work status <ref> [<status> [--if-applicable] [--gate-override \"<reason>\"] [--skip-code-review \"<reason>\"] [--reviewed clean|findings] [--base <commit> [--base-reason \"<why>\"]]] [--json]",
         "flags": {
           "ifApplicable": {
             "type": "boolean",
@@ -2310,6 +2316,14 @@
           "reviewed": {
             "type": "string",
             "description": "on a story's move to in-review: record a hand-run aof:review's clean close (clean or findings) on its run"
+          },
+          "base": {
+            "type": "string",
+            "description": "on a story's move to in-review or done: the commit the contract ratchet measures against (recorded as supplied)"
+          },
+          "baseReason": {
+            "type": "string",
+            "description": "why --base replaces the story's pinned contract snapshot; written into the story's record"
           }
         }
       }

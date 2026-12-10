@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
+import { readSnapshotCommit } from "../contract-snapshot.mjs";
 import { idForm } from "../declared-id.mjs";
 import { RECORD_DOC_BY_TYPE } from "../identity.mjs";
 import { evaluateRatchet, RATCHET_CODES } from "../ratchet.mjs";
@@ -52,7 +53,10 @@ async function gitFile(gitOutput, projectRoot, commit, file) {
   }
 }
 
-async function resolveRatchetBase({ projectRoot, recordPath, suppliedBase }, { gitOutput = defaultGitOutput } = {}) {
+// BASE PRECEDENCE (228/ADR-001 §2): a supplied commit, then the story's pinned snapshot, then the
+// first-parent history walk. The snapshot rung needs the item's ref; a caller that names none (a base
+// read from history alone) skips it.
+async function resolveRatchetBase({ projectRoot, recordPath, suppliedBase, itemRef }, { gitOutput = defaultGitOutput } = {}) {
   if (typeof suppliedBase === "string" && suppliedBase.trim() !== "") {
     try {
       const commit = (await gitOutput(projectRoot, ["rev-parse", "--verify", `${suppliedBase.trim()}^{commit}`])).trim();
@@ -61,6 +65,9 @@ async function resolveRatchetBase({ projectRoot, recordPath, suppliedBase }, { g
       return null;
     }
   }
+
+  const pinned = await readSnapshotCommit(gitOutput, projectRoot, itemRef);
+  if (pinned != null) return { commit: pinned, source: "resolved" };
 
   try {
     const shallow = (await gitOutput(projectRoot, ["rev-parse", "--is-shallow-repository"])).trim();
@@ -241,6 +248,7 @@ const ratchetCommand = {
       projectRoot: ctx.workspace.projectRoot,
       recordPath: repoPath(ctx.workspace.projectRoot, path.join(item.dir, name)),
       suppliedBase: input.base,
+      itemRef: item.ref,
     }, { gitOutput });
     if (resolvedBase == null) return { ref: item.ref, ok: false, code: RATCHET_CODES.BASE_UNRESOLVED, base: null, legs: [] };
 

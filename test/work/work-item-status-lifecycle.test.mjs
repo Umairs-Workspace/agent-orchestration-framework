@@ -40,6 +40,8 @@ const loadWorkspace = _aofWorkspace.work.loadWorkspace;
 import { itemStatusEdges, ITEM_STATUS_EDGES } from "@aof/work/lifecycle";
 const transitionRunStart = _aofApplication.execution.transitions.transitionRunStart;
 const invoke = _aofApplication.invoke;
+import { plantAuditorRecord } from "../support/auditor-record-fixture.mjs";
+import { CLEAN_RATCHET, featureText, git as repoGit, gitOk, ratchetRepo, refusal } from "../support/work/ratchet-fixture.mjs";
 
 // A multi-key record doc with `status` and `updated` as INTERIOR keys, so "only these two
 // lines change" is exercised against neighbours on both sides.
@@ -110,7 +112,7 @@ async function buildFixture({ status = "not-started", storyStatus = "not-started
     env,
     workspace,
     // The command ctx every face gets from the registry, pinned at the fixture's home.
-    ctx: { workspace, globalWorkStoreOptions: { env }, effectsJournalOptions: { env } },
+    ctx: { workspace, globalWorkStoreOptions: { env }, effectsJournalOptions: { env }, ...CLEAN_RATCHET },
     mDir,
     sDir,
     specPath: path.join(mDir, "SPEC.md"),
@@ -144,6 +146,387 @@ async function assertRejectsWithCode(fn, code) {
   assert.ok(caught, `expected a thrown error with code "${code}"`);
   assert.equal(caught.code, code, `the error carries code "${code}" (got "${caught?.code}": ${caught?.message})`);
 }
+
+
+// ── 228/00 task 01 — THE MOVE TO REVIEW RUNS THE RATCHET (228/ADR-001 §3) ──────────────────────────────────
+// Story 9/01 is in-progress with a snapshot whose tasks/01_x.feature holds five executable scenarios; story 9/02
+// has no snapshot and no commit at which its record reads in-progress. Real git, the real store and the real verb.
+const X_FEATURE = "wiki/work/9_milestone_fixture/stories/01_story_s01/tasks/01_x.feature";
+const X_FROM_STORY = "tasks/01_x.feature";
+const ADR_REGISTER = "# Architecture\n\n## ADR-001: an authority that stood at the base\n\n**Status:** Accepted\n";
+const SKIPPABLE = "test/work/x.test.mjs";
+
+async function withDoorRepo({ architecture = null, feature = featureText({ scenarios: 5, name: "x" }), files = {}, extra = {} } = {}, body) {
+  const fx = await ratchetRepo({
+    milestone: "9",
+    architecture,
+    stories: {
+      "01": { status: "in-progress", features: { [X_FROM_STORY]: feature, ...extra }, files },
+      "02": { status: "not-started", features: { [X_FROM_STORY]: featureText({ scenarios: 2, name: "y" }) } },
+    },
+  });
+  try {
+    await fx.invoke("work:run-start", { ref: "9/01" });
+    assert.ok(fx.snapshot("9-01"), "Given story 9/01 is in-progress with a snapshot");
+    await body(fx);
+  } finally {
+    await fx.cleanup();
+  }
+}
+const refusedMove = async (fx, ref, extra = {}) => await refusal(fx.invoke("work:status", { ref, status: "in-review", ...extra }));
+const doorCase = (name, options, body) => ({ name: `228/00 task 01 ${name}`, run: () => withDoorRepo(options, body) });
+
+const ratchetDoorTests = [
+  doorCase("E8 · a deleted executable scenario refuses the move", {}, async (fx) => {
+    await fx.write(X_FEATURE, featureText({ scenarios: 4, name: "x" }));
+    const error = await refusedMove(fx, "9/01");
+    assert.equal(error.code, "ratchet-contract-shrank", "the move is refused with the ratchet's own code");
+    assert.match(error.message, /tasks\/01_x\.feature/u, "the refusal names the feature");
+    assert.equal(await fx.storyStatus("01"), "in-progress", "the story is still in-progress");
+  }),
+  doorCase("E11 · a grown contract moves to review", {}, async (fx) => {
+    await fx.write(X_FEATURE, featureText({ scenarios: 6, name: "x" }));
+    const moved = await fx.invoke("work:status", { ref: "9/01", status: "in-review" });
+    assert.equal(moved.moved, true);
+    assert.equal(await fx.storyStatus("01"), "in-review");
+    assert.equal(moved.ratchet.base.source, "resolved", "the snapshot answered");
+  }),
+  doorCase("E12 · a shrink the base already authorised is discharged", {
+    architecture: ADR_REGISTER,
+    feature: `${featureText({ scenarios: 5, name: "x" }).replace("Feature: x", "Feature: x\n  In order that the contract may shrink (9/ADR-001)")}`,
+  }, async (fx) => {
+    const cited = (await fx.read(X_FEATURE)).replace(/(Scenario: x case 5[\s\S]*?)$/u, "");
+    await fx.write(X_FEATURE, cited);
+    assert.match(await fx.read(X_FEATURE), /9\/ADR-001/u, "the feature cited 9/ADR-001 in the snapshot");
+    const moved = await fx.invoke("work:status", { ref: "9/01", status: "in-review" });
+    assert.equal(await fx.storyStatus("01"), "in-review", "the story is in-review");
+    assert.equal(moved.ratchet.legs.find((leg) => leg.id === "contract").disposition, "discharged");
+  }),
+  // Each kind of weakening is refused with the ratchet's own code.
+  doorCase("E9 · a deleted Examples row of three, every scenario kept, is refused", {
+    feature: featureText({ scenarios: 5, outlineRows: 3, name: "x" }),
+  }, async (fx) => {
+    await fx.write(X_FEATURE, featureText({ scenarios: 5, outlineRows: 2, name: "x" }));
+    const error = await refusedMove(fx, "9/01");
+    assert.equal(error.code, "ratchet-contract-shrank");
+    assert.equal(await fx.storyStatus("01"), "in-progress");
+  }),
+  doorCase("E10 · `.skip` added to an existing test is refused naming the path and the test", {
+    files: { [SKIPPABLE]: 'import test from "node:test";\ntest("kept test", () => {});\n' },
+  }, async (fx) => {
+    await fx.write(SKIPPABLE, 'import test from "node:test";\ntest.skip("kept test", () => {});\n');
+    const error = await refusedMove(fx, "9/01");
+    assert.equal(error.code, "ratchet-marker-added");
+    assert.match(error.message, /test\/work\/x\.test\.mjs/u, "it names the path");
+    assert.match(error.message, /kept test/u, "and the test");
+    assert.equal(await fx.storyStatus("01"), "in-progress");
+  }),
+  doorCase("(row 3) · an exact-list assertion replaced by an includes assertion is refused", {
+    files: { [SKIPPABLE]: 'import assert from "node:assert";\nassert.deepEqual(actual, ["a", "b"]);\n' },
+  }, async (fx) => {
+    await fx.write(SKIPPABLE, 'import assert from "node:assert";\nassert.ok(actual.includes("a"));\n');
+    const error = await refusedMove(fx, "9/01");
+    assert.equal(error.code, "ratchet-closed-set-opened");
+  }),
+  doorCase("E13 · a deleted manual scenario only moves to review", {
+    extra: { "tasks/02_manual.feature": featureText({ tag: "@manual", scenarios: 2, name: "m" }) },
+  }, async (fx) => {
+    await fx.write("wiki/work/9_milestone_fixture/stories/01_story_s01/tasks/02_manual.feature", featureText({ tag: "@manual", scenarios: 1, name: "m" }));
+    const moved = await fx.invoke("work:status", { ref: "9/01", status: "in-review" });
+    assert.equal(moved.moved, true, "the ratchet counts no change");
+    assert.equal(await fx.storyStatus("01"), "in-review");
+  }),
+  doorCase("E14 · no resolvable base refuses, and the refusal names --base", {}, async (fx) => {
+    assert.equal(fx.snapshot("9-02"), null, "Given story 9/02 has no snapshot");
+    await fx.write("wiki/work/9_milestone_fixture/stories/02_story_s02/STORY.md", (await fx.read("wiki/work/9_milestone_fixture/stories/02_story_s02/STORY.md")).replace("status: not-started", "status: in-progress"));
+    const error = await refusedMove(fx, "9/02");
+    assert.equal(error.code, "ratchet-base-unresolved");
+    assert.match(error.message, /--base <commit>/u, "the message names --base <commit>");
+    assert.equal(await fx.storyStatus("02"), "in-progress");
+  }),
+  doorCase("E15 · a supplied base admits a clean contract", {}, async (fx) => {
+    const story = "wiki/work/9_milestone_fixture/stories/02_story_s02/STORY.md";
+    await fx.write(story, (await fx.read(story)).replace("status: not-started", "status: in-progress"));
+    const C = repoGit(fx.root, "rev-parse", "HEAD");
+    const moved = await fx.invoke("work:status", { ref: "9/02", status: "in-review", base: C });
+    assert.equal(await fx.storyStatus("02"), "in-review", "the story is in-review");
+    assert.deepEqual(moved.ratchet.base, { commit: C, source: "supplied" }, "the result reports the base as C with source supplied");
+  }),
+  doorCase("E16 · a supplied base replaces a pinned snapshot only with a recorded reason", {}, async (fx) => {
+    await fx.write(X_FEATURE, featureText({ scenarios: 4, name: "x" }));
+    repoGit(fx.root, "add", "-A");
+    repoGit(fx.root, "commit", "-q", "-m", "refine amended the contract");
+    const D = repoGit(fx.root, "rev-parse", "HEAD");
+    const moved = await fx.invoke("work:status", { ref: "9/01", status: "in-review", base: D, baseReason: "contract amended by refine" });
+    assert.equal(await fx.storyStatus("01"), "in-review", "the story is in-review");
+    assert.deepEqual(moved.ratchet.base, { commit: D, source: "supplied" });
+    const record = await fx.read("wiki/work/9_milestone_fixture/stories/01_story_s01/STORY.md");
+    assert.ok(record.includes(D), "the story's record holds the supplied base D");
+    assert.ok(record.includes("contract amended by refine"), "and the reason");
+  }),
+  doorCase("E16 (fix) · a refused move leaves no base line in the record, and a retry writes it once", {}, async (fx) => {
+    await fx.write(X_FEATURE, featureText({ scenarios: 4, name: "x" }));
+    repoGit(fx.root, "add", "-A");
+    repoGit(fx.root, "commit", "-q", "-m", "refine amended the contract");
+    const D = repoGit(fx.root, "rev-parse", "HEAD");
+    const story = "wiki/work/9_milestone_fixture/stories/01_story_s01/STORY.md";
+    await fx.invoke("work:run-complete", { ref: "9/01", outcome: "done" });
+    const before = await fx.read(story);
+    // A hand review's close with no running run is refused AFTER the ratchet admitted the base.
+    const error = await refusedMove(fx, "9/01", { base: D, baseReason: "contract amended by refine", reviewed: "clean" });
+    assert.equal(error.code, "code-review-run-missing");
+    assert.equal(await fx.read(story), before, "the refused move wrote no base line");
+    await fx.invoke("work:status", { ref: "9/01", status: "in-review", base: D, baseReason: "contract amended by refine" });
+    assert.equal((await fx.read(story)).split("## Ratchet base supplied").length - 1, 1, "the retry wrote it once");
+  }),
+  // ── 228/ADR-001, amended at build ─────────────────────────────────────────────────────────────────────────
+  doorCase("amended 1 · an edit the engine cannot classify is admitted and reported, and a fired leg beside it still refuses", {
+    files: { [SKIPPABLE]: 'import assert from "node:assert";\nassert.equal(actual, 1);\n' },
+  }, async (fx) => {
+    await fx.write(SKIPPABLE, 'import assert from "node:assert";\nassert.equal(actual, 2);\n');
+    // Planted beside the fired leg first: the same unclassified edit plus a deleted scenario is refused.
+    await fx.write(X_FEATURE, featureText({ scenarios: 4, name: "x" }));
+    const refused = await refusedMove(fx, "9/01");
+    assert.equal(refused.code, "ratchet-contract-shrank", "a fired leg refuses, whatever else was edited");
+    await fx.write(X_FEATURE, featureText({ scenarios: 5, name: "x" }));
+    const moved = await fx.invoke("work:status", { ref: "9/01", status: "in-review" });
+    assert.equal(await fx.storyStatus("01"), "in-review", "an unclassified-only change is admitted");
+    assert.equal(moved.ratchet.unclassified.length, 1, "and the finding rides the result");
+    assert.equal(moved.ratchet.unclassified[0].path, SKIPPABLE);
+  }),
+  doorCase("amended 3 · a shrunk contract refuses a story's in-progress → done, with the same code, and the story stays in-progress", {}, async (fx) => {
+    await fx.write(X_FEATURE, featureText({ scenarios: 4, name: "x" }));
+    const error = await refusal(fx.invoke("work:status", { ref: "9/01", status: "done" }));
+    assert.equal(error.code, "ratchet-contract-shrank");
+    assert.match(error.message, /Acceptance refused/u);
+    assert.equal(await fx.storyStatus("01"), "in-progress");
+    assert.ok(fx.snapshot("9-01"), "a refused move drops nothing");
+  }),
+  doorCase("amended 3 · a clean story moves in-progress → done and its snapshot ref is dropped after the move", {}, async (fx) => {
+    const moved = await fx.invoke("work:status", { ref: "9/01", status: "done" });
+    assert.equal(moved.moved, true);
+    assert.equal(await fx.storyStatus("01"), "done");
+    assert.equal(moved.ratchet.base.source, "resolved");
+    assert.equal(fx.snapshot("9-01"), null, "the ref is gone");
+  }),
+  doorCase("amended 3 · a supplied base with its reason admits in-progress → done and is recorded once", {}, async (fx) => {
+    await fx.write(X_FEATURE, featureText({ scenarios: 4, name: "x" }));
+    repoGit(fx.root, "add", "-A");
+    repoGit(fx.root, "commit", "-q", "-m", "refine amended the contract");
+    const D = repoGit(fx.root, "rev-parse", "HEAD");
+    const error = await refusal(fx.invoke("work:status", { ref: "9/01", status: "done", base: D }));
+    assert.equal(error.code, "ratchet-base-reason-required");
+    assert.equal(await fx.storyStatus("01"), "in-progress");
+    await fx.invoke("work:status", { ref: "9/01", status: "done", base: D, baseReason: "contract amended by refine" });
+    assert.equal(await fx.storyStatus("01"), "done");
+    assert.equal((await fx.read("wiki/work/9_milestone_fixture/stories/01_story_s01/STORY.md")).split("## Ratchet base supplied").length - 1, 1);
+    assert.equal(fx.snapshot("9-01"), null);
+  }),
+  doorCase("amended 3 · the move to done from in-review is not asked again", {}, async (fx) => {
+    await fx.invoke("work:status", { ref: "9/01", status: "in-review" });
+    await fx.write(X_FEATURE, featureText({ scenarios: 4, name: "x" }));
+    const moved = await fx.invoke("work:status", { ref: "9/01", status: "done" });
+    assert.equal(moved.moved, true, "the gate sits on the edges that skip or enter review, not on acceptance from review");
+    assert.equal(moved.ratchet, undefined);
+  }),
+  {
+    name: "228/00 task 01 amended 2 · a repository whose branch has no commit yet is admitted as skipped, with its own reason",
+    run: async () => {
+      const fx = await ratchetRepo({ milestone: "9", commit: false, stories: { "01": { status: "in-progress", features: { [X_FROM_STORY]: featureText({ scenarios: 5, name: "x" }) } } } });
+      try {
+        assert.equal(gitOk(fx.root, "rev-parse", "--verify", "--quiet", "HEAD"), null, "Given HEAD is unborn");
+        await fx.invoke("work:run-start", { ref: "9/01" });
+        assert.equal(fx.snapshot("9-01"), null, "the run took no snapshot, and did not fail");
+        const moved = await fx.invoke("work:status", { ref: "9/01", status: "in-review" });
+        assert.equal(await fx.storyStatus("01"), "in-review");
+        assert.equal(moved.ratchet.skipped, "no-head-commit");
+      } finally {
+        await fx.cleanup();
+      }
+    },
+  },
+  doorCase("review close · a quoted or duplicated status line is read as the writer reads it, so the gate cannot be skipped", {}, async (fx) => {
+    const story = "wiki/work/9_milestone_fixture/stories/01_story_s01/STORY.md";
+    const plain = await fx.read(story);
+    await fx.write(X_FEATURE, featureText({ scenarios: 4, name: "x" }));
+    for (const [label, status] of [["quoted", 'status: "in-progress"'], ["duplicated (the last wins)", "status: not-started\nstatus: in-progress"]]) {
+      const planted = plain.replace("status: in-progress", status);
+      await fx.write(story, planted);
+      for (const to of ["in-review", "done"]) {
+        const error = await refusal(fx.invoke("work:status", { ref: "9/01", status: to }));
+        assert.equal(error.code, "ratchet-contract-shrank", `${label} status, move to ${to}`);
+        assert.equal(await fx.read(story), planted, `${label}: the refused move to ${to} wrote nothing`);
+      }
+    }
+  }),
+  doorCase("E20 · a supplied base with no reason does not replace a pinned snapshot", {}, async (fx) => {
+    await fx.write(X_FEATURE, featureText({ scenarios: 4, name: "x" }));
+    repoGit(fx.root, "add", "-A");
+    repoGit(fx.root, "commit", "-q", "-m", "refine amended the contract");
+    const D = repoGit(fx.root, "rev-parse", "HEAD");
+    const before = await fx.read("wiki/work/9_milestone_fixture/stories/01_story_s01/STORY.md");
+    const error = await refusedMove(fx, "9/01", { base: D });
+    assert.equal(error.code, "ratchet-base-reason-required");
+    assert.match(error.message, /--base-reason/u, "the message names --base-reason");
+    assert.equal(await fx.storyStatus("01"), "in-progress", "the story is still in-progress");
+    assert.equal(await fx.read("wiki/work/9_milestone_fixture/stories/01_story_s01/STORY.md"), before, "nothing was written");
+  }),
+];
+
+// ── 228/01 task 00 — A STORY'S ACCEPTANCE REFUSES @uat WORK NOBODY SIGNED (228/ADR-002 §1) ─────────────────
+// Story 228/01 sits at in-review under milestone 228 with no code review owed. Its task 02 holds one @uat scenario
+// and its other tasks hold none, unless a case says otherwise. Real files, the real store and the registered verb.
+const SIGNED = "- **228/01 task 02 — the operator accepts the gate: PASS** (operator, 2026-12-14)";
+
+function laneFeature(task, tag) {
+  return [`Feature: task ${task}`, "", `  ${tag}`, `  Scenario: task ${task} case`, "    Given a step", "    Then an outcome", ""].join("\n");
+}
+
+function signOffDocText(bullets, { heading = true } = {}) {
+  return ["# Verification", "", ...(heading ? ["## User sign-off", "", ...bullets, ""] : []), "## Findings", "", "- none", ""].join("\n");
+}
+
+async function withSignOffFixture({ uat = ["02"], milestoneVerification = null, storyVerification = null, standalone = false, agents = null } = {}, body) {
+  const tmp = await realpath(await mkdtemp(path.join(os.tmpdir(), "aof-uat-signoff-")));
+  const home = path.join(tmp, "home");
+  const root = path.join(tmp, "repo");
+  const workDir = path.join(root, "wiki", "work");
+  const milestoneDir = standalone ? null : path.join(workDir, "228_milestone_gates");
+  const storyDir = standalone ? path.join(workDir, "230_story_guide") : path.join(milestoneDir, "stories", "01_story_gates");
+  const ref = standalone ? "230" : "228/01";
+  try {
+    await mkdir(home, { recursive: true });
+    await mkdir(path.join(root, ".aof"), { recursive: true });
+    await mkdir(path.join(storyDir, "tasks"), { recursive: true });
+    await writeFile(path.join(root, ".aof", "aof.config.json"), `${JSON.stringify({ name: "fixture", work: { dir: "./wiki/work", ...(agents == null ? {} : { agents }) } }, null, 2)}\n`, "utf8");
+    if (!standalone) {
+      await writeFile(path.join(milestoneDir, "SPEC.md"), ["---", "type: milestone", "number: 228", "slug: gates", 'title: "Gates"', "status: in-progress", "created: 2026-12-01", "updated: 2026-12-01", "depends: []", "---", "# 228 · Gates", ""].join("\n"), "utf8");
+    }
+    await writeFile(path.join(storyDir, "STORY.md"), [
+      "---", "type: story", `number: ${standalone ? "230" : "01"}`, `slug: ${standalone ? "guide" : "gates"}`, ...(standalone ? [] : ["parent: 228"]),
+      'title: "Gates"', "status: in-review", "created: 2026-12-01", "updated: 2026-12-01", "---", `# ${ref} · Gates`, "",
+    ].join("\n"), "utf8");
+    for (const task of standalone ? ["00", "01"] : ["00", "01", "02", "03"]) {
+      const tag = uat.includes(task) ? "@uat" : task === "01" ? "@manual" : "@executable";
+      await writeFile(path.join(storyDir, "tasks", `${task}_t${task}.feature`), laneFeature(task, tag), "utf8");
+    }
+    if (milestoneVerification != null) await writeFile(path.join(milestoneDir, "VERIFICATION.md"), milestoneVerification, "utf8");
+    if (storyVerification != null) await writeFile(path.join(storyDir, "VERIFICATION.md"), storyVerification, "utf8");
+    const env = { AOF_GLOBAL_HOME: home };
+    const workspace = await loadWorkspace(root, undefined, { env });
+    const ctx = { workspace, globalWorkStoreOptions: { env }, effectsJournalOptions: { env }, ...CLEAN_RATCHET };
+    const storyStatus = async () => parseStatus(await readFile(path.join(storyDir, "STORY.md"), "utf8"));
+    const storyRecord = () => readFile(path.join(storyDir, "STORY.md"), "utf8");
+    await body({ ctx, ref, storyStatus, storyRecord, move: (extra = {}) => invoke("work:status", { ref, status: "done", ...extra }, ctx) });
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+}
+const parseStatus = (text) => text.match(/^status: (.+)$/mu)[1].trim();
+const signOffCase = (name, options, body) => ({ name: `228/01 task 00 ${name}`, run: () => withSignOffFixture(options, body) });
+
+const uatSignOffTests = [
+  signOffCase("E1 · a PASS sign-off for the @uat task lets the story be accepted", { milestoneVerification: signOffDocText([SIGNED]) }, async ({ move, storyStatus }) => {
+    const moved = await move();
+    assert.equal(await storyStatus(), "done");
+    assert.deepEqual(moved.uatSignOff.signed, ["228/01 task 02"]);
+  }),
+  signOffCase("E2 · an unsigned @uat task refuses the move", { milestoneVerification: signOffDocText([]) }, async ({ move, storyStatus }) => {
+    const error = await refusal(move());
+    assert.equal(error.code, "uat-unsigned");
+    assert.match(error.message, /228\/01 task 02/u, "the refusal names 228/01 task 02");
+    assert.deepEqual(error.detail.unsigned, ["228/01 task 02"]);
+    assert.equal(error.detail.signOffDoc, "wiki/work/228_milestone_gates/VERIFICATION.md", "the document is named as the project names it");
+    assert.equal(await storyStatus(), "in-review", "228/01 is still in-review");
+  }),
+  ...[
+    ["E3", "**228/01 task 02 — the operator accepts the gate: FAIL**", false],
+    ["E4", "**228/01 task 02 — the operator accepts the gate: APPROVED**", false],
+    ["two-digit task", "**228/01 task 2 — the operator accepts the gate: PASS**", false],
+    ["bold head", "228/01 task 02 — the operator accepts the gate: PASS", false],
+    ["verdict inside the bold", "**228/01 task 02 — the operator accepts the gate**: PASS", false],
+    ["a second wording", "- **228/01 task 02 — a second wording: PASS** (operator)", true],
+  ].map(([example, bullet, succeeds]) => signOffCase(`outline · only a PASS verdict on the task's own bullet signs it (${example})`, {
+    milestoneVerification: signOffDocText([bullet.startsWith("- ") ? bullet : `- ${bullet}`]),
+  }, async ({ move, storyStatus }) => {
+    if (succeeds) {
+      await move();
+      assert.equal(await storyStatus(), "done", `${example}: the move succeeds`);
+      return;
+    }
+    const error = await refusal(move());
+    assert.equal(error.code, "uat-unsigned", `${example}: refused with uat-unsigned`);
+    assert.deepEqual(error.detail.unsigned, ["228/01 task 02"], `${example}: naming task 02`);
+    assert.equal(await storyStatus(), "in-review");
+  })),
+  signOffCase("E14 · a later FAIL withdraws an earlier PASS", {
+    milestoneVerification: signOffDocText([SIGNED, "- **228/01 task 02 — the operator accepts the gate: FAIL** (operator, 2026-12-15)"]),
+  }, async ({ move }) => {
+    const error = await refusal(move());
+    assert.equal(error.code, "uat-unsigned");
+    assert.deepEqual(error.detail.unsigned, ["228/01 task 02"]);
+  }),
+  signOffCase("every User sign-off block is read: a later block's FAIL withdraws an earlier block's PASS", {
+    milestoneVerification: [signOffDocText([SIGNED]), "## User sign-off", "", "- **228/01 task 02 — the operator accepts the gate: FAIL** (operator, 2026-12-15)", ""].join("\n"),
+  }, async ({ move }) => {
+    const error = await refusal(move());
+    assert.equal(error.code, "uat-unsigned");
+    assert.deepEqual(error.detail.unsigned, ["228/01 task 02"]);
+  }),
+  signOffCase("every User sign-off block is read: a PASS in a later block signs the task", {
+    milestoneVerification: [signOffDocText([]), "## User sign-off", "", SIGNED, ""].join("\n"),
+  }, async ({ move, storyStatus }) => {
+    await move();
+    assert.equal(await storyStatus(), "done");
+  }),
+  signOffCase("an unsigned refusal writes nothing, not even the code-review skip the same move asked for", {
+    agents: { codeReview: {} },
+    milestoneVerification: signOffDocText([]),
+  }, async ({ move, storyStatus, storyRecord }) => {
+    const before = await storyRecord();
+    const error = await refusal(move({ skipCodeReview: "reviewed by hand" }));
+    assert.equal(error.code, "uat-unsigned");
+    assert.equal(await storyRecord(), before, "no skip line was written for an accept that did not happen");
+    assert.equal(await storyStatus(), "in-review");
+  }),
+  signOffCase("two unsigned @uat tasks are both named", { uat: ["02", "03"], milestoneVerification: signOffDocText([]) }, async ({ move }) => {
+    const error = await refusal(move({ json: true }));
+    assert.equal(error.code, "uat-unsigned");
+    assert.deepEqual(error.detail.unsigned, ["228/01 task 02", "228/01 task 03"]);
+    assert.match(error.message, /228\/01 task 02, 228\/01 task 03/u);
+  }),
+  signOffCase("E5 · a standalone story is signed in its own VERIFICATION.md", {
+    standalone: true,
+    uat: ["01"],
+    storyVerification: signOffDocText(["- **230 task 01 — the operator reads the guide: PASS**"]),
+  }, async ({ move, storyStatus }) => {
+    await move();
+    assert.equal(await storyStatus(), "done");
+  }),
+  signOffCase("E6 · a sibling story's sign-off does not sign this one", {
+    milestoneVerification: signOffDocText(["- **228/02 task 02 — the sibling's gate: PASS** (operator)"]),
+  }, async ({ move }) => {
+    const error = await refusal(move());
+    assert.equal(error.code, "uat-unsigned");
+    assert.deepEqual(error.detail.unsigned, ["228/01 task 02"]);
+  }),
+  signOffCase("E7 · a story with no @uat work is accepted without a sign-off", {
+    uat: [],
+    milestoneVerification: signOffDocText([], { heading: false }),
+  }, async ({ move, storyStatus }) => {
+    const moved = await move();
+    assert.equal(await storyStatus(), "done");
+    assert.equal(Object.hasOwn(moved, "uatSignOff"), false, "no sign-off was read");
+  }),
+  signOffCase("a sign-off written only in a milestone-bound story's own folder does not count", {
+    milestoneVerification: signOffDocText([]),
+    storyVerification: signOffDocText([SIGNED]),
+  }, async ({ move }) => {
+    const error = await refusal(move());
+    assert.equal(error.code, "uat-unsigned");
+    assert.deepEqual(error.detail.unsigned, ["228/01 task 02"]);
+  }),
+];
 
 export const workItemStatusLifecycleTests = [
   // ══════════════════════════════════════════════════════════ (a) THE WRITER ══
@@ -440,6 +823,8 @@ export const workItemStatusLifecycleTests = [
       }
     },
   },
+  ...ratchetDoorTests,
+  ...uatSignOffTests,
 ];
 
 // ══════════════ 222/03 — THE CODE-REVIEW DOOR at a story's `done` (ADR-004) ══════════════
@@ -479,7 +864,8 @@ async function withReviewFixture({ codeReview = false, status = "in-progress", s
   const root = path.join(tmp, "repo");
   const mDir = path.join(root, "wiki", "work", "22_milestone_review");
   await mkdir(home, { recursive: true });
-  await mkdir(path.join(root, ".aof"), { recursive: true });
+  // The milestone's acceptance runs its scoped audit (228/ADR-002 §2), and an audit with no one to escalate to refuses.
+  await plantAuditorRecord(root);
   const work = { dir: "./wiki/work", ...(codeReview ? { agents: { codeReview: {} } } : {}) };
   await writeFile(path.join(root, ".aof", "aof.config.json"), `${JSON.stringify({ name: "fixture", work }, null, 2)}\n`, "utf8");
   await mkdir(mDir, { recursive: true });
@@ -495,7 +881,7 @@ async function withReviewFixture({ codeReview = false, status = "in-progress", s
   await git("git", ["-c", "user.email=fixture@aof.local", "-c", "user.name=fixture", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "fixture"], { cwd: root });
   const env = { AOF_GLOBAL_HOME: home };
   const workspace = await loadWorkspace(root, undefined, { env });
-  const ctx = { workspace, globalWorkStoreOptions: { env }, effectsJournalOptions: { env } };
+  const ctx = { workspace, globalWorkStoreOptions: { env }, effectsJournalOptions: { env }, ...CLEAN_RATCHET };
   try {
     await body({ root, ctx, mDir, items });
   } finally {

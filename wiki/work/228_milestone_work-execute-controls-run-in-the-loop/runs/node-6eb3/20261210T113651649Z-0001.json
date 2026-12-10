@@ -1,0 +1,82 @@
+{
+  "runId": "20261210T113651649Z-0001",
+  "itemRef": "228",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "6667b775-34ad-45c6-aa21-62b2f35f9b9b",
+  "brief": {
+    "answers": [
+      {
+        "token": "228/04 Q1",
+        "question": "228/04 Q1 · Tune: ADR-005 said do two pieces of wiring, then measure, then keep or delete. Measured now, the wiring can't unblock tune's one knob proposal (its blockers are no-step-proposed, patch-part-missing and an unmeasurable metric, none of which the wiring touches), so the verdict is 'delete' either way. Build the wiring first anyway, or measure today's tune and apply the verdict?",
+        "answer": "Measure, then apply (Recommended)",
+        "toolUseId": "toolu_01J6cwXVgX4ufZrgmUt64SDG",
+        "sessionId": "6667b775-34ad-45c6-aa21-62b2f35f9b9b",
+        "at": "2026-12-10T11:54:43.920Z",
+        "entrypoint": "claude-vscode"
+      },
+      {
+        "token": "228/00 Q1",
+        "question": "228/00 Q1 · Ratchet base: once a story has its pinned contract snapshot, may `--base <commit>` on the move to review replace it, and must whoever uses it say why? (Without a recorded reason, an unattended agent could pass a base that already holds its own shrink, and nothing lasting shows it. A legitimate use is a story re-refined after its tasks existed.)",
+        "answer": "Allowed, with a reason (Recommended)",
+        "toolUseId": "toolu_01J6cwXVgX4ufZrgmUt64SDG",
+        "sessionId": "6667b775-34ad-45c6-aa21-62b2f35f9b9b",
+        "at": "2026-12-10T11:54:43.920Z",
+        "entrypoint": "claude-vscode"
+      },
+      {
+        "token": "228/01 Q1",
+        "question": "228/01 Q1 · Milestone audit gate: may the operator accept a milestone over a red scoped audit (one of its own fitness controls now contradicts its recorded result or can't run) by giving a recorded reason, the way --gate-override works for the regression gate?",
+        "answer": "No override (Recommended)",
+        "toolUseId": "toolu_01J6cwXVgX4ufZrgmUt64SDG",
+        "sessionId": "6667b775-34ad-45c6-aa21-62b2f35f9b9b",
+        "at": "2026-12-10T11:54:43.920Z",
+        "entrypoint": "claude-vscode"
+      },
+      {
+        "token": "228/03 Q1",
+        "question": "228/03 Q1 · Loop credit: the SPEC asks for build and review phases to be credited to their own loops. Refine also credited verify to loop:verify-triage-accept (same defect, same table, loop already declared, no new control). Keep verify in, or leave it credited to the outer cascade?",
+        "answer": "Include verify (Recommended)",
+        "toolUseId": "toolu_01J6cwXVgX4ufZrgmUt64SDG",
+        "sessionId": "6667b775-34ad-45c6-aa21-62b2f35f9b9b",
+        "at": "2026-12-10T11:54:43.920Z",
+        "entrypoint": "claude-vscode"
+      },
+      {
+        "token": "228/01 Q2",
+        "question": "228/01 Q2 · @uat sign-off: a task's `## User sign-off` block holds a PASS bullet and, below it, a later FAIL bullet for the same task (e.g. a retest that failed). Is the task signed?",
+        "answer": "Latest entry wins (Recommended)",
+        "toolUseId": "toolu_018Wdj1U4kML1ptLjKtvPQ3p",
+        "sessionId": "6667b775-34ad-45c6-aa21-62b2f35f9b9b",
+        "at": "2026-12-10T11:54:56.296Z",
+        "entrypoint": "claude-vscode"
+      }
+    ]
+  },
+  "createdAt": "2026-12-10T11:36:51.649Z",
+  "updatedAt": "2026-12-10T11:59:39.023Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-6eb3",
+  "resumeAfter": null,
+  "spend": {
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "tokens": {
+      "input": 496,
+      "output": 210274,
+      "cacheRead": 39167593,
+      "cacheCreate": 545880
+    },
+    "costUsd": 16.952925899999997,
+    "costSource": "priced",
+    "priceTable": "price-table-2026-08-v1",
+    "turns": 243,
+    "toolCalls": 291,
+    "exitReason": "final_output"
+  },
+  "asks": []
+}

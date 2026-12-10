@@ -53,6 +53,23 @@ export function createWorkEffects(getServices) {
     }
   }
 
+  // 228/ADR-001 §1 — THE CONTRACT BASE IS CAPTURED WHEN THE BUILD STARTS. The snapshot is written here and
+  // nowhere else (FF-22801): the first `run.started` of a story whose tasks exist pins the working tree
+  // under `refs/aof/ratchet/<ref-slug>`, once. A refine run is also a `run.started` and the event does not
+  // tell the phases apart (RESEARCH R3), so only the two phases advance-status skips are skipped here —
+  // a repair is bookkeeping about a lane, and a review judges a build that already happened.
+  async function snapshotContractOnRunStart(event, ctx = {}) {
+    const { contractSnapshot, loadWorkspace } = await getServices();
+    const { ref, itemDir, itemType, phase } = event.payload ?? {};
+    if (!itemDir) return { skipped: true, reason: "no-item-dir" };
+    if (itemType !== "story") return { skipped: true, reason: "not-a-story" };
+    if (phase === "repair") return { skipped: true, reason: "repair-run" };
+    if (phase === "review") return { skipped: true, reason: "review-run" };
+    const workspace = await eventWorkspace(event, ctx, loadWorkspace);
+    if (!workspace?.projectRoot) return { skipped: true, reason: "no-workspace" };
+    return await contractSnapshot.take({ projectRoot: workspace.projectRoot, ref, itemDir });
+  }
+
   async function rollbackStatusIfFailed(event, ctx = {}) {
     const { rollbackItemStatus, typeHasRecordDoc, loadWorkspace } = await getServices();
     const { outcome, ref, itemDir, itemType, phase } = event.payload ?? {};
@@ -79,7 +96,7 @@ export function createWorkEffects(getServices) {
   }
 
   async function remapRunRecordRefs(event, ctx = {}) {
-    const { loadWorkspace, listItems, rewriteRunItemRef } = await getServices();
+    const { loadWorkspace, listItems, rewriteRunItemRef, contractSnapshot } = await getServices();
     const { workspaceRoot, remap } = event.payload ?? {};
     if (!workspaceRoot) return { skipped: true, reason: "no-workspace-root" };
     if (!Array.isArray(remap) || remap.length === 0) return { skipped: true, reason: "empty-remap" };
@@ -92,7 +109,12 @@ export function createWorkEffects(getServices) {
       if (!item) continue; // the item moved again, or was removed — nothing owed here
       rewritten += (await rewriteRunItemRef(item, { from, to })).rewritten;
     }
-    return { rewritten };
+    // 228/ADR-001 — a story's contract snapshot is keyed by its ref, so it moves with the ref. This is the one
+    // place a snapshot is re-keyed (FF-22801): it MOVES an existing snapshot and never creates one.
+    const snapshots = typeof contractSnapshot?.rekey === "function" && workspace?.projectRoot
+      ? await contractSnapshot.rekey(workspace.projectRoot, remap)
+      : { moved: [], conflicts: [] };
+    return { rewritten, snapshots };
   }
 
   // 219/ADR-007 — a board that holds the documents: a run pulls the board's changes when it starts
@@ -142,6 +164,7 @@ export function createWorkEffects(getServices) {
     "run.started": Object.freeze([
       Object.freeze({ key: "advance-status", locus: "checkout", apply: advanceStatusOnRunStart }),
       Object.freeze({ key: "pull-board-documents", locus: "checkout", applies: holdsDocuments, apply: syncDocuments("pull") }),
+      Object.freeze({ key: "snapshot-contract", locus: "checkout", apply: snapshotContractOnRunStart }),
     ]),
     "run.completed": Object.freeze([
       Object.freeze({ key: "rollback-status", locus: "checkout", apply: rollbackStatusIfFailed }),

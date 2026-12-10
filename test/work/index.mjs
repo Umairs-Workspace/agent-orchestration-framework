@@ -211,6 +211,8 @@ import { pairingTableTests } from "./pairing-table.test.mjs";
 // boundary, which no import can do, and carries its own planted-defect lane per (ask, file).
 import { verificationTemplateTests } from "./verification-template.test.mjs";
 import { doctorLoopRecordLaneTests } from "./doctor-loop-record-lane.test.mjs";
+// milestone 228 / story 02 — a done item that still holds a running run (228/ADR-003).
+import { doctorRunOpenOnDoneItemTests } from "./doctor-run-open-on-done-item.test.mjs";
 // milestone 96 / story 01 — the sets are derived, not recalled. One behavioural suite over all three
 // task contracts (the three sources and their closed reason set, the test lane derived by the
 // repository's own root-and-extension rule, and the proposal that never writes) plus FF-9602 (the
@@ -306,6 +308,7 @@ export const tests = [
   // milestone 66 / story 03 — the ask (tasks 00–02) + its one fitness function
   ...verificationTemplateTests,
   ...doctorLoopRecordLaneTests,
+  ...doctorRunOpenOnDoneItemTests,
   // milestone 96 / story 01 — the derived read and write sets and their one control (see the
   // import note).
   ...storyContractDeriveTests,

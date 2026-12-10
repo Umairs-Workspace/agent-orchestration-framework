@@ -428,8 +428,16 @@
     "kind": "child-process",
     "expression": "execFileAsync(\"git\", args, {\n    cwd: projectRoot,\n    encoding: \"utf8\",\n    timeout: 15_000,\n    windowsHide: true,\n  })",
     "digest": "244d055982bc51489a82f947fb274788a3ebc5d7bce1b8db9c8b3919874de893",
-    "sourceDigest": "6dbb9d9c30589b708bbba81265333c47ea2a949ae2dd946121dfd31791cd598b",
+    "sourceDigest": "aab90415b78e0358dcb9710e59d5fb54d5a90050546f7ba25fabcaca6e6d0021",
     "reason": "Bounded Git reader obtains historical comparisons as data."
+  },
+  {
+    "file": "packages/work/src/contract-snapshot.mjs",
+    "kind": "child-process",
+    "expression": "execFileAsync(\"git\", args, {\n      cwd: projectRoot,\n      encoding: \"utf8\",\n      timeout: GIT_TIMEOUT_MS,\n      windowsHide: true,\n      ...(extraEnv == null ? {} : { env: { ...env, ...extraEnv } }),\n    })",
+    "digest": "b39a69897dbe4f683b64e8239424ebd0417238f90126fb2a9af12d544cfea2d1",
+    "sourceDigest": "d1705249606dd69c1a3381bfe9c84bf592d0ba3eb911579269eb3d3dc6b50a87",
+    "reason": "228/ADR-001: bounded Git port, injected by core, that pins a story's working tree as a commit object under refs/aof/ratchet/ (read-tree, add -A and write-tree in a throwaway index, commit-tree, update-ref) and reads or drops that ref; the operator's own index and branch are never touched. Same call shape and bounds as the ratchet command's reader."
   },
   {
     "file": "packages/work/src/store/board-definition.mjs",

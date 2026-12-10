@@ -53,6 +53,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { withTestCliBundle } from "../../scripts/build-sea.mjs";
+import { plantAuditorRecord } from "../support/auditor-record-fixture.mjs";
 
 const loadWorkspace = _aofWorkspace.work.loadWorkspace;
 const invoke = _aofApplication.invoke;
@@ -212,6 +213,8 @@ async function withDoorFixture({ status = "in-progress", storyStatus = "in-revie
   await mkdir(aofDir, { recursive: true });
   await mkdir(sDir, { recursive: true });
   await writeFile(path.join(aofDir, "aof.config.json"), `${JSON.stringify({ name: "fixture", work: { dir: "./wiki/work" } }, null, 2)}\n`, "utf8");
+  // 228/01 — the accept door also runs the milestone's scoped audit, which needs an auditor to escalate to.
+  await plantAuditorRecord(root);
   await writeFile(path.join(mDir, "SPEC.md"), specDoc(status), "utf8");
   await writeFile(path.join(sDir, "STORY.md"), storyDoc(storyStatus), "utf8");
   const recordPath = path.join(mDir, REGRESSION_RECORD_BASENAME);

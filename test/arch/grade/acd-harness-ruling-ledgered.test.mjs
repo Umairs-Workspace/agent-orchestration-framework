@@ -85,7 +85,9 @@ const THE_EIGHT = Object.freeze({
   // the workspace puts its own run row into the store through the ledger. Taught here consciously.
   // milestone 219 / ADR-007 (story 06) — a board that holds the documents: the run events pull and
   // push them right after their status reactors, in the checkout. Taught here consciously.
-  "run.started": ["advance-status", "pull-board-documents", "publish-projection", "publish-run"],
+  // milestone 228 / ADR-001 (story 00) — the contract snapshot: a story's first run after its tasks exist pins
+  // its working tree as the ratchet's base, right after the board pull, in the checkout. Taught here consciously.
+  "run.started": ["advance-status", "pull-board-documents", "snapshot-contract", "publish-projection", "publish-run"],
   "run.completed": ["rollback-status", "push-board-documents", "publish-projection", "publish-run", "notion-status-sync"],
   "feedback.recorded": ["publish-projection"],
   "item-status.changed": ["publish-projection", "notion-status-sync"],

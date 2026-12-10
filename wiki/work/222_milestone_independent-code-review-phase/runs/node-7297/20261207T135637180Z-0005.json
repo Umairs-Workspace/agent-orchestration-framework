@@ -1,9 +1,9 @@
 {
   "runId": "20261207T135637180Z-0005",
   "itemRef": "222",
-  "state": "running",
+  "state": "failed",
   "attempt": 1,
-  "outcome": null,
+  "outcome": "failed",
   "sessionId": "d66ab1d7-53fa-495e-a2b1-71e4239c8916",
   "brief": {
     "loop": {
@@ -77,11 +77,11 @@
     }
   },
   "createdAt": "2026-12-07T13:56:37.180Z",
-  "updatedAt": "2026-12-07T13:59:31.189Z",
-  "failureReason": null,
+  "updatedAt": "2026-12-10T19:52:00.434Z",
+  "failureReason": "runtime_offline",
   "heartbeatAt": "2026-12-07T13:59:31.189Z",
   "retryOf": null,
-  "reclaimedAt": null,
+  "reclaimedAt": "2026-12-10T19:52:00.434Z",
   "node": "node-7297",
   "resumeAfter": null,
   "spend": null,

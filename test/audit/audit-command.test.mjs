@@ -18,7 +18,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // itself about a grammar the loader might refuse.
 import assert from "node:assert/strict";
 import path from "node:path";
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
 
@@ -28,6 +28,13 @@ const resolveRoleRouting = _aofApplication.work.commandTools.audit.resolveRoleRo
 const DEFAULT_ANCHOR_STALE_DAYS = _aofApplication.work.commandTools.audit.DEFAULT_ANCHOR_STALE_DAYS;
 import { AOF_HOOK_MARKER } from "../../packages/core/src/claude-settings.mjs";
 import { runHookWiring } from "@aof/work/audit/hook-wiring";
+import { defaultWorkspace as _aofWorkspace } from "aof/workspace-services";
+import { withControlFixtureRepo } from "../support/evidence-control-fixture.mjs";
+import { createItemStatusCommand } from "@aof/work/commands/item-status";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 import { loadBundle, renderBundleOutputsWithConfig } from "../../packages/core/src/work/bundle.mjs";
 const runPromptLayer = _aofApplication.work.audit.promptLayer.runPromptLayer;
 const runDeclaredBounds = _aofApplication.work.audit.declaredBounds.runDeclaredBounds;
@@ -246,6 +253,157 @@ const helperRoutingTests = [
       assert.deepEqual(gaps.filter((finding) => HELPERS.some((helper) => finding.message.includes(`\`${helper}\``))).map((finding) => finding.message), []);
     });
   }),
+];
+
+// ── 228/01 task 01 — A MILESTONE'S ACCEPTANCE RUNS ITS OWN SCOPED AUDIT (228/ADR-002 §2) ─────────────────────
+// Milestone 230 sits at in-review with its story done. Its fitness register cites FF-23001, a REAL control from the
+// shared corpus that the evidence lane actually executes. The regression gate is out of this task's scope, so every
+// acceptance carries a recorded --gate-override. The move runs through the registered verb.
+const ACCEPT_OVERRIDE = "fixture: no regression gate in a throwaway repository";
+
+function acceptanceRegisters(control, { register = true } = {}) {
+  const architecture = register
+    ? ["# 230 · acceptance", "", "## Fitness functions", "", "| id | invariant | enforced by (arch-test) | from |", "|---|---|---|---|", `| **FF-23001** | the gate holds | \`${control}\` | ADR-001 |`, ""].join("\n")
+    : ["# 230 · acceptance", "", "## ADR-001: a decision", "", "**Status:** Accepted", ""].join("\n");
+  const verification = ["# 230 · verification", "", "## Fitness functions", "", "| id | enforced by | result | red probe |", "|---|---|---|---|", `| **FF-23001** | \`${control}\` | **GREEN** — it holds | - |`, ""].join("\n");
+  return { architecture, verification };
+}
+
+const docOf = (type, fields, title) => ["---", `type: ${type}`, ...Object.entries(fields).map(([key, value]) => `${key}: ${value}`), `title: "${title}"`, "created: 2026-12-01", "updated: 2026-12-01", "---", `# ${title}`, ""].join("\n");
+
+async function withAcceptanceFixture({ control = "test/arch/green.test.mjs", register = true, auditor = true, milestone = "230", milestoneStatus = "in-review", storyStatus = "done" } = {}, body) {
+  const home = await mkdtemp(path.join(os.tmpdir(), "aof-accept-home-"));
+  try {
+    await withControlFixtureRepo(async (dir) => {
+      const root = await realpath(dir);
+      const mDir = path.join(root, "wiki", "work", `${milestone}_milestone_acceptance`);
+      const sDir = path.join(mDir, "stories", "00_story_only");
+      await mkdir(path.join(root, ".aof", "loops"), { recursive: true });
+      await mkdir(sDir, { recursive: true });
+      await writeFile(path.join(root, ".aof", "aof.config.json"), `${JSON.stringify({ name: "fixture", work: { dir: "./wiki/work" } }, null, 2)}\n`, "utf8");
+      // The auditor record `aof work init` installs in every project, so the audit has an actor to escalate to and
+      // raises no registry error of its own: the findings each case reads are the milestone's.
+      if (auditor) await writeFile(path.join(root, ".aof", "loops", "instrument-audit.md"), await readFile(path.join(repoRoot, "packages", "acd", "assets", "loops", "instrument-audit.md"), "utf8"), "utf8");
+      await writeFile(path.join(mDir, "SPEC.md"), docOf("milestone", { number: milestone, slug: "acceptance", status: milestoneStatus, depends: "[]" }, `${milestone} · acceptance`), "utf8");
+      await writeFile(path.join(sDir, "STORY.md"), docOf("story", { number: "00", slug: "only", parent: milestone, status: storyStatus }, `${milestone}/00 · only`), "utf8");
+      const { architecture, verification } = acceptanceRegisters(control, { register });
+      await writeFile(path.join(mDir, "ARCHITECTURE.md"), architecture, "utf8");
+      await writeFile(path.join(mDir, "VERIFICATION.md"), verification, "utf8");
+      // A real repository with one commit: the recorded --gate-override names its HEAD.
+      for (const args of [["init", "-q"], ["add", "-A"], ["-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid", "commit", "-q", "-m", "fixture"]]) {
+        await execFileAsync("git", args, { cwd: root });
+      }
+      const env = { AOF_GLOBAL_HOME: home };
+      const workspace = await _aofWorkspace.work.loadWorkspace(root, undefined, { env });
+      const ctx = { workspace, globalWorkStoreOptions: { env }, effectsJournalOptions: { env } };
+      const statusOf = async (dirPath, doc) => (await readFile(path.join(dirPath, doc), "utf8")).match(/^status: (.+)$/mu)[1].trim();
+      const move = (ref, status, extra = {}) => _aofApplication.invoke("work:status", { ref, status, ...extra }, ctx);
+      await body({ root, move, milestoneStatus: () => statusOf(mDir, "SPEC.md"), storyStatus: () => statusOf(sDir, "STORY.md") });
+    });
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+}
+
+async function refusedWith(promise) {
+  try {
+    await promise;
+  } catch (error) {
+    return error;
+  }
+  return assert.fail("expected the move to be refused");
+}
+const codesOf = (findings) => findings.map((finding) => finding.code);
+const acceptCase = (name, options, body) => ({ name: `228/01 task 01 ${name}`, run: () => withAcceptanceFixture(options, body) });
+
+const milestoneAuditGateTests = [
+  acceptCase("E8 · a warning-only audit lets the milestone be accepted and is reported", {}, async ({ move, milestoneStatus }) => {
+    const moved = await move("230", "done", { gateOverride: ACCEPT_OVERRIDE });
+    assert.equal(await milestoneStatus(), "done");
+    assert.ok(codesOf(moved.audit.warnings).includes("evidence-registration-unchecked"), "the result carries the warning");
+    const human = _aofApplication.getCommand("work:status").cli.render(moved);
+    assert.match(human, /warn: evidence-registration-unchecked/u, "the output names the warning");
+  }),
+  acceptCase("E9 · an error-severity audit finding refuses the move", { control: "test/arch/red-a.test.mjs" }, async ({ root, move, milestoneStatus }) => {
+    const error = await refusedWith(move("230", "done", { gateOverride: ACCEPT_OVERRIDE, json: true }));
+    assert.equal(error.code, "audit-red");
+    assert.ok(error.detail.errors.some((finding) => finding.code === "evidence-contradicted" && /FF-23001/u.test(finding.message)), "the refusal names evidence-contradicted for FF-23001");
+    assert.match(error.message, /evidence-contradicted/u);
+    assert.equal(await milestoneStatus(), "in-review", "230 is still in-review");
+    assert.equal((await readdir(path.join(root, "wiki", "work", "230_milestone_acceptance"))).includes("REGRESSION.md"), false, "a refused accept leaves no override row behind");
+  }),
+  acceptCase("outline · the scoped audit's findings decide the move (E10: the warning evidence-no-register only)", { register: false }, async ({ move, milestoneStatus }) => {
+    const moved = await move("230", "done", { gateOverride: ACCEPT_OVERRIDE });
+    assert.equal(await milestoneStatus(), "done");
+    assert.deepEqual(codesOf(moved.audit.warnings), ["evidence-no-register"]);
+    // The evidence sweep's floor finding for a milestone with no register is the warning's own fact (ADR-002 §2, amended).
+    assert.deepEqual(codesOf(moved.audit.explained), ["audit-ran-on-nothing"], "the sweep that read nothing is explained by the warning");
+    assert.match(_aofApplication.getCommand("work:status").cli.render(moved), /warn: evidence-no-register/u, "the output names evidence-no-register");
+  }),
+  {
+    // The real scoped audit always says something (a register whose suite registration it cannot check, or no
+    // register at all), so the empty report is planted: the shipped verb, with an audit that finds nothing.
+    name: "228/01 task 01 outline · the scoped audit's findings decide the move (no finding)",
+    async run() {
+      const item = { ref: "230", type: "milestone", status: "in-review", parent: null, dir: path.join(os.tmpdir(), "aof-no-finding", "230_milestone_acceptance") };
+      const transitions = [];
+      const { itemStatusCommand } = createItemStatusCommand({
+        resolveItem: async () => item,
+        resolveItemExact: async () => item,
+        requireLocalCheckout: () => {},
+        transitionItemStatus: async (target, { toStatus }) => {
+          transitions.push(toStatus);
+          return { record: { ref: target.ref, status: toStatus, from: target.status }, effects: [] };
+        },
+        renderWithPropagationWarnings: (text) => text,
+        threadPropagationWarnings: (result) => result,
+        doctorWork: async () => [],
+        headCommit: async () => "c".repeat(40),
+        buildNotifyEnvelope: () => ({}),
+        notify: async () => {},
+        auditItem: async () => ({ findings: [] }),
+      });
+      const ctx = { workspace: { projectRoot: path.dirname(item.dir), workDir: path.dirname(item.dir), config: {} } };
+      const moved = await itemStatusCommand.run({ ref: "230", status: "done", gateOverride: ACCEPT_OVERRIDE, now: "2026-12-10T00:00:00.000Z" }, ctx);
+      assert.deepEqual(transitions, ["done"], "the move succeeds");
+      assert.deepEqual([moved.audit.errors, moved.audit.warnings, moved.audit.explained], [0, [], []]);
+      await rm(path.dirname(item.dir), { recursive: true, force: true });
+    },
+  },
+  acceptCase("an audit with no record to escalate to refuses the move (ADR-002 §2: every error refuses)", { auditor: false }, async ({ move, milestoneStatus }) => {
+    const error = await refusedWith(move("230", "done", { gateOverride: ACCEPT_OVERRIDE }));
+    assert.equal(error.code, "audit-red");
+    assert.ok(codesOf(error.detail.errors).includes("audit-escalation-undeclared"), "the registry's own error refuses");
+    assert.equal(await milestoneStatus(), "in-review");
+  }),
+  acceptCase("outline · the scoped audit's findings decide the move (one warning and one error)", { control: "test/arch/red.test.mjs" }, async ({ move }) => {
+    const error = await refusedWith(move("230", "done", { gateOverride: ACCEPT_OVERRIDE }));
+    assert.equal(error.code, "audit-red", "refused with audit-red");
+    assert.ok(error.detail.errors.length >= 1 && error.detail.warnings.length >= 1, "one warning and one error");
+    assert.match(error.message, new RegExp(error.detail.errors[0].code, "u"), "naming the error");
+  }),
+  acceptCase("outline · the scoped audit's findings decide the move (the error evidence-unrunnable for FF-23001)", { control: "test/arch/never-written.test.mjs" }, async ({ move, milestoneStatus }) => {
+    const error = await refusedWith(move("230", "done", { gateOverride: ACCEPT_OVERRIDE }));
+    assert.equal(error.code, "audit-red");
+    assert.ok(error.detail.errors.some((finding) => finding.code === "evidence-unrunnable" && /FF-23001/u.test(finding.message)));
+    assert.equal(await milestoneStatus(), "in-review");
+  }),
+  acceptCase("E11 · a repository-wide census finding does not refuse a milestone", {}, async ({ root, move, milestoneStatus }) => {
+    await writeFile(path.join(root, "test", "arch", "stray.test.mjs"), "export const strayTests = [];\n", "utf8");
+    const moved = await move("230", "done", { gateOverride: ACCEPT_OVERRIDE });
+    assert.equal(await milestoneStatus(), "done");
+    const reported = [...moved.audit.warnings, ...moved.audit.explained];
+    assert.equal(codesOf(reported).includes("audit-suite-unregistered"), false, "no audit-suite-unregistered finding is reported");
+  }),
+  ...[
+    ["story 231/00 at in-review", { milestone: "231", milestoneStatus: "in-progress", storyStatus: "in-review" }, "231/00", "done"],
+    ["milestone 231 at in-progress", { milestone: "231", milestoneStatus: "in-progress", storyStatus: "done" }, "231", "in-review"],
+    ["milestone 231 at in-progress", { milestone: "231", milestoneStatus: "in-progress", storyStatus: "done" }, "231", "blocked"],
+  ].map(([item, options, ref, target]) => acceptCase(`outline · only a milestone's move to done runs the audit (${item} → ${target})`, { ...options, control: "test/arch/red-a.test.mjs" }, async ({ move }) => {
+    const moved = await move(ref, target, { json: true });
+    assert.equal(moved.moved, true, `${item}: the move succeeds`);
+    assert.equal(Object.hasOwn(moved, "audit"), false, `${item}: its result carries no audit report`);
+  })),
 ];
 
 export const auditCommandTests = [
@@ -1345,4 +1503,5 @@ export const auditCommandTests = [
     },
   },
   ...helperRoutingTests,
+  ...milestoneAuditGateTests,
 ];

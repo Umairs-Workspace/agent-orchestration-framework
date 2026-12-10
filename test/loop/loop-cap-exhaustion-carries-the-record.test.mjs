@@ -618,10 +618,24 @@ async function planFixture({ stories = 2, cap = 1, authoredParents = {}, sibling
   };
 }
 
+/**
+ * The verify double SENDS THE UNIT BACK TO THE BUILD (`in-review → in-progress`, the rework edge), which is what
+ * a loop that never marks the story done looks like since 228/ADR-001 §4: a clean build with code review off now
+ * reaches in-review through the loop's own move, so a verify that merely left the story alone would no longer
+ * re-offer the continue whose cycles these cases count.
+ */
+const sendBackOnVerify = (fx) => (directive) => {
+  const ref = /^\/aof:verify (\S+)$/u.exec(directive)?.[1];
+  const dir = ref == null ? null : fx.storyDirs.get(ref);
+  if (dir == null) return;
+  const file = path.join(dir, "STORY.md");
+  writeFileSync(file, readFileSync(file, "utf8").replace(/^status: in-review$/mu, "status: in-progress"));
+};
+
 /** Run one loop over a plan fixture and answer everything a case below reads. */
 async function walk(fx, { scope = PLAN_MILESTONE, cap } = {}) {
   const report = capturingReport();
-  const driver = completingDriver(fx);
+  const driver = completingDriver(fx, { onCommand: sendBackOnVerify(fx) });
   const state = await runLoopBody(
     { scope, ...(cap === undefined ? {} : { cap }) },
     gradingCtx(fx, { driver, report }),

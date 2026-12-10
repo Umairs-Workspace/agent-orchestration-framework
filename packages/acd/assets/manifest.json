@@ -210,7 +210,7 @@
         "id": "aof-continue",
         "kind": "skill"
       },
-      "hash": "sha256:364dbfc3ac485b0eea2feef0bad31173c67cdd1e951b390af386f9f46fd3deb4"
+      "hash": "sha256:423f607ddc234276b19d117b6e8a3b7ed6faf4d7116dd8e13e58f4e92f42fa71"
     },
     {
       "path": ".agents/skills/aof-delegate/SKILL.md",
@@ -777,7 +777,7 @@
         "id": "aof-verify",
         "kind": "skill"
       },
-      "hash": "sha256:9338a12cc887fc3e6563b132fa3b701ef52a05b0a13f5a7da5c2835b3755242c"
+      "hash": "sha256:32a66df65328d00cb4ddfa03e55863680911749fe879bf3a5189d05aab0f8f86"
     },
     {
       "path": ".aof/frozen-set.jsonc",
@@ -1047,7 +1047,7 @@
         "id": "milestone",
         "kind": "template"
       },
-      "hash": "sha256:e780b12993499f33796f2e3088b3f3a918e6af209216818b9c3595378f39493a"
+      "hash": "sha256:b61de279adc6b9241c0b3f3fa00d65029aadf2443c6d127f9382e2022ab532ed"
     },
     {
       "path": ".aof/templates/work/prototype/PROTOTYPE.md",
@@ -1317,7 +1317,7 @@
         "id": "continue",
         "kind": "command"
       },
-      "hash": "sha256:c383c85e22eaa1b09c58cc51aaade7e243661e137735fdd17f4be60037a8f0bd"
+      "hash": "sha256:c917cb35abdda8cc78ffc844adc721e35f907f29c58c9217b330113f2eb14ec4"
     },
     {
       "path": ".claude/commands/aof/delegate.md",
@@ -1578,7 +1578,7 @@
         "id": "verify",
         "kind": "command"
       },
-      "hash": "sha256:bb1a1823dbc0a5a3bb155c4204dac86e32f87dbe0153b5a8bebfaf014bd76606"
+      "hash": "sha256:f06b7d663ef37265f5a04b1a4ae6718859e1a7060d27b779aadedb7fe196bbbe"
     },
     {
       "path": ".claude/hooks/aof/artifact-sync-enqueue.mjs",

@@ -451,7 +451,15 @@ export const archTests = [
         // RE-PINNED by 222/02 (ADR-003): the same writer also records the loop's decision over that
         // verdict (`brief.reviewDecision`), so a resume replays the decision instead of retaking it.
         // Same no-state-change persist, same opaque brief; nothing else in the seam moved.
-        ["packages/execution/src/runs.mjs", "c96f9f2a9753758884a5882b26f281822d58972366ff10d52ff7f17f8523fb9f"],
+        // RE-PINNED by 228/02 (ADR-003 §1, FF-22803): the stale scan's parked-ask exemption now holds only
+        // while the item is not `done` (`item.status !== "done" &&` on the one existing skip), so a run
+        // parked on an accepted item is judged on staleness like any other. An item handed without a status
+        // keeps the exemption. Fix round: the scan and `reclaimStaleRuns` also take an optional
+        // `include(run, item)` predicate, the caller's say over which runs may be taken (the run-start
+        // sweep knows whose owner is alive; the store stays fleet-blind), and the comment above the
+        // skip says who resolves a status. No record key, state edge, writer or board/UI reader changed,
+        // and the line-cited exports did not move.
+        ["packages/execution/src/runs.mjs", "5110351061a3923c23b9547211665c495c8ddd8b443f16abf56b2b501eda4747"],
         // RE-PINNED by 126/01 (ADR-003 §4), and the invariant it belongs to is NARROWED in the
         // open rather than quietly worked around: `53/ADR-004`'s intent was that loop state needs
         // no new FACE — which remains true and is why the `--json` document is untouched by that

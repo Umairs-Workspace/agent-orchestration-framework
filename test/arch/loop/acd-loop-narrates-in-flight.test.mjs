@@ -166,7 +166,7 @@ export const archTests = [
       // 143/03 — the Sessions line replaced the Thinking line, on the same seam.
       assert.equal(seamOf("sessionTableLine(resolved.sessions"), "narrate", "the Sessions line is in flight (141, 143/03)");
       assert.equal(seamOf("codeReviewLine(resolved.codeReview"), "narrate", "the code-review line is in flight beside it (222/00)");
-      assert.equal(printCalls(await source("packages/work-loop/src/cycle.mjs")).filter((call) => call.seam === "narrate").length, 7, "seven in the ladder: Retrying, the settle conflict, Gate work:grade, Driving verify, 147's Driving repair, and 222/02's code review pair — the Driving line of a review pass and the verdict line before its act");
+      assert.equal(printCalls(await source("packages/work-loop/src/cycle.mjs")).filter((call) => call.seam === "narrate").length, 8, "eight in the ladder: Retrying, the settle conflict, Gate work:grade, Driving verify, 147's Driving repair, 222/02's code review pair — the Driving line of a review pass and the verdict line before its act — and 228/00's one line when the ratchet refuses the move to review");
       assert.ok(inFlight.length >= 19, `the family narrates at least the nineteen the shell and the ladder hold (${inFlight.length})`);
     },
   },

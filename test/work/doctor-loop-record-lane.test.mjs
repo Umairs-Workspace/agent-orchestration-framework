@@ -43,6 +43,7 @@ import {
   withRepo,
 } from "../loop/loop-record-command.test.mjs";
 import { seedGreenRegressionGate } from "../support/regression-gate-fixture.mjs";
+import { plantAuditorRecord } from "../support/auditor-record-fixture.mjs";
 
 // A directory that does not exist, so a lane that reached the filesystem would fault rather than
 // quietly pass.
@@ -264,7 +265,9 @@ export const doctorLoopRecordLaneTests = [
         // the exact place a future change would have to touch.
         // 96/04 — this milestone's accept door now also holds the regression gate. Seed its green
         // row so the move reaches THIS suite's claim instead of being refused by a newer, unrelated one.
+        // 228/01 — and its scoped audit, which refuses when no record declares an auditor to escalate to.
         await seedGreenRegressionGate(repo.itemDir);
+        await plantAuditorRecord(repo.root);
         const moved = await invoke("work:status", { ref: ITEM_REF, status: "done" }, ctx);
         assert.equal(moved.moved, true, "the move succeeds");
         assert.equal(moved.status, "done");

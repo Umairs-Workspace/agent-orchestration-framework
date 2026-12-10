@@ -418,8 +418,12 @@ republish. (This session remains the single writer of milestone SPEC/STATE **pro
 - **Task** — done when its `@executable` feature is green. Tick its box in the parent `STORY.md` `## Tasks`.
 - **Story** — `aof work run-start <ref> --json` when the build starts (step 2 above), whose reactor
   makes the `in-progress` move; then `aof work status <ref> in-review` once built, gated and reviewed,
-  and `aof work run-complete <ref> --outcome done` to close the run (step 6). `in-review` carries **no
-  flag**: nothing else moves an item there, so a refusal is genuinely surprising and must stay loud.
+  and `aof work run-complete <ref> --outcome done` to close the run (step 6). `in-review` takes no skip flag:
+  the move runs the contract ratchet against the snapshot that `run-start` pinned, so a `ratchet-…` refusal is
+  an expected outcome, not a surprise. It means the build shrank or weakened its own contract — restore the
+  scenario or test it names, or cite the ADR that authorises the change, and move it again. A story's
+  `in-progress → done` runs the same gate. `--base` and `--base-reason` are the operator's, never a way past a
+  refusal.
   `done` is set later, at `$aof-verify`.
 - **Milestone** — `aof work run-start <NN> --json` **once, by the session walking the milestone, in its
   own checkout before any fan-out**, closed by `aof work run-complete <NN> --outcome done` at the walk's end (the
@@ -1028,7 +1032,8 @@ that have content** — no empty "None" placeholders (absence of a section is in
    <!-- slot:checks.design-system -->
 2. **Human acceptance — only if `@uat` scenarios exist.** Broker it in this session: **stop and
    prompt the user** to perform each `@uat` procedure, then record their result + sign-off under
-   **## User sign-off**. Skip this step entirely when there are no `@uat` scenarios (most
+   **## User sign-off**, one bullet per task in the form
+   `- **<story ref> task <NN> — <title>: PASS** (<who>, <date>)` — the form the move to `done` reads. Skip this step entirely when there are no `@uat` scenarios (most
    technical/foundational milestones — so the user is not pestered for nothing).
 3. **Findings.** Log each defect/gap found in either step under **## Findings** (id, observed, type,
    severity, triage, routed-to, status), with the **id ALONE in the first cell** — that is what makes
@@ -1184,8 +1189,19 @@ a story you are accepting should already read `in-review`.
 - **Story** — `aof work status <ref> done`; tick its box in the milestone `SPEC.md` `## Stories`.
   A story that owes a code review is refused `code-review-missing` here. Pass the operator's
   `--skip-code-review "<reason>"` through when they gave one, and never add it yourself.
+  A story with `@uat` work is refused `uat-unsigned` until each `@uat` task carries a PASS sign-off
+  under **## User sign-off** — the milestone's `VERIFICATION.md`, or a standalone story's own — one
+  bullet per task in the form `- **<story ref> task <NN> — <title>: PASS** (<who>, <date>)`. Only `PASS` signs, a later
+  entry for the same task replaces an earlier one, and there is no skip flag: the sign-off is the human's.
 - **Milestone** — `aof work status <NN> done` **only when ALL its stories are done**; then **compact**
   `STATE.md` (graduate durable decisions into ADRs / the next SPEC; archive the blow-by-blow).
+
+  **The milestone's own scoped audit runs at this door (228/ADR-002).** The move to `done` runs the
+  audit scoped to the milestone, in process, and is refused `audit-red` on any error it finds (a
+  fitness-register control that stopped holding, or an audit with no record to escalate to). Its warnings
+  are printed with the acceptance. A milestone with no fitness register is reported as declaring none,
+  and that is not a refusal. There is no separate audit step before the move
+  and no override: fix the control or the register, then move it again.
 
   **The regression gate is a REFUSAL at this door, and it is not something you report (96/ADR-008).**
   A milestone's `done` is refused — `regression-gate-missing` / `regression-gate-red` — unless the

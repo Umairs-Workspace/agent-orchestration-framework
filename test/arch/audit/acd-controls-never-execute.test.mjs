@@ -121,6 +121,9 @@ const DOCTOR_LANE_MODULES = Object.freeze([
   // It is a doctor lane on the same reading as the seventh: it reports findings about the work
   // stream and executes nothing, which is the side of ADR-002's boundary it belongs on.
   "./depends.mjs",
+  // 228/02's run-open lane, named in the change that lands it: it reports a done item's still-running
+  // run from snapshot data and executes nothing.
+  "./run-open.mjs",
   // THE NINTH — milestone 133 / story 03's diagrams lane, named in the change that lands it. A
   // doctor lane on the same reading as the eighth: it reports on the work stream's own records
   // (an ADR's diagram links against the item's `diagrams/` listing) and executes nothing. Since

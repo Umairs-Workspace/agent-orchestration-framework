@@ -140,6 +140,9 @@ import { archTests as acdRecordDocMapOneHomeTests } from "./acd-record-doc-map-o
 import { archTests as acdPrototypeStaysLightTests } from "./acd-prototype-stays-light.test.mjs";
 
 import { workStreamBoundaryTests } from "./acd-work-stream-golden-boundary.test.mjs";
+// milestone 228 / story 00 — FF-22801: the move to in-review runs the ratchet, and only the run.started reactor takes the snapshot.
+import { archTests as acdInReviewRunsTheRatchetTests } from "./acd-in-review-runs-the-ratchet.test.mjs";
+import { archTests as acdAcceptanceGatesInTheStatusVerbTests } from "./acd-acceptance-gates-in-the-status-verb.test.mjs";
 import { archTests as workItemStoreBoundaryTests } from "./acd-work-item-store-boundary.test.mjs";
 import { archTests as boardProviderBoundaryTests } from "./acd-board-provider-boundary.test.mjs";
 // milestone 219 / story 02 — FF-21902: only the publication journal writes to a board.
@@ -215,4 +218,7 @@ export const tests = [
   ...acdRecordDocMapOneHomeTests,
   ...acdPrototypeStaysLightTests,
   ...workStreamBoundaryTests,
+  // milestone 228 / story 00 — FF-22801 (see the import note).
+  ...acdInReviewRunsTheRatchetTests,
+  ...acdAcceptanceGatesInTheStatusVerbTests,
 ];

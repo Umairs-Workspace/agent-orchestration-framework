@@ -397,7 +397,7 @@ const featureZero = [
       const BEFORE = Object.freeze({
         // 167/ADR-008 — the two run events gained `publish-run` beside `publish-projection`; no other moved.
         // 219/ADR-007 — and a board that holds the documents pulls them at a run's start and pushes them at its end.
-        "run.started": [["advance-status", "checkout"], ["pull-board-documents", "checkout"], ["publish-projection", "local"], ["publish-run", "local"]],
+        "run.started": [["advance-status", "checkout"], ["pull-board-documents", "checkout"], ["snapshot-contract", "checkout"], ["publish-projection", "local"], ["publish-run", "local"]],
         "run.completed": [["rollback-status", "checkout"], ["push-board-documents", "checkout"], ["publish-projection", "local"], ["publish-run", "local"], ["notion-status-sync", "integration:notion"]],
         "feedback.recorded": [["publish-projection", "local"]],
         "item-status.changed": [["publish-projection", "local"], ["notion-status-sync", "integration:notion"]],

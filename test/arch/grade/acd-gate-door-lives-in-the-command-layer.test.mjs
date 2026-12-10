@@ -43,6 +43,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { assertFamilyPurity } from "../../support/module-family.mjs";
+import { plantAuditorRecord } from "../../support/auditor-record-fixture.mjs";
 
 import { functionBody, stripComments } from "../../support/source-slice.mjs";
 import { CONTROL_FINDING_CODES } from "@aof/work/audit/controls";
@@ -103,6 +104,8 @@ async function withStream(body) {
   await mkdir(path.join(root, ".aof"), { recursive: true });
   await mkdir(sDir, { recursive: true });
   await writeFile(path.join(root, ".aof", "aof.config.json"), `${JSON.stringify({ name: "ff9605", work: { dir: "./wiki/work" } }, null, 2)}\n`, "utf8");
+  // 228/01 — the accept door also runs the milestone's scoped audit, which needs an auditor to escalate to.
+  await plantAuditorRecord(root);
   await writeFile(path.join(mDir, "SPEC.md"), specDoc("in-progress"), "utf8");
   await writeFile(path.join(sDir, "STORY.md"), storyDoc("in-review"), "utf8");
   await initRepo(root);

@@ -1,5 +1,6 @@
 // Core assembly: construct once per application; collaborators are supplied explicitly.
 import { createRatchetCommand } from "@aof/work/commands/ratchet";
+import { createContractSnapshot } from "@aof/work/contract-snapshot";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
@@ -12,5 +13,9 @@ export function assembleCommandsRatchet({ commandsResolveServices }) {
 
   const { observeRatchet, ratchetCommand, resolveRatchetBase } = createRatchetCommand({ requireLocalCheckout, resolveItemExact, execFileAsync });
 
-  return { observeRatchet, ratchetCommand, resolveRatchetBase };
+  // 228/ADR-001 — the contract snapshot rides the same git port, so the status verb reads and drops the
+  // refs the run.started reactor writes through one recipe.
+  const contractSnapshot = createContractSnapshot({ execFileAsync, env: process.env });
+
+  return { observeRatchet, ratchetCommand, resolveRatchetBase, contractSnapshot };
 }

@@ -299,7 +299,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:4ae38becf28da4243cbecd108732c997ac41d8334ce09167045a4ca0e49bf836"
+      "hash": "sha256:6edf866caef5cf6e8fbac436c590ce6140e15b083796a5579f6bf6c8fe90a353"
     },
     {
       "path": ".agents/skills/aof-continue/agents/openai.yaml",
@@ -950,7 +950,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:333acb6e6ab3f8859fbe85cd03ec17fcbd15be30c3c18058edcc8ed3c915ead5"
+      "hash": "sha256:f4cc6ffd1e05e8af36f78c5af5b467044f4a39a47069163a41bc950e8fbaa311"
     },
     {
       "path": ".agents/skills/aof-verify/agents/openai.yaml",

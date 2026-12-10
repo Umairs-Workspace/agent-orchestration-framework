@@ -358,6 +358,8 @@ export const yarnInstallationTests = [
         'commands/tune.mjs': ['node:fs', 'node:path', '@aof/contracts/error'],
         'commands/counters.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error'],
         'commands/ratchet.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error'],
+        // 228/ADR-001: the contract snapshot builds its commit in a throwaway index kept in a temp directory.
+        'contract-snapshot.mjs': ['node:fs/promises', 'node:os', 'node:path', '@aof/contracts/error'],
         // 168: the prototype verb reads and writes its own folder's PROTOTYPE.md and log.
         'commands/prototype.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error', '@aof/foundation/fs', '@aof/foundation/markdown'],
         // 225/04: the role routing resolves the prompt version and the agent mode through the one resolver.
@@ -397,6 +399,8 @@ export const yarnInstallationTests = [
         'artifacts.mjs': ['node:crypto', '@aof/contracts/decision-record'],
         'doctor/index.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/decision-record'],
         'doctor/decisions.mjs': ['node:path', '@aof/contracts/decision-record'],
+        // 228/02: the run-open lane joins a finding's path from the item's folder; it reads no disk.
+        'doctor/run-open.mjs': ['node:path'],
         // 167/00: the cache-first read and the daemon-cost lane count and judge through the cost meter leaf.
         'read.mjs': ['node:path', '@aof/foundation/cost-meter'],
         'doctor/daemon-cost.mjs': ['@aof/foundation/cost-meter'],

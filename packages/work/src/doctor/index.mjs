@@ -15,6 +15,7 @@ import { resolveCitedPath } from "../cited-path-resolve.mjs";
 import { usableCommand, declaredRubric } from "../grade.mjs";
 import { rubricTraceabilityGroup, declaredReportFrom } from "./rubric.mjs";
 import { loopRecordLane, EXECUTION_RECORD_BASENAME } from "./loop-record.mjs";
+import { runOpenOnDoneItemLane } from "./run-open.mjs";
 import { DECISIONS_DOC } from "@aof/contracts/decision-record";
 import { decisionsLane } from "./decisions.mjs";
 import { dependsLane } from "./depends.mjs";
@@ -377,7 +378,41 @@ function storyContractSets(item, text, projectRoot) {
 // large stream never exhausts file handles.
 const SNAPSHOT_READ_CONCURRENCY = 16;
 
-async function buildSnapshot(workDir, { cache = null, selfNode = null, projectRoot = null, runners = null, report = null, config = null, projectsDir = null, history = null, sync = null, renameMap = null, workspace } = {}) {
+// readOpenRunsOnDone(item) — the `running` runs a DONE item still holds, for the run-open lane:
+// `{ runs: [{ runId, node }] }`, `null` when the item has no `runs/` folder at all (absence is benign and
+// costs one probe), or `{ unreadable: <reason> }` when the store could not be read IN FULL. The store's
+// own `readRuns` drops an unreadable partition and skips a torn record without a word, so this edge
+// counts the files itself — the flat ones and one level of node partitions, the union `readRuns` walks —
+// and a short read is `unreadable`, never an empty list.
+async function readOpenRunsOnDone(item) {
+  const runsDir = path.join(item.dir, "runs");
+  let entries;
+  try {
+    entries = await readdir(runsDir, { withFileTypes: true });
+  } catch (error) {
+    if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return null;
+    return { unreadable: error?.code ?? String(error?.message ?? error) };
+  }
+  let files = 0;
+  for (const entry of entries) {
+    if (entry.isDirectory()) {
+      let nested;
+      try {
+        nested = await readdir(path.join(runsDir, entry.name));
+      } catch (error) {
+        return { unreadable: `partition ${entry.name}: ${error?.code ?? String(error?.message ?? error)}` };
+      }
+      files += nested.filter((name) => name.endsWith(".json")).length;
+    } else if (entry.name.endsWith(".json")) {
+      files += 1;
+    }
+  }
+  const records = await readRuns(item);
+  if (records.length < files) return { unreadable: `${files - records.length} of ${files} run record(s) could not be parsed` };
+  return { runs: records.filter((run) => run.state === "running").map((run) => ({ runId: run.runId, node: run.node ?? null })) };
+}
+
+async function buildSnapshot(workDir, { cache = null, selfNode = null, projectRoot = null, runners = null, report = null, config = null, projectsDir = null, history = null, sync = null, renameMap = null, readOpenRuns = true, workspace } = {}) {
   const view = await readWorkItemView(workspace ?? { workDir, config });
   const items = view.items;
 
@@ -490,6 +525,13 @@ async function buildSnapshot(workDir, { cache = null, selfNode = null, projectRo
       const projected = projectExecution({ registry: [], runs: await readRuns(item), config: {} });
       loopEngagements = projected.engagements.map((engagement) => engagement.loop).filter((id) => typeof id === "string");
     }
+    // 228/ADR-003 (Consequences) — THE RUN-OPEN-ON-DONE FACT. Read ONLY for a `done` item that holds a
+    // `runs/` folder, so doctor's I/O on every open item is unchanged and a done item with no runs
+    // costs one probe. `null` means "not looked at". An unreadable run store is recorded as such and
+    // never as an empty one: an instrument that can see nothing must not read clean (m78 R4).
+    const openRunsOnDone = readOpenRuns === true && (meta?.status ?? null) === "done" && item.dir != null
+      ? await readOpenRunsOnDone(item)
+      : null;
     // One `tasks/` walk serves both the lifecycle flag and the per-feature sizes.
     const taskFiles = item.type === "story" ? await taskFilesState(item.dir) : { hasTasks: false, sizes: {}, featureTexts: {} };
     Object.assign(docSizes, taskFiles.sizes);
@@ -562,6 +604,8 @@ async function buildSnapshot(workDir, { cache = null, selfNode = null, projectRo
       // `loopEngagements` is null for an item with no record, which is the ordinary case.
       executionRecord: { present: executionRecord.present, text: executionRecord.text },
       loopEngagements,
+      // 228/ADR-003 — see `readOpenRunsOnDone`; null for every item that is not `done`.
+      openRunsOnDone,
       // milestone 124 / story 00 — see `storyContractSets` above. `null` for every item that is
       // not a story, because no other record doc carries the keys; `{ reads: null }` for a story
       // that declared nothing, which the lane reads as "cannot be evaluated" rather than as
@@ -898,6 +942,8 @@ const CHECK_GROUPS = [
   freshnessGroup,
   structuralIntegrityGroup,
   budgetGroup,
+  // 228/ADR-003 — a done item that still holds a running run. Advisory.
+  runOpenOnDoneItemLane,
   meshIdentityCommittedGroup,
   // milestone 164 / story 03 — THE SYNC LANE: what is owed to the global store, why it fails, and how
   // far behind this workspace is (164/ADR-006, Q1). Warn only, read from facts the command edge hands in.
@@ -1095,6 +1141,9 @@ async function doctorWork(workDir, config, scope, options = {}) {
   // answers reproducible from a literal snapshot with no filesystem.
   const snapshot = options.snapshot ?? await buildSnapshot(workDir, {
     workspace: options.workspace,
+    // 228/ADR-003 — the run-open lane's read parses every done item's run records, so it is paid only
+    // by a call whose registry carries the lane (the acceptance preflight names one group and does not).
+    readOpenRuns: groups.includes(runOpenOnDoneItemLane),
     cache: cache ?? null,
     sync: sync ?? null,
     selfNode: selfNode ?? null,

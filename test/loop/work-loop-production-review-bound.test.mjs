@@ -2,8 +2,9 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // Traceability: 69/00/tasks/03_the-cap-binds-the-loop.feature (authoritative
 // amended contract supplied from the orchestrator's main checkout).
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { PassThrough } from "node:stream";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,6 +24,7 @@ import {
   STORY as CR_STORY, addStory, blocker as crBlocker, codeReviewFixture, codeReviewRegistry, important as crImportant, nit as crNit,
   recordReview, runLoop as runCodeReviewLoop, setStoryStatus as setCrStoryStatus, statusAt, storyRuns, storyStatus,
 } from "../support/loop/code-review-fixture.mjs";
+const aofInvoke = _aofApplication.invoke;
 const resolveCrItem = (fx, ref) => _aofApplication.work.commandTools.resolve.resolveItemExact({ workspace: fx.workspace }, ref);
 const startCrRun = _aofApplication.execution.runs.startRun;
 const completeCrRun = _aofApplication.execution.runs.completeRun;
@@ -710,3 +712,125 @@ workLoopProductionReviewBoundTests.push(...[true, false].map((on) => ({
     });
   },
 })));
+
+// ── 228/00 task 02 · in the loop, a ratchet refusal is a red build (228/ADR-001 §4) ──────────────────────────
+//
+// Driven through the real loop body and the real status verb on a REAL git repository (the fixture's project
+// root is `git init`ed and committed, so the first continue run's `run.started` pins the contract snapshot).
+// The sessions are doubles: the build double deletes (or restores) a scenario in the story's own feature, the
+// review double answers clean. Nothing here fakes the ratchet, its base or the refusal.
+const RATCHET_FEATURE = (count) => `@executable\nFeature: Ready\n${Array.from({ length: count }, (_, index) => `\n  Scenario: ready ${index + 1}\n    Given a fixture\n    When it runs\n    Then it passes\n`).join("")}`;
+const gitIn = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+
+async function withRatchetLoop({ review, buildNoProgressRounds = 2, cap = 8 }, body) {
+  const fx = await codeReviewFixture({ codeReview: review ? {} : null, cap });
+  fx.workspace.config.work.loop = { ...(fx.workspace.config.work.loop ?? {}), buildNoProgressRounds };
+  const feature = path.join(fx.storyDir, "tasks", "00_ready.feature");
+  try {
+    await writeFile(feature, RATCHET_FEATURE(3));
+    gitIn(fx.projectRoot, "init", "-q", "-b", "main");
+    gitIn(fx.projectRoot, "config", "user.name", "fixture");
+    gitIn(fx.projectRoot, "config", "user.email", "fixture@example.com");
+    gitIn(fx.projectRoot, "add", "-A");
+    gitIn(fx.projectRoot, "commit", "-q", "-m", "fixture");
+    const write = (count) => writeFile(feature, RATCHET_FEATURE(count));
+    return await body(fx, { write, deleteOne: () => write(2), restore: () => write(3) });
+  } finally {
+    await fx.cleanup();
+  }
+}
+// What the maker double does, round by round: `rounds[i]` runs in build round i+1 (the last repeats).
+const buildRounds = (rounds, edits) => async (_ctx, calls) => {
+  const round = Math.min(calls.filter((call) => call.id === "work:drive-continue").length, rounds.length) - 1;
+  await edits[rounds[round]]();
+};
+const SNAPSHOT_REF = "refs/aof/ratchet/03-01";
+// The real status verb for every move to in-review, recording how each ended: the refusal's code, or "moved".
+const recordedMove = (fx, moves) => async (input) => {
+  try {
+    const result = await aofInvoke("work:status", input, fx.ctx);
+    if (input.status === "in-review" && result.moved === true) moves.push("moved");
+    return result;
+  } catch (error) {
+    if (input.status === "in-review") moves.push(error.code);
+    throw error;
+  }
+};
+const reviewMoves = (seam) => seam.statuses.filter((move) => move.ref === CR_STORY && move.to === "in-review");
+
+const ratchetLoopTests = [
+  {
+    name: "228/00 task 02 E17 · a clean code review whose move is refused goes back to the build as a fix naming the code",
+    async run() {
+      await withRatchetLoop({ review: true }, async (fx, edit) => {
+        const seam = codeReviewRegistry(fx, { realRatchet: true, reviews: [[], [], []], onContinue: buildRounds(["deleteOne"], edit) });
+        await runCodeReviewLoop(fx, seam);
+        assert.ok(gitIn(fx.projectRoot, "rev-parse", "--verify", `${SNAPSHOT_REF}^{commit}`), "the first continue run pinned the contract");
+        const [first, fix] = storyCalls(seam, "work:drive-continue");
+        assert.ok(storyCalls(seam, "work:drive-review").length >= 1, "Given the code review pass ran, and it was clean");
+        assert.equal(reviewMoves(seam)[0].from, "in-progress", "the loop moved the story to in-review, and the move ran the ratchet");
+        assert.equal(fix.status, "in-progress", "the story stays in-progress");
+        assert.equal(first.fix, null);
+        assert.ok(fix.fix.findings.some((finding) => finding.code === "ratchet-contract-shrank"), "the next act is a build fix round naming that code");
+        assert.match(JSON.stringify(fix.fix.findings), /tasks\/00_ready\.feature/u, "and the path the refusal names");
+        assert.equal(await statusAt(fx.storyDir), "in-progress");
+      });
+    },
+  },
+  ...[true, false].map((review) => ({
+    name: `228/00 task 02 E18 · a shrink that stays past the bound halts as no progress, with code review ${review ? "on" : "off"}`,
+    async run() {
+      await withRatchetLoop({ review, buildNoProgressRounds: 2 }, async (fx, edit) => {
+        const moves = [];
+        const seam = codeReviewRegistry(fx, { realRatchet: true, reviews: [[], [], [], [], []], onContinue: buildRounds(["deleteOne"], edit), overrides: { "work:status": recordedMove(fx, moves) }, verifyMoves: false });
+        const { state } = await runCodeReviewLoop(fx, seam);
+        assert.equal(state.act.stop, "no-progress", "the loop halts as it does for any build that cannot go green");
+        assert.equal(await statusAt(fx.storyDir), "in-progress");
+        assert.equal(storyCalls(seam, "work:drive-continue").length, 3, "the first build and two rounds that left the shrink in place");
+        assert.deepEqual(moves, ["ratchet-contract-shrank", "ratchet-contract-shrank", "ratchet-contract-shrank"], "every move to in-review was refused by the ratchet");
+        assert.equal(storyCalls(seam, "work:drive-verify").length, 0, "verify never ran on a story that did not reach review");
+      });
+    },
+  })),
+  ...[
+    { review: false, repair: "restores the deleted scenario", rounds: ["deleteOne", "restore"], result: "in-review" },
+    { review: true, repair: "restores the deleted scenario", rounds: ["deleteOne", "restore"], result: "in-review" },
+    { review: true, repair: "leaves the deletion in place", rounds: ["deleteOne"], result: "in-progress" },
+  ].map((row) => ({
+    name: `228/00 task 02 the build round that follows a refusal · code review ${row.review ? "on" : "off"}, the next round ${row.repair}: the story ${row.result === "in-review" ? "moves to in-review" : "stays in-progress"}`,
+    async run() {
+      await withRatchetLoop({ review: row.review }, async (fx, edit) => {
+        const moves = [];
+        const seam = codeReviewRegistry(fx, { realRatchet: true, reviews: [[], [], [], [], []], onContinue: buildRounds(row.rounds, edit), overrides: { "work:status": recordedMove(fx, moves) }, verifyMoves: false });
+        await runCodeReviewLoop(fx, seam);
+        assert.equal(await statusAt(fx.storyDir), row.result);
+        assert.equal(moves[0], "ratchet-contract-shrank", "the first move to in-review was refused by the ratchet");
+        if (row.result === "in-review") {
+          assert.equal(moves[1], "moved", "the move after the restore went through");
+          assert.equal(storyCalls(seam, "work:drive-continue").length, 2, "exactly two continue drives ran");
+        }
+      });
+    },
+  })),
+];
+// The loop's own move to in-review can meet a board conflict (a competing edit on the board): that is the loop's
+// existing competing-edit halt, never a crash; and any other error the move raises is not swallowed.
+ratchetLoopTests.push(...[true, false].map((review) => ({
+  name: `228/00 task 02 a board conflict on the loop's own move to in-review halts as board-conflict, with code review ${review ? "on" : "off"}`,
+  async run() {
+    await withRatchetLoop({ review }, async (fx) => {
+      const fail = (error) => async (input, seam) => {
+        if (input.status === "in-review") throw error;
+        return await aofInvoke("work:status", input, fx.ctx);
+      };
+      const conflict = Object.assign(new Error("changed on the board"), { code: "work-board-conflict" });
+      const seam = codeReviewRegistry(fx, { realRatchet: true, reviews: [[], []], overrides: { "work:status": fail(conflict) }, verifyMoves: false });
+      const { state } = await runCodeReviewLoop(fx, seam);
+      assert.equal(state.act.stop, "board-conflict");
+      assert.equal(state.act.producer, "work-store:work-board-conflict");
+      const other = Object.assign(new Error("disk on fire"), { code: "disk-on-fire" });
+      await assert.rejects(runCodeReviewLoop(fx, codeReviewRegistry(fx, { realRatchet: true, reviews: [[], []], overrides: { "work:status": fail(other) }, verifyMoves: false })), { code: "disk-on-fire" });
+    });
+  },
+})));
+workLoopProductionReviewBoundTests.push(...ratchetLoopTests);

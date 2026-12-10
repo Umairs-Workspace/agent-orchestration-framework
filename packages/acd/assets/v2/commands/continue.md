@@ -451,8 +451,12 @@ republish. (This session remains the single writer of milestone SPEC/STATE **pro
 - **Task** — done when its `@executable` feature is green. Tick its box in the parent `STORY.md` `## Tasks`.
 - **Story** — `aof work run-start <ref> --json` when the build starts (step 2 above), whose reactor
   makes the `in-progress` move; then `aof work status <ref> in-review` once built, gated and reviewed,
-  and `aof work run-complete <ref> --outcome done` to close the run (step 6). `in-review` carries **no
-  flag**: nothing else moves an item there, so a refusal is genuinely surprising and must stay loud.
+  and `aof work run-complete <ref> --outcome done` to close the run (step 6). `in-review` takes no skip flag:
+  the move runs the contract ratchet against the snapshot that `run-start` pinned, so a `ratchet-…` refusal is
+  an expected outcome, not a surprise. It means the build shrank or weakened its own contract — restore the
+  scenario or test it names, or cite the ADR that authorises the change, and move it again. A story's
+  `in-progress → done` runs the same gate. `--base` and `--base-reason` are the operator's, never a way past a
+  refusal.
   `done` is set later, at `aof:verify`.
 - **Milestone** — `aof work run-start <NN> --json` **once, by the session walking the milestone, in its
   own checkout before any fan-out**, closed by `aof work run-complete <NN> --outcome done` at the walk's end (the

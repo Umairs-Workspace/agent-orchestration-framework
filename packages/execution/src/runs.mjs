@@ -1254,12 +1254,12 @@ export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnsw
   // is left BYTE-UNCHANGED (19/R4). Returns the list of reclaimed { item, run } entries
   // so the COMMAND layer can call the work.mjs status-rollback writer over them
   // (ADR-005 — the scan ORCHESTRATES, work.mjs WRITES; the store never writes frontmatter).
-  async function reclaimStaleRuns(items, { now, stalenessThreshold = Infinity, ownerHorizon = null } = {}) {
+  async function reclaimStaleRuns(items, { now, stalenessThreshold = Infinity, ownerHorizon = null, include = null } = {}) {
     const nowIso = now ?? new Date().toISOString();
     const reclaimed = [];
     for (const item of items) {
       await serialized(async current => {
-        for (const run of await staleRunningRuns([current], { now: nowIso, stalenessThreshold, ownerHorizon })) {
+        for (const run of await staleRunningRuns([current], { now: nowIso, stalenessThreshold, ownerHorizon, include })) {
           reclaimed.push({ item: current, run: await reclaimRun(current, run.runId, { now: nowIso }) });
         }
       })(item);
@@ -1277,7 +1277,7 @@ export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnsw
   // the threshold infer: a run this node minted and that was last alive before the horizon has no
   // owner, however fresh its heartbeat (`ownerGone`). Such a candidate carries `ownerGone: true`, so
   // the caller can say it was not reclaimed on staleness. Absent, the scan is the threshold's alone.
-  async function staleRunningRuns(items, { now, stalenessThreshold = Infinity, ownerHorizon = null } = {}) {
+  async function staleRunningRuns(items, { now, stalenessThreshold = Infinity, ownerHorizon = null, include = null } = {}) {
     const nowMs = Date.parse(now ?? new Date().toISOString());
     const candidates = [];
     for (const item of items) {
@@ -1286,8 +1286,16 @@ export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnsw
         // 131/ADR-003 §3: a run waiting on a human is not an orphan. Its owner beats it while it
         // waits, so this is the backstop for a PARKED one, which no one beats. Only the last entry
         // is read, and only a plain object exempts — a corrupt entry never makes an orphan
-        // unreclaimable.
-        if (openLastAsk(run.asks) != null) continue;
+        // unreclaimable. 228/ADR-003 §1 (FF-22803): the exemption holds only while the item is in
+        // play. Once the caller hands an item whose `status` is `done`, no human answer can still
+        // apply, so a parked run there is judged on staleness like any other. An item handed with no
+        // status is not `done`, and keeps the exemption: a caller that resolved its items' status
+        // (the loop, resume and wave scans do) gets the narrowed rule, one that did not does not.
+        if (item.status !== "done" && openLastAsk(run.asks) != null) continue;
+        // `include` is the caller's own say over WHICH runs may be taken, for what only it knows (the
+        // run-start sweep knows whose owner is alive). It is a predicate over (run, item), so the
+        // store stays fleet-blind: it never learns why a run was left out.
+        if (include != null && !include(run, item)) continue;
         const stale = isStale(run, nowMs, stalenessThreshold);
         if (!stale && !ownerGone(run, ownerHorizon)) continue;
         candidates.push({ ...run, item, ...(stale ? {} : { ownerGone: true }) });

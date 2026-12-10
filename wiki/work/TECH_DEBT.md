@@ -3482,3 +3482,18 @@ and three deprecated schema properties all exist only to carry them.
 **The fix.** In 0.2.0, the release after the one that ships 180, drop the legacy branches from
 `readMemoryConfig` and the deprecated `sources`, `graphify` and root `graph` from the schema, keeping
 `rewriteLegacyMemoryConfig` until `aof work update` stops finding moves. `packages/knowledge/src/memory-config.mjs:176`
+
+---
+
+## 94. A story's task features are listed by about eleven private walkers of `tasks/`
+
+**Status:** open (raised 2026-12-10 by architect, at 228/01 review). **Severity:** low.
+**What's wrong.** Each reader of a story's contract lists `tasks/*.feature` with its own `readdir`,
+filter and sort: `commands/tasks.mjs`, `validation.mjs`, `doctor/index.mjs`, `commands/ratchet.mjs`,
+`contract-snapshot.mjs`, `phase-brief-read.mjs`, `store/board-publication.mjs`, the status verb's
+`uatTasks` (228/01), plus copies in `diagrams` and `specification-by-example`.
+**How it bites.** The rules of what counts as a task (two-digit prefix, `.feature` suffix, sort
+order) are restated per walker, so a change to them lands in some and not others.
+**The fix.** One enumerator in `@aof/work` (beside `feature-parse.mjs`) that answers a story's
+tasks as `{ number, file }`, and each walker calling it. About ten call sites across six packages,
+so story-sized. `packages/work/src/commands/item-status.mjs:437`

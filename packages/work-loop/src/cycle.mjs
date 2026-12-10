@@ -1122,6 +1122,78 @@ export function createStoryCycle({
     };
   }
 
+  // The refusal as the fix round's findings: one per fired finding, each naming its code and the paths
+  // it concerns, or one carrying the refusal's message when the refusal names no finding (an unresolved base).
+  function ratchetFindings(error) {
+    const fired = Array.isArray(error?.detail?.findings) ? error.detail.findings : [];
+    if (fired.length === 0) return [{ code: error.code, path: null, problem: error.message }];
+    return fired.map((finding) => ({
+      code: finding.code,
+      path: [...(finding.paths ?? []), ...(finding.path == null ? [] : [finding.path])].join(", ") || null,
+      problem: `${error.message}`,
+    }));
+  }
+
+  // 228/ADR-001 §4 — THE MOVE TO REVIEW RUNS THE RATCHET, and a refusal is a build that did not reach review,
+  // not an error that aborts the cycle: the story stays `in-progress` and goes back to continue as a fix that
+  // names the refusal. `ifApplicable` swallows only `status-edge-not-applicable`, so this is the one place a
+  // ratchet refusal is caught. It spends no review round: it is an ordinary red build, bounded the way a build
+  // that cannot go green is bounded — `work.loop.buildNoProgressRounds` consecutive rounds that leave the same
+  // refusal in place halt the loop as `no-progress`. The grade's failing-count bound cannot see it (a build that
+  // shrank its contract grades green), so the rounds are counted here, on the refusal itself. No new halt kind
+  // and no new knob. Both modes reach it: with code review on, after a clean pass; with it off, when a clean
+  // ladder finds the story still `in-progress` after a continue round (the session's own move was refused, or
+  // never made), so the loop never crosses to verify on a story that did not reach review.
+  // Answers null once the story is in review (or was not movable), else the `{ next, halt? }` to return.
+  async function moveStoryToReview({ ref, buildRun, changeBaseline }, bookkeeping, ctx, options) {
+    const { narrate = NO_PRINT, now, haltDecision, bounds } = options;
+    const refusals = bookkeeping.ratchetRefusals ??= new Map();
+    try {
+      await invokeRegistered("work:status", { ref, status: "in-review", ifApplicable: true, ...(typeof now === "string" ? { now } : {}) }, ctx);
+      refusals.delete(ref);
+      return null;
+    } catch (error) {
+      if (!String(error?.code ?? "").startsWith("ratchet-")) {
+        // A board conflict on this status write is the loop's own competing-edit halt, answered exactly as the
+        // loop answers one before any act (`boardConflictHalt`: the stop, its conflict and the resync command),
+        // falling back to the store refusal's mapping when the store holds no latched conflict. Any other error
+        // is not this move's to classify, and is never swallowed.
+        if (error?.code !== "work-board-conflict") throw error;
+        const held = await boardConflictHalt(ref, ctx);
+        if (held != null) return { next: "halt", halt: held };
+        const stop = storeStop(error, haltDecision);
+        if (stop == null) throw error;
+        return { next: "halt", halt: { act: { ...stop, ref }, details: {} } };
+      }
+      const findings = ratchetFindings(error);
+      const signature = findings.map((finding) => `${finding.code}\0${finding.path}`).sort().join("\n");
+      const prior = refusals.get(ref);
+      const stalls = prior?.signature === signature ? prior.stalls + 1 : 0;
+      refusals.set(ref, { signature, stalls });
+      const progressBound = bounds?.progressBound;
+      const bounded = Number.isSafeInteger(progressBound) && stalls >= progressBound;
+      await narrate(bounded
+        ? `Moving ${ref} to in-review was refused again (${error.code}); ${stalls} build round(s) left it in place, and the bound is ${progressBound}.`
+        : `Moving ${ref} to in-review was refused (${error.code}); the story stays in-progress and goes back to the build.`);
+      if (bounded) {
+        return {
+          next: "halt",
+          halt: {
+            act: { ...haltDecision("no-progress", ref, "ratchet:refusal-unchanged"), noProgressRounds: stalls, progressBound },
+            details: { noProgressRounds: stalls, progressBound, ratchet: [...new Set(findings.map((finding) => finding.code))] },
+          },
+        };
+      }
+      bookkeeping.pendingFixes.set(ref, fixTransport({
+        buildRun,
+        resumeBuildRun: admitResumeBuildRun(buildRun, meshNodeIdOf(ctx.workspace.config)),
+        findings,
+        changeBaseline,
+      }));
+      return { next: "continue" };
+    }
+  }
+
   // Act on a complete verdict: the recorded decision when there is one, else the decision taken now.
   async function actOnCodeReview(owed, { ref }, bookkeeping, ctx, options) {
     const { narrate = NO_PRINT, now, haltDecision, bounds } = options;
@@ -1135,7 +1207,8 @@ export function createStoryCycle({
     const blockers = decision.blockerCount ?? owed.result?.blockers?.length ?? 0;
     await narrate(`Code review ${ref} — ${owed.result?.verdict ?? "complete"}, ${blockers} Blocker(s), pass ${owed.reviewRun.brief?.codeReview?.pass ?? owed.pass - 1} on run ${owed.reviewRun.runId}: ${decision.act}${decision.act === "fix" ? ` round ${decision.round} of ${decision.cap}` : decision.act === "halt" ? ` (${decision.stop})` : ""}.`);
     if (decision.act === "promote") {
-      await invokeRegistered("work:status", { ref, status: "in-review", ifApplicable: true, ...(typeof now === "string" ? { now } : {}) }, ctx);
+      const refused = await moveStoryToReview({ ref, buildRun: owed.buildRun, changeBaseline: owed.buildRun.brief?.codeReview?.changeBaseline ?? null }, bookkeeping, ctx, options);
+      if (refused != null) return refused;
       return { next: "verify", workItems: decision.workItems ?? [] };
     }
     if (decision.act === "fix") {
@@ -1408,6 +1481,14 @@ export function createStoryCycle({
     if (phaseRun.phase === "continue" && codeReviewOn(resolved)) {
       const reviewed = await settleCodeReview({ item: phaseRun.item, ref }, bookkeeping, ctx, options);
       if (reviewed.next !== "verify") return { ...reviewed, gradeRecord: gradedRecord, gradedSummary };
+    }
+
+    // 228/ADR-001 §4 — WITH CODE REVIEW OFF the session makes the move to in-review itself, and a refusal there
+    // leaves the story in-progress under a clean ladder. The loop does not cross to verify on a story that did
+    // not reach review: it makes the move, which runs the ratchet, and a refusal is the same counted red build.
+    if (phaseRun.phase === "continue" && !codeReviewOn(resolved) && phaseRun.item?.type === "story") {
+      const refused = await moveStoryToReview({ ref, buildRun: phaseRun.record, changeBaseline: phaseRun.changeBaseline }, bookkeeping, ctx, options);
+      if (refused != null) return { ...refused, gradeRecord: gradedRecord, gradedSummary };
     }
 
     if (crossToVerify !== true) {

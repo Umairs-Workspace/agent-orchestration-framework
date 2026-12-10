@@ -5,7 +5,7 @@ import { createMeshEffects } from "@aof/mesh/effects";
 import { INTEGRATIONS } from "../../../integrations.mjs";
 import * as api0 from "@aof/effects/registry";
 
-export function assembleEffectsTable({ degradeServices, provideWork, provideRunStore, provideWorkAcceptorStore, provideGlobalWorkPublisher, provideGlobalWorkStore, provideEffectsAssignmentTransitions, provideMeshParkResume, provideIntegrations }, integrations = INTEGRATIONS) {
+export function assembleEffectsTable({ degradeServices, provideWork, provideRunStore, provideWorkAcceptorStore, provideGlobalWorkPublisher, provideGlobalWorkStore, provideEffectsAssignmentTransitions, provideMeshParkResume, provideIntegrations, provideCommandsRatchet }, integrations = INTEGRATIONS) {
   // Core assembles domain-owned contributions. Event names are REFUSED — by `applicableReactors`
   // before append; the generic journal remains vocabulary-blind. Array order is cascade order.
 
@@ -20,14 +20,16 @@ export function assembleEffectsTable({ degradeServices, provideWork, provideRunS
   // not import transitions, open stores, load configuration, or start an integration. These explicit
   // adapters remain in core while the rest of each domain implementation is extracted.
   const work = createWorkEffects(async () => {
-    const [items, runs, acceptor] = await Promise.all([
-      provideWork(), provideRunStore(), provideWorkAcceptorStore(),
+    // 228/ADR-001 — the snapshot service is the ratchet binding's one instance, resolved when a handler runs.
+    const [items, runs, acceptor, ratchet] = await Promise.all([
+      provideWork(), provideRunStore(), provideWorkAcceptorStore(), provideCommandsRatchet(),
     ]);
     return {
       loadWorkspace: items.loadWorkspace, listItems: items.listItems,
       setItemStatus: items.setItemStatus, rollbackItemStatus: items.rollbackItemStatus,
       typeHasRecordDoc: items.typeHasRecordDoc, rewriteRunItemRef: runs.rewriteRunItemRef,
       appendRuling: acceptor.appendRuling,
+      contractSnapshot: ratchet.contractSnapshot,
     };
   });
 

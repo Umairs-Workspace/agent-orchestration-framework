@@ -212,12 +212,13 @@ async function transitionRunReclaimed(item, { runId, now } = {}, opts = {}) {
 // reclaimed run, so the caller can report what it reclaimed without owning any
 // consequence of it. `ownerHorizon` rides to the scan untouched; a run it admitted
 // inside its heartbeat window is returned with `ownerGone: true` and the instant it
-// was last alive, which the settled record no longer says when it never beat.
-async function transitionStaleRunsReclaimed(items, { now, stalenessThreshold, ownerHorizon } = {}, opts = {}) {
+// was last alive, which the settled record no longer says when it never beat. `include` (optional,
+// `(run, item) => boolean`) narrows which stale runs are settled, and rides to the scan untouched.
+async function transitionStaleRunsReclaimed(items, { now, stalenessThreshold, ownerHorizon, include } = {}, opts = {}) {
   const nowIso = now ?? new Date().toISOString();
   const settled = [];
   await Promise.all(items.map((item) => consumeHeartbeatQueue(item)));
-  for (const candidate of await staleRunningRuns(items, { now: nowIso, stalenessThreshold, ownerHorizon })) {
+  for (const candidate of await staleRunningRuns(items, { now: nowIso, stalenessThreshold, ownerHorizon, include })) {
     const { item } = candidate;
     settled.push({
       item,

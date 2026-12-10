@@ -23,6 +23,7 @@ const validateWork = _aofApplication.work.commandTools.validate.validateWork;
 const loadWorkspace = _aofWorkspace.work.loadWorkspace;
 const invoke = _aofApplication.invoke;
 import { seedGreenRegressionGate } from "../support/regression-gate-fixture.mjs";
+import { plantAuditorRecord } from "../support/auditor-record-fixture.mjs";
 
 const ARCHITECTURE = [
   "# Architecture",
@@ -101,6 +102,8 @@ async function makeBudgetFixture({
   await mkdir(path.join(storyDir, "tasks"), { recursive: true });
   await mkdir(home, { recursive: true });
   await writeFile(path.join(repo, ".aof", "aof.config.json"), JSON.stringify({ name: "fixture", work: { dir: "./wiki/work", doctor: { budgets } } }), "utf8");
+  // 228/01 — the milestone accept door also runs its scoped audit, which needs an auditor to escalate to.
+  await plantAuditorRecord(repo);
   await writeFile(path.join(milestoneDir, "SPEC.md"), milestoneDoc(milestoneStatus, "70", "budget"), "utf8");
   await writeFile(path.join(milestoneDir, "ARCHITECTURE.md"), textWithLines(architectureLines, "architecture"), "utf8");
   const baseStory = storyDoc({ status: storyStatus });

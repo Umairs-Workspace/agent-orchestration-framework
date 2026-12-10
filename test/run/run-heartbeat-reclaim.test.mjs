@@ -1,4 +1,5 @@
 import { defaultApplication as _aofApplication } from "aof/default-application";
+import { withItemLockFixture } from "../support/item-lock-fixture.mjs";
 // Traceability wiring for milestone 20 / story 00 — heartbeat + orphan reclaim.
 //
 // Covers EVERY @executable scenario in
@@ -674,6 +675,7 @@ export const runHeartbeatReclaimTests = [
     },
   },
   ...runWaitTests(),
+  ...doneItemSweepTests(),
 ];
 
 // ── milestone 131 / story 01, task 05 — A RUN WAITING ON A HUMAN IS NOT RECLAIMED, AND THE WAIT IS
@@ -965,6 +967,134 @@ function runWaitTests() {
         assert.doesNotMatch(source, /^\s*import\s/mu, "zero import statements");
         assert.ok(!source.includes("Date.now(") && !source.includes("new Date("), "no Date.now( and no new Date(");
       },
+    },
+  ];
+}
+
+// ── milestone 228 / story 02, task 01 — THE RUN-START SWEEP REACHES ACCEPTED ITEMS (228/ADR-003 §2, §3).
+// tasks/01_sweep-accepted-items-on-run-start.feature, driven through the REAL `work:run-start` over the
+// item-lock fixture (a hermetic AOF_GLOBAL_HOME, so presence records never touch the real `~/.aof`).
+// Hoisted for the same reason as `runWaitTests`.
+function doneItemSweepTests() {
+  const NOW = "2026-12-10T11:00:00.000Z";
+  const THREE_DAYS = 3 * 24 * 3600 * 1000;
+  const NODE = "node-6eb3";
+  const stream = [
+    { number: "222", status: "done" },
+    { number: "228", status: "in-progress" },
+    { number: "230", status: "in-progress" },
+  ];
+  const ask = { question: "Run the whole-tree gate?", phase: "verify", askedAt: "2026-12-07T13:59:30.000Z", parkedAt: null, answer: null, answeredAt: null, by: null };
+  const withSweepFixture = (body, { mesh = true } = {}) => withItemLockFixture(async (fx) => {
+    // The 30-minute heartbeat threshold the feature's Background states.
+    const configPath = path.join(fx.root, ".aof", "aof.config.json");
+    const config = JSON.parse(await readFile(configPath, "utf8"));
+    config.work = { ...config.work, loop: { heartbeatMs: 30 * 60 * 1000 } };
+    await writeFile(configPath, JSON.stringify(config, null, 2), "utf8");
+    const workspace = await _aofApplication.loadWorkspace(fx.root, undefined, { env: fx.env });
+    return body({ ...fx, workspace, ctx: { ...fx.ctx, workspace } });
+  }, { stream, nodeId: NODE, mesh });
+  const itemDir = (fx, number) => path.join(fx.workDir, `${number}_milestone_m${number}`);
+  // Plants a `running` run directly (the mint's dedup refuses a second one), node-partitioned the way
+  // the store places a peer's record: runs/<node>/<runId>.json, or flat when it has no node.
+  async function plantRun(fx, number, { runId, node = null, asks = [], beatAgoMs = THREE_DAYS }) {
+    const beat = new Date(Date.parse(NOW) - beatAgoMs).toISOString();
+    const record = { runId, itemRef: number, state: "running", attempt: 1, outcome: null, sessionId: null, brief: {}, createdAt: beat, updatedAt: beat, failureReason: null, heartbeatAt: beat, retryOf: null, reclaimedAt: null, node, resumeAfter: null, spend: null, asks };
+    const dir = node == null ? path.join(itemDir(fx, number), "runs") : path.join(itemDir(fx, number), "runs", node);
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, `${runId}.json`), JSON.stringify(record, null, 2), "utf8");
+    return runId;
+  }
+  const publishPresence = async (fx, node, heartbeatAt) =>
+    _aofApplication.mesh.presence.publishPresenceRecord(fx.workspace, node, { nodeId: node, heartbeatAt, activeRuns: [], aofVersion: "1.0.0" });
+  const stateOf = async (fx, number, runId) => (await _aofApplication.execution.runs.readRuns({ ref: number, dir: itemDir(fx, number) })).find((run) => run.runId === runId);
+  const statusLine = async (fx, number) => /^status: (.+)$/mu.exec(await readFile(path.join(itemDir(fx, number), "SPEC.md"), "utf8"))[1];
+  const startOn = (fx, ref) => _aofApplication.invoke("work:run-start", { ref, now: NOW }, fx.ctx);
+  const RUN = "20261207T135637180Z-0005";
+
+  return [
+    {
+      name: "228/02 task01 E4 — a run-start on another item reclaims a foreign run on an accepted item, whose node has no presence record here",
+      run: () => withSweepFixture(async (fx) => {
+        await plantRun(fx, "222", { runId: RUN, node: "node-7297", asks: [ask] });
+        const started = await startOn(fx, "228");
+        assert.equal(started.state, "running", "228's new run is running");
+        const reclaimed = await stateOf(fx, "222", RUN);
+        assert.equal(reclaimed.state, "failed");
+        assert.equal(reclaimed.failureReason, "runtime_offline");
+        assert.equal(reclaimed.reclaimedAt, NOW);
+        assert.equal(await statusLine(fx, "222"), "done", "the rollback reactor never moves a done item");
+      }),
+    },
+    {
+      name: "228/02 task01 E5 — a foreign run on an accepted item whose node is alive is left alone",
+      run: () => withSweepFixture(async (fx) => {
+        await plantRun(fx, "222", { runId: RUN, node: "node-a1b2" });
+        await publishPresence(fx, "node-a1b2", new Date(Date.parse(NOW) - 60 * 1000).toISOString());
+        await startOn(fx, "228");
+        assert.equal((await stateOf(fx, "222", RUN)).state, "running");
+      }),
+    },
+    {
+      name: "228/02 task01 E6 — a foreign run on an item still in play stays hands-off",
+      run: () => withSweepFixture(async (fx) => {
+        // No open ask: the ask exemption must not be what keeps it, only the hands-off rule.
+        await plantRun(fx, "230", { runId: RUN, node: "node-7297", asks: [] });
+        await startOn(fx, "228");
+        assert.equal((await stateOf(fx, "230", RUN)).state, "running");
+        assert.equal(await statusLine(fx, "230"), "in-progress");
+      }),
+    },
+    {
+      name: "228/02 task01 E5 variant — on an accepted item, only the run whose owner may be gone is settled: a reclaimable run beside a live peer's stale-heartbeat run leaves the peer's alone",
+      run: () => withSweepFixture(async (fx) => {
+        const OTHER = "20261207T140000000Z-0006";
+        await plantRun(fx, "222", { runId: RUN, node: "node-7297" });
+        await plantRun(fx, "222", { runId: OTHER, node: "node-a1b2" });
+        await publishPresence(fx, "node-a1b2", new Date(Date.parse(NOW) - 60 * 1000).toISOString());
+        await startOn(fx, "228");
+        assert.equal((await stateOf(fx, "222", RUN)).state, "failed", "the run with no presence record is settled");
+        const alive = await stateOf(fx, "222", OTHER);
+        assert.equal(alive.state, "running", "the run whose node beat a minute ago is not taken on its heartbeat alone");
+        assert.equal(alive.reclaimedAt, null);
+      }),
+    },
+    {
+      name: "228/02 task01 outline row 1 — an install with node id node-6eb3: a done item's run minted by node-6eb3 is reclaimed",
+      run: () => withSweepFixture(async (fx) => {
+        await plantRun(fx, "222", { runId: RUN, node: NODE });
+        await startOn(fx, "228");
+        assert.equal((await stateOf(fx, "222", RUN)).state, "failed");
+        assert.equal(await statusLine(fx, "222"), "done");
+      }),
+    },
+    {
+      name: "228/02 task01 outline row 2 — an install with node id node-6eb3: a done item's run from node-a1b2, presence 3 days old, is reclaimed",
+      run: () => withSweepFixture(async (fx) => {
+        await plantRun(fx, "222", { runId: RUN, node: "node-a1b2" });
+        await publishPresence(fx, "node-a1b2", new Date(Date.parse(NOW) - THREE_DAYS).toISOString());
+        await startOn(fx, "228");
+        assert.equal((await stateOf(fx, "222", RUN)).state, "failed");
+      }),
+    },
+    {
+      name: "228/02 task01 outline row 3 — an install with no mesh node id: a done item's run minted by no node is reclaimed",
+      run: () => withSweepFixture(async (fx) => {
+        await plantRun(fx, "222", { runId: RUN, node: null, asks: [ask] });
+        await startOn(fx, "228");
+        const reclaimed = await stateOf(fx, "222", RUN);
+        assert.equal(reclaimed.state, "failed");
+        assert.equal(reclaimed.failureReason, "runtime_offline");
+        assert.equal(await statusLine(fx, "222"), "done");
+      }, { mesh: false }),
+    },
+    {
+      name: "228/02 task01 — a session that has just accepted its item keeps its run through a run-start on another item (the threshold still gates the sweep)",
+      run: () => withSweepFixture(async (fx) => {
+        await plantRun(fx, "222", { runId: RUN, node: NODE, beatAgoMs: 5 * 60 * 1000 });
+        await startOn(fx, "228");
+        assert.equal((await stateOf(fx, "222", RUN)).state, "running");
+      }),
     },
   ];
 }

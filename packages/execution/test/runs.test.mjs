@@ -144,3 +144,87 @@ test("154/01 task01 — actual legacy retry preserves seventeen-key shape and na
   const resumed = await runs.retryRun(item, { now: "2026-09-28T10:00:01.000Z" });
   assert.equal(resumed.sessionId, "legacy-native"); assert.equal(Object.keys(resumed).length, 17);
 }));
+
+// ---- 228/02 task 00 — a parked run on an accepted item is judged on staleness -----------------
+// tasks/00_judge-a-parked-run-on-an-accepted-item.feature. The scan is told the item's status by
+// its caller (`item.status`); an item handed without one is NOT done, so today's exemption holds.
+const THRESHOLD_30M = 30 * 60 * 1000;
+const ago = (nowIso, ms) => new Date(Date.parse(nowIso) - ms).toISOString();
+const openAsk = { question: "Run the whole-tree gate?", phase: "verify", askedAt: "2026-12-07T13:59:30.000Z", parkedAt: null, answer: null, answeredAt: null, by: null };
+const answeredAsk = { ...openAsk, answer: "yes", answeredAt: "2026-12-07T14:00:00.000Z", by: "operator" };
+async function seedRunning(runs, item, { runId, beatAt, asks = [] }) {
+  const record = { runId, itemRef: item.ref, state: "running", attempt: 1, outcome: null, sessionId: null, brief: {}, createdAt: beatAt, updatedAt: beatAt, failureReason: null, heartbeatAt: beatAt, retryOf: null, reclaimedAt: null, node: null, resumeAfter: null, spend: null, asks };
+  await mkdir(path.join(item.dir, "runs"), { recursive: true });
+  await writeFile(runs.runRecordPath(item, runId), JSON.stringify(record, null, 2));
+  return record;
+}
+
+test("228/02 task00 E1 — a run parked on an accepted item is reclaimed once stale, and the item stays done", () => fixture(async ({ item }) => {
+  const runs = store();
+  const done = { ...item, ref: "222", status: "done" };
+  const runId = "20261207T135637180Z-0005";
+  await seedRunning(runs, done, { runId, beatAt: "2026-12-07T13:59:31Z", asks: [openAsk] });
+  const now = "2026-12-10T11:00:00Z";
+  const reclaimed = await runs.reclaimStaleRuns([done], { now, stalenessThreshold: THRESHOLD_30M });
+  assert.deepEqual(reclaimed.map(entry => entry.run.runId), [runId]);
+  const [settled] = await runs.readRuns(done);
+  assert.equal(settled.state, "failed");
+  assert.equal(settled.failureReason, "runtime_offline");
+  assert.equal(settled.reclaimedAt, now);
+  assert.equal(settled.asks.at(-1).answer, null, "the ask stays as history");
+}));
+
+test("228/02 task00 E2 — a run parked on an item still in review is left alone, byte-unchanged", () => fixture(async ({ item }) => {
+  const runs = store();
+  const review = { ...item, ref: "07", status: "in-review" };
+  const now = "2026-12-10T11:00:00Z";
+  await seedRunning(runs, review, { runId: "20261207T110000000Z-0000", beatAt: ago(now, 3 * 24 * 3600 * 1000), asks: [openAsk] });
+  const file = runs.runRecordPath(review, "20261207T110000000Z-0000");
+  const bytes = await readFile(file, "utf8");
+  assert.deepEqual(await runs.reclaimStaleRuns([review], { now, stalenessThreshold: THRESHOLD_30M }), []);
+  assert.equal(await readFile(file, "utf8"), bytes);
+  assert.equal((await runs.readRuns(review))[0].state, "running");
+}));
+
+test("228/02 task00 E3 — a session that has just accepted its item keeps its run, and its own run-complete settles it", () => fixture(async ({ item }) => {
+  const runs = store();
+  const done = { ...item, ref: "09", status: "done" };
+  const now = "2026-12-10T11:00:00Z";
+  const runId = "20261210T105500000Z-0000";
+  await seedRunning(runs, done, { runId, beatAt: ago(now, 5 * 60 * 1000) });
+  assert.deepEqual(await runs.reclaimStaleRuns([done], { now, stalenessThreshold: THRESHOLD_30M }), []);
+  assert.equal((await runs.readRuns(done))[0].state, "running");
+  await runs.completeRun(done, { runId, outcome: "done", settleSpend: false, now });
+  const [settled] = await runs.readRuns(done);
+  assert.equal(settled.state, "done");
+  assert.equal(settled.reclaimedAt, null);
+}));
+
+for (const [status, age, ask, result] of [
+  ["blocked", "3 days", "unanswered", "running"],
+  ["in-progress", "3 days", "unanswered", "running"],
+  ["not-started", "3 days", "unanswered", "running"],
+  ["done", "29 min", "unanswered", "running"],
+  ["done", "31 min", "unanswered", "reclaimed"],
+  ["done", "31 min", "answered", "reclaimed"],
+  ["in-progress", "31 min", "answered", "reclaimed"],
+]) {
+  test(`228/02 task00 outline — the ask exemption holds only until the item is done: ${status} / ${age} / ${ask} → ${result}`, () => fixture(async ({ item }) => {
+    const runs = store();
+    const subject = { ...item, ref: "11", status };
+    const now = "2026-12-10T11:00:00Z";
+    const ageMs = age === "3 days" ? 3 * 24 * 3600 * 1000 : Number.parseInt(age, 10) * 60 * 1000;
+    await seedRunning(runs, subject, { runId: "20261207T110000000Z-0000", beatAt: ago(now, ageMs), asks: [ask === "unanswered" ? openAsk : answeredAsk] });
+    const candidates = await runs.staleRunningRuns([subject], { now, stalenessThreshold: THRESHOLD_30M });
+    assert.equal(candidates.length === 1 ? "reclaimed" : "running", result, "the pure scan names the run only when it would be reclaimed");
+    await runs.reclaimStaleRuns([subject], { now, stalenessThreshold: THRESHOLD_30M });
+    assert.equal((await runs.readRuns(subject))[0].state === "failed" ? "reclaimed" : "running", result);
+  }));
+}
+
+test("228/02 task00 — an item handed without a status keeps today's exemption (the safe direction)", () => fixture(async ({ item }) => {
+  const runs = store();
+  const now = "2026-12-10T11:00:00Z";
+  await seedRunning(runs, item, { runId: "20261207T110000000Z-0000", beatAt: ago(now, 3 * 24 * 3600 * 1000), asks: [openAsk] });
+  assert.deepEqual(await runs.staleRunningRuns([item], { now, stalenessThreshold: THRESHOLD_30M }), []);
+}));

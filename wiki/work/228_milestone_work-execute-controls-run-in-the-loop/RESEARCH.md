@@ -120,6 +120,12 @@ The acceptor runs `report-only` and `commitRequiresExplicitRequest: true`. The a
 `work.loop.buildNoProgressRounds` and `work.autonomous.maxAttempts`. This repository's config sets
 none of them (`presence: "absent"`).
 
+*Corrected at Contract, 2026-12-10:* `work.autonomous.maxAttempts` IS set here, to 3
+(`.aof/aof.config.json`); the two `work.loop` knobs are unset. Re-measured the same day, the
+`work.loop.reviewRounds` proposal is already admitted. The acceptor refuses it at construction with
+`no-step-proposed`, it carries `patch-part-missing`, and its metric
+(`counters.mjs#roundsToAccept`) is unmeasurable. That is the evidence behind 228/04 Q1.
+
 ## R8 · The execution record credits only the shell's loop
 
 - `declarationFor` stamps `id: SHELL_LOOP_ID` (`"loop:autonomous-cascade"`) on every run the loop

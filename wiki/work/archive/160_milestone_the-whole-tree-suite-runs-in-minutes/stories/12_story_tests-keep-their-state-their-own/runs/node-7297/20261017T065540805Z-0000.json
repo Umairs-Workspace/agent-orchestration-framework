@@ -1,9 +1,9 @@
 {
   "runId": "20261017T065540805Z-0000",
   "itemRef": "160/12",
-  "state": "running",
+  "state": "failed",
   "attempt": 1,
-  "outcome": null,
+  "outcome": "failed",
   "sessionId": null,
   "brief": {
     "initiator": "operator",
@@ -11,11 +11,11 @@
     "mode": "solo"
   },
   "createdAt": "2026-10-17T06:55:40.805Z",
-  "updatedAt": "2026-10-17T06:55:40.805Z",
-  "failureReason": null,
+  "updatedAt": "2026-12-10T19:52:00.434Z",
+  "failureReason": "runtime_offline",
   "heartbeatAt": null,
   "retryOf": null,
-  "reclaimedAt": null,
+  "reclaimedAt": "2026-12-10T19:52:00.434Z",
   "node": "node-7297",
   "resumeAfter": null,
   "spend": null,

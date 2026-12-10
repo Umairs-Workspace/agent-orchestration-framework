@@ -3,7 +3,7 @@ import { commandError } from "@aof/contracts/error";
 import { heartbeatFromConfig } from "@aof/contracts/loop-bounds";
 
 // Core supplies configured resolution, execution, mesh and transition services.
-export function createRunStartCommand({ resolveItemExact, requireLocalCheckout, resolveDrivenRun, listItemsCacheFirst, localItemsOnly, reportReachThroughSkips, readRuns, runsDir, shouldRetry, isNodeStale, resolveStalenessSeconds, readPresenceRecord, meshNodeIdOf, transitionRunStart, transitionStaleRunsReclaimed, renderWithPropagationWarnings, threadPropagationWarnings, lockContextFor, resolveSessionIdFromLiveStore, resolveWorkspaceId }) {
+export function createRunStartCommand({ resolveItemExact, requireLocalCheckout, resolveDrivenRun, listStreamCacheFirst, localItemsOnly, reportReachThroughSkips, readRuns, runsDir, shouldRetry, isNodeStale, resolveStalenessSeconds, readPresenceRecord, meshNodeIdOf, transitionRunStart, transitionStaleRunsReclaimed, renderWithPropagationWarnings, threadPropagationWarnings, lockContextFor, resolveSessionIdFromLiveStore, resolveWorkspaceId }) {
 // work:run-start — mint a new run for an item, ALREADY in `running` (19/ADR-001:
 // work:run-start creates-and-begins; the operator triggers and runs in one step).
 //
@@ -121,6 +121,43 @@ const runStartCommand = {
     // `run.completed` a reclaim raises — m42 wave (d) leg d4, port 2.
     const stalenessThreshold = heartbeatFromConfig(ws);
     const scanSet = [];
+    // m43 / story 06 — the sweep's candidate set is the CACHE-FIRST one, so a peer's orphaned run on an
+    // item this checkout has never held is visible to the reclaim at all. A row whose folder is not on
+    // this node is SKIPPED, never faulted on and never given a fabricated `runs/` path (ADR-010/R6.4):
+    // a run record this node cannot read is one it could not reclaim either. Reported, not swallowed —
+    // a run record is a frozen shape with nowhere to carry it, so the durable degrade sink is where the
+    // skip is answerable. Read once, for both installs (228/ADR-003 §2 widened the sweep to the install
+    // with no mesh node id). The listing is the stream's, not the bare enumerator's, because its rows
+    // carry each item's status — the one fact the accepted-item sweep needs before it touches a disk.
+    const swept = localItemsOnly(await listStreamCacheFirst(ws, { all: true, globalWorkStoreOptions: ctx.globalWorkStoreOptions ?? {} }));
+    reportReachThroughSkips("work:run-start fleet sweep", swept.skipped);
+    // 228/ADR-003 §2 — THE ACCEPTED-ITEM SWEEP. An accepted item can still hold a `running` run (a
+    // parked ask, a session that accepted without minting), and nothing mints on a `done` item, so the
+    // sweep must reach it. Cheapest first: the status comes off the listing already built, so an item
+    // that is not `done` costs nothing here; only a `done` item's `runs/` is statted, and only one that
+    // holds a folder has its records parsed. `ownerKeepsHands` is the one thing that differs between
+    // installs: whether a run's owner may still be alive. The scan is told WHICH runs qualify
+    // (`reclaimableByRef`) because it takes every stale run in an item it is handed, and a run whose
+    // owner is alive must not be taken just because another run in the same item was not.
+    const reclaimableByRef = new Map();
+    const acceptedItemHoldingReclaimableRun = async (candidate, ownerKeepsHands) => {
+      if (candidate.status !== "done") return null;
+      let entries = [];
+      try {
+        entries = await readdir(runsDir(candidate));
+      } catch {
+        return null; // no runs/ dir ⇒ no runs at all — absence is benign
+      }
+      if (entries.length === 0) return null;
+      const eligible = new Set();
+      for (const run of await readRuns(candidate)) {
+        if (run.state !== "running") continue;
+        if (!(await ownerKeepsHands(run))) eligible.add(run.runId);
+      }
+      if (eligible.size === 0) return null;
+      reclaimableByRef.set(candidate.ref, eligible);
+      return candidate;
+    };
     if (meshNodeId) {
       // THE DUAL-STALENESS PREFILTER (ADR-006.2/6.3 — orchestration; the store stays
       // fleet-blind): presence has PRECEDENCE. Only a run owned by an affirmatively
@@ -139,8 +176,9 @@ const runStartCommand = {
       };
       // The cheap prefilter floor: FOREIGN runs live ONLY under runs/<node>/ (the
       // record→path invariant, 26/ADR-001.3), so an item whose runs/ dir carries no
-      // foreign node subdir cannot hold a peer's run — one readdir stat, ZERO record
-      // parses, cuts the hot path from O(total runs) parses to O(items) stats.
+      // foreign node subdir cannot hold a peer's run — one readdir stat and no record
+      // parse, for an item still in play (a `done` item is the accepted-item sweep's, above, and
+      // parses its own records), cuts the hot path from O(total runs) parses to O(items) stats.
       const hasForeignPartition = async (candidate) => {
         let entries = [];
         try {
@@ -171,20 +209,30 @@ const runStartCommand = {
       // The FLEET SWEEP (ADR-006.1 — reclaim happens when ANY node seeks work; no
       // daemon, no new verb): any OTHER item whose in-flight run is owned by a
       // presence-stale peer joins the scan. This node's own runs on other items are
-      // EXCLUDED (they stay under the local scan's existing rules).
-      // m43 / story 06 — the sweep's candidate set is now the CACHE-FIRST one, so a peer's
-      // orphaned run on an item this checkout has never held is visible to the reclaim at
-      // all. Its reach-through obligation is uniform with every other leaf's: a row whose
-      // folder is not on this node is SKIPPED, never faulted on and never given a fabricated
-      // `runs/` path (ADR-010/R6.4). Nothing is lost by skipping — a run record this node
-      // cannot read is one it could not reclaim either.
-      const swept = localItemsOnly(await listItemsCacheFirst(ws, { globalWorkStoreOptions: ctx.globalWorkStoreOptions ?? {} }));
-      // Reported, not swallowed — a run record is a frozen shape with nowhere to carry it,
-      // so the durable degrade sink is where the skip is answerable (rule 2 of the seam).
-      reportReachThroughSkips("work:run-start fleet sweep", swept.skipped);
+      // EXCLUDED (they stay under the local scan's existing rules), unless the item is `done`.
+      //
+      // 228/ADR-003 §2: an accepted (`done`) item is swept on a different rule, because once an item is
+      // accepted no peer can still be working it. Whoever minted a run there, that run is settled
+      // unless its owner has a FRESH presence record here; no record at all is no longer hands-off.
+      // The scan's own heartbeat gate still applies, so a session that has just accepted its item
+      // keeps its run.
+      const ownerHoldsDoneItemRun = async (run) => {
+        if (run.node == null || run.node === meshNodeId) return false;
+        if (!presenceByNode.has(run.node)) presenceByNode.set(run.node, await readPresenceRecord(ws, run.node));
+        const presence = presenceByNode.get(run.node);
+        if (presence == null || typeof presence.heartbeatAt !== "string") return false;
+        return !isNodeStale(presence, nowMs, presenceThresholdMs);
+      };
       for (const candidate of swept.items) {
         if (candidate.ref === item.ref) continue;
-        if (!(await hasForeignPartition(candidate))) continue; // zero parses on the common path
+        if (candidate.status === "done") {
+          // A done item is the accepted-item sweep's alone: the peer-presence rule above would pull the
+          // whole item in for one stale-presence run and take every stale run in it.
+          const accepted = await acceptedItemHoldingReclaimableRun(candidate, ownerHoldsDoneItemRun);
+          if (accepted != null) scanSet.push(accepted);
+          continue;
+        }
+        if (!(await hasForeignPartition(candidate))) continue; // no record parse on the common path
         for (const run of await readRuns(candidate)) {
           if (run.state !== "running") continue;
           if (run.node == null || run.node === meshNodeId) continue;
@@ -195,8 +243,14 @@ const runStartCommand = {
         }
       }
     } else {
-      // Unconfigured mesh ⇒ today's local [item] scan — the WHOLE of it (ADR-006.1).
+      // Unconfigured mesh ⇒ today's local [item] scan (ADR-006.1), plus 228/ADR-003 §2's done items:
+      // with no presence there is no peer to keep hands off, so staleness alone decides.
       scanSet.push(item);
+      for (const candidate of swept.items) {
+        if (candidate.ref === item.ref) continue;
+        const accepted = await acceptedItemHoldingReclaimableRun(candidate, async () => false);
+        if (accepted != null) scanSet.push(accepted);
+      }
     }
     // The transition-seam options both of this command's edges use. `workspace` is
     // what makes the publish reactor reachable for this workspace's cascades (the
@@ -215,7 +269,10 @@ const runStartCommand = {
       publisherOptions: ctx,
       journalOptions: ctx.effectsJournalOptions ?? {},
     };
-    await transitionStaleRunsReclaimed(scanSet, { now: nowIso, stalenessThreshold }, seamOpts);
+    // `include` narrows an accepted item to the runs the sweep found reclaimable; every other item in
+    // the scan set keeps the scan's own rules (no entry ⇒ every stale run).
+    const include = (run, scanned) => reclaimableByRef.get(scanned.ref)?.has(run.runId) ?? true;
+    await transitionStaleRunsReclaimed(scanSet, { now: nowIso, stalenessThreshold, include }, seamOpts);
 
     // Mesh no longer uses the retired git-bus lease/sync path. A mesh-configured node
     // still stamps its run record with the machine node id; visibility and convergence

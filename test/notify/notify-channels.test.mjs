@@ -24,6 +24,7 @@ const setDegradeSinkForTest = _aofFoundation.degrade.setDegradeSinkForTest;
 const invoke = _aofApplication.invoke;
 const loadWorkspace = _aofWorkspace.work.loadWorkspace;
 import { renderDiscord, sendDiscord } from "@aof/messaging/discord";
+import { plantAuditorRecord } from "../support/auditor-record-fixture.mjs";
 const CHANNELS = _aofApplication.messaging.notify.CHANNELS;
 const EVENTS = _aofApplication.messaging.notify.EVENTS;
 const NOTIFY_TIMEOUT_MS = _aofApplication.messaging.notify.NOTIFY_TIMEOUT_MS;
@@ -121,8 +122,9 @@ async function withAcceptFixture({ status = "in-review", storyStatus = "in-revie
   const mDir = path.join(root, "wiki", "work", "90_milestone_fixture");
   const sDir = path.join(mDir, "stories", "00_story_lane");
   await mkdir(home, { recursive: true });
-  await mkdir(path.join(root, ".aof"), { recursive: true });
   await mkdir(sDir, { recursive: true });
+  // A milestone's acceptance runs its scoped audit (228/ADR-002 §2), and an audit with no one to escalate to refuses.
+  await plantAuditorRecord(root);
   const work = { dir: "./wiki/work", ...(extraConfig.work ?? {}), ...(notifyBlock === undefined ? {} : { notify: notifyBlock }) };
   await writeFile(path.join(root, ".aof", "aof.config.json"), `${JSON.stringify({ name: "fixture", ...extraConfig, work }, null, 2)}\n`, "utf8");
   await writeFile(path.join(mDir, "SPEC.md"), specDoc(status, title === undefined ? "Fixture milestone" : title), "utf8");
@@ -693,7 +695,9 @@ export const notifyChannelsTests = [
         ["90", "in-review", { status: "blocked" }, { moved: true }, 0],
         ["90", "in-review", {}, { status: "in-review" }, 0],
         ["90/00", "in-review", { status: "done" }, { moved: true }, 0],
-        ["90/00", "in-progress", { status: "done" }, { moved: true }, 0],
+        // 228/ADR-001: a story's in-progress → done runs the contract ratchet. This fixture has no tasks, no snapshot and no
+        // in-progress commit, and its subject is the post, so the row names the fixture's one commit as the base.
+        ["90/00", "in-progress", { status: "done", base: "HEAD" }, { moved: true }, 0],
       ];
       for (const [ref, from, input, outcome, calls] of rows) {
         const spy = fetchSpy();

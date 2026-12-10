@@ -9,7 +9,7 @@ export function assembleCommandsRunStart({ commandsResolveServices, workReadServ
   const { resolveItemExact } = commandsResolveServices;
   const { requireLocalCheckout } = commandsResolveServices;
   const { resolveDrivenRun } = commandsResolveServices;
-  const { listItemsCacheFirst } = workReadServices;
+  const { listStreamCacheFirst } = workReadServices;
   const { localItemsOnly } = workReadServices;
   const { reportReachThroughSkips } = workReadServices;
   const { readRuns } = runStoreServices;
@@ -26,7 +26,7 @@ export function assembleCommandsRunStart({ commandsResolveServices, workReadServ
   const { lockContextFor } = itemLockServices;
   const { resolveSessionIdFromLiveStore } = meshSessionServices;
 
-  const { runStartCommand } = createRunStartCommand({ resolveItemExact, requireLocalCheckout, resolveDrivenRun, listItemsCacheFirst, localItemsOnly, reportReachThroughSkips, readRuns, runsDir, shouldRetry, isNodeStale, resolveStalenessSeconds, readPresenceRecord, meshNodeIdOf, transitionRunStart, transitionStaleRunsReclaimed, renderWithPropagationWarnings, threadPropagationWarnings, lockContextFor, resolveSessionIdFromLiveStore, resolveWorkspaceId });
+  const { runStartCommand } = createRunStartCommand({ resolveItemExact, requireLocalCheckout, resolveDrivenRun, listStreamCacheFirst, localItemsOnly, reportReachThroughSkips, readRuns, runsDir, shouldRetry, isNodeStale, resolveStalenessSeconds, readPresenceRecord, meshNodeIdOf, transitionRunStart, transitionStaleRunsReclaimed, renderWithPropagationWarnings, threadPropagationWarnings, lockContextFor, resolveSessionIdFromLiveStore, resolveWorkspaceId });
 
   return { runStartCommand };
 }

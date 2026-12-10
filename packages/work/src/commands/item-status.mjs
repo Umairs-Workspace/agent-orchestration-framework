@@ -1,9 +1,11 @@
-import { readFile } from "node:fs/promises";
+import { readFile, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
 import { itemStatusEdges } from "../lifecycle.mjs";
 import { budgetGroup } from "../doctor/budget.mjs";
-import { recordDoc } from "../records.mjs";
+import { parseFeature } from "../feature-parse.mjs";
+import { parseFrontmatter, recordDoc } from "../records.mjs";
+import { SIGN_OFF_FORM, SIGN_OFF_HEADING_TEXT, taskLabel, unsignedTasks } from "../uat-signoff.mjs";
 import { readWorkItemView } from "../store/work-item-store.mjs";
 import { writeText } from "@aof/foundation/fs";
 import {
@@ -102,7 +104,7 @@ async function recordCodeReviewSkip(item, reason, now) {
 }
 
 // Core supplies configured resolution, execution, notification and transition services.
-export function createItemStatusCommand({ resolveItem, resolveItemExact, requireLocalCheckout, transitionItemStatus, renderWithPropagationWarnings, threadPropagationWarnings, doctorWork, headCommit, buildNotifyEnvelope, notify, readRuns = async () => [], recordReviewResult = null, codeReviewConfigured = () => false }) {
+export function createItemStatusCommand({ resolveItem, resolveItemExact, requireLocalCheckout, transitionItemStatus, renderWithPropagationWarnings, threadPropagationWarnings, doctorWork, headCommit, buildNotifyEnvelope, notify, readRuns = async () => [], recordReviewResult = null, codeReviewConfigured = () => false, ratchetCommand = null, contractSnapshot = null, auditItem = null }) {
 // work:status — read or MOVE an item's lifecycle status, through the one guarded door.
 //
 // THE DEFECT THIS CLOSES (operator, 2026-08-16: "when it starts a story it doesn't mark it
@@ -202,8 +204,9 @@ function gateRefusal(ref, code, message, detail) {
  *
  * THE ROW IS WRITTEN BEFORE THE MOVE, not after. The record is the evidence that PERMITTED the
  * accept, and a move that succeeded with its reason lost is the exact failure ADR-008 §4 exists to
- * prevent — where a stray row on a subsequent refusal is only noise. The legal-edge guard above is
- * what keeps that stray case to a genuine race.
+ * prevent — where a stray row on a subsequent refusal is only noise. The gate answers the row and
+ * `writeGateOverride` writes it once every later refusal of the verb is behind it (228/01: the scoped
+ * audit refuses after this gate), so with the legal-edge guard above a stray row needs a genuine race.
  */
 async function admitThroughRegressionGate(item, input, ctx) {
   const asked = Object.hasOwn(input, "gateOverride");
@@ -289,8 +292,20 @@ async function admitThroughRegressionGate(item, input, ctx) {
     result: OVERRIDE_RESULT,
     detail: detailCell(`${reason}${overrode}`),
   };
-  await writeText(target, appendRegressionRow(existing, row, target));
   return { gate: null, override: row };
+}
+
+// The override row the gate answered, appended to the record as it stands NOW: the audit that ran between the gate
+// and this write takes seconds, and a gate run recorded meanwhile keeps its row.
+async function writeGateOverride(item, row) {
+  const target = regressionRecordPath(item.dir);
+  let existing = null;
+  try {
+    existing = await readFile(target, "utf8");
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+  await writeText(target, appendRegressionRow(existing, row, target));
 }
 
 // 222/03 (ADR-004) — `--skip-code-review` is the operator's, for ONE story, on its `done`, with a
@@ -356,6 +371,237 @@ async function recordHandReview(item, toStatus, verdict, ctx) {
   });
 }
 
+// ── THE RATCHET'S DOOR (228/ADR-001 §3) ──────────────────────────────────────────────────────
+//
+// A BUILD THAT SHRANK ITS OWN CONTRACT DOES NOT REACH REVIEW. The move of a story from `in-progress` to
+// `in-review` (and, because that edge is legal and skips review, from `in-progress` to `done`) runs the registered `work:ratchet` against the working tree, and a leg that FIRED and that
+// no authority already standing at the base discharges refuses the move with that leg's own code and
+// the paths it names. The move is the ONE seam (FF-22801): interactive and looped builds both pass
+// through it, and the prompt calls nothing of its own. The check runs before anything is written, so a
+// refusal leaves the story exactly where it was.
+//
+// `unclassified` is not a refusal (228/ADR-001, amended at build): it is the engine's honest third answer for
+// an assertion edit its vocabulary cannot read, and no authority can discharge it (only a fired leg is
+// discharged), so refusing on it would force `--base` onto the ordinary edit of an expected value. It rides
+// the result as `ratchet.unclassified`, and review reads it there. Only a FIRED leg refuses.
+const RATCHET_BASE_REASON_REQUIRED = "ratchet-base-reason-required";
+const RATCHET_BASE_UNRESOLVED = "ratchet-base-unresolved";
+const BASE_HEADING = "## Ratchet base supplied";
+
+function firedFindings(legs) {
+  return legs.flatMap((leg) => leg.findings.filter((finding) => finding.disposition === "fired"));
+}
+
+function findingNames(finding) {
+  return [...(finding.paths ?? []), ...(finding.path == null ? [] : [finding.path])]
+    .map((file) => (finding.test == null ? file : `${file} (${finding.test})`));
+}
+
+function ratchetRefusal(item, result, toStatus) {
+  const fired = firedFindings(result.legs);
+  const first = fired[0];
+  const named = fired.map((finding) => `${finding.code}: ${findingNames(finding).join(", ") || "(no path)"}`).join("; ");
+  const error = commandError(
+    `${toStatus === "done" ? "Acceptance" : "Review"} refused for ${item.ref}: the build weakened its own contract against its base ${result.base.commit} (${result.base.source}) — ${named}. Restore what it removed, or cite the ADR that authorises the change, then move it again.`,
+    first.code,
+    409,
+  );
+  error.detail = { ref: item.ref, base: result.base, findings: fired };
+  throw error;
+}
+
+// A supplied base that would REPLACE a pinned snapshot is the operator's call and carries a reason, as the
+// gate override and the code-review skip do; where no base resolves, supplying one needs none.
+function baseReasonRefusal(item, base) {
+  const error = commandError(
+    `--base ${base} would replace the contract snapshot pinned for ${item.ref}, and no reason was given. Say why with --base-reason "<why>": it is written into the story's record so review and acceptance can see it.`,
+    RATCHET_BASE_REASON_REQUIRED,
+    409,
+  );
+  error.detail = { ref: item.ref, base };
+  throw error;
+}
+
+async function recordSuppliedBase(item, base, reason, now) {
+  const target = path.join(item.dir, recordDoc(item));
+  const text = await readFile(target, "utf8");
+  const day = (typeof now === "string" && now.length >= 10 ? now : new Date().toISOString()).slice(0, 10);
+  const line = `- ${day} · base ${base.commit} (supplied as ${base.given}) · ${reason.replace(/\s+/gu, " ")}`;
+  const body = text.replace(/\s*$/u, "");
+  const next = body.includes(`\n${BASE_HEADING}\n`) ? `${body}\n${line}\n` : `${body}\n\n${BASE_HEADING}\n\n${line}\n`;
+  await writeText(target, next);
+  return { base: base.commit, reason, day };
+}
+
+// ── THE ACCEPTANCE GATES (228/ADR-002) ───────────────────────────────────────────────────────────────────────
+//
+// §1 — a story's `done` refuses while any task holding a `@uat` scenario lacks a PASS sign-off. The sign-off is
+// read from the sign-off block of the milestone's VERIFICATION.md for a story under a milestone, and of
+// the story's own for a standalone one; the grammar lives in `uat-signoff.mjs` and nowhere else (FF-22802). There
+// is no skip flag: the sign-off is the human's, and this only checks that it was recorded.
+// §2 — a milestone's `done` runs the milestone's own scoped audit in process, BEFORE the move is written (a done
+// item's audit findings are downgraded to warnings, so after the write every error would read as a warning). An
+// error refuses; warnings ride the result. There is no override (228/01 Q1).
+const UAT_UNSIGNED = "uat-unsigned";
+const AUDIT_RED = "audit-red";
+const VERIFICATION_DOC = "VERIFICATION.md";
+
+// The two-digit numbers of the story's tasks whose feature holds a `@uat` scenario (feature, rule or scenario tag).
+async function uatTasks(item) {
+  const tasksDir = path.join(item.dir, "tasks");
+  let names;
+  try {
+    names = await readdir(tasksDir);
+  } catch (error) {
+    if (error?.code === "ENOENT") return [];
+    throw error;
+  }
+  const tasks = [];
+  for (const name of names.filter((entry) => entry.endsWith(".feature")).sort()) {
+    const number = /^(\d{2})_/u.exec(name)?.[1];
+    if (number == null) continue;
+    const { scenarios } = parseFeature(await readFile(path.join(tasksDir, name), "utf8"));
+    if (scenarios.some((scenario) => scenario.verification.includes("@uat"))) tasks.push(number);
+  }
+  return tasks;
+}
+
+// The VERIFICATION.md a story's sign-off is read from: its milestone's (`<milestone>/stories/<story>`), or its own.
+const signOffDoc = (item) => (item.parent == null ? path.join(item.dir, VERIFICATION_DOC) : path.join(path.dirname(path.dirname(item.dir)), VERIFICATION_DOC));
+
+async function admitThroughSignOff(item, projectRoot) {
+  const tasks = await uatTasks(item);
+  if (tasks.length === 0) return null;
+  const file = signOffDoc(item);
+  // Named as the project names it, so the same move answers the same result wherever the project sits.
+  const doc = path.relative(path.resolve(projectRoot), file).split(path.sep).join("/");
+  let text = "";
+  try {
+    text = await readFile(file, "utf8");
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+  const unsigned = unsignedTasks(text, item.ref, tasks).map((task) => taskLabel(item.ref, task));
+  if (unsigned.length > 0) {
+    const error = commandError(
+      `Acceptance refused for ${item.ref}: ${unsigned.join(", ")} hold${unsigned.length === 1 ? "s" : ""} @uat work with no PASS sign-off under "${SIGN_OFF_HEADING_TEXT}" in ${doc}. Sign each as "${SIGN_OFF_FORM}" once the human has accepted it.`,
+      UAT_UNSIGNED,
+      409,
+    );
+    error.detail = { ref: item.ref, unsigned, signOffDoc: doc };
+    throw error;
+  }
+  return { signed: tasks.map((task) => taskLabel(item.ref, task)), signOffDoc: doc };
+}
+
+// 228/ADR-002 §2, amended at build — EVERY error-severity finding refuses, with one exception. A milestone that declares
+// no fitness register gets the `evidence-no-register` warning and, for the same reason, the evidence sweep's floor
+// finding `audit-ran-on-nothing`, whose root is the bare scope exactly when no register was found. That error is the
+// warning's fact told twice, so it is reported as explained by the warning and refuses nothing. Any other
+// `audit-ran-on-nothing`, and every other error, still refuses.
+function explainedByNoRegister(finding, findings, item) {
+  return finding.code === "audit-ran-on-nothing"
+    && finding.path === String(item.ref)
+    && findings.some((other) => other.code === "evidence-no-register");
+}
+
+// A finding's path as the project names it. The audit anchors some findings at an absolute path, under the
+// project root as given or under its real path (macOS answers `/private/var/…` for `/var/…`); the status result
+// carries the project-relative one, so the same move answers the same result wherever the project sits.
+function projectRelative(finding, roots) {
+  if (typeof finding?.path !== "string" || !path.isAbsolute(finding.path)) return finding;
+  for (const root of roots) {
+    const relative = path.relative(root, finding.path);
+    if (relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative)) return { ...finding, path: relative.split(path.sep).join("/") };
+  }
+  return finding;
+}
+
+async function admitThroughAudit(item, ctx, auditItem) {
+  if (typeof auditItem !== "function") return null;
+  const report = await auditItem(item.ref, ctx);
+  const root = path.resolve(ctx.workspace.projectRoot);
+  const roots = [root, await realpath(root).catch(() => root)];
+  const findings = (Array.isArray(report?.findings) ? report.findings : []).map((finding) => projectRelative(finding, roots));
+  const explained = findings.filter((finding) => finding.severity === "error" && explainedByNoRegister(finding, findings, item));
+  const errors = findings.filter((finding) => finding.severity === "error" && !explained.includes(finding));
+  const warnings = findings.filter((finding) => finding.severity !== "error");
+  const named = (finding) => `${finding.code}: ${finding.message}`;
+  if (errors.length > 0) {
+    const error = commandError(
+      `Acceptance refused for ${item.ref}: its scoped audit found ${errors.length} error(s) — ${errors.map(named).join("; ")}. Fix the control or the fitness register it re-ran; there is no override.`,
+      AUDIT_RED,
+      409,
+    );
+    error.detail = { ref: item.ref, errors, warnings, explained };
+    throw error;
+  }
+  return { errors: 0, warnings, explained };
+}
+
+// The status the story's own record doc holds on disk; the resolver row's when there is no doc to read.
+async function recordedStatus(item) {
+  try {
+    const text = await readFile(path.join(item.dir, recordDoc(item)), "utf8");
+    // THE WRITER'S OWN PARSER, never a second derivation: it strips quotes and keeps the last duplicate key, so
+    // the gate sees exactly the status the writer will move from.
+    return parseFrontmatter(text).status ?? null;
+  } catch (error) {
+    if (error?.code === "ENOENT") return item.status ?? null;
+    throw error;
+  }
+}
+
+async function admitThroughRatchet(item, input, ctx, toStatus) {
+  if (typeof ratchetCommand?.run !== "function" || typeof contractSnapshot?.read !== "function") {
+    throw commandError(`This application wires no ratchet, so a story cannot move to ${toStatus}.`, "ratchet-unavailable", 500);
+  }
+  const asked = Object.hasOwn(input, "base");
+  const given = typeof input.base === "string" ? input.base.trim() : "";
+  const reason = typeof input.baseReason === "string" ? input.baseReason.trim() : "";
+  if (Object.hasOwn(input, "baseReason") && !asked) {
+    throw commandError("--base-reason explains a supplied --base, and none was given.", "ratchet-base-reason-without-base", 400);
+  }
+  if (asked && given === "") throw commandError("--base needs a commit.", "ratchet-base-invalid", 400);
+  const pinned = asked ? await contractSnapshot.read(ctx.workspace.projectRoot, item.ref) : null;
+  if (pinned != null && reason === "") baseReasonRefusal(item, given);
+
+  const result = await ratchetCommand.run({ ref: item.ref, ...(asked ? { base: given } : {}) }, ctx);
+  // NO GIT HISTORY, NO RATCHET. A project that is not a git work tree, and a repository whose branch has no
+  // commit yet, have nothing to measure a contract against: no base can exist and no `--base <commit>` could be
+  // named, so the move is admitted and the result says the ratchet did not run, and why. Any OTHER git failure is
+  // refused by the snapshot service as `ratchet-git-unavailable` — a broken git never reads as "no git". A
+  // repository with history whose story has no resolvable base still refuses (below).
+  if (result.ok !== true && !asked && typeof contractSnapshot.inCheckout === "function") {
+    const root = ctx.workspace.projectRoot;
+    if (!await contractSnapshot.inCheckout(root)) return { skipped: "not-a-git-checkout", base: null, legs: [], unclassified: [] };
+    if (typeof contractSnapshot.headCommit === "function" && await contractSnapshot.headCommit(root) == null) {
+      return { skipped: "no-head-commit", base: null, legs: [], unclassified: [] };
+    }
+  }
+  if (result.ok !== true) {
+    const why = asked
+      ? `the supplied base "${given}" does not name a commit`
+      : "it has no contract snapshot and no commit at which its record reads in-progress";
+    const error = commandError(
+      `${toStatus === "done" ? "Acceptance" : "Review"} refused for ${item.ref}: no base commit could be resolved for its contract (${why}). Name one with \`aof work status ${item.ref} ${toStatus} --base <commit>\`, a commit whose task features match the contract you agreed to.`,
+      RATCHET_BASE_UNRESOLVED,
+      409,
+    );
+    error.detail = { ref: item.ref, base: asked ? given : null };
+    throw error;
+  }
+  if (firedFindings(result.legs).length > 0) ratchetRefusal(item, result, toStatus);
+  // The supplied base's record line is written by the caller, once the move is certain (see `run`).
+  const supplied = asked && reason !== "" ? { base: { commit: result.base.commit, given }, reason } : null;
+  return {
+    base: result.base,
+    legs: result.legs.map((leg) => ({ id: leg.id, disposition: leg.disposition })),
+    unclassified: result.legs.flatMap((leg) => leg.findings.filter((finding) => finding.disposition === "unclassified")),
+    ...(supplied == null ? {} : { pendingRecord: supplied }),
+  };
+}
+
 const itemStatusCommand = {
   id: "work:status",
   input: {
@@ -381,6 +627,10 @@ const itemStatusCommand = {
       // `findings`) on its own running run, bound to the story's current change, on the move to
       // `in-review`. The door then reads one kind of pass whichever way the review ran.
       reviewed: { type: "string" },
+      // 228/ADR-001 §3 — a story's move to `in-review` or `done` runs the ratchet; `base` names the commit it
+      // measures against (recorded as `supplied`), and `baseReason` is what replacing a pinned snapshot costs.
+      base: { type: "string" },
+      baseReason: { type: "string" },
       // `now` (ISO-8601 UTC-Z) is an INJECTED clock (the established white-box test
       // input, never a CLI flag): it stamps the record's `updated:` date, and a gate
       // row's instant.
@@ -423,6 +673,16 @@ const itemStatusCommand = {
     const skipAsked = Object.hasOwn(input, "skipCodeReview");
     const skipReason = typeof input.skipCodeReview === "string" ? input.skipCodeReview.trim() : "";
     if (skipAsked) await refuseMisplacedSkip(item, toStatus, skipReason, ctx);
+    // 228/ADR-001 §3 — THE RATCHET'S DOOR: a story's `in-progress → in-review` or `in-progress → done`, checked before anything is
+    // written (the hand review's record included), so a refusal leaves the story where it stood. It is decided
+    // from the record doc on disk, which is what the writer moves — never from the resolver row, which can be a
+    // cache or peer answer and would let the ratchet be skipped while the move is still applied.
+    let ratchetAdmission = (toStatus === "in-review" || toStatus === "done") && item.type === "story" && await recordedStatus(item) === "in-progress"
+      ? await admitThroughRatchet(item, input, ctx, toStatus)
+      : null;
+    if ((!(toStatus === "in-review" || toStatus === "done") || item.type !== "story") && (Object.hasOwn(input, "base") || Object.hasOwn(input, "baseReason"))) {
+      throw commandError(`--base and --base-reason apply to a story's move to in-review or done, and ${item.ref} was asked to move to ${toStatus}.`, "ratchet-base-scope", 400);
+    }
     if (Object.hasOwn(input, "reviewed")) await recordHandReview(item, toStatus, input.reviewed, ctx);
 
     // ADR-007 — acceptance is the ONE place an artifact budget binds. The ordinary
@@ -459,6 +719,19 @@ const itemStatusCommand = {
       gateAdmission = await admitThroughRegressionGate(item, input, ctx);
     }
 
+    // 228/ADR-002 §2 — the milestone's own scoped audit, after the cheaper refusals and before the write.
+    let auditAdmission = null;
+    if (toStatus === "done" && item.type === "milestone" && itemStatusEdges(item.status, item.type).includes("done")) {
+      auditAdmission = await admitThroughAudit(item, ctx, auditItem);
+    }
+
+    // 228/ADR-002 §1 — a story's @uat work is accepted only over a recorded PASS sign-off. It only reads, so it runs
+    // before the code-review door, whose skip writes a line into the story's record.
+    let signOffAdmission = null;
+    if (toStatus === "done" && item.type === "story" && itemStatusEdges(item.status, item.type).includes("done")) {
+      signOffAdmission = await admitThroughSignOff(item, ctx.workspace.projectRoot);
+    }
+
     // 222/03 (ADR-004) — THE CODE-REVIEW DOOR, beside the regression gate's: a story's `done`, on the
     // legal edge only. A milestone adds no check of its own — it already requires every story done.
     let codeReviewAdmission = null;
@@ -468,16 +741,30 @@ const itemStatusCommand = {
       codeReviewAdmission = answer.owed ? { ...answer, skipped: await recordCodeReviewSkip(item, skipReason, input.now) } : answer.source == null ? null : answer;
     }
 
+    // The supplied base's line goes into the story's record only now, with every refusal before the move behind
+    // us, so a refused move leaves no line and a retry does not repeat it. A milestone's override row likewise.
+    if (gateAdmission?.override != null) await writeGateOverride(item, gateAdmission.override);
+    if (ratchetAdmission?.pendingRecord != null) {
+      const { pendingRecord, ...admitted } = ratchetAdmission;
+      ratchetAdmission = { ...admitted, supplied: await recordSuppliedBase(item, pendingRecord.base, pendingRecord.reason, input.now) };
+    }
     try {
+      // The writer is bound to what the gate saw (`expectFrom`): from in-progress when the ratchet ran, from
+      // in-review for an acceptance the ratchet did not run on, and unconstrained otherwise.
+      const sawFrom = item.type !== "story" ? null : ratchetAdmission != null ? ["in-progress"] : toStatus === "done" ? ["in-review"] : null;
       const { record, effects } = await transitionItemStatus(
         item,
-        { toStatus, now: input.now },
+        { toStatus, now: input.now, ...(sawFrom == null ? {} : { expectFrom: sawFrom }) },
         {
           workspace: ctx.workspace,
           publisherOptions: ctx,
           journalOptions: ctx.effectsJournalOptions ?? {},
         },
       );
+      // 228/ADR-001 — the contract snapshot is dropped once the story is accepted, after the move is written.
+      const snapshotDrop = item.type === "story" && record.status === "done" && typeof contractSnapshot?.drop === "function"
+        ? await contractSnapshot.drop(ctx.workspace.projectRoot, item.ref)
+        : null;
       // 131/ADR-005 §4 — AN ACCEPTED MILESTONE IS ANNOUNCED, once, from this door and no other, after
       // the move has been written. A direct awaited call, not an effects reactor: a notification
       // mutates no store, and an at-least-once redelivered post is the volume problem. Awaited
@@ -501,6 +788,14 @@ const itemStatusCommand = {
           // 222/03 — present only when a code review was required: the pass that admitted it, or the
           // skip and its recorded reason.
           ...(codeReviewAdmission == null ? {} : { codeReview: codeReviewAdmission }),
+          // 228/ADR-001 §3 — the ratchet's answer on the move to review: its base, each leg's disposition,
+          // and the base and reason a supplied `--base` recorded.
+          ...(ratchetAdmission == null ? {} : { ratchet: ratchetAdmission }),
+          ...(snapshotDrop?.dropped === true ? { contractSnapshotDropped: snapshotDrop.ref } : {}),
+          // 228/ADR-002 — present only on the moves the acceptance gates govern: the tasks a sign-off admitted, and
+          // the scoped audit's warnings (an error never reaches here, it refused).
+          ...(signOffAdmission == null ? {} : { uatSignOff: signOffAdmission }),
+          ...(auditAdmission == null ? {} : { audit: auditAdmission }),
         },
         effects,
       );
@@ -534,7 +829,7 @@ const itemStatusCommand = {
   cli: {
     route: ["work", "status"],
     spec: {
-      usage: "aof work status <ref> [<status> [--if-applicable] [--gate-override \"<reason>\"] [--skip-code-review \"<reason>\"] [--reviewed clean|findings]] [--json]",
+      usage: "aof work status <ref> [<status> [--if-applicable] [--gate-override \"<reason>\"] [--skip-code-review \"<reason>\"] [--reviewed clean|findings] [--base <commit> [--base-reason \"<why>\"]]] [--json]",
       flags: {
         ifApplicable: {
           type: "boolean",
@@ -557,6 +852,15 @@ const itemStatusCommand = {
           type: "string",
           description: "on a story's move to in-review: record a hand-run aof:review's clean close (clean or findings) on its run",
         },
+        // 228/ADR-001 §3 — string flags: a bare `--base` is the face's own `missing-flag-value` refusal.
+        base: {
+          type: "string",
+          description: "on a story's move to in-review or done: the commit the contract ratchet measures against (recorded as supplied)",
+        },
+        baseReason: {
+          type: "string",
+          description: "why --base replaces the story's pinned contract snapshot; written into the story's record",
+        },
       },
     },
 
@@ -575,13 +879,15 @@ const itemStatusCommand = {
       // Verbatim too: `--skip-code-review "   "` reaches the command's own no-reason refusal.
       ...(typeof options.skipCodeReview === "string" ? { skipCodeReview: options.skipCodeReview } : {}),
       ...(typeof options.reviewed === "string" ? { reviewed: options.reviewed } : {}),
+      ...(typeof options.base === "string" ? { base: options.base } : {}),
+      ...(typeof options.baseReason === "string" ? { baseReason: options.baseReason } : {}),
     }),
 
     render: (result) => {
       const edges = result.edges?.length > 0 ? result.edges.join(", ") : "none (terminal)";
       if (result.moved) {
         return renderWithPropagationWarnings(
-          `${result.ref} — ${result.from ?? "none"} → ${result.status}. Next legal moves: ${edges}.${result.codeReview?.skipped ? ` Code review skipped, reason recorded: ${result.codeReview.skipped.reason}` : result.codeReview?.pass ? ` Code review: clean pass on run ${result.codeReview.pass}.` : ""}`,
+          `${result.ref} — ${result.from ?? "none"} → ${result.status}. Next legal moves: ${edges}.${result.codeReview?.skipped ? ` Code review skipped, reason recorded: ${result.codeReview.skipped.reason}` : result.codeReview?.pass ? ` Code review: clean pass on run ${result.codeReview.pass}.` : ""}${result.audit ? ` Scoped audit: 0 errors, ${result.audit.warnings.length} warning(s)${result.audit.warnings.map((finding) => `\n  warn: ${finding.code} — ${finding.message}`).join("")}${result.audit.explained.map((finding) => `\n  explained by evidence-no-register: ${finding.code} — ${finding.message}`).join("")}` : ""}`,
           result,
         );
       }
