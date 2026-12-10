@@ -59,6 +59,10 @@ export const releaseWorkflowLintTests = [
         const sign = job.search(/node scripts\/release\/sign-/u);
         if (sign !== -1) assert.ok(gate < sign, os + ': execute before signing');
         if (os === 'linux') assert.ok(job.indexOf('rebuild node-pty') > prepare && job.indexOf('rebuild node-pty') < build);
+      if (os === 'macos') {
+        const signedGate = job.lastIndexOf('node scripts/release/verify-distribution.mjs');
+        assert.ok(sign < signedGate && signedGate < upload, 'execute the final macOS signature before uploading');
+      }
       }
     },
   },
@@ -331,6 +335,17 @@ export const releaseWorkflowLintTests = [
       assert.ok(/AOF_MACOS_NOTARY_KEY_P8:\s*\$\{\{\s*secrets\.AOF_MACOS_NOTARY_KEY_P8\s*\}\}/.test(job), "the notary key secret is declared under env: (not inlined into run:)");
       assert.ok(!/echo\s+"\$\{\{\s*secrets\.AOF_MACOS_NOTARY_KEY_P8\s*\}\}"/.test(job), "the notary key secret is NOT textually interpolated into the shell script source via echo \"${{ secrets.* }}\"");
       assert.ok(/printf\s+'%s'\s+"\$AOF_MACOS_NOTARY_KEY_P8"\s*>/.test(job), "the notary key is written to disk via printf '%s' \"$VAR\" > file (an env-var read, not a source-substituted literal)");
+
+      const importP12 = job.indexOf('security import "$p12"');
+      const checkIdentity = job.indexOf('security find-identity -v -p codesigning');
+      const sign = job.indexOf('node scripts/release/sign-macos.mjs');
+      assert.ok(importP12 !== -1 && importP12 < checkIdentity && checkIdentity < sign,
+        "import and verify the Developer ID Application identity before signing");
+      assert.match(job, /AOF_MACOS_SIGNING_P12_BASE64:\s*\$\{\{\s*secrets\.AOF_MACOS_SIGNING_P12_BASE64\s*\}\}/);
+      assert.match(job, /AOF_MACOS_SIGNING_P12_PASSWORD:\s*\$\{\{\s*secrets\.AOF_MACOS_SIGNING_P12_PASSWORD\s*\}\}/);
+      assert.match(job, /trap cleanup EXIT/);
+      assert.match(job, /security delete-keychain "\$keychain"/);
+      assert.doesNotMatch(job, /security import[^\n]*\s-A(?:\s|$)/);
 
       // The runner.temp key-path fix (a prior architect NIT) must remain intact.
       assert.ok(/AOF_MACOS_NOTARY_KEY_PATH:\s*\$\{\{\s*runner\.temp\s*\}\}\/notary-key\.p8/.test(job), "the notary key path stays under runner.temp (not reverted)");
