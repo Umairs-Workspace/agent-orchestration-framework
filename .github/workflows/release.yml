@@ -33,7 +33,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version tag to build (e.g. v1.2.3) — required for workflow_dispatch"
+        description: "Version tag (e.g. v1.2.3), or branch name for a rehearsal"
         required: true
 
 permissions:
@@ -52,9 +52,9 @@ jobs:
       matrix:
         include:
           - arch: arm64
-            runner: macos-14 # native Apple Silicon runner
+            runner: macos-15 # native Apple Silicon runner
           - arch: x64
-            runner: macos-13 # native Intel runner (no cross-compile, ADR-001)
+            runner: macos-15-intel # native Intel runner (no cross-compile, ADR-001)
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -89,8 +89,13 @@ jobs:
         run: node scripts/release/verify-distribution.mjs --stage-dir stage --os macos --arch ${{ matrix.arch }}
 
       # --- Sign runs AFTER the build step above (postject already ran) ---
-      - name: Sign (codesign --options runtime --timestamp -> notarytool submit --wait -> stapler staple)
+      # GitHub-hosted runners start without AOF's Developer ID private key.
+      # Provision the matching PKCS#12 and password as Actions secrets before the first run.
+      - name: Sign (codesign --options runtime --timestamp -> notarytool submit --wait)
+        shell: bash
         env:
+          AOF_MACOS_SIGNING_P12_BASE64: ${{ secrets.AOF_MACOS_SIGNING_P12_BASE64 }}
+          AOF_MACOS_SIGNING_P12_PASSWORD: ${{ secrets.AOF_MACOS_SIGNING_P12_PASSWORD }}
           AOF_MACOS_DEVELOPER_ID_IDENTITY: ${{ secrets.AOF_MACOS_DEVELOPER_ID_IDENTITY }}
           AOF_MACOS_NOTARY_KEY_ID: ${{ secrets.AOF_MACOS_NOTARY_KEY_ID }}
           AOF_MACOS_NOTARY_ISSUER_ID: ${{ secrets.AOF_MACOS_NOTARY_ISSUER_ID }}
@@ -105,9 +110,51 @@ jobs:
           # script, leak the raw secret in log/diagnostic output).
           AOF_MACOS_NOTARY_KEY_P8: ${{ secrets.AOF_MACOS_NOTARY_KEY_P8 }}
         run: |
+          umask 077
+          for name in AOF_MACOS_SIGNING_P12_BASE64 AOF_MACOS_SIGNING_P12_PASSWORD \
+                      AOF_MACOS_DEVELOPER_ID_IDENTITY AOF_MACOS_NOTARY_KEY_ID \
+                      AOF_MACOS_NOTARY_ISSUER_ID AOF_MACOS_NOTARY_KEY_P8; do
+            if [[ -z "${!name}" ]]; then
+              printf 'Missing macOS release secret: %s\n' "$name" >&2
+              exit 1
+            fi
+          done
+
+          signing_dir="$(mktemp -d "$RUNNER_TEMP/aof-codesign.XXXXXX")"
+          keychain="$signing_dir/release.keychain-db"
+          p12="$signing_dir/release.p12"
+          cleanup() {
+            security delete-keychain "$keychain" >/dev/null 2>&1 || true
+            rm -f "$p12" "$AOF_MACOS_NOTARY_KEY_PATH"
+            rmdir "$signing_dir"
+          }
+          trap cleanup EXIT
+
+          keychain_password="$(openssl rand -hex 32)"
+          printf '%s' "$AOF_MACOS_SIGNING_P12_BASE64" | base64 --decode > "$p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$p12" -k "$keychain" -P "$AOF_MACOS_SIGNING_P12_PASSWORD" -T /usr/bin/codesign
+          rm -f "$p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$keychain_password" "$keychain" >/dev/null
+          if ! security find-identity -v -p codesigning "$keychain" | awk -v expected="$AOF_MACOS_DEVELOPER_ID_IDENTITY" '
+            /"Developer ID Application: / &&
+              (toupper($2) == toupper(expected) || index($0, "\"" expected "\"")) { found=1 }
+            END { exit !found }
+          '; then
+            echo 'The imported PKCS#12 has no valid Developer ID Application identity matching AOF_MACOS_DEVELOPER_ID_IDENTITY.' >&2
+            exit 1
+          fi
+          security list-keychains -d user -s "$keychain"
+
           printf '%s' "$AOF_MACOS_NOTARY_KEY_P8" > "$AOF_MACOS_NOTARY_KEY_PATH"
+          unset AOF_MACOS_SIGNING_P12_BASE64 AOF_MACOS_SIGNING_P12_PASSWORD AOF_MACOS_NOTARY_KEY_P8
           node scripts/release/sign-macos.mjs --file stage/aof-macos-${{ matrix.arch }}
-          rm -f "$AOF_MACOS_NOTARY_KEY_PATH"
+
+      # The hardened runtime can change how the shipped binary loads node-pty.
+      - name: Verify signed macOS release (including real PTY)
+        run: node scripts/release/verify-distribution.mjs --stage-dir stage --os macos --arch ${{ matrix.arch }}
 
       - uses: actions/upload-artifact@v4
         with:
@@ -330,7 +377,7 @@ jobs:
     name: publish release
     needs: [checksum-and-sign-manifest]
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     steps:
       - uses: actions/download-artifact@v4
         with:

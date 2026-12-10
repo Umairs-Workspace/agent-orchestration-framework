@@ -572,48 +572,32 @@
     "kind": "child-process",
     "expression": "execFileSync(\n      \"codesign\",\n      [\"--sign\", identity, \"--options\", \"runtime\", \"--timestamp\", \"--force\", options.file],\n      { stdio: \"inherit\" }\n    )",
     "digest": "59dfa32a8ea8974f3bc1b3ade277dd29651960b9d8b11be467d9ce1a8292b3c0",
-    "sourceDigest": "0e73154f4cdc138b78ccfb3bc6d080e0b96d45efe74daf4b383a51135be76c7b",
-    "reason": "Runs the explicit codesign/notary/stapler release tool argv; native matrix certification remains Plan 08."
+    "sourceDigest": "f771e0d93f62f54801ee4921953f7921852f4bdc871ee0bdf89f21f7a72cb683",
+    "reason": "Runs explicit codesign verification and Apple notarization for the standalone release binary. Native matrix certification remains Plan 08."
   },
   {
     "file": "scripts/release/sign-macos.mjs",
     "kind": "child-process",
     "expression": "execFileSync(\"codesign\", [\"--verify\", \"--deep\", \"--strict\", options.file], { stdio: \"inherit\" })",
     "digest": "a6a1e85868ecff6a698532dbbe4bd5ae6a0f084d1e242251817b791bd27434a5",
-    "sourceDigest": "0e73154f4cdc138b78ccfb3bc6d080e0b96d45efe74daf4b383a51135be76c7b",
-    "reason": "Runs the explicit codesign/notary/stapler release tool argv; native matrix certification remains Plan 08."
+    "sourceDigest": "f771e0d93f62f54801ee4921953f7921852f4bdc871ee0bdf89f21f7a72cb683",
+    "reason": "Runs explicit codesign verification and Apple notarization for the standalone release binary. Native matrix certification remains Plan 08."
   },
   {
     "file": "scripts/release/sign-macos.mjs",
     "kind": "child-process",
     "expression": "execFileSync(\"ditto\", [\"-c\", \"-k\", \"--keepParent\", options.file, zipPath], { stdio: \"inherit\" })",
     "digest": "8641193c1e30f6b474b168e8a581aced12e13b06aa3ac3c631b77450bed0efec",
-    "sourceDigest": "0e73154f4cdc138b78ccfb3bc6d080e0b96d45efe74daf4b383a51135be76c7b",
-    "reason": "Runs the explicit codesign/notary/stapler release tool argv; native matrix certification remains Plan 08."
+    "sourceDigest": "f771e0d93f62f54801ee4921953f7921852f4bdc871ee0bdf89f21f7a72cb683",
+    "reason": "Runs explicit codesign verification and Apple notarization for the standalone release binary. Native matrix certification remains Plan 08."
   },
   {
     "file": "scripts/release/sign-macos.mjs",
     "kind": "child-process",
-    "expression": "execFileSync(\n      \"xcrun\",\n      [\"notarytool\", \"submit\", zipPath, \"--key\", keyPath, \"--key-id\", keyId, \"--issuer\", issuerId, \"--wait\"],\n      { stdio: \"inherit\" }\n    )",
-    "digest": "6ffbdde7f8740d1521860fec703f2f5dbbe4dae4284586382fbffa8266d8ac7d",
-    "sourceDigest": "0e73154f4cdc138b78ccfb3bc6d080e0b96d45efe74daf4b383a51135be76c7b",
-    "reason": "Runs the explicit codesign/notary/stapler release tool argv; native matrix certification remains Plan 08."
-  },
-  {
-    "file": "scripts/release/sign-macos.mjs",
-    "kind": "child-process",
-    "expression": "execFileSync(\"xcrun\", [\"stapler\", \"staple\", options.file], { stdio: \"inherit\" })",
-    "digest": "1d2e7712372d7fea7d558c87fcae1c1472765243615d9d6df0f26064b6fd0eef",
-    "sourceDigest": "0e73154f4cdc138b78ccfb3bc6d080e0b96d45efe74daf4b383a51135be76c7b",
-    "reason": "Runs the explicit codesign/notary/stapler release tool argv; native matrix certification remains Plan 08."
-  },
-  {
-    "file": "scripts/release/sign-macos.mjs",
-    "kind": "child-process",
-    "expression": "execFileSync(\"xcrun\", [\"stapler\", \"validate\", options.file], { stdio: \"inherit\" })",
-    "digest": "d59f5dbb7bc7e4db2a50e72eea3ad9559c21492775bc49aea0fc3a35681762a8",
-    "sourceDigest": "0e73154f4cdc138b78ccfb3bc6d080e0b96d45efe74daf4b383a51135be76c7b",
-    "reason": "Runs the explicit codesign/notary/stapler release tool argv; native matrix certification remains Plan 08."
+    "expression": "execFileSync(\n        \"xcrun\",\n        [\"notarytool\", \"submit\", zipPath, \"--key\", keyPath, \"--key-id\", keyId, \"--issuer\", issuerId, \"--wait\", \"--output-format\", \"json\"],\n        { encoding: \"utf8\", stdio: [\"ignore\", \"pipe\", \"inherit\"] }\n      )",
+    "digest": "e42f3551b159db14dc652834b74ce8fe096c5c2df739f7ffdfaa45b105d5dcc2",
+    "sourceDigest": "f771e0d93f62f54801ee4921953f7921852f4bdc871ee0bdf89f21f7a72cb683",
+    "reason": "Runs explicit codesign verification and Apple notarization for the standalone release binary. Native matrix certification remains Plan 08."
   },
   {
     "file": "scripts/release/sign-windows.mjs",

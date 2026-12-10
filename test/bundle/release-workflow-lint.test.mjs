@@ -59,6 +59,10 @@ export const releaseWorkflowLintTests = [
         const sign = job.search(/node scripts\/release\/sign-/u);
         if (sign !== -1) assert.ok(gate < sign, os + ': execute before signing');
         if (os === 'linux') assert.ok(job.indexOf('rebuild node-pty') > prepare && job.indexOf('rebuild node-pty') < build);
+      if (os === 'macos') {
+        const signedGate = job.lastIndexOf('node scripts/release/verify-distribution.mjs');
+        assert.ok(sign < signedGate && signedGate < upload, 'execute the final macOS signature before uploading');
+      }
       }
     },
   },
@@ -76,7 +80,7 @@ export const releaseWorkflowLintTests = [
     run: async () => {
       const text = stripYamlComments(readWorkflow());
       assert.ok(/runs-on:\s*\$\{\{\s*matrix\.runner\s*\}\}/.test(text) || /runs-on:\s*(macos|windows|ubuntu)/.test(text), "at least one job declares a concrete or matrix-driven runs-on");
-      assert.ok(/macos-1[34]/.test(text), "a macOS runner (macos-13/14) is declared");
+      assert.ok(/runner:\s*macos-15(?:-intel)?\s*$/m.test(text), "a macOS 15 runner is declared");
       assert.ok(/windows-latest/.test(text), "a Windows runner (windows-latest) is declared");
       assert.ok(/ubuntu-latest/.test(text), "a Linux x64 runner (ubuntu-latest) is declared");
     },
@@ -132,10 +136,10 @@ export const releaseWorkflowLintTests = [
     },
   },
   {
-    name: "release-workflow-lint/07 the macOS arm64 leg runs on a native Apple Silicon runner (macos-14), not an x64 runner cross-building arm64",
+    name: "release-workflow-lint/07 the macOS arm64 leg runs on a native Apple Silicon runner (macos-15), not an x64 runner cross-building arm64",
     run: async () => {
       const text = stripYamlComments(readWorkflow());
-      assert.ok(/arch:\s*arm64[\s\S]{0,80}runner:\s*macos-14/.test(text) || /macos-14/.test(text), "a native arm64 macOS runner (macos-14) is declared for the arm64 leg");
+      assert.ok(/arch:\s*arm64[^\S\n]*\n[^\S\n]*runner:[^\S\n]*macos-15[^\S\n]*$/m.test(text), "the macOS arm64 leg uses macos-15, not macos-15-intel");
     },
   },
 
@@ -158,8 +162,8 @@ export const releaseWorkflowLintTests = [
       const rawText = readWorkflow(); // keep comments — the windows-arm64 gap note must be present
       const strippedForPairing = stripYamlComments(rawText); // comment-free — so an arch/runner pairing is not broken by an interleaved comment
       // macos: 2 legs (arm64, x64); linux: 2 legs (x64, arm64); windows: 1 leg (x64) + documented arm64 gap.
-      assert.ok(/arch:\s*arm64\s*\n\s*runner:\s*macos-14/.test(strippedForPairing), "macos-arm64 leg declared");
-      assert.ok(/arch:\s*x64\s*\n\s*runner:\s*macos-13/.test(strippedForPairing), "macos-x64 leg declared");
+      assert.ok(/arch:\s*arm64\s*\n\s*runner:[^\S\n]*macos-15[^\S\n]*$/m.test(strippedForPairing), "macos-arm64 leg declared");
+      assert.ok(/arch:\s*x64\s*\n\s*runner:[^\S\n]*macos-15-intel[^\S\n]*$/m.test(strippedForPairing), "macos-x64 leg declared");
       assert.ok(/arch:\s*x64\s*\n\s*runner:\s*ubuntu-latest/.test(strippedForPairing), "linux-x64 leg declared");
       assert.ok(/arch:\s*arm64\s*\n\s*runner:\s*ubuntu-24\.04-arm/.test(strippedForPairing), "linux-arm64 leg declared");
       assert.ok(/arch:\s*x64\s*\n\s*runner:\s*windows-latest/.test(strippedForPairing), "windows-x64 leg declared");
@@ -184,22 +188,21 @@ export const releaseWorkflowLintTests = [
     },
   },
   {
-    name: "release-workflow-lint/11 the macOS sign step invokes codesign --options runtime --timestamp -> notarytool submit --wait -> stapler staple (via sign-macos.mjs)",
+    name: "release-workflow-lint/11 the macOS signer requires accepted notarization and never staples the raw binary",
     run: async () => {
-      // Comment-stripped: sign-macos.mjs's file-header PROSE mentions
-      // "notarytool"/"staple" ahead of the codesign CALL for narrative
-      // reasons — the ordering assertion must read the executable code, not
-      // raw byte offsets across the whole file including comments.
-      const macosScript = stripJsComments(readScript("sign-macos.mjs"));
-      const codesignIdx = macosScript.indexOf('"codesign"');
-      const notarytoolIdx = macosScript.indexOf("notarytool");
-      const staplerIdx = macosScript.indexOf('"staple"');
-      assert.ok(codesignIdx !== -1 && notarytoolIdx !== -1 && staplerIdx !== -1, "sign-macos.mjs invokes codesign, notarytool, and stapler staple");
-      assert.ok(codesignIdx < notarytoolIdx, "codesign runs before notarytool submit");
-      assert.ok(notarytoolIdx < staplerIdx, "notarytool submit runs before stapler staple");
-      assert.ok(/--options["',\s]+["']?runtime/.test(macosScript), "codesign is invoked with the hardened runtime option (--options runtime)");
-      assert.ok(/--timestamp/.test(macosScript), "codesign is invoked with --timestamp");
-      assert.ok(/--wait/.test(macosScript), "notarytool submit is invoked with --wait");
+      const script = stripJsComments(readScript("sign-macos.mjs"));
+      const codesignIdx = script.indexOf('"codesign"');
+      const submitIdx = script.indexOf('"notarytool", "submit"');
+      assert.ok(codesignIdx !== -1 && submitIdx > codesignIdx, "codesign runs before notarytool submit");
+      assert.match(script, /--options["',\s]+["']?runtime/);
+      assert.match(script, /--timestamp/);
+      assert.match(script, /"--wait", "--output-format", "json"/);
+      assert.match(script, /if \(status !== "Accepted"\) \{\s*throw/);
+      assert.doesNotMatch(script, /"stapler"/);
+      assert.match(script, /mkdtempSync\(path\.join\(tmpdir\(\)/);
+      assert.match(script, /finally \{\s*rmSync\(submissionDir,/);
+      assert.match(readWorkflow(), /if: github\.event_name == 'push' && startsWith\(github\.ref, 'refs\/tags\/'\)/,
+        "manual rehearsals must never publish");
     },
   },
   {
@@ -332,6 +335,17 @@ export const releaseWorkflowLintTests = [
       assert.ok(/AOF_MACOS_NOTARY_KEY_P8:\s*\$\{\{\s*secrets\.AOF_MACOS_NOTARY_KEY_P8\s*\}\}/.test(job), "the notary key secret is declared under env: (not inlined into run:)");
       assert.ok(!/echo\s+"\$\{\{\s*secrets\.AOF_MACOS_NOTARY_KEY_P8\s*\}\}"/.test(job), "the notary key secret is NOT textually interpolated into the shell script source via echo \"${{ secrets.* }}\"");
       assert.ok(/printf\s+'%s'\s+"\$AOF_MACOS_NOTARY_KEY_P8"\s*>/.test(job), "the notary key is written to disk via printf '%s' \"$VAR\" > file (an env-var read, not a source-substituted literal)");
+
+      const importP12 = job.indexOf('security import "$p12"');
+      const checkIdentity = job.indexOf('security find-identity -v -p codesigning');
+      const sign = job.indexOf('node scripts/release/sign-macos.mjs');
+      assert.ok(importP12 !== -1 && importP12 < checkIdentity && checkIdentity < sign,
+        "import and verify the Developer ID Application identity before signing");
+      assert.match(job, /AOF_MACOS_SIGNING_P12_BASE64:\s*\$\{\{\s*secrets\.AOF_MACOS_SIGNING_P12_BASE64\s*\}\}/);
+      assert.match(job, /AOF_MACOS_SIGNING_P12_PASSWORD:\s*\$\{\{\s*secrets\.AOF_MACOS_SIGNING_P12_PASSWORD\s*\}\}/);
+      assert.match(job, /trap cleanup EXIT/);
+      assert.match(job, /security delete-keychain "\$keychain"/);
+      assert.doesNotMatch(job, /security import[^\n]*\s-A(?:\s|$)/);
 
       // The runner.temp key-path fix (a prior architect NIT) must remain intact.
       assert.ok(/AOF_MACOS_NOTARY_KEY_PATH:\s*\$\{\{\s*runner\.temp\s*\}\}\/notary-key\.p8/.test(job), "the notary key path stays under runner.temp (not reverted)");
