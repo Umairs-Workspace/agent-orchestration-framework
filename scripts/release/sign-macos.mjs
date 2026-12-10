@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// milestone 28 / story 01 (ADR-005) — macOS codesign -> notarize -> staple.
+// milestone 28 / story 01 (ADR-005) — macOS codesign -> notarize the standalone binary.
 //
 // LOAD-BEARING ORDERING (ADR-005, RESEARCH §4): postject injection (Story
 // 00's build-sea.mjs) MUST run BEFORE this script — injecting the SEA blob
@@ -10,10 +10,9 @@
 // (see .github/workflows/release.yml's macos job: "build (inject)" step
 // precedes "sign (codesign)").
 //
-// All three steps are mandatory for a downloadable binary (RESEARCH §4):
-//   1. codesign --sign "Developer ID Application: ..." --options runtime --timestamp
-//   2. xcrun notarytool submit --wait (App Store Connect API key)
-//   3. xcrun stapler staple
+// Apple issues tickets for standalone binaries but does not let you staple
+// them. Gatekeeper retrieves this ticket online. The ZIP is for submission
+// only; the released binary and sidecar names do not change.
 //
 // Secrets are CI-held (secret NAMES only, no material here):
 //   AOF_MACOS_DEVELOPER_ID_IDENTITY   — "Developer ID Application: Name (TEAMID)"
@@ -23,7 +22,8 @@
 //
 //   node scripts/release/sign-macos.mjs --file <path/to/aof-macos-arm64>
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 function parseArgs(argv) {
@@ -80,32 +80,31 @@ function main() {
     execFileSync("codesign", ["--verify", "--deep", "--strict", options.file], { stdio: "inherit" });
   });
 
-  // 2. notarytool submit --wait — Apple's malware scan; blocks until a ticket
-  // issues (or the submission is rejected).
-  const zipPath = `${options.file}.zip`;
-  step("ditto (zip for notarization submission)", () => {
-    execFileSync("ditto", ["-c", "-k", "--keepParent", options.file, zipPath], { stdio: "inherit" });
-  });
+  // 2. Submit a temporary ZIP outside stage/; never upload it as a release asset.
+  const submissionDir = mkdtempSync(path.join(tmpdir(), "aof-notary-"));
+  const zipPath = path.join(submissionDir, "submission.zip");
+  try {
+    step("ditto (zip for notarization submission)", () => {
+      execFileSync("ditto", ["-c", "-k", "--keepParent", options.file, zipPath], { stdio: "inherit" });
+    });
 
-  step("xcrun notarytool submit --wait", () => {
-    execFileSync(
-      "xcrun",
-      ["notarytool", "submit", zipPath, "--key", keyPath, "--key-id", keyId, "--issuer", issuerId, "--wait"],
-      { stdio: "inherit" }
-    );
-  });
+    step("xcrun notarytool submit --wait", () => {
+      const result = execFileSync(
+        "xcrun",
+        ["notarytool", "submit", zipPath, "--key", keyPath, "--key-id", keyId, "--issuer", issuerId, "--wait", "--output-format", "json"],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }
+      );
+      const { id, status } = JSON.parse(result);
+      if (status !== "Accepted") {
+        throw new Error(`Apple notarization was not accepted (status: ${status ?? "unknown"}; submission: ${id ?? "unknown"}).`);
+      }
+      console.log(`Apple notarization accepted (submission: ${id}).`);
+    });
+  } finally {
+    rmSync(submissionDir, { recursive: true, force: true });
+  }
 
-  // 3. stapler staple — attaches the ticket so it verifies OFFLINE (a
-  // notarized-but-not-stapled binary fails offline, RESEARCH §4).
-  step("xcrun stapler staple", () => {
-    execFileSync("xcrun", ["stapler", "staple", options.file], { stdio: "inherit" });
-  });
-
-  step("xcrun stapler validate (confirm the ticket is stapled, verifiable offline)", () => {
-    execFileSync("xcrun", ["stapler", "validate", options.file], { stdio: "inherit" });
-  });
-
-  console.log(`\nmacOS codesign + notarize + staple complete: ${options.file}`);
+  console.log(`\nmacOS codesign + notarization complete (online ticket): ${options.file}`);
 }
 
 main();
