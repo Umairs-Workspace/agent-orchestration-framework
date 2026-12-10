@@ -1,9 +1,12 @@
+<!-- aof-prompt-version: 2 -->
+
 <objective>
 The operator built this story by hand — usually after `$aof-manual <ref>` handed them a
-guide, or after `$aof-teach <ref>` taught them through it. Review that build exactly as an agent's
+guide, or after `$aof-teach <ref>` taught them through it. Either command may have made the story's
+run and status move. Do not assume it was `$aof-manual`. Review that build exactly as an agent's
 build is reviewed, and hand every finding back to the operator, who fixes it. Build nothing, fix
 nothing, and edit none of the operator's code: a clean review moves the story to `in-review`, ready
-for `$aof-verify <ref>`. A Blocker goes back to the operator; this skill never starts
+for `$aof-verify <ref>`. A Blocker goes back to the operator; this command never starts
 `$aof-continue` or any other fix. When the loop launches it as a build's independent reviewer, the
 `<loop_owned>` region below governs instead, and the report goes to the loop.
 </objective>
@@ -17,12 +20,15 @@ chore** — name the ref and its type, mint nothing, and stop. A milestone's sto
 at a time, by their own refs.
 
 **Execution mode.** As continue resolves it: `work.agents.mode` governs, **an unset
-`work.agents.mode` resolves to solo**, and `--solo` or `--orchestrated` overrides it for the run;
-the two together are contradictory, so STOP before any role runs. Orchestrated spawns the
-review lenses; solo performs each lens in this session, in turn.
+`work.agents.mode` resolves to orchestrated**, and `--solo` or `--orchestrated` overrides it for the
+run; the two together are contradictory, so STOP before any work starts. In either mode perform interactive lenses here as **inline self-review**. For a loop-owned REVIEW PASS, the fresh Codex session performs its own lenses.
 </config>
 
-<where>Use the shared workflow contract referenced by the entry for the validate/doctor ladder, native capability preflight, independent review lanes and bounded delta rereviews. Read no neighbouring procedure to obtain these obligations.</where>
+<where>
+**The gate ladder and the review lenses have one home, and it is not this file.** The gate ladder is
+the `<gate_ladder>` region, and the review lenses are the story lane's review step and its
+`<review_rounds>` region, of the `continue` command beside it. Read `.agents/skills/aof-continue/procedure.md` and walk those regions as written. Read `.aof/guides/structural-review.md`, `.aof/guides/behavioural-review.md` and `.aof/guides/reporting-bar.md`. This file holds only what differs from them.
+</where>
 
 <loop_owned>
 **A loop-owned review.** When the launch opens with a `## REVIEW PASS` block and `$AOF_REVIEW_RESULT`
@@ -31,13 +37,13 @@ fresh session that did not build the change. The shell owns the run, the status 
 
 - **Skip steps 1 and 7.** Mint nothing and close nothing: the run is the shell's (`AOF_RUN_ID`), and
   its `run-start`/`run-complete` answer "driven by the shell". **Move no status**, and start no fix,
-  no ``$aof-continue`` and no developer.
+  no ``$aof-continue`` and no build helper.
 - **The change under review is the block's**, never step 3's merge-base diff: the build's captured
   change, or on a delta pass the fix delta and the prior Blockers it answers. A change already in
   the block's baseline is not the builder's, and is never reviewed as theirs.
 - **Edit nothing.** Implementation, tests and task contracts stay exactly as you found them. The
   driver compares the worktree before and after the session, and any edit outside the work records
-  makes the review incomplete.
+  makes the review incomplete. The fresh review session performs the lenses itself.
 - **Write the report, then finish.** Write ONE JSON object to the report file. Without it the pass is
   incomplete, whatever the session says:
   `{"schema": 1, "ref": "<Story>", "buildRunId": "<Build run>", "changeId": "<Change>", "reviewRunId": "<Review run>", "status": "complete", "findings": []}`.
@@ -61,9 +67,9 @@ Never run `aof test --all` in story work: the whole tree is the regression gate'
    When nothing has
    changed since the build's own run, it is answered from that run's record, and the answer is the
    evidence. **A red scenario
-   stops the review before the gate ladder**: name every red scenario, spawn no reviewer, and do not
+   stops the review before the gate ladder**: name every red scenario, start no review lens, and do not
    move the status. Close the run with `aof work run-complete <ref> --outcome done` and hand back:
-   the build is not finished, and judging an unfinished build pays a reviewer to rediscover what the
+   the build is not finished, and judging an unfinished build pays a review to rediscover what the
    test run already said. **Every run this command closes, closes `done`** — the review did its job
    whatever it found, and a `failed` outcome would roll the operator's story back to `not-started`.
 3. **Name the change under review.** It is the diff against the merge-base with the default branch,
@@ -72,13 +78,13 @@ Never run `aof test --all` in story work: the whole tree is the regression gate'
    reported as a contract gap**, a finding in its own right: the declaration is what the wave
    planner and the review trusted.
 4. **Walk the gate ladder** — continue's `<gate_ladder>`, scoped to this ref. A red rung is its own
-   outcome, exactly as there: name the rung and its findings, spawn no reviewer, and close the run
+   outcome, exactly as there: name the rung and its findings, start no review lens, and close the run
    as in step 2.
-5. **Rank the review by blast radius, before the architect lens.** Run `aof graph build .` (the
+5. **Rank the review by blast radius, before the structural lens.** Run `aof graph build .` (the
    project root, NO `--backend` — the code-only build; never a package or `src` subtree, whose build
    evicts every file outside it), and read back its `builtAt`, `egress` and counts so freshness is
    visible. Then run `aof graph impact <the changed files>`. Rank the changed files by their
-   dependents — `imported/called by ←`, the exact edge-derived answer — and hand the architect lens
+   dependents — `imported/called by ←`, the exact edge-derived answer — and hand the structural lens
    the most-depended-on first. The lens READS the impact as ranking context and judges for itself.
    **The ranking is advisory and never a gate.** Advisory only: it is never an auto-block input to
    the verdict. A file reported `present: false` is ranked UNKNOWN, never zero. A
@@ -88,9 +94,9 @@ Never run `aof test --all` in story work: the whole tree is the regression gate'
    has the same advisory fallback. Record the unavailable graph and reason, then review the source
    without graph ranking. Do not request elevated access, change permissions, install tools, or
    retry outside the sandbox just to obtain this advisory graph.
-6. **Run the review lanes** — continue's review step and its `<review_rounds>` region, over the
+6. **Run the review lenses** — continue's review step and its `<review_rounds>` region, over the
    change named in step 3, with these differences and no others:
-   - **`aof-developer` is never spawned, and no review lens applies a fix.** A lens reports; the
+   - **No helper is started to build or fix, and no review lens applies a fix.** A lens reports; the
      operator fixes.
    - **Each run is one review round, and the next round is the operator's re-run after a fix.** The
      round counting, the delta re-review and the stall detection all apply across those re-runs,
@@ -117,6 +123,6 @@ and line, lens, severity. Say plainly that no code was changed. Then name the ou
 
 - **reviewed: `<ref>` is in-review** — no Blocker. Next: `$aof-verify <ref>`.
 - **stopped: `<ref>` has Blockers** — the operator fixes them. Next: `$aof-review <ref>` again.
-- **stopped: `<ref>` is red** — scenarios red, or a gate rung red; no reviewer was spawned. Next: the
+- **stopped: `<ref>` is red** — scenarios red, or a gate rung red; no review lens ran. Next: the
   operator's build, then `$aof-review <ref>`.
 </output>

@@ -48,6 +48,23 @@ session never reads. It does not show that reading that guidance improves the re
 
 Not started.
 
+- 2026-12-10: the operator opted this repo into version 2, to build 228
+  (`work-execute-controls-run-in-the-loop`) and 229 (`work-execute-front-door`) on it. This
+  supersedes "this repo is not opted in" above. What is pinned:
+  - **AOF revision:** `78d0c04e` (227 accepted). `aof work update` rendered version 2 for Claude
+    Code, Codex and OpenCode: 39 files, none deleted.
+  - **Runtime and model:** Claude Code, `claude-opus-5-5`. Effort is `high` for refine, continue
+    and verify.
+  - **Mode:** `orchestrated`, version 2's default. The operator removed `work.agents.mode: "solo"`
+    so it applies, which makes 228 and 229 the version 2 orchestrated sample.
+
+  Before the switch:
+  - The 228 breakdown ran at version 1:
+    `runs/node-6eb3/20261209T230554257Z-0000.json`, $5.56, 87 turns.
+  - 225 and 227 were also built here at version 1.
+
+  Only runs that settled after 225/06 count each message once.
+
 ## Finding
 
 Not yet.

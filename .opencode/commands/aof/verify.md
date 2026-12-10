@@ -38,14 +38,20 @@ Never run `aof test --all` in story work: the whole tree is the regression gate'
 type carries a behavioural contract, and a chore/spike folder legitimately has no `tasks/`/`.feature`
 to run). Detect the type from `aof work find` and branch there first.
 
+**Execution mode.** `work.agents.mode` governs: under `orchestrated` (the default when the key is
+unset) you decide whether a check is run in this session or handed to a helper, as
+`.aof/guides/delegation.md` describes; under `solo` you start no helper. Either way **this session
+writes every record** — `VERIFICATION.md`, `OUTCOME.md`, `STATE.md` and the status — and a helper
+only runs a check or returns a judgement.
+
 **`--thinking <level>` is a STOP, never a setting.** This session's effort was fixed when it started:
 the Agent tool takes a model but no effort, and only `/effort` changes a running session's, which
 this command cannot type for the operator. So when `$ARGUMENTS` carries `--thinking <level>`, STOP
-before the run is minted and before any role runs, and print what to do: run `/effort <level>`
+before the run is minted and before any work starts, and print what to do: run `/effort <level>`
 (spelling `extra-high` as `xhigh`; `low`, `medium`, `high`, `xhigh` and `max` are typed as
 given), then re-run `aof:verify` without `--thinking`. Say plainly that the session's effort was NOT
-changed, and that the subagents this command spawns inherit the session's effort unless
-`work.agents.effort` pins their role. A level outside the six accepted spellings — `low`, `medium`,
+changed, and that a helper this session starts inherits the session's effort unless
+`work.agents.effort` pins it. A level outside the six accepted spellings — `low`, `medium`,
 `high`, `xhigh`, `extra-high`, `max` — is named as unknown, with those six listed. Never report
 an effort as set when it was not. (A loop-driven session is launched at its effort by
 `aof work loop --thinking`, and is never handed this flag.)
@@ -80,7 +86,7 @@ otherwise stops at its first permission prompt. Loop workers already launch with
 `--permission-mode auto`.
 
 Defer the human acceptance step for each story with outstanding `@uat` scenarios. Leave that
-story `in-review` pending human sign-off. Skip the QA request to broker those scenarios and
+story `in-review` pending human sign-off. Skip brokering those scenarios and
 continue with its siblings. Accept every other story that passes its gates. Keep the milestone
 open while a story awaits acceptance. Report the outstanding sign-offs together at the end,
 naming each story and its scenarios. Without the flag, broker human acceptance as directed below.
@@ -141,7 +147,8 @@ that have content** — no empty "None" placeholders (absence of a section is in
 
 1. **Automated + agent-run (always; no human).** Run the `@executable` suite + fitness functions and
    confirm green. For each `@manual` scenario (agent-runnable — run a command, hit an endpoint, inspect
-   state), spawn `aof-developer` (or run inline) to execute it and record procedure + result + a
+   state), execute it — in this session, or through a helper that can run commands
+   (`.aof/guides/build.md` covers `@manual` evidence) — and record procedure + result + a
    `verifies →` pointer under **## Verification evidence**. Never restate the outcome.
 
    **Scope the suite to the item.** Verifying a **story** runs that story's own scenarios + the fitness
@@ -155,28 +162,28 @@ that have content** — no empty "None" placeholders (absence of a section is in
    `aof work regression-gate <NN>`, and its recorded row is what the accept door reads** — see the
    regression gate under `<progress_tracking>` below.
 
-   **Design conformance (UI items) — render → hand to the designer → spawn QA (ADR-001/002/003).** When
+   **Design conformance (UI items) — render → hand to a judge → run the browser checks (ADR-001/002/003).** When
    the item has UI (a `DESIGN.md` / frontend surface), run the design-conformance review and log every
-   divergence as a **design-gap** finding (step 3). The orchestration is the only party that bridges
-   "run the browser" to "judge the result" — it renders, then hands the screenshot to the read-only
-   designer to JUDGE. A green `@executable` suite does **not** prove design fidelity (the litmus keeps
+   divergence as a **design-gap** finding (step 3). This session is the only party that bridges
+   "run the browser" to "judge the result" — it renders, then hands the screenshot to a read-only
+   judge; the judgement itself follows `.aof/guides/design.md`. A green `@executable` suite does **not** prove design fidelity (the litmus keeps
    visual fidelity out of the `.feature`), so catch the drift here. The step:
-   - **Renderability precondition — evaluated BEFORE any render is attempted, and before anything is spawned.** Resolve both halves: **(a) a base URL** — `--url` when given, else `work.ui.baseUrl`; and **(b) a renderer** — `work.ui.renderer` when declared, else the highest-revision Chromium found by GLOBBING the platform's `ms-playwright` cache. Glob it, never template a path: the cache layout is not stable (`chromium-1187 → chrome-win`, `chromium-1234 → chrome-win64`, plus `chromium_headless_shell-<rev>`), so a templated path is a bug with a release-number fuse. **Resolvable means EXISTS AND IS EXECUTABLE**, not merely that the key is set — a declared path that is not there is this precondition's finding, named with the path that failed, rather than a render-time crash. If either half is unresolved, or the surface declares no `Route`: **attempt no render at any breakpoint** — record the reason naming the missing key, the missing binary or the missing `Route`, return `INCONCLUSIVE`, spawn no designer session and no QA session, and continue the gate. The precondition is per surface, so a surface that resolves is still rendered and judged when a sibling surface does not.
+   - **Renderability precondition — evaluated BEFORE any render is attempted, and before any helper is started.** Resolve both halves: **(a) a base URL** — `--url` when given, else `work.ui.baseUrl`; and **(b) a renderer** — `work.ui.renderer` when declared, else the highest-revision Chromium found by GLOBBING the platform's `ms-playwright` cache. Glob it, never template a path: the cache layout is not stable (`chromium-1187 → chrome-win`, `chromium-1234 → chrome-win64`, plus `chromium_headless_shell-<rev>`), so a templated path is a bug with a release-number fuse. **Resolvable means EXISTS AND IS EXECUTABLE**, not merely that the key is set — a declared path that is not there is this precondition's finding, named with the path that failed, rather than a render-time crash. If either half is unresolved, or the surface declares no `Route`: **attempt no render at any breakpoint** — record the reason naming the missing key, the missing binary or the missing `Route`, return `INCONCLUSIVE`, start no judge and run no browser check, and continue the gate. The precondition is per surface, so a surface that resolves is still rendered and judged when a sibling surface does not.
    - **Render** each DESIGN surface by driving the resolved renderer directly, one render per breakpoint — `<renderer> --headless=new --disable-gpu --hide-scrollbars --window-size=<W>,<H> --screenshot="<absolute forward-slash path>" "<baseUrl><Route>"`. The output path is made absolute and forward-slashed on every platform before it is passed. A render that exits non-zero, exits zero but writes no file at the named path, writes a zero-byte file, or does not return within the step's own wait is `INCONCLUSIVE` with that failure recorded as the reason.
    - **Breakpoints.** Take the render at the defined breakpoints — the `390` / `768` / `1280` default (mobile / tablet / desktop), DESIGN-overridable per milestone (a surface's `DESIGN.md` may state its own widths). The breakpoint's width is what `--window-size=` carries, so each breakpoint is one invocation at its own width and one screenshot at its own output path; a render that dropped the width would be rendering a different surface than the one being judged.
-   - **Playwright stays off the dependency list.** It is NOT a `package.json` dependency and does not become one — the render above drives an already-cached browser binary (browser availability is a build-time `@manual` confirmation, never a refine blocker or a hard dep). QA's own lane is untouched: it still runs the Playwright harness and owns the `toHaveScreenshot` regression.
-   - **Hand off to the designer.** Spawn `aof-designer` to JUDGE the rendered screenshot they pass it (the ADR-001 hand-off) — give it the screenshot path(s) + the conformance baseline (the committed mock under `mocks/` and/or the binding checklist) and have it return the region-by-region verdict. Do NOT instruct the designer to run the browser itself — it has no `Bash`; it only judges the screenshot it is handed.
-   - **Spawn QA.** Spawn `aof-qa` for the browser harness / regression / a11y — QA runs the Playwright harness, owns the `toHaveScreenshot` visual-regression that locks the designer-approved baseline, and the optional axe-core-via-Playwright a11y lane.
+   - **Playwright stays off the dependency list.** It is NOT a `package.json` dependency and does not become one — the render above drives an already-cached browser binary (browser availability is a build-time `@manual` confirmation, never a refine blocker or a hard dep). The browser checks are untouched: the Playwright harness is still run and still owns the `toHaveScreenshot` regression.
+   - **Hand off to a judge.** In orchestrated mode, start `aof-judge` to JUDGE the rendered screenshot it is handed (the ADR-001 hand-off) — give it `.aof/guides/design.md` as its lens, the screenshot path(s) and the conformance baseline (the committed mock under `mocks/` and/or the binding checklist), and have it return the region-by-region verdict. Do NOT instruct the judge to run the browser itself — it has no shell; it only judges the screenshot it is handed. In solo mode, judge the screenshot yourself against the same baseline, by the same lens — from the screenshot, never from the component code.
+   - **Run the browser checks.** Run the browser harness / regression / a11y as `.aof/guides/behavioural-review.md` describes — the Playwright harness, the `toHaveScreenshot` visual-regression that locks the approved baseline, and the optional axe-core-via-Playwright a11y lane. These need a shell: run them in this session, or hand them to a helper that can run commands, never to `aof-judge`.
    - **Verdict.** The verdict is `CONFORMS` / `GAPS` / `INCONCLUSIVE`. It is `INCONCLUSIVE` when no base URL / screenshot is available or no baseline exists (no committed mock AND no binding checklist). A DESIGN surface with no renderable `Route` collapses to `INCONCLUSIVE` naming the missing `Route`. Name the missing baseline as the gap rather than inferring from component code — never read the component code and call it a `CONFORMS`/`GAPS` verdict; the honest answer is `INCONCLUSIVE` + "produce the missing baseline / render".
-2. **Human acceptance — only if `@uat` scenarios exist.** Spawn `aof-qa` to broker it: **stop and
+2. **Human acceptance — only if `@uat` scenarios exist.** Broker it in this session: **stop and
    prompt the user** to perform each `@uat` procedure, then record their result + sign-off under
    **## User sign-off**. Skip this step entirely when there are no `@uat` scenarios (most
    technical/foundational milestones — so the user is not pestered for nothing).
 3. **Findings.** Log each defect/gap found in either step under **## Findings** (id, observed, type,
    severity, triage, routed-to, status), with the **id ALONE in the first cell** — that is what makes
-   the block a register a check can read. Triage (PO): **blocker** → new `@bug` (+ `@finding-<id>`)
+   the block a register a check can read. Triage (`.aof/guides/framing.md`): **blocker** → new `@bug` (+ `@finding-<id>`)
    task scenario + fix (back to `aof:continue`); **non-blocker** → defer to backlog; **design-gap** →
-   `aof-designer` sets the `DESIGN.md` rule first. Findings live in `VERIFICATION.md`, never in a task folder.
+   the `DESIGN.md` rule is set first (`.aof/guides/design.md`). Findings live in `VERIFICATION.md`, never in a task folder.
 
    **Developer handback on a blocker decline.** After recording the finding and its new `@bug`
    task, return a declined story that is `in-review` to development with
@@ -213,7 +220,7 @@ that have content** — no empty "None" placeholders (absence of a section is in
    **Who fills the `id` column, and when.** Reviewers report findings UNNUMBERED — an ordered list,
    one line each — and you number them here.
 
-   **The single writer allocates ids at the moment of landing them in the register** — for a `VERIFICATION.md` that is the product owner running `aof:verify`, already the sole author of the record documents. Nobody is asked to check first, because a stale read is impossible when there is no second reader.
+   **The single writer allocates ids at the moment of landing them in the register** — for a `VERIFICATION.md` that is the session running `aof:verify`, already the sole author of the record documents. Nobody is asked to check first, because a stale read is impossible when there is no second reader.
 
    That is the prevention, and it is not a restatement of "check the register first" — that
    countermeasure is not weak, it is **unsound**. An architect executed it exactly: read the
@@ -262,7 +269,7 @@ that have content** — no empty "None" placeholders (absence of a section is in
    as step 5 (STATE compaction / RETROSPECTIVE / `memory ingest`), instantiate `OUTCOME.md` from
    `.aof/templates/work/shared/OUTCOME.md` (leading-marker stripped, exactly like any scaffolded doc)
    if the item's own folder does not already carry one, then **author it yourself** — never hand this
-   to a developer/evidence subagent (they have `Write` and have been observed to clobber records and
+   to a helper (helpers with `Write` and have been observed to clobber records and
    fabricate decisions — the exact failure mode this artifact exists to counter).
 
    **THE ONE-WRITER RULE, STATED AS WHAT IT PROTECTS (story 85).** 39/ADR-004's threat model names a

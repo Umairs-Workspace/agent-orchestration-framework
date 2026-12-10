@@ -1,3 +1,5 @@
+<!-- aof-prompt-version: 2 -->
+
 <objective>
 Confirm a work item is truly done, then accept it. Run the automated suite and the agent-runnable
 checks; pull the human in ONLY when a scenario genuinely needs one (`@uat`).
@@ -20,17 +22,15 @@ from the gate run's record, and the answer is the evidence. The same
 steps below apply — just write to `SESSION.md` and read scenarios across the accepted span.
 
 **Spike/chore dispatch (ADR-003) — skip straight to `<spike-chore>` below.** A `spike` or `chore` is
-verified on its **own per-type criterion**, outside the story/milestone process below (no
-`@executable` suite, no `@manual` scenario run, no design conformance, no human `@uat` step — neither
-type carries a behavioural contract, and a chore/spike folder legitimately has no `tasks/`/`.feature`
-to run). Detect the type from `aof work find` and branch there first.
+verified using the criterion for its type in `<spike-chore>`. Read the type from `aof work find` before choosing a lane. For a story, apply the testing instructions in the shared contract and the `<process>` steps below.
 
-**Session effort is fixed at launch.** If --thinking is supplied to this skill, stop before minting.
-Restart the Codex session/client with the requested native reasoning effort and rerun this skill
-without the flag. Never claim the running effort changed. For a driven launch use the existing
-aof work loop <ref> --model <native-model>:<effort> door, which infers Codex from the model and validates native advertised levels.
-An explicitly configured role setting must be passed by its native launcher or refused.
+**Execution mode.** `work.agents.mode` governs: under `orchestrated` (the default when the key is
+unset) you decide whether a check is run in this session or handed to a helper, as
+`.aof/guides/delegation.md` describes; under `solo` you start no helper. Either way **this session
+writes every record** — `VERIFICATION.md`, `OUTCOME.md`, `STATE.md` and the status — and a helper
+may run a check and return the evidence. This session owns the judgement.
 
+With `--thinking <level>`, stop before minting or editing. Set the reasoning effort in the native Codex client, then re-run $aof-verify without the flag. A driven session uses the effort selected at launch.
 
 **Code review at acceptance (222/03).** A story owes a code review when settings carry
 `work.agents.codeReview`, or when the loop run that built its current change had code review on.
@@ -47,16 +47,18 @@ naming the stories that owe a code review. Report that refusal and stop, accepti
 those on stories with human acceptance pending. Settle judgement calls from the project record,
 the chat and research. Record each decision with its evidence in the milestone's `DECISIONS.md`
 (the standalone story's own register when applicable), copying the entry from
-`.aof/templates/work/milestone/DECISIONS.md`. Triage and route each finding using the findings
-step and include its route in the decision entry.
+`.aof/templates/work/milestone/DECISIONS.md`. Its Taken names a real session: `run $AOF_RUN_ID` in
+a driven session, or the observed Codex session ID and instant for interactive work. A chat pointer in Evidence uses the same session form. Triage and route each finding
+using the findings step and include its route in the decision entry.
 
 Set a story aside when it requires missing access or a credential, a contradiction the record
 cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an operator-owned
 answer for which the record, chat and research provide no evidence. Report each block with its
-story at the end. Include the token for any question the operator can answer.
+story at the end. Include the token for any question the operator can answer. Never call
+the native question tool except at the end stop, for a question that completely blocks. Use the native approval flow for a required permission.
 
 Defer the human acceptance step for each story with outstanding `@uat` scenarios. Leave that
-story `in-review` pending human sign-off. Skip the QA request to broker those scenarios and
+story `in-review` pending human sign-off. Skip brokering those scenarios and
 continue with its siblings. Accept every other story that passes its gates. Keep the milestone
 open while a story awaits acceptance. Report the outstanding sign-offs together at the end,
 naming each story and its scenarios. Without the flag, broker human acceptance as directed below.
@@ -115,13 +117,10 @@ Record results in the milestone `VERIFICATION.md` (or, for a uat session, in its
 `## Live / environmental checks`, `## Findings`, `## Sign-off / verdict`). **Write only the sections
 that have content** — no empty "None" placeholders (absence of a section is information).
 
-1. **Automated + agent-run (always; no human).** Read the file named in `work.test.instructions` before running anything.
-   For a story, choose suites from those instructions and the changed files. Check importers with
-   `aof test --suggest`, run `aof test <suite>… --reason "<why these suites>"`, and name any
-   deliberately excluded suites in the reason. After a fix, run `aof test --failed`.
-   Run the `@executable` suite + fitness functions and
+1. **Automated + agent-run (always; no human).** Run the `@executable` suite + fitness functions and
    confirm green. For each `@manual` scenario (agent-runnable — run a command, hit an endpoint, inspect
-   state), spawn `aof-developer` (or run inline) to execute it and record procedure + result + a
+   state), execute it — in this session, or through a helper that can run commands
+   (`.aof/guides/build.md` covers `@manual` evidence) — and record procedure + result + a
    `verifies →` pointer under **## Verification evidence**. Never restate the outcome.
 
    **Scope the suite to the item.** Verifying a **story** runs that story's own scenarios + the fitness
@@ -135,47 +134,16 @@ that have content** — no empty "None" placeholders (absence of a section is in
    `aof work regression-gate <NN>`, and its recorded row is what the accept door reads** — see the
    regression gate under `<progress_tracking>` below.
 
-   **Design conformance (UI items) — render → hand to the designer → spawn QA (ADR-001/002/003).** When
-   the item has UI (a `DESIGN.md` / frontend surface), run the design-conformance review and log every
-   divergence as a **design-gap** finding (step 3). The orchestration is the only party that bridges
-   "run the browser" to "judge the result" — it renders, then hands the screenshot to the read-only
-   designer to JUDGE. A green `@executable` suite does **not** prove design fidelity (the litmus keeps
-   visual fidelity out of the `.feature`), so catch the drift here. The step:
-   - **Renderability precondition — evaluated BEFORE any render is attempted, and before anything is spawned.** Resolve both halves: **(a) a base URL** — `--url` when given, else `work.ui.baseUrl`; and **(b) a renderer** — `work.ui.renderer` when declared, else the highest-revision Chromium found by GLOBBING the platform's `ms-playwright` cache. Glob it, never template a path: the cache layout is not stable (`chromium-1187 → chrome-win`, `chromium-1234 → chrome-win64`, plus `chromium_headless_shell-<rev>`), so a templated path is a bug with a release-number fuse. **Resolvable means EXISTS AND IS EXECUTABLE**, not merely that the key is set — a declared path that is not there is this precondition's finding, named with the path that failed, rather than a render-time crash. If either half is unresolved, or the surface declares no `Route`: **attempt no render at any breakpoint** — record the reason naming the missing key, the missing binary or the missing `Route`, return `INCONCLUSIVE`, spawn no designer session and no QA session, and continue the gate. The precondition is per surface, so a surface that resolves is still rendered and judged when a sibling surface does not.
-   - **Render** each DESIGN surface by driving the resolved renderer directly, one render per breakpoint — `<renderer> --headless=new --disable-gpu --hide-scrollbars --window-size=<W>,<H> --screenshot="<absolute forward-slash path>" "<baseUrl><Route>"`. The output path is made absolute and forward-slashed on every platform before it is passed. A render that exits non-zero, exits zero but writes no file at the named path, writes a zero-byte file, or does not return within the step's own wait is `INCONCLUSIVE` with that failure recorded as the reason.
-   - **Breakpoints.** Take the render at the defined breakpoints — the `390` / `768` / `1280` default (mobile / tablet / desktop), DESIGN-overridable per milestone (a surface's `DESIGN.md` may state its own widths). The breakpoint's width is what `--window-size=` carries, so each breakpoint is one invocation at its own width and one screenshot at its own output path; a render that dropped the width would be rendering a different surface than the one being judged.
-   - **Playwright stays off the dependency list.** It is NOT a `package.json` dependency and does not become one — the render above drives an already-cached browser binary (browser availability is a build-time `@manual` confirmation, never a refine blocker or a hard dep). QA's own lane is untouched: it still runs the Playwright harness and owns the `toHaveScreenshot` regression.
-   - **Hand off to the designer.** Spawn `aof-designer` to JUDGE the rendered screenshot they pass it (the ADR-001 hand-off) — give it the screenshot path(s) + the conformance baseline (the committed mock under `mocks/` and/or the binding checklist) and have it return the region-by-region verdict. Do NOT instruct the designer to run the browser itself — its role boundary forbids browser execution; it only judges the screenshot it is handed.
-   - **Spawn QA.** Spawn `aof-qa` for the browser harness / regression / a11y — QA runs the Playwright harness, owns the `toHaveScreenshot` visual-regression that locks the designer-approved baseline, and the optional axe-core-via-Playwright a11y lane.
-   - **Verdict.** The verdict is `CONFORMS` / `GAPS` / `INCONCLUSIVE`. It is `INCONCLUSIVE` when no base URL / screenshot is available or no baseline exists (no committed mock AND no binding checklist). A DESIGN surface with no renderable `Route` collapses to `INCONCLUSIVE` naming the missing `Route`. Name the missing baseline as the gap rather than inferring from component code — never read the component code and call it a `CONFORMS`/`GAPS` verdict; the honest answer is `INCONCLUSIVE` + "produce the missing baseline / render".
-2. **Human acceptance — only for contracted `@uat` scenarios.** With `--autonomous`, defer sign-off
-   and report the outstanding judgments together as directed above. Otherwise run the QA role in the selected mode.
-   Exercise observable steps and record the evidence. If a defect prevents a meaningful judgment,
-   route the finding in step 3 now and revisit the affected check after the fix.
-   Read the resolved `operator.role` and `operator.expertise` from `aof project show --json`.
-   Use the role and the acceptance criterion to identify who owns the decision. Use the matching
-   domain's level to decide how to help that person. A founder who owns product calls can accept
-   a product workflow even when their data-governance expertise is `new`.
-   - At `new` (also the default for an unlisted domain), look up the relevant domain facts before
-     asking. Start with applicable project policy and existing research. Check an authoritative
-     primary source for any material claim they leave open. Cite the source and explain in plain
-     language what the rule means for this workflow. At `working`, summarize the evidence and
-     trade-off briefly. At `expert`, lead with the specific decision and evidence.
-   - Show what happened in the walkthrough, what the source establishes, and any uncertainty.
-     Give a recommendation and its practical consequence, then ask one concrete product question.
-     If sources are unavailable or disagree, identify the unresolved fact and how it affects the
-     recommendation. Keep working on the other checks.
-   - A workflow persona identifies whose experience is under test. Only route a separate
-     specialist attestation when the acceptance criterion, applicable policy or explicit assignment
-     requires it. Record that requirement and leave that sign-off pending for its owner.
-     The operator can still decide an independent product question. Finish the remaining triage.
-   Record only an actual reviewer's response under **## User sign-off**. Agent observations cannot
-   close a contracted human check. If its tag needs correction, route a contract amendment.
+   **Design conformance.** Read `.aof/guides/design-conformance.md`. Capture the screenshot, compare it with the committed mock or binding checklist using `.aof/guides/design.md`, and record **inline self-review** with its verdict and evidence. Run the browser checks. Record missing inputs as INCONCLUSIVE.
+2. **Human acceptance — only if `@uat` scenarios exist.** Broker it in this session: **stop and
+   prompt the user** to perform each `@uat` procedure, then record their result + sign-off under
+   **## User sign-off**. Skip this step entirely when there are no `@uat` scenarios (most
+   technical/foundational milestones — so the user is not pestered for nothing).
 3. **Findings.** Log each defect/gap found in either step under **## Findings** (id, observed, type,
    severity, triage, routed-to, status), with the **id ALONE in the first cell** — that is what makes
-   the block a register a check can read. Triage (PO): **blocker** → new `@bug` (+ `@finding-<id>`)
+   the block a register a check can read. Triage (`.aof/guides/framing.md`): **blocker** → new `@bug` (+ `@finding-<id>`)
    task scenario + fix (back to `$aof-continue`); **non-blocker** → defer to backlog; **design-gap** →
-   `aof-designer` sets the `DESIGN.md` rule first. Findings live in `VERIFICATION.md`, never in a task folder.
+   the `DESIGN.md` rule is set first (`.aof/guides/design.md`). Findings live in `VERIFICATION.md`, never in a task folder.
 
    **Developer handback on a blocker decline.** After recording the finding and its new `@bug`
    task, return a declined story that is `in-review` to development with
@@ -184,7 +152,7 @@ that have content** — no empty "None" placeholders (absence of a section is in
    Use the status verb, never edit frontmatter directly, and check that it succeeded before
    reporting the handback complete.
    Record the decline and routing in the accept decision. This status is the loop's durable
-   instruction to run `aof:continue` next, including after restart; a story genuinely awaiting
+   instruction to run `$aof-continue` next, including after restart; a story genuinely awaiting
    review stays `in-review`. Missing human sign-off alone is not developer rework.
    A recorded decline with findings routed completes the verify procedure; it is not a phase
    execution failure, even though the story has not been accepted.
@@ -212,7 +180,7 @@ that have content** — no empty "None" placeholders (absence of a section is in
    **Who fills the `id` column, and when.** Reviewers report findings UNNUMBERED — an ordered list,
    one line each — and you number them here.
 
-   **The single writer allocates ids at the moment of landing them in the register** — for a `VERIFICATION.md` that is the product owner running `$aof-verify`, already the sole author of the record documents. Nobody is asked to check first, because a stale read is impossible when there is no second reader.
+   **The single writer allocates ids at the moment of landing them in the register** — for a `VERIFICATION.md` that is the session running `$aof-verify`, already the sole author of the record documents. Nobody is asked to check first, because a stale read is impossible when there is no second reader.
 
    That is the prevention, and it is not a restatement of "check the register first" — that
    countermeasure is not weak, it is **unsound**. An architect executed it exactly: read the
@@ -261,7 +229,7 @@ that have content** — no empty "None" placeholders (absence of a section is in
    as step 5 (STATE compaction / RETROSPECTIVE / `memory ingest`), instantiate `OUTCOME.md` from
    `.aof/templates/work/shared/OUTCOME.md` (leading-marker stripped, exactly like any scaffolded doc)
    if the item's own folder does not already carry one, then **author it yourself** — never hand this
-   to a developer/evidence subagent (they have an available file writer and have been observed to clobber records and
+   to a helper (helpers with `Write` and have been observed to clobber records and
    fabricate decisions — the exact failure mode this artifact exists to counter).
 
    **THE ONE-WRITER RULE, STATED AS WHAT IT PROTECTS (story 85).** 39/ADR-004's threat model names a
@@ -341,9 +309,10 @@ a story you are accepting should already read `in-review`.
     `regression-gate-not-finished`. Its repair is `aof work regression-gate <NN> --resume`, which
     re-runs only the units the stopped run left, on the same content, and appends one row for the
     whole. A resume refuses when the content has changed since that run — half a run of one tree and
-    half of another is no run of either — and then the repair is to re-run the gate, or to speed the
-    run up so it finishes inside its budget. **Never route a not-finished row to a code repair**, and never count
-    its unfinished units as failures: only a `red` row names failing cases.
+    half of another is no run of either — and then the repair is
+    to re-run the gate, or to speed the run up so it finishes inside its budget.
+    **Never route a not-finished row to a code repair**, and never count its unfinished units as
+    failures: only a `red` row names failing cases.
   - **The escape is `--gate-override "<reason>"`, for an ENVIRONMENT that cannot host the run** — the
     case m66 and 63/R12 both name (a node with no browser lane, a runner that cannot start here). It
     permits the move and writes the reason into `REGRESSION.md` as its own row. It is not the way

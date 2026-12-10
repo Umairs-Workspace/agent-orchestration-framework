@@ -1,3 +1,5 @@
+<!-- aof-prompt-version: 2 -->
+
 <objective>
 Deepen a work item: break a milestone into **independent** stories (the doc-producing stage), or
 author a story's task `.feature` files via Three Amigos.
@@ -20,40 +22,33 @@ ways out are promoting that one first or dropping the entry. (`aof work refine <
 refuses a backlog ref outright as `phase-backlog-ref`, for the same reason this step is local: a mint
 belongs where the operator is and is never dispatched to a worker.)
 
-**Execution mode.** Resolve from `work.agents.mode`, which governs the refine an operator types:
-`work.agents.mode: "solo"` resolves to solo (play every role inline in this session), and
-`work.agents.mode: "orchestrated"` resolves to orchestrated (spawn the role agents).
-**An unset `work.agents.mode` resolves to solo** — the one default every command that reads a mode
-shares, and the right one here because a contract is cheapest written in one context that already
-holds the story, its ADRs and the code, and a single author keeps sibling tasks consistent.
-**`--solo` OVERRIDES an orchestrated config to solo for this run** — the same effect as
-`work.agents.mode: "solo"`, without editing config — and **`--orchestrated` OVERRIDES a solo config
-to orchestrated for this run**, its twin in the other direction. The two together are
-contradictory: STOP before any role runs and report it. The loop composes a flag on every refine it
-drives: `work.loop.agents.refine.mode` (a key whose home is `packages/contracts/src/loop-bounds.mjs`)
-when set, else `work.agents.mode`, else `solo` — the one built-in default, whose home is
-`packages/contracts/src/agent-mode.mjs`. A loop-driven refine therefore follows `work.agents.mode`
-unless the loop's own key overrides it. Either flag changes only WHO does the work, never WHAT is
+**Execution mode.** `work.agents.mode` governs the refine an operator types, and `--solo` or
+`--orchestrated` overrides it for this run; the two together are contradictory, so STOP before any
+work starts and report it.
+
+- **`orchestrated`** — the default when the key is unset. **You decide how to tackle the work**: do
+  it all in this session, hand parts to helpers, or run independent parts in parallel. Read
+  `.aof/guides/delegation.md` before you start a helper: it names the helpers, when one pays for
+  itself, and the rules every delegation keeps. Doing everything inline is a valid answer, and for
+  a contract it is usually the right one: a contract is cheapest written in one context that already
+  holds the story, its ADRs and the code, and a single author keeps sibling tasks consistent.
+- **`solo`** — start no helper at all; every part of the work is done in this session, in turn.
+
+The loop composes a flag on every refine it drives: `work.loop.agents.refine.mode` when set, else
+`work.agents.mode`, else the default. Either flag changes only WHO does the work, never WHAT is
 produced: the same documents, the same contracts, the same gates.
 
-Solo is the default because the orchestration usually costs more than it buys: the main session
-already holds the context a fresh sub-agent would have to rediscover. A spawned agent starts cold:
-it re-reads the codebase, re-derives what you already know, and hands back a summary you then
-re-read. Inline pays none of that, at the cost of the parallelism and the independent perspective a
-separate agent brings — reach for `--orchestrated` when that perspective is worth the cold starts.
-In solo mode the roles are still played in full and their outputs still land in the same files —
-you are the architect, the QA and the developer in turn.
+**The work has lenses, not roles.** Each kind of judgement refine makes has a short guide under
+`.aof/guides/`, read by this session when it makes that judgement: `framing.md` (SPEC scope, the break-down, a story's "so that"), `structural-review.md` (ADRs,
+fitness functions, grounding boundaries in the codebase graph), `contract.md` (task `.feature`
+files and their Examples tables), `design.md` (`DESIGN.md` and the binding checklist),
+`research.md` (a blocking unknown), `security.md` and `compliance.md` (each states when it applies).
 
-**Session effort is fixed at launch.** If --thinking is supplied to this skill, stop before minting.
-Restart the Codex session/client with the requested native reasoning effort and rerun this skill
-without the flag. Never claim the running effort changed. For a driven launch use the existing
-aof work loop <ref> --model <native-model>:<effort> door, which infers Codex from the model and validates native advertised levels.
-An explicitly configured role setting must be passed by its native launcher or refused.
-
+With `--thinking <level>`, stop before minting or editing. Set the reasoning effort in the native Codex client, then re-run $aof-refine without the flag. A driven session uses the effort selected at launch.
 </config>
 
 <process>
-**Mint this phase's run before the first agent is spawned, and complete it at the close.**
+**Mint this phase's run before any other work starts, and complete it at the close.**
 `aof work run-start <ref> --json` is this phase's first act on the item; `aof work run-complete <ref>
 --outcome done` is its last. The **spike / chore decline below mints nothing** — refine is a strict
 no-op on disk for those two types, and a run record is a write.
@@ -90,26 +85,26 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
 
 - **milestone — Decide + Break-down:**
   1. **Decide** (only for genuine open questions; skip what it lacks): blocking unknown →
-     `aof-researcher` → `RESEARCH.md`; non-trivial decision → `aof-architect` → ADRs in
+     `RESEARCH.md` (`.aof/guides/research.md`); non-trivial decision → ADRs in
      `ARCHITECTURE.md` + the fitness functions DECLARED in its register (the arch-test file lands with
-     its subject) (move any invariant out of features); UI → `aof-designer` → `DESIGN.md`.
+     its subject) (move any invariant out of features) (`.aof/guides/structural-review.md`); UI →
+     `DESIGN.md` (`.aof/guides/design.md`).
 
-     Resolve each choice against the SPEC, existing ADRs and research. The architect owns engineering
-     decisions, including selection among supported storage or model options within the stated scope.
-     Record the chosen default and its basis. If milestones appear to depend on each other, check the
-     actual prerequisites and whether the stated acceptance test can run. Changing that test or moving
-     a product outcome to another milestone needs a product decision. Explain the specific conflict
-     and which contracts depend on the answer.
+     **Ask the two conditional questions here, every time, and answer each in one line in
+     `STATE.md`.** Does the work have a real attack surface — auth, secrets, tenant isolation,
+     untrusted input, crypto? If yes, read `.aof/guides/security.md` and write the milestone's
+     `SECURITY.md` from its template. Does the work handle regulated or personal data — PII,
+     payments, tenant data crossing a boundary? If yes, read `.aof/guides/compliance.md` and write
+     `COMPLIANCE.md`. Evaluate the two conditions independently. For each that does not apply, omit only its own document: the absence of the document IS the decision.
 
-     **Diagram an ADR only when its design has moving parts** — the architect's judgement, and most
+     **Diagram an ADR only when its design has moving parts** — a judgement call, and most
      ADRs get none. Write the ADR's `### Diagram` brief first (why a picture helps, the view, the
      components, the flows), then run `aof diagram plan <ref> <ADR-NNN> --slug <slug> --json`.
      `enabled: false` → drop the brief and record nothing. `available: false` → keep the brief,
      record `diagram not drawn: <code>` in `STATE.md`, and continue; it is never a stop. Otherwise
      the drawing agent follows the answer's `instructions`, then run
      `aof diagram export <ref> <ADR-NNN> --json` and paste the returned `block` under the brief — aof
-     never edits `ARCHITECTURE.md`. On a solo refine the main session is the architect and runs the
-     same step.
+     never edits `ARCHITECTURE.md`.
 
      **Declare each control where a runner can see it (the fitness register's form).** A fitness
      function is DECLARED at refine — id, invariant, intended path, source ADR — and that declaration
@@ -142,19 +137,17 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
 
      **Do not accept an item whose `ARCHITECTURE.md` register declares a control that does not resolve** — marker or no marker. Nothing refuses the transition for you: `aof work doctor <ref>` reports each one as `control-unresolved`, a standing `pending` marker downgrades it to `warn`, and a warn-only doctor result does not fail `$aof-validate`. What clears it is landing the file or dropping the declaration, never re-marking it `pending`.
 
-     **UI / designer path — elicit a mock, or make the binding checklist mandatory (ADR-003).** When the
-     milestone has UI and `aof-designer` authors `DESIGN.md`, **elicit mocks from the user at refine**:
+     **UI / design path — elicit a mock, or make the binding checklist mandatory (ADR-003).** When the
+     milestone has UI and `DESIGN.md` is authored, **elicit mocks from the user at refine**:
      ask, per surface, whether they have a mock (an image / a local HTML export from Figma / claude.ai
-     design / a screenshot). This gives the read-only designer a baseline it can actually an available file/image reader at review
-     time (the root cause being fixed: a mock left as a remote design-tool link is one the read-only
-     designer cannot open). For each surface:
+     design / a screenshot). Commit a local baseline for design self-review. For each surface:
      - **An existing mock is committed under the milestone's `mocks/` dir** — `wiki/work/NN_milestone_<slug>/mocks/<surface>.png`,
        committed as a locally-readable artifact. Export any remote design into `mocks/` and commit the
        file; never leave a remote design-tool link as the sole reference.
      - **The committed mock is referenced from `DESIGN.md` as the conformance source of truth** for that
        surface — a locally-readable artifact, never a remote-link-only reference.
-     - **With no mock, the binding checklist is mandatory and is the source of truth** — `aof-designer`
-       fills the surface's mandatory binding checklist in `DESIGN.md` (layout regions in order, the
+     - **With no mock, the binding checklist is mandatory and is the source of truth** — fill
+       the surface's mandatory binding checklist in `DESIGN.md` (layout regions in order, the
        components each region holds, the states empty/loading/error/populated, the design ramp each uses)
        so the surface still has a baseline the review can judge against (rather than an INCONCLUSIVE on a
        missing baseline). A surface with neither a committed mock nor a checklist has no baseline.
@@ -281,33 +274,39 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
      Refine's hand-back lists every `## Design-system gaps` entry, for the operator to pass to the
      system's owner.
 
-     **Recall prior lessons first (before authoring ADRs/stories).** Role-scoped, run unconditionally
-     (memory may be off — see below): the **architect**, before writing an ADR, runs `aof memory
-     recall "<the decision in a few words>" --area architecture --block`; the **PO**, before the
-     break-down, runs a recall on the item's title — `aof memory recall "<the item's title,
+     **The binding checklist names the system's parts.** For each region of a surface, the binding
+     checklist in `DESIGN.md` names the design system's tokens and components that region is drawn
+     with. In either mode, this session never asks for the system itself to be changed.
+
+     **Recall prior lessons first (before authoring ADRs/stories).** Two recalls, run unconditionally
+     (memory may be off — see below) and by this session, which is the record's one writer: the
+     **architecture** recall, before writing an ADR — `aof memory
+     recall "<the decision in a few words>" --area architecture --block`; and the **framing** recall,
+     before the break-down, on the item's title — `aof memory recall "<the item's title,
      verbatim>" --block`, with no item filter and no area filter. An item that has just entered the
      stream has no records of its own, so a recall scoped to it returns nothing; its title finds what
      earlier items recorded about the same subject. Read the returned block and acknowledge any surfaced
      **near-miss** relevant to a decision — honoured, or consciously departed from, in `ARCHITECTURE.md`
      (or `STATE.md`). An **empty block means nothing to surface** (memory may be off) — proceed
      unchanged.
-     **Keep each role's result; capture each recall once, at the decision it informed.** Each role
-     retains its OWN recall's actual result unchanged — the exact query text and, for every returned
+     **Keep each recall's result; capture each recall once, at the decision it informed.** Retain
+     each recall's actual result unchanged — the exact query text and, for every returned
      line, its `item`, `id` and `recordType` (a lesson kind such as `near-miss` means `lesson`; any
-     other word, such as `adr`, is the record type itself) — and never re-runs the recall to rebuild
-     it. When the role has recorded the decision its recall informed, it writes its observation to a
-     scratch file outside every work folder: `id` (a fresh UUID minted once per recall — two roles,
+     other word, such as `adr`, is the record type itself) — and never re-run the recall to rebuild
+     it. When the decision a recall informed is recorded, write that recall's observation to a
+     scratch file outside every work folder: `id` (a fresh UUID minted once per recall — two recalls,
      two ids; a retry reuses its id and `at`), `at` (the ISO instant of the recall), `edge`, `actor`,
      `query` (verbatim), `scope` (the filter that recall really used) and `records` — one `{item, id,
      recordType, verdict}` per returned line, each with an explicit verdict `honoured`, `departed`
-     or `irrelevant`, never a default. The architect uses edge `refine-architect`, actor
-     `architect` and scope `{"area":"architecture"}`, then submits
-     `aof memory record-recall <ref> --input <architect observation file>`. The PO uses edge
-     `refine-po`, actor `product-owner`, the item's title as its `query` and scope `{}`, then submits
-     `aof memory record-recall <ref> --input <PO observation file>`. Each submits exactly once,
+     or `irrelevant`, never a default. The architecture recall uses edge `refine-architect`, actor
+     `architect` and scope `{"area":"architecture"}`, then is submitted with
+     `aof memory record-recall <ref> --input <architecture observation file>`. The framing recall uses
+     edge `refine-po`, actor `product-owner`, the item's title as its `query` and scope `{}`, then is
+     submitted with `aof memory record-recall <ref> --input <framing observation file>`. (The edge and
+     actor names are the record's vocabulary and are unchanged.) Each is submitted exactly once,
      on the item being refined. An empty block is still submitted, as `"records": []`, with no
      verdict invented. The prose that acknowledges a near-miss cites the recall id it explains.
-  2. **Break down** (with `aof-architect`): partition into **independent** stories — minimise
+  2. **Break down** (`.aof/guides/framing.md`): partition into **independent** stories — minimise
      cross-story coupling to maximise parallelism. For each, create `stories/<SS>_story_<slug>/`
      (`STORY.md`, `parent:` this milestone) and list it in the milestone `SPEC.md` `## Stories`.
 
@@ -445,8 +444,16 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
     Scenario, and no `tasks/` is written; settle the map and run it again. A warn does not stop
     the stage.
 
-  **Formulation.** PO writes the headline Scenarios; `aof-qa` writes the Examples tables;
-  `aof-developer` checks feasibility.
+  - **Every question on the map is labelled.** This session labels each question it drafts
+    `business` or `technical`, and labels one it cannot place `business`, so that it reaches the
+    person who owns the rule rather than a documented default.
+
+  - **An ADR never settles a business question.** A business question is answered by the person
+    who owns its rule, or, under `--autonomous`, by an evidenced decision in `DECISIONS.md`, however
+    closely an architecture decision seems to cover it.
+
+  **Formulation.** Three passes, in this order: write the headline Scenarios; write the Examples
+  tables; check feasibility against the code. `.aof/guides/contract.md` is the lens for all three.
   **With an applicable example map, formulate from it.** This holds only when the discovery beat
   above ran and the map is not declared not applicable. Otherwise formulation is exactly as this
   paragraph says without it: no `Rule:` block and no example id is asked for. The PO reads the map
@@ -461,17 +468,18 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
   rule: `aof work doctor` reports one that is not as `example-untraced`, and continue refuses the
   build until it is restored. A project whose runner does not bind `Rule:` writes one feature per
   rule instead, titled with the rule's id (`Feature: R1 · …`) and holding no `Rule:` line.
-  **Under orchestrated mode, one `aof-qa` writes the Examples tables for all of the story's tasks**
-  — a single pass that sees every task at once. **The QA pass is never split into one agent per
-  task**: each such agent re-reads the same story, ADRs and code at full cost, and none of them sees
-  its siblings (measured 2026-09-27: about eleven `aof-qa` agents in flight on one story's refine).
-  **In solo mode you play all three yourself, in that order, in this session — no agent is
-  spawned.** The three passes still happen and the contract is the same; what disappears is three
-  cold starts and three hand-back summaries. **Litmus**
+  When this session writes a story's Examples tables, it reads the map's rules before the first
+  table, so that each outline is written inside the rule it tests from the start.
+  **Write a story's contract in one context.** The Examples tables for all of the story's tasks are
+  written in a single pass that sees every task at once — by this session, or, in orchestrated mode
+  and only when it pays, by ONE helper handed the whole story. **The pass is never split into one
+  helper per task**: each such helper re-reads the same story, ADRs and code at full cost, and none
+  of them sees its siblings (measured 2026-09-27: about eleven agents in flight on one story's
+  refine). **In solo mode you make all three passes yourself, in that order, in this session — no
+  helper is started.** The three passes still happen and the contract is the same. **Litmus**
   every line; tag each scenario (one verification — `@executable`/`@manual`/`@uat` — +
   layer/refinement/domain from `work.tags`); defect-origin → `@bug` + `@finding-<id>`. List the tasks
-  in `STORY.md` `## Tasks`. For `@uat`, specify the judgment and the reviewer qualified to make it.
-  Use a runnable lane for outcomes the agent can establish from the UI, CLI or other observable state.
+  in `STORY.md` `## Tasks`.
 
   **Gate check (before authoring):** resolve each entry in the story's `depends:` (`aof work find <dep>
   --json`). If any is a **`uat`** session that is **not `done`**, surface it loudly: this story
@@ -539,6 +547,9 @@ ADRs, prior decisions and the operator profile), the chat and research. Copy the
 from `.aof/templates/work/milestone/DECISIONS.md` into the milestone's `DECISIONS.md` or the
 standalone story's register. Give each decision a unique id and record Settles, Decision,
 Evidence, Why and Taken. Never ask for confirmation of that decision or record it as a person's answer.
+Taken names a real session: `run $AOF_RUN_ID` in a driven session, or
+the observed Codex session ID and instant for interactive work. A chat pointer in
+Evidence uses the same session form.
 
 **Consulting an advisor (`--autonomous`).**
 When the evidence still permits two readings that change which story owns a requirement, an
@@ -574,6 +585,9 @@ finish the independent rules and examples in the same story. Leave the blocked s
 Contract gate with no `tasks/` written and continue every other story in scope.
 Stop once at the end and name each blocked story and its block. Ask an answerable block by its
 token and report a block no answer can clear.
+Never call the native question tool except at the end stop, for a question that completely blocks. Tell
+each helper you start that the run is autonomous: it settles what the evidence settles, returns its
+open questions to this session and never asks the operator itself. Use the native approval flow for a required permission.
 
 <amendment_ratification>
 **The Decide stage CLOSES before the Contract fan-out begins.** The ADR set is finished there — every
@@ -606,7 +620,7 @@ That is a `locked-contract-violation`, and therefore already a **Blocker**, hand
 bound the review lane already carries. It licenses fixing that criterion — never a re-authoring wave
 over the other contracts.
 
-**A re-authoring wave is not a legal response to a delta.** No stage here spawns an authoring agent
+**A re-authoring wave is not a legal response to a delta.** No stage here starts an authoring helper
 whose only work is re-applying a decision to an already-authored contract.
 </amendment_ratification>
 
@@ -630,8 +644,6 @@ Still **doc-producing only**: stop before any build.
   a milestone only when every child was refined in that cascade. Local file mode reports a skip.
   A pending board result keeps its journal and local documents available. Retry the same publication
   before closing the run as done.
-- While a required answer is pending, continue independent work and keep the locally owned run open.
-  In the same session, resume that run when the answer arrives. Never use `--outcome failed` to park a question.
 - Close the run at the phase's close — `aof work run-complete <ref> --outcome done`. A phase that
   returns without completing its run turns the `duplicate-run` guard from a backstop into a wall for
   the next phase on that item. **Under a driving shell** (the session carries `AOF_RUN_ID`) both the
