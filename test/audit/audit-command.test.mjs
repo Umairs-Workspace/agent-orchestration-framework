@@ -239,8 +239,10 @@ const helperRoutingTests = [
       [{ work: { agents: { mode: "solo", productOwner: "agent" } } }, {}, "solo"],
       [{}, {}, "no work.agents"],
       [{ work: { agents: { mode: "orchestrated", "aof-architect": "agent" } } }, { "aof-architect": "agent" }, "aof-architect agent"],
-      [own, {}, "this repository's own config"],
     ]) assert.deepEqual(resolveRoleRouting(config), expected, what);
+    // This repository renders version 2 since aa69257b, so it is no version 1 project: it routes exactly the helpers.
+    assert.equal(own.version, "2", "this repository's own config renders version 2");
+    assert.deepEqual(Object.keys(resolveRoleRouting(own)).sort(), [...HELPERS].sort(), "…so it routes exactly the helpers as agents");
   }),
   t22504("the live version 2 text holds no capability error", async () => {
     const config = { version: "2" };
@@ -1457,7 +1459,10 @@ export const auditCommandTests = [
       // THIS REPOSITORY, read from its own configuration file rather than described.
       const config = JSON.parse(await readFile(path.join(repoRoot, ".aof", "aof.config.json"), "utf8"));
       assert.equal(config.work.agents.productOwner, "inline", "this repository routes the product owner inline");
-      assert.deepEqual(resolveRoleRouting(config), {}, "…so no role resolves to a spawn, and its live capability gap is a warning");
+      const routing = resolveRoleRouting(config);
+      assert.equal(routing["aof-product-owner"], undefined, "…so the product owner resolves to no spawn, and its live capability gap is a warning");
+      // Since aa69257b this repository renders version 2, whose helpers are spawned: they, and only they, are agents.
+      assert.deepEqual(Object.keys(routing).sort(), [...HELPERS].sort(), "…and the spawned roles are exactly the version 2 helpers");
     },
   },
   {
@@ -1476,11 +1481,14 @@ export const auditCommandTests = [
       assert.equal(bounds.findings.filter((entry) => entry.severity === "error").length, 0, "no loop declares an uncapped or unknown ceiling here");
       assert.ok(bounds.reads[0].count > 0, `…over a real registry (${bounds.reads[0].count} loops)`);
 
-      // (c) A CAPABILITY GAP IN A PROJECT THAT WOULD SPAWN THE ROLE — this one routes inline, so
-      // the error rung is unreachable here, and that is a property of the configuration rather than
-      // of what the prompt layer happens to contain today.
+      // (c) A CAPABILITY GAP IN A PROJECT THAT WOULD SPAWN THE ROLE — since aa69257b this repository renders
+      // version 2, which spawns its helpers, so the error rung is reachable here and is MEASURED over the
+      // repository's own renders rather than ruled out by its configuration.
       const config = JSON.parse(await readFile(path.join(repoRoot, ".aof", "aof.config.json"), "utf8"));
-      assert.deepEqual(Object.values(resolveRoleRouting(config)), [], "no role in this repository is declared as spawned");
+      const roleRouting = resolveRoleRouting(config);
+      assert.ok(Object.keys(roleRouting).length > 0, "this repository spawns roles, so the measurement below is not vacuous");
+      const gaps = (await runPromptLayer({ root: repoRoot, roleRouting })).findings.filter((finding) => finding.code === "audit-agent-capability-gap");
+      assert.deepEqual(gaps.filter((finding) => finding.severity === "error").map((finding) => finding.message), [], "no spawned role in this repository has a capability gap");
     },
   },
   {

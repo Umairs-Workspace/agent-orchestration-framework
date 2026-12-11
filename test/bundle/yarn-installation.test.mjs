@@ -356,7 +356,7 @@ export const yarnInstallationTests = [
         'commands/counters.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error'],
         'commands/ratchet.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error'],
         // 228/ADR-001: the contract snapshot builds its commit in a throwaway index kept in a temp directory.
-        'contract-snapshot.mjs': ['node:fs/promises', 'node:os', 'node:path', '@aof/contracts/error'],
+        'contract-snapshot.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error'],
         // 168: the prototype verb reads and writes its own folder's PROTOTYPE.md and log.
         'commands/prototype.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error', '@aof/foundation/fs', '@aof/foundation/markdown'],
         // 225/04: the role routing resolves the prompt version and the agent mode through the one resolver.

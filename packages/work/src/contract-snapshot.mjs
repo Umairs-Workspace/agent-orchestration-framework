@@ -1,5 +1,4 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
-import os from "node:os";
+import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
 
@@ -11,13 +10,15 @@ import { commandError } from "@aof/contracts/error";
 // So a story's first run after its tasks exist pins the working tree as it stands, as a commit object
 // whose parent is HEAD, under `refs/aof/ratchet/<item-ref-slug>`.
 //
-// THE OPERATOR'S INDEX IS NEVER TOUCHED. The tree is built in a throwaway index (`GIT_INDEX_FILE` in a
-// temp directory): seeded from HEAD so tracked files stay tracked, then `add -A` records what the working
-// tree adds, edits or removes — a tracked file that is also ignored keeps its WORKING-TREE content, as any
-// tracked file does. Ignored untracked files stay out.
+// THE OPERATOR'S INDEX IS NEVER TOUCHED, AND THE TREE HAS ONE PRODUCER. The tree is the working tree's
+// content key (`treeKey`, `packages/work/src/testing/record.mjs`, FF-19004): built in a throwaway index from
+// a copy of the operator's, then `add -A` records what the working tree adds, edits or removes — a tracked
+// file that is also ignored keeps its WORKING-TREE content, as any tracked file does. Ignored untracked files
+// stay out. A second recipe here would be a second producer of the same key (190/ADR-001 §2).
 //
-// THE GIT PORT IS INJECTED (`execFileAsync`, supplied by core's composition, as the ratchet command's
-// is). This module owns the recipe and the ref's name, and holds no process of its own.
+// THE GIT PORT AND THE KEY ARE INJECTED (`execFileAsync` and `treeKey`, supplied by core's composition, as
+// the ratchet command's port is). This module owns the commit, the ref and its name, and holds no process of
+// its own.
 export const SNAPSHOT_NAMESPACE = "refs/aof/ratchet";
 
 // `228/00` → `refs/aof/ratchet/228-00`. Item refs are digits and slashes; every other character, the dot
@@ -63,7 +64,8 @@ export async function readSnapshotCommit(gitOutput, projectRoot, itemRef) {
   }
 }
 
-export function createContractSnapshot({ execFileAsync, env = {} }) {
+export function createContractSnapshot({ execFileAsync, treeKey, env = {} }) {
+  if (typeof treeKey !== "function") throw new TypeError("createContractSnapshot: treeKey is required");
   async function git(projectRoot, args, extraEnv = null) {
     const { stdout } = await execFileAsync("git", args, {
       cwd: projectRoot,
@@ -129,27 +131,23 @@ export function createContractSnapshot({ execFileAsync, env = {} }) {
     const head = await headCommit(projectRoot);
     if (head == null) return { skipped: true, reason: NO_HEAD };
 
-    const scratch = await mkdtemp(path.join(os.tmpdir(), "aof-ratchet-"));
-    try {
-      const index = { GIT_INDEX_FILE: path.join(scratch, "index") };
-      await git(projectRoot, ["read-tree", head], index);
-      await git(projectRoot, ["add", "-A", "--", "."], index);
-      const tree = (await git(projectRoot, ["write-tree"], index)).trim();
-      const commit = (await git(projectRoot, [
-        ...await identityArgs(projectRoot), "commit-tree", tree, "-p", head, "-m", `aof ratchet base for ${ref}`,
-      ])).trim();
-      // The empty old value means "must not exist": a racing second start cannot replace the first.
-      try {
-        await git(projectRoot, ["update-ref", name, commit, ""]);
-      } catch (error) {
-        const raced = await read(projectRoot, ref);
-        if (raced == null) throw error;
-        return { skipped: true, reason: "already-pinned", commit: raced };
-      }
-      return { pinned: true, ref: name, commit, tree, parent: head };
-    } finally {
-      await rm(scratch, { recursive: true, force: true });
+    const keyed = await treeKey({ projectRoot });
+    if (keyed?.ok !== true) {
+      throw commandError(`Git could not build the working tree of ${projectRoot}, so the contract snapshot cannot be taken: ${keyed?.reason ?? "no key"}`, GIT_UNAVAILABLE, 409);
     }
+    const tree = keyed.key;
+    const commit = (await git(projectRoot, [
+      ...await identityArgs(projectRoot), "commit-tree", tree, "-p", head, "-m", `aof ratchet base for ${ref}`,
+    ])).trim();
+    // The empty old value means "must not exist": a racing second start cannot replace the first.
+    try {
+      await git(projectRoot, ["update-ref", name, commit, ""]);
+    } catch (error) {
+      const raced = await read(projectRoot, ref);
+      if (raced == null) throw error;
+      return { skipped: true, reason: "already-pinned", commit: raced };
+    }
+    return { pinned: true, ref: name, commit, tree, parent: head };
   }
 
   // Drop the ref once the story is accepted. Idempotent: a story with no snapshot has nothing to drop.

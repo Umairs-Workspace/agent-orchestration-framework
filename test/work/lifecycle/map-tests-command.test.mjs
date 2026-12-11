@@ -4,7 +4,16 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { generateBundleManifest, manifestPath, serializeBundleManifest } from "aof/bundle-manifest";
 
-const read = file => readFile(new URL(`../../../${file}`, import.meta.url), "utf8");
+const readRaw = file => readFile(new URL(`../../../${file}`, import.meta.url), "utf8");
+// A Codex skill's procedure is read with every workflow file its own SKILL.md tells the agent to read beside it:
+// under version 2 the shared contract (`.codex/aof/workflows/workflow-contract-v2.md`) carries the testing step.
+async function read(file) {
+  const text = await readRaw(file);
+  const skill = /^(\.agents\/skills\/[^/]+)\/procedure\.md$/u.exec(file);
+  if (skill == null) return text;
+  const named = (await readRaw(`${skill[1]}/SKILL.md`)).match(/\.codex\/aof\/workflows\/[\w.-]+\.md/gu) ?? [];
+  return [text, ...await Promise.all([...new Set(named)].map(readRaw))].join("\n");
+}
 const flat = text => text.replace(/\s+/gu, " ");
 const source = name => `packages/acd/assets/commands/${name}.md`;
 const renders = name => [`.claude/commands/aof/${name}.md`, `.opencode/commands/aof/${name}.md`,
@@ -77,7 +86,9 @@ export const mapTestsCommandTests = [
     async run() {
       for (const file of [source("continue"), ...renders("continue")]) {
         const region = section(await read(file), "<review_lanes>", "</review_lanes>");
-        for (const phrase of ["structural lane", "recorded runs and reasons", "aof test --suggest", "story's changed files", "imports or names a changed file", "appears in no recorded run", "named by no recorded reason", "A stated exclusion is accepted"]) assert.ok(region.includes(phrase), `${file}: ${phrase}`);
+        // Version 1 says "structural lane"; version 2 says "The structural lens checks the choice of suites".
+        assert.match(region, /structural lane|structural lens checks the choice of suites/u, `${file}: the structural lens checks the suites`);
+        for (const phrase of ["recorded runs and reasons", "aof test --suggest", "story's changed files", "imports or names a changed file", "appears in no recorded run", "named by no recorded reason", "A stated exclusion is accepted"]) assert.ok(region.includes(phrase), `${file}: ${phrase}`);
       }
     },
   },

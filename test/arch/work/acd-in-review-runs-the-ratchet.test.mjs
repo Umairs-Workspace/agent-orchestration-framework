@@ -169,7 +169,8 @@ export const archTests = [
       const effectsSource = stripComments(await readFile(path.join(packages, "work", "src", "effects.mjs"), "utf8"));
       assert.match(effectsSource, /"stream\.reindexed":[\s\S]*?remapRunRecordRefs/u, "…and it does so from the stream.reindexed cascade");
       const recipe = await readFile(path.join(packages, "work", "src", "contract-snapshot.mjs"), "utf8");
-      assert.match(recipe, /GIT_INDEX_FILE/u, "the tree is built in a throwaway index, never the operator's");
+      assert.match(recipe, /await treeKey\(\{ projectRoot \}\)/u, "the tree is the one content key (FF-19004), built in a throwaway index, never the operator's");
+      assert.doesNotMatch(stripComments(recipe), /GIT_INDEX_FILE|"write-tree"/u, "…and the module spells no second recipe for it");
       assert.match(recipe, /"update-ref", name, commit, ""/u, "the ref is created only where none exists");
       assert.match(recipe, /"update-ref", snapshotRefName\(move\.to\), move\.commit, ""/u, "a re-key creates the new ref only where none exists");
       assert.match(recipe, /"update-ref", "-d", snapshotRefName\(move\.from\), move\.commit/u, "…and deletes the old one against the commit it moved");

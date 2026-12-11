@@ -788,11 +788,20 @@ export const autonomousShellOutPromptTests = [
       const { summary } = JSON.parse(dry.stdout);
       assert.deepEqual({ created: summary.created, updated: summary.updated, deleted: summary.deleted, drift: summary["drift-warning"] }, { created: 0, updated: 0, deleted: 0, drift: 0 });
       const bundle = loadBundle();
+      // The default is a version 1 statement, so it is read from the version 1 project the dry run above checked
+      // (`aof work init` with no version), never from this repository, which renders version 2 since aa69257b.
+      const fixture = bundleFixtureRoot(repoRoot);
+      const fixtureProse = (rel) => {
+        const text = readFileSync(path.join(fixture, rel), "utf8");
+        return /^\.agents\/skills\/.*\/SKILL\.md$/u.test(rel) && text.includes("Read procedure.md")
+          ? `${text}\n${readFileSync(path.join(fixture, path.posix.dirname(rel), "procedure.md"), "utf8")}`
+          : text;
+      };
       for (const prompt of ["refine", "continue", "review", "assimilate-code", "migrate", "autonomous"]) {
         const renders = renderBundleOutputs(bundle, { runtimes: ["claude", "codex", "opencode"] }).filter((entry) => (entry.resource.id === prompt || entry.resource.id === `aof-${prompt}`) && entry.resource.artifact !== "associated-file" && entry.resource.kind !== "asset");
         assert.equal(renders.length, 3, `${prompt}: one render per runtime`);
         for (const render of renders) {
-          const onDisk = flattened(readBundleProse(render.path, repoRoot));
+          const onDisk = flattened(fixtureProse(render.path.replaceAll("\\", "/")));
           assert.match(onDisk, /an unset `work\.agents\.mode` resolves to solo\b/iu, `${render.path} states the unset default`);
         }
       }

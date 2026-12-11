@@ -209,7 +209,8 @@ const EDGES = Object.freeze({
     file: REFINE,
     lead: "**Recall prior lessons first (before",
     recallFlags: ["--area", "--block"],
-    capture: "<architect observation file>",
+    // Version 2 names the recall rather than the role (`<architecture observation file>`); the protocol is the same.
+    capture: ["<architect observation file>", "<architecture observation file>"],
     refPlaceholder: "<ref>",
     must: [
       [/edge\s+`refine-architect`/u, "names its edge"],
@@ -224,7 +225,7 @@ const EDGES = Object.freeze({
     file: REFINE,
     lead: "**Recall prior lessons first (before",
     recallFlags: ["--block"],
-    capture: "<PO observation file>",
+    capture: ["<PO observation file>", "<framing observation file>"],
     refPlaceholder: "<ref>",
     must: [
       [/edge\s+`refine-po`/u, "names its edge"],
@@ -340,7 +341,7 @@ function edgeFailures(text, edge) {
   const failures = [];
   const calls = invocationsIn(block);
   const recall = calls.filter((call) => call.verb === "recall" && sameFlags(call.flags, spec.recallFlags));
-  const captures = calls.filter((call) => call.verb === "record-recall" && call.tail.includes(spec.capture));
+  const captures = calls.filter((call) => call.verb === "record-recall" && [spec.capture].flat().some((capture) => call.tail.includes(capture)));
   if (recall.length !== 1) failures.push(`${edge}: expected exactly one recall spelling ${spec.recallFlags.join(" ")} (found ${recall.length})`);
   if (captures.length !== 1) failures.push(`${edge}: expected exactly one record-recall submission (found ${captures.length})`);
   else {
@@ -373,7 +374,7 @@ function withoutCapture(text, edge) {
   const spec = EDGES[edge];
   // Whitespace inside a placeholder may wrap across lines, so every space is read as `\s+`.
   const literal = (value) => value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&").replace(/ /gu, "\\s+");
-  const capture = new RegExp(`aof memory\\s+record-recall\\s+${literal(spec.refPlaceholder)}\\s+--input\\s+${literal(spec.capture)}`, "u");
+  const capture = new RegExp(`aof memory\\s+record-recall\\s+${literal(spec.refPlaceholder)}\\s+--input\\s+(?:${[spec.capture].flat().map(literal).join("|")})`, "u");
   assert.ok(capture.test(text), `guard: ${edge}'s capture invocation was located in the body it is being removed from`);
   return text.replace(capture, "aof memory (capture removed)");
 }
@@ -433,7 +434,7 @@ function recallPairingFailures(name, text) {
     }
     const [edge, spec] = owner;
     claimed.add(edge);
-    const capture = calls.find((each) => each.verb === "record-recall" && each.tail.includes(spec.capture));
+    const capture = calls.find((each) => each.verb === "record-recall" && [spec.capture].flat().some((placeholder) => each.tail.includes(placeholder)));
     if (capture == null || body.indexOf(capture.whole) < body.indexOf(call.whole)) failures.push(`${edge}: its recall is followed by no capture`);
     if (!named.includes(edge)) failures.push(`${edge}: its capture does not name the edge`);
   }
@@ -1006,14 +1007,15 @@ export const archTests = [
         // E2 — the capture names what was asked, and is submitted once, on the item being refined.
         const block = edgeBlock(text, EDGES["refine-po"].lead);
         assert.ok(block != null, `${reader}: the recall block was located by its lead`);
-        assert.match(block, /The PO uses edge `refine-po`, actor `product-owner`, the item's title as its `query` and scope `\{\}`/u, `${reader}: the PO's capture names its edge, its actor, the title as the query and {} as the scope`);
-        assert.equal(invocationsIn(block).filter((call) => call.verb === "record-recall" && call.tail.includes("<PO observation file>") && call.tail.includes("<ref>")).length, 1, `${reader}: the PO's observation has one submission, on <ref>`);
-        assert.match(block, /Each submits exactly once, on the item being refined/u, `${reader}: …once, on the item being refined`);
+        // Version 1 names the role (the PO); version 2 names the recall (the framing recall). The protocol is the same.
+        assert.match(block, /The (?:PO|framing recall) uses edge `refine-po`, actor `product-owner`, the item's title as its `query` and scope `\{\}`/u, `${reader}: the PO's capture names its edge, its actor, the title as the query and {} as the scope`);
+        assert.equal(invocationsIn(block).filter((call) => call.verb === "record-recall" && /<(?:PO|framing) observation file>/u.test(call.tail) && call.tail.includes("<ref>")).length, 1, `${reader}: the PO's observation has one submission, on <ref>`);
+        assert.match(block, /Each (?:submits|is submitted) exactly once, on the item being refined/u, `${reader}: …once, on the item being refined`);
         assert.equal(/"item":"<ref>"/u.test(block), false, `${reader}: no capture still records the item as the PO's scope`);
 
         // E3 — the architect's recall and capture are as they were.
         assert.match(architect.tail, /--area architecture --block$/u, `${reader}: the architect's recall still carries --area architecture --block`);
-        assert.match(block, /The architect uses edge `refine-architect`, actor `architect` and scope `\{"area":"architecture"\}`/u, `${reader}: the architect's capture still names its area scope`);
+        assert.match(block, /The (?:architect|architecture recall) uses edge `refine-architect`, actor `architect` and scope `\{"area":"architecture"\}`/u, `${reader}: the architect's capture still names its area scope`);
 
         // The outline — architect | PO: every flag each role spells is one the seam reads.
         for (const [role, call] of [["architect", architect], ["PO", po]]) {
@@ -1106,7 +1108,7 @@ export const archTests = [
       for (const runtime of runtimes) {
         // E7 — the title recall, and no PO recall with `--item <ref> --block`.
         const refine = handedTo("refine").find((each) => each.reader === runtime).text;
-        assert.match(joined(refine), /the \*\*PO\*\*, before the break-down, runs a recall on the item's title — `aof memory recall "<the item's title, verbatim>" --block`/u, `${runtime}: the refine command tells the PO to recall by the item's title`);
+        assert.match(joined(refine), /the \*\*(?:PO\*\*, before the break-down, runs a recall|framing\*\* recall, before the break-down,) on the item's title — `aof memory recall "<the item's title, verbatim>" --block`/u, `${runtime}: the refine command tells the PO to recall by the item's title`);
         assert.equal(/--item <ref> --block/u.test(joined(refine)), false, `${runtime}: it carries no PO recall with --item <ref> --block`);
 
         // E8 — both edges, and not the retired sentence.

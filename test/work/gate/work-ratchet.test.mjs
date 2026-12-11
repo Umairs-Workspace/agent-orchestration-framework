@@ -6,6 +6,8 @@ import os from "node:os";
 import { promisify } from "node:util";
 import path from "node:path";
 import { createContractSnapshot, snapshotRefName } from "@aof/work/contract-snapshot";
+import { createTestRecord } from "@aof/work/testing/record";
+import { runBounded } from "@aof/execution/bounded-process";
 import { featureText, git, gitOk, ratchetRepo } from "../../support/work/ratchet-fixture.mjs";
 
 import {
@@ -61,8 +63,11 @@ const withRepo = async (options, body) => {
 const settleRun = (fx) => fx.invoke("work:run-complete", { ref: STORY, outcome: "done" });
 const featureFiles = (fx, commit) => git(fx.root, "ls-tree", "-r", "--name-only", commit).split("\n").filter((file) => file.endsWith(".feature"));
 
+// The tree's one producer (FF-19004), as core's composition supplies it.
+const { treeKey } = createTestRecord({ runBounded });
+
 // A git port that fails the way a real one does: an Error carrying git's stderr (or an errno code).
-const failingGit = (failure) => createContractSnapshot({ execFileAsync: async () => { throw Object.assign(new Error(failure.message ?? "git failed"), failure); } });
+const failingGit = (failure) => createContractSnapshot({ treeKey, execFileAsync: async () => { throw Object.assign(new Error(failure.message ?? "git failed"), failure); } });
 
 export const workRatchetTests = [
   {
@@ -93,14 +98,14 @@ export const workRatchetTests = [
     run: () => withRepo({ story: { status: "in-progress" } }, async (fx) => {
       const unborn = await ratchetRepo({ milestone: "228", commit: false, stories: { "00": { status: "in-progress", features: tasks(1) } } });
       try {
-        const real = createContractSnapshot({ execFileAsync: promisify(execFile), env: process.env });
+        const real = createContractSnapshot({ execFileAsync: promisify(execFile), treeKey, env: process.env });
         assert.deepEqual(await real.take({ projectRoot: unborn.root, ref: STORY, itemDir: unborn.dirs["00"] }), { skipped: true, reason: "no-head-commit" });
         assert.equal(unborn.snapshot("228-00"), null);
       } finally {
         await unborn.cleanup();
       }
       // A HEAD that fails for any other reason (exit 128, dubious ownership) is not "no commit yet".
-      const broken = createContractSnapshot({ execFileAsync: async (_program, args) => {
+      const broken = createContractSnapshot({ treeKey, execFileAsync: async (_program, args) => {
         if (args.includes("--is-inside-work-tree")) return { stdout: "true\n" };
         if (args.includes("HEAD^{commit}")) throw Object.assign(new Error("failed"), { code: 128, stderr: "fatal: detected dubious ownership\n" });
         return { stdout: "" };
@@ -126,7 +131,7 @@ export const workRatchetTests = [
   {
     name: "228/00 reindex · rekey moves chained snapshots, leaves both refs when the target is held, and never creates one",
     run: () => withRepo({}, async (fx) => {
-      const real = createContractSnapshot({ execFileAsync: promisify(execFile), env: process.env });
+      const real = createContractSnapshot({ execFileAsync: promisify(execFile), treeKey, env: process.env });
       const head = git(fx.root, "rev-parse", "HEAD");
       const other = git(fx.root, "commit-tree", "-p", head, "-m", "other", `${head}^{tree}`);
       const set = (slug, commit) => git(fx.root, "update-ref", `refs/aof/ratchet/${slug}`, commit);

@@ -4,7 +4,7 @@ import { commandError } from "@aof/contracts/error";
 import { itemStatusEdges } from "../lifecycle.mjs";
 import { budgetGroup } from "../doctor/budget.mjs";
 import { parseFeature } from "../feature-parse.mjs";
-import { parseFrontmatter, recordDoc } from "../records.mjs";
+import { readItemMeta, recordDoc } from "../records.mjs";
 import { SIGN_OFF_FORM, SIGN_OFF_HEADING_TEXT, taskLabel, unsignedTasks } from "../uat-signoff.mjs";
 import { readWorkItemView } from "../store/work-item-store.mjs";
 import { writeText } from "@aof/foundation/fs";
@@ -539,17 +539,12 @@ async function admitThroughAudit(item, ctx, auditItem) {
   return { errors: 0, warnings, explained };
 }
 
-// The status the story's own record doc holds on disk; the resolver row's when there is no doc to read.
-async function recordedStatus(item) {
-  try {
-    const text = await readFile(path.join(item.dir, recordDoc(item)), "utf8");
-    // THE WRITER'S OWN PARSER, never a second derivation: it strips quotes and keeps the last duplicate key, so
-    // the gate sees exactly the status the writer will move from.
-    return parseFrontmatter(text).status ?? null;
-  } catch (error) {
-    if (error?.code === "ENOENT") return item.status ?? null;
-    throw error;
-  }
+// The status the SELECTED work-item store holds for the story now: the store the writer moves the status
+// through (`setItemStatus` → `mutateSelected`), read fresh, so the gate sees exactly the status the writer will
+// move from (FF-20801). The resolver row's when the store holds none.
+async function recordedStatus(item, workspace) {
+  const meta = await readItemMeta(item, await readWorkItemView(workspace));
+  return meta.status ?? item.status ?? null;
 }
 
 async function admitThroughRatchet(item, input, ctx, toStatus) {
@@ -677,7 +672,7 @@ const itemStatusCommand = {
     // written (the hand review's record included), so a refusal leaves the story where it stood. It is decided
     // from the record doc on disk, which is what the writer moves — never from the resolver row, which can be a
     // cache or peer answer and would let the ratchet be skipped while the move is still applied.
-    let ratchetAdmission = (toStatus === "in-review" || toStatus === "done") && item.type === "story" && await recordedStatus(item) === "in-progress"
+    let ratchetAdmission = (toStatus === "in-review" || toStatus === "done") && item.type === "story" && await recordedStatus(item, ctx.workspace) === "in-progress"
       ? await admitThroughRatchet(item, input, ctx, toStatus)
       : null;
     if ((!(toStatus === "in-review" || toStatus === "done") || item.type !== "story") && (Object.hasOwn(input, "base") || Object.hasOwn(input, "baseReason"))) {
