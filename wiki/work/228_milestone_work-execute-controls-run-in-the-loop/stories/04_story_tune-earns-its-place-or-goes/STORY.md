@@ -4,7 +4,7 @@ number: 04
 slug: tune-earns-its-place-or-goes
 title: "Tune and the acceptor commit a proposal or are removed"
 parent: 228
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-09
 updated: 2026-12-11
