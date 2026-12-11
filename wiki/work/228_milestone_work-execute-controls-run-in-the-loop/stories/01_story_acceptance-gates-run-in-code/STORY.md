@@ -4,10 +4,10 @@ number: 01
 slug: acceptance-gates-run-in-code
 title: "Acceptance refuses unsigned @uat work and a red milestone audit"
 parent: 228
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-09
-updated: 2026-12-10
+updated: 2026-12-11
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-002]

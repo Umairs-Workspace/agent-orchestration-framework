@@ -4,7 +4,7 @@ number: 05
 slug: the-family-is-aof-work-controls
 title: "The control family is aof work controls"
 parent: 228
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-09
 updated: 2026-12-11

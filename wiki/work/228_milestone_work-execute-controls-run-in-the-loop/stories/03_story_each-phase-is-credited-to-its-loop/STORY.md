@@ -4,7 +4,7 @@ number: 03
 slug: each-phase-is-credited-to-its-loop
 title: "Each loop phase is credited to the loop it runs"
 parent: 228
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-09
 updated: 2026-12-11

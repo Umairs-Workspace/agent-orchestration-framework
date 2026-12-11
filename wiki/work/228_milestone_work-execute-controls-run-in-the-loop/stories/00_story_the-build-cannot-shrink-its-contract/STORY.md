@@ -4,10 +4,10 @@ number: 00
 slug: the-build-cannot-shrink-its-contract
 title: "A build cannot reach review by shrinking its own contract"
 parent: 228
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-09
-updated: 2026-12-10
+updated: 2026-12-11
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-001]

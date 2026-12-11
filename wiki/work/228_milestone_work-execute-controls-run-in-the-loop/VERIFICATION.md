@@ -93,3 +93,31 @@ status verb, snapshot, ratchet and acceptance fixtures re-ran green: 543 cases, 
 | F-10 | Seven cases asserted v1 facts about this repository's own config and renders, which `aa69257b` re-rendered at prompt version 2, orchestrated: 77/05 02.2 and 02.3 and 225/04 task 02 (routing), 155/01 (the unset default), FF-15303 leg 3 and FF-20106 legs 1 and 3 (the v2 refine names the recall, not the role), and 210/00's two map-tests cases (the Codex v2 testing step lives in the workflow contract its skill names; v2 says "structural lens"). | Test premise | Blocker (gate) | Red since 227's green gate, from the render commit, not 228. v2 carries every protocol each case checks, so the cases were widened to accept either version's wording, or to read v1 facts from a fresh v1 project, and 02.3 (c) now measures the capability gap rather than ruling it out. | 228 (verify) | Fixed at verify. |
 | F-11 | 228/05 E16's premise is vacuous: no delivered register cites `.aof/loops/` in an enforced-by cell, so ADR-006 §3's "a delivered citation still resolves" is untested. | Test coverage | Non-blocker | Confirmed (STATE, 228/05 review). Gap recorded in 228/05's OUTCOME. | Backlog | Deferred |
 | F-12 | 228/00's open Nits: `--base`/`--base-reason` on an `in-review -> done` move are accepted and ignored; a `stream.reindexed` reactor that dies between create and delete leaves two refs on one commit, and every redelivery then reports a conflict; E11's assertion message is misleading. The fourth Nit (FF-22801's header cites an ADR-001 clause the ADR did not name) was fixed at verify as ADR-001 §5. | Code | Non-blocker | Recorded at 228/00's review close. The first is a gap in 228/00's OUTCOME. | Backlog | Deferred |
+
+## Regression gate
+
+`aof work regression-gate 228` ran once, at `6a96e720` (2026-12-11, 32.1 min, sharded): **red** on three cases,
+recorded in [REGRESSION.md](REGRESSION.md). Each was fixed at `ded96e99` and runs green by suite:
+
+- *workspace-boundaries / all actual owners are scanned* — the runtime-audit stamp of `contract-snapshot.mjs`
+  was stale after F-08's change; the audited `execFileAsync` call is byte-identical, so the source digest is
+  re-stamped and the entry's reason names the new recipe.
+- *command-core / workspace packages pass their package-local suites* — `@aof/work`'s native
+  `status-gate.test.mjs` pinned the gate reading the record doc directly. Its fixture now answers through a
+  selected store, which is what the door reads since F-08.
+- *141/03 the renders, the manifest and the lock agree with the source* — another F-10 case: it compared this
+  repository's v2 renders with the v1 source. It now reads the source of the version the repository renders,
+  and accepts the Codex v2 procedure's own statement of the `--thinking` stop.
+
+`test/bundle/adapters.test.mjs`, `test/bundle/core-workspace.test.mjs`, `test/command/command-core-contract.test.mjs`
+and the ratchet, store-boundary and FF-22801 suites: 84 cases, 0 failures; `node scripts/test-workspace.mjs
+@aof/work`: exit 0. Per the operator's standing rule, the gate is not re-run: the milestone's `done` takes a
+`--gate-override` citing this run and these fixes.
+
+## Accept decision
+
+- **Accepted 2026-12-11:** 228/00, 228/01, 228/02, 228/03 and 228/05. Each passed its `@executable` and fitness
+  checks and its `@manual` evidence, `aof work validate 228` passes, and no blocker finding is open. None owes a
+  code review, and none holds `@uat` work.
+- **Held:** 228/04 and the milestone, on F-01 alone. 228/04 passes every gate of its own. Accepting it, and then
+  the milestone, carries the red stream-wide `validate` it causes, which is the operator's call.

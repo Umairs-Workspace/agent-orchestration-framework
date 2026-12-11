@@ -86,12 +86,12 @@ Out of scope:
 
 ## Stories
 
-- [ ] [00 · A build cannot reach review by shrinking its own contract](stories/00_story_the-build-cannot-shrink-its-contract/STORY.md)
-- [ ] [01 · Acceptance refuses unsigned @uat work and a red milestone audit](stories/01_story_acceptance-gates-run-in-code/STORY.md)
-- [ ] [02 · A parked run does not outlive its accepted item](stories/02_story_a-parked-run-does-not-outlive-its-item/STORY.md)
-- [ ] [03 · Each loop phase is credited to the loop it runs](stories/03_story_each-phase-is-credited-to-its-loop/STORY.md)
+- [x] [00 · A build cannot reach review by shrinking its own contract](stories/00_story_the-build-cannot-shrink-its-contract/STORY.md)
+- [x] [01 · Acceptance refuses unsigned @uat work and a red milestone audit](stories/01_story_acceptance-gates-run-in-code/STORY.md)
+- [x] [02 · A parked run does not outlive its accepted item](stories/02_story_a-parked-run-does-not-outlive-its-item/STORY.md)
+- [x] [03 · Each loop phase is credited to the loop it runs](stories/03_story_each-phase-is-credited-to-its-loop/STORY.md)
 - [ ] [04 · Tune and the acceptor commit a proposal or are removed](stories/04_story_tune-earns-its-place-or-goes/STORY.md)
-- [ ] [05 · The control family is aof work controls](stories/05_story_the-family-is-aof-work-controls/STORY.md)
+- [x] [05 · The control family is aof work controls](stories/05_story_the-family-is-aof-work-controls/STORY.md)
 
 Each story owns one control and its ADR. Measured at refine, the ratchet as built resolves no base
 for any recent story, so 00 captures its base when the build starts
