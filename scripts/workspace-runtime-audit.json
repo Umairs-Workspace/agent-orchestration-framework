@@ -436,8 +436,8 @@
     "kind": "child-process",
     "expression": "execFileAsync(\"git\", args, {\n      cwd: projectRoot,\n      encoding: \"utf8\",\n      timeout: GIT_TIMEOUT_MS,\n      windowsHide: true,\n      ...(extraEnv == null ? {} : { env: { ...env, ...extraEnv } }),\n    })",
     "digest": "b39a69897dbe4f683b64e8239424ebd0417238f90126fb2a9af12d544cfea2d1",
-    "sourceDigest": "d1705249606dd69c1a3381bfe9c84bf592d0ba3eb911579269eb3d3dc6b50a87",
-    "reason": "228/ADR-001: bounded Git port, injected by core, that pins a story's working tree as a commit object under refs/aof/ratchet/ (read-tree, add -A and write-tree in a throwaway index, commit-tree, update-ref) and reads or drops that ref; the operator's own index and branch are never touched. Same call shape and bounds as the ratchet command's reader."
+    "sourceDigest": "bdcea6de0118bc0eda72dcd23e0d5d577a49fb607ab95c373a807fbb41c58f14",
+    "reason": "228/ADR-001: bounded Git port, injected by core, that commits a story's working tree (its tree is the one content key, treeKey, FF-19004) as a commit object under refs/aof/ratchet/ (commit-tree, update-ref) and reads, re-keys or drops that ref; the operator's own index and branch are never touched. Same call shape and bounds as the ratchet command's reader."
   },
   {
     "file": "packages/work/src/store/board-definition.mjs",

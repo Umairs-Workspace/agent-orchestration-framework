@@ -195,16 +195,25 @@ async function rendersManifestAndLockAgree() {
     refine: [".claude/commands/aof/refine.md", ".agents/skills/aof-refine/SKILL.md", ".opencode/commands/aof/refine.md"],
     verify: [".claude/commands/aof/verify.md", ".agents/skills/aof-verify/SKILL.md", ".opencode/commands/aof/verify.md"],
   };
+  // The renders are this repository's own, so they are compared with the source of the prompt version it renders
+  // (version 2 since aa69257b, under `packages/acd/assets/v2/`).
+  const ownVersion = JSON.parse(await readFile(path.join(REPO_ROOT, ".aof", "aof.config.json"), "utf8")).version;
+  const commandsDir = path.join(REPO_ROOT, "packages", "acd", "assets", ...(ownVersion === "2" ? ["v2"] : []), "commands");
   for (const [command, files] of Object.entries(renders)) {
-    const source = await readFile(path.join(REPO_ROOT, "packages", "acd", "assets", "commands", `${command}.md`), "utf8");
+    const source = await readFile(path.join(commandsDir, `${command}.md`), "utf8");
     const paragraph = source.slice(source.indexOf(stop), source.indexOf("</config>", source.indexOf(stop))).trim();
     assert.ok(paragraph.length > stop.length, `${command}: the source carries the stop`);
     for (const file of files) {
       const rendered = readBundleProse(file, REPO_ROOT).replace(/\r\n/gu, "\n");
       if (file.startsWith(".agents/")) {
-        assert.match(rendered, /Session effort is fixed at launch/u);
-        assert.match(rendered, /stop before minting/u);
-        assert.match(rendered, /Restart the Codex session\/client/u);
+        if (ownVersion === "2") {
+          // Version 2 states the same stop in its own procedure: no mint, effort set in the native client, re-run.
+          assert.match(rendered, /With `--thinking <level>`, stop before minting or editing\. Set the reasoning effort in the native Codex client, then re-run \$aof-[\w-]+ without the flag\./u, `${file}: the version 2 stop`);
+        } else {
+          assert.match(rendered, /Session effort is fixed at launch/u);
+          assert.match(rendered, /stop before minting/u);
+          assert.match(rendered, /Restart the Codex session\/client/u);
+        }
         assert.doesNotMatch(rendered, /(?<!\w)\/effort/u);
       } else assert.ok(rendered.includes(paragraph), `${file} carries the --thinking stop as the source does`);
     }

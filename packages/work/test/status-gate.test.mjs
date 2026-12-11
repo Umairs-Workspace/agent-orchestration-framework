@@ -144,9 +144,12 @@ test('a git that cannot answer refuses the move with its own code, and writes no
   assert.deepEqual(calls.map(call => Array.isArray(call) ? call[0] : call), ['ratchet']);
 }));
 
-test('the door decides from the record on disk, so a stale resolver row cannot skip the ratchet', () => fixture(async root => {
+test('the door decides from the selected store\'s record, so a stale resolver row cannot skip the ratchet', () => fixture(async root => {
   await writeFile(path.join(root, 'STORY.md'), '---\ntype: story\nstatus: in-progress\n---\n# s\n');
   const { itemStatusCommand, calls, ctx } = ratchetVerb(root, { status: 'in-review', answer: { ok: true, base, legs: [firedLeg] } });
+  // The store the writer moves the status through (FF-20801) answers from the record, which says in-progress.
+  const store = { snapshot: async () => ({ items: [], read: async () => ({ metadata: { status: (await readFile(path.join(root, 'STORY.md'), 'utf8')).match(/^status: (.+)$/mu)[1] } }) }) };
+  ctx.workspace.workItemStore = store;
   await assert.rejects(itemStatusCommand.run({ ref: '09/01', status: 'in-review' }, ctx), { code: 'ratchet-contract-shrank' });
   assert.deepEqual(calls.map(call => Array.isArray(call) ? call[0] : call), ['ratchet'], 'the row said in-review; the record said in-progress, and the ratchet ran');
 }));
