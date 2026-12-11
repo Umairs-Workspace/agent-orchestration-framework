@@ -16,7 +16,7 @@ const endpoint = (raw) => ({ raw, resolved: true });
 
 function graph(seedKind, ground) {
   return {
-    source: path.join(root, ".aof", "loops"), present: true, findings: [], nodes: [
+    source: path.join(root, ".aof", "controls"), present: true, findings: [], nodes: [
       {
         id: `${seedKind}:seed`, kind: seedKind, path: path.join(root, "seed.md"),
         fields: { ground: { kind: "enum", value: ground } },

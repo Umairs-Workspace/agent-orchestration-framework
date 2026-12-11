@@ -21,7 +21,7 @@ import { loadBundle } from "../../packages/core/src/work/bundle.mjs";
 const loadLoops = _aofApplication.graph.work.loops.loadLoops;
 import { updateWork, workLockPath } from "../../packages/core/src/work/update.mjs";
 
-const LOOP_PREFIX = ".aof/loops/";
+const LOOP_PREFIX = ".aof/controls/";
 const LOOP_ASSETS = loadBundle().assets.filter((asset) => asset.target?.startsWith(LOOP_PREFIX));
 const LOOP_COUNT = LOOP_ASSETS.length;
 
@@ -99,7 +99,7 @@ export const workLoopsHomeAndDeliveryTests = [
   {
     name: "loops-home-delivery/01 unchanged update skips all records without touching mtimes",
     run: () => withRepo(async (repo) => {
-      const target = path.join(repo, ".aof", "loops", "build-to-green.md");
+      const target = path.join(repo, ".aof", "controls", "build-to-green.md");
       const before = (await stat(target)).mtimeMs;
       const result = await updateWork({ targetDir: repo });
       assert.deepEqual(loopActions(result).map((entry) => entry.action), Array(LOOP_COUNT).fill("skip"));
@@ -109,7 +109,7 @@ export const workLoopsHomeAndDeliveryTests = [
   {
     name: "loops-home-delivery/02 edited record is repeatedly drift-warned, then force restores source",
     run: () => withRepo(async (repo) => {
-      const target = path.join(repo, ".aof", "loops", "build-to-green.md");
+      const target = path.join(repo, ".aof", "controls", "build-to-green.md");
       const original = await readFile(target, "utf8");
       const edited = `${original}\nconsumer edit\n`;
       await writeFile(target, edited);
@@ -130,7 +130,7 @@ export const workLoopsHomeAndDeliveryTests = [
     name: "loops-home-delivery/03 changed and withdrawn shipped assets use the generic update matrix",
     run: async () => {
       await withRepo(async (repo) => {
-        const target = path.join(repo, ".aof", "loops", "run-resilience.md");
+        const target = path.join(repo, ".aof", "controls", "run-resilience.md");
         const changed = changedLoopBundle("run-resilience.md", (body) => `${body}\nupstream correction\n`);
         const result = await updateWork({ targetDir: repo, bundleOverride: changed });
         assert.equal(loopActions(result).find((entry) => entry.path.endsWith("run-resilience.md")).action, "update");
@@ -142,11 +142,11 @@ export const workLoopsHomeAndDeliveryTests = [
         const withdrawn = { ...bundle, assets: bundle.assets.filter((asset) => asset.target !== `${LOOP_PREFIX}operator.md`) };
         const result = await updateWork({ targetDir: repo, bundleOverride: withdrawn });
         assert.equal(result.actions.find((entry) => entry.path.endsWith("operator.md")).action, "delete");
-        assert.equal(await stat(path.join(repo, ".aof", "loops", "operator.md")).then(() => true, () => false), false);
+        assert.equal(await stat(path.join(repo, ".aof", "controls", "operator.md")).then(() => true, () => false), false);
       });
 
       await withRepo(async (repo) => {
-        const target = path.join(repo, ".aof", "loops", "operator.md");
+        const target = path.join(repo, ".aof", "controls", "operator.md");
         await writeFile(target, `${await readFile(target, "utf8")}\nconsumer edit\n`);
         const bundle = loadBundle();
         const withdrawn = { ...bundle, assets: bundle.assets.filter((asset) => asset.target !== `${LOOP_PREFIX}operator.md`) };
@@ -156,7 +156,7 @@ export const workLoopsHomeAndDeliveryTests = [
       });
 
       await withRepo(async (repo) => {
-        const target = path.join(repo, ".aof", "loops", "operator.md");
+        const target = path.join(repo, ".aof", "controls", "operator.md");
         await rm(target);
         const bundle = loadBundle();
         const withdrawn = { ...bundle, assets: bundle.assets.filter((asset) => asset.target !== `${LOOP_PREFIX}operator.md`) };
@@ -172,7 +172,7 @@ export const workLoopsHomeAndDeliveryTests = [
       const lock = JSON.parse(await readFile(lockPath, "utf8"));
       lock.work.files = lock.work.files.filter((entry) => !entry.path.startsWith(LOOP_PREFIX));
       await writeFile(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
-      await rm(path.join(repo, ".aof", "loops"), { recursive: true, force: true });
+      await rm(path.join(repo, ".aof", "controls"), { recursive: true, force: true });
       const result = await updateWork({ targetDir: repo });
       assert.deepEqual(loopActions(result).map((entry) => entry.action), Array(LOOP_COUNT).fill("create"));
 
@@ -190,11 +190,11 @@ export const workLoopsHomeAndDeliveryTests = [
       const configPath = path.join(repo, ".aof", "aof.config.json");
       await mkdir(path.dirname(configPath), { recursive: true });
       await writeFile(configPath, `${JSON.stringify({ work: { autonomous: { maxAttempts: 7 } } }, null, 2)}\n`);
-      const before = await readFile(path.join(repo, ".aof", "loops", "autonomous-cascade.md"), "utf8");
+      const before = await readFile(path.join(repo, ".aof", "controls", "autonomous-cascade.md"), "utf8");
       const result = await updateWork({ targetDir: repo });
       assert.equal(loopActions(result).find((entry) => entry.path.endsWith("autonomous-cascade.md")).action, "skip");
       assert.equal(await readFile(configPath, "utf8"), `${JSON.stringify({ work: { autonomous: { maxAttempts: 7 } } }, null, 2)}\n`);
-      assert.equal(await readFile(path.join(repo, ".aof", "loops", "autonomous-cascade.md"), "utf8"), before);
+      assert.equal(await readFile(path.join(repo, ".aof", "controls", "autonomous-cascade.md"), "utf8"), before);
     }),
   },
   {
@@ -209,7 +209,7 @@ export const workLoopsHomeAndDeliveryTests = [
       const shipped = SUPERVISION_RECORDS.map(([, file]) => `${LOOP_PREFIX}${file}`);
       lock.work.files = lock.work.files.filter((entry) => !shipped.includes(entry.path));
       await writeFile(lockPath, `${JSON.stringify(lock, null, 2)}\n`);
-      for (const [, file] of SUPERVISION_RECORDS) await rm(path.join(repo, ".aof", "loops", file));
+      for (const [, file] of SUPERVISION_RECORDS) await rm(path.join(repo, ".aof", "controls", file));
 
       const survivors = (await loadLoops(path.join(repo, ".aof"))).nodes.map((node) => node.id).sort();
       assert.equal(survivors.length, LOOP_COUNT - SUPERVISION_RECORDS.length, "the older registry is genuinely smaller");
@@ -240,7 +240,7 @@ export const workLoopsHomeAndDeliveryTests = [
     // same as updating once — not doubled, not reordered, not churned.
     name: "loops-home-delivery/07 the installed copies are the bundle's bytes, declare themselves framework-owned, and a second update changes nothing",
     run: () => withRepo(async (repo) => {
-      const loopsDir = path.join(repo, ".aof", "loops");
+      const loopsDir = path.join(repo, ".aof", "controls");
       for (const [id, file] of SUPERVISION_RECORDS) {
         const installed = await readFile(path.join(loopsDir, file), "utf8");
         assert.equal(installed, bundledBody(file), `${file}: matches the record the bundle ships`);
@@ -273,7 +273,7 @@ export const workLoopsHomeAndDeliveryTests = [
     // 58/02's control; this is the behavioural residue, not a second copy of it.)
     name: "loops-home-delivery/08 installing the arbiter moves no bound the loops it orders run within",
     run: () => withRepo(async (repo) => {
-      const loopsDir = path.join(repo, ".aof", "loops");
+      const loopsDir = path.join(repo, ".aof", "controls");
       const workspace = { config: JSON.parse(await readFile(path.join(repo, ".aof", "aof.config.json"), "utf8").catch(() => "{}")) };
       const withArbiter = loopBoundsFromConfig(workspace);
 

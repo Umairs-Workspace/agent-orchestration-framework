@@ -65,7 +65,9 @@ import { loopCommandRegistrationTests } from "./loop-command-registration.test.m
 // `loop-command-board-state` above, and its two registry-facing scenarios are the arch suite
 // below. Story 02 is the join proved end to end through the real producer, store and reader —
 // the shape of test whose absence was F-78-A.
-import { loopDeclarationJoinTests } from "./loop-declaration-join.test.mjs";
+// milestone 228 / story 03 — each loop phase is credited to the loop it runs (ADR-004 §3): the record
+// credits the shell once per loop run beside each inner loop, and history runs keep their credit.
+import { loopDeclarationJoinTests, loopPhaseCreditTests } from "./loop-declaration-join.test.mjs";
 import { workLoopsHomeAndDeliveryTests } from "./work-loops-home-and-delivery.test.mjs";
 // milestone 53 / story 03 — the Loop-Ready score's five @executable task suites.
 // Each lands with the scorer it mechanises and is spread below in this story's
@@ -89,8 +91,8 @@ import { l3GateRefusalTests } from "./l3-gate-refusal.test.mjs";
 // milestone 57 / story 00 — the fourth loop-registry node kind, its frozen
 // declaration vocabulary, the existing outbound monitoring edge, and FF-5701.
 import { watcherNodeTests } from "./watcher-node.test.mjs";
-// milestone 58 / story 03 — the supervision face: `aof work loops show` names the layer a loop
-// declares and the node that sets its reference, and `aof work loops graph` gives each of the five
+// milestone 58 / story 03 — the supervision face: `aof work controls show` names the layer a loop
+// declares and the node that sets its reference, and `aof work controls map` gives each of the five
 // declared kinds a shape of its own (FF-5808). The behavioural suite drives both of the story's
 // task features end to end — records a human authored on disk, through the registered commands, to
 // the line a reader sees — and the arch gate holds the durable half: the count of distinct shapes
@@ -226,17 +228,20 @@ import { loopOnlyFailRedrivesTests } from "./loop-only-fail-redrives.test.mjs";
 // own process.
 import { loopDocumentTests } from "./loop-document.test.mjs";
 import { loopDocumentCommandTests } from "./loop-document-command.test.mjs";
+// milestone 228 / story 05 — the control family answers under `aof work controls`: the five verbs, the
+// retired spellings, `check` (validate, then groundedness) and the records that keep their names.
+import { controlsFamilyTests, controlsUpdateTests } from "./controls-family.test.mjs";
 // milestone 78 / story 00 — the execution projection. One behavioural suite over both task
 // contracts (the execution model; join coverage and the three gap classes of ADR-005) and FF-7801,
 // the purity gate that follows the module's DIRECT IMPORTS rather than only its own body.
 // The behavioural suite carries its own FIXTURE PIN: the registry shapes it builds are asserted
-// against loadLoops reading the real .aof/loops, which is m77/R8 ("two of five fixture rows passed
+// against loadLoops reading the real .aof/controls, which is m77/R8 ("two of five fixture rows passed
 // for the wrong reason, because the fixture was written against a belief about the loader") made
 // executable rather than remembered.
 import { loopRecordProjectionTests, loopRecordRegistryShapeTests } from "./loop-record-projection.test.mjs";
 // milestone 78 / story 01 — the item-scoped renderer: the graph of what ran and the document body,
 // with FF-7802 (ONE glyph table — KIND_SHAPES imported, no glyph restated, and the frozen
-// loops-graph.mjs byte-unmodified, asked of git rather than of a digest someone re-stamps) and
+// controls-map.mjs byte-unmodified, asked of git rather than of a digest someone re-stamps) and
 // FF-7806 (the four declared-ceiling states are PAIRWISE distinguishable in the rendered bytes,
 // which is the requirement SPEC.md opens with).
 
@@ -303,6 +308,7 @@ export const tests = [
   ...loopCommandRegistrationTests,
   // milestone 102 — the declaration names its loop (see the import note).
   ...loopDeclarationJoinTests,
+  ...loopPhaseCreditTests,
   ...workLoopsHomeAndDeliveryTests,
   // milestone 53 / story 03 — additive doctor envelope, optional registry composition,
   // base checks, and the equal-weight scorer/rung.
@@ -375,6 +381,8 @@ export const tests = [
   // it current, scoped, board-deferred and named outside the registry family.
   ...loopDocumentTests,
   ...loopDocumentCommandTests,
+  ...controlsFamilyTests,
+  ...controlsUpdateTests,
   // milestone 78 / story 00 — the execution projection, its fixture pin against the real loader,
   // and FF-7801's purity sweep over the module and everything it directly imports.
   ...loopRecordProjectionTests,

@@ -23,16 +23,16 @@ import { KIND_SHAPES } from "./shapes.mjs";
 // frozen renderer, and the only ways to share it would be to export it — which would modify bytes
 // FF-7802 holds unmodified — or to restate it here. Restated, therefore, and deliberately alone:
 // FF-7802 asserts that no glyph belonging to a DECLARED kind is spelled in this file, which is the
-// drift ADR-006 is about. Widening `loops-graph.mjs`'s exports is a later, additive change.
+// drift ADR-006 is about. Widening `controls-map.mjs`'s exports is a later, additive change.
 const UNDECLARED_SHAPE = ['[/"', '"/]'];
 
 // THE REGENERATION SPELLING, AND ITS ONE HOME. Both faces of it are composed downstream of this
-// module — the marker below, and the sign-off prose in `src/commands/loop-record.mjs` — so the
+// module — the marker below, and the sign-off prose in `src/commands/controls-record.mjs` — so the
 // spelling lives HERE, which the command already imports from, rather than in the command, which
 // this module may not import back: that edge is a cycle, and FF-7805 pins the direction.
 //
-// It carries the REF the verb requires. A marker spelling `aof work loop-record --write` names a
-// command that cannot run — the route is `aof work loop-record <ref> [--write]` — so the line an
+// It carries the REF the verb requires. A marker spelling `aof work controls record --write` names a
+// command that cannot run — the route is `aof work controls record <ref> [--write]` — so the line an
 // operator copies out of the document refuses before it does anything (chore 100, promoted from
 // 78/02 review round 1).
 //
@@ -47,12 +47,12 @@ const UNDECLARED_SHAPE = ['[/"', '"/]'];
 // the marker below and the sign-off prose — and spelling the `--write` tail at both is exactly how
 // the marker and the sign-off's instruction drifted apart the first time. The placeholder survives
 // as the fallback for a call carrying no ref, so an unnamed document still documents the shape and
-// never emits an `aof work loop-record  --write` with a hole where the ref belongs.
+// never emits an `aof work controls record  --write` with a hole where the ref belongs.
 export const REGENERATE_REF_PLACEHOLDER = "<ref>";
 
 export function regenerateCommand(ref) {
   const named = typeof ref === "string" && ref.trim() !== "" ? ref.trim() : REGENERATE_REF_PLACEHOLDER;
-  return `aof work loop-record ${named} --write`;
+  return `aof work controls record ${named} --write`;
 }
 
 const compareCodeUnits = (left, right) => (left < right ? -1 : left > right ? 1 : 0);

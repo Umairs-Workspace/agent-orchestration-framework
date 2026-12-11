@@ -119,7 +119,7 @@ export const archTests = [
     run: async () => {
       const temp = await mkdtemp(path.join(os.tmpdir(), "aof-loop-vocab-"));
       try {
-        const dir = path.join(temp, "loops"); await mkdir(dir);
+        const dir = path.join(temp, "controls"); await mkdir(dir);
         const cases = {
           // The blank line and the `#` comment sit INSIDE this record's frontmatter block, above
           // an ordinary key. `01_vocabulary-and-records.feature:100` — "a blank line and a `#`

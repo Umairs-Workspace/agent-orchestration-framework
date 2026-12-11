@@ -911,7 +911,29 @@ function sortNodeFindings(left, right) {
 function loopsDirectory(workspace) {
   const value = typeof workspace === "string" ? workspace : workspace?.aofDir;
   if (!value) throw new TypeError("loadLoops requires an .aof directory path or a workspace");
-  return path.resolve(value, "loops");
+  return path.resolve(value, "controls");
+}
+
+// 228/ADR-006 — the rename is hard, so the old `.aof/loops/` is never read as the registry. But a
+// workspace on this aof that has not run `aof work update` yet still holds its records there, and
+// "no registry" would let `aof work controls check` pass on nothing. So its absence is an error that
+// names the move.
+async function unmovedRegistry(source) {
+  const legacy = path.join(path.dirname(source), "loops");
+  let names;
+  try {
+    names = (await readdir(legacy, { withFileTypes: true })).filter((entry) => entry.isFile() && entry.name.endsWith(".md"));
+  } catch (error) {
+    if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return [];
+    throw error;
+  }
+  if (names.length === 0) return [];
+  return [{
+    code: "registry-unmoved",
+    severity: "error",
+    path: legacy,
+    message: `The control registry is still at .aof/loops/ (${names.length} record${names.length === 1 ? "" : "s"}), and this aof reads .aof/controls/. Run \`aof work update\` to move it.`,
+  }];
 }
 
 export async function loadLoops(workspace, { getFrameworkRoot, resolveFrameworkModule } = {}) {
@@ -921,7 +943,7 @@ export async function loadLoops(workspace, { getFrameworkRoot, resolveFrameworkM
   try {
     entries = await readdir(source, { withFileTypes: true });
   } catch (error) {
-    if (error?.code === "ENOENT") return { source, present: false, nodes: [], findings: [] };
+    if (error?.code === "ENOENT") return { source, present: false, nodes: [], findings: await unmovedRegistry(source) };
     throw error;
   }
 

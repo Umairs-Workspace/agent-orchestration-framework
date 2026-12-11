@@ -26,7 +26,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 //   7 · THE EOL RATCHET (ADR-010 §4a) — asserted over the ATTRIBUTE as well as the bytes, and
 //       driven from the bundle's OWN asset list rather than from a list of paths kept here, so
 //       the N+1th declaration cannot arrive unpinned. This is the THIRD instance of one measured
-//       species (TECH_DEBT item 8; the `.aof/loops/*.md` pin; and `.aof/frozen-set.jsonc`, which
+//       species (TECH_DEBT item 8; the `.aof/controls/*.md` pin; and `.aof/frozen-set.jsonc`, which
 //       reported `w/crlf attr/` at HEAD before this story), and THE BYTES ALONE WOULD NOT CATCH
 //       IT: git holds one blob for both copies, so the working-tree mismatch is invisible in a
 //       diff and shows up only as a hash the manifest disagrees with, on Windows, never in CI.
@@ -246,7 +246,7 @@ export const archTests = [
       // AND THIS COMPILE ASKED NO REGISTRY, so it must claim nothing about one. Compiled without
       // `loops`, every pointer here is `registry-not-supplied` — never `loop-not-declared`, which
       // would be a positive claim that the four loops the shipped declaration names resolve to
-      // nothing. They are all declared in `.aof/loops/`, so that claim would be FALSE, and this
+      // nothing. They are all declared in `.aof/controls/`, so that claim would be FALSE, and this
       // control is one of the readers that would have carried it.
       for (const entry of compiled.pairings.filter((item) => item.loop != null)) {
         assert.equal(

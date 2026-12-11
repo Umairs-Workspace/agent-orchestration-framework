@@ -143,7 +143,7 @@ export const provenanceAtWriteTimeTests = [
       const fx = await tempItem();
       try {
         const run = await startRun(fx.item, { now: AT });
-        const registry = path.join(fx.root, ".aof", "loops");
+        const registry = path.join(fx.root, ".aof", "controls");
         const directoriesBeforeReadings = await readdir(fx.item.dir);
         await recordAnchorReading(fx.item, {
           runId: run.runId,

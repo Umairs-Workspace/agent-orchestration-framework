@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const loopsValidateCommand = _aofApplication.getCommand("work:loops-validate");
+const controlsCheckCommand = _aofApplication.getCommand("work:controls-check");
 import {
   CHECK_FINDING_CODES,
   GATING_CODES,
@@ -14,7 +14,7 @@ import { withLoopRegistry } from "../support/loop-registry-fixture.mjs";
 import { examplesTables, scenarioTitles } from "../support/feature-parse.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const source = path.join(root, "test", "fixtures-that-do-not-exist", "loops");
+const source = path.join(root, "test", "fixtures-that-do-not-exist", "controls");
 const taskDir = path.join(root, "wiki", "work", "archive", "57_milestone_paired-loops", "stories", "01_story_independence-and-the-gate", "tasks");
 const nodePath = (id) => path.join(source, `${id.replaceAll(":", "-")}.md`);
 const endpoint = (raw) => ({ raw, scheme: raw.slice(0, raw.indexOf(":")), operand: raw.slice(raw.indexOf(":") + 1), resolved: true });
@@ -323,16 +323,17 @@ export const watcherIndependenceGateTests = [
       for (const code of GATING_CODES) assert.ok(CHECK_FINDING_CODES.has(code), `${code}: declared check code`);
 
       await withLoopRegistry({ "subject.md": loopRecord("subject") }, async (fixture) => {
-        const result = await loopsValidateCommand.run({}, { workspace: { workDir: fixture.workDir, aofDir: fixture.workDir } });
+        const checked = await controlsCheckCommand.run({}, { workspace: { workDir: fixture.workDir, aofDir: fixture.workDir } });
+        const result = checked.validation;
         const gate = result.findings.find((finding) => finding.code === "loop-unpaired-optimizer");
         assert.equal(gate?.severity, "error");
-        const beforeExit = JSON.stringify(result);
-        assert.equal(loopsValidateCommand.cli.exit(result), 1);
-        assert.equal(JSON.stringify(result), beforeExit, "the face's exit decision does not mutate or replace the result");
+        const beforeExit = JSON.stringify(checked);
+        assert.equal(controlsCheckCommand.cli.exit(checked), 1);
+        assert.equal(JSON.stringify(checked), beforeExit, "the face's exit decision does not mutate or replace the result");
 
-        const machine = loopsValidateCommand.cli.json(result);
-        const human = loopsValidateCommand.cli.render(result);
-        for (const finding of machine.findings) {
+        const machine = controlsCheckCommand.cli.json(checked);
+        const human = controlsCheckCommand.cli.render(checked);
+        for (const finding of machine.validation.findings) {
           assert.ok(human.includes(`${finding.severity} · ${finding.code}`), `${finding.code}: human and JSON faces expose the same severity`);
         }
       });
@@ -342,9 +343,9 @@ export const watcherIndependenceGateTests = [
         "watcher.md": watcherRecord("watcher", "subject"),
         "owner.md": ownerRecord("owner", "subject"),
       }, async (fixture) => {
-        const result = await loopsValidateCommand.run({}, { workspace: { workDir: fixture.workDir, aofDir: fixture.workDir } });
-        assert.equal(result.summary.error, 0);
-        assert.equal(loopsValidateCommand.cli.exit(result), 0);
+        const checked = await controlsCheckCommand.run({}, { workspace: { workDir: fixture.workDir, aofDir: fixture.workDir } });
+        assert.equal(checked.validation.summary.error, 0);
+        assert.equal(controlsCheckCommand.cli.exit(checked), 0);
       });
     },
   },
@@ -353,11 +354,11 @@ export const watcherIndependenceGateTests = [
     run: async () => {
       const text = await readFile(path.join(root, "packages", "acd", "assets", "commands", "validate.md"), "utf8");
       const structural = text.indexOf("aof work validate $ARGUMENTS");
-      const loops = text.indexOf("aof work loops validate");
+      const loops = text.indexOf("aof work controls check");
       const doctor = text.indexOf("aof work doctor $ARGUMENTS");
       assert.ok(structural >= 0 && loops > structural && doctor > loops, "the separate deterministic steps have a fixed order");
-      assert.match(text, /Loop registry gate[\s\S]*aof work loops validate[\s\S]*non-zero exit must be surfaced/);
-      assert.match(text, /Run `aof work loops validate` as a separate\s+deterministic step/u,
+      assert.match(text, /Loop registry gate[\s\S]*aof work controls check[\s\S]*non-zero exit must be surfaced/);
+      assert.match(text, /Run `aof work controls check` as a separate\s+deterministic step/u,
         "the loop gate is not smuggled into work validate");
     },
   },

@@ -42,7 +42,6 @@ export const KEEPERS = Object.freeze([
   { file: "packages/work/src/legacy-milestone-discovery.mjs", reason: "matches a FOREIGN `NN-slug`/`NN_slug` form (NUMBERED_FOLDER_RE) the shared grammar does not admit" },
   { file: "packages/knowledge/src/import/recovery.mjs", reason: "scans a FOREIGN source tree (AOF_MILESTONE_RE + loose forms); not a work-root scanner" },
   { file: "packages/work/src/commands/migrate-folder.mjs", reason: "scans a FOREIGN source tree's stories/tasks with STORY_FOLDER_RE, read-only; its work-root scan (nextFreeSlot) is retired onto appendPosition" },
-  { file: "packages/work/src/tune/provenance.mjs", reason: "a SYNCHRONOUS resolver (resolveCitationAtEmit → emitProposals) that cannot take the async enumerator; a second readdirSync over the SHARED regex, walking root + archive, never a second regex home" },
   { file: "packages/work/src/store/board-publication.mjs", reason: "lists ONE story's tasks/ folder (TASK_FILE) to publish its tasks as sub-issues (219/06); never the work root, and a task is no stream item" },
   { file: "packages/work/src/commands/ratchet.mjs", reason: "walks an ITEM subtree for files and parses path SEGMENTS with /^(\\d+)_/, never a listing" },
 ]);
@@ -159,7 +158,6 @@ export const archTests = [
       const migrate = files.get("packages/work/src/commands/migrate-folder.mjs").stripped;
       assert.ok(!IDENTIFIER_RE.test(migrate), "migrate-folder.mjs no longer references ITEM_RE (its only use was nextFreeSlot)");
       assert.ok(!/nextFreeSlot/.test(migrate), "nextFreeSlot is gone");
-      assert.ok(importsFromWork("packages/work/src/tune/provenance.mjs", files.get("packages/work/src/tune/provenance.mjs").stripped, "ARCHIVE_ROOT"), "provenance imports the archive root's name from packages/core/src/work.mjs");
       const observe = files.get("packages/work/src/observe.mjs").stripped;
       assert.match(observe, /import \{ readWorkItemView \} from "\.\/store\/work-item-store\.mjs"/, "observe.mjs takes its items from the selected store view");
       assert.ok(!/\/\^\(\\d\+\)_/.test(observe), "observe.mjs holds no regex literal beginning /^(\\d+)_");

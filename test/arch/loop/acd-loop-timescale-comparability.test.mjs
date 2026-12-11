@@ -21,11 +21,11 @@ function loop(id, cadence, edges = {}, layer = null) {
   return { id, kind: "loop", title: id, path: path.join(root, `${id}.md`), fields, edges };
 }
 function pair(sourceCadence, targetCadence, edge = "target-setting") {
-  return { source: path.join(root, "loops"), nodes: [loop("loop:a", sourceCadence, { [edge]: [endpoint("loop:b")] }), loop("loop:b", targetCadence)] };
+  return { source: path.join(root, "controls"), nodes: [loop("loop:a", sourceCadence, { [edge]: [endpoint("loop:b")] }), loop("loop:b", targetCadence)] };
 }
 function layeredPair(sourceCadence, sourceLayer, targetCadence, targetLayer, edge = "target-setting") {
   return {
-    source: path.join(root, "loops"),
+    source: path.join(root, "controls"),
     nodes: [loop("loop:a", sourceCadence, { [edge]: [endpoint("loop:b")] }, sourceLayer), loop("loop:b", targetCadence, {}, targetLayer)],
   };
 }
@@ -116,7 +116,7 @@ export const archTests = [
       let lone = 0;
       for (const cadence of cadences) {
         for (const layer of [null, "operational", "management", "governance"]) {
-          const model = { source: path.join(root, "loops"), nodes: [loop("loop:a", cadence, {}, layer)] };
+          const model = { source: path.join(root, "controls"), nodes: [loop("loop:a", cadence, {}, layer)] };
           assert.deepEqual(checkTimescale(model), [], "a loop with no target-setting edge is outside the timescale domain");
           lone += 1;
           if (layer === null) {

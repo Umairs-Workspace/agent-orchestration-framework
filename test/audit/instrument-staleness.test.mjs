@@ -55,7 +55,7 @@ const repoRoot = path.resolve(here, "..", "..");
 // ---------------------------------------------------------------------------------------------
 
 const FS_ROOT = path.parse(process.cwd()).root;
-const SOURCE = path.join(FS_ROOT, "aof-audit-fixture-not-on-disk", "loops");
+const SOURCE = path.join(FS_ROOT, "aof-audit-fixture-not-on-disk", "controls");
 const filePath = (id) => path.join(SOURCE, `${id.replace(/[^A-Za-z0-9]+/gu, "-")}.md`);
 
 // The test's own duration arithmetic. The SUBJECT holds none of this (FF-5907).
@@ -277,7 +277,7 @@ const TASK_00 = [
       assert.equal(verdictOf(earlier, "anchor:soak"), "fresh", "the same anchor, judged at an earlier handed-in instant, is fresh");
       assert.equal(verdictOf(first, "anchor:soak"), "stale", "…and stale at the later one");
 
-      // THE TWO-ARGUMENT CALL IS UNTOUCHED. `work:loops groundedness` and `work:loops validate` hand
+      // THE TWO-ARGUMENT CALL IS UNTOUCHED. `work:controls-check` and `work:controls-check` hand
       // in no window, so they get 55's report byte-for-byte and no freshness section at all — an
       // empty `anchors: []` there would read as "nothing is stale", which is the substitution
       // ADR-004 §1 exists to forbid.
@@ -308,7 +308,7 @@ const TASK_00 = [
     // resolution-staleness, so it WON over the `exogenous-only` arm. A registry whose only ground
     // was an exogenous anchor 91 days old then lost its `loop-graph-grounded-exogenous-only`
     // warning the moment a window was handed in — a `CHECK_FINDING_CODES` finding that
-    // `aof work loops groundedness` still reports over that same registry. Two commands, one
+    // `aof work controls check` still reports over that same registry. Two commands, one
     // registry, two answers. That is what this case exists to make impossible, and the
     // exogenous-only row below is the exact fixture that was measured failing.
     name: "instrument-staleness/00: handing in a window never deletes a finding the windowless report produced",
@@ -363,7 +363,7 @@ const TASK_00 = [
 
       // AND OVER THE REAL REGISTRY, where every anchor is undated: the windowed report is finding-for
       // -finding identical to the windowless one, so the audit cannot disagree with
-      // `aof work loops groundedness` about the registry this repository actually ships.
+      // `aof work controls check` about the registry this repository actually ships.
       const shipped = await loadLoops({ aofDir: path.join(repoRoot, "packages/acd/assets") });
       const before = buildGroundednessReport(shipped, {});
       const after = buildGroundednessReport(shipped, {}, freshness());

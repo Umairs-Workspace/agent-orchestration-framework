@@ -298,12 +298,11 @@ export const yarnInstallationTests = [
         'registry.mjs': ['node:fs/promises', 'node:path', '@aof/work/records', '@aof/contracts/loop-bounds'],
         'record.mjs': ['@aof/contracts/loop-bounds'],
         'document.mjs': ['node:path'],
-        'loops-show.mjs': ['node:path'],
-        'loops-graph.mjs': ['node:path', '@aof/contracts/error'],
-        'loops-validate.mjs': ['node:path'],
-        'loops-groundedness.mjs': ['node:fs/promises', 'node:path'],
-        'loop-document.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs'],
-        'loop-record.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/foundation/fs'],
+        'controls-show.mjs': ['node:path'],
+        'controls-map.mjs': ['node:path', '@aof/contracts/error'],
+        'controls-check.mjs': ['node:fs/promises', 'node:path'],
+        'controls-document.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs'],
+        'controls-record.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/foundation/fs'],
       } : name === 'foundation' ? {
         "sqlite-runtime.mjs": ["node:sqlite"],
         'fs.mjs': ['node:crypto', 'node:fs/promises', 'node:path'],
@@ -354,8 +353,6 @@ export const yarnInstallationTests = [
         'wiki-citations.mjs': ['node:path', 'node:fs', 'node:fs/promises'],
         // 164/00: the local-change leaf hashes a row's fields and normalises its location keys; it does no I/O.
         'local-change.mjs': ['node:crypto', 'node:path'],
-        // 153/05: tune reads a prompt destination inside the repository to compute its patch.
-        'commands/tune.mjs': ['node:fs', 'node:path', '@aof/contracts/error'],
         'commands/counters.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error'],
         'commands/ratchet.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error'],
         // 228/ADR-001: the contract snapshot builds its commit in a throwaway index kept in a temp directory.
@@ -376,10 +373,8 @@ export const yarnInstallationTests = [
         'promote/candidates.mjs': ['node:path', 'node:fs/promises'],
         'commands/regression-gate.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/foundation/fs'],
         'regression-record.mjs': ['node:path'],
-        'acceptor/source-units.mjs': ['node:path', 'node:fs/promises', 'picomatch'],
         'programs/audit-drive.mjs': ['node:os', 'node:path', 'node:fs', 'node:url'],
         'programs/audit-probe.mjs': ['node:path', 'node:url'],
-        'commands/acceptor.mjs': ['node:path', 'node:os', 'node:fs/promises', '@aof/contracts/loop-bounds'],
         'commands/grade.mjs': ['node:fs', 'node:os', 'node:path', '@aof/contracts/error', '@aof/contracts/loop-bounds', '@aof/contracts/claim-provenance'],
         'commands/archive.mjs': ['node:path', 'node:fs', '@aof/contracts/error'],
         // 215: the auto-approve opt-in's one writer edits the per-person local file through the key's home.

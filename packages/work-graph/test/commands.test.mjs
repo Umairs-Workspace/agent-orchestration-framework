@@ -1,53 +1,57 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createWorkGraphContribution } from '@aof/work-graph/commands';
-import { createLoopsShowCommand } from '@aof/work-graph/commands/loops-show';
-import { createLoopsGraphCommand } from '@aof/work-graph/commands/loops-graph';
-import { createLoopsValidateCommand } from '@aof/work-graph/commands/loops-validate';
-import { createLoopsGroundednessCommand } from '@aof/work-graph/commands/loops-groundedness';
-import { createLoopDocumentCommand } from '@aof/work-graph/commands/loop-document';
-import { createLoopRecordCommand } from '@aof/work-graph/commands/loop-record';
+import { createControlsShowCommand } from '@aof/work-graph/commands/controls-show';
+import { createControlsMapCommand } from '@aof/work-graph/commands/controls-map';
+import { createControlsCheckCommand } from '@aof/work-graph/commands/controls-check';
+import { createControlsDocumentCommand } from '@aof/work-graph/commands/controls-document';
+import { createControlsRecordCommand } from '@aof/work-graph/commands/controls-record';
 import { loopBoundsFromConfig, resolveReviewRounds } from '@aof/contracts/loop-bounds';
 import { commandError } from '@aof/contracts/error';
 
-test('registration and CLI metadata are inert and preserve the six command routes', () => {
+test('registration and CLI metadata are inert and preserve the five command routes', () => {
   const unexpected = () => { throw new Error('registration touched a service'); };
   const commands = {
-    show: createLoopsShowCommand({ loadLoops: unexpected }),
-    graph: createLoopsGraphCommand({ loadLoops: unexpected }),
-    validate: createLoopsValidateCommand({ loadLoops: unexpected }),
-    groundedness: createLoopsGroundednessCommand({ loadModel: unexpected, hasCommand: unexpected, getFrameworkRoot: unexpected }),
-    document: createLoopDocumentCommand({ invokeRegistered: unexpected }),
-    record: createLoopRecordCommand({ loadLoops: unexpected, readRuns: unexpected, requireLocalCheckout: unexpected, resolveItemExact: unexpected }),
+    show: createControlsShowCommand({ loadLoops: unexpected }),
+    map: createControlsMapCommand({ loadLoops: unexpected }),
+    check: createControlsCheckCommand({ loadLoops: unexpected, hasCommand: unexpected, getFrameworkRoot: unexpected }),
+    document: createControlsDocumentCommand({ invokeRegistered: unexpected }),
+    record: createControlsRecordCommand({ loadLoops: unexpected, readRuns: unexpected, requireLocalCheckout: unexpected, resolveItemExact: unexpected }),
   };
   const contribution = createWorkGraphContribution(commands);
   assert.equal(contribution.name, '@aof/work-graph');
   assert.ok(Object.isFrozen(contribution.commands));
   assert.deepEqual(contribution.commands.map(command => command.cli.route), [
-    ['work', 'loops', 'show'], ['work', 'loops', 'graph'], ['work', 'loops', 'validate'],
-    ['work', 'loops', 'groundedness'], ['work', 'loops', 'document'], ['work', 'loop-record'],
+    ['work', 'controls', 'show'], ['work', 'controls', 'map'], ['work', 'controls', 'check'],
+    ['work', 'controls', 'document'], ['work', 'controls', 'record'],
   ]);
-  assert.throws(() => createWorkGraphContribution({ ...commands, record: null }), /all six/);
+  assert.deepEqual(contribution.commands.map(command => command.id), [
+    'work:controls-show', 'work:controls-map', 'work:controls-check', 'work:controls-document', 'work:controls-record',
+  ]);
+  assert.throws(() => createWorkGraphContribution({ ...commands, record: null }), /all five/);
 });
 
 test('graph format refusal happens before loading domain data', async () => {
-  const command = createLoopsGraphCommand({ loadLoops: () => { throw new Error('loaded'); } });
+  const command = createControlsMapCommand({ loadLoops: () => { throw new Error('loaded'); } });
   await assert.rejects(command.run({ format: 'unknown' }, {}), { code: 'unsupported-format', status: 400 });
 });
 
 test('graph read commands use the supplied loader and preserve absent-registry results', async () => {
   const workspace = { projectRoot: '/fixture', aofDir: '/fixture/.aof' };
-  const model = { source: '/fixture/.aof/loops', present: false, nodes: [], findings: [] };
+  const model = { source: '/fixture/.aof/controls', present: false, nodes: [], findings: [] };
   let calls = 0;
   const loadLoops = async supplied => { assert.equal(supplied, workspace); calls++; return model; };
-  for (const factory of [createLoopsShowCommand, createLoopsGraphCommand, createLoopsValidateCommand]) {
+  for (const factory of [createControlsShowCommand, createControlsMapCommand]) {
     const result = await factory({ loadLoops }).run({}, { workspace });
     assert.equal(result.source, model.source);
     assert.equal(result.present, false);
   }
-  const grounded = await createLoopsGroundednessCommand({ loadModel: loadLoops }).run({}, { workspace });
-  assert.equal(grounded.state, 'absent');
-  assert.equal(calls, 4);
+  // `check` loads ONCE and answers both halves from that one load.
+  const checked = await createControlsCheckCommand({ loadLoops }).run({}, { workspace });
+  assert.equal(checked.validation.source, model.source);
+  assert.equal(checked.validation.present, false);
+  assert.equal(checked.groundedness.state, 'absent');
+  assert.equal(calls, 3);
 });
 
 test('shared bound and error contracts remain usable without graph or execution services', () => {

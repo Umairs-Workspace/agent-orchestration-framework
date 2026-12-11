@@ -1,5 +1,5 @@
 import { defaultApplication as _aofApplication } from "aof/default-application";
-import * as _aofPublic_aof_work_graph_commands_loop_record from "@aof/work-graph/commands/loop-record";
+import * as _aofPublic_aof_work_graph_commands_loop_record from "@aof/work-graph/commands/controls-record";
 import { readRuntimeFiles } from "../../support/read-src-files.mjs";
 // FF-7810 (78/ADR-001, ADR-009, m52/FF-5201) — THE WRITE SCOPE, AND THE NAME THE GATE FORCES.
 //
@@ -19,7 +19,9 @@ import { readRuntimeFiles } from "../../support/read-src-files.mjs";
 //      names "a future writer `packages/core/src/commands/loops-init.mjs`" as the case it exists to catch. So this
 //      milestone's modules take the EXECUTION family's name, FF-5201's expected list is UNCHANGED,
 //      and its sweep is neither widened nor weakened. Asserted here INDEPENDENTLY of FF-5201 itself:
-//      a gate that only re-ran the other gate would prove nothing about this milestone.
+//      a gate that only re-ran the other gate would prove nothing about this milestone. 228/05's
+//      rename put this writer under the `controls-` prefix FF-5201 discovers, so it is now one of
+//      FF-5201's NAMED writers: discovered, and excluded from the read-only sweep.
 //
 //   3. ONE WRITE DOOR — the filesystem is reached through the shared atomic `writeText` and nowhere
 //      else. A second spelling of a write in a module that carries a human signature is a second
@@ -31,11 +33,11 @@ import { fileURLToPath } from "node:url";
 
 const loadWorkspace = _aofApplication.loadWorkspace;
 const EXECUTION_RECORD_BASENAME = _aofPublic_aof_work_graph_commands_loop_record.EXECUTION_RECORD_BASENAME;
-const loopRecordCommand = _aofApplication.getCommand("work:loop-record");
-const loopsGraphCommand = _aofApplication.getCommand("work:loops-graph");
-const loopsShowCommand = _aofApplication.getCommand("work:loops-show");
-const loopsValidateCommand = _aofApplication.getCommand("work:loops-validate");
-const createLoopsGroundednessCommand = _aofApplication.graph.commandTools.loopsGroundedness.createLoopsGroundednessCommand;
+const loopRecordCommand = _aofApplication.getCommand("work:controls-record");
+const controlsMapCommand = _aofApplication.getCommand("work:controls-map");
+const controlsShowCommand = _aofApplication.getCommand("work:controls-show");
+const controlsCheckCommand = _aofApplication.getCommand("work:controls-check");
+const createControlsCheckCommand = _aofApplication.graph.commandTools.controlsCheck.createControlsCheckCommand;
 import { snapshot } from "../../support/loop-document-fixture.mjs";
 import { stripComments } from "../../support/source-slice.mjs";
 import { ITEM_REF, ctxFor, withRepo } from "../../loop/loop-record-command.test.mjs";
@@ -44,7 +46,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 
 // The modules milestone 78 adds. Named here so claim 2 is about THIS MILESTONE's files rather than
 // about whatever happens to be on disk.
-const ADDED_MODULES = ["packages/work-graph/src/record.mjs", "packages/work-graph/src/record-render.mjs", "packages/work-graph/src/commands/loop-record.mjs"];
+const ADDED_MODULES = ["packages/work-graph/src/record.mjs", "packages/work-graph/src/record-render.mjs", "packages/work-graph/src/commands/controls-record.mjs"];
 
 // FF-5201's two discovery patterns and its expected set, restated here ON PURPOSE. Reading them out
 // of that gate's source would make this gate green whenever that one was edited, which is the
@@ -52,16 +54,19 @@ const ADDED_MODULES = ["packages/work-graph/src/record.mjs", "packages/work-grap
 // 119/01 — the first pattern was `^src/work-loops.*\.mjs$` and the family now lives in
 // `packages/core/src/work/`. Restated here on purpose, as the comment above says, so the re-point is an
 // independent edit rather than one this gate inherits from the gate it is checking.
-const REGISTRY_FAMILY_PATTERNS = [/^packages\/work-graph\/src\/(?:registry|checks)\.mjs$/, /^packages\/work-graph\/src\/commands\/loops-.*\.mjs$/];
+const REGISTRY_FAMILY_PATTERNS = [/^packages\/work-graph\/src\/(?:registry|checks)\.mjs$/, /^packages\/work-graph\/src\/commands\/controls-[^/]+\.mjs$/];
+// 228/05 — the rename put the family's two writers under the same `controls-` prefix as its reads, so
+// FF-5201 discovers them and names them; restated here on purpose for the same reason as above.
+const FF_5201_WRITERS = ["packages/work-graph/src/commands/controls-document.mjs", "packages/work-graph/src/commands/controls-record.mjs"];
 const FF_5201_EXPECTED = [
-  "packages/work-graph/src/registry.mjs", "packages/work-graph/src/checks.mjs", "packages/work-graph/src/commands/loops-show.mjs",
-  "packages/work-graph/src/commands/loops-graph.mjs", "packages/work-graph/src/commands/loops-groundedness.mjs", "packages/work-graph/src/commands/loops-validate.mjs",
+  "packages/work-graph/src/registry.mjs", "packages/work-graph/src/checks.mjs", "packages/work-graph/src/commands/controls-show.mjs",
+  "packages/work-graph/src/commands/controls-map.mjs", "packages/work-graph/src/commands/controls-check.mjs",
 ];
 
 const WRITE_CALL_FORM = /\b(?:writeFile|appendFile|mkdir|rm|rename)\s*\(|\bopen\s*\([^,\n]+,\s*["']w/;
 
 async function discoverRegistryFamily() {
-  return (await readRuntimeFiles(repoRoot)).map(file => file.rel).filter(rel => /^packages\/work-graph\/src\/(?:registry|checks)\.mjs$/.test(rel) || /^packages\/work-graph\/src\/commands\/loops-.*\.mjs$/.test(rel)).sort();
+  return (await readRuntimeFiles(repoRoot)).map(file => file.rel).filter(rel => /^packages\/work-graph\/src\/(?:registry|checks)\.mjs$/.test(rel) || /^packages\/work-graph\/src\/commands\/controls-[^/]+\.mjs$/.test(rel)).sort();
 }
 
 const write = async (repo) => await loopRecordCommand.run({ ref: ITEM_REF, write: true }, await ctxFor(repo));
@@ -97,7 +102,7 @@ export const archTests = [
       // than a convention: there is no `--out`, no path input, and a schema that admits neither.
       assert.deepEqual(Object.keys(loopRecordCommand.input.properties).sort(), ["ref", "write"]);
       assert.equal(loopRecordCommand.input.additionalProperties, false);
-      const source = stripComments(await readFile(path.join(repoRoot, "packages/work-graph/src/commands/loop-record.mjs"), "utf8"));
+      const source = stripComments(await readFile(path.join(repoRoot, "packages/work-graph/src/commands/controls-record.mjs"), "utf8"));
       assert.match(source, /path\.join\(item\.dir, EXECUTION_RECORD_BASENAME\)/, "the target is derived from the item's own folder");
       assert.equal((source.match(/writeText\(/g) ?? []).length, 1, "and there is exactly one write, to exactly that target");
 
@@ -110,18 +115,19 @@ export const archTests = [
     },
   },
   {
-    name: "arch/78/02 FF-7810 no module this milestone adds matches FF-5201's discovery patterns, and its expected list is unchanged",
+    name: "arch/78/02 FF-7810 the writer this milestone adds is one of FF-5201's named writers, outside its read set, and that set is unchanged",
     run: async () => {
+      // 228/05 — the writer now sits under the `controls-` prefix FF-5201 discovers, so it is held as a
+      // NAMED writer there: inside the discovery, outside the read set the write-free sweep covers.
       for (const rel of ADDED_MODULES) {
-        for (const pattern of REGISTRY_FAMILY_PATTERNS) {
-          assert.doesNotMatch(rel, pattern, `${rel} sits outside the registry family's discovery patterns`);
-        }
-        assert.ok(!FF_5201_EXPECTED.includes(rel), `${rel} is not a member of FF-5201's expected module list`);
+        const discovered = REGISTRY_FAMILY_PATTERNS.some((pattern) => pattern.test(rel));
+        assert.equal(discovered, FF_5201_WRITERS.includes(rel), `${rel}: discovered by FF-5201 exactly when it is one of its named writers`);
+        assert.ok(!FF_5201_EXPECTED.includes(rel), `${rel} is not a member of FF-5201's read set`);
       }
       assert.deepEqual(
         await discoverRegistryFamily(),
-        [...FF_5201_EXPECTED].sort(),
-        "the registry family on disk is still exactly FF-5201's six — this milestone neither joined it nor grew it",
+        [...FF_5201_EXPECTED, ...FF_5201_WRITERS].sort(),
+        "the registry family on disk is exactly FF-5201's five reads plus its two named writers",
       );
 
       // AND FF-5201'S OWN EXPECTED LIST IS UNCHANGED — the clause task 02 states in as many words.
@@ -143,15 +149,15 @@ export const archTests = [
       // Every discovered member is STILL free of a write call form — measured here rather than
       // assumed, because the whole risk this milestone carries is that a writer ends up inside the
       // family the sweep covers.
-      for (const rel of await discoverRegistryFamily()) {
+      for (const rel of (await discoverRegistryFamily()).filter((candidate) => !FF_5201_WRITERS.includes(candidate))) {
         const source = stripComments(await readFile(path.join(repoRoot, rel), "utf8"));
         assert.doesNotMatch(source, WRITE_CALL_FORM, `${rel}: no write call form`);
       }
       // And the frozen renderer in particular: no write form and no output-path input. An `--out` on
-      // `work:loops-graph` would have been red twice over — once for writing, once for changing the
+      // `work:controls-map` would have been red twice over — once for writing, once for changing the
       // shape of a frozen command — which is exactly why this record is a separate module.
-      assert.deepEqual(Object.keys(loopsGraphCommand.input.properties), ["format"], "the frozen renderer declares no output-path input");
-      assert.equal(loopsGraphCommand.input.additionalProperties, false);
+      assert.deepEqual(Object.keys(controlsMapCommand.input.properties), ["format"], "the frozen renderer declares no output-path input");
+      assert.equal(controlsMapCommand.input.additionalProperties, false);
     },
   },
   {
@@ -159,11 +165,11 @@ export const archTests = [
     run: async () => {
       await withRepo({}, async (repo) => {
         const workspace = await loadWorkspace(repo.root);
-        const registry = path.join(repo.aofDir, "loops");
+        const registry = path.join(repo.aofDir, "controls");
         const before = await snapshot(registry);
         assert.ok(Object.keys(before).length > 0, "the fixture registry is non-vacuous");
 
-        for (const command of [loopsShowCommand, loopsGraphCommand, loopsValidateCommand, createLoopsGroundednessCommand()]) {
+        for (const command of [controlsShowCommand, controlsMapCommand, controlsCheckCommand, createControlsCheckCommand()]) {
           await command.run({}, { workspace });
         }
         await loopRecordCommand.run({ ref: ITEM_REF, write: true }, { workspace });
@@ -174,7 +180,7 @@ export const archTests = [
   {
     name: "arch/78/02 FF-7810 the filesystem is reached through the ONE shared atomic writer",
     run: async () => {
-      const source = stripComments(await readFile(path.join(repoRoot, "packages/work-graph/src/commands/loop-record.mjs"), "utf8"));
+      const source = stripComments(await readFile(path.join(repoRoot, "packages/work-graph/src/commands/controls-record.mjs"), "utf8"));
       assert.match(source, /import\s*\{\s*writeText\s*\}\s*from\s*["']@aof\/foundation\/fs["']/, "the command writes through the shared atomic writer");
       // `writeText` is temp + rename with the temp reclaimed on the failure path (m42/F26), so a
       // write that cannot complete leaves the previous record — signature and all — intact. A second

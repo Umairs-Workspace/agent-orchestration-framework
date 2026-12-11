@@ -12,7 +12,7 @@ import { findHeadingSection as findSection } from "../insertion/scaffold.mjs";
 // that keeps it that way.
 //
 // THE FAMILY IS A LEAF (ADR-009). `src/work-promote/` imports nothing from `../commands/`, exactly
-// as `src/work-tune/`, `src/work-audit/` and `src/work-acceptor/` do not.
+// as `src/work-audit/` and `src/work-acceptor/` do not.
 
 const DOD_HEADING_RE = /^##\s+Definition of Done\s*$/;
 const NOTES_HEADING_RE = /^##\s+Notes\s*$/;

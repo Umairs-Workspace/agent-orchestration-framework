@@ -47,7 +47,6 @@ import { statusCoherenceGroup } from "@aof/work/doctor/coherence";
 import { appendPosition } from "@aof/work/promote/promotion";
 import { countShiftedByInsert, refsTouchedByInsert } from "@aof/work/reindex";
 const buildRecords = _aofApplication.knowledge.memory.localIndexing.buildRecords;
-import { resolveCitationAtEmit } from "@aof/work/tune/provenance";
 const resolveMilestoneFolder = _aofSessions.workObserve.resolveMilestoneFolder;
 const migrateFolderCommand = _aofApplication.getCommand("migrate:folder");
 const docCommand = _aofApplication.getCommand("work:doc");
@@ -1054,21 +1053,6 @@ export const workBacklogArchiveEnumerateTests = [
         } finally {
           await rm(src, { recursive: true, force: true });
         }
-      }),
-  },
-
-  // Scenario: provenance resolves a managed entry under the root and under the archive
-  {
-    name: "work/backlog-archive-enumerate: 01 provenance resolves m05/ADR-001 against an ARCHITECTURE.md under archive/05_milestone_zeta",
-    run: () =>
-      withThreeRoots({}, async ({ root, work }) => {
-        await writeFile(path.join(work, "archive", "05_milestone_zeta", "ARCHITECTURE.md"), "## ADR-001: an archived decision\n", "utf8");
-        const answer = resolveCitationAtEmit("m05/ADR-001", { rootDir: root });
-        assert.equal(answer.ok, true, JSON.stringify(answer));
-        const source = await readFile(path.join(repoRoot, "packages", "work", "src", "tune", "provenance.mjs"), "utf8");
-        assert.match(source, /import \{ ITEM_RE \} from "\.\.\/identity\.mjs"/);
-        assert.match(source, /import \{ ARCHIVE_ROOT \} from "\.\.\/identity\.mjs"/);
-        assert.ok(!/"archive"|"backlog"/.test(source), "spells neither root name itself");
       }),
   },
 

@@ -29,18 +29,6 @@ import path from "node:path";
 const usableCommand = _aofApplication.work.commandTools.grade.usableCommand;
 import { LOOP_BOUND_CONFIG_RESOLVERS, resolvesLoopBoundConfigKey } from "@aof/contracts/loop-bounds";
 const loadLoops = _aofApplication.graph.work.loops.loadLoops;
-// 61/FF-6109 — the DECISION-SITE half is the acceptor's own predicate, imported rather than
-// restated. Two implementations of "does this bound have a consumer?" would be two answers
-// the first time either changed, which is the species this whole file exists to indict.
-import {
-  HARNESS_NOT_INTROSPECTABLE,
-  HARNESS_OF_RECORD,
-  NOT_ADMISSIBLE,
-  consumptionReport,
-  executedConsumerRefusal,
-  harnessRefusal,
-  tunableSet,
-} from "@aof/work/acceptor/admissibility";
 import { readRuntimeFiles } from "../../support/read-src-files.mjs";
 import { matchedParenSpan } from "../../support/source-slice.mjs";
 
@@ -63,11 +51,11 @@ const isProductionUnit = (rel) => !rel.startsWith("bundle/");
 // it could not resolve. Counting that as consumption would let the real reader be
 // deleted while the guard stayed green — the exact failure this check exists to
 // catch, one level up.
-// EXPORTED for 61/FF-6110 (`acd-tunable-set-is-the-registry`), which asks the same question
-// of a different subject — "does this module SPELL a knob key, as opposed to quoting one in
-// a message?" — and must ask it with the same reading. A second copy of this stripper is a
+// EXPORTED for 61/FF-6108 (`acd-harness-ruling-ledgered`), which asks the same question of a
+// different subject — "does this module SPELL a knob key, as opposed to quoting one in a
+// message?" — and must ask it with the same reading. A second copy of this stripper is a
 // second definition of what counts as code, and the two would answer differently the first
-// time either was touched.
+// time either was touched. (61/FF-6110 and FF-6102, its other importers, were deleted in 228/04.)
 export function codeOnly(source) {
   return source
     .replace(/(^|[^:])\/\/[^\n]*/gu, "$1 ")
@@ -153,52 +141,6 @@ function withoutReadsOf(code, key) {
 async function productionUnits() {
   const files = await readRuntimeFiles(root);
   return Promise.all(files.map(async (file) => ({ rel: file.rel.replace(/^src\//u, ""), code: await readFile(file.path, "utf8") })));
-}
-
-// ── 61/FF-6109 — THE SECOND PREDICATE, BESIDE THE FIRST (61/ADR-008 §1) ───────────────────
-//
-// This file's own header already names the residue it does not reach: *"it does not prove
-// that reader is itself reachable from a production entry point."* Milestone 60's spike
-// measured what that residue costs — worded on READERS the check above finds a live reader
-// for every knob the registry declares tunable and refuses NONE of them; worded on
-// CONSUMERS, a resolved value that reaches a DECISION, it refuses all of them at HEAD.
-//
-// So the rule ships HERE, as a second exported predicate beside `unconsumedCeilings`, and
-// NOT as a sibling file and NOT as a weakening of the first. The two questions are
-// different and both are worth asking: `unconsumedCeilings` still returns `[]` on this tree
-// and its legs are untouched, while this one returns three findings on the same tree from
-// the same units. That difference, asserted below, IS the control — a change that turns
-// this predicate green by relaxing what counts as consumption has broken it, not fixed it.
-//
-// The analysis itself is the acceptor's (`packages/core/src/work-acceptor/admissibility.mjs`), imported
-// rather than copied, so the gate and the running acceptor cannot disagree about what a
-// consumer is. This predicate adds only the registry's `nodeId` to each finding.
-export function unconsumedAtDecisionSites(ceilings, units, { model = null } = {}) {
-  return ceilings.flatMap(({ nodeId, key }) => {
-    const refusal = executedConsumerRefusal(key, units, { model });
-    return refusal == null ? [] : [{ ...refusal, nodeId }];
-  });
-}
-
-// A planted consumer for ONE bound: a production module that resolves it through the
-// declared resolver and lets that value decide. Planted rather than written into `packages/core/src/`,
-// because the evidence wanted is "the check can see a consumer appear", not a change to the
-// tree — and a knob given one must DROP OUT, which is what makes this a ratchet pointing at
-// fixing the tree rather than at freezing its defect.
-function withDecisionSiteConsumerFor(units, key) {
-  const leaf = key.split(".").at(-1);
-  return [...units, {
-    rel: "commands/planted-consumer.mjs",
-    code: [
-      `import { ${leaf}FromConfig } from "../loop-bounds.mjs";`,
-      "export function drive(workspace, taken) {",
-      `  const bound = ${leaf}FromConfig(workspace);`,
-      "  if (taken >= bound) return \"stop\";",
-      "  return \"go\";",
-      "}",
-      "",
-    ].join("\n"),
-  }];
 }
 
 export const archTests = [
@@ -376,141 +318,6 @@ export const archTests = [
       // production module reading the path counts.
       assert.equal(declaringHomeFor("work.autonomous.maxAttempts"), null);
       assert.equal(readsBound(unit("const cap = ctx.workspace.config?.work?.autonomous?.maxAttempts ?? 3;\n"), "work.autonomous.maxAttempts"), true);
-    },
-  },
-
-  // ── 61/FF-6109 (ADR-008 §1–§3) ─────────────────────────────────────────────────────────
-  {
-    name: "arch/61 FF-6109 a READER is not a CONSUMER: the same tree that satisfies the reader leg fails the decision-site leg for every declared knob",
-    run: async () => {
-      const model = await loadLoops(path.join(root, "packages", "acd", "assets"));
-      const ceilings = configCeilings(model);
-      const units = await productionUnits();
-      assert.ok(units.length > 50, `the src tree was actually read: ${units.length} modules`);
-
-      // THE MEASURED CLAIM, ASSERTED FROM BOTH SIDES AT ONCE. If these two ever agree on
-      // this tree, either the tree was fixed (and the second array shrinks, which the leg
-      // below allows) or somebody re-worded consumption as reading — the failure this
-      // control exists to prevent, and the one that let the same defect survive twice.
-      assert.deepEqual(unconsumedCeilings(ceilings, units), [], "every ceiling has a live READER outside its declaring home");
-      const reported = unconsumedAtDecisionSites(ceilings, units, { model });
-      assert.ok(reported.length > 0, "…and not one of them has a CONSUMER: a vacuous control is the failure this exists to prevent");
-
-      // SHRINK-ONLY, NEVER A COUNT: the reported set is a subset of what the registry
-      // declares tunable, so a knob that gains a decision-site consumer drops out without
-      // this gate needing an edit, and a knob that is merely renamed cannot sneak in.
-      const declared = tunableSet(model).keys;
-      for (const finding of reported) {
-        assert.equal(finding.code, NOT_ADMISSIBLE);
-        assert.ok(declared.includes(finding.key), `${finding.key}: reported key is in the declared tunable set`);
-        assert.ok(finding.nodeId.length > 0, `${finding.key}: the finding names the record that declares the ceiling`);
-        assert.match(finding.message, /RESOLVES/u, `${finding.key}: the refusal says the bound still resolves`);
-        assert.match(finding.message, /Resolution is not consumption/u);
-      }
-    },
-  },
-  {
-    name: "arch/61 FF-6109 a knob given a decision-site consumer DROPS OUT, and the others are untouched — the ratchet points at fixing the tree",
-    run: async () => {
-      const model = await loadLoops(path.join(root, "packages", "acd", "assets"));
-      const ceilings = configCeilings(model);
-      const units = await productionUnits();
-      const before = unconsumedAtDecisionSites(ceilings, units, { model }).map((finding) => finding.key).sort();
-      assert.ok(before.length > 0, "the mutation has something real to remove");
-
-      for (const subject of before) {
-        const after = unconsumedAtDecisionSites(ceilings, withDecisionSiteConsumerFor(units, subject), { model })
-          .map((finding) => finding.key)
-          .sort();
-        assert.deepEqual(after, before.filter((key) => key !== subject), `${subject}: gaining a consumer drops it, and only it`);
-      }
-
-      // AND THE DISTINCTION IS THE VERB, not the module: the SAME planted module that only
-      // reads the bound and throws the value away leaves the finding standing.
-      const [subject] = before;
-      const leaf = subject.split(".").at(-1);
-      const readerOnly = [...units, {
-        rel: "commands/planted-reader.mjs",
-        code: `import { ${leaf}FromConfig } from "../loop-bounds.mjs";\nexport function drive(workspace) {\n  const bound = ${leaf}FromConfig(workspace);\n  report(bound);\n  return "go";\n}\n`,
-      }];
-      assert.deepEqual(
-        unconsumedAtDecisionSites(ceilings, readerOnly, { model }).map((finding) => finding.key).sort(),
-        before,
-        `${subject}: a reader that discards the value is not a consumer`,
-      );
-      const report = consumptionReport(subject, readerOnly);
-      assert.ok(report.resolvedIn.includes("commands/planted-reader.mjs"), "…and the site IS seen, so this is a verdict rather than a miss");
-      assert.deepEqual(report.consumers.map((site) => site.rel), []);
-    },
-  },
-  {
-    name: "arch/61 FF-6109 the harness switch is EVALUATED over the declared document: it refuses alike every declared knob that document does not name, and has already lifted for the ones it does",
-    run: async () => {
-      const model = await loadLoops(path.join(root, "packages", "acd", "assets"));
-      const declared = tunableSet(model).keys;
-      assert.ok(declared.length >= 3, `the declaration is non-vacuous: ${declared.length} knobs`);
-
-      // The harness of record is a real document in this repository, and it is READ rather
-      // than assumed: the condition is a property of that file's text, not a constant here.
-      const document = path.join(root, ...HARNESS_OF_RECORD.document.split("/"));
-      assert.equal(existsSync(document), true, `the declared harness exists on disk: ${HARNESS_OF_RECORD.document}`);
-      const text = await readFile(document, "utf8");
-      const harness = { ...HARNESS_OF_RECORD, text };
-
-      // THE ANTICIPATED EVENT HAS HAPPENED, and this leg records it rather than pinning the
-      // tree to the day before it. Until milestone 71 this ground applied to all three declared
-      // knobs, and the "NOT HARDCODED" leg below said what would end that: *"the day `continue.md`
-      // names the key this ground lifts with nothing in the acceptor edited."* 71/00 (FF-7101) is
-      // that day — `commands/continue.md` now states each round bound beside its own config key,
-      // so `work.loop.reviewRounds` and `work.loop.buildNoProgressRounds` are named in the harness
-      // and the switch has stopped applying to them. Nothing in the acceptor was edited to do it,
-      // which is the property this leg was always asserting.
-      //
-      // THE PARTITION IS READ OFF THE DOCUMENT, never listed here: the next key the prompt names
-      // moves sides by itself, and this gate goes on being about the rule rather than about
-      // today's two keys. It is derived from the TEXT rather than from `harnessRefusal`'s own
-      // answer, so the two are independent and the assertions below are not circular.
-      const names = (key) => new RegExp(`(?<![\\w.$-])${key.replaceAll(".", "\\.")}(?![\\w.])`, "u").test(text);
-      const named = declared.filter(names);
-      const unnamed = declared.filter((key) => !names(key));
-      assert.ok(named.length > 0, `${HARNESS_OF_RECORD.document} names at least one declared knob — the lift is real`);
-      assert.ok(
-        unnamed.length > 0,
-        `GOOD NEWS if this is the red: ${HARNESS_OF_RECORD.document} now names EVERY declared knob, so the fail-closed ground applies to nothing and the refusal leg below has nothing left to measure. That is the switch finishing its job, not this gate breaking. FOLLOW-ON: retire the refusal leg and keep the two that do not depend on an unnamed key — the "named ⇒ not refused" leg above and the silent-harness leg below.`,
-      );
-
-      // Named in the harness ⇒ NOT refused on this ground. The question is re-opened and falls to
-      // be judged on the other grounds (which is what `61/03 task 02`'s row measures one layer up).
-      for (const key of named) {
-        assert.equal(harnessRefusal(key, harness), null, `${key}: named in the harness, so this ground no longer applies`);
-      }
-
-      // Unnamed ⇒ refused, on the one ground, with the one reason.
-      const refusals = unnamed.map((key) => harnessRefusal(key, harness));
-      assert.equal(refusals.every((refusal) => refusal?.code === HARNESS_NOT_INTROSPECTABLE), true);
-      assert.equal(refusals.every((refusal) => refusal.fallback === true && refusal.discriminating === false), true);
-
-      // A SWITCH, not a discriminating control — proven over a harness that names NO key, so the
-      // claim does not rest on how many knobs `continue.md` happens to name today. With one
-      // unnamed key left in the real document, "one reason for all of them" would be trivially
-      // true there; here it is asserted over all three at once.
-      const silent = { ...harness, text: "Review the work and apply the confirmed fixes.\n" };
-      const alike = declared.map((key) => harnessRefusal(key, silent));
-      assert.equal(alike.every((refusal) => refusal?.code === HARNESS_NOT_INTROSPECTABLE), true, "a harness naming no key refuses every declared knob");
-      assert.equal(new Set(alike.map((refusal) => refusal.message)).size, 1, "one reason for all of them, particular to none");
-      assert.equal(alike.every((refusal) => refusal.fallback === true && refusal.discriminating === false), true);
-
-      // NOT HARDCODED. The same predicate, over the same document with the key named in it,
-      // stops refusing — so the day `continue.md` names the REMAINING key this ground lifts for
-      // it too, with nothing in the acceptor edited. Driven from the silent harness, so the leg
-      // measures the naming rather than inheriting a lift the real document already supplies.
-      for (const key of declared) {
-        assert.equal(
-          harnessRefusal(key, { ...silent, text: `${silent.text}\nResolve the round cap from \`${key}\`.\n` }),
-          null,
-          `${key}: naming the key in the harness re-opens the question`,
-        );
-      }
     },
   },
 ];

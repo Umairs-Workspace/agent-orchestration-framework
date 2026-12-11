@@ -20,13 +20,15 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // stays counted in `runsFound` and absent from `runsCarryingDeclaration`, so the ratio falls between
 // zero and one and an operator can see how much of an item's history predates the instrument.
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const SHELL_LOOP_ID = _aofApplication.loop.commandTools.loop.SHELL_LOOP_ID;
 import { buildLoopDeclaration } from "../../packages/work-loop/src/engine.mjs";
+import { phaseLoop } from "../../packages/work-loop/src/phase-loops.mjs";
+import { ctxFor, runRecord, seedRuns, withRepo } from "./loop-record-command.test.mjs";
 import { projectExecution } from "@aof/work-graph/record";
 const completeRun = _aofApplication.execution.runs.completeRun;
 const readRuns = _aofApplication.execution.runs.readRuns;
@@ -244,5 +246,207 @@ export const loopDeclarationJoinTests = [
       assert.deepEqual(Object.keys(carrying.brief), ["loop"]);
       assert.deepEqual(empty.brief, {});
     }),
+  },
+];
+
+// =============================================================================
+// 228/03 — EACH LOOP PHASE IS CREDITED TO THE LOOP IT RUNS (ADR-004 §3)
+// =============================================================================
+//
+// Covers the @executable scenarios of
+//   wiki/work/228_milestone_work-execute-controls-run-in-the-loop/stories/03_story_each-phase-is-credited-to-its-loop/tasks/01_credit-each-inner-loop.feature (E5–E7 and the coverage outline)
+//   wiki/work/228_milestone_work-execute-controls-run-in-the-loop/stories/03_story_each-phase-is-credited-to-its-loop/tasks/02_keep-earlier-runs-as-history.feature (E8, E9)
+// Task 00 (what the shell mints) is driven for real in `loop-command-board-state.test.mjs`.
+//
+// The same discipline as the join above: each run's `brief.loop` is built by the producer from the
+// shell's own phase table (`phaseLoop`), never written by hand, and the record is read through the
+// `work:controls-record` command against the SHIPPED registry, so "Declared, never ran" is measured
+// against the loops this repository really declares. A HISTORY run (minted before 228/03) is the
+// producer's output with `parent` removed and the shell's id restored — exactly the shape every
+// earlier run record carries; E8 uses 198's own records, copied verbatim into the fixture.
+
+const SHIPPED_LOOPS = path.join(BUNDLE, "controls");
+const FIXTURES = path.join(root, "test", "fixtures", "loop-record");
+const loopRecordCommand = _aofApplication.getCommand("work:controls-record");
+
+const BUILD = "loop:build-to-green";
+const REVIEW = "loop:review-fix-rereview";
+const VERIFY = "loop:verify-triage-accept";
+
+async function shippedRegistry() {
+  const names = (await readdir(SHIPPED_LOOPS)).filter((name) => name.endsWith(".md")).sort();
+  assert.ok(names.length > 0, `the shipped registry directory ${SHIPPED_LOOPS} holds records, so the registry this suite reads is not the empty set`);
+  return Object.fromEntries(await Promise.all(names.map(async (name) => [name, await readFile(path.join(SHIPPED_LOOPS, name), "utf8")])));
+}
+
+// A fixture repo on the shipped registry, with the cascade's `config:` ceiling set as this repo sets it.
+async function withShippedRepo(runs, body) {
+  return await withRepo({ registry: await shippedRegistry(), runs }, async (repo) => {
+    await writeFile(path.join(repo.aofDir, "aof.config.json"), `${JSON.stringify({ name: "fixture", work: { dir: "./wiki/work", autonomous: { maxAttempts: 3 } } }, null, 2)}\n`, "utf8");
+    return await body(repo);
+  });
+}
+
+const recordOf = async (repo) => await loopRecordCommand.run({ ref: "03" }, await ctxFor(repo));
+
+// One run whose declaration the producer built for `phase`, as the shell's `declarationFor` does.
+let sequence = 0;
+function phaseRun(loopRunId, phase, { cycle = 1, history = false } = {}) {
+  const built = buildLoopDeclaration({ loopRunId, scope: "03", level: "L2", cap: 3, phase, cycle, startedAt: `2026-12-10T00:00:00.000Z`, ...phaseLoop(phase) });
+  assert.equal(built.code, undefined, `the producer refused: ${JSON.stringify(built)}`);
+  let loop = built;
+  if (history) {
+    const { parent, ...earlier } = built;
+    loop = { ...earlier, id: SHELL_LOOP_ID };
+  }
+  sequence += 1;
+  const at = new Date(Date.UTC(2026, 11, 10, 0, sequence)).toISOString();
+  return runRecord({ runId: `${loopRunId}-${String(sequence).padStart(4, "0")}`, createdAt: at, loop });
+}
+
+const bareRun = () => {
+  sequence += 1;
+  return runRecord({ runId: `bare-${String(sequence).padStart(4, "0")}`, createdAt: new Date(Date.UTC(2026, 11, 10, 1, sequence)).toISOString() });
+};
+
+// The "What ran" bullets, as `{ loop, loopRunId, line }` — read off the rendered record.
+function whatRan(text) {
+  const section = text.slice(text.indexOf("## What ran"), text.indexOf("\n## ", text.indexOf("## What ran") + 1));
+  return section.split("\n").filter((line) => line.startsWith("- **")).map((line) => {
+    const [, loop, loopRunId] = /^- \*\*(.+?)\*\* \(`(.+?)`\)/u.exec(line);
+    return { loop, loopRunId, line };
+  });
+}
+
+function neverRan(text) {
+  const start = text.indexOf("## Declared, never ran");
+  if (start === -1) return [];
+  const section = text.slice(start, text.indexOf("\n## ", start + 1) === -1 ? undefined : text.indexOf("\n## ", start + 1));
+  return [...section.matchAll(/^- `(.+?)`$/gmu)].map((match) => match[1]);
+}
+
+const engagementsOf = (rows, loop, loopRunId) => rows.filter((row) => row.loop === loop && row.loopRunId === loopRunId);
+
+export const loopPhaseCreditTests = [
+  {
+    // 228/03 task 01 — E5 · a full loop run names every loop it ran
+    name: "loop-phase-credit/01 E5: a full loop run credits the cascade once and every inner loop it ran",
+    async run() {
+      const runs = [
+        phaseRun("lr-1", "refine"),
+        phaseRun("lr-1", "continue", { cycle: 1 }),
+        phaseRun("lr-1", "continue", { cycle: 2 }),
+        phaseRun("lr-1", "review", { cycle: 2 }),
+        phaseRun("lr-1", "verify", { cycle: 2 }),
+      ];
+      await withShippedRepo(runs, async (repo) => {
+        const result = await recordOf(repo);
+        const rows = whatRan(result.text);
+        assert.equal(engagementsOf(rows, SHELL_LOOP_ID, "lr-1").length, 1, "the cascade once for lr-1");
+        const [build] = engagementsOf(rows, BUILD, "lr-1");
+        assert.ok(build, `build-to-green is listed for lr-1:\n${result.text}`);
+        assert.match(build.line, /— 2 cycles /u);
+        assert.match(build.line, /; 2 attempts;/u);
+        assert.equal(engagementsOf(rows, REVIEW, "lr-1").length, 1);
+        assert.equal(engagementsOf(rows, VERIFY, "lr-1").length, 1);
+        assert.equal(rows.length, 4, "one row per loop that ran, no more");
+        for (const id of [SHELL_LOOP_ID, BUILD, REVIEW, VERIFY]) {
+          assert.equal(neverRan(result.text).includes(id), false, `${id} is not under "Declared, never ran"`);
+        }
+        // The inner engagements name the shell as their parent; the shell names none.
+        assert.deepEqual(result.engagements.map((e) => [e.loop, e.parent ?? null]), [
+          [SHELL_LOOP_ID, null], [BUILD, SHELL_LOOP_ID], [REVIEW, SHELL_LOOP_ID], [VERIFY, SHELL_LOOP_ID],
+        ]);
+      });
+    },
+  },
+  {
+    // 228/03 task 01 — E6 · review inside a continue session is not credited to the review loop
+    name: "loop-phase-credit/01 E6: continue runs alone credit build-to-green and the cascade, never the review loop",
+    async run() {
+      const runs = [phaseRun("lr-2", "continue", { cycle: 1 }), phaseRun("lr-2", "continue", { cycle: 2 })];
+      await withShippedRepo(runs, async (repo) => {
+        const { text } = await recordOf(repo);
+        const rows = whatRan(text);
+        assert.deepEqual(rows.map((row) => [row.loop, row.loopRunId]), [[SHELL_LOOP_ID, "lr-2"], [BUILD, "lr-2"]]);
+        assert.ok(neverRan(text).includes(REVIEW), `review-fix-rereview stays under "Declared, never ran":\n${text}`);
+      });
+    },
+  },
+  {
+    // 228/03 task 01 — E7 · two loop runs are two engagements of each loop
+    name: "loop-phase-credit/01 E7: two loop runs are two engagements of build-to-green and two of the cascade",
+    async run() {
+      const runs = [phaseRun("lr-1", "continue"), phaseRun("lr-2", "continue")];
+      await withShippedRepo(runs, async (repo) => {
+        const rows = whatRan((await recordOf(repo)).text);
+        for (const loopRunId of ["lr-1", "lr-2"]) {
+          assert.equal(engagementsOf(rows, BUILD, loopRunId).length, 1, `build-to-green once for ${loopRunId}`);
+          assert.equal(engagementsOf(rows, SHELL_LOOP_ID, loopRunId).length, 1, `the cascade once for ${loopRunId}`);
+        }
+        assert.equal(rows.length, 4);
+      });
+    },
+  },
+  // 228/03 task 01 — Scenario Outline: coverage still counts run records, not engagements
+  ...[
+    { declared: 5, bare: 0, found: 5, ratio: "100%" },
+    { declared: 3, bare: 1, found: 4, ratio: "75%" },
+    { declared: 0, bare: 2, found: 2, ratio: "0%" },
+  ].map((row) => ({
+    name: `loop-phase-credit/01 coverage: ${row.declared} declared + ${row.bare} bare reads "${row.found} runs found …, ${row.declared} carrying a loop declaration (${row.ratio})"`,
+    async run() {
+      const phases = ["refine", "continue", "review", "verify", "continue"];
+      const runs = [
+        ...phases.slice(0, row.declared).map((phase, index) => phaseRun("lr-c", phase, { cycle: index + 1 })),
+        ...Array.from({ length: row.bare }, () => bareRun()),
+      ];
+      await withShippedRepo(runs, async (repo) => {
+        const { text } = await recordOf(repo);
+        assert.ok(text.includes(`- ${row.found} runs found for this item, ${row.declared} carrying a loop declaration (${row.ratio}).`), text);
+      });
+    },
+  })),
+  {
+    // 228/03 task 02 — E8 · an earlier item's record is unchanged
+    //
+    // 198's six milestone run records, copied verbatim (three continue runs carrying the cascade and
+    // no `parent`, three bare). The golden is the record `aof work controls record 198` printed at HEAD
+    // before 228/03, from "## Coverage" to "## Declared, never ran" — every section the runs decide.
+    // The header names the verb (05 renames it) and the gap list spans the whole registry, so those two
+    // are asserted by content instead: the header's title line, and build-to-green still never-ran.
+    name: "loop-phase-credit/02 E8: 198's history runs render the record printed before 228/03, byte for byte",
+    async run() {
+      const runs = JSON.parse(await readFile(path.join(FIXTURES, "198-history-runs.json"), "utf8"));
+      const golden = await readFile(path.join(FIXTURES, "198-history-record.md"), "utf8");
+      await withShippedRepo([], async (repo) => {
+        await seedRuns(repo, runs);
+        const result = await recordOf(repo);
+        const rows = whatRan(result.text);
+        assert.equal(rows.length, 1);
+        assert.equal(rows[0].loop, SHELL_LOOP_ID);
+        assert.match(rows[0].line, /phases `continue`; 3 attempts;/u);
+        assert.ok(neverRan(result.text).includes(BUILD), "build-to-green is still declared, never ran");
+        assert.ok(result.text.includes("\n# 03 · The loop execution record\n"), "the header's title line is unchanged");
+        const from = result.text.indexOf("## Coverage");
+        assert.equal(result.text.slice(from, result.text.indexOf("## Declared, never ran")), golden);
+      });
+    },
+  },
+  {
+    // 228/03 task 02 — E9 · a loop run resumed across the change credits each run to what it declared
+    name: "loop-phase-credit/02 E9: a loop run resumed across the change counts both runs to the cascade and one to build-to-green",
+    async run() {
+      const runs = [phaseRun("lr-r", "continue", { history: true }), phaseRun("lr-r", "continue", { cycle: 2 })];
+      assert.equal(Object.hasOwn(runs[0].brief.loop, "parent"), false, "the earlier run carries no parent key");
+      await withShippedRepo(runs, async (repo) => {
+        const result = await recordOf(repo);
+        const shell = result.engagements.find((e) => e.loop === SHELL_LOOP_ID);
+        const build = result.engagements.find((e) => e.loop === BUILD);
+        assert.equal(shell.attempts, 2);
+        assert.equal(build.attempts, 1);
+        assert.equal(result.engagements.length, 2);
+      });
+    },
   },
 ];

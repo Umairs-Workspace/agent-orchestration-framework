@@ -248,7 +248,8 @@ export const coreWorkspaceTests = [
     }
     assert.ok(suiteFiles >= 18); assert.ok(cases >= 254);
     assert.ok(inventory.filter(owner => owner.native.length).length >= 13);
-    assert.ok(inventory.flatMap(owner => owner.native).length >= 64);
+    // 228/04 deleted two native files with `work:tune` and `work:acceptor` (tune.test, source-units.test): 64 -> 62.
+    assert.ok(inventory.flatMap(owner => owner.native).length >= 62);
   } },
 
   { name: 'workspace-tests/selected root runs execute cases and propagate a planted failure through the shared harness', run() {

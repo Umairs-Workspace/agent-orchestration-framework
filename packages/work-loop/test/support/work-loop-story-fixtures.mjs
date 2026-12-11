@@ -164,6 +164,8 @@ export const WORK_LOOP_STORY_FIXTURES = freezePlain([
       refine: null,
       // 143/03 — and the THIRTEENTH, `sessions`, `null` when the caller passes none.
       sessions: null,
+      // 228/03 (ADR-004 §2) — and the FOURTEENTH, `parent`, `null` when the caller names none.
+      parent: null,
     },
   },
   {

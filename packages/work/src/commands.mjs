@@ -13,8 +13,6 @@ export const WORK_COMMAND_IDS = Object.freeze([
   "work:feedback",
   "work:doctor",
   "work:audit",
-  "work:acceptor",
-  "work:tune",
   "work:grade",
   "work:ratchet",
   "work:counters",

@@ -38,7 +38,8 @@ export const workLoopDeclarationTests = [
       const records = JSON.parse(JSON.stringify([run("r1", "2026-10-06T00:00:00Z", declaration)]));
       const recovered = readLoopDeclaration(records);
       assert.deepEqual(recovered.execution, execution);
-      assert.equal(Object.keys(declaration).at(-1), "execution");
+      // 228/03 (ADR-004 §2) appends `parent` after it.
+      assert.deepEqual(Object.keys(declaration).slice(-2), ["execution", "parent"]);
       const resumed = resolveLoopResume({ scope: "53", runs: records, resolveExecutionResume });
       assert.deepEqual(resumed.execution, execution);
       const refused = resolveLoopResume({ scope: "53", runs: records, runtime: "claude", resolveExecutionResume });
@@ -74,15 +75,16 @@ export const workLoopDeclarationTests = [
     // before it keep their names, order and values, which is what the slice below still asserts.
     // 141 — SUPERSEDED IN ITS COUNT AGAIN: the tenth key, `thinking`, appended last. The nine before
     // it keep their names, order and values.
-    name: "loop declaration — envelope has exactly thirteen ordered input-owned keys, sessions last",
+    name: "loop declaration — envelope has exactly fourteen ordered input-owned keys, parent last",
     run() {
       const input = { ...loop(), ref: "53/01", path: "x", cursor: 2, index: 4, lastRef: "52" };
       const result = buildLoopDeclaration(input);
-      assert.deepEqual(Object.keys(result), ["loopRunId", "scope", "level", "cap", "phase", "cycle", "startedAt", "id", "supervised", "thinking", "promotedFrom", "refine", "sessions"]);
+      // 228/03 (ADR-004 §2) appended `parent` last.
+      assert.deepEqual(Object.keys(result), ["loopRunId", "scope", "level", "cap", "phase", "cycle", "startedAt", "id", "supervised", "thinking", "promotedFrom", "refine", "sessions", "parent"]);
       // The original seven, in their original order and holding their original values - read off
       // THIS result rather than restated, so a reorder or a value change is what fails.
       assert.deepEqual(Object.keys(result).slice(0, 7), ["loopRunId", "scope", "level", "cap", "phase", "cycle", "startedAt"]);
-      assert.deepEqual(result, { ...loop(), supervised: false, thinking: null, promotedFrom: null, refine: null, sessions: null });
+      assert.deepEqual(result, { ...loop(), supervised: false, thinking: null, promotedFrom: null, refine: null, sessions: null, parent: null });
       assert.deepEqual(Object.keys(result).slice(0, 8), ["loopRunId", "scope", "level", "cap", "phase", "cycle", "startedAt", "id"]);
       assert.deepEqual(Object.keys(result).slice(0, 9), ["loopRunId", "scope", "level", "cap", "phase", "cycle", "startedAt", "id", "supervised"]);
       // 143/00 — the ELEVENTH key, `promotedFrom`, appended last by the same discipline; `thinking` stays tenth.
@@ -90,10 +92,12 @@ export const workLoopDeclarationTests = [
       assert.equal(Object.keys(result)[10], "promotedFrom");
       // 143/01 — the TWELFTH, `refine`, appended last after it.
       assert.equal(Object.keys(result)[11], "refine");
-      // 143/03 — the THIRTEENTH, `sessions`, appended last after it.
-      assert.equal(Object.keys(result).at(-1), "sessions");
-      // No FOURTEENTH key for any input, including inputs the engine is handed and must ignore.
-      assert.equal(Object.keys(result).length, 13);
+      // 143/03 — the THIRTEENTH, `sessions`, appended after it.
+      assert.equal(Object.keys(result)[12], "sessions");
+      // 228/03 (ADR-004 §2) — the FOURTEENTH, `parent`, appended last.
+      assert.equal(Object.keys(result).at(-1), "parent");
+      // No FIFTEENTH key for any input, including inputs the engine is handed and must ignore.
+      assert.equal(Object.keys(result).length, 14);
       for (const key of ["ref", "path", "cursor", "index", "lastRef"]) assert.equal(key in result, false);
       assert.equal(buildLoopDeclaration({ ...input, scope: "53/02" }).code, "loop-scope-unsupported");
       assert.equal(buildLoopDeclaration({ ...input, level: "L3" }).code, "loop-level-gate");
@@ -110,7 +114,7 @@ export const workLoopDeclarationTests = [
       const first = JSON.stringify(buildLoopDeclaration(loop()));
       const second = JSON.stringify(buildLoopDeclaration(loop()));
       assert.equal(first, second);
-      assert.equal(first.endsWith('"id":"loop:autonomous-cascade","supervised":false,"thinking":null,"promotedFrom":null,"refine":null,"sessions":null}'), true, first);
+      assert.equal(first.endsWith('"id":"loop:autonomous-cascade","supervised":false,"thinking":null,"promotedFrom":null,"refine":null,"sessions":null,"parent":null}'), true, first);
     },
   },
   {
@@ -144,11 +148,11 @@ export const workLoopDeclarationTests = [
       // names no registry path at all, so "membership is not the engine's question" holds
       // structurally rather than by inspection of one code path.
       // COMMENTS STRIPPED FIRST. The claim is about what the engine DOES, and the comment above
-      // `resolveLoopId` names `.aof/loops/` while explaining why the engine never opens it - a
+      // `resolveLoopId` names `.aof/controls/` while explaining why the engine never opens it - a
       // check that read the prose would fail on its own explanation.
       const source = stripComments(readFileSync(new URL("../../packages/work-loop/src/engine.mjs", import.meta.url), "utf8"));
       assert.equal(/^\s*import\s/mu.test(source), false, "the engine imports nothing");
-      assert.equal(source.includes(".aof/loops"), false, "the engine names no registry path");
+      assert.equal(source.includes(".aof/controls"), false, "the engine names no registry path");
       assert.equal(/node:fs|readFile|loadLoops/u.test(source), false, "the engine opens no file");
     },
   },
@@ -363,7 +367,8 @@ export const workLoopDeclarationTests = [
     run() {
       const execution = resolveExecution({ work: { agents: { codeReview: { model: "opus", effort: "high" } } } }, { review: true });
       const on = buildLoopDeclaration({ ...loop(), codeReview: { on: true, source: "settings" }, execution });
-      assert.deepEqual(Object.keys(on).slice(-2), ["codeReview", "execution"], "appended, with the plan still last");
+      // 228/03 (ADR-004 §2) appends `parent` after the conditional keys, so the plan is now second to last.
+      assert.deepEqual(Object.keys(on).slice(-3), ["codeReview", "execution", "parent"], "appended, with the plan still last of the conditional keys");
       const off = buildLoopDeclaration({ ...loop(), codeReview: { on: false, source: "flag" } });
       assert.deepEqual(off.codeReview, { on: false, source: "flag" }, "--no-code-review is recorded, so a resume keeps it off");
       for (const quiet of [undefined, null, { on: false, source: "default" }, { on: "true", source: "flag" }, []]) {

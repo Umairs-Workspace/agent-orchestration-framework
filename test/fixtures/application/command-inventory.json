@@ -30,7 +30,7 @@
     }
   },
   {
-    "id": "work:loops-show",
+    "id": "work:controls-show",
     "input": {
       "type": "object",
       "properties": {
@@ -43,11 +43,11 @@
     "cli": {
       "route": [
         "work",
-        "loops",
+        "controls",
         "show"
       ],
       "spec": {
-        "usage": "aof work loops show [--id <node-id>] [--json]",
+        "usage": "aof work controls show [--id <node-id>] [--json]",
         "flags": {
           "id": {
             "type": "string",
@@ -58,7 +58,7 @@
     }
   },
   {
-    "id": "work:loops-graph",
+    "id": "work:controls-map",
     "input": {
       "type": "object",
       "properties": {
@@ -74,11 +74,11 @@
     "cli": {
       "route": [
         "work",
-        "loops",
-        "graph"
+        "controls",
+        "map"
       ],
       "spec": {
-        "usage": "aof work loops graph [--format mermaid] [--json]",
+        "usage": "aof work controls map [--format mermaid] [--json]",
         "flags": {
           "format": {
             "type": "string",
@@ -89,7 +89,7 @@
     }
   },
   {
-    "id": "work:loops-validate",
+    "id": "work:controls-check",
     "input": {
       "type": "object",
       "properties": {},
@@ -98,36 +98,17 @@
     "cli": {
       "route": [
         "work",
-        "loops",
-        "validate"
+        "controls",
+        "check"
       ],
       "spec": {
-        "usage": "aof work loops validate [--json]",
+        "usage": "aof work controls check [--json]",
         "flags": {}
       }
     }
   },
   {
-    "id": "work:loops-groundedness",
-    "input": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
-    },
-    "cli": {
-      "route": [
-        "work",
-        "loops",
-        "groundedness"
-      ],
-      "spec": {
-        "usage": "aof work loops groundedness [--json]",
-        "flags": {}
-      }
-    }
-  },
-  {
-    "id": "work:loop-document",
+    "id": "work:controls-document",
     "input": {
       "type": "object",
       "properties": {
@@ -140,11 +121,11 @@
     "cli": {
       "route": [
         "work",
-        "loops",
+        "controls",
         "document"
       ],
       "spec": {
-        "usage": "aof work loops document [--write] [--json]",
+        "usage": "aof work controls document [--write] [--json]",
         "flags": {
           "write": {
             "type": "boolean",
@@ -155,7 +136,7 @@
     }
   },
   {
-    "id": "work:loop-record",
+    "id": "work:controls-record",
     "input": {
       "type": "object",
       "properties": {
@@ -174,10 +155,11 @@
     "cli": {
       "route": [
         "work",
-        "loop-record"
+        "controls",
+        "record"
       ],
       "spec": {
-        "usage": "aof work loop-record <ref> [--write] [--json]",
+        "usage": "aof work controls record <ref> [--write] [--json]",
         "flags": {
           "write": {
             "type": "boolean",
@@ -520,61 +502,6 @@
             "description": "exit non-zero when the audit found an error-severity finding"
           }
         }
-      }
-    }
-  },
-  {
-    "id": "work:acceptor",
-    "input": {
-      "type": "object",
-      "properties": {
-        "commit": {
-          "type": "string"
-        },
-        "proposals": {
-          "type": "array",
-          "items": {
-            "type": "object"
-          }
-        }
-      },
-      "additionalProperties": false
-    },
-    "cli": {
-      "route": [
-        "work",
-        "acceptor"
-      ],
-      "spec": {
-        "usage": "aof work acceptor [--json] [--commit <key>]",
-        "flags": {
-          "commit": {
-            "type": "string",
-            "description": "commit one eligible proposal by key; omitted means report-only"
-          }
-        }
-      }
-    }
-  },
-  {
-    "id": "work:tune",
-    "input": {
-      "type": "object",
-      "properties": {
-        "scope": {
-          "type": "string"
-        }
-      },
-      "additionalProperties": false
-    },
-    "cli": {
-      "route": [
-        "work",
-        "tune"
-      ],
-      "spec": {
-        "usage": "aof work tune [scope] [--json]",
-        "flags": {}
       }
     }
   },

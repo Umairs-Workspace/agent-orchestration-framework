@@ -24,7 +24,7 @@ import path from "node:path";
 // WHY THE FROZEN SHAPE IS RESTATED HERE RATHER THAN IMPORTED FROM THE WRITER, and it is not
 // laziness in either direction.
 //
-// The literals also live in `src/commands/loop-record.mjs` (78/02), which is where the writer
+// The literals also live in `src/commands/controls-record.mjs` (78/02), which is where the writer
 // needs them. Importing them from there would put the WRITER'S OWN OPINION of the shape into the
 // instrument that checks it: a writer that changed its heading would change the checker in the
 // same commit, and `loop-record-malformed` could never fire for the one cause most likely to
@@ -34,7 +34,7 @@ import path from "node:path";
 //
 // The second reason is structural and decides it even if the first did not. This module is swept
 // by 52/FF-5202, which forbids every `src/work-doctor*.mjs` from naming the loop registry family;
-// and `src/commands/loop-record.mjs` imports `work-loops.mjs`, `run-store.mjs` and `fs.mjs`, so
+// and `src/commands/controls-record.mjs` imports `work-loops.mjs`, `run-store.mjs` and `fs.mjs`, so
 // importing it would drag the filesystem and the registry loader into the import closure of a lane
 // whose whole contract is that it is a pure function of a snapshot.
 //
@@ -258,7 +258,7 @@ export function loopRecordLane(snapshot) {
         "loop-record-stale",
         target,
         `${item.ref}: the record no longer matches what the item's run records project — ${why.join(", and ")}. `
-          + `Regenerate it with \`aof work loop-record ${item.ref} --write\`.`,
+          + `Regenerate it with \`aof work controls record ${item.ref} --write\`.`,
       ));
       continue;
     }

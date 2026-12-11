@@ -1,5 +1,4 @@
 import { defaultApplication as _aofApplication } from "aof/default-application";
-import { readRuntimeFiles } from "../../support/read-src-files.mjs";
 // FF-6105 (milestone 61 / ADR-005) — THE CRITERION IS FROZEN WITHIN THE EPOCH ON THREE
 // LAYERS, AND THE ARITHMETIC LAYER CANNOT BE BYPASSED.
 //
@@ -9,18 +8,9 @@ import { readRuntimeFiles } from "../../support/read-src-files.mjs";
 // being trivially walked past (55/ADR-004 §4's own indictment). Three layers ship, each
 // with its limit stated, and the LOAD-BEARING one is arithmetic:
 //
-//   1. `rulingsUnderCurrentCriterion` — the accrual sums only the maximal SUFFIX of rulings
-//      sharing the digest in force, so a criterion that moves resets the ledger by
-//      construction. A straddling total is not refused, it is unrepresentable.
+//   1. (removed in 228/04) `rulingsUnderCurrentCriterion`, the suffix selector, which went with `work:acceptor`.
 //   2. the coded writer refusal `criterion-frozen-in-epoch`, which binds the seam.
 //   3. the sixth frozen-set member `acceptor-criterion`, which binds an agent's tools.
-//
-// THE SUFFIX/FILTER DISTINCTION IS THE SUBTLE LEG, and it is planted rather than narrated.
-// A criterion revised and later revised BACK to an earlier value must not resurrect the
-// rulings rendered under the first occurrence: the evidence in between was gathered under a
-// different yardstick. A filter on digest equality would splice the two runs together and
-// would pass every other assertion in this file, which is precisely why the planted lane at
-// the bottom drives a real filter implementation and asserts it is caught.
 //
 // AND THE FOUR CENSUSES ARE CROSS-CHECKED, all of them. 55/FF-5505 already cross-checks two
 // member-set literals against the live declaration; ADR-012 §2 names four sites that go red
@@ -46,12 +36,10 @@ const CRITERION_RELPATH = _aofApplication.work.acceptor.criterion.CRITERION_RELP
 const FROZEN_CRITERION_KEYS = _aofApplication.work.acceptor.criterion.FROZEN_CRITERION_KEYS;
 const FROZEN_CRITERION_MEMBERS = _aofApplication.work.acceptor.criterion.FROZEN_CRITERION_MEMBERS;
 const LEDGER_RELPATH = _aofApplication.work.acceptor.criterion.LEDGER_RELPATH;
-const accrualReport = _aofApplication.work.acceptor.criterion.accrualReport;
 const criterionDigest = _aofApplication.work.acceptor.criterion.criterionDigest;
 const criterionRevisionWindow = _aofApplication.work.acceptor.criterion.criterionRevisionWindow;
 const defaultCriterion = _aofApplication.work.acceptor.criterion.defaultCriterion;
 const makeCriterion = _aofApplication.work.acceptor.criterion.makeCriterion;
-const rulingsUnderCurrentCriterion = _aofApplication.work.acceptor.criterion.rulingsUnderCurrentCriterion;
 const writeCriterion = _aofApplication.work.acceptor.criterion.writeCriterion;
 import { stripComments, functionBody } from "../../support/source-slice.mjs";
 
@@ -65,24 +53,6 @@ const MEMBER_ID = "acceptor-criterion";
 // so the control asserts the DECISION rather than whatever the module happens to declare.
 const THE_FOUR_MEMBERS = ["trial-metric", "evidence-threshold", "tunable-set", "frozen-set"];
 const INSEPARABLE = ["alpha", "lambda", "N", "B"];
-
-// ─── source sweep ──────────────────────────────────────────────────────────────────────
-
-async function readSources() {
-  const files = await readRuntimeFiles(repoRoot);
-  assert.ok(files.length > 0, "runtime census is non-empty");
-  return await Promise.all(files.map(async file => ({ file: file.rel, body: stripComments(await readFile(file.path, "utf8")) })));
-}
-
-// A module SELECTS RULINGS BY DIGEST when it names both — the rulings it is choosing among
-// and the identity it is choosing them by. Pure over the sources, so the planted lane drives
-// the same classifier the real sweep does.
-export function digestSelectors(sources) {
-  return sources
-    .filter((entry) => /\brulings?\b/.test(entry.body) && /\bdigest/i.test(entry.body))
-    .map((entry) => entry.file)
-    .sort();
-}
 
 // ─── census parsing ────────────────────────────────────────────────────────────────────
 
@@ -119,75 +89,8 @@ const stringPairs = (literal) => [...literal.matchAll(/\[\s*"([^"]*)",\s*"([^"]*
 // ─── ledger fixtures ───────────────────────────────────────────────────────────────────
 
 const IN_FORCE = defaultCriterion();
-const variant = (patch) => {
-  const { N, ...rest } = IN_FORCE;
-  void N;
-  return makeCriterion({ ...rest, ...patch });
-};
-const OTHER = variant({ lambda: 0.4 });
-
-let seq = 0;
-const ruling = (criterion, extra = {}) => ({
-  at: `2026-08-30T00:00:${String(seq++).padStart(2, "0")}.000Z`,
-  criterion: criterion == null ? undefined : criterionDigest(criterion),
-  ...extra,
-});
-
-// THE FILTER THIS IS NOT. A digest-equality filter passes every other assertion in this
-// file and resurrects the rulings the criterion moved away from and back to. It is written
-// out here so the planted lane can drive it rather than describe it.
-const asAFilter = (rulings, digest) => rulings.filter((entry) => entry?.criterion?.digest === digest.digest);
 
 export const archTests = [
-  {
-    name: "arch/61 FF-6105: the digest selector has ONE home, and no second module in src/ selects rulings by digest",
-    run: async () => {
-      const sources = await readSources();
-      assert.ok(sources.length > 100, `non-vacuity: the scan walked src/ (${sources.length} modules)`);
-      assert.deepEqual(
-        digestSelectors(sources),
-        [THE_SELECTOR_HOME],
-        "an enforcement point that lives in another module's file is an enforcement point nobody owns (ADR-005 §1a)",
-      );
-      const home = sources.find((entry) => entry.file === THE_SELECTOR_HOME);
-      assert.match(home.body, /function rulingsUnderCurrentCriterion\(/, "…and it is exported from that home");
-      assert.equal(typeof rulingsUnderCurrentCriterion, "function");
-    },
-  },
-
-  {
-    name: "arch/61 FF-6105: the accrual is the maximal trailing run — a SUFFIX, never a filter, so a criterion revised and revised BACK resurrects nothing",
-    run: () => {
-      const digest = criterionDigest(IN_FORCE);
-
-      // The whole ledger, when nothing moved.
-      const unbroken = [ruling(IN_FORCE), ruling(IN_FORCE), ruling(IN_FORCE)];
-      assert.equal(rulingsUnderCurrentCriterion(unbroken, digest).length, 3);
-
-      // Nothing at all, when everything is under a criterion that has since moved.
-      assert.equal(rulingsUnderCurrentCriterion([ruling(OTHER), ruling(OTHER)], digest).length, 0);
-
-      // THE LEG THAT MAKES IT A SUFFIX. Three under the criterion in force, then two under
-      // another, then one back under the first: the earlier three were gathered under a
-      // yardstick the ledger has since left and come back to, and they do not count.
-      const thereAndBack = [ruling(IN_FORCE), ruling(IN_FORCE), ruling(IN_FORCE), ruling(OTHER), ruling(OTHER), ruling(IN_FORCE)];
-      const counted = rulingsUnderCurrentCriterion(thereAndBack, digest);
-      assert.equal(counted.length, 1, "only the trailing run counts");
-      assert.equal(counted[0], thereAndBack[thereAndBack.length - 1], "…and it is the newest ruling, not a set gathered from anywhere in the ledger");
-
-      // The filter reading, driven: it passes the two easy shapes above and fails here.
-      assert.equal(asAFilter(unbroken, digest).length, 3, "a filter agrees on an unbroken ledger…");
-      assert.equal(asAFilter(thereAndBack, digest).length, 4, "…and resurrects the superseded run the moment the criterion comes back");
-      assert.notEqual(asAFilter(thereAndBack, digest).length, counted.length, "which is the straddling total this layer makes unrepresentable");
-
-      // A ruling carrying no criterion digest is never counted — the record's `criterion`
-      // key is what makes it selectable at all.
-      const undigested = [ruling(IN_FORCE), ruling(null)];
-      assert.equal(rulingsUnderCurrentCriterion(undigested, digest).length, 0, "a ruling with no digest breaks the run rather than joining it");
-      assert.equal(rulingsUnderCurrentCriterion(unbroken, undefined).length, 0, "and nothing is counted against no criterion at all");
-    },
-  },
-
   {
     name: "arch/61 FF-6105: the criterion's frozen member set is ADR-004 §4's four, and freezing three of alpha/lambda/N/B is not expressible",
     run: () => {
@@ -329,50 +232,9 @@ export const archTests = [
   },
 
   {
-    name: "arch/61 FF-6105: a knob whose value changed under an accruing ledger is reported BY NAME, and is not mistaken for a criterion move",
-    run: () => {
-      const knob = "a.declared.knob";
-      const rulings = [ruling(IN_FORCE, { key: knob, from: 3, to: 2 }), ruling(IN_FORCE, { key: knob, from: 3, to: 2 })];
-
-      const moved = accrualReport({ rulings, criterion: IN_FORCE, knobValues: { [knob]: 1 } });
-      assert.deepEqual(moved.knobChanges, [{ knob, from: 3, to: 1 }], "the knob is named, with the value it was accruing on and the one it now has");
-      assert.equal(moved.criterionMoved, false, "a knob move is not a criterion move — a knob move is what a commit IS");
-      assert.equal(moved.counted, 2, "…so it is reported rather than absorbed into the accrual");
-
-      const still = accrualReport({ rulings, criterion: IN_FORCE, knobValues: { [knob]: 3 } });
-      assert.deepEqual(still.knobChanges, [], "a knob standing still is not reported as having moved");
-
-      // And the two questions a report must answer either way, on every shape.
-      for (const report of [moved, still, accrualReport({ rulings: [], criterion: IN_FORCE })]) {
-        assert.equal(typeof report.criterionMoved, "boolean");
-        assert.ok(["reset", "carried-forward", "never-started"].includes(report.state));
-      }
-    },
-  },
-
-  {
     name: "arch/61 FF-6105: RED PROBE — every way this control can be walked past is named and driven",
     run: async () => {
-      // Row 1 — the selector re-implemented as a FILTER. Caught by the there-and-back
-      // ledger, which is the only shape the two disagree on.
-      const digest = criterionDigest(IN_FORCE);
-      const thereAndBack = [ruling(IN_FORCE), ruling(OTHER), ruling(IN_FORCE)];
-      assert.notEqual(asAFilter(thereAndBack, digest).length, rulingsUnderCurrentCriterion(thereAndBack, digest).length);
-
-      // Row 2 — a SECOND module in src/ selecting rulings by digest. The classifier is
-      // driven over a planted source rather than over the tree, so the probe is repeatable.
-      assert.deepEqual(
-        digestSelectors([
-          { file: "packages/core/src/pretend-ledger.mjs", body: "export function totals(rulings, digest) { return rulings.filter((r) => r.digest === digest); }" },
-        ]),
-        ["packages/core/src/pretend-ledger.mjs"],
-        "a second home for the selection is visible",
-      );
-      assert.deepEqual(
-        digestSelectors([{ file: "packages/core/src/pretend-arithmetic.mjs", body: "export function totals(rulings) { return rulings.length; }" }]),
-        [],
-        "…and a module that merely sums a list it is handed is not — that leaf is ADR-006 §4a's, and it must not be dragged in here",
-      );
+      // Rows 1 and 2 (the selector as a filter; a second module selecting by digest) went with `rulingsUnderCurrentCriterion` (228/04).
 
       // Row 3 — a census relaxed to a subset. The parser reads the literal, so a census
       // that stopped being exact is read as disagreeing rather than as absent.

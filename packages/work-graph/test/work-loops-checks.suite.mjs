@@ -29,7 +29,7 @@
 // in-process and across processes; FF-5206 owns the exhaustive 6x6 cadence cross-product and the
 // out-of-domain sweep; FF-5203 owns the frozen collections' mutation resistance; FF-5209 owns the
 // four-key envelope, the 24-code lane/severity table, the five checks' literal oracles and the
-// combined loader-then-checks order emitted by the real `work:loops-validate`. Twenty-seven of the
+// combined loader-then-checks order emitted by the real `work:controls-check`. Twenty-seven of the
 // 115 are theirs or another suite's, each a ledgered `coverage.excluded` entry naming its home.
 //
 // ADR-005 §2-§3, ADR-007 §3, ADR-011 §1/§8/§9/§10/§12, ADR-012 §3.
@@ -55,7 +55,7 @@ import {
 // ONCE, at module load, so the constant survives the working-directory changes the purity test
 // makes — a `path.resolve()` here would silently become cwd-dependent and defeat that test.
 const FS_ROOT = path.parse(process.cwd()).root;
-const SOURCE = path.join(FS_ROOT, "aof-loop-fixture-not-on-disk", "loops");
+const SOURCE = path.join(FS_ROOT, "aof-loop-fixture-not-on-disk", "controls");
 const filePath = (id) => path.join(SOURCE, `${id.replace(/[^A-Za-z0-9]+/g, "-")}.md`);
 
 function endpoint(raw, resolved) {
@@ -545,7 +545,7 @@ const CODE_ROWS = Object.freeze([
 ]);
 
 // 05_frozen-finding-codes.feature:183-187 — 3 rows. The CHECKS' half only: `ran` is derived outside
-// this module, by `work:loops-validate`, and is task 03's to decide.
+// this module, by `work:controls-check`, and is task 03's to decide.
 const RAN_ROWS = Object.freeze([
   { row: "present: false", present: false, nodes: () => [], expected: {} },
   { row: "present: true, nodes: []", present: true, nodes: () => [], expected: {} },
@@ -1462,7 +1462,7 @@ const ENVELOPE_TESTS = [
       }
 
       // (4) `present` flipped to false. The checks never see it — `ran` is derived outside this
-      // module, by `work:loops-validate`, from `Model.present`.
+      // module, by `work:controls-check`, from `Model.present`.
       const flipped = { ...subject, present: false };
       const fromFlipped = Object.fromEntries(CHECKS.map(([id, check]) => [id, check(flipped)]));
 
@@ -1504,7 +1504,7 @@ const ENVELOPE_TESTS = [
     //
     // THE LANE HALF OF THE SCENARIO IS NOT THIS SUITE'S and is not claimed here: "the loader lane
     // first, then the five checks in id order" is the COMMAND's composition of results this module
-    // returns one at a time, decided over the real `loopsValidateCommand.run()` by FF-5209 with
+    // returns one at a time, decided over the real `controlsCheckCommand.run()` by FF-5209 with
     // both its mutation legs. What is decidable in a module that returns one array per check is
     // the WITHIN-check order — including its `code` component — and that the order is a property
     // of the returned array rather than of a consumer's re-sorting.
@@ -2525,7 +2525,7 @@ export const coverage = {
       feature: F_CODES,
       scenario: "the three `ran` cases, pinned at the seam",
       class: "duplicate-claim",
-      reason: "`ran` is not a check's output — it is derived by `work:loops-validate` from `Model.present`, so the claim is command-shaped and belongs to the command-family suite (task 03). What IS this suite's half — that no check reads `present` — is decided here.",
+      reason: "`ran` is not a check's output — it is derived by `work:controls-check` from `Model.present`, so the claim is command-shaped and belongs to the command-family suite (task 03). What IS this suite's half — that no check reads `present` — is decided here.",
       pointer: "the three `ran` cases, pinned at the seam",
     },
     {

@@ -1,16 +1,16 @@
 // KIND_SHAPES — the ONE glyph table, and it lives BELOW commands/ (chore 116).
 //
-// IT USED TO LIVE IN `src/commands/loops-graph.mjs`, and two shipped controls disagreed about that
+// IT USED TO LIVE IN `src/commands/controls-map.mjs`, and two shipped controls disagreed about that
 // for as long as it did. 78/FF-7802 requires `src/loop-record-render.mjs` to IMPORT the table rather
 // than restate it — a second hand-copied table drifts the first time a seventh kind lands, and 58
 // and 59 each landed one. m42 wave (d)'s `acd-command-layer-imports-downward` forbids any src-root
 // module importing `src/commands/*`, because that makes the command layer a dependency of the cores
-// and, here, closed a `commands/loop-record.mjs → loop-record-render.mjs → commands/loops-graph.mjs`
+// and, here, closed a `commands/controls-record.mjs → loop-record-render.mjs → commands/controls-map.mjs`
 // cycle. Both rules are right, and neither could be honoured while the table sat inside the command.
 //
 // So the table moves DOWN, which is m42 wave (d)'s own cure (command-error.mjs, mesh-repo-marker.mjs,
 // mesh-assignment.mjs): the command keeps its verb, the shared thing moves below it. Both faces now
-// import from here — `loops-graph.mjs` re-exports it so no existing importer of the command module
+// import from here — `controls-map.mjs` re-exports it so no existing importer of the command module
 // breaks — and 52/FF-5208's freeze is untouched, because that gate pins the RENDERED Mermaid bytes
 // and not this module's source.
 

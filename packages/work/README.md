@@ -14,10 +14,10 @@ Private workspace for work-domain behavior.
 | `@aof/work/feature-parse` | Pure Gherkin parser, including partial parse findings and example tables. |
 | `@aof/work/digest` | Pure template parsing, digest rendering and shape validation over an explicit contract. |
 | `@aof/work/effects` | `createWorkEffects(getServices)` contributes status advancement, bounded rollback, run-reference remapping and ruling evidence. |
-| `@aof/work/acceptor/rule`, `ledger`, `admissibility` | Pure acceptance rules, evidence arithmetic and admissibility decisions. |
+| `@aof/work/acceptor/ledger` | Pure ruling-record shape and its completeness refusal; the harness transitions write its record to the ledger. |
 | `@aof/work/acceptor/criterion` | `createAcceptorCriterion` owns criterion identity, epoch selection and guarded revisions with supplied frozen-asset readers. |
 | `@aof/work/acceptor/store` | `createAcceptorStore` owns ledger persistence and surgical configuration writes using the supplied ledger path. |
-| `@aof/work/acceptor/observations` | `createAcceptorObservations` owns observation classification and census, using supplied journal reads and dispatch-path policy. |
+| `@aof/work/acceptor/observations` | `createAcceptorObservations` owns dispatch-worktree folding (the Discord bot resolves a member's root through it), using supplied dispatch-path policy. |
 | `@aof/work/audit/reads` | Pure audit read/limit records and declaration checks. |
 | `@aof/work/declared-id`, `audit/controls` | Declaration grammar, fitness-register readers and pure doctor controls. |
 | `@aof/work/audit/hook-wiring` | Read-only hook duplication checks. |
@@ -32,10 +32,6 @@ Private workspace for work-domain behavior.
 | `@aof/work/doctor` | `createWorkDoctor` owns snapshot reads and check orchestration; core supplies execution projection, run reads and the configured diagram check. |
 | `@aof/work/doctor/*` | Coherence, freshness, budgets, identity, rubric, execution-record, dependency and loop-ready checks. `createDoctorDiagrams` receives diagram configuration policy. |
 | `@aof/work/counters` | Pure work and execution counters over supplied records. |
-| `@aof/work/tune/formation`, `provenance`, `distance` | Candidate formation, citation resolution and distance calculations. |
-| `@aof/work/tune/proposal` | `createTuneProposals` shapes proposals using the supplied model-map policy and asset path. |
-| `@aof/work/tune/corpus` | `createTuneCorpus` joins work records with supplied retrospective, execution, observation and graph readers. |
-| `@aof/work/commands/tune` | `createTuneCommand` contributes the tune descriptor and report builder; core supplies corpus, proposal, graph and registry collaborators. |
 | `@aof/work/archive` | Verbatim archive moves, crossing-link rewrites and moved-ref enumeration. |
 | `@aof/work/reindex` | Insert shift selection, ref remaps and surgical frontmatter updates. |
 | `@aof/work/upgrade` | `createWorkUpgrade` supplies schema migration planning, application and changelog rendering using core's installed-version resolver. |
@@ -103,12 +99,6 @@ graph checks avoids a cycle with work-graph's existing dependency on work record
 
 Run `yarn workspace @aof/work test` for the package tests.
 
-Tuning construction performs no reads. Corpus assembly preserves each source's locator and
-declared read contract. Proposal policy is supplied explicitly, keeping assistant assets in core.
-The tune command requests the registry only when proposals need an acceptor verdict; it invokes
-the shared acceptor in report-only mode. Work neither imports the application registry nor owns
-a second acceptance rule. Core's legacy paths remain composition adapters during migration.
-
 Mutation engines take an explicit work directory. Archive and reindex import only work-owned
 readers and their filesystem primitives; command policy and effect publication remain outside
 these engines. Upgrade invokes the supplied version resolver only when applying a pending stamp.
@@ -129,13 +119,6 @@ stamp and dependency rewrite. The four insert descriptors remain thin callers of
 `@aof/work`. Core supplies configured descriptors in ordered groups, preserving the existing command
 list. The contribution preserves descriptor identity and rejects operations owned by other packages;
 the shared registry detects duplicate IDs and routes. Other packages can extend the `work` namespace.
-
-`readRuntimeSourceUnits(projectRoot)` reads `.mjs` files under the project's `src/` and declared
-workspace packages' `src/` directories. Workspace arrays and the `workspaces.packages` form support
-glob patterns and exclusions. Results are deduplicated and sorted. Discovery excludes directory links,
-hidden directories, `node_modules`, `dist`, `build`, `coverage` and `target`; undeclared packages and
-files outside `src/` are not evidence. Malformed manifests and filesystem errors are reported rather
-than turned into an empty scan. The acceptor uses this reader unless explicit units are supplied.
 
 The child entry points `programs/audit-drive` and `programs/audit-probe` own control execution and
 runner enumeration. Their exports are inert until called, and each module also runs directly under

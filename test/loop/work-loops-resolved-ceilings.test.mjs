@@ -20,9 +20,9 @@ function record(stem, ceiling) {
 async function withRecord(ceiling, run, setup = null) {
   const temp = await mkdtemp(path.join(os.tmpdir(), "aof-resolved-ceiling-"));
   try {
-    await mkdir(path.join(temp, "loops"));
+    await mkdir(path.join(temp, "controls"));
     if (setup) await setup(temp);
-    await writeFile(path.join(temp, "loops", "subject.md"), record("subject", ceiling));
+    await writeFile(path.join(temp, "controls", "subject.md"), record("subject", ceiling));
     return await run(await loadLoops(temp));
   } finally {
     await rm(temp, { recursive: true, force: true });
@@ -59,7 +59,7 @@ export const workLoopsResolvedCeilingsTests = [
       const model = await loadLoops(bundleAof);
       const node = model.nodes.find((entry) => entry.id === "loop:build-to-green");
       assert.deepEqual(node.fields.ceiling.map((entry) => entry.raw), ["config:work.loop.buildNoProgressRounds"]);
-      const source = await readFile(path.join(root, "packages", "acd", "assets", "loops", "build-to-green.md"), "utf8");
+      const source = await readFile(path.join(root, "packages", "acd", "assets", "controls", "build-to-green.md"), "utf8");
       const frontmatter = source.match(/^---\r?\n([\s\S]*?)\r?\n---/u)?.[1] ?? "";
       assert.doesNotMatch(frontmatter.match(/^ceiling:.*$/mu)?.[0] ?? "", /\d/u);
     },
@@ -71,7 +71,7 @@ export const workLoopsResolvedCeilingsTests = [
       const node = model.nodes.find((entry) => entry.id === "loop:review-fix-rereview");
       assert.deepEqual(node.fields.ceiling.map((entry) => entry.raw), ["config:work.loop.reviewRounds"]);
       assert.equal(DEFAULT_REVIEW_ROUNDS, 1);
-      const recordSource = await readFile(path.join(root, "packages", "acd", "assets", "loops", "review-fix-rereview.md"), "utf8");
+      const recordSource = await readFile(path.join(root, "packages", "acd", "assets", "controls", "review-fix-rereview.md"), "utf8");
       assert.doesNotMatch(recordSource.match(/^ceiling:.*$/mu)?.[0] ?? "", /\b1\b/u);
     },
   },
@@ -135,7 +135,7 @@ export const workLoopsResolvedCeilingsTests = [
         const clean = await loadLoops(path.join(temp, ".aof"));
         assert.equal(clean.findings.some((entry) => entry.code === "loop-ceiling-uncapped"), false);
         assert.equal(clean.findings.some((entry) => entry.code === "loop-ceiling-pointer-unresolved"), false);
-        await writeFile(path.join(temp, ".aof", "loops", "project-loop.md"), record("project-loop", "[config:project.noResolver]"));
+        await writeFile(path.join(temp, ".aof", "controls", "project-loop.md"), record("project-loop", "[config:project.noResolver]"));
         const authored = await loadLoops(path.join(temp, ".aof"));
         assert.ok(authored.findings.some((entry) => entry.path.endsWith("project-loop.md") && entry.code === "loop-ceiling-pointer-unresolved"));
       } finally {

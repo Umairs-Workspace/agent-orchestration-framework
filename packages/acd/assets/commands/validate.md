@@ -22,10 +22,10 @@ can't do yet.
    ∪ `work.tags`; exactly one `@executable`/`@manual`/`@uat` per scenario; no `@milestone-NN`), and
    the **`depends` graph** (every edge resolves; acyclic). Report its findings verbatim under the
    **validity lane** (sourced from `aof work validate`); do NOT re-derive these by hand.
-2. **Loop registry gate — the CLI (the loop lane).** Run `aof work loops validate` as a separate
+2. **Loop registry gate — the CLI (the loop lane).** Run `aof work controls check` as a separate
    deterministic step. This command is intentionally workspace-wide: the loop registry is a
    project-level declaration and does not accept an item ref. Report its findings verbatim under the
-   **loop lane** (sourced from `aof work loops validate`). Any error-severity finding is a hard gate
+   **loop lane** (sourced from `aof work controls check`). Any error-severity finding is a hard gate
    and the command's non-zero exit must be surfaced to the operator. This step extends the validate
    procedure; it does not alter or replace `aof work validate`, and it is not a doctor lane.
 3. **Health floor — the CLI (the health lane).** Run `aof work doctor $ARGUMENTS` (the SAME scope as
@@ -58,14 +58,14 @@ Report the combined findings **grouped by lane**, in this layered order:
 
 1. **Validity lane** — the findings from `aof work validate` (the structural keystone). This is the
    hard gate.
-2. **Loop lane** — the findings from `aof work loops validate`. This is a hard gate when it reports
+2. **Loop lane** — the findings from `aof work controls check`. This is a hard gate when it reports
    any error.
 3. **Agent-only layer** — the traceability, UAT-gate integrity, and litmus findings the agent derives
    above (the language-aware checks the CLI can't do yet).
 4. **Health lane** — the findings from `aof work doctor`, reported **beneath the agent-only layer**
    (traceability / UAT-gate integrity / litmus). This is the deterministic advisory floor.
 
-**PASS** requires `aof work validate` and `aof work loops validate` to **exit 0** (the two hard
+**PASS** requires `aof work validate` and `aof work controls check` to **exit 0** (the two hard
 deterministic gates) **and** the traceability / agent-only layer to be clean. A **`warn`-only
 `aof work doctor` result does NOT fail the skill** —
 doctor is advisory, so its exit is not a precondition of PASS (only an `error`-severity health

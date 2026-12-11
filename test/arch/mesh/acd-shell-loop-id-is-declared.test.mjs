@@ -1,6 +1,10 @@
 import { defaultApplication as _aofApplication } from "aof/default-application";
 // arch/102 FF (acd-shell-loop-id-is-declared) — THE DRIFT CHECK for milestone 102 / story 01.
 //
+// SUPERSEDED by 228's FF-22804 (`test/arch/loop/acd-phase-loop-ids-one-home.test.mjs`), which holds
+// the same two legs for every id in the shell's phase-to-loop table. This file stays as 102's record:
+// the shell's own id is unchanged, read from that table, so both its legs still hold.
+//
 // Covers the two registry-facing @executable scenarios of
 //   wiki/work/102_story_the-declaration-names-its-loop/tasks/01_the-shell-declares-the-loop-it-is.feature
 //     · the id the shell mints is a loop the shipped registry declares
@@ -9,11 +13,11 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 //
 // WHY A CHECK AND NOT A RUN-TIME REFUSAL. An id the registry does not declare is REPORTED, never
 // refused while the loop is running: 78's projection ships `ran-undeclared` for exactly it, a
-// consumer repository's `.aof/loops/` may legitimately be absent (`loadLoops` answers
+// consumer repository's `.aof/controls/` may legitimately be absent (`loadLoops` answers
 // `present: false` by design), and a shell that refused to run because a record was edited would
 // turn a reporting gap into an outage. The drift that DOES matter — the framework's own shell
 // naming an id the framework's own SHIPPED registry does not declare — is caught here, before it
-// ships, over `packages/acd/assets/loops/`, which is the copy aof controls. `.aof/loops/` is the installed
+// ships, over `packages/acd/assets/controls/`, which is the copy aof controls. `.aof/controls/` is the installed
 // copy in a consumer tree and is deliberately not the subject.
 //
 // WHY IT TAKES THE CLOSING HELPER'S ROUTE AND NOT ITS OWN (58/ADR-007 §3a, FF-5809). Both

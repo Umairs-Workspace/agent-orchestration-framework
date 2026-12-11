@@ -218,9 +218,9 @@ export const archTests = [
       assert.ok(declaration != null, "guard: the declaration's return shape was found");
       const declared = [...declaration.matchAll(/^\s{4}([a-zA-Z]+):/gmu)].map((match) => match[1]);
       // 141 appended the tenth, `thinking`, and 143/00 the eleventh, `promotedFrom`, each in its own
-      // contract — an expected succession, not a counter.
-      assert.equal(declared.length, 13, `the loop declaration written to each run record has exactly 13 keys (found ${declared.join(", ")})`);
-      assert.equal(declared.at(-1), "sessions", "the thirteenth is 143/03's per-phase session record");
+      // contract — an expected succession, not a counter. 228/03 (ADR-004 §2) appended `parent`.
+      assert.equal(declared.length, 14, `the loop declaration written to each run record has exactly 14 keys (found ${declared.join(", ")})`);
+      assert.equal(declared.at(-1), "parent", "the fourteenth is 228/03's parent loop");
 
       // THE SHELL HOLDS ONE CYCLE COUNTER, RECONSTRUCTED IN ONE PLACE. A second Map — or a Set of
       // "already handed off" refs persisted beside the runs — is the shape ADR-005 §5 refuses.

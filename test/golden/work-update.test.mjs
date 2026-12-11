@@ -359,7 +359,7 @@ const handoffOf = (rel) => (rel.endsWith("review-fix-rereview.md") ? /settleCode
 const HANDOFF_COPIES = Object.freeze([
   ".agents/skills/aof-continue/SKILL.md",
   ".agents/skills/aof-continue/procedure.md",
-  ".aof/loops/review-fix-rereview.md",
+  ".aof/controls/review-fix-rereview.md",
   ".claude/commands/aof/continue.md",
   ".opencode/commands/aof/continue.md",
 ]);

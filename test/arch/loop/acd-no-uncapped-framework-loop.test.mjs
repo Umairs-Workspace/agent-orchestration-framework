@@ -78,10 +78,10 @@ export const archTests = [
     async run() {
       const temp = await mkdtemp(path.join(os.tmpdir(), "aof-ff6902-"));
       try {
-        await mkdir(path.join(temp, ".aof", "loops"), { recursive: true });
+        await mkdir(path.join(temp, ".aof", "controls"), { recursive: true });
         await mkdir(path.join(temp, "src"), { recursive: true });
         await writeFile(path.join(temp, "src", "authority.mjs"), "export const other = 1;\n");
-        await writeFile(path.join(temp, ".aof", "loops", "plant.md"), [
+        await writeFile(path.join(temp, ".aof", "controls", "plant.md"), [
           "---", "id: loop:plant", "kind: loop", "title: Plant", "controlled: state",
           "reference: [prose:README.md]", "measurement: [prose:README.md]", "actuator: [prose:README.md]",
           "cadence: event:per-item", "ceiling: [module:src/authority.mjs#missing]", "owner: unknown",

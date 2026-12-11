@@ -305,7 +305,7 @@ function pairTrigger(trigger, registry) {
 
   // A QUESTION NOBODY ASKED IS NOT AN ANSWER. With no registry handed in, the pointer was never
   // looked up, and "no entry declares that loop" would assert a fact about a registry this call
-  // never saw. The shipped declaration names four loops that ARE declared in `.aof/loops/`, so
+  // never saw. The shipped declaration names four loops that ARE declared in `.aof/controls/`, so
   // that answer is not merely imprecise — it is false, and it is the pair this feature separates
   // ("one is a pair that was checked and agreed, the other a pair nobody could check").
   if (!registry.supplied) return notCompared(trigger, "registry-not-supplied");

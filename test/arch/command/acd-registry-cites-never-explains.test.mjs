@@ -67,9 +67,10 @@ const COMMANDS_DIR = "packages/core/src/application/bindings/commands";
 
 // The three modules TECH_DEBT item 26 names, measured 2026-09-06. They are a claim about WHICH
 // modules explain their ring — asserted against the derived set, never used as the set.
-// Plan 02 removes work-ui's initialization cycle; trigger and tune retain explicit
-// runtime registry callbacks whose ready-before-use contract still needs explaining.
-const NAMED_RING_MODULES = Object.freeze(["trigger.mjs", "tune.mjs"]);
+// Plan 02 removes work-ui's initialization cycle; trigger retains an explicit runtime registry
+// callback whose ready-before-use contract still needs explaining. 228/04 deleted tune.mjs, the
+// other one.
+const NAMED_RING_MODULES = Object.freeze(["trigger.mjs"]);
 
 // NON-VACUITY, and the one stored number in this file. It is a FLOOR on the derived exempt set — a
 // bound nobody can compute from the tree (ADR-003 §3) — and it is NOT a comment count, a ratio or a
@@ -81,7 +82,7 @@ const NAMED_RING_MODULES = Object.freeze(["trigger.mjs", "tune.mjs"]);
 // nine would make it an equality wearing a floor's clothes — every future module that documents a
 // deferral would have to be counted here, and a legitimate removal would red this control for a
 // reason that is not the one it exists for. The real protection is not the number: it is
-// `NAMED_RING_MODULES` below, which fails BY NAME when `trigger.mjs`, `tune.mjs` or `work-ui.mjs`
+// `NAMED_RING_MODULES` below, which fails BY NAME when `trigger.mjs` (once also `tune.mjs` and `work-ui.mjs`)
 // stops explaining its ring — which is the deletion TECH_DEBT item 26 names, and the one the
 // contract's own red probe plants. The floor's whole job is to refuse the empty set and the walk
 // that quietly stops seeing two thirds of this directory.

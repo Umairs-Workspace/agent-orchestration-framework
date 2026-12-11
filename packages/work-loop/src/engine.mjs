@@ -1595,7 +1595,7 @@ export function decideLoop(input = {}) {
 // "is this a loop somebody declared?" is a question it cannot ask and must not pretend to.
 // It is the READER's question (`src/loop-record.mjs`, which answers it as `ran-undeclared`
 // rather than an error) and a check over the shipped registry's, and never a run-time
-// refusal — a consumer repository may legitimately have no `.aof/loops/` at all
+// refusal — a consumer repository may legitimately have no `.aof/controls/` at all
 // (`loadLoops` answers `present: false` by design), and refusing to run because a record was
 // edited would turn a reporting gap into an outage.
 function resolveLoopId(value) {
@@ -1667,6 +1667,11 @@ export function buildLoopDeclaration(input = {}) {
     // on, or turned off by `--no-code-review`. Off by default records nothing.
     ...(declaredCodeReview(input.codeReview) === null ? {} : { codeReview: declaredCodeReview(input.codeReview) }),
     ...(Object.prototype.hasOwnProperty.call(input, "execution") ? { execution: copyPlain(input.execution) } : {}),
+    // 228/03 (ADR-004 §2) — the loop this run's loop runs inside, APPENDED LAST, after the
+    // conditional keys, so no earlier key moves. The shell's own loop for an inner phase, `null` when
+    // `id` already is the shell (or the caller names none). Shape only, as `id` is: the engine reads
+    // no registry. A record without the key is history (§3), credited to the id it recorded.
+    parent: declaredString(input.parent),
   };
 }
 

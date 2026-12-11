@@ -646,7 +646,7 @@ export const workLoopsRecordTests = [
         // `source` names the directory that WOULD hold the registry, raw and OS-native,
         // whether or not it exists. Compared against a JOIN and never against a literal
         // relative string — on Windows the latter is not even the same shape.
-        assert.equal(absent.source, path.join(fixture.workDir, "loops"));
+        assert.equal(absent.source, path.join(fixture.workDir, "controls"));
         assert.ok(path.isAbsolute(absent.source));
         assert.ok(absent.source.includes(path.sep), "in its on-disk OS-native form");
 

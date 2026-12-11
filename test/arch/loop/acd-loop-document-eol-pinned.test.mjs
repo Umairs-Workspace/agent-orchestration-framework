@@ -1,7 +1,7 @@
 // Fitness function: acd-loop-document-eol-pinned (chore 101 — the guard for the pin
 // chore 101 landed).
 //
-//   "`wiki/work/loops.md` is pinned `text eol=lf` in .gitattributes, and the pin is
+//   "`wiki/work/controls.md` is pinned `text eol=lf` in .gitattributes, and the pin is
 //    scoped to that one path rather than a `wiki/work/**/*.md` blanket."
 //
 // WHY THIS EXISTS. The pin's absence only manifests on a `core.autocrlf=true` Windows
@@ -24,7 +24,7 @@ import { spawnSyncHardened } from "../../support/cli-spawn.mjs";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
 // Forward-slash pathspec form. check-attr matches patterns, so the files need not exist.
-const LOOP_DOCUMENT = "wiki/work/loops.md";
+const LOOP_DOCUMENT = "wiki/work/controls.md";
 // The CONTROL that the rejected `wiki/work/**/*.md` glob would have swallowed — it is
 // `acd-runs-eol-pinned`'s non-vacuity control, asserted `unspecified` there.
 const SIBLING_CONTROL = "wiki/work/26_milestone_distributed-runs-leasing/SPEC.md";
@@ -49,7 +49,7 @@ function checkAttr(paths) {
 
 export const archTests = [
   {
-    name: "arch/loop-document-eol-pinned: the committed loop document wiki/work/loops.md is pinned eol=lf (git-semantics matching via check-attr — without this, deleting the rule lands green on Linux CI and re-arms the false STALE red on a Windows checkout)",
+    name: "arch/loop-document-eol-pinned: the committed loop document wiki/work/controls.md is pinned eol=lf (git-semantics matching via check-attr — without this, deleting the rule lands green on Linux CI and re-arms the false STALE red on a Windows checkout)",
     run: async () => {
       const attrs = checkAttr([LOOP_DOCUMENT]);
       assert.equal(

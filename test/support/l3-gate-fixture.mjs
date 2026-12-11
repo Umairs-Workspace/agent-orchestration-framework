@@ -43,7 +43,7 @@ id: anchor:gate
 kind: anchor
 title: Gate
 ground: frozen-rule
-observes: command:work:loops-validate
+observes: command:work:controls-check
 data-feed: [loop:sample, actor:product-owner]
 ---
 # Gate

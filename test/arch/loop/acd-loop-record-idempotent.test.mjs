@@ -23,7 +23,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const loopRecordCommand = _aofApplication.getCommand("work:loop-record");
+const loopRecordCommand = _aofApplication.getCommand("work:controls-record");
 import { spawnCliSync } from "../../support/cli-spawn.mjs";
 import {
   ENGAGED_RUNS,
@@ -63,7 +63,7 @@ export const archTests = [
         const env = { ...process.env, AOF_GLOBAL_HOME: repo.root };
         const bytes = [];
         for (let attempt = 0; attempt < 2; attempt += 1) {
-          const spawned = spawnCliSync(process.execPath, [cliPath, "work", "loop-record", ITEM_REF, "--write"], { cwd: repo.root, encoding: "utf8", env });
+          const spawned = spawnCliSync(process.execPath, [cliPath, "work", "controls", "record", ITEM_REF, "--write"], { cwd: repo.root, encoding: "utf8", env });
           assert.equal(spawned.status, 0, `process ${attempt} wrote it: ${spawned.stderr}`);
           bytes.push(await readFile(repo.recordPath, "utf8"));
         }
@@ -74,7 +74,7 @@ export const archTests = [
         // committed: the diff would move for every contributor who ran it from a subdirectory.
         const elsewhere = spawnCliSync(
           process.execPath,
-          [cliPath, "work", "loop-record", ITEM_REF, "--config", path.join(repo.aofDir, "aof.config.json"), "--write"],
+          [cliPath, "work", "controls", "record", ITEM_REF, "--config", path.join(repo.aofDir, "aof.config.json"), "--write"],
           { cwd: repoRoot, encoding: "utf8", env },
         );
         assert.equal(elsewhere.status, 0, `a process in another working directory wrote it: ${elsewhere.stderr}`);
@@ -107,7 +107,7 @@ export const archTests = [
       // pass all three and then move the bytes at midnight, on somebody else's machine, months
       // later. The composition path is held free of the three inputs that do that.
       const { functionBody, stripComments } = await import("../../support/source-slice.mjs");
-      const command = stripComments(await readFile(path.join(repoRoot, "packages/work-graph/src/commands/loop-record.mjs"), "utf8"));
+      const command = stripComments(await readFile(path.join(repoRoot, "packages/work-graph/src/commands/controls-record.mjs"), "utf8"));
       // `displayPath` is cwd-relative and is DELIBERATELY still allowed: it feeds the human render
       // and the malformed refusal, never the composed document. So the assertion is scoped to the
       // composition — the text is `renderExecutionDocument(...)` plus the sign-off block, and

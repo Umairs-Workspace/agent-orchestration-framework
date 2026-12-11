@@ -16,7 +16,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // So the scope item is WITHDRAWN, this command joins the same carve-out with its own entry, and the
 // surface stays the one `SPEC.md` names: a committed markdown file the operator already has open.
 //
-// AND THE ROUTE IS `aof work loop-record <ref>`, not a fifth `aof work loops …` verb. That family's
+// AND THE ROUTE IS `aof work controls record <ref>`, not a fifth `aof work loops …` verb. That family's
 // four reads and story 79's writer all answer for the framework-wide REGISTRY and take no ref; this
 // one answers for ONE ITEM and its first positional is that item. Asserted here so the divergence is
 // a recorded decision rather than something a later reader tidies away.
@@ -37,8 +37,8 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const ROUTE_COVERAGE = path.join(repoRoot, "test/arch/work/acd-work-command-route-coverage.test.mjs");
 const CORE_CONTRACT = path.join(repoRoot, "test/command/command-core-contract.test.mjs");
 const BOARD_UI = path.join(repoRoot, "packages/server/src/board-ui.mjs");
-const ID = "work:loop-record";
-const OP = "loop-record";
+const ID = "work:controls-record";
+const OP = "controls-record";
 
 // A `const NAME = [ … ]` literal cut on its brackets rather than on a character window (TECH_DEBT
 // item 24's species). The same cut `acd-loop-document-board-deferred` makes, for the same two lists.
@@ -68,26 +68,26 @@ async function uiSourceFiles(dir) {
 
 export const archTests = [
   {
-    name: "arch/78/02 FF-7807 the command is registered exactly once, in the shared core, and reachable as `aof work loop-record`",
+    name: "arch/78/02 FF-7807 the command is registered exactly once, in the shared core, and reachable as `aof work controls record`",
     run: async () => {
       const matching = listCommands().filter((command) => command.id === ID);
-      assert.equal(matching.length, 1, "the registry exposes work:loop-record exactly once");
+      assert.equal(matching.length, 1, "the registry exposes work:controls-record exactly once");
       const command = getCommand(ID);
       assert.equal(command, matching[0], "and getCommand resolves the same object");
 
-      assert.deepEqual(command.cli.route, ["work", "loop-record"], "reachable as `aof work loop-record`");
-      assert.equal(deriveRouteTable().get("work loop-record")?.id, ID, "the registry-derived route table carries it");
-      assert.equal(resolveRoute(["work", "loop-record", "78/02"]).command.id, ID, "and it resolves with a ref, without a ladder");
+      assert.deepEqual(command.cli.route, ["work", "controls", "record"], "reachable as `aof work controls record`");
+      assert.equal(deriveRouteTable().get("work controls record")?.id, ID, "the registry-derived route table carries it");
+      assert.equal(resolveRoute(["work", "controls", "record", "78/02"]).command.id, ID, "and it resolves with a ref, without a ladder");
       for (const key of ["argv", "render", "json"]) assert.equal(typeof command.cli[key], "function", `${ID}/${key}`);
 
       // THE ROUTE IS NOT A FIFTH `loops` VERB, deliberately (see the header). The registry family's
       // five commands are all ref-less; this one requires a ref.
-      assert.ok(!command.cli.route.includes("loops"), "it is not filed under the registry-scoped `loops` noun");
+      assert.ok(!command.cli.route.includes("loops") && !command.cli.route.includes("loop-record"), "it answers under no retired spelling (228/ADR-006: `aof work loops …` and `aof work loop-record` are unknown commands)");
       assert.deepEqual(command.input.required, ["ref"], "because it answers for ONE ITEM and requires its ref");
       assert.equal(command.input.additionalProperties, false, "and it accepts no caller-supplied output path");
       assert.deepEqual(Object.keys(command.input.properties).sort(), ["ref", "write"]);
       // The id carries the EXECUTION family's name, which is what 52/FF-5201 forces (ADR-009).
-      assert.ok(!ID.startsWith("work:loops-"), "the id carries the execution family's name, not the registry family's");
+      assert.equal(ID, "work:controls-record", "the id is the one ADR-006 names");
     },
   },
   {
@@ -168,7 +168,7 @@ export const archTests = [
       assert.match(comment, /chore 64|withdrawn/, "and that it is a decision already recorded rather than one awaiting");
 
       const board = stripComments(await readFile(BOARD_UI, "utf8"));
-      assert.ok(!board.includes(`/api/work/${OP}`), "no /api/work/loop-record route exists");
+      assert.ok(!board.includes(`/api/work/${OP}`), "no /api/work/controls-record route exists");
     },
   },
   {
@@ -179,7 +179,7 @@ export const archTests = [
       // This command's own tokens, plus the family tokens 52/FF-5202 already bans — asserted here
       // for THIS story rather than as a re-run of that gate, so a `ui/` reference added by this
       // milestone reds against this milestone's own control.
-      const tokens = [ID, OP, "loopRecord", "EXECUTION.md", "work-loops", "loops-graph"];
+      const tokens = [ID, OP, "controlsRecord", "EXECUTION.md", "work-loops", "controls-map"];
       for (const file of files) {
         const source = stripComments(await readFile(file, "utf8"));
         for (const token of tokens) {

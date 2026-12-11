@@ -4,7 +4,8 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 //
 //   tasks/00_an-epoch-closes-on-the-way-into-done.feature
 //   tasks/01_the-criterion-is-frozen-inside-its-epoch.feature
-//   tasks/02_a-criterion-move-resets-the-ledger-by-name.feature
+//   tasks/02_a-criterion-move-resets-the-ledger-by-name.feature — removed in 228/04 with the accrual report
+//     (`accrualReport`, `rulingsUnderCurrentCriterion`), whose only caller was `work:acceptor`
 //   tasks/03_only-the-operator-revises-at-a-boundary.feature
 //
 // Every scenario and every Examples row across the four is exercised here. The lifecycle
@@ -36,7 +37,6 @@ const FROZEN_CRITERION_KEYS = _aofApplication.work.acceptor.criterion.FROZEN_CRI
 const FROZEN_CRITERION_MEMBERS = _aofApplication.work.acceptor.criterion.FROZEN_CRITERION_MEMBERS;
 const LEDGER_RELPATH = _aofApplication.work.acceptor.criterion.LEDGER_RELPATH;
 const REVISING_ACTOR = _aofApplication.work.acceptor.criterion.REVISING_ACTOR;
-const accrualReport = _aofApplication.work.acceptor.criterion.accrualReport;
 const criterionDigest = _aofApplication.work.acceptor.criterion.criterionDigest;
 const criterionRevisionWindow = _aofApplication.work.acceptor.criterion.criterionRevisionWindow;
 const defaultCriterion = _aofApplication.work.acceptor.criterion.defaultCriterion;
@@ -45,14 +45,13 @@ const makeCriterion = _aofApplication.work.acceptor.criterion.makeCriterion;
 const pairCountFor = _aofApplication.work.acceptor.criterion.pairCountFor;
 const readCriterion = _aofApplication.work.acceptor.criterion.readCriterion;
 const reviseCriterion = _aofApplication.work.acceptor.criterion.reviseCriterion;
-const rulingsUnderCurrentCriterion = _aofApplication.work.acceptor.criterion.rulingsUnderCurrentCriterion;
 const writeCriterion = _aofApplication.work.acceptor.criterion.writeCriterion;
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 // The auditor's own record, read where a workspace carries it. Its `cadence:` is the other
 // half of "the acceptor's epoch equals the cadence of the loop auditing its instruments":
 // the two are compared, and neither is read out of the other's file.
-const AUDITOR_RECORD = path.join(repoRoot, ".aof", "loops", "instrument-audit.md");
+const AUDITOR_RECORD = path.join(repoRoot, ".aof", "controls", "instrument-audit.md");
 
 const CONFIG_RELPATH = ".aof/aof.config.json";
 
@@ -149,7 +148,6 @@ const LEDGERS = {
   "no rulings at all": [],
 };
 
-const COUNTS = { five: 5, none: 0, one: 1 };
 
 // ─── the ten frozen quantities, each as the revision that touches it ───────────────────
 //
@@ -297,7 +295,7 @@ export const acceptorCriterionTests = [
 
       const acceptorSource = await readFile(path.join(repoRoot, "packages", "work", "src", "acceptor", "criterion.mjs"), "utf8");
       assert.equal(
-        /readFile\([^)]*instrument-audit/.test(acceptorSource) || acceptorSource.includes("loops/instrument-audit.md\""),
+        /readFile\([^)]*instrument-audit/.test(acceptorSource) || acceptorSource.includes("controls/instrument-audit.md\""),
         false,
         "the acceptor does not read the auditor's record to define its own epoch",
       );
@@ -536,146 +534,7 @@ export const acceptorCriterionTests = [
     }),
   },
 
-  // ══ task 02 — evidence gathered under a criterion that has since moved counts for nothing ══
-
-  // Scenario Outline: only the unbroken run of rulings sharing the criterion in force is
-  // counted.
-  ...Object.entries(LEDGERS).map(([ledger, rulings]) => {
-    const expected = {
-      "five rulings under the criterion in force": "five",
-      "five rulings under a criterion that has since moved": "none",
-      "five under a superseded criterion, then one under the one in force": "one",
-      "three under the one in force, then two superseded, then one under it": "one",
-      "no rulings at all": "none",
-    }[ledger];
-    return {
-      name: `61/01/02 a ledger holding ${ledger} counts ${expected}`,
-      run: () => {
-        const counted = rulingsUnderCurrentCriterion(rulings, criterionDigest(IN_FORCE));
-        assert.equal(counted.length, COUNTS[expected], `${expected} of them count`);
-        assert.equal(accrualReport({ rulings, criterion: IN_FORCE }).counted, COUNTS[expected]);
-      },
-    };
-  }),
-
-  {
-    name: "61/01/02 the superseded rulings stay in the ledger, they just stop counting",
-    run: () => {
-      const rulings = LEDGERS["five under a superseded criterion, then one under the one in force"];
-      const before = rulings.length;
-      const report = accrualReport({ rulings, criterion: IN_FORCE });
-      assert.equal(rulings.length, before, "those rulings are still present");
-      assert.equal(report.total, 6, "…and the report says how many the ledger holds");
-      assert.equal(report.superseded, 5);
-      assert.equal(report.counted, 1, "none of them contributes to the evidence toward a proposal");
-      for (const superseded of rulings.slice(0, 5)) {
-        assert.equal(report.rulings.includes(superseded), false, `a ruling under the superseded criterion is not counted`);
-      }
-    },
-  },
-
-  // Scenario Outline: how the criterion came to move makes no difference to the reset.
-  ...[
-    ["by hand in an editor", async (dir, next) => {
-      await writeFile(path.join(dir, ...CRITERION_RELPATH.split("/")), `${JSON.stringify(next, null, 2)}\n`, "utf8");
-    }],
-    ["by a script writing the record", async (dir, next) => {
-      // No comment header, minified — a script's shape, not a human's.
-      await writeFile(path.join(dir, ...CRITERION_RELPATH.split("/")), JSON.stringify(next), "utf8");
-    }],
-    ["by a merge bringing it in", async (dir, next) => {
-      // A merge writes the resolved file whole; conflict markers never survive one.
-      await writeFile(path.join(dir, ...CRITERION_RELPATH.split("/")), `// merged\n${JSON.stringify(next, null, 2)}\n`, "utf8");
-    }],
-    ["with every guard over it bypassed", async (dir, next) => {
-      // The declared guard denies an agent Edit/Write on this path. This route writes it
-      // anyway, which is exactly the case layer 1 exists to survive.
-      const rules = compiledRules(await readFrozenSet(dir));
-      assert.ok(deniedBy(rules, "Write", CRITERION_RELPATH), "the guard really does deny this write");
-      await writeFile(path.join(dir, ...CRITERION_RELPATH.split("/")), `${JSON.stringify(next, null, 2)}\n`, "utf8");
-    }],
-  ].map(([route, move]) => ({
-    name: `61/01/02 the criterion changed ${route} — the evidence toward a proposal is reset`,
-    run: async () => installedWorkspace(async (dir) => {
-      const accruing = ledgerOf(IN_FORCE, IN_FORCE, IN_FORCE);
-      assert.equal(accrualReport({ rulings: accruing, criterion: await readCriterion(dir) }).counted, 3, "the ledger really was accruing");
-
-      await move(dir, SUPERSEDED);
-
-      const after = await readCriterion(dir);
-      const report = accrualReport({ rulings: accruing, criterion: after });
-      assert.equal(report.counted, 0, "the evidence toward a proposal is reset");
-      assert.equal(report.criterionMoved, true);
-      // No total spans the change: the counted set is a suffix, so there is no arrangement
-      // of these rulings that produces a number bridging the two criteria.
-      assert.equal(report.counted + report.superseded, accruing.length);
-      assert.equal(report.rulings.length, 0, "and nothing rendered under the old one is in the counted set");
-    }),
-  })),
-
-  {
-    name: "61/01/02 the surface says which part of the criterion moved",
-    run: () => {
-      const rulings = ledgerOf(SUPERSEDED, SUPERSEDED, IN_FORCE, IN_FORCE);
-      // A ledger whose accrual was reset by a move: the two newest share the criterion in
-      // force, the two oldest do not.
-      const reset = accrualReport({ rulings: ledgerOf(SUPERSEDED, SUPERSEDED), criterion: IN_FORCE });
-      assert.equal(reset.state, "reset", "it reports the count as reset…");
-      assert.notEqual(reset.state, "never-started", "…rather than as never having started");
-      assert.equal(reset.counted, 0);
-      assert.deepEqual(reset.moved.map((entry) => entry.member), ["evidence-threshold"], "and it names the part of the criterion that moved");
-      assert.match(reset.moved[0].describes, /lambda/, "…by what that member covers, not only by an id");
-      // The never-started case really is a different word over the same number.
-      const nothing = accrualReport({ rulings: [], criterion: IN_FORCE });
-      assert.equal(nothing.counted, 0);
-      assert.equal(nothing.state, "never-started");
-      assert.equal(accrualReport({ rulings, criterion: IN_FORCE }).state, "reset");
-    },
-  },
-
-  {
-    name: "61/01/02 an unchanged criterion is reported as unchanged rather than assumed",
-    run: () => {
-      const report = accrualReport({ rulings: ledgerOf(IN_FORCE, IN_FORCE, IN_FORCE), criterion: IN_FORCE });
-      assert.equal(report.criterionMoved, false, "it states that the criterion is unchanged");
-      assert.equal(report.state, "carried-forward", "and it states that the count was carried forward");
-      assert.equal(report.carriedForward, true);
-      assert.equal(report.counted, 3);
-      assert.deepEqual(report.moved, [], "nothing is named as moved, because nothing did");
-    },
-  },
-
-  {
-    name: "61/01/02 every report of accrued evidence answers the question either way",
-    run: () => {
-      const reports = [
-        accrualReport({ rulings: ledgerOf(IN_FORCE, IN_FORCE), criterion: IN_FORCE }),
-        accrualReport({ rulings: ledgerOf(SUPERSEDED, IN_FORCE), criterion: IN_FORCE }),
-        accrualReport({ rulings: [], criterion: IN_FORCE }),
-        accrualReport({ rulings: ledgerOf(SUPERSEDED, SUPERSEDED), criterion: IN_FORCE }),
-      ];
-      for (const report of reports) {
-        assert.equal(typeof report.criterionMoved, "boolean", "it says whether the criterion moved since the oldest ruling it counted");
-        assert.ok(Object.hasOwn(report, "criterionMoved"), "and that answer is present whether or not it moved");
-        assert.ok(["reset", "carried-forward", "never-started"].includes(report.state));
-      }
-      assert.deepEqual(reports.map((report) => report.criterionMoved), [false, true, false, true], "both answers really occur");
-    },
-  },
-
-  {
-    name: "61/01/02 a knob whose value changed under an accruing ledger is reported by name",
-    run: () => {
-      const knob = "a.declared.knob";
-      const rulings = [ruling(IN_FORCE, { key: knob, from: 3, to: 2 }), ruling(IN_FORCE, { key: knob, from: 3, to: 2 })];
-      const report = accrualReport({ rulings, criterion: IN_FORCE, knobValues: { [knob]: 1 } });
-      assert.deepEqual(report.knobChanges, [{ knob, from: 3, to: 1 }], "the knob is named");
-      assert.equal(report.counted, 2, "the change is reported rather than absorbed into the accrual");
-      assert.equal(report.criterionMoved, false, "…and it is not mistaken for a criterion move");
-      // A knob standing still is not reported as having moved.
-      assert.deepEqual(accrualReport({ rulings, criterion: IN_FORCE, knobValues: { [knob]: 3 } }).knobChanges, []);
-    },
-  },
+  // ══ task 02 — removed in 228/04: the accrual report and the criterion-selecting suffix went with `work:acceptor` ══
 
   // ══ task 03 — only the human operator revises, and only at a boundary ════════════════
 

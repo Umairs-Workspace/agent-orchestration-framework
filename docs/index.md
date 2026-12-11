@@ -22,17 +22,16 @@ build, review and verify each one. Everything is Markdown and JSON in the reposi
   `.feature` contract, the lifecycle, the team, the gates.
 - [The loop graph]({{ '/loops/' | relative_url }}) – the control loops that drive delivery, every
   declared node and edge as a diagram with the health census. **Generated** from the committed loop
-  document (`aof work loops document --write`).
+  document (`aof work controls document --write`).
 
 ## The commands
 
 ```sh
 aof work loop <ref|NN-MM>        # drive an item or a range through its phases, in code
-aof work loops show              # the declared records
-aof work loops graph             # the graph as Mermaid
-aof work loops validate          # the registry's checks
-aof work loops groundedness      # what each record is grounded in
-aof work loops document --write  # render the graph document the page above is projected from
+aof work controls show              # the declared records
+aof work controls map               # the graph as Mermaid
+aof work controls check             # the registry's checks, then what each record is grounded in
+aof work controls document --write  # render the graph document the page above is projected from
 ```
 
 The source of everything here is the repository:

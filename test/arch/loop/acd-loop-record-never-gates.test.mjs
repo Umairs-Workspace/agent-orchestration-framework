@@ -16,7 +16,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 //   2. THE CODES ARE STRUCTURALLY UNGATEABLE — they are a different frozen array from
 //      `CONTROL_FINDING_CODES`, and `DOCTOR_GATE_CODES` is DERIVED from that array, so no member of
 //      this lane's set can reach the loop's gate ladder even at `error`.
-//   3. NO DOOR NAMES THE SIGNATURE — the four doors ADR-007 names are swept for the sign-off
+//   3. NO DOOR NAMES THE SIGNATURE — the two doors ADR-007 names that remain (item-status and validate) are swept for the sign-off
 //      vocabulary and the record's basename.
 //   4. BEHAVIOURALLY — an item carrying an unsigned record moves to `done`, and `work:validate` is
 //      green over a stream whose only findings come from this lane.
@@ -31,21 +31,20 @@ const doctorWork = _aofApplication.work.doctor.doctorWork;
 import { CONTROL_FINDING_CODES } from "@aof/work/audit/controls";
 const DOCTOR_GATE_CODES = _aofApplication.loop.commandTools.loop.DOCTOR_GATE_CODES;
 import { LOOP_RECORD_FINDING_CODES, loopRecordLane } from "@aof/work/doctor/loop-record";
-const loopRecordCommand = _aofApplication.getCommand("work:loop-record");
+const loopRecordCommand = _aofApplication.getCommand("work:controls-record");
 import { stripComments } from "../../support/source-slice.mjs";
 import { ITEM_REF, ctxFor, signInPlace, withRepo } from "../../loop/loop-record-command.test.mjs";
 import { seedGreenRegressionGate } from "../../support/regression-gate-fixture.mjs";
-import { plantAuditorRecord } from "../../support/auditor-record-fixture.mjs";
+import { plantAuditorRecord } from "../../support/work/auditor-record-fixture.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
-// The four doors ADR-007 names, plus the acceptor's two leaves. A door that read the signature would
+// The doors ADR-007 names (the acceptor's two leaves, `admissibility.mjs` and `rule.mjs`, went with
+// `work:acceptor` in 228/04). A door that read the signature would
 // have to name it, so the sweep is over the vocabulary a reader of the block would need.
 const DOORS = [
   "packages/core/src/application/bindings/commands/item-status.mjs",
   "packages/work/src/commands/validate.mjs",
-  "packages/work/src/acceptor/admissibility.mjs",
-  "packages/work/src/acceptor/rule.mjs",
 ];
 
 const SIGNATURE_VOCABULARY = ["EXECUTION.md", "Sign-off", "SIGNOFF", "signoff", "isSignedRow", "loop-record-unsigned", "loopEngagements"];

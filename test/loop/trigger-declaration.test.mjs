@@ -815,7 +815,7 @@ const FASTER_THAN_THE_LOOP = [
       // THE FALSIFYING CASE. Compiled with no registry, the shipped declaration's four pointers
       // were reported `loop-not-declared` — a positive claim that `loop:autonomous-cascade`,
       // `loop:build-to-green`, `loop:review-fix-rereview` and `loop:verify-triage-accept` resolve
-      // to nothing. All four ARE declared in `.aof/loops/`, so that answer was not imprecise, it
+      // to nothing. All four ARE declared in `.aof/controls/`, so that answer was not imprecise, it
       // was FALSE, and 63/05's face would have rendered it as a sentence.
       const declared = bundledTriggerDeclaration();
       const unasked = compileTriggerDeclaration(declared);
@@ -1043,7 +1043,7 @@ const SHIPPED_IS_INSTALLED = [
   {
     name: "63/00/04 it installs on the same run that installs the other declarations, not on a step of its own",
     run: () => updatedWorkspace(async (dir) => {
-      const siblings = [".aof/frozen-set.jsonc", ".aof/loops/build-to-green.md"];
+      const siblings = [".aof/frozen-set.jsonc", ".aof/controls/build-to-green.md"];
       for (const relpath of [TRIGGER_DECLARATION_RELPATH, ...siblings]) {
         await rm(path.join(dir, ...relpath.split("/")), { force: true });
       }

@@ -2,8 +2,8 @@
 import { defaultApplication as _aofApplication } from "aof/default-application";
 // test/loop/work-loops-commands.test.mjs — milestone 52 / story 05, task 03: THE COMMAND FAMILY SUITE.
 //
-// The subjects are the three REGISTERED commands — `work:loops-show`, `work:loops-graph`,
-// `work:loops-validate` — obtained from the registry (`getCommand`/`invoke`), never imported from
+// The subjects are the three REGISTERED commands — `work:controls-show`, `work:controls-map`,
+// `work:controls-check` — obtained from the registry (`getCommand`/`invoke`), never imported from
 // their modules, because the registry is the only admitted door (08/ADR-004 inv. 3) and reaching
 // past it would make this suite unable to notice a command that stopped being registered.
 //
@@ -52,7 +52,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // requirement are both intact.
 //
 // ONE SCENARIO MIGRATED IN. `05_frozen-finding-codes`' *"the three `ran` cases, pinned at the seam"*
-// is a claim about `work:loops-validate` — `ran` is the command's composition of the loader's
+// is a claim about `work:controls-check` — `ran` is the command's composition of the loader's
 // `present` with the five checks, and no check can decide it — so `test/loop/work-loops-checks.test.mjs`
 // excludes it as `duplicate-claim` pointing here. The handshake is checked, not asserted: the ledger
 // case imports that sibling and resolves the pointer against this module's decided set.
@@ -109,9 +109,9 @@ const CHECKS_SUITE = "../../packages/work-graph/test/work-loops-checks.suite.mjs
 const FF5208_FROZEN = "arch/52 FF-5208: Mermaid bytes, canonical order, glyphs and total collision-safe keys are frozen";
 const FF5209_CODE_TABLE = "arch/52 FF-5209: the literal lane/severity table is reachable with exact anchors and ordering";
 
-const SHOW = "work:loops-show";
-const GRAPH = "work:loops-graph";
-const VALIDATE = "work:loops-validate";
+const SHOW = "work:controls-show";
+const GRAPH = "work:controls-map";
+const VALIDATE = "work:controls-check";
 const LOOP = "work:loop";
 const VERBS = Object.freeze([SHOW, GRAPH, VALIDATE]);
 
@@ -206,13 +206,25 @@ async function withoutRegistry(run, options = {}) {
 }
 
 /** The in-process seam milestone 53 composes through — the registry lookup, never a module import. */
-function runCommand(id, input, workDir) {
-  return getCommand(id).run(input, { workspace: { workDir, aofDir: path.join(path.dirname(workDir), ".aof") } });
+//
+// 228/ADR-006: `work:controls-check` answers `{ validation, groundedness }`. This suite's subject is the
+// validation half (it is the pre-rename `loops validate` suite), so the seam hands it that half and
+// remembers the whole answer for the face adapters, which render and project the whole.
+const CHECK_RESULTS = new WeakMap();
+async function runCommand(id, input, workDir) {
+  const result = await getCommand(id).run(input, { workspace: { workDir, aofDir: path.join(path.dirname(workDir), ".aof") } });
+  if (id !== VALIDATE) return result;
+  CHECK_RESULTS.set(result.validation, result);
+  return result.validation;
 }
+const wholeOf = (id, result) => (id === VALIDATE ? CHECK_RESULTS.get(result) ?? result : result);
 
 /** The face adapters, called directly. A render is a pure projection of a result, never a process. */
-const renderOf = (id, result) => getCommand(id).cli.render(result);
-const jsonOf = (id, result) => getCommand(id).cli.json(result);
+const renderOf = (id, result) => getCommand(id).cli.render(wholeOf(id, result));
+const jsonOf = (id, result) => {
+  const projected = getCommand(id).cli.json(wholeOf(id, result));
+  return id === VALIDATE ? projected.validation : projected;
+};
 
 // THE FIXTURE REGISTRY of `00_loops-show`: `loops/alpha.md` (`id: loop:alpha`), `loops/beta.md`
 // (`id: loop:beta`) and `loops/root.md` (`id: actor:root`, `ground: exogenous`), authored here and
@@ -261,6 +273,9 @@ function oneJsonDocument(result, label) {
   let parsed;
   assert.doesNotThrow(() => { parsed = JSON.parse(result.stdout); },
     `${label}: stdout parses as one JSON document — ${result.stdout.slice(0, 200)}`);
+  // `aof work controls check --json` is `{ validation, groundedness }` (228/ADR-006): this suite reads the
+  // validation half, which is the document `loops validate --json` printed.
+  if (parsed && !Array.isArray(parsed) && Object.keys(parsed).join() === "validation,groundedness") return parsed.validation;
   return parsed;
 }
 
@@ -445,16 +460,16 @@ const COUNTS_CASES = [
 // marks the twelve forms this suite drives at the PROCESS boundary; every other row's exit column is
 // decided by the named case, so no row's answer is left to a comment.
 const ARGV_ROUTE_CASES = [
-  { argv: ["work", "loops", "show"], id: SHOW, exit: 0, spawn: true, human: true },
-  { argv: ["work", "loops", "show", "--json"], id: SHOW, exit: 0, spawn: true, envelope: "nodes" },
-  { argv: ["work", "loops", "show", "--id", "loop:alpha", "--json"], id: SHOW, exit: 0, spawn: true, envelope: "nodes", nodes: 1 },
-  { argv: ["work", "loops", "graph"], id: GRAPH, exit: 0, spawn: false, decidedBy: "loops-commands/02 graph's six-key envelope, its printed diagram and two processes' bytes" },
-  { argv: ["work", "loops", "graph", "--json"], id: GRAPH, exit: 0, spawn: true, envelope: "text" },
-  { argv: ["work", "loops", "graph", "--format", "mermaid", "--json"], id: GRAPH, exit: 0, spawn: false, decidedBy: "loops-commands/02 the diagram is fixed by the registry, not by the order it was authored or read" },
-  { argv: ["work", "loops", "graph", "--format", "dot", "--json"], id: GRAPH, exit: "non-zero", spawn: false, decidedBy: "loops-commands/02 an unsupported format is one coded envelope and a non-zero exit" },
-  { argv: ["work", "loops", "validate"], id: VALIDATE, exit: 0, spawn: false, decidedBy: "loops-commands/03 the three verbs print legible human output without --json" },
-  { argv: ["work", "loops", "validate", "--json"], id: VALIDATE, exit: 0, spawn: true, envelope: "findings" },
-  { argv: ["work", "loops", "show", "--loop", "loop:alpha"], id: SHOW, exit: "non-zero", spawn: true, envelope: null },
+  { argv: ["work", "controls", "show"], id: SHOW, exit: 0, spawn: true, human: true },
+  { argv: ["work", "controls", "show", "--json"], id: SHOW, exit: 0, spawn: true, envelope: "nodes" },
+  { argv: ["work", "controls", "show", "--id", "loop:alpha", "--json"], id: SHOW, exit: 0, spawn: true, envelope: "nodes", nodes: 1 },
+  { argv: ["work", "controls", "map"], id: GRAPH, exit: 0, spawn: false, decidedBy: "loops-commands/02 graph's six-key envelope, its printed diagram and two processes' bytes" },
+  { argv: ["work", "controls", "map", "--json"], id: GRAPH, exit: 0, spawn: true, envelope: "text" },
+  { argv: ["work", "controls", "map", "--format", "mermaid", "--json"], id: GRAPH, exit: 0, spawn: false, decidedBy: "loops-commands/02 the diagram is fixed by the registry, not by the order it was authored or read" },
+  { argv: ["work", "controls", "map", "--format", "dot", "--json"], id: GRAPH, exit: "non-zero", spawn: false, decidedBy: "loops-commands/02 an unsupported format is one coded envelope and a non-zero exit" },
+  { argv: ["work", "controls", "check"], id: VALIDATE, exit: 0, spawn: false, decidedBy: "loops-commands/03 the three verbs print legible human output without --json" },
+  { argv: ["work", "controls", "check", "--json"], id: VALIDATE, exit: 0, spawn: true, envelope: "findings" },
+  { argv: ["work", "controls", "show", "--loop", "loop:alpha"], id: SHOW, exit: "non-zero", spawn: true, envelope: null },
   { argv: ["work", "loops", "frobnicate"], id: null, exit: "non-zero", spawn: true, envelope: null },
   { argv: ["work", "loops"], id: null, exit: "non-zero", spawn: true, envelope: null },
   {
@@ -474,16 +489,16 @@ const ARGV_ROUTE_CASES = [
 
 // `03_registration-and-routing` Examples 1 — the bijection probe argv, on a fixture with no loops/ (3 rows).
 const PROBE_CASES = [
-  { argv: ["work", "loops", "show", "--json"], id: SHOW, present: false, exit: 0 },
-  { argv: ["work", "loops", "graph", "--json"], id: GRAPH, present: false, exit: 0 },
-  { argv: ["work", "loops", "validate", "--json"], id: VALIDATE, present: false, exit: 0 },
+  { argv: ["work", "controls", "show", "--json"], id: SHOW, present: false, exit: 0 },
+  { argv: ["work", "controls", "map", "--json"], id: GRAPH, present: false, exit: 0 },
+  { argv: ["work", "controls", "check", "--json"], id: VALIDATE, present: false, exit: 0 },
 ];
 
 // `03_registration-and-routing` Examples 2 — the id-suffix is NOT the route (3 rows).
 const ID_SUFFIX_CASES = [
-  { id: SHOW, suffixWords: ["work", "loops-show"], routeWords: ["work", "loops", "show"], onRoute: true, onSuffix: false },
-  { id: GRAPH, suffixWords: ["work", "loops-graph"], routeWords: ["work", "loops", "graph"], onRoute: true, onSuffix: false },
-  { id: VALIDATE, suffixWords: ["work", "loops-validate"], routeWords: ["work", "loops", "validate"], onRoute: true, onSuffix: false },
+  { id: SHOW, suffixWords: ["work", "loops-show"], routeWords: ["work", "controls", "show"], onRoute: true, onSuffix: false },
+  { id: GRAPH, suffixWords: ["work", "loops-graph"], routeWords: ["work", "controls", "map"], onRoute: true, onSuffix: false },
+  { id: VALIDATE, suffixWords: ["work", "loops-validate"], routeWords: ["work", "controls", "check"], onRoute: true, onSuffix: false },
 ];
 
 // ---------------------------------------------------------------------------------------------
@@ -577,8 +592,8 @@ export const workLoopsCommandsTests = [
         assert.equal(result.nodes.find((n) => n.id === "loop:alpha").kind, "loop");
 
         // THE PROCESS half: one document on stdout, exit 0, and the same three nodes on the wire.
-        const spawned = runCli(["work", "loops", "show", "--json"], { cwd: fixture.projectRoot });
-        assert.equal(spawned.status, 0, `aof work loops show --json exits 0 (stderr: ${spawned.stderr})`);
+        const spawned = runCli(["work", "controls", "show", "--json"], { cwd: fixture.projectRoot });
+        assert.equal(spawned.status, 0, `aof work controls show --json exits 0 (stderr: ${spawned.stderr})`);
         const document = oneJsonDocument(spawned, "show --json");
         assert.deepEqual(keysOf(document), ["source", "present", "nodes"]);
         assert.equal(document.present, true);
@@ -607,8 +622,8 @@ export const workLoopsCommandsTests = [
         // The FACE relativises against the cwd of the process that invoked it — measured from TWO
         // different cwds, and never compared with a literal relative string (the Windows
         // cross-drive trap: `path.relative` legitimately returns an absolute path there).
-        const fromRoot = runCli(["work", "loops", "show", "--json"], { cwd: fixture.projectRoot });
-        const fromNested = runCli(["work", "loops", "show", "--config", fixture.configPath, "--json"], { cwd: fixture.nested });
+        const fromRoot = runCli(["work", "controls", "show", "--json"], { cwd: fixture.projectRoot });
+        const fromNested = runCli(["work", "controls", "show", "--config", fixture.configPath, "--json"], { cwd: fixture.nested });
         assert.equal(fromRoot.status, 0, `from the workspace root (stderr: ${fromRoot.stderr})`);
         assert.equal(fromNested.status, 0, `from a nested subdirectory (stderr: ${fromNested.stderr})`);
         const rootDocument = oneJsonDocument(fromRoot, "show from the root");
@@ -802,8 +817,8 @@ export const workLoopsCommandsTests = [
         const result = await runCommand(SHOW, {}, fixture.workDir);
         const rendered = renderOf(SHOW, result);
         assert.ok(rendered.trim().length > 0, "the output is not empty");
-        const match = rendered.match(/^No loop registry is declared at (.+)\.$/);
-        assert.ok(match, `the output states that no loop registry is declared — got ${JSON.stringify(rendered)}`);
+        const match = rendered.match(/^No control registry is declared at (.+)\.$/);
+        assert.ok(match, `the output states that no control registry is declared — got ${JSON.stringify(rendered)}`);
         // …NAMING the directory it looked in, checked by RESOLVING the printed path (the cwd trap).
         printedPathResolves(process.cwd(), match[1], fixture.loopsDir, "the absent-registry render");
       });
@@ -828,7 +843,7 @@ export const workLoopsCommandsTests = [
         assert.ok(path.isAbsolute(result.source), "the result's source is a raw absolute");
         assert.ok(result.findings.every((finding) => path.isAbsolute(finding.path)), "every result finding path is a raw absolute");
 
-        const spawned = runCli(["work", "loops", "validate", "--json"], { cwd: fixture.projectRoot });
+        const spawned = runCli(["work", "controls", "check", "--json"], { cwd: fixture.projectRoot });
         assert.equal(spawned.status, 1, `validate enforces error-severity findings (stderr: ${spawned.stderr})`);
         const document = oneJsonDocument(spawned, "validate --json");
 
@@ -861,7 +876,7 @@ export const workLoopsCommandsTests = [
         // byte across two separate processes.
         const repeated = await runCommand(VALIDATE, {}, fixture.workDir);
         assert.deepEqual(repeated.findings, result.findings, "the two findings arrays are element-for-element identical");
-        const second = runCli(["work", "loops", "validate", "--json"], { cwd: fixture.projectRoot });
+        const second = runCli(["work", "controls", "check", "--json"], { cwd: fixture.projectRoot });
         assert.equal(second.status, 1);
         assert.equal(second.stdout, spawned.stdout, "two separate processes print byte-identical documents");
       });
@@ -1102,8 +1117,8 @@ export const workLoopsCommandsTests = [
       await withoutRegistry(async (fixture) => {
         const result = await runCommand(VALIDATE, {}, fixture.workDir);
         const rendered = renderOf(VALIDATE, result);
-        const match = rendered.match(/^No loop registry is declared at (.+)\.$/);
-        assert.ok(match, `the output states that no loop registry is declared — got ${JSON.stringify(rendered)}`);
+        const match = rendered.match(/^No control registry is declared at (.+)\.$/);
+        assert.ok(match, `the output states that no control registry is declared — got ${JSON.stringify(rendered)}`);
         printedPathResolves(process.cwd(), match[1], fixture.loopsDir, "validate's absent-registry render");
         assert.doesNotMatch(rendered, /0 error\(s\)|clean|passed/i, "the output does NOT claim the registry passed");
       });
@@ -1122,9 +1137,9 @@ export const workLoopsCommandsTests = [
         "beta.md": loopRecord(),
         "root.md": actorRecord({ fields: { "target-setting": "[loop:alpha]" } }),
       }, async (fixture) => {
-        const jsonRun = runCli(["work", "loops", "graph", "--json"], { cwd: fixture.projectRoot });
-        const bareRun = runCli(["work", "loops", "graph"], { cwd: fixture.projectRoot });
-        const bareAgain = runCli(["work", "loops", "graph"], { cwd: fixture.projectRoot });
+        const jsonRun = runCli(["work", "controls", "map", "--json"], { cwd: fixture.projectRoot });
+        const bareRun = runCli(["work", "controls", "map"], { cwd: fixture.projectRoot });
+        const bareAgain = runCli(["work", "controls", "map"], { cwd: fixture.projectRoot });
 
         assert.equal(jsonRun.status, 0, `graph --json exits 0 (stderr: ${jsonRun.stderr})`);
         assert.equal(bareRun.status, 0, `graph exits 0 (stderr: ${bareRun.stderr})`);
@@ -1322,7 +1337,7 @@ export const workLoopsCommandsTests = [
         const lines = nodeLines(graph.text);
         assert.equal(lines.length, 4, "the text carries 4 node lines");
         assert.ok(graph.nodeCount < lines.length, "nodeCount is SMALLER than the number of node lines — the contract, not a defect");
-        assert.equal(graph.nodeCount, show.nodes.length, "nodeCount equals the number of nodes work:loops-show reports over the same registry");
+        assert.equal(graph.nodeCount, show.nodes.length, "nodeCount equals the number of nodes work:controls-show reports over the same registry");
       });
     },
   ),
@@ -1332,7 +1347,7 @@ export const workLoopsCommandsTests = [
     1,
     async () => {
       await withWorkspace(baseRegistry(), async (fixture) => {
-        const refused = runCli(["work", "loops", "graph", "--format", "dot", "--json"], { cwd: fixture.projectRoot });
+        const refused = runCli(["work", "controls", "map", "--format", "dot", "--json"], { cwd: fixture.projectRoot });
         const document = oneJsonDocument(refused, "graph --format dot --json");
         assert.equal(document.ok, false, "an error envelope carrying ok false");
         assert.equal(document.code, "unsupported-format", "a stable code");
@@ -1381,7 +1396,7 @@ export const workLoopsCommandsTests = [
       // …and at the PROCESS boundary, where the exit code lives: both spawns exit 0 and print the
       // same empty diagram bytes.
       const spawnGraph = async (files) => {
-        const drive = (fixture) => runCli(["work", "loops", "graph", "--json"], { cwd: fixture.projectRoot });
+        const drive = (fixture) => runCli(["work", "controls", "map", "--json"], { cwd: fixture.projectRoot });
         return files === null ? withoutRegistry(drive) : withWorkspace(files, drive);
       };
       const absentRun = await spawnGraph(null);
@@ -1481,7 +1496,7 @@ export const workLoopsCommandsTests = [
         const ctx = { workspace: { workDir: fixture.workDir, aofDir: path.dirname(fixture.loopsDir) } };
         const show = await invoke(SHOW, {}, ctx);
         const graph = await invoke(GRAPH, {}, ctx);
-        const validate = await invoke(VALIDATE, {}, ctx);
+        const validate = (await invoke(VALIDATE, {}, ctx)).validation;
 
         assert.deepEqual(keysOf(show), ["source", "present", "nodes"]);
         assert.deepEqual(keysOf(graph), ["source", "present", "format", "text", "nodeCount", "edgeCount"]);
@@ -1514,9 +1529,9 @@ export const workLoopsCommandsTests = [
     async () => {
       await withWorkspace(wellFormedRegistry(), async (fixture) => {
         const runs = {
-          [SHOW]: runCli(["work", "loops", "show", "--config", fixture.configPath, "--json"], { cwd: fixture.nested }),
-          [GRAPH]: runCli(["work", "loops", "graph", "--config", fixture.configPath, "--json"], { cwd: fixture.nested }),
-          [VALIDATE]: runCli(["work", "loops", "validate", "--config", fixture.configPath, "--json"], { cwd: fixture.nested }),
+          [SHOW]: runCli(["work", "controls", "show", "--config", fixture.configPath, "--json"], { cwd: fixture.nested }),
+          [GRAPH]: runCli(["work", "controls", "map", "--config", fixture.configPath, "--json"], { cwd: fixture.nested }),
+          [VALIDATE]: runCli(["work", "controls", "check", "--config", fixture.configPath, "--json"], { cwd: fixture.nested }),
         };
         const shapes = { [SHOW]: "nodes", [GRAPH]: "text", [VALIDATE]: "findings" };
         for (const id of VERBS) {
@@ -1575,7 +1590,7 @@ export const workLoopsCommandsTests = [
     1,
     async () => {
       await withWorkspace(baseRegistry(), async (fixture) => {
-        const refused = runCli(["work", "loops", "show", "--loop", "loop:alpha", "--json"], { cwd: fixture.projectRoot });
+        const refused = runCli(["work", "controls", "show", "--loop", "loop:alpha", "--json"], { cwd: fixture.projectRoot });
         const document = oneJsonDocument(refused, "show --loop --json");
         assert.equal(document.ok, false, "an error envelope carrying ok false");
         assert.equal(document.code, "unknown-flag", 'and the code "unknown-flag"');
@@ -1592,9 +1607,9 @@ export const workLoopsCommandsTests = [
     async () => {
       await withWorkspace(wellFormedRegistry(), async (fixture) => {
         const runs = {
-          [SHOW]: runCli(["work", "loops", "show"], { cwd: fixture.projectRoot }),
-          [GRAPH]: runCli(["work", "loops", "graph"], { cwd: fixture.projectRoot }),
-          [VALIDATE]: runCli(["work", "loops", "validate"], { cwd: fixture.projectRoot }),
+          [SHOW]: runCli(["work", "controls", "show"], { cwd: fixture.projectRoot }),
+          [GRAPH]: runCli(["work", "controls", "map"], { cwd: fixture.projectRoot }),
+          [VALIDATE]: runCli(["work", "controls", "check"], { cwd: fixture.projectRoot }),
         };
         const expected = { [SHOW]: /node\(s\)/, [GRAPH]: /^flowchart/, [VALIDATE]: /error\(s\).*warning\(s\)/ };
         for (const id of VERBS) {
@@ -1770,7 +1785,7 @@ async function snapshotTree(dir, prefix = "") {
 // ---------------------------------------------------------------------------------------------
 // THE COVERAGE LEDGER. Covered feature set: all four task features of 52/02, plus the ONE
 // command-shaped scenario migrated in from 52/01's `05_frozen-finding-codes` (`ran` is derived by
-// `work:loops-validate` from `Model.present`, so no check can decide it). `decided` names the case
+// `work:controls-check` from `Model.present`, so no check can decide it). `decided` names the case
 // in this module that drives each scenario; `excluded` names the class, the reason, and the gate
 // name the ledger case resolves from disk.
 // ---------------------------------------------------------------------------------------------
@@ -1860,7 +1875,7 @@ export const coverage = {
       feature: F_VALIDATE,
       scenario: "the finding order is the frozen contract order, not an artefact of the order the lanes ran",
       class: "structural-duplicate",
-      reason: "FF-5209 drives the REAL `loopsValidateCommand.run()` over a materialised registry and deep-equals its `findings` against the frozen loader-then-CHECK_IDS concatenation, with BOTH mutation non-vacuity legs (a reversed CHECK_IDS iteration and a check-lane-first emission) — which is how F-52-04-E was closed. The scenario's final clause, that a second process emits the same order, is decided here by the two-process byte-identity leg of the validate envelope case.",
+      reason: "FF-5209 drives the REAL `controlsCheckCommand.run()` over a materialised registry and deep-equals its `findings` against the frozen loader-then-CHECK_IDS concatenation, with BOTH mutation non-vacuity legs (a reversed CHECK_IDS iteration and a check-lane-first emission) — which is how F-52-04-E was closed. The scenario's final clause, that a second process emits the same order, is decided here by the two-process byte-identity leg of the validate envelope case.",
       pointer: FF5209_CODE_TABLE,
     },
     {

@@ -45,6 +45,7 @@ import {
   resolveLoopResume,
   declaredCodeReview,
 } from "../engine.mjs";
+import { PHASE_LOOPS, SHELL_LOOP_ID, phaseLoop } from "../phase-loops.mjs";
 import {
   MAX_REVIEW_ROUNDS,
   buildNoProgressRoundsFromConfig,
@@ -600,11 +601,12 @@ export function createLoopShell({
 
     let l3Gate = null;
     if (resolved.level === "L3") {
-      const [doctor, groundedness] = await Promise.all([
+      const [doctor, checked] = await Promise.all([
         invokeRegistered("work:doctor", { scope: resolved.scope }, ctx),
-        invokeRegistered("work:loops-groundedness", {}, ctx),
+        invokeRegistered("work:controls-check", {}, ctx),
       ]);
-      l3Gate = { loopReady: doctor?.loopReady ?? null, groundedness: groundedness ?? null };
+      // `check` answers both halves; the gate reads the groundedness one (228/ADR-006 §1).
+      l3Gate = { loopReady: doctor?.loopReady ?? null, groundedness: checked?.groundedness ?? null };
       requireDecision(resolveLoopLevelGate(resolved.level, l3Gate));
     }
 
@@ -739,7 +741,7 @@ export function createLoopShell({
     if (spent.cleared) await narrate(`Cleared the start request for ${spent.scope} — ${why}.`);
   }
 
-  // 102/01 — THE LOOP THIS SHELL *IS*, as one exported literal with one home.
+  // 102/01 — THE LOOP THIS SHELL *IS* — and, since 228/03 (ADR-004), the loop each of its phases is.
   //
   // DISCOVERED, not chosen. Three facts measured at this repository's HEAD put the shell on
   // `loop:autonomous-cascade` and on no other registry record:
@@ -752,25 +754,20 @@ export function createLoopShell({
   //   - it declares `ceiling: [config:work.autonomous.maxAttempts]`, and that is literally the bound
   //     `requestedSettings` resolves this shell's cap from.
   //
-  // The inner loops the cascade supervises — `loop:build-to-green` and `loop:review-fix-rereview`,
-  // named on the cascade's own `target-setting` edges — are PHASES inside one engagement here. Giving
-  // them their own ids would need their own loop run ids, and that is not this story.
-  //
-  // It is a CONSTANT, never derived from `scope` (a work-ref range) or `level` (`L1`/`L2`/`L3`) —
-  // neither of which ever resolves to a registry record, which is the whole of F-78-A — and no flag
-  // sets it. It is EXPORTED because the drift check reads this binding rather than a second spelling
-  // of the same string: one literal, one home, the hand-copied-glyph species F-78-E records.
-  const SHELL_LOOP_ID = "loop:autonomous-cascade";
+  // Since 228/03 each phase declares its own loop from `PHASE_LOOPS` (`src/phase-loops.mjs`, the
+  // table's one home), naming the shell as `parent`, under the SAME loop run id (ADR-004). The ids
+  // are constants, never derived from `scope` or `level` (F-78-A), and no flag sets them;
+  // `SHELL_LOOP_ID` stays exported beside the table, for the drift checks (F-78-E).
 
   function declarationFor({ loopRunId, scope, level, cap, l3Gate, phase, cycle, startedAt, supervised, thinking, promotedFrom, refine, sessions, autonomous, codeReview, execution }) {
     // The id is an INPUT to the engine, exactly as `loopRunId` and `startedAt` are. Nothing here
-    // opens `.aof/loops/` to obtain or validate it: whether it resolves to a declared node is the
+    // opens `.aof/controls/` to obtain or validate it: whether it resolves to a declared node is the
     // reader's question, answered as a `ran-undeclared` gap and never as a run-time refusal.
     //
     // `supervised` arrives the same way, already resolved by `resolveLoopResume`'s explicit-wins /
     // absent-inherits rule (126/02) — this seam carries it, it does not decide it. `thinking` (141)
     // arrives the same way, already a canonical level or `null`, and so does `promotedFrom` (143/00).
-    return buildLoopDeclaration({ loopRunId, scope, level, cap, l3Gate, phase, cycle, startedAt, supervised, thinking, promotedFrom, refine, sessions, autonomous, codeReview, id: SHELL_LOOP_ID, ...(execution == null ? {} : { execution }) });
+    return buildLoopDeclaration({ loopRunId, scope, level, cap, l3Gate, phase, cycle, startedAt, supervised, thinking, promotedFrom, refine, sessions, autonomous, codeReview, ...phaseLoop(phase), ...(execution == null ? {} : { execution }) });
   }
 
   function haltDecision(stop, ref, producer) {
@@ -2356,6 +2353,7 @@ export function createLoopShell({
   return Object.freeze({
     DOCTOR_GATE_CODES,
     LOOP_FIX_TRANSPORT_KEYS,
+    PHASE_LOOPS,
     SHELL_LOOP_ID,
     admitResumeBuildRun,
     admittedDoctorFindings,

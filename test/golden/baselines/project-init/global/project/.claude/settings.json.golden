@@ -82,8 +82,8 @@
   },
   "permissions": {
     "deny": [
-      "Edit(.aof/loops/**)",
-      "Write(.aof/loops/**)",
+      "Edit(.aof/controls/**)",
+      "Write(.aof/controls/**)",
       "Edit(.aof/acceptor-criterion.jsonc)",
       "Write(.aof/acceptor-criterion.jsonc)",
       "Edit(.aof/acceptor-ledger.jsonl)",

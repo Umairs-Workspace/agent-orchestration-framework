@@ -36,28 +36,14 @@ import { evidenceReRunTests } from "./evidence-re-run.test.mjs";
 // and no registered command, no module under `packages/core/src/` and no module of the audit family names it.
 // All three @executable task features plus FF-7705.
 import { harnessReferenceTests } from "./harness-reference.test.mjs";
-// milestone 61 / story 01 — the epoch and the frozen criterion: all four
-// @executable tasks + FF-6105. FF-6104 EXTENDS
+// milestone 61 / story 01 — the epoch and the frozen criterion: tasks 00, 01 and 03
+// (task 02, the accrual reset, went with `work:acceptor` in 228/04) + FF-6105. FF-6104 EXTENDS
 // acd-acceptance-horizon-single-predicate in its existing registered suite above,
 // and the two frozen-set censuses this story re-measured ride their own suites.
 import { acceptorCriterionTests } from "./acceptor-criterion.test.mjs";
-// milestone 61 / story 02 — the observation census: the one @executable task
-// (fixtures excluded, dispatch worktrees folded into their parent, every
-// population declaring what it read against a floor, and a census that filtered
-// nothing reported as a finding) + FF-6107.
+// milestone 61 / story 02 — the observation census, narrowed by 228/04 to its two dispatch-worktree
+// folding scenarios (the census and its findings went with `work:acceptor`).
 import { acceptorObservationsTests } from "./acceptor-observations.test.mjs";
-// milestone 61 / story 03 — no executed consumer, no proposal: all three @executable tasks
-// (a bound whose value reaches no decision, the fail-closed harness switch, and the tunable
-// set being the registry's) + FF-6110. FF-6109 EXTENDS acd-progress-ledger-consumed with a
-// second predicate beside `unconsumedCeilings`, in that guard's own already-registered
-// suite below, so the red probe is the only evidence the new leg is armed.
-import { acceptorAdmissibilityTests } from "./acceptor-admissibility.test.mjs";
-// milestone 61 / story 04 — the rule and the ledger: all six @executable tasks (the
-// crossing lattice derived from the criterion's own inputs, a loss that carries, one
-// knob and one notch, the declared trial metric, the per-knob basket, and the accrual
-// across epochs) + FF-6101, FF-6102, FF-6103, FF-6106. The trial metric `roundsToAccept`
-// lands in the deterministic-counter leaf it is paired with, so its rows ride the
-// work-counters suite already registered below.
 // milestone 61 / story 05 — the event a ruling raises: all four @executable tasks (a ruling
 // raising exactly one declared event whose consequence appends the record beside the
 // configuration it concerns; the twelve things that travel with the change and the refusal
@@ -65,9 +51,6 @@ import { acceptorAdmissibilityTests } from "./acceptor-admissibility.test.mjs";
 // rather than appended to reach no reactor; and redelivery leaving one record) + FF-6108.
 // The seam's row in `APPEND_EVENT_ALLOWED` rides `acd-effects-ledger`, registered above.
 import { harnessRulingSeamTests } from "./harness-ruling-seam.test.mjs";
-// milestone 61 / story 06 — the acceptor's face: all five @executable tasks plus
-// FF-6112 (report-only/eight refusal lane) and FF-6113 (dwell gates reversion only).
-import { acceptorCommandTests } from "./acceptor-command.test.mjs";
 // milestone 43 / story 05 — GATE-TIME PROPAGATION (ADR-008 + ADR-010/R5.1/R5.2). A dispatch
 // advances an EXISTING item branch to the directive's pinned base at the worker's REUSE door —
 // the door that until now ignored the pin by design, so a continuing item never saw a
@@ -151,25 +134,16 @@ export const tests = [
   ...evidenceReRunTests,
   // milestone 77 / story 03 - the reference corpus and the declared bounds (tasks 00-02) plus FF-7705.
   ...harnessReferenceTests,
-  // milestone 61 / story 01 — the epoch and the frozen criterion (tasks 00–03) +
+  // milestone 61 / story 01 — the epoch and the frozen criterion (tasks 00, 01, 03) +
   // FF-6105. FF-6104 rides the already-spread
   // acdAcceptanceHorizonSinglePredicateTests suite above.
   ...acceptorCriterionTests,
-  // milestone 61 / story 02 — the observation census (task 00) + FF-6107.
+  // milestone 61 / story 02 — dispatch-worktree folding (task 00's two folding scenarios).
   ...acceptorObservationsTests,
-  // milestone 61 / story 03 — no executed consumer, no proposal (tasks 00, 01, 02) +
-  // FF-6110. FF-6109 rides the already-spread acdProgressLedgerConsumedTests suite below.
-  ...acceptorAdmissibilityTests,
-  // milestone 61 / story 04 — the rule and the ledger (tasks 00–05) + FF-6101, FF-6102,
-  // FF-6103, FF-6106. `roundsToAccept`'s own rows ride the already-spread
-  // workCountersTests suite below, beside the counter-metric it is paired with.
   // milestone 61 / story 05 — the event a ruling raises (tasks 00–03) + FF-6108. The
   // seam's entry in the admitted append-event set rides the already-spread
   // acdEffectsLedgerTests suite.
   ...harnessRulingSeamTests,
-  // milestone 61 / story 06 — the terminal report surface (tasks 00–04) +
-  // FF-6112/FF-6113.
-  ...acceptorCommandTests,
   // milestone 43 / story 05 — gate-time propagation at the reuse door (tasks 00–03;
   // 04 is @manual and 05 is @uat)
   ...gatePropagationReuseDoorAdvanceTests,

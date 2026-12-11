@@ -6,9 +6,9 @@
 // then proves something about a registry this repository could not load.
 //
 // THIS IS NOT `loop-registry-fixture.mjs`, and the difference is the point. That module (52/05)
-// materialises a bare `<work.dir>/loops/` directory for suites whose subject is `loadLoops`
+// materialises a bare `<work.dir>/controls/` directory for suites whose subject is `loadLoops`
 // itself. This one materialises a whole PROJECT — a real `.aof/aof.config.json` whose `work.dir`
-// is read, a registry under `.aof/loops/` where 53/07 put it, and a work stream carrying an item
+// is read, a registry under `.aof/controls/` where 53/07 put it, and a work stream carrying an item
 // and a roadmap — because the subject here is a command that resolves a workspace and writes one
 // file into it, and the write-scope claim can only be measured against a tree that has other
 // files in it to leave alone.
@@ -79,7 +79,7 @@ export async function makeRepo({ workDir = "./wiki/work", registry = RECORDS } =
 // Replace the registry wholesale with the given records — the way a drift row expresses "the
 // registry changed", including a row that REMOVES one.
 export async function writeRegistry(repo, registry) {
-  const loops = path.join(repo.aofDir, "loops");
+  const loops = path.join(repo.aofDir, "controls");
   await rm(loops, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
   await mkdir(loops, { recursive: true });
   for (const [name, body] of Object.entries(registry)) await writeFile(path.join(loops, name), body, "utf8");

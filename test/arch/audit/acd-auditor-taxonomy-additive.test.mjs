@@ -42,7 +42,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // between values.
 //
 // WHY THE COMPATIBILITY LEG IS OVER THE CORPUS AND NOT OVER AN EXAMPLE — 58's reason, unchanged.
-// The sixteen records under `packages/acd/assets/loops/` are the framework's own declaration of how it
+// The sixteen records under `packages/acd/assets/controls/` are the framework's own declaration of how it
 // improves itself, installed into every project that runs aof. The oracle is the signature milestone
 // 57 froze over ELEVEN of them and 58 re-used over fourteen, copied here rather than re-measured: an
 // oracle re-derived from the tree it is measuring proves nothing. The sixteen-record signature must

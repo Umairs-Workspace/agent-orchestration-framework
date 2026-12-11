@@ -24,7 +24,7 @@ const setDegradeSinkForTest = _aofFoundation.degrade.setDegradeSinkForTest;
 const invoke = _aofApplication.invoke;
 const loadWorkspace = _aofWorkspace.work.loadWorkspace;
 import { renderDiscord, sendDiscord } from "@aof/messaging/discord";
-import { plantAuditorRecord } from "../support/auditor-record-fixture.mjs";
+import { plantAuditorRecord } from "../support/work/auditor-record-fixture.mjs";
 const CHANNELS = _aofApplication.messaging.notify.CHANNELS;
 const EVENTS = _aofApplication.messaging.notify.EVENTS;
 const NOTIFY_TIMEOUT_MS = _aofApplication.messaging.notify.NOTIFY_TIMEOUT_MS;

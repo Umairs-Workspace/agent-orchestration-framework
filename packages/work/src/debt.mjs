@@ -34,8 +34,8 @@
 // the ledger holds the decision an operator schedules from. Moving prose out of this file to the
 // record that owns it is the outcome, not an evasion of the number.
 
-// The ledger's basename. Sibling to `ROADMAP.md` and `loops.md` at the work directory root
-// (see `src/loop-document.mjs`'s note on tracked non-item files).
+// The ledger's basename. Sibling to `ROADMAP.md` and `controls.md` at the work directory root
+// (see `packages/work-graph/src/document.mjs`'s note on tracked non-item files).
 export const DEBT_LEDGER_BASENAME = "TECH_DEBT.md";
 
 // The command a reader who finds the ledger over budget must run. ONE home for the string: the

@@ -66,7 +66,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const BUNDLE = path.join(repoRoot, "packages", "acd", "assets");
 // Named explicitly so FF-5809's sweep SEES this file and classifies it (lane 3 — it loads the
 // registry in place and copies nothing into a temp fixture).
-const SHIPPED_LOOPS = path.join(repoRoot, "packages", "acd", "assets", "loops");
+const SHIPPED_LOOPS = path.join(repoRoot, "packages", "acd", "assets", "controls");
 const NOW = Date.UTC(2026, 7, 30);
 const WINDOW = 90 * 86_400_000;
 
@@ -278,12 +278,12 @@ async function withAcceptanceFixture({ control = "test/arch/green.test.mjs", reg
       const root = await realpath(dir);
       const mDir = path.join(root, "wiki", "work", `${milestone}_milestone_acceptance`);
       const sDir = path.join(mDir, "stories", "00_story_only");
-      await mkdir(path.join(root, ".aof", "loops"), { recursive: true });
+      await mkdir(path.join(root, ".aof", "controls"), { recursive: true });
       await mkdir(sDir, { recursive: true });
       await writeFile(path.join(root, ".aof", "aof.config.json"), `${JSON.stringify({ name: "fixture", work: { dir: "./wiki/work" } }, null, 2)}\n`, "utf8");
       // The auditor record `aof work init` installs in every project, so the audit has an actor to escalate to and
       // raises no registry error of its own: the findings each case reads are the milestone's.
-      if (auditor) await writeFile(path.join(root, ".aof", "loops", "instrument-audit.md"), await readFile(path.join(repoRoot, "packages", "acd", "assets", "loops", "instrument-audit.md"), "utf8"), "utf8");
+      if (auditor) await writeFile(path.join(root, ".aof", "controls", "instrument-audit.md"), await readFile(path.join(repoRoot, "packages", "acd", "assets", "controls", "instrument-audit.md"), "utf8"), "utf8");
       await writeFile(path.join(mDir, "SPEC.md"), docOf("milestone", { number: milestone, slug: "acceptance", status: milestoneStatus, depends: "[]" }, `${milestone} · acceptance`), "utf8");
       await writeFile(path.join(sDir, "STORY.md"), docOf("story", { number: "00", slug: "only", parent: milestone, status: storyStatus }, `${milestone}/00 · only`), "utf8");
       const { architecture, verification } = acceptanceRegisters(control, { register });
@@ -1103,7 +1103,7 @@ export const auditCommandTests = [
       const model = await loadLoops(BUNDLE);
       const onDisk = (await readdir(SHIPPED_LOOPS)).filter((name) => name.endsWith(".md"));
       assert.ok(onDisk.length > 0, `the sweep of ${SHIPPED_LOOPS} found no .md record — a walk whose subject set empties must FAIL naming the directory (119/ADR-003 §4)`);
-      assert.equal(model.nodes.length, onDisk.length, `non-vacuous: all ${onDisk.length} records in packages/acd/assets/loops/ were loaded`);
+      assert.equal(model.nodes.length, onDisk.length, `non-vacuous: all ${onDisk.length} records in packages/acd/assets/controls/ were loaded`);
       const auditors = model.nodes.filter((node) => node.kind === "auditor");
       assert.equal(auditors.length, 1, "exactly one of the shipped records declares the auditor kind");
       assert.equal(auditors[0].id, "auditor:instrument-audit");

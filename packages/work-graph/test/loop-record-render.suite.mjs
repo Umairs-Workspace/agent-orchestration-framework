@@ -1,4 +1,4 @@
-import * as _aofPublic_aof_work_graph_commands_loops_graph from "@aof/work-graph/commands/loops-graph";
+import * as _aofPublic_aof_work_graph_commands_loops_graph from "@aof/work-graph/commands/controls-map";
 import assert from "node:assert/strict";
 import { projectExecution } from "@aof/work-graph/record";
 import {
@@ -35,7 +35,7 @@ const node = (id, kind, { ceiling = null, title = `${id} title`, fields = {}, ed
   const built = { ...fields };
   const parsed = ceilingField(ceiling);
   if (parsed) built.ceiling = parsed;
-  return { id, kind, title, path: `.aof/loops/${id.slice(id.indexOf(":") + 1)}.md`, fields: built, edges };
+  return { id, kind, title, path: `.aof/controls/${id.slice(id.indexOf(":") + 1)}.md`, fields: built, edges };
 };
 
 const loopNode = (id, options = {}) => node(id, "loop", { ceiling: "none", ...options });
@@ -445,7 +445,7 @@ export const loopRecordRenderTests = [
   // Scenario: the marker names a command an operator can actually run
   //
   // Chore 100, promoted from 78/02's review: the marker's bytes are the one line of this document a
-  // reader is invited to COPY, and it spelled `aof work loop-record --write` — the verb without the
+  // reader is invited to COPY, and it spelled `aof work controls record --write` — the verb without the
   // ref it requires, which refuses before it does anything. Pinned here in bytes, and pinned against
   // the exported spelling rather than a restatement of it, so the marker and the sign-off's
   // instruction cannot drift apart again (m71/R8: a marker accurate when written is a lie later, and
@@ -464,7 +464,7 @@ export const loopRecordRenderTests = [
       const marker = document.split("\n").find((line) => line.includes("aof-generated"));
       assert.equal(
         marker,
-        "<!-- aof-generated: `aof work loop-record 78/01 --write` — do not edit by hand, except the sign-off. -->",
+        "<!-- aof-generated: `aof work controls record 78/01 --write` — do not edit by hand, except the sign-off. -->",
         "the marker's bytes name the invokable spelling, carrying the item's own ref",
       );
       assert.ok(marker.includes(regenerateCommand("78/01")), "and it is the exported spelling, not a second copy of it");
@@ -477,7 +477,7 @@ export const loopRecordRenderTests = [
       // from the helper alone, so a marker that ignored its `ref` argument would still be caught.
       const other = renderExecutionDocument({ model: modelFor(registry, []), registry, ref: "78/02" });
       assert.ok(
-        other.includes("`aof work loop-record 78/02 --write`"),
+        other.includes("`aof work controls record 78/02 --write`"),
         "the marker follows the ref it was rendered for",
       );
       // AND AN UNNAMED RENDER FALLS BACK TO THE SHAPE, never to a command with a hole in it. The
@@ -485,7 +485,7 @@ export const loopRecordRenderTests = [
       // on the fallback rather than a case the command can reach.
       const unnamed = renderExecutionDocument({ model: modelFor(registry, []), registry });
       assert.ok(
-        unnamed.includes(`\`aof work loop-record ${REGENERATE_REF_PLACEHOLDER} --write\``),
+        unnamed.includes(`\`aof work controls record ${REGENERATE_REF_PLACEHOLDER} --write\``),
         "an unnamed document still documents the shape",
       );
     },

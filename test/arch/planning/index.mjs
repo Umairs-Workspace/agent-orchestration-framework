@@ -10,13 +10,7 @@
 // that four suites in this tree export, which a one-binding-per-file index would halve.
 
 import { archTests as acdProvenanceStampedAtWriteTests } from "./acd-provenance-stamped-at-write.test.mjs";
-import { archTests as acdTuneCorpusDeclaresItsReadsTests } from "./acd-tune-corpus-declares-its-reads.test.mjs";
-import { archTests as acdProposalProvenanceResolvesTests } from "./acd-proposal-provenance-resolves.test.mjs";
-import { archTests as acdDistanceToLiveIsComputedTests } from "./acd-distance-to-live-is-computed.test.mjs";
-import { archTests as acdCandidateFormationIsLosslessTests } from "./acd-candidate-formation-is-lossless.test.mjs";
-import { archTests as acdTuneCarriesNoSecondRuleTests } from "./acd-tune-carries-no-second-rule.test.mjs";
-import { archTests as acdTuneWritesNothingTests } from "./acd-tune-writes-nothing.test.mjs";
-import { archTests as acdTuneIsNonVacuousOverThisRepoTests } from "./acd-tune-is-non-vacuous-over-this-repo.test.mjs";
+import { archTests as acdMemoryIngestListsStreamOnceTests } from "./acd-memory-ingest-lists-stream-once.test.mjs";
 import { archTests as acdPlanningInstallCommandsTests } from "./acd-planning-install-commands.test.mjs";
 import { archTests as acdPlanningProvenanceShaTests } from "./acd-planning-provenance-sha.test.mjs";
 import { archTests as acdPlanningLockIsolationTests } from "./acd-planning-lock-isolation.test.mjs";
@@ -37,9 +31,6 @@ import { archTests as acdContextBudgetFindingTests } from "./acd-context-budget-
 import { archTests as acdContextBudgetConfigSourcedTests } from "./acd-context-budget-config-sourced.test.mjs";
 import { archTests as acdPromotionCreatesOneTypeTests } from "./acd-promotion-creates-one-type.test.mjs";
 import { archTests as acdOnePromotionEngineTests } from "./acd-one-promotion-engine.test.mjs";
-import { archTests as acdTunableSetIsTheRegistryTests } from "./acd-tunable-set-is-the-registry.test.mjs";
-import { archTests as acdPerKnobSizingTests } from "./acd-per-knob-sizing.test.mjs";
-import { archTests as acdProposalClassIsComputedTests } from "./acd-proposal-class-is-computed.test.mjs";
 // milestone 37 — spike & chore item types (ADRs 001-003; RED-until-built fitness functions,
 // gated on the ITEM_RE alternation / template existence — inert-green until story 00/01 land,
 // then self-activating). FF-3701..3706.
@@ -61,13 +52,8 @@ import { archTests as acdContractSetHasOneHomeTests } from "./acd-contract-set-h
 
 export const tests = [
   ...acdProvenanceStampedAtWriteTests,
-  ...acdTuneCorpusDeclaresItsReadsTests,
-  ...acdProposalProvenanceResolvesTests,
-  ...acdDistanceToLiveIsComputedTests,
-  ...acdCandidateFormationIsLosslessTests,
-  ...acdTuneCarriesNoSecondRuleTests,
-  ...acdTuneWritesNothingTests,
-  ...acdTuneIsNonVacuousOverThisRepoTests,
+  // 160/10 FF-16012 — memory ingest lists the stream once (moved here from acd-tune-corpus-declares-its-reads, 228/04).
+  ...acdMemoryIngestListsStreamOnceTests,
   ...acdPlanningInstallCommandsTests,
   ...acdPlanningProvenanceShaTests,
   ...acdPlanningLockIsolationTests,
@@ -86,9 +72,6 @@ export const tests = [
   ...acdContextBudgetConfigSourcedTests,
   ...acdPromotionCreatesOneTypeTests,
   ...acdOnePromotionEngineTests,
-  ...acdTunableSetIsTheRegistryTests,
-  ...acdPerKnobSizingTests,
-  ...acdProposalClassIsComputedTests,
   // milestone 37 — spike & chore item types (ADRs 001-003; RED-until-built fitness functions)
   ...acdSpikeChoreVocabularyTests,
   ...acdSpikeChoreAreDriversTests,

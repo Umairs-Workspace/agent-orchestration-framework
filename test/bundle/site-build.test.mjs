@@ -42,7 +42,7 @@ import { computedDynamicImports, importSpecifiers } from "../support/module-fami
 import { stripComments } from "../support/source-slice.mjs";
 import { normaliseEol, readWorkflowText, stripYamlComments } from "../support/workflow/workflow-lint.mjs";
 const loadWorkspace = _aofWorkspace.work.loadWorkspace;
-const loopDocumentCommand = _aofApplication.getCommand("work:loop-document");
+const loopDocumentCommand = _aofApplication.getCommand("work:controls-document");
 import { loopDocumentPath, REGENERATE_COMMAND } from "@aof/work-graph/document";
 import {
   BUILD_COMMAND,
@@ -698,7 +698,7 @@ export const siteBuildTests = [
 
   // ══════ 01_the-graph-page-is-projected-not-copied.feature: Scenario Outline "every published page states where it came from and how it is kept true" ══════
   {
-    name: "site-build/01 every published page states where it came from and how it is kept true — outline: the loop document as `generated` naming `aof work loops document --write`, the Delivered page as `generated` naming the site build and its OUTCOME.md glob as source",
+    name: "site-build/01 every published page states where it came from and how it is kept true — outline: the loop document as `generated` naming `aof work controls document --write`, the Delivered page as `generated` naming the site build and its OUTCOME.md glob as source",
     run: async () => {
       await withTempDir("aof-site-out-", async (out) => {
         const result = await buildSite({ root: repoRoot, out });

@@ -75,7 +75,7 @@ export const archTests = [
       const implementation = stripComments(await readFile(path.join(root, "packages/work/src/commands/doctor.mjs"), "utf8"));
       assert.doesNotMatch(implementation, /command-core\.mjs/u);
       assert.match(implementation, /await loadCommandCore\(\)/u);
-      assert.match(implementation, /invoke\s*\(\s*["']work:loops-validate["']/u);
+      assert.match(implementation, /invoke\s*\(\s*["']work:controls-check["']/u);
       const command = stripComments(await readFile(path.join(root, "packages", "work-loop", "src/commands/loop.mjs"), "utf8"));
       assert.match(command, /invokeRegistered\(\s*["']work:doctor["']/u);
       assert.match(command, /resolveLoopLevelGate\(resolved\.level, l3Gate\)/u);
@@ -101,10 +101,10 @@ export const archTests = [
       const presentFx = await loopFixture();
       try {
         presentFx.workspace.aofDir = path.join(presentFx.projectRoot, ".aof");
-        const loops = path.join(presentFx.workspace.aofDir, "loops");
+        const loops = path.join(presentFx.workspace.aofDir, "controls");
         await mkdir(loops, { recursive: true });
         await writeFile(path.join(loops, "unanchored.md"), badRegistry);
-        const validation = await invoke("work:loops-validate", {}, presentFx.ctx);
+        const { validation } = await invoke("work:controls-check", {}, presentFx.ctx);
         const doctor = await invoke("work:doctor", {}, presentFx.ctx);
         assert.equal(validation.present, true);
         assert.equal(doctor.loopReady.registry.present, true);

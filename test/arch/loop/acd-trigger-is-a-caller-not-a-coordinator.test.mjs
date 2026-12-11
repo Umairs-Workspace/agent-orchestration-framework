@@ -64,7 +64,7 @@ const ROUTE_COVERAGE = `${root}/test/arch/work/acd-work-command-route-coverage.t
 // The three commands the family may reach, plus its own id. A `work:` literal outside this set is
 // a phase driven, a slash command composed or a second door opened — all four of the things this
 // row forbids, caught by one census rather than by four greps that each miss a spelling.
-const PERMITTED_COMMAND_IDS = ["work:trigger", "work:loop", "work:doctor", "work:loops-groundedness"];
+const PERMITTED_COMMAND_IDS = ["work:trigger", "work:loop", "work:doctor", "work:controls-check"];
 
 // Each ban, with the PLANT that proves the detector can fire. The plant is the shape a reasonable
 // implementer would actually write, not a token chosen to match the regex.
@@ -447,7 +447,8 @@ export const archTests = [
       assert.ok(boardDeferredMembers().includes("trigger"), "trigger is a documented BOARD_DEFERRED member");
       assert.doesNotMatch(stripComments(readFileSync(BOARD_UI, "utf8")), /\/api\/work\/trigger/u, "and no /api/work/trigger route is served");
       // Non-vacuity for the deferral read: the set really was parsed, and it holds its siblings.
-      for (const sibling of ["acceptor", "audit", "grade", "tune"]) {
+      // (228/04 deleted `acceptor` and `tune`; `regression-gate` and `observe` stand in for them.)
+      for (const sibling of ["audit", "grade", "regression-gate", "observe"]) {
         assert.ok(boardDeferredMembers().includes(sibling), `the parsed set holds ${sibling}, so it is the real one`);
       }
       // The registry's other launcher verbs still declare theirs, so "no launch" is a fact about

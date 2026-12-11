@@ -917,7 +917,7 @@
         "id": "aof-validate",
         "kind": "skill"
       },
-      "hash": "sha256:50f147dd7818e6359ebc940fdfee9d2de8cbbf0f98785d65afc25b7bebb50ed5"
+      "hash": "sha256:7a43be309c55269aa3cb62315f80056bca4b8ba1112935984c609b4334b6eec8"
     },
     {
       "path": ".agents/skills/aof-validate/agents/openai.yaml",

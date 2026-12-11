@@ -793,4 +793,26 @@ export const claudeSettingsMergeTests = [
       }, { settings: `${JSON.stringify(operator, null, 2)}\n` });
     },
   },
+  {
+    // 228/05 — a member's `retired` rules are aof's to retract. The anchors moved from
+    // `.aof/loops/**` to `.aof/controls/**`, and an additive merge left the old pair behind in
+    // every updated workspace; an operator's own rule beside them still survives.
+    name: "claude-settings/228-05 a frozen member's retired deny rules are retracted on merge, and an operator's rule survives",
+    run: async () => {
+      const declaration = bundledFrozenSet();
+      const compiled = compileFrozenSet(declaration);
+      const retired = declaration.members.flatMap((member) => member.rule?.retired ?? []);
+      assert.ok(retired.includes("Edit(.aof/loops/**)"), "non-vacuity: the anchors member retires the old registry path");
+      assert.equal(compiled.permissions.some((entry) => retired.includes(entry.rule)), false, "a retired rule is never wanted");
+      const operatorRule = "Edit(operator-only/**)";
+      const text = `${JSON.stringify({ permissions: { deny: [operatorRule, ...retired] } }, null, 2)}\n`;
+      await withFixture(async ({ dir, config, settingsPath }) => {
+        await applyClaudeSettingsMerge(dir, config, { frozenSet: declaration });
+        const deny = (await readSettings(settingsPath)).permissions.deny;
+        assert.deepEqual(deny.filter((rule) => retired.includes(rule)), [], "every retired rule is retracted");
+        assert.equal(deny[0], operatorRule, "the operator's rule survives in place");
+        for (const entry of compiled.permissions) assert.ok(deny.includes(entry.rule), `${entry.rule} is installed`);
+      }, { settings: text });
+    },
+  },
 ];

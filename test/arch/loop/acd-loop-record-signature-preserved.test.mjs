@@ -1,4 +1,4 @@
-import * as _aofPublic_aof_work_graph_commands_loop_record from "@aof/work-graph/commands/loop-record";
+import * as _aofPublic_aof_work_graph_commands_loop_record from "@aof/work-graph/commands/controls-record";
 import { defaultApplication as _aofApplication } from "aof/default-application";
 // FF-7804 (78/ADR-002) — A SIGNED SIGN-OFF ROW SURVIVES REGENERATION VERBATIM; EVERY OTHER LINE IS
 // RE-DERIVED.
@@ -29,7 +29,7 @@ const SIGNOFF_HEADER = _aofPublic_aof_work_graph_commands_loop_record.SIGNOFF_HE
 const SIGNOFF_HEADING = _aofPublic_aof_work_graph_commands_loop_record.SIGNOFF_HEADING;
 const SIGNOFF_PLACEHOLDER = _aofPublic_aof_work_graph_commands_loop_record.SIGNOFF_PLACEHOLDER;
 const composeSignoffBlock = _aofPublic_aof_work_graph_commands_loop_record.composeSignoffBlock;
-const loopRecordCommand = _aofApplication.getCommand("work:loop-record");
+const loopRecordCommand = _aofApplication.getCommand("work:controls-record");
 const parseSignoffRows = _aofPublic_aof_work_graph_commands_loop_record.parseSignoffRows;
 import {
   ENGAGED_RUNS,

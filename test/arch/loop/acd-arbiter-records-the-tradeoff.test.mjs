@@ -26,7 +26,7 @@ import {
 } from "@aof/work-graph/checks";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const SOURCE = path.join(root, "arbiter-fixture-not-on-disk", "loops");
+const SOURCE = path.join(root, "arbiter-fixture-not-on-disk", "controls");
 const filePath = (id) => path.join(SOURCE, `${id.replace(/[^A-Za-z0-9]+/gu, "-")}.md`);
 // Split rather than sliced: an `indexOf`-sentinel slice is the shape F-47-04-ARCH-2 refuses across
 // every fitness function, and this file is one. The cut here is over an ENDPOINT STRING rather than

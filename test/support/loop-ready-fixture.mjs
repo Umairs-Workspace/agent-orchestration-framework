@@ -31,7 +31,7 @@ async function writeItem(file, fields, heading) {
 
 async function writeLoops(aofDir, loops) {
   if (loops === null || loops === undefined) return;
-  const loopsPath = path.join(aofDir, "loops");
+  const loopsPath = path.join(aofDir, "controls");
   if (loops === "file") {
     await writeFile(loopsPath, "not a directory\n", "utf8");
     return;
@@ -137,7 +137,9 @@ export async function invokeDoctor(fixture, scope) {
 }
 
 export async function invokeLoopsValidate(fixture) {
-  return await invoke("work:loops-validate", {}, fixture.ctx);
+  // The validation half of `work:controls-check` — the shape the pre-rename `work:loops-validate`
+  // answered, which every caller of this helper reads.
+  return (await invoke("work:controls-check", {}, fixture.ctx)).validation;
 }
 
 export function runDoctorCli(fixture, { scope, strict = false, explain, converge = false, json = true } = {}) {
@@ -155,7 +157,7 @@ export function runDoctorCli(fixture, { scope, strict = false, explain, converge
 }
 
 export function runLoopsCli(fixture) {
-  return spawnCliSync(process.execPath, [cliPath, "work", "loops", "validate", "--json"], {
+  return spawnCliSync(process.execPath, [cliPath, "work", "controls", "check", "--json"], {
     cwd: fixture.repo,
     encoding: "utf8",
     env: fixture.env,

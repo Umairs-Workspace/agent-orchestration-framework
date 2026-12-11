@@ -1,8 +1,8 @@
 // THE MEMORY VOCABULARY — milestone 148 / ADR-001 + ADR-002.
 //
 // One home for "what is a lesson's meta line, and which values are legal". Three readers need the
-// same answer: the retrospective parser (`@aof/knowledge`, which both memory backends and
-// `aof work tune` reach), the validate rule and `memory status`. `knowledge` depends on `work` and
+// same answer: the retrospective parser (`@aof/knowledge`, which both memory backends
+// reach), the validate rule and `memory status`. `knowledge` depends on `work` and
 // never the reverse, so the vocabulary lives here, where every one of them can import it. Before
 // this module its only home was the retrospective prompt's prose (`assets/commands/retrospective.md`),
 // which must name exactly these enums (FF-14802).

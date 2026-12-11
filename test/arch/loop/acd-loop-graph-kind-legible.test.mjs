@@ -1,5 +1,5 @@
 import { defaultApplication as _aofApplication } from "aof/default-application";
-import * as _aofPublic_aof_work_graph_commands_loops_graph from "@aof/work-graph/commands/loops-graph";
+import * as _aofPublic_aof_work_graph_commands_loops_graph from "@aof/work-graph/commands/controls-map";
 // milestone 58 / story 03 — FF-5808.
 //
 // EVERY DECLARED NODE KIND RENDERS AS A DISTINCT SHAPE, AND NONE OF THEM IS THE FALLBACK.
@@ -43,7 +43,7 @@ const renderLoopGraph = _aofPublic_aof_work_graph_commands_loops_graph.renderLoo
 
 const runFile = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const SOURCE = path.join(root, "kind-legible-fixture-not-on-disk", "loops");
+const SOURCE = path.join(root, "kind-legible-fixture-not-on-disk", "controls");
 const filePath = (id) => path.join(SOURCE, `${id.replace(/[^A-Za-z0-9]+/gu, "-")}.md`);
 // NOT `raw.slice(0, raw.indexOf(":"))`: `acd-test-suite-registration`'s positional-slice ledger reads
 // a slice whose end is an `indexOf` sentinel as the species it ratchets, and cannot tell a cut over
@@ -209,7 +209,7 @@ export const archTests = [
       ], "five declared kinds, five shapes, the fallback untouched, lexicographic by id");
       assert.equal(first.edgeCount, 5);
 
-      const url = pathToFileURL(path.join(root, "packages/work-graph/src/commands/loops-graph.mjs")).href;
+      const url = pathToFileURL(path.join(root, "packages/work-graph/src/commands/controls-map.mjs")).href;
       const script = `import {renderLoopGraph} from ${JSON.stringify(url)}; console.log(JSON.stringify(renderLoopGraph(${JSON.stringify(model([...nodes].reverse()))})));`;
       const { stdout } = await runFile(process.execPath, ["--input-type=module", "--eval", script]);
       assert.equal(stdout.trim(), JSON.stringify(first), "…and a SEPARATE process renders the same bytes");

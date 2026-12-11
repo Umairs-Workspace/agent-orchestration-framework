@@ -101,7 +101,7 @@ export function createTriggerCommand({ TRIGGER_SOURCES, TriggerDeclarationError,
 //   — and it declares no `cli.launch`: 53/ADR-005 left the loop exactly one launcher, reachable
 //   only from outside it, so this face resolves and the caller runs the argv it was handed.
 //   BOARD-DEFERRED (63/ADR-008 §7) for a reason of its own: the level pre-flight reaches
-//   `work:doctor` and `work:loops-groundedness`, so a served route would let a page load walk the
+//   `work:doctor` and `work:controls-check`, so a served route would let a page load walk the
 //   whole work tree. It ships no `/aof:trigger` bundle command for the reason §6 records — the
 //   CLI↔bundle parity control is scoped to the `work:insert-*` family, which this is not.
 //
@@ -123,7 +123,7 @@ export function createTriggerCommand({ TRIGGER_SOURCES, TriggerDeclarationError,
 // `src/commands/loop.mjs` gathers when it fires.
 const LOOP_COMMAND_ID = "work:loop";
 const DOCTOR_COMMAND_ID = "work:doctor";
-const GROUNDEDNESS_COMMAND_ID = "work:loops-groundedness";
+const GROUNDEDNESS_COMMAND_ID = "work:controls-check";
 
 // This face's own refusal codes. The gate's codes (`loop-level-gate`, `loop-level-unknown`), the
 // scope's (`loop-scope-unsupported`), the compiler's (`trigger-*` from the declaration) and the
@@ -242,11 +242,12 @@ function levelRefusal(decision) {
 // --- the gate readings ------------------------------------------------------
 // The pair `src/commands/loop.mjs` gathers when it fires, obtained HERE at the command boundary
 // through the registry and handed to the leaf (53/ADR-007's rule). The doctor's answer carries
-// the score under `loopReady`; the groundedness command's whole answer IS the reading, which is
-// the shape the gate reads them under.
+// the score under `loopReady`; the check's answer carries the groundedness report under
+// `groundedness` (228/05 folded the groundedness verb into `work:controls-check`), which is the shape
+// the gate reads them under.
 const GATE_READINGS = freeze([
   freeze({ fact: "loopReady", command: DOCTOR_COMMAND_ID, input: freeze({}), read: (answer) => answer?.loopReady }),
-  freeze({ fact: "groundedness", command: GROUNDEDNESS_COMMAND_ID, input: freeze({}), read: (answer) => answer }),
+  freeze({ fact: "groundedness", command: GROUNDEDNESS_COMMAND_ID, input: freeze({}), read: (answer) => answer?.groundedness }),
 ]);
 
 // IS THIS RUNG GATED AT ALL? Asked of the gate rather than of a rung spelled out here (63/01's

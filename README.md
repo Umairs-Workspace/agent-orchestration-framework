@@ -284,22 +284,19 @@ aof work use-headroom | unuse-headroom           # toggle the headroom context-c
 
 A declared `work.rubric` must include a non-empty `command` argv array of strings, with a non-empty executable first. Doctor reports an unusable command, and loop launch (including dry-run and resume) refuses it before starting sessions. Rubrics use `shell: false`: on Windows, invoke an executable directly, for example `["node", "node_modules/vitest/vitest.mjs", "run"]`, rather than a `pnpm` or `npx` `.cmd` shim.
 
-`aof work` runs as a set of **declared control loops** — build-to-green, review → fix → re-review, verify → triage → accept, the autonomous cascade — each a record in the loop registry (`.aof/loops/`, shipped with the bundle) naming its reference, measurement, actuator, cadence and ceiling. The registry is read-only framework data; these verbs read it and drive it:
+`aof work` runs as a set of **declared control loops** — build-to-green, review → fix → re-review, verify → triage → accept, the autonomous cascade — each a record in the control registry (`.aof/controls/`, shipped with the bundle) naming its reference, measurement, actuator, cadence and ceiling. The registry is read-only framework data; these verbs read it and drive it:
 
 ```sh
 aof work loop <ref|NN-MM> [--level L1|L2|L3] [--resume [--reclaim]] [--stop]   # the code-owned loop shell: refine → build → verify in dependency order, gates, caps and stop-conditions enforced in code (milestone 53); --stop asks a running loop to halt from any terminal — once drains, twice cancels the in-flight session — and --resume brings it back (milestone 130). A resume after a machine restart settles the dead loop's runs at once; when only the loop's process died, --resume --reclaim does the same on your word instead of waiting out the heartbeat window (15 minutes by default)
-aof work loops show [--id <node-id>]   # the declared records
-aof work loops graph                   # the loop graph as Mermaid
-aof work loops validate                # the registry's checks (grounding, pairing, reference ownership, actuator arbitration, timescale)
-aof work loops groundedness            # what each record's references, measurements and actuators resolve to
-aof work loops document --write        # render the graph + health census to wiki/work/loops.md — a drift check reds when a record changes without it
-aof work loop-record <ref> [--write]   # the per-item loop execution record: which loops ran, their cycles against their ceilings (milestone 78)
-aof work tune [scope]                  # the self-improvement pass — reads the accumulated run evidence and proposes harness tuning; report-only (milestone 62)
+aof work controls show [--id <node-id>]   # the declared records
+aof work controls map                      # the control graph as Mermaid
+aof work controls check                    # the registry's checks (grounding, pairing, reference ownership, actuator arbitration, timescale), then what each record's references, measurements and actuators resolve to; exits non-zero on a validation error only
+aof work controls document --write         # render the graph + health census to wiki/work/controls.md — a drift check reds when a record changes without it
+aof work controls record <ref> [--write]   # the per-item loop execution record: which loops ran, their cycles against their ceilings (milestone 78)
 aof work trigger [trigger] [--signal JSON]   # resolve a declared trigger (`.aof/triggers.jsonc`: cron, mesh assignment, CI signal, feedback finding) to the `aof work loop` invocation it wakes (milestone 63)
-aof work acceptor [--commit <key>]     # the disciplined acceptor's report; `--commit` moves exactly one eligible proposal (milestone 61)
 ```
 
-The loop graph and its health census are published at **<https://umairs-workspace.github.io/agent-orchestration-framework/loops/>**, projected from `wiki/work/loops.md` at build time — never copied — with the deploy gated on the same drift check the suite runs, so a stale document cannot reach the site.
+The loop graph and its health census are published at **<https://umairs-workspace.github.io/agent-orchestration-framework/loops/>**, projected from `wiki/work/controls.md` at build time — never copied — with the deploy gated on the same drift check the suite runs, so a stale document cannot reach the site.
 
 ### Memory & recall (milestones 05 · 10 · 14)
 

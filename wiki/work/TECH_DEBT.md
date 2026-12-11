@@ -2937,8 +2937,10 @@ closed and `53/FF-5310` partitions the four resolution sites; cost in `61/ADR-00
 
 ## 77. `trial-unit-undeclared` names TWO subjects in one code — the species the acceptor's own module indicts by name
 
-**Status:** open (raised 2026-08-30 at `aof:refine 61/06`'s feasibility pass, recorded in
-`61/ADR-013` §3, and ledgered here at `aof:verify 61` — D-61-5). **Severity:** low and bounded; it
+**Status:** withdrawn 2026-12-11 by 228/04 — `rule.mjs` and `admissibility.mjs` were deleted with
+`work:acceptor` on a measured delete verdict (228/ADR-005 §2), so neither subject that shared the code
+exists. (Raised 2026-08-30 at `aof:refine 61/06`'s feasibility pass, recorded in `61/ADR-013` §3, and
+ledgered here at `aof:verify 61` — D-61-5.) **Severity:** low and bounded; it
 degrades a diagnostic rather than a decision. Ledgered because a debt recorded only inside an ADR is
 a debt no backlog sweep will ever find.
 

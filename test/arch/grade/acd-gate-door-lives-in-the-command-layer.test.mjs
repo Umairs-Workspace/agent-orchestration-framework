@@ -43,7 +43,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { assertFamilyPurity } from "../../support/module-family.mjs";
-import { plantAuditorRecord } from "../../support/auditor-record-fixture.mjs";
+import { plantAuditorRecord } from "../../support/work/auditor-record-fixture.mjs";
 
 import { functionBody, stripComments } from "../../support/source-slice.mjs";
 import { CONTROL_FINDING_CODES } from "@aof/work/audit/controls";

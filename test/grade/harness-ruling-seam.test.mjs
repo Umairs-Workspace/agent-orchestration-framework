@@ -52,16 +52,18 @@ const setKnobValue = _aofApplication.work.acceptor.store.setKnobValue;
 const LEDGER_RELPATH = _aofApplication.work.acceptor.criterion.LEDGER_RELPATH;
 const criterionDigest = _aofApplication.work.acceptor.criterion.criterionDigest;
 const defaultCriterion = _aofApplication.work.acceptor.criterion.defaultCriterion;
-import { PAIR_OUTCOMES, deriveRule } from "@aof/work/acceptor/rule";
+import { PAIR_OUTCOMES } from "@aof/work/acceptor/ledger";
 
 // One derivation of the repo root, not one per leg. Two legs below each spelled their own
 // hand-rolled URL-to-path conversion, and when 119/03 moved this suite into test/grade/ both went
 // stale at once — the same hop-count they had both written down by hand.
 const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
-import { RULING_INCOMPLETE, RULING_KEYS, accrue, attained } from "@aof/work/acceptor/ledger";
+import { RULING_INCOMPLETE, RULING_KEYS } from "@aof/work/acceptor/ledger";
 
 const shipped = defaultCriterion();
-const rule = deriveRule(shipped);
+// What a ruling's `evalue` held under the shipped rule (win x1.5, loss x0.5), as literals: the arithmetic that derived
+// them went with `work:acceptor` (228/04), and the ledger records the number it was handed without re-deriving it.
+const EVALUE = Object.freeze({ oneWin: 1.5, eightWins: 25.62890625, twoWinsOneLoss: 1.125 });
 const digest = criterionDigest(shipped);
 
 const W = PAIR_OUTCOMES.FAVOURABLE;
@@ -148,7 +150,7 @@ function ruling(overrides = {}) {
     epochId: "61",
     criterion: digest,
     ledger: [W],
-    evalue: attained({ wins: 1, losses: 0 }, rule),
+    evalue: EVALUE.oneWin,
     counterMetric: { before: 0, after: 0, direction: "unchanged", measured: true },
     dwell: "cycles:2",
     dwellFrom: "61",
@@ -159,7 +161,7 @@ function ruling(overrides = {}) {
   };
 }
 
-const committing = (overrides = {}) => ruling({ verdict: "commit", refusals: [], ledger: [W, W, W, W, W, W, W, W], evalue: attained({ wins: 8, losses: 0 }, rule), ...overrides });
+const committing = (overrides = {}) => ruling({ verdict: "commit", refusals: [], ledger: [W, W, W, W, W, W, W, W], evalue: EVALUE.eightWins, ...overrides });
 
 const journalFor = (context) => openEffectsJournal(context.journalOptions);
 
@@ -187,7 +189,7 @@ const featureZero = [
       // pairs — a sequence that WOULD cross the level if anything downstream re-derived a
       // verdict from it. Nothing does, which is the property: the reactor writes what the
       // acceptor rendered.
-      const rendered = ruling({ ledger: [W, W, W, W, W, W, W, W], evalue: attained({ wins: 8, losses: 0 }, rule) });
+      const rendered = ruling({ ledger: [W, W, W, W, W, W, W, W], evalue: EVALUE.eightWins });
       assert.ok(rendered.evalue >= 1 / shipped.alpha, "the planted evidence really would cross if it were re-derived");
 
       const result = await transitionHarnessRuled(rendered, { projectDir: context.root, journalOptions: context.journalOptions });
@@ -369,12 +371,11 @@ const featureZero = [
     }),
   },
   {
-    name: "61/05 task 00 · nothing else writes into the ledger — a harness value edited directly rather than ruled on adds no record and leaves the acceptor's evidence unchanged",
+    name: "61/05 task 00 · nothing else writes into the ledger — a harness value edited directly rather than ruled on adds no record and leaves the ledger's evidence unchanged",
     run: () => withFixtures(async () => {
       const context = await workspace();
       await transitionHarnessRuled(ruling(), { projectDir: context.root, journalOptions: context.journalOptions });
       const before = await readLedger(context.root);
-      const evidenceBefore = accrue({ rulings: before.records, rule });
 
       // An edit that went round the acceptor entirely — an operator, a script, a merge.
       await writeFile(context.configPath, setKnobValue(CONFIG_TEXT, KNOB, 3), "utf8");
@@ -383,10 +384,7 @@ const featureZero = [
       const after = await readLedger(context.root);
       assert.equal(after.text, before.text, "no record was added by that edit");
       assert.equal(after.total, 1);
-      const evidenceAfter = accrue({ rulings: after.records, rule });
-      assert.equal(evidenceAfter.total, evidenceBefore.total, "and the acceptor's evidence is unchanged by it");
-      assert.deepEqual(evidenceAfter.sequence, evidenceBefore.sequence);
-      assert.equal(evidenceAfter.evaluation?.wealth, evidenceBefore.evaluation?.wealth);
+      assert.deepEqual(after.records, before.records, "and the ledger's evidence is unchanged by it");
     }),
   },
   {
@@ -468,7 +466,7 @@ const featureOne = [
     name: "61/05 task 01 · the complete record needs no other source to be understood — the value, both sides of the change, the epoch, the rule, the evidence in order, how decisive, the counter-metric, when it may be reverted and who rendered it",
     run: () => withFixtures(async () => {
       const context = await workspace();
-      const rendered = ruling({ ledger: [W, T, L, W], evalue: attained({ wins: 2, losses: 1 }, rule) });
+      const rendered = ruling({ ledger: [W, T, L, W], evalue: EVALUE.twoWinsOneLoss });
       await transitionHarnessRuled(rendered, { projectDir: context.root, journalOptions: context.journalOptions });
 
       // An operator reading THAT RECORD ALONE — one line of one file, parsed, nothing else
@@ -865,17 +863,15 @@ const featureThree = [
       for (const [index, record] of rendered.entries()) {
         await transitionHarnessRuled(record, { projectDir: context.root, journalOptions: context.journalOptions, rulingId: `r-${index}` });
       }
-      const before = accrue({ rulings: (await readLedger(context.root)).records, rule });
-      assert.ok(before.evaluation.pairs > 0, "the accrual is non-vacuous");
+      const before = await readLedger(context.root);
+      assert.equal(before.total, 3, "the ledger is non-vacuous");
 
       await deliver(context.root, "r-1", rendered[1]);
-      const after = accrue({ rulings: (await readLedger(context.root)).records, rule });
+      const after = await readLedger(context.root);
 
-      assert.equal(after.total, before.total, "the evidence it accrues is unchanged");
-      assert.deepEqual(after.sequence, before.sequence);
-      assert.equal(after.evaluation.wealth, before.evaluation.wealth);
-      assert.equal(after.evaluation.winsStillNeeded, before.evaluation.winsStillNeeded, "no proposal moves closer to its threshold because of the redelivery");
-      assert.equal(after.evaluation.budgetRemaining, before.evaluation.budgetRemaining);
+      assert.equal(after.total, before.total, "the evidence it holds is unchanged");
+      assert.deepEqual(after.records.map((entry) => entry.ledger), before.records.map((entry) => entry.ledger));
+      assert.deepEqual(after.records.map((entry) => entry.evalue), before.records.map((entry) => entry.evalue), "no ruling moves closer to its threshold because of the redelivery");
     }),
   },
   {
@@ -888,7 +884,7 @@ const featureThree = [
         await transitionHarnessRuled(record, { projectDir: context.root, journalOptions: context.journalOptions, rulingId: "r" });
         const ledger = await readLedger(context.root);
         assert.equal(ledger.total, 1, "once: one record");
-        assert.equal(accrue({ rulings: ledger.records, rule }).total, 1, "once: one ruling");
+        assert.equal(ledger.total, 1, "once: one ruling");
       }
       // twice in the same pass
       {
@@ -898,7 +894,7 @@ const featureThree = [
         await transitionHarnessRuled(record, { projectDir: context.root, journalOptions: context.journalOptions, rulingId: "r" });
         const ledger = await readLedger(context.root);
         assert.equal(ledger.total, 1, "twice in the same pass: one record");
-        assert.equal(accrue({ rulings: ledger.records, rule }).total, 1, "twice in the same pass: one ruling");
+        assert.equal(ledger.total, 1, "twice in the same pass: one ruling");
       }
       // again after the process stopped between recording and acting
       {
@@ -916,7 +912,7 @@ const featureThree = [
         await deliver(context.root, "r", record);
         const ledger = await readLedger(context.root);
         assert.equal(ledger.total, 1, "again after the process stopped: one record");
-        assert.equal(accrue({ rulings: ledger.records, rule }).total, 1, "again after the process stopped: one ruling");
+        assert.equal(ledger.total, 1, "again after the process stopped: one ruling");
       }
       // again from a second process working through the same fact
       {
@@ -933,7 +929,7 @@ const featureThree = [
         await deliver(context.root, "r", record);
         const ledger = await readLedger(context.root);
         assert.equal(ledger.total, 1, "again from a second process: one record");
-        assert.equal(accrue({ rulings: ledger.records, rule }).total, 1, "again from a second process: one ruling");
+        assert.equal(ledger.total, 1, "again from a second process: one ruling");
       }
       // again much later, with other rulings recorded in between
       {
@@ -956,7 +952,7 @@ const featureThree = [
         await transitionHarnessRuled(record, { projectDir: context.root, journalOptions: context.journalOptions, rulingId: "r-b" });
         const ledger = await readLedger(context.root);
         assert.equal(ledger.total, 2, "two separate rulings that read identically: two records");
-        assert.equal(accrue({ rulings: ledger.records, rule }).total, 2, "…and two rulings");
+        assert.equal(ledger.total, 2, "…and two rulings");
         const [a, b] = ledger.records;
         const { [LEDGER_LINE_KEY]: _idA, ...contentsA } = a;
         const { [LEDGER_LINE_KEY]: _idB, ...contentsB } = b;
@@ -1041,7 +1037,7 @@ const featureThree = [
       const ledger = await readLedger(context.root);
       assert.equal(ledger.total, 3, "a further ruling is appended after the existing records");
       assert.deepEqual(ledger.records.map((entry) => entry[LEDGER_LINE_KEY]), ["r-1", "r-2", "r-3"], "and the order of the ledger is the order the rulings were rendered in");
-      assert.deepEqual(accrue({ rulings: ledger.records, rule }).sequence, [W, W, W, L], "…which is what the accrual reads");
+      assert.deepEqual(ledger.records.flatMap((entry) => entry.ledger), [W, W, W, L], "…which is the sequence the ledger holds");
     }),
   },
 ];

@@ -12,8 +12,8 @@ import { readRuntimeFiles } from "../../support/read-src-files.mjs";
 const loadLoops = _aofApplication.graph.work.loops.loadLoops;
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const sourceDir = path.join(root, "packages", "acd", "assets", "loops");
-const installedDir = path.join(root, ".aof", "loops");
+const sourceDir = path.join(root, "packages", "acd", "assets", "controls");
+const installedDir = path.join(root, ".aof", "controls");
 
 async function sourceModules(dir) {
   const files = [];
@@ -38,14 +38,14 @@ export const archTests = [
         const aofDir = path.join(temp, ".aof");
         const firstWork = path.join(temp, "wiki", "work");
         const secondWork = path.join(temp, "docs", "stream");
-        await mkdir(path.join(aofDir, "loops"), { recursive: true });
-        await mkdir(path.join(firstWork, "loops"), { recursive: true });
-        await writeFile(path.join(aofDir, "loops", "operator.md"), actorRecord("operator"));
-        await writeFile(path.join(firstWork, "loops", "wrong.md"), actorRecord("wrong"));
+        await mkdir(path.join(aofDir, "controls"), { recursive: true });
+        await mkdir(path.join(firstWork, "controls"), { recursive: true });
+        await writeFile(path.join(aofDir, "controls", "operator.md"), actorRecord("operator"));
+        await writeFile(path.join(firstWork, "controls", "wrong.md"), actorRecord("wrong"));
 
         const first = await loadLoops({ projectRoot: temp, workDir: firstWork, aofDir });
         const second = await loadLoops({ projectRoot: temp, workDir: secondWork, aofDir });
-        assert.equal(first.source, path.join(aofDir, "loops"));
+        assert.equal(first.source, path.join(aofDir, "controls"));
         assert.equal(second.source, first.source, "work.dir does not influence the home");
         assert.deepEqual(first.nodes.map((node) => node.id), ["actor:operator"]);
         assert.equal(first.nodes.some((node) => node.id === "actor:wrong"), false, "old work.dir registry is ignored");
@@ -60,7 +60,7 @@ export const archTests = [
   {
     name: "arch/53 FF-5312: commands pass the workspace object and no src caller rebuilds the home",
     run: async () => {
-      const commandFiles = ["loops-show.mjs", "loops-graph.mjs", "loops-validate.mjs"];
+      const commandFiles = ["controls-show.mjs", "controls-map.mjs", "controls-check.mjs"];
       for (const name of commandFiles) {
         const source = await readFile(path.join(root, "packages/work-graph/src/commands", name), "utf8");
         assert.match(source, /loadLoops\(ctx\.workspace\)/, `${name}: passes the workspace object`);
@@ -89,7 +89,7 @@ export const archTests = [
       assert.equal(existsSync(path.join(root, "wiki", "work", "loops")), false, "the old non-item directory is gone");
       for (const name of names) {
         let ignored = true;
-        try { execFileSync("git", ["check-ignore", "-q", "--", `.aof/loops/${name}`], { cwd: root }); } catch { ignored = false; }
+        try { execFileSync("git", ["check-ignore", "-q", "--", `.aof/controls/${name}`], { cwd: root }); } catch { ignored = false; }
         assert.equal(ignored, false, `${name}: installed record is visible to git`);
       }
     },

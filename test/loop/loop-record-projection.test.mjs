@@ -12,7 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 //
 // Built in the LOADER'S OWN SHAPES, never in a shape a belief about the loader would produce.
 // `registryShapeTests` at the foot of this file pins them against `loadLoops` reading the real
-// `.aof/loops`, which is the m77/R8 lesson made executable: two of five fixture rows there passed
+// `.aof/controls`, which is the m77/R8 lesson made executable: two of five fixture rows there passed
 // for the wrong reason because the fixture was written against a belief about the loader.
 //
 // A ceiling is one of exactly two things the loader can produce (`packages/core/src/work/loops.mjs`): a list of
@@ -38,10 +38,10 @@ const loopNode = (id, { ceiling = "none", owner = null, edges = {}, title = id }
   // `owner` parses through ACTOR_SCHEMES alone — an `actor:` ref, or the `unknown` sentinel.
   if (owner === "unknown") fields.owner = { key: "owner", raw: "unknown", kind: "unknown" };
   else if (owner) fields.owner = { key: "owner", raw: owner, kind: "ref", scheme: "actor", operand: owner.slice("actor:".length) };
-  return { id, kind: "loop", title, path: `.aof/loops/${id.slice(id.indexOf(":") + 1)}.md`, fields, edges };
+  return { id, kind: "loop", title, path: `.aof/controls/${id.slice(id.indexOf(":") + 1)}.md`, fields, edges };
 };
 
-const actorNode = (id) => ({ id, kind: "actor", title: id, path: `.aof/loops/${id.slice(6)}.md`, fields: {}, edges: {} });
+const actorNode = (id) => ({ id, kind: "actor", title: id, path: `.aof/controls/${id.slice(6)}.md`, fields: {}, edges: {} });
 
 // The bound a ceiling of "6" is realised through. `work.autonomous.maxAttempts` is the key
 // `autonomous-cascade.md` really declares, and it carries no clamp — so the number the projection

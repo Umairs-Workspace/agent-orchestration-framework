@@ -21,7 +21,6 @@ import { assembleEffectsTable } from './bindings/effects/table.mjs';
 import { assembleEffectsDispatch } from './bindings/effects/dispatch.mjs';
 import { assembleWorkAcceptorStore } from './bindings/work-acceptor/store.mjs';
 import { assembleEffectsHarnessTransitions } from './bindings/effects/harness-transitions.mjs';
-import { assembleCommandsAcceptor } from './bindings/commands/acceptor.mjs';
 import { assembleRunStore } from './bindings/run-store.mjs';
 import { assembleWorkContentRead } from './bindings/work/content-read.mjs';
 import { assembleLoopStopRequest } from './bindings/loop/stop-request.mjs';
@@ -104,8 +103,8 @@ import { assembleNotifyAskMessages } from './bindings/notify/ask-messages.mjs';
 import { assembleNotifyNotify } from './bindings/notify/notify.mjs';
 import { assembleCommandsItemStatus } from './bindings/commands/item-status.mjs';
 import { assembleCommandsList } from './bindings/commands/list.mjs';
-import { assembleCommandsLoopDocument } from './bindings/commands/loop-document.mjs';
-import { assembleCommandsLoopRecord } from './bindings/commands/loop-record.mjs';
+import { assembleCommandsControlsDocument } from './bindings/commands/controls-document.mjs';
+import { assembleCommandsControlsRecord } from './bindings/commands/controls-record.mjs';
 import { assembleLoopProgress } from './bindings/loop-progress.mjs';
 import { assembleLoopChildDrive } from './bindings/loop/child-drive.mjs';
 import { assembleLoopAsk } from './bindings/loop/ask.mjs';
@@ -114,10 +113,9 @@ import { assembleLoopWave } from './bindings/loop/wave.mjs';
 import { assembleLoopDiag } from './bindings/loop-diag.mjs';
 import { assembleLoopStop } from './bindings/loop/stop.mjs';
 import { assembleCommandsLoop } from './bindings/commands/loop.mjs';
-import { assembleCommandsLoopsGraph } from './bindings/commands/loops-graph.mjs';
-import { assembleCommandsLoopsGroundedness } from './bindings/commands/loops-groundedness.mjs';
-import { assembleCommandsLoopsShow } from './bindings/commands/loops-show.mjs';
-import { assembleCommandsLoopsValidate } from './bindings/commands/loops-validate.mjs';
+import { assembleCommandsControlsMap } from './bindings/commands/controls-map.mjs';
+import { assembleCommandsControlsCheck } from './bindings/commands/controls-check.mjs';
+import { assembleCommandsControlsShow } from './bindings/commands/controls-show.mjs';
 import { assembleCommandsMeshAssign } from './bindings/commands/mesh/assign.mjs';
 import { assembleMeshRegistry } from './bindings/mesh/registry.mjs';
 import { assembleCommandsMeshIdentity } from './bindings/commands/mesh/identity.mjs';
@@ -178,9 +176,6 @@ import { assembleCommandsTasks } from './bindings/commands/tasks.mjs';
 import { assembleWorkTriggerDeclaration } from './bindings/work-trigger/declaration.mjs';
 import { assembleCommandsTrigger } from './bindings/commands/trigger.mjs';
 import { assembleMemoryLocalIndexing } from './bindings/memory/local-indexing.mjs';
-import { assembleWorkTuneCorpus } from './bindings/work-tune/corpus.mjs';
-import { assembleWorkTuneProposal } from './bindings/work-tune/proposal.mjs';
-import { assembleCommandsTune } from './bindings/commands/tune.mjs';
 import { assembleWorkUpgrade } from './bindings/work/upgrade.mjs';
 import { assembleCommandsUpgrade } from './bindings/commands/upgrade.mjs';
 import { assembleCommandsValidate } from './bindings/commands/validate.mjs';
@@ -250,12 +245,11 @@ export function assembleApplication({ env = process.env, base = createBaseServic
   const meshWorktree = assembleMeshWorktree({ degradeServices: degrade, workServices: work, provideWorkToolchain: async () => { lifetime.assertReady(); return workToolchain; } });
   const effectsJournal = assembleEffectsJournal({ workspaceServices: workspace, degradeServices: degrade });
   effectsJournal.openEffectsJournal = lifetime.open(effectsJournal.openEffectsJournal);
-  const workAcceptorObservations = assembleWorkAcceptorObservations({ meshWorktreeServices: meshWorktree, effectsJournalServices: effectsJournal });
+  const workAcceptorObservations = assembleWorkAcceptorObservations({ meshWorktreeServices: meshWorktree });
   const effectsTable = assembleEffectsTable({ degradeServices: degrade, provideWork: async () => { lifetime.assertReady(); return work; }, provideRunStore: async () => { lifetime.assertReady(); return runStore; }, provideWorkAcceptorStore: async () => { lifetime.assertReady(); return workAcceptorStore; }, provideGlobalWorkPublisher: async () => { lifetime.assertReady(); return globalWorkPublisher; }, provideGlobalWorkStore: async () => { lifetime.assertReady(); return globalWorkStore; }, provideEffectsAssignmentTransitions: async () => { lifetime.assertReady(); return effectsAssignmentTransitions; }, provideMeshParkResume: async () => { lifetime.assertReady(); return meshParkResume; }, provideIntegrations: async () => { lifetime.assertReady(); return integrationsServices; }, provideCommandsRatchet: async () => { lifetime.assertReady(); return commandsRatchet; } });
   const effectsDispatch = assembleEffectsDispatch({ effectsTableServices: effectsTable, effectsJournalServices: effectsJournal, degradeServices: degrade });
   const workAcceptorStore = assembleWorkAcceptorStore({ workAcceptorCriterionServices: workAcceptorCriterion });
   const effectsHarnessTransitions = assembleEffectsHarnessTransitions({ effectsTableServices: effectsTable, effectsJournalServices: effectsJournal, effectsDispatchServices: effectsDispatch, degradeServices: degrade, workAcceptorStoreServices: workAcceptorStore });
-  const commandsAcceptor = assembleCommandsAcceptor({ workLoopsServices: workLoops, workAcceptorCriterionServices: workAcceptorCriterion, workAcceptorObservationsServices: workAcceptorObservations, effectsJournalServices: effectsJournal, effectsHarnessTransitionsServices: effectsHarnessTransitions });
   const runStore = assembleRunStore({ degradeServices: degrade, provideWorkExamplesAnswers: async () => { lifetime.assertReady(); return workExamplesAnswers; } });
   const workContentRead = assembleWorkContentRead({ runStoreServices: runStore });
   const loopStopRequest = assembleLoopStopRequest({ workspaceServices: workspace, degradeServices: degrade });
@@ -338,8 +332,8 @@ export function assembleApplication({ env = process.env, base = createBaseServic
   const commandsRatchet = assembleCommandsRatchet({ commandsResolveServices: commandsResolve });
   const commandsItemStatus = assembleCommandsItemStatus({ commandsResolveServices: commandsResolve, effectsItemTransitionsServices: effectsItemTransitions, globalWorkPublisherServices: globalWorkPublisher, workDoctorServices: workDoctor, meshWorktreeServices: meshWorktree, notifyNotifyServices: notifyNotify, runStoreServices: runStore, commandsRatchetServices: commandsRatchet, commandsAuditServices: commandsAudit });
   const commandsList = assembleCommandsList({ workReadServices: workRead, boardMeshExecutionServices: boardMeshExecution, cacheReadServices: cacheRead, loopAskRequestServices: loopAskRequest, degradeServices: degrade });
-  const commandsLoopDocument = assembleCommandsLoopDocument({ provideCommandCore: async () => { lifetime.assertReady(); return commandCore; } });
-  const commandsLoopRecord = assembleCommandsLoopRecord({ workLoopsServices: workLoops, runStoreServices: runStore, commandsResolveServices: commandsResolve });
+  const commandsControlsDocument = assembleCommandsControlsDocument({ provideCommandCore: async () => { lifetime.assertReady(); return commandCore; } });
+  const commandsControlsRecord = assembleCommandsControlsRecord({ workLoopsServices: workLoops, runStoreServices: runStore, commandsResolveServices: commandsResolve });
   const loopProgress = assembleLoopProgress({ degradeServices: degrade, workDispatchServices: workDispatch });
   const loopChildDrive = assembleLoopChildDrive({ workspaceServices: workspace, runStoreServices: runStore, workObserveServices: workObserve, degradeServices: degrade });
   const loopAsk = assembleLoopAsk({ loopAskRequestServices: loopAskRequest, runStoreServices: runStore, runHeartbeatConsumptionServices: runHeartbeatConsumption, workObserveServices: workObserve, notifyNotifyServices: notifyNotify, degradeServices: degrade, commandsResolveServices: commandsResolve, workDispatchServices: workDispatch, meshWorktreeServices: meshWorktree });
@@ -351,10 +345,9 @@ export function assembleApplication({ env = process.env, base = createBaseServic
   const loopDiag = assembleLoopDiag({ workspaceServices: workspace, degradeServices: degrade });
   const loopStop = assembleLoopStop({ workServices: work, runStoreServices: runStore, loopStopRequestServices: loopStopRequest });
   const commandsLoop = assembleCommandsLoop({ claudeTrustServices: claudeTrust, runtimeSessionServices: runtimeSession, workServices: work, loopProgressServices: loopProgress, loopCycleServices: loopCycle, commandsResolveServices: commandsResolve, commandsGradeServices: commandsGrade, runStoreServices: runStore, effectsRunTransitionsServices: effectsRunTransitions, degradeServices: degrade, meshWorktreeServices: meshWorktree, loopWaveServices: loopWave, loopChildDriveServices: loopChildDrive, loopAskServices: loopAsk, loopDiagServices: loopDiag, notifyNotifyServices: notifyNotify, loopStopServices: loopStop, loopStopRequestServices: loopStopRequest, provideCommandCore: async () => { lifetime.assertReady(); return commandCore; } });
-  const commandsLoopsGraph = assembleCommandsLoopsGraph({ workLoopsServices: workLoops });
-  const commandsLoopsGroundedness = assembleCommandsLoopsGroundedness({ workLoopsServices: workLoops });
-  const commandsLoopsShow = assembleCommandsLoopsShow({ workLoopsServices: workLoops });
-  const commandsLoopsValidate = assembleCommandsLoopsValidate({ workLoopsServices: workLoops });
+  const commandsControlsMap = assembleCommandsControlsMap({ workLoopsServices: workLoops });
+  const commandsControlsCheck = assembleCommandsControlsCheck({ workLoopsServices: workLoops });
+  const commandsControlsShow = assembleCommandsControlsShow({ workLoopsServices: workLoops });
   const commandsMeshAssign = assembleCommandsMeshAssign({ meshAssignmentServices: meshAssignment });
   const commandsMeshIdentity = assembleCommandsMeshIdentity({ meshStoreServices: meshStore, meshPresenceServices: meshPresence, meshRegistryServices: meshRegistry, provideMeshDeclarations: async () => { lifetime.assertReady(); return meshDeclarations; } });
   const commandsMeshHeartbeat = assembleCommandsMeshHeartbeat({ workReadServices: workRead, cacheReadServices: cacheRead, commandsMeshIdentityServices: commandsMeshIdentity, meshPresenceServices: meshPresence });
@@ -413,9 +406,6 @@ export function assembleApplication({ env = process.env, base = createBaseServic
   const workTriggerDeclaration = assembleWorkTriggerDeclaration({ workLoopsServices: workLoops });
   const commandsTrigger = assembleCommandsTrigger({ workTriggerDeclarationServices: workTriggerDeclaration, provideCommandCore: async () => { lifetime.assertReady(); return commandCore; } });
   const memoryLocalIndexing = assembleMemoryLocalIndexing({ workReadServices: workRead, importStoreServices: importStore, importMaterializeServices: importMaterialize, runStoreServices: runStore, workObserveServices: workObserve, degradeServices: degrade });
-  const workTuneCorpus = assembleWorkTuneCorpus({ memoryLocalIndexingServices: memoryLocalIndexing, runStoreServices: runStore, workObserveServices: workObserve, workLoopsServices: workLoops });
-  const workTuneProposal = assembleWorkTuneProposal({  });
-  const commandsTune = assembleCommandsTune({ workTuneCorpusServices: workTuneCorpus, workTuneProposalServices: workTuneProposal, workLoopsServices: workLoops, commandsDoctorServices: commandsDoctor, provideCommandCore: async () => { lifetime.assertReady(); return commandCore; } });
   const workUpgrade = assembleWorkUpgrade({  });
   const commandsUpgrade = assembleCommandsUpgrade({ workUpgradeServices: workUpgrade });
   const commandsValidate = assembleCommandsValidate({ commandsDoctorServices: commandsDoctor, workServices: work });
@@ -431,7 +421,7 @@ export function assembleApplication({ env = process.env, base = createBaseServic
   const storyContractDerive = assembleStoryContractDerive({ codeRelationsServices: codeRelations });
   const workExamplesAnswers = assembleWorkExamplesAnswers({ agentSessionDriverServices: agentSessionDriver, degradeServices: degrade, runStoreServices: runStore, runSpendIngestServices: runSpendIngest, workObserveServices: workObserve });
   const workInit = assembleWorkInit({ workspaceServices: workspace, workMemoryServices: workMemory, configInspectServices: configInspect });
-  const commandsInitUpdate = assembleCommandsInitUpdate({ workInitServices: workInit, workMemoryServices: workMemory, configInspectServices: configInspect, workDoctorExamplesServices: workDoctorExamples, workServices: work });
+  const commandsInitUpdate = assembleCommandsInitUpdate({ workInitServices: workInit, workMemoryServices: workMemory, configInspectServices: configInspect, workDoctorExamplesServices: workDoctorExamples, workServices: work, provideCommandCore: async () => { lifetime.assertReady(); return commandCore; } });
   const commandsAssetsUi = assembleCommandsAssetsUi({ provideSetupUi: async () => { lifetime.assertReady(); return setupUi; } });
   const spineFace = assembleSpineFace({ commandCoreServices: commandPort, effectsJournalServices: effectsJournal, effectsDispatchServices: effectsDispatch, degradeServices: degrade, provideGlobalWorkStore: async () => { lifetime.assertReady(); return globalWorkStore; }, provideGlobalWorkPublisher: async () => { lifetime.assertReady(); return globalWorkPublisher; }, applicationEnv: env });
   const scaffold = assembleScaffold({ fsServices: fs, workspaceServices: workspace });
@@ -454,7 +444,7 @@ export function assembleApplication({ env = process.env, base = createBaseServic
   const commandsPackagesValidate = assembleCommandsPackagesValidate({ fsServices: fs, workspaceServices: workspace, commandsValidateSharedServices: commandsValidateShared });
   const commandsProjectInit = assembleCommandsProjectInit({ fsServices: fs, workspaceWriterServices: workspaceWriter, workspaceServices: workspace });
   const commandsProjectValidate = assembleCommandsProjectValidate({ commandsValidateSharedServices: commandsValidateShared });
-  const commandCore = assembleCommandCore({ commandsGraphImpactServices: commandsGraphImpact, commandsMeshContributionServices: commandsMeshContribution, workServices: work, commandsListServices: commandsList, commandsLoopsShowServices: commandsLoopsShow, commandsLoopsGraphServices: commandsLoopsGraph, commandsLoopsValidateServices: commandsLoopsValidate, commandsLoopsGroundednessServices: commandsLoopsGroundedness, commandsLoopDocumentServices: commandsLoopDocument, commandsLoopRecordServices: commandsLoopRecord, commandsContinueServices: commandsContinue, commandsDriveServices: commandsDrive, commandsLoopServices: commandsLoop, commandsResyncServices: commandsResync, commandsDocServices: commandsDoc, commandsTasksServices: commandsTasks, commandsValidateServices: commandsValidate, commandsNextServices: commandsNext, commandsDispatchServices: commandsDispatch, commandsFeedbackServices: commandsFeedback, commandsDoctorServices: commandsDoctor, commandsAuditServices: commandsAudit, commandsAcceptorServices: commandsAcceptor, commandsTuneServices: commandsTune, commandsTriggerServices: commandsTrigger, commandsGradeServices: commandsGrade, commandsRatchetServices: commandsRatchet, commandsCountersServices: commandsCounters, commandsGraphBuildServices: commandsGraphBuild, commandsGraphQueryServices: commandsGraphQuery, commandsGraphTriageServices: commandsGraphTriage, commandsGraphExportServices: commandsGraphExport, commandsGraphImportServices: commandsGraphImport, commandsGraphFetchServices: commandsGraphFetch, commandsGraphPublishServices: commandsGraphPublish, commandsGraphPruneServices: commandsGraphPrune, commandsTestServices: commandsTest, commandsImportMilestoneServices: commandsImportMilestone, commandsMigrateFolderServices: commandsMigrateFolder, integrationsServicesServices: integrationsServices, diagramsRasterizeServices: diagramsRasterize, commandsRunStartServices: commandsRunStart, commandsRunCompleteServices: commandsRunComplete, commandsRunStatusServices: commandsRunStatus, commandsItemStatusServices: commandsItemStatus, commandsRegressionGateServices: commandsRegressionGate, commandsRunRetryServices: commandsRunRetry, commandsResumeServices: commandsResume, commandsGraphServeServices: commandsGraphServe, commandsDiagramPlanServices: commandsDiagramPlan, commandsDiagramExportServices: commandsDiagramExport, commandsDiagramFileServices: commandsDiagramFile, commandsMessagingMessagingServices: commandsMessagingMessaging, commandsWorkUiServices: commandsWorkUi, commandsAssetsUiServices: commandsAssetsUi, commandsFindServices: commandsFind, commandsObserveServices: commandsObserve, commandsWorkMemoryServices: commandsWorkMemory, commandsInitUpdateServices: commandsInitUpdate, commandsProjectInitServices: commandsProjectInit, commandsInsertMilestoneServices: commandsInsertMilestone, commandsInsertUatServices: commandsInsertUat, commandsInsertStoryServices: commandsInsertStory, commandsInsertChoreServices: commandsInsertChore, commandsPrototypeServices: commandsPrototype, commandsPromoteServices: commandsPromote, commandsArchiveServices: commandsArchive, commandsAutoApproveServices: commandsAutoApprove, commandsRenumberServices: commandsRenumber, commandsPromoteGapToChoreServices: commandsPromoteGapToChore, commandsPromoteFindingToChoreServices: commandsPromoteFindingToChore, commandsUpgradeServices: commandsUpgrade, commandsAssetsListServices: commandsAssetsList, commandsPackagesListServices: commandsPackagesList, commandsProjectShowServices: commandsProjectShow, commandsAssetsShowServices: commandsAssetsShow, commandsAssetsAddServices: commandsAssetsAdd, commandsAssetsRemoveServices: commandsAssetsRemove, commandsAssetsRefsServices: commandsAssetsRefs, commandsAssetsValidateServices: commandsAssetsValidate, commandsAssetsApplyServices: commandsAssetsApply, commandsPackagesShowServices: commandsPackagesShow, commandsPackagesValidateServices: commandsPackagesValidate, commandsPackagesInstallServices: commandsPackagesInstall, commandsProjectValidateServices: commandsProjectValidate, commandsProjectDoctorServices: commandsProjectDoctor, commandsProjectMigrateServices: commandsProjectMigrate });
+  const commandCore = assembleCommandCore({ commandsGraphImpactServices: commandsGraphImpact, commandsMeshContributionServices: commandsMeshContribution, workServices: work, commandsListServices: commandsList, commandsControlsShowServices: commandsControlsShow, commandsControlsMapServices: commandsControlsMap, commandsControlsCheckServices: commandsControlsCheck, commandsControlsDocumentServices: commandsControlsDocument, commandsControlsRecordServices: commandsControlsRecord, commandsContinueServices: commandsContinue, commandsDriveServices: commandsDrive, commandsLoopServices: commandsLoop, commandsResyncServices: commandsResync, commandsDocServices: commandsDoc, commandsTasksServices: commandsTasks, commandsValidateServices: commandsValidate, commandsNextServices: commandsNext, commandsDispatchServices: commandsDispatch, commandsFeedbackServices: commandsFeedback, commandsDoctorServices: commandsDoctor, commandsAuditServices: commandsAudit, commandsTriggerServices: commandsTrigger, commandsGradeServices: commandsGrade, commandsRatchetServices: commandsRatchet, commandsCountersServices: commandsCounters, commandsGraphBuildServices: commandsGraphBuild, commandsGraphQueryServices: commandsGraphQuery, commandsGraphTriageServices: commandsGraphTriage, commandsGraphExportServices: commandsGraphExport, commandsGraphImportServices: commandsGraphImport, commandsGraphFetchServices: commandsGraphFetch, commandsGraphPublishServices: commandsGraphPublish, commandsGraphPruneServices: commandsGraphPrune, commandsTestServices: commandsTest, commandsImportMilestoneServices: commandsImportMilestone, commandsMigrateFolderServices: commandsMigrateFolder, integrationsServicesServices: integrationsServices, diagramsRasterizeServices: diagramsRasterize, commandsRunStartServices: commandsRunStart, commandsRunCompleteServices: commandsRunComplete, commandsRunStatusServices: commandsRunStatus, commandsItemStatusServices: commandsItemStatus, commandsRegressionGateServices: commandsRegressionGate, commandsRunRetryServices: commandsRunRetry, commandsResumeServices: commandsResume, commandsGraphServeServices: commandsGraphServe, commandsDiagramPlanServices: commandsDiagramPlan, commandsDiagramExportServices: commandsDiagramExport, commandsDiagramFileServices: commandsDiagramFile, commandsMessagingMessagingServices: commandsMessagingMessaging, commandsWorkUiServices: commandsWorkUi, commandsAssetsUiServices: commandsAssetsUi, commandsFindServices: commandsFind, commandsObserveServices: commandsObserve, commandsWorkMemoryServices: commandsWorkMemory, commandsInitUpdateServices: commandsInitUpdate, commandsProjectInitServices: commandsProjectInit, commandsInsertMilestoneServices: commandsInsertMilestone, commandsInsertUatServices: commandsInsertUat, commandsInsertStoryServices: commandsInsertStory, commandsInsertChoreServices: commandsInsertChore, commandsPrototypeServices: commandsPrototype, commandsPromoteServices: commandsPromote, commandsArchiveServices: commandsArchive, commandsAutoApproveServices: commandsAutoApprove, commandsRenumberServices: commandsRenumber, commandsPromoteGapToChoreServices: commandsPromoteGapToChore, commandsPromoteFindingToChoreServices: commandsPromoteFindingToChore, commandsUpgradeServices: commandsUpgrade, commandsAssetsListServices: commandsAssetsList, commandsPackagesListServices: commandsPackagesList, commandsProjectShowServices: commandsProjectShow, commandsAssetsShowServices: commandsAssetsShow, commandsAssetsAddServices: commandsAssetsAdd, commandsAssetsRemoveServices: commandsAssetsRemove, commandsAssetsRefsServices: commandsAssetsRefs, commandsAssetsValidateServices: commandsAssetsValidate, commandsAssetsApplyServices: commandsAssetsApply, commandsPackagesShowServices: commandsPackagesShow, commandsPackagesValidateServices: commandsPackagesValidate, commandsPackagesInstallServices: commandsPackagesInstall, commandsProjectValidateServices: commandsProjectValidate, commandsProjectDoctorServices: commandsProjectDoctor, commandsProjectMigrateServices: commandsProjectMigrate });
   lifetime.ready();
   const application = Object.freeze({
     ...commandPort,
@@ -474,15 +464,6 @@ export function assembleApplication({ env = process.env, base = createBaseServic
         store: workAcceptorStore,
       }),
       commandTools: Object.freeze({
-        acceptor: Object.freeze({
-          DWELL_UNCOUNTED: commandsAcceptor.DWELL_UNCOUNTED,
-          REFUSAL_REMOVALS: commandsAcceptor.REFUSAL_REMOVALS,
-          RULING_REFUSAL_ORDER: commandsAcceptor.RULING_REFUSAL_ORDER,
-          YIELD_BOUND: commandsAcceptor.YIELD_BOUND,
-          buildAcceptorReport: commandsAcceptor.buildAcceptorReport,
-          reversionDecision: commandsAcceptor.reversionDecision,
-          withdrawalOnHarm: commandsAcceptor.withdrawalOnHarm,
-        }),
         archive: Object.freeze({
           ARCHIVE_FLAGS: commandsArchive.ARCHIVE_FLAGS,
           renderArchive: commandsArchive.renderArchive,
@@ -598,9 +579,6 @@ export function assembleApplication({ env = process.env, base = createBaseServic
           regressionGateCommand: commandsRegressionGate.regressionGateCommand,
           runRegressionGate: commandsRegressionGate.runRegressionGate,
         }),
-        tune: Object.freeze({
-          buildTuneReport: commandsTune.buildTuneReport,
-        }),
         validate: Object.freeze({
           validateWork: commandsValidate.validateWork,
         }),
@@ -623,10 +601,6 @@ export function assembleApplication({ env = process.env, base = createBaseServic
       }),
       testChanged: workTestChanged,
       toolchain: workToolchain,
-      tune: Object.freeze({
-        corpus: workTuneCorpus,
-        proposal: workTuneProposal,
-      }),
       upgrade: workUpgrade,
       storyContractDerive: storyContractDerive,
       examples: Object.freeze({
@@ -786,34 +760,32 @@ export function assembleApplication({ env = process.env, base = createBaseServic
         loops: workLoops,
       }),
       commandTools: Object.freeze({
-        loopDocument: Object.freeze({
-          createLoopDocumentCommand: commandsLoopDocument.createLoopDocumentCommand,
+        controlsDocument: Object.freeze({
+          createControlsDocumentCommand: commandsControlsDocument.createControlsDocumentCommand,
         }),
-        loopRecord: Object.freeze({
-          EXECUTION_RECORD_BASENAME: commandsLoopRecord.EXECUTION_RECORD_BASENAME,
-          SIGNOFF_DIVIDER: commandsLoopRecord.SIGNOFF_DIVIDER,
-          SIGNOFF_HEADER: commandsLoopRecord.SIGNOFF_HEADER,
-          SIGNOFF_HEADING: commandsLoopRecord.SIGNOFF_HEADING,
-          SIGNOFF_PLACEHOLDER: commandsLoopRecord.SIGNOFF_PLACEHOLDER,
-          SIGNOFF_VERDICTS: commandsLoopRecord.SIGNOFF_VERDICTS,
-          composeSignoffBlock: commandsLoopRecord.composeSignoffBlock,
-          createLoopRecordCommand: commandsLoopRecord.createLoopRecordCommand,
-          parseSignoffRows: commandsLoopRecord.parseSignoffRows,
+        controlsRecord: Object.freeze({
+          EXECUTION_RECORD_BASENAME: commandsControlsRecord.EXECUTION_RECORD_BASENAME,
+          SIGNOFF_DIVIDER: commandsControlsRecord.SIGNOFF_DIVIDER,
+          SIGNOFF_HEADER: commandsControlsRecord.SIGNOFF_HEADER,
+          SIGNOFF_HEADING: commandsControlsRecord.SIGNOFF_HEADING,
+          SIGNOFF_PLACEHOLDER: commandsControlsRecord.SIGNOFF_PLACEHOLDER,
+          SIGNOFF_VERDICTS: commandsControlsRecord.SIGNOFF_VERDICTS,
+          composeSignoffBlock: commandsControlsRecord.composeSignoffBlock,
+          createControlsRecordCommand: commandsControlsRecord.createControlsRecordCommand,
+          parseSignoffRows: commandsControlsRecord.parseSignoffRows,
         }),
-        loopsGraph: Object.freeze({
-          KIND_SHAPES: commandsLoopsGraph.KIND_SHAPES,
-          createLoopsGraphCommand: commandsLoopsGraph.createLoopsGraphCommand,
-          renderLoopGraph: commandsLoopsGraph.renderLoopGraph,
+        controlsMap: Object.freeze({
+          KIND_SHAPES: commandsControlsMap.KIND_SHAPES,
+          createControlsMapCommand: commandsControlsMap.createControlsMapCommand,
+          renderLoopGraph: commandsControlsMap.renderLoopGraph,
         }),
-        loopsGroundedness: Object.freeze({
-          createLoopsGroundednessCommand: commandsLoopsGroundedness.createLoopsGroundednessCommand,
-          resolveAnchorAuthorities: commandsLoopsGroundedness.resolveAnchorAuthorities,
+        controlsCheck: Object.freeze({
+          createControlsCheckCommand: commandsControlsCheck.createControlsCheckCommand,
+          resolveAnchorAuthorities: commandsControlsCheck.resolveAnchorAuthorities,
+          validateControls: commandsControlsCheck.validateControls,
         }),
-        loopsShow: Object.freeze({
-          createLoopsShowCommand: commandsLoopsShow.createLoopsShowCommand,
-        }),
-        loopsValidate: Object.freeze({
-          createLoopsValidateCommand: commandsLoopsValidate.createLoopsValidateCommand,
+        controlsShow: Object.freeze({
+          createControlsShowCommand: commandsControlsShow.createControlsShowCommand,
         }),
       }),
     }),
@@ -836,6 +808,7 @@ export function assembleApplication({ env = process.env, base = createBaseServic
         loop: Object.freeze({
           DOCTOR_GATE_CODES: commandsLoop.DOCTOR_GATE_CODES,
           LOOP_FIX_TRANSPORT_KEYS: commandsLoop.LOOP_FIX_TRANSPORT_KEYS,
+          PHASE_LOOPS: commandsLoop.PHASE_LOOPS,
           SHELL_LOOP_ID: commandsLoop.SHELL_LOOP_ID,
           admitResumeBuildRun: commandsLoop.admitResumeBuildRun,
           admittedDoctorFindings: commandsLoop.admittedDoctorFindings,

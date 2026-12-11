@@ -10,7 +10,7 @@ const GROUND_VALUES = _aofApplication.graph.work.loops.GROUND_VALUES;
 const NODE_KINDS = _aofApplication.graph.work.loops.NODE_KINDS;
 const SENTINEL_TOKENS = _aofApplication.graph.work.loops.SENTINEL_TOKENS;
 const loadLoops = _aofApplication.graph.work.loops.loadLoops;
-const resolveAnchorAuthorities = _aofApplication.graph.commandTools.loopsGroundedness.resolveAnchorAuthorities;
+const resolveAnchorAuthorities = _aofApplication.graph.commandTools.controlsCheck.resolveAnchorAuthorities;
 import { loadBundle, renderBundleOutputs } from "../../packages/core/src/work/bundle.mjs";
 import { examplesTables } from "../support/feature-parse.mjs";
 
@@ -29,7 +29,7 @@ function loop(stem, extra = "") {
 async function withRegistry(files, run) {
   const temp = await mkdtemp(path.join(os.tmpdir(), "aof-anchor-taxonomy-"));
   try {
-    const loops = path.join(temp, "loops");
+    const loops = path.join(temp, "controls");
     await mkdir(loops);
     for (const [name, content] of Object.entries(files)) await writeFile(path.join(loops, name), content);
     return await run(await loadLoops(temp));
@@ -168,7 +168,7 @@ export const anchorTaxonomyTests = [
       // unchanged and now covers whatever the bundle ships, so it cannot go stale for the reason
       // it just did.
       const expected = bundle.assets
-        .filter((asset) => asset.target?.startsWith(".aof/loops/") && /^kind: anchor$/mu.test(asset.body ?? ""))
+        .filter((asset) => asset.target?.startsWith(".aof/controls/") && /^kind: anchor$/mu.test(asset.body ?? ""))
         .map((asset) => path.basename(asset.target))
         .sort();
       assert.ok(expected.length >= 2, `non-vacuous: ${expected.length} shipped anchor records`);
@@ -177,13 +177,13 @@ export const anchorTaxonomyTests = [
       const anchors = installed.nodes.filter((node) => node.kind === "anchor");
       assert.deepEqual(anchors.map((node) => path.basename(node.path)).sort(), expected);
       for (const filename of expected) {
-        const source = await readFile(path.join(root, "packages", "acd", "assets", "loops", filename), "utf8");
-        const copy = await readFile(path.join(root, ".aof", "loops", filename), "utf8");
+        const source = await readFile(path.join(root, "packages", "acd", "assets", "controls", filename), "utf8");
+        const copy = await readFile(path.join(root, ".aof", "controls", filename), "utf8");
         assert.equal(copy, source);
         assert.match(source, /^---\r?\n# aof-generated: true/m);
-        const member = bundle.assets.find((asset) => asset.file === `loops/${filename}`);
+        const member = bundle.assets.find((asset) => asset.file === `controls/${filename}`);
         assert.deepEqual(member?.runtimes, ["claude", "codex"]);
-        const output = outputs.find((candidate) => candidate.path.replaceAll("\\", "/") === `.aof/loops/${filename}`);
+        const output = outputs.find((candidate) => candidate.path.replaceAll("\\", "/") === `.aof/controls/${filename}`);
         assert.equal(output?.content, source);
         const node = anchors.find((candidate) => path.basename(candidate.path) === filename);
         const authority = node.fields.observes.pointer;
@@ -249,7 +249,7 @@ export const anchorTaxonomyTests = [
       // that their silence costs them nothing: no finding, and no date invented on their behalf.
       const bundle = loadBundle();
       const shipped = bundle.assets
-        .filter((asset) => asset.target?.startsWith(".aof/loops/") && /^kind: anchor$/mu.test(asset.body ?? ""))
+        .filter((asset) => asset.target?.startsWith(".aof/controls/") && /^kind: anchor$/mu.test(asset.body ?? ""))
         .map((asset) => path.basename(asset.target))
         .sort();
       assert.ok(shipped.length >= 2, `non-vacuous: ${shipped.length} shipped anchor records`);

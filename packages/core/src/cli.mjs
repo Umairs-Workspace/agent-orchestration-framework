@@ -260,12 +260,38 @@ async function workCommand(args) {
     return;
   }
 
+  // `aof work controls` — the governance-control family (228/ADR-006). Its five verbs are registry
+  // Commands carrying `cli.route` and dispatch in run() through the route table; only the bare
+  // family word, `--help` and an unknown verb reach this shim, which prints the family's usage.
+  if (subcommand === "controls") {
+    await workControlsCommand(rest);
+    return;
+  }
+
   // orchestrator / delegation / delegation-model — MIGRATED (m42 wave (d) leg
   // d1, the CLI-only batch closing half): the model-config trio is registered
   // in commands/orchestrator-delegation.mjs, riding the route table; the
   // prompts live in their async argv adapters, the prints in their renders.
 
-  throw new Error(`Unknown work command "${subcommand ?? ""}".\n\nExamples:\n  aof work init [dir] [--dry-run] [--runtime claude,codex] [--force] [--with-headroom]\n  aof work init-config [dir] [--layers @cli,@ui] [--refinements @work] [--domains @board] [--json]\n  aof work update [dir] [--dry-run] [--force]\n  aof work find 04\n  aof work find 04/02\n  aof work find auth --json\n  aof work list\n  aof work list 03\n  aof work list --json\n  aof work doc 04 SPEC\n  aof work tasks 04/02 --json\n  aof work feedback 04/02 --note "spec was thin" --actor qa\n  aof work run-start 19 [--session sess-1] [--brief '{"initiator":"operator"}'] [--json]\n  aof work run-complete 19 --outcome done|failed [--run <runId>] [--reason timeout] [--json]\n  aof work run-status 19 [--json]\n  aof work status 19/02 [not-started|in-progress|blocked|in-review|done] [--json]\n  aof work run-retry 19 [--run <runId>] [--max-attempts 3] [--force] [--json]\n  aof work resume [19] [--force] [--json]\n  aof memory recall "pin line endings"\n  aof work validate\n  aof work doctor [scope] [--json] [--strict]\n  aof work next 03-10\n  aof work ui [--port 4180]\n  aof work integrations notion sync-work 17 [--dry-run] [--json]\n  aof work orchestrator [fable|opus] [--show]\n  aof work delegation [on|off] [--model fable|opus] [--gpt-model <id>] [--no-model] [--show]\n  aof work delegation-model [<id>] [--show]\n  aof work use-headroom\n  aof work unuse-headroom\n  aof work insert-milestone "widget-support" --at 2 [--yes] [--json]\n  aof work insert-uat "release-gate" --at 1 [--depends 0,2] [--yes] [--json]\n  aof work insert-story "auth-guard" --at 1 --under 5 [--yes] [--json]\n  aof work insert-chore "tidy-config" --at 2 [--yes] [--json]\n  aof work prototype "a CSV importer" | 169 ["export to JSON too"] | 169 --stop|--done|--abandon [--json]\n  aof work promote "widget-support" [--at 2] [--yes] [--json]\n  aof work archive 12 | --done [--yes] [--json]\n  aof work promote-gap "warnings_delivered field" --discharge "a production path writes warnings_delivered" [--status open] [--at 2] [--yes] [--json]\n  aof work upgrade [--dry-run] [--json]`);
+  throw new Error(`Unknown work command "${subcommand ?? ""}".\n\nExamples:\n  aof work init [dir] [--dry-run] [--runtime claude,codex] [--force] [--with-headroom]\n  aof work init-config [dir] [--layers @cli,@ui] [--refinements @work] [--domains @board] [--json]\n  aof work update [dir] [--dry-run] [--force]\n  aof work find 04\n  aof work find 04/02\n  aof work find auth --json\n  aof work list\n  aof work list 03\n  aof work list --json\n  aof work doc 04 SPEC\n  aof work tasks 04/02 --json\n  aof work feedback 04/02 --note "spec was thin" --actor qa\n  aof work run-start 19 [--session sess-1] [--brief '{"initiator":"operator"}'] [--json]\n  aof work run-complete 19 --outcome done|failed [--run <runId>] [--reason timeout] [--json]\n  aof work run-status 19 [--json]\n  aof work status 19/02 [not-started|in-progress|blocked|in-review|done] [--json]\n  aof work run-retry 19 [--run <runId>] [--max-attempts 3] [--force] [--json]\n  aof work resume [19] [--force] [--json]\n  aof memory recall "pin line endings"\n  aof work validate\n  aof work controls show [--id <node-id>] [--json]\n  aof work controls map [--format mermaid] [--json]\n  aof work controls check [--json]\n  aof work controls document [--write] [--json]\n  aof work controls record <ref> [--write] [--json]\n  aof work doctor [scope] [--json] [--strict]\n  aof work next 03-10\n  aof work ui [--port 4180]\n  aof work integrations notion sync-work 17 [--dry-run] [--json]\n  aof work orchestrator [fable|opus] [--show]\n  aof work delegation [on|off] [--model fable|opus] [--gpt-model <id>] [--no-model] [--show]\n  aof work delegation-model [<id>] [--show]\n  aof work use-headroom\n  aof work unuse-headroom\n  aof work insert-milestone "widget-support" --at 2 [--yes] [--json]\n  aof work insert-uat "release-gate" --at 1 [--depends 0,2] [--yes] [--json]\n  aof work insert-story "auth-guard" --at 1 --under 5 [--yes] [--json]\n  aof work insert-chore "tidy-config" --at 2 [--yes] [--json]\n  aof work prototype "a CSV importer" | 169 ["export to JSON too"] | 169 --stop|--done|--abandon [--json]\n  aof work promote "widget-support" [--at 2] [--yes] [--json]\n  aof work archive 12 | --done [--yes] [--json]\n  aof work promote-gap "warnings_delivered field" --discharge "a production path writes warnings_delivered" [--status open] [--at 2] [--yes] [--json]\n  aof work upgrade [--dry-run] [--json]`);
+}
+
+// `aof work controls` — the usage, DERIVED from the registry so a verb's line is its own descriptor's
+// and the list cannot drift from what the route table dispatches. A bare `aof work controls` and
+// `--help` print it and exit 0, as a bare `aof mesh` prints its usage; an unknown verb prints it
+// after the refusal and exits 1.
+async function workControlsCommand(args) {
+  const { listCommands } = (await import("./application/default.mjs")).defaultApplication;
+  const usages = listCommands()
+    .filter((command) => command.cli?.route?.[0] === "work" && command.cli.route[1] === "controls")
+    .map((command) => `  ${command.cli.spec?.usage ?? `aof ${command.cli.route.join(" ")}`}`);
+  const usage = `aof work controls — the governance controls aof declares under .aof/controls (aof work loop runs work; these do not).\n\nUsage:\n${usages.join("\n")}\n  aof work controls <verb> --help   one verb's flags and command id`;
+  const [verb] = args;
+  if (verb === undefined || verb === "--help" || verb === "-h") {
+    console.log(usage);
+    return;
+  }
+  throw new Error(`Unknown controls command "${verb}".\n\n${usage}`);
 }
 
 // `aof graph <verb>` — build/query/triage/impact MIGRATED (m42 wave (d) leg d1,

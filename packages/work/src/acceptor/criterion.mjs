@@ -20,15 +20,9 @@ export function createAcceptorCriterion({ bundledFrozenSet, readFrozenSet }) {
 // THREE LAYERS, AND THE LOAD-BEARING ONE IS ARITHMETIC (ADR-005). Each has a limit, and
 // each limit is stated here rather than implied:
 //
-//   1. `rulingsUnderCurrentCriterion` — the maximal trailing run of rulings sharing the
-//      criterion in force. A criterion that moves resets the accrual BY CONSTRUCTION:
-//      there is no path that adds a ruling rendered under a different one, so evidence
-//      straddling the change is not refused, it is unrepresentable. This holds against an
-//      editor, a script, a merge and a bypassed guard alike, because it does not depend on
-//      anything having observed the write. It lives HERE and not in the ledger because
-//      *which rulings were rendered under the criterion in force* is a question about
-//      criterion identity, not about e-value arithmetic — and an enforcement point homed
-//      in another module's file is an enforcement point nobody owns (ADR-005 §1a).
+//   1. (removed in 228/04) `rulingsUnderCurrentCriterion`, the maximal trailing run of rulings
+//      sharing the criterion in force, and `accrualReport` over it. Their only caller was the
+//      `work:acceptor` command, which was deleted.
 //   2. `writeCriterion` — the one writer seam, refusing a mid-epoch write with
 //      `criterion-frozen-in-epoch`. Its limit: it binds writes that come through the seam.
 //   3. the sixth frozen-set member, `acceptor-criterion`, at `permission denials`
@@ -55,7 +49,7 @@ const LEDGER_RELPATH = ".aof/acceptor-ledger.jsonl";
 // One epoch is one milestone, and that is not a convenience: an acceptor whose epoch
 // differs from the cadence of the loop auditing its instruments is trusting instruments
 // audited on a different clock (ADR-004 §3, SPIKE §8). The auditor declares
-// `cadence: event:per-milestone` on its own record (`.aof/loops/instrument-audit.md`);
+// `cadence: event:per-milestone` on its own record (`.aof/controls/instrument-audit.md`);
 // this constant is the acceptor's own declaration of the same fact, and the two are
 // COMPARED rather than one being read out of the other — a value restated inside the
 // other's file is not a second declaration, it is a copy.
@@ -297,8 +291,6 @@ function digestValue(digest) {
   return typeof digest?.digest === "string" ? digest.digest : null;
 }
 
-const memberDigests = (digest) => (digest != null && typeof digest === "object" ? digest.members ?? null : null);
-
 // readCriterion(projectDir) — the project's record when it has one, the framework's own
 // otherwise. `readFrozenSet`'s exact ENOENT shape (`src/frozen-set.mjs:42-58`), for the
 // same reason: an absent file is a project that has never revised, not a fault.
@@ -476,79 +468,5 @@ async function writeCriterion(projectDir, next = {}, { window = null, actor = RE
   return Object.freeze({ ...outcome, path: file });
 }
 
-// rulingsUnderCurrentCriterion(rulings, digest) — THE ENFORCEMENT POINT (ADR-005 §1a).
-//
-// The maximal TRAILING RUN of rulings sharing the criterion in force, oldest-first input.
-//
-// IT IS A SUFFIX AND NOT A FILTER, and that distinction is the subtle half. A criterion
-// revised and later revised BACK to an earlier value does not resurrect the rulings
-// rendered under the first occurrence: the evidence in between was gathered under a
-// different yardstick, and a filter on digest equality would splice the two runs together
-// — the straddling commit this whole layer exists to make unrepresentable.
-function rulingsUnderCurrentCriterion(rulings, digest) {
-  const current = digestValue(digest);
-  const list = Array.isArray(rulings) ? rulings : [];
-  if (current == null) return Object.freeze([]);
-  let start = list.length;
-  while (start > 0 && digestValue(list[start - 1]?.criterion) === current) start -= 1;
-  return Object.freeze(list.slice(start));
-}
-
-// accrualReport({ rulings, criterion, knobValues }) — the accrual, and the two questions a
-// surface must answer either way.
-//
-// "The count went to zero" and "the count is zero because nothing has happened yet" are the
-// same number with opposite meanings, so `state` distinguishes them; and an unchanged
-// criterion is STATED rather than assumed, because a criterion nobody checked renders
-// identically to one that did not move.
-function accrualReport({ rulings = [], criterion, knobValues = {} } = {}) {
-  const digest = criterionDigest(criterion);
-  const list = Array.isArray(rulings) ? rulings : [];
-  const counted = rulingsUnderCurrentCriterion(list, digest);
-  const superseded = list.slice(0, list.length - counted.length);
-  const criterionMoved = superseded.length > 0;
-
-  // WHICH part moved, named from the newest superseded ruling's own member digests. A
-  // ruling carrying only a bare digest string cannot answer this, and the report says
-  // `unknown` rather than inventing a member.
-  let moved = [];
-  if (criterionMoved) {
-    const previous = memberDigests(superseded[superseded.length - 1]?.criterion);
-    moved = previous == null
-      ? [Object.freeze({ member: "unknown", describes: "the superseded ruling carries no per-member digest" })]
-      : FROZEN_CRITERION_MEMBERS
-        .filter((member) => previous[member.id] !== digest.members[member.id])
-        .map((member) => Object.freeze({ member: member.id, describes: member.describes }));
-  }
-
-  // A knob whose value changed UNDER the accruing ledger is reported by name rather than
-  // absorbed (ADR-005 §4). A knob move is what a commit is; what the machinery owes is that
-  // the move is visible, not that it be forbidden.
-  const knobChanges = [];
-  const seen = new Set();
-  for (let index = counted.length - 1; index >= 0; index -= 1) {
-    const ruling = counted[index];
-    const knob = ruling?.key;
-    if (typeof knob !== "string" || seen.has(knob)) continue;
-    seen.add(knob);
-    if (!Object.hasOwn(knobValues ?? {}, knob)) continue;
-    if (canonical(knobValues[knob]) === canonical(ruling.from ?? null)) continue;
-    knobChanges.push(Object.freeze({ knob, from: ruling.from ?? null, to: knobValues[knob] }));
-  }
-
-  return Object.freeze({
-    digest,
-    counted: counted.length,
-    rulings: counted,
-    total: list.length,
-    superseded: superseded.length,
-    criterionMoved,
-    carriedForward: !criterionMoved && counted.length > 0,
-    state: criterionMoved ? "reset" : list.length === 0 ? "never-started" : "carried-forward",
-    moved: Object.freeze(moved),
-    knobChanges: Object.freeze(knobChanges),
-  });
-}
-
-  return { ACCEPTOR_EPOCH_CADENCE, ACCEPTOR_EPOCH_SPAN, CRITERION_BUDGET_BELOW_PAIR_COUNT, CRITERION_FROZEN_IN_EPOCH, CRITERION_INCOMPLETE, CRITERION_PAIR_COUNT_DERIVED, CRITERION_RELPATH, CRITERION_REVISION_NOT_OPERATOR, CriterionError, EPOCH_SPAN_NOT_REQUESTABLE, FROZEN_CRITERION_KEYS, FROZEN_CRITERION_MEMBERS, LEDGER_RELPATH, REVISING_ACTOR, accrualReport, criterionDifference, criterionDigest, criterionRevisionWindow, defaultCriterion, digestValue, epochFor, makeCriterion, pairCountFor, readCriterion, reviseCriterion, rulingsUnderCurrentCriterion, writeCriterion };
+  return { ACCEPTOR_EPOCH_CADENCE, ACCEPTOR_EPOCH_SPAN, CRITERION_BUDGET_BELOW_PAIR_COUNT, CRITERION_FROZEN_IN_EPOCH, CRITERION_INCOMPLETE, CRITERION_PAIR_COUNT_DERIVED, CRITERION_RELPATH, CRITERION_REVISION_NOT_OPERATOR, CriterionError, EPOCH_SPAN_NOT_REQUESTABLE, FROZEN_CRITERION_KEYS, FROZEN_CRITERION_MEMBERS, LEDGER_RELPATH, REVISING_ACTOR, criterionDifference, criterionDigest, criterionRevisionWindow, defaultCriterion, digestValue, epochFor, makeCriterion, pairCountFor, readCriterion, reviseCriterion, writeCriterion };
 }

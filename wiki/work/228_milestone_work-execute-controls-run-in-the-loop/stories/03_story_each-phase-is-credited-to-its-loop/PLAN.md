@@ -45,9 +45,9 @@ that the independent review phase actually ran before suspecting the projection.
 
 ## Known traps
 
-- `test/loop/loop-command-board-state.test.mjs` pins both the declaration's key list and the literal
+- The loop command's board-state suite pins both the declaration's key list and the literal
   `const SHELL_LOOP_ID = "loop:autonomous-cascade";`. Both pins move with this story.
-- `test/arch/mesh/acd-shell-loop-id-is-declared.test.mjs` is superseded by FF-22804, not deleted
+- 102's shell-id drift check, under the mesh arch controls, is superseded by FF-22804, not deleted
   blindly. Its "exactly one shipped record declares the shell id" leg still holds for every id in
   the table.
 - Seeded fixtures that hand-write `id: "loop:autonomous-cascade"` on a continue or verify run are

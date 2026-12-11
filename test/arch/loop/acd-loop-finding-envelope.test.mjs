@@ -14,7 +14,7 @@ import {
   CHECK_FINDING_CODES, CHECK_IDS, GATING_CODES, checkActuatorArbitration, checkAnchorGrounding, checkGrounding, checkPairing,
   checkReferenceOwnership, checkTimescale,
 } from "@aof/work-graph/checks";
-const loopsValidateCommand = _aofApplication.getCommand("work:loops-validate");
+const controlsCheckCommand = _aofApplication.getCommand("work:controls-check");
 
 const runFile = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -90,11 +90,11 @@ function graphNode(id, kind = "loop", options = {}) {
 }
 
 const checkModels = {
-  grounding: { source: path.join(root, "loops"), nodes: [
+  grounding: { source: path.join(root, "controls"), nodes: [
     graphNode("actor:root", "actor", { ground: true, edges: { "target-setting": [endpoint("loop:grounded")] } }),
     graphNode("loop:grounded"), graphNode("loop:isolated"),
   ] },
-  "anchor-grounding": { source: path.join(root, "loops"), nodes: [
+  "anchor-grounding": { source: path.join(root, "controls"), nodes: [
     {
       ...graphNode("anchor:stale", "anchor"),
       fields: {
@@ -106,7 +106,7 @@ const checkModels = {
     graphNode("loop:stale", "loop", { edges: { monitoring: [endpoint("anchor:stale")] } }),
     graphNode("loop:free"),
   ] },
-  pairing: { source: path.join(root, "loops"), nodes: [
+  pairing: { source: path.join(root, "controls"), nodes: [
     graphNode("loop:pair", "loop", { optimizing: true, edges: { monitoring: [endpoint("loop:pair")] } }),
     graphNode("loop:watched", "loop", { fields: {
       controlled: { kind: "phrase", raw: "scenarios green" },
@@ -124,17 +124,17 @@ const checkModels = {
       measurement: [{ kind: "prose", raw: "prose:agent.md" }],
     }, edges: { monitoring: [endpoint("loop:watched")] } }),
   ] },
-  "reference-ownership": { source: path.join(root, "loops"), nodes: [
+  "reference-ownership": { source: path.join(root, "controls"), nodes: [
     graphNode("loop:owner", "loop", { edges: { "target-setting": [endpoint("loop:owner")] } }),
     graphNode("loop:fabricated", "loop", { cadence: cadence("event", "per-phase"), fields: { layer: layer("governance") } }),
     graphNode("watcher:setter", "watcher", { edges: { "target-setting": [endpoint("loop:owner")] } }),
   ] },
-  "actuator-arbitration": { source: path.join(root, "loops"), nodes: [
+  "actuator-arbitration": { source: path.join(root, "controls"), nodes: [
     graphNode("loop:a", "loop", { actuator: "command:shared" }),
     graphNode("loop:b", "loop", { actuator: "command:shared" }),
     graphNode("arbiter:partial", "arbiter", { fields: { priority: [{ key: "priority", raw: "loop:b", kind: "ref" }] }, edges: { veto: [endpoint("loop:a")] } }),
   ] },
-  timescale: { source: path.join(root, "loops"), nodes: [
+  timescale: { source: path.join(root, "controls"), nodes: [
     graphNode("loop:fast", "loop", { cadence: cadence("periodic", 10_000), edges: { "target-setting": [endpoint("loop:faster"), endpoint("loop:event")] } }),
     graphNode("loop:faster", "loop", { cadence: cadence("periodic", 5_000) }),
     graphNode("loop:event", "loop", { cadence: cadence("event", "per-item") }),
@@ -151,8 +151,10 @@ const checkOracle = {
     { code: "loop-graph-ungrounded-component", severity: "warn", path: checkModels.grounding.source, message: "Component [loop:isolated] has no path from exogenous ground" },
   ],
   "anchor-grounding": [
-    { code: "loop-anchor-absent", severity: "warn", path: graphNode("loop:free").path, message: "loop:free has no inbound data-feed edge from an anchor" },
+    // The whole-graph finding anchors the registry directory (`<root>/controls`), which sorts before
+    // `loop-free.md` — the directory was `<root>/loops` and sorted after it (228/ADR-006).
     { code: "loop-anchor-stale", severity: "warn", path: checkModels["anchor-grounding"].source, message: "Component [anchor:stale, loop:stale] is stale because config:missing.rule no longer resolves" },
+    { code: "loop-anchor-absent", severity: "warn", path: graphNode("loop:free").path, message: "loop:free has no inbound data-feed edge from an anchor" },
   ],
   pairing: [
     { code: "loop-self-referential-edge", severity: "warn", path: graphNode("loop:pair").path, message: "loop:pair declares a self-referential monitoring edge" },
@@ -192,7 +194,7 @@ function record(stem, changes = []) {
 }
 
 async function materialise(temp) {
-  const dir = path.join(temp, "loops"); await mkdir(dir);
+  const dir = path.join(temp, "controls"); await mkdir(dir);
   const records = {
     bad: record("bad", [["event:per-item", "event:per-eclipse"]]),
     "bad-two": record("bad-two", [["event:per-item", "event:per-eclipse"]]),
@@ -224,7 +226,7 @@ function upperOrderRecord() {
 }
 
 async function materialiseOrder(temp, reverse = false) {
-  const dir = path.join(temp, "loops"); await mkdir(dir);
+  const dir = path.join(temp, "controls"); await mkdir(dir);
   const files = [
     ["z-unparseable.md", "# absent\n"], ["a-unparseable.md", "# absent\n"],
     ["upper.md", upperOrderRecord()], ["lower.md", orderedRecord("loop:a")],
@@ -360,15 +362,16 @@ export const archTests = [
         // making `packages/core/src/commands/loops-validate.mjs` iterate `[...CHECK_IDS].reverse()`, or emit the
         // check lane before the loader lane, left all nineteen gates green. So the real command is
         // driven over the SAME fixture and its `findings` compared with the frozen concatenation.
-        const commandResult = await loopsValidateCommand.run({}, { workspace: { workDir: temp, aofDir: temp } });
-        const commandBytes = JSON.stringify(commandResult);
-        assert.equal(loopsValidateCommand.cli.exit(commandResult), 1, "the face fails when the unchanged result reports an error");
-        assert.equal(JSON.stringify(commandResult), commandBytes, "reading the face exit leaves the run result byte-identical");
+        const checked = await controlsCheckCommand.run({}, { workspace: { workDir: temp, aofDir: temp } });
+        const commandResult = checked.validation;
+        const commandBytes = JSON.stringify(checked);
+        assert.equal(controlsCheckCommand.cli.exit(checked), 1, "the face fails when the unchanged result reports an error");
+        assert.equal(JSON.stringify(checked), commandBytes, "reading the face exit leaves the run result byte-identical");
         const fixtureCheckLane = CHECK_IDS.flatMap((id) => checks[CHECK_NAMES[id]](model));
         assert.deepEqual(
           commandResult.findings,
           [...model.findings, ...fixtureCheckLane],
-          "work:loops-validate emits the LOADER lane first, then the checks in CHECK_IDS order (ADR-012 §3/C6, completed by ADR-013 §1)",
+          "work:controls-check emits the LOADER lane first, then the checks in CHECK_IDS order (ADR-012 §3/C6, completed by ADR-013 §1)",
         );
         assert.deepEqual(Object.keys(commandResult.summary.checks), CHECK_IDS, "the check lane's order IS `summary.checks` order — the same sequence the feature names");
         // "NOT RELATIVISED INSIDE THE COMMAND" (04_finding-envelope.feature:61) is a claim about the
@@ -377,7 +380,7 @@ export const archTests = [
         // prints — `source`, `Finding.path` and `Node.path` alike". So `cli.json`'s `displayPath()`
         // is the face doing its job, and what must be asserted is that `run()` never did it first.
         for (const finding of commandResult.findings) {
-          assert.ok(path.isAbsolute(finding.path) && finding.path.includes(path.sep), `${finding.code}: work:loops-validate's RESULT carries a raw OS-native absolute — relativisation belongs to the face alone (ADR-012 §11/D5)`);
+          assert.ok(path.isAbsolute(finding.path) && finding.path.includes(path.sep), `${finding.code}: work:controls-check's RESULT carries a raw OS-native absolute — relativisation belongs to the face alone (ADR-012 §11/D5)`);
         }
         assert.ok(path.isAbsolute(commandResult.source), "the result's `source` is a raw absolute too — the same rule, not a per-field exception");
         // Non-vacuity, in the two directions the mutations took. If the fixture could not
@@ -434,11 +437,11 @@ export const archTests = [
       }
 
       const checksSource = await readFile(path.join(root, "packages/work-graph/src/checks.mjs"), "utf8");
-      const commandSource = await readFile(path.join(root, "packages/work-graph/src/commands/loops-validate.mjs"), "utf8");
+      const commandSource = await readFile(path.join(root, "packages/work-graph/src/commands/controls-check.mjs"), "utf8");
       assert.match(checksSource, /severity:\s*GATING_CODES\.has\(code\)\s*\?\s*"error"\s*:\s*"warn"/u);
       assert.doesNotMatch(checksSource, /function finding\([^)]*\)\s*\{\s*return \{ code, severity: "warn"/u,
         "the finding constructor no longer hardcodes one severity");
-      assert.match(commandSource, /exit:\s*\(result\)\s*=>\s*\(result\.summary\.error\s*>\s*0\s*\?\s*1\s*:\s*0\)/u);
+      assert.match(commandSource, /exit:\s*\(result\)\s*=>\s*\(result\.validation\.summary\.error\s*>\s*0\s*\?\s*1\s*:\s*0\)/u);
       assert.doesNotMatch(checksSource, /\bexit\b/u, "the pure check module decides no process exit");
     },
   },

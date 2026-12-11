@@ -52,7 +52,6 @@ const manualKeepers = new Map([
   [work + "legacy-milestone-discovery.mjs", "foreign folder fallback explicitly excludes ITEM_RE"],
   [work + "commands/migrate-folder.mjs", "foreign source input, selected store owns the output"],
   [work + "doctor/index.mjs", "orphan inventory deliberately sees folders omitted by tracking"],
-  [work + "tune/provenance.mjs", "synchronous citation resolution, no tracking metadata"],
   [work + "commands/ratchet.mjs", "item subtree evidence traversal"],
   ["packages/knowledge/src/import/recovery.mjs", "foreign import source inventory"],
 ]);

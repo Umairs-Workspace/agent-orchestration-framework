@@ -23,7 +23,7 @@ const validateWork = _aofApplication.work.commandTools.validate.validateWork;
 const loadWorkspace = _aofWorkspace.work.loadWorkspace;
 const invoke = _aofApplication.invoke;
 import { seedGreenRegressionGate } from "../support/regression-gate-fixture.mjs";
-import { plantAuditorRecord } from "../support/auditor-record-fixture.mjs";
+import { plantAuditorRecord } from "../support/work/auditor-record-fixture.mjs";
 
 const ARCHITECTURE = [
   "# Architecture",

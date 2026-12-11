@@ -4,10 +4,10 @@ number: 03
 slug: each-phase-is-credited-to-its-loop
 title: "Each loop phase is credited to the loop it runs"
 parent: 228
-status: not-started
+status: in-review
 owner: product-owner
 created: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-11
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-004]
@@ -24,9 +24,9 @@ so that "declared, never ran" means a control really did not run, and coverage f
 
 ## Tasks
 
-- [ ] [00 · Declare each phase's loop](tasks/00_declare-each-phase-loop.feature)
-- [ ] [01 · Credit each inner loop](tasks/01_credit-each-inner-loop.feature)
-- [ ] [02 · Keep earlier runs as history](tasks/02_keep-earlier-runs-as-history.feature)
+- [x] [00 · Declare each phase's loop](tasks/00_declare-each-phase-loop.feature)
+- [x] [01 · Credit each inner loop](tasks/01_credit-each-inner-loop.feature)
+- [x] [02 · Keep earlier runs as history](tasks/02_keep-earlier-runs-as-history.feature)
 
 ## Notes
 

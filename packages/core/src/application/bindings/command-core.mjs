@@ -90,19 +90,18 @@ export function integrationContributions(services, integrations = INTEGRATIONS, 
     .map((integration) => Object.freeze({ name: integration.name, commands: Object.freeze(integration.commands(services, built[integration.id])) }));
 }
 
-export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshContributionServices, workServices, commandsListServices, commandsLoopsShowServices, commandsLoopsGraphServices, commandsLoopsValidateServices, commandsLoopsGroundednessServices, commandsLoopDocumentServices, commandsLoopRecordServices, commandsContinueServices, commandsDriveServices, commandsLoopServices, commandsResyncServices, commandsDocServices, commandsTasksServices, commandsValidateServices, commandsNextServices, commandsDispatchServices, commandsFeedbackServices, commandsDoctorServices, commandsAuditServices, commandsAcceptorServices, commandsTuneServices, commandsTriggerServices, commandsGradeServices, commandsRatchetServices, commandsCountersServices, commandsGraphBuildServices, commandsGraphQueryServices, commandsGraphTriageServices, commandsGraphExportServices, commandsGraphImportServices, commandsGraphFetchServices, commandsGraphPublishServices, commandsGraphPruneServices, commandsTestServices, commandsImportMilestoneServices, commandsMigrateFolderServices, integrationsServicesServices, diagramsRasterizeServices, commandsRunStartServices, commandsRunCompleteServices, commandsRunStatusServices, commandsItemStatusServices, commandsRegressionGateServices, commandsRunRetryServices, commandsResumeServices, commandsGraphServeServices, commandsDiagramPlanServices, commandsDiagramExportServices, commandsDiagramFileServices, commandsMessagingMessagingServices, commandsWorkUiServices, commandsAssetsUiServices, commandsFindServices, commandsObserveServices, commandsWorkMemoryServices, commandsInitUpdateServices, commandsProjectInitServices, commandsInsertMilestoneServices, commandsInsertUatServices, commandsInsertStoryServices, commandsInsertChoreServices, commandsPrototypeServices, commandsPromoteServices, commandsArchiveServices, commandsAutoApproveServices, commandsRenumberServices, commandsPromoteGapToChoreServices, commandsPromoteFindingToChoreServices, commandsUpgradeServices, commandsAssetsListServices, commandsPackagesListServices, commandsProjectShowServices, commandsAssetsShowServices, commandsAssetsAddServices, commandsAssetsRemoveServices, commandsAssetsRefsServices, commandsAssetsValidateServices, commandsAssetsApplyServices, commandsPackagesShowServices, commandsPackagesValidateServices, commandsPackagesInstallServices, commandsProjectValidateServices, commandsProjectDoctorServices, commandsProjectMigrateServices }) {
+export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshContributionServices, workServices, commandsListServices, commandsControlsShowServices, commandsControlsMapServices, commandsControlsCheckServices, commandsControlsDocumentServices, commandsControlsRecordServices, commandsContinueServices, commandsDriveServices, commandsLoopServices, commandsResyncServices, commandsDocServices, commandsTasksServices, commandsValidateServices, commandsNextServices, commandsDispatchServices, commandsFeedbackServices, commandsDoctorServices, commandsAuditServices, commandsTriggerServices, commandsGradeServices, commandsRatchetServices, commandsCountersServices, commandsGraphBuildServices, commandsGraphQueryServices, commandsGraphTriageServices, commandsGraphExportServices, commandsGraphImportServices, commandsGraphFetchServices, commandsGraphPublishServices, commandsGraphPruneServices, commandsTestServices, commandsImportMilestoneServices, commandsMigrateFolderServices, integrationsServicesServices, diagramsRasterizeServices, commandsRunStartServices, commandsRunCompleteServices, commandsRunStatusServices, commandsItemStatusServices, commandsRegressionGateServices, commandsRunRetryServices, commandsResumeServices, commandsGraphServeServices, commandsDiagramPlanServices, commandsDiagramExportServices, commandsDiagramFileServices, commandsMessagingMessagingServices, commandsWorkUiServices, commandsAssetsUiServices, commandsFindServices, commandsObserveServices, commandsWorkMemoryServices, commandsInitUpdateServices, commandsProjectInitServices, commandsInsertMilestoneServices, commandsInsertUatServices, commandsInsertStoryServices, commandsInsertChoreServices, commandsPrototypeServices, commandsPromoteServices, commandsArchiveServices, commandsAutoApproveServices, commandsRenumberServices, commandsPromoteGapToChoreServices, commandsPromoteFindingToChoreServices, commandsUpgradeServices, commandsAssetsListServices, commandsPackagesListServices, commandsProjectShowServices, commandsAssetsShowServices, commandsAssetsAddServices, commandsAssetsRemoveServices, commandsAssetsRefsServices, commandsAssetsValidateServices, commandsAssetsApplyServices, commandsPackagesShowServices, commandsPackagesValidateServices, commandsPackagesInstallServices, commandsProjectValidateServices, commandsProjectDoctorServices, commandsProjectMigrateServices }) {
 
   const { meshContribution } = commandsMeshContributionServices;
   const { loadWorkspace } = workServices;
   const { listCommand } = commandsListServices;
-  const { loopsShowCommand } = commandsLoopsShowServices;
-  const { loopsGraphCommand } = commandsLoopsGraphServices;
-  const { loopsValidateCommand } = commandsLoopsValidateServices;
-  const { createLoopsGroundednessCommand } = commandsLoopsGroundednessServices;
-  // work:loop-document — 78/ADR-002, 52/FF-5201, chore 64, 52/FF-5202 — see ./commands/loop-document.mjs's header.
-  const { loopDocumentCommand } = commandsLoopDocumentServices;
-  // work:loop-record — 52/FF-5201, 78/ADR-008, 52/FF-5202 — see ./commands/loop-record.mjs's header.
-  const { loopRecordCommand } = commandsLoopRecordServices;
+  const { controlsShowCommand } = commandsControlsShowServices;
+  const { controlsMapCommand } = commandsControlsMapServices;
+  const { createControlsCheckCommand } = commandsControlsCheckServices;
+  // work:controls-document — 78/ADR-002, 52/FF-5201, chore 64, 52/FF-5202, 228/ADR-006 — see ./commands/controls-document.mjs's header.
+  const { controlsDocumentCommand } = commandsControlsDocumentServices;
+  // work:controls-record — 52/FF-5201, 78/ADR-008, 52/FF-5202, 228/ADR-006 — see ./commands/controls-record.mjs's header.
+  const { controlsRecordCommand } = commandsControlsRecordServices;
   const { continueCommand } = commandsContinueServices;
   const { refineDoorCommand } = commandsContinueServices;
   const { verifyDoorCommand } = commandsContinueServices;
@@ -127,10 +126,6 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
   const { doctorCommand } = commandsDoctorServices;
   // work:audit — 66/ADR-004 §2, 54/ADR-003 §4, 59/ADR-008 §1 — see ./commands/audit.mjs's header.
   const { auditCommand } = commandsAuditServices;
-  // work:acceptor — see ./commands/acceptor.mjs's header.
-  const { acceptorCommand } = commandsAcceptorServices;
-  // work:tune — see ./commands/tune.mjs's header.
-  const { tuneCommand } = commandsTuneServices;
   // work:trigger — 63/ADR-001, 62/ADR-005 §1, 53/ADR-005, 63/ADR-008 §7, 59/ADR-008 §1 — see ./commands/trigger.mjs's header.
   const { triggerCommand } = commandsTriggerServices;
   // work:grade — 54/ADR-003 §2, 54/ADR-003 §4 — see ./commands/grade.mjs's header.
@@ -253,7 +248,7 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
   // `work.mjs` directly. Re-exporting `loadWorkspace` here keeps board-ui.mjs's
   // (and the CLI's) sole operation-bearing import the command core.
 
-  const loopsGroundednessCommand = createLoopsGroundednessCommand({
+  const controlsCheckCommand = createControlsCheckCommand({
     hasCommand: (id) => REGISTRY.hasCommand(id),
   });
 
@@ -263,7 +258,7 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
     createWorkContribution([
       listCommand,
     ]),
-    createWorkGraphContribution({ show: loopsShowCommand, graph: loopsGraphCommand, validate: loopsValidateCommand, groundedness: loopsGroundednessCommand, document: loopDocumentCommand, record: loopRecordCommand }),
+    createWorkGraphContribution({ show: controlsShowCommand, map: controlsMapCommand, check: controlsCheckCommand, document: controlsDocumentCommand, record: controlsRecordCommand }),
     createWorkContribution([
       debtCommand,
       docCommand,
@@ -276,8 +271,6 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
       feedbackCommand,
       doctorCommand,
       auditCommand,
-      acceptorCommand,
-      tuneCommand,
     ]),
     createTriggerContribution(triggerCommand),
     createWorkContribution([

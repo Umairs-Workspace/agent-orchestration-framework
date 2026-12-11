@@ -154,12 +154,13 @@ export const loopRecordReachesTheRedriveTests = [
         assert.equal(redriven.brief.grade.verdict, "fail");
         assert.deepEqual(redriven.brief.grade.failures.map((failure) => failure.case), ["beta"]);
 
-        // AND THE BRIEF'S LOOP DECLARATION IS UNCHANGED — the same eight keys (102/00 appended
-        // the loop id last), carrying this loop's own run id and the cycle it re-drove.
+        // AND THE BRIEF'S LOOP DECLARATION IS UNCHANGED — the declaration's own keys in their
+        // appended order (228/03, ADR-004 §2, made `parent` the fourteenth and last), carrying this
+        // loop's own run id and the cycle it re-drove.
         assert.deepEqual(
           Object.keys(redriven.brief.loop),
-          ["loopRunId", "scope", "level", "cap", "phase", "cycle", "startedAt", "id", "supervised", "thinking", "promotedFrom", "refine", "sessions"],
-          "brief.loop's seven original keys are untouched and the loop id is appended last",
+          ["loopRunId", "scope", "level", "cap", "phase", "cycle", "startedAt", "id", "supervised", "thinking", "promotedFrom", "refine", "sessions", "parent"],
+          "brief.loop's seven original keys are untouched and every later key is appended in order, parent last",
         );
         assert.equal(redriven.brief.loop.phase, "continue");
         assert.equal(redriven.brief.loop.cycle, 2);

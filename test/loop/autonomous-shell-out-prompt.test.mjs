@@ -34,7 +34,7 @@ const autonomousPreStoryHashes = new Map([
   [mappedSkillPath, "sha256:63ed9dc4565106057cd3ae490461628ca5b910f3263c0f4a4cfa9a4b8e51e0fd"],
 ]);
 // The 94-entry residue's content address. RE-CAPTURED 2026-08-20 at milestone 53's
-// gate: closing VERIFICATION F-18 stamped the nine `.aof/loops/*.md` records with the
+// gate: closing VERIFICATION F-18 stamped the nine `.aof/controls/*.md` records with the
 // `# aof-generated:` line ADR-005 requires of a rendered asset, which moves nine hashes
 // INSIDE this residue. The claim this constant protects is unchanged and still true —
 // 53/04's own diff moved exactly the two named autonomous addresses and no third — but

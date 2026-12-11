@@ -1,0 +1,272 @@
+[
+  {
+    "runId": "20261117T100147205Z-0000",
+    "itemRef": "198",
+    "state": "done",
+    "attempt": 1,
+    "outcome": "done",
+    "sessionId": null,
+    "brief": {},
+    "createdAt": "2026-11-17T10:01:47.205Z",
+    "updatedAt": "2026-11-17T10:12:54.899Z",
+    "failureReason": null,
+    "heartbeatAt": null,
+    "retryOf": null,
+    "reclaimedAt": null,
+    "node": "node-6eb3",
+    "resumeAfter": null,
+    "spend": null,
+    "asks": []
+  },
+  {
+    "runId": "20261126T174401618Z-0001",
+    "itemRef": "198",
+    "state": "done",
+    "attempt": 1,
+    "outcome": "done",
+    "sessionId": "8bc7a4df-38c5-4cca-9d37-e0f956df958d",
+    "brief": {},
+    "createdAt": "2026-11-26T17:44:01.618Z",
+    "updatedAt": "2026-11-26T17:44:43.613Z",
+    "failureReason": null,
+    "heartbeatAt": null,
+    "retryOf": null,
+    "reclaimedAt": null,
+    "node": "node-6eb3",
+    "resumeAfter": null,
+    "spend": {
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "tokens": {
+        "input": 32,
+        "output": 7161,
+        "cacheRead": 1128946,
+        "cacheCreate": 129809
+      },
+      "costUsd": 0.9329785500000001,
+      "costSource": "priced",
+      "priceTable": "price-table-2026-08-v1",
+      "turns": 16,
+      "toolCalls": 9,
+      "exitReason": "final_output"
+    },
+    "asks": []
+  },
+  {
+    "runId": "20261126T205952966Z-0002",
+    "itemRef": "198",
+    "state": "done",
+    "attempt": 1,
+    "outcome": "done",
+    "sessionId": null,
+    "brief": {
+      "loop": {
+        "loopRunId": "5eddf918-8b6a-458b-8b8d-85be84ad61a9",
+        "scope": "198",
+        "level": "L2",
+        "cap": 3,
+        "phase": "continue",
+        "cycle": 1,
+        "startedAt": "2026-11-26T20:27:13.762Z",
+        "id": "loop:autonomous-cascade",
+        "supervised": false,
+        "thinking": null,
+        "promotedFrom": null,
+        "refine": "whole-item",
+        "sessions": {
+          "continue": {
+            "effort": "high",
+            "effortSource": "config",
+            "model": null,
+            "modelSource": null
+          },
+          "refine": {
+            "effort": "high",
+            "effortSource": "config",
+            "model": null,
+            "modelSource": null
+          },
+          "verify": {
+            "effort": "high",
+            "effortSource": "config",
+            "model": null,
+            "modelSource": null
+          }
+        }
+      },
+      "wave": {
+        "members": [
+          "198/00"
+        ],
+        "baseCommit": "4345da7b84b5fb5e6edc88823f7e2726da9e0219",
+        "bound": 3
+      }
+    },
+    "createdAt": "2026-11-26T20:59:52.966Z",
+    "updatedAt": "2026-11-26T21:37:58.746Z",
+    "failureReason": null,
+    "heartbeatAt": "2026-11-26T21:30:04.819Z",
+    "retryOf": null,
+    "reclaimedAt": null,
+    "node": "node-6eb3",
+    "resumeAfter": null,
+    "spend": null,
+    "asks": []
+  },
+  {
+    "runId": "20261126T213759461Z-0003",
+    "itemRef": "198",
+    "state": "done",
+    "attempt": 1,
+    "outcome": "done",
+    "sessionId": null,
+    "brief": {
+      "loop": {
+        "loopRunId": "5eddf918-8b6a-458b-8b8d-85be84ad61a9",
+        "scope": "198",
+        "level": "L2",
+        "cap": 3,
+        "phase": "continue",
+        "cycle": 1,
+        "startedAt": "2026-11-26T20:27:13.762Z",
+        "id": "loop:autonomous-cascade",
+        "supervised": false,
+        "thinking": null,
+        "promotedFrom": null,
+        "refine": "whole-item",
+        "sessions": {
+          "continue": {
+            "effort": "high",
+            "effortSource": "config",
+            "model": null,
+            "modelSource": null
+          },
+          "refine": {
+            "effort": "high",
+            "effortSource": "config",
+            "model": null,
+            "modelSource": null
+          },
+          "verify": {
+            "effort": "high",
+            "effortSource": "config",
+            "model": null,
+            "modelSource": null
+          }
+        }
+      },
+      "wave": {
+        "members": [
+          "198/01"
+        ],
+        "baseCommit": "c5b38a1434fa79eae05d3f2f853bab06e82cc246",
+        "bound": 3
+      }
+    },
+    "createdAt": "2026-11-26T21:37:59.461Z",
+    "updatedAt": "2026-11-26T23:25:03.103Z",
+    "failureReason": null,
+    "heartbeatAt": "2026-11-26T23:18:10.256Z",
+    "retryOf": null,
+    "reclaimedAt": null,
+    "node": "node-6eb3",
+    "resumeAfter": null,
+    "spend": null,
+    "asks": []
+  },
+  {
+    "runId": "20261126T232504367Z-0004",
+    "itemRef": "198",
+    "state": "failed",
+    "attempt": 1,
+    "outcome": "failed",
+    "sessionId": null,
+    "brief": {
+      "loop": {
+        "loopRunId": "5eddf918-8b6a-458b-8b8d-85be84ad61a9",
+        "scope": "198",
+        "level": "L2",
+        "cap": 3,
+        "phase": "continue",
+        "cycle": 1,
+        "startedAt": "2026-11-26T20:27:13.762Z",
+        "id": "loop:autonomous-cascade",
+        "supervised": false,
+        "thinking": null,
+        "promotedFrom": null,
+        "refine": "whole-item",
+        "sessions": {
+          "continue": {
+            "effort": "high",
+            "effortSource": "config",
+            "model": null,
+            "modelSource": null
+          },
+          "refine": {
+            "effort": "high",
+            "effortSource": "config",
+            "model": null,
+            "modelSource": null
+          },
+          "verify": {
+            "effort": "high",
+            "effortSource": "config",
+            "model": null,
+            "modelSource": null
+          }
+        }
+      },
+      "wave": {
+        "members": [
+          "198/02"
+        ],
+        "baseCommit": "c5e9b09d7573073a5a0a356861b1eca2777e82db",
+        "bound": 3
+      }
+    },
+    "createdAt": "2026-11-26T23:25:04.367Z",
+    "updatedAt": "2026-11-26T23:34:00.554Z",
+    "failureReason": "agent_error",
+    "heartbeatAt": null,
+    "retryOf": null,
+    "reclaimedAt": null,
+    "node": "node-6eb3",
+    "resumeAfter": null,
+    "spend": null,
+    "asks": []
+  },
+  {
+    "runId": "20261126T235138135Z-0005",
+    "itemRef": "198",
+    "state": "done",
+    "attempt": 1,
+    "outcome": "done",
+    "sessionId": "2a232d4d-fb9a-4fe1-a419-1b681aee3514",
+    "brief": {},
+    "createdAt": "2026-11-26T23:51:38.135Z",
+    "updatedAt": "2026-11-27T01:12:42.848Z",
+    "failureReason": null,
+    "heartbeatAt": null,
+    "retryOf": null,
+    "reclaimedAt": null,
+    "node": "node-6eb3",
+    "resumeAfter": null,
+    "spend": {
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "tokens": {
+        "input": 888,
+        "output": 464444,
+        "cacheRead": 132061550,
+        "cacheCreate": 1013455
+      },
+      "costUsd": 50.38824525,
+      "costSource": "priced",
+      "priceTable": "price-table-2026-08-v1",
+      "turns": 443,
+      "toolCalls": 208,
+      "exitReason": "final_output"
+    },
+    "asks": []
+  }
+]

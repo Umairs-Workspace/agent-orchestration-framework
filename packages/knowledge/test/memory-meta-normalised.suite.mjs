@@ -18,7 +18,6 @@ import { createLocalBackend } from "@aof/knowledge/memory/local-backend";
 import { createGraphifyBackend } from "@aof/knowledge/memory/graphify-backend";
 import { createMemory } from "@aof/knowledge/memory";
 import { MEMORY_RECORD_FIELDS, recall as localRecall } from "@aof/knowledge/memory/local-retrieval";
-import { createTuneCorpus } from "@aof/work/tune/corpus";
 
 const refuse = (what) => () => { throw new Error(`this suite must not reach ${what}`); };
 
@@ -270,36 +269,6 @@ export const memoryMetaNormalisedTests = [
       assert.deepEqual(lesson.tags, []);
     },
   },
-  {
-    name: "148/02/00: the tune corpus reads the same values the index does",
-    run: async () => {
-      const cwd = await mkdtemp(path.join(os.tmpdir(), "aof-148-02-tune-"));
-      try {
-        const dir = path.join(cwd, "wiki", "work", "40_milestone_m40");
-        await mkdir(dir, { recursive: true });
-        await writeFile(path.join(dir, "SPEC.md"), "---\ntype: milestone\nnumber: 40\nslug: m40\nstatus: in-progress\n---\n# 40\n");
-        await writeFile(path.join(dir, "RETROSPECTIVE.md"), retro([E1]));
-        // Only the lessons lane is under test: the run and snapshot readers answer nothing.
-        const { assembleCorpus } = createTuneCorpus({
-          parseRetrospective,
-          readRuns: async () => [],
-          runNodeRecordPath: refuse("runNodeRecordPath"),
-          runRecordPath: refuse("runRecordPath"),
-          readLatestSnapshot: async () => null,
-          loopPointersIn: () => [],
-        });
-        const corpus = await assembleCorpus({ cwd });
-        const lessons = corpus.lanes.find((lane) => lane.lane === "lessons").raw;
-        const lesson = lessons.find((l) => l.item === "40");
-        assert.ok(lesson, "the corpus read 40's lesson");
-        assert.equal(lesson.kind, "near-miss");
-        assert.deepEqual(lesson.tags, ["cross-milestone, discovered here"]);
-      } finally {
-        await rm(cwd, { recursive: true, force: true });
-      }
-    },
-  },
-
   // ── 01 · a gap's status ─────────────────────────────────────────────────────
   {
     name: "148/02/01 E9: a discharge with its cause in parentheses",

@@ -59,7 +59,7 @@ const BUNDLE = path.join(root, "packages", "acd", "assets");
 // Named explicitly so FF-5809's sweep SEES this file and classifies it. It reads the registry in
 // place and copies nothing, so it is that gate's lane 3 — but a suite that reaches the shipped
 // records by a spelling the sweep cannot detect is unclassified by accident rather than by rule.
-const SHIPPED_LOOPS = path.join(root, "packages", "acd", "assets", "loops");
+const SHIPPED_LOOPS = path.join(root, "packages", "acd", "assets", "controls");
 const FAMILY = path.join(root, "packages", "work", "src", "audit");
 
 const shipped = () => loadLoops(BUNDLE);
@@ -95,7 +95,7 @@ export const archTests = [
       const model = await shipped();
       const onDisk = (await readdir(SHIPPED_LOOPS)).filter((name) => name.endsWith(".md"));
       assert.ok(onDisk.length > 0, `the sweep of ${SHIPPED_LOOPS} found no .md record — a walk whose subject set empties must FAIL naming the directory (119/ADR-003 §4)`);
-      assert.equal(model.nodes.length, onDisk.length, "every record on disk in packages/acd/assets/loops/ parsed into a node");
+      assert.equal(model.nodes.length, onDisk.length, "every record on disk in packages/acd/assets/controls/ parsed into a node");
       assert.ok(model.nodes.length >= 16, `non-vacuous: ${model.nodes.length} shipped records were read`);
       const report = await runAudit({
         repoRoot: root,

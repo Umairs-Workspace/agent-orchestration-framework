@@ -383,13 +383,11 @@ retrospective, the author writes `promotionFrom: <next R number>` in its frontma
 hold requires a promotion on every lesson at or above it. Lessons below the watermark stay legacy and
 unchanged.
 
-**`aof work tune`** joins recurrence and verdict counts onto its lesson evidence. For a recurring lesson
-with exactly one prompt target it may compute a deterministic, reviewable **patch** — the exact current
-bytes plus a delimited lesson block. The patch is advisory: tune writes nothing, there is no automatic
-applier, and a person must **apply** it. Targets under generated runtime folders are refused in favour of
-the authored source
-([packages/work/src/tune/proposal.mjs](../packages/work/src/tune/proposal.mjs),
-[153/ADR-005](work/153_milestone_memory-closes-the-loop/ARCHITECTURE.md)).
+**`aof work tune` was removed** (2026-12-11, 228/04). It proposed advisory prompt patches from lesson
+evidence ([153/ADR-005](work/153_milestone_memory-closes-the-loop/ARCHITECTURE.md)), but measured on this
+repository none of its 60 proposals could ever be committed, so it and the acceptor were deleted
+([228/04 VERIFICATION](work/228_milestone_work-execute-controls-run-in-the-loop/stories/04_story_tune-earns-its-place-or-goes/VERIFICATION.md)).
+Lessons still reach a prompt only by a person editing its authored source.
 
 ## Accounting
 

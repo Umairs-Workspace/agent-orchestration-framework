@@ -1,6 +1,8 @@
 import { archTests as autonomousChoice } from "./acd-loop-autonomous-single-home.test.mjs";
 import { archTests as autonomousOff } from "./acd-loop-autonomous-off-is-today.test.mjs";
 import { archTests as cascadeIsAllTests } from "./acd-loop-cascade-is-all.test.mjs";
+// milestone 228 / story 03 — FF-22804: the phase-to-loop table has one home, every id a declared loop.
+import { archTests as phaseLoopIdsOneHome } from "./acd-phase-loop-ids-one-home.test.mjs";
 // THE ARCH/LOOP SUITES — this directory's index, and the ONE place its membership is
 // written down (119/03, ADR-010). The registry names directories; a directory names its own
 // suites. A new suite here is one import and one spread IN THIS FILE, and `scripts/test.mjs`
@@ -34,7 +36,7 @@ import { archTests as acdLoopSuiteRegistrationTests } from "./acd-loop-suite-reg
 import { archTests as acdWatcherTaxonomyAdditiveTests } from "./acd-watcher-taxonomy-additive.test.mjs";
 // milestone 58 / story 00 — the FIFTH node kind and the timescale-layer axis: the arbiter's
 // frozen declaration vocabulary (FF-5801), and the endpoint-closed registry fixture every
-// subset copy of `packages/acd/assets/loops/` now goes through (FF-5809). The story's behavioural
+// subset copy of `packages/acd/assets/controls/` now goes through (FF-5809). The story's behavioural
 // scenarios extend the loader's own record/value suites, already registered by milestone 52's
 // story-05 block above — 58/00 adds no behavioural suite of its own.
 import { archTests as acdArbiterTaxonomyAdditiveTests } from "./acd-arbiter-taxonomy-additive.test.mjs";
@@ -58,7 +60,6 @@ import { archTests as acdTriggerNeverClassifiesTests } from "./acd-trigger-never
 import { archTests as acdTriggerIsACallerNotACoordinatorTests } from "./acd-trigger-is-a-caller-not-a-coordinator.test.mjs";
 import { archTests as acdTriggerHoldsNoClockTests } from "./acd-trigger-holds-no-clock.test.mjs";
 import { archTests as acdTriggerIsNonVacuousOverThisRepoTests } from "./acd-trigger-is-non-vacuous-over-this-repo.test.mjs";
-import { archTests as acdDwellGatesReversionOnlyTests } from "./acd-dwell-gates-reversion-only.test.mjs";
 import { archTests as acdNoUncappedFrameworkLoopTests } from "./acd-no-uncapped-framework-loop.test.mjs";
 // ── milestone 49 / story 06 — THE PULSE HONOURS REDUCED MOTION (DESIGN DG-49-6). Not a gap: a
 // SHIPPED defect whose own code comment claimed the opposite. `apps/ui/src/terminal/palette.mjs` said
@@ -193,7 +194,6 @@ export const tests = [
   ...acdTriggerIsACallerNotACoordinatorTests,
   ...acdTriggerHoldsNoClockTests,
   ...acdTriggerIsNonVacuousOverThisRepoTests,
-  ...acdDwellGatesReversionOnlyTests,
   ...acdNoUncappedFrameworkLoopTests,
   // milestone 49 / story 06 — the pulse honours reduced motion (DG-49-6). The NINTH fitness
   // function (RED at refine, green with the one CSS rule that lands in the same diff), then
@@ -243,4 +243,5 @@ export const tests = [
   // milestone 160 / story 00 — FF-16001.
   ...acdLoopGitReadsOncePerStepTests,
   ...cascadeIsAllTests,
+  ...phaseLoopIdsOneHome,
 ];

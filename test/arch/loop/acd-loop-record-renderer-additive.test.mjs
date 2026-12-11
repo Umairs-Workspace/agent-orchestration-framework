@@ -1,4 +1,4 @@
-import * as _aofPublic_aof_work_graph_commands_loops_graph from "@aof/work-graph/commands/loops-graph";
+import * as _aofPublic_aof_work_graph_commands_loops_graph from "@aof/work-graph/commands/controls-map";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";

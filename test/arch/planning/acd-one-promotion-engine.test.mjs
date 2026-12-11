@@ -85,8 +85,8 @@ export function rivalPromoterProblems(units) {
     .map((unit) => `${unit.rel}: matches the promotion signature (seeds a Definition of Done AND writes a chore record doc) outside ${FAMILY}`);
 }
 
-// Leg 4 — the family is a leaf, exactly as `packages/core/src/work-tune/`, `packages/core/src/work-audit/` and
-// `packages/core/src/work-acceptor/` are. The FACES call `runInsertTopLevel`; the engine never reaches up to them.
+// Leg 4 — the family is a leaf, exactly as `packages/work/src/audit/` and
+// `packages/work/src/acceptor/` are. The FACES call `runInsertTopLevel`; the engine never reaches up to them.
 export function layeringProblems(units) {
   return units
     .filter((unit) => unit.rel.startsWith(`${FAMILY}/`))
@@ -110,9 +110,9 @@ export const archTests = [
       assert.deepEqual(rivalPromoterProblems(units), [], "leg 3 — no rival promoter outside the family");
       assert.deepEqual(layeringProblems(units), [], "leg 4 — the family imports nothing from ../commands/");
 
-      // The three in-tree siblings this family is modelled on carry the same layering property, so
+      // The two in-tree siblings (audit and acceptor) this family is modelled on carry the same layering property, so
       // the leg is a house rule rather than a rule invented for one directory.
-      for (const family of ["packages/work/src/tune/", "packages/work/src/audit/", "packages/work/src/acceptor/"]) {
+      for (const family of ["packages/work/src/audit/", "packages/work/src/acceptor/"]) {
         const siblings = units.filter((unit) => unit.rel.startsWith(family));
         assert.ok(siblings.length > 0, `${family} exists`);
         for (const sibling of siblings) {

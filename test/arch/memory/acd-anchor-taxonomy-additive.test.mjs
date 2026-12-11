@@ -66,7 +66,7 @@ export const archTests = [
     run: async () => {
       const temp = await mkdtemp(path.join(os.tmpdir(), "aof-anchor-contract-"));
       try {
-        const loops = path.join(temp, "loops");
+        const loops = path.join(temp, "controls");
         await mkdir(loops);
         await writeFile(path.join(loops, "good.md"), "---\nid: anchor:good\nkind: anchor\ntitle: Good\nground: build-stamp\nobserves: module:src/build-info.mjs#readBuildInfo\n---\n# Good\n");
         await writeFile(path.join(loops, "prose.md"), "---\nid: anchor:prose\nkind: anchor\ntitle: Prose\nground: process-exit\nobserves: prose:docs/evidence.md\n---\n# Prose\n");

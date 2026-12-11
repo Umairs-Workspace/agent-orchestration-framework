@@ -5,7 +5,7 @@ import { updateWork } from "../../../work/update.mjs";
 import { formatFriendlyApplyAction, relativeDisplayPath } from "../../../render-plan.mjs";
 import { RUNTIME_FLAGS, hasRuntimeOptions, parseRuntimes } from "../../../spine/flags.mjs";
 
-export function assembleCommandsInitUpdate({ workInitServices, workMemoryServices, configInspectServices = null, workDoctorExamplesServices = null, workServices = null }) {
+export function assembleCommandsInitUpdate({ workInitServices, workMemoryServices, configInspectServices = null, workDoctorExamplesServices = null, workServices = null, provideCommandCore = null }) {
   // work:init / work:update — render the ACD bundle into a repo, and re-render it
   // drift-checked against the install manifest (m42 wave (d) leg d1, wave-3 tail;
   // formerly cli.mjs's CLI-only workInitCommand / workUpdateCommand). Both ride
@@ -46,6 +46,15 @@ export function assembleCommandsInitUpdate({ workInitServices, workMemoryService
       return [];
     }
   }
+  // 228/ADR-006 §4 — the update regenerates a generated `loops.md` as `controls.md` through the
+  // document verb itself: the registered `work:controls-document` over the target's own loaded
+  // workspace, which owns the document's path and its one write. A dry run asks its bare face, which
+  // touches no disk. Answers the path the document has (or would have).
+  const renderControlsDocument = provideCommandCore == null || loadWorkspace == null ? null : async (targetDir, { write }) => {
+    const { invoke } = await provideCommandCore();
+    const workspace = await loadWorkspace(targetDir);
+    return (await invoke("work:controls-document", write ? { write: true } : {}, { workspace })).path;
+  };
   // m43 / ADR-002 — the co-authored settings merge reports on the SAME envelope the
   // plan does, so a refusal (`claude-settings-unparseable`) or a restored drift is
   // visible on both faces rather than only in a log line.
@@ -338,6 +347,7 @@ export function assembleCommandsInitUpdate({ workInitServices, workMemoryService
         targetDir: input.targetDir,
         dryRun: Boolean(input.dryRun),
         force: Boolean(input.force),
+        ...(renderControlsDocument ? { renderControlsDocument } : {}),
       });
       if (result.notInitialized) return { ...result, targetDir: input.targetDir };
       // The check only reads, so a dry run prints it too.
@@ -372,6 +382,7 @@ export function assembleCommandsInitUpdate({ workInitServices, workMemoryService
         lines.push(...actionLines(result));
         lines.push(...notInstallableLines(result.notInstallable));
         lines.push(...memoryConfigLines(result.memoryConfig));
+        lines.push(...controlsLines(result.controls));
         if (!result.dryRun) {
           const { created, updated, skipped, deleted } = result.summary;
           const drift = result.summary["drift-warning"];
@@ -399,6 +410,7 @@ export function assembleCommandsInitUpdate({ workInitServices, workMemoryService
           actions: jsonActions(result),
           notInstallable: result.notInstallable,
           ...(result.memoryConfig ? { memoryConfig: result.memoryConfig } : {}),
+          ...(result.controls ? { controls: result.controls } : {}),
           claudeSettings: result.claudeSettings ?? null,
           testLayout: result.testLayout ?? [],
           operatorProfile: result.operatorProfile ?? [],
@@ -421,6 +433,23 @@ function memoryConfigLines(memoryConfig) {
     ...memoryConfig.moves.map(({ from, to }) => `memory: ${from} → ${to}`),
     ...memoryConfig.conflicts.map(({ path: from, replacement }) => `memory: ${from} and ${replacement} both set — left as written; choose one`),
   ];
+}
+
+// 228/ADR-006 §4 — the registry's move to `.aof/controls/`: each file left behind in the old
+// folder, the folder's removal, and the generated document's regeneration. None when the repository
+// held neither the old folder nor a `loops.md`, so a repository with nothing to move hears nothing.
+function controlsLines(controls) {
+  if (!controls) return [];
+  const lines = [];
+  for (const file of controls.kept) {
+    lines.push(`controls: ${file} stays — a person changed it, or aof never installed it; the registry now lives in .aof/controls/`);
+  }
+  if (controls.folderRemoved) lines.push(`controls: ${controls.dryRun ? "would remove" : "removed"} the empty .aof/loops/ — the registry now lives in .aof/controls/`);
+  else if (controls.folderPresent) lines.push("controls: .aof/loops/ stays while it holds the files named above");
+  const document = controls.document;
+  if (document?.kept) lines.push(`controls: ${document.kept} stays — ${document.reason}`);
+  else if (document) lines.push(`controls: ${document.written ? "regenerated" : "would regenerate"} ${document.from} as ${document.to}`);
+  return lines;
 }
 
 // 192/ADR-007 §2 — the optional practices, one aligned row each: whether it is on, its id, its

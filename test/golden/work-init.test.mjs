@@ -37,7 +37,7 @@ const INSTALL_RECORDS = ["project/.aof/aof.lock.json", "project/.aof/aof.apply-j
 const RUNTIME_SCOPED_AOF_RECORDS = Object.freeze({
   claude: ["project/.aof/aof.apply-journal.json"],
   codex: [],
-  opencode: ["project/.aof/aof.apply-journal.json", "project/.aof/loops/"],
+  opencode: ["project/.aof/aof.apply-journal.json", "project/.aof/controls/"],
 });
 
 const lane = LANES.find((candidate) => candidate.id === LANE);

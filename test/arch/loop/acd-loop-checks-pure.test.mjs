@@ -30,7 +30,7 @@ const runFile = promisify(execFile);
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const checksPath = path.join(root, "packages/work-graph/src/checks.mjs");
 const loaderPath = path.join(root, "packages/work-graph/src/registry.mjs");
-const commandPath = path.join(root, "packages/work-graph/src/commands/loops-groundedness.mjs");
+const commandPath = path.join(root, "packages/work-graph/src/commands/controls-check.mjs");
 const CHECK_NAMES = Object.freeze({
   grounding: "checkGrounding",
   "anchor-grounding": "checkAnchorGrounding",
@@ -47,7 +47,7 @@ function node(id, kind, cadence, edges = {}, optimizing = false) {
   }, edges };
 }
 const endpoint = (raw) => ({ raw, scheme: raw.split(":")[0], operand: raw.split(":")[1], resolved: true });
-const model = { source: path.join(root, "loops"), present: true, findings: [], nodes: [
+const model = { source: path.join(root, "controls"), present: true, findings: [], nodes: [
   { ...node("actor:root", "actor", undefined, { "target-setting": [endpoint("loop:a")] }), fields: { ground: { kind: "enum", value: "exogenous" } } },
   node("loop:a", "loop", { kind: "periodic", ms: 10_000 }, { "target-setting": [endpoint("loop:b")] }, true),
   node("loop:b", "loop", { kind: "periodic", ms: 5_000 }),
@@ -132,7 +132,7 @@ export const archTests = [
       assert.match(commandSource, /resolveAnchorAuthorities/);
 
       const authorityModel = {
-        source: path.join(root, "loops"), present: true, findings: [], nodes: [
+        source: path.join(root, "controls"), present: true, findings: [], nodes: [
           {
             id: "anchor:gate", kind: "anchor", path: path.join(root, "gate.md"),
             fields: {
@@ -161,7 +161,7 @@ export const archTests = [
       assert.equal(ADMITTED_KEYS.loop.has("independence"), false, "a loop cannot assert watcher independence");
       assert.equal(ADMITTED_KEYS.loop.has("watcher"), false, "the watched loop cannot claim a watcher");
 
-      const absent = path.join(root, "never-created", "loops");
+      const absent = path.join(root, "never-created", "controls");
       const loop = {
         id: "loop:build", kind: "loop", title: "build", path: path.join(absent, "build.md"),
         fields: {
@@ -320,7 +320,7 @@ export const archTests = [
       });
       const WINDOW = 90 * 86_400_000;
       const NOW = Date.UTC(2026, 7, 30);
-      const subject = { source: path.join(root, "loops"), present: true, findings: [], nodes: [anchorAt(NOW - WINDOW - 1)] };
+      const subject = { source: path.join(root, "controls"), present: true, findings: [], nodes: [anchorAt(NOW - WINDOW - 1)] };
       assert.equal(assessAnchorFreshness(subject, { now: NOW, window: WINDOW }).anchors[0].verdict, "stale");
       assert.equal(assessAnchorFreshness(subject, { now: NOW - WINDOW, window: WINDOW }).anchors[0].verdict, "fresh",
         "the SAME model at an earlier handed-in instant is fresh — the answer is a function of the argument and of nothing ambient");
@@ -354,9 +354,9 @@ export const archTests = [
       // (d) SEVERITY IS A PROPERTY OF THE CODE, IN A TABLE.
       assert.doesNotMatch(checksSource, /severity:\s*["'`]/u, "no construction site in the module spells a severity literal");
       const consulted = assessLoopConsultation(
-        { source: path.join(root, "loops"), present: true, findings: [], nodes: [] }, { executions: [] },
+        { source: path.join(root, "controls"), present: true, findings: [], nodes: [] }, { executions: [] },
       );
-      const silent = assessInstrumentSilence([], { now: NOW, root: path.join(root, "loops") });
+      const silent = assessInstrumentSilence([], { now: NOW, root: path.join(root, "controls") });
       const byCode = new Map();
       for (const entry of [...consulted.findings, ...silent.findings, ...assessAnchorFreshness(subject, { now: NOW, window: WINDOW }).findings]) {
         const seen = byCode.get(entry.code);
@@ -393,7 +393,7 @@ export const archTests = [
     // source sweep and to a single in-process call.
     name: "arch/59 FF-5907: every audit lane is arguments-in/result-out and byte-stable in-process and in a fresh process",
     run: async () => {
-      const SOURCE = path.join(root, "audit-determinism-fixture-not-on-disk", "loops");
+      const SOURCE = path.join(root, "audit-determinism-fixture-not-on-disk", "controls");
       const anchorNode = {
         id: "anchor:soak", kind: "anchor", title: "soak", path: path.join(SOURCE, "soak.md"),
         fields: {

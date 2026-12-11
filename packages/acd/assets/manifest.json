@@ -741,7 +741,7 @@
         "id": "aof-validate",
         "kind": "skill"
       },
-      "hash": "sha256:50f147dd7818e6359ebc940fdfee9d2de8cbbf0f98785d65afc25b7bebb50ed5"
+      "hash": "sha256:7a43be309c55269aa3cb62315f80056bca4b8ba1112935984c609b4334b6eec8"
     },
     {
       "path": ".agents/skills/aof-validate/agents/openai.yaml",
@@ -780,166 +780,166 @@
       "hash": "sha256:32a66df65328d00cb4ddfa03e55863680911749fe879bf3a5189d05aab0f8f86"
     },
     {
+      "path": ".aof/controls/autonomous-cascade-watcher.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "watcher-autonomous-cascade",
+        "kind": "asset"
+      },
+      "hash": "sha256:08fd81e26db25aa51c696baa33b2efe54a700eebd00983dc6d22673716aa8196"
+    },
+    {
+      "path": ".aof/controls/autonomous-cascade.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "loop-autonomous-cascade",
+        "kind": "asset"
+      },
+      "hash": "sha256:92a24d324ae75941524cc7ac2362dc7ddde7c4af62abb6d2035d8db3c6c68192"
+    },
+    {
+      "path": ".aof/controls/build-to-green-watcher.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "watcher-build-to-green",
+        "kind": "asset"
+      },
+      "hash": "sha256:273e527a75b072f5c79313d32aa8199bd58fe2b2dea946b1e559498214191e9a"
+    },
+    {
+      "path": ".aof/controls/build-to-green.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "loop-build-to-green",
+        "kind": "asset"
+      },
+      "hash": "sha256:5a8c2cf3e73979299ea0b0f006ac7a322c45b65659b4c8ea3e0175b4b0d43d55"
+    },
+    {
+      "path": ".aof/controls/instrument-audit.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "auditor-instrument-audit",
+        "kind": "asset"
+      },
+      "hash": "sha256:1a29fe4014e044f18bbc8705f79bb689bcabfdf684672fe828e27ab3a99f4d5f"
+    },
+    {
+      "path": ".aof/controls/mesh-assignment-reclaim.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "loop-mesh-assignment-reclaim",
+        "kind": "asset"
+      },
+      "hash": "sha256:73b6b89e7615ba68460de7a9be87bde90f3aa22e0e2d92a3d54a63a8a0e322e3"
+    },
+    {
+      "path": ".aof/controls/operator.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "actor-operator",
+        "kind": "asset"
+      },
+      "hash": "sha256:0bbfda6c2f561915bf8dac93a87731a9f1eaf3bac0e7026d6bfbe74f103db360"
+    },
+    {
+      "path": ".aof/controls/product-owner.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "actor-product-owner",
+        "kind": "asset"
+      },
+      "hash": "sha256:67ccc37ded58fad494749d4e84963d31dcd7724c3e41f3ef05df1ac3f6ada531"
+    },
+    {
+      "path": ".aof/controls/retrospective-memory-ingest.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "loop-retrospective-memory-ingest",
+        "kind": "asset"
+      },
+      "hash": "sha256:e9c18dfe9cbeb0b3b9bcc4970affd42afda921dae27e1e92d2fd6155a2cc5bb5"
+    },
+    {
+      "path": ".aof/controls/review-fix-rereview-watcher.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "watcher-review-fix-rereview",
+        "kind": "asset"
+      },
+      "hash": "sha256:cb9f1839dcc54ecfae4ae4267a54cb6833e08f90a26145a6e4e9e3bee739abef"
+    },
+    {
+      "path": ".aof/controls/review-fix-rereview.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "loop-review-fix-rereview",
+        "kind": "asset"
+      },
+      "hash": "sha256:1ffdcaaad4893d21a99d3484667ba599551032eddcbd1348f689f3c15ca46afd"
+    },
+    {
+      "path": ".aof/controls/rubric-process-exit.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "anchor-rubric-process-exit",
+        "kind": "asset"
+      },
+      "hash": "sha256:c5661590782610b3d187a604633c218c9896ad7b7e1e290c85da29ee1a711af0"
+    },
+    {
+      "path": ".aof/controls/run-lifecycle-policy.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "anchor-run-lifecycle-policy",
+        "kind": "asset"
+      },
+      "hash": "sha256:68f3a9fff21c5ebc3595ba74c0bb980c941ccbfdc5550a7b8c82e6a850323d0a"
+    },
+    {
+      "path": ".aof/controls/run-liveness.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "anchor-run-liveness",
+        "kind": "asset"
+      },
+      "hash": "sha256:5d5d16a77db505081784eee023f227f00cc86ada67ca9e584426750c89fa89ae"
+    },
+    {
+      "path": ".aof/controls/run-resilience.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "loop-run-resilience",
+        "kind": "asset"
+      },
+      "hash": "sha256:4f1892d9fded78f582147413b7b0ce9b452361b8d203b826249e16b36cb0ff14"
+    },
+    {
+      "path": ".aof/controls/speed-thoroughness-autonomy.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "arbiter-speed-thoroughness-autonomy",
+        "kind": "asset"
+      },
+      "hash": "sha256:0f0ddb79ca8b303322db032bb3bf38870a9fec2690dd126acd8d02cce656014e"
+    },
+    {
+      "path": ".aof/controls/verify-triage-accept.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "loop-verify-triage-accept",
+        "kind": "asset"
+      },
+      "hash": "sha256:70de33ac61b9ef051d92e6a755b864a07d4a77f794b98d1f82115e6e4770a180"
+    },
+    {
       "path": ".aof/frozen-set.jsonc",
       "runtime": "claude",
       "resource": {
         "id": "frozen-set-declaration",
         "kind": "asset"
       },
-      "hash": "sha256:3ee6cfaf0d47e70f4f1fcf8d6d182c0fef77cd3581b45a35102704b9a5a87bfd"
-    },
-    {
-      "path": ".aof/loops/autonomous-cascade-watcher.md",
-      "runtime": "claude",
-      "resource": {
-        "id": "watcher-autonomous-cascade",
-        "kind": "asset"
-      },
-      "hash": "sha256:978dbe7dfbbc7127598276f77ba8d69e91673afc5b56ce0f8adeea9c6cc58fcc"
-    },
-    {
-      "path": ".aof/loops/autonomous-cascade.md",
-      "runtime": "claude",
-      "resource": {
-        "id": "loop-autonomous-cascade",
-        "kind": "asset"
-      },
-      "hash": "sha256:ac659cf703f5380886dfce8522b4ac42fa8cc7b310352ad8a001eaecf774ead8"
-    },
-    {
-      "path": ".aof/loops/build-to-green-watcher.md",
-      "runtime": "claude",
-      "resource": {
-        "id": "watcher-build-to-green",
-        "kind": "asset"
-      },
-      "hash": "sha256:2559ea21c653a66483dc998a48aedda58fb74c457cdeb6debc6c0265859b245f"
-    },
-    {
-      "path": ".aof/loops/build-to-green.md",
-      "runtime": "claude",
-      "resource": {
-        "id": "loop-build-to-green",
-        "kind": "asset"
-      },
-      "hash": "sha256:6b11783a607939ff99dbb751ffea3975136319550d4be02c30ee26dfb5991024"
-    },
-    {
-      "path": ".aof/loops/instrument-audit.md",
-      "runtime": "claude",
-      "resource": {
-        "id": "auditor-instrument-audit",
-        "kind": "asset"
-      },
-      "hash": "sha256:0a2076695471df806de711d63d84bc783cf2dc7693e2615c7b9d6730d15f7a10"
-    },
-    {
-      "path": ".aof/loops/mesh-assignment-reclaim.md",
-      "runtime": "claude",
-      "resource": {
-        "id": "loop-mesh-assignment-reclaim",
-        "kind": "asset"
-      },
-      "hash": "sha256:dd3b9c3f27541811db396e5008fbeff461d70bf9b91aaee53b341836619e782d"
-    },
-    {
-      "path": ".aof/loops/operator.md",
-      "runtime": "claude",
-      "resource": {
-        "id": "actor-operator",
-        "kind": "asset"
-      },
-      "hash": "sha256:1408aa30c2402283628eb7f7b2fc473d7395275c0feebe6b60f3b7e5fccfd634"
-    },
-    {
-      "path": ".aof/loops/product-owner.md",
-      "runtime": "claude",
-      "resource": {
-        "id": "actor-product-owner",
-        "kind": "asset"
-      },
-      "hash": "sha256:371c9965cdefaee475ac52eac8f8eeb0dcede6d397b8dcb75443aecdfe66e816"
-    },
-    {
-      "path": ".aof/loops/retrospective-memory-ingest.md",
-      "runtime": "claude",
-      "resource": {
-        "id": "loop-retrospective-memory-ingest",
-        "kind": "asset"
-      },
-      "hash": "sha256:c60c0c3951632832751ae24c2d9ec46081f81e37498122182305828875421275"
-    },
-    {
-      "path": ".aof/loops/review-fix-rereview-watcher.md",
-      "runtime": "claude",
-      "resource": {
-        "id": "watcher-review-fix-rereview",
-        "kind": "asset"
-      },
-      "hash": "sha256:077a444459a2db8a4297f4efe49f55adde167cd98d1f82fb83539fbb129d81af"
-    },
-    {
-      "path": ".aof/loops/review-fix-rereview.md",
-      "runtime": "claude",
-      "resource": {
-        "id": "loop-review-fix-rereview",
-        "kind": "asset"
-      },
-      "hash": "sha256:281e6f46b4ad03c09f14d987124f95e7a551c4cbe582d7535facb3ac31d38b75"
-    },
-    {
-      "path": ".aof/loops/rubric-process-exit.md",
-      "runtime": "claude",
-      "resource": {
-        "id": "anchor-rubric-process-exit",
-        "kind": "asset"
-      },
-      "hash": "sha256:19ddf318e6f5f858191c00996dbae417e81d4dd221a91ac4b5520bfafbcea87c"
-    },
-    {
-      "path": ".aof/loops/run-lifecycle-policy.md",
-      "runtime": "claude",
-      "resource": {
-        "id": "anchor-run-lifecycle-policy",
-        "kind": "asset"
-      },
-      "hash": "sha256:9acd0345b1cd168af9109c7d5b475e5be78dfd12a80da2508cafdf5fd9cedbcf"
-    },
-    {
-      "path": ".aof/loops/run-liveness.md",
-      "runtime": "claude",
-      "resource": {
-        "id": "anchor-run-liveness",
-        "kind": "asset"
-      },
-      "hash": "sha256:2b2ebbef340dcfb86acaa292d8b24c5fe0771162bc2ce20a906247cb6bb0ce1a"
-    },
-    {
-      "path": ".aof/loops/run-resilience.md",
-      "runtime": "claude",
-      "resource": {
-        "id": "loop-run-resilience",
-        "kind": "asset"
-      },
-      "hash": "sha256:a5c28e87d7e35008229b75e106556388eed30b1b732828babc2930cbb30e6c40"
-    },
-    {
-      "path": ".aof/loops/speed-thoroughness-autonomy.md",
-      "runtime": "claude",
-      "resource": {
-        "id": "arbiter-speed-thoroughness-autonomy",
-        "kind": "asset"
-      },
-      "hash": "sha256:ca6741a7f3912c086d3784002857525eb0fa9fe909683a01020401325d6a1a94"
-    },
-    {
-      "path": ".aof/loops/verify-triage-accept.md",
-      "runtime": "claude",
-      "resource": {
-        "id": "loop-verify-triage-accept",
-        "kind": "asset"
-      },
-      "hash": "sha256:2da50d0902a2e906027cd4816f1da6989786da21486fbb5c88a2527e562e9910"
+      "hash": "sha256:465ccde746f1482dd9a543764ee514edf0280c686b1f0fa0b3d1617feae20864"
     },
     {
       "path": ".aof/templates/work/chore/CHORE.md",
@@ -1569,7 +1569,7 @@
         "id": "validate",
         "kind": "command"
       },
-      "hash": "sha256:dfd4feee2543fb8f5aa0e9d9a97fae11ab8f123da145e4ec3a587670b3b6dd71"
+      "hash": "sha256:e7d8c5e1a7459971b0ffad56e2a33ec0c594a9f0ebc91a2e6a26798b9ec2522e"
     },
     {
       "path": ".claude/commands/aof/verify.md",

@@ -1,4 +1,4 @@
-import * as _aofPublic_aof_work_graph_commands_loop_record from "@aof/work-graph/commands/loop-record";
+import * as _aofPublic_aof_work_graph_commands_loop_record from "@aof/work-graph/commands/controls-record";
 import { defaultApplication as _aofApplication } from "aof/default-application";
 import { createRequire } from "node:module";
 import { existsSync } from "node:fs";
@@ -31,7 +31,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const EXECUTION_RECORD_BASENAME = _aofPublic_aof_work_graph_commands_loop_record.EXECUTION_RECORD_BASENAME;
-const loopRecordCommand = _aofApplication.getCommand("work:loop-record");
+const loopRecordCommand = _aofApplication.getCommand("work:controls-record");
 import { functionBody, stripComments } from "../../support/source-slice.mjs";
 import { ITEM_REF, ctxFor, withRepo } from "../../loop/loop-record-command.test.mjs";
 
@@ -56,7 +56,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 // SIGN-OFF, and it may not recover an execution FACT from the document. That is why widening this
 // list is safe only alongside the per-module assertion in the next entry — the list is not the claim.
 const ALLOWED_READERS = [
-  "packages/work-graph/src/commands/loop-record.mjs",
+  "packages/work-graph/src/commands/controls-record.mjs",
   "packages/work/src/doctor/loop-record.mjs",
 ];
 
@@ -102,7 +102,7 @@ export const archTests = [
   {
     name: "arch/78/02 FF-7805 the writer parses the sign-off and nothing else out of the document",
     run: async () => {
-      const source = stripComments(await readFile(path.join(repoRoot, "packages/work-graph/src/commands/loop-record.mjs"), "utf8"));
+      const source = stripComments(await readFile(path.join(repoRoot, "packages/work-graph/src/commands/controls-record.mjs"), "utf8"));
 
       // ONE read of the file, and its result goes straight into the sign-off parse. A second
       // `readFile` of the record, or a use of `existing` for anything but the parse and the
@@ -134,7 +134,7 @@ export const archTests = [
       for (const file of files) {
         const rel = path.relative(repoRoot, file).split(path.sep).join("/");
         const source = stripComments(await readFile(file, "utf8")).replace(/export\s*\{[^}]*\}\s*from\s*["'][^"']+["'];?/g, "");
-        // The SPECIFIERS, resolved against the importing file, so `./commands/loop-record.mjs` (the
+        // The SPECIFIERS, resolved against the importing file, so `./commands/controls-record.mjs` (the
         // command core's import of the COMMAND) is never mistaken for an import of the projection.
         const specifiers = moduleReferences(source, file).references.filter(entry => !entry.typeOnly && entry.specifier && /^(?:\.|@aof\/)/u.test(entry.specifier))
           .map(({ specifier }) => {
@@ -158,7 +158,7 @@ export const archTests = [
       // the authority on what ran. It projects instead.
       assert.deepEqual(
         importers.projection.sort(),
-        ["packages/work-graph/src/commands/loop-record.mjs", "packages/core/src/application/bindings/work/doctor.mjs"].sort(),
+        ["packages/work-graph/src/commands/controls-record.mjs", "packages/core/src/application/bindings/work/doctor.mjs"].sort(),
         "the execution model is COMPUTED from the run records by every consumer that has one",
       );
       const composition = stripComments(await readFile(path.join(repoRoot, "packages/core/src/application/bindings/work/doctor.mjs"), "utf8"));
@@ -169,11 +169,11 @@ export const archTests = [
       assert.match(doctor, /projectExecution\(/u, "the injected projection is called by the snapshot reader");
       // The RENDERER has exactly one consumer, and it only ever composes bytes — nothing imports it to
       // parse a document back into facts.
-      assert.deepEqual(importers.renderer, ["packages/work-graph/src/commands/loop-record.mjs"], "and the renderer's bytes are composed in one place");
+      assert.deepEqual(importers.renderer, ["packages/work-graph/src/commands/controls-record.mjs"], "and the renderer's bytes are composed in one place");
 
       // The stable contract is the command's `--json`, so the model reaches a consumer through the
       // registry. Asserted on the command itself rather than on prose about it.
-      assert.equal(loopRecordCommand.id, "work:loop-record");
+      assert.equal(loopRecordCommand.id, "work:controls-record");
       assert.equal(typeof loopRecordCommand.cli.json, "function", "the command has a machine face");
     },
   },

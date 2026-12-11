@@ -26,8 +26,8 @@ import { fileURLToPath } from "node:url";
 import { stripComments } from "../../support/source-slice.mjs";
 
 const writer = Object.freeze({
-  ..._aofApplication.graph.commandTools.loopRecord,
-  loopRecordCommand: _aofApplication.getCommand("work:loop-record"),
+  ..._aofApplication.graph.commandTools.controlsRecord,
+  loopRecordCommand: _aofApplication.getCommand("work:controls-record"),
 });
 import * as checker from "@aof/work/doctor/loop-record";
 import { ITEM_REF, ctxFor, signInPlace, signedRow, withRepo } from "../../loop/loop-record-command.test.mjs";
@@ -166,7 +166,7 @@ export const archTests = [
       }
       // 52/FF-5202's own sweep covers this file too (it matches `^work-doctor.*\.mjs$`); asserted here
       // for THIS story, so a registry reference added by this milestone reds against this milestone.
-      assert.doesNotMatch(source, /work-loops|loops-show|loops-graph|loops-groundedness|loops-validate|work:loops-/, "and it names the loop registry family nowhere");
+      assert.doesNotMatch(source, /work-loops|controls-show|controls-map|controls-check|work:loops-/, "and it names the loop registry family nowhere");
     },
   },
 ];

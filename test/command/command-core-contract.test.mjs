@@ -138,33 +138,33 @@ const WORK_IDS = [
   // never a /api/work route).
   "work:dispatch",
   // milestone 52 / story 03 — the loop REGISTRY reads. Inspection of the declared loop
-  // graph: show it, render it, check it. CLI-only by design, and for a stronger reason
+  // graph: show it, render it, check it. (228/ADR-006: the family is `controls`; the validation and
+  // the groundedness report are one verb, `check`.) CLI-only by design, and for a stronger reason
   // than the usual carve-out — m52's own FF-5202 bans the loop family from `ui/`, so a
   // board route would be a door no UI is permitted to open.
-  "work:loops-show",
-  "work:loops-graph",
-  "work:loops-validate",
-  "work:loops-groundedness",
-  // story 79 — work:loop-document, the registry's ONE writer: it projects the four reads above
+  "work:controls-show",
+  "work:controls-map",
+  "work:controls-check",
+  // story 79 — work:controls-document, the registry's ONE writer: it projects the four reads above
   // onto a committed markdown document at the work-directory root, so a change to a loop record
   // shows up as a picture in the pull request. Its bare face is a READ and `--write` is the only
   // door to disk. The id carries the EXECUTION family name 52/FF-5201 forces (a `work:loops-…`
   // writer would be red twice over — once for changing that gate's discovered module set, once
-  // for writing); the CLI route still sits at `aof work loops document`, beside the reads.
+  // for writing); the CLI route still sits at `aof work controls document`, beside the reads.
   // BOARD_DEFERRED for the same reason the four reads are: 52/FF-5202 bans the loop family from
   // `ui/`, so a served route would be a door no UI is permitted to open.
-  "work:loop-document",
-  // milestone 78 / story 02 — work:loop-record, the PER-ITEM loop execution record: it projects the
+  "work:controls-document",
+  // milestone 78 / story 02 — work:controls-record, the PER-ITEM loop execution record: it projects the
   // item's own run records against the declared registry and writes `EXECUTION.md` into the item's
   // folder, with a frozen sign-off block a human signs. Its bare face is a READ and `--write` is
   // the only door to disk. The id carries the EXECUTION family name 52/FF-5201 forces, for the same
-  // reason `work:loop-document` does; its ROUTE is `aof work loop-record <ref>` rather than a fifth
+  // reason `work:controls-document` does; its ROUTE is `aof work controls record <ref>` rather than a fifth
   // `aof work loops …` verb, because it answers for one item and takes a ref while that family
   // answers for the framework-wide registry and takes none. BOARD_DEFERRED on the decision chore 64
   // already recorded for this family (78/ADR-008): 52/FF-5202 bans the loop family from `ui/`, so a
   // served route would be a door no UI is permitted to open, and the record's surface is a committed
   // markdown file the operator already has in their editor.
-  "work:loop-record",
+  "work:controls-record",
   // milestone 53 / story 02 — the code-owned loop shell and its three local phase
   // drivers. `work:loop`'s REGISTERED run is the read-only ten-key probe (FF-5304);
   // the executing form is the launcher body, which the registry never reaches. The
@@ -227,16 +227,12 @@ const WORK_IDS = [
   // BOARD_DEFERRED for the reason `grade` is: a served route would let a page load spawn a bounded
   // child per cited control.
   "work:audit",
-  // milestone 61 / story 06 — the disciplined acceptor's report-first CLI face.
-  "work:acceptor",
-  // milestone 62 / story 04 — the read-only tuner convergence face.
-  "work:tune",
   // milestone 63 / story 05 — the trigger's face, this milestone's ONE registered surface. It
   // composes the four `packages/core/src/work-trigger/` leaves, obtains the two gate readings through this
   // registry and emits the `work:loop` input each declared trigger resolves to plus the argv that
   // carries it; it declares no `cli.launch`, because 53/ADR-005 left the loop exactly one
   // launcher and this face resolves rather than launches. BOARD_DEFERRED (63/ADR-008 §7) for a
-  // reason of its own: the level pre-flight reaches work:doctor and work:loops-groundedness, so a
+  // reason of its own: the level pre-flight reaches work:doctor and work:controls-check, so a
   // served route would let a page load walk the whole work tree.
   "work:trigger",
   // chore (`fc521668`) — work:debt, the maintenance face on `wiki/work/TECH_DEBT.md`. A READ bare
@@ -444,7 +440,8 @@ export const commandCoreContractTests = [
     async run() {
       const root = fileURLToPath(new URL("../../", import.meta.url));
       const result = runNativeWorkspaceTests(root);
-      assert.ok(result.files >= 64, "all owned native files were discovered, including Plan 06's public application and citation checks");
+      // 228/04: 64 -> 62, the native tune.test.mjs and source-units.test.mjs went with work:tune and work:acceptor.
+      assert.ok(result.files >= 62, "all owned native files were discovered, including Plan 06's public application and citation checks");
       assert.ok(result.cases >= 246, `executed ${result.cases} native cases`);
       assert.equal(result.owners.length, 13, "every package has an executed native surface");
       console.log(`# aggregate bridge: ${result.cases} native cases in ${result.files} files`);

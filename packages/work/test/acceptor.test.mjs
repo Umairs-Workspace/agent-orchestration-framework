@@ -45,24 +45,14 @@ test('the acceptor store uses its supplied ledger path and changes only the sele
   assert.equal(await readFile(path.join(root, api.CONFIG_RELPATH), 'utf8'), original.replace('"reviewRounds": 2', '"reviewRounds": 3'));
 }));
 
-test('observation census uses the supplied journal reader and path policy', () => {
-  const seen = [];
+test('dispatch-worktree folding uses the supplied path policy', () => {
   const api = createAcceptorObservations({
     dispatchWorktreeSlug: ref => `lane-${ref}`,
     meshDispatchWorktreesRoot: root => path.join(root, 'lanes'),
     isUnderMeshDispatchWorktreesRoot: (root, candidate) => path.resolve(candidate).startsWith(path.resolve(root, 'lanes') + path.sep),
-    readEvents: (journal, request) => { seen.push({ journal, request }); return []; },
   });
-  assert.deepEqual(seen, []);
   const root = path.resolve('fixture');
   const folded = api.foldDispatchWorktree(path.join(root, 'lanes', 'lane-item', 'nested'));
   assert.equal(folded.workspace, root);
   assert.equal(folded.worktrees[0].minted, true);
-  const journal = { databasePath: 'fixture.sqlite' };
-  api.readObservationCensus(journal, { workspaceRoot: root, roots: [], limit: 7 });
-  assert.equal(seen.length, api.OBSERVATION_SWEEPS.length);
-  for (const [index, call] of seen.entries()) {
-    assert.equal(call.journal, journal);
-    assert.deepEqual(call.request, { name: api.OBSERVATION_SWEEPS[index].event, limit: 7 });
-  }
 });

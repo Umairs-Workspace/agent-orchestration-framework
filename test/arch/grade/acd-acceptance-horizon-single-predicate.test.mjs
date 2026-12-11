@@ -52,7 +52,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 //     predicate passes on every case in this tree and would silently never close an epoch
 //     for a milestone parked in review — which the lifecycle admits and 3 of 4 spikes have
 //     already done.
-//   • No module under `packages/core/src/work-acceptor/` — nor `packages/core/src/commands/acceptor.mjs` — spells any
+//   • No module under `packages/work/src/acceptor/` spells any
 //     of the five status words, so the acceptor cannot acquire a second opinion about them.
 //   • The criterion-revision window is computed from the two record sources ADR-004 §1b
 //     names and NOT from the set of open milestones. That reading is an off switch and the
@@ -83,15 +83,14 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const srcDir = path.join(repoRoot, "packages", "core", "src");
 
 const THE_ONE_HOME = "packages/work/src/lifecycle.mjs";
-// 61/FF-6104's subjects. The acceptor's directory, and the face that has not landed yet —
-// named rather than globbed, so the day it arrives it is already inside the sweep.
+// 61/FF-6104's subject: the acceptor's directory. (Its face, `commands/acceptor.mjs`, was deleted
+// with `work:acceptor` in 228/04.)
 const ACCEPTOR_DIR = "packages/work/src/acceptor";
-const ACCEPTOR_FACE = "packages/work/src/commands/acceptor.mjs";
 // The lifecycle's five words, spelled ONCE here so the two 61 legs below and the 66 lane
 // above ask the same question of the tree.
 const THE_FROZEN_FIVE = ["not-started", "in-progress", "blocked", "in-review", "done"];
 // The auditor's own record, read where a workspace carries it (ADR-004 §3 cites `:8`).
-const AUDITOR_RECORD = path.join(repoRoot, ".aof", "loops", "instrument-audit.md");
+const AUDITOR_RECORD = path.join(repoRoot, ".aof", "controls", "instrument-audit.md");
 const THE_NAMED_WRITE_SITE = "packages/work/src/commands/migrate-folder.mjs";
 // The line the call sits on — a citation a test can check is a citation that stays true.
 // And it did what it was built to do: 119/02 added no code to this module and still moved this
@@ -531,7 +530,7 @@ export const archTests = [
     name: "arch/61 FF-6104: no acceptor module spells a lifecycle word — the acceptor cannot acquire a second opinion about what `done` means",
     run: async () => {
       const sources = strippedSources(await readSources());
-      const acceptorSources = sources.filter((entry) => entry.file.startsWith(`${ACCEPTOR_DIR}/`) || entry.file === ACCEPTOR_FACE);
+      const acceptorSources = sources.filter((entry) => entry.file.startsWith(`${ACCEPTOR_DIR}/`));
       assert.ok(acceptorSources.length > 0, `non-vacuity: the acceptor's modules were found (${acceptorSources.map((entry) => entry.file).join(", ")})`);
       const offenders = [];
       for (const entry of acceptorSources) {

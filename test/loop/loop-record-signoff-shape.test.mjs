@@ -27,7 +27,7 @@ import {
   isSignedRow,
   readSignoff,
 } from "@aof/work/doctor/loop-record";
-const loopRecordCommand = _aofApplication.getCommand("work:loop-record");
+const loopRecordCommand = _aofApplication.getCommand("work:controls-record");
 import { BARE_RUNS, ITEM_REF, ctxFor, signInPlace, signedRow, withRepo } from "./loop-record-command.test.mjs";
 
 const write = async (repo) => await loopRecordCommand.run({ ref: ITEM_REF, write: true }, await ctxFor(repo));

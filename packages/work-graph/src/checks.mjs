@@ -334,7 +334,7 @@ function analyseGrounding(model, resolutions = {}, unrefreshedAnchors = null) {
     // `verdict` degrades to `stale`, `groundVerdict` still says what the ground was, and the finding
     // the classification earns is emitted either way. Folding the two into one ternary made a
     // handed-in window DELETE a `loop-graph-grounded-exogenous-only` warning — the audit and
-    // `aof work loops groundedness` then disagreed about one registry, which is precisely the
+    // `aof work controls check` then disagreed about one registry, which is precisely the
     // substitution "degrades rather than disappears" exists to forbid.
     const verdict = groundOnlyUnrefreshed ? "stale" : groundVerdict;
     const component = { members, verdict, groundClasses: classes, staleAuthorities: stale };
@@ -367,8 +367,7 @@ function analyseGrounding(model, resolutions = {}, unrefreshedAnchors = null) {
  * 59/ADR-005 §1/§2 — the report gains a THIRD argument and nothing else moves. `freshness` is
  * `{ now, window }`, both numbers on the same clock, both handed IN: the module reads no clock and
  * converts no unit, so days-to-window is the impure command edge's arithmetic and not this leaf's
- * (ADR-005 §4, FF-5907). Called with two arguments — which is what `work:loops groundedness` and
- * `work:loops validate` do — the result is byte-identical to 55's, because a report that was never
+ * (ADR-005 §4, FF-5907). Called with two arguments — which is what `work:controls-check` does — the result is byte-identical to 55's, because a report that was never
  * given a window has nothing to say about freshness and saying `[]` would read as "nothing is stale".
  */
 export function buildGroundednessReport(model, resolutions = {}, freshness = null) {
@@ -392,8 +391,8 @@ export function buildGroundednessReport(model, resolutions = {}, freshness = nul
       ));
     }
     // EMITTED FROM THE CLASSIFICATION, NEVER FROM THE DEGRADED VERDICT. This is the line that keeps
-    // a three-argument call a strict SUPERSET of the two-argument one: every finding `work:loops
-    // groundedness` reports over a registry is still reported when the audit hands in a window.
+    // a three-argument call a strict SUPERSET of the two-argument one: every finding `work:controls-check`
+    // reports over a registry is still reported when the audit hands in a window.
     const classified = component.groundVerdict ?? component.verdict;
     if (classified === "anchored") continue;
     if (classified === "stale") {
@@ -888,7 +887,7 @@ export function checkTimescale(model) {
 // `work.audit.anchorStaleDays` into a window on this clock is the impure command edge's arithmetic
 // (ADR-005 §2/§4) — not this leaf's.
 //
-// These lanes are NOT `work:loops validate` checks. `CHECK_IDS` stays SIX and `CHECK_FINDING_CODES`
+// These lanes are NOT `work:controls-check` checks. `CHECK_IDS` stays SIX and `CHECK_FINDING_CODES`
 // stays at its twenty-one, deliberately: 58/ADR-005 §3 refused a seventh check id because
 // `COMPOSED_CHECK_IDS` in `src/work/doctor-loop-ready.mjs` is a second copy of that list kept in step
 // by nothing, and 59/ADR-007 §1 refuses to put the audit on the frozen cost ladder at all. The audit

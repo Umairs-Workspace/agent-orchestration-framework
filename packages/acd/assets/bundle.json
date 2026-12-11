@@ -195,8 +195,8 @@
     {
       "id": "loop-autonomous-cascade",
       "kind": "asset",
-      "file": "loops/autonomous-cascade.md",
-      "target": ".aof/loops/autonomous-cascade.md",
+      "file": "controls/autonomous-cascade.md",
+      "target": ".aof/controls/autonomous-cascade.md",
       "runtimes": [
         "claude",
         "codex"
@@ -205,8 +205,8 @@
     {
       "id": "loop-build-to-green",
       "kind": "asset",
-      "file": "loops/build-to-green.md",
-      "target": ".aof/loops/build-to-green.md",
+      "file": "controls/build-to-green.md",
+      "target": ".aof/controls/build-to-green.md",
       "runtimes": [
         "claude",
         "codex"
@@ -215,8 +215,8 @@
     {
       "id": "loop-mesh-assignment-reclaim",
       "kind": "asset",
-      "file": "loops/mesh-assignment-reclaim.md",
-      "target": ".aof/loops/mesh-assignment-reclaim.md",
+      "file": "controls/mesh-assignment-reclaim.md",
+      "target": ".aof/controls/mesh-assignment-reclaim.md",
       "runtimes": [
         "claude",
         "codex"
@@ -225,8 +225,8 @@
     {
       "id": "loop-retrospective-memory-ingest",
       "kind": "asset",
-      "file": "loops/retrospective-memory-ingest.md",
-      "target": ".aof/loops/retrospective-memory-ingest.md",
+      "file": "controls/retrospective-memory-ingest.md",
+      "target": ".aof/controls/retrospective-memory-ingest.md",
       "runtimes": [
         "claude",
         "codex"
@@ -235,8 +235,8 @@
     {
       "id": "loop-review-fix-rereview",
       "kind": "asset",
-      "file": "loops/review-fix-rereview.md",
-      "target": ".aof/loops/review-fix-rereview.md",
+      "file": "controls/review-fix-rereview.md",
+      "target": ".aof/controls/review-fix-rereview.md",
       "runtimes": [
         "claude",
         "codex"
@@ -245,8 +245,8 @@
     {
       "id": "loop-run-resilience",
       "kind": "asset",
-      "file": "loops/run-resilience.md",
-      "target": ".aof/loops/run-resilience.md",
+      "file": "controls/run-resilience.md",
+      "target": ".aof/controls/run-resilience.md",
       "runtimes": [
         "claude",
         "codex"
@@ -255,8 +255,8 @@
     {
       "id": "loop-verify-triage-accept",
       "kind": "asset",
-      "file": "loops/verify-triage-accept.md",
-      "target": ".aof/loops/verify-triage-accept.md",
+      "file": "controls/verify-triage-accept.md",
+      "target": ".aof/controls/verify-triage-accept.md",
       "runtimes": [
         "claude",
         "codex"
@@ -265,8 +265,8 @@
     {
       "id": "actor-operator",
       "kind": "asset",
-      "file": "loops/operator.md",
-      "target": ".aof/loops/operator.md",
+      "file": "controls/operator.md",
+      "target": ".aof/controls/operator.md",
       "runtimes": [
         "claude",
         "codex"
@@ -275,8 +275,8 @@
     {
       "id": "actor-product-owner",
       "kind": "asset",
-      "file": "loops/product-owner.md",
-      "target": ".aof/loops/product-owner.md",
+      "file": "controls/product-owner.md",
+      "target": ".aof/controls/product-owner.md",
       "runtimes": [
         "claude",
         "codex"
@@ -285,8 +285,8 @@
     {
       "id": "anchor-rubric-process-exit",
       "kind": "asset",
-      "file": "loops/rubric-process-exit.md",
-      "target": ".aof/loops/rubric-process-exit.md",
+      "file": "controls/rubric-process-exit.md",
+      "target": ".aof/controls/rubric-process-exit.md",
       "runtimes": [
         "claude",
         "codex"
@@ -295,8 +295,8 @@
     {
       "id": "anchor-run-liveness",
       "kind": "asset",
-      "file": "loops/run-liveness.md",
-      "target": ".aof/loops/run-liveness.md",
+      "file": "controls/run-liveness.md",
+      "target": ".aof/controls/run-liveness.md",
       "runtimes": [
         "claude",
         "codex"
@@ -305,8 +305,8 @@
     {
       "id": "anchor-run-lifecycle-policy",
       "kind": "asset",
-      "file": "loops/run-lifecycle-policy.md",
-      "target": ".aof/loops/run-lifecycle-policy.md",
+      "file": "controls/run-lifecycle-policy.md",
+      "target": ".aof/controls/run-lifecycle-policy.md",
       "runtimes": [
         "claude",
         "codex"
@@ -315,8 +315,8 @@
     {
       "id": "watcher-build-to-green",
       "kind": "asset",
-      "file": "loops/build-to-green-watcher.md",
-      "target": ".aof/loops/build-to-green-watcher.md",
+      "file": "controls/build-to-green-watcher.md",
+      "target": ".aof/controls/build-to-green-watcher.md",
       "runtimes": [
         "claude",
         "codex"
@@ -325,8 +325,8 @@
     {
       "id": "watcher-review-fix-rereview",
       "kind": "asset",
-      "file": "loops/review-fix-rereview-watcher.md",
-      "target": ".aof/loops/review-fix-rereview-watcher.md",
+      "file": "controls/review-fix-rereview-watcher.md",
+      "target": ".aof/controls/review-fix-rereview-watcher.md",
       "runtimes": [
         "claude",
         "codex"
@@ -335,8 +335,8 @@
     {
       "id": "watcher-autonomous-cascade",
       "kind": "asset",
-      "file": "loops/autonomous-cascade-watcher.md",
-      "target": ".aof/loops/autonomous-cascade-watcher.md",
+      "file": "controls/autonomous-cascade-watcher.md",
+      "target": ".aof/controls/autonomous-cascade-watcher.md",
       "runtimes": [
         "claude",
         "codex"
@@ -345,8 +345,8 @@
     {
       "id": "arbiter-speed-thoroughness-autonomy",
       "kind": "asset",
-      "file": "loops/speed-thoroughness-autonomy.md",
-      "target": ".aof/loops/speed-thoroughness-autonomy.md",
+      "file": "controls/speed-thoroughness-autonomy.md",
+      "target": ".aof/controls/speed-thoroughness-autonomy.md",
       "runtimes": [
         "claude",
         "codex"
@@ -355,8 +355,8 @@
     {
       "id": "auditor-instrument-audit",
       "kind": "asset",
-      "file": "loops/instrument-audit.md",
-      "target": ".aof/loops/instrument-audit.md",
+      "file": "controls/instrument-audit.md",
+      "target": ".aof/controls/instrument-audit.md",
       "runtimes": [
         "claude",
         "codex"

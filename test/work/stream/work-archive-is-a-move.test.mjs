@@ -70,7 +70,6 @@ import { stripComments } from "../../support/source-slice.mjs";
 import { dependencySpecifiers } from "../../support/workspace/configured-source.mjs";
 import { withItemLockFixture, seedActive, withStore, refuse } from "../../support/item-lock-fixture.mjs";
 import { buildThreeRootFixture, writeItem } from "./work-backlog-archive-enumerate.test.mjs";
-import { archTests as tuneReaderTests } from "../../arch/planning/acd-tune-carries-no-second-rule.test.mjs";
 import { archTests as spellerReaderTests } from "../../arch/command/acd-declared-program-single-speller.test.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -1033,10 +1032,9 @@ export const workArchiveIsAMoveTests = [
       }),
   },
 
-  // Scenario Outline: the two path-readers resolve their item by ref and survive its milestone
+  // Scenario Outline: the path-readers (228/04 deleted the tune reader; the speller row remains) resolve their item by ref and survive its milestone
   // being archived
   ...[
-    { test: "test/arch/planning/acd-tune-carries-no-second-rule.test.mjs", literal: "62_milestone_", ref: "62/04", folder: "62_milestone_self-improvement-loop", reads: "STORY.md", suite: tuneReaderTests },
     { test: "test/arch/command/acd-declared-program-single-speller.test.mjs", literal: "72_milestone_", ref: "72/00", folder: "72_milestone_inner-loop", reads: "tasks/00_the-runner-is-declared-or-there-is-no-run.feature", suite: spellerReaderTests },
   ].map((row) => ({
     name: `work/archive-is-a-move: 03 ${path.basename(row.test)} resolves ${row.ref} by ref and survives ${row.folder} being archived`,
@@ -1083,8 +1081,8 @@ export const workArchiveIsAMoveTests = [
       for (const row of unknown) {
         assert.doesNotMatch(row.text, /\b(readFile(?:Sync)?|existsSync|readdir(?:Sync)?|import)\s*\(/, `${row.file}:${row.line} does not read the folder it names (${row.text})`);
       }
-      // The two readers this story rewrote are no longer in the census at all.
-      for (const file of ["test/arch/planning/acd-tune-carries-no-second-rule.test.mjs", "test/arch/command/acd-declared-program-single-speller.test.mjs"]) {
+      // The reader this story rewrote is no longer in the census at all.
+      for (const file of ["test/arch/command/acd-declared-program-single-speller.test.mjs"]) {
         assert.ok(!rows.some((row) => row.file === file), `${file} names no item folder`);
       }
     },

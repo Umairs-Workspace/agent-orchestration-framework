@@ -53,7 +53,8 @@
       "enforcementPoint": "permission denials",
       "aofManaged": "anchors",
       "rule": {
-        "deny": ["Edit(.aof/loops/**)", "Write(.aof/loops/**)"]
+        "deny": ["Edit(.aof/controls/**)", "Write(.aof/controls/**)"],
+        "retired": ["Edit(.aof/loops/**)", "Write(.aof/loops/**)"]
       }
     },
     {

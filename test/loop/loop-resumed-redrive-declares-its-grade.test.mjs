@@ -26,8 +26,8 @@ import { writeFileSync } from "node:fs";
 
 const invoke = _aofApplication.invoke;
 import { LOOP_STOPS } from "../../packages/work-loop/src/engine.mjs";
+import { phaseLoop } from "../../packages/work-loop/src/phase-loops.mjs";
 const runLoopBody = _aofApplication.loop.commandTools.loop.runLoopBody;
-const SHELL_LOOP_ID = _aofApplication.loop.commandTools.loop.SHELL_LOOP_ID;
 const resolveItemExact = _aofApplication.work.commandTools.resolve.resolveItemExact;
 const startRun = _aofApplication.execution.runs.startRun;
 const completeRun = _aofApplication.execution.runs.completeRun;
@@ -54,8 +54,9 @@ const featurePath = (fx) => path.join(fx.storyDir, "tasks", "00_ready.feature");
  * The declaration a process killed mid-loop leaves on the run it had already completed.
  *
  * It carries the loop id (102/00's eighth key) because the run it stands for was minted by THIS
- * shell, which since 102/01 always declares `loop:autonomous-cascade` — so the "the declaration is
- * unchanged" comparison below stays a real check rather than a seven-against-eight mismatch.
+ * shell, which declares each phase's own loop (since 228/03, ADR-004; a continue run declares
+ * `loop:build-to-green` under the shell) — so the "the declaration is unchanged" comparison below
+ * stays a real check rather than a seven-against-eight mismatch.
  * (A genuinely PRE-102 seven-key record still resumes; that is pinned in
  * `test/loop/loop-command-board-state.test.mjs` and `test/loop/work-loop-declaration.test.mjs`.)
  */
@@ -67,7 +68,7 @@ const declarationFor = (cap) => ({
   phase: "continue",
   cycle: 1,
   startedAt: "2026-09-01T00:00:00.000Z",
-  id: SHELL_LOOP_ID,
+  id: phaseLoop("continue").id,
   // 126/02 appends the NINTH key by the same discipline 102/00 used for the eighth, and it is
   // seeded here for the reason stated above: so the "unchanged" comparison below stays a real
   // check rather than an eight-against-nine mismatch. A genuinely pre-126 eight-key record still
@@ -81,6 +82,8 @@ const declarationFor = (cap) => ({
   refine: null,
   // 143/03 — the thirteenth, likewise.
   sessions: null,
+  // 228/03 (ADR-004 §2) — the fourteenth, likewise: a continue run's loop runs under the shell.
+  parent: phaseLoop("continue").parent,
 });
 
 /** A clean baseline of this rule's era: measured before the story's first drive, nothing inherited. */

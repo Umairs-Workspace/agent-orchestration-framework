@@ -2,7 +2,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // FF-5806 — THE DAY-ONE SUPERVISION HIERARCHY IS COMPLETE, ADMISSIBLE AND CORROBORATED.
 //
 // Milestone 58 / story 01, from 58/ADR-001, ADR-002 and ADR-005. Over the records shipped in
-// `packages/acd/assets/loops/`:
+// `packages/acd/assets/controls/`:
 //
 //   every `kind: loop` record has an inbound `target-setting` edge from another node; every
 //   `target-setting` edge's source is a `loop`, an `actor`, or an `anchor` whose `ground:` is

@@ -179,7 +179,9 @@ export const archTests = [
       const readme = await readReadme();
       const table = deriveRouteTable();
       // The loop verbs, DERIVED from the route table by their own words rather than listed here.
-      const loopRoutes = [...table.keys()].filter((key) => key.split(" ").some((word) => /^loops?(?:-|$)/.test(word))).sort();
+      // 228/ADR-006: the registry verbs left the `loops` word for the `controls` family, so the family's own
+      // routes join the derivation by THEIR words — still derived from the table, never listed.
+      const loopRoutes = [...table.keys()].filter((key) => key.startsWith("work controls ") || key.split(" ").some((word) => /^loops?(?:-|$)/.test(word))).sort();
       assert.ok(loopRoutes.length >= 6, `the registry exposes loop verbs (${loopRoutes.join(", ")})`);
       const verdict = assessReadme(readme);
       const spelled = new Set(verdict.resolved.map((entry) => entry.route));

@@ -54,7 +54,6 @@ import { archTests as acdAuditTravelsTwoRootsTests } from "./acd-audit-travels-t
 import { archTests as acdAuditLaneRegistryCompleteTests } from "./acd-audit-lane-registry-complete.test.mjs";
 import { archTests as acdObserveSnapshotsAppendOnlyTests } from "./acd-observe-snapshots-append-only.test.mjs";
 import { archTests as acdObserveAttributionByJoinTests } from "./acd-observe-attribution-by-join.test.mjs";
-import { archTests as acdObservationCensusFilteredTests } from "./acd-observation-census-filtered.test.mjs";
 // TECH_DEBT item 24 (paid 2026-09-05) — the stripper-order ratchet: a hand-rolled comment
 // stripper must remove LINE comments first, or a line comment carrying a block opener blinds
 // every source-reading assertion over that file. Four deliberate red probes are baselined.
@@ -91,7 +90,6 @@ export const tests = [
   ...acdAuditLaneRegistryCompleteTests,
   ...acdObserveSnapshotsAppendOnlyTests,
   ...acdObserveAttributionByJoinTests,
-  ...acdObservationCensusFilteredTests,
   ...acdCommentStripperOrderTests,
   ...acdNoNewSilentCatchTests,
   ...acdControlsNeverExecuteTests,

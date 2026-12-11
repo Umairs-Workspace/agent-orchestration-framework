@@ -17,7 +17,7 @@ import { readShippedManifest } from "../../../packages/core/src/work/bundle-mani
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const descriptor = JSON.parse(await readFile(path.join(root, "packages", "acd", "assets", "bundle.json"), "utf8"));
-const loopMembers = descriptor.members.filter((member) => member.target?.startsWith(".aof/loops/"));
+const loopMembers = descriptor.members.filter((member) => member.target?.startsWith(".aof/controls/"));
 
 export const archTests = [
   {
@@ -26,7 +26,7 @@ export const archTests = [
       assert.ok(loopMembers.length >= 9);
       for (const member of loopMembers) {
         assert.equal(member.kind, "asset", `${member.id}: asset`);
-        assert.equal(member.file, `loops/${path.basename(member.target)}`);
+        assert.equal(member.file, `controls/${path.basename(member.target)}`);
         assert.deepEqual(member.runtimes, ["claude", "codex"]);
         assert.equal(Object.hasOwn(member, "body"), false);
       }
@@ -43,7 +43,7 @@ export const archTests = [
         assert.equal(codexOutput.content, source);
         assert.match(source, /^---\r?\n/, `${member.id}: frontmatter is first`);
         assert.equal(source.startsWith("<!-- aof-generated: bundle -->"), false, `${member.id}: no template stamp`);
-        assert.match(source, new RegExp(`packages/acd/assets/loops/${path.basename(member.file).replace(".", "\\.")}`));
+        assert.match(source, new RegExp(`packages/acd/assets/controls/${path.basename(member.file).replace(".", "\\.")}`));
         assert.match(source, /installed by `aof work update`/);
         assert.match(source, /\.aof\/aof\.config\.json/);
       }
@@ -52,11 +52,11 @@ export const archTests = [
   {
     // EXTENDS a guard already in service rather than adding a sibling, on the same subject the host
     // asserts (delivered loop records are framework-owned asset members). Landed at 57/05's verify
-    // for F-57-05-1: the three watcher records shipped in `packages/acd/assets/loops/` and were never
-    // installed into aof's OWN `.aof/loops/`, so the framework kept declaring a pairing rule its own
+    // for F-57-05-1: the three watcher records shipped in `packages/acd/assets/controls/` and were never
+    // installed into aof's OWN `.aof/controls/`, so the framework kept declaring a pairing rule its own
     // registry did not satisfy. Nothing caught it — the host asserts bundle→RENDER parity, and the
     // behavioural install scenario installs into a TEMP repo, so it proves the path works and cannot
-    // see that the path was never walked here. `.gitattributes` already pins `.aof/loops/*.md` to LF
+    // see that the path was never walked here. `.gitattributes` already pins `.aof/controls/*.md` to LF
     // "byte-compared with their LF-pinned bundle source" — this is the comparison that pin was for.
     name: "arch/53 FF-5313: every delivered loop record is installed in aof's own registry, byte-identical",
     run: async () => {
@@ -74,7 +74,7 @@ export const archTests = [
         }
         if (!installed.equals(source)) drifted.push(member.target);
       }
-      assert.deepEqual(missing, [], "every shipped loop record is installed in .aof/loops/");
+      assert.deepEqual(missing, [], "every shipped loop record is installed in .aof/controls/");
       assert.deepEqual(drifted, [], "every installed loop record is byte-identical to its bundle source");
     },
   },
@@ -83,7 +83,7 @@ export const archTests = [
     run: async () => {
       const temp = await mkdtemp(path.join(os.tmpdir(), "aof-registry-asset-"));
       try {
-        const loopsDir = path.join(temp, "loops");
+        const loopsDir = path.join(temp, "controls");
         await mkdir(loopsDir);
         const source = await readFile(path.join(root, "packages", "acd", "assets", loopMembers[0].file), "utf8");
         await writeFile(path.join(loopsDir, "stamped.md"), `<!-- aof-generated: bundle -->\n\n${source}`);

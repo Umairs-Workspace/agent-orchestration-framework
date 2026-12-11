@@ -1,4 +1,4 @@
-import * as _aofPublic_aof_work_graph_commands_loops_graph from "@aof/work-graph/commands/loops-graph";
+import * as _aofPublic_aof_work_graph_commands_loops_graph from "@aof/work-graph/commands/controls-map";
 import { defaultApplication as _aofApplication } from "aof/default-application";
 import { defaultWorkspace as _aofWorkspace } from "aof/workspace-services";
 // Traceability wiring for story 79 / task 00 — the composed document.
@@ -22,7 +22,7 @@ import { fileURLToPath } from "node:url";
 
 import { composeLoopDocument, loopDocumentPath, REGENERATE_COMMAND } from "@aof/work-graph/document";
 const renderLoopGraph = _aofPublic_aof_work_graph_commands_loops_graph.renderLoopGraph;
-const loopsGraphCommand = _aofApplication.getCommand("work:loops-graph");
+const controlsMapCommand = _aofApplication.getCommand("work:controls-map");
 const parseFrontmatter = _aofWorkspace.work.parseFrontmatter;
 // THE ONE HOME for cutting source (m47 / F-47-04-ARCH-2). Its `stripComments` strips LINE
 // COMMENTS FIRST — TECH_DEBT item 24's trap order. The source sweeps below MUST run over the
@@ -47,7 +47,7 @@ function node(id, kind, title, edges = {}) {
   };
 }
 
-// `work:loops-validate`'s own summary shape: the two totals plus the per-check census, whose keys
+// `work:controls-check`'s own summary shape: the two totals plus the per-check census, whose keys
 // arrive in the canonical `CHECK_IDS` order the command inserted them in.
 function summaryOf({ error = 0, warn = 0, checks = {}, ran = true } = {}) {
   const ids = ["grounding", "anchor-grounding", "pairing", "reference-ownership", "actuator-arbitration", "timescale"];
@@ -60,7 +60,7 @@ function summaryOf({ error = 0, warn = 0, checks = {}, ran = true } = {}) {
 
 // Compose for a model, taking the fenced bytes from the frozen renderer exactly as the command
 // does. Returns both halves so a scenario can compare them.
-function composeFor(nodes, { present = true, source = ".aof/loops", ...rest } = {}) {
+function composeFor(nodes, { present = true, source = ".aof/controls", ...rest } = {}) {
   const model = { nodes };
   const rendered = renderLoopGraph(model);
   const summary = rest.summary ?? summaryOf(rest);
@@ -104,9 +104,9 @@ export const loopDocumentTests = [
       // own source carries none of the shapes 52/FF-5208 froze, and no ordering of its own.
       const composer = stripComments(await readFile(path.join(repoRoot, "packages/work-graph/src/document.mjs"), "utf8"));
       for (const glyph of ['(["', '(("', '{{"', '[/"', '-->|', "flowchart LR"]) {
-        assert.ok(!composer.includes(glyph), `packages/core/src/loop-document.mjs restates no renderer glyph or edge form (${glyph})`);
+        assert.ok(!composer.includes(glyph), `packages/work-graph/src/document.mjs restates no renderer glyph or edge form (${glyph})`);
       }
-      assert.doesNotMatch(composer, /\.sort\s*\(/, "packages/core/src/loop-document.mjs imposes no ordering of its own — the renderer owns node and edge order");
+      assert.doesNotMatch(composer, /\.sort\s*\(/, "packages/work-graph/src/document.mjs imposes no ordering of its own — the renderer owns node and edge order");
     },
   },
   {
@@ -115,18 +115,18 @@ export const loopDocumentTests = [
       // This story IMPORTS `renderLoopGraph` and restates none of it, so the only ways it could
       // have moved `packages/core/src/commands/loops-graph.mjs` are the two the contract names: an output-path
       // input, or a write call form. Both are asserted here, on the file as it stands.
-      const source = stripComments(await readFile(path.join(repoRoot, "packages/work-graph/src/commands/loops-graph.mjs"), "utf8"));
+      const source = stripComments(await readFile(path.join(repoRoot, "packages/work-graph/src/commands/controls-map.mjs"), "utf8"));
       assert.doesNotMatch(
         source,
         /\b(?:writeFile|appendFile|mkdir|rm|rename)\s*\(/,
-        "packages/core/src/commands/loops-graph.mjs gained no write call form — 52/FF-5201's sweep over it passes exactly as before"
+        "packages/work-graph/src/commands/controls-map.mjs gained no write call form — 52/FF-5201's sweep over it passes exactly as before"
       );
       assert.deepEqual(
-        Object.keys(loopsGraphCommand.input.properties),
+        Object.keys(controlsMapCommand.input.properties),
         ["format"],
         "the renderer's command declares no output-path input — its input contract is unmoved"
       );
-      assert.equal(loopsGraphCommand.input.additionalProperties, false, "and it admits nothing else either");
+      assert.equal(controlsMapCommand.input.additionalProperties, false, "and it admits nothing else either");
       assert.equal(typeof renderLoopGraph, "function", "the renderer is still exported for this story to import rather than restate");
     },
   },
@@ -209,9 +209,9 @@ export const loopDocumentTests = [
         },
         {
           state: "no registry directory present",
-          compose: () => composeFor([], { present: false, source: ".aof/loops", ran: false }),
+          compose: () => composeFor([], { present: false, source: ".aof/controls", ran: false }),
           stated: (text) => {
-            assert.match(text, /^No loop registry is declared\. The registry was looked for at `\.aof\/loops`\.$/m, "that no registry is declared, and where it was looked for");
+            assert.match(text, /^No control registry is declared\. The registry was looked for at `\.aof\/controls`\.$/m, "that no registry is declared, and where it was looked for");
             assert.match(text, /^No check ran – there is no registry to check\.$/m, "and that the checks did not run rather than that they passed");
           },
         },
@@ -289,8 +289,8 @@ export const loopDocumentTests = [
     run() {
       // The path helper shares this module with the composer so the writer and the drift check
       // resolve ONE home rather than two spellings of it.
-      assert.equal(loopDocumentPath({ workDir: path.join("wiki", "work") }), path.join("wiki", "work", "loops.md"));
-      assert.equal(loopDocumentPath(path.join("docs", "stream")), path.join("docs", "stream", "loops.md"));
+      assert.equal(loopDocumentPath({ workDir: path.join("wiki", "work") }), path.join("wiki", "work", "controls.md"));
+      assert.equal(loopDocumentPath(path.join("docs", "stream")), path.join("docs", "stream", "controls.md"));
       assert.throws(() => loopDocumentPath({}), TypeError, "a workspace with no work directory is a loud refusal, never a guessed path");
     },
   },

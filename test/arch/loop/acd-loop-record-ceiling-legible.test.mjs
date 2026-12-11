@@ -25,7 +25,7 @@ const registryFor = (declared) => [{
   id: "loop:the-loop",
   kind: "loop",
   title: "The loop",
-  path: ".aof/loops/the-loop.md",
+  path: ".aof/controls/the-loop.md",
   fields: { ceiling: ceilingField(declared) },
   edges: {},
 }];

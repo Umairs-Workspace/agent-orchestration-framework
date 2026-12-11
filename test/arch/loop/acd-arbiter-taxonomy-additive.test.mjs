@@ -15,7 +15,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 //   of the FOURTEEN records shipped before 58 parses with zero new findings.
 //
 // WHY THE COMPATIBILITY LEG IS OVER THE CORPUS AND NOT OVER AN EXAMPLE. The fourteen records under
-// `packages/acd/assets/loops/` are the framework's own declaration of how it improves itself, installed into
+// `packages/acd/assets/controls/` are the framework's own declaration of how it improves itself, installed into
 // every project that runs aof. A widening that re-classified one of them, or raised a single new
 // finding against one, would break the thing this milestone exists to make trustworthy while
 // claiming to strengthen it. The oracle is the signature milestone 57 froze over ELEVEN of them

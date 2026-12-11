@@ -24,6 +24,7 @@
 //     lives here. (Guarded by acd-capability-delegation.)
 import path from "node:path";
 import { existsSync } from "node:fs";
+import { readdir, readFile, rm } from "node:fs/promises";
 import { rewriteLegacyMemoryConfig } from "@aof/knowledge/memory-config";
 import { readLock, writeLock } from "../lock.mjs";
 import { createLockManifest, executeApplyActions, planApplyActions } from "../render-plan.mjs";
@@ -137,6 +138,7 @@ export async function updateWork(options = {}) {
       manifestPath: lockPath,
       manifestWritten: false,
       ...(memoryConfig ? { memoryConfig } : {}),
+      controls: await moveControls({ targetDir, actions, config: project.config, dryRun: true }),
       practices,
       summary: summarizeActions(actions)
     };
@@ -158,6 +160,12 @@ export async function updateWork(options = {}) {
   await ensureWorkDirGitFiles(workDirFor(targetDir, config));
 
   const memoryConfig = await migrateMemoryConfig(projectConfig, { dryRun });
+
+  // 228/ADR-006 §4 — the registry moved from `.aof/loops/` to `.aof/controls/`. The plan above has
+  // already removed each record aof installed there and left each one a person changed; this step
+  // names what stayed, removes the folder when it is empty, and regenerates a generated
+  // `loops.md` as `controls.md`. It runs after the render so the new registry is on disk to read.
+  const controls = await moveControls({ targetDir, actions, config, dryRun, renderControlsDocument: options.renderControlsDocument });
 
   const claudeSettings = await applyClaudeSettingsMerge(targetDir, config);
 
@@ -210,10 +218,91 @@ export async function updateWork(options = {}) {
     manifestPath: lockPath,
     manifestWritten: true,
     ...(memoryConfig ? { memoryConfig } : {}),
+    controls,
     claudeSettings,
     practices,
     summary: summarizeActions(actions)
   };
+}
+
+// 228/ADR-006 §4 — the registry's move from `.aof/loops/` to `.aof/controls/`.
+//
+// WHAT IS REMOVED IS THE PLAN'S, NOT THIS STEP'S. Each `.aof/loops/*.md` aof installed is in the
+// lock, so the plan's own stale-file rule deletes it when its recorded hash still matches and keeps
+// and names it (`drift-warning`) when a person changed it. That is how "edited by hand" is judged
+// here (the lock's hash, 228/05 Q2), and nothing in this step second-guesses it.
+//
+// This step adds only what the plan cannot say:
+//   - a file left in `.aof/loops/` that no lock records (a person's own record) is named;
+//   - the folder is removed once it is empty, and stays, named, while it is not;
+//   - `<work.dir>/loops.md`, which no lock records, is judged by its `aof-generated` marker: a
+//     generated one is regenerated as `controls.md` (through the document verb's own renderer,
+//     handed in by the caller) and removed, a hand-written one stays and is named. A repository
+//     that never had a `loops.md` gets no `controls.md`.
+// A repository with neither reports `null`, so its update says nothing about the old names.
+const LEGACY_CONTROLS_DIR = ".aof/loops";
+const LEGACY_DOCUMENT = "loops.md";
+const GENERATED_MARKER = /^<!-- aof-generated:/u;
+
+async function filesUnder(root, base = root) {
+  let entries;
+  try { entries = await readdir(root, { withFileTypes: true }); }
+  catch (error) { if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return null; throw error; }
+  const files = [];
+  for (const entry of entries) {
+    const child = path.join(root, entry.name);
+    if (entry.isDirectory()) files.push(...(await filesUnder(child, base) ?? []));
+    else files.push(path.relative(base, child).split(path.sep).join("/"));
+  }
+  return files;
+}
+
+async function moveControls({ targetDir, actions, config, dryRun, renderControlsDocument = null }) {
+  const legacyDir = path.join(targetDir, ...LEGACY_CONTROLS_DIR.split("/"));
+  const present = await filesUnder(legacyDir);
+  const removing = new Set(actions
+    .filter((item) => item.action === "delete" && String(item.path).replaceAll("\\", "/").startsWith(`${LEGACY_CONTROLS_DIR}/`))
+    .map((item) => String(item.path).replaceAll("\\", "/")));
+  const remaining = present === null
+    ? []
+    : present.map((file) => `${LEGACY_CONTROLS_DIR}/${file}`).filter((file) => !removing.has(file));
+
+  let folderRemoved = false;
+  if (present !== null && remaining.length === 0) {
+    folderRemoved = true;
+    if (!dryRun) await rm(legacyDir, { recursive: true, force: true });
+  }
+
+  const workDir = workDirFor(targetDir, config);
+  const legacyDocument = path.join(workDir, LEGACY_DOCUMENT);
+  const documentText = await readFile(legacyDocument, "utf8").catch((error) => {
+    if (error?.code === "ENOENT") return null;
+    throw error;
+  });
+  const relative = (file) => path.relative(targetDir, file).split(path.sep).join("/");
+  const from = relative(legacyDocument);
+  let document = null;
+  if (documentText !== null) {
+    if (!GENERATED_MARKER.test(documentText)) {
+      document = { kept: from, reason: "it carries no aof-generated marker" };
+    } else if (typeof renderControlsDocument !== "function") {
+      // A caller that hands in no renderer (the delegation verbs' re-render) leaves the document for
+      // the next `aof work update` rather than dropping it silently.
+      document = { kept: from, reason: "this update cannot regenerate it; run `aof work update`" };
+    } else {
+      // The document verb owns the path and the write; a dry run asks its bare face, which writes nothing.
+      try {
+        const to = relative(await renderControlsDocument(targetDir, { write: !dryRun }));
+        if (!dryRun) await rm(legacyDocument, { force: true });
+        document = { from, to, written: !dryRun };
+      } catch (error) {
+        document = { kept: from, reason: `it could not be regenerated: ${error?.message ?? error}` };
+      }
+    }
+  }
+
+  if (present === null && document === null) return null;
+  return { kept: remaining, folderRemoved: present !== null && folderRemoved, folderPresent: present !== null, document, dryRun };
 }
 
 // 180/ADR-006 — the old memory shape is rewritten into the node by FILLING, never re-authoring. The

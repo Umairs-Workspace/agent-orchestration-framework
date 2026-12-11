@@ -138,7 +138,10 @@ function compileMember(member) {
 
   if (member.enforcementPoint === "permission denials") {
     const deny = stringArray(member?.rule?.deny, member, "permission rule.deny");
-    return { ...base, compiled: owned, permissions: owned ? deny.map((rule) => ({ id: member.id, rule })) : [] };
+    // `retired` names rules this member managed before (228/05: `.aof/loops/**` → `.aof/controls/**`).
+    // They join the catalogue only, so the settings merge retracts them from an updated workspace.
+    const retired = member?.rule?.retired === undefined ? [] : stringArray(member.rule.retired, member, "permission rule.retired");
+    return { ...base, compiled: owned, permissions: owned ? deny.map((rule) => ({ id: member.id, rule })) : [], retired: owned ? retired.map((rule) => ({ id: member.id, rule })) : [] };
   }
 
   if (member.enforcementPoint === "the worker launch envelope") {
@@ -213,7 +216,7 @@ export function compileFrozenSet(declaration) {
     if (member.hook) hooks.push(member.hook);
     if (member.permissions) {
       permissions.push(...member.permissions);
-      permissionCatalogue.push(...member.permissions.map((entry) => ({ ...entry, owned: true })));
+      permissionCatalogue.push(...[...member.permissions, ...member.retired].map((entry) => ({ ...entry, owned: true })));
     }
     if (member.unattendedLaunch) {
       if (unattendedLaunch != null) refuse(member, `the worker launch envelope is already declared by "${unattendedLaunch.memberId}".`);

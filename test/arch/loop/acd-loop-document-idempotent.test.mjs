@@ -18,7 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const loadWorkspace = _aofApplication.loadWorkspace;
-const loopDocumentCommand = _aofApplication.getCommand("work:loop-document");
+const loopDocumentCommand = _aofApplication.getCommand("work:controls-document");
 import { loopDocumentPath } from "@aof/work-graph/document";
 import { spawnCliSync } from "../../support/cli-spawn.mjs";
 import { RECORDS, loop, withRepo, writeRegistry } from "../../support/loop-document-fixture.mjs";
@@ -49,11 +49,11 @@ export const archTests = [
     run: async () => {
       await withRepo({}, async (repo) => {
         const env = { ...process.env, AOF_GLOBAL_HOME: repo.root };
-        const target = path.join(repo.workDir, "loops.md");
+        const target = path.join(repo.workDir, "controls.md");
 
         const runs = [];
         for (let attempt = 0; attempt < 2; attempt += 1) {
-          const spawned = spawnCliSync(process.execPath, [cliPath, "work", "loops", "document", "--write"], { cwd: repo.root, encoding: "utf8", env });
+          const spawned = spawnCliSync(process.execPath, [cliPath, "work", "controls", "document", "--write"], { cwd: repo.root, encoding: "utf8", env });
           assert.equal(spawned.status, 0, `process ${attempt} wrote it: ${spawned.stderr}`);
           runs.push(await readFile(target, "utf8"));
         }
@@ -65,7 +65,7 @@ export const archTests = [
         // subdirectory.
         const elsewhere = spawnCliSync(
           process.execPath,
-          [cliPath, "work", "loops", "document", "--config", path.join(repo.aofDir, "aof.config.json"), "--write"],
+          [cliPath, "work", "controls", "document", "--config", path.join(repo.aofDir, "aof.config.json"), "--write"],
           { cwd: repoRoot, encoding: "utf8", env }
         );
         assert.equal(elsewhere.status, 0, `a process in another working directory wrote it: ${elsewhere.stderr}`);

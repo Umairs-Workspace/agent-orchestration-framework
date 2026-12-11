@@ -299,7 +299,7 @@ const replacing = (units, rel, code) => [...without(units, rel), { rel, code }];
 // THE TUNABLE SET IS THE REGISTRY'S, never restated here: the keys are read from
 // the arbiter record's `parameter-tuning:` edge (ADR-008 §4), so a key added to or
 // removed from that record moves this census with it.
-const ARBITER = "packages/acd/assets/loops/speed-thoroughness-autonomy.md";
+const ARBITER = "packages/acd/assets/controls/speed-thoroughness-autonomy.md";
 const CAP_KEY = "work.autonomous.maxAttempts";
 
 // The BOUND each cap resolution site actually resolves, keyed by the identifier the

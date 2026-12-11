@@ -69,7 +69,7 @@ import {
 import * as checksModule from "@aof/work-graph/checks";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const SOURCE = path.join(root, "audit-lane-fixture-not-on-disk", "loops");
+const SOURCE = path.join(root, "audit-lane-fixture-not-on-disk", "controls");
 const NOW = Date.UTC(2026, 7, 30);
 const WINDOW = 90 * 86_400_000;
 const model = (nodes) => ({ source: SOURCE, present: true, findings: [], nodes });
@@ -475,7 +475,7 @@ export const archTests = [
         ["anchor-stale", "audit-ran-on-nothing", "instrument-silent", "loop-ground-stale", "loop-unconsulted", "metric-unmoved"],
         "the audit lane's codes equal the ADR's literals",
       );
-      // DISJOINT FROM `work:loops validate`'s LANE. `CHECK_IDS` stays six and `CHECK_FINDING_CODES`
+      // DISJOINT FROM `work:controls-check`'s LANE. `CHECK_IDS` stays six and `CHECK_FINDING_CODES`
       // stays at its twenty-one: 58/ADR-005 §3 refused a seventh check id, and 59/ADR-007 §1 refuses
       // to put the audit on the frozen cost ladder at all. These are a separate command's findings.
       const overlap = laneCodes.filter((code) => CHECK_FINDING_CODES.has(code));

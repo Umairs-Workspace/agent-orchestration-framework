@@ -132,6 +132,7 @@ export function assembleCommandsLoop({ claudeTrustServices, runtimeSessionServic
 
   const DOCTOR_GATE_CODES = implementation.DOCTOR_GATE_CODES;
 
+  const PHASE_LOOPS = implementation.PHASE_LOOPS;
   const SHELL_LOOP_ID = implementation.SHELL_LOOP_ID;
 
   const admittedDoctorFindings = implementation.admittedDoctorFindings;
@@ -142,5 +143,5 @@ export function assembleCommandsLoop({ claudeTrustServices, runtimeSessionServic
   const runLoopBody = implementation.runLoopBody;
   const runLoopLaunch = implementation.runLoopLaunch;
 
-  return { DOCTOR_GATE_CODES, LOOP_FIX_TRANSPORT_KEYS, SHELL_LOOP_ID, admitResumeBuildRun, admittedDoctorFindings, applyGradeBaseline, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, loopCommand, mergeGateFindings, readGradeBaseline, recordBuildProgress, renderLoopState, runLoopBody, runLoopLaunch };
+  return { DOCTOR_GATE_CODES, LOOP_FIX_TRANSPORT_KEYS, PHASE_LOOPS, SHELL_LOOP_ID, admitResumeBuildRun, admittedDoctorFindings, applyGradeBaseline, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, loopCommand, mergeGateFindings, readGradeBaseline, recordBuildProgress, renderLoopState, runLoopBody, runLoopLaunch };
 }

@@ -1,7 +1,7 @@
 # aof (core)
 
 The installed product. This workspace owns the `aof` executable identity and CLI (`bin/aof.mjs`,
-`src/cli.mjs`), the canonical shipped assistant assets (`assets/`: commands, agents, loops,
+`src/cli.mjs`), the canonical shipped assistant assets (`assets/`: commands, agents, controls,
 templates, hooks and the generated `manifest.json`), configuration, rendering, and the explicit
 application assembly (`src/application/`) that composes every feature package. Feature packages
 (`@aof/work`, `@aof/work-graph`, `@aof/work-loop`, `@aof/execution`, `@aof/mesh`, `@aof/messaging`,
@@ -21,7 +21,7 @@ registry; this package is the only one that depends on all of them.
 
 `assets/` is canonical. Regenerate the manifest after editing it with
 `node scripts/generate-bundle-manifest.mjs`; refresh a project's rendered copies with
-`aof work update` (this repository's own `.claude/`, `.codex/`, `.opencode/` and `.aof/loops/`
+`aof work update` (this repository's own `.claude/`, `.codex/`, `.opencode/` and `.aof/controls/`
 copies are generated output, never a template source). Citations inside assets name the final owning
 source files; `module:src/...` pointers in loop records are package-relative to this root and are
 resolved through the composition binding (`src/application/bindings/work/loops.mjs`).

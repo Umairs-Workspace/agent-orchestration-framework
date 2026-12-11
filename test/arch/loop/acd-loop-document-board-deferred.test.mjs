@@ -30,8 +30,8 @@ import { stripComments } from "../../support/source-slice.mjs";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const ROUTE_COVERAGE = path.join(repoRoot, "test/arch/work/acd-work-command-route-coverage.test.mjs");
 const BOARD_UI = path.join(repoRoot, "packages/server/src/board-ui.mjs");
-const ID = "work:loop-document";
-const OP = "loop-document";
+const ID = "work:controls-document";
+const OP = "controls-document";
 
 // The `const BOARD_DEFERRED = new Set([ … ])` literal, cut on matching brackets rather than on a
 // character window (TECH_DEBT item 24's species; `test/support/source-slice.mjs` is the one home
@@ -71,16 +71,16 @@ export const archTests = [
       assert.equal(command, matching[0], "and getCommand resolves the same object");
 
       // The route sits beside the four read verbs — where an operator looks — while the id carries
-      // the execution family's name. `work:loops-graph` → `aof work loops graph` already
+      // the execution family's name. `work:controls-map` → `aof work controls map` already
       // establishes that an id need not be its route's own segments.
-      assert.deepEqual(command.cli.route, ["work", "loops", "document"], "reachable from the CLI beside the other loop verbs");
-      assert.equal(deriveRouteTable().get("work loops document")?.id, ID, "the registry-derived route table carries it");
-      assert.equal(resolveRoute(["work", "loops", "document", "tail"]).command.id, ID, "and it resolves without a ladder");
-      assert.equal(resolveRoute(["work", "loops"]), null, "the bare `work loops` still claims nothing");
+      assert.deepEqual(command.cli.route, ["work", "controls", "document"], "reachable from the CLI beside the other control verbs");
+      assert.equal(deriveRouteTable().get("work controls document")?.id, ID, "the registry-derived route table carries it");
+      assert.equal(resolveRoute(["work", "controls", "document", "tail"]).command.id, ID, "and it resolves without a ladder");
+      assert.equal(resolveRoute(["work", "controls"]), null, "the bare `work controls` claims no route: its usage is the CLI shim's");
       for (const key of ["argv", "render", "json"]) assert.equal(typeof command.cli[key], "function", `${ID}/${key}`);
 
-      // The id/route divergence is DELIBERATE, and the id is what the FF-5201 family name forces.
-      assert.ok(!ID.startsWith("work:loops-"), "the id carries the execution family's name, not the registry family's");
+      // 228/ADR-006: the id and the route now carry the same family word, `controls`.
+      assert.equal(ID, `work:${command.cli.route[1]}-${command.cli.route[2]}`, "the id is the route's own segments");
     },
   },
   {
@@ -145,7 +145,7 @@ export const archTests = [
     run: async () => {
       const files = await uiSourceFiles(path.join(repoRoot, "apps", "ui"));
       assert.ok(files.length > 10, "the ui/ sweep is non-vacuous");
-      const tokens = [ID, OP, "loop-document", "loopDocument", "work-loops", "loops-graph", "loops-validate"];
+      const tokens = [ID, OP, "controls-document", "controlsDocument", "work-loops", "controls-map", "controls-check"];
       for (const file of files) {
         const source = stripComments(await readFile(file, "utf8"));
         for (const token of tokens) {
@@ -166,8 +166,8 @@ export const archTests = [
 
       const wrapped = new Set(readDescriptor().members.filter((member) => member.kind === "command").map((member) => member.id));
       assert.ok(!wrapped.has(OP), "this command ships without a bundle command wrapper");
-      for (const read of ["loops-show", "loops-graph", "loops-validate", "loops-groundedness"]) {
-        assert.ok(!wrapped.has(read), `as the four work:loops-* read verbs do (${read})`);
+      for (const read of ["controls-show", "controls-map", "controls-check", "controls-record"]) {
+        assert.ok(!wrapped.has(read), `as the other work:controls-* verbs do (${read})`);
       }
     },
   },
@@ -180,32 +180,32 @@ export const archTests = [
   listCommands: _aofApplication.listCommands,
   invoke: _aofApplication.invoke,
 }));
-      const { loopsShowCommand } = await Promise.resolve(Object.freeze({
-  loopsShowCommand: _aofApplication.getCommand("work:loops-show"),
+      const { controlsShowCommand } = await Promise.resolve(Object.freeze({
+  controlsShowCommand: _aofApplication.getCommand("work:controls-show"),
 }));
-      const { loopsGraphCommand } = await Promise.resolve(Object.freeze({
-  loopsGraphCommand: _aofApplication.getCommand("work:loops-graph"),
+      const { controlsMapCommand } = await Promise.resolve(Object.freeze({
+  controlsMapCommand: _aofApplication.getCommand("work:controls-map"),
 }));
-      const { loopsValidateCommand } = await Promise.resolve(Object.freeze({
-  loopsValidateCommand: _aofApplication.getCommand("work:loops-validate"),
+      const { controlsCheckCommand } = await Promise.resolve(Object.freeze({
+  controlsCheckCommand: _aofApplication.getCommand("work:controls-check"),
 }));
-      const { createLoopsGroundednessCommand } = await Promise.resolve(Object.freeze({
-  createLoopsGroundednessCommand: _aofApplication.graph.commandTools.loopsGroundedness.createLoopsGroundednessCommand,
-  resolveAnchorAuthorities: _aofApplication.graph.commandTools.loopsGroundedness.resolveAnchorAuthorities,
+      const { createControlsCheckCommand } = await Promise.resolve(Object.freeze({
+  createControlsCheckCommand: _aofApplication.graph.commandTools.controlsCheck.createControlsCheckCommand,
+  resolveAnchorAuthorities: _aofApplication.graph.commandTools.controlsCheck.resolveAnchorAuthorities,
 }));
-      const { loopDocumentCommand } = await Promise.resolve(Object.freeze({
-  loopDocumentCommand: _aofApplication.getCommand("work:loop-document"),
+      const { controlsDocumentCommand } = await Promise.resolve(Object.freeze({
+  controlsDocumentCommand: _aofApplication.getCommand("work:controls-document"),
 }));
       const { snapshot, withRepo } = await import("../../support/loop-document-fixture.mjs");
 
       await withRepo({}, async (repo) => {
         const workspace = await loadWorkspace(repo.root);
-        const loops = path.join(repo.aofDir, "loops");
+        const loops = path.join(repo.aofDir, "controls");
         const before = await snapshot(loops);
-        for (const command of [loopsShowCommand, loopsGraphCommand, loopsValidateCommand, createLoopsGroundednessCommand()]) {
+        for (const command of [controlsShowCommand, controlsMapCommand, controlsCheckCommand, createControlsCheckCommand()]) {
           await command.run({}, { workspace });
         }
-        await loopDocumentCommand.run({ write: true }, { workspace });
+        await controlsDocumentCommand.run({ write: true }, { workspace });
         assert.deepEqual(await snapshot(loops), before, "every file in the registry directory is byte-identical to before");
       });
     },

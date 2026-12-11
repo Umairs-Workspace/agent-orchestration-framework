@@ -347,8 +347,8 @@ export const workLoopDeclarationsTests = [
         // 141 appended a tenth, `thinking`, after it; `supervised` stays ninth.
         // 143/00 appended an eleventh, `promotedFrom`, after that.
         // 143/01 appended a twelfth, `refine`.
-        // 143/03 appended a thirteenth, `sessions`.
-        assert.equal(Object.keys(built).length, 13, `${String(input)}: thirteen keys`);
+        // 143/03 appended a thirteenth, `sessions`, and 228/03 a fourteenth, `parent`.
+        assert.equal(Object.keys(built).length, 14, `${String(input)}: fourteen keys`);
         assert.deepEqual(Object.keys(built).slice(0, 8), ["loopRunId", "scope", "level", "cap", "phase", "cycle", "startedAt", "id"]);
         assert.equal(Object.keys(built)[8], "supervised");
         assert.equal(built.supervised, value, `${String(input)}: the opt-in fails closed`);

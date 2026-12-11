@@ -11,15 +11,15 @@ It does not execute delivery loops or own run persistence.
 | `record` | Pure execution projection over supplied registry/run/config data. |
 | `record-render` | Pure execution graph and document rendering. |
 | `document` | Deterministic registry-document composition and derived output path. |
-| `commands` | Ordered six-command contribution with descriptor completeness checks. |
+| `commands` | Ordered five-command contribution (the `aof work controls` family) with descriptor completeness checks. |
 | `commands/*` | Package-owned command factories, schemas, routes, arguments and presentation. |
 
-`loadLoops(workspace, { getFrameworkRoot })` uses the workspace's `.aof` directory.
+`loadLoops(workspace, { getFrameworkRoot })` reads the workspace's `.aof/controls` directory.
 Core supplies the installed framework root for framework-authored module pointers;
 project records resolve against the project root. No root is inferred from this
 package's file depth.
 
-Read command factories take a loader. The groundedness command also takes command
+Read command factories take a loader. The check command (validation, then groundedness) also takes command
 lookup and framework-location services. The execution-record command takes item
 resolution, local-checkout validation and run reads. The document command receives
 the shared registry's invocation function. Creating descriptors or contributions

@@ -59,7 +59,7 @@ export const loopReadyComposedTests = [
     },
   },
   {
-    name: "loop-ready/02 real doctor and loops-validate commands agree on every composed count",
+    name: "loop-ready/02 real doctor and controls-check commands agree on every composed count",
     async run() {
       await withLoopReadyRepo({ loops: {} }, async (fx) => {
         const doctor = await invokeDoctor(fx);
@@ -79,7 +79,7 @@ export const loopReadyComposedTests = [
     async run() {
       await withLoopReadyRepo({ loops: {} }, async (fx) => {
         const doctor = parseJson(runDoctorCli(fx));
-        const loops = parseJson(runLoopsCli(fx));
+        const loops = parseJson(runLoopsCli(fx)).validation;
         for (const id of IDS) {
           assert.equal(row(doctor.loopReady, id).state, loops.summary.checks[id].findings === 0 ? "pass" : "fail");
         }

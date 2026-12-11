@@ -286,7 +286,7 @@ const RESOLVES_COUNTER_58_CASES = [
   { value: "prose:src/bundle/agents/aof-developer.md", outcome: "bad-value" },
   { value: "config:work.loop.reviewRounds", outcome: "bad-value" },
   { value: "module:src/work/loops.mjs#loadLoops", outcome: "bad-value" },
-  { value: "command:aof work loops validate", outcome: "bad-value" },
+  { value: "command:aof work controls check", outcome: "bad-value" },
   { value: "unknown", outcome: "bad-value" },
   { value: "uncapped", outcome: "bad-value" },
   { value: "none", outcome: "bad-value" },

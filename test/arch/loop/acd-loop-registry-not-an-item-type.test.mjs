@@ -7,28 +7,33 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const loadLoops = _aofApplication.graph.work.loops.loadLoops;
-const loopsShowCommand = _aofApplication.getCommand("work:loops-show");
-const loopsGraphCommand = _aofApplication.getCommand("work:loops-graph");
-const createLoopsGroundednessCommand = _aofApplication.graph.commandTools.loopsGroundedness.createLoopsGroundednessCommand;
-const loopsValidateCommand = _aofApplication.getCommand("work:loops-validate");
+const controlsShowCommand = _aofApplication.getCommand("work:controls-show");
+const controlsMapCommand = _aofApplication.getCommand("work:controls-map");
+const createControlsCheckCommand = _aofApplication.graph.commandTools.controlsCheck.createControlsCheckCommand;
+const controlsCheckCommand = _aofApplication.getCommand("work:controls-check");
 import { matchedBraceBody, stripComments } from "../../support/source-slice.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 // 168/ADR-001 — `prototype` joined the closed vocabulary: a top-level work item that is never a driver.
 const six = ["milestone", "story", "task", "uat", "spike", "chore", "prototype"];
 const expectedLoopModules = [
-  "packages/work-graph/src/registry.mjs", "packages/work-graph/src/checks.mjs", "packages/work-graph/src/commands/loops-show.mjs",
-  "packages/work-graph/src/commands/loops-graph.mjs", "packages/work-graph/src/commands/loops-groundedness.mjs", "packages/work-graph/src/commands/loops-validate.mjs",
+  "packages/work-graph/src/registry.mjs", "packages/work-graph/src/checks.mjs", "packages/work-graph/src/commands/controls-show.mjs",
+  "packages/work-graph/src/commands/controls-map.mjs", "packages/work-graph/src/commands/controls-check.mjs",
 ];
 
-// DISCOVERED FROM DISK, then compared with the expected five — never iterated as a literal.
-// A hardcoded list asserted against itself (`assert.equal(list.length, 5)`) cannot fail, and it
-// leaves a SIXTH loop module — a future `packages/core/src/work-loops-anchors.mjs`, or a writer
-// `packages/core/src/commands/loops-init.mjs` — scanned by neither this gate nor FF-5202's import-seam leg.
-// The equality is what makes a new module a RED here (add it to the list, deliberately) instead
-// of a silent hole in the read-only sweep below.
+// The family's two WRITERS share the `controls-` prefix since 228/05's rename (before it they were named
+// outside `loops-*` on purpose). Each is held by its own write-scope gate (FF-7810, 79/01), so this
+// gate names them and excludes them from the read-only sweep, rather than narrowing its discovery.
+const familyWriters = ["packages/work-graph/src/commands/controls-document.mjs", "packages/work-graph/src/commands/controls-record.mjs"];
+
+// DISCOVERED FROM DISK, then compared with the expected reads plus the named writers — never iterated
+// as a literal. A hardcoded list asserted against itself cannot fail, and it leaves a new family
+// module — a future `packages/work-graph/src/commands/controls-init.mjs` that writes into
+// `.aof/controls/` — scanned by neither this gate nor FF-5202's import-seam leg. The equality is what
+// makes a new module a RED here (classify it, deliberately) instead of a silent hole in the
+// read-only sweep below.
 async function discoverLoopModules() {
-  return (await readRuntimeFiles(root)).map(file => file.rel).filter(rel => /^packages\/work-graph\/src\/(?:registry|checks)\.mjs$/.test(rel) || /^packages\/work-graph\/src\/commands\/loops-.*\.mjs$/.test(rel)).sort();
+  return (await readRuntimeFiles(root)).map(file => file.rel).filter(rel => /^packages\/work-graph\/src\/(?:registry|checks)\.mjs$/.test(rel) || /^packages\/work-graph\/src\/commands\/controls-[^/]+\.mjs$/.test(rel)).sort();
 }
 
 function itemTypes(source, label) {
@@ -70,8 +75,8 @@ export const archTests = [
       assert.deepEqual([...union[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]), six);
 
       const loopModules = await discoverLoopModules();
-      assert.deepEqual(loopModules, [...expectedLoopModules].sort(), "the loop modules on disk are exactly those this gate scans — a new one is a RED here, not a hole");
-      for (const rel of loopModules) {
+      assert.deepEqual(loopModules, [...expectedLoopModules, ...familyWriters].sort(), "the family's modules on disk are exactly the reads this gate scans plus the named writers — a new one is a RED here, not a hole");
+      for (const rel of loopModules.filter((candidate) => !familyWriters.includes(candidate))) {
         const source = stripComments(await readFile(path.join(root, rel), "utf8"));
         assert.doesNotMatch(source, /\b(?:writeFile|appendFile|mkdir|rm|rename)\s*\(|\bopen\s*\([^,\n]+,\s*["']w/, `${rel}: no write call form`);
       }
@@ -83,16 +88,16 @@ export const archTests = [
       const temp = await mkdtemp(path.join(os.tmpdir(), "aof-loop-read-only-"));
       try {
         const workDir = path.join(temp, "work");
-        const dir = path.join(workDir, "loops");
+        const dir = path.join(workDir, "controls");
         await mkdir(dir, { recursive: true });
         await writeFile(path.join(dir, "operator.md"), "---\nid: actor:operator\nkind: actor\ntitle: Operator\nground: exogenous\n---\n# Operator\n");
         const before = await snapshot(dir);
         const workspace = { workDir, aofDir: workDir };
         await loadLoops(workDir);
-        await loopsShowCommand.run({}, { workspace });
-        await loopsGraphCommand.run({}, { workspace });
-        await loopsValidateCommand.run({}, { workspace });
-        await createLoopsGroundednessCommand().run({}, { workspace });
+        await controlsShowCommand.run({}, { workspace });
+        await controlsMapCommand.run({}, { workspace });
+        await controlsCheckCommand.run({}, { workspace });
+        await createControlsCheckCommand().run({}, { workspace });
         assert.deepEqual(await snapshot(dir), before);
       } finally {
         await rm(temp, { recursive: true, force: true });

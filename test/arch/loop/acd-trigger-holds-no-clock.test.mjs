@@ -269,7 +269,7 @@ export const archTests = [
               declaration: { version: 1, members: [member({ level: "L3" })] },
               ...registryStub({
                 "work:doctor": { loopReady: { score: 10, clears: "none", blocking: [], checks: [] } },
-                "work:loops-groundedness": { present: false, state: "absent", components: [], authorities: [], error: null },
+                "work:controls-check": { groundedness: { present: false, state: "absent", components: [], authorities: [], error: null } },
               }),
             },
             input: {},
@@ -337,13 +337,12 @@ export const archTests = [
   {
     name: "architecture: FF-6303 the exit mapping is the single-expression form, so the two sides cannot drift into a per-case table",
     run: () => {
-      // `packages/core/src/commands/tune.mjs:590` already ships this exact shape, and the reason it is pinned as
+      // `work:tune` shipped this exact shape (deleted in 228/04), and the reason it is pinned as
       // a SHAPE is that ADR-010 §6 states the rule as a CAUSE: an enumeration would have to grow a
       // branch for every case nobody listed, which is how one reading put an unreachable registry
       // on both sides of the rule at once.
       const expression = String(triggerCommand.cli.exit).replace(/\s+/gu, " ").trim();
       assert.equal(expression, "(result) => (result.failure == null ? 0 : 1)", "the exit adapter is one expression over whether a failure exists");
-      assert.equal(String(getCommand("work:tune").cli.exit).replace(/\s+/gu, " ").trim(), expression, "byte for byte the expression the sibling face already ships");
       assert.doesNotMatch(sourceOf("packages/work-loop/src/commands/trigger.mjs"), /exit:\s*\(result\)\s*=>\s*\{/u, "and it is not a per-case table wearing an adapter's name");
     },
   },

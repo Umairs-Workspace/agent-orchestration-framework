@@ -15,7 +15,7 @@ import {
 //
 // THE BARE FACE IS A READ. It parses `wiki/work/TECH_DEBT.md`, measures it against the budget in
 // `src/work/debt.mjs` and reports; `--write` is the only door to the filesystem. That is the
-// `work:grade` / `work:loop-document` idiom (`--run`/`--write` as the sole execution door,
+// `work:grade` / `work:controls-document` idiom (`--run`/`--write` as the sole execution door,
 // 54/ADR-003 §2, 78/ADR-002) and it is load-bearing for the same reason it is there: the CLI
 // bijection gate spawns every registered verb as a REAL subprocess from inside this repository,
 // so a writing bare face would have the suite rewrite this repo's own ledger on every run.
@@ -45,7 +45,7 @@ import {
 // moved here unedited (119/02, FF-11908: the registry cites, it does not explain).
 //
 //   work:debt — the maintenance face on `wiki/work/TECH_DEBT.md`. A READ bare face with `--write`
-//   as the only door to disk (the `work:loop-document` idiom), registered here so the arch ratchet
+//   as the only door to disk (the `work:controls-document` idiom), registered here so the arch ratchet
 //   and the CLI measure the ledger with one module and one budget. CLI-only and BOARD-DEFERRED by
 //   decision — see the module header.
 

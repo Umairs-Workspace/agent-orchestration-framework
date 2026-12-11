@@ -616,13 +616,11 @@ export const archTests = [
       const edge = stripComments(await readFile(path.join(root, EDGE), "utf8"));
       const spine = stripComments(await readFile(path.join(root, SPINE), "utf8"));
       const validate = stripComments(await readFile(path.join(root, "packages/work/src/commands/validate.mjs"), "utf8"));
-      const tune = stripComments(await readFile(path.join(root, "packages/work/src/commands/tune.mjs"), "utf8"));
       const eager = (source) => /await readRenameMap\([^)]*\)\.load\(\)|renameMap: await readRenameMap\(/u.test(source);
       assert.match(edge, /function readRenameMap\(projectRoot, runGit = null\) \{\s*if \(projectRoot == null\) return null;\s*let loaded = null;\s*return Object\.freeze\(\{ load: \(\) => \(loaded \?\?= readHistory\(projectRoot, runGit\)\) \}\);/u, "readRenameMap builds a loader that reads history once, on its first load()");
-      for (const [name, source] of [["doctor", edge], ["validate", validate], ["tune", tune]]) assert.equal(eager(source), false, `${name} never loads history eagerly`);
+      for (const [name, source] of [["doctor", edge], ["validate", validate]]) assert.equal(eager(source), false, `${name} never loads history eagerly`);
       assert.match(spine, /if \(controlProbes\[control\] === true\) continue;\s*renameMap \?\?= history == null \? null : await history\.load\(\);/u, "the snapshot loads history only past a miss");
       assert.match(validate, /if \(target == null\) \{[\s\S]*?resolveCitedPath\(resolved\.projectPath, \{ renameMap: await history\?\.load\(\) \?\? null \}\)/u, "validate loads history only where a reads entry missed on disk");
-      assert.match(tune, /if \(history != null && citationMissedOnDisk\(resolved\)\) resolved = resolveWith\(await history\.load\(\)\);/u, "tune re-resolves through history only when a cited document missed");
 
       // THE RED PROBE — load history eagerly again, at the doctor edge.
       const reverted = edge.replace("const history = readRenameMap(ctx.workspace.projectRoot ?? null);", "const history = readRenameMap(ctx.workspace.projectRoot ?? null); await readRenameMap(ctx.workspace.projectRoot ?? null).load();");

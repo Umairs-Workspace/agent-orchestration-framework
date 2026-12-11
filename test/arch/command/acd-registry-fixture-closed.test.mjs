@@ -3,10 +3,10 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 //
 // Milestone 58 / story 00, from 58/ADR-007 §3a. The invariant:
 //
-//   Every test that copies records out of `packages/acd/assets/loops/` into a temp registry does so through
+//   Every test that copies records out of `packages/acd/assets/controls/` into a temp registry does so through
 //   the single helper in `test/support/registry-fixture.mjs`, which transitively adds every record
 //   named by a copied record's endpoint; no such fixture produces `loop-graph-dangling-endpoint`;
-//   and no test file reaches `packages/acd/assets/loops/` to build a fixture by any other route.
+//   and no test file reaches `packages/acd/assets/controls/` to build a fixture by any other route.
 //
 // WHY IT IS A CONTROL AND NOT A FIX. Three suites carried hand-written subset lists — 55's
 // `acd-anchor-taxonomy-additive`, 57's `acd-watcher-taxonomy-additive` and `watcher-node` — and
@@ -23,7 +23,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // from source text without a heuristic, and a heuristic verdict over twelve files is how a gate
 // comes to be wrong about the TREE rather than about the rule. So every test file that reaches the
 // shipped registry is CLASSIFIED here, by name, into one of FOUR lanes with its reason, and the
-// sweep must equal the union: the next file to reach `packages/acd/assets/loops/` fails this gate until
+// sweep must equal the union: the next file to reach `packages/acd/assets/controls/` fails this gate until
 // somebody says which lane it is in. That is `acd-test-suite-registration`'s shrink-only shape,
 // applied to a second species.
 //
@@ -70,6 +70,10 @@ const THROUGH_THE_HELPER = Object.freeze([
   // takes the helper's route instead. The whole registry is its own closure, so the seed is `null`
   // and the fixture's own `names.length` is what its parse count is asserted against.
   "test/arch/mesh/acd-shell-loop-id-is-declared.test.mjs",
+  // milestone 228 / story 03 — FF-22804, that drift check widened to every id in the shell's
+  // phase-to-loop table, armed the same way (re-point one record's `id:` and reload). The seed is
+  // `null` for the same reason.
+  "test/arch/loop/acd-phase-loop-ids-one-home.test.mjs",
 ]);
 
 // LANE 2 — copies the WHOLE directory into a temp registry, which is endpoint-closed by
@@ -89,6 +93,9 @@ const WHOLE_DIRECTORY = Object.freeze([
 const READS_WITHOUT_COPYING = Object.freeze([
   "test/memory/anchor-taxonomy.test.mjs",
   "test/arch/command/acd-registry-framework-owned.test.mjs",
+  // milestone 228 / story 05 — FF-22805. It reads the shipped directory's NAME and its bundle members to
+  // assert the folder is `controls/` and that no `loops/` is shipped; it copies nothing anywhere.
+  "test/arch/work/acd-controls-family-renamed.test.mjs",
   "test/loop/loop-progress.test.mjs",
   "test/loop/work-loops-resolved-ceilings.test.mjs",
   // milestone 59 / story 04 — the audit face's three suites. Each loads the shipped registry IN
@@ -114,18 +121,22 @@ const READS_WITHOUT_COPYING = Object.freeze([
   // it already read, and copies nothing into a temp registry, so endpoint-closure is not a
   // property it can have.
   "test/arch/command/acd-prompt-bounds-name-their-home.test.mjs",
+  // milestone 228 / story 04 — the delete verdict's surface suite reads the shipped records and prompts IN
+  // PLACE to assert that none cites `work:tune` or `work:acceptor`, and the arbiter record's
+  // `parameter-tuning:` line. It copies nothing into a temp registry, so closure is not a property it can have.
+  "test/planning/tune-verdict-surface.test.mjs",
 ]);
 
 // LANE 4 — SPELLS THE PATH INSIDE ITS OWN FIXTURE TREE and never reaches the shipped registry at
 // all (milestone 62 gate, finding D-03). The sweep's proxy for "reaches the shipped registry" is a
 // TEXT match, and a suite that writes `<tempCwd>/src/bundle/loops/<name>.md` matches that text
-// while touching nothing this framework ships. `test/planning/tune-corpus.test.mjs` plants exactly that file
+// while touching nothing this framework ships. The tune corpus suite (deleted with `work:tune` in 228/04) planted exactly that file
 // under its own temp `cwd` so a lesson's path citation has something to resolve against — it loads
 // no shipped record, copies no subset, and asserts nothing about delivered bytes, so it can hold
 // neither the closure property lane 1 owns nor the reading property lane 3 owns.
 //
 // THE SAME PROXY ARTEFACT HAS A SECOND SPECIES (story 102, finding F-102-A): a suite that merely
-// CITES `packages/acd/assets/loops/` in its own prose — a header comment pointing a reader at the sibling
+// CITES `packages/acd/assets/controls/` in its own prose — a header comment pointing a reader at the sibling
 // suite that does the registry-facing half — matches the text sweep while executing nothing over
 // the path at all. That is the artefact this lane already names, one step weaker: it does not even
 // plant the string in a fixture tree. Classifying it as a reader would be a false statement about
@@ -138,9 +149,8 @@ const READS_WITHOUT_COPYING = Object.freeze([
 // fails that leg — its mention is rooted at the repo — rather than sitting here silently
 // reclassified.
 const IN_ITS_OWN_FIXTURE_TREE = Object.freeze([
-  "test/planning/tune-corpus.test.mjs",
   // story 102 / task 01 — the six scenarios that need a REAL DRIVEN LOOP. Its fixture has no
-  // `.aof/loops/` directory at all (that absence is the registry-blind claim every one of its
+  // `.aof/controls/` directory at all (that absence is the registry-blind claim every one of its
   // scenarios witnesses), and its single mention of this directory is the header line handing the
   // two registry-facing scenarios to `acd-shell-loop-id-is-declared` in lane 1.
   "test/loop/loop-command-board-state.test.mjs",
@@ -265,10 +275,10 @@ export const archTests = [
       for (const file of files) {
         const source = await readFile(path.join(root, file), "utf8");
         sources.set(file, source);
-        const names = /(?:src\/bundle|packages\/(?:core|acd)\/assets)\/loops|"(?:bundle|assets)",\s*"loops"/u.test(fwd(source));
+        const names = /(?:src\/bundle|packages\/(?:core|acd)\/assets)\/controls|"(?:bundle|assets)",\s*"controls"/u.test(fwd(source));
         // AN INDEX IS NOT A TEST FILE THAT REACHES THE REGISTRY (119/ADR-010 §1). A directory's
         // `index.mjs` is its membership list — imports and spreads, nothing executable — and it
-        // names `packages/acd/assets/loops/` only because the per-suite RATIONALE moved into it with the
+        // names `packages/acd/assets/controls/` only because the per-suite RATIONALE moved into it with the
         // suite it introduces. Classifying one into a lane would be a false statement about how it
         // reaches the shipped directory: it does not reach it at all.
         //
@@ -278,9 +288,9 @@ export const archTests = [
         // registry file could quietly acquire a route.
         if (names && path.posix.basename(file) === "index.mjs") {
           assert.equal(
-            /(?:src\/bundle|packages\/(?:core|acd)\/assets)\/loops|"(?:bundle|assets)",\s*"loops"/u.test(fwd(stripComments(source))),
+            /(?:src\/bundle|packages\/(?:core|acd)\/assets)\/controls|"(?:bundle|assets)",\s*"controls"/u.test(fwd(stripComments(source))),
             false,
-            `${file}: an index names packages/acd/assets/loops/ in CODE — it is no longer only carrying a suite's rationale, so it owes a lane like any other file that reaches the directory`,
+            `${file}: an index names packages/acd/assets/controls/ in CODE — it is no longer only carrying a suite's rationale, so it owes a lane like any other file that reaches the directory`,
           );
           continue;
         }
@@ -295,11 +305,11 @@ export const archTests = [
       assert.deepEqual(
         reaches,
         [...classified].sort(),
-        "every test file that reaches packages/acd/assets/loops/ is classified into exactly one lane — a new one fails here until it is",
+        "every test file that reaches packages/acd/assets/controls/ is classified into exactly one lane — a new one fails here until it is",
       );
 
       // LANE 1 REALLY GOES THROUGH THE HELPER, and reaches the shipped directory by no other
-      // route: it builds no `packages/acd/assets/loops` path of its own.
+      // route: it builds no `packages/acd/assets/controls` path of its own.
       assert.deepEqual([...usesTheHelper].sort(), [...THROUGH_THE_HELPER].sort(),
         "the helper's importers ARE lane 1 — a suite that imported it and was not classified here, or the reverse, is the drift this leg catches");
 
@@ -310,12 +320,12 @@ export const archTests = [
         const source = sources.get(file);
         assert.ok(source != null, `${file}: lane 4 names a file the sweep did not find`);
         assert.equal(usesTheHelper.includes(file), false, `${file}: imports the closing helper, so it is lane 1`);
-        const mentions = fwd(source).split(/\r?\n/u).filter((line) => /(?:bundle|assets)["'/,\s]+["']?loops/u.test(line));
+        const mentions = fwd(source).split(/\r?\n/u).filter((line) => /(?:bundle|assets)["'/,\s]+["']?controls/u.test(line));
         assert.ok(mentions.length > 0, `${file}: lane 4 is for files that DO name the path`);
         for (const mention of mentions) {
           assert.match(
             mention,
-            /path\.join\(\s*cwd\s*,|(?:src\/bundle|packages\/(?:core|acd)\/assets)\/loops\//u,
+            /path\.join\(\s*cwd\s*,|(?:src\/bundle|packages\/(?:core|acd)\/assets)\/controls\//u,
             `${file}: every mention must be a fixture-rooted join or the citation text it plants — "${mention.trim()}"`,
           );
           assert.doesNotMatch(
@@ -329,9 +339,9 @@ export const archTests = [
         const source = sources.get(file);
         assert.ok(/withShippedRegistry|shippedRegistryFiles|shippedRecords/u.test(source), `${file}: drives the closing helper`);
         assert.equal(
-          /path\.join\([^)]*"bundle"[^)]*"loops"/u.test(source),
+          /path\.join\([^)]*"bundle"[^)]*"controls"/u.test(source),
           false,
-          `${file}: reaches packages/acd/assets/loops/ through the helper and by no other route`,
+          `${file}: reaches packages/acd/assets/controls/ through the helper and by no other route`,
         );
       }
 

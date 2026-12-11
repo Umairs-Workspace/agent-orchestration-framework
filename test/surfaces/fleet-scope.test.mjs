@@ -2079,7 +2079,7 @@ export const fleetScopeTests = [
       assert.ok(fleetFiles.length <= fleetBudget.ceiling + fleetBudget.allowance, `no new file under apps/ui/src/fleet/ — ${fleetFiles.length} members against the directory budget's ceiling of ${fleetBudget.ceiling} (acd-ui-directory-budget: ${fleetBudget.why.slice(0, 60)}…)`);
       const fleet = await readFile(path.join(uiSrc, "fleet", "Fleet.tsx"), "utf8");
       assert.ok(fleet.split(/\r?\n/).length <= 1560, `Fleet.tsx is at most 1560 lines — measured ${fleet.split(/\r?\n/).length}`);
-      const forbidden = /work[-/]loops|loops-show|loops-graph|loops-groundedness|loops-validate|work:loops-/;
+      const forbidden = /work[-/]loops|controls-show|controls-map|controls-check|work:loops-/;
       for (const file of await filesBelow(path.join(repoRoot, "apps", "ui"))) {
         assert.doesNotMatch(await readFile(file, "utf8"), forbidden, `${path.relative(repoRoot, file)} carries no loops-* token (FF-5202)`);
       }

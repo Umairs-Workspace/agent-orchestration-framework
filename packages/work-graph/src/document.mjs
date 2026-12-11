@@ -1,4 +1,4 @@
-// src/loop-document.mjs — the committed loop graph's PURE composer and its one derived home
+// packages/work-graph/src/document.mjs — the committed control map's PURE composer and its one derived home
 // (story 79, conforming to 78/ADR-001, ADR-002 and ADR-009 rather than re-deciding them).
 //
 // WHY THIS MODULE HAS NO IMPORTS BUT `node:path`. The composer is handed a model and returns
@@ -17,7 +17,7 @@
 // write scope is asserted independently.
 //
 // WHY THE GRAPH BYTES ARRIVE AS TEXT. `renderLoopGraph` is exported from
-// `src/commands/loops-graph.mjs` and its output is frozen by 52/FF-5208 across ten
+// `src/commands/controls-map.mjs` and its output is frozen by 52/FF-5208 across ten
 // `structural-duplicate` scenarios — canonical node order, canonical edge order, the six declared
 // glyphs plus the undeclared parallelogram, and the total node-key mangle. This story wants
 // EXACTLY those bytes, so the renderer's text is injected here verbatim and no glyph, no node
@@ -26,14 +26,14 @@ import path from "node:path";
 
 // The document's one home: the root of the configured work directory, beside the only other two
 // tracked non-item files there (`ROADMAP.md` and `TECH_DEBT.md`). NOT under the registry —
-// since 53/07 that is `.aof/loops/`, which ships in the bundle, so a generated document rendered
+// since 53/07 that is `.aof/controls/`, which ships in the bundle, so a generated document rendered
 // there would be overwritten by the next `aof work update`. Doctor already treats a FILE at this
 // root as neither an item-folder candidate nor an orphan (`src/work/doctor.mjs:401`).
-export const LOOP_DOCUMENT_BASENAME = "loops.md";
+export const LOOP_DOCUMENT_BASENAME = "controls.md";
 
 // The command a reader who finds this file stale must run. ONE home for the string: the document
 // names it, the drift check's failure message names it, and neither spells it a second time.
-export const REGENERATE_COMMAND = "aof work loops document --write";
+export const REGENERATE_COMMAND = "aof work controls document --write";
 
 // The path is DERIVED from the configured work directory and is never a caller-supplied argument
 // — one home is what keeps the drift check anchored to something it can actually find.
@@ -51,7 +51,7 @@ function countsBlock({ nodeCount, edgeCount, summary }) {
   ];
 }
 
-// The per-check split, rendered from the census `work:loops-validate` already computes. The check
+// The per-check split, rendered from the census `work:controls-check` already computes. The check
 // ids are NOT restated here: they arrive in the canonical order the validate command inserted
 // them, so this file holds no second copy of `CHECK_IDS` to drift from the first.
 function checkTable(checks) {
@@ -106,7 +106,7 @@ function recordBlocks(records) {
 //
 // `source` is a PROJECT-RELATIVE display path (the caller relativises; an absolute path would
 // make the bytes depend on where the repository is checked out). `graph` is the frozen renderer's
-// text. `summary` is `work:loops-validate`'s own `{ error, warn, checks }`.
+// text. `summary` is `work:controls-check`'s own `{ error, warn, checks }`.
 //
 // NO FRONTMATTER, DELIBERATELY. The bundle convention puts `<!-- aof-generated: … -->` first, and
 // F-73-G records that a leading comment BEFORE frontmatter breaks frontmatter parsing silently.
@@ -116,18 +116,18 @@ export function composeLoopDocument({ present, source, nodeCount, edgeCount, gra
   const lines = [
     `<!-- aof-generated: \`${REGENERATE_COMMAND}\` – do not edit by hand -->`,
     "",
-    "# The loop graph",
+    "# The control map",
     "",
   ];
 
   if (present) {
     lines.push(
-      `The control loops this repository declares, projected from the loop registry at \`${source}\`.`,
+      `The controls this repository declares, projected from the control registry at \`${source}\`.`,
       `Regenerate with \`${REGENERATE_COMMAND}\` after any change to a loop record.`,
     );
   } else {
     lines.push(
-      `No loop registry is declared. The registry was looked for at \`${source}\`.`,
+      `No control registry is declared. The registry was looked for at \`${source}\`.`,
       `Regenerate with \`${REGENERATE_COMMAND}\` once one exists.`,
     );
   }

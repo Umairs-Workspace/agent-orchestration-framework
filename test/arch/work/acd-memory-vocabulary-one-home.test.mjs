@@ -1,7 +1,7 @@
 // FF-14802 — milestone 148 / ADR-001: "The memory vocabulary has one home."
 //
 // Three readers need the same answer to "what is a lesson's meta line, and which values are legal":
-// the retrospective parser (both memory backends and `aof work tune`), the validate rule and
+// the retrospective parser (both memory backends), the validate rule and
 // `memory status`. A copy per package is the drift milestone 148 exists to stop, so:
 //
 //   (a) in comment-stripped `packages/*/src/**`, the meta-label alternation (two or more of

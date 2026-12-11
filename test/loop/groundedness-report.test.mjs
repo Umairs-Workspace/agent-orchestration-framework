@@ -5,13 +5,13 @@ import os from "node:os";
 import path from "node:path";
 
 const getCommand = _aofApplication.getCommand;
-const createLoopsGroundednessCommand = _aofApplication.graph.commandTools.loopsGroundedness.createLoopsGroundednessCommand;
-const resolveAnchorAuthorities = _aofApplication.graph.commandTools.loopsGroundedness.resolveAnchorAuthorities;
+const createControlsCheckCommand = _aofApplication.graph.commandTools.controlsCheck.createControlsCheckCommand;
+const resolveAnchorAuthorities = _aofApplication.graph.commandTools.controlsCheck.resolveAnchorAuthorities;
 import { GROUND_VERDICTS, buildGroundednessReport } from "@aof/work-graph/checks";
 const loadLoops = _aofApplication.graph.work.loops.loadLoops;
 
 const endpoint = (raw) => ({ raw, scheme: raw.slice(0, raw.indexOf(":")), operand: raw.slice(raw.indexOf(":") + 1), resolved: true });
-const source = path.resolve("test-fixtures", "loops");
+const source = path.resolve("test-fixtures", "controls");
 
 function node(id, kind, { ground, observes, edges = {}, file = `${id.replace(":", "-")}.md` } = {}) {
   const fields = {};
@@ -67,7 +67,7 @@ export const groundednessReportTests = [
       const report = buildGroundednessReport(model([
         node("anchor:stamp", "anchor", {
           ground: "build-stamp",
-          observes: pointer("command:work:loops-validate"),
+          observes: pointer("command:work:controls-check"),
           edges: { "data-feed": [endpoint("loop:a")] },
         }),
         node("loop:a", "loop", { edges: { monitoring: [endpoint("loop:b")] } }),
@@ -100,9 +100,9 @@ export const groundednessReportTests = [
 
       const temp = await mkdtemp(path.join(os.tmpdir(), "aof-ground-dangling-"));
       try {
-        const dir = path.join(temp, "loops"); await mkdir(dir);
+        const dir = path.join(temp, "controls"); await mkdir(dir);
         await writeFile(path.join(dir, "only.md"), "---\nid: loop:only\nkind: loop\ntitle: Only\ncontrolled: state\nreference: [prose:r.md]\nmeasurement: [prose:m.md]\nactuator: [prose:a.md]\ncadence: event:per-item\nceiling: none\nowner: unknown\noptimizing: false\n---\n");
-        await writeFile(path.join(dir, "source.md"), "---\nid: anchor:source\nkind: anchor\ntitle: Source\nground: build-stamp\nobserves: command:work:loops-validate\ndata-feed: [loop:missing]\n---\n");
+        await writeFile(path.join(dir, "source.md"), "---\nid: anchor:source\nkind: anchor\ntitle: Source\nground: build-stamp\nobserves: command:work:controls-check\ndata-feed: [loop:missing]\n---\n");
         const loaded = await loadLoops(temp);
         assert.ok(loaded.findings.some((item) => item.code === "loop-graph-dangling-endpoint"));
         assert.deepEqual(buildGroundednessReport(loaded).unanchoredLoops, ["loop:only"]);
@@ -110,7 +110,7 @@ export const groundednessReportTests = [
 
       const schemaTemp = await mkdtemp(path.join(os.tmpdir(), "aof-ground-schema-"));
       try {
-        const dir = path.join(schemaTemp, "loops"); await mkdir(dir);
+        const dir = path.join(schemaTemp, "controls"); await mkdir(dir);
         await writeFile(path.join(dir, "claim.md"), "---\nid: loop:claim\nkind: loop\ntitle: Claim\ncontrolled: state\nreference: [prose:r.md]\nmeasurement: [prose:m.md]\nactuator: [prose:a.md]\ncadence: event:per-item\nceiling: none\nowner: unknown\noptimizing: false\nanchor: anchor:claimed\n---\n");
         const loaded = await loadLoops(schemaTemp);
         assert.ok(loaded.findings.some((item) => item.code === "loop-unknown-key" && item.message.includes("anchor")));
@@ -147,12 +147,12 @@ export const groundednessReportTests = [
           node("anchor:module-good", "anchor", { ground: "build-stamp", observes: pointer("module:authority.mjs#ready"), file: anchorPath }),
           node("anchor:module-symbol", "anchor", { ground: "build-stamp", observes: pointer("module:authority.mjs#missing"), file: anchorPath }),
           node("anchor:module-path", "anchor", { ground: "build-stamp", observes: pointer("module:missing.mjs#ready"), file: anchorPath }),
-          node("anchor:command-good", "anchor", { ground: "process-exit", observes: pointer("command:work:loops-validate"), file: anchorPath }),
+          node("anchor:command-good", "anchor", { ground: "process-exit", observes: pointer("command:work:controls-check"), file: anchorPath }),
           node("anchor:command-bad", "anchor", { ground: "process-exit", observes: pointer("command:work:not-real"), file: anchorPath }),
           node("anchor:config-good", "anchor", { ground: "frozen-rule", observes: pointer("config:rules.active"), file: anchorPath }),
           node("anchor:config-bad", "anchor", { ground: "frozen-rule", observes: pointer("config:rules.missing"), file: anchorPath }),
         ];
-        const resolutions = await resolveAnchorAuthorities(model(anchors), { projectRoot: temp, config: { rules: { active: true } } }, { hasCommand: (id) => id === "work:loops-validate" });
+        const resolutions = await resolveAnchorAuthorities(model(anchors), { projectRoot: temp, config: { rules: { active: true } } }, { hasCommand: (id) => id === "work:controls-check" });
         assert.deepEqual(Object.fromEntries(Object.entries(resolutions).map(([id, value]) => [id, value.resolved])), {
           "anchor:command-bad": false, "anchor:command-good": true,
           "anchor:config-bad": false, "anchor:config-good": true,
@@ -164,26 +164,35 @@ export const groundednessReportTests = [
   {
     name: "groundedness-report/03 the registered report is deterministic, total, exact-shaped, and read-only",
     run: async () => {
-      const registered = getCommand("work:loops-groundedness");
+      const registered = getCommand("work:controls-check");
       assert.ok(registered);
-      assert.deepEqual(registered.cli.route, ["work", "loops", "groundedness"]);
+      assert.deepEqual(registered.cli.route, ["work", "controls", "check"]);
       const graph = model([node("loop:free", "loop")]);
       const temp = await mkdtemp(path.join(os.tmpdir(), "aof-ground-command-"));
       try {
         await writeFile(path.join(temp, "sentinel.txt"), "unchanged\n");
         const before = await snapshot(temp);
-        const command = createLoopsGroundednessCommand({ loadModel: async () => graph });
+        const command = createControlsCheckCommand({ loadLoops: async () => graph });
         const context = { workspace: { projectRoot: temp, aofDir: temp, config: {} } };
-        const first = await command.run({}, context);
-        assert.deepEqual(await command.run({}, context), first);
+        // `check` answers the validation and the groundedness report (228/ADR-006); this case is the
+        // groundedness half's contract, which is unchanged.
+        const whole = await command.run({}, context);
+        assert.deepEqual(Object.keys(whole), ["validation", "groundedness"]);
+        const first = whole.groundedness;
+        assert.deepEqual((await command.run({}, context)).groundedness, first);
         assert.deepEqual(Object.keys(first), ["source", "present", "state", "components", "unanchoredLoops", "authorities", "findings", "summary", "error"]);
         assert.deepEqual(first.summary, { components: 1, anchored: 0, exogenousOnly: 0, selfReferential: 1, stale: 0, unanchoredLoops: 1 });
         assert.equal(first.state, "reported");
         assert.deepEqual(await snapshot(temp), before);
 
-        const absent = await createLoopsGroundednessCommand({ loadModel: async () => ({ source, present: false, nodes: [], findings: [] }) }).run({}, context);
+        const absent = (await createControlsCheckCommand({ loadLoops: async () => ({ source, present: false, nodes: [], findings: [] }) }).run({}, context)).groundedness;
         assert.equal(absent.state, "absent"); assert.equal(absent.error, null); assert.deepEqual(absent.components, []);
-        const unreadable = await createLoopsGroundednessCommand({ loadModel: async () => { throw new Error("broken registry"); } }).run({}, context);
+        // A registry that cannot be read is reported, not thrown: the groundedness half is `unreadable` and the
+        // validation half carries the one error that fails the verb.
+        const broken = await createControlsCheckCommand({ loadLoops: async () => { throw new Error("broken registry"); } }).run({}, context);
+        const unreadable = broken.groundedness;
+        assert.deepEqual(broken.validation.findings.map((finding) => [finding.code, finding.severity]), [["registry-unreadable", "error"]]);
+        assert.equal(command.cli.exit(broken), 1, "and the verb fails");
         assert.equal(unreadable.state, "unreadable"); assert.equal(unreadable.error.code, "registry-unreadable"); assert.deepEqual(unreadable.components, []);
       } finally { await rm(temp, { recursive: true, force: true }); }
     },

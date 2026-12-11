@@ -11,7 +11,7 @@ const resolveRoute = _aofApplication.cli.resolveRoute;
 import { functionBody, stripComments } from "../../support/source-slice.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const verbs = ["show", "graph", "validate", "groundedness"];
+const verbs = ["show", "map", "check"];
 
 export const archTests = [
   {
@@ -20,19 +20,19 @@ export const archTests = [
       const commands = listCommands();
       const routes = deriveRouteTable(commands);
       for (const verb of verbs) {
-        const id = `work:loops-${verb}`;
+        const id = `work:controls-${verb}`;
         const command = getCommand(id);
         assert.ok(command, id);
-        assert.deepEqual(command.cli.route, ["work", "loops", verb]);
-        assert.equal(routes.get(`work loops ${verb}`)?.id, id);
+        assert.deepEqual(command.cli.route, ["work", "controls", verb]);
+        assert.equal(routes.get(`work controls ${verb}`)?.id, id);
         for (const key of ["argv", "render", "json"]) assert.equal(typeof command.cli[key], "function", `${id}/${key}`);
-        const resolved = resolveRoute(["work", "loops", verb, "tail"], commands);
+        const resolved = resolveRoute(["work", "controls", verb, "tail"], commands);
         assert.equal(resolved.command.id, id);
         assert.deepEqual(resolved.rest, ["tail"]);
       }
-      assert.equal(resolveRoute(["work", "loops"], commands), null);
+      assert.equal(resolveRoute(["work", "controls"], commands), null, "the bare family word claims no route: its usage is the CLI shim's (228/ADR-006 §5)");
       const cli = stripComments(await readFile(path.join(root, "packages/core/src/cli.mjs"), "utf8"));
-      assert.doesNotMatch(cli, /subcommand\s*===\s*["']loops["']|loops-(?:show|graph|validate|groundedness)/);
+      assert.doesNotMatch(cli, /subcommand\s*===\s*["']loops["']|controls-(?:show|map|check)/);
 
       // THE WHOLE-FILE TOKEN GREP ABOVE IS SPELLING-BOUND: `sub === "loops"`,
       // `switch (subcommand) { case "loops": }` and `subcommand == 'loops'` all slip through it,
@@ -46,7 +46,13 @@ export const archTests = [
       assert.ok(workBody, "packages/core/src/cli.mjs: `async function workCommand(args)` NOT FOUND — the ladder cut could not be made, so no claim below was measured");
       assert.ok(workBody.trim().length > 0, "packages/core/src/cli.mjs: the isolated workCommand body is empty — the cut landed on the wrong region");
       assert.match(workBody, /\bsubcommand\b/, "the isolated body is the ladder itself — it destructures the subcommand it dispatches on (non-vacuous)");
-      assert.doesNotMatch(workBody, /["']loops["']/, "workCommand carries no loops dispatch branch, however the comparison is spelled — the route table is the only admitted door (ADR-008)");
+      assert.doesNotMatch(workBody, /["']loops["']/, "workCommand carries no loops dispatch branch — the old family word is an unknown command (228/ADR-006 §1)");
+      // The ONE branch workCommand holds for the new family word hands the usage to a named shim and
+      // dispatches nothing: every verb stays on the route table, the only admitted door (ADR-008).
+      assert.match(workBody, /subcommand === "controls"\)\s*\{\s*await workControlsCommand\(rest\);\s*return;\s*\}/u, "workCommand's only controls branch delegates the bare family word and --help to the usage shim");
+      const usageBody = functionBody(cli, "async function workControlsCommand(args)");
+      assert.ok(usageBody && usageBody.trim().length > 0, "the usage shim body was found (non-vacuous cut)");
+      assert.doesNotMatch(usageBody, /["'](?:show|map|check|document|record)["']/u, "the usage shim names no verb as a dispatch word — its verb lines are derived from the registry");
     },
   },
   // RETIRED 2026-08-15, exactly as this file's own note asked. The second leg here was a

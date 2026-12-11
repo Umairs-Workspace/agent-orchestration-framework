@@ -55,7 +55,6 @@ import { matchedParenSpan } from "../../support/source-slice.mjs";
 import { codeOnly } from "../run/acd-progress-ledger-consumed.test.mjs";
 import { AOF_GITIGNORE_ENTRIES } from "../../../packages/core/src/aof-gitignore.mjs";
 const loadLoops = _aofApplication.graph.work.loops.loadLoops;
-import { tunableSet } from "@aof/work/acceptor/admissibility";
 const EFFECTS = _aofApplication.effects.reactors.EFFECTS;
 const EVENT_NOT_DECLARED = _aofApplication.effects.reactors.EVENT_NOT_DECLARED;
 const applicableReactors = _aofApplication.effects.reactors.applicableReactors;
@@ -72,7 +71,7 @@ const STORE_REFUSALS = _aofApplication.work.acceptor.store.STORE_REFUSALS;
 const appendRuling = _aofApplication.work.acceptor.store.appendRuling;
 const readLedger = _aofApplication.work.acceptor.store.readLedger;
 const setKnobValue = _aofApplication.work.acceptor.store.setKnobValue;
-import { PAIR_OUTCOMES } from "@aof/work/acceptor/rule";
+import { PAIR_OUTCOMES } from "@aof/work/acceptor/ledger";
 import { dependencySpecifiers } from "../../support/workspace/configured-source.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -124,8 +123,8 @@ const APPEND_EVENT_SEAMS = Object.freeze([
 // ADR-010 §2's frozen RULING vocabulary — the codes that may reach a `refusals` array.
 // Spelled here because this gate's subject is that the store's own CONSTRUCTION refusals
 // are DISJOINT from them: a thrown refusal means no ruling was produced at all, so it can
-// never be a ground a ruling reports about itself. (FF-6112 owns freezing the seven in
-// production; this leg only asks that the two vocabularies never overlap.)
+// never be a ground a ruling reports about itself. (FF-6112, which froze the seven in
+// production, was deleted with `work:acceptor` in 228/04; this leg only asks that the two vocabularies never overlap.)
 const THE_SEVEN = Object.freeze([
   "not-admissible",
   "metric-unmeasurable",
@@ -394,7 +393,11 @@ export const archTests = [
     name: "arch/61 FF-6108: no module in src/ assigns at a DECLARED TUNABLE KNOB path — the set comes from the registry's parameter-tuning edge, and the sweep can see one that does",
     run: async () => {
       const model = await loadLoops(path.join(root, "packages", "acd", "assets"));
-      const declared = tunableSet(model).keys;
+      // The registry's own `parameter-tuning:` declaration, read as `tunableSet` did before 228/04 removed
+      // the acceptor (a config-scheme operand of any declaring node, each key once).
+      const declared = [...new Set(model.nodes.flatMap((node) => (node?.edges?.["parameter-tuning"] ?? [])
+        .filter((endpoint) => endpoint?.scheme === "config" && typeof endpoint.operand === "string")
+        .map((endpoint) => endpoint.operand)))];
       assert.ok(declared.length >= 3, `the registry supplied the declared keys: ${declared.join(", ")}`);
 
       const modules = await srcModules();

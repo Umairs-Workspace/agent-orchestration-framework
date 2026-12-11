@@ -6,7 +6,7 @@
 //
 // WHAT THIS IS FOR. The subject of every suite in 52/05 is a PUBLIC surface driven over
 // records on disk — `loadLoops(workDir)`, the three `work:loops` verbs — so every case needs
-// the same three things: a throwaway `<work.dir>/loops/` directory, records whose frontmatter
+// the same three things: a throwaway `<work.dir>/controls/` directory, records whose frontmatter
 // is authored EXACTLY as a `.feature` line writes it, and a teardown that runs even when an
 // assertion throws. That is all this module does. It deliberately does NOT import
 // `packages/core/src/work/loops.mjs`: the SUBJECT stays in the suite, so a reader of a test can see the
@@ -146,7 +146,7 @@ async function writeAll(loopsDir, files) {
 export async function makeLoopRegistry(files, { label = null, parent = "work" } = {}) {
   const temp = await mkdtemp(path.join(os.tmpdir(), "aof-loop-registry-"));
   const workDir = path.join(temp, "work");
-  const loopsDir = path.join(temp, parent, "loops");
+  const loopsDir = path.join(temp, parent, "controls");
   await mkdir(workDir, { recursive: true });
   if (files !== null) {
     await mkdir(loopsDir, { recursive: true });
@@ -159,7 +159,7 @@ export async function makeLoopRegistry(files, { label = null, parent = "work" } 
     loopsDir,
     files: files ?? {},
     pathOf: (name) => path.join(loopsDir, ...name.split("/")),
-    /** Materialise more files later — including the `loops/` directory itself. */
+    /** Materialise more files later — including the `controls/` directory itself. */
     write: async (more) => {
       await mkdir(loopsDir, { recursive: true });
       await writeAll(loopsDir, more ?? {});
@@ -178,7 +178,7 @@ export async function withLoopRegistry(files, run, options = {}) {
   }
 }
 
-/** A workspace with NO `loops/` directory at all. */
+/** A workspace with NO `controls/` directory at all. */
 export async function withoutLoopRegistry(run, options = {}) {
   return withLoopRegistry(null, run, options);
 }

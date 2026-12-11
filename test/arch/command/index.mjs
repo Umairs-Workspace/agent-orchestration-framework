@@ -9,7 +9,7 @@
 // Every binding the registry spread for a suite is spread here — including both of the two
 // that four suites in this tree export, which a one-binding-per-file index would halve.
 
-// milestone 53 / story 07 — the framework loop registry's single `.aof/loops/`
+// milestone 53 / story 07 — the framework loop registry's single `.aof/controls/`
 // home (FF-5312), immutable bundle ownership (FF-5313), and the executable
 // install/update/drift matrix. Kept outside the mined `acd-loop-*` namespace.
 import { archTests as acdRegistrySingleHomeTests } from "./acd-registry-single-home.test.mjs";

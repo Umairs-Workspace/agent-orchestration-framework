@@ -47,19 +47,17 @@ const ARCH_DIR = path.join(root, "test", "arch");
 const ONE_HOME = "test/support/module-family.mjs";
 const STRIPPER_HOME = "test/support/source-slice.mjs";
 
-// The nine carriers and the subject each one guards, measured at HEAD 2026-09-06. This list is a
+// The carriers still standing (six: 228/04 deleted `acd-acceptor-rule-is-one-object`, `acd-trial-metric-declared` and
+// `acd-acceptor-ledger-accrues-across-epochs` with `work:acceptor`) and the subject each one guards, measured at HEAD 2026-09-06. This list is a
 // DECISION under 119/ADR-003 §1 — it records which controls this story converted, which no walk of
 // the tree can answer — and the class sweep below is what makes it unnecessary as an oracle: a
-// tenth carrier is caught by the sweep whether or not it is named here.
+// further carrier is caught by the sweep whether or not it is named here.
 const CONVERTED = Object.freeze([
   ["acd-session-driver-single-home.test.mjs", "packages/work/src/phase-brief"],
   ["acd-phase-brief-single-bag.test.mjs", "packages/work/src/phase-brief"],
   ["acd-loop-checks-pure.test.mjs", "packages/work-graph/src/checks"],
-  ["acd-acceptor-ledger-accrues-across-epochs.test.mjs", "packages/work/src/acceptor"],
-  ["acd-acceptor-rule-is-one-object.test.mjs", "packages/work/src/acceptor"],
   ["acd-loop-cap-single-home.test.mjs", "packages/contracts/src/loop-bounds"],
   ["acd-provenance-stamped-at-write.test.mjs", "packages/contracts/src/claim-provenance"],
-  ["acd-trial-metric-declared.test.mjs", "packages/work/src/counters"],
   ["acd-work-counters-read-only.test.mjs", "packages/work/src/counters"],
 ]);
 
@@ -400,7 +398,8 @@ export const archTests = [
       // lives in. Derived from the tree rather than counted here, with a floor for non-vacuity.
       const acceptor = await resolveFamily(root, "packages/work/src/acceptor");
       assert.equal(acceptor.isDirectory, true, "packages/work/src/acceptor/ is a directory family");
-      assert.ok(acceptor.files.length >= 6, `packages/core/src/work-acceptor/ resolves to its .mjs files (${acceptor.files.length})`);
+      // 228/04: 7 -> 4 modules (admissibility, rule and source-units went with work:acceptor), so the floor drops 6 -> 4.
+      assert.ok(acceptor.files.length >= 4, `packages/core/src/work-acceptor/ resolves to its .mjs files (${acceptor.files.length})`);
       for (const rel of acceptor.files) assert.match(rel, /^packages\/work\/src\/acceptor\/.+\.mjs$/u, `${rel} is inside the family`);
       // Neither the file nor the directory: no members, and the guard FAILS naming the subject.
       await withTempFamily({ "packages/core/src/other.mjs": "" }, async (dir) => {
@@ -639,7 +638,7 @@ export const archTests = [
         ["packages/contracts/src/loop-bounds", null],
         ["packages/contracts/src/claim-provenance", null],
         ["packages/work/src/counters", null],
-        ["packages/work/src/acceptor", ["packages/work/src/acceptor/rule.mjs", "packages/work/src/acceptor/ledger.mjs"]],
+        ["packages/work/src/acceptor", ["packages/work/src/acceptor/ledger.mjs"]], // 228/04: rule.mjs went with work:acceptor
       ];
       for (const [subject, members] of subjects) {
         const report = await assertFamilyPurity(assert, root, subject, members == null ? {} : { members });

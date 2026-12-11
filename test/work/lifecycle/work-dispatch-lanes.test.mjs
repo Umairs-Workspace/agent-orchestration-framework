@@ -1350,7 +1350,7 @@ export const workDispatchLaneTests = [
         ["wiki/work/127_m/SPEC.md", "unspecified"],
         ["wiki/work/TECH_DEBT.md", "unspecified"],
         ["wiki/work/127_m/VERIFICATION.md", "unspecified"],
-        ["wiki/work/loops.md", "unspecified"],
+        ["wiki/work/controls.md", "unspecified"],
         ["wiki/work/127_m/stories/02_s/tasks/00_t.feature", "unspecified"],
         ["STATE.md", "unspecified"],
         ["wiki/work/127_m/STATE.md.bak", "unspecified"],

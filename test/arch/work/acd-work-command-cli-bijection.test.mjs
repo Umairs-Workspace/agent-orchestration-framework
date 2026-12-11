@@ -205,26 +205,25 @@ function argsFor(sub) {
     case "delegation": return ["work", "delegation", "--show", "--json"];
     case "advise": return ["work", "advise", "--show", "--json"];
     case "delegation-model": return ["work", "delegation-model", "--show", "--json"];
-    case "loops-show": return ["work", "loops", "show", "--json"];
-    case "loops-graph": return ["work", "loops", "graph", "--json"];
-    case "loops-validate": return ["work", "loops", "validate", "--json"];
-    case "loops-groundedness": return ["work", "loops", "groundedness", "--json"];
+    case "controls-show": return ["work", "controls", "show", "--json"];
+    case "controls-map": return ["work", "controls", "map", "--json"];
+    case "controls-check": return ["work", "controls", "check", "--json"];
     // story 79 — `loop-document`'s BARE face is the READ (compose + emit, touching no disk), and
     // this gate is the reason that rule is not stylistic: it spawns the verb as a REAL subprocess
     // from inside this repository's own suite, so a writing bare face would make the suite write
     // a tracked file into the fixture — and, run from the repo root, into the repo. The fixture
-    // declares no `.aof/loops/` registry, so the document composed here is the honest
+    // declares no `.aof/controls/` registry, so the document composed here is the honest
     // absent-registry rendering at exit 0. `--write` is the only door to disk and is never probed.
-    case "loop-document": return ["work", "loops", "document", "--json"];
+    case "controls-document": return ["work", "controls", "document", "--json"];
     // milestone 78 / story 02 — `loop-record`'s BARE face is the READ (resolve, project, emit,
     // touching no disk), and this gate is why that rule is not stylistic: it spawns the verb as a
     // REAL subprocess from inside this repository's own suite, so a writing bare face would write
     // an `EXECUTION.md` into the fixture's milestone 03 — and, run from the repo root, into a
-    // tracked work item. The fixture declares no `.aof/loops/` registry and item 03 carries the
+    // tracked work item. The fixture declares no `.aof/controls/` registry and item 03 carries the
     // seeded runs the run-verb probes leave, none of them bearing `brief.loop`, so the document
     // composed here is the honest zero-coverage rendering at exit 0. `--write` is the only door to
     // disk and is never probed.
-    case "loop-record": return ["work", "loop-record", "03", "--json"];
+    case "controls-record": return ["work", "controls", "record", "03", "--json"];
     // milestone 53 / story 02 — work:loop's machine face is the non-mutating
     // launcher probe; phase drivers use their explicit report-only form so this
     // real subprocess gate can never start an interactive agent.
@@ -256,18 +255,11 @@ function argsFor(sub) {
     // started, one parseable document at exit 0. Scope-as-filter is covered behaviourally in
     // test/audit/audit-command.test.mjs; what this probe proves is that the VERB is reachable.
     case "audit": return ["work", "audit", "99", "--json"];
-    // milestone 61 / story 06 — the acceptor is report-only by default. The fixture
-    // declares no tunable set, so this is a zero-proposal report at exit 0: no value is
-    // moved and no proposal is invented merely to make the probe interesting.
-    case "acceptor": return ["work", "acceptor", "--json"];
-    // milestone 62 / story 04 — unresolved scope is the tuner's defined no-op;
-    // the route is exercised without walking the repository-sized corpus.
-    case "tune": return ["work", "tune", "99", "--json"];
     // milestone 63 / story 05 — the trigger's face is a READ that launches nothing: the bare form
     // resolves every trigger the fixture's installed declaration declares into a `work:loop`
     // input and the argv that carries it, and starts none of them. No member of the shipped
     // declaration asks for a level the gate governs, so this probe reaches neither `work:doctor`
-    // nor `work:loops-groundedness` — exit 0, one parseable document, and no registry read paid
+    // nor `work:controls-check` — exit 0, one parseable document, and no registry read paid
     // for by a gate this run never needed.
     case "trigger": return ["work", "trigger", "--json"];
     case "next": return ["work", "next", "--json"];

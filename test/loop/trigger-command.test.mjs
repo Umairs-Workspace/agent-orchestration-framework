@@ -43,7 +43,7 @@ const BUNDLED_DECLARATION = path.join(repoRoot, "packages", "acd", "assets", "tr
 
 const LOOP_ID = "work:loop";
 const DOCTOR_ID = "work:doctor";
-const GROUNDEDNESS_ID = "work:loops-groundedness";
+const GROUNDEDNESS_ID = "work:controls-check";
 
 // --- fixtures ---------------------------------------------------------------
 
@@ -95,19 +95,19 @@ function recordingRegistry({ answers = {}, unregistered = [] } = {}) {
 
 const passingGate = () => ({
   [DOCTOR_ID]: { findings: [], loopReady: cleanL3Gate().loopReady },
-  [GROUNDEDNESS_ID]: cleanL3Gate().groundedness,
+  [GROUNDEDNESS_ID]: { groundedness: cleanL3Gate().groundedness },
 });
 
 const failingGate = () => ({
   [DOCTOR_ID]: { findings: [], loopReady: { score: 40, clears: "L2", blocking: ["anchors"], checks: [] } },
-  [GROUNDEDNESS_ID]: { present: false, state: "absent", components: [], authorities: [], error: null },
+  [GROUNDEDNESS_ID]: { groundedness: { present: false, state: "absent", components: [], authorities: [], error: null } },
 });
 
 // A doctor that ANSWERED and carried no reading — the case that must not be told as "you did not
 // give me the readings", and must not be told as a gate that passed either.
 const unreadableGate = () => ({
   [DOCTOR_ID]: { findings: [] },
-  [GROUNDEDNESS_ID]: cleanL3Gate().groundedness,
+  [GROUNDEDNESS_ID]: { groundedness: cleanL3Gate().groundedness },
 });
 
 const workspaceFor = (root) => ({
@@ -590,7 +590,7 @@ export const triggerCommandTests = [
       assert.equal(absent.present, false, "and the run says its answer carried no readable reading");
       assert.equal(Object.prototype.hasOwnProperty.call(absent, "reading"), false, "with no reading key at all — not a null standing in for one");
       assert.equal(carried.present, true, "while the reading that DID come back is marked present");
-      assert.deepEqual(carried.reading, unreadableGate()[GROUNDEDNESS_ID], "and is carried exactly as the registry returned it");
+      assert.deepEqual(carried.reading, unreadableGate()[GROUNDEDNESS_ID].groundedness, "and is carried exactly as the registry returned it (the groundedness half of `check`'s answer)");
       // The two sides survive the JSON round trip a machine caller actually reads.
       const roundTripped = JSON.parse(JSON.stringify(triggerCommand.cli.json(unreadable)));
       const parsedAbsent = roundTripped.gate.readings.find((reading) => reading.fact === "loopReady");
@@ -747,7 +747,7 @@ export const triggerCommandTests = [
       // The failing half is named in the words the gate's own answer used.
       const gateAnswer = resolveTriggerLevel({ id: "gated", level: "L3" }, {
         loopReady: answers[DOCTOR_ID].loopReady,
-        groundedness: answers[GROUNDEDNESS_ID],
+        groundedness: answers[GROUNDEDNESS_ID].groundedness,
       });
       assert.deepEqual(refusal.failingHalves, gateAnswer.failingHalves, "the failing half is named in the words the gate's own answer used");
       assert.equal(refusal.reason, gateAnswer.reason, "and the reason is the gate's own");

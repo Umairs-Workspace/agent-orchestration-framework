@@ -2,7 +2,7 @@
 // "A bound stated in a bundled prompt names its home, and equals it."
 //
 // The complement of `acd-loop-cap-single-home`, which walks `packages/core/src/**/*.mjs` and never reads
-// `packages/acd/assets/**`. Measured at HEAD before 71/00: `packages/acd/assets/loops/*.md` named four `work.loop.*`
+// `packages/acd/assets/**`. Measured at HEAD before 71/00: `packages/acd/assets/controls/*.md` named four `work.loop.*`
 // keys and all four resolved, while `packages/acd/assets/commands/*.md` named ZERO keys and stated three
 // numerals — "Review runs once by default", "Three rounds is the hard cap" (×2). Three untethered
 // numerals, and nothing that failed when their one home changed.
@@ -70,8 +70,8 @@ export const BOUND_FACTS = Object.freeze([
   { asset: "commands/continue.md", fact: "review rounds by default", anchor: /Review runs one round by default/u, home: "work.loop.reviewRounds" },
   { asset: "commands/continue.md", fact: "the review hard cap", anchor: /Three rounds is the hard cap/u, home: "MAX_REVIEW_ROUNDS" },
   { asset: "commands/continue.md", fact: "the build no-progress stop", anchor: /consecutive no-progress rounds/u, home: "work.loop.buildNoProgressRounds" },
-  { asset: "loops/review-fix-rereview.md", fact: "the review ceiling", anchor: /^ceiling: \[config:/mu, home: "work.loop.reviewRounds" },
-  { asset: "loops/build-to-green.md", fact: "the build ceiling", anchor: /^ceiling: \[config:/mu, home: "work.loop.buildNoProgressRounds" },
+  { asset: "controls/review-fix-rereview.md", fact: "the review ceiling", anchor: /^ceiling: \[config:/mu, home: "work.loop.reviewRounds" },
+  { asset: "controls/build-to-green.md", fact: "the build ceiling", anchor: /^ceiling: \[config:/mu, home: "work.loop.buildNoProgressRounds" },
 ].map((row) => Object.freeze(row)));
 
 // ── the cuts ────────────────────────────────────────────────────────────────
@@ -356,7 +356,7 @@ export const archTests = [
         );
       }
       // …and the same for the loop records' declared ceilings.
-      for (const rel of ["loops/review-fix-rereview.md", "loops/build-to-green.md"]) {
+      for (const rel of ["controls/review-fix-rereview.md", "controls/build-to-green.md"]) {
         const problems = boundFactProblems(planted(assets, rel, (text) => text.replace(/^ceiling: .*$/mu, "ceiling: uncapped")));
         assert.ok(problems.some((problem) => problem.includes(rel)), `${rel}: a ceiling that names no home is reported\n${problems.join("\n")}`);
       }

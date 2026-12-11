@@ -515,7 +515,7 @@ door still reads the control node's gate row.
 | FF-16009 | A template-built fixture repository is indistinguishable from an `init`-built one, and the model's `merge --no-ff` answers and writes as real git | `test/arch/testing/acd-git-fake-parity.test.mjs` | ADR-009 |
 | FF-16010 | Packed units run every registered case exactly once, a file at or over the pack threshold is its own unit, and timings stay per file | `test/testing/test-sharded-report.test.mjs` | ADR-010 |
 | FF-16011 | `stripComments` and `blankStringLiterals` give byte-identical output over the whole test tree, and the regex test never reads the prefix it was handed | `test/arch/audit/acd-comment-stripper-order.test.mjs` | ADR-011 |
-| FF-16012 | One corpus assembly lists the stream once, whatever the number of items | `test/arch/planning/acd-tune-corpus-declares-its-reads.test.mjs` | ADR-011 |
+| FF-16012 | One corpus assembly lists the stream once, whatever the number of items | `test/arch/planning/acd-memory-ingest-lists-stream-once.test.mjs` (moved 2026-12-11 by 228/04 when the tune corpus suite it shared was deleted with `work:tune`) | ADR-011 |
 | FF-16013 | Every spawn of `scripts/test.mjs` under `test/` is on an allowlist that names its subject | `test/arch/testing/acd-test-suite-registration.test.mjs` | ADR-012 |
 | FF-16014 | A trust write given no home lands in `AOF_TEST_CLAUDE_HOME`; the harness sets it to a temporary directory when unset, and the sharded runner gives each unit its own | `test/testing/test-sharded-report.test.mjs` | ADR-013 |
 | FF-16015 | Opening the projection store or the effects journal at its current schema version executes no write statement | `test/arch/store/acd-shared-store-concurrency.test.mjs` | ADR-013 |

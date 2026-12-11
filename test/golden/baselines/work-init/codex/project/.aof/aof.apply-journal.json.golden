@@ -1238,7 +1238,7 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".aof/loops/autonomous-cascade.md",
+      "path": ".aof/controls/autonomous-cascade.md",
       "runtime": "codex",
       "resource": {
         "id": "loop-autonomous-cascade",
@@ -1247,7 +1247,7 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".aof/loops/build-to-green.md",
+      "path": ".aof/controls/build-to-green.md",
       "runtime": "codex",
       "resource": {
         "id": "loop-build-to-green",
@@ -1256,7 +1256,7 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".aof/loops/mesh-assignment-reclaim.md",
+      "path": ".aof/controls/mesh-assignment-reclaim.md",
       "runtime": "codex",
       "resource": {
         "id": "loop-mesh-assignment-reclaim",
@@ -1265,7 +1265,7 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".aof/loops/retrospective-memory-ingest.md",
+      "path": ".aof/controls/retrospective-memory-ingest.md",
       "runtime": "codex",
       "resource": {
         "id": "loop-retrospective-memory-ingest",
@@ -1274,7 +1274,7 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".aof/loops/review-fix-rereview.md",
+      "path": ".aof/controls/review-fix-rereview.md",
       "runtime": "codex",
       "resource": {
         "id": "loop-review-fix-rereview",
@@ -1283,7 +1283,7 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".aof/loops/run-resilience.md",
+      "path": ".aof/controls/run-resilience.md",
       "runtime": "codex",
       "resource": {
         "id": "loop-run-resilience",
@@ -1292,7 +1292,7 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".aof/loops/verify-triage-accept.md",
+      "path": ".aof/controls/verify-triage-accept.md",
       "runtime": "codex",
       "resource": {
         "id": "loop-verify-triage-accept",
@@ -1301,7 +1301,7 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".aof/loops/operator.md",
+      "path": ".aof/controls/operator.md",
       "runtime": "codex",
       "resource": {
         "id": "actor-operator",
@@ -1310,7 +1310,7 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".aof/loops/product-owner.md",
+      "path": ".aof/controls/product-owner.md",
       "runtime": "codex",
       "resource": {
         "id": "actor-product-owner",
@@ -1319,7 +1319,7 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".aof/loops/rubric-process-exit.md",
+      "path": ".aof/controls/rubric-process-exit.md",
       "runtime": "codex",
       "resource": {
         "id": "anchor-rubric-process-exit",
@@ -1328,7 +1328,7 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".aof/loops/run-liveness.md",
+      "path": ".aof/controls/run-liveness.md",
       "runtime": "codex",
       "resource": {
         "id": "anchor-run-liveness",
@@ -1337,7 +1337,7 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".aof/loops/run-lifecycle-policy.md",
+      "path": ".aof/controls/run-lifecycle-policy.md",
       "runtime": "codex",
       "resource": {
         "id": "anchor-run-lifecycle-policy",
@@ -1346,7 +1346,7 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".aof/loops/build-to-green-watcher.md",
+      "path": ".aof/controls/build-to-green-watcher.md",
       "runtime": "codex",
       "resource": {
         "id": "watcher-build-to-green",
@@ -1355,7 +1355,7 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".aof/loops/review-fix-rereview-watcher.md",
+      "path": ".aof/controls/review-fix-rereview-watcher.md",
       "runtime": "codex",
       "resource": {
         "id": "watcher-review-fix-rereview",
@@ -1364,7 +1364,7 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".aof/loops/autonomous-cascade-watcher.md",
+      "path": ".aof/controls/autonomous-cascade-watcher.md",
       "runtime": "codex",
       "resource": {
         "id": "watcher-autonomous-cascade",
@@ -1373,7 +1373,7 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".aof/loops/speed-thoroughness-autonomy.md",
+      "path": ".aof/controls/speed-thoroughness-autonomy.md",
       "runtime": "codex",
       "resource": {
         "id": "arbiter-speed-thoroughness-autonomy",
@@ -1382,7 +1382,7 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".aof/loops/instrument-audit.md",
+      "path": ".aof/controls/instrument-audit.md",
       "runtime": "codex",
       "resource": {
         "id": "auditor-instrument-audit",

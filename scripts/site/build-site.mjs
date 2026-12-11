@@ -5,7 +5,7 @@ import { defaultWorkspace as _aofWorkspace } from "aof/workspace-services";
 // the committed shell under `docs/` (config, layout, landing page) plus a page projected from each
 // entry of the manifest below. It is not a renderer — Jekyll renders, in CI, through
 // `actions/jekyll-build-pages` — and it is not a composer: the graph document's bytes are the
-// committed document exactly as `aof work loops document --write` rendered it, and nothing here
+// committed document exactly as `aof work controls document --write` rendered it, and nothing here
 // knows what a loop document looks like inside.
 //
 // WHY IT LIVES UNDER `scripts/` AND NOT `src/`. Story 79's drift control

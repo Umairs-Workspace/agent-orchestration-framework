@@ -12,8 +12,8 @@ import { seedChoreContent } from "./chore-seed.mjs";
 // only their own provenance and their own refusals.
 //
 // THE LAYERING IS FIXED (ADR-009): this family imports NOTHING from `../commands/`, and that is a
-// deliberate boundary rather than an accident of what it happened to need. `src/work-tune/`,
-// `src/work-audit/` and `src/work-acceptor/` contain zero such imports between them, and ADR-004
+// deliberate boundary rather than an accident of what it happened to need. `src/work-audit/`
+// and `src/work-acceptor/` contain zero such imports between them, and ADR-004
 // would have made `src/work-promote/` the first. So the engine owns the seeding, the
 // back-reference, the idempotence scan and the append position OVER DATA HANDED TO IT, and the two
 // FACES call `runInsertTopLevel` themselves. The scaffold call is a face's act; everything the

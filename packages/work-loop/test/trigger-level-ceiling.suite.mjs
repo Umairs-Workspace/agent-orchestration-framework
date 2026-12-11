@@ -103,7 +103,7 @@ const reportNotReached = () => ({
   present: false,
   components: [],
   authorities: [],
-  error: "work:loops-groundedness was not reachable",
+  error: "work:controls-check was not reachable",
 });
 
 const reportNotPresent = () => ({ state: "reported", present: false, components: [], authorities: [] });

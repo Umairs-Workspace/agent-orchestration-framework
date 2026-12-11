@@ -68,13 +68,14 @@ const isNonEmptyString = (value) => typeof value === "string" && value.length > 
 // THE JOIN IS ONE KEY, AND IT IS TWO HALVES: a `loopRunId` to group by, and a loop id to resolve
 // against the registry. Runs are grouped by `loopRunId` because one loop RUN mints many run
 // records — a naive group-by-loop-id would fuse two separate engagements of one loop into one.
+// Within a loop run, 228/03 groups again by loop id (`engagementsOf`, below).
 //
 // THE PRODUCER EXISTS AS OF 102 (this note was a finding, F-78-A, and is kept as the record of
 // what it cost). Milestone 53's declaration carried seven keys — loopRunId, scope, level, cap,
 // phase, cycle, startedAt — and NO loop id, so `id` was a key nothing wrote: the join below could
 // only ever be exercised by fixtures, and coverage stayed 0 in this repository even once the loop
 // shell was driven. 102/00 appended `id` to the envelope as its eighth key and 102/01 has the loop
-// shell hand in `loop:autonomous-cascade`, so a run minted by the shell now joins here for real
+// shell hand in its loop id (each phase's own since 228/03), so a run minted by the shell now joins here for real
 // (`test/loop/loop-declaration-join.test.mjs` drives the producer, the store and this reader end to
 // end). Runs minted BEFORE that producer existed still carry no declaration — they stay counted in
 // `runsFound` and absent from `runsCarryingDeclaration`, which is ADR-003's point exactly.
@@ -84,6 +85,15 @@ function declarationOf(run) {
   if (!isNonEmptyString(loop.loopRunId) || !isNonEmptyString(loop.id)) return null;
   return loop;
 }
+
+// 228/03 (ADR-004 §3) — WHICH LOOP A DECLARATION CREDITS, AND UNDER WHICH SHELL. Since 228/03 the
+// shell stamps each phase's own loop as `id` and itself as `parent`. A declaration naming a `parent`
+// is an INNER loop's run, inside that parent's engagement; one naming none — `parent: null` on the
+// shell's own phases, or no `parent` key at all on every run minted before the change — IS the
+// shell's run. That absence is what keeps earlier runs history: they are credited to the id they
+// recorded, exactly as they were.
+const innerParentOf = (loop) => (isNonEmptyString(loop.parent) && loop.parent !== loop.id ? loop.parent : null);
+const shellOf = (loop) => innerParentOf(loop) ?? loop.id;
 
 // A BOUND IS A POSITIVE INTEGER OR IT IS NOT A BOUND (129/ADR-001 §1) — the one predicate every
 // number this projection puts on a ceiling passes, whether it came from a record's own `cycles`,
@@ -158,10 +168,10 @@ function compareToBound(cycles, ceiling) {
 // these has ENDED; anything else is still in flight, which is a different fact from having failed.
 const TERMINAL_STATES = Object.freeze(["done", "failed", "cancelled"]);
 
-function engagementOf(loopRunId, runs, registryById, config) {
-  const ordered = [...runs].sort(compareRuns);
+// One engagement of loop `id` over `runs`, already in `compareRuns` order. `parent` is set only on an
+// inner loop's engagement, so a record made only of the shell's engagements keeps its exact shape.
+function engagementOf(loopRunId, ordered, id, parent, registryById, config) {
   const declarations = ordered.map((run) => declarationOf(run));
-  const id = declarations.find((loop) => loop != null)?.id ?? null;
   const node = registryById.get(id) ?? null;
 
   // The phases entered, in the order they were FIRST entered — a phase entered twice is listed
@@ -197,6 +207,7 @@ function engagementOf(loopRunId, runs, registryById, config) {
   return Object.freeze({
     loopRunId,
     loop: id,
+    ...(parent == null ? {} : { parent }),
     declared: node != null,
     startedAt: declarations.find((loop) => loop != null)?.startedAt ?? null,
     cycles,
@@ -209,6 +220,24 @@ function engagementOf(loopRunId, runs, registryById, config) {
     outcome: ended ? lastState : null,
     stopReason: ended ? (last?.failureReason ?? lastDeclaration?.stopReason ?? null) : null,
   });
+}
+
+// The engagements of ONE loop run (ADR-004 §3): the shell once, spanning every run of the loop run —
+// exactly the single engagement 102/01 projected — then one per distinct inner loop id, spanning
+// only the runs that declared it, in the order each was first entered. One loop run is one
+// engagement of the shell, so the shell is never credited twice for one loop run.
+function engagementsOf(loopRunId, runs, registryById, config) {
+  const ordered = [...runs].sort(compareRuns);
+  const shell = engagementOf(loopRunId, ordered, shellOf(declarationOf(ordered[0])), null, registryById, config);
+  const inner = new Map();
+  for (const run of ordered) {
+    const loop = declarationOf(run);
+    if (innerParentOf(loop) == null) continue;
+    if (!inner.has(loop.id)) inner.set(loop.id, { parent: innerParentOf(loop), runs: [] });
+    inner.get(loop.id).runs.push(run);
+  }
+  return [shell, ...[...inner.entries()]
+    .map(([id, entry]) => engagementOf(loopRunId, entry.runs, id, entry.parent, registryById, config))];
 }
 
 // The endpoints of one node the endpoint grammar cannot resolve — an intra-registry citation naming
@@ -277,10 +306,13 @@ export function projectExecution({ registry, runs, config } = {}) {
     byLoopRunId.get(key).push(run);
   }
 
+  // Loop runs are ordered by their shell engagement, as before; each loop run's inner engagements
+  // follow its shell, so the record reads one loop run at a time.
   const engagements = [...byLoopRunId.entries()]
-    .map(([loopRunId, group]) => engagementOf(loopRunId, group, registryById, config))
-    .sort((left, right) => compareCodeUnits(String(left.startedAt ?? ""), String(right.startedAt ?? ""))
-      || compareCodeUnits(left.loopRunId, right.loopRunId));
+    .map(([loopRunId, group]) => engagementsOf(loopRunId, group, registryById, config))
+    .sort(([left], [right]) => compareCodeUnits(String(left.startedAt ?? ""), String(right.startedAt ?? ""))
+      || compareCodeUnits(left.loopRunId, right.loopRunId))
+    .flat();
 
   const ranIds = new Set(engagements.map((engagement) => engagement.loop).filter((id) => isNonEmptyString(id)));
 

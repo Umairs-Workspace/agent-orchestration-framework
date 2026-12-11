@@ -531,7 +531,8 @@ export const archTests = [
         phase: "continue", cycle: 1, startedAt: at("10:00:00.000"), id: "id",
       });
       const declarationKeys = Object.keys(declaration);
-      assert.equal(declarationKeys.length, 13, "126/02 appended the ninth, `supervised`, 141 the tenth, `thinking`, 143/00 the eleventh, `promotedFrom`, 143/01 the twelfth, `refine`, and 143/03 the thirteenth, `sessions`, each in its own contract — the expected succession this line anticipated");
+      assert.equal(declarationKeys.length, 14, "126/02 appended the ninth, `supervised`, 141 the tenth, `thinking`, 143/00 the eleventh, `promotedFrom`, 143/01 the twelfth, `refine`, 143/03 the thirteenth, `sessions`, and 228/03 the fourteenth, `parent` (228/ADR-004 §2), each in its own contract — the expected succession this line anticipated");
+      assert.equal(declarationKeys.at(-1), "parent", "…and `parent` is appended last");
       assert.deepEqual(declarationKeys.slice(0, 8).at(-1), "id", "…the first eight in the same order, ending `id`");
 
       const dir = await mkdtemp(path.join(tmpdir(), "aof-126-clock-"));

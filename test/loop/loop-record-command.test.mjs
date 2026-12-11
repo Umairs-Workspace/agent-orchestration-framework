@@ -1,5 +1,5 @@
 import { defaultWorkspace as _aofWorkspace } from "aof/workspace-services";
-import * as _aofPublic_aof_work_graph_commands_loop_record from "@aof/work-graph/commands/loop-record";
+import * as _aofPublic_aof_work_graph_commands_loop_record from "@aof/work-graph/commands/controls-record";
 import { defaultApplication as _aofApplication } from "aof/default-application";
 // Traceability wiring for milestone 78 / story 02 — the record command: a read face, one door to
 // disk, and a signature that survives.
@@ -31,7 +31,7 @@ const SIGNOFF_DIVIDER = _aofPublic_aof_work_graph_commands_loop_record.SIGNOFF_D
 const SIGNOFF_HEADER = _aofPublic_aof_work_graph_commands_loop_record.SIGNOFF_HEADER;
 const SIGNOFF_HEADING = _aofPublic_aof_work_graph_commands_loop_record.SIGNOFF_HEADING;
 const SIGNOFF_PLACEHOLDER = _aofPublic_aof_work_graph_commands_loop_record.SIGNOFF_PLACEHOLDER;
-const loopRecordCommand = _aofApplication.getCommand("work:loop-record");
+const loopRecordCommand = _aofApplication.getCommand("work:controls-record");
 import { spawnCliSync } from "../support/cli-spawn.mjs";
 import { record, snapshot, writeRegistry } from "../support/loop-document-fixture.mjs";
 
@@ -370,7 +370,7 @@ export const loopRecordCommandTests = [
     name: "loop-record-command/00 the registry is left byte-identical",
     async run() {
       await withRepo({}, async (repo) => {
-        const registry = path.join(repo.aofDir, "loops");
+        const registry = path.join(repo.aofDir, "controls");
         const before = await snapshot(registry);
         assert.ok(Object.keys(before).length > 0, "the fixture registry is non-vacuous");
         await runCommand(repo, {});
@@ -440,7 +440,7 @@ export const loopRecordCommandTests = [
         const env = { ...process.env, AOF_GLOBAL_HOME: repo.root };
         const bytes = [];
         for (let attempt = 0; attempt < 2; attempt += 1) {
-          const spawned = spawnCliSync(process.execPath, [cliPath, "work", "loop-record", ITEM_REF, "--write"], { cwd: repo.root, encoding: "utf8", env });
+          const spawned = spawnCliSync(process.execPath, [cliPath, "work", "controls", "record", ITEM_REF, "--write"], { cwd: repo.root, encoding: "utf8", env });
           assert.equal(spawned.status, 0, `process ${attempt} wrote it: ${spawned.stderr}`);
           bytes.push(await readFile(repo.recordPath, "utf8"));
         }
@@ -564,7 +564,7 @@ export const loopRecordCommandTests = [
         // above and all unmoved, which is what makes this assertion about a folder with something
         // in it to leave alone.
         assert.ok(Object.keys(before).some((key) => key.endsWith(`${ITEM_DIR}/VERIFICATION.md`)), "the fixture's other record docs are non-vacuous");
-        assert.ok(!moved.some((key) => key.startsWith(".aof/loops/")), "no file under the loop registry directory is written");
+        assert.ok(!moved.some((key) => key.startsWith(".aof/controls/")), "no file under the loop registry directory is written");
       });
     },
   },

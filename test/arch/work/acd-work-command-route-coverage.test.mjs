@@ -212,29 +212,30 @@ const BOARD_DEFERRED = new Set([
   // all. m52's own FF-5202 asserts that `ui/` never references the loop family, so a
   // served `/api/work/loops-*` would be a door no UI is permitted to open. Registry
   // inspection is a CLI/graph act by design, not an affordance awaiting a decision.
-  "loops-show",
-  "loops-graph",
-  "loops-validate",
-  // 2026-08-27 (55/VERIFICATION F-55-01-1) — `loops-groundedness` (m55/story 01) joins its three
+  // 228/ADR-006 — the family is `controls` now: `controls-show`, `controls-map` and `controls-check`
+  // (the validation and the groundedness report merged), the same registry reads in the same carve-out.
+  "controls-show",
+  "controls-map",
+  "controls-check",
+  // 2026-08-27 (55/VERIFICATION F-55-01-1) — `loops-groundedness` (m55/story 01) joined its three
   // siblings above, in the SAME carve-out and for the SAME stronger reason: it is a loop REGISTRY
   // read, so a served `/api/work/loops-groundedness` would be a door no UI is permitted to open
   // (m52's FF-5202 asserts `ui/` never references the loop family). The story briefly added that
   // route and re-pinned FF-5307's frozen board seam around it; the route was removed at the 55/01
   // gate and the seam restored, because a board face for this family is not a deferral awaiting a
   // decision — it is a decision already recorded at 53's gate. The report reaches its one real
-  // consumer in-process (`invokeRegistered("work:loops-groundedness")`, packages/core/src/commands/loop.mjs),
+  // consumer in-process (`invokeRegistered("work:controls-check")`, packages/core/src/commands/loop.mjs),
   // never over HTTP.
-  "loops-groundedness",
   // story 79 — `loop-document` is the loop registry's ONE writer: it projects the four reads
   // above onto a committed markdown document at the work-directory root. It joins their carve-out
   // and inherits their STRONGER reason unchanged: 52/FF-5202 asserts `ui/` never references the
   // loop family, so a served `/api/work/loop-document` would be a door no UI is permitted to
   // open — and this one would also WRITE a tracked file on a page load, which is the shape
   // 54/ADR-003 §4 refuses for `grade`. Regenerating the document is an operator/CI act reached
-  // through `aof work loops document --write`, and the drift check that reds when it goes stale
+  // through `aof work controls document --write`, and the drift check that reds when it goes stale
   // gates the TEST SUITE, never a route. A decision already recorded (chore 64 closed this
   // family's route gap by documented carve-out), not a deferral awaiting one.
-  "loop-document",
+  "controls-document",
   // milestone 78 / story 02 (ADR-008) — `loop-record` is the PER-ITEM execution record's one
   // command: it projects the item's run records against the declared registry and writes
   // `EXECUTION.md` into the item's own folder. It joins this carve-out on a DECISION ALREADY
@@ -247,7 +248,7 @@ const BOARD_DEFERRED = new Set([
   // `/api/work/loop-record` would be a door no UI is permitted to open — and it would also WRITE a
   // tracked file on a page load, the shape 54/ADR-003 §4 refuses for `grade`. The record's surface
   // is the one SPEC.md names: a committed markdown file the operator already has in their editor.
-  "loop-record",
+  "controls-record",
   // milestone 57 / story 03 — a local git/history counter invoked by the build
   // loop and operator. No board affordance is part of the story.
   "ratchet",
@@ -278,16 +279,9 @@ const BOARD_DEFERRED = new Set([
   // reader through `--json` or its declared reporting edges, never over HTTP. A deliberate
   // carve-out, recorded here rather than an oversight.
   "audit",
-  // milestone 61 / story 06 — the acceptor is an operator/loop report and its only
-  // mutating form requires an explicit CLI request. No board affordance is part of the
-  // story; serving it here would create a second surface for that explicit commit act.
-  "acceptor",
-  // milestone 62 / story 04 — the tuner walks the work tree, run store and
-  // transcript-derived observation index. It is an operator read, not a page-load route.
-  "tune",
-  // milestone 63 / story 05 (63/ADR-008 §7) — `trigger` joins acceptor/audit/grade/tune in this
+  // milestone 63 / story 05 (63/ADR-008 §7) — `trigger` joins audit/grade in this
   // carve-out for a reason of its own, and one this very gate makes concrete: its level
-  // pre-flight reaches `work:doctor` and `work:loops-groundedness` through the registry, so a
+  // pre-flight reaches `work:doctor` and `work:controls-check` through the registry, so a
   // served `/api/work/trigger` would let a PAGE LOAD walk the whole work tree — and the
   // behavioural leg below stands the server up and hits every served route. The story asks for no
   // board affordance: the resolution is read by a crontab line, a CI step or a dispatch tick, each

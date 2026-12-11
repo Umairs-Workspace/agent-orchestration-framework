@@ -13,11 +13,7 @@ import { archTests as acdEvidenceOracleIsAMessageTests } from "./acd-evidence-or
 import { archTests as acdSeamLivenessUnknownIsALimitTests } from "./acd-seam-liveness-unknown-is-a-limit.test.mjs";
 import { archTests as acdReferenceCorpusOfflineAndSourcedTests } from "./acd-reference-corpus-offline-and-sourced.test.mjs";
 import { archTests as acdCriterionFrozenInEpochTests } from "./acd-criterion-frozen-in-epoch.test.mjs";
-import { archTests as acdAcceptorRuleIsOneObjectTests } from "./acd-acceptor-rule-is-one-object.test.mjs";
-import { archTests as acdTrialMetricDeclaredTests } from "./acd-trial-metric-declared.test.mjs";
-import { archTests as acdAcceptorLedgerAccruesAcrossEpochsTests } from "./acd-acceptor-ledger-accrues-across-epochs.test.mjs";
 import { archTests as acdHarnessRulingLedgeredTests } from "./acd-harness-ruling-ledgered.test.mjs";
-import { archTests as acdNoPatchNoApplierTests } from "./acd-no-patch-no-applier.test.mjs";
 // ADR-008 — the gate-time branch advance can never discard a worker commit: no rebase,
 // no force, no reset on the branch path; a conflicting merge aborts and refuses.
 import { archTests as acdGatePropagationNeverDiscardsTests } from "./acd-gate-propagation-never-discards.test.mjs";
@@ -25,7 +21,7 @@ import { archTests as acdAcceptanceHorizonSinglePredicateTests } from "./acd-acc
 import { archTests as acdRatchetPureAndDischargeScopedTests } from "./acd-ratchet-pure-and-discharge-scoped.test.mjs";
 // milestone 57 / MILESTONE GATE — FF-5706 (ADR-006): the oracle is a message, not a count.
 // Registered in its own block rather than a story's: §1 spans 57/03's AND 57/04's new modules
-// and §2 is over 57/05's `packages/acd/assets/loops/`, so no single story could carry it (`F-57-03-4`).
+// and §2 is over 57/05's `packages/acd/assets/controls/`, so no single story could carry it (`F-57-03-4`).
 import { archTests as acdOracleIsAMessageNotACountTests } from "./acd-oracle-is-a-message-not-a-count.test.mjs";
 import { archTests as acdRegisterDeclarationFormTests } from "./acd-register-declaration-form.test.mjs";
 import { archTests as acdGradeNeverImportsTheSuiteTests } from "./acd-grade-never-imports-the-suite.test.mjs";
@@ -43,11 +39,7 @@ export const tests = [
   ...acdSeamLivenessUnknownIsALimitTests,
   ...acdReferenceCorpusOfflineAndSourcedTests,
   ...acdCriterionFrozenInEpochTests,
-  ...acdAcceptorRuleIsOneObjectTests,
-  ...acdTrialMetricDeclaredTests,
-  ...acdAcceptorLedgerAccruesAcrossEpochsTests,
   ...acdHarnessRulingLedgeredTests,
-  ...acdNoPatchNoApplierTests,
   ...acdGatePropagationNeverDiscardsTests,
   ...acdAcceptanceHorizonSinglePredicateTests,
   ...acdRatchetPureAndDischargeScopedTests,

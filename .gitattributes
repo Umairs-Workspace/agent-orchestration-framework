@@ -38,7 +38,7 @@
 .aof/templates/** text eol=lf
 # Installed loop records are byte-compared with their LF-pinned bundle source.
 # Pin the dogfood copy too so core.autocrlf=true cannot manufacture drift.
-.aof/loops/*.md text eol=lf
+.aof/controls/*.md text eol=lf
 .planning/**/*.md text eol=lf
 test/fixtures/** text eol=lf
 # 203/ADR-003 §4 — the committed golden baselines. Each is compared byte for byte with a normalised
@@ -132,7 +132,7 @@ UPGRADE-CHANGELOG.md text eol=lf
 # CONTROL in `acd-runs-eol-pinned` (`wiki/work/26_.../SPEC.md`, asserted `unspecified`),
 # so a blanket pin would silently make that proof vacuous. (The 22/R5, 01/R2, 40/04
 # carry-forward: a byte-identity guard must pin line endings.)
-wiki/work/loops.md text eol=lf
+wiki/work/controls.md text eol=lf
 
 # STATE.md merges by UNION, and only STATE.md (milestone 129 / story 03, 129/ADR-002 §5).
 # The loop merges N lane branches home serially in the primary, and two lanes appending to
@@ -142,7 +142,7 @@ wiki/work/loops.md text eol=lf
 # theirs order, and STATE.md's frontmatter is `doc: state` alone, so there is no `updated:`
 # line for a union to duplicate. Nothing else is union-merged, deliberately: TECH_DEBT.md
 # carries numbered `## N.` entries a union would duplicate, VERIFICATION.md is a
-# single-writer register, loops.md is a byte-compared projection and a task .feature is a
+# single-writer register, controls.md is a byte-compared projection and a task .feature is a
 # contract — every one of those still conflicts and halts (lane-merge-conflict), and is
 # rare. This line names neither `text` nor `eol`: the `unspecified` control file in
 # acd-runs-eol-pinned (a SPEC.md) stays unspecified for both, and STATE.md itself stays

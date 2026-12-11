@@ -937,7 +937,8 @@ export const loopCommandCodeReviewTests = [
         const [declaration] = await codeReviewDeclarations(fx);
         assert.deepEqual(declaration.codeReview, { on: true, source: "flag" });
         assert.deepEqual([declaration.execution.phases.review.model, declaration.execution.phases.review.effort], ["opus", "high"]);
-        assert.deepEqual(Object.keys(declaration).slice(-2), ["codeReview", "execution"]);
+        // 228/03 (ADR-004 §2) appends `parent` after the conditional keys.
+        assert.deepEqual(Object.keys(declaration).slice(-3), ["codeReview", "execution", "parent"]);
         const next = await probeCodeReview(fx, {});
         assert.equal(next.codeReview, undefined, "the next run, without the flag, has code review off");
         assert.equal(next.sessions.review, undefined);

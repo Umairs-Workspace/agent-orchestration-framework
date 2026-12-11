@@ -84,7 +84,7 @@ export const archTests = [
       }
       assert.ok(periodic > 0, "at least one real record declares a periodic cadence, so the normalisation sweep is non-vacuous");
       // One EXACT value, against a real record, so the unit table itself is pinned and not just
-      // the shape: `.aof/loops/mesh-assignment-reclaim.md` declares `periodic:15s` and is the
+      // the shape: `.aof/controls/mesh-assignment-reclaim.md` declares `periodic:15s` and is the
       // registry's sole periodic loop.
       const reclaim = model.nodes.find((node) => node.id === "loop:mesh-assignment-reclaim");
       assert.ok(reclaim, "the registry's sole periodic loop is present, so the exact-value pin below is not skipped");

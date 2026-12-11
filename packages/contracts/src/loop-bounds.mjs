@@ -81,8 +81,8 @@ export function heartbeatFromConfig(workspace) {
 //
 // So the deadline is `min(startToClose, heartbeat)`, DERIVED here in `69/ADR-001`'s single
 // home. NO NEW CONFIG KEY, no new default and no new resolution site: it appears in neither
-// `LOOP_BOUND_CONFIG_RESOLVERS` nor `LOOP_BOUND_VALUE_RESOLVERS`, so the tuner's declared
-// ranges are unchanged and `compoundStepRefusal` is not provoked. It is a derivation over
+// `LOOP_BOUND_CONFIG_RESOLVERS` nor `LOOP_BOUND_VALUE_RESOLVERS`, so no declared
+// range moves and `compoundStepRefusal` is not provoked. It is a derivation over
 // two knobs, not a knob.
 //
 // THE COST IS NAMED AND TAKEN (81/00). A repository whose declared rubric legitimately
@@ -132,7 +132,7 @@ export function progressMaxResetsFromConfig(workspace) {
 // === p`) admits exactly the two modes and refuses every spelling variant. A one-notch
 // step on a string is `from + step` → `"sequential1"`, which resolves to the default
 // and is refused `outside-declared-range` by the same arithmetic, with no special case:
-// the tuner already refuses a non-numeric step as `NOT_AN_ORDINAL_KNOB`.
+// nothing numeric is stepped on a mode.
 export const LOOP_CONCURRENCY_MODES = Object.freeze(["sequential", "refine_first"]);
 export const DEFAULT_LOOP_CONCURRENCY = LOOP_CONCURRENCY_MODES[0];
 // 129/04 — the shell branches on the mode it resolved here, and it compares against THIS
@@ -290,7 +290,7 @@ export function withAutoApproveSetting(config, value) {
 // integer for the bound, `solo` / `orchestrated` for a mode. A step on an UNSET key steps
 // from `null` — the per-key resolvers keep answering `null` for it, the default being the
 // session chain's rather than the key's — and no loop record declares one of these as a
-// ceiling, so the tuner never meets that case.
+// ceiling, so no range probe meets that case.
 export const LOOP_AGENT_MODES = Object.freeze(["solo", "orchestrated"]);
 
 export const resolveLoopDispatchConcurrency = (value) => positiveInteger(value, null);

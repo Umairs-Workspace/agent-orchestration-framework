@@ -335,7 +335,7 @@ export const frozenSetCompiledTests = [
       await applyClaudeSettingsMerge(dir, { name: "fixture" }, { bundleHooks: [], frozenSet: bundledFrozenSet() });
       settings = await readSettings(settingsPath);
       assert.deepEqual(settings.hooks.PreToolUse, [operator], "the operator's entry survives in its own position");
-      assert.ok(settings.permissions.deny.includes("Edit(.aof/loops/**)"), "the other compiled member is unchanged");
+      assert.ok(settings.permissions.deny.includes("Edit(.aof/controls/**)"), "the other compiled member is unchanged");
     }),
   },
   {
@@ -351,8 +351,8 @@ export const frozenSetCompiledTests = [
       assert.deepEqual(after.permissions.allow, settings.permissions.allow);
       assert.deepEqual(after.permissions.deny.slice(0, 2), settings.permissions.deny, "operator entries and their relative positions survive");
       assert.deepEqual(after.permissions.deny.slice(2), [
-        "Edit(.aof/loops/**)",
-        "Write(.aof/loops/**)",
+        "Edit(.aof/controls/**)",
+        "Write(.aof/controls/**)",
         "Edit(.aof/acceptor-criterion.jsonc)",
         "Write(.aof/acceptor-criterion.jsonc)",
         "Edit(.aof/acceptor-ledger.jsonl)",
@@ -381,7 +381,7 @@ export const frozenSetCompiledTests = [
       const escaped = structuredClone(bundledFrozenSet());
       delete escaped.members.find((member) => member.id === "anchors")[AOF_HOOK_MARKER];
       await applyClaudeSettingsMerge(dir, {}, { bundleHooks: [], frozenSet: escaped });
-      assert.deepEqual((await readSettings(settingsPath)).permissions.deny, [...operator, "Edit(.aof/loops/**)", "Write(.aof/loops/**)", ...acceptorRules], "unmarking hands the rules to the operator");
+      assert.deepEqual((await readSettings(settingsPath)).permissions.deny, [...operator, "Edit(.aof/controls/**)", "Write(.aof/controls/**)", ...acceptorRules], "unmarking hands the rules to the operator");
 
       await applyClaudeSettingsMerge(dir, {}, { bundleHooks: [], frozenSet: withoutMember(bundledFrozenSet(), "anchors") });
       assert.deepEqual((await readSettings(settingsPath)).permissions.deny, [...operator, ...acceptorRules], "deleting a managed member retracts exactly its rules");

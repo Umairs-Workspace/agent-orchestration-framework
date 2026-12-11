@@ -3,7 +3,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 //
 // This is the only suite in story 05 with a fixture it does not author: it drives the exported loader
 // and the five exported checks over the named day-one records in the REAL installed registry at
-// `.aof/loops/`. Later additive node kinds are deliberately projected out of this historical census.
+// `.aof/controls/`. Later additive node kinds are deliberately projected out of this historical census.
 //
 // WHY IT EXISTS. `test/arch/loop/acd-loop-records-parse.test.mjs` (FF-5204) filters the model's findings to
 // `error` severity and asserts the roster as a FLOOR (`>= 9`). Both choices were right — an error-only

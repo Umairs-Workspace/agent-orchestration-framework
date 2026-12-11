@@ -30,7 +30,7 @@ import {
   SIGNOFF_PLACEHOLDER,
   loopRecordLane,
 } from "@aof/work/doctor/loop-record";
-const loopRecordCommand = _aofApplication.getCommand("work:loop-record");
+const loopRecordCommand = _aofApplication.getCommand("work:controls-record");
 import {
   ENGAGED_RUNS,
   ITEM_REF,
@@ -43,7 +43,7 @@ import {
   withRepo,
 } from "../loop/loop-record-command.test.mjs";
 import { seedGreenRegressionGate } from "../support/regression-gate-fixture.mjs";
-import { plantAuditorRecord } from "../support/auditor-record-fixture.mjs";
+import { plantAuditorRecord } from "../support/work/auditor-record-fixture.mjs";
 
 // A directory that does not exist, so a lane that reached the filesystem would fault rather than
 // quietly pass.
@@ -220,7 +220,7 @@ export const doctorLoopRecordLaneTests = [
         ]);
         const stale = await doctorWork(repo.workDir, { name: "fixture" }, undefined, { groups: [loopRecordLane], projectRoot: repo.root });
         assert.deepEqual(codesOf(stale), ["loop-record-stale"], "a new engagement makes the record stale");
-        assert.match(stale[0].message, /aof work loop-record 03 --write/, "and the finding names the remedy");
+        assert.match(stale[0].message, /aof work controls record 03 --write/, "and the finding names the remedy");
 
         // Regenerate, and the staleness is gone — the finding is actionable, not permanent.
         await write(repo);
@@ -356,7 +356,7 @@ export const doctorLoopRecordLaneTests = [
       })));
       assert.deepEqual(codesOf(findings), ["loop-record-stale"]);
       assert.match(findings[0].message, /2 engagement\(s\) it does not name \(loop:b, loop:c\)/, "the finding names them, so the operator can see what changed");
-      assert.match(findings[0].message, /aof work loop-record 03 --write/, "and names the remedy");
+      assert.match(findings[0].message, /aof work controls record 03 --write/, "and names the remedy");
     },
   },
   {

@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 
 import { spawnCliSync } from "../support/cli-spawn.mjs";
 const loadWorkspace = _aofWorkspace.work.loadWorkspace;
-const loopDocumentCommand = _aofApplication.getCommand("work:loop-document");
+const loopDocumentCommand = _aofApplication.getCommand("work:controls-document");
 import { loopDocumentPath } from "@aof/work-graph/document";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -51,7 +51,7 @@ export const loopDocumentCommandTests = [
     async run() {
       await withRepo({}, async (repo) => {
         const ctx = await ctxFor(repo);
-        const target = path.join(repo.workDir, "loops.md");
+        const target = path.join(repo.workDir, "controls.md");
         await assert.rejects(stat(target), "the project starts with no committed loop document");
 
         const result = await loopDocumentCommand.run({ write: true }, ctx);
@@ -72,11 +72,11 @@ export const loopDocumentCommandTests = [
         const ctx = await ctxFor(repo);
         await loopDocumentCommand.run({ write: true }, ctx);
         assert.equal(
-          (await readFile(path.join(repo.root, "docs", "stream", "loops.md"), "utf8")).split("\n")[0],
-          "<!-- aof-generated: `aof work loops document --write` – do not edit by hand -->",
+          (await readFile(path.join(repo.root, "docs", "stream", "controls.md"), "utf8")).split("\n")[0],
+          "<!-- aof-generated: `aof work controls document --write` – do not edit by hand -->",
           "the document lands at the root of THAT directory"
         );
-        await assert.rejects(stat(path.join(repo.root, "wiki", "work", "loops.md")), "and no file is written at the default location");
+        await assert.rejects(stat(path.join(repo.root, "wiki", "work", "controls.md")), "and no file is written at the default location");
       });
     },
   },
@@ -95,7 +95,7 @@ export const loopDocumentCommandTests = [
       // The refusal is REAL at the process boundary too: an undeclared flag is a loud coded
       // refusal, not a silently ignored string option.
       await withRepo({}, async (repo) => {
-        const spawned = spawnCliSync(process.execPath, [cliPath, "work", "loops", "document", "--out", "elsewhere.md", "--json"], {
+        const spawned = spawnCliSync(process.execPath, [cliPath, "work", "controls", "document", "--out", "elsewhere.md", "--json"], {
           cwd: repo.root,
           encoding: "utf8",
           env: { ...process.env, AOF_GLOBAL_HOME: repo.root },
@@ -124,13 +124,13 @@ export const loopDocumentCommandTests = [
     async run() {
       await withRepo({}, async (repo) => {
         const env = { ...process.env, AOF_GLOBAL_HOME: repo.root };
-        const first = spawnCliSync(process.execPath, [cliPath, "work", "loops", "document", "--write"], { cwd: repo.root, encoding: "utf8", env });
+        const first = spawnCliSync(process.execPath, [cliPath, "work", "controls", "document", "--write"], { cwd: repo.root, encoding: "utf8", env });
         assert.equal(first.status, 0, `one process writes it: ${first.stderr}`);
-        const written = await readFile(path.join(repo.workDir, "loops.md"), "utf8");
+        const written = await readFile(path.join(repo.workDir, "controls.md"), "utf8");
 
-        const second = spawnCliSync(process.execPath, [cliPath, "work", "loops", "document", "--write"], { cwd: repo.root, encoding: "utf8", env });
+        const second = spawnCliSync(process.execPath, [cliPath, "work", "controls", "document", "--write"], { cwd: repo.root, encoding: "utf8", env });
         assert.equal(second.status, 0, `a fresh process writes it again: ${second.stderr}`);
-        assert.equal(await readFile(path.join(repo.workDir, "loops.md"), "utf8"), written, "the two files are byte-identical");
+        assert.equal(await readFile(path.join(repo.workDir, "controls.md"), "utf8"), written, "the two files are byte-identical");
       });
     },
   },
@@ -236,11 +236,11 @@ export const loopDocumentCommandTests = [
 
         const moved = Object.keys(after).filter((key) => after[key] !== before[key]);
         const gone = Object.keys(before).filter((key) => !(key in after));
-        assert.deepEqual(moved, ["wiki/work/loops.md"], "only the loop document is created or modified");
+        assert.deepEqual(moved, ["wiki/work/controls.md"], "only the loop document is created or modified");
         assert.deepEqual(gone, [], "and nothing is removed");
         for (const key of Object.keys(after)) {
-          if (key === "wiki/work/loops.md") continue;
-          assert.ok(!key.startsWith(".aof/loops/") || after[key] === before[key], "no file under the loop registry directory is written");
+          if (key === "wiki/work/controls.md") continue;
+          assert.ok(!key.startsWith(".aof/controls/") || after[key] === before[key], "no file under the loop registry directory is written");
           assert.ok(!key.startsWith("wiki/work/03_milestone_board/") || after[key] === before[key], "no file inside any work item folder is written");
         }
         // And nothing was stranded beside it either.
@@ -253,7 +253,7 @@ export const loopDocumentCommandTests = [
     async run() {
       await withRepo({}, async (repo) => {
         const ctx = await ctxFor(repo);
-        const loops = path.join(repo.aofDir, "loops");
+        const loops = path.join(repo.aofDir, "controls");
         const before = await snapshot(loops);
         await loopDocumentCommand.run({}, ctx);
         await loopDocumentCommand.run({ write: true }, ctx);
@@ -265,14 +265,14 @@ export const loopDocumentCommandTests = [
     name: "loop-document-command/01 an absent registry is written honestly rather than refused",
     async run() {
       await withRepo({ registry: null }, async (repo) => {
-        const spawned = spawnCliSync(process.execPath, [cliPath, "work", "loops", "document", "--write"], {
+        const spawned = spawnCliSync(process.execPath, [cliPath, "work", "controls", "document", "--write"], {
           cwd: repo.root,
           encoding: "utf8",
           env: { ...process.env, AOF_GLOBAL_HOME: repo.root },
         });
         assert.equal(spawned.status, 0, `it exits 0: ${spawned.stderr}`);
-        const written = await readFile(path.join(repo.workDir, "loops.md"), "utf8");
-        assert.match(written, /^No loop registry is declared\. The registry was looked for at `\.aof\/loops`\.$/m, "the document states that no registry is declared and where it was looked for");
+        const written = await readFile(path.join(repo.workDir, "controls.md"), "utf8");
+        assert.match(written, /^No control registry is declared\. The registry was looked for at `\.aof\/controls`\.$/m, "the document states that no registry is declared and where it was looked for");
         assert.match(written, /^- Declared records: 0$/m, "rather than being silently empty");
       });
     },
@@ -282,40 +282,40 @@ export const loopDocumentCommandTests = [
     async run() {
       await withRepo({}, async (repo) => {
         const env = { ...process.env, AOF_GLOBAL_HOME: repo.root };
-        const first = spawnCliSync(process.execPath, [cliPath, "work", "loops", "document", "--write", "--json"], { cwd: repo.root, encoding: "utf8", env });
+        const first = spawnCliSync(process.execPath, [cliPath, "work", "controls", "document", "--write", "--json"], { cwd: repo.root, encoding: "utf8", env });
         assert.equal(first.status, 0, first.stderr);
         const created = JSON.parse(first.stdout);
-        assert.equal(path.resolve(repo.root, created.path), path.join(repo.workDir, "loops.md"), "the result names the path written");
+        assert.equal(path.resolve(repo.root, created.path), path.join(repo.workDir, "controls.md"), "the result names the path written");
         assert.equal(created.changed, true, "and reports that the file's bytes changed");
         assert.equal(created.written, true);
         assert.equal(created.nodeCount, 4, "it carries the same counts the document states");
         assert.equal(created.edgeCount, 2);
         assert.equal(typeof created.summary.error, "number", "and the finding totals the checks computed");
         assert.equal(typeof created.summary.warn, "number");
-        const document = await readFile(path.join(repo.workDir, "loops.md"), "utf8");
+        const document = await readFile(path.join(repo.workDir, "controls.md"), "utf8");
         assert.match(document, new RegExp(`^- Declared records: ${created.nodeCount}$`, "m"), "the same counts, not a second computation of them");
         assert.match(document, new RegExp(`^- Declared edges: ${created.edgeCount}$`, "m"));
         assert.match(document, new RegExp(`^- Findings: ${created.summary.error} error, ${created.summary.warn} warning$`, "m"));
 
-        const again = spawnCliSync(process.execPath, [cliPath, "work", "loops", "document", "--write", "--json"], { cwd: repo.root, encoding: "utf8", env });
+        const again = spawnCliSync(process.execPath, [cliPath, "work", "controls", "document", "--write", "--json"], { cwd: repo.root, encoding: "utf8", env });
         assert.equal(again.status, 0, again.stderr);
         assert.equal(JSON.parse(again.stdout).changed, false, "a second run reports that the bytes did NOT change");
 
         // AND THE HUMAN FACE REPORTS THE SAME THING. `--json` is not the only reader: an operator
         // running the verb without it must be told what happened and where, not handed the whole
         // document back as though nothing had been written.
-        const human = loopDocumentCommand.cli.render({ ...created, path: path.join(repo.workDir, "loops.md"), source: path.join(repo.aofDir, "loops") });
-        assert.match(human, /loops\.md/, "the human render names the path");
+        const human = loopDocumentCommand.cli.render({ ...created, path: path.join(repo.workDir, "controls.md"), source: path.join(repo.aofDir, "controls") });
+        assert.match(human, /controls\.md/, "the human render names the path");
         assert.match(human, new RegExp(`${created.nodeCount} declared record\\(s\\)`), "and the counts");
         assert.ok(!human.includes("```mermaid"), "and does NOT emit the document — that is the bare face's job");
         assert.match(
-          loopDocumentCommand.cli.render({ ...created, changed: false, existed: true, path: "x/loops.md", source: "y" }),
+          loopDocumentCommand.cli.render({ ...created, changed: false, existed: true, path: "x/controls.md", source: "y" }),
           /^Unchanged /,
           "a regeneration that moved nothing says so"
         );
         assert.match(
-          loopDocumentCommand.cli.render({ ...created, present: false, path: "x/loops.md", source: "y/loops" }),
-          /No loop registry is declared at/,
+          loopDocumentCommand.cli.render({ ...created, present: false, path: "x/controls.md", source: "y/loops" }),
+          /No control registry is declared at/,
           "and an absent registry is stated rather than left to be inferred from a zero"
         );
       });
@@ -335,8 +335,8 @@ export const loopDocumentCommandTests = [
         // deliberately does not swallow, because an unlistable registry is not an absent one. The
         // run therefore fails part-way, after the previous document exists and before any new
         // bytes could reach it.
-        await rm(path.join(repo.aofDir, "loops"), { recursive: true, force: true });
-        await writeFile(path.join(repo.aofDir, "loops"), "not a directory", "utf8");
+        await rm(path.join(repo.aofDir, "controls"), { recursive: true, force: true });
+        await writeFile(path.join(repo.aofDir, "controls"), "not a directory", "utf8");
         await assert.rejects(loopDocumentCommand.run({ write: true }, ctx), "the write genuinely failed and says so");
 
         assert.equal(await readFile(target, "utf8"), previous, "the existing document is left with its previous bytes");

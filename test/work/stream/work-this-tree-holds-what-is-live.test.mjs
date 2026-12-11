@@ -48,7 +48,6 @@ const BACKLOG_ROOT = _aofPublic_aof_work_identity.BACKLOG_ROOT;
 const parseFrontmatter = _aofWorkspace.work.parseFrontmatter;
 const recordDoc = _aofWorkspace.work.recordDoc;
 import { archTests as intakeWriteSideTests } from "../../arch/work/acd-intake-write-side-only.test.mjs";
-import { archTests as tuneReaderTests } from "../../arch/planning/acd-tune-carries-no-second-rule.test.mjs";
 import { archTests as spellerReaderTests } from "../../arch/command/acd-declared-program-single-speller.test.mjs";
 import { censusItemPathMentions } from "./work-archive-is-a-move.test.mjs";
 
@@ -664,8 +663,7 @@ export const workThisTreeHoldsWhatIsLiveTests = [
   {
     name: "work/this-tree-holds-what-is-live: 02 the two runtime path-readers are green over the moved tree, and no .mjs under src, test or scripts reads a path under a root-level item folder",
     run: async () => {
-      // Both resolve their item by ref (62/04, 72/00 — both archived by task 01) and are green here.
-      for (const test of tuneReaderTests) await test.run();
+      // The reader resolves its item by ref (72/00, archived by task 01) and is green here; the 62/04 tune reader went with `work:tune` (228/04).
       for (const test of spellerReaderTests) await test.run();
 
       // 03/03's classification over the moved tree: every `wiki/work/<NN>_…` match in a `.mjs`

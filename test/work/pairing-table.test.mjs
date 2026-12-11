@@ -15,7 +15,7 @@ import { writeLock } from "../../packages/core/src/lock.mjs";
 import { withLoopRegistry } from "../support/loop-registry-fixture.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const loopsDir = path.join(root, "packages", "acd", "assets", "loops");
+const loopsDir = path.join(root, "packages", "acd", "assets", "controls");
 
 const WATCHERS = Object.freeze([
   { file: "build-to-green-watcher.md", id: "watcher:build-to-green-watcher", watches: "loop:build-to-green", counter: "whether the acceptance criteria got smaller", command: "work:ratchet" },
@@ -57,11 +57,11 @@ export const pairingTableTests = [
     name: "pairing-table/00 the three watcher records ship with the bundle and install by the ordinary update path",
     run: async () => {
       const bundle = loadBundle();
-      const loopAssets = bundle.assets.filter((a) => a.kind === "asset" && String(a.file).startsWith("loops/"));
+      const loopAssets = bundle.assets.filter((a) => a.kind === "asset" && String(a.file).startsWith("controls/"));
       for (const spec of WATCHERS) {
-        const member = loopAssets.find((a) => String(a.file) === `loops/${spec.file}`);
+        const member = loopAssets.find((a) => String(a.file) === `controls/${spec.file}`);
         assert.ok(member, `${spec.file} is a shipped bundle asset`);
-        assert.equal(member.target, `.aof/loops/${spec.file}`, `${spec.file} installs into the loop registry`);
+        assert.equal(member.target, `.aof/controls/${spec.file}`, `${spec.file} installs into the loop registry`);
         assert.deepEqual([...member.runtimes].sort(), ["claude", "codex"], `${spec.file} installs for both runtimes`);
       }
 
@@ -69,7 +69,7 @@ export const pairingTableTests = [
       const repo = await mkdtemp(path.join(os.tmpdir(), "aof-pairing-"));
       try {
         await installBase(repo, bundle);
-        const onDisk = await import("node:fs/promises").then((f) => f.readdir(path.join(repo, ".aof", "loops")));
+        const onDisk = await import("node:fs/promises").then((f) => f.readdir(path.join(repo, ".aof", "controls")));
         for (const spec of WATCHERS) {
           assert.ok(onDisk.includes(spec.file), `${spec.file} is installed by aof work update`);
         }
@@ -94,10 +94,10 @@ export const pairingTableTests = [
       const repo = await mkdtemp(path.join(os.tmpdir(), "aof-pairing-"));
       try {
         await installBase(repo, bundle);
-        const target = path.join(repo, ".aof", "loops", WATCHERS[0].file);
+        const target = path.join(repo, ".aof", "controls", WATCHERS[0].file);
         await writeFile(target, await readFile(target, "utf8") + "\n// operator note\n", "utf8");
         const result = await updateWork({ targetDir: repo, bundleOverride: bundle, bundleVersionOverride: "0.0.1" });
-        const entry = result.actions.find((a) => fwd(a.path) === `.aof/loops/${WATCHERS[0].file}`);
+        const entry = result.actions.find((a) => fwd(a.path) === `.aof/controls/${WATCHERS[0].file}`);
         assert.equal(entry?.action, "drift-warning", "an operator-edited watcher is preserved, not overwritten");
         const after = await readFile(target, "utf8");
         assert.match(after, /operator note/, "the operator's edit survives");

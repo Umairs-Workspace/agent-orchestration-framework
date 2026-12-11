@@ -50,7 +50,7 @@ export const archTests = [
       const source = stripComments(await readFile(path.join(root, "packages", "work-loop", "src", "commands", "loop.mjs"), "utf8"));
       const body = functionBody(source, "resolveInvocation");
       assert.match(body, /invokeRegistered\(\s*["']work:doctor["']/u);
-      assert.match(body, /invokeRegistered\(\s*["']work:loops-groundedness["']/u);
+      assert.match(body, /invokeRegistered\(\s*["']work:controls-check["']/u);
       assert.match(body, /resolveLoopLevelGate\(resolved\.level, l3Gate\)/u);
       // 126/00 task03 (ADR-002 §6) adds `quiet` — the flag lands in the schema, `cli.spec.flags`
       // and `cli.argv`, or it does not exist. An expected succession of this pin, not a drift:

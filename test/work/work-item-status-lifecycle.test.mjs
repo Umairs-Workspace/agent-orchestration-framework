@@ -40,7 +40,7 @@ const loadWorkspace = _aofWorkspace.work.loadWorkspace;
 import { itemStatusEdges, ITEM_STATUS_EDGES } from "@aof/work/lifecycle";
 const transitionRunStart = _aofApplication.execution.transitions.transitionRunStart;
 const invoke = _aofApplication.invoke;
-import { plantAuditorRecord } from "../support/auditor-record-fixture.mjs";
+import { plantAuditorRecord } from "../support/work/auditor-record-fixture.mjs";
 import { CLEAN_RATCHET, featureText, git as repoGit, gitOk, ratchetRepo, refusal } from "../support/work/ratchet-fixture.mjs";
 
 // A multi-key record doc with `status` and `updated` as INTERIOR keys, so "only these two

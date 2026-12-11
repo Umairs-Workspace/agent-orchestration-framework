@@ -549,8 +549,6 @@ registry.define("every VERIFICATION.md, SESSION.md, FEEDBACK.ndjson, run record 
 
 // ══════════════════════════════════ 157/02 · every consumer accounts for the episodic pool ════
 
-const CORPUS_LANES = defaultApplication.work.tune.corpus.CORPUS_LANES;
-const assembleCorpus = defaultApplication.work.tune.corpus.assembleCorpus;
 const LEGACY_COUNTERS = ["lessons", "adrs", "summaries", "capabilities", "gaps", "findings", "feedback", "runs"];
 
 const lessonDoc = (id, title, area = "architecture") => [
@@ -669,23 +667,6 @@ registry.define(/^the whole stream is rebuilt exactly as before this change$/, a
   const before = context.records;
   context.records = (await readStore(context, "local")).records;
   assert.deepEqual(context.records, before, "--all rebuilds the same whole-stream record set as a bare ingest");
-});
-
-const lowFloors = () => CORPUS_LANES.map((entry) => Object.freeze({ ...entry, floor: 1 }));
-
-registry.define(/^the stream's tune corpus is assembled with no memory index$/, async (context) => {
-  await setBackend(context, "local");
-  context.corpus = JSON.stringify(await assembleCorpus({ cwd: context.projectDir, lanes: lowFloors() }));
-});
-
-registry.define(/^the memory index is ingested with 3 findings, 2 feedback and 3 runs and the corpus is assembled again$/, async (context) => {
-  await ingest(context);
-  assert.deepEqual(["finding", "feedback", "run"].map((type) => of(context, type).length), [3, 2, 3], "non-vacuity: the index holds the episodic copies");
-  context.corpusAfter = JSON.stringify(await assembleCorpus({ cwd: context.projectDir, lanes: lowFloors() }));
-});
-
-registry.define(/^its lesson population, lineage counts and recall accounting are equal to the first assembly$/, (context) => {
-  assert.equal(context.corpusAfter, context.corpus);
 });
 
 // The block line as it was rendered before 157 — the formula verbatim.

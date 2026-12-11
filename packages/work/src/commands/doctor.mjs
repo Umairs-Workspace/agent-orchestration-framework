@@ -393,7 +393,12 @@ const doctorCommand = {
       // Deferred by design: command-core imports every command module, including
       // this one. A static import would close the registry ring at module scope.
       const { invoke } = await loadCommandCore();
-      loops = await invoke("work:loops-validate", {}, ctx);
+      // `check` answers the validation and the groundedness; the loop-ready lane reads the validation. A registry
+      // that could not be read comes back as an `unreadable` groundedness report and is a registry fault here, as
+      // the validation's own load used to throw.
+      const checked = await invoke("work:controls-check", {}, ctx);
+      if (checked.groundedness?.state === "unreadable") throw new Error(checked.groundedness.error?.message ?? "the control registry could not be read");
+      loops = checked.validation;
     } catch (error) {
       registryFault = error instanceof Error ? error.message : String(error);
     }

@@ -53,7 +53,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { withTestCliBundle } from "../../scripts/build-sea.mjs";
-import { plantAuditorRecord } from "../support/auditor-record-fixture.mjs";
+import { plantAuditorRecord } from "../support/work/auditor-record-fixture.mjs";
 
 const loadWorkspace = _aofWorkspace.work.loadWorkspace;
 const invoke = _aofApplication.invoke;

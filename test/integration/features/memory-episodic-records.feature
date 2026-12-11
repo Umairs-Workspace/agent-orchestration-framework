@@ -316,12 +316,6 @@ Feature: Episodic memory records — findings, raw feedback and terminal runs re
 
   Rule: R3 · Indexing episodes changes no lesson-only consumer
 
-  Scenario: E6 · tune counts each lesson once over an ingested stream
-    Given the 157/02 status fixture
-    And the stream's tune corpus is assembled with no memory index
-    When the memory index is ingested with 3 findings, 2 feedback and 3 runs and the corpus is assembled again
-    Then its lesson population, lineage counts and recall accounting are equal to the first assembly
-
   Scenario: E7 · a lesson's block line is unchanged
     Given the 157/02 status fixture is ingested
     And a lesson "R2" on milestone "39" and its block line rendered before this change

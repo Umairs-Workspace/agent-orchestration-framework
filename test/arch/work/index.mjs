@@ -41,7 +41,6 @@ import { archTests as acdStatusRollbackBoundedTests } from "./acd-status-rollbac
 import { archTests as acdPhaseBriefSingleBagTests } from "./acd-phase-brief-single-bag.test.mjs";
 import { archTests as acdPhaseBriefBoundedInWriterTests } from "./acd-phase-brief-bounded-in-writer.test.mjs";
 import { archTests as acdReviewNeverResumedTests } from "./acd-review-never-resumed.test.mjs";
-import { archTests as acdReportOnlyIsTheDefaultTests } from "./acd-report-only-is-the-default.test.mjs";
 // milestone 25 — mesh-ui (Decide-stage arch tests, ADR-001/002/003): the board→ui
 // rename-complete XOR gate + the single-fleet-data-command gate. Both are vacuous-safe
 // (green on the current tree) and tighten as milestone 25's code lands.
@@ -143,6 +142,8 @@ import { workStreamBoundaryTests } from "./acd-work-stream-golden-boundary.test.
 // milestone 228 / story 00 — FF-22801: the move to in-review runs the ratchet, and only the run.started reactor takes the snapshot.
 import { archTests as acdInReviewRunsTheRatchetTests } from "./acd-in-review-runs-the-ratchet.test.mjs";
 import { archTests as acdAcceptanceGatesInTheStatusVerbTests } from "./acd-acceptance-gates-in-the-status-verb.test.mjs";
+// milestone 228 / story 05 — FF-22805 (see the import note): the control family is `aof work controls`, with no alias.
+import { archTests as acdControlsFamilyRenamedTests } from "./acd-controls-family-renamed.test.mjs";
 import { archTests as workItemStoreBoundaryTests } from "./acd-work-item-store-boundary.test.mjs";
 import { archTests as boardProviderBoundaryTests } from "./acd-board-provider-boundary.test.mjs";
 // milestone 219 / story 02 — FF-21902: only the publication journal writes to a board.
@@ -180,7 +181,6 @@ export const tests = [
   ...acdPhaseBriefSingleBagTests,
   ...acdPhaseBriefBoundedInWriterTests,
   ...acdReviewNeverResumedTests,
-  ...acdReportOnlyIsTheDefaultTests,
   // milestone 25 — mesh-ui (Decide-stage arch tests: board→ui rename XOR + single fleet-data command)
   ...acdWorkUiRenameCompleteTests,
   // milestone 41 — work-item insertion & re-index (refine-stage fitness functions)
@@ -221,4 +221,6 @@ export const tests = [
   // milestone 228 / story 00 — FF-22801 (see the import note).
   ...acdInReviewRunsTheRatchetTests,
   ...acdAcceptanceGatesInTheStatusVerbTests,
+  // milestone 228 / story 05 — FF-22805 (see the import note).
+  ...acdControlsFamilyRenamedTests,
 ];

@@ -644,7 +644,17 @@ const ACCEPTED_CEILINGS = Object.freeze([
     // 142: five read-subject/child-import path lines now name work-graph source.
     // Assertions, fixtures, pinned regions and line positions are unchanged.
     // Plan 06: configured services use public scoped bindings; case bodies stay pinned.
-    residue: "50c5340a673a954e5ee04b434e645177aea22f12aaa596153ddf0ffc8305a30b",
+    // RE-STAMPED by 228/05 (ADR-006), the control family's rename: the suite's registry-folder path
+    // segments (`loops` -> `controls`), the family's accessors (`loopsValidateCommand` ->
+    // `controlsCheckCommand`) and the verb's own answer (`work:controls-check` answers
+    // `{ validation, groundedness }`, so the fixture reads `.validation` where it read the result) moved
+    // bytes outside the permitted regions, and the whole-graph finding's anchor (`<root>/controls`)
+    // sorts before `loop-free.md` where `<root>/loops` sorted after it, so two oracle rows swapped. The
+    // mask set is unchanged (the one fixture-workspace line is masked at its new spelling); every other
+    // byte is frozen at its new value, and the next unattributed byte still fails. Re-stamped once more
+    // at 228/05's review close: a comment that quotes the pre-rename module path, which the rename's
+    // sweep had rewritten, was restored to its HEAD bytes.
+    residue: "6d74b7504b7943b10244ab78d8295d7a2a99fc301eebe9983a62796d5617502a",
     regions: [
       {
         id: "FF-5209 roster",
@@ -669,12 +679,12 @@ const ACCEPTED_CEILINGS = Object.freeze([
         ],
       },
       {
-        id: "loops-validate fixture workspace gains aofDir",
+        id: "controls-check fixture workspace gains aofDir",
         story: "53/07",
         grantedBy: "53/07 / ADR-012 (registry home moved; fixture follows) — landed in commit 1655251, outside ADR-015 §8's enumeration",
         cite: null,
         lines: [
-          "        const commandResult = await loopsValidateCommand.run({}, { workspace: { workDir: temp, aofDir: temp } });",
+          "        const checked = await controlsCheckCommand.run({}, { workspace: { workDir: temp, aofDir: temp } });",
         ],
       },
     ],

@@ -1,7 +1,7 @@
 import { defaultApplication as _aofApplication } from "aof/default-application";
 // test/loop/loops-supervision-face.test.mjs — milestone 58 / story 03: THE SUPERVISION FACE.
 //
-// The subjects are the two REGISTERED read commands — `work:loops-show` and `work:loops-graph` —
+// The subjects are the two REGISTERED read commands — `work:controls-show` and `work:controls-map` —
 // obtained from the registry (`getCommand`), never imported from their modules, because the
 // registry is the only admitted door (08/ADR-004 inv. 3) and reaching past it would make this
 // suite unable to notice a command that stopped being registered.
@@ -55,16 +55,16 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(here, "..", "..");
 const CLI_ENTRY = path.join(ROOT, "packages", "core", "bin", "aof.mjs");
 
-const SHOW = "work:loops-show";
-const GRAPH = "work:loops-graph";
-const VALIDATE = "work:loops-validate";
+const SHOW = "work:controls-show";
+const GRAPH = "work:controls-map";
+const VALIDATE = "work:controls-check";
 const CONFIG_TEXT = `${JSON.stringify({ name: "loop-supervision-face-fixture", work: { dir: "./work" } }, null, 2)}\n`;
 
 // ---------------------------------------------------------------------------------------------
 // Fixtures and doors.
 // ---------------------------------------------------------------------------------------------
 
-/** A temp workspace holding an `.aof/loops/` registry AND the `.aof/aof.config.json` a spawn needs. */
+/** A temp workspace holding an `.aof/controls/` registry AND the `.aof/aof.config.json` a spawn needs. */
 async function withWorkspace(files, run) {
   return withLoopRegistry(files, async (fixture) => {
     const aofDir = path.join(fixture.temp, ".aof");
@@ -85,10 +85,18 @@ async function withoutRegistry(run) {
 }
 
 /** The in-process seam: the registry lookup, never a module import. */
-const runCommand = (id, input, fixture) =>
-  getCommand(id).run(input, { workspace: { workDir: fixture.workDir, aofDir: fixture.aofDir } });
-const renderOf = (id, result) => getCommand(id).cli.render(result);
-const jsonOf = (id, result) => getCommand(id).cli.json(result);
+// 228/ADR-006: `work:controls-check` answers `{ validation, groundedness }`. This suite's subject is the
+// validation half, so the seam hands it that half and remembers the whole answer for the face adapters.
+const CHECK_RESULTS = new WeakMap();
+const runCommand = async (id, input, fixture) => {
+  const result = await getCommand(id).run(input, { workspace: { workDir: fixture.workDir, aofDir: fixture.aofDir } });
+  if (id !== VALIDATE) return result;
+  CHECK_RESULTS.set(result.validation, result);
+  return result.validation;
+};
+const wholeOf = (id, result) => (id === VALIDATE ? CHECK_RESULTS.get(result) ?? result : result);
+const renderOf = (id, result) => getCommand(id).cli.render(wholeOf(id, result));
+const jsonOf = (id, result) => getCommand(id).cli.json(wholeOf(id, result));
 
 /** The ONE spawn door — the shared hardened helper, never a raw child_process call. */
 function runCli(args, cwd) {
@@ -214,11 +222,11 @@ export const loopsSupervisionFaceTests = [
           lineFor(rendered, "loop:build").split(" · ").slice(0, 3), ["loop:build", "loop", "Build"],
           "the first three segments are the id, the kind and the title",
         );
-        assert.equal(rendered.split("\n")[0], `Loop registry: 2 node(s) in ${path.relative(process.cwd(), fixture.loopsDir)}.`,
+        assert.equal(rendered.split("\n")[0], `Control registry: 2 node(s) in ${path.relative(process.cwd(), fixture.loopsDir)}.`,
           "the header still states how many nodes were found, in which directory");
 
-        const spawned = runCli(["work", "loops", "show"], fixture.projectRoot);
-        assert.equal(spawned.status, 0, `aof work loops show exits 0 (stderr: ${spawned.stderr})`);
+        const spawned = runCli(["work", "controls", "show"], fixture.projectRoot);
+        assert.equal(spawned.status, 0, `aof work controls show exits 0 (stderr: ${spawned.stderr})`);
         assert.ok(spawned.stdout.includes("· layer operational · reference set by loop:mgr"), "…and the spawned face carries the same two segments");
       });
     },
@@ -308,7 +316,7 @@ export const loopsSupervisionFaceTests = [
       // decided over a registry where a setter genuinely exists — a fixture where nobody sets
       // anybody would satisfy every referenceSetters claim vacuously.
       await withWorkspace(everyKind({ actor: { fields: { "target-setting": "[arbiter:trade-off]" } } }), async (fixture) => {
-        const spawned = runCli(["work", "loops", "show", "--json"], fixture.projectRoot);
+        const spawned = runCli(["work", "controls", "show", "--json"], fixture.projectRoot);
         assert.equal(spawned.status, 0, `show --json exits 0 (stderr: ${spawned.stderr})`);
         const document = oneJsonDocument(spawned, "show --json");
         assert.deepEqual(Object.keys(document), ["source", "present", "nodes"], "the document carries source, present and nodes");
@@ -579,10 +587,10 @@ export const loopsSupervisionFaceTests = [
         const validated = await runCommand(VALIDATE, {}, fixture);
         assert.ok(
           validated.findings.some((finding) => finding.code === "loop-target-setting-not-admitted"),
-          "`aof work loops validate` is where such a declaration is judged",
+          "`aof work controls check` is where such a declaration is judged",
         );
 
-        const spawned = runCli(["work", "loops", "show"], fixture.projectRoot);
+        const spawned = runCli(["work", "controls", "show"], fixture.projectRoot);
         assert.equal(spawned.status, 0, `the process exits 0 (stderr: ${spawned.stderr})`);
       });
     },
@@ -593,8 +601,8 @@ export const loopsSupervisionFaceTests = [
       await withoutRegistry(async (fixture) => {
         const result = await runCommand(SHOW, {}, fixture);
         const rendered = renderOf(SHOW, result);
-        const match = rendered.match(/^No loop registry is declared at (.+)\.$/u);
-        assert.ok(match, `the output states that no loop registry is declared — got ${JSON.stringify(rendered)}`);
+        const match = rendered.match(/^No control registry is declared at (.+)\.$/u);
+        assert.ok(match, `the output states that no control registry is declared — got ${JSON.stringify(rendered)}`);
         // COMPARED WITH `path.relative`, NOT WITH `===`. `path.resolve` inherits the DRIVE-LETTER
         // CASE of the cwd it resolves against, and the runner's cwd is whatever launched it —
         // measured: with cwd `c:\Source\umami\aof` the same registry resolves to
@@ -611,9 +619,9 @@ export const loopsSupervisionFaceTests = [
         assert.equal(rendered.includes("reference set by"), false, "no reference-setter text is printed");
         assert.equal(rendered.includes("no declared reference-setter"), false, "…and no absence is announced either");
 
-        const spawned = runCli(["work", "loops", "show"], fixture.projectRoot);
+        const spawned = runCli(["work", "controls", "show"], fixture.projectRoot);
         assert.equal(spawned.status, 0, `the process exits 0 (stderr: ${spawned.stderr})`);
-        assert.match(spawned.stdout, /No loop registry is declared at /u, "the spawned face says the same thing");
+        assert.match(spawned.stdout, /No control registry is declared at /u, "the spawned face says the same thing");
       });
     },
   },
@@ -681,8 +689,8 @@ export const loopsSupervisionFaceTests = [
           assert.ok(entry.line.includes(`"${entry.id} · ${title}"`), `${entry.id}: carries the label \`<id> · <title>\`, not the bare id an undeclared endpoint carries`);
         }
 
-        const spawned = runCli(["work", "loops", "graph"], fixture.projectRoot);
-        assert.equal(spawned.status, 0, `aof work loops graph exits 0 (stderr: ${spawned.stderr})`);
+        const spawned = runCli(["work", "controls", "map"], fixture.projectRoot);
+        assert.equal(spawned.status, 0, `aof work controls map exits 0 (stderr: ${spawned.stderr})`);
         assert.equal(spawned.stdout, `${result.text}\n`, "…and prints the same diagram");
       });
     },
@@ -731,7 +739,7 @@ export const loopsSupervisionFaceTests = [
       await withWorkspace({
         "odd.md": identityRecord({ id: "gizmo:odd", kind: "gizmo", title: "Odd" }),
       }, async (fixture) => {
-        const spawned = runCli(["work", "loops", "graph", "--json"], fixture.projectRoot);
+        const spawned = runCli(["work", "controls", "map", "--json"], fixture.projectRoot);
         assert.equal(spawned.status, 0, `the process exits 0 (stderr: ${spawned.stderr})`);
         const document = oneJsonDocument(spawned, "graph --json");
         assert.equal(document.text.split("\n")[0], "flowchart LR", "the diagram is emitted");
@@ -765,8 +773,8 @@ export const loopsSupervisionFaceTests = [
         assert.equal(second.text, first.text, "twice in one process");
         assert.equal(first.edgeCount, 5, "non-vacuity: the registry really carries five edges");
 
-        const third = runCli(["work", "loops", "graph"], fixture.projectRoot);
-        const fourth = runCli(["work", "loops", "graph"], fixture.projectRoot);
+        const third = runCli(["work", "controls", "map"], fixture.projectRoot);
+        const fourth = runCli(["work", "controls", "map"], fixture.projectRoot);
         assert.equal(third.status, 0, `graph exits 0 (stderr: ${third.stderr})`);
         assert.equal(fourth.status, 0, `graph exits 0 (stderr: ${fourth.stderr})`);
         assert.equal(third.stdout, `${first.text}\n`, "…and once more in a separate process — the three texts are byte-identical");

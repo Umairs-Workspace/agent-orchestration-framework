@@ -5,7 +5,7 @@ import { defaultWorkspace as _aofWorkspace } from "aof/workspace-services";
 //    projects it lives where the delivered reader-set control does not walk."
 //
 // WHY THIS EXISTS. Story 79's drift check (`acd-loop-document-current.test.mjs`, beside this file)
-// walks `packages/core/src/` for `loopDocumentPath`, `LOOP_DOCUMENT_BASENAME` or a literal `loops.md` and asserts
+// walks `packages/core/src/` for `loopDocumentPath`, `LOOP_DOCUMENT_BASENAME` or a literal `controls.md` and asserts
 // the reader set is exactly its own two modules — "read by its own two modules and by no lifecycle,
 // doctor or acceptor door". A site builder placed in `packages/core/src/` reds that delivered control on arrival.
 // The walk is over `packages/core/src/` only, so a builder under `scripts/` may import the seam freely, which is
@@ -50,7 +50,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const BUILDER = "scripts/site/build-site.mjs";
 const DELIVERED_CONTROL = "test/arch/loop/acd-loop-document-current.test.mjs";
 // The delivered control's predicate — ONE local copy, held byte-equal to 79's literal in entry 1.
-const READER = /loopDocumentPath|LOOP_DOCUMENT_BASENAME|["'`]loops\.md["'`]/;
+const READER = /loopDocumentPath|LOOP_DOCUMENT_BASENAME|["'`](?:controls|loops)\.md["'`]/;
 
 // The regex literal 79's reader walk applies, read from its SOURCE: the one `.test(` whose literal
 // names the basename constant. Null when 79 no longer spells it that way — which entry 1 reports
@@ -108,8 +108,8 @@ export const archTests = [
       assert.ok(!bindings.includes("LOOP_DOCUMENT_BASENAME"), "and does not take the basename to spell a second path with it");
 
       // No basename of its own — the one home derives it.
-      assert.doesNotMatch(source, /["'`]loops\.md["'`]/, "the builder spells no basename of the document");
-      assert.doesNotMatch(source, /loops\.md/, "not in any string at all");
+      assert.doesNotMatch(source, /["'`](?:controls|loops)\.md["'`]/, "the builder spells no basename of the document");
+      assert.doesNotMatch(source, /(?:controls|loops)\.md/, "not in any string at all");
 
       // COMPOSES NOTHING: not one line of the committed document appears in the builder. The
       // document's lines are read from the artefact itself, so this file holds no list of the

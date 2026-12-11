@@ -24,7 +24,7 @@ import { fileURLToPath } from "node:url";
 
 const invoke = _aofApplication.invoke;
 const loadWorkspace = _aofApplication.loadWorkspace;
-const loopDocumentCommand = _aofApplication.getCommand("work:loop-document");
+const loopDocumentCommand = _aofApplication.getCommand("work:controls-document");
 import { loopDocumentPath, REGENERATE_COMMAND } from "@aof/work-graph/document";
 import { RECORDS, loop, record, snapshot, withRepo, writeRegistry } from "../../support/loop-document-fixture.mjs";
 import { stripComments } from "../../support/source-slice.mjs";
@@ -82,7 +82,7 @@ export const archTests = [
         await writeRegistry(repo, { ...RECORDS, "extra.md": loop("loop:extra", "Extra loop") });
         const verdict = await checkLoopDocument(workspace);
         assert.equal(verdict.ok, false, "it fails");
-        assert.match(verdict.reason, /loops\.md/, "the failure names the committed document");
+        assert.match(verdict.reason, /controls\.md/, "the failure names the committed document");
         assert.ok(verdict.reason.includes(REGENERATE_COMMAND), "and the failure names the command that regenerates it");
       });
     },
@@ -195,7 +195,7 @@ export const archTests = [
 
       // The one thing it does know is WHERE the document lives, and it takes that from the one
       // home that derives it rather than spelling a path.
-      assert.doesNotMatch(self, /"loops\.md"/, "not even the basename — `loopDocumentPath` owns it");
+      assert.doesNotMatch(self, /"controls\.md"/, "not even the basename — `loopDocumentPath` owns it");
     },
   },
   {
@@ -216,7 +216,7 @@ export const archTests = [
         const reported = [...(doctor.findings ?? []), ...(validate.findings ?? [])];
         for (const finding of reported) {
           const text = `${finding.path ?? ""} ${finding.message ?? ""} ${finding.code ?? ""}`;
-          assert.doesNotMatch(text, /loops\.md/, `no finding is sourced from the stale document: ${text}`);
+          assert.doesNotMatch(text, /controls\.md/, `no finding is sourced from the stale document: ${text}`);
         }
 
         // AND NO ACCEPTOR DOOR READS IT. The document has exactly two readers in `packages/core/src/`: the
@@ -230,7 +230,7 @@ export const archTests = [
             if (entry.isDirectory()) await walk(full);
             else if (entry.name.endsWith(".mjs")) {
               const source = stripComments(await readFile(full, "utf8")).replace(/export\s*\{[^}]*\}\s*from\s*["'][^"']+["'];?/g, "");
-              if (/loopDocumentPath|LOOP_DOCUMENT_BASENAME|["'`]loops\.md["'`]/.test(source)) {
+              if (/loopDocumentPath|LOOP_DOCUMENT_BASENAME|["'`](?:controls|loops)\.md["'`]/.test(source)) {
                 readers.push(path.relative(repoRoot, full).split(path.sep).join("/"));
               }
             }
@@ -239,9 +239,13 @@ export const archTests = [
         await walk(path.join(repoRoot, "packages", "core", "src"));
         await walk(path.join(repoRoot, "packages"));
         assert.deepEqual(
-          readers.sort(),
-          ["packages/work-graph/src/commands/loop-document.mjs", "packages/work-graph/src/document.mjs"],
-          "the document is read by its own two modules and by no lifecycle, doctor or acceptor door"
+          [...new Set(readers)].sort(),
+          // `update.mjs` is the ONE other reader, added by 228/ADR-006 §4: the migration that
+          // regenerates a retired, generated `loops.md` as `controls.md` and removes the old file. It
+          // gates nothing and is not a lifecycle door — it runs only under `aof work update`, and it
+          // names the legacy basename because that is the file it exists to move.
+          ["packages/core/src/work/update.mjs", "packages/work-graph/src/commands/controls-document.mjs", "packages/work-graph/src/document.mjs"],
+          "the document is read by its own two modules, the update's one-time migration of the retired name, and by no lifecycle, doctor or acceptor door"
         );
       });
     },

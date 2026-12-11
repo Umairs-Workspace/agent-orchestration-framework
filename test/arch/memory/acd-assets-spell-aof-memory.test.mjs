@@ -99,7 +99,7 @@ export const archTests = [
       for (const rel of [".claude/commands/aof/refine.md", ".agents/skills/aof-refine/procedure.md", ".opencode/commands/aof/refine.md"]) {
         assert.ok(read(rel).includes("aof memory recall"), `${rel} holds aof memory recall`);
       }
-      for (const rel of [".codex/aof/workflows/workflow-contract.md", ".aof/loops/retrospective-memory-ingest.md"]) {
+      for (const rel of [".codex/aof/workflows/workflow-contract.md", ".aof/controls/retrospective-memory-ingest.md"]) {
         assert.equal(/aof\s+work\s+memory/u.test(read(rel)), false, `${rel} holds no aof work memory`);
       }
     },
