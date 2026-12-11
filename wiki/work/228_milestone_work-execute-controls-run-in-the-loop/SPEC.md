@@ -6,7 +6,7 @@ title: "The controls aof already built run inside the loop"
 status: in-progress
 owner: product-owner
 created: 2026-12-08
-updated: 2026-12-09
+updated: 2026-12-11
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/PRD-graph-engineering.md

@@ -69,6 +69,10 @@ the decision above did not consider. The operator settled each in session 30b176
 4. *Both prompt versions carry the guidance.* The sentence telling a build what a `ratchet-...`
    refusal means is in the version 1 and version 2 `continue` prompts and the Codex variant. The stale
    line calling a refused move to `in-review` "genuinely surprising" is corrected wherever it stands.
+5. *A renumber moves the snapshot (amended at verify, 2026-12-11).* A snapshot is keyed by the
+   story's ref, so a reindex would strand it under the old ref. The `stream.reindexed` reactor alone
+   re-keys a snapshot: it moves an existing one to the story's new ref and never creates one. The
+   `run.started` reactor stays the only writer of a new snapshot (FF-22801).
 
 The Invariant reads accordingly. The move of a story to `in-review` or `done` cannot succeed without
 a ratchet result whose legs are clean, discharged or unclassified, unless the project has no git
@@ -354,8 +358,8 @@ someone edited by hand, and `aof work update` names each one.
 
 | id | invariant | enforced by (arch-test) | from |
 |---|---|---|---|
-| FF-22801 | A story's move to `in-review` reaches the ratchet in the status verb and cannot succeed on an undischarged fired leg or an unresolved base. Only the `run.started` reactor writes `refs/aof/ratchet/`. | `test/arch/work/acd-in-review-runs-the-ratchet.test.mjs`, registered in `test/arch/work/index.mjs`. **pending** | ADR-001 |
-| FF-22802 | The move to `done` reaches the `@uat` sign-off reader for a story and the scoped audit for a milestone. The sign-off grammar has one home. | `test/arch/work/acd-acceptance-gates-in-the-status-verb.test.mjs`, registered in `test/arch/work/index.mjs`. **pending** | ADR-002 |
-| FF-22803 | The stale-run scan's ask exemption depends on the item not being `done`. The run-start sweep reaches `done` items that hold a `running` run. | `test/arch/run/acd-parked-run-on-done-item-reclaimable.test.mjs`, registered in the run arch index. **pending** | ADR-003 |
-| FF-22804 | The phase-to-loop table has one exported home in the work-loop package, and every id in it resolves to a `kind: loop` registry record. | `test/arch/loop/acd-phase-loop-ids-one-home.test.mjs`, registered in `test/arch/loop/index.mjs`. Supersedes the `SHELL_LOOP_ID` check in `test/arch/mesh/acd-shell-loop-id-is-declared.test.mjs`. **pending** | ADR-004 |
-| FF-22805 | No command descriptor routes under `work loops` or `work loop-record`. The bundle ships no `loops/` asset directory. `aof work`'s help lists the `controls` family. | `test/arch/work/acd-controls-family-renamed.test.mjs`, registered in `test/arch/work/index.mjs`. **pending** | ADR-006 |
+| FF-22801 | A story's move to `in-review` or `done` reaches the ratchet in the status verb and cannot succeed on an undischarged fired leg or an unresolved base. Only the `run.started` reactor writes `refs/aof/ratchet/`. | `test/arch/work/acd-in-review-runs-the-ratchet.test.mjs`, registered in `test/arch/work/index.mjs` | ADR-001 |
+| FF-22802 | The move to `done` reaches the `@uat` sign-off reader for a story and the scoped audit for a milestone. The sign-off grammar has one home. | `test/arch/work/acd-acceptance-gates-in-the-status-verb.test.mjs`, registered in `test/arch/work/index.mjs` | ADR-002 |
+| FF-22803 | The stale-run scan's ask exemption depends on the item not being `done`. The run-start sweep reaches `done` items that hold a `running` run. | `test/arch/run/acd-run-reclaim-stale-only.test.mjs`, its five FF-22803 legs, registered in `test/arch/run/index.mjs`. Amended at verify: the planned `acd-parked-run-on-done-item-reclaimable.test.mjs` was never created, and the legs extend the stale-only control instead | ADR-003 |
+| FF-22804 | The phase-to-loop table has one exported home in the work-loop package, and every id in it resolves to a `kind: loop` registry record. | `test/arch/loop/acd-phase-loop-ids-one-home.test.mjs`, registered in `test/arch/loop/index.mjs`. Supersedes the `SHELL_LOOP_ID` check in `test/arch/mesh/acd-shell-loop-id-is-declared.test.mjs` | ADR-004 |
+| FF-22805 | No command descriptor routes under `work loops` or `work loop-record`. The bundle ships no `loops/` asset directory. `aof work`'s help lists the `controls` family. | `test/arch/work/acd-controls-family-renamed.test.mjs`, registered in `test/arch/work/index.mjs` | ADR-006 |
