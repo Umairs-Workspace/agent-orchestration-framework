@@ -34,10 +34,17 @@ session never reads. It does not show that reading that guidance improves the re
 - **Measure.** Findings that survive verification, by severity; rework rounds; false completions;
   cost and wall time from `aof work observe`, using `prompt-v2-parity`'s split by tier. Report
   sample size and variance. Claim no certainty a small pilot cannot support.
+- **Review overlap.** For items built with code review on (222), record which surviving findings
+  were raised by continue's in-session review lenses, by the independent code review, or by both,
+  and what each review cost. 222 left removing the in-session lenses to be "decided once the phase
+  has run in use", and this is that use. An outside claim that a reviewer on every step adds cost
+  and no accuracy is not evidence for this repo
+  (https://claude.dev/blog/unhobbling-agent-harnesses/, a toy benchmark).
 - **Codex.** Include Codex runs if `codex-prompt-v2` is accepted by then. Otherwise the finding says
   it covers Claude Code only.
 - **Decide.** Go or no-go for `prompt-v2-by-default`, the evidence threshold for retiring
-  version 1, and any guide that made things worse.
+  version 1, and any guide that made things worse. Say whether the in-session review lenses earn
+  their place beside the independent code review, or whether the evidence is too thin to tell.
 
 ## Timebox
 
@@ -64,6 +71,10 @@ Not started.
   - 225 and 227 were also built here at version 1.
 
   Only runs that settled after 225/06 count each message once.
+- 2026-12-11: added the review-overlap measurement. This repo's pinned set has code review off
+  (`work.agents.codeReview` is unset), so 228 and 229 give no overlap evidence unless the operator
+  turns code review on for them. Without it, the review-overlap section of the finding reports
+  "not measured".
 
 ## Finding
 
