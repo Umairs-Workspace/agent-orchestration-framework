@@ -1,0 +1,37 @@
+---
+type: story
+number: 04
+slug: independent-decision-verdict
+title: "A fresh reviewer challenges decisions on Claude or Codex"
+parent: 230
+status: not-started
+owner: product-owner
+created: 2026-12-12
+updated: 2026-12-12
+schema: 1
+aofVersion: 0.1.0
+adrs: [ADR-003, ADR-005, ADR-006]
+depends: [00, 02, 03]
+reads: [wiki/work/230_milestone_codex-v2-and-independent-reviews/SPEC.md, wiki/work/230_milestone_codex-v2-and-independent-reviews/RESEARCH.md, wiki/work/230_milestone_codex-v2-and-independent-reviews/SECURITY.md, wiki/work/230_milestone_codex-v2-and-independent-reviews/ARCHITECTURE.md#adr-003-identify-the-decisions-by-owner-and-content, wiki/work/230_milestone_codex-v2-and-independent-reviews/ARCHITECTURE.md#adr-005-resolve-the-reviewer-once, wiki/work/230_milestone_codex-v2-and-independent-reviews/ARCHITECTURE.md#adr-006-give-the-reviewer-a-separate-input-and-a-checked-report, packages/work/src/decision-review.mjs, packages/work/src/phase-brief-read.mjs, packages/work/src/phase-brief.mjs, packages/execution/src/runtime-selection.mjs, packages/execution/src/runtime-session.mjs, packages/execution/src/session-driver.mjs, packages/execution/src/codex-app-server.mjs, packages/work-loop/src/review-result.mjs, packages/acd/assets/v2/guides/reporting-bar.md, packages/core/src/work/bundle.mjs, packages/execution/test/fixtures/codex-app-server-v1.json, packages/contracts/src/loop-bounds.mjs, test/support/loop/code-review-fixture.mjs, packages/work-loop/src/decision-review/driver.mjs, packages/work-loop/src/decision-review/report.mjs, packages/work-loop/src/commands/drive.mjs, packages/work-loop/src/commands/runtime-assets.mjs, packages/work-loop/src/child-drive.mjs, packages/core/src/application/bindings/commands/drive.mjs, packages/core/src/application/bindings/loop/child-drive.mjs, packages/core/src/application/bindings/run-store.mjs, packages/execution/src/runs.mjs, packages/acd/assets/bundle.json, packages/acd/assets/references/decision-review.md, packages/acd/assets/manifest.json, packages/core/test/prompt-version.suite.mjs, packages/work-loop/test/runtime/phases.suite.mjs, packages/execution/test/codex-app-server.suite.mjs, test/loop/review-stays-cold.test.mjs, test/arch/work/acd-review-never-resumed.test.mjs, test/arch/testing/acd-source-directory-budget.test.mjs, test/bundle/yarn-installation.test.mjs, packages/execution/test/runs.test.mjs]
+files: [packages/work-loop/src/decision-review/driver.mjs, packages/work-loop/src/decision-review/report.mjs, packages/work-loop/src/commands/drive.mjs, packages/work-loop/src/commands/runtime-assets.mjs, packages/work-loop/src/child-drive.mjs, packages/core/src/application/bindings/commands/drive.mjs, packages/core/src/application/bindings/loop/child-drive.mjs, packages/core/src/application/bindings/run-store.mjs, packages/execution/src/runs.mjs, packages/acd/assets/bundle.json, packages/acd/assets/references/decision-review.md, packages/acd/assets/manifest.json, packages/core/test/prompt-version.suite.mjs, packages/work-loop/test/runtime/phases.suite.mjs, packages/execution/test/codex-app-server.suite.mjs, test/loop/review-stays-cold.test.mjs, test/arch/work/acd-review-never-resumed.test.mjs, test/arch/testing/acd-source-directory-budget.test.mjs, test/bundle/yarn-installation.test.mjs, test/golden/baselines/, packages/execution/test/runs.test.mjs, packages/execution/src/codex-app-server.mjs, packages/execution/src/session-driver.mjs]
+---
+# 04 · A fresh reviewer challenges decisions on Claude or Codex
+
+## User story
+
+As an architect responsible for a shared platform,
+I want a reviewer outside my session to challenge the choices against the system's purpose and cite
+evidence,
+so that I can see when a reasonable local choice would make another client depend on the first.
+
+## Tasks
+
+To be authored at the story Contract stage.
+
+## Notes
+
+Own the installed lens, input isolation, actual launch and checked report. Keep the v1 install
+self-contained. Test report substitution, an edit to a decision under the work directory and a
+missing result. Verify on both runtimes with captured launches. Keep the unfamiliar case and its
+sound comparison outside the shipped lens. A simulated clean report cannot establish judgement
+quality.
