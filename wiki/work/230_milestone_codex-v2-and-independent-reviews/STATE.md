@@ -5,6 +5,19 @@ doc: state
 
 ## Progress
 
+2026-12-13 — All [seven stories](SPEC.md#stories) are in review. All 25 task files
+are ticked. `aof work next 230 --through-review` returned `done` with no held work.
+The milestone build run `20261213T173346999Z-0001` closed successfully. The milestone
+stays in progress until acceptance. Next run `$aof-verify 230`.
+
+The resumed build completed 03–06 in this checkout, one ready story at a time.
+Structural, behavioural, craft and security checks found no remaining blockers in
+inline self-review. No helpers or live assistant reviewers took part. Each story passed
+its selected tests, validation and doctor. The final story passed 25 named suites
+and 29 package tests. The earlier workspace test timeouts cleared on rerun.
+The loop's public output projection moved to the engine to keep the shell under its
+existing size limit. The wider loop split remains tracked in debt item 92.
+
 2026-12-12 — Decide and breakdown complete. [Seven stories](SPEC.md#stories) await review.
 Each has declared context, write ownership and dependencies. None has a task contract yet.
 230 is blocked on [229](../229_milestone_work-execute-front-door/SPEC.md). Check the delivered
@@ -81,5 +94,11 @@ dependencies and control ownership. The [verification register](VERIFICATION.md)
 the checks each story owes. FF-23003 and FF-23007 share a test file still to be created.
 
 - [ ] `@executable` suite green
-- [ ] Fitness functions green
+- [x] Fitness functions green
 - [ ] `@manual` signed off
+
+All seven controls rejected their negative examples and passed against the unchanged
+implementation. [Verification](VERIFICATION.md) records the mutations and failures.
+Run the milestone regression gate and the six manual scenarios in 00, 01, 04 and 06
+during verification. Scripted sessions tested review ordering, recovery and handoff.
+The portal replay, unseen comparison and live runtime sessions still need evidence.

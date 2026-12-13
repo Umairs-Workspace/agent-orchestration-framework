@@ -216,13 +216,13 @@ after a process restart.
 
 | id | invariant | enforced by (arch-test) | from |
 | --- | --- | --- | --- |
-| FF-23001 | Build evidence uses the existing tree producer. Direct review and acceptance share the current-build lookup. | `test/arch/testing/acd-test-record-one-writer.test.mjs` — pending | ADR-001 |
-| FF-23002 | Rendering, diagnostics and native resolution use the same helper policy. Both preflight callers use one version-aware validator. | `test/arch/bundle/acd-bundle-membership.test.mjs` — pending | ADR-002 |
-| FF-23003 | A single owner and revision reader supplies scheduling, settlement and build admission. | `test/arch/work/acd-decision-review.test.mjs` — pending | ADR-003 |
-| FF-23004 | Only the central execution resolver selects or resumes the reviewer. | `test/arch/session/acd-runtime-choice-owner.test.mjs` — pending | ADR-005 |
-| FF-23005 | Both decision drivers use a fresh context and the decision-specific edit and report checks. | `test/arch/work/acd-review-never-resumed.test.mjs` — pending | ADR-006 |
-| FF-23006 | Only the coordinator opens a decision question. Neither review reports nor automated invocations can manufacture a skip. | `test/arch/loop/acd-loop-ask-single-home.test.mjs` — pending | ADR-007 |
-| FF-23007 | Direct, loop, wave and resumed builds share the decision gate before dispatch. | `test/arch/work/acd-decision-review.test.mjs` — pending | ADR-004 |
+| FF-23001 | Build evidence uses the existing tree producer. Direct review and acceptance share the current-build lookup. | `test/arch/testing/acd-test-record-one-writer.test.mjs` | ADR-001 |
+| FF-23002 | Rendering, diagnostics and native resolution use the same helper policy. Both preflight callers use one version-aware validator. | `test/arch/bundle/acd-bundle-membership.test.mjs` | ADR-002 |
+| FF-23003 | A single owner and revision reader supplies scheduling, settlement and build admission. | `test/arch/work/acd-decision-review.test.mjs` | ADR-003 |
+| FF-23004 | Only the central execution resolver selects or resumes the reviewer. | `test/arch/session/acd-runtime-choice-owner.test.mjs` | ADR-005 |
+| FF-23005 | Both decision drivers use a fresh context and the decision-specific edit and report checks. | `test/arch/work/acd-review-never-resumed.test.mjs` | ADR-006 |
+| FF-23006 | Only the coordinator opens a decision question. Neither review reports nor automated invocations can manufacture a skip. | `test/arch/loop/acd-loop-ask-single-home.test.mjs` | ADR-007 |
+| FF-23007 | Direct, loop, wave and resumed builds share the decision gate before dispatch. | `test/arch/work/acd-decision-review.test.mjs` | ADR-004 |
 
 Extend the existing registered suites in place. Register the new suite in `test/arch/work/index.mjs`
 when its subject lands. Remove each pending marker only after its control runs. Record the
