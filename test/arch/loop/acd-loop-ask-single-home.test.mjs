@@ -218,6 +218,16 @@ async function writeRun(item, record) {
 }
 
 export const archTests = [
+  { name: "arch/230 FF-23006 · one decision question owner and exception authority", async run() {
+    const units = await srcUnits();
+    const coordinator = "packages/work-loop/src/decision-review/coordinator.mjs";
+    const owners = units.filter(u => /openAsk\([^)]*decisionToken|state:\s*"skipped",\s*reason:\s*skip/u.test(u.code));
+    assert.deepEqual(owners.map(u => u.rel), [coordinator]);
+    const code = unitOf(units, coordinator).code;
+    assert.match(code, /mode !== "direct" \|\| ctx.loopDrive \|\| env.AOF_RUN_ID/u);
+    assert.match(code, /openAsk\([^)]*decisionToken/u);
+    assert.doesNotMatch(unitOf(units, "packages/work-loop/src/decision-review/report.mjs").code, /skipDecisionReview|recordDecisionProgress|openAsk/u);
+  } },
   {
     name: "arch/131 FF-13101 (acd-loop-ask-single-home): the ask has ONE home — loop-asks is spelled in src/loop/ask-request.mjs alone, no module joins meshRoot with an ask literal, and the three readers import the home by RESOLVED specifier",
     run: async () => {

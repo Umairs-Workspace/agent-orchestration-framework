@@ -177,6 +177,7 @@ const WORK_IDS = [
   "work:drive-repair",
   // 154/06 — the native independent review executor, in the same CLI-only family.
   "work:drive-review",
+  "work:drive-decision-review",
   // 229/04 — the assess session's executor and the front door that runs a plan, in the loop's CLI-only family.
   "work:drive-assess",
   "work:start",

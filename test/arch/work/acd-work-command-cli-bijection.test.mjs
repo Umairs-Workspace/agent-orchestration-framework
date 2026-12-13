@@ -236,6 +236,7 @@ function argsFor(sub) {
     // Native review has no installed asset in this fixture: exercise its coded
     // preflight refusal without starting an assistant or probing a real CLI. 156 removed --runtime:
     // a Codex model selects the native runtime.
+    case "drive-decision-review": return ["work", "drive", "decision-review", "03", "--json"];
     case "drive-review": return ["work", "drive", "review", "03/01", "--model", "gpt-5-codex", "--dry-run", "--json"];
     case "list": return ["work", "list", "--json"];
     // work:debt reads the ledger at the work directory root. The fixture has never accrued one,

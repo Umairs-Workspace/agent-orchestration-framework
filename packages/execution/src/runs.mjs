@@ -641,9 +641,10 @@ export function createRunStore({ reviewCapture, reportDegrade, getAnswerTokens, 
       }
       const record = buildRecord({ runId, itemRef: item.ref, sessionId, brief, createdAt, attempt, retryOf, node, execution });
       // A new run cannot inherit or supply its own decision verdict.
-      if (record.brief?.decisionReviewResult) {
+      if (record.brief?.decisionReviewResult || record.brief?.decisionProgress) {
         record.brief = { ...record.brief };
         delete record.brief.decisionReviewResult;
+        delete record.brief.decisionProgress;
       }
       // Only the capture service can supply a build's tree pair, including on retry.
       if (reviewCapture && Object.hasOwn(record.brief, "capture")) {
@@ -1206,6 +1207,24 @@ export function createRunStore({ reviewCapture, reportDegrade, getAnswerTokens, 
   }
 
   // The last entry, when it is a plain object still waiting on an answer — else null.
+  // Only the coordinator can append dispositions to a resolution run. Recheck
+  // the register inside the serialized write, including for an operator skip.
+  async function recordDecisionProgress(item, { runId, progress, currentRevision }) {
+    const record = await readRunningRun(item, runId);
+    const prior = record.brief?.decisionProgress;
+    if (record.brief?.phase !== "decision-resolution" || progress.owner !== item.ref
+        || record.brief.decisionReview?.revision !== progress.revision
+        || (prior && (prior.reviewRunId !== progress.reviewRunId || prior.state !== "waiting"
+          || prior.answers.some((a, i) => JSON.stringify(a) !== JSON.stringify(progress.answers[i]))))
+        || (progress.state === "skipped" && !progress.reason?.trim())
+        || await currentRevision() !== progress.revision) {
+      throw runError("Decisions changed. Check the current revision before answering or skipping.", "decision-review-changed", 409);
+    }
+    const updated = { ...record, brief: { ...record.brief, decisionProgress: structuredClone(progress) } };
+    await persist(item, updated);
+    return updated;
+  }
+
   function openLastAsk(asks) {
     const last = asks[asks.length - 1];
     return last != null && typeof last === "object" && !Array.isArray(last) && last.answeredAt == null ? last : null;
@@ -1398,7 +1417,7 @@ export function createRunStore({ reviewCapture, reportDegrade, getAnswerTokens, 
     return pending;
   };
 
-  return Object.freeze({ COST_SOURCES, DEFAULT_PARK_MINUTES, EXIT_REASONS, PRICE_TABLE_VERSION, SPEND_ENVELOPE_KEYS, TOKEN_BUCKET_KEYS, answerRunAsk: serialized(answerRunAsk), applyTransition: serialized(applyTransition), completeRun: serialized(completeRun), heartbeat: serialized(heartbeat), isLegalTransition, isRetryable, isRunning, isStale, mapVendorTokensToBuckets, openRunAsk: serialized(openRunAsk), parkRunAsk: serialized(parkRunAsk), parseResumeAfter, priceVendorTokens, pruneRun: serialized(pruneRun), readRun, readRuns, reclaimRun: serialized(reclaimRun), reclaimStaleRuns, recordAnchorReading: serialized(recordAnchorReading), recordAnswers: serialized(recordAnswers), recordSessionId: serialized(recordSessionId), recordRuntimeEvent: serialized(recordRuntimeEvent), recordReviewResult: serialized(recordReviewResult), retryReadiness, retryRun: serialized(retryRun), rewriteRunItemRef: serialized(rewriteRunItemRef), runNodeRecordPath, runRecordPath, runsDir, settleRun: serialized(settleRun), settleRunFromVendor: serialized(settleRunFromVendor), shouldRetry, staleRunningRuns, startRun: serialized(startRun) });
+  return Object.freeze({ COST_SOURCES, DEFAULT_PARK_MINUTES, EXIT_REASONS, PRICE_TABLE_VERSION, SPEND_ENVELOPE_KEYS, TOKEN_BUCKET_KEYS, answerRunAsk: serialized(answerRunAsk), applyTransition: serialized(applyTransition), completeRun: serialized(completeRun), heartbeat: serialized(heartbeat), isLegalTransition, isRetryable, isRunning, isStale, mapVendorTokensToBuckets, openRunAsk: serialized(openRunAsk), parkRunAsk: serialized(parkRunAsk), parseResumeAfter, priceVendorTokens, pruneRun: serialized(pruneRun), readRun, readRuns, reclaimRun: serialized(reclaimRun), reclaimStaleRuns, recordAnchorReading: serialized(recordAnchorReading), recordAnswers: serialized(recordAnswers), recordSessionId: serialized(recordSessionId), recordRuntimeEvent: serialized(recordRuntimeEvent), recordDecisionProgress: serialized(recordDecisionProgress), recordReviewResult: serialized(recordReviewResult), retryReadiness, retryRun: serialized(retryRun), rewriteRunItemRef: serialized(rewriteRunItemRef), runNodeRecordPath, runRecordPath, runsDir, settleRun: serialized(settleRun), settleRunFromVendor: serialized(settleRunFromVendor), shouldRetry, staleRunningRuns, startRun: serialized(startRun) });
 }
 
 // ------------------------------------------------ settle helpers (195) ----

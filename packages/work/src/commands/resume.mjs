@@ -392,7 +392,14 @@ const answerCommand = {
     };
     const now = typeof input.now === "string" ? () => new Date(input.now) : () => new Date();
     const dir = loopAsksDir(askEnvFor(ctx));
-    const record = await answerAsk(dir, { workspaceId: resolveWorkspaceId(ctx.workspace), ref: item.ref, text: input.text, by, now });
+    const validateDecision = async ask => {
+      const { decisionSubject } = await import("../plan-store.mjs");
+      const current = await decisionSubject(item, { readRuns });
+      if (current?.revision !== ask.revision || !current.owed) {
+        throw commandError("Decisions changed. Run aof work drive decision-review " + item.ref, "decision-review-changed", 409);
+      }
+    };
+    const record = await answerAsk(dir, { workspaceId: resolveWorkspaceId(ctx.workspace), ref: item.ref, text: input.text, by, now, validateDecision });
     let document;
     let answered;
     if (record == null) {
@@ -414,6 +421,10 @@ const answerCommand = {
         answeredAt: record.answeredAt,
         resume: parked ? `aof work resume ${scope}` : null,
       };
+      if (record.decisionToken) {
+        document.decision = await invokeRegistered("work:drive-decision-review", { ref: item.ref },
+          { ...ctx, decisionAnswer: record.decisionToken });
+      }
       answered = { phase: record.phase, elapsedMs: waitMs(record.askedAt, record.answeredAt), answer: record.answer };
     }
     // Announced once, after the write, and awaited: an un-awaited post in an exiting CLI is
@@ -450,6 +461,7 @@ const answerCommand = {
     },
 
     render(result) {
+      if (result.decision) return result.decision.message;
       if (result.delivery === "parked") return `Answered ${result.ref} — its run is parked; resume the loop with: ${result.resume}`;
       if (result.delivery === "mesh") {
         return result.state === "resumed"

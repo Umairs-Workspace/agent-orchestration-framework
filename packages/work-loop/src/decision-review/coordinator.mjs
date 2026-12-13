@@ -1,0 +1,174 @@
+import { createHash } from "node:crypto";
+import { commandError } from "@aof/contracts/error";
+import { phaseChoiceOf } from "@aof/contracts/loop-bounds";
+import { STEP } from "@aof/contracts/work-plan";
+import { decisionAnswer } from "../ask-request.mjs";
+
+const invalid = message => commandError(message, "decision-review-invalid", 409);
+const phase = run => run?.brief?.loop?.phase ?? run?.brief?.phase;
+const selection = run => run.brief?.loop?.decisionReview ?? run.brief?.decisionReview;
+const report = run => run.brief?.decisionReviewResult;
+const resolution = run => run.brief?.decisionProgress;
+const review = "decision-review";
+const resolving = "decision-resolution";
+
+// Carry only an exact match from the preceding pass. A reused ordinal is not an identity.
+function retained(history, current) {
+  const prior = history.findLast(run => run.state === "done" && phase(run) === resolving && resolution(run)?.reviewRunId);
+  const progress = prior && resolution(prior);
+  const old = progress && report(history.find(run => run.runId === progress.reviewRunId) ?? {});
+  if (!old || old.revision === current.revision) return [];
+  const same = (a, b) => ["decisionId", "citation", "affected", "consequence", "question"].every(key => a[key] === b[key]);
+  const hash = (members, id) => members.find(member => member.id === id)?.hash;
+  return current.findings.flatMap(f => {
+    if (hash(current.members, f.decisionId) !== hash(old.members, f.decisionId)) return [];
+    const match = old.findings.find(other => same(f, other));
+    const answer = progress.answers.find(a => a.id === match?.id && a.action === "keep");
+    return answer ? [{ ...answer, id: f.id, from: old.reviewRunId }] : [];
+  });
+}
+
+function question(ref, finding, token) {
+  return [finding.id, finding.decisionId, finding.citation, finding.affected, finding.consequence, finding.question,
+    'aof work answer ' + ref + ' "' + token + ' keep <reason>" or aof work answer ' + ref + ' "' + token + ' return"'].join("\n");
+}
+
+export async function coordinateDecision(ports, input, ctx, mode) {
+  const { ref } = input;
+  const skip = Object.hasOwn(input, "skipDecisionReview");
+  const env = ports.askEnvFor(ctx);
+  if (!/^\d+$/u.test(ref) || (mode === "direct" && Object.keys(input).some(k => !["ref", "skipDecisionReview"].includes(k)))
+      || (skip && (mode !== "direct" || ctx.loopDrive || env.AOF_RUN_ID || env.AOF_LOOP_RUN_ID || env.AOF_LOOP_RESULT_FILE
+        || typeof input.skipDecisionReview !== "string" || !input.skipDecisionReview.trim()))) {
+    throw invalid("Name one owner. Only an operator can skip with a nonblank reason.");
+  }
+  const item = await ports.resolveItemExact(ctx, ref);
+  if (!item || !["milestone", "story"].includes(item.type)) {
+    if (mode === "resume") return null;
+    throw invalid("Name the owning milestone or standalone story.");
+  }
+  ports.requireLocalCheckout(item, ref);
+  const dir = ports.asks.loopAsksDir(env);
+  const workspaceId = ports.resolveWorkspaceId(ctx.workspace);
+  const key = createHash("sha256").update(workspaceId + "/" + item.ref).digest("hex");
+  const lock = await ports.lock({ paths: { meshRoot: dir }, lockName: key + ".decision.lock" });
+  if (!lock.acquired) return { ref, state: "active", message: "Decision review already active on " + ref };
+  try {
+    return await recover(ports, { item, ctx, mode, dir, workspaceId, skip: skip ? input.skipDecisionReview.trim() : null });
+  } finally { await lock.release(); }
+}
+
+async function recover(ports, { item, ctx, mode, dir, workspaceId, skip }) {
+  const { ref } = item;
+  const { asks, runs, readRuns } = ports;
+  const history = await readRuns(item);
+  const active = history.find(run => ["running", "queued"].includes(run.state));
+  const checkpoint = history.findLast(run => run.brief?.decisionCheckpoint)?.brief.decisionCheckpoint;
+  if (mode === "resume" && !checkpoint && !history.some(run => [review, resolving].includes(phase(run)))) return null;
+  const { decisionSubject, readPlan, resolveDecisionReview } = await ports.selection();
+  const inspect = () => decisionSubject(item, { readRuns });
+  const subject = await inspect();
+  const { revision, used } = subject;
+  const remedy = "aof work drive decision-review " + ref;
+  const scope = checkpoint?.scope ?? ref;
+  const handoff = checkpoint?.loop ? "aof work resume " + scope : "$aof-refine " + scope;
+  const done = (state, returned = []) => ({ ref, revision, state, returned,
+    message: ref + " decision review " + state + ". " + (returned.length ? "Supersede only " + returned.join(", ") + " in refine. " : "")
+      + handoff + (checkpoint?.unfinished?.length ? " for " + checkpoint.unfinished.join(", ") : "") });
+  const config = ctx.workspace.config;
+  const plan = (await readPlan(item.dir))?.plan;
+  const step = plan?.steps?.find(s => s.step === STEP.decisionReview && s.required);
+  const prior = history.map(selection).findLast(c => c?.owner === ref && c.revision === revision && c.owed);
+  const choice = prior ?? resolveDecisionReview(config, { subject, step, attempts: ports.ceiling(config),
+    refine: phaseChoiceOf(ports.resolveExecution(config, { allowUnproven: true }), "refine"), allowUnproven: true });
+  if (!choice || !subject.owed) {
+    if (skip) throw invalid("No outstanding decision review to skip.");
+    if (mode === "resume" && (checkpoint?.loop || history.some(run => run.brief?.loop))) return null;
+    return done(choice ? subject.state : "off");
+  }
+  if (!revision || !subject.members.length) throw invalid("Repair DECISIONS.md or ARCHITECTURE.md on " + ref + " before review.");
+  const opts = { trackingWorkspace: ctx.workspace };
+  const start = async brief => (await ports.transitionRunStart(item, { brief }, opts)).record;
+  const close = (record, success) => ports.transitionRunComplete(item, { runId: record.runId,
+    outcome: success ? "done" : "failed", failureReason: success ? null : "agent_error" }, opts);
+  const currentRevision = async () => (await inspect()).revision;
+  let owner = phase(active) === resolving ? active : null;
+  if (active && !owner) {
+    // Coordinator launches hold the process lock through settlement. A surviving
+    // coordinated run under a newly acquired lock was interrupted.
+    if (phase(active) === review && active.brief.coordinated) await close(active, false);
+    else return { ref, state: "active", message: ref + " already active on run " + active.runId };
+  }
+  if (owner && selection(owner).revision !== revision) {
+    if (skip || mode === "answer") throw invalid("Decisions changed. Check the current revision with " + remedy);
+    await close(owner, false);
+    await asks.clearAsk(dir, owner.runId);
+    owner = null;
+  }
+  const previous = history.findLast(run => phase(run) === resolving && run.state === "done" && resolution(run)?.revision === revision);
+  if (!skip && previous && resolution(previous).state === "returned") return done("returned", resolution(previous).returned);
+  let checked = history.filter(run => run.state === "done" && phase(run) === review).map(report)
+    .findLast(r => r?.revision === revision && r.owner === ref && r.status === "complete" && r.verdict === "findings");
+  const attempts = choice.attempts ?? ports.ceiling(config);
+  const selected = { ...choice, suppressed: false, used, remaining: Math.max(0, attempts - used) };
+  if (!checked && !skip) {
+    if (mode === "answer") throw invalid("No current finding. Check " + remedy);
+    const incomplete = (spent, reason) => ({ ref, state: "incomplete", spent, attempts,
+      message: reason + ". " + spent + " of " + attempts + " attempts spent. " + remedy
+        + (spent >= attempts ? ' --skip-decision-review "<reason>"' : "") });
+    if (used >= attempts) return incomplete(used, report(history.findLast(run => phase(run) === review) ?? {})?.reason ?? "Decision review outstanding");
+    const record = await start({ phase: review, coordinated: true, decisionReview: selected,
+      decisionReviewInput: checkpoint?.decisionReviewInput });
+    let result;
+    try { result = await ports.driver.run({ ref, run: record.runId }, ctx); }
+    catch (error) { await close(record, false); throw error; }
+    checked = result.review;
+    await close(record, result.outcome === "done");
+    if (result.outcome !== "done") return incomplete(used + 1, checked?.reason ?? "Review interrupted");
+    if (await currentRevision() !== revision) throw invalid("Decisions changed. Run " + remedy);
+    if (checked.verdict === "clean") return done("covered");
+  }
+  owner ??= await start({ phase: resolving, decisionReview: selected });
+  const { runId } = owner;
+  let progress = resolution(owner) ?? { owner: ref, revision, reviewRunId: checked?.reviewRunId ?? null,
+    state: "waiting", answers: checked ? retained(history, checked) : [] };
+  const persist = async next => {
+    owner = await runs.recordDecisionProgress(item, { runId, progress: next, currentRevision });
+    progress = next;
+  };
+  const nextFinding = () => checked?.findings.find(f => !progress.answers.some(a => a.id === f.id));
+  const token = f => runId + "/" + checked.reviewRunId + "/" + f.id;
+  const last = () => owner.asks.at(-1);
+  let ask = await asks.readAsk(dir, runId);
+  if (ask && (ask.workspaceId !== workspaceId || ask.ref !== ref)) throw invalid("Question belongs to another workspace or owner.");
+  if (progress.state === "waiting" && skip) await persist({ ...progress, state: "skipped", reason: skip });
+  if (progress.state === "waiting" && ask?.answer) {
+    const f = nextFinding();
+    if (f && ask.decisionToken === token(f)) {
+      const answer = decisionAnswer(token(f), ask.answer);
+      if (!answer || ask.revision !== revision) throw invalid("Answer does not match the current decision.");
+      await persist({ ...progress, answers: [...progress.answers, { ...answer, id: f.id, decisionId: f.decisionId }] });
+    }
+    if (!last()?.answeredAt) owner = await runs.answerRunAsk(item, runId, { answer: ask.answer, by: ask.by, now: ask.answeredAt });
+    await asks.clearAsk(dir, runId);
+    ask = null;
+  }
+  const finding = nextFinding();
+  if (progress.state === "waiting" && finding) {
+    if (!resolution(owner)) await persist(progress);
+    const decisionToken = token(finding);
+    const text = question(ref, finding, decisionToken);
+    if (!last() || last().answeredAt) owner = await runs.openRunAsk(item, runId, { phase: review, question: text });
+    if (!ask) await asks.openAsk(dir, { runId, workspaceId, ref, scope, phase: review, decisionToken, revision, question: text });
+    if (!last().parkedAt) await runs.parkRunAsk(item, runId);
+    if (!ask?.parkedAt) await asks.parkAsk(dir, runId);
+    return { ref, state: "waiting", runId, decisionToken, message: text + "\naof work questions" };
+  }
+  if (progress.state === "waiting") {
+    const returned = [...new Set(progress.answers.filter(a => a.action === "return").map(a => a.decisionId))];
+    await persist({ ...progress, state: returned.length ? "returned" : "retained", returned });
+  }
+  if (ask) await asks.clearAsk(dir, runId);
+  await close(owner, true);
+  return done(progress.state, progress.returned);
+}

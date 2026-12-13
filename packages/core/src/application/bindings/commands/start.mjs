@@ -10,7 +10,7 @@ import { resolveWorkspaceId } from "@aof/mesh/workspace-identity";
 import { meshNodeIdOf } from "@aof/mesh/commands/gate";
 import { argvFor } from "@aof/work-loop/argv";
 
-export function assembleCommandsStart({ loopStopServices, commandsLoopServices, commandsResolveServices, loopChildDriveServices, loopAskServices, loopAskRequestServices, workDispatchServices, workServices, provideCommandCore }) {
+export function assembleCommandsStart({ commandsDriveServices, loopStopServices, commandsLoopServices, commandsResolveServices, loopChildDriveServices, loopAskServices, loopAskRequestServices, workDispatchServices, workServices, provideCommandCore }) {
   // Core composition for work-loop's front door (229/ADR-005): the loop shell's body and launch, the range runner
   // over the plan store's range folder and the loop's ask, and the children through the family's one spawn seam.
   const { loopCommand, runLoopBody } = commandsLoopServices;
@@ -95,6 +95,7 @@ export function assembleCommandsStart({ loopStopServices, commandsLoopServices, 
   // verbs, the range's through its runner and its start. In the foreground a resume runs the loop's (or the start's)
   // own launch, so every session is a child process as a loop's is.
   const lifecycle = createLifecycleCommands({
+    resumeDecision: commandsDriveServices?.resumeDecision,
     stops: { startsOnNode: loopStopServices.startsOnNode, stopLoop: loopStopServices.stopLoop, handOffLoop: loopStopServices.handOffLoop, hasLoopOn: loopStopServices.hasLoopOn },
     runLoopBody,
     rangeRunner,

@@ -44,6 +44,14 @@ const RECORD_FILE_RE = /^[a-z0-9][a-z0-9-_.]*\.json$/iu;
 const ASK_STATE_WORDS = new Set(Object.values(ASK_STATES));
 
 // Application policy is supplied once; construction performs no I/O.
+export function decisionAnswer(token, text) {
+  if (typeof text !== "string" || !text.startsWith(token + " ")) return null;
+  const value = text.slice(token.length + 1).trim();
+  if (value === "return") return { action: "return" };
+  const reason = /^keep\s+(.+)$/u.exec(value)?.[1].trim();
+  return reason && !/\b(?:and\s+return|skip-decision-review)\b/iu.test(reason) ? { action: "keep", reason } : null;
+}
+
 export function createAskRequests({ getRuntimeRoot, reportDegrade, acquireLock = null }) {
   if (typeof getRuntimeRoot !== "function") throw new TypeError("createAskRequests: getRuntimeRoot is required");
   if (typeof reportDegrade !== "function") throw new TypeError("createAskRequests: reportDegrade is required");
@@ -272,12 +280,23 @@ export function createAskRequests({ getRuntimeRoot, reportDegrade, acquireLock =
   // mesh leg. A `waiting` or `parked` ask moves to `answered`, stamping `answer` verbatim,
   // `answeredAt` and `by`; an `answered` one is refused `ask-already-answered` (409) naming who
   // gave the first answer — the first answer wins.
-  async function answerAsk(dir, { workspaceId, ref, runId, text, by = null, now = () => new Date() } = {}) {
+  async function answerAsk(dir, { workspaceId, ref, runId, text, by = null, validateDecision, now = () => new Date() } = {}) {
     refuseBadAnswer(text);
     const asks = (await readAsks(dir, { workspaceId })).filter((record) => record.ref === ref);
     if (asks.length === 0) return null;
     const existing = asks[asks.length - 1];
     if (runId !== undefined && existing.runId !== runId) throw askError("the answer names a different run", "drive-answer-not-own", 409);
+    if (existing.decisionToken) return nativeWrite(dir, existing.runId, async () => {
+      const current = await readAsk(dir, existing.runId);
+      if (current?.workspaceId !== workspaceId || current.ref !== ref || current.decisionToken !== existing.decisionToken
+          || current.state === ASK_STATES.answered || !decisionAnswer(current.decisionToken, text)) {
+        throw askError("Use the current token from aof work questions followed by keep <reason> or return", "decision-answer-invalid", 409);
+      }
+      await validateDecision?.(current);
+      const record = shapeRecord({ ...current, state: ASK_STATES.answered, answer: text, answeredAt: instant(now), by });
+      await writeRecord(askRequestPath(dir, existing.runId), record);
+      return record;
+    });
     if (existing.runtime === "codex") return nativeWrite(dir, existing.runId, async () => {
       const current = await readAsk(dir, existing.runId);
       if (current?.questionToken !== existing.questionToken || current.state === ASK_STATES.answered) throw askError("the native question changed or was answered", "ask-already-answered", 409);

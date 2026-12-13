@@ -1092,3 +1092,30 @@ export function createPhaseDrivers({
     verifyDriverCommand
   });
 }
+
+// A recovery is deliberately independent of the phase launcher's retry and fix flags.
+export function createDecisionCommand(ports) {
+  const coordinate = async (input, ctx, mode) => {
+    const { coordinateDecision } = await import("../decision-review/coordinator.mjs");
+    return coordinateDecision(ports, input, ctx, mode);
+  };
+  const decisionReviewCommand = {
+    id: "work:drive-decision-review",
+    input: { type: "object", properties: { ref: { type: "string" }, skipDecisionReview: { type: "string" } },
+      required: ["ref"], additionalProperties: false },
+    run: async (input, ctx) => coordinate(input, ctx, ctx.decisionAnswer ? "answer" : "direct"),
+    cli: {
+      route: ["work", "drive", "decision-review"],
+      spec: { usage: "aof work drive decision-review <owner> [--skip-decision-review <reason>] [--json]",
+        flags: { skipDecisionReview: { type: "string", description: "record an operator exception for this revision only" } } },
+      argv(positionals, options) {
+        if (positionals.length !== 1) throw commandError("Name one decision owner", "invalid-input", 400);
+        return { ref: positionals[0], ...(options.skipDecisionReview !== undefined ? { skipDecisionReview: options.skipDecisionReview } : {}) };
+      },
+      json: result => result,
+      render: result => result.message,
+    },
+  };
+  return { decisionReviewCommand, coordinateDecision: coordinate,
+    resumeDecision: (input, ctx) => /^\d+$/u.test(input.ref) ? coordinate(input, ctx, "resume") : null };
+}

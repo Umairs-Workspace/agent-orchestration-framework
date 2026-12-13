@@ -369,7 +369,7 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
       refineDoorCommand,
       verifyDoorCommand,
     ]),
-    createWorkLoopContribution({ loop: loopCommand, refine: refineDriverCommand, build: buildDriverCommand, verify: verifyDriverCommand, repair: repairDriverCommand, review: commandsDriveServices.reviewDriverCommand, assess: commandsDriveServices.assessDriverCommand, start: commandsStartServices.startCommand, stop: commandsStartServices.stopCommand, resume: commandsStartServices.resumeCommand }),
+    createWorkLoopContribution({ loop: loopCommand, refine: refineDriverCommand, build: buildDriverCommand, verify: verifyDriverCommand, repair: repairDriverCommand, review: commandsDriveServices.reviewDriverCommand, decisionReview: commandsDriveServices.decisionReviewCommand, assess: commandsDriveServices.assessDriverCommand, start: commandsStartServices.startCommand, stop: commandsStartServices.stopCommand, resume: commandsStartServices.resumeCommand }),
     createResyncContribution(resyncCommand),
     { name: "aof", commands: [
       assetsListCommand,

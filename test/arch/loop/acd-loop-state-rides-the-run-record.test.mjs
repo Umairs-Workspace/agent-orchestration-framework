@@ -467,7 +467,8 @@ export const archTests = [
         // and the line-cited exports did not move.
         // 230/03 reviewed the store change. 230/00 adds baseline and sealed trees only inside brief.capture.
         // 230/04 reviewed the store change. Only the owning review can record its checked result inside the existing brief.
-        ["packages/execution/src/runs.mjs", "845d0562a5c4330c9b8b9cacd65e401c5593734965f170e9606fa7619d1ae536"],
+        // 230/05 reviewed the store change. Dispositions append on the existing owner record. Mint clears supplied progress.
+        ["packages/execution/src/runs.mjs", "582f9653d2a3b1b105af6dd0050f21660c61fb2fd72472faf6f474cb7551a9f8"],
         // RE-PINNED by 126/01 (ADR-003 §4), and the invariant it belongs to is NARROWED in the
         // open rather than quietly worked around: `53/ADR-004`'s intent was that loop state needs
         // no new FACE — which remains true and is why the `--json` document is untouched by that

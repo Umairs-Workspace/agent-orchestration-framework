@@ -10,7 +10,7 @@ async function decisionInputs(config, runtime) {
   return { lens, readDecisionRevision, extractAdrBlocks, readDecisions, limit: PHASE_BRIEF_MAX_CHARS };
 }
 import { currentRunRecords } from "@aof/contracts/legacy-run-values";
-import { createPhaseDrivers } from "@aof/work-loop/commands/drive";
+import { createDecisionCommand, createPhaseDrivers } from "@aof/work-loop/commands/drive";
 import { compileBriefForItem } from "@aof/work/phase-brief-read";
 import {
   normalizeEffort,
@@ -26,7 +26,7 @@ import { CLAUDE_HOOK_ASSISTANT } from "@aof/mesh/session-spawn-directive";
 import { createTestRecord } from "@aof/work/testing/record";
 import { runBounded } from "@aof/execution/bounded-process";
 
-export function assembleCommandsDrive({ runtimeSessionServices, loopAskServices, agentSessionDriverServices, claudeTrustServices, degradeServices, runStoreServices, loopAskRequestServices, runHeartbeatConsumptionServices, effectsRunTransitionsServices, runSessionCaptureServices, commandsResolveServices, workObserveServices, runSpendIngestServices, meshStoreServices, meshTerminalRelayBridgeServices, meshSessionServices, commandsMeshSessionServices }) {
+export function assembleCommandsDrive({ meshLauncherLockServices, commandsRunRetryServices, runtimeSessionServices, loopAskServices, agentSessionDriverServices, claudeTrustServices, degradeServices, runStoreServices, loopAskRequestServices, runHeartbeatConsumptionServices, effectsRunTransitionsServices, runSessionCaptureServices, commandsResolveServices, workObserveServices, runSpendIngestServices, meshStoreServices, meshTerminalRelayBridgeServices, meshSessionServices, commandsMeshSessionServices }) {
   // Core composition; @aof/work-loop owns the implementation.
 
   const { driveInteractiveClaudeSession } = agentSessionDriverServices;
@@ -100,5 +100,16 @@ export function assembleCommandsDrive({ runtimeSessionServices, loopAskServices,
   const resolvePhaseResumeTarget = implementation.resolvePhaseResumeTarget;
   const verifyDriverCommand = implementation.verifyDriverCommand;
 
-  return { PHASE_MODE_FLAGS, composeFixInput, buildDriverCommand, createPhaseDriverCommand, phaseCommand, refineDriverCommand, repairDriverCommand, resolvePhaseResumeTarget, verifyDriverCommand, reviewDriverCommand: implementation.reviewDriverCommand, assessDriverCommand: implementation.assessDriverCommand, driveNativePhase: implementation.driveNativePhase };
+  const decision = createDecisionCommand({
+    resolveWorkspaceId, resolveItemExact, requireLocalCheckout, readRuns, resolveExecution,
+    transitionRunStart, transitionRunComplete, runs: runStoreServices, asks: loopAskRequestServices,
+    askEnvFor: loopAskServices.askEnvFor, driver: implementation.reviewDriverCommand,
+    lock: meshLauncherLockServices?.acquireMeshLauncherLock, ceiling: commandsRunRetryServices?.resolveAttemptCeiling,
+    async selection() {
+      const { resolveDecisionReview } = await import("@aof/execution/runtime-selection");
+      const { decisionSubject, readPlan } = await import("@aof/work/plan-store");
+      return { resolveDecisionReview, decisionSubject, readPlan };
+    },
+  });
+  return { ...decision, PHASE_MODE_FLAGS, composeFixInput, buildDriverCommand, createPhaseDriverCommand, phaseCommand, refineDriverCommand, repairDriverCommand, resolvePhaseResumeTarget, verifyDriverCommand, reviewDriverCommand: implementation.reviewDriverCommand, assessDriverCommand: implementation.assessDriverCommand, driveNativePhase: implementation.driveNativePhase };
 }

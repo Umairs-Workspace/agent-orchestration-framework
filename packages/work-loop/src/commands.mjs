@@ -8,10 +8,11 @@
 // 229/04 — `work:start` (the front door that assesses and runs a plan) and `work:drive-assess` (the
 // judgement session it drives) join the family the same way the review driver did.
 // 229/05 — `work:stop` and `work:resume`, the lifecycle's other two verbs (ADR-006), join beside `work:start`.
-export function createWorkLoopContribution({ loop, refine, build, verify, repair, review, assess, start, stop, resume }) {
+export function createWorkLoopContribution({ loop, refine, build, verify, repair, review, decisionReview, assess, start, stop, resume }) {
   const commands = [loop, refine, build, verify, repair];
   const ids = ["work:loop", "work:drive-refine", "work:drive-build", "work:drive-verify", "work:drive-repair"];
   if (review !== undefined) { commands.push(review); ids.push("work:drive-review"); }
+  if (decisionReview !== undefined) { commands.push(decisionReview); ids.push("work:drive-decision-review"); }
   if (assess !== undefined) { commands.push(assess); ids.push("work:drive-assess"); }
   if (start !== undefined) { commands.push(start); ids.push("work:start"); }
   if (stop !== undefined) { commands.push(stop); ids.push("work:stop"); }

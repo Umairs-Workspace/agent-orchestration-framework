@@ -276,6 +276,7 @@ const BOARD_DEFERRED = new Set([
   "drive-repair",
   // 154/06 — native independent review spawns a role session, like its siblings.
   "drive-review",
+  "drive-decision-review",
   // 229/04 — the assess phase driver spawns the judgement session, and `start` is the loop's front door: its
   // registered run assesses and runs the plan, and its executing form is the `cli.launch` body. The loop's carve-out.
   "drive-assess",

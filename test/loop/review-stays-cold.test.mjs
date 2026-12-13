@@ -219,7 +219,7 @@ const challenge = { decisionId: "D1", citation: "DECISIONS.md:1", affected: "Pla
   consequence: "A new client requires platform changes", question: "Who should own the key?" };
 
 export async function decisionLaunch({ runtime = "claude", version = "1", lens = "original", output = value => value,
-  edit, exit = 0, oversized = false, cancel = false, verify } = {}) {
+  edit, exit = 0, oversized = false, cancel = false, verify, recover } = {}) {
   const native = runtime === "codex";
   let typed, file, root;
   const abort = new AbortController();
@@ -266,6 +266,25 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
     initRepo(root);
     const subject = await readDecisionRevision(item);
     const decisionReview = { ...subject, owed: true, runtime, model: native ? "native-fixture" : "sonnet", effort: "high" };
+    if (recover) {
+      fx.workspace.config.work.agents = { decisionReview: { model: "sonnet", effort: "high" } };
+      fx.workspace.config.work.loop.maxAttempts = 2;
+      writeFileSync(fx.workspace.configPath, JSON.stringify(fx.workspace.config));
+      const fake = createFakePtySpawn({ onWrite({ chunk, emitExit }) { respond(chunk); emitExit(0); } });
+      const ctx = { ...fx.ctx, globalWorkStoreOptions: { env: { AOF_GLOBAL_HOME: root + "-home" } },
+        agentSessionDriverOptions: { ptySpawn: fake.spawn, which: createFakeWhich(["claude"]),
+          watchTranscriptSessionId: async () => "fresh-id", commandDelayMs: 0 } };
+      const invoke = (id, args, context = ctx) => _aofApplication.getCommand("work:" + id).run(args, context);
+      const drive = (args = {}, context = ctx) => invoke("drive-decision-review", { ref: item.ref, ...args }, context);
+      const answer = async text => (await invoke("answer", { ref: item.ref, text })).decision;
+      try {
+        const cli = (...args) => JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL("../../packages/core/bin/aof.mjs", import.meta.url)),
+          "work", ...args, "--json"], { cwd: root, encoding: "utf8", env: { ...process.env, ...ctx.globalWorkStoreOptions.env } }));
+        await recover({ ctx, drive, answer, invoke, cli, item, register, entry, calls: fake.spawnCalls,
+          history: () => runStore.readRuns(item), resume: () => invoke("resume", { ref: item.ref }) });
+      } finally { rmSync(root + "-home", { force: true, recursive: true }); }
+      return;
+    }
     const { record } = await transitions.transitionRunStart(item, { brief: { phase: "decision-review", decisionReview,
       decisionReviewInput: { sources: ["src/app.mjs"], history: ["history.md"] }, request: "REQUEST_MARKER", transcript: "TRANSCRIPT_MARKER" } });
     const fake = createFakePtySpawn({ onWrite({ chunk, emitExit }) { respond(chunk); emitExit(exit); } });
@@ -289,7 +308,83 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
   } finally { await fx.cleanup(); }
 }
 
+const challenged = pass => ({ ...pass, verdict: "findings", findings: [challenge, { ...challenge, question: "When?" }] });
+
 export const independentReviewDriveTests = [
+  { name: "230/05 E1–E3 · recovery uses the recorded budget and never starts a build", async run() {
+    for (const success of [true, false]) {
+      let n = 0;
+      await decisionLaunch({ output: pass => ++n === 2 && success ? pass : null, async recover({ drive, calls, resume, history, cli }) {
+        assert.equal((await drive()).spent, 1);
+        const second = await drive();
+        assert.equal(second.state, success ? "covered" : "incomplete");
+        if (!success) assert.match((await resume()).message, /2 of 2.*--skip-decision-review/u);
+        assert.equal(cli("drive", "decision-review", "08").state, second.state);
+        assert.equal(calls.length, 2);
+        assert.deepEqual((await history()).map(r => r.brief.phase), ["decision-review", "decision-review"]);
+      } });
+    }
+  } },
+  { name: "230/05 E4–E7 · current token, parked delivery, replay and operator retention", async run() {
+    await decisionLaunch({ output: challenged, async recover({ drive, answer, invoke, history, calls, item, ctx, resume }) {
+      const [a, b] = await Promise.all([drive(), drive()]);
+      assert.ok([a, b].some(r => r.state === "active"));
+      const first = await drive();
+      assert.match(first.message, /F1.*keep <reason>/u);
+      assert.equal((await invoke("questions", {})).length, 1);
+      for (const text of ["keep   ", "skip", "keep why and return"]) await assert.rejects(answer(first.decisionToken + " " + text));
+      const second = await answer(first.decisionToken + " keep migration in May");
+      assert.match(second.message, /F2.*return/u);
+      await assert.rejects(answer(first.decisionToken + " return"));
+      const channel = _aofApplication.loop.askRequest;
+      const dir = channel.loopAsksDir(ctx.globalWorkStoreOptions.env);
+      const ask = await channel.readAsk(dir, second.runId);
+      await channel.answerAsk(dir, { workspaceId: ask.workspaceId, ref: item.ref, text: second.decisionToken + " keep public" });
+      assert.equal((await resume()).state, "retained");
+      assert.equal((await drive()).state, "retained");
+      assert.equal((await invoke("questions", {})).length, 0);
+      const records = await history();
+      assert.deepEqual(records.at(-1).brief.decisionProgress.answers.map(a => a.reason), ["migration in May", "public"]);
+      assert.equal(records[0].brief.decisionReviewResult.verdict, "findings");
+      assert.equal(calls.length, 1);
+    } });
+  } },
+  { name: "230/05 E8 E9 · return only named decisions and carry only unchanged evidence", async run() {
+    for (const change of [true, false]) {
+      let n = 0;
+      await decisionLaunch({ output: pass => ({ ...pass, verdict: "findings", findings: ++n === 1
+        ? [{ ...challenge, decisionId: "D2" }, challenge] : [{ ...challenge, ...(change ? { consequence: "Shared key" } : {}) }] }),
+      async recover({ drive, answer, register, entry, calls }) {
+        writeFileSync(register, entry + entry.replace("D1", "D2"));
+        const second = await answer((await drive()).decisionToken + " return");
+        assert.deepEqual((await answer(second.decisionToken + " keep public")).returned, ["D2"]);
+        assert.equal((await drive()).state, "returned");
+        writeFileSync(register, entry + entry.replace("D1", "D3"));
+        assert.equal((await drive()).state, change ? "waiting" : "retained");
+        assert.equal(calls.length, 2);
+      } });
+    }
+  } },
+  { name: "230/05 E10 E11 · reasoned operator exception closes only this revision", async run() {
+    await decisionLaunch({ output: challenged, async recover({ drive, answer, invoke, register, entry, ctx, history, calls }) {
+      const skip = { skipDecisionReview: "temporary bridge" };
+      await answer((await drive()).decisionToken + " keep public");
+      for (const args of [{ skipDecisionReview: " " }, { ...skip, ref: "08/01" }, { ...skip, ref: "08-09" }, { skip: true }])
+        await assert.rejects(drive(args));
+      await assert.rejects(drive(skip, { ...ctx, loopDrive: {} }));
+      assert.equal((await drive(skip)).state, "skipped");
+      assert.equal((await invoke("questions", {})).length, 0);
+      await assert.rejects(drive(skip));
+      assert.equal((await history()).at(-1).brief.decisionProgress.answers[0].reason, "public");
+      writeFileSync(register, entry.replace("Hold", "Return"));
+      const next = await drive();
+      assert.equal(next.state, "waiting");
+      writeFileSync(register, entry.replace("Hold", "Change"));
+      await assert.rejects(drive(skip), /changed/u);
+      await assert.rejects(answer(next.decisionToken + " return"), /changed/u);
+      assert.equal(calls.length, 2);
+    } });
+  } },
   { name: "230/04 E4 E5 E6 · installed guidance precedes fresh bounded reviews and report persistence", async run() {
     for (const runtime of ["claude", "codex"]) for (const version of ["1", "2"]) {
       const { typed, saved, subject } = await decisionLaunch({ runtime, version });

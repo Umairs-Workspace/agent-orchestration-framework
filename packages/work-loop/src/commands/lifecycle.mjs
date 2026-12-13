@@ -20,7 +20,7 @@ const named = (scopes) => scopes.map((start) => start.scope).join(" and ");
 
 // Application services are supplied once; construction performs no I/O. `launch` is core's foreground composition:
 // `launch(kind, input, faceCtx)` runs the resumed loop or start with every session a child process.
-export function createLifecycleCommands({ stops, runLoopBody, rangeRunner, invoke, launch = null }) {
+export function createLifecycleCommands({ resumeDecision, stops, runLoopBody, rangeRunner, invoke, launch = null }) {
   const { startsOnNode, stopLoop, handOffLoop, hasLoopOn } = stops;
 
   async function invokeRegistered(id, input, ctx) {
@@ -106,6 +106,8 @@ export function createLifecycleCommands({ stops, runLoopBody, rangeRunner, invok
       if (answer.ok === false) refused(answer, "loop-hand-off-no-declaration");
       return { ...answer, handOff: true };
     }
+    const review = await resumeDecision?.(input, ctx);
+    if (review) return review;
     const target = await resumeTarget(input, ctx);
     if (target.nothing) return { ok: true, nothing: true };
     if (target.range) {
@@ -174,6 +176,8 @@ export function createLifecycleCommands({ stops, runLoopBody, rangeRunner, invok
         ? null
         : async (input, faceCtx) => {
           const { ctx, report } = await launch.context(faceCtx);
+          const review = await resumeDecision?.(input, ctx);
+          if (review) { report(review.message); return review; }
           const target = await resumeTarget(input, ctx);
           if (target.nothing) {
             report("Nothing to resume — no stopped start on this node.");
@@ -185,6 +189,7 @@ export function createLifecycleCommands({ stops, runLoopBody, rangeRunner, invok
             : await launch.loop(resumeInput(input, target.scope), faceCtx);
         }),
       render: (result) => {
+        if (result.message) return result.message;
         if (result.nothing) return "Nothing to resume — no stopped start on this node.";
         if (result.handOff) return `${result.scope} — handed back to the supervisor, which resumes it on its next poll. ${result.path ?? ""}`.trim();
         return `${result.scope ?? ""} — ${result.act?.act ?? "resumed"}${result.act?.stop ? ` on ${result.act.stop}` : ""}.`;

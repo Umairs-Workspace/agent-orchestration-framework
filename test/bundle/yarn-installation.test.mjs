@@ -294,6 +294,7 @@ export const yarnInstallationTests = [
         // 222/01: the review's change and result leaf diffs snapshot trees with git and reads, then removes,
         // its run-scoped report file; the snapshot itself is composed in (FF-19004), never spawned here.
         'review-result.mjs': ['node:child_process', 'node:fs/promises', 'node:path', 'node:util'],
+        'decision-review/coordinator.mjs': ['node:crypto', '@aof/contracts/error', '@aof/contracts/loop-bounds', '@aof/contracts/work-plan'],
         'decision-review/driver.mjs': ['node:fs/promises', 'node:path', 'node:crypto', '@aof/contracts/error'],
         'decision-review/report.mjs': ['node:fs/promises'],
         'wave.mjs': ['node:fs/promises', 'node:fs', 'node:path', '@aof/contracts/freshness'],

@@ -35,11 +35,15 @@ export async function decisionSubject(item, { readRuns, runs = [] } = {}) {
       ? [{ ...value, settled: run.state === "done" && value.status === "complete" }] : [];
   });
   const evidence = results.findLast(value => value.settled && value.revision === current.revision && value.verdict === "clean");
+  const settled = history.filter(run => run.itemRef === owner.ref && run.state === "done"
+    && run.brief?.phase === "decision-resolution").map(run => run.brief.decisionProgress)
+    .findLast(value => value?.owner === owner.ref && value.revision === current.revision
+      && (value.state === "retained" || (value.state === "skipped" && value.reason?.trim())));
   const previous = results.findLast(value => value.members?.length) ?? prior.findLast(value => value.members?.length);
   const { state, owed } = compareDecisionRevision(current, { evidence, previous });
-  return { ...current, state: state === "exempt" ? "deferred" : state, owed,
+  return { ...current, state: settled?.state ?? (state === "exempt" ? "deferred" : state), owed: !settled && owed,
     obligation: prior.some(value => value.owed && value.revision === current.revision),
-    used: results.filter(value => value.revision === current.revision).length };
+    used: reviews.filter(run => (run.brief.decisionReviewResult ?? run.brief.decisionReview ?? run.brief.loop?.decisionReview)?.revision === current.revision).length };
 }
 
 // The written plan and its exact text, or null when the item has none.

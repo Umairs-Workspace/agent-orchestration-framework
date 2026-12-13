@@ -6240,6 +6240,40 @@
     }
   },
   {
+    "id": "work:drive-decision-review",
+    "input": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string"
+        },
+        "skipDecisionReview": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref"
+      ],
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "work",
+        "drive",
+        "decision-review"
+      ],
+      "spec": {
+        "usage": "aof work drive decision-review <owner> [--skip-decision-review <reason>] [--json]",
+        "flags": {
+          "skipDecisionReview": {
+            "type": "string",
+            "description": "record an operator exception for this revision only"
+          }
+        }
+      }
+    }
+  },
+  {
     "id": "work:drive-assess",
     "input": {
       "type": "object",
