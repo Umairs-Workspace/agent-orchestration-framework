@@ -294,6 +294,8 @@ export const yarnInstallationTests = [
         // 222/01: the review's change and result leaf diffs snapshot trees with git and reads, then removes,
         // its run-scoped report file; the snapshot itself is composed in (FF-19004), never spawned here.
         'review-result.mjs': ['node:child_process', 'node:fs/promises', 'node:path', 'node:util'],
+        'decision-review/driver.mjs': ['node:fs/promises', 'node:path', 'node:crypto', '@aof/contracts/error'],
+        'decision-review/report.mjs': ['node:fs/promises'],
         'wave.mjs': ['node:fs/promises', 'node:fs', 'node:path', '@aof/contracts/freshness'],
         // 155/00: the drive composes its mode flag from the session chain's contract leaf.
         'drive.mjs': ['node:fs/promises', 'node:os', 'node:path', '@aof/contracts/error', '@aof/contracts/loop-bounds', '@aof/contracts/agent-mode', '@aof/contracts/legacy-run-values'],

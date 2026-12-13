@@ -640,6 +640,11 @@ export function createRunStore({ reviewCapture, reportDegrade, getAnswerTokens, 
         continue;
       }
       const record = buildRecord({ runId, itemRef: item.ref, sessionId, brief, createdAt, attempt, retryOf, node, execution });
+      // A new run cannot inherit or supply its own decision verdict.
+      if (record.brief?.decisionReviewResult) {
+        record.brief = { ...record.brief };
+        delete record.brief.decisionReviewResult;
+      }
       // Only the capture service can supply a build's tree pair, including on retry.
       if (reviewCapture && Object.hasOwn(record.brief, "capture")) {
         record.brief = { ...record.brief };
@@ -1175,6 +1180,17 @@ export function createRunStore({ reviewCapture, reportDegrade, getAnswerTokens, 
     }
     const record = await readRunningRun(item, runId);
     const same = (left, right) => JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+    if ((record.brief?.loop?.phase ?? record.brief?.phase) === "decision-review" || review.kind === "decision-review") {
+      const choice = record.brief?.loop?.decisionReview ?? record.brief?.decisionReview;
+      if ((record.brief?.loop?.phase ?? record.brief?.phase) !== "decision-review"
+          || review.kind !== "decision-review" || review.reviewRunId !== runId || review.owner !== item.ref
+          || review.revision !== choice?.revision || decision != null || record.brief.decisionReviewResult) {
+        throw runError("Decision review does not belong to this open run", "review-result-invalid", 409);
+      }
+      const updated = { ...record, brief: { ...record.brief, decisionReviewResult: structuredClone(review) } };
+      await persist(item, updated);
+      return updated;
+    }
     if (same(record.brief?.reviewResult, review) && (decision == null || same(record.brief?.reviewDecision, decision))) return record;
     const updated = { ...record, brief: { ...record.brief, reviewResult: structuredClone(review), ...(decision == null ? {} : { reviewDecision: structuredClone(decision) }) } };
     await persist(item, updated);

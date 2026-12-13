@@ -18,6 +18,11 @@ import { resolveExecution } from "../../packages/execution/src/runtime-selection
 import { executionForPhase } from "../../packages/contracts/src/loop-bounds.mjs";
 import { composeReviewInput, REVIEW_DIFF_CHARS, reviewResultPath, settleReviewResult, validateReviewResult } from "../../packages/work-loop/src/review-result.mjs";
 import { CODEX_PROFILE } from "../../packages/execution/src/codex-protocol-profile.mjs";
+import { loadBundle, renderBundleOutputsWithConfig } from "../../packages/core/src/work/bundle.mjs";
+import { readDecisionRevision } from "../../packages/work/src/decision-review.mjs";
+import { decisionSubject } from "../../packages/work/src/plan-store.mjs";
+import { checkReport, REPORT_BYTES } from "../../packages/work-loop/src/decision-review/report.mjs";
+import { finishFrames } from "../../packages/execution/test/codex-app-server.suite.mjs";
 
 const BUILD = { runId: "build-run", sessionId: "build-session", node: "node-a" };
 
@@ -210,7 +215,137 @@ const argOf = (args, flag) => args.includes(flag) ? args[args.indexOf(flag) + 1]
 
 const EXPECTED = { ref: "03/01", buildRunId: "build-run", changeId: "base..after", reviewRunId: "review-run" };
 
+const challenge = { decisionId: "D1", citation: "DECISIONS.md:1", affected: "Platform holds the client key",
+  consequence: "A new client requires platform changes", question: "Who should own the key?" };
+
+export async function decisionLaunch({ runtime = "claude", version = "1", lens = "original", output = value => value,
+  edit, exit = 0, oversized = false, cancel = false, verify } = {}) {
+  const native = runtime === "codex";
+  let typed, file, root;
+  const abort = new AbortController();
+  function respond(text) {
+    typed = text;
+    file = path.join(root, /report to (\S+) /u.exec(text)[1]);
+    const value = output(JSON.parse(/Clean shape: (.+)/u.exec(text)[1]));
+    if (value != null) writeFileSync(file, typeof value === "string" ? value : JSON.stringify(value));
+    edit?.({ root, item, file });
+    if (cancel) abort.abort();
+  }
+  const fx = native ? await nativePhaseFixture({ onStart({ emit, calls }) {
+    respond(calls.find(c => c.method === "turn/start").params.input[0].text);
+    emit(...finishFrames());
+  } }) : await loopFixture({ tasks: false });
+  root = native ? fx.root : fx.projectRoot;
+  const item = native ? Object.assign(fx.item, { ref: "154", dir: path.resolve(fx.dir, "../.."), type: "milestone" })
+    : { ref: "08", dir: path.join(fx.workspace.workDir, "08_story_platform"), type: "story" };
+  try {
+    mkdirSync(item.dir, { recursive: true });
+    if (native) rmSync(path.join(item.dir, "stories"), { recursive: true });
+    writeFileSync(path.join(item.dir, native ? "SPEC.md" : "STORY.md"),
+      "---\ntype: " + item.type + "\nnumber: " + item.ref + "\nslug: platform\ntitle: Platform\nstatus: in-progress\n---\n# Platform\n## Objective\nIndependent clients\u001b[31m\n");
+    const register = path.join(item.dir, "DECISIONS.md");
+    const entry = "## D1 · Registration\n- **Settles:** Q1\n- **Decision:** Hold key. Resume prior session.\n- **Evidence:** https://private.invalid/CHAT_MARKER\n- **Why:** Compatibility\n- **Taken:** session SECRET_ID\n";
+    if (native) writeFileSync(path.join(item.dir, "ARCHITECTURE.md"), "## ADR-003 · Client design\nUse a shared platform.\n");
+    else writeFileSync(register, entry);
+    fx.workspace.config.version = version;
+    const asset = renderBundleOutputsWithConfig(loadBundle({ config: fx.workspace.config }), fx.workspace.config, { runtimes: [runtime] })
+      .find(o => o.path.endsWith("decision-review.md"));
+    const installed = path.join(root, asset.path);
+    mkdirSync(path.dirname(installed), { recursive: true });
+    if (lens !== "missing") writeFileSync(installed, lens === "original" ? asset.content : "old");
+    mkdirSync(path.join(root, ".aof"), { recursive: true });
+    writeFileSync(path.join(root, ".aof/aof.config.json"), "{}");
+    writeFileSync(path.join(root, "history.md"), "Earlier integration https://private.invalid/OLD_CHAT");
+    if (!native) {
+      mkdirSync(path.join(item.dir, "tasks"));
+      writeFileSync(path.join(item.dir, "tasks/01_existing.feature"), "Feature: Existing");
+      mkdirSync(path.join(root, "stories/01_story_ready/runs"), { recursive: true });
+      writeFileSync(path.join(root, "stories/01_story_ready/runs/peer.json"), "{}");
+    }
+    if (oversized) writeFileSync(register, entry.replace("Hold key", "x".repeat(9000)));
+    initRepo(root);
+    const subject = await readDecisionRevision(item);
+    const decisionReview = { ...subject, owed: true, runtime, model: native ? "native-fixture" : "sonnet", effort: "high" };
+    const { record } = await transitions.transitionRunStart(item, { brief: { phase: "decision-review", decisionReview,
+      decisionReviewInput: { sources: ["src/app.mjs"], history: ["history.md"] }, request: "REQUEST_MARKER", transcript: "TRANSCRIPT_MARKER" } });
+    const fake = createFakePtySpawn({ onWrite({ chunk, emitExit }) { respond(chunk); emitExit(exit); } });
+    const command = native ? fx.drivers.reviewDriverCommand : reviewDriverCommand;
+    const drive = () => command.run({ ref: item.ref, run: record.runId }, { ...fx.ctx, workspace: fx.workspace,
+      agentSessionDriverOptions: { ptySpawn: fake.spawn, which: createFakeWhich(["claude"]), signal: abort.signal,
+        watchTranscriptSessionId: async () => "fresh-id", commandDelayMs: 0, resumeSessionId: "SECRET_ID", advisor: { model: "opus" } },
+      loopDrive: { fix: { problem: "BRIEF_MARKER" } } });
+    if (lens !== "original" || oversized) {
+      await assert.rejects(drive, oversized ? /input limit/u : /decision-review\.md.*aof work update/u);
+      assert.equal(fake.spawnCalls.length + (fx.probes?.length ?? 0), 0);
+      return;
+    }
+    const result = await drive();
+    assert.ok(typed, JSON.stringify(result));
+    assert.equal(existsSync(file), false);
+    const saved = (await runStore.readRuns(item)).find(r => r.runId === record.runId).brief.decisionReviewResult;
+    assert.deepEqual(saved, result.review);
+    await verify?.({ item, record, saved, register, entry });
+    return { typed, calls: fx.probes?.at(-1)?.calls, args: fake.spawnCalls[0]?.args, saved, subject };
+  } finally { await fx.cleanup(); }
+}
+
 export const independentReviewDriveTests = [
+  { name: "230/04 E4 E5 E6 · installed guidance precedes fresh bounded reviews and report persistence", async run() {
+    for (const runtime of ["claude", "codex"]) for (const version of ["1", "2"]) {
+      const { typed, saved, subject } = await decisionLaunch({ runtime, version });
+      assert.equal(saved.verdict, "clean", JSON.stringify(saved));
+      assert.deepEqual(saved.findings, []);
+      assert.ok(typed.includes(subject.revision) && typed.includes(saved.reviewRunId));
+      assert.match(typed, /Independent clients/u);
+      assert.match(typed, /Earlier integration/u);
+      assert.match(typed, /export const app/u);
+      assert.match(typed, runtime === "codex" ? /ADR-003/u : /Resume prior session/u);
+      assert.doesNotMatch(typed, /MARKER|SECRET_ID|OLD_CHAT|https:|\x1b/u);
+    }
+    await decisionLaunch({ lens: "missing", runtime: "codex", version: "2" });
+    await decisionLaunch({ lens: "incompatible" });
+    await decisionLaunch({ oversized: true });
+  } },
+  { name: "230/04 E7 E8 · only a closed challenge receives an ID and substituted output fails", async run() {
+    const { saved } = await decisionLaunch({ output: pass => ({ ...pass, verdict: "findings", findings: [challenge] }) });
+    assert.deepEqual(saved.findings, [{ ...challenge, id: "F1" }]);
+    for (const options of [{ output: () => null }, { output: () => "{" }, { output: () => "{}{}" }, { exit: 1 },
+      { cancel: true }, { output: () => "x".repeat(REPORT_BYTES + 1) }, { output: pass => ({ ...pass, reviewRunId: "r7" }) }]) {
+      const result = await decisionLaunch(options);
+      assert.equal(result.saved.status, "incomplete");
+      assert.equal(result.saved.verdict, undefined);
+    }
+    const expected = { kind: "decision-review", owner: "08", revision: "A", reviewRunId: "r8" };
+    const valid = { ...expected, verdict: "findings", findings: [challenge] };
+    for (const patch of [{ kind: "code-review" }, { kind: "security-review" }, { owner: "7" }, { revision: "B" },
+      { verdict: "clean" }, { extra: true }, { status: "done" }, { skip: "reason" }, { answer: "keep" },
+      ...[{ decisionId: "D99" }, { citation: " " }, { consequence: null }, { question: "" }, { id: "F1" }, { answer: "keep" }]
+        .map(change => ({ findings: [{ ...challenge, ...change }] }))]) {
+      assert.equal(checkReport(JSON.stringify({ ...valid, ...patch }), expected, [{ id: "D1" }]), null);
+    }
+  } },
+  { name: "230/04 E9 E10 · protect the entire review subject and recheck membership after completion", async run() {
+    for (const name of ["ARCHITECTURE.md", "DECISIONS.md", "STORY.md", "tasks/00_new.feature", "tasks/01_existing.feature",
+      "src/app.mjs", ".aof/aof.config.json", "other.json", "stories/01_story_ready/runs/peer.json"]) {
+      const result = await decisionLaunch({ runtime: name === "ARCHITECTURE.md" ? "codex" : "claude", edit({ root, item, file }) {
+        const target = path.join(name === "other.json" ? path.dirname(file) : /^(?:src|\.aof|stories)/u.test(name) ? root : item.dir, name);
+        mkdirSync(path.dirname(target), { recursive: true });
+        if (["DECISIONS.md", ".aof/aof.config.json"].includes(name)) rmSync(target);
+        else writeFileSync(target, "changed");
+      } });
+      assert.equal(result.saved.status, "incomplete", name);
+      if (name === "ARCHITECTURE.md") assert.match(result.saved.reason, /ARCHITECTURE/u);
+    }
+    await decisionLaunch({ async verify({ item, record, saved, register, entry }) {
+      const read = () => decisionSubject(item, { readRuns: runStore.readRuns });
+      assert.equal((await read()).owed, true);
+      await transitions.transitionRunComplete(item, { runId: record.runId, outcome: "done" });
+      assert.equal((await read()).owed, false);
+      writeFileSync(register, entry + entry.replace("D1", "D2"));
+      assert.equal((await read()).owed, true);
+      assert.deepEqual((await runStore.readRuns(item))[0].brief.decisionReviewResult, saved);
+    } });
+  } },
   {
     name: "222/01 task00 E1 · a distinct Claude session starts the installed review command with the story change and the selected review model and effort",
     async run() {

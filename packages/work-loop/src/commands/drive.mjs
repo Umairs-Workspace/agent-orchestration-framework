@@ -33,6 +33,7 @@ import path from "node:path";
 
 // Core supplies application services; creating this interface starts no work.
 export function createPhaseDrivers({
+  decisionInputs,
   sessionDriver,
   trust,
   briefCompiler,
@@ -646,6 +647,13 @@ export function createPhaseDrivers({
         }
         requireLocalCheckout(item, ref);
         const reviewing = phase === "review";
+        const managed = input.run ?? ctx.loopDrive?.runId ?? null;
+        const recorded = managed == null ? null : (await readRuns(item)).find(run => run.runId === managed);
+        if (reviewing && (recorded?.brief?.loop?.phase ?? recorded?.brief?.phase) === "decision-review") {
+          const { driveDecisionReview } = await import("../decision-review/driver.mjs");
+          return driveDecisionReview({ item, recorded, ctx, dryRun: input.dryRun, decisionInputs,
+            snapshots, runs, runtimeSession, execution, sessionDriver, deadlinePolicy: loopBoundsFromConfig(ctx.workspace) });
+        }
         // 222/01 — a code review judges one story's or one task's change; a milestone, span, uat,
         // spike or chore is refused here, before any run is minted or any session spawned.
         if (reviewing && !REVIEWABLE_TYPES.includes(item.type)) {
@@ -653,8 +661,6 @@ export function createPhaseDrivers({
         }
         let reviewSource = reviewing ? (reviewGiven != null ? await readReviewFile(reviewGiven) : ctx.loopDrive?.review ?? null) : null;
 
-        const managed = input.run ?? ctx.loopDrive?.runId ?? null;
-        const recorded = managed == null ? null : (await readRuns(item)).find(run => run.runId === managed);
         // 222/01 — the review's runtime is its OWN choice's: a Codex build may be reviewed on Claude,
         // and a Claude build on Codex, on the model the review selected.
         const reviewPlan = reviewing ? await resolveReviewPlan({ ...input, lens: reviewSource?.lens, model: input.model ?? ctx.loopDrive?.model, thinking: thinkingGiven ?? undefined }, ctx, recorded) : null;

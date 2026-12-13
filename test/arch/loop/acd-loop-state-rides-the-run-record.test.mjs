@@ -466,7 +466,8 @@ export const archTests = [
         // skip says who resolves a status. No record key, state edge, writer or board/UI reader changed,
         // and the line-cited exports did not move.
         // 230/03 reviewed the store change. 230/00 adds baseline and sealed trees only inside brief.capture.
-        ["packages/execution/src/runs.mjs", "51633f7eae0803f00b21b396fa1fbde2f372fe2407a6acf2c4c8d06eb284fb18"],
+        // 230/04 reviewed the store change. Only the owning review can record its checked result inside the existing brief.
+        ["packages/execution/src/runs.mjs", "845d0562a5c4330c9b8b9cacd65e401c5593734965f170e9606fa7619d1ae536"],
         // RE-PINNED by 126/01 (ADR-003 §4), and the invariant it belongs to is NARROWED in the
         // open rather than quietly worked around: `53/ADR-004`'s intent was that loop state needs
         // no new FACE — which remains true and is why the `--json` document is untouched by that

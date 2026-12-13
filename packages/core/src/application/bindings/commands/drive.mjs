@@ -1,5 +1,14 @@
 // Core assembly: construct once per application; collaborators are supplied explicitly.
 const managedCodexAssets = async config => (await import("../../../work/bundle.mjs")).managedCodexAssets(config);
+async function decisionInputs(config, runtime) {
+  const { loadBundle, renderBundleOutputsWithConfig } = await import("../../../work/bundle.mjs");
+  const { extractAdrBlocks, PHASE_BRIEF_MAX_CHARS } = await import("@aof/work/phase-brief");
+  const { readDecisionRevision } = await import("@aof/work/decision-review");
+  const { readDecisions } = await import("@aof/contracts/decision-record");
+  const outputs = renderBundleOutputsWithConfig(loadBundle({ config }), config, { runtimes: [runtime] });
+  const lens = outputs.find(o => o.path.replaceAll("\\", "/").endsWith("/workflows/decision-review.md"));
+  return { lens, readDecisionRevision, extractAdrBlocks, readDecisions, limit: PHASE_BRIEF_MAX_CHARS };
+}
 import { currentRunRecords } from "@aof/contracts/legacy-run-values";
 import { createPhaseDrivers } from "@aof/work-loop/commands/drive";
 import { compileBriefForItem } from "@aof/work/phase-brief-read";
@@ -46,6 +55,7 @@ export function assembleCommandsDrive({ runtimeSessionServices, loopAskServices,
   const { treeKey } = createTestRecord({ runBounded, reportDegrade });
 
   const implementation = createPhaseDrivers({
+    decisionInputs,
     snapshots: { treeKey, reviewCapture: runStoreServices.reviewCapture },
     runtimeSession: runtimeSessionServices,
     nativeAsks: loopAskServices,

@@ -151,6 +151,19 @@ const RELOCATED = [
 ];
 
 export const promptVersionTests = [
+  { name: "230/04 E1 · both installed prompt generations carry the standalone decision lens", run() {
+    for (const version of ["1", "2"]) {
+      const outputs = rendered({ version });
+      for (const runtime of ["claude", "codex"]) {
+        const lens = flat(outputs.get("." + runtime + "/aof/workflows/decision-review.md"));
+        for (const term of ["purpose", "history", "portal", "second client", "special cases", "owns each dependency",
+          "above 80 percent", "decision ID", "consumer or owner", "concrete consequence", "uncertain question", "clean review"]) {
+          assert.ok(lens.includes(term), term);
+        }
+        assert.doesNotMatch(lens, /guides\/|reporting-bar\.md/u);
+      }
+    }
+  } },
   {
     name: "prompt-version: only 2 and \"2\" resolve to version 2; unset and every other value resolve to version 1",
     run: () => {
@@ -249,6 +262,7 @@ export const promptVersionTests = [
         await writeFile(config, JSON.stringify({ ...initial, version: 2 }));
         run("update");
         const current = await snapshot();
+        assert.match(current.get(".codex/aof/workflows/decision-review.md"), /second client/u);
         const changed = [...legacy].filter(([file, text]) => current.get(file) !== text).map(([file]) => file);
         assert.deepEqual(changed.sort(), LIFECYCLE.flatMap(cmd => ["SKILL.md", "procedure.md"].map(file => `.agents/skills/aof-${cmd}/${file}`)).sort());
         assert.ok(current.get(".codex/aof/workflows/workflow-contract-v2.md").includes("inline self-review"));

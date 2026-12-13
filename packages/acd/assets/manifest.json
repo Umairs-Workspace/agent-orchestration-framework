@@ -1203,6 +1203,15 @@
       "hash": "sha256:83f200cb66d451ffb8cc8fad6b013fa39333e9eba95c57b49464ae592c9d1309"
     },
     {
+      "path": ".claude/aof/workflows/decision-review.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "decision-review",
+        "kind": "workflow"
+      },
+      "hash": "sha256:b4fc571b41d4ad93e3dbb173de36902d9af00411bd57e4b070a4a90ef01b2db0"
+    },
+    {
       "path": ".claude/commands/aof/add-chore.md",
       "runtime": "claude",
       "resource": {
@@ -1678,6 +1687,15 @@
         "kind": "agent"
       },
       "hash": "sha256:ea14a4d7901f2d7c9cb9fc28b0eaf49bfed9c635edfb21761d2a0b8768093fed"
+    },
+    {
+      "path": ".codex/aof/workflows/decision-review.md",
+      "runtime": "codex",
+      "resource": {
+        "id": "decision-review",
+        "kind": "workflow"
+      },
+      "hash": "sha256:b4fc571b41d4ad93e3dbb173de36902d9af00411bd57e4b070a4a90ef01b2db0"
     },
     {
       "path": ".codex/aof/workflows/workflow-contract.md",

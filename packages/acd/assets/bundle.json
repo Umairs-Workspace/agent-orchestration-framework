@@ -1181,6 +1181,11 @@
   ],
   "references": [
     {
+      "id": "decision-review",
+      "file": "references/decision-review.md",
+      "runtimes": ["claude", "codex"]
+    },
+    {
       "id": "workflow-contract",
       "file": "references/workflow-contract.md",
       "runtimes": [

@@ -8,6 +8,7 @@ const refineDriverCommand = _aofApplication.getCommand("work:drive-refine");
 const verifyDriverCommand = _aofApplication.getCommand("work:drive-verify");
 import { createFakePtySpawn, createFakeWhich } from "../../support/mesh-worker-terminal-fixture.mjs";
 import { loopFixture } from "../../loop/loop-command-probe.test.mjs";
+import { decisionLaunch } from "../../loop/review-stays-cold.test.mjs";
 
 const BUILD = { runId: "build-run", sessionId: "build-session", node: null };
 
@@ -39,6 +40,25 @@ async function productionLaunch(command, { fix = true } = {}) {
 }
 
 export const archTests = [
+  { name: "230/04 FF-23005 · neither runtime resumes a decision maker or accepts an unrelated verdict", async run() {
+    for (const runtime of ["claude", "codex"]) {
+      const { args, calls, typed, saved } = await decisionLaunch({ runtime, output: value => ({ ...value, kind: "code-review" }) });
+      assert.match(typed, /workflows[\\/]decision-review\.md/u);
+      assert.doesNotMatch(typed, /SECRET_ID|MARKER|OLD_CHAT/u);
+      assert.equal(saved.status, "incomplete");
+      if (runtime === "claude") {
+        assert.ok(!args.includes("--resume") && !args.includes("--advisor"));
+        assert.equal(args[args.indexOf("--model") + 1], "sonnet");
+        assert.equal(args[args.indexOf("--effort") + 1], "high");
+      } else {
+        assert.ok(calls.some(c => c.method === "thread/start"));
+        assert.ok(!calls.some(c => c.method === "thread/resume"));
+        const turn = calls.find(c => c.method === "turn/start").params;
+        assert.equal(turn.model, "native-fixture");
+        assert.equal(turn.effort, "high");
+      }
+    }
+  } },
   {
     name: "arch/70 FF-7007: production refine and verify launches reject both raw resume and rich loop-fix context",
     async run() {

@@ -1,0 +1,229 @@
+{
+  "runId": "20261213T174339040Z-0001",
+  "itemRef": "230/04",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "230/04",
+      "node": "node-6eb3",
+      "buildRunId": "20261213T174339040Z-0001",
+      "baseline": "492335f13cbd36c14425b11efdd2fb5bb447f2a6",
+      "work": "wiki/work",
+      "tasks": "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/04_story_independent-decision-verdict/tasks",
+      "declared": [
+        {
+          "path": "packages/work-loop/src/commands.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/command-core.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/test/services.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/command/command-core-contract.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-work-command-cli-bijection.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-work-command-route-coverage.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/execution/test/driver.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "scripts/workspace-runtime-audit.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/decision-review/driver.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/decision-review/report.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/runtime-assets.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/child-drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/loop/child-drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/run-store.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/execution/src/runs.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/bundle.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/references/decision-review.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/manifest.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/test/prompt-version.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/test/runtime/phases.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/execution/test/codex-app-server.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/review-stays-cold.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-review-never-resumed.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/testing/acd-source-directory-budget.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/yarn-installation.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines",
+          "directory": true,
+          "anchor": null
+        },
+        {
+          "path": "packages/execution/test/runs.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/execution/src/codex-app-server.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/execution/src/session-driver.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/acd/assets/bundle.json",
+        "packages/acd/assets/manifest.json",
+        "packages/acd/assets/references/decision-review.md",
+        "packages/core/src/application/bindings/commands/drive.mjs",
+        "packages/core/test/prompt-version.suite.mjs",
+        "packages/execution/src/runs.mjs",
+        "packages/work-loop/src/commands/drive.mjs",
+        "packages/work-loop/src/decision-review/driver.mjs",
+        "packages/work-loop/src/decision-review/report.mjs",
+        "packages/work/src/plan-store.mjs",
+        "test/arch/loop/acd-loop-state-rides-the-run-record.test.mjs",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/arch/work/acd-review-never-resumed.test.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/loop/loop-command-refusals.test.mjs",
+        "test/loop/review-stays-cold.test.mjs",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/04_story_independent-decision-verdict/tasks/00_install-the-lens.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/04_story_independent-decision-verdict/tasks/01_start-a-fresh-session.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/04_story_independent-decision-verdict/tasks/02_check-the-report.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/04_story_independent-decision-verdict/tasks/03_protect-the-subject.feature"
+      ],
+      "blockers": [],
+      "after": "7b64b9b1be25c5fa0f57a64823aabc98e089b0b2",
+      "paths": [
+        "packages/acd/assets/bundle.json",
+        "packages/acd/assets/manifest.json",
+        "packages/acd/assets/references/decision-review.md",
+        "packages/core/src/application/bindings/commands/drive.mjs",
+        "packages/core/test/prompt-version.suite.mjs",
+        "packages/execution/src/runs.mjs",
+        "packages/work-loop/src/commands/drive.mjs",
+        "packages/work-loop/src/decision-review/driver.mjs",
+        "packages/work-loop/src/decision-review/report.mjs",
+        "packages/work/src/plan-store.mjs",
+        "test/arch/loop/acd-loop-state-rides-the-run-record.test.mjs",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/arch/work/acd-review-never-resumed.test.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/loop/loop-command-refusals.test.mjs",
+        "test/loop/review-stays-cold.test.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-13T17:43:39.040Z",
+  "updatedAt": "2026-12-13T17:55:42.794Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-6eb3",
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

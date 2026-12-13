@@ -28,8 +28,13 @@ export async function decisionSubject(item, { readRuns, runs = [] } = {}) {
   const all = [...history, ...runs.filter(run => run.itemRef !== owner.ref)];
   const current = await readDecisionRevision(item, { runs: all });
   const prior = all.map(run => run.brief?.loop?.decisionReview).filter(value => value?.owner === owner.ref);
-  const results = history.map(run => run.brief?.decisionReviewResult).filter(value => value?.kind === "decision-review" && value.owner === owner.ref);
-  const evidence = results.findLast(value => value.revision === current.revision && value.verdict === "clean");
+  const reviews = history.filter(run => run.itemRef === owner.ref && (run.brief?.loop?.phase ?? run.brief?.phase) === "decision-review");
+  const results = reviews.flatMap(run => {
+    const value = run.brief.decisionReviewResult;
+    return value?.kind === "decision-review" && value.owner === owner.ref && value.reviewRunId === run.runId
+      ? [{ ...value, settled: run.state === "done" && value.status === "complete" }] : [];
+  });
+  const evidence = results.findLast(value => value.settled && value.revision === current.revision && value.verdict === "clean");
   const previous = results.findLast(value => value.members?.length) ?? prior.findLast(value => value.members?.length);
   const { state, owed } = compareDecisionRevision(current, { evidence, previous });
   return { ...current, state: state === "exempt" ? "deferred" : state, owed,
