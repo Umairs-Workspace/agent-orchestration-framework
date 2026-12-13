@@ -26,7 +26,7 @@
         "id": "workflow-contract-v2",
         "kind": "workflow"
       },
-      "hash": "sha256:118d2217177dd6fa6dac936a243519c7c2a759a82bdcfd178fe0cc12c8c45e48"
+      "hash": "sha256:a09d3683fd78db9ba3312da303c6da13301b7c30b5bf55fc198a135cd6bf34ff"
     },
     {
       "path": ".codex/agents/aof-architect.toml",
@@ -308,7 +308,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:271b06faf58fd33e4cd393bade0b91b8f48e644ed5e3e3e9dfbeb890b13a95b1"
+      "hash": "sha256:ad8fba660e914c71e9b91039693ea3e82e87488e8f4d02eb7676d6248d9ec68e"
     },
     {
       "path": ".agents/skills/aof-build/agents/openai.yaml",

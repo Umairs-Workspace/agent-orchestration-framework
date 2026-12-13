@@ -4,7 +4,7 @@ number: 07
 slug: delegate-within-a-story
 title: "An orchestrated build can delegate work within a single story"
 parent: 230
-status: in-progress
+status: in-review
 owner: product-owner
 created: 2026-12-13
 updated: 2026-12-13
@@ -25,9 +25,9 @@ so that I can shorten the build without starting a dependent story early.
 
 ## Tasks
 
-- [ ] `tasks/00_keep-one-build-owner.feature` — Keep one owner across milestone, direct and loop builds.
-- [ ] `tasks/01_choose-independent-work.feature` — Apply mode, capacity and independence checks inside the story.
-- [ ] `tasks/02_verify-and-report.feature` — Verify returned work and distinguish helper activity from review.
+- [x] `tasks/00_keep-one-build-owner.feature` — Keep one owner across milestone, direct and loop builds.
+- [x] `tasks/01_choose-independent-work.feature` — Apply mode, capacity and independence checks inside the story.
+- [x] `tasks/02_verify-and-report.feature` — Verify returned work and distinguish helper activity from review.
 
 ## Notes
 

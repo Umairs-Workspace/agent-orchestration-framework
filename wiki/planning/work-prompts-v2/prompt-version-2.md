@@ -70,6 +70,14 @@ it for one run.
 
 `work.loop.agents.<phase>.mode` still overrides it for a loop-driven phase.
 
+**One ready story.** The build owner keeps one run in the current checkout. In
+orchestrated mode a helper can search for callers or write tests against a settled
+interface while the owner implements it in separate files. The same choice applies to
+direct builds and inside a lane assigned by the loop. The loop still schedules stories.
+Keep coupled edits and small fixes inline. Every helper uses a slot under the dispatch
+bound. The owner integrates the change, reruns checks and reports why work stayed inline
+or which helpers ran and what they did. Only a separate review can establish independence.
+
 **The lifecycle commands.** `build`, `refine`, `verify` and `review` are rewritten for the above.
 `build` moves its milestone walk, finding triage and design-conformance procedure into guides, so
 a session building one story no longer loads them.

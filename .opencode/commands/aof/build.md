@@ -169,10 +169,11 @@ Dispatch on the item's `type` — or, when the ref was a `NN/MM-PP` span, on the
   3. **Build** — implement the code and the `@executable` step definitions. **Read
      `.aof/guides/build.md` first**: what a build starts from (the task `.feature` files, the
      `reads:` set, an advisory `PLAN.md`), how to find the code through the graph before grepping,
-     and the build's rules. In orchestrated mode you may hand the build, or an independent part of
-     it, to a helper (`.aof/guides/delegation.md`); **in solo mode do it yourself in this session and
-     start no helper.** Whoever builds, this session runs the tests below itself before anything is
-     ticked. Flag, don't change, a wrong scenario — and note any blocker or contract problem in the milestone's
+     and the build's rules. In orchestrated mode you may delegate independent parts of this story
+     under `.aof/guides/delegation.md`, even on a direct build or a wave of one. Keep one owner
+     and one story run. **In solo mode start no helper.** This session integrates the work and
+     runs the tests below itself before ticking any task. Flag, don't change, a wrong scenario —
+     and note any blocker or contract problem in the milestone's
      `STATE.md` `## Feedback (for retro)` section (distilled into `RETROSPECTIVE.md` at `aof:verify`).
 
      <build_terminator>
@@ -497,8 +498,9 @@ republish. (This session remains the single writer of milestone SPEC/STATE **pro
 </progress_tracking>
 
 <output>
-Report what landed, each task's green-status, and the review verdicts. Say how the work was split:
-what this session did itself, and each helper it started, its tier and what it was handed. Then name
+Report what landed, each task's green-status, and the review verdicts. Explain why you delegated
+or worked inline. Say what you did yourself and give the tier and assignment of each helper
+that actually ran. Implementation help never counts as independent review. Then name
 which outcome this was, and the command that follows it. Never print the accept hand-off after a stop:
 
 - **walked to the Review gate** — every member built and reviewed. Next: `aof:verify <ref>`.

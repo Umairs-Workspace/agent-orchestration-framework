@@ -151,6 +151,88 @@ const RELOCATED = [
 ];
 
 export const promptVersionTests = [
+  ...RUNTIMES.map(runtime => ({
+    name: `230/07 E1–E3, E5, E7–E8 · ${runtime} keeps one owner across milestone, direct and driven builds`,
+    run() {
+      const build = flat(V2.get(runtime === "codex" ? ".agents/skills/aof-build/procedure.md" : `.${runtime}/commands/aof/build.md`));
+      const walk = flat(guide("build-milestone"));
+      const delegation = flat(guide("delegation"));
+      const route = [build, walk, delegation, flat(guide("build"))];
+      if (runtime === "codex") {
+        const skill = V2.get(".agents/skills/aof-build/SKILL.md");
+        assert.match(skill, /procedure\.md/u);
+        assert.match(skill, /workflow-contract-v2\.md/u);
+        const contract = flat(V2.get(".codex/aof/workflows/workflow-contract-v2.md"));
+        assert.match(contract, /One member keeps one build owner in the assigned checkout/u);
+        assert.match(contract, /may delegate independent parts under `\.aof\/guides\/delegation\.md` without dispatching the story/u);
+        assert.match(build, /interactive lenses here and label them \*\*inline self-review\*\*/u);
+        assert.match(contract, /independent review by opening a fresh Codex session for its captured change/u);
+        route.push(flat(skill), contract);
+      }
+      for (const name of ["build", "build-milestone", "delegation"]) {
+        assert.ok(build.includes(`.aof/guides/${name}.md`), `${runtime} loads ${name}`);
+      }
+      // A prohibition anywhere along the installed route can undo permission in another guide.
+      for (const text of route) {
+        assert.doesNotMatch(text, /never start a helper for a wave of one|dispatch no worktree, start no helper/iu);
+        assert.doesNotMatch(text, /exactly one member runs inline|one member or solo runs inline|for each selected member, `aof work dispatch/iu);
+        assert.doesNotMatch(text, /helpers that write code in parallel never share a tree|you may hand the build, or an independent part/iu);
+      }
+      for (const instruction of [
+        "In orchestrated mode you may delegate independent parts of this story",
+        "even on a direct build or a wave of one",
+        "`work.agents.mode` governs, and `--solo` or `--orchestrated` overrides it",
+        "`work.loop.agents.build.mode` when set, else `work.agents.mode`, else the default",
+        "In solo mode start no helper",
+        "the shell settles its own run",
+        "This session integrates the work and runs the tests below itself before ticking any task",
+        "Explain why you delegated or worked inline",
+        "tier and assignment of each helper that actually ran",
+        "Implementation help never counts as independent review",
+      ]) assert.ok(build.includes(instruction), `${runtime} build: ${instruction}`);
+      assert.match(walk, /One member stays in the current checkout\.\*\* Keep one story run\./u);
+      assert.match(walk, /Do not dispatch a worktree, start another builder for the story or write a dispatch record/u);
+      assert.match(walk, /may use helpers for independent work within that story under `delegation\.md`/u);
+      assert.match(walk, /Leave held stories untouched until the next wave/u);
+      assert.match(walk, /Re-run `aof work next <NN> --through-review --json` after the selected wave closes/u);
+      assert.match(walk, /EMPTY `wave` dispatches nothing and starts nothing/u);
+      assert.match(walk, /Report the held members as held/u);
+      assert.match(walk, /take up to `bound` members of `wave` — \*\*and never more than three/u);
+      assert.match(walk, /two or more members MAY be dispatched/u);
+      assert.match(walk, /5\. \*\*Only for parallel story dispatch/u);
+      assert.match(walk, /`AOF_RUN_ID` set, the loop owns story scheduling, worktree allocation and run settlement/u);
+      assert.match(walk, /Work in the assigned checkout\. The effective mode still governs helpers within that story/u);
+      assert.match(delegation, /helper can write tests against a settled interface while you implement it in separate files/u);
+      assert.match(delegation, /delegate a broad read-only search for callers within the story's declared context/u);
+      assert.match(delegation, /same criteria for direct, milestone and loop builds/u);
+      assert.match(delegation, /`AOF_RUN_ID` is set, the loop owns story scheduling, worktree allocation and run settlement/u);
+      assert.match(delegation, /Stay in the assigned checkout\. An orchestrated session may still use helpers inside its story/u);
+    },
+  })),
+  { name: "230/07 E4–E5 · apply mode, remaining capacity and independence before each assignment", run() {
+    const config = { version: "2", work: { agents: { mode: "orchestrated" }, loop: { agents: { build: { mode: "solo" } } } } };
+    assert.equal(agentModeFromConfig({ config }), "orchestrated");
+    assert.equal(sessionAgentMode({ config }, "build"), "solo");
+    const delegation = flat(guide("delegation"));
+    assert.match(delegation, /In solo mode start no helpers, even for read-only searches/u);
+    assert.match(delegation, /`bound` from `aof work dispatch --list --json` and subtract all active helpers, including searches/u);
+    assert.match(delegation, /At capacity, wait for a slot or work inline/u);
+    assert.match(delegation, /unresolved return type, keep that work inline until the decision is settled/u);
+    assert.match(delegation, /story's `files:` in the current checkout, including your own share\. Serialise edits to the same file/u);
+    assert.match(delegation, /Keep small changes such as a spelling fix inline/u);
+  } },
+  { name: "230/07 E6 · a task name or model pin is no evidence of a Codex launch", run() {
+    const delegation = flat(guide("delegation"));
+    assert.match(delegation, /only task names, work inline\. Explain that named profiles are unavailable and claim no helper launch/u);
+    assert.match(delegation, /a model pin in TOML does not prove which model ran/u);
+    assert.match(delegation, /launch record that identifies the selected profile and model/u);
+  } },
+  { name: "230/07 E7 · the owner verifies work and stops on a failed rerun", run() {
+    const delegation = flat(guide("delegation"));
+    assert.match(delegation, /every `aof work status` move,.+?are written here, never by a helper/u);
+    assert.match(delegation, /This session integrates the work and re-runs the tests itself/u);
+    assert.match(delegation, /If a check fails, leave the task unchecked and stop before review until it passes/u);
+  } },
   { name: "230/06 E10 · a second update leaves the installed decision handoff unchanged", async run() {
     for (const runtime of ["claude", "codex"]) {
       const root = await mkdtemp(path.join(os.tmpdir(), "aof-decision-handoff-"));
@@ -421,7 +503,7 @@ export const promptVersionTests = [
       const delegation = flat(guide("delegation"));
       for (const needle of [
         "**Only this session writes the record.**",
-        "**Helpers that write code in parallel never share a tree.**",
+        "**Within a story, parallel writers must own disjoint files.**",
         "**Hand over a path and an anchor, never an inlined file.**",
         "**A helper's report is a claim, not evidence.**",
         "**A helper that judges does not also fix.**",
@@ -455,7 +537,7 @@ export const promptVersionTests = [
       assert.ok(walk.includes("**and never more than three at once in one session, whatever the bound says**"));
       assert.ok(walk.includes("**Never run more than three stories at once from one session**"));
       assert.ok(walk.includes("`aof work loop <NN>`") && walk.includes("`aof:build <NN>/<MM-PP>`"));
-      assert.ok(walk.includes("**A session the loop drives never fans out.**"));
+      assert.ok(walk.includes("**A session the loop drives never fans out across stories.**"));
     },
   },
   {

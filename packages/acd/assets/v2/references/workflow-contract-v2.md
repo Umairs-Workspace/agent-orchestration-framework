@@ -48,7 +48,11 @@ story until its recorded answer and a clean doctor check permit formulation. Con
 stories. Use the host approval flow for permissions and preserve the shell's run ownership.
 
 Concurrency comes from `aof work dispatch --list --json` and the exact write-disjoint `wave`.
-One member or solo runs inline. Review defaults to one round, with at most three: only reproduced,
+One member keeps one build owner in the assigned checkout. In orchestrated mode that owner
+may delegate independent parts under `.aof/guides/delegation.md` without dispatching the story.
+Solo starts no helpers.
+
+Review defaults to one round, with at most three: only reproduced,
 deduplicated Blockers earn a delta rereview. Re-review only the owning lens's fix and cited clauses;
 unchanged Blocker counts stop. Build stops after two consecutive no-progress rounds unless the
 existing configured resolver selects another bounded value. Resolve these policies from

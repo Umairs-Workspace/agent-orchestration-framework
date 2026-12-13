@@ -20,22 +20,26 @@ contract, the same gates and the same review lenses.
 
 If the launcher exposes named profiles, select the `aof-helper-light` profile for a small task
 or `aof-helper-standard` for a larger change. If it exposes only task names, work inline.
+Explain that named profiles are unavailable and claim no helper launch.
 A task name or a model pin in TOML does not prove which model ran. Look for a launch record
 that identifies the selected profile and model. Label interactive judgements **inline self-review**.
 
 ## When a helper pays for itself
 
-Reach for a helper when one of these is true, and say which in your report:
+An orchestrated session can delegate independent work within one story, even when it is
+the only member of the wave. Use the same criteria for direct, milestone and loop builds.
+Keep ownership of the story and choose a bounded assignment that justifies a cold start.
 
-- **Independent parts** — two or more pieces of work that write different files and share no
-  decision, so running them together saves wall-clock time.
+- **Independent parts** — a helper can write tests against a settled interface while you
+  implement it in separate files. If both depend on an unresolved return type, keep that
+  work inline until the decision is settled.
 - **An independent judgement on a runtime that installs a read-only judge** — a review of work this session wrote. A reviewer that did not write
   the code cannot be talked into liking it.
-- **A wide, shallow search** — a question whose answer is small but whose search is large, so the
-  search's reading stays out of this session's context.
+- **A wide, shallow search** — delegate a broad read-only search for callers within the
+  story's declared context when only a short answer needs to come back.
 
-Otherwise work inline. Never start a helper for a wave of one, and never to re-derive something this
-session already knows.
+Keep small changes such as a spelling fix inline. Skip searches whose answers you already
+know. In solo mode start no helpers, even for read-only searches.
 
 ## The helpers
 
@@ -62,22 +66,23 @@ Claude Code and OpenCode install three helpers. Codex installs the two build hel
 1. **Only this session writes the record.** The run mint, every `aof work status` move, `STATE.md`,
    `DECISIONS.md`, `VERIFICATION.md` and `OUTCOME.md` are written here, never by a helper. A helper
    returns what it found or built; this session records it.
-2. **Helpers that write code in parallel never share a tree.** Either their declared files are
-   disjoint, or each works in its own worktree from `aof work dispatch <ref> --json`. Never exceed
-   the `bound` that `aof work dispatch --list --json` reports, and never invent the number.
+2. **Within a story, parallel writers must own disjoint files.** Assign each writer a subset
+   of the story's `files:` in the current checkout, including your own share. Serialise edits
+   to the same file. Separate stories dispatched in parallel each need their own worktree.
 3. **Hand over a path and an anchor, never an inlined file.** A helper is told which lens file to
    read (`.aof/guides/<lens>.md`), which task `.feature` files and `reads:` entries are its scope, and
    what to return.
-4. **A helper's report is a claim, not evidence.** Before a task is ticked or a status moves, this
-   session re-runs the tests itself (`aof test --failed`, or the story's chosen suites). A green
-   that only the helper saw is not a green.
+4. **A helper's report is a claim, not evidence.** This session integrates the work and
+   re-runs the tests itself (`aof test --failed`, or the story's chosen suites). If a check
+   fails, leave the task unchecked and stop before review until it passes.
 5. **A helper that judges does not also fix.** A review lens reports; the fix is applied by the
    session that owns the build. On runtimes that install it, hand a judgement to `aof-judge`, which cannot edit.
-6. **No more helpers at once than the dispatch bound**, whatever they are doing. Agents spend a
-   large share of their time waiting on the toolchain, so an unbounded fan-out trades a
-   serialisation problem for a contention one.
+6. **No more helpers at once than the dispatch bound**, whatever they are doing. Read
+   `bound` from `aof work dispatch --list --json` and subtract all active helpers,
+   including searches. At capacity, wait for a slot or work inline.
 7. **A session the loop drives never fans out across stories.** When `AOF_RUN_ID` is set, the loop
-   owns the lanes: this session works on its one item, and may still use helpers inside it.
+   owns story scheduling, worktree allocation and run settlement. Stay in the assigned checkout.
+   An orchestrated session may still use helpers inside its story.
 
 ## Handing work to another assistant
 

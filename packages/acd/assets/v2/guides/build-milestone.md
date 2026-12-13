@@ -38,16 +38,15 @@ edge is bounded, so an item already past `not-started` is reported as not applic
 carries on. **A `NN/MM-PP` span mints no milestone run**, exactly as it moves no milestone status —
 the span does not own that record.
 
-**Build the ready set concurrently, not one story at a time.** `aof work next <NN> --through-review --json` — always
+**Use the wave to choose stories.** `aof work next <NN> --through-review --json` — always
 scoped to the milestone ref this command was invoked with — answers with `readySet`: *every* item
 that is dependency-safe to start, plus the deterministic `wave` that is write-disjoint and the
 `heldSet` excluded from that wave by declared-write overlap. `aof work dispatch --list --json`
 reports the concurrency `bound`.
 **Never ask it unscoped** — bare `aof work next --json` answers for the WHOLE stream, so its
 `readySet` carries other milestones' items, and a lane cut from that set dispatches a worktree and
-starts a build on work this command was never asked to do. Take up to `bound` members of `wave` —
-**and never more than three at once in one session, whatever the bound says** — and build them
-**together**, each in its own isolated lane:
+starts a build on work this command was never asked to do. When dispatching stories in parallel,
+take up to `bound` members of `wave` — **and never more than three at once in one session, whatever the bound says**.
 
 1. `aof work next <NN> --through-review --json` → obey `wave`; report `heldSet`. `readySet` remains the dependency
    answer, but it is not a dispatch instruction.
@@ -58,21 +57,22 @@ starts a build on work this command was never asked to do. Take up to `bound` me
    ready-set ordering, and the conservative rule that a missing/malformed `files:` declaration runs
    alone. Never infer concurrency from prose and never substitute `readySet` for `wave`. Re-run
    `aof work next <NN> --through-review --json` after the selected wave closes.
-4. **Derive the execution mode from that wave — before anything is dispatched.**
+4. **Decide story dispatch before starting a build.**
 
    <execution_mode>
    Take the member count from the CLI's own `wave`, the answer step 1 already holds, and resolve:
 
-   - **A `wave` of exactly one member runs INLINE.** Dispatch no worktree, start no helper and
-     write no dispatch record for it: there is nothing to parallelise, and a fan-out over one
-     member pays a full cold start for no concurrency at all. The member is still built and
-     reviewed in full.
+   - **One member stays in the current checkout.** Keep one story run. Do not dispatch a
+     worktree, start another builder for the story or write a dispatch record. In orchestrated
+     mode you may use helpers for independent work within that story under `delegation.md`.
+     Leave held stories untouched until the next wave makes them eligible.
    - **A `wave` of two or more members MAY be dispatched**, exactly as steps 5-7 below describe.
      In orchestrated mode that is your decision: fan out when the members are genuinely independent
      and each is big enough to repay a cold start, and walk them inline, one at a time, when they
      are not. Say which you chose, and why, in the report.
-   - **A session the loop drives never fans out.** When `AOF_RUN_ID` is set the loop owns the lanes;
-     walk inline.
+   - **A session the loop drives never fans out across stories.** With `AOF_RUN_ID` set,
+     the loop owns story scheduling, worktree allocation and run settlement. Work in the
+     assigned checkout. The effective mode still governs helpers within that story.
    - **`--solo`, and a `solo` `work.agents.mode`, still win.** A solo workspace whose wave holds
      five members is still inline.
    - **An EMPTY `wave` dispatches nothing and starts nothing — and is not a finished milestone.**
@@ -87,7 +87,8 @@ starts a build on work this command was never asked to do. Take up to `bound` me
    milestone exactly as before. And **no review lens is dropped on the strength of the wave's
    size** — a member reviewed inline still gets every lens its shape calls for.
    </execution_mode>
-5. For each selected member, `aof work dispatch <ref> --json` → its own `worktree` on its own
+5. **Only for parallel story dispatch**, follow steps 5–7. For each story you dispatch,
+   `aof work dispatch <ref> --json` → its own `worktree` on its own
    `branch`. **Tell the helper to work in that worktree**, and never dispatch two stories
    into one tree: a partition's independence claim is not reliable — measured, two stories that
    had been partitioned as independent both edited one file, ×9 and ×8 in a single milestone —
@@ -105,16 +106,12 @@ starts a build on work this command was never asked to do. Take up to `bound` me
    retry. If a run died, `aof work dispatch --sweep` reports what was left behind — it never
    removes a tree holding uncommitted work, and a lane's commits survive on its branch either way.
 
-**Under `--solo` (or a solo config) there is no fan-out.** Walk the same ready set inline, one
-member at a time, dispatching nothing and starting no helper — the mode's whole point is that this
-session does the work. Breadth is unchanged (still every story, still in `readySet` order); the
-parallelism is what solo trades away.
+**Under `--solo` (or a solo config) there is no fan-out.** Walk the wave inline, one
+member at a time, dispatching nothing and starting no helper.
 
 **Still do not infer concurrency from prose.** A claim of "independent stories" in an
-`ARCHITECTURE.md` or an italic `*(depends 00, 01)*` in a `SPEC.md` is not data. What may run at
-once is exactly what `readySet` says — the stories' own `depends` frontmatter, read by the same
-command that gates the walk. If two stories look independent but one is missing from the set,
-the set is right and the prose is stale; fix the `depends`, do not work around it.
+`ARCHITECTURE.md` or an italic `*(depends 00, 01)*` in a `SPEC.md` cannot override the
+CLI's `wave`. A dependency-ready story may still be held because its writes overlap.
 
 **Each member's build + review is exactly the story lane below** — run that lane per member. It is
 not restated here: two copies of a build lane drift, and the one that drifts is the one nobody

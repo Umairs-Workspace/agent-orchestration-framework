@@ -5,11 +5,10 @@ doc: state
 
 ## Progress
 
-2026-12-13 — Refined [07](stories/07_story_delegate-within-a-story/STORY.md) under
-ADR-008. Three tasks cover story ownership, choosing independent work and verifying
-helper results. The eight proposed examples raised no open business questions.
-Stories 00–06 remain in review. AOF created 07's first execution plan at intake
-with judgement pending. Next run `$aof-assess 230/07`, then `$aof-build 230/07`.
+2026-12-13 — [07](stories/07_story_delegate-within-a-story/STORY.md) reached review.
+Stories 00–07 are in review with 28 task files ticked. The separate plan assessment
+for 07 still has judgement pending. Milestone acceptance remains open, including
+the live launch comparison and the pre-existing failures listed below.
 
 2026-12-13 — Before 07 was added, stories 00–06 entered review. All 25 task files
 are ticked. `aof work next 230 --through-review` returned `done` with no held work.
@@ -29,6 +28,13 @@ Each has declared context, write ownership and dependencies. None has a task con
 plan format, `build` name and lifecycle commands before writing the affected contracts.
 
 ## Notes & decisions in flight
+
+- 2026-12-13 — 230/07 build `20261213T202109082Z-0002` used `aof-helper-standard`
+  for the independent prompt-version tests while the owner changed v2 guidance.
+  The owner integrated and ran the checks. AOF refreshed six managed files.
+  Added their read declarations plus the generated journal to the story contract.
+  The manifest stayed unchanged. Build recall `23814422-4d57-4ee8-a7e8-6f4d4b35aafd`
+  informed the stale-wording check and the dry runs around the update.
 
 - 2026-12-13 — The first 07 run wrote a run record before the local database refused
   the status update. Closed that attempt as failed and restarted through AOF. Decision
@@ -80,6 +86,47 @@ plan format, `build` name and lifecycle commands before writing the affected con
 
 ## Feedback (for retro)
 
+2026-12-13 — 230/07 ran 56 suites. The initial test record lacked a baseline because
+the story was uncommitted. After committing its contract, a fresh rerun of the six
+failing suites reproduced every failure on `5a6c3eb8`. The 50 other suites passed.
+Keep the wider regression result open. AOF reported these 33 pre-existing cases.
+
+```text
+arch/71 FF-7106: every OPEN story declaring a bundle member also declares the manifest and every git-tracked render of that member (test/arch/bundle/acd-declared-writes-include-generated-siblings.test.mjs)
+arch/ADR-005: every rendered bundle member is recognised as aof-managed by the detection contract (test/arch/bundle/acd-generated-stamp.test.mjs)
+arch/ADR-005: resources carry the frontmatter-key form; templates carry the comment-marker form (test/arch/bundle/acd-generated-stamp.test.mjs)
+arch/ADR-005: exactly one stamp form per file (resources never carry the comment marker; templates never the frontmatter key) (test/arch/bundle/acd-generated-stamp.test.mjs)
+204/03 task01 E4 — after work init, init keeps every line of work-init/claude's .aof/.gitignore in order, then /work/ (test/golden/project-init.test.mjs)
+204/03 task01 E5 — after work init, the lock's work section equals work-init/claude's, and init adds only its own top-level keys (test/golden/project-init.test.mjs)
+203/01 task00 E1 — default, on three runtimes, is held whole: it passes, names no base, runs one init step, and stores every file it wrote (test/golden/work-init.test.mjs)
+203/01 task00 E2 — claude alone is held as a delta over default, whose removed.golden lists only paths under .agents/, .codex/, .opencode/ (test/golden/work-init.test.mjs)
+203/01 task00 E3 — codex alone is held as a delta over default, whose removed.golden lists only paths under .claude/, .opencode/ (test/golden/work-init.test.mjs)
+203/01 task00 E3 — opencode alone is held as a delta over default, whose removed.golden lists only paths under .agents/, .claude/, .codex/ (test/golden/work-init.test.mjs)
+203/01 task00 E4 — every step's envelope is held: default's steps.golden holds init's summary, runtimes and actions, and every path in it is relative to <project> (test/golden/work-init.test.mjs)
+203/01 task01 E5 — all-practices starts with its config, passes, names base default, and runs one init on three runtimes (test/golden/work-init.test.mjs)
+203/01 task01 E6 — notion starts with its config, passes, names base default, and runs one init on three runtimes (test/golden/work-init.test.mjs)
+203/01 task01 E7 — hyperagent starts with its config, passes, names base default, and runs one init on three runtimes (test/golden/work-init.test.mjs)
+203/01 task02 — the customised project renders to its baseline, from base default with one init on three runtimes (test/golden/work-init.test.mjs)
+203/02 task00 E1 — update after init leaves work-init/default's tree as its baseline, and skips every planned file (test/golden/work-update.test.mjs)
+203/02 task00 E2 — update after init leaves work-init/claude's tree as its baseline, and skips every planned file (test/golden/work-update.test.mjs)
+203/02 task00 E2 — update after init leaves work-init/codex's tree as its baseline, and skips every planned file (test/golden/work-update.test.mjs)
+203/02 task00 E2 — update after init leaves work-init/opencode's tree as its baseline, and skips every planned file (test/golden/work-update.test.mjs)
+203/02 task00 E2 — update after init leaves work-init/all-practices's tree as its baseline, and skips every planned file (test/golden/work-update.test.mjs)
+203/02 task00 E2 — update after init leaves work-init/notion's tree as its baseline, and skips every planned file (test/golden/work-update.test.mjs)
+203/02 task00 E2 — update after init leaves work-init/hyperagent's tree as its baseline, and skips every planned file (test/golden/work-update.test.mjs)
+203/02 task00 E2 — update after init leaves work-init/customised's tree as its baseline, and skips every planned file (test/golden/work-update.test.mjs)
+203/02 task00 E3 — the rewritten lock compares equal to work-init/default's, because only its instants moved (test/golden/work-update.test.mjs)
+203/02 task01 — customised-update names base work-init/customised, starts from it rebuilt, runs one update, and renders to its baseline (test/golden/work-update.test.mjs)
+203/02 task01 E4 — an aof file the user edited is kept, and reported as drift (test/golden/work-update.test.mjs)
+203/02 task02 — a committed baseline rebuilds into a tree update accepts as current: no placeholder remains, every lock hash is real, every planned file is skipped (test/golden/work-update.test.mjs)
+203/02 task02 E7 — the older-release mutation "older" draws exactly "update" for .claude/commands/aof/refine.md (test/golden/work-update.test.mjs)
+203/02 task02 E8 — the older-release mutation "retired" draws exactly "delete" for .claude/commands/aof/retired.md (test/golden/work-update.test.mjs)
+203/02 task02 E9 — the older-release mutation "absent" draws exactly "create" for .claude/agents/aof-qa.md (test/golden/work-update.test.mjs)
+203/02 task02 E10 — all three together update to exactly 1 created, 1 updated, 1 deleted, and end on work-init/default (test/golden/work-update.test.mjs)
+222/02 task03 E11 · Update an existing project — the first update installs the review handoff, the second is idempotent, the operator's model choices are kept (test/golden/work-update.test.mjs)
+229/07 task00 E3 · aof work loop 229 --autonomous --dry-run accepts the flag, and the probe says decisions are settled from evidence (test/loop/plan/autonomous-is-gone.test.mjs)
+```
+
 - 2026-12-13 — **230/03 build blocked** on `test-fix-stopped` in run
   `20261213T155432914Z-0001`. AOF stopped on “new suite failing” at test run 2.
   The first run reported 10 failures. The interrupted rerun reported three before
@@ -98,6 +145,15 @@ plan format, `build` name and lifecycle commands before writing the affected con
     230/04 depends on 230/03 and its build has not started.
 
 ## Verification
+
+2026-12-13 — 230/07 inline self-review, round 1. Structural, behavioural, craft and
+security checks found zero blockers. The graph links the changed suite to the core
+test index, renderer and mode resolver. Markdown lay outside the graph. All three
+rendered paths rejected an in-memory copy of the old prohibition. The second update
+dry run reported zero changes and all six managed hashes matched. The ratchet left
+the changed assertion list unclassified. Inspection confirmed that the revised
+checks retain loop ownership and disjoint writes under ADR-008. Validation passed
+and doctor returned zero errors. No independent reviewer ran.
 
 2026-12-12 — **Inline self-review** covered the seven story boundaries, ADR references,
 dependencies and control ownership. The [verification register](VERIFICATION.md) records
