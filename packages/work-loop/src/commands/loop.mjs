@@ -22,8 +22,8 @@ import {
   decideLoopProgress,
   decideScheduleToClose,
   decideReviewGate,
-  // 222/02 — whether a run has code review on (the ladder owns the review itself).
-  codeReviewOn,
+  // 222/02, 229/ADR-003 §3 — whether an item is code-reviewed (the ladder owns the review itself).
+  codeReviewFor,
   // milestone 124 / story 01 (ADR-005 §2) — the cycle-cap decision, and the walk's own
   // "nothing left to offer". Both live in the engine, which is why this module no longer
   // spells `cap-exhausted` anywhere: the shell consults, it does not decide.
@@ -46,8 +46,10 @@ import {
   declaredCodeReview,
 } from "../engine.mjs";
 import { PHASE_LOOPS, SHELL_LOOP_ID, phaseLoop } from "../phase-loops.mjs";
+import { PLAN_STEP_NAMES, benchmarkRefusal, createPlanFacts, reviewLenses } from "../plan-steps.mjs";
 import {
   MAX_REVIEW_ROUNDS,
+  benchmarkFromConfig,
   buildNoProgressRoundsFromConfig,
   REFINE_FIRST_CONCURRENCY,
   heartbeatFromConfig,
@@ -57,6 +59,7 @@ import {
   loopRefineFromConfig,
   resolveLoopRefine,
   loopRepairFromConfig,
+  maxAttemptsFromConfig,
   progressMaxResetsFromConfig,
   reviewRoundsFromConfig,
   scheduleToCloseFromConfig,
@@ -79,6 +82,7 @@ import {
 
 import { readParkedBlockers, waitsOnlyOnParked } from "../ask.mjs";
 import { commandError } from "@aof/contracts/error";
+import { assertNoRenamedConfigKeys } from "@aof/contracts/legacy-run-values";
 import { createRuntimeInvocation, decodeExecutionHandoff, phaseRetryKey, compatiblePhaseRetry, autoApproveRefusal, noteApprovalRemedy, notePermissionHalt, permissionHaltLine } from "./runtime-invocation.mjs";
 // 54/03 review finding D3 — "was a rubric DECLARED" is `work:grade`'s own predicate, and it
 // is read here rather than re-derived, so a declared-but-unrunnable grade cannot be mistaken
@@ -117,13 +121,15 @@ export function createLoopShell({
   stopRequests,
   snapshots = {},
   trust = null,
+  plans = null, // 229/ADR-001 §6 — `{ readPlan }` from the plan store; none means every item runs its default plan.
   invoke
 }) {
   const { loadWorkspace } = work;
   const { decideBuildProgress, evaluateProgressPolicy, readProgressSamples } = progress;
   const { CONTROL_FINDING_CODES } = doctor;
-  const { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, retryUntilTerminal, runBrief, settleCodeReview, settleDriven, settleStoryCycle, transitionOptionsFor, reenterPrimaryAsks, repairLaneHalt } = cycle;
+  const { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, retryUntilTerminal, runBrief, settleDriven, settleItemSteps, settleReviews, settleStoryCycle, transitionOptionsFor, reenterPrimaryAsks, repairLaneHalt } = cycle;
   const { resolveSessionTable, SESSION_PHASES, sessionTableLine, codeReviewLine } = sessions;
+  const planFacts = createPlanFacts({ readPlan: plans?.readPlan ?? null });
   const { requestedSessions, requestedRuntimeSessions, resolveRuntimeInvocation } = createRuntimeInvocation(sessions);
   const { resolveItemExact } = items;
   const { declaredRubric, usableCommand } = gradeCommand;
@@ -139,7 +145,8 @@ export function createLoopShell({
   const { askBlockLines, askContext, askEnvFor, awaitAnswer, isParkedHalt, parkedHalt } = asks;
   const { installLoopDiagnostics, loopDiagLogDir, loopDiagScopeTag, readLastLoopDiagEvent } = loopDiagnostics;
   const { buildNotifyEnvelope, notify } = notifications;
-  const { handOffLoop, handOffStart, hostBootedAtMs, leftRunningLines, ownerHorizonFor, stopLoop } = stops;
+  // 229/05 — the stop and the hand-offs left this shell for the lifecycle verbs; the shell keeps what a run reads.
+  const { hostBootedAtMs, leftRunningLines, ownerHorizonFor } = stops;
   const { clearResumeRequest, clearStopRequest, createStopSource, loopResumesDir, loopStartsDir, loopStopsDir, markStopHonoured, readStopRequest, spendStartRequest, stopRequestPath } = stopRequests;
   if (typeof invoke !== "function") throw new TypeError("createLoopShell: invoke is required");
 
@@ -360,7 +367,8 @@ export function createLoopShell({
   // 143/03 (ADR-004 §5) — `sessions`, the TWELFTH key, after it: the per-phase table this invocation
   // drives (or would drive) on.
   // 222/00 (ADR-001) — `codeReview` after it, only when the engine's rule says it says something.
-  function loopState({ scope, level, cap, loopRunId, next, act, resumable, driven = [], refine = null, sessions = null, codeReview = null }) {
+  // 229/08 — the benchmark key last, only when a plan in scope runs one: the command it runs and its time limit.
+  function loopState({ scope, level, cap, loopRunId, next, act, resumable, driven = [], refine = null, sessions = null, codeReview = null, benchmark = null }) {
     return {
       scope,
       level,
@@ -375,6 +383,7 @@ export function createLoopShell({
       refine,
       sessions,
       ...(declaredCodeReview(codeReview) === null ? {} : { codeReview: declaredCodeReview(codeReview) }),
+      ...(benchmark == null ? {} : { benchmark }),
     };
   }
 
@@ -391,17 +400,25 @@ export function createLoopShell({
     return tasks.reduce((total, task) => total + Number(task?.counts?.uat ?? 0), 0);
   }
 
+  const planFactsOf = (next, ctx) => planFacts.forItem(next, { projectRoot: ctx.workspace.projectRoot, runStatus: (ref) => invokeRegistered("work:run-status", { ref }, ctx) });
+  // 229/08 — the review lenses a built story owes: code review, then its plan's security review.
+  const lensesOf = async (item, ctx, resolved) => {
+    if (item.type !== "story") return [];
+    const steps = (await planFactsOf({ ...item, path: item.dir }, ctx)).plan?.steps;
+    return reviewLenses({ codeReview: codeReviewFor(resolved, { type: item.type, steps }), steps });
+  };
   async function factsFor(next, ctx, rows = null) {
     if (next?.state !== "ready") return { rows, tasks: undefined, stories: undefined };
+    const planned = await planFactsOf(next, ctx);
     if (next.type === "story") {
       const result = await invokeRegistered("work:tasks", { ref: next.ref }, ctx);
-      return { rows, tasks: result, stories: undefined };
+      return { rows, tasks: result, stories: undefined, ...planned };
     }
     if (next.type === "milestone") {
       const listed = rows ?? await invokeRegistered("work:list", {}, ctx);
-      return { rows: listed, tasks: undefined, stories: storiesFact(listed, next.ref) };
+      return { rows: listed, tasks: undefined, stories: storiesFact(listed, next.ref), ...planned };
     }
-    return { rows, tasks: undefined, stories: undefined };
+    return { rows, tasks: undefined, stories: undefined, ...planned };
   }
 
   async function localScopeItems(scope, ctx, rows = null) {
@@ -444,7 +461,7 @@ export function createLoopShell({
     return {
       scope: typeof input?.scope === "string" ? input.scope.trim() : "",
       level: input?.level ?? DEFAULT_LEVEL,
-      cap: input?.cap ?? ctx.workspace.config?.work?.autonomous?.maxAttempts ?? 3,
+      cap: input?.cap ?? maxAttemptsFromConfig(ctx.workspace.config) ?? 3,
     };
   }
 
@@ -482,13 +499,9 @@ export function createLoopShell({
     return row?.number === null ? row : null;
   }
 
-  // 143/00 (ADR-001 §4) — THE DOORS THAT ACT ON A RUNNING LOOP never promote: a loop runs at a
-  // number, so a backlog slug cannot name one. One refusal for `--stop`, `--hand-off` and `--resume`.
+  // 143/00 (ADR-001 §4) — A DOOR THAT ACTS ON A RUNNING LOOP never promotes: a loop runs at a number, so a backlog
+  // slug cannot name one. Since 229/05 the resume (`aof work resume`) is the one such door that reaches this shell.
   const LOOP_BACKLOG_REF_NOT_RUNNING = "loop-backlog-ref-not-running";
-  async function refuseBacklogScope(input, ctx, door) {
-    const row = await backlogRowFor(typeof input?.scope === "string" ? input.scope.trim() : "", ctx);
-    if (row !== null) backlogNotRunning(row, door);
-  }
   function backlogNotRunning(row, door) {
     throw commandError(
       `\`${row.ref}\` is a backlog item, so no loop runs at it and ${door} has nothing to act on. Start it with: aof work loop ${row.ref}`,
@@ -500,6 +513,9 @@ export function createLoopShell({
   // resolveInvocation(input, ctx, { promote }) — `promote: true` is the LAUNCH's alone. Every other
   // caller is read-only, and a backlog slug answers it `wouldPromote` with nothing written.
   async function resolveInvocation(input, ctx, { promote = false } = {}) {
+    // 229/06 (ADR-007 §1) — a config key that still names the old phase is refused before any session
+    // starts: an ignored key would run with a default the operator did not choose.
+    assertNoRenamedConfigKeys(ctx?.workspace?.config);
     const sessionRequest = requestedRuntimeSessions(input, ctx);
     const requested = requestedSettings(input, ctx);
     const thinking = sessionRequest.thinking;
@@ -526,7 +542,7 @@ export function createLoopShell({
     let promotedFrom = null;
     const backlog = await backlogRowFor(requested.scope, ctx);
     if (backlog !== null) {
-      if (input?.resume === true) backlogNotRunning(backlog, "--resume");
+      if (input?.resume === true) backlogNotRunning(backlog, "aof work resume");
       const backlogCap = requireDecision(resolveLoopBound(requested.cap));
       if (promote !== true || requestedLevel.level === "L1") {
         return { wouldPromote: backlog.ref, scope: backlog.ref, level: requestedLevel.level, cap: backlogCap.cap };
@@ -552,6 +568,7 @@ export function createLoopShell({
       // 143/01 (ADR-002 §3) — the flag, else the configured mode; a resume replaces it below.
       refine: refine ?? loopRefineFromConfig(ctx.workspace),
       repair,
+      holdVerify: input?.holdVerify === true,
     };
     let resume = { items: [], runs: [], stranded: [], lastDeclaration: null };
 
@@ -591,13 +608,22 @@ export function createLoopShell({
           // reads as the configured mode.
           refine: inherited.refine == null ? loopRefineFromConfig(ctx.workspace) : resolveLoopRefine(inherited.refine),
           repair,
+          holdVerify: input?.holdVerify === true,
         };
       }
     } else {
       resume = await resumableState(resolved.scope, ctx, { now: input.now, input });
     }
 
-    await resolveRuntimeInvocation({ input, ctx, resume, resolved, sessionRequest });
+    const planned = await planFacts.forRun(resume.items, input);
+    await resolveRuntimeInvocation({ input, ctx, resume, resolved, sessionRequest, planned });
+    // 229/08 (Q1) — a plan that runs a benchmark in a project that cannot is refused here, before any session.
+    if (planned.benchmark) {
+      const benchmark = benchmarkFromConfig(ctx.workspace);
+      const refused = benchmarkRefusal(benchmark);
+      if (refused != null) throw commandError(refused.message, refused.code, 400);
+      resolved.benchmark = { step: PLAN_STEP_NAMES.benchmark, command: benchmark.line, timeLimitMs: benchmark.timeLimitMs };
+    }
 
     let l3Gate = null;
     if (resolved.level === "L3") {
@@ -640,22 +666,29 @@ export function createLoopShell({
     // 129/04 (ADR-001 §3) — `throughReview` is the ASK's, not the engine's: the BUILD phase walks
     // `work:next --through-review` and the engine reads the answer it is handed. `concurrency` and
     // `unrefined` (ADR-001 §4's two additive inputs) stay in `engineExtra` and ride into the decider.
-    const { setAside = null, throughReview = false, ...engineExtra } = extra;
-    const answer = await invokeRegistered("work:next", { scope, ...(throughReview === true ? { throughReview: true } : {}) }, ctx);
+    // 229/04 — `holdVerify` is the RUN's: a range holds a joint-gated member at built-and-reviewed. Its walk asks
+    // `work:next --through-review`, so a story in review satisfies what depends on it and the next is built, and the
+    // walk is done once every story is in review; a decision the engine still makes to drive verify is answered as
+    // done, held, and the range drives that verify once its gate is approved.
+    const { setAside = null, throughReview = false, holdVerify = false, ...engineExtra } = extra;
+    const answer = await invokeRegistered("work:next", { scope, ...(throughReview === true || holdVerify === true ? { throughReview: true } : {}) }, ctx);
     const next = offerFrom(answer, setAside);
     if (next === null) {
       return { next: answer, facts: { rows: engineExtra.rows ?? null, tasks: undefined, stories: undefined }, decision: null, exhausted: true };
     }
     const facts = await factsFor(next, ctx, engineExtra.rows ?? null);
-    const decision = requireDecision(decideLoop({
+    const decided = requireDecision(decideLoop({
       scope,
       level,
       cap,
       next,
       ...(facts.tasks !== undefined ? { tasks: facts.tasks } : {}),
       ...(facts.stories !== undefined ? { stories: facts.stories } : {}),
+      ...planFacts.engineInputs(facts),
       ...engineExtra,
     }));
+    const held = holdVerify === true && decided.act?.act === "drive" && decided.act.phase === "verify";
+    const decision = held ? { ...decided, act: { act: "done", held: "verify", ref: decided.act.ref } } : decided;
     return { next, facts, decision, exhausted: false };
   }
 
@@ -664,7 +697,7 @@ export function createLoopShell({
     // 143/00 (ADR-001 §4) — the probe is read-only, so a backlog slug is answered, never promoted.
     if (typeof resolved.wouldPromote === "string") return backlogProbe(resolved);
     const { scope, level, cap, l3Gate, resume } = resolved;
-    const { next, decision } = await nextDecision(scope, level, cap, ctx, { l3Gate, refine: resolved.refine });
+    const { next, decision } = await nextDecision(scope, level, cap, ctx, { l3Gate, refine: resolved.refine, holdVerify: resolved.holdVerify });
     return loopState({
       scope,
       level,
@@ -676,6 +709,7 @@ export function createLoopShell({
       refine: resolved.refine,
       sessions: resolved.sessions,
       codeReview: resolved.codeReview,
+      benchmark: resolved.benchmark ?? null,
     });
   }
 
@@ -685,55 +719,10 @@ export function createLoopShell({
     return { scope: wouldPromote, level, cap, wouldPromote };
   }
 
-  // 130/02 (ADR-002 §1, §5) — THE COMMAND FACE OF THE STOP. `run` dispatches here on
-  // `input.stop === true` alone: `dryRun` and `quiet` are the launch predicate's concern (they
-  // select `run` over the body) and never a guard on the write — there is no dry stop; `level` and
-  // `cap` play no part, the verb reads run records only. `--stop` with `--resume` is refused by
-  // code BEFORE any read: the two are opposite requests about one loop. The core answers a
-  // document and never throws for a refusal; this face maps `ok: false` to the command-error
-  // contract (stderr + non-zero on the CLI, the `{ ok: false, error, code }` envelope on a route):
-  // 404 for a scope with no loop to stop, 409 otherwise.
-  async function stopLoopCommand(input, ctx) {
-    if (input.resume === true) {
-      throw commandError("--stop and --resume are exclusive: a stop asks the loop to halt, a resume asks for it back. Pass one.", "loop-stop-exclusive", 400);
-    }
-    if (input.reclaim === true) {
-      throw commandError("--stop and --reclaim are exclusive: a stop asks a running loop to halt, a reclaim says the loop is already gone. Pass --reclaim with --resume.", LOOP_RECLAIM_NEEDS_RESUME, 400);
-    }
-    await refuseBacklogScope(input, ctx, "--stop");
-    const answer = await stopLoop(ctx.workspace, { scope: input.scope, now: input.now });
-    if (answer.ok === false) {
-      throw commandError(answer.message, answer.code, answer.code === "loop-stop-no-declaration" ? 404 : 409);
-    }
-    return answer;
-  }
+  // 229/05 (ADR-006 §5) — the stop's, the hand-off's and the start request's command faces moved to the lifecycle
+  // verbs (`commands/lifecycle.mjs`, and `aof work start --hand-off`); `stopLoop`, `handOffLoop` and `handOffStart` in
+  // `stop.mjs` are unchanged.
 
-  // 131/11 (ADR-009 §6) — THE HAND-OFF'S COMMAND FACE. `run` dispatches here on `input.handOff`, before
-  // the stop and the probe. It asks the supervisor to relaunch the scope's supervised loop with
-  // `--resume` and starts nothing: the core writes a durable resume request, which the declarations
-  // producer reads and the `--resume` launch clears. `--hand-off` is its own request, so it is refused
-  // with `--stop`, `--dry-run` or `--resume` before any read. A refusal is the core's value, mapped
-  // to the command-error contract as the stop's is: 404 for no declaration, 409 otherwise.
-  async function handOffLoopCommand(input, ctx) {
-    if (input.stop === true || input.dryRun === true || input.resume === true) {
-      throw commandError("--hand-off asks the supervisor to relaunch the loop and is its own request — pass it without --stop, --dry-run or --resume.", "invalid-input", 400);
-    }
-    await refuseBacklogScope(input, ctx, "--hand-off");
-    // `--reclaim` rides the request; the relaunch reads it there and reclaims in its own process.
-    const answer = await handOffLoop(ctx.workspace, { scope: input.scope, now: input.now, ...(input.reclaim === true ? { reclaim: true } : {}) });
-    if (answer.ok === false) {
-      throw commandError(answer.message, answer.code, answer.code === "loop-hand-off-no-declaration" ? 404 : 409);
-    }
-    return answer;
-  }
-
-  // 191/04 (ADR-005 §2) — the start's face: the core refuses a companion flag, the scope and the level
-  // (the caller's input, 400) or a running, resumable or unnamed-workspace scope (409), before any write.
-  async function handOffStartCommand(input, ctx) {
-    const answer = await handOffStart(ctx.workspace, input);
-    if (answer.ok === false) throw commandError(answer.message, answer.code, /-(?:running|resumable|no-workspace)$/u.test(answer.code) ? 409 : 400);
-    return answer;
-  }
   // 191/04 (ADR-005 §4) — a fresh `--supervised` launch, never a resume, spends its scope's start request.
   async function spendStart(input, ctx, scope, narrate, why) {
     if (input?.resume === true || input?.supervised !== true) return;
@@ -744,14 +733,14 @@ export function createLoopShell({
   // 102/01 — THE LOOP THIS SHELL *IS* — and, since 228/03 (ADR-004), the loop each of its phases is.
   //
   // DISCOVERED, not chosen. Three facts measured at this repository's HEAD put the shell on
-  // `loop:autonomous-cascade` and on no other registry record:
+  // `loop:plan-cascade` and on no other registry record:
   //
   //   - the record declares `reference: [command:work:next]` and `measurement: [command:work:next]`,
   //     and this shell's every decision tick is `invokeRegistered("work:next", { scope }, ctx)`
   //     (`nextDecision`, below);
   //   - it declares `cadence: event:per-item`, and this shell dispatches refine/continue/verify per
   //     ready item through `decideLoopPhase` (`src/work/loop.mjs`);
-  //   - it declares `ceiling: [config:work.autonomous.maxAttempts]`, and that is literally the bound
+  //   - it declares `ceiling: [config:work.loop.maxAttempts]`, and that is literally the bound
   //     `requestedSettings` resolves this shell's cap from.
   //
   // Since 228/03 each phase declares its own loop from `PHASE_LOOPS` (`src/phase-loops.mjs`, the
@@ -859,7 +848,7 @@ export function createLoopShell({
     // pre-fix failure as its verdict. The run ids are lexically creation-ordered.
     const item = await resolveItemExact(ctx, ref);
     const runs = item?.dir == null ? [] : await readRuns(item);
-    const lastContinue = [...runs].reverse().find((run) => run?.brief?.loop?.phase === "continue");
+    const lastContinue = [...runs].reverse().find((run) => run?.brief?.loop?.phase === "build");
     const onSuccessor = typeof recorded?.recordedRunId === "string"
       && (lastContinue == null || recorded.recordedRunId > lastContinue.runId);
     const recordedAnswer = recorded?.recorded == null || !onSuccessor ? null : { configured: true, grade: recorded.recorded };
@@ -896,7 +885,7 @@ export function createLoopShell({
 
     const gatedFindings = mergeGateFindings(gate, gradedFindings);
     const gradedGate = { ...gate, findings: gatedFindings };
-    const key = `${ref}\0continue`;
+    const key = `${ref}\0build`;
     const cycle = Math.max(1, cycles.get(key) ?? 0);
     const gateDecision = requireDecision(decideLoop({
       scope: resolved.scope,
@@ -905,7 +894,8 @@ export function createLoopShell({
       cap: resolved.cap,
       next,
       tasks: facts.tasks,
-      lastPhase: "continue",
+      ...planFacts.engineInputs(facts),
+      lastPhase: "build",
       cycle,
       gate: gradedGate,
     }));
@@ -945,7 +935,7 @@ export function createLoopShell({
       // The counter is SEEDED at the cycle the gate was asked with, so the drive path's own
       // arithmetic (`prior + 1`) lands the re-drive on the cycle the engine named.
       if (!cycles.has(key)) cycles.set(key, cycle);
-      return { act: { act: "drive", ref, phase: "continue", cycle: cycle + 1 } };
+      return { act: { act: "drive", ref, phase: "build", cycle: cycle + 1 } };
     }
     if (route === "halt") {
       return { halt: { act: haltDecision("grade-indeterminate", ref, gradeStopProducer(stopCode)), details: { verdict: summary?.verdict, codes: summary?.codes, cases: summary?.cases, ...(Number.isInteger(recordedGrade?.runner?.exit) && recordedGrade.runner.exit !== 0 ? { exit: recordedGrade.runner.exit } : {}) } } };
@@ -1006,6 +996,7 @@ export function createLoopShell({
         refine,
         ...(facts.tasks !== undefined ? { tasks: facts.tasks } : {}),
         ...(facts.stories !== undefined ? { stories: facts.stories } : {}),
+        ...planFacts.engineInputs(facts),
       }));
       reports.push({ ref: row.ref, ...actShape(decision.act) });
       if (row.type === "story") await invokeRegistered("work:validate", { scope: row.ref }, ctx);
@@ -1044,7 +1035,7 @@ export function createLoopShell({
     for (const run of Array.isArray(runs) ? runs : []) {
       if (run?.state !== "done"
         || run?.brief?.loop?.loopRunId !== loopRunId
-        || run?.brief?.loop?.phase !== "continue"
+        || run?.brief?.loop?.phase !== "build"
         || run?.brief?.progress?.continuation === true) continue;
       rounds.set(run.itemRef, (rounds.get(run.itemRef) ?? 0) + 1);
     }
@@ -1057,7 +1048,7 @@ export function createLoopShell({
     for (const run of Array.isArray(runs) ? runs : []) {
       if (run?.state !== "done"
         || run?.brief?.loop?.loopRunId !== loopRunId
-        || run?.brief?.loop?.phase !== "continue") continue;
+        || run?.brief?.loop?.phase !== "build") continue;
       const count = run?.brief?.review?.admittedBlockerCount;
       if (Number.isSafeInteger(count) && count > 0) counts.set(run.itemRef, count);
     }
@@ -1067,7 +1058,7 @@ export function createLoopShell({
   function recoveredProgressStates(runs, loopRunId) {
     const records = (Array.isArray(runs) ? runs : []).filter((run) =>
       run?.brief?.loop?.loopRunId === loopRunId
-      && run?.brief?.loop?.phase === "continue");
+      && run?.brief?.loop?.phase === "build");
     const byId = new Map(records.map((run) => [run.runId, run]));
     const states = new Map();
     for (const run of records) {
@@ -1431,7 +1422,7 @@ export function createLoopShell({
             record.state === "done"
             && record.brief?.wave == null
             && record.brief?.loop?.loopRunId === resolved.resume.lastDeclaration?.loopRunId
-            && record.brief?.loop?.phase === "continue");
+            && record.brief?.loop?.phase === "build");
           if (buildRun) {
             const priorProgress = progressStates.get(item.ref) ?? { resets: 0, attemptRun: buildRun, summary: null };
             const attemptRun = priorProgress.attemptRun ?? buildRun;
@@ -1531,7 +1522,7 @@ export function createLoopShell({
               }));
               // 81/02 — reconstructed by the resume path, so no grade was taken for it either.
               reconstructedFixes.add(item.ref);
-            } else if (codeReviewOn(resolved)) owedReviews.set(item.ref, item);
+            } else if ((await lensesOf(item, ctx, resolved)).length > 0) owedReviews.set(item.ref, item);
           }
         }
         if (resumedProgressHalt != null) {
@@ -1673,7 +1664,7 @@ export function createLoopShell({
       // a clean verdict not yet promoted, a fix already admitted) before its first act: nothing is rebuilt.
       for (const [ref, item] of preWalkHalt == null ? owedReviews : []) {
         await narrateSessions();
-        const reviewed = await settleCodeReview({ item, ref }, bookkeeping, ctx, { ...ladderOptions, now: input.now });
+        const reviewed = await settleReviews({ item, ref, lenses: await lensesOf(item, ctx, resolved) }, bookkeeping, ctx, { ...ladderOptions, now: input.now });
         if (reviewed.next === "halt") { preWalkHalt = reviewed.halt; break; }
       }
       if (preWalkHalt != null) {
@@ -1717,6 +1708,7 @@ export function createLoopShell({
             // wave's own polls.
             stopSource: source,
             commitOwnWrites: (exec) => commitOwnWrites(resolved.scope, ctx, { node: ladderOptions.node, exec: exec ?? ctx.exec, message: `aof(loop): wave ${resolved.scope}` }),
+            planFactsFor: planFactsOf,
           });
           if (built.outcome === "halt") {
             // A wave halted on the operator's stop carries the source's facts beside its own
@@ -1748,6 +1740,7 @@ export function createLoopShell({
             l3Gate: resolved.l3Gate,
             setAside,
             refine: resolved.refine,
+            holdVerify: resolved.holdVerify,
             ...(refineFirst ? { concurrency, ...(unrefined === undefined ? {} : { unrefined }) } : {}),
           });
         pendingAct = null;
@@ -1856,21 +1849,34 @@ export function createLoopShell({
           await reportLine(report, state, { itemType: next?.type }, parked);
           return state;
         }
+        // 229/08 (ADR-003 §2) — THE STEPS THE PLAN PLACES BEFORE THIS DRIVE settle first: a benchmark before
+        // verify, then each approval of the step. A parked approval waits as a session's question does.
+        const stepped = await settleItemSteps(act, { facts }, bookkeeping, ctx, { ...ladderOptions, now: input.now });
+        if (stepped != null) {
+          if (stepped.parked != null && source.level() >= 1) return await haltOnStop(next, act.ref, null, [stepped.parked]);
+          if (stepped.parked != null && resolved.autonomous) {
+            park(stepped.parked);
+            continue;
+          }
+          const state = endState({ ...resolved, loopRunId, next, act: stepped.halt.act, resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
+          await reportLine(report, state, stepped.halt.details, parked);
+          return state;
+        }
         // milestone 124 / story 01 — `let` rather than `const` from here to `cycles.set` below,
         // because the cycle-cap branch may REPLACE `act` with the plan hand-off the engine
         // returns, and every one of these is a fact ABOUT the act. Re-derived there, never
         // carried across: a continue's pending fix riding a refine drive is exactly the
         // "computed and then discarded on one branch" defect the contract names.
-        let fix = act.phase === "continue" ? pendingFixes.get(act.ref) ?? null : null;
+        let fix = act.phase === "build" ? pendingFixes.get(act.ref) ?? null : null;
         // 81/03 — the grade travels BESIDE the transport, read here and nowhere else. 129/04 — a
         // `verify` drive reads it too: the fresh gate (ADR-001 §4) puts the RECORDED grade there so
         // the verify run's brief carries it exactly as the cross to verify writes it.
-        let pendingGrade = act.phase === "continue" || act.phase === "verify" ? pendingGrades.get(act.ref) ?? null : null;
+        let pendingGrade = act.phase === "build" || act.phase === "verify" ? pendingGrades.get(act.ref) ?? null : null;
         // 81/02 — the declaration this drive's row will carry, resolved BEFORE the pending maps
         // are consumed below. It is written ONLY where a rubric is declared: an unconfigured
         // repository gains no byte (`54/ADR-002 §3`), which is the one thing the declaration
         // must not do.
-        let gradeAbsent = act.phase === "continue"
+        let gradeAbsent = act.phase === "build"
           && reconstructedFixes.has(act.ref)
           && declaredRubric(ctx.workspace?.config) != null
           ? "reconstructed-on-resume"
@@ -1878,7 +1884,8 @@ export function createLoopShell({
         let key = `${act.ref}\0${act.phase}`;
         const priorCycle = cycles.get(key) ?? 0;
         let cycle = fix?.progressContinuation === true ? Math.max(1, priorCycle) : priorCycle + 1;
-        if (cycle > resolved.cap) {
+        const stepCap = facts?.plan?.caps?.[act.phase] ?? resolved.cap; // 229/ADR-003 §5 — the step's own budget
+        if (cycle > stepCap) {
           // milestone 124 / story 01 (ADR-005 §2) — THE SHELL ASKS INSTEAD OF DECIDING. This site
           // minted its own `cap-exhausted` halt and returned, which is how the range ended one
           // function away from a refine branch the engine already dispatches live today. It now
@@ -1897,7 +1904,7 @@ export function createLoopShell({
             parent: next?.parent,
             phase: act.phase,
             cycle,
-            cap: resolved.cap,
+            cap: stepCap,
             scope: resolved.scope,
             planReEntries: cycles.get(`${plan}\0refine`) ?? 0,
           });
@@ -1930,7 +1937,7 @@ export function createLoopShell({
         cycles.set(key, cycle);
         inFlightRef = act.ref;
         const declaration = declarationFor({ ...resolved, loopRunId, phase: act.phase, cycle, startedAt });
-        if (act.phase === "continue") {
+        if (act.phase === "build") {
           pendingFixes.delete(act.ref);
           // The grade and the reconstruction marker are consumed with the fix they belong to —
           // one drive spends one pending re-drive, whichever map the fact rode in.
@@ -1942,18 +1949,18 @@ export function createLoopShell({
         // persisted with the run before that gate executes. If the gate admits a
         // further re-drive and the process is interrupted before it starts, resume
         // can reconstruct the already-admitted pending fix without asking again.
-        const gateBlockerClaims = act.phase === "continue"
+        const gateBlockerClaims = act.phase === "build"
           ? reviewClaimsFor(input, act.ref, reviewRounds.get(act.ref) ?? 0)
           : undefined;
         const gateBlockerClaim = gateBlockerClaims?.[0];
         let gradeBaseline = null;
-        if (act.phase === "continue" && declaredRubric(ctx.workspace?.config) != null) {
+        if (act.phase === "build" && declaredRubric(ctx.workspace?.config) != null) {
           gradeBaseline = gradeBaselines.get(act.ref) ?? readGradeBaseline(resolved.resume.runs, act.ref) ?? null;
           if (gradeBaseline == null) {
             // THE SEQUENTIAL BASELINE IS PER STORY, ON THE PRIMARY (129/ADR-003 §5): measured
             // through the ladder's one measurer, keyed by ref, with no `baseCommit` — the shipped
             // line, byte-identical. The per-base-commit baseline is the wave's (`src/loop/wave.mjs`).
-            const priorDrives = resolved.resume.runs.filter((run) => run?.itemRef === act.ref && run?.brief?.loop?.phase === "continue").length;
+            const priorDrives = resolved.resume.runs.filter((run) => run?.itemRef === act.ref && run?.brief?.loop?.phase === "build").length;
             const taken = await measureGradeBaseline(act.ref, ctx, { now: input.now, priorDrives });
             if (taken != null) {
               gradeBaseline = taken.baseline;
@@ -1983,17 +1990,19 @@ export function createLoopShell({
           grade: pendingGrade,
           gradeBaseline,
         });
-        const roundBaseline = act.phase !== "continue"
+        const roundBaseline = act.phase !== "build"
           ? null
           : typeof ctx.readChangeBaseline === "function"
             ? await ctx.readChangeBaseline(ctx.workspace.projectRoot)
             : await readBuildBaseline(ctx.workspace.projectRoot);
-        const changeBaseline = act.phase !== "continue"
+        const changeBaseline = act.phase !== "build"
           ? null
           : fix?.changeBaseline ?? (typeof roundBaseline === "string" ? roundBaseline : roundBaseline?.tree ?? null);
         const progressBaseCommit = typeof roundBaseline === "object" ? roundBaseline?.commit ?? null : null;
         // 222/02 — a build's review is judged from this baseline, so it rides the build's own record.
-        if (act.phase === "continue" && codeReviewOn(resolved) && changeBaseline != null) brief.codeReview = { changeBaseline };
+        // 229/08 — `lenses` tells the build's session the loop moves it to in-review once every lens is clean.
+        const lenses = act.phase === "build" && next?.type === "story" ? reviewLenses({ codeReview: codeReviewFor(resolved, { type: next?.type, steps: facts?.plan?.steps }), steps: facts?.plan?.steps }) : [];
+        if (lenses.length > 0) brief.codeReview = { ...(changeBaseline != null ? { changeBaseline } : {}), lenses };
 
         let retryRecord = null;
         const retryKey = phaseRetryKey(act.ref, act.phase);
@@ -2100,7 +2109,7 @@ export function createLoopShell({
             ref: act.ref,
             phase: act.phase,
             brief,
-          }, bookkeeping, { ...ladderOptions, now: input.now });
+          }, bookkeeping, { ...ladderOptions, now: input.now, ...(facts?.plan?.caps?.[act.phase] != null ? { cap: facts.plan.caps[act.phase] } : {}) });
           phaseRun = retried.phaseRun;
           // A park the ladder handed back (task 01, ruling 8) is the shell's to name: the stop when one
           // stands, the question otherwise — through the ladder's own halt below.
@@ -2131,14 +2140,15 @@ export function createLoopShell({
           await parkUat(act.ref, next.type, uatCount(facts.tasks.tasks));
           continue;
         }
-        if (act.phase === "continue") {
+        if (act.phase === "build") {
           // THE LADDER, EXTRACTED (129/04, ADR-008 §3): grade delta, sampler, review gate, the
           // bookkeeping maps and the cross to verify live in `src/loop/cycle.mjs` and run here
           // against the PRIMARY workspace with `crossToVerify: true` — byte-identical under
           // `sequential`. A halt is returned, never printed there: this shell prints the account.
           const settled = await settleStoryCycle(phaseRun, bookkeeping, ctx, {
             ...ladderOptions,
-            crossToVerify: true,
+            // 229/04 — a held run (a joint-gated range member) stops at review: no cross to verify.
+            crossToVerify: resolved.holdVerify !== true,
             now: input.now,
             next,
             facts,
@@ -2182,7 +2192,7 @@ export function createLoopShell({
     if (state?.requested === true) return `${state.scope} — start requested: the supervisor starts a new supervised loop on its next poll. ${state.path}`;
     // 131/11 (ADR-009 §6) — the hand-off's one line, read by the key only it carries.
     if (state?.handedOff === true) {
-      return `${state.scope} — handed to the supervisor: it relaunches loop ${state.loopRunId} with --resume on its next poll. ${state.path}`;
+      return `${state.scope} — handed to the supervisor: it resumes loop ${state.loopRunId} (aof work resume) on its next poll. ${state.path}`;
     }
     // 130/02 (ADR-002 §5) — the stop's one line: the document `stopLoopCommand` answered, read by
     // the key only it carries.
@@ -2193,7 +2203,7 @@ export function createLoopShell({
     if (state.act.act === "halt") return permissionHaltLine(state) ?? `${state.scope} — halted on ${state.act.stop} at ${state.act.ref ?? state.scope} (producer ${state.act.producer ?? "unknown"}). Resume with: ${loopResumeCommand(state)}`;
     const target = state.act.ref ? ` ${state.act.ref}` : "";
     const phase = state.act.phase ? ` ${state.act.phase}` : "";
-    return `${state.scope} — ${state.level}, cap ${state.cap}: ${state.act.act}${phase}${target}. ${codeReviewLine(state.codeReview ?? null, state.sessions)}`;
+    return `${state.scope} — ${state.level}, cap ${state.cap}: ${state.act.act}${phase}${target}. ${codeReviewLine(state.codeReview ?? null, state.sessions)}${state.benchmark == null ? "" : ` Benchmark: ${state.benchmark.command}.`}`;
   }
 
   // loopResumeCommand(state) — the command a halt tells the operator to run next. A run that has
@@ -2202,7 +2212,7 @@ export function createLoopShell({
   // apart). Only a raised ceiling admits another attempt, and an explicit `--cap` wins on resume and
   // becomes the retry's `maxAttempts`, so that halt names the one-more override.
   function loopResumeCommand(state) {
-    const resume = `aof work loop ${state.scope} --resume`;
+    const resume = `aof work resume ${state.scope}`;
     const exhausted = state.act?.producer === "run-store:attempts-exhausted" && Number.isSafeInteger(state.cap);
     return exhausted ? `${resume} --cap ${state.cap + 1}` : resume;
   }
@@ -2211,7 +2221,7 @@ export function createLoopShell({
   // because the announcement's own resume line is the bare `--resume` that cannot clear it.
   function loopHaltRemedy(state) {
     if (state.act?.producer !== "run-store:attempts-exhausted" || !Number.isSafeInteger(state.cap)) return null;
-    return `The run spent all ${state.cap} attempts, so a bare --resume halts again. Run: ${loopResumeCommand(state)}`;
+    return `The run spent all ${state.cap} attempts, so a bare aof work resume halts again. Run: ${loopResumeCommand(state)}`;
   }
 
   const loopCommand = {
@@ -2221,7 +2231,6 @@ export function createLoopShell({
       properties: {
         scope: { type: "string" },
         level: { type: "string" },
-        resume: { type: "boolean" },
         cap: { type: "number" },
         reviewClaims: { type: "array" },
         dryRun: { type: "boolean" },
@@ -2231,13 +2240,9 @@ export function createLoopShell({
         quiet: { type: "boolean" },
         // 126/02 ADR-004 §5-§6 — the supervision opt-in, in the same three homes every flag lands in.
         supervised: { type: "boolean" },
-        // 130/02 ADR-002 §1 — the stop, in the same three homes. `run` dispatches on it alone.
-        stop: { type: "boolean" },
-        // 131/11 ADR-009 §6 — the hand-off to the supervisor, in the same three homes.
-        handOff: { type: "boolean" },
-        startHandOff: { type: "boolean" }, // 191/04 ADR-005 §2 — the start request, in the same three homes.
-        // The operator's word that a loop is gone — on a resume, or a hand-off — in the same three homes.
-        reclaim: { type: "boolean" },
+        // 229/05 (ADR-006 §3, FF-22905) — `stop`, `resume`, `reclaim`, `handOff` and `startHandOff` are gone from this
+        // descriptor with no alias: `aof work stop`, `aof work resume [--reclaim] [--hand-off]` and `aof work start
+        // --hand-off` are the lifecycle's verbs. The body still reads `resume`/`reclaim`, which `aof work resume` hands it.
         // 141 — the effort every driven session thinks at, in the same three homes. 143/03 — repeatable,
         // so a list; a string from an older caller is still read as one value.
         thinking: { type: ["array", "string"] },
@@ -2250,40 +2255,34 @@ export function createLoopShell({
         // 147/00 R1 — repair off for this run, in the same three homes.
         noRepair: { type: "boolean" },
         noCodeReview: { type: "boolean" },
+        // 229/04 — stop each item at built-and-reviewed: a range's joint gate stands between review and verify.
+        holdVerify: { type: "boolean" },
       },
       required: ["scope"],
       additionalProperties: false,
     },
-    // 130/02 (ADR-002 §2) — `run` DISPATCHES: `stop: true` is the verb, otherwise the byte-identical
-    // read-only probe (FF-5304's ten keys). Nothing else on the input selects the stop.
-    // 129 gate (2026-09-22): `async`, because the command-core contract pins every `run` as an AsyncFunction.
-    run: async (input, ctx) => {
-      if (input?.startHandOff === true) return handOffStartCommand(input, ctx);
-      if (input?.handOff === true) return handOffLoopCommand(input, ctx);
-      return input?.stop === true ? stopLoopCommand(input, ctx) : probeLoop(input, ctx);
-    },
+    // The registered run is the byte-identical read-only probe (FF-5304); the executing form is the `cli.launch`
+    // body. 229/05 — the stop it once dispatched to is `aof work stop`. 129 gate (2026-09-22): `async`, because the
+    // command-core contract pins every `run` as an AsyncFunction.
+    run: async (input, ctx) => probeLoop(input, ctx),
     cli: {
       route: ["work", "loop"],
       spec: {
-        usage: "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--resume] [--reclaim] [--stop] [--hand-off] [--hand-off-start] [--dry-run] [--quiet] [--supervised] [--autonomous] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole_item] [--no-repair] [--no-code-review] [--json]",
+        usage: "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--dry-run] [--quiet] [--supervised] [--autonomous] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole_item] [--no-repair] [--no-code-review] [--hold-verify] [--json]",
         flags: {
           level: { type: "string", description: "loop level (L1 report-only, L2 assisted, or L3 unattended when its computed gate passes)" },
           cap: { type: "string", description: "override the per-(ref, phase) drive ceiling" },
           reviewClaims: { type: "string", description: "JSON structured blocker claims keyed by ref and completed review rounds" },
-          resume: { type: "boolean", description: "settle stranded runs and resume the last declaration" },
-          reclaim: { type: "boolean", description: "with --resume (or --hand-off): the loop being resumed is gone — settle every run it left running on this node at once, without waiting out the heartbeat window. Only when its process really is gone: a live loop's runs would be settled under it" },
-          stop: { type: "boolean", description: "ask the scope's running loop to stop: the first request drains, a second cancels the in-flight session; --resume clears it" },
-          handOff: { type: "boolean", description: "hand a halted supervised loop back to its supervisor, which relaunches it with --resume on its next poll; starts nothing here" },
-          handOffStart: { type: "boolean", description: "ask the supervisor to start this scope as a new supervised loop on its next poll; starts nothing here, and refuses a scope that is running or has a halted supervised loop to resume" },
           dryRun: { type: "boolean", description: "render the read-only probe instead of entering the loop" },
           quiet: { type: "boolean", description: "silence the in-flight progress lines; the terminal account is printed unchanged" },
           supervised: { type: "boolean", description: "declare this loop supervised, so a restarted node relaunches it; off by default" },
-          thinking: { type: "string", repeatable: true, description: "repeatable: [PHASE=]LEVEL — the effort a phase's sessions think at (low, medium, high, xhigh, max; extra-high is xhigh); with no PHASE= it overrides every phase for this run (refine, continue, verify; never code-review), and a resume inherits it. code-review=LEVEL sets code review's effort only when code review is on" },
-          model: { type: "string", repeatable: true, description: "repeatable: [PHASE=][MODEL][:EFFORT] — the model (and effort) a phase's sessions run on, every phase when no PHASE= is given (refine, continue, verify); overrides the configured per-phase session model and effort for this run, and a resume inherits it. code-review=MODEL[:EFFORT] turns code review on for this run; an unphased value never does" },
+          thinking: { type: "string", repeatable: true, description: "repeatable: [PHASE=]LEVEL — the effort a phase's sessions think at (low, medium, high, xhigh, max; extra-high is xhigh); with no PHASE= it overrides every phase for this run (refine, build, verify; never code-review), and a resume inherits it. code-review=LEVEL sets code review's effort only when code review is on" },
+          model: { type: "string", repeatable: true, description: "repeatable: [PHASE=][MODEL][:EFFORT] — the model (and effort) a phase's sessions run on, every phase when no PHASE= is given (refine, build, verify); overrides the configured per-phase session model and effort for this run, and a resume inherits it. code-review=MODEL[:EFFORT] turns code review on for this run; an unphased value never does" },
           autonomous: { type: "boolean", description: "settle phase decisions from evidence and ask only when completely blocked; a resume inherits this choice" },
           refine: { type: "string", description: "per-story (one story's contract per refine drive) or whole_item / whole-item (a milestone's break-down drive authors every contract in one session); overrides work.loop.refine, and a resume inherits it" },
           noRepair: { type: "boolean", description: "do not hand a halt to a repair session (every stop but uat-gate, session-needs-input, operator-interrupt, retry-parked and deadline-exhausted is handed over by default); stop for the operator instead. work.loop.repair: false is the standing form" },
           noCodeReview: { type: "boolean", description: "turn a configured code review (work.agents.codeReview) off for this run; a resume keeps it off" },
+          holdVerify: { type: "boolean", description: "stop at built-and-reviewed and drive no verify: how aof work start holds the members of a joint gate until it is approved" },
         },
       },
       argv: (positionals, options) => ({
@@ -2291,11 +2290,6 @@ export function createLoopShell({
         ...(options.level != null ? { level: options.level } : {}),
         ...(options.cap != null ? { cap: Number(options.cap) } : {}),
         ...(options.reviewClaims != null ? { reviewClaims: JSON.parse(options.reviewClaims) } : {}),
-        ...(options.resume === true ? { resume: true } : {}),
-        ...(options.reclaim === true ? { reclaim: true } : {}),
-        ...(options.stop === true ? { stop: true } : {}),
-        ...(options.handOff === true ? { handOff: true } : {}),
-        ...(options.handOffStart === true ? { startHandOff: true } : {}),
         ...(options.dryRun === true ? { dryRun: true } : {}),
         ...(options.quiet === true ? { quiet: true } : {}),
         ...(options.autonomous === true ? { autonomous: true } : {}),
@@ -2305,11 +2299,12 @@ export function createLoopShell({
         ...(typeof options.refine === "string" ? { refine: options.refine } : {}),
         ...(options.noRepair === true ? { noRepair: true } : {}),
         ...(options.noCodeReview === true ? { noCodeReview: true } : {}),
+        ...(options.holdVerify === true ? { holdVerify: true } : {}),
       }),
       // 130/02 (ADR-002 §1) — a `--stop` stays on the probe side exactly as `--dry-run` does: it
       // never enters the foreground body, never installs the diag recorder, never reaches a PTY.
       // It prints through `render`.
-      launch: (options) => options.dryRun === true || options.stop === true || options.handOff === true || options.handOffStart === true
+      launch: (options) => options.dryRun === true
         ? null
         : (input, faceCtx) => {
           // The EXIT-REASON recorder (2026-09-11, `src/loop-diag.mjs`) — installed HERE, at the

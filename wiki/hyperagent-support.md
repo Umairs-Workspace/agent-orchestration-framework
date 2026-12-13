@@ -71,7 +71,7 @@ gate the operator runs on the branch.
 3. Create a named agent from `~/.aof/hyperagent/AGENT.md`, give it the uploaded skills, and connect
    the GitHub integration for the repositories it should plan.
 4. Ask it for a plan. Each step ends in a draft pull request; on the branch the operator runs
-   `aof work validate`, then `aof:promote <slug>`, then `/aof:continue <NN>` (or `$aof-continue`).
+   `aof work validate`, then `aof:promote <slug>`, then `/aof:build <NN>` (or `$aof-build`).
 
 **Updating.** "Importing always creates a new skill" in Hyperagent (a name clash gets an "imported"
 suffix); an upload never refreshes an existing one. After an aof upgrade, re-run the `package` verb

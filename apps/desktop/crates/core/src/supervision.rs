@@ -23,13 +23,22 @@ pub fn is_reserved_id(id: &str) -> bool {
     id == MESH_SERVE_ID || id == MESH_UI_ID
 }
 
-/// The ONE admitted argv prefix for a SUPPLIED row (126/ADR-006 contract-beat §5).
-/// A declaration is a loop, so the runtime gate admits this and nothing else — it is
-/// deliberately NARROWER than the four-verb source roster, because a supplied argv is
-/// data no source sweep can see and must never be able to spawn a mesh verb however
-/// the producer is wrong or compromised. This constant is the gate's ONE home; the
-/// parse in `status.rs` is its only reader.
-pub const DECLARATION_ARGV_PREFIX: [&str; 2] = ["work", "loop"];
+/// The admitted argv prefixes for a SUPPLIED row (126/ADR-006 contract-beat §5). A
+/// declaration is a piece of started work, so the runtime gate admits these and nothing
+/// else — deliberately NARROWER than the source roster, because a supplied argv is data no
+/// source sweep can see and must never be able to spawn a mesh verb however the producer is
+/// wrong or compromised. 229/05 (ADR-006 §4): the supervisor relaunches a halted start with
+/// `aof work resume <scope>` and begins a requested one with `aof work start <scope>`; a row
+/// still composed over `aof work loop` is admitted too. This list is the gate's ONE home;
+/// the parse in `status.rs` and `stop_argv` are its readers.
+pub const DECLARATION_ARGV_PREFIXES: [[&str; 2]; 3] = [["work", "loop"], ["work", "resume"], ["work", "start"]];
+
+/// Whether `argv` opens with one admitted prefix.
+pub fn admitted_declaration_argv(argv: &[String]) -> bool {
+    DECLARATION_ARGV_PREFIXES
+        .iter()
+        .any(|prefix| argv.len() >= prefix.len() && argv.iter().zip(prefix.iter()).all(|(got, want)| got == want))
+}
 
 /// One supervised child specification — an id, a human label, a program-relative argv
 /// tail (the resolved `aof` path itself comes from `resolve.rs`) and an optional
@@ -355,10 +364,10 @@ pub fn stop_step(presses: u32, since_cancel_ms: Option<u64>, grace_ms: u64, exit
 }
 
 /// The verb a declaration's stop spawns, formed HERE and never in the shell
-/// (130/ADR-004 §3): the row's own admitted prefix `["work", "loop", <scope>]` —
-/// `argv[0..3]`, composed at one home (`declarations.mjs` through `argvFor`) — plus
-/// `--stop`. The tail after the scope (`--level`, `--resume`) is dropped: the stop
-/// resolves the scope's loop from its run records and takes no level. `None` for a
+/// (130/ADR-004 §3): `aof work stop <scope>` (229/05, ADR-006 §1), the scope being the
+/// third token of the row's own admitted argv — composed at one home (`declarations.mjs`
+/// through `argvFor`). The tail after the scope (`--level`, `--supervised`) is dropped:
+/// the stop resolves the scope's loop from its run records and takes no level. `None` for a
 /// reserved id (the daemons keep their immediate kill) and for an argv shorter than
 /// three, which carries no scope to stop. The scope itself is never inspected — an
 /// empty `argv[2]` still forms the verb, and the verb's refusal is what the shell
@@ -367,13 +376,11 @@ pub fn stop_argv(child: &SupervisedChild) -> Option<Vec<String>> {
     if is_reserved_id(&child.id) {
         return None;
     }
-    let prefix = child.argv.get(0..3)?;
-    if prefix.iter().zip(DECLARATION_ARGV_PREFIX.iter()).any(|(got, want)| got != want) {
+    let scope = child.argv.get(2)?;
+    if !admitted_declaration_argv(&child.argv) {
         return None;
     }
-    let mut argv = prefix.to_vec();
-    argv.push("--stop".to_string());
-    Some(argv)
+    Some(vec!["work".to_string(), "stop".to_string(), scope.clone()])
 }
 
 /// The footer notice for a stop request the verb refused (130/ADR-004 §3): the child's
@@ -948,15 +955,18 @@ mod tests {
     fn stop_argv_forms_the_verb_from_the_rows_own_admitted_prefix() {
         let some = |argv: &[&str]| Some(argv.iter().map(|s| s.to_string()).collect::<Vec<_>>());
 
-        assert_eq!(stop_argv(&declaration("L1")), some(&["work", "loop", "L1", "--stop"]), "exactly three, plus --stop");
+        // 229/05 (ADR-006 §1): the stop is `aof work stop <scope>`, whichever admitted verb the row runs.
+        assert_eq!(stop_argv(&declaration("L1")), some(&["work", "stop", "L1"]), "the row's scope, through the stop verb");
         assert_eq!(
-            stop_argv(&declaration_with_argv("L2", &["work", "loop", "129", "--level", "L2", "--resume"])),
-            some(&["work", "loop", "129", "--stop"]),
+            stop_argv(&declaration_with_argv("L2", &["work", "loop", "129", "--level", "L2"])),
+            some(&["work", "stop", "129"]),
             "the tail after the scope is dropped"
         );
+        assert_eq!(stop_argv(&declaration_with_argv("R", &["work", "resume", "229"])), some(&["work", "stop", "229"]), "a resumed start");
+        assert_eq!(stop_argv(&declaration_with_argv("S", &["work", "start", "229", "--supervised"])), some(&["work", "stop", "229"]), "a started one");
         assert_eq!(
             stop_argv(&declaration_with_argv("L3", &["work", "loop", ""])),
-            some(&["work", "loop", "", "--stop"]),
+            some(&["work", "stop", ""]),
             "the scope is never inspected"
         );
         assert_eq!(stop_argv(&SupervisedChild::mesh_serve()), None, "a reserved id");

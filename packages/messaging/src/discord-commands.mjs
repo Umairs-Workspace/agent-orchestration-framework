@@ -6,10 +6,10 @@ export function createDiscordCommands({ reportDegrade, findAskMessage, STOP_STAT
 // src/discord/commands.mjs — THE SLASH COMMANDS (milestone 131 / story 11, ADR-009; milestone 191 /
 // story 06, 191/ADR-006). `/status`, `/asks`, `/loop stop|resume|start` and `/session start|list|end`
 // — registered per guild and answered in the bot process, each by a REGISTERED verb dispatched
-// in-process: `work:list` for the two views, `work:loop` for the loop's three actions, and
+// in-process: `work:list` for the two views, the lifecycle verbs (`work:start`, `work:stop`, `work:resume`; 229/05) for the loop's three actions, and
 // `mesh:session-start`, `mesh:session-list` and `mesh:session-end` for a session (`mesh:status` only
 // offers the live nodes while typing). Nothing here starts a process: `/loop resume` and `/loop start`
-// hand the loop to the supervisor through `work:loop`'s `handOff` and `startHandOff`, and the
+// hand the loop to the supervisor through `work:resume --hand-off` and `work:start --hand-off`, and the
 // supervisor — the desktop app — launches it; `/session start` is a directive the node acts on.
 //
 // THE ORDER is the contract (ADR-009 §4). Every COMMAND is DEFERRED first — the `type: 5`
@@ -58,7 +58,7 @@ const SESSION_WAIT_MS = 45_000;
 
 const PROJECT_OPTION = Object.freeze({ type: STRING, name: "project", description: "The project to address, picked from the ones this channel serves you", required: false, autocomplete: true });
 const SCOPE_OPTION = Object.freeze({ type: STRING, name: "scope", description: "The loop's scope, as `aof work loop` takes it (e.g. 131 or 131-133)", required: true });
-// `/loop resume`'s own option: the operator's word that the loop's process is gone (`work:loop`'s
+// `/loop resume`'s own option: the operator's word that the loop's process is gone (`work:resume`'s
 // `reclaim`). Discord caps an option's description at 100 characters.
 const RECLAIM_OPTION = Object.freeze({ type: BOOLEAN, name: "reclaim", description: "The loop's process is gone: settle the runs it left running now, without waiting them out", required: false });
 // 191/ADR-006 §3: the options of the session commands. A start NEEDS its project; Discord lists a
@@ -78,7 +78,7 @@ const COMMANDS = Object.freeze([
     description: "Stop a loop, hand a supervised one back to the supervisor, or ask it to start a new one",
     options: Object.freeze([
       Object.freeze({ type: SUB_COMMAND, name: "stop", description: "Ask the loop to stop: the first request drains, a second cancels the in-flight session", options: Object.freeze([SCOPE_OPTION, PROJECT_OPTION]) }),
-      Object.freeze({ type: SUB_COMMAND, name: "resume", description: "Ask the supervisor to relaunch a supervised loop with --resume", options: Object.freeze([SCOPE_OPTION, PROJECT_OPTION, RECLAIM_OPTION]) }),
+      Object.freeze({ type: SUB_COMMAND, name: "resume", description: "Ask the supervisor to resume a supervised loop (aof work resume)", options: Object.freeze([SCOPE_OPTION, PROJECT_OPTION, RECLAIM_OPTION]) }),
       Object.freeze({ type: SUB_COMMAND, name: "start", description: "Ask the supervisor to start a new supervised loop on a scope", options: Object.freeze([SCOPE_OPTION, PROJECT_OPTION]) }),
     ]),
   }),
@@ -262,7 +262,12 @@ async function settle(run) {
   }
 }
 
-const dispatchLoop = (context, input, workspace) => settle(() => context.invoke("work:loop", input, { workspace }));
+// 229/05 (ADR-006) — the lifecycle's verbs: `/loop start` asks `work:start --hand-off`, `/loop stop` is `work:stop`
+// and `/loop resume` is `work:resume --hand-off`; the loop itself keeps none of these switches.
+// Each is one literal `invoke("<verb>", …)`, so FF-19106 reads every verb this module dispatches.
+const dispatchStart = (context, input, workspace) => settle(() => context.invoke("work:start", input, { workspace }));
+const dispatchStop = (context, input, workspace) => settle(() => context.invoke("work:stop", input, { workspace }));
+const dispatchResume = (context, input, workspace) => settle(() => context.invoke("work:resume", input, { workspace }));
 
 // The level sentence of a stop, from 130's answer.
 function stopSentence(answer) {
@@ -306,25 +311,25 @@ async function answerLoop(command, kept, user, context) {
   const who = `@${user.username}`;
   if (command.sub === "start") {
     // 191/ADR-005: the bot only asks. The verb writes the start request, and the supervisor starts it.
-    const result = await dispatchLoop(context, { scope, startHandOff: true }, workspace);
+    const result = await dispatchStart(context, { ref: scope, handOff: true }, workspace);
     if (!result.refused) return `${who} asked the supervisor to start ${scope} — it starts on its next poll`;
     // The verb's own sentence names the terminal's spelling; the channel is given the command's.
     if (result.code === "loop-start-resumable") return `/loop start ${scope} was refused (${result.code}): ${scope} has a halted supervised loop, and a fresh start would reset its budget — resume it with \`/loop resume scope:${scope}\``;
     return `/loop start ${scope} was refused (${result.code}): ${result.message}`;
   }
   if (command.sub === "stop") {
-    const result = await dispatchLoop(context, { scope, stop: true }, workspace);
+    const result = await dispatchStop(context, { ref: scope }, workspace);
     if (result.refused) return `/loop stop ${scope} was refused (${result.code}): ${result.message}`;
     return `${who} asked ${scope} to stop — ${stopSentence(result.answer)}`;
   }
   // `reclaim: True` is the operator's word that the loop's process is gone. It rides the hand-off: the
   // verb skips its live refusal and writes the word on the request, and the relaunch settles the runs.
   const reclaim = command.options.reclaim === true;
-  const result = await dispatchLoop(context, { scope, handOff: true, ...(reclaim ? { reclaim: true } : {}) }, workspace);
+  const result = await dispatchResume(context, { ref: scope, handOff: true, ...(reclaim ? { reclaim: true } : {}) }, workspace);
   if (result.refused) return `/loop resume ${scope} was refused (${result.code}): ${result.message}`;
   return reclaim
     ? `${who} handed ${scope} to the supervisor with a reclaim — its relaunch settles every run the loop left running on this node, whatever its heartbeat, then resumes`
-    : `${who} handed ${scope} to the supervisor — it relaunches with --resume on its next poll`;
+    : `${who} handed ${scope} to the supervisor — it resumes ${scope} on its next poll`;
 }
 
 // ── the session commands (191/06, 191/ADR-006 §3-§4) ────────────────────────────────────────────

@@ -16,7 +16,7 @@ export const archTests = [{
   async run() {
     const command = app.loop.commandTools.drive.phaseCommand;
     for (const [phase, mode, options, suffix] of [
-      ["refine", "solo", { all: true }, " --solo --all"], ["continue", "orchestrated", {}, " --orchestrated"],
+      ["refine", "solo", { all: true }, " --solo --all"], ["build", "orchestrated", {}, " --orchestrated"],
       ["verify", null, {}, ""], ["review", null, {}, ""], ["repair", null, { halt: "handover" }, " handover"],
     ]) {
       assert.equal(command(phase, "213/00", mode, options), "/aof:" + phase + " 213/00" + suffix);

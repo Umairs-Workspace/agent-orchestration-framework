@@ -41,8 +41,8 @@ export function assembleCommandsResume({ commandsResolveServices, runStoreServic
   // Deferred: command-core registers this command; a static reverse import would close that registry cycle.
   const loadCommandCore = () => provideCommandCore();
 
-  const { answerCommand, resumeCommand } = createReentryCommands({ resolveItem, resolveItemExact, requireLocalCheckout, readRuns, retryReadiness, isStale, standingAsk, transitionRunStart, transitionStaleRunsReclaimed, listStreamCacheFirst, meshNodeIdOf, lockContextFor, answerAsk, loopAsksDir, askEnvFor, readExecutionOverlay, resolveScopedExecution, executionScopeRef, awaitsAnswer, resolveWorkspaceId, buildNotifyEnvelope, notify, loadCommandCore });
+  const { answerCommand, runRetryCommand } = createReentryCommands({ resolveItem, resolveItemExact, requireLocalCheckout, readRuns, retryReadiness, isStale, standingAsk, transitionRunStart, transitionStaleRunsReclaimed, listStreamCacheFirst, meshNodeIdOf, lockContextFor, answerAsk, loopAsksDir, askEnvFor, readExecutionOverlay, resolveScopedExecution, executionScopeRef, awaitsAnswer, resolveWorkspaceId, buildNotifyEnvelope, notify, loadCommandCore });
   const { questionsCommand } = createQuestionsCommand({ ASK_STATES, loopAsksDir, readAsks, askEnvFor, askRunStopped, runsBehindAsk, readExecutionOverlay, awaitsAnswer, executionScopeRef, resolveWorkspaceId, formatElapsed, loadWorkspace, globalMeshPaths, reportDegrade });
 
-  return { answerCommand, questionsCommand, resumeCommand };
+  return { answerCommand, questionsCommand, runRetryCommand };
 }

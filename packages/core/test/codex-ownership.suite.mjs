@@ -423,9 +423,9 @@ async function fixture(run) {
   await mkdir(root); await mkdir(lane);
   try {
     const config = { resources: [
-      { id: "aof-continue", kind: "skill", runtimes: ["codex"], body: "Use the native procedure." },
+      { id: "aof-build", kind: "skill", runtimes: ["codex"], body: "Use the native procedure." },
       { id: "reviewer", kind: "agent", runtimes: ["codex"], body: "Review this workspace." },
-      { id: "policy", kind: "rule", runtimes: ["codex"], body: "Read .agents/skills/aof-continue/SKILL.md." },
+      { id: "policy", kind: "rule", runtimes: ["codex"], body: "Read .agents/skills/aof-build/SKILL.md." },
     ], workflows: [], packages: [], hooks: [], settings: {}, mcpServers: [{ id: "local", transport: "stdio", command: "aof", args: ["graph", "serve"], runtimes: ["codex"] }] };
     const desiredOutputs = await createRenderPlan(config, { targetDir: root, runtimes: ["codex"] });
     const actions = await planApplyActions(desiredOutputs, null, { targetDir: root });
@@ -523,7 +523,7 @@ const codexWorktreeHandoffTests = [
     await put(lane, "AGENTS.md", "Lane operator prose.\n");
     await put(lane, ".codex/config.toml", 'sandbox_mode = "workspace-write"\n');
     await prepareCodexWorktree(root, lane);
-    assert.ok(existsSync(path.join(lane, ".agents/skills/aof-continue/SKILL.md")));
+    assert.ok(existsSync(path.join(lane, ".agents/skills/aof-build/SKILL.md")));
     assert.ok(existsSync(path.join(lane, ".codex/agents/reviewer.toml")));
     const guidance = await read(lane, "AGENTS.md"), config = await read(lane, ".codex/config.toml");
     assert.ok(guidance.startsWith("Lane operator prose.")); assert.ok(!guidance.includes("Primary operator prose"));
@@ -560,7 +560,7 @@ const codexWorktreeHandoffTests = [
     const before = await readLock(path.join(lane, ".aof/aof.lock.json"));
     await assert.rejects(prepareCodexWorktree(root, lane), error => ["runtime-asset-missing", "codex-output-conflict"].includes(error.code));
     assert.deepEqual(await readLock(path.join(lane, ".aof/aof.lock.json")), before);
-    if (scenario !== "destination drift") assert.equal(existsSync(path.join(lane, ".agents/skills/aof-continue/SKILL.md")), false);
+    if (scenario !== "destination drift") assert.equal(existsSync(path.join(lane, ".agents/skills/aof-build/SKILL.md")), false);
   }) })),
 ];
 
@@ -592,7 +592,7 @@ async function fixture(run, { scenario = "complete", available = true, version, 
     const a = createApplication({ base, env });
     try {
       const ws = await base.work.loadWorkspace(fx.root, undefined, { env });
-      const config = { resources: ["refine", "continue", "verify"].map(phase => ({ id: `aof-${phase}`, kind: "skill", runtimes: ["codex"], body: "Complete the native fixture procedure." })), workflows: [], hooks: [], mcpServers: [], packages: [], settings: {} };
+      const config = { resources: ["refine", "build", "verify"].map(phase => ({ id: `aof-${phase}`, kind: "skill", runtimes: ["codex"], body: "Complete the native fixture procedure." })), workflows: [], hooks: [], mcpServers: [], packages: [], settings: {} };
       const desiredOutputs = await createRenderPlan(config, { targetDir: fx.root, runtimes: ["codex"] });
       const actions = await planApplyActions(desiredOutputs, null, { targetDir: fx.root }); await executeApplyActions(actions);
       await writeLock(path.join(fx.root, ".aof/aof.lock.json"), createLockManifest({ actions, desiredOutputs, config, runtimes: ["codex"] }));
@@ -602,7 +602,7 @@ async function fixture(run, { scenario = "complete", available = true, version, 
       const recorder = createStatusRecorder();
       const options = { loadWs: async () => ws, nodeId: "worker-a", globalWorkStoreOptions: { env }, env, pushExec: scriptedPushExec(), sendAssignmentStatus: recorder.sendAssignmentStatus, sendEffectStep: recorder.sendEffectStep };
       const assignmentId = "native-assignment";
-      const directive = { kind: "directive", assignmentId, itemRef: fx.itemRef, workspaceId: fx.workspaceId, command: `/aof:continue ${fx.itemRef}`, execution };
+      const directive = { kind: "directive", assignmentId, itemRef: fx.itemRef, workspaceId: fx.workspaceId, command: `/aof:build ${fx.itemRef}`, execution };
       const handler = a.mesh.worker.createMeshWorkerExecutionHandler(options);
       const item = (await base.work.findWork(ws.workDir, fx.itemRef))[0];
       await run({ ...fx, a, ws, options, recorder, directive, execution, probes, handler, item, assignmentId, setScenario: value => { current = value; } });
@@ -637,7 +637,7 @@ const codexWorkerHandoffTests = [
     }
   }) },
   ...[false, true].map(mixed => ({ name: `${mixed ? "156 mixed loop" : "154/07 task00"} — unattended worker hands the exact pinned envelope to the declared loop launch`, run: () => fixture(async f => {
-    const execution = mixed ? resolveExecution({}, { runtime: ["claude", "refine=codex"], choices: { continue: { model: "sonnet", effort: "high" } }, capabilities: { codex: { models: codexFixture().fixture.models } } }) : f.execution;
+    const execution = mixed ? resolveExecution({}, { runtime: ["claude", "refine=codex"], choices: { build: { model: "sonnet", effort: "high" } }, capabilities: { codex: { models: codexFixture().fixture.models } } }) : f.execution;
     const calls = [];
     const handler = f.a.mesh.worker.createMeshWorkerExecutionHandler({ ...f.options, spawnRuntime: async (brief, options) => {
       assert.ok(existsSync(path.join(brief.worktreeCwd, ".agents/skills/aof-verify/SKILL.md")));
@@ -661,7 +661,7 @@ const codexWorkerHandoffTests = [
     const store = await f.a.mesh.store.openGlobalWorkProjectionStore(f.options.globalWorkStoreOptions);
     try {
       insertAssignment(store, assembleAssignmentRecord({ assignmentId: f.assignmentId, itemRef: f.itemRef, workspaceId: f.workspaceId, targetNodeId: "worker-a", issuer: "control", state: "assigned", now: "2026-10-07T00:00:00Z" }));
-      setAssignmentPhase(store, f.assignmentId, "continue");
+      setAssignmentPhase(store, f.assignmentId, "build");
     } finally { store.close(); }
     const frames = [];
     await f.a.mesh.assignmentReclaim.runControlDispatchReclaimTick(f.ws, { directiveTargets: { get: () => ({}) }, dispatchDirective: frame => { frames.push(frame); return { sent: true }; } }, {
@@ -680,8 +680,8 @@ const codexWorkerHandoffTests = [
     assert.equal(run.sessionId, codexFixture().fixture.nativeThreadId);
     const drive = f.probes.find(p => p.calls.some(call => call.method === "turn/start"));
     const turn = drive.calls.find(call => call.method === "turn/start");
-    assert.equal(turn.params.model, f.execution.phases.continue.model); assert.equal(turn.params.effort, f.execution.phases.continue.effort);
-    assert.ok(turn.params.input[0].text.includes(`$aof-continue ${f.itemRef}`));
+    assert.equal(turn.params.model, f.execution.phases.build.model); assert.equal(turn.params.effort, f.execution.phases.build.effort);
+    assert.ok(turn.params.input[0].text.includes(`$aof-build ${f.itemRef}`));
     assert.equal(f.recorder.frames.filter(frame => frame.state === "running" && frame.sessionId === run.sessionId).length, 1);
     assert.equal(f.recorder.frames.at(-1).state, "done"); assert.equal(f.recorder.frames.at(-1).sessionId, run.sessionId);
   }) },
@@ -718,7 +718,7 @@ const codexWorkerHandoffTests = [
     assert.equal(f.probes.filter(p => p.calls.some(call => call.method === "turn/start")).length, 1);
   }, { scenario: "structured-question", available: false }) },
   { name: "154/07 task01 — a recorded skill missing on the worker refuses before any phase turn", run: () => fixture(async f => {
-    await rm(path.join(f.root, ".agents/skills/aof-continue/SKILL.md"));
+    await rm(path.join(f.root, ".agents/skills/aof-build/SKILL.md"));
     await f.handler(f.directive);
     assert.equal(f.recorder.frames.at(-1).code, "runtime-asset-missing");
     assert.equal(f.probes.some(p => p.calls.some(call => call.method === "turn/start")), false);

@@ -1,6 +1,6 @@
 # Finding triage at the close of a review
 
-Read by `aof:continue` (and `aof:review`) when a review pass closes with at least one surviving
+Read by `aof:build` (and `aof:review`) when a review pass closes with at least one surviving
 non-Blocker finding.
 
 **At the CLOSE of the review pass — once, never inside a round** — every surviving non-Blocker

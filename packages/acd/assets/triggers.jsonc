@@ -9,7 +9,7 @@
       "scope": "63",
       "level": "L1",
       "cadence": "periodic:1d",
-      "wakes": "loop:autonomous-cascade"
+      "wakes": "loop:plan-cascade"
     },
     {
       "id": "mesh-assignment-wake",

@@ -38,7 +38,7 @@ export const archTests = [
           { ...fx.ctx, agentSessionDriverOptions: fake.options, report: (line) => lines.push(line) },
         );
         const after = await snapshot(fx.projectRoot);
-        assert.deepEqual(lines, ["03 — drive verify", "03/01 — drive continue"], "L1 reports one act per in-scope actionable item through the report channel");
+        assert.deepEqual(lines, ["03 — drive verify", "03/01 — drive build"], "L1 reports one act per in-scope actionable item through the report channel");
         assert.deepEqual(state.driven, [], "L1 mints no run records, so the frozen driven account remains empty");
         assert.deepEqual(
           Object.keys(state).sort(),

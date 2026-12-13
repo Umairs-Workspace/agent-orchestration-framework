@@ -2,9 +2,9 @@
   "remove": [],
   "replace": [
     {
-      "id": "continue",
+      "id": "build",
       "kind": "command",
-      "file": "v2/commands/continue.md",
+      "file": "v2/commands/build.md",
       "runtimes": [
         "claude",
         "opencode"
@@ -15,12 +15,12 @@
         "opencode": null,
         "codex": {
           "file": "v2/variants/codex/workflow.md",
-          "section": "continue",
+          "section": "build",
           "associatedFiles": [
             {
               "path": "procedure.md",
               "file": "v2/variants/codex/workflow.md",
-              "section": "procedure-continue"
+              "section": "procedure-build"
             }
           ]
         }
@@ -254,10 +254,10 @@
       ]
     },
     {
-      "id": "guide-continue-milestone",
+      "id": "guide-build-milestone",
       "kind": "asset",
-      "file": "v2/guides/continue-milestone.md",
-      "target": ".aof/guides/continue-milestone.md",
+      "file": "v2/guides/build-milestone.md",
+      "target": ".aof/guides/build-milestone.md",
       "runtimes": [
         "claude",
         "codex",

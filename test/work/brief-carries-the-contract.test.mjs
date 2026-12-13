@@ -337,7 +337,7 @@ export const briefCarriesTheContractTests = [
     run: () => {
       const whole = HUGE_CONTRACTS.join("\n\n");
       assert.ok(whole.length > PHASE_BRIEF_MAX_CHARS, `the fixture contracts exceed the ceiling on their own (${whole.length} > ${PHASE_BRIEF_MAX_CHARS})`);
-      const ctx = compilePhaseBrief({ itemRef: "70/05", phase: "continue", story: addressStory(STORY_RECORD), tasks: HUGE_CONTRACTS });
+      const ctx = compilePhaseBrief({ itemRef: "70/05", phase: "build", story: addressStory(STORY_RECORD), tasks: HUGE_CONTRACTS });
       const tasks = sectionOf(ctx, "tasks");
       assert.ok(tasks != null, "the brief carries the task contracts");
       assert.ok(ctx.condensed.includes("tasks"), "it carries them in condensed form");
@@ -352,7 +352,7 @@ export const briefCarriesTheContractTests = [
     name: "70/05 task00 the condensed contract names every acceptance criterion it can carry — every scenario the condensed form carries is named, each named scenario's verification tag is present, anything left out is counted, and the count says where the full contract is read",
     run: () => {
       // (a) a contract that condenses whole: every criterion is named, none omitted.
-      const carried = compilePhaseBrief({ itemRef: "70/05", phase: "continue", story: addressStory(STORY_RECORD), tasks: HUGE_CONTRACTS });
+      const carried = compilePhaseBrief({ itemRef: "70/05", phase: "build", story: addressStory(STORY_RECORD), tasks: HUGE_CONTRACTS });
       const carriedSection = sectionOf(carried, "tasks");
       const carriedDisposition = dispositionOf(carried, "tasks");
       assert.equal(carriedDisposition.disposition, "condensed");
@@ -367,7 +367,7 @@ export const briefCarriesTheContractTests = [
       assert.match(carriedSection.text, /All \d+ scenarios listed, none omitted\./u, "a count is stated even when nothing was omitted");
 
       // (b) a contract whose headlines ALONE overflow: what is left out is COUNTED.
-      const bounded = compilePhaseBrief({ itemRef: "70/05", phase: "continue", story: addressStory(STORY_RECORD), tasks: OVERWHELMING_CONTRACTS });
+      const bounded = compilePhaseBrief({ itemRef: "70/05", phase: "build", story: addressStory(STORY_RECORD), tasks: OVERWHELMING_CONTRACTS });
       const boundedSection = sectionOf(bounded, "tasks");
       const boundedDisposition = dispositionOf(bounded, "tasks");
       assert.ok(boundedSection != null, "a contract past the ceiling even condensed is still carried, bounded");
@@ -385,7 +385,7 @@ export const briefCarriesTheContractTests = [
   {
     name: "70/05 task00 a section small enough to fit whole is never condensed — the contracts appear in full and nothing in the brief describes them as condensed",
     run: () => {
-      const ctx = compilePhaseBrief({ itemRef: "70/05", phase: "continue", story: addressStory(STORY_RECORD), tasks: SMALL_CONTRACTS });
+      const ctx = compilePhaseBrief({ itemRef: "70/05", phase: "build", story: addressStory(STORY_RECORD), tasks: SMALL_CONTRACTS });
       const tasks = sectionOf(ctx, "tasks");
       assert.equal(tasks.text, addressTaskContracts(SMALL_CONTRACTS), "the contracts appear in full, byte for byte as addressed");
       assert.deepEqual(ctx.condensed, [], "nothing was condensed");
@@ -405,7 +405,7 @@ export const briefCarriesTheContractTests = [
       const architecture = addressArchitecture(ARCHITECTURE_RECORD, { declared: ["ADR-002"] });
       const ctx = compilePhaseBrief({
         itemRef: "70/05",
-        phase: "continue",
+        phase: "build",
         story: "S".repeat(PHASE_BRIEF_MAX_CHARS * 3),
         tasks: SMALL_CONTRACTS,
         architecture,
@@ -425,7 +425,7 @@ export const briefCarriesTheContractTests = [
     run: () => {
       const ctx = compilePhaseBrief({
         itemRef: "70/05",
-        phase: "continue",
+        phase: "build",
         story: addressStory(STORY_RECORD),
         tasks: HUGE_CONTRACTS,
         fitness: "F".repeat(PHASE_BRIEF_MAX_CHARS * 2),
@@ -447,7 +447,7 @@ export const briefCarriesTheContractTests = [
   {
     name: "70/05 task00 a condensed section says where the full text lives — the brief states which form survived and points at where the complete text can be read",
     run: () => {
-      const ctx = compilePhaseBrief({ itemRef: "70/05", phase: "continue", story: addressStory(STORY_RECORD), tasks: HUGE_CONTRACTS });
+      const ctx = compilePhaseBrief({ itemRef: "70/05", phase: "build", story: addressStory(STORY_RECORD), tasks: HUGE_CONTRACTS });
       const disposition = dispositionOf(ctx, "tasks");
       assert.equal(disposition.disposition, "condensed");
       assert.ok(typeof disposition.form === "string" && disposition.form.length > 0, "the brief states which form survived");
@@ -569,13 +569,13 @@ export const briefCarriesTheContractTests = [
   {
     name: "70/05 task00 outline a phase can answer these about its own contract (5 rows: was it condensed; which scenarios; which lane each belongs to; was anything left out; where the complete text is read)",
     run: () => {
-      const ctx = compilePhaseBrief({ itemRef: "70/05", phase: "continue", story: addressStory(STORY_RECORD), tasks: OVERWHELMING_CONTRACTS });
+      const ctx = compilePhaseBrief({ itemRef: "70/05", phase: "build", story: addressStory(STORY_RECORD), tasks: OVERWHELMING_CONTRACTS });
       const brief = `${ctx.text}\n\n${ctx.notice}`;
       const contract = sectionOf(ctx, "tasks").text;
 
       // "was this section condensed, or is it the contract in full"
       assert.match(contract, /^CONDENSED — /u, "a reader inspecting the brief alone can tell the section was condensed");
-      const full = compilePhaseBrief({ itemRef: "70/05", phase: "continue", story: addressStory(STORY_RECORD), tasks: SMALL_CONTRACTS });
+      const full = compilePhaseBrief({ itemRef: "70/05", phase: "build", story: addressStory(STORY_RECORD), tasks: SMALL_CONTRACTS });
       assert.doesNotMatch(sectionOf(full, "tasks").text, /^CONDENSED/u, "and can tell a contract carried in full from a condensed one");
 
       // "which scenarios must be satisfied, in their author's own words"
@@ -817,13 +817,13 @@ export const briefCarriesTheContractTests = [
       const story = addressStory(STORY_RECORD);
 
       // every section within the ceiling whole -> every section carried in full, none sacrificed
-      const all = compilePhaseBrief({ itemRef: "70/05", phase: "continue", story, tasks: SMALL_CONTRACTS, fitness: register });
+      const all = compilePhaseBrief({ itemRef: "70/05", phase: "build", story, tasks: SMALL_CONTRACTS, fitness: register });
       assert.deepEqual(all.sections.map((s) => s.id), ["item", "story", "tasks", "fitness"], "all within: every section carried");
       assert.deepEqual(all.condensed, [], "all within: in full");
       assert.deepEqual(all.sacrificed, [], "all within: none sacrificed");
 
       // one section over on its own, the rest fitting -> that section condensed, the others whole
-      const oneOver = compilePhaseBrief({ itemRef: "70/05", phase: "continue", story, tasks: HUGE_CONTRACTS, fitness: register });
+      const oneOver = compilePhaseBrief({ itemRef: "70/05", phase: "build", story, tasks: HUGE_CONTRACTS, fitness: register });
       assert.deepEqual(oneOver.condensed, ["tasks"], "one over: that section condensed");
       assert.equal(sectionOf(oneOver, "story").text, story, "one over: the others whole");
       assert.equal(sectionOf(oneOver, "fitness").text, register, "one over: the others whole");
@@ -874,7 +874,7 @@ export const briefCarriesTheContractTests = [
       assert.deepEqual(everythingOver.sacrificed, [], "everything over: and none of them was SACRIFICED — an unshippable section frees nothing, so nothing is given up on its account");
 
       // only the item available to carry -> the item alone, none sacrificed, no notice
-      const alone = compilePhaseBrief({ itemRef: "70/05", phase: "continue" });
+      const alone = compilePhaseBrief({ itemRef: "70/05", phase: "build" });
       assert.deepEqual(alone.sections.map((s) => s.id), ["item"], "only the item: the item alone");
       assert.deepEqual(alone.dropped, [], "only the item: none sacrificed");
       assert.equal(alone.truncated, false, "only the item: nothing was lost");
@@ -920,19 +920,19 @@ export const briefCarriesTheContractTests = [
       assert.equal(addressObjective(undefined), null, "absent document: no section at all");
       assert.equal(addressTaskContracts(null), null, "absent contract set: no section at all");
       assert.equal(addressDependencies(null), null, "absent document: no section at all");
-      const absent = compilePhaseBrief({ itemRef: "70/05", phase: "continue", story: addressStory(null), tasks: addressTaskContracts(null) });
+      const absent = compilePhaseBrief({ itemRef: "70/05", phase: "build", story: addressStory(null), tasks: addressTaskContracts(null) });
       assert.deepEqual(absent.sections.map((s) => s.id), ["item"], "absent document: the section is omitted");
       assert.equal(absent.notice, null, "absent document: and no notice, because nothing the brief ever had was lost");
 
       // a document missing the block -> no section, rather than the whole file as a fallback
       const noBlock = "---\ntype: story\n---\n# A record with no user story block\n\n## Notes\nOnly notes.\n";
       assert.equal(addressStory(noBlock), null, "missing block: no section");
-      const missing = compilePhaseBrief({ itemRef: "70/05", phase: "continue", story: addressStory(noBlock), tasks: SMALL_CONTRACTS });
+      const missing = compilePhaseBrief({ itemRef: "70/05", phase: "build", story: addressStory(noBlock), tasks: SMALL_CONTRACTS });
       assert.ok(!missing.sections.some((s) => s.id === "story"), "missing block: no section");
       assert.doesNotMatch(missing.text, /Only notes\.|# A record with no user story block/u, "missing block: never the whole file as a fallback");
       // …and a section HANDED OVER but not representable is a different thing: it is dropped,
       // and it DOES raise a notice (ADR-009 §4).
-      const unrepresentable = compilePhaseBrief({ itemRef: "70/05", phase: "continue", story: "S".repeat(PHASE_BRIEF_MAX_CHARS * 2), tasks: SMALL_CONTRACTS });
+      const unrepresentable = compilePhaseBrief({ itemRef: "70/05", phase: "build", story: "S".repeat(PHASE_BRIEF_MAX_CHARS * 2), tasks: SMALL_CONTRACTS });
       assert.ok(unrepresentable.dropped.includes("story"), "handed over but unrepresentable: dropped");
       assert.ok(unrepresentable.notice != null, "handed over but unrepresentable: and it does raise a notice");
     },

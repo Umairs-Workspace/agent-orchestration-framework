@@ -271,7 +271,8 @@ export function fakeVerbs({ nodes = [CONTROL_NODE], items = {}, sessions = [], s
     if (id === "mesh:session-list") return { ok: true, project: input.project ?? null, sessions: sessions.filter((session) => input.project == null || session.workspaceId === input.project) };
     if (id === "mesh:session-start") return scripted(start, input);
     if (id === "mesh:session-end") return scripted(end, input);
-    if (id === "work:loop") return scripted(loop, input);
+    // 229/05 — `/loop` reaches the lifecycle verbs; the `loop` script answers each of them.
+    if (id === "work:loop" || id === "work:start" || id === "work:stop" || id === "work:resume") return scripted(loop, input);
     throw new Error(`fakeVerbs: no answer scripted for ${id}`);
   };
 }

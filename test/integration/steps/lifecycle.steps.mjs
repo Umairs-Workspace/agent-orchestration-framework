@@ -24,7 +24,7 @@ export async function runStep(context, step) {
     try {
       assert.equal(f.launched, false); assert.equal(f.accepted, false);
       assert.ok(f.globalDir.startsWith(f.root + path.sep));
-      await readFile(path.join(f.projectDir, ".agents/skills/aof-continue/SKILL.md"));
+      await readFile(path.join(f.projectDir, ".agents/skills/aof-build/SKILL.md"));
       await readFile(path.join(f.projectDir, ".codex/agents/aof-qa.toml"));
       const config = JSON.parse(await readFile(path.join(f.projectDir, ".aof/aof.config.json"), "utf8"));
       assert.equal(config.work.agents.mode, "orchestrated");

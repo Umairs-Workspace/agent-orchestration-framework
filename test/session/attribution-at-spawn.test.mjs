@@ -18,7 +18,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, mkdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-const continueDriverCommand = _aofApplication.getCommand("work:drive-continue");
+const buildDriverCommand = _aofApplication.getCommand("work:drive-build");
 import { createFakeWhich, createFakePtySpawn } from "../support/mesh-worker-terminal-fixture.mjs";
 
 const store = await Promise.resolve(Object.freeze({
@@ -109,7 +109,7 @@ Feature: Ready
     projectRoot,
     workDir,
     configPath: path.join(projectRoot, ".aof", "aof.config.json"),
-    config: { work: { dir: "wiki/work", autonomous: { maxAttempts: 3 } } },
+    config: { work: { dir: "wiki/work", loop: { maxAttempts: 3 } } },
   };
   const item = { ref: "03/01", dir: storyDir, type: "story" };
   return { projectRoot, workspace, item, cleanup: () => rm(projectRoot, { recursive: true, force: true }) };
@@ -200,7 +200,7 @@ export const attributionAtSpawnTests = [
       const fx = await driveFixture();
       try {
         const driver = scriptedDriver("session-drive-path");
-        await continueDriverCommand.run(
+        await buildDriverCommand.run(
           { ref: "03/01" },
           { workspace: fx.workspace, agentSessionDriverOptions: driver.options },
         );

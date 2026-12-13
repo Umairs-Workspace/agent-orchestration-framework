@@ -97,6 +97,7 @@ import { tests as workTests } from "../test/work/index.mjs";
 import { tests as workGateTests } from "../test/work/gate/index.mjs";
 import { tests as workLifecycleTests } from "../test/work/lifecycle/index.mjs";
 import { tests as workRecordTests } from "../test/work/record/index.mjs";
+import { tests as workPlanTests } from "../test/work/plan/index.mjs";
 import { tests as workStreamTests } from "../test/work/stream/index.mjs";
 
 export const tests = [
@@ -179,6 +180,7 @@ export const tests = [
   ...workGateTests,
   ...workLifecycleTests,
   ...workRecordTests,
+  ...workPlanTests,
   ...workStreamTests
 ];
 

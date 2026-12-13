@@ -199,7 +199,7 @@ async function assignWork(workspace, ref, nodeId, ctx = {}) {
     });
     insertAssignment(store, record);
     // VERIFICATION (UI phase selection) — record the operator-chosen lifecycle phase for
-    // this assignment so the dispatch tick runs `/aof:continue`/`/aof:verify` instead of
+    // this assignment so the dispatch tick runs `/aof:build`/`/aof:verify` instead of
     // the refine default. Written only for an explicit NON-default phase: a CLI assign
     // (no phase) or an explicit `refine` writes NO row, so the dispatch tick's own refine
     // fallback applies and legacy behaviour is byte-identical. The phase can NEVER live on

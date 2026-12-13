@@ -32,7 +32,7 @@ const SUPERVISION_RECORDS = Object.freeze([
   ["anchor:run-lifecycle-policy", "run-lifecycle-policy.md", "created"],
   ["arbiter:speed-thoroughness-autonomy", "speed-thoroughness-autonomy.md", "created"],
   ["actor:operator", "operator.md", "edited"],
-  ["loop:autonomous-cascade", "autonomous-cascade.md", "edited"],
+  ["loop:plan-cascade", "plan-cascade.md", "edited"],
   ["loop:build-to-green", "build-to-green.md", "edited"],
   ["loop:review-fix-rereview", "review-fix-rereview.md", "edited"],
   ["loop:run-resilience", "run-resilience.md", "edited"],
@@ -189,12 +189,12 @@ export const workLoopsHomeAndDeliveryTests = [
     run: () => withRepo(async (repo) => {
       const configPath = path.join(repo, ".aof", "aof.config.json");
       await mkdir(path.dirname(configPath), { recursive: true });
-      await writeFile(configPath, `${JSON.stringify({ work: { autonomous: { maxAttempts: 7 } } }, null, 2)}\n`);
-      const before = await readFile(path.join(repo, ".aof", "controls", "autonomous-cascade.md"), "utf8");
+      await writeFile(configPath, `${JSON.stringify({ work: { loop: { maxAttempts: 7 } } }, null, 2)}\n`);
+      const before = await readFile(path.join(repo, ".aof", "controls", "plan-cascade.md"), "utf8");
       const result = await updateWork({ targetDir: repo });
-      assert.equal(loopActions(result).find((entry) => entry.path.endsWith("autonomous-cascade.md")).action, "skip");
-      assert.equal(await readFile(configPath, "utf8"), `${JSON.stringify({ work: { autonomous: { maxAttempts: 7 } } }, null, 2)}\n`);
-      assert.equal(await readFile(path.join(repo, ".aof", "controls", "autonomous-cascade.md"), "utf8"), before);
+      assert.equal(loopActions(result).find((entry) => entry.path.endsWith("plan-cascade.md")).action, "skip");
+      assert.equal(await readFile(configPath, "utf8"), `${JSON.stringify({ work: { loop: { maxAttempts: 7 } } }, null, 2)}\n`);
+      assert.equal(await readFile(path.join(repo, ".aof", "controls", "plan-cascade.md"), "utf8"), before);
     }),
   },
   {

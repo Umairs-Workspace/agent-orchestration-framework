@@ -63,7 +63,7 @@ function fixDriver(fx, {
       const input = chunk.replace(/[\r\n]+$/u, "");
       typed.push(input);
       const directive = input.split("\n\n")[0];
-      if (directive === "/aof:continue 03/01 --solo") {
+      if (directive === "/aof:build 03/01 --solo") {
         const continueCount = typed.filter((value) => value.startsWith(directive)).length;
         if (continueCount === 1) writeFileSync(path.join(fx.storyDir, "tasks", "00_ready.feature"), `${INVALID}# build delta\n`);
         if (continueCount === 2 && !keepInvalid && repairOnFix) writeFileSync(path.join(fx.storyDir, "tasks", "00_ready.feature"), VALID);
@@ -83,7 +83,7 @@ function fixDriver(fx, {
       } else {
         emitExit(0);
       }
-      if (directive === "/aof:continue 03/01 --solo") {
+      if (directive === "/aof:build 03/01 --solo") {
         const continueCount = typed.filter((value) => value.startsWith(directive)).length;
         if (continueCount === interruptContinueCount) process.emit("SIGINT");
       }
@@ -207,7 +207,7 @@ export const warmFixLoopTests = [
         assert.equal(state.act.stop, "cap-exhausted");
         assert.equal(state.act.producer, "review:rounds>=cap");
         assert.equal(driver.typed.length, 2, "the first findings-bearing gate re-drives once; the next unclaimed gate halts");
-        assert.deepEqual(state.driven.filter((row) => row.phase === "continue").map((row) => row.cycle), [1, 2]);
+        assert.deepEqual(state.driven.filter((row) => row.phase === "build").map((row) => row.cycle), [1, 2]);
         assert.match(reports.at(-1), /round=1; reviewCap=1/u);
       } finally {
         await fx.cleanup();
@@ -222,7 +222,7 @@ export const warmFixLoopTests = [
         assert.equal(state.cap, 5);
         assert.equal(state.act.producer, "review:rounds>=cap");
         assert.equal(driver.typed.length, 3, "the configured cap admits two findings-driven re-drives");
-        assert.deepEqual(state.driven.filter((row) => row.phase === "continue").map((row) => row.cycle), [1, 2, 3]);
+        assert.deepEqual(state.driven.filter((row) => row.phase === "build").map((row) => row.cycle), [1, 2, 3]);
         assert.match(reports.at(-1), /round=2; reviewCap=2/u);
       } finally {
         await fx.cleanup();
@@ -318,7 +318,7 @@ export const warmFixLoopTests = [
       const { fx } = await runFix();
       try {
         const item = await resolveItemExact(fx.ctx, "03/01");
-        const continues = (await readRuns(item)).filter((run) => run.brief?.loop?.phase === "continue");
+        const continues = (await readRuns(item)).filter((run) => run.brief?.loop?.phase === "build");
         assert.equal(continues.length, 2, "a distinct run record is minted for the fix");
         const fix = continues[1];
         assert.equal(fix.sessionId, "build-session", "the resumed session id is recorded against the fix run");
@@ -344,7 +344,7 @@ export const warmFixLoopTests = [
         assert.match(driver.typed.find((input) => /## REVIEW FINDINGS/u.test(input)) ?? "", /## TASK CONTRACTS/u);
         assert.equal(state.state, "done");
         const item = await resolveItemExact(fx.ctx, "03/01");
-        const fixRuns = (await readRuns(item)).filter((run) => run.brief?.loop?.phase === "continue").slice(1);
+        const fixRuns = (await readRuns(item)).filter((run) => run.brief?.loop?.phase === "build").slice(1);
         assert.deepEqual(fixRuns.map((run) => run.attempt), [1, 2], "the failed warm launch and cold fallback are visible to attempt bookkeeping");
         assert.equal(fixRuns[1].retryOf, fixRuns[0].runId, "the cold fallback stays on the retry lineage");
       } finally {
@@ -401,17 +401,17 @@ export const warmFixLoopTests = [
       try {
         assert.equal(state.act.stop, "operator-interrupt");
         const item = await resolveItemExact(fx.ctx, "03/01");
-        const beforeResume = (await readRuns(item)).filter((run) => run.brief?.loop?.phase === "continue");
+        const beforeResume = (await readRuns(item)).filter((run) => run.brief?.loop?.phase === "build");
         assert.deepEqual(beforeResume.at(-1).brief.review.blockerClaim, claim, "the completed gate-producing run persisted the explicit claim");
 
         const resumed = await runLoopBody({ scope: "03", resume: true }, runCtx);
         assert.equal(resumed.act.producer, "review:rounds>=cap", "the next unclaimed gate halts only after the admitted retry ran");
         assert.equal(
-          driver.typed.filter((input) => input.startsWith("/aof:continue 03/01 --solo")).length,
+          driver.typed.filter((input) => input.startsWith("/aof:build 03/01 --solo")).length,
           3,
           "ordinary resume launched the already-admitted third continue without reviewClaims",
         );
-        const afterResume = (await readRuns(item)).filter((run) => run.brief?.loop?.phase === "continue");
+        const afterResume = (await readRuns(item)).filter((run) => run.brief?.loop?.phase === "build");
         assert.deepEqual(afterResume.at(-1).brief.review.admittedBlockerClaim, claim, "the pending-fix run carries the admission in its lineage");
       } finally {
         await fx.cleanup();
@@ -431,14 +431,14 @@ export const warmFixLoopTests = [
         assert.equal(state.act.stop, "operator-interrupt");
         const firstResume = await runLoopBody({ scope: "03", resume: true }, runCtx);
         assert.equal(firstResume.act.stop, "operator-interrupt", "the successful cycle-two fix drive was interrupted before settlement");
-        assert.equal(driver.typed.filter((input) => input.startsWith("/aof:continue 03/01 --solo")).length, 2, "the build and one fix drove successfully");
+        assert.equal(driver.typed.filter((input) => input.startsWith("/aof:build 03/01 --solo")).length, 2, "the build and one fix drove successfully");
 
         const secondResume = await runLoopBody({ scope: "03", resume: true, now: "2099-01-01T00:00:00.000Z" }, runCtx);
         assert.equal(secondResume.act.stop, "cap-exhausted");
-        assert.equal(driver.typed.filter((input) => input.startsWith("/aof:continue 03/01 --solo")).length, 2, "resume did not reset the lane and launch a third continue/fix");
+        assert.equal(driver.typed.filter((input) => input.startsWith("/aof:build 03/01 --solo")).length, 2, "resume did not reset the lane and launch a third continue/fix");
         const item = await resolveItemExact(fx.ctx, "03/01");
         const cycles = (await readRuns(item))
-          .filter((run) => run.brief?.loop?.phase === "continue")
+          .filter((run) => run.brief?.loop?.phase === "build")
           .map((run) => run.brief.loop.cycle);
         assert.deepEqual(cycles, [1, 2], "the persisted declarations remain the cap's reconstruction source");
       } finally {

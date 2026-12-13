@@ -20,7 +20,7 @@ export async function childArgv(phase, flags = {}) {
 export const loopAutonomousFlagTests = [{
   name: "213/04 the loop serializes only an enabled flag and resume inherits or enables it",
   run() {
-    const base = { scope: "213", id: "loop:autonomous-cascade", loopRunId: "test", phase: "continue", level: "L2", cap: 3, cycle: 1, startedAt: "2026-11-29T10:00:00Z" };
+    const base = { scope: "213", id: "loop:plan-cascade", loopRunId: "test", phase: "build", level: "L2", cap: 3, cycle: 1, startedAt: "2026-11-29T10:00:00Z" };
     const loop = app.getCommand("work:loop");
     assert.equal(loop.cli.spec.flags.autonomous.type, "boolean");
     assert.equal(loop.cli.argv(["213"], { autonomous: true }).autonomous, true);
@@ -40,8 +40,8 @@ export const loopAutonomousFlagTests = [{
   async run() {
     const phaseCommand = app.loop.commandTools.drive.phaseCommand;
     for (const [phase, mode, all, expected] of [
-      ["continue", "solo", false, "/aof:continue 213/00 --solo --autonomous"],
-      ["continue", "orchestrated", false, "/aof:continue 213/00 --orchestrated --autonomous"],
+      ["build", "solo", false, "/aof:build 213/00 --solo --autonomous"],
+      ["build", "orchestrated", false, "/aof:build 213/00 --orchestrated --autonomous"],
       ["refine", "solo", true, "/aof:refine 213/00 --solo --all --autonomous"],
       ["verify", null, false, "/aof:verify 213/00 --autonomous"],
     ]) {

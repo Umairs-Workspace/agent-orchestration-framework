@@ -9,8 +9,8 @@ import {
   diagramsDir,
   globalDiagramLibrariesDir,
   diagramStem,
-  loopDiagramPaths,
-  loopRasterSvgPath,
+  planDiagramPaths,
+  planRasterSvgPath,
   parseDiagramLinks,
   prototypeDiagramStem,
   readDiagramBrief,
@@ -44,7 +44,7 @@ export const diagramLayoutTests = [
       assert.equal(diagramsDir("a\\b//"), "a/b/diagrams");
       assert.equal(diagramLibrariesDir("C:\\proj\\"), "C:/proj/.aof/diagrams/libraries");
       assert.equal(globalDiagramLibrariesDir("/home/u/.aof/"), "/home/u/.aof/diagrams/libraries");
-      assert.equal(loopDiagramPaths("w/07/", ".html").dir, "w/07/execution");
+      assert.equal(planDiagramPaths("w/07/execution/", ".html").dir, "w/07/execution");
       // CodeQL js/polynomial-redos: `/\/+$/` was quadratic on a long run of `/` not at the end.
       const started = Date.now();
       assert.equal(diagramsDir(`${"/".repeat(100_000)}x`), `${"/".repeat(100_000)}x/diagrams`);
@@ -163,21 +163,21 @@ export const diagramLayoutTests = [
     },
   },
   {
-    name: "145 task 01: the loop diagram's execution/ paths have the same home, forward-slashed and project-relative",
+    name: "229/01 task02: the plan diagram's paths have the same home, forward-slashed and project-relative, for an item and a range",
     run: () => {
-      const paths = loopDiagramPaths("wiki\\work\\07_milestone_m\\", ".html");
+      const paths = planDiagramPaths("wiki\\work\\07_milestone_m\\execution\\", ".html");
       assert.deepEqual(paths, {
         dir: "wiki/work/07_milestone_m/execution",
-        plan: "wiki/work/07_milestone_m/execution/loop-plan.json",
-        source: "wiki/work/07_milestone_m/execution/loop.html",
-        png: "wiki/work/07_milestone_m/execution/loop.png",
+        plan: "wiki/work/07_milestone_m/execution/plan.json",
+        source: "wiki/work/07_milestone_m/execution/plan.html",
+        png: "wiki/work/07_milestone_m/execution/plan.png",
       }, "the PNG is the one export; no SVG is kept (145 UAT)");
-      assert.equal(loopRasterSvgPath(paths), "wiki/work/07_milestone_m/execution/.loop.raster.svg", "the rasterizer's scratch SVG has the same home");
-      assert.deepEqual(loopDiagramPaths("wiki/work/07_milestone_m", null), {
-        dir: "wiki/work/07_milestone_m/execution",
-        plan: "wiki/work/07_milestone_m/execution/loop-plan.json",
-        png: "wiki/work/07_milestone_m/execution/loop.png",
-      }, "the plan needs no generator");
+      assert.equal(planRasterSvgPath(paths), "wiki/work/07_milestone_m/execution/.plan.raster.svg", "the rasterizer's scratch SVG has the same home");
+      assert.deepEqual(planDiagramPaths("wiki/work/execution/228-230", null), {
+        dir: "wiki/work/execution/228-230",
+        plan: "wiki/work/execution/228-230/plan.json",
+        png: "wiki/work/execution/228-230/plan.png",
+      }, "a range's plan sits in its own folder, and needs no generator to be named");
     },
   },
   // milestone 168 / story 02 (ADR-006) — a prototype's diagram: the brief under `### <name>` in

@@ -83,7 +83,7 @@ export const workLoopProductionReviewBoundTests = [
       const result = decision({ consumed: 0, findings: [plainFinding()] });
       assert.equal(result.admitted, true);
       assert.equal(result.act, "drive");
-      assert.equal(result.phase, "continue");
+      assert.equal(result.phase, "build");
       assert.equal(result.round, 1);
       assert.equal(result.blocker, null);
     },
@@ -234,7 +234,7 @@ export const workLoopProductionReviewBoundTests = [
         assert.equal(state.act.producer, "review:rounds>=hard-cap");
         assert.equal(state.act.round, 3, "both explicit post-cap claims admitted a production re-drive");
         assert.equal(driver.typed.length, 4, "initial drive, default round, and both claimed rounds ran");
-        assert.deepEqual(state.driven.filter((row) => row.phase === "continue").map((row) => row.cycle), [1, 2, 3, 4]);
+        assert.deepEqual(state.driven.filter((row) => row.phase === "build").map((row) => row.cycle), [1, 2, 3, 4]);
       } finally {
         await fx.cleanup();
       }
@@ -365,8 +365,8 @@ const codeReviewOrderTests = [
       await withCodeReview({}, async (fx) => {
         const seam = codeReviewRegistry(fx, { reviews: [[]] });
         await runCodeReviewLoop(fx, seam);
-        assert.deepEqual(ids(seam).slice(0, 3), [`continue@${CR_STORY}`, `review@${CR_STORY}`, `verify@${CR_STORY}`]);
-        const [build] = storyCalls(seam, "work:drive-continue");
+        assert.deepEqual(ids(seam).slice(0, 3), [`build@${CR_STORY}`, `review@${CR_STORY}`, `verify@${CR_STORY}`]);
+        const [build] = storyCalls(seam, "work:drive-build");
         const [review] = storyCalls(seam, "work:drive-review");
         const [verify] = storyCalls(seam, "work:drive-verify");
         assert.equal(build.status, "in-progress", "the maker leaves the story in-progress");
@@ -387,8 +387,8 @@ const codeReviewOrderTests = [
           overrides: { "work:validate": async () => (++validations === 1 ? { findings: [{ code: "case-failed", path: "tasks/00_ready.feature", message: "ready is still red" }] } : { findings: [] }) },
         });
         await runCodeReviewLoop(fx, seam);
-        assert.deepEqual(ids(seam).slice(0, 3), [`continue@${CR_STORY}`, `continue@${CR_STORY}`, `review@${CR_STORY}`], "the red build is re-driven before any review");
-        const [first, fix] = storyCalls(seam, "work:drive-continue");
+        assert.deepEqual(ids(seam).slice(0, 3), [`build@${CR_STORY}`, `build@${CR_STORY}`, `review@${CR_STORY}`], "the red build is re-driven before any review");
+        const [first, fix] = storyCalls(seam, "work:drive-build");
         assert.equal(first.fix, null);
         assert.deepEqual(fix.fix.findings.map((finding) => finding.code), ["case-failed"], "the existing build-to-green fix carries the gate's finding");
         assert.equal(storyCalls(seam, "work:drive-review")[0].review.buildRun.runId, fix.runId, "the one review judges the green build");
@@ -426,10 +426,10 @@ const codeReviewOrderTests = [
         const builds = {};
         for (const ref of [CR_STORY, other.ref]) {
           const item = await resolveCrItem(fx, ref);
-          const minted = await startCrRun(item, { brief: { loop: { loopRunId: "lr-wave", phase: "continue", cycle: 1, scope: "03" } }, now: CR_NOW });
+          const minted = await startCrRun(item, { brief: { loop: { loopRunId: "lr-wave", phase: "build", cycle: 1, scope: "03" } }, now: CR_NOW });
           const record = await completeCrRun(item, { runId: minted.runId, outcome: "done", now: CR_NOW });
           builds[ref] = record.runId;
-          const phaseRun = { item, record, outcome: { outcome: "done" }, cycle: 1, phase: "continue", changeBaseline: null, progressBaseCommit: null, gradeAbsent: null };
+          const phaseRun = { item, record, outcome: { outcome: "done" }, cycle: 1, phase: "build", changeBaseline: null, progressBaseCommit: null, gradeAbsent: null };
           settled[ref] = await settleCrStoryCycle(phaseRun, bookkeeping, ctx, { ...options, ctx, spawnReviewDrive: spawnPhaseDrive, next: { state: "ready", ref, type: "story" } });
         }
         assert.deepEqual(spawned.map((args) => [args.ref, args.phase, typeof args.reviewFile]), [[CR_STORY, "review", "string"], [other.ref, "review", "string"]], "one review child per lane story");
@@ -455,7 +455,7 @@ const codeReviewOrderTests = [
       assert.deepEqual(inReviewMoves(seam), [], "no second move");
     }],
     ["a verify run with UAT outstanding", "existing UAT boundary", { fixture: { uat: true } }, (seam, state) => {
-      assert.deepEqual(ids(seam), [`continue@${CR_STORY}`, `review@${CR_STORY}`, `verify@${CR_STORY}`], "the review comes before verify, and the loop goes no further");
+      assert.deepEqual(ids(seam), [`build@${CR_STORY}`, `review@${CR_STORY}`, `verify@${CR_STORY}`], "the review comes before verify, and the loop goes no further");
       assert.equal(state.act.stop, "uat-gate", "the UAT gate still holds");
     }],
     ["a completed refine phase with no build", "no independent review", { fixture: { tasks: false } }, (seam) => {
@@ -463,14 +463,14 @@ const codeReviewOrderTests = [
       assert.deepEqual(seam.of("work:drive-review"), [], "a refine earns no code review");
     }],
     ["an interrupted build", "existing recovery before review", { continues: [{ outcome: "failed", failureReason: "timeout" }] }, async (seam, state, fx) => {
-      const [interrupted, recovered] = storyCalls(seam, "work:drive-continue");
+      const [interrupted, recovered] = storyCalls(seam, "work:drive-build");
       const [review] = storyCalls(seam, "work:drive-review");
       assert.ok(interrupted && recovered, "the build is retried first");
       assert.equal(review.review.buildRun.runId, recovered.runId, "the one review judges the recovered build");
       assert.equal((await storyRuns(fx)).find((run) => run.runId === interrupted.runId).state, "failed");
     }],
     ["a build in a run with code review off", "today's gate path with no code-review session", { fixture: { codeReview: null } }, (seam) => {
-      assert.deepEqual(ids(seam).slice(0, 2), [`continue@${CR_STORY}`, `verify@${CR_STORY}`]);
+      assert.deepEqual(ids(seam).slice(0, 2), [`build@${CR_STORY}`, `verify@${CR_STORY}`]);
       assert.deepEqual(seam.of("work:drive-review"), []);
     }],
   ].map(([example, route, setup, check]) => ({
@@ -493,7 +493,7 @@ const codeReviewFixTests = [
       await withCodeReview({}, async (fx) => {
         const seam = codeReviewRegistry(fx, { reviews: [[crBlocker("the list crashes when empty", "structural"), crBlocker("the list crashes when empty", "behavioural")], []] });
         await runCodeReviewLoop(fx, seam);
-        const [build, fix] = storyCalls(seam, "work:drive-continue");
+        const [build, fix] = storyCalls(seam, "work:drive-build");
         const [first, delta] = storyCalls(seam, "work:drive-review");
         assert.equal(fix.fix.blockerCount, 1, "two lenses, one defect: one Blocker reaches the maker");
         assert.deepEqual(fix.fix.blockers.map((claim) => claim.finding), ["the list crashes when empty"]);
@@ -518,7 +518,7 @@ const codeReviewFixTests = [
         assert.equal(state.act.blockerCount, 1);
         assert.equal(state.act.previousBlockerCount, 1);
         assert.match(lines.at(-1), /blockerCount=1; previousBlockerCount=1/u, "the halt line carries both counts");
-        assert.equal(storyCalls(seam, "work:drive-continue").length, 2, "no further fix");
+        assert.equal(storyCalls(seam, "work:drive-build").length, 2, "no further fix");
         assert.deepEqual(seam.of("work:drive-verify"), [], "no verify");
         assert.equal(await storyStatus(fx), "in-progress");
         const decisions = (await reviewRunsOf(fx)).map((run) => run.brief.reviewDecision.act);
@@ -533,7 +533,7 @@ const codeReviewFixTests = [
         const counted = (n) => ["a", "b", "c", "d"].slice(0, n).map((id) => crBlocker(`defect ${id}`));
         const seam = codeReviewRegistry(fx, { reviews: [counted(4), counted(3), counted(2), counted(1)] });
         const { state } = await runCodeReviewLoop(fx, seam);
-        assert.equal(storyCalls(seam, "work:drive-continue").length, 1 + MAX_REVIEW_ROUNDS, "exactly MAX_REVIEW_ROUNDS fixes");
+        assert.equal(storyCalls(seam, "work:drive-build").length, 1 + MAX_REVIEW_ROUNDS, "exactly MAX_REVIEW_ROUNDS fixes");
         assert.equal(state.act.stop, "cap-exhausted");
         assert.equal(state.act.producer, "review:rounds>=hard-cap");
         assert.equal(state.act.round, MAX_REVIEW_ROUNDS);
@@ -544,7 +544,7 @@ const codeReviewFixTests = [
   },
   ...[
     ["only an Important and a Nit", "records their established dispositions without a Blocker cycle", { reviews: [[crImportant(), crNit()]] }, async (fx, seam) => {
-      assert.equal(storyCalls(seam, "work:drive-continue").length, 1, "no fix cycle");
+      assert.equal(storyCalls(seam, "work:drive-build").length, 1, "no fix cycle");
       const [run] = await reviewRunsOf(fx);
       assert.equal(run.brief.reviewDecision.act, "promote");
       assert.deepEqual(run.brief.reviewDecision.workItems.map((item) => [item.finding.severity, item.disposition]), [["important", "work-item"], ["nit", "work-item"]]);
@@ -553,7 +553,7 @@ const codeReviewFixTests = [
     ["a decreasing positive count within the hard cap", "uses the existing admissible Blocker fix route", { reviewRounds: 1, reviews: [[crBlocker("a"), crBlocker("b")], [crBlocker("a")], []] }, async (fx, seam) => {
       const decisions = (await reviewRunsOf(fx)).map((run) => run.brief.reviewDecision);
       assert.deepEqual(decisions.map((decision) => [decision.act, decision.round ?? null]), [["fix", 1], ["fix", 2], ["promote", null]]);
-      assert.equal(storyCalls(seam, "work:drive-continue").length, 3);
+      assert.equal(storyCalls(seam, "work:drive-build").length, 3);
     }],
     ["an increased Blocker count", "halts for no progress", { reviewRounds: 3, reviews: [[crBlocker("a")], [crBlocker("a"), crBlocker("b")]] }, async (fx, seam, state) => {
       assert.equal(state.act.stop, "no-progress");
@@ -565,7 +565,7 @@ const codeReviewFixTests = [
       const decisions = (await reviewRunsOf(fx)).map((run) => run.brief.reviewDecision);
       assert.deepEqual(decisions.map((decision) => decision.act), ["fix", "promote"]);
       assert.equal(decisions[1].round, undefined, "the clean pass spends no round");
-      assert.equal(storyCalls(seam, "work:drive-continue").length, 2);
+      assert.equal(storyCalls(seam, "work:drive-build").length, 2);
       assert.equal(inReviewMoves(seam).length, 1);
     }],
   ].map(([example, action, setup, check]) => ({
@@ -589,7 +589,7 @@ const codeReviewFixTests = [
           { act: second.act, round: second.round, cap: second.cap, hardCap: second.hardCap, blockerCount: second.blockerCount, previousBlockerCount: second.previousBlockerCount },
           { act: "fix", round: 2, cap: 1, hardCap: MAX_REVIEW_ROUNDS, blockerCount: 1, previousBlockerCount: 2 },
         );
-        assert.equal(storyCalls(seam, "work:drive-continue")[2].fix.blockerCount, 1, "the second fix carries the new count");
+        assert.equal(storyCalls(seam, "work:drive-build")[2].fix.blockerCount, 1, "the second fix carries the new count");
       });
     },
   },
@@ -605,7 +605,7 @@ const codeReviewRecoveryTests = [
         fx.workspace.config.work.agents = { codeReview: { model: "opus" } };
         const seam = codeReviewRegistry(fx, { reviews: [[]] });
         await runCodeReviewLoop(fx, seam, { resume: true });
-        assert.deepEqual(storyCalls(seam, "work:drive-continue"), [], "no rebuild");
+        assert.deepEqual(storyCalls(seam, "work:drive-build"), [], "no rebuild");
         const reviews = storyCalls(seam, "work:drive-review");
         assert.equal(reviews.length, 1, "the outstanding review, once");
         assert.equal(reviews[0].model, "sonnet", "on the model the loop pinned, not today's settings");
@@ -619,12 +619,12 @@ const codeReviewRecoveryTests = [
       await withCodeReview({}, async (fx) => {
         const first = codeReviewRegistry(fx, { reviews: [[crBlocker("a"), crBlocker("b")]], onInvoke: died((id, input, seam) => id === "work:next" && seam.of("work:drive-review").length === 1) });
         await runToDeath(fx, first);
-        const second = codeReviewRegistry(fx, { onInvoke: died((id, input, seam) => id === "work:next" && seam.of("work:drive-continue").length === 0) });
+        const second = codeReviewRegistry(fx, { onInvoke: died((id, input, seam) => id === "work:next" && seam.of("work:drive-build").length === 0) });
         const narrated = await runToDeath(fx, second, { resume: true });
         assert.ok(narrated.some((line) => /Code review 03\/01 — blockers, 2 Blocker\(s\), pass 1 .*: fix round 1 of 1\./u.test(line)), "the first resume re-admitted the recorded fix, then died before its maker");
         const third = codeReviewRegistry(fx, { reviews: [[]] });
         await runCodeReviewLoop(fx, third, { resume: true });
-        const fixes = [first, second, third].flatMap((seam) => storyCalls(seam, "work:drive-continue")).filter((call) => call.fix != null);
+        const fixes = [first, second, third].flatMap((seam) => storyCalls(seam, "work:drive-build")).filter((call) => call.fix != null);
         assert.equal(fixes.length, 1, "one maker fix for that verdict");
         assert.equal(fixes[0].fix.blockerCount, 2, "its prior Blocker count retained");
         const decisions = (await reviewRunsOf(fx)).map((run) => run.brief.reviewDecision);
@@ -641,7 +641,7 @@ const codeReviewRecoveryTests = [
         assert.equal(await storyStatus(fx), "in-progress", "it died before the status write");
         const seam = codeReviewRegistry(fx);
         await runCodeReviewLoop(fx, seam, { resume: true });
-        assert.deepEqual(storyCalls(seam, "work:drive-continue"), []);
+        assert.deepEqual(storyCalls(seam, "work:drive-build"), []);
         assert.deepEqual(storyCalls(seam, "work:drive-review"), []);
         assert.deepEqual(inReviewMoves(seam), [{ ref: CR_STORY, to: "in-review", from: "in-progress" }]);
         assert.equal((await reviewRunsOf(fx)).length, 1);
@@ -672,7 +672,7 @@ const codeReviewRecoveryTests = [
     ["a new fix changed the reviewed tree", "requires a fresh delta pass", async (fx) => {
       const seam = codeReviewRegistry(fx, { reviews: [[crBlocker("a")], []] });
       await runCodeReviewLoop(fx, seam);
-      const [, fix] = storyCalls(seam, "work:drive-continue");
+      const [, fix] = storyCalls(seam, "work:drive-build");
       const runs = await reviewRunsOf(fx);
       assert.deepEqual(runs.map((run) => run.brief.codeReview.pass), [1, 2]);
       assert.equal(runs[1].brief.codeReview.buildRunId, fix.runId, "the fixed tree gets its own pass");
@@ -702,10 +702,10 @@ workLoopProductionReviewBoundTests.push(...[true, false].map((on) => ({
   async run() {
     await withCodeReview({ codeReview: on ? {} : null }, async (fx) => {
       const item = await resolveCrItem(fx, CR_STORY);
-      const loop = { loopRunId: "lr-env", scope: "03", phase: "continue", cycle: 1, ...(on ? { codeReview: { on: true, source: "settings" } } : {}) };
+      const loop = { loopRunId: "lr-env", scope: "03", phase: "build", cycle: 1, ...(on ? { codeReview: { on: true, source: "settings" } } : {}) };
       const minted = await startCrRun(item, { brief: { loop }, now: CR_NOW });
       const driver = completingDriver(fx);
-      await _aofApplication.getCommand("work:drive-continue").run({ ref: CR_STORY, run: minted.runId }, { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin: new PassThrough() });
+      await _aofApplication.getCommand("work:drive-build").run({ ref: CR_STORY, run: minted.runId }, { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin: new PassThrough() });
       assert.equal(driver.spawnCalls.length, 1, "one maker session");
       assert.equal(driver.spawnCalls[0].options.env.AOF_RUN_ID, minted.runId);
       assert.equal(driver.spawnCalls[0].options.env.AOF_LOOP_CODE_REVIEW, on ? "1" : undefined);
@@ -741,7 +741,7 @@ async function withRatchetLoop({ review, buildNoProgressRounds = 2, cap = 8 }, b
 }
 // What the maker double does, round by round: `rounds[i]` runs in build round i+1 (the last repeats).
 const buildRounds = (rounds, edits) => async (_ctx, calls) => {
-  const round = Math.min(calls.filter((call) => call.id === "work:drive-continue").length, rounds.length) - 1;
+  const round = Math.min(calls.filter((call) => call.id === "work:drive-build").length, rounds.length) - 1;
   await edits[rounds[round]]();
 };
 const SNAPSHOT_REF = "refs/aof/ratchet/03-01";
@@ -766,7 +766,7 @@ const ratchetLoopTests = [
         const seam = codeReviewRegistry(fx, { realRatchet: true, reviews: [[], [], []], onContinue: buildRounds(["deleteOne"], edit) });
         await runCodeReviewLoop(fx, seam);
         assert.ok(gitIn(fx.projectRoot, "rev-parse", "--verify", `${SNAPSHOT_REF}^{commit}`), "the first continue run pinned the contract");
-        const [first, fix] = storyCalls(seam, "work:drive-continue");
+        const [first, fix] = storyCalls(seam, "work:drive-build");
         assert.ok(storyCalls(seam, "work:drive-review").length >= 1, "Given the code review pass ran, and it was clean");
         assert.equal(reviewMoves(seam)[0].from, "in-progress", "the loop moved the story to in-review, and the move ran the ratchet");
         assert.equal(fix.status, "in-progress", "the story stays in-progress");
@@ -786,7 +786,7 @@ const ratchetLoopTests = [
         const { state } = await runCodeReviewLoop(fx, seam);
         assert.equal(state.act.stop, "no-progress", "the loop halts as it does for any build that cannot go green");
         assert.equal(await statusAt(fx.storyDir), "in-progress");
-        assert.equal(storyCalls(seam, "work:drive-continue").length, 3, "the first build and two rounds that left the shrink in place");
+        assert.equal(storyCalls(seam, "work:drive-build").length, 3, "the first build and two rounds that left the shrink in place");
         assert.deepEqual(moves, ["ratchet-contract-shrank", "ratchet-contract-shrank", "ratchet-contract-shrank"], "every move to in-review was refused by the ratchet");
         assert.equal(storyCalls(seam, "work:drive-verify").length, 0, "verify never ran on a story that did not reach review");
       });
@@ -807,7 +807,7 @@ const ratchetLoopTests = [
         assert.equal(moves[0], "ratchet-contract-shrank", "the first move to in-review was refused by the ratchet");
         if (row.result === "in-review") {
           assert.equal(moves[1], "moved", "the move after the restore went through");
-          assert.equal(storyCalls(seam, "work:drive-continue").length, 2, "exactly two continue drives ran");
+          assert.equal(storyCalls(seam, "work:drive-build").length, 2, "exactly two continue drives ran");
         }
       });
     },

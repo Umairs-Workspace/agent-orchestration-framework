@@ -105,7 +105,7 @@ function buildDriverCommand(driver, brief) {
 // (task 00).
 //
 // THE WHOLE DIRECTIVE COMMAND STRING (`/aof:refine <ref> --all`,
-// `/aof:continue`, `/aof:verify <ref>`) is typed into that ONE session's PTY stdin as
+// `/aof:build`, `/aof:verify <ref>`) is typed into that ONE session's PTY stdin as
 // a SINGLE newline-terminated `pty.write` — never baked into the spawn argv as a `-p`
 // prompt (task 01). ONE long-lived interactive session per assignment:
 // driveInteractiveClaudeSession spawns exactly once and resolves exactly once, for
@@ -186,7 +186,7 @@ ${NEEDS_INPUT_SENTINEL} on a line of its own. Then stop.`;
 // DIRECTIVE_COMPLETE — the DECLARED-completion sentinel pair (m42 follow-up,
 // operator-verified truncation 2026-07-26). "end_turn + transcript silence" is a
 // GUESS about completion, and every guess so far has truncated a live run (the ~3s
-// window killed `/aof:continue 18` at 14.7 min mid-build; the 5-minute window killed
+// window killed `/aof:build 18` at 14.7 min mid-build; the 5-minute window killed
 // the SAME milestone's next run the following day — background developer agents are
 // routinely quiet for longer than any fixed window). The honest signal is the model
 // DECLARING completion, exactly like NEEDS_INPUT already declares a blocking
@@ -344,7 +344,7 @@ const COMPLETION_POLL_MS = 1500;
 // COMPLETION_IDLE_MS — VERIFICATION (premature-done, live soak 2026-07-25; REVISED
 // 2026-07-26 after the SAME truncation recurred at 5 minutes). `end_turn` means "the
 // MODEL finished speaking", NOT "the WORK is finished". The ~3s window truncated
-// `/aof:continue 18` at 14.7 min (measured); the 5-minute window truncated the same
+// `/aof:build 18` at 14.7 min (measured); the 5-minute window truncated the same
 // milestone's next run a day later — a background story build is routinely quiet for
 // longer than ANY comfortable fixed window, so the window is not the fix. Two
 // structural changes replace the constant-tuning:
@@ -530,7 +530,7 @@ async function defaultWatchTranscriptCompletion({
       // The quiet-stretch clock reads the WHOLE session tree, never just the parent
       // file — a parked parent whose background agents are still writing THEIR
       // transcripts is a session mid-work, not a quiet one (the exact truncation
-      // measured live on `/aof:continue 18`, twice).
+      // measured live on `/aof:build 18`, twice).
       const mtimeMs = await latestSessionActivityMtimeMs(projectsDir, sessionId);
       const outcome = await readTranscriptTerminalOutcome(file, sinceOffset, pendingQuery);
       // ANY movement anywhere in the tree restarts the quiet stretch — the session is

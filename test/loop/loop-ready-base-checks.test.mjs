@@ -35,7 +35,7 @@ export const loopReadyBaseChecksTests = [
         [undefined, false], [null, false], ["3", false], [2.5, false], [-1, false], [true, false], [[], false],
       ];
       for (const [value, passes] of cases) {
-        const config = value === undefined ? { work: { autonomous: {} } } : { work: { autonomous: { maxAttempts: value } } };
+        const config = value === undefined ? { work: { autonomous: {} } } : { work: { loop: { maxAttempts: value } } };
         const result = ready({ config });
         const check = row(result, "cap-declared");
         assert.equal(check.state, passes ? "pass" : "fail", String(value));

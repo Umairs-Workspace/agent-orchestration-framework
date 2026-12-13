@@ -2,6 +2,7 @@
 import { createDiagramExportCommand } from "@aof/diagrams/commands/export";
 import { generatorFor } from "@aof/diagrams/generators";
 import { findBrowser } from "@aof/execution/svg-rasterizer";
+import { planDirFor } from "@aof/work/plan-store";
 
 export function assembleCommandsDiagramExport({ configInspectServices, commandsResolveServices, diagramsRasterizeServices }) {
   // Core constructs this application service from its owning package.
@@ -12,7 +13,7 @@ export function assembleCommandsDiagramExport({ configInspectServices, commandsR
   const { resolveItemExact } = commandsResolveServices;
 
   const { rasterizeSvg } = diagramsRasterizeServices;
-  const { diagramExportCommand } = createDiagramExportCommand({ resolveWorkDiagrams, generatorFor, requireLocalCheckout, resolveItemExact, findBrowser, rasterizeSvg });
+  const { diagramExportCommand } = createDiagramExportCommand({ resolveWorkDiagrams, generatorFor, requireLocalCheckout, resolveItemExact, findBrowser, rasterizeSvg, planDirFor });
 
   return { diagramExportCommand };
 }

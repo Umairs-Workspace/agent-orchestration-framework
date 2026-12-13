@@ -62,7 +62,7 @@ export const loopDrivenRowCarriesTheGradeTests = [
       const { state } = await loopWith(emitsFailing([["beta", "beta did not close"]], ["alpha", "gamma"]), {
         options: { cap: 2, reviewRounds: 9 },
       });
-      const row = state.driven.find((entry) => entry.phase === "continue");
+      const row = state.driven.find((entry) => entry.phase === "build");
       assert.ok(row, "guard: a build was driven and graded");
 
       // THE VERDICT.
@@ -184,7 +184,7 @@ export const loopDrivenRowCarriesTheGradeTests = [
       ];
       for (const row of rows) {
         const { state } = await loopWith(row.plan, { options: row.options, ...(row.driverFor ? { driverFor: row.driverFor } : {}) });
-        const driven = state.driven.find((entry) => entry.phase === "continue");
+        const driven = state.driven.find((entry) => entry.phase === "build");
         // THE DRIVEN ROW'S VERDICT READS <verdict>.
         assert.equal(driven.verdict, row.verdict, `[${row.verdict}] the driven row's verdict reads ${row.verdict}`);
         // AND THE OBSERVED COUNTS ARE REPORTED WHETHER OR NOT THE VERDICT IS <verdict>.
@@ -205,7 +205,7 @@ export const loopDrivenRowCarriesTheGradeTests = [
         const spawn = stubRubric(emitsFailing([["beta", "still red"]], ["alpha"]));
         const state = await runLoopBody({ scope: "03" }, gradingCtx(fx, { driver, report: capturingReport(), spawn }));
 
-        const attempts = state.driven.filter((row) => row.phase === "continue" && row.cycle === 1);
+        const attempts = state.driven.filter((row) => row.phase === "build" && row.cycle === 1);
         // EACH ATTEMPT HAS ITS OWN DRIVEN ROW.
         assert.deepEqual(attempts.map((row) => row.attempt), [1, 2], "the failed attempt and its retry each have a row, on the same cycle");
         assert.equal(new Set(attempts.map((row) => row.runId)).size, 2, "…each naming its own run");
@@ -231,16 +231,16 @@ export const loopDrivenRowCarriesTheGradeTests = [
       // `state.driven` (`loop-command-gate:37`, `sequencing:23`, `stops:251,434`), plus the
       // loop's own `reportLine` projection. Each must still yield what it yields today.
       const { state } = await loopWith(emitsFailing(), { options: { cap: 2, reviewRounds: 9 } });
-      assert.deepEqual(state.driven.filter((row) => row.phase === "continue").map((row) => row.cycle), [1, 2]);
+      assert.deepEqual(state.driven.filter((row) => row.phase === "build").map((row) => row.cycle), [1, 2]);
       assert.deepEqual(state.driven.map(({ ref, phase, cycle }) => ({ ref, phase, cycle })), [
-        { ref: "03/01", phase: "continue", cycle: 1 },
-        { ref: "03/01", phase: "continue", cycle: 2 },
+        { ref: "03/01", phase: "build", cycle: 1 },
+        { ref: "03/01", phase: "build", cycle: 2 },
       ]);
       assert.deepEqual(state.driven.map((row) => row.attempt), [1, 1]);
       assert.deepEqual(state.driven.map(({ attempt }) => attempt), [1, 1]);
       assert.deepEqual(
         state.driven.map((row) => `Driven ${row.ref} — ${row.phase} (${row.outcome}).`),
-        ["Driven 03/01 — continue (done).", "Driven 03/01 — continue (done)."],
+        ["Driven 03/01 — build (done).", "Driven 03/01 — build (done)."],
         "the loop's own report projection is unchanged",
       );
 

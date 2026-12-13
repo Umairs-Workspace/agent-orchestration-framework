@@ -139,7 +139,7 @@ async function fullStream(context) {
   await declareFinding(context, "41", "SESSION.md", { id: "F-02", stage: "refine" });
   await writeLedger(context, "39", [rawRow("r1", "the board lied"), classificationRow("c1", "r1"), recallRow("k1")]);
   await writeLedger(context, "39/02", [rawRow("r2", "a second note", "developer")]);
-  await writeRun(context, "39", { state: "done", sessionId: "s-1", phase: "continue" });
+  await writeRun(context, "39", { state: "done", sessionId: "s-1", phase: "build" });
   await writeRun(context, "39/02", { state: "failed", sessionId: "s-2", failureReason: "cap-exhausted" });
   await writeRun(context, "41", { state: "cancelled" });
   await writeRun(context, "41", { state: "running" });
@@ -570,7 +570,7 @@ async function consumerFixture(context, { extraFindings = 0 } = {}) {
   await writeLedger(context, "39", [rawRow("r1", "the board lied"), classificationRow("c1", "r1"), rawRow("r2", "a second note")]);
   await writeRun(context, "39", { state: "done", phase: "refine" });
   await writeRun(context, "39", { state: "cancelled" });
-  await writeRun(context, "39", { state: "failed", phase: "continue", failureReason: "cap-exhausted" });
+  await writeRun(context, "39", { state: "failed", phase: "build", failureReason: "cap-exhausted" });
 }
 
 function runJson(context, command) {

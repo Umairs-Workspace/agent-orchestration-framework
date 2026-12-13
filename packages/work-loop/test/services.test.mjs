@@ -34,13 +34,13 @@ test("orchestration composition is inert and the package contributes all five co
   const wave = createWaveOrchestration({ ...services, cycle });
   const shell = createLoopShell({ ...services, cycle, wave });
   const drivers = createPhaseDrivers(services);
-  const input = { loop: shell.loopCommand, refine: drivers.refineDriverCommand, continue: drivers.continueDriverCommand, verify: drivers.verifyDriverCommand, repair: drivers.repairDriverCommand };
+  const input = { loop: shell.loopCommand, refine: drivers.refineDriverCommand, build: drivers.buildDriverCommand, verify: drivers.verifyDriverCommand, repair: drivers.repairDriverCommand };
   const contribution = createWorkLoopContribution(input);
-  assert.deepEqual(contribution.commands.map(command => command.id), ["work:loop", "work:drive-refine", "work:drive-continue", "work:drive-verify", "work:drive-repair"]);
+  assert.deepEqual(contribution.commands.map(command => command.id), ["work:loop", "work:drive-refine", "work:drive-build", "work:drive-verify", "work:drive-repair"]);
   assert.equal(contribution.commands[4], drivers.repairDriverCommand);
   assert.deepEqual(drivers.repairDriverCommand.cli.route, ["work", "drive", "repair"], "aof work drive repair is routed to work:drive-repair");
   assert.equal(contribution.commands[0], shell.loopCommand);
-  assert.equal(contribution.commands[2], drivers.continueDriverCommand);
+  assert.equal(contribution.commands[2], drivers.buildDriverCommand);
   for (const value of [cycle, wave, shell, drivers, contribution, contribution.commands]) assert.ok(Object.isFrozen(value));
   assert.throws(() => createWorkLoopContribution({ ...input, verify: input.refine }), /all four phase drivers/);
   assert.throws(() => createWorkLoopContribution({ ...input, repair: undefined }), /all four phase drivers/, "the repair driver is required too");
@@ -137,11 +137,11 @@ test("child drive uses supplied CLI only for Node and preserves subprocess argum
     getCliEntry: () => { entryReads++; return "application/cli.mjs"; },
     runBounded: async options => { calls.push(options); return { outcome: "exited", exitCode: 0, stdout: '{"outcome":"done"}', stderr: "" }; },
   });
-  const input = { ref: "42/01", phase: "continue", runId: "r1", lane: "lane" };
+  const input = { ref: "42/01", phase: "build", runId: "r1", lane: "lane" };
   const result = await services.spawnLaneDrive(input);
   assert.equal(result.outcome, "document");
   assert.equal(calls[0].command, process.execPath);
-  assert.deepEqual(calls[0].args, ["application/cli.mjs", "work", "drive", "continue", "42/01", "--run", "r1", "--json"]);
+  assert.deepEqual(calls[0].args, ["application/cli.mjs", "work", "drive", "build", "42/01", "--run", "r1", "--json"]);
   assert.equal(calls[0].ownConsole, true);
   assert.equal(calls[0].stdin, "pipe");
   packaged = true;

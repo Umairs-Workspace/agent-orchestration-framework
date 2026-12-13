@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 const loopCommand = _aofApplication.getCommand("work:loop");
+const stopVerb = _aofApplication.getCommand("work:stop");
 const runLoopBody = _aofApplication.loop.commandTools.loop.runLoopBody;
 const invoke = _aofApplication.invoke;
 import { LOOP_STOPS, decideLoopScope } from "../../packages/work-loop/src/engine.mjs";
@@ -85,8 +86,7 @@ Feature: Ready
     config: {
       work: {
         dir: "wiki/work",
-        autonomous: { maxAttempts: cap },
-        ...(reviewRounds === undefined ? {} : { loop: { reviewRounds } }),
+        loop: { maxAttempts: cap, ...(reviewRounds === undefined ? {} : { reviewRounds }) },
       },
       ...(mesh === undefined ? {} : { mesh }),
     },
@@ -156,8 +156,8 @@ export async function treeFiles(root) {
 
 /** A loop declaration `D` (`loopRunId` "L1", scope "03"), in the wire shape the shell writes. */
 export const DECLARATION_L1 = Object.freeze({
-  loopRunId: "L1", scope: "03", level: "L2", cap: 3, phase: "continue", cycle: 1,
-  startedAt: "2026-09-13T11:00:00.000Z", id: "loop:autonomous-cascade", supervised: false,
+  loopRunId: "L1", scope: "03", level: "L2", cap: 3, phase: "build", cycle: 1,
+  startedAt: "2026-09-13T11:00:00.000Z", id: "loop:plan-cascade", supervised: false,
 });
 
 /**
@@ -352,64 +352,62 @@ export const loopCommandProbeTests = [
 
   // ══════════════ 130/02 task 00 — --stop is a flag in three homes, never enters the body ══════════════
   {
-    name: "130/02 task00 the three homes and the usage carry the flag, and FF-12602 leg 4 admits the ninth property and the eighth flag",
+    name: "130/02 task00 the three homes and the usage carry the flag, and FF-12602 leg 4 admits the ninth property and the eighth flag (229/05: the stop is aof work stop, and the loop no longer declares it)",
     async run() {
       const command = loopCommand;
-      assert.deepEqual(command.input.properties.stop, { type: "boolean" });
       assert.equal(command.input.additionalProperties, false);
       assert.deepEqual(command.input.required, ["scope"]);
-      assert.equal(command.cli.spec.flags.stop.type, "boolean");
-      assert.ok(typeof command.cli.spec.flags.stop.description === "string" && command.cli.spec.flags.stop.description.length > 0);
-      assert.match(command.cli.spec.usage, /\[--stop\]/u);
-      // 131/11 (ADR-009 §6) adds `handOff` by the same three-homes rule: the tenth property, the ninth flag.
-      // 141 adds `thinking` by the same rule: the eleventh property, the tenth flag.
-      // 191/04 (ADR-005 §2) adds `startHandOff` by the same rule: the sixteenth property, the fourteenth flag.
-      // `reclaim` (the operator's word that a loop is gone, on a resume or a hand-off) by the same rule:
-      // the seventeenth property, the fifteenth flag.
-      assert.deepEqual(Object.keys(command.input.properties).sort(), ["autonomous", "cap", "dryRun", "handOff", "level", "quiet", "reclaim", "resume", "reviewClaims", "scope", "stop", "startHandOff", "supervised", "thinking", "refine", "model", "noRepair", "noCodeReview", "runtime"].sort(), "the closed loop schema includes autonomous decision mode");
+      // 229/05 (ADR-006 §3): `stop`, `resume`, `reclaim`, `handOff` and `startHandOff` are gone from the loop's three homes.
+      for (const key of ["stop", "resume", "reclaim", "handOff", "startHandOff"]) {
+        assert.equal(key in command.input.properties, false, `no ${key} property`);
+      }
+      for (const flag of ["stop", "resume", "reclaim", "handOff", "startHandOff"]) assert.equal(flag in command.cli.spec.flags, false, `no ${flag} flag`);
+      assert.doesNotMatch(command.cli.spec.usage, /--stop|--resume|--reclaim|--hand-off/u);
+      assert.deepEqual(Object.keys(command.input.properties).sort(), ["autonomous", "cap", "dryRun", "level", "quiet", "reviewClaims", "scope", "supervised", "thinking", "refine", "model", "noRepair", "noCodeReview", "runtime", "holdVerify"].sort(), "the closed loop schema includes autonomous decision mode, and 229/04's held run");
       // 222/00 (ADR-001) adds `noCodeReview` by the same rule: a configured code review off for one run.
-      assert.equal(Object.keys(command.cli.spec.flags).length, 17, "assistant inferred from --model; no runtime flag");
+      assert.equal(Object.keys(command.cli.spec.flags).length, 13, "assistant inferred from --model; no runtime flag; 229/04's --hold-verify; 229/05 removed five");
       assert.equal(command.cli.launch({ dryRun: true }), null);
-      assert.equal(command.cli.launch({ stop: true }), null);
+      // The stop's three homes are the lifecycle verb's: a ref, the injected clock, and no flag.
+      assert.deepEqual(stopVerb.input.properties, { ref: { type: "string" }, now: { type: "string" } });
+      assert.equal(stopVerb.input.additionalProperties, false);
+      assert.deepEqual(stopVerb.cli.route, ["work", "stop"]);
+      assert.match(stopVerb.cli.spec.usage, /^aof work stop \[<ref>\]/u);
     },
   },
   {
-    name: "130/02 task00 [outline] argv shapes the flag only when it is passed, as --resume and --dry-run are (5 rows)",
+    name: "130/02 task00 [outline] argv shapes only what the verb takes: the loop drops the removed switches, aof work stop takes a ref (5 rows)",
     async run() {
       const rows = [
-        [{ stop: true }, { scope: "03", stop: true }],
-        [{}, { scope: "03" }],
-        [{ stop: false }, { scope: "03" }],
-        [{ stop: true, dryRun: true }, { scope: "03", stop: true, dryRun: true }],
-        [{ stop: true, resume: true }, { scope: "03", stop: true, resume: true }],
+        [loopCommand, { stop: true }, { scope: "03" }],
+        [loopCommand, {}, { scope: "03" }],
+        [loopCommand, { dryRun: true }, { scope: "03", dryRun: true }],
+        [stopVerb, {}, { ref: "03" }],
+        [stopVerb, { json: true }, { ref: "03" }],
       ];
-      for (const [options, input] of rows) assert.deepEqual(loopCommand.cli.argv(["03"], options), input, JSON.stringify(options));
+      for (const [command, options, input] of rows) assert.deepEqual(command.cli.argv(["03"], options), input, `${command.id} ${JSON.stringify(options)}`);
+      assert.deepEqual(stopVerb.cli.argv([], {}), {}, "no ref, no key");
     },
   },
   {
-    name: "130/02 task00 [outline] launch keeps a stop on the probe side, as it keeps dry-run (8 rows)",
+    name: "130/02 task00 [outline] launch keeps a dry run on the probe side; the stop verb has no foreground launch of its own (4 rows)",
     async run() {
-      for (const options of [{ stop: true }, { dryRun: true }, { stop: true, dryRun: true }, { stop: true, quiet: true }, { stop: true, resume: true }]) {
+      for (const options of [{ dryRun: true }, { dryRun: true, quiet: true }]) {
         assert.equal(loopCommand.cli.launch(options), null, JSON.stringify(options));
       }
-      for (const options of [{}, { resume: true }, { quiet: true }]) {
+      for (const options of [{}, { quiet: true }]) {
         assert.equal(typeof loopCommand.cli.launch(options), "function", JSON.stringify(options));
       }
+      assert.equal(stopVerb.cli.launch, undefined, "a stop writes a request and returns: it launches nothing");
     },
   },
   {
-    name: "130/02 task00 stop with resume is refused by code before any read, and writes nothing",
+    name: "130/02 task00 stop with resume is an unknown flag on the loop (229/05: the exclusivity refusal went with the switches), and writes nothing",
     async run() {
       const fx = await loopFixture();
       try {
-        const reads = [];
-        // The spy: a workspace whose every read is recorded — the core reaches `workDir` first.
-        const spied = new Proxy(fx.workspace, { get(target, key) { reads.push(String(key)); return target[key]; } });
-        await assert.rejects(
-          loopCommand.run({ scope: "03", stop: true, resume: true }, { workspace: spied }),
-          (error) => error.code === "loop-stop-exclusive" && error.status === 400,
-        );
-        assert.deepEqual(reads, [], "no read of the workspace at all");
+        for (const argv of [["03", "--stop", "--resume"], ["03", "--stop"], ["03", "--resume"]]) {
+          assert.throws(() => _aofApplication.cli.parseSpecArgv(argv, loopCommand.cli.spec, loopCommand.id), (error) => error.code === "unknown-flag" && /Unknown flag "--(stop|resume)" for work:loop/u.test(error.message), argv.join(" "));
+        }
         assert.deepEqual(await loopStopsFiles(), [], "no request file was written");
       } finally {
         await fx.cleanup();
@@ -417,17 +415,14 @@ export const loopCommandProbeTests = [
     },
   },
   {
-    name: "130/02 task00 [outline] run dispatches on stop alone — the probe without it, the seven-key document with it, and no project-tree write either way (6 rows)",
+    name: "130/02 task00 [outline] run dispatches on the verb alone — the loop is the probe, aof work stop the seven-key document, and no project-tree write either way (4 rows)",
     async run() {
       const rows = [
-        { input: { scope: "03" }, answer: "probe", files: [] },
-        { input: { scope: "03", stop: false }, answer: "probe", files: [] },
-        { input: { scope: "03", stop: true }, answer: "stop", files: ["L1.json"] },
-        { input: { scope: "03", stop: true, dryRun: true }, answer: "stop", files: ["L1.json"] },
-        { input: { scope: "03", stop: true, quiet: true }, answer: "stop", files: ["L1.json"] },
-        { input: { scope: "03", stop: true, level: "L1", cap: 9 }, answer: "stop", files: ["L1.json"] },
+        { verb: loopCommand, input: { scope: "03" }, answer: "probe", files: [] },
+        { verb: loopCommand, input: { scope: "03", stop: true }, answer: "probe", files: [] },
+        { verb: stopVerb, input: { ref: "03" }, answer: "stop", files: ["L1.json"] },
+        { verb: stopVerb, input: { ref: "03", now: "2026-09-13T12:00:00.000Z" }, answer: "stop", files: ["L1.json"] },
       ];
-      let reference = null;
       for (const row of rows) {
         await resetLoopStops();
         const fx = await loopFixture({ mesh: { nodeId: "win-host-a" } });
@@ -436,15 +431,12 @@ export const loopCommandProbeTests = [
           const fake = completingDriver(fx);
           const ctx = { ...fx.ctx, agentSessionDriverOptions: fake.options };
           const before = await treeFiles(fx.projectRoot);
-          const result = await loopCommand.run(row.input, ctx);
+          const result = await row.verb.run(row.input, ctx);
           if (row.answer === "probe") {
             assert.deepEqual(Object.keys(result), ["scope", "level", "cap", "loopRunId", "state", "next", "act", "stops", "resumable", "driven", "refine", "sessions"], JSON.stringify(row.input));
           } else {
             assert.deepEqual(Object.keys(result), ["ok", "loopRunId", "scope", "live", "request", "state", "path"], JSON.stringify(row.input));
             assert.equal(result.loopRunId, "L1");
-            const comparable = { ...result, path: path.basename(result.path) };
-            if (row.input.level != null) assert.deepEqual(comparable, reference, "level and cap play no part in a stop");
-            else reference = comparable;
           }
           if (row.answer === "probe") assert.equal(existsSync(loopStopsDir()), false, "loop-stops does not exist after a probe");
           else assert.deepEqual(await loopStopsFiles(), row.files, JSON.stringify(row.input));
@@ -546,8 +538,8 @@ export const loopCommandProbeTests = [
         { scope: "", code: "loop-stop-scope" },
         { scope: "05-03", code: "loop-stop-scope", message: /lo is greater than hi/u },
         { scope: "03/01", code: "loop-stop-scope" },
-        { scope: "04", code: "loop-stop-no-declaration", message: /04.*aof work loop 04/u },
-        { scope: "03", code: "loop-stop-no-declaration", situation: "bare-drive", message: /03.*aof work loop 03/u },
+        { scope: "04", code: "loop-stop-no-declaration", message: /04.*aof work start 04/u },
+        { scope: "03", code: "loop-stop-no-declaration", situation: "bare-drive", message: /03.*aof work start 03/u },
         { scope: "03", code: "loop-stop-not-local", situation: "remote", message: /umamis-mac-mini.*win-host-a.*stop it on umamis-mac-mini's own console/u },
       ];
       for (const row of rows) {
@@ -691,7 +683,7 @@ export const loopCommandProbeTests = [
     },
   },
   {
-    name: "130/02 task01 [outline] the command face maps the document to the CLI contract (5 rows)",
+    name: "130/02 task01 [outline] the command face maps the document to the CLI contract (5 rows) (229/05: through aof work stop)",
     async run() {
       const NOW = () => new Date("2026-09-13T12:00:00.000Z");
       // The two `ok: true` rows against the real core (a live loop, then its escalation on a dead
@@ -699,13 +691,14 @@ export const loopCommandProbeTests = [
       const fx = await loopFixture({ mesh: { nodeId: "win-host-a" } });
       try {
         await writeDeclarationRun(fx, { state: "running", at: NOW().toISOString() });
-        const first = await loopCommand.run({ scope: "03", stop: true, now: NOW() }, fx.ctx);
-        assert.deepEqual(first, { ok: true, loopRunId: "L1", scope: "03", live: true, request: "drain", state: "requested", path: stopRequestPath(loopStopsDir(), "L1") });
-        assert.equal(loopCommand.cli.render(first), `03 — stop requested (drain) for loop L1, live. ${first.path}`);
-        assert.deepEqual(loopCommand.cli.json(first), first, "json answers the document verbatim");
+        const first = await stopVerb.run({ ref: "03", now: NOW().toISOString() }, fx.ctx);
+        const document = { ok: true, loopRunId: "L1", scope: "03", live: true, request: "drain", state: "requested", path: stopRequestPath(loopStopsDir(), "L1") };
+        assert.deepEqual(first, document, "an item's stop answers the stop's own seven-key document");
+        assert.equal(stopVerb.cli.render(first), `03 — stop requested (drain) for loop L1, live. ${first.path}`);
+        assert.deepEqual(stopVerb.cli.json(first), first, "json answers the document verbatim");
         // Not live now (the heartbeat aged past the threshold): the second call escalates.
-        const second = await loopCommand.run({ scope: "03", stop: true, now: new Date("2026-09-13T13:00:00.000Z") }, fx.ctx);
-        assert.equal(loopCommand.cli.render(second), `03 — stop requested (cancel) for loop L1, not live. ${second.path}`);
+        const second = await stopVerb.run({ ref: "03", now: "2026-09-13T13:00:00.000Z" }, fx.ctx);
+        assert.equal(stopVerb.cli.render(second), `03 — stop requested (cancel) for loop L1, not live. ${second.path}`);
       } finally {
         await fx.cleanup();
       }
@@ -716,7 +709,7 @@ export const loopCommandProbeTests = [
           if (seed === "remote") await writeDeclarationRun(fx2, { state: "running", node: "umamis-mac-mini", at: NOW().toISOString() });
           const expected = await stopLoop(fx2.workspace, { scope, now: NOW });
           await assert.rejects(
-            loopCommand.run({ scope, stop: true, now: NOW() }, fx2.ctx),
+            stopVerb.run({ ref: scope, now: NOW().toISOString() }, fx2.ctx),
             (error) => error.code === code && error.status === status && error.message === expected.message,
             `${scope}: ${code} ${status}`,
           );
@@ -727,7 +720,7 @@ export const loopCommandProbeTests = [
     },
   },
   {
-    name: "130/02 task01 [outline] the child process prints the document or the refusal and exits accordingly (3 rows)",
+    name: "130/02 task01 [outline] the child process prints the document or the refusal and exits accordingly (3 rows) (229/05: through aof work stop)",
     async run() {
       const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
       const cliPath = path.join(root, "packages", "core", "bin", "aof.mjs");
@@ -742,7 +735,7 @@ export const loopCommandProbeTests = [
         try {
           if (row.seed) await writeDeclarationRun(fx, { state: "running", at: new Date().toISOString() });
           const env = { ...process.env, AOF_GLOBAL_HOME: process.env.AOF_GLOBAL_HOME };
-          const spawned = spawnCliSync(process.execPath, [cliPath, "work", "loop", "03", "--stop", ...row.flags], { cwd: fx.projectRoot, encoding: "utf8", env });
+          const spawned = spawnCliSync(process.execPath, [cliPath, "work", "stop", "03", ...row.flags], { cwd: fx.projectRoot, encoding: "utf8", env });
           assert.equal(spawned.status, row.exit, `${row.flags.join(" ")}: ${spawned.stderr}`);
           if (!row.seed) {
             assert.equal(spawned.stdout, "");

@@ -1,7 +1,7 @@
 // test/support/loop/code-review-fixture.mjs — the loop's independent code review (222/02), driven
 // through the real loop body and the real run store, with the three phase drivers as doubles.
 //
-// The doubles stand where a session would: `work:drive-continue` builds (or fixes) and answers done,
+// The doubles stand where a session would: `work:drive-build` builds (or fixes) and answers done,
 // `work:drive-review` writes the report a reviewer would and records the verdict the real driver
 // validates (`validateReviewResult` + `runs.recordReviewResult`, exactly the drive's own settle),
 // and `work:drive-verify` accepts. Every other command is the application's own: work:next, the
@@ -10,7 +10,7 @@ import { defaultApplication as aof } from "aof/default-application";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import { validateReviewResult } from "../../../packages/work-loop/src/review-result.mjs";
+import { validateReviewResult, withLens } from "../../../packages/work-loop/src/review-result.mjs";
 import { loopFixture } from "../../loop/loop-command-probe.test.mjs";
 import { CLEAN_RATCHET } from "../work/ratchet-fixture.mjs";
 
@@ -43,7 +43,10 @@ export async function storyRuns(fx) {
 }
 
 // The scripted registry. `reviews` is the reviewers' answers in order: an array of findings (the
-// report it writes), `"no-report"` (a session that ends without writing one), or a thrown error.
+// report it writes), `"no-report"` (a session that ends without writing one), `"incomplete"` (the
+// incomplete verdict the real driver records for a session that wrote no valid report, 229/08), or a
+// thrown error. A pass with a lens (the plan's security review) has its verdict stamped with it, as the
+// real driver stamps it.
 // `onInvoke(id, input, seam)` runs first on every call; a throw there is a process dying at that point.
 // `continues` is the makers' answers in order (a run outcome; done when exhausted).
 // `overrides[id](input, seam)` answers a command in place of the application's own.
@@ -56,7 +59,7 @@ export function codeReviewRegistry(fx, { reviews = [], continues = [], onContinu
     await onInvoke?.(id, input, seam);
     if (typeof overrides[id] === "function") return await overrides[id](input, seam);
     if (id === "work:status" && typeof input.status === "string") statuses.push({ ref: input.ref, to: input.status, from: await storyStatus(fx) });
-    if (id === "work:drive-continue") {
+    if (id === "work:drive-build") {
       calls.push({ id, ref: input.ref, runId: ctx.loopDrive.runId, fix: ctx.loopDrive.fix ?? null, status: await storyStatus(fx) });
       await onContinue?.(ctx, calls);
       return { outcome: "done", sessionId: `maker-${ctx.loopDrive.runId}`, ...(continues.shift() ?? {}) };
@@ -67,7 +70,12 @@ export function codeReviewRegistry(fx, { reviews = [], continues = [], onContinu
       const answer = reviews.shift() ?? [];
       if (answer instanceof Error) throw answer;
       if (answer === "no-report") return { outcome: "done", sessionId: `reviewer-${ctx.loopDrive.runId}` };
-      await recordReview(ctx.workspace, { ref: input.ref, runId: ctx.loopDrive.runId, buildRunId: review?.buildRun?.runId ?? null, findings: answer });
+      if (answer === "incomplete") {
+        const item = await resolveItemExact({ workspace: ctx.workspace }, input.ref);
+        await recordReviewResult(item, { runId: ctx.loopDrive.runId, review: withLens({ status: "incomplete", reason: "result-missing", detail: "the review session finished without writing its report" }, review?.lens) });
+        return { outcome: "done", sessionId: `reviewer-${ctx.loopDrive.runId}` };
+      }
+      await recordReview(ctx.workspace, { ref: input.ref, runId: ctx.loopDrive.runId, buildRunId: review?.buildRun?.runId ?? null, findings: answer, lens: review?.lens });
       return { outcome: "done", sessionId: `reviewer-${ctx.loopDrive.runId}` };
     }
     if (id === "work:drive-verify") {
@@ -95,11 +103,11 @@ export function codeReviewRegistry(fx, { reviews = [], continues = [], onContinu
 
 // What the review driver does once its session ends: validate the report the reviewer wrote and
 // record the verdict on the review run (`validateReviewResult` + `runs.recordReviewResult`).
-export async function recordReview(workspace, { ref, runId, buildRunId, findings }) {
+export async function recordReview(workspace, { ref, runId, buildRunId, findings, lens = null }) {
   const item = await resolveItemExact({ workspace }, ref);
   const identity = { ref, buildRunId, changeId: null, reviewRunId: runId };
   const verdict = validateReviewResult({ schema: 1, status: "complete", ...identity, findings }, identity);
-  await recordReviewResult(item, { runId, review: verdict });
+  await recordReviewResult(item, { runId, review: withLens(verdict, lens) });
 }
 
 // A second story beside the fixture's own (`03/02`), for two stories reviewed side by side.

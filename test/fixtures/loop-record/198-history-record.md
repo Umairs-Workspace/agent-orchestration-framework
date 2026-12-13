@@ -4,7 +4,7 @@
 
 ## What ran
 
-- **loop:autonomous-cascade** (`5eddf918-8b6a-458b-8b8d-85be84ad61a9`) — 1 cycle against a declared ceiling of 3; phases `continue`; 3 attempts; ended `failed` — agent_error.
+- **loop:autonomous-cascade** (`5eddf918-8b6a-458b-8b8d-85be84ad61a9`) — 1 cycle against a declared ceiling of 3; phases `build`; 3 attempts; ended `failed` — agent_error.
 
 ## The graph
 

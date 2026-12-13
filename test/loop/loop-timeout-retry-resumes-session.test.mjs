@@ -12,7 +12,7 @@ import path from "node:path";
 import { defaultSessionDriver as _aofSessions } from "aof/session-services";
 import { createFakePtySpawn, createFakeWhich } from "../support/mesh-worker-terminal-fixture.mjs";
 
-const continueDriverCommand = _aofApplication.getCommand("work:drive-continue");
+const buildDriverCommand = _aofApplication.getCommand("work:drive-build");
 const transitionRunStart = _aofApplication.execution.transitions.transitionRunStart;
 const completeRun = _aofApplication.execution.runs.completeRun;
 const recordSessionId = _aofApplication.execution.runs.recordSessionId;
@@ -33,7 +33,7 @@ async function fixture() {
     projectRoot,
     workDir,
     configPath: path.join(projectRoot, ".aof", "aof.config.json"),
-    config: { work: { dir: "wiki/work", autonomous: { maxAttempts: 3 } } },
+    config: { work: { dir: "wiki/work", loop: { maxAttempts: 3 } } },
   };
   return { projectRoot, workspace, cleanup: () => rm(projectRoot, { recursive: true, force: true }) };
 }
@@ -84,7 +84,7 @@ async function driveRetry({ reason, transcript }) {
     const retry = await timedOutLineage(fx, reason);
     const driver = scriptedDriver();
     driver.options.env = env;
-    await continueDriverCommand.run(
+    await buildDriverCommand.run(
       { ref: "03/01", run: retry.runId },
       { workspace: fx.workspace, agentSessionDriverOptions: driver.options },
     );

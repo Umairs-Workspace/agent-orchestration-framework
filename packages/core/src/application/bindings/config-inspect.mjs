@@ -41,7 +41,7 @@ import { describeOperatorProfile, operatorProfileDiagnostics, operatorProfileFro
 import { workDirFor } from "../../aof-gitignore.mjs";
 import { aofDirForConfig, readLocalConfig } from "../../workspace.mjs";
 import { LOCAL_ONLY_KEY, LOCAL_ONLY_KEYS, localOnlyMessage, perPersonSources } from "@aof/contracts/local-config";
-import { autoApproveDiagnostics, autoApproveSettingIn } from "@aof/contracts/loop-bounds";
+import { autoApproveDiagnostics, autoApproveSettingIn, resolveBenchmark } from "@aof/contracts/loop-bounds";
 import { designSystemDiagnostics } from "@aof/design-system/config";
 export function assembleConfigInspect({ dslServices, fsServices, workspaceServices, degradeServices, workToolchainServices = null }) {
   const { loadConfig } = dslServices;
@@ -1517,6 +1517,9 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
       return;
     }
     validateWorkAgents(work.agents, diagnostics);
+    // 229/08 — the benchmark a plan's benchmark step runs, read by the loop's one resolver.
+    const benchmark = resolveBenchmark(work.benchmark);
+    if (benchmark.invalid != null) diagnostics.push(diagnostic("error", "work.benchmark", `${benchmark.invalid}.`, "benchmark-invalid"));
     try { validateRuntimeSettings({ work }, { roles: [...acdRoleSet()] }); }
     catch (error) {
       // One defect, one diagnostic: a path the shape checks above already reported (141's

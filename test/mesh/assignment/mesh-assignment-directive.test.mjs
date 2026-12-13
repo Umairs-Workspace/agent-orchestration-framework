@@ -101,40 +101,40 @@ export const meshAssignmentDirectiveTests = [
     name: "assignment-directive: the phase → command mapper (refine carries --all; continue/verify do not; unknown degrades to refine)",
     run: async () => {
       assert.equal(assignmentDirectiveCommand("refine", "18"), "/aof:refine 18 --all");
-      assert.equal(assignmentDirectiveCommand("continue", "18"), "/aof:continue 18");
+      assert.equal(assignmentDirectiveCommand("build", "18"), "/aof:build 18");
       assert.equal(assignmentDirectiveCommand("verify", "18"), "/aof:verify 18");
-      assert.equal(assignmentDirectiveCommand("autonomous", "18"), "/aof:autonomous 18");
+      assert.equal(assignmentDirectiveCommand("start", "18"), "/aof:refine 18 --all", "start is a loop launch, not a command: the mapper degrades it to the refine default (229/07)");
       // An unknown/garbage phase never becomes arbitrary PTY text — it maps to the refine default.
       assert.equal(assignmentDirectiveCommand("rm -rf", "18"), "/aof:refine 18 --all");
       assert.equal(assignmentDirectiveCommand(undefined, "18"), "/aof:refine 18 --all");
-      assert.deepEqual([...ASSIGNMENT_PHASES], ["refine", "continue", "verify", "autonomous"]);
+      assert.deepEqual([...ASSIGNMENT_PHASES], ["refine", "build", "verify", "start"]);
       assert.equal(DEFAULT_ASSIGNMENT_PHASE, "refine");
     },
   },
   {
     name: "assignment-directive: isAssignmentPhase accepts only the closed set",
     run: async () => {
-      for (const p of ["refine", "continue", "verify", "autonomous"]) assert.equal(isAssignmentPhase(p), true, p);
-      for (const p of ["", "Refine", "build", "continue ", null, undefined, 3]) assert.equal(isAssignmentPhase(p), false, String(p));
+      for (const p of ["refine", "build", "verify", "start"]) assert.equal(isAssignmentPhase(p), true, p);
+      for (const p of ["", "Refine", "continue", "build ", null, undefined, 3]) assert.equal(isAssignmentPhase(p), false, String(p));
     },
   },
   {
     name: "assignment-directive: setAssignmentPhase / readAssignmentPhase round-trip, overwrite in place, refuse an invalid phase, and return null when absent",
     run: async () => withIsolatedStore(async ({ store }) => {
       assert.equal(readAssignmentPhase(store, "a1"), null, "no row → null (dispatch falls back to refine)");
-      setAssignmentPhase(store, "a1", "continue", { now: "2026-07-25T09:00:00.000Z" });
-      assert.equal(readAssignmentPhase(store, "a1"), "continue");
+      setAssignmentPhase(store, "a1", "build", { now: "2026-07-25T09:00:00.000Z" });
+      assert.equal(readAssignmentPhase(store, "a1"), "build");
       setAssignmentPhase(store, "a1", "verify", { now: "2026-07-25T09:01:00.000Z" });
       assert.equal(readAssignmentPhase(store, "a1"), "verify", "a re-write updates in place");
       assert.throws(() => setAssignmentPhase(store, "a1", "hack"), (e) => e.code === "assignment-phase-invalid");
     }),
   },
   {
-    name: "assignment-directive: the dispatch tick runs the recorded phase's command (/aof:continue) and FALLS BACK to the refine default when no phase is recorded",
+    name: "assignment-directive: the dispatch tick runs the recorded phase's command (/aof:build) and FALLS BACK to the refine default when no phase is recorded",
     run: async () => withIsolatedStore(async ({ store }) => {
       seedAssigned(store, { assignmentId: "asg-cont", itemRef: "18", targetNodeId: "worker-a" });
       seedAssigned(store, { assignmentId: "asg-plain", itemRef: "19", targetNodeId: "worker-a" });
-      setAssignmentPhase(store, "asg-cont", "continue");
+      setAssignmentPhase(store, "asg-cont", "build");
 
       const streamServer = fakeStreamServer({ connected: ["worker-a"] });
       await runControlDispatchReclaimTick({ workDir: "/tmp/none", projectRoot: "/tmp/none" }, streamServer, {
@@ -146,7 +146,7 @@ export const meshAssignmentDirectiveTests = [
       });
 
       const byId = new Map(streamServer.dispatched.map((f) => [f.assignmentId, f]));
-      assert.equal(byId.get("asg-cont")?.command, "/aof:continue 18", "the recorded `continue` phase dispatches /aof:continue");
+      assert.equal(byId.get("asg-cont")?.command, "/aof:build 18", "the recorded `build` phase dispatches /aof:build");
       assert.equal(byId.get("asg-plain")?.command, "/aof:refine 19 --all", "no phase row → the refine default, unchanged");
     }),
   },
@@ -156,13 +156,13 @@ export const meshAssignmentDirectiveTests = [
       const response = await fetch(new URL("/api/mesh/assign", url), {
         method: "POST",
         headers: { origin: new URL(url).origin, "content-type": "application/json" },
-        body: JSON.stringify({ ref: "38/04", nodeId: "worker-a", workspaceId, phase: "continue" }),
+        body: JSON.stringify({ ref: "38/04", nodeId: "worker-a", workspaceId, phase: "build" }),
       });
       assert.equal(response.status, 200, "the real route accepted the assign");
       const body = await response.json();
-      assert.equal(body.phase, "continue", "the result echoes the chosen phase");
+      assert.equal(body.phase, "build", "the result echoes the chosen phase");
       assert.ok(body.assignmentId, "…and carries the minted assignmentId");
-      assert.equal(await readPhaseRow(home, body.assignmentId), "continue", "the phase persisted in the side-table, keyed by the minted assignmentId");
+      assert.equal(await readPhaseRow(home, body.assignmentId), "build", "the phase persisted in the side-table, keyed by the minted assignmentId");
     }, { nodes: ["worker-a"] }),
   },
   {
@@ -214,8 +214,8 @@ export const meshAssignmentDirectiveTests = [
       seedAssigned(store, { assignmentId: "asg-cont", itemRef: "18", targetNodeId: "worker-a" });
       seedAssigned(store, { assignmentId: "asg-refine", itemRef: "20", targetNodeId: "worker-a" });
       seedAssigned(store, { assignmentId: "asg-cont-nobranch", itemRef: "21", targetNodeId: "worker-a" });
-      setAssignmentPhase(store, "asg-cont", "continue");
-      setAssignmentPhase(store, "asg-cont-nobranch", "continue");
+      setAssignmentPhase(store, "asg-cont", "build");
+      setAssignmentPhase(store, "asg-cont-nobranch", "build");
       setItemBranch(store, "ws-1", "18", "aof/mesh/18-73ab17b2");
 
       const streamServer = fakeStreamServer({ connected: ["worker-a"] });
@@ -226,7 +226,7 @@ export const meshAssignmentDirectiveTests = [
 
       const byId = new Map(streamServer.dispatched.map((f) => [f.assignmentId, f]));
       assert.equal(byId.get("asg-cont")?.baseBranch, "aof/mesh/18-73ab17b2", "continue reuses the item's recorded branch");
-      assert.equal(byId.get("asg-cont")?.command, "/aof:continue 18");
+      assert.equal(byId.get("asg-cont")?.command, "/aof:build 18");
       assert.equal(byId.get("asg-refine")?.baseBranch, undefined, "a refine branches fresh — no baseBranch");
       assert.equal(byId.get("asg-cont-nobranch")?.baseBranch, undefined, "a continue with no recorded branch carries none (first-ever run falls back to fresh)");
     }),
@@ -305,7 +305,7 @@ export const meshAssignmentDirectiveTests = [
   },
   {
     // MEASURED 2026-07-27 (the first autonomous dispatch, milestone 18 live): the
-    // tick hand-spelled `phase === "continue" || phase === "verify"` at its call
+    // tick hand-spelled `phase === "build" || phase === "verify"` at its call
     // site, so `autonomous` fell to the no-baseBranch default and the worker built
     // the milestone in a FRESH worktree off main — none of the refine's stories
     // existed there. The predicate now lives in ONE home (phaseRunsOnItemBranch):
@@ -320,7 +320,7 @@ export const meshAssignmentDirectiveTests = [
     run: async () => withIsolatedStore(async ({ store }) => {
       seedAssigned(store, { assignmentId: "asg-auto", itemRef: "18", targetNodeId: "worker-a", now: "2026-07-27T09:55:00.000Z" });
       seedAssigned(store, { assignmentId: "asg-verify", itemRef: "22", targetNodeId: "worker-a", now: "2026-07-27T09:55:00.000Z" });
-      setAssignmentPhase(store, "asg-auto", "autonomous");
+      setAssignmentPhase(store, "asg-auto", "start");
       setAssignmentPhase(store, "asg-verify", "verify");
       setItemBranch(store, "ws-1", "18", "aof/mesh/18-73ab17b2");
       setItemBranch(store, "ws-1", "22", "aof/mesh/22-feedface");
@@ -400,7 +400,7 @@ export const meshAssignmentDirectiveTests = [
         pushExec: realGitExec,
         requestWriteCredential: async () => null,
       });
-      await handler({ kind: "directive", to: "worker-a", assignmentId: continueAsg, itemRef: fx.itemRef, workspaceId: fx.workspaceId, at: "2026-07-25T10:00:00.000Z", command: `/aof:continue ${fx.itemRef}`, baseBranch });
+      await handler({ kind: "directive", to: "worker-a", assignmentId: continueAsg, itemRef: fx.itemRef, workspaceId: fx.workspaceId, at: "2026-07-25T10:00:00.000Z", command: `/aof:build ${fx.itemRef}`, baseBranch });
 
       // The done frame reports the branch it pushed (the SAME base branch — no new one).
       const done = recorder.frames.find((f) => f.state === "done");
@@ -417,7 +417,7 @@ export const meshAssignmentDirectiveTests = [
       // created — the continue stayed on the pre-cure branch the cache remembered.
       const derivedBranch = meshItemBranchName(fx.itemRef);
       assert.notEqual(derivedBranch, baseBranch);
-      assert.notEqual(spawnSyncHardened("git", ["show", `${derivedBranch}:continue.md`], { cwd: fx.bareOrigin, encoding: "utf8" }).status, 0, "the derivation never fired while the cache had the answer — continue stayed on the item's cached branch");
+      assert.notEqual(spawnSyncHardened("git", ["show", `${derivedBranch}:continue.md`], { cwd: fx.bareOrigin, encoding: "utf8" }).status, 0, "the derivation never fired while the cache had the answer — build stayed on the item's cached branch");
       assert.equal(existsSync(meshWorktreePath(fx.root, continueAsg)), false, "the continue worktree is force-removed after a clean done+push");
     }),
   },
@@ -434,9 +434,9 @@ const runtimeHandoffTests = [
     try {
       const selected = envelope();
       assert.equal(readAssignmentExecution(store, "native"), undefined);
-      pinAssignmentExecution(store, "native", selected); setAssignmentPhase(store, "native", "continue");
+      pinAssignmentExecution(store, "native", selected); setAssignmentPhase(store, "native", "build");
       store.close(); store = await open();
-      assert.deepEqual(readAssignmentExecution(store, "native"), selected); assert.equal(readAssignmentPhase(store, "native"), "continue");
+      assert.deepEqual(readAssignmentExecution(store, "native"), selected); assert.equal(readAssignmentPhase(store, "native"), "build");
       assert.deepEqual(pinAssignmentExecution(store, "native", resolveExecution({}, { runtime: "claude" })), selected);
       pinAssignmentExecution(store, "legacy", null); assert.equal(readAssignmentExecution(store, "legacy"), null);
       const { buildDirectiveFrame } = controlStreamServerServices();
@@ -469,7 +469,7 @@ meshAssignmentDirectiveTests.push({
   run: () => withIsolatedStore(async ({ store }) => {
     const execution = resolveExecution({}, { runtime: "codex", capabilities: { codex: { models: [{ id: "native", model: "native", isDefault: true, supportedReasoningEfforts: ["high"] }] } } });
     seedAssigned(store, { assignmentId: "native-retry", itemRef: "154/07" });
-    setAssignmentPhase(store, "native-retry", "continue");
+    setAssignmentPhase(store, "native-retry", "build");
     const frames = [], seen = new Set(); let choices = 0;
     const server = { directiveTargets: { get: () => ({}) }, dispatchDirective: frame => { frames.push(frame); return { sent: frames.length > 1 }; } };
     const options = { workspaceId: "ws-1", now: "2026-07-25T09:00:05.000Z", openStore: async () => noClose(store), buildDirectiveFrame, dispatchedIds: seen,

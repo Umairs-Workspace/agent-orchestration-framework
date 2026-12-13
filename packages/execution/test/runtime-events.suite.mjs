@@ -25,7 +25,7 @@ export const runtimeEventsTests = [
     await event("turn", "turn-1", { resumed: false });
     await event("permission-review", "turn-1", { reviewId: "r", targetItemId: "i", actionType: "command", status: "inProgress", startedAtMs: 10 });
     const before = (await read()).brief.runtimeObservation;
-    await store.openRunAsk(item, record.runId, { question: "Approve the proposed product wording?", phase: "continue" });
+    await store.openRunAsk(item, record.runId, { question: "Approve the proposed product wording?", phase: "build" });
     await store.answerRunAsk(item, record.runId, { answer: "approve" });
     const after = await read(); assert.equal(after.asks[0].answer, "approve");
     assert.deepEqual(after.brief.runtimeObservation, before);

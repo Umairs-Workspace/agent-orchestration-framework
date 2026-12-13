@@ -528,7 +528,7 @@ export const archTests = [
     run: async () => {
       const declaration = buildLoopDeclaration({
         loopRunId: "l", scope: "03", level: "L2", cap: 3, l3Gate: null,
-        phase: "continue", cycle: 1, startedAt: at("10:00:00.000"), id: "id",
+        phase: "build", cycle: 1, startedAt: at("10:00:00.000"), id: "id",
       });
       const declarationKeys = Object.keys(declaration);
       assert.equal(declarationKeys.length, 14, "126/02 appended the ninth, `supervised`, 141 the tenth, `thinking`, 143/00 the eleventh, `promotedFrom`, 143/01 the twelfth, `refine`, 143/03 the thirteenth, `sessions`, and 228/03 the fourteenth, `parent` (228/ADR-004 §2), each in its own contract — the expected succession this line anticipated");

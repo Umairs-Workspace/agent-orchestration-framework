@@ -47,7 +47,7 @@ const ENVELOPE_MEMBER_ID = "gate-order";
 // changed, and of the one argument no attended launch may ever carry.
 const PREVIOUS_MEMBER = Object.freeze({
   id: ENVELOPE_MEMBER_ID,
-  protects: "the continue, validate, doctor, grade and verify gate order",
+  protects: "the build, validate, doctor, grade and verify gate order",
   enforcementPoint: ENVELOPE_POINT,
   aofManaged: ENVELOPE_MEMBER_ID,
   rule: Object.freeze({ argument: "--aof-gate-order" }),
@@ -219,7 +219,7 @@ const ATTENDED = Object.freeze([
   },
   {
     launch: "the session the continue directive is typed into",
-    options: { command: "/aof:continue 63/02" },
+    options: { command: "/aof:build 63/02" },
     args: [...BEFORE_FLAGS],
     env: { ...BEFORE_ENV },
   },
@@ -255,9 +255,9 @@ const ATTENDED = Object.freeze([
   },
   {
     launch: "a session carrying run attribution",
-    options: { attribution: { workspaceId: "ws-1", itemRef: "63/02", phase: "continue", runId: "run-1" } },
+    options: { attribution: { workspaceId: "ws-1", itemRef: "63/02", phase: "build", runId: "run-1" } },
     args: [...BEFORE_FLAGS],
-    env: { ...BEFORE_ENV, OTEL_RESOURCE_ATTRIBUTES: "run.id=run-1,phase=continue", CLAUDE_CODE_ENABLE_TELEMETRY: "1" },
+    env: { ...BEFORE_ENV, OTEL_RESOURCE_ATTRIBUTES: "run.id=run-1,phase=build", CLAUDE_CODE_ENABLE_TELEMETRY: "1" },
   },
   {
     launch: "a session carrying no attribution",
@@ -282,16 +282,16 @@ const ATTENDED = Object.freeze([
   {
     launch: "a session carrying a directive, a resume, a model, an effort, attribution and a heartbeat at once",
     options: {
-      command: "/aof:continue 63/02",
+      command: "/aof:build 63/02",
       resumeSessionId: "resumed-conversation-id",
       session: { model: "opus-5", effort: "high" },
-      attribution: { workspaceId: "ws-1", itemRef: "63/02", phase: "continue", runId: "run-1" },
+      attribution: { workspaceId: "ws-1", itemRef: "63/02", phase: "build", runId: "run-1" },
       heartbeat: { itemDir: "/stub/work/63/02", runId: "run-7" },
     },
     args: [...BEFORE_FLAGS, "--model", "opus-5", "--effort", "high", "--resume", "resumed-conversation-id"],
     env: {
       ...BEFORE_ENV,
-      OTEL_RESOURCE_ATTRIBUTES: "run.id=run-1,phase=continue",
+      OTEL_RESOURCE_ATTRIBUTES: "run.id=run-1,phase=build",
       CLAUDE_CODE_ENABLE_TELEMETRY: "1",
       AOF_RUN_ITEM_DIR: "/stub/work/63/02",
       AOF_RUN_ID: "run-7",

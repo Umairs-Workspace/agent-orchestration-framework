@@ -69,16 +69,16 @@ export function assembleMeshWorkerExecution({ workServices, runStoreServices, ru
     launchOptions(execution, phase, { options, globalWorkStoreOptions, launchDeclared }) {
       return {
         env: { ...process.env, ...globalWorkStoreOptions?.env, ...options.env, ...(launchDeclared ? { AOF_MESH_EXECUTION: JSON.stringify(execution) } : {}) },
-        ...(executionRuntimes(execution).includes("codex") ? { codexBin: options.codexBin } : { session: execution.phases[phase ?? "continue"] }),
+        ...(executionRuntimes(execution).includes("codex") ? { codexBin: options.codexBin } : { session: execution.phases[phase ?? "build"] }),
       };
     },
     async preparePhase({ item, worktreeItem, worktreePath, ws, execution, command, launchDeclared }, options) {
-      const phase = directivePhase(command) === "build" ? "continue" : directivePhase(command);
+      const phase = directivePhase(command);
       if (executionRuntimes(execution).includes("codex")) {
         await prepareCodexWorktree(ws.projectRoot, worktreePath);
         if (!launchDeclared && phase == null) throw Object.assign(new Error("Codex assignment names no supported phase"), { code: "native-phase-unavailable" });
         // 222/00 — a declared plan with code review on carries a fourth, `review`, phase to inspect.
-        const declared = executionForPhase(execution, "review")?.phases?.review != null ?["refine", "continue", "verify", "review"] : ["refine", "continue", "verify"];
+        const declared = executionForPhase(execution, "review")?.phases?.review != null ?["refine", "build", "verify", "review"] : ["refine", "build", "verify"];
         for (const selected of launchDeclared ? declared : [phase]) if (executionForPhase(execution, selected)?.runtime === "codex") await nativeExecution.inspectPhase({ item, worktreeItem, worktreePath, ws, execution, phase: selected }, options);
       }
       // A declared launch carries the whole plan; a single-phase directive runs on its phase's envelope.

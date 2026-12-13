@@ -61,5 +61,5 @@ Report: the planner thread, the pull request URL, the plan branch, the files it 
 `aof work validate` verdict over the branch, anything outside the planning lane, and the open
 questions count. Then the operator's next steps: review and merge the pull request; for a shatter,
 `aof:promote <slug>` per driver in PRD order, then `aof:refine <NN>` (or `/aof:hyperplan refine <NN>`)
-and `aof:continue <NN>`. Never merge, check out, or promote anything yourself.
+and `aof:build <NN>`. Never merge, check out, or promote anything yourself.
 </output>

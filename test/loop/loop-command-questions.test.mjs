@@ -161,7 +161,7 @@ const readsEveryQuestionTests = [
     }),
   },
   {
-    name: "operator-reads-open-questions/00 E3 · a parked question is listed, marked parked, with the loop's resume line",
+    name: "operator-reads-open-questions/00 E3 · a parked question is listed, marked parked, with the loop's resume line (229/05: aof work resume)",
     run: () => withWorld(async ({ env, workDir, ctx }) => {
       const dir = await writeItem(workDir, "04/02");
       await writeRun(dir, runRecord("04/02", RUN_A));
@@ -169,7 +169,18 @@ const readsEveryQuestionTests = [
       const block = blockFor(render(await questions(ctx)), "04/02");
       assert.match(block, /PARKED/u, "marked parked");
       assert.ok(block.includes('aof work answer 04/02 "…"'), "the answer line");
-      assert.ok(block.includes("the loop resumes with: aof work loop 04 --resume"), block);
+      assert.ok(block.includes("the loop resumes with: aof work resume 04"), block);
+    }),
+  },
+  {
+    name: "229/05 task03 E14 · the hand-off text names the new spellings",
+    run: () => withWorld(async ({ env, workDir, ctx }) => {
+      const dir = await writeItem(workDir, "04/02");
+      await writeRun(dir, runRecord("04/02", RUN_A));
+      await writeAsk(env, { runId: RUN_A, ref: "04/02", workspaceId: "wsA", scope: "04", state: "parked", parkedAt: "2026-10-17T14:20:00Z" });
+      const text = render(await questions(ctx));
+      assert.ok(text.includes("aof work resume 04"), `names aof work resume 04:\n${text}`);
+      assert.ok(!/aof work loop \S+ --resume/u.test(text), `never names aof work loop <scope> --resume:\n${text}`);
     }),
   },
   {
@@ -211,7 +222,7 @@ const readsEveryQuestionTests = [
   {
     name: "operator-reads-open-questions/00 E12 · a question on a lane running on another machine is listed with its node",
     run: () => withWorld(async ({ env, ctx }) => {
-      await seedWorkerAsk(env, { itemRef: "05/01", workspaceId: "wsA", ask: { question: "Ship the migration now?", phase: "continue", askedAt: "2026-10-17T14:05:00.000Z" } });
+      await seedWorkerAsk(env, { itemRef: "05/01", workspaceId: "wsA", ask: { question: "Ship the migration now?", phase: "build", askedAt: "2026-10-17T14:05:00.000Z" } });
       const block = blockFor(render(await questions(ctx)), "05/01");
       assert.ok(block.includes("on node-9549"), block);
       assert.ok(block.includes("  Ship the migration now?"), block);
@@ -263,7 +274,8 @@ const readsEveryQuestionTests = [
       const block = blockFor(render([row]), "011");
       assert.match(block, /STALE: its loop stopped/u, block);
       assert.ok(!block.includes("aof work answer"), `no answer line:\n${block}`);
-      assert.ok(block.includes("aof work loop 011 --resume clears it"), block);
+      assert.ok(block.includes("aof work resume 011 clears it"), block);
+      assert.ok(!/aof work loop \S+ --resume/u.test(block), `never the old spelling:\n${block}`);
     }),
   },
   {
@@ -352,11 +364,11 @@ const allWorkspacesTests = [
 
 const resumePointsAtQuestionsTests = [
   {
-    name: "operator-reads-open-questions/02 E10 · a waiting row keeps NEEDS YOUR ANSWER and the tail names the questions verb",
+    name: "operator-reads-open-questions/02 E10 · a waiting row keeps NEEDS YOUR ANSWER and the tail names the questions verb (229/05: the sweep is aof work run-retry)",
     run: () => withWorld(async ({ workDir, ctx }) => {
       const dir = await writeItem(workDir, "011");
       await writeRun(dir, runRecord("011", RUN_A, { entries: [{ question: "Which store owns the cache?", phase: "refine", askedAt: "2026-10-17T14:02:00.000Z", parkedAt: null, answer: null, answeredAt: null, by: null }] }));
-      const text = getCommand("work:resume").cli.render(await invoke("work:resume", { now: NOW }, ctx));
+      const text = getCommand("work:run-retry").cli.render(await invoke("work:run-retry", { now: NOW }, ctx));
       assert.match(text, /^ {2}011 {2}NEEDS YOUR ANSWER/mu, text);
       assert.ok(text.includes("aof work questions"), text);
       assert.ok(!text.includes("Which store owns the cache?"), "no question text");
@@ -376,7 +388,7 @@ const resumePointsAtQuestionsTests = [
           const dir = await writeItem(workDir, "011");
           const record = runRecord("011", RUN_A, { entries: [entry] });
           await writeRun(dir, record);
-          const result = await invoke("work:resume", { now: NOW }, ctx);
+          const result = await invoke("work:run-retry", { now: NOW }, ctx);
           assert.equal(result.pending.find((row) => row.ref === "011")?.state, state, `${label}: the row's state`);
           assert.deepEqual(standingAsk(record), standing ? entry : null, `${label}: standingAsk`);
         });

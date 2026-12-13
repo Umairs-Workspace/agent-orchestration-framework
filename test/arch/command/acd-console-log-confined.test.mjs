@@ -51,6 +51,11 @@ const PRINTERS = {
   // cli.launch is consulted, FF-5304), so the one-document discipline is preserved.
   // The core itself defaults to NO_PRINT — this row licenses the launch body alone.
   "../../work-loop/src/commands/loop.mjs": "cli.launch body — the loop shell's per-act report lines while it drives a range",
+  // 229/04-05 — `aof work start` and the lifecycle verbs' foreground resume are the same seam: long-lived
+  // FOREGROUND bodies that drive item loops and a range's nodes, and print their account lines while they
+  // do. Their machine face is the start's probe (`--dry-run`/`--json`), which never launches. Both report
+  // closures live in this one binding; the cores they hand them to default to NO_PRINT.
+  "application/bindings/commands/start.mjs": "cli.launch body — `aof work start`'s and `aof work resume`'s report lines while they drive",
 
   // (3) Interactive + long-lived-server prints that are not a command document.
   "prompt.mjs": "interactive prompting — the question IS the output, and it is not a document",
@@ -72,7 +77,9 @@ const PRINTERS = {
 // (VERIFICATION F-16). It may only fall from here.
 // story 128: 12 → 11 — `work/memory.mjs` stopped printing when `aof work memory`
 // joined the route table, and a ceiling that may only fall is the point.
-const PRINTER_CEILING = 11;
+// 229/04-05: 11 → 12, the argued edit again — the start and resume launch bodies join category (2) on the
+// loop shell's own terms (one binding, two launch reporters). It may only fall from here.
+const PRINTER_CEILING = 12;
 
 function stripComments(source) {
   return source.replace(/\/\/[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");

@@ -99,13 +99,13 @@ The unit of independence is the **story** — boundaries follow real coupling so
 |---|---|
 | `/aof:shatter` / `$aof-shatter` | a planning PRD → a series of framed milestone SPECs, with cross-milestone `depends` edges (the roadmap) |
 | `/aof:refine` / `$aof-refine` | break a milestone into independent stories, or author a story's task contracts via Three Amigos (PO scenarios + QA examples + developer feasibility); produces ARCHITECTURE / DESIGN / RESEARCH as needed |
-| `/aof:continue` / `$aof-continue` | execute/resume a work item — build its tasks to green, then structural + behavioural review; owns the milestone walk (every story, fanned out across the ready set), while refining stays with `/aof:refine` and accepting with `/aof:verify` |
-| `/aof:manual` / `$aof-manual` | hand you a guide to build one story or task yourself — enters through the build door, starts the story, runs its tests once and prints the scenarios still red, the contract, the files that matter and why, and an order to take the tasks in; builds nothing, and a hand-off to an agent is written to the item's `STATE.md` for `/aof:continue` to read |
-| `/aof:teach` | teach you to build one story or task yourself — enters through the build door, says what you own and what AOF will write, then helps one question at a time and never writes your code on any turn; a request to write it is answered with `/aof:continue` or `/aof:manual`. Supported and tested on Claude Code only: Codex and OpenCode render no teach command, and `aof work continue <ref> --teach` still answers `/aof:teach <ref>` there |
+| `/aof:assess` / `$aof-assess` | assess a work item — `aof work assess` writes its plan (`execution/plan.json`) from facts it reads without a model, then the session adds the steps only the item's decisions reveal (a security review, a benchmark, an approval), each with its reason, through `aof work assess <ref> --add`, and draws the plan with `aof diagram plan <ref> plan`; replaces `/aof:loop-diagram`. `/aof:refine` re-assesses at its close. `aof work start <ref\|range>` assesses when there is no plan and runs it, a range in parallel where the work splits |
+| `/aof:build` / `$aof-build` | execute/resume a work item — build its tasks to green, then structural + behavioural review; owns the milestone walk (every story, fanned out across the ready set), while refining stays with `/aof:refine` and accepting with `/aof:verify` |
+| `/aof:manual` / `$aof-manual` | hand you a guide to build one story or task yourself — enters through the build door, starts the story, runs its tests once and prints the scenarios still red, the contract, the files that matter and why, and an order to take the tasks in; builds nothing, and a hand-off to an agent is written to the item's `STATE.md` for `/aof:build` to read |
+| `/aof:teach` | teach you to build one story or task yourself — enters through the build door, says what you own and what AOF will write, then helps one question at a time and never writes your code on any turn; a request to write it is answered with `/aof:build` or `/aof:manual`. Supported and tested on Claude Code only: Codex and OpenCode render no teach command, and `aof work build <ref> --teach` still answers `/aof:teach <ref>` there |
 | `/aof:review` / `$aof-review` | review the operator's own build — after `/aof:manual <ref>` hands you a guide and you write the code, run its tests, the gate ladder and the review lanes over your change, and hand every finding back; fixes nothing, and a clean review leaves the story `in-review` for `/aof:verify` |
 | `/aof:verify` / `$aof-verify` | verify + accept — run the automated + agent-run checks, bring a human in only for `@uat`, log/triage findings, capture lessons in RETROSPECTIVE, sign off |
 | `/aof:validate` / `$aof-validate` | validate the stream — `aof work validate` + the agent-only checks (test-traceability, litmus) |
-| `/aof:autonomous` / `$aof-autonomous` | **deprecated** — the code-owned loop shell `aof work loop` replaced it in milestone 53. It still runs a range of milestones end-to-end, unattended (a thin sequencer that runs refine → build → verify on each item in dependency order, gating on `aof work validate`; resumable), so a run already in flight finishes; start new ones with `aof work loop` |
 | `/aof:retrospective` / `$aof-retrospective` | triage a milestone's mistakes/blockers into RETROSPECTIVE.md as carryable lessons |
 | `/aof:add-milestone` · `/aof:add-story` · `/aof:add-task` · `/aof:add-uat` / `$aof-add-milestone` · `$aof-add-story` · `$aof-add-task` · `$aof-add-uat` | scaffold a milestone / story / task / cross-milestone UAT gate |
 | `/aof:feedback` / `$aof-feedback` | capture a mistake, blocker, or UAT observation the instant it's noticed (any actor) |
@@ -152,15 +152,15 @@ elapsed time. A failed or unavailable advisor returns control to the parent, whi
 own evidence and records the decision. The consultation needs model access and a signed-in CLI in
 the calling environment.
 
-The installed Claude and Codex `refine` and `continue` procedures (and only those; OpenCode, verify and
+The installed Claude and Codex `refine` and `build` procedures (and only those; OpenCode, verify and
 repair keep their bodies) tell the parent when to consult: once for a decision that changes a story
 boundary, an acceptance criterion or whether to park (refine), or when the code cannot meet the written
 contract, the ADRs leave a design choice open, or the same check is still red after one correction
-(continue). Run `aof work update` to receive them; no config key is needed, so a native advisor you attached
+(build). Run `aof work update` to receive them; no config key is needed, so a native advisor you attached
 with `/advisor` is used too. The parent checks the advice against the record, keeps grants, sign-offs and
 irreversible actions with their owners, and writes what it consulted, checked and decided in DECISIONS.md.
 
-For the native route, a loop-driven autonomous `refine` or `continue` on a Claude session starts with
+For the native route, a loop-driven autonomous `refine` or `build` on a Claude session starts with
 `claude --advisor <model>` when the advisor is a Claude model; no other launch carries it, and a session
 you start yourself keeps whatever advisor you attached with `/advisor`. Claude Code drops an advisor that
 ranks below the session's model without an error, so the loop checks the pair first against Claude Code's
@@ -173,19 +173,19 @@ takes a model only, so the advisor's `effort` applies to the one-shot routes, no
 ### Code review in the loop (opt-in)
 
 Code review is off unless you turn it on. Add `work.agents.codeReview` to `.aof/aof.config.json` to turn
-it on for every loop run: `{}` reviews with continue's own model and effort, and `model`, `runtime` and
-`effort` each override continue's part on their own, so `{"effort":"high"}` keeps continue's model and
+it on for every loop run: `{}` reviews with build's own model and effort, and `model`, `runtime` and
+`effort` each override build's part on their own, so `{"effort":"high"}` keeps build's model and
 `{"model":"claude-opus-5-5"}` reviews on Claude while a Codex model builds. `runtime` is inferred from a
 known model family when omitted. For one run, `aof work loop <ref> --model code-review=<model>[:<effort>]`
 turns it on, `--thinking code-review=<level>` sets its effort only when it is already on, and
 `--no-code-review` turns a configured code review off. An unqualified `--model` or `--thinking` still
-reaches refine, continue and verify, and never turns code review on.
+reaches refine, build and verify, and never turns code review on.
 
 The loop checks the review choice against its own runtime before anything starts, pins it with the
 loop's declaration, and says on its start line and in `--dry-run` whether code review is on, with its
-model and effort, or how to turn it on. `--resume` keeps the recorded choice, and refuses a code-review
+model and effort, or how to turn it on. `aof work resume` keeps the recorded choice, and refuses a code-review
 model, effort, runtime or `--no-code-review` that contradicts it. A loop recorded before code review
-existed resumes with its review on the recorded continue choice.
+existed resumes with its review on the recorded build choice.
 
 Once code review is required, a story is not accepted without one. A story owes a code review when
 `work.agents.codeReview` is set, or when the loop run that built its current change had code review on.
@@ -267,7 +267,7 @@ aof work init [dir]                  # render the ACD bundle (Claude agents+comm
 aof work update [dir]                # re-render the bundle, drift-checked against the install manifest
 aof work find <ref|query> [--json]   # resolve a milestone (11), story (11/02), or slug (auth)
 aof work list [scope] [--json]       # the whole stream (or a subtree); --json is the board's flat-array contract
-aof work next [range] [--json]       # next actionable item + its readySet, in dependency order (drives continue's walk)
+aof work next [range] [--json]       # next actionable item + its readySet, in dependency order (drives build's walk)
 aof work validate [ref] [--json]     # folder↔frontmatter, tag vocabulary, depends graph
 aof work doc <ref> <DOC> [--json]    # read a record doc (SPEC / STATE / ARCHITECTURE / …)
 aof work tasks <ref> [--json]        # an item's task list
@@ -287,7 +287,7 @@ A declared `work.rubric` must include a non-empty `command` argv array of string
 `aof work` runs as a set of **declared control loops** — build-to-green, review → fix → re-review, verify → triage → accept, the autonomous cascade — each a record in the control registry (`.aof/controls/`, shipped with the bundle) naming its reference, measurement, actuator, cadence and ceiling. The registry is read-only framework data; these verbs read it and drive it:
 
 ```sh
-aof work loop <ref|NN-MM> [--level L1|L2|L3] [--resume [--reclaim]] [--stop]   # the code-owned loop shell: refine → build → verify in dependency order, gates, caps and stop-conditions enforced in code (milestone 53); --stop asks a running loop to halt from any terminal — once drains, twice cancels the in-flight session — and --resume brings it back (milestone 130). A resume after a machine restart settles the dead loop's runs at once; when only the loop's process died, --resume --reclaim does the same on your word instead of waiting out the heartbeat window (15 minutes by default)
+aof work loop <ref|NN-MM> [--level L1|L2|L3]   # stop and resume with `aof work stop` / `aof work resume [--reclaim]`; the code-owned loop shell: refine → build → verify in dependency order, gates, caps and stop-conditions enforced in code (milestone 53); --stop asks a running loop to halt from any terminal — once drains, twice cancels the in-flight session — and --resume brings it back (milestone 130). A resume after a machine restart settles the dead loop's runs at once; when only the loop's process died, --resume --reclaim does the same on your word instead of waiting out the heartbeat window (15 minutes by default)
 aof work controls show [--id <node-id>]   # the declared records
 aof work controls map                      # the control graph as Mermaid
 aof work controls check                    # the registry's checks (grounding, pairing, reference ownership, actuator arbitration, timescale), then what each record's references, measurements and actuators resolve to; exits non-zero on a validation error only
@@ -390,7 +390,7 @@ The `aof work` system was itself built with `aof work` — dogfooded milestone b
 | 01 | ACD Asset Bundle | the bundled subagents + slash-commands; `aof work init` / `update` |
 | 02 | Planning Init | `aof planning init` — installs the bought planner (pm-skills) with pinned-sha provenance |
 | 03 | Work Board UI | `aof work ui` — a local board over the stream |
-| 04 | Round-trip Proof | end-to-end proof of the loop: `aof work init` → refine → continue → verify in a fresh repo |
+| 04 | Round-trip Proof | end-to-end proof of the loop: `aof work init` → refine → build → verify in a fresh repo |
 | 05 | Work Memory | `aof work memory` — recall over prior decisions (local backend) |
 | 06 | Headroom Plugin | optional, config-gated **headroom** context-compression over the board terminal's `claude`/`codex` |
 | 07 | Design-Conformance | designer fidelity judge + QA Playwright browser harness wired into `/aof:verify` |

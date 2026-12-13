@@ -11,7 +11,7 @@
 //
 // THE PRESS (ADR-007 §5). `handleButton` defers ephemerally FIRST (type 5, flags 64), then finds the
 // index record, checks the user against that record's own channel `allow`, dispatches one of three
-// registered verbs — `work:answer`, `work:loop` or `mesh:session-start` — and answers by ONE edit of
+// registered verbs — `work:answer`, `work:resume` or `mesh:session-start` — and answers by ONE edit of
 // the deferred reply. An answer, or the refusal `ask-already-answered`, also disables the original
 // message's buttons. Nothing here starts a process, and every Discord call goes through the bot's
 // `request` (the one door, `discordRequest`).
@@ -205,9 +205,10 @@ export function createDiscordButtons({ readIndexedMessage, readAsks, loopAsksDir
     if (tap.action === "resume") {
       const scope = record.scope;
       if (typeof scope !== "string" || scope.length === 0) return { action: "refused", ...expired(), disable: false };
-      const result = await settle(() => invoke("work:loop", { scope, handOff: true }, { workspace }));
+      // 229/05 (ADR-006 §2) — the hand-off is `aof work resume <scope> --hand-off`.
+      const result = await settle(() => invoke("work:resume", { ref: scope, handOff: true }, { workspace }));
       if (result.refused) return { action: "refused", code: result.code, content: `Resume ${scope} was refused (${result.code})${result.message ? `: ${result.message}` : ""}`, disable: false };
-      return { action: "resumed", content: `${who} handed ${scope} to the supervisor — it relaunches ${scope} with --resume on its next poll`, disable: false };
+      return { action: "resumed", content: `${who} handed ${scope} to the supervisor — it resumes ${scope} on its next poll`, disable: false };
     }
 
     const input = {

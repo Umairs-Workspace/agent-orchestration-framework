@@ -21,7 +21,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 //   (c) THE DOOR (work:status) — the read face reports status + legal moves; the write face
 //       moves one edge, refuses an illegal one, and refuses a typo'd ref rather than
 //       writing to a plausible neighbour.
-//   (d) THE PHASE DOOR (work:continue/refine) — opening a LOCAL act starts the item, and
+//   (d) THE PHASE DOOR (work:build/refine) — opening a LOCAL act starts the item, and
 //       `verify` does not (its move is the acceptance judgement at the END of its phase).
 import assert from "node:assert/strict";
 import { mkdtemp, rm, mkdir, writeFile, readFile, readdir, realpath } from "node:fs/promises";
@@ -791,7 +791,7 @@ export const workItemStatusLifecycleTests = [
     name: "item-status/phase-door: opening a LOCAL continue/refine starts the item; verify does not (its move is the acceptance judgement)",
     async run() {
       for (const { phase, expected } of [
-        { phase: "continue", expected: "in-progress" },
+        { phase: "build", expected: "in-progress" },
         { phase: "refine", expected: "in-progress" },
         { phase: "verify", expected: "in-review" },
       ]) {
@@ -813,7 +813,7 @@ export const workItemStatusLifecycleTests = [
     async run() {
       const { root, ctx, storyPath } = await buildFixture({ storyStatus: "in-review" });
       try {
-        const result = await invoke("work:continue", { ref: "70/00" }, ctx);
+        const result = await invoke("work:build", { ref: "70/00" }, ctx);
         assert.equal(result.where, "local", "the act is still answered");
         assert.equal(result.statusMoved, false, "the refused move is reported as data, not thrown");
         assert.equal(result.statusCode, "status-edge-not-applicable");
@@ -891,7 +891,7 @@ async function withReviewFixture({ codeReview = false, status = "in-progress", s
 
 // A loop continue build, settled done. `codeReview` is the loop declaration's own `{ on, source }`.
 async function loopBuild(item, minute, codeReview = null) {
-  const loop = { loopRunId: LOOP, scope: "22", phase: "continue", ...(codeReview == null ? {} : { codeReview }) };
+  const loop = { loopRunId: LOOP, scope: "22", phase: "build", ...(codeReview == null ? {} : { codeReview }) };
   const run = await runs.startRun(item, { brief: { loop }, now: instant(minute) });
   await runs.completeRun(item, { runId: run.runId, outcome: "done", now: instant(minute) });
   return run.runId;

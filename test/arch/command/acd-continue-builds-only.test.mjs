@@ -1,11 +1,11 @@
 // Fitness function FF-17901 for milestone 179 / ADR-001 §1:
-// "`continue` builds only."
+// "`build` builds only."
 //
 // `continue.md` carried 149's `<manual_mode>` — about forty lines no build reads — and every build
 // paid for them in its prompt. 179/00 moved the guide to a command of its own, `aof:manual <ref>`,
 // and an operator-led mode now enters as its own command rather than a region inside the build
 // prompt. This control is what stops one creeping back: neither `continue.md` nor the Codex
-// `continue` sections (`continue` and `procedure-continue` in `variants/codex/workflow.md`) may hold
+// `build` sections (`build` and `procedure-build` in `variants/codex/workflow.md`) may hold
 // a `<manual_mode>` region or a `guided:` outcome.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -13,9 +13,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const PROMPT = "packages/acd/assets/commands/continue.md";
+const PROMPT = "packages/acd/assets/commands/build.md";
 const CODEX = "packages/acd/assets/variants/codex/workflow.md";
-const CODEX_SECTIONS = Object.freeze(["continue", "procedure-continue"]);
+const CODEX_SECTIONS = Object.freeze(["build", "procedure-build"]);
 
 // One Codex variant section, cut exactly as the bundle loader cuts it (`packages/core/src/work/bundle.mjs`):
 // from its marker to the next marker. Null when the marker is absent, so a renamed section fails as
@@ -61,8 +61,8 @@ export const archTests = [
       const [[, prompt]] = await buildPrompts();
       assert.deepEqual(operatorModeResidue(`${prompt}\n<manual_mode>\nguide\n</manual_mode>\n`), ["<manual_mode>"]);
       assert.deepEqual(operatorModeResidue(`${prompt}\n- **guided: \`<ref>\` is yours to build**\n`), ["guided: outcome"]);
-      assert.equal(codexSection("<!-- variant:other -->\nbody\n", "continue"), null);
-      assert.equal(codexSection("<!-- variant:continue -->\nbody\n<!-- variant:next -->\nrest", "continue"), "\nbody\n");
+      assert.equal(codexSection("<!-- variant:other -->\nbody\n", "build"), null);
+      assert.equal(codexSection("<!-- variant:build -->\nbody\n<!-- variant:next -->\nrest", "build"), "\nbody\n");
     },
   },
 ];

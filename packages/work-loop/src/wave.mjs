@@ -38,7 +38,9 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
+import { PLAN_STEP_NAMES, reviewLenses } from "./plan-steps.mjs";
 import {
+  codeReviewFor,
   decideCycleCapExhaustion,
   decideLoop,
   decideReadySetExhausted,
@@ -78,7 +80,7 @@ export function createWaveOrchestration({
   const { headCommit, meshDispatchWorktreePath, memoGitReads, resolveExec } = worktrees;
   const { LANE_CANCEL_GRACE_MS, childDriveOutcome, loopFixFilePath, spawnLaneDrive: spawnLaneDriveChild } = childDrive;
   const { askEnvFor, askFileFor, awaitAnswer, liveOwnerHolds, parkedHalt, standingAsk } = asks;
-  const { budgetElapsedMs, drivenRow, measureGradeBaseline, readGradeBaseline, retryUntilTerminal, runBrief, settleDriven, settleStoryCycle, transitionOptionsFor } = cycle;
+  const { budgetElapsedMs, drivenRow, measureGradeBaseline, readGradeBaseline, retryUntilTerminal, runBrief, settleApproval, settleDriven, settleItemSteps, settleStoryCycle, transitionOptionsFor } = cycle;
   if (typeof invoke !== "function") throw new TypeError("createWaveOrchestration: invoke is required");
 
   const NO_PRINT = () => {};
@@ -242,6 +244,9 @@ export function createWaveOrchestration({
       haltDecision,
       requireDecision,
       commitOwnWrites,
+      // 229/ADR-003 — the lane's own plan facts (plan-steps.mjs `forItem`), as the shell reads them for
+      // its own walk; none means every lane runs its default plan.
+      planFactsFor = async () => ({}),
       // 130/02 — the shell's source, or a silent one when a caller composes none: level 0, no
       // producer, no request, a signal that never aborts.
       stopSource = { level: () => 0, producer: () => null, request: () => null, signal: new AbortController().signal, poll: async () => null },
@@ -328,10 +333,10 @@ export function createWaveOrchestration({
       const milestoneItem = await milestoneFor(members[0]);
       if (milestoneItem?.dir == null) return null;
       const baseCommit = await headCommit(primaryRoot, { exec });
-      const declaration = declarationFor({ ...resolved, loopRunId, phase: "continue", cycle: 1, startedAt });
+      const declaration = declarationFor({ ...resolved, loopRunId, phase: "build", cycle: 1, startedAt });
       const brief = { ...runBrief(declaration, { wave: { members, baseCommit, bound } }), ...(declaration.execution == null ? {} : { nativeAskContext: laneAsk.site }) };
-      const { record } = await transitionRunStart(milestoneItem, { brief, node, now: clock(), ...(declaration.execution == null ? {} : { execution: executionForPhase(declaration.execution, "continue") }) }, laneTransitionOptionsFor(ctx.workspace));
-      const row = { ref: milestoneItem.ref, phase: "continue", runId: record.runId, outcome: "running", attempt: record.attempt, cycle: 1, wave: { members: [...members], bound } };
+      const { record } = await transitionRunStart(milestoneItem, { brief, node, now: clock(), ...(declaration.execution == null ? {} : { execution: executionForPhase(declaration.execution, "build") }) }, laneTransitionOptionsFor(ctx.workspace));
+      const row = { ref: milestoneItem.ref, phase: "build", runId: record.runId, outcome: "running", attempt: record.attempt, cycle: 1, wave: { members: [...members], bound } };
       driven.push(row);
       waveRun = { item: milestoneItem, record, row, members: [...members] };
       const committed = typeof commitOwnWrites === "function" ? await commitOwnWrites(exec) : { committed: false };
@@ -426,7 +431,7 @@ export function createWaveOrchestration({
           }
         }
       }
-      const execution = declarationFor({ ...resolved, loopRunId, phase: "continue", cycle: 1, startedAt }).execution;
+      const execution = declarationFor({ ...resolved, loopRunId, phase: "build", cycle: 1, startedAt }).execution;
       return await resolveDispatchLane(primaryRoot, ref, { ...(advance ? { advanceTo: baseCommit } : {}), ...(execution == null ? {} : { execution }), exec });
     }
 
@@ -488,22 +493,36 @@ export function createWaveOrchestration({
         });
 
         lane.releasePrelude?.();
-        const laneNext = { ...member, state: "ready", ref, type: "story" };
+        // 229/08 — a wave row carries no path, so the lane's own item names the folder its plan is read from.
+        const laneNext = { ...member, state: "ready", ref, type: "story", ...(laneItem?.dir == null ? {} : { path: laneItem.dir }) };
         let laneFacts = { tasks: undefined };
         try {
-          laneFacts = { tasks: await invokeRegistered("work:tasks", { ref }, laneCtx) };
+          laneFacts = { tasks: await invokeRegistered("work:tasks", { ref }, laneCtx), ...await planFactsFor(laneNext, laneCtx) };
         } catch (error) {
           reportDegrade("loop-lane-tasks", error);
         }
 
         for (;;) {
           // ---- the cycle, the shell's own arithmetic per (ref, phase) ----
-          const key = `${ref}\0continue`;
+          const key = `${ref}\0build`;
           let fix = pendingFixes.get(ref) ?? null;
           let pendingGrade = pendingGrades.get(ref) ?? null;
           const priorCycle = cycles.get(key) ?? 0;
           // A RE-ENTERED lane (131/03, task 04) keeps the run it waited on: no mint, no new cycle.
-          const reentry = laneReentries.get(ref) ?? null;
+          let reentry = laneReentries.get(ref) ?? null;
+          // 229/08 — a re-entered approval is no build to re-drive. Its wait is re-entered by its own step and
+          // settled on the answer: one before build by `settleItemSteps` below, any other here, by the step it
+          // stands before. The lane mints a build only once nothing it waits on stands unanswered.
+          if (reentry?.run?.brief?.loop?.phase === PLAN_STEP_NAMES.approve) {
+            laneReentries.delete(ref);
+            const waiting = { before: reentry.run.brief.approve?.before ?? "verify", reason: reentry.run.brief.approve?.reason ?? null };
+            reentry = null;
+            if (waiting.before !== PLAN_STEP_NAMES.build) {
+              const stepped = await settleApproval(laneItem, waiting, laneCtx, { ...ladderOptions, ctx: laneCtx, now: clock(), ask: laneAsk, transitionOptions: laneOpts });
+              if (stepped?.parked != null) return await parkedLane(stepped.parked);
+              if (stepped != null) return await committedHalt(stepped.halt.act, stepped.halt.details);
+            }
+          }
           const cycle = reentry != null || fix?.progressContinuation === true ? Math.max(1, priorCycle) : priorCycle + 1;
           if (cycle > cap) {
             const plan = loopPlanRef({ ref, type: "story", parent: parentOf(ref) });
@@ -511,7 +530,7 @@ export function createWaveOrchestration({
               ref,
               type: "story",
               parent: parentOf(ref),
-              phase: "continue",
+              phase: "build",
               cycle,
               cap,
               scope: resolved.scope,
@@ -525,6 +544,13 @@ export function createWaveOrchestration({
             pendingGrades.delete(ref);
             return { ref, outcome: "handoff", lane, act: capDecision };
           }
+          // 229/08 (ADR-003 §2) — the approvals the story's plan places before its build are asked before the lane
+          // builds it, as the sequential walk asks them; a refusal halts and an unanswered ask parks the lane.
+          if (reentry == null) {
+            const stepped = await settleItemSteps({ ref, phase: "build" }, { facts: laneFacts }, bookkeeping, laneCtx, { ...ladderOptions, ctx: laneCtx, now: clock(), ask: laneAsk, transitionOptions: laneOpts });
+            if (stepped?.parked != null) return await parkedLane(stepped.parked);
+            if (stepped != null) return await committedHalt(stepped.halt.act, stepped.halt.details);
+          }
           cycles.set(key, cycle);
           pendingFixes.delete(ref);
           pendingGrades.delete(ref);
@@ -534,7 +560,7 @@ export function createWaveOrchestration({
           // once and only its post-drive grade awaits the same promise.
           const gradeBaseline = first ? await baselineEntry.promise : (baselineEntry.settled ? baselineEntry.value : null);
 
-          const declaration = declarationFor({ ...resolved, loopRunId, phase: "continue", cycle, startedAt });
+          const declaration = declarationFor({ ...resolved, loopRunId, phase: "build", cycle, startedAt });
           const brief = runBrief(declaration, {
             admittedBlockerClaim: fix?.blocker,
             admittedBlockerClaims: fix?.blockers,
@@ -545,6 +571,9 @@ export function createWaveOrchestration({
             gradeBaseline,
             lane: { worktree: open.worktree, branch: open.branch, baseCommit: lane.baseCommit },
           });
+          // 229/08 — the lenses the loop reviews this build with, so its session leaves the move to in-review to the loop.
+          const lenses = reviewLenses({ codeReview: codeReviewFor(resolved, { type: "story", steps: laneFacts.plan?.steps }), steps: laneFacts.plan?.steps });
+          if (lenses.length > 0) brief.codeReview = { ...(brief.codeReview ?? {}), lenses };
 
           if (declaration.execution != null) brief.nativeAskContext = laneAsk.site;
 
@@ -563,11 +592,11 @@ export function createWaveOrchestration({
               if (resumeDeadline.act === "halt") {
                 return halt({ ...resumeDeadline, ref }, { deadline: resumeDeadline.deadline, ceilingMs: resumeDeadline.ceilingMs, elapsedMs: resumeDeadline.elapsedMs, disposition: resumeDeadline.disposition });
               }
-              ({ record } = await transitionRunStart(laneItem, { mode: "retry", runId: retry.prior.runId, maxAttempts: cap, brief, node, now: clock(), ...(declaration.execution == null ? {} : { execution: executionForPhase(declaration.execution, "continue") }) }, laneOpts));
+              ({ record } = await transitionRunStart(laneItem, { mode: "retry", runId: retry.prior.runId, maxAttempts: cap, brief, node, now: clock(), ...(declaration.execution == null ? {} : { execution: executionForPhase(declaration.execution, "build") }) }, laneOpts));
               laneRetries.delete(ref);
               await narrate(`Resumed ${ref} — attempt ${record.attempt} of ${cap} on run ${record.runId}.`);
             } else {
-              ({ record } = await transitionRunStart(laneItem, { brief, node, now: clock(), ...(declaration.execution == null ? {} : { execution: executionForPhase(declaration.execution, "continue") }) }, laneOpts));
+              ({ record } = await transitionRunStart(laneItem, { brief, node, now: clock(), ...(declaration.execution == null ? {} : { execution: executionForPhase(declaration.execution, "build") }) }, laneOpts));
             }
           } catch (error) {
             if (error?.code === "duplicate-run") return halt(haltDecision("lane-open-failed", ref, "run-store:duplicate-run"), { lane: open.worktree, branch: open.branch });
@@ -590,13 +619,13 @@ export function createWaveOrchestration({
           const drive = async (driveRecord, reply = null) => {
             const answer = await spawnLaneDrive({
               ref,
-              phase: "continue",
+              phase: "build",
               runId: driveRecord.runId,
               lane: open.worktree,
               ...(reply != null ? { answerFile: askFileFor(driveRecord.runId, askEnvFor(ctx)) } : fixFile == null ? {} : { fixFile }),
               // 141, 143/03 (ADR-004 §4) — the continue phase's FLAG parts, to every lane's child, read off
               // the lane's own declaration; absent passes nothing.
-              ...sessionLendFor(declaration, "continue"),
+              ...sessionLendFor(declaration, "build"),
               ...(declaration.autonomous === true ? { autonomous: declaration.autonomous } : {}),
               // The isolated home rides EXPLICITLY (ADR-005 §1): `AOF_GLOBAL_HOME` from this process or
               // the injected store env, so a child's stores are the parent's, never the real home.
@@ -635,7 +664,7 @@ export function createWaveOrchestration({
               record: driveRecord,
               outcome,
               cycle,
-              phase: "continue",
+              phase: "build",
               changeBaseline: null,
               progressBaseCommit: lane.baseCommit,
               settlementContext: document?.settlementContext ?? null,
@@ -651,7 +680,7 @@ export function createWaveOrchestration({
               ...laneAsk.site,
               drive: (reply) => drive(waiting.record, reply),
               ref,
-              phase: "continue",
+              phase: "build",
               item: laneItem,
               cwd: open.worktree,
               reenter,
@@ -666,7 +695,7 @@ export function createWaveOrchestration({
           try {
             // A re-entered run is not driven again before its answer: it stands where it parked.
             phaseRun = reentry != null
-              ? { item: laneItem, record, outcome: { outcome: "needs-input", sessionId: record.sessionId }, cycle, phase: "continue", changeBaseline: null, progressBaseCommit: lane.baseCommit, settlementContext: null, gradeAbsent: null, lane: { worktree: open.worktree, branch: open.branch, baseCommit: lane.baseCommit } }
+              ? { item: laneItem, record, outcome: { outcome: "needs-input", sessionId: record.sessionId }, cycle, phase: "build", changeBaseline: null, progressBaseCommit: lane.baseCommit, settlementContext: null, gradeAbsent: null, lane: { worktree: open.worktree, branch: open.branch, baseCommit: lane.baseCommit } }
               : await drive(record);
             phaseRun = await settleDriven(phaseRun, laneCtx, { now: clock(), narrate, transitionOptions: laneOpts });
             await narrate(settleLine(ref, phaseRun));
@@ -688,11 +717,11 @@ export function createWaveOrchestration({
                 return drive(retryRecord, reply);
               },
               ref,
-              phase: "continue",
+              phase: "build",
               brief,
               item: laneItem,
               transitionOptions: laneOpts,
-            }, bookkeeping, { ...ladderOptions, ctx: laneCtx, now: clock, ask: laneAsk });
+            }, bookkeeping, { ...ladderOptions, ctx: laneCtx, now: clock, ask: laneAsk, ...(laneFacts.plan?.caps?.build != null ? { cap: laneFacts.plan.caps.build } : {}) });
             phaseRun = retried.phaseRun;
             // The ladder hands a park back (task 01, ruling 8): the lane closes `parked`, as a park at
             // its own site does. A needs-input run the ladder returned under a standing stop is handed
@@ -722,6 +751,7 @@ export function createWaveOrchestration({
           const settled = await settleStoryCycle(phaseRun, bookkeeping, laneCtx, {
             ...ladderOptions,
             ctx: laneCtx,
+            ask: laneAsk,
             crossToVerify: false,
             now: clock(),
             next: laneNext,
@@ -737,6 +767,8 @@ export function createWaveOrchestration({
             ? `${settled.gradedSummary.verdict}${settled.gradedSummary.codes?.length > 0 ? ` (${settled.gradedSummary.codes.join(", ")})` : ""}, ${settled.gradedSummary.cases.failed} of ${settled.gradedSummary.cases.total} case(s) failing`
             : settled.next === "halt" ? "not graded" : "no rubric declared";
           await narrate(`Lane ${ref} — grade: ${gradeWords}; next ${settled.next}.`);
+          // 229/08 — an approval the ladder asked before a review step parks the lane, as a session's question does.
+          if (settled.parked != null) return await parkedLane(settled.parked);
           if (settled.next === "halt") return await committedHalt(settled.halt.act, settled.halt.details);
           if (settled.next === "continue") continue;
           break;

@@ -65,7 +65,7 @@ export const archTests = [
   {
     name: "arch/228 FF-22804 leg 1: every id in the phase-to-loop table is declared, as a loop, by exactly one shipped record",
     run: async () => {
-      assert.deepEqual(Object.keys(PHASE_LOOPS).sort(), ["continue", "refine", "repair", "review", "verify"], "the table maps the five phases the shell runs");
+      assert.deepEqual(Object.keys(PHASE_LOOPS).sort(), ["build", "refine", "repair", "review", "verify"], "the table maps the five phases the shell runs");
       assert.equal(PHASE_LOOPS.refine, SHELL_LOOP_ID, "refine is the shell's own work");
       assert.equal(PHASE_LOOPS.repair, SHELL_LOOP_ID, "repair is the shell's own work");
       await withShippedRegistry(null, async (fixture) => {
@@ -86,13 +86,13 @@ export const archTests = [
     run: async () => {
       await withShippedRegistry(null, async (fixture) => {
         assert.equal(checkTableIsDeclared(PHASE_LOOPS, await loadLoops(fixture.workDir)).ok, true, "the unmutated copy passes first");
-        const id = PHASE_LOOPS.continue;
+        const id = PHASE_LOOPS.build;
         const [name] = Object.keys(fixture.files).filter((candidate) => declares(id).test(fixture.files[candidate]));
         await fixture.write({ [name]: fixture.files[name].replace(declares(id), "id: loop:renamed-by-drift") });
 
         const result = checkTableIsDeclared(PHASE_LOOPS, await loadLoops(fixture.workDir));
         assert.equal(result.ok, false, "the check fails once the registry no longer declares the id");
-        assert.ok(result.message.includes(`continue phase mints ${id}`), result.message);
+        assert.ok(result.message.includes(`build phase mints ${id}`), result.message);
         assert.ok(result.message.includes("loop:renamed-by-drift"), result.message);
         assert.equal(result.declared.includes(id), false);
       });
@@ -108,7 +108,10 @@ export const archTests = [
         try { files.push(...await sourceFiles(src)); } catch (error) { if (error.code !== "ENOENT") throw error; }
       }
       assert.ok(files.includes(HOME), `guard: the walk reaches ${HOME}`);
-      for (const file of files.filter((candidate) => candidate !== HOME)) {
+      // 229/07 (ADR-007 §3): the translation table names the shell's CURRENT id as the value a recorded
+      // `loop:autonomous-cascade` reads as. It declares no loop and mints nothing; it is the one other home that names it.
+      const TRANSLATION_TABLE = path.join("packages", "contracts", "src", "legacy-run-values.mjs");
+      for (const file of files.filter((candidate) => candidate !== HOME && candidate !== TRANSLATION_TABLE)) {
         const code = stripComments(await readFile(path.join(root, file), "utf8"));
         for (const id of tableIds()) {
           assert.equal(code.includes(`"${id}"`) || code.includes(`'${id}'`), false, `${file} spells ${id}: read it from ${HOME}`);

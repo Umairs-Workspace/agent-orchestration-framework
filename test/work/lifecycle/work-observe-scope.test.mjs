@@ -235,11 +235,11 @@ export const workObserveScopeTests = [
       try {
         await writeRun(cwd, "68_milestone_loop-telemetry", mkRun("a", { phase: "refine", tokens: { input: 10, output: 100, cacheRead: 0, cacheCreate: 0 }, cost: 0.01, durMs: 5 * 60 * 1000 }));
         await writeRun(cwd, "68_milestone_loop-telemetry", mkRun("b", { phase: "refine", tokens: { input: 5, output: 50, cacheRead: 0, cacheCreate: 0 }, cost: 0.005, durMs: 3 * 60 * 1000 }));
-        await writeRun(cwd, "68_milestone_loop-telemetry", mkRun("c", { phase: "continue", tokens: { input: 20, output: 200, cacheRead: 0, cacheCreate: 0 }, cost: 0.02, durMs: 10 * 60 * 1000 }));
+        await writeRun(cwd, "68_milestone_loop-telemetry", mkRun("c", { phase: "build", tokens: { input: 20, output: 200, cacheRead: 0, cacheCreate: 0 }, cost: 0.02, durMs: 10 * 60 * 1000 }));
         const obs = await observeMilestone({ cwd, ref: "68", home: cwd, env: {}, generatedAt: T0 });
         const { total, phases } = obs.json.runs;
         const refine = phases.find((p) => p.phase === "refine");
-        const cont = phases.find((p) => p.phase === "continue");
+        const cont = phases.find((p) => p.phase === "build");
         assert.ok(refine && cont, "the report states a per-phase breakdown");
         assert.equal(refine.runCount, 2);
         assert.equal(refine.tokens, 165, "refine tokens come only from its own runs (110 + 55)");
@@ -361,7 +361,7 @@ export const workObserveScopeTests = [
         "68_milestone_loop-telemetry/stories/04_story_story-and-phase-scoped-observe",
       ]);
       try {
-        await writeRun(cwd, "68_milestone_loop-telemetry/stories/04_story_story-and-phase-scoped-observe", mkRun("s", { phase: "continue", tokens: { input: 1, output: 5, cacheRead: 0, cacheCreate: 0 }, cost: 0.001, durMs: 1000 }));
+        await writeRun(cwd, "68_milestone_loop-telemetry/stories/04_story_story-and-phase-scoped-observe", mkRun("s", { phase: "build", tokens: { input: 1, output: 5, cacheRead: 0, cacheCreate: 0 }, cost: 0.001, durMs: 1000 }));
         const storyRes = await withCwd(cwd, () => observeCommand.run({ ref: "68/04" }));
         const storyJson = storyRes.json;
         assert.equal(storyJson.kind, "story", "the document reports on that story");

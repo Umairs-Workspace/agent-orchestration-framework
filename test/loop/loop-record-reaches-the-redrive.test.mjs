@@ -143,7 +143,7 @@ export const loopRecordReachesTheRedriveTests = [
         await runLoopBody({ scope: "03" }, gradingCtx(fx, { driver: completingDriver(fx), report: capturingReport(), spawn }));
 
         const runs = await runsFor(fx);
-        const redriven = runs.find((run) => run.brief?.loop?.cycle === 2 && run.brief?.loop?.phase === "continue");
+        const redriven = runs.find((run) => run.brief?.loop?.cycle === 2 && run.brief?.loop?.phase === "build");
         assert.ok(redriven, "guard: the loop started a run to re-drive the build");
 
         // THAT RUN'S BRIEF CARRIES THE GRADE BESIDE THE LOOP DECLARATION.
@@ -162,7 +162,7 @@ export const loopRecordReachesTheRedriveTests = [
           ["loopRunId", "scope", "level", "cap", "phase", "cycle", "startedAt", "id", "supervised", "thinking", "promotedFrom", "refine", "sessions", "parent"],
           "brief.loop's seven original keys are untouched and every later key is appended in order, parent last",
         );
-        assert.equal(redriven.brief.loop.phase, "continue");
+        assert.equal(redriven.brief.loop.phase, "build");
         assert.equal(redriven.brief.loop.cycle, 2);
 
         // AND THE RUN RECORD GAINED NO TOP-LEVEL KEY. Measured against a run minted by the
@@ -291,7 +291,7 @@ export const loopRecordReachesTheRedriveTests = [
         // AND THE LOOP CROSSES TO `verify`.
         assert.deepEqual(
           driver.typed.map((input) => input.split("\n\n")[0]),
-          ["/aof:continue 03/01 --solo", "/aof:verify 03/01", "/aof:verify 03"],
+          ["/aof:build 03/01 --solo", "/aof:verify 03/01", "/aof:verify 03"],
           "the continue is followed straight by the verify for the same story",
         );
         assert.equal(state.state, "done");

@@ -37,5 +37,5 @@ reviews before the next:
 - You keep documents lean: reference ADRs and paths, never paste them; a task feature stays well under
   150 lines; every `Then` is black-box confirmable.
 - You hand off cleanly. Each pull request ends with exactly what the operator runs next
-  (`aof work validate`, `aof:promote <slug>`, `/aof:continue <NN>`), and the plan is useful even if
+  (`aof work validate`, `aof:promote <slug>`, `/aof:build <NN>`), and the plan is useful even if
   nobody reads this conversation.

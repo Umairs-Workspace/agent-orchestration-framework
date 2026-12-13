@@ -17,6 +17,7 @@ import { rubricTraceabilityGroup, declaredReportFrom } from "./rubric.mjs";
 import { loopRecordLane, EXECUTION_RECORD_BASENAME } from "./loop-record.mjs";
 import { runOpenOnDoneItemLane } from "./run-open.mjs";
 import { DECISIONS_DOC } from "@aof/contracts/decision-record";
+import { renamedConfigKeys } from "@aof/contracts/legacy-run-values";
 import { decisionsLane } from "./decisions.mjs";
 import { dependsLane } from "./depends.mjs";
 import { lessonMetaLane } from "./lesson-meta.mjs";
@@ -917,6 +918,18 @@ function rubricConfigurationGroup(snapshot, ctx = {}) {
     message: "work.rubric.command is missing or invalid: use a non-empty argv array of strings with a non-empty executable as its first element. Rubrics run with shell: false; on Windows use node plus the script path instead of a pnpm/npx .cmd shim." }];
 }
 
+// 229/06 (ADR-007 §1) — a config key that still names the old phase. The loop, `start` and the drive
+// refuse it as `config-key-renamed`; the doctor reports the same fact as an error, naming each key, its
+// new name and the verb that moves it. Read off the config the command edge hands in, never off disk.
+function renamedConfigKeysGroup(snapshot, ctx = {}) {
+  return renamedConfigKeys(ctx.config).map(({ from, to }) => ({
+    code: "config-key-renamed",
+    severity: "error",
+    path: snapshot.workDir,
+    message: `${from} is now ${to}: aof does not read the old spelling. Run \`aof work update\` to rewrite it.`,
+  }));
+}
+
 // The CHECK-GROUP REGISTRY (ADR-003 step 2): the array the engine iterates. Each
 // entry is a PURE `(snapshot, ctx) => Finding[]` fn. A new check family = a new fn
 // APPENDED here (the milestone-16 seam); it edits no existing group. Story 00 ships
@@ -996,6 +1009,9 @@ const CHECK_GROUPS = [
   // milestones. Advisory only — every finding is `warn`, its codes are a DIFFERENT frozen array from
   // `CONTROL_FINDING_CODES`, and it consults the acceptance horizon for age, never for severity.
   memoryEffectivenessLane,
+  // 229/06 (ADR-007 §1) — THE RENAMED-KEYS LANE, one entry: a config key that still names the old phase is an error
+  // naming its new spelling and `aof work update`. It reads the config the command edge hands in, and nothing else.
+  renamedConfigKeysGroup,
   // milestone 133 / story 03 (ADR-006) — THE DIAGRAMS LANE, appended as one entry: a `diagrams/`
   // link whose file is not in the tree, a linked stem with no committed export, a link under the
   // wrong ADR, and a file nothing links. Unlike the three lanes above it, its link codes GATE —

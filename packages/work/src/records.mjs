@@ -35,6 +35,15 @@ export function recordDoc(item) {
 // folder holding one `.feature` — "a task has no status field"). A milestone's branch
 // consults the folder for AOF.md-first, and always names one either way; every other
 // branch is a pure type→filename map, so the folder is not needed to answer this.
+// Appends `line` under `heading` in the item's own record doc, starting the heading when it is not
+// there yet — the one shape every reasoned waiver the status verb records takes (a code-review skip, a
+// supplied ratchet base, a plan step skip).
+export async function appendRecordLine(item, heading, line) {
+  const target = path.join(item.dir, recordDoc(item));
+  const body = (await readFile(target, "utf8")).replace(/\s*$/u, "");
+  await writeText(target, body.includes(`\n${heading}\n`) ? `${body}\n${line}\n` : `${body}\n\n${heading}\n\n${line}\n`);
+}
+
 export function typeHasRecordDoc(type) {
   return type === "milestone" || recordDoc({ type }) != null;
 }

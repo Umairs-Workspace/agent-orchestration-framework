@@ -3,7 +3,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // Drive the production commands: a helper that merely returns null can stay green
 // while a caller still forwards a supplied build session into the real launch.
 import assert from "node:assert/strict";
-const continueDriverCommand = _aofApplication.getCommand("work:drive-continue");
+const buildDriverCommand = _aofApplication.getCommand("work:drive-build");
 const refineDriverCommand = _aofApplication.getCommand("work:drive-refine");
 const verifyDriverCommand = _aofApplication.getCommand("work:drive-verify");
 import { createFakePtySpawn, createFakeWhich } from "../../support/mesh-worker-terminal-fixture.mjs";
@@ -58,13 +58,13 @@ export const archTests = [
   {
     name: "arch/70 FF-7007: the production continue command is cold by default and warm only on its intended loop-fix path",
     async run() {
-      const cold = await productionLaunch(continueDriverCommand, { fix: false });
+      const cold = await productionLaunch(buildDriverCommand, { fix: false });
       try {
         assert.equal(cold.fake.spawnCalls[0].args.includes("--resume"), false, "ordinary continue is cold despite a raw caller option");
       } finally {
         await cold.fx.cleanup();
       }
-      const warm = await productionLaunch(continueDriverCommand, { fix: true });
+      const warm = await productionLaunch(buildDriverCommand, { fix: true });
       try {
         const args = warm.fake.spawnCalls[0].args;
         const resumeAt = args.indexOf("--resume");

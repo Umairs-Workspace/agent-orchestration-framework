@@ -128,9 +128,12 @@ const EXCLUDED = Object.freeze({
   // 127/03 task 04 — the one wrapper over `work:archive`: moves ONE done driver's folder under
   // `archive/`, name verbatim; spawns no agent, carries no memory call, partitions nothing.
   "archive.md": "archives one done driver's folder under archive/; no partition",
+  // 229/01 — adds the plan steps an item's decisions call for, through `aof work assess --add`, and draws
+  // the plan (replacing 145's loop-diagram); it reads the item's partition, never makes one.
+  "assess.md": "adds an item's plan steps and draws the plan; cuts nothing",
   "assimilate-code.md": "governs code already written; its memory call is `ingest`",
   "autonomous.md": "sequences existing items through the loop shell; cuts nothing",
-  "continue.md": "builds an existing story; carries its own recall regardless",
+  "build.md": "builds an existing story; carries its own recall regardless",
   "delegate.md": "sets two model decisions",
   // 198/01 — @aof/design-system's command: extracts the project's one design system and names it in config.
   "design-system.md": "extracts one project's design system into an artifact and names it in config; partitions nothing",
@@ -146,9 +149,6 @@ const EXCLUDED = Object.freeze({
   "insert-milestone.md": "inserts one driver at a position and renumbers; no partition",
   "insert-story.md": "inserts one story at a position; no partition",
   "insert-uat.md": "inserts one uat session at a position; no partition",
-  // 145 — draws the waves the loop's own rules already computed (`aof diagram plan <ref> loop`);
-  // it reads a partition, never makes one, and carries no memory call.
-  "loop-diagram.md": "draws an existing milestone's wave plan; cuts nothing",
   // 179/00 — 149's guide moved out of continue into its own command; it builds nothing and cuts nothing.
   "manual.md": "guides the operator's own build of one story; cuts nothing",
   // 190/04 — declares the project's `work.test` layout and proves it by replay; no partition, no memory call.
@@ -235,7 +235,7 @@ const EDGES = Object.freeze({
     ],
   },
   "continue-developer": {
-    file: `${COMMANDS_DIR}/continue.md`,
+    file: `${COMMANDS_DIR}/build.md`,
     lead: "**Recall prior gotchas first",
     recallFlags: ["--block", "--kind"],
     capture: "<observation file>",
@@ -249,7 +249,7 @@ const EDGES = Object.freeze({
   },
   // milestone 157 / ADR-004 — FF-15702: two more decision edges, each refreshing the index first.
   "continue-episodic": {
-    file: `${COMMANDS_DIR}/continue.md`,
+    file: `${COMMANDS_DIR}/build.md`,
     lead: "**Recall the prior attempt on a retry",
     recallFlags: ["--item", "--area", "--all", "--json"],
     ingestFirst: true,
@@ -880,12 +880,12 @@ export const archTests = [
       for (const name of commandFiles()) {
         for (const call of invocationsIn(read(commandRel(name)))) if (call.verb === "recall") recalls.push(name);
       }
-      assert.deepEqual(recalls.sort(), ["continue.md", "continue.md", "refine.md", "refine.md", "retrospective.md", "retrospective.md", "shatter.md", "verify.md"], "eight recalls exist, one per declared edge");
+      assert.deepEqual(recalls.sort(), ["build.md", "build.md", "refine.md", "refine.md", "retrospective.md", "retrospective.md", "shatter.md", "verify.md"], "eight recalls exist, one per declared edge");
       const submissions = [];
       for (const name of commandFiles()) {
         for (const call of invocationsIn(read(commandRel(name)))) if (call.verb === "record-recall") submissions.push(name);
       }
-      assert.deepEqual(submissions.sort(), ["continue.md", "continue.md", "refine.md", "refine.md", "retrospective.md", "retrospective.md", "shatter.md", "verify.md"], "one submission per declared edge, and none anywhere else");
+      assert.deepEqual(submissions.sort(), ["build.md", "build.md", "refine.md", "refine.md", "retrospective.md", "retrospective.md", "shatter.md", "verify.md"], "one submission per declared edge, and none anywhere else");
     },
   },
 

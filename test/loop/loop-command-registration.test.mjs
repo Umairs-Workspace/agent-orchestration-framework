@@ -12,7 +12,7 @@ export const loopCommandRegistrationTests = [{
     const expected = new Map([
       ["work:loop", ["work", "loop"]],
       ["work:drive-refine", ["work", "drive", "refine"]],
-      ["work:drive-continue", ["work", "drive", "continue"]],
+      ["work:drive-build", ["work", "drive", "build"]],
       ["work:drive-verify", ["work", "drive", "verify"]],
     ]);
     const ids = new Set(listCommands().map((command) => command.id));
@@ -23,7 +23,7 @@ export const loopCommandRegistrationTests = [{
       assert.equal(table.get(route.join(" ")).id, id);
       assert.equal(resolveRoute([...route, "03/01"]).command.id, id);
     }
-    assert.equal(getCommand("work:drive-continue").cli.argv(["03/01"], { dryRun: true }).dryRun, true);
+    assert.equal(getCommand("work:drive-build").cli.argv(["03/01"], { dryRun: true }).dryRun, true);
     assert.equal(getCommand("work:loop").cli.launch({ dryRun: true }), null);
   },
 }];

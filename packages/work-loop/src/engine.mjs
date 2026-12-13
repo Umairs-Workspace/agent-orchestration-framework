@@ -50,6 +50,11 @@ export const LOOP_STOPS = Object.freeze([
   // 209/03 (ADR-003) — a linked board item changed outside AOF, appended last as member 16. The
   // halt names the item, its board ID and revision, and the resync that restores AOF's values.
   "board-conflict",
+  // 229/08 (ADR-003 §2) — the two plan steps that end an item rather than re-drive it, appended last as
+  // members 17-18: a benchmark that did not exit 0 within its time limit, and an approval the operator
+  // refused. The command, exit code or time limit, and the step refused, ride the halt's details.
+  "benchmark-failed",
+  "approval-refused",
 ]);
 
 // THE OPERATOR'S STOPS — the halts that ARE the operator's answer, or wait on it, and so are
@@ -64,6 +69,8 @@ export const OPERATOR_STOPS = Object.freeze([
   "deadline-exhausted",
   // 209/03 (ADR-003) — resync is an explicit operator request, so no repair session may clear it.
   "board-conflict",
+  // 229/08 (ADR-003 §2) — a refused approval IS the operator's answer; a repair could only bypass it.
+  "approval-refused",
 ]);
 
 // THE REPAIRABLE STOPS — every stop that is not the operator's (2026-11-14, widening 147's three
@@ -133,7 +140,7 @@ export const LOOP_REFUSALS = Object.freeze([
 // where the invocations live; the `work:grade` rung's own invocation is 54/03's and rebases
 // onto this row rather than re-declaring it.
 export const GATE_ORDER = freezeRows([
-  { act: "drive", phase: "continue" },
+  { act: "drive", phase: "build" },
   { act: "gate", command: "work:validate" },
   { act: "gate", command: "work:doctor" },
   { act: "gate", command: "work:grade" },
@@ -766,7 +773,7 @@ export function decideReviewGate(input = {}) {
     return {
       ...decision,
       act: "drive",
-      phase: "continue",
+      phase: "build",
       findings,
     };
   }
@@ -802,6 +809,16 @@ export function codeReviewOn(declaration) {
   return declaredCodeReview(declaration?.codeReview)?.on === true;
 }
 
+// 229/ADR-003 §3 — CODE REVIEW FOR ONE ITEM. Only a story is reviewed (a chore or a spike the plan builds
+// on the item itself never is). A flag or a setting reviews every story, its plan's or not: it adds the
+// step for the run. A run that only plans turned review on reviews only the stories whose OWN plan holds
+// the step, so a plan never reviews its neighbour. `steps` is the item's `planSteps` answer, absent when
+// it has no written plan; an item whose type is not known is judged by the run, as before 229.
+export function codeReviewFor(declaration, { type, steps } = {}) {
+  if (!codeReviewOn(declaration) || (type != null && type !== "story")) return false;
+  return declaredCodeReview(declaration.codeReview)?.source !== "plan" || (Array.isArray(steps) && steps.includes("code-review"));
+}
+
 const lineageRuns = (runs, loopRunId, phase) => (Array.isArray(runs) ? runs : [])
   .filter((run) => run?.brief?.wave == null && run?.brief?.loop?.loopRunId === loopRunId && run?.brief?.loop?.phase === phase)
   .sort((left, right) => (left.runId < right.runId ? -1 : left.runId > right.runId ? 1 : 0));
@@ -816,7 +833,7 @@ const reviewedAfter = (result) => {
 export function decideCodeReviewOwed(input = {}) {
   const { loopRunId } = input;
   if (typeof loopRunId !== "string" || loopRunId.length === 0) return { act: "none" };
-  const continues = lineageRuns(input.runs, loopRunId, "continue");
+  const continues = lineageRuns(input.runs, loopRunId, "build");
   const build = [...continues].reverse().find((run) => run.state === "done") ?? null;
   if (build == null || continues.at(-1) !== build) return { act: "none" };
   const reviews = lineageRuns(input.runs, loopRunId, "review");
@@ -999,7 +1016,7 @@ export function resolveLoopLevelGate(level, gate = {}) {
   });
 }
 
-export function resolveLoopBound(value, field = "cap", resolution = "work.autonomous.maxAttempts") {
+export function resolveLoopBound(value, field = "cap", resolution = "work.loop.maxAttempts") {
   if (positiveInteger(value)) return { admitted: true, [field]: value };
   return refusal("loop-bound-unresolved", {
     field,
@@ -1420,6 +1437,31 @@ function refineFirstDecision(input) {
   return drive(unrefined[0], "refine", 1);
 }
 
+// 229/ADR-003 §1, §5 — THE ITEM'S PLAN, HANDED IN. `input.steps` is `planSteps`' ordered step list for
+// the offered item (plan-steps.mjs) and `input.caps` its per-phase drive ceilings; the shell passes them
+// only when the item has a written plan, or is a chore or a spike, so an item with no plan decides
+// exactly as it did before 229. A phase's ceiling is the step's own budget, else the run's cap.
+const capOf = (input, phase) => (positiveInteger(input.caps?.[phase]) ? input.caps[phase] : input.cap);
+const planned = (input, step) => !Array.isArray(input.steps) || input.steps.includes(step);
+
+// The gate's findings, routed: none crosses to verify, some re-drive the build with them, within the
+// build's ceiling. One rule for a story and for a chore or spike built on the item itself.
+function gateRoute(input, ref, gate) {
+  if (gate.count === 0) {
+    return boundedDrive(ref, "verify", input.verifyCycle, capOf(input, "verify"));
+  }
+  if (!positiveInteger(input.cycle)) return resolveLoopBound(input.cycle, "cycle");
+  if (input.cycle >= capOf(input, "build")) {
+    return halt("cap-exhausted", "engine:cycle>=cap", {
+      ref,
+      phase: "build",
+      cycle: input.cycle,
+      cap: capOf(input, "build"),
+    });
+  }
+  return drive(ref, "build", input.cycle + 1, { findings: copyPlain(gate.value) });
+}
+
 export function decideLoopPhase(input = {}) {
   const { next } = input;
   const refineFirst = refineFirstDecision(input);
@@ -1460,31 +1502,30 @@ export function decideLoopPhase(input = {}) {
     // the cascade: it carries `all: true`. Every other decision is unchanged, so a cascade that
     // dies part-way is finished by the ordinary per-story refine decisions, with no resume logic.
     const cascade = isWholeItemCascade({ refine: input.refine, phase, type }) ? { all: true } : {};
-    return boundedDrive(ref, phase, input.cycle, input.cap, cascade);
+    return boundedDrive(ref, phase, input.cycle, capOf(input, phase), cascade);
+  }
+  // 229/ADR-003 §2 — a chore or a spike runs its plan's `build` and `verify` on the item itself, which
+  // replaces the `unmapped-item-type` halt. With no steps handed in the old halt stands, so a caller that
+  // never asked `planSteps` is answered as before.
+  if ((type === "chore" || type === "spike") && Array.isArray(input.steps)) {
+    const gate = findingsOf(input.gate);
+    if (gate) return gateRoute(input, ref, gate);
+    if (next?.status === "in-review" || input.lastPhase === "build") return { act: "gate", ref: copyPlain(ref), command: "work:validate" };
+    if (input.lastPhase === "verify" || (input.built === true && planned(input, "verify"))) {
+      return boundedDrive(ref, "verify", input.cycle, capOf(input, "verify"));
+    }
+    return boundedDrive(ref, "build", input.cycle, capOf(input, "build"));
   }
   if (type !== "story") {
     return halt("unmapped-item-type", `work:next:type=${String(type)}`, { ref, type });
   }
 
   const facts = taskFacts(input.tasks);
-  if (!facts.hasTasks) return boundedDrive(ref, "refine", input.cycle, input.cap);
+  // A plan without `refine` (229/ADR-003 §1) builds a story the operator wrote no contract for.
+  if (!facts.hasTasks && planned(input, "refine")) return boundedDrive(ref, "refine", input.cycle, capOf(input, "refine"));
 
   const gate = findingsOf(input.gate);
-  if (gate) {
-    if (gate.count === 0) {
-      return boundedDrive(ref, "verify", input.verifyCycle, input.cap);
-    }
-    if (!positiveInteger(input.cycle)) return resolveLoopBound(input.cycle, "cycle");
-    if (input.cycle >= input.cap) {
-      return halt("cap-exhausted", "engine:cycle>=cap", {
-        ref,
-        phase: "continue",
-        cycle: input.cycle,
-        cap: input.cap,
-      });
-    }
-    return drive(ref, "continue", input.cycle + 1, { findings: copyPlain(gate.value) });
-  }
+  if (gate) return gateRoute(input, ref, gate);
 
   // THE ENGINE ROUTES ON STATUS (129/ADR-001 §4). 127 measured the defect: a RESTARTED cascade
   // re-drove `continue` on an `in-review` story, because this decision never read status and
@@ -1500,22 +1541,22 @@ export function decideLoopPhase(input = {}) {
   // deliberately. Mode-independent: `sequential` is changed by this routing alone.
   if (next?.status === "in-review") return { act: "gate", ref: copyPlain(ref), command: "work:validate" };
 
-  if (input.lastPhase === "continue") return { act: "gate", ref: copyPlain(ref), command: "work:validate" };
+  if (input.lastPhase === "build") return { act: "gate", ref: copyPlain(ref), command: "work:validate" };
   if (input.lastPhase === "verify") {
-    if (positiveInteger(input.cycle) && input.cycle >= input.cap) {
+    if (positiveInteger(input.cycle) && input.cycle >= capOf(input, "verify")) {
       return halt("cap-exhausted", "engine:cycle>=cap", {
         ref,
         phase: "verify",
         cycle: input.cycle,
-        cap: input.cap,
+        cap: capOf(input, "verify"),
       });
     }
     if (facts.uat > 0) {
       return halt("uat-gate", "work:tasks:counts.uat", { ref, uat: facts.uat });
     }
-    return boundedDrive(ref, "verify", input.cycle, input.cap);
+    return boundedDrive(ref, "verify", input.cycle, capOf(input, "verify"));
   }
-  return boundedDrive(ref, "continue", input.cycle, input.cap);
+  return boundedDrive(ref, "build", input.cycle, capOf(input, "build"));
 }
 
 export function decideLoopOutcome(input = {}) {
@@ -1724,7 +1765,7 @@ export function sessionLendFor(declaration, phase) {
     // drive cannot re-resolve `work.agents.codeReview` from the session config. Without one, review
     // runs on continue's recorded choice, as before.
     const reviewed = phase === "review" && (declaration.execution.version === 2 ? declaration.execution.phaseExecutions.review : declaration.execution.phases.review) != null;
-    const selected = reviewed ? "review" : phase === "repair" || phase === "review" ? "continue" : phase;
+    const selected = reviewed ? "review" : phase === "repair" || phase === "review" ? "build" : phase;
     const execution = declaration.execution.version === 2 ? declaration.execution.phaseExecutions[selected] : declaration.execution;
     const entry = execution.phases[selected];
     if (reviewed) return { runtime: execution.runtime, ...(entry.model == null ? {} : { model: entry.model }), thinking: entry.effort };
@@ -1741,7 +1782,7 @@ export function sessionLendFor(declaration, phase) {
   if (sessions !== null && typeof sessions === "object" && !Array.isArray(sessions)) {
     // 147/02 — the repair session runs on the CONTINUE phase's resolved model and effort, so it is
     // lent continue's flag parts; `SESSION_PHASES` stays three and the table gains no fourth row.
-    const entry = sessions[phase === "repair" ? "continue" : phase];
+    const entry = sessions[phase === "repair" ? "build" : phase];
     if (entry === null || typeof entry !== "object") return {};
     return {
       ...(entry.modelSource === "--model" && declaredString(entry.model) != null ? { model: entry.model } : {}),

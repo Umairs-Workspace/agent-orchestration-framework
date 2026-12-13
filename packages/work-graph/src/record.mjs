@@ -18,6 +18,7 @@
 // A model that renders nothing without saying why is indistinguishable from a broken projection.
 
 import { LOOP_BOUND_CONFIG_RESOLVERS } from "@aof/contracts/loop-bounds";
+import { currentLoopId, currentRunPhase } from "@aof/contracts/legacy-run-values";
 
 // The three gap classes of ADR-005, frozen in the order they are reported. Three and not one
 // because they have three different remedies: instrument the loop, drive it, or fix the registry.
@@ -83,7 +84,11 @@ function declarationOf(run) {
   const loop = run?.brief?.loop;
   if (loop === null || typeof loop !== "object" || Array.isArray(loop)) return null;
   if (!isNonEmptyString(loop.loopRunId) || !isNonEmptyString(loop.id)) return null;
-  return loop;
+  // 229/ADR-007 §3 — a run stamped before the rename names its loop `loop:autonomous-cascade`; it is credited to
+  // the loop's current id, through the one table. The record on disk is never rewritten.
+  const id = currentLoopId(loop.id);
+  const parent = currentLoopId(loop.parent);
+  return id === loop.id && parent === loop.parent ? loop : { ...loop, id, ...(parent === undefined ? {} : { parent }) };
 }
 
 // 228/03 (ADR-004 §3) — WHICH LOOP A DECLARATION CREDITS, AND UNDER WHICH SHELL. Since 228/03 the
@@ -106,7 +111,7 @@ function positiveIntegerOrNull(value) {
 // answer through their own resolvers (`src/loop-bounds.mjs`), so a configured value above its
 // clamp resolves to the clamp — the bound the machinery would really enforce, not the bound the
 // file claims. Any other dotted key is read straight off the injected config, which is how
-// `work.autonomous.maxAttempts` is read everywhere else (`src/work/doctor-loop-ready.mjs`).
+// `work.loop.maxAttempts` is read everywhere else (`src/work/doctor-loop-ready.mjs`).
 // Pure either way: the config object is handed in, never read from disk.
 //
 // The bounds home now holds a MODE beside its numbers — `work.loop.concurrency` resolves to
@@ -178,7 +183,7 @@ function engagementOf(loopRunId, ordered, id, parent, registryById, config) {
   // once, at its first entry, because the record answers "where did this go" and not "how often".
   const phases = [];
   for (const loop of declarations) {
-    const phase = loop?.phase;
+    const phase = currentRunPhase(loop?.phase);
     if (isNonEmptyString(phase) && !phases.includes(phase)) phases.push(phase);
   }
 

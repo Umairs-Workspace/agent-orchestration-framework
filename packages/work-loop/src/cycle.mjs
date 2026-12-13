@@ -23,7 +23,7 @@
 import {
   // 222/02 — the independent code review: whether it is on, what the records say is owed, and what a
   // complete verdict earns.
-  codeReviewOn,
+  codeReviewFor,
   decideCodeReviewOwed,
   decideCodeReviewVerdict,
   decideLoop,
@@ -42,7 +42,8 @@ import {
 } from "./engine.mjs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { MAX_REVIEW_ROUNDS, loopBoundsFromConfig, executionForPhase } from "@aof/contracts/loop-bounds";
+import { MAX_REVIEW_ROUNDS, benchmarkFromConfig, loopBoundsFromConfig, executionForPhase } from "@aof/contracts/loop-bounds";
+import { APPROVAL_CHOICES, CODE_LENS, PLAN_STEP_NAMES, SECURITY_LENS, approvalAnswer, approvalQuestion, itemStepsBefore, lensRuns, reviewLenses } from "./plan-steps.mjs";
 import { processAwakeClock } from "@aof/foundation/awake-clock";
 
 // Core supplies application services; creating this interface starts no work.
@@ -61,6 +62,7 @@ export function createStoryCycle({
   transitions,
   diagnostics,
   spend,
+  benchmarks = {},
   invoke
 }) {
   const { resolveItemExact, requireLocalCheckout } = items;
@@ -77,6 +79,8 @@ export function createStoryCycle({
   const { transitionRunComplete, transitionRunStart } = transitions;
   const { reportDegrade } = diagnostics;
   const { settleSpendFromTranscript } = spend;
+  // 229/08 — the bounded child process a plan's benchmark runs on; a suite hands `ctx.spawnBenchmark`.
+  const { spawnBenchmark = null } = benchmarks;
   if (typeof invoke !== "function") throw new TypeError("createStoryCycle: invoke is required");
   // 2026-11-12 — the loop process's awake clock, started with the cycle so it is ticking before any
   // attempt it settles: a suspend it sees inside an attempt is stamped on the record at settle.
@@ -1035,7 +1039,7 @@ export function createStoryCycle({
 
   // ===================== 222/02 — THE INDEPENDENT CODE REVIEW (ADR-002, ADR-003) =====================
   //
-  // settleCodeReview({ item, ref }, bookkeeping, ctx, options) → { next: "verify" | "continue" | "halt", halt? }
+  // settleCodeReview({ item, ref }, bookkeeping, ctx, options) → { next: "verify" | "build" | "halt", halt? }
   //
   // Reached once the deterministic ladder is clean on a loop-built story and code review is on for the
   // run. What is owed is read off the run records first (`decideCodeReviewOwed`), so a fresh walk, a
@@ -1046,12 +1050,18 @@ export function createStoryCycle({
   // moves the story to in-review through the status verb, once; an admitted fix rides the pending-fix
   // map back to continue; a halt is returned with its counts. A review that leaves no complete verdict
   // is a failed attempt, under the existing retry ladder, and never promotes.
+  //
+  // 229/08 (ADR-003 §2) — `options.lens: "security"` runs the plan's security review through this same
+  // lifecycle: its own passes (`lensRuns`), the security lens on the drive, the shared review rounds, and a
+  // Blocker count compared with its own lens's last. `options.promote: false` leaves the move to in-review to
+  // the lens that follows, so a story reaches review only once every lens it owes is clean.
   async function settleCodeReview({ item, ref = item.ref }, bookkeeping, laneOrPrimaryCtx, options = {}) {
-    const { haltDecision, loopRunId, spawnReviewDrive = null } = options;
+    const { haltDecision, loopRunId, spawnReviewDrive = null, lens = CODE_LENS } = options;
     // A lane hands the spawn of its own review child (wave.mjs); the ladder's ctx is otherwise the one.
     const ctx = typeof spawnReviewDrive === "function" ? { ...laneOrPrimaryCtx, spawnPhaseDrive: spawnReviewDrive } : laneOrPrimaryCtx;
     const halt = (act, details = {}) => ({ next: "halt", halt: { act, details } });
-    let owed = decideCodeReviewOwed({ runs: await readRuns(item), loopRunId });
+    const owedNow = async () => decideCodeReviewOwed({ runs: lensRuns(await readRuns(item), lens), loopRunId });
+    let owed = await owedNow();
     if (owed.act === "none") return { next: "verify" };
     if (owed.act === "running") {
       return halt(haltDecision("run-not-retryable", ref, "review:run-still-running"), { reviewRun: owed.reviewRun.runId });
@@ -1059,31 +1069,53 @@ export function createStoryCycle({
     if (owed.act === "review" || owed.act === "retry") {
       const reviewed = await driveCodeReview(owed, { item, ref }, bookkeeping, ctx, options);
       if (reviewed != null) return reviewed;
-      owed = decideCodeReviewOwed({ runs: await readRuns(item), loopRunId });
+      owed = await owedNow();
     }
     return await actOnCodeReview(owed, { ref }, bookkeeping, ctx, options);
   }
 
-  // The verdict's decision, through the existing review-gate policy and its bounds.
-  const codeReviewDecision = (result, ref, { reviewRounds, reviewBlockerCounts }, bounds = {}) => decideCodeReviewVerdict({
+  // settleReviews({ item, ref, lenses }, …) — every lens a built story owes, in order (`reviewLenses`): each
+  // lens but the last leaves the move to in-review to the next, and the first that does not answer `verify`
+  // is the answer. No lens owed answers `verify` with nothing driven.
+  // An approval the plan stands before a review step (`approvals`, `planSteps`' list) is asked before that lens runs.
+  async function settleReviews({ item, ref = item.ref, lenses, approvals = [] }, bookkeeping, ctx, options = {}) {
+    for (const [index, lens] of lenses.entries()) {
+      const step = lens === SECURITY_LENS ? PLAN_STEP_NAMES.securityReview : PLAN_STEP_NAMES.codeReview;
+      for (const approval of approvals.filter((entry) => entry.before === step)) {
+        const settled = await settleApproval(item, approval, ctx, options);
+        if (settled != null) return { next: "halt", halt: settled.halt, ...(settled.parked == null ? {} : { parked: settled.parked }) };
+      }
+      const reviewed = await settleCodeReview({ item, ref }, bookkeeping, ctx, { ...options, lens, promote: index === lenses.length - 1 });
+      if (reviewed.next !== "verify") return reviewed;
+    }
+    return { next: "verify" };
+  }
+
+  // The verdict's decision, through the existing review-gate policy and its bounds. The rounds are the
+  // story's, whichever lens admits a fix; the Blocker count is compared with the same lens's last.
+  const blockerKey = (ref, lens) => (lens === SECURITY_LENS ? `${ref}\0${lens}` : ref);
+  const codeReviewDecision = (result, ref, { reviewRounds, reviewBlockerCounts }, bounds = {}, lens = CODE_LENS) => decideCodeReviewVerdict({
     result,
     completedRounds: reviewRounds.get(ref) ?? 0,
     cap: bounds.reviewCap,
     hardCap: MAX_REVIEW_ROUNDS,
-    previousBlockerCount: reviewBlockerCounts.get(ref),
+    previousBlockerCount: reviewBlockerCounts.get(blockerKey(ref, lens)),
   });
+  const lensWords = (lens) => (lens === SECURITY_LENS ? "security review" : "code review");
+  const capitalised = (words) => `${words[0].toUpperCase()}${words.slice(1)}`;
 
   // One review pass, driven to a terminal outcome. Answers null once a complete verdict (and its
   // decision) is on the record, or the halt that stopped it.
   async function driveCodeReview(owed, { item, ref }, bookkeeping, ctx, options) {
-    const { narrate = NO_PRINT, now, resolved, loopRunId, startedAt, declarationFor, haltDecision, bounds, transitionOptions = null } = options;
+    const { narrate = NO_PRINT, now, resolved, loopRunId, startedAt, declarationFor, haltDecision, bounds, transitionOptions = null, lens = CODE_LENS } = options;
     const { cycles, driven } = bookkeeping;
-    const key = `${ref}\0review`;
+    const lensed = lens === SECURITY_LENS ? { lens } : {};
+    const key = `${ref}\0review${lens === SECURITY_LENS ? `\0${lens}` : ""}`;
     const cycle = (cycles.get(key) ?? 0) + 1;
     cycles.set(key, cycle);
     const declaration = declarationFor({ ...resolved, loopRunId, phase: "review", cycle, startedAt });
-    const brief = runBrief(declaration, { codeReview: { buildRunId: owed.buildRun.runId, pass: owed.pass } });
-    const review = { buildRun: { runId: owed.buildRun.runId, sessionId: owed.buildRun.sessionId ?? null, node: owed.buildRun.node ?? null }, changeBaseline: owed.baseline, priorBlockers: owed.priorBlockers };
+    const brief = runBrief(declaration, { codeReview: { buildRunId: owed.buildRun.runId, pass: owed.pass, ...lensed } });
+    const review = { buildRun: { runId: owed.buildRun.runId, sessionId: owed.buildRun.sessionId ?? null, node: owed.buildRun.node ?? null }, changeBaseline: owed.baseline, priorBlockers: owed.priorBlockers, ...lensed };
     const settleOptions = { now, narrate, ...(transitionOptions == null ? {} : { transitionOptions }) };
     // The verdict is read, and the decision over it recorded on the review run, before the run settles.
     const judge = async (phaseRun) => {
@@ -1092,7 +1124,7 @@ export function createStoryCycle({
       if (result?.status !== "complete") {
         return { ...phaseRun, outcome: { ...phaseRun.outcome, outcome: "failed", failureReason: "agent_error" }, reviewIncomplete: result?.reason ?? "result-missing" };
       }
-      await recordReviewResult(phaseRun.item, { runId: phaseRun.record.runId, review: result, decision: codeReviewDecision(result, ref, bookkeeping, bounds) });
+      await recordReviewResult(phaseRun.item, { runId: phaseRun.record.runId, review: result, decision: codeReviewDecision(result, ref, bookkeeping, bounds, lens) });
       return phaseRun;
     };
     // The review's drive answers UNSETTLED, in the shape of the in-process retry seam: `retryUntilTerminal`
@@ -1103,7 +1135,7 @@ export function createStoryCycle({
     if (owed.act === "retry") {
       phaseRun = { item, record: owed.reviewRun, outcome: { outcome: "failed", failureReason: owed.reviewRun.failureReason ?? "agent_error" }, cycle, phase: "review" };
     } else {
-      await narrate(`Driving ${ref} — code review pass ${owed.pass} of build ${owed.buildRun.runId}${owed.priorBlockers.length > 0 ? `, a delta over ${owed.priorBlockers.length} prior Blocker(s)` : ""}.`);
+      await narrate(`Driving ${ref} — ${lensWords(lens)} pass ${owed.pass} of build ${owed.buildRun.runId}${owed.priorBlockers.length > 0 ? `, a delta over ${owed.priorBlockers.length} prior Blocker(s)` : ""}.`);
       phaseRun = await settleDriven(await driveOnce(null), ctx, settleOptions);
       driven.push(drivenRow(phaseRun));
     }
@@ -1196,24 +1228,25 @@ export function createStoryCycle({
 
   // Act on a complete verdict: the recorded decision when there is one, else the decision taken now.
   async function actOnCodeReview(owed, { ref }, bookkeeping, ctx, options) {
-    const { narrate = NO_PRINT, now, haltDecision, bounds } = options;
+    const { narrate = NO_PRINT, now, haltDecision, bounds, lens = CODE_LENS, promote = true } = options;
     const { pendingFixes, reviewRounds, reviewBlockerCounts } = bookkeeping;
     if (!["promote", "evaluate", "fix", "halt"].includes(owed.act)) {
       return { next: "halt", halt: { act: haltDecision("run-not-retryable", ref, `review:${owed.act}`), details: { reviewRun: owed.reviewRun?.runId ?? null } } };
     }
     const decision = owed.act === "promote" ? { act: "promote", workItems: (owed.result?.findings ?? []).map((finding) => ({ finding, disposition: "work-item" })) }
-      : owed.act === "evaluate" ? codeReviewDecision(owed.result, ref, bookkeeping, bounds) : owed.decision;
+      : owed.act === "evaluate" ? codeReviewDecision(owed.result, ref, bookkeeping, bounds, lens) : owed.decision;
     // The count the decision was taken on: one per defect, however many lenses reported it.
     const blockers = decision.blockerCount ?? owed.result?.blockers?.length ?? 0;
-    await narrate(`Code review ${ref} — ${owed.result?.verdict ?? "complete"}, ${blockers} Blocker(s), pass ${owed.reviewRun.brief?.codeReview?.pass ?? owed.pass - 1} on run ${owed.reviewRun.runId}: ${decision.act}${decision.act === "fix" ? ` round ${decision.round} of ${decision.cap}` : decision.act === "halt" ? ` (${decision.stop})` : ""}.`);
+    await narrate(`${capitalised(lensWords(lens))} ${ref} — ${owed.result?.verdict ?? "complete"}, ${blockers} Blocker(s), pass ${owed.reviewRun.brief?.codeReview?.pass ?? owed.pass - 1} on run ${owed.reviewRun.runId}: ${decision.act}${decision.act === "fix" ? ` round ${decision.round} of ${decision.cap}` : decision.act === "halt" ? ` (${decision.stop})` : ""}.`);
     if (decision.act === "promote") {
+      if (promote === false) return { next: "verify", workItems: decision.workItems ?? [] };
       const refused = await moveStoryToReview({ ref, buildRun: owed.buildRun, changeBaseline: owed.buildRun.brief?.codeReview?.changeBaseline ?? null }, bookkeeping, ctx, options);
       if (refused != null) return refused;
       return { next: "verify", workItems: decision.workItems ?? [] };
     }
     if (decision.act === "fix") {
       reviewRounds.set(ref, decision.round);
-      reviewBlockerCounts.set(ref, decision.blockerCount);
+      reviewBlockerCounts.set(blockerKey(ref, lens), decision.blockerCount);
       pendingFixes.set(ref, fixTransport({
         buildRun: owed.buildRun,
         resumeBuildRun: admitResumeBuildRun(owed.buildRun, meshNodeIdOf(ctx.workspace.config)),
@@ -1234,6 +1267,148 @@ export function createStoryCycle({
     };
   }
 
+  // ===================== 229/08 — THE ITEM STEPS A PLAN PLACES BEFORE A DRIVE (229/ADR-003 §2) =====================
+  //
+  // settleItemSteps(act, { facts }, bookkeeping, ctx, options) → null (drive on), `{ halt }`, or `{ parked, halt }`
+  //
+  // Before the shell drives `act`, the steps the item's plan stands in front of it settle, in the
+  // vocabulary's order: the benchmark before `verify`, then each approval that names the step. Neither is a
+  // session. A benchmark is the project's configured command (`work.benchmark`), run once per loop run, and
+  // exit 0 passes. An approval is the loop's ask on its own run: Approve settles it, Reject halts the item,
+  // and an unanswered ask parks as a session's question does. No session is ever asked to settle one, so a
+  // model never does, `--autonomous` included. Both runs close `done` — the step ran — and carry their
+  // verdict on the brief, which the accept gate reads (`plan-gate.mjs`): a failed benchmark is a halt, never
+  // a failed run that rolls the item's status back.
+  async function settleItemSteps(act, { facts = {} } = {}, bookkeeping, ctx, options = {}) {
+    const due = itemStepsBefore(facts.plan, act.phase);
+    if (due == null) return null;
+    const item = await resolveItemExact(ctx, act.ref);
+    for (const approval of due.benchmarkApprovals) {
+      const settled = await settleApproval(item, approval, ctx, options);
+      if (settled != null) return settled;
+    }
+    if (due.benchmark) {
+      const failed = await settleBenchmark(item, bookkeeping, ctx, options);
+      if (failed != null) return failed;
+    }
+    for (const approval of due.approvals) {
+      const settled = await settleApproval(item, approval, ctx, options);
+      if (settled != null) return settled;
+    }
+    return null;
+  }
+
+  const BENCHMARK_PHASE = PLAN_STEP_NAMES.benchmark;
+  const APPROVE_PHASE = PLAN_STEP_NAMES.approve;
+  const BENCHMARK_CAPTURE_BYTES = 16 * 1024 * 1024;
+  const seconds = (ms) => `${Math.round(ms / 1000)} s`;
+
+  // A step's run, minted with its own declaration and the step's record on the brief.
+  async function mintStepRun(item, phase, extra, ctx, { resolved, loopRunId, startedAt, declarationFor, now, transitionOptions = null }) {
+    const declaration = declarationFor({ ...resolved, loopRunId, phase, cycle: 1, startedAt });
+    const { record } = await transitionRunStart(item, { brief: { ...runBrief(declaration), ...extra }, node: meshNodeIdOf(ctx.workspace.config), ...(typeof now === "string" ? { now } : {}) }, transitionOptions ?? transitionOptionsFor(ctx));
+    return record;
+  }
+  async function closeStepRun(item, record, ctx, { now, transitionOptions = null }) {
+    return await transitionRunComplete(item, { runId: record.runId, outcome: "done", ...(typeof now === "string" ? { now } : {}) }, transitionOptions ?? transitionOptionsFor(ctx));
+  }
+
+  // The benchmark: run once per loop invocation in the project root within its time limit, and recorded on a
+  // benchmark run as `pass` or `fail` with its exit code. Which record ACCEPTS an item is the plan gate's rule
+  // (FF-22904), so the loop remembers its own pass in its bookkeeping rather than reading that record back.
+  async function settleBenchmark(item, bookkeeping, ctx, options) {
+    const { narrate = NO_PRINT, now, haltDecision } = options;
+    const benchmarked = bookkeeping.benchmarked ??= new Set();
+    if (benchmarked.has(item.ref)) return null;
+    const benchmark = benchmarkFromConfig(ctx.workspace);
+    if (benchmark.configured !== true || benchmark.invalid != null) {
+      // The loop refuses this before any session starts; a config edited mid-run still never passes.
+      return { halt: { act: haltDecision("benchmark-failed", item.ref, benchmark.invalid != null ? "benchmark:invalid" : "benchmark:unconfigured"), details: { command: null, reason: benchmark.invalid ?? "work.benchmark is not set" } } };
+    }
+    await narrate(`Running ${item.ref} — benchmark: ${benchmark.line}, time limit ${seconds(benchmark.timeLimitMs)}.`);
+    const begun = new Date().toISOString();
+    const spawn = ctx.spawnBenchmark ?? spawnBenchmark;
+    if (typeof spawn !== "function") throw new TypeError("createStoryCycle: a benchmark needs `benchmarks.spawnBenchmark` (the bounded child-process runner)");
+    const ran = await spawn(benchmark.command, benchmark.args, {
+      cwd: ctx.workspace.projectRoot, env: process.env, stdio: ["ignore", "pipe", "pipe"], timeout: benchmark.timeLimitMs, maxBuffer: BENCHMARK_CAPTURE_BYTES,
+    });
+    const timedOut = ran?.error?.code === "ETIMEDOUT";
+    const exitCode = Number.isSafeInteger(ran?.status) ? ran.status : null;
+    const result = !timedOut && exitCode === 0 ? "pass" : "fail";
+    const record = await mintStepRun(item, BENCHMARK_PHASE, {
+      benchmark: {
+        command: benchmark.line, result, exitCode, timeLimitMs: benchmark.timeLimitMs, timedOut, startedAt: begun, finishedAt: new Date().toISOString(),
+        ...(ran?.signal != null && !timedOut ? { signal: ran.signal } : {}),
+        ...(ran?.error != null && !timedOut ? { error: String(ran.error.message ?? ran.error) } : {}),
+      },
+    }, ctx, options);
+    await closeStepRun(item, record, ctx, options);
+    const why = timedOut ? `still running at its time limit of ${seconds(benchmark.timeLimitMs)}, stopped` : exitCode == null ? `ended without an exit code${ran?.signal != null ? ` (${ran.signal})` : ""}` : `exit code ${exitCode}`;
+    await narrate(`Benchmark ${item.ref} — ${result}: ${benchmark.line}, ${why}, on run ${record.runId}.`);
+    if (result === "pass") {
+      benchmarked.add(item.ref);
+      return null;
+    }
+    return {
+      halt: {
+        act: haltDecision("benchmark-failed", item.ref, timedOut ? "benchmark:time-limit" : `benchmark:exit=${exitCode ?? "none"}`),
+        details: { command: benchmark.line, ...(timedOut ? { timeLimit: seconds(benchmark.timeLimitMs) } : { exitCode }), benchmarkRun: record.runId },
+      },
+    };
+  }
+
+  // The newest answered ask on a run, as the accept gate reads an approval (`plan-gate.mjs`).
+  const lastAnswered = (run) => [...(Array.isArray(run?.asks) ? run.asks : [])].reverse().find((entry) => entry?.answeredAt != null && typeof entry.answer === "string") ?? null;
+
+  // The approval of `before`: settled by an Approve on record, refused by this loop run's Reject, re-entered
+  // when its ask still stands, and otherwise asked on a fresh `approve` run. An answer that is neither Approve
+  // nor Reject is no decision, and the question is put again on the same run.
+  async function settleApproval(item, { before, reason }, ctx, options) {
+    const { narrate = NO_PRINT, now, loopRunId, haltDecision, ask } = options;
+    const prior = (await readRuns(item))
+      .filter((run) => run?.brief?.loop?.phase === APPROVE_PHASE && (run.brief?.approve?.before ?? "verify") === before)
+      .sort((left, right) => (left.runId < right.runId ? -1 : left.runId > right.runId ? 1 : 0))
+      .at(-1) ?? null;
+    const refused = (record) => ({
+      halt: { act: haltDecision("approval-refused", item.ref, `approve:${before}`), details: { step: before, approvalRun: record.runId, answeredBy: lastAnswered(record)?.by ?? null } },
+    });
+    if (prior != null && prior.state !== "running") {
+      const word = approvalAnswer(lastAnswered(prior)?.answer);
+      if (word === "approve") return null;
+      // A Reject stands for the loop run it was given in; a later run asks again.
+      if (word === "reject" && prior.brief?.loop?.loopRunId === loopRunId) return refused(prior);
+    }
+    let record = prior?.state === "running" ? prior : null;
+    let reenter = record != null && standingAsk(record) != null;
+    if (record == null) record = await mintStepRun(item, APPROVE_PHASE, { approve: { before, reason } }, ctx, options);
+    let question = approvalQuestion(before, item.ref, reason);
+    for (;;) {
+      if (!reenter) await narrate(`Asking ${item.ref} — approve ${before}${reason == null ? "" : ` (${reason})`}: answer with \`aof work answer ${item.ref} "Approve"\` or "Reject".`);
+      const waited = await awaitAnswer({ item, record, outcome: { outcome: "needs-input", sessionId: null }, cycle: 1, phase: APPROVE_PHASE, settlementContext: null }, {
+        ...ask?.site,
+        ref: item.ref,
+        phase: APPROVE_PHASE,
+        item,
+        cwd: ctx.workspace.projectRoot,
+        reenter,
+        asked: { question, choices: APPROVAL_CHOICES },
+        // The answer settles the step itself; no session is resumed with it.
+        drive: async (answer) => ({ item, record, outcome: { outcome: "done", sessionId: null }, cycle: 1, phase: APPROVE_PHASE, answer: answer.text }),
+      }, ask?.deps);
+      if (waited.parked != null) return { parked: waited.parked, halt: parkedHalt([waited.parked], haltDecision) };
+      const word = approvalAnswer(waited.phaseRun.answer);
+      if (word == null) {
+        question = `"${waited.phaseRun.answer}" is not Approve or Reject. ${approvalQuestion(before, item.ref, reason)}`;
+        reenter = false;
+        continue;
+      }
+      await closeStepRun(item, record, ctx, options);
+      const settled = (await readRuns(item)).find((run) => run.runId === record.runId) ?? record;
+      await narrate(`Approval ${item.ref} — ${before} ${word === "approve" ? "approved" : "rejected"} on run ${record.runId}.`);
+      return word === "approve" ? null : refused(settled);
+    }
+  }
+
   // ===================== THE LADDER: settleStoryCycle =====================
   //
   // settleStoryCycle(phaseRun, bookkeeping, ctx, options) → answer
@@ -1252,8 +1427,8 @@ export function createStoryCycle({
   //                    readChangeUnderReview, bounds, declarationFor, hasUat, uatCount,
   //                    transitionOptions, worktreePath }
   //
-  // Answers `{ next: "verify" | "continue" | "halt", gradeRecord, gradedSummary, halt?, verified? }`:
-  //   "continue" — a red rung or a failing grade; the fix and the grade ride the bookkeeping maps
+  // Answers `{ next: "verify" | "build" | "halt", gradeRecord, gradedSummary, halt?, verified? }`:
+  //   "build" — a red rung or a failing grade; the fix and the grade ride the bookkeeping maps
   //                and the caller re-drives (the shell on its next tick, the lane in place)
   //   "verify"   — the ladder is clean; under `crossToVerify: true` the verify drive was made
   //                (`verified` is its settled run) and under `false` the caller acts on it
@@ -1410,7 +1585,9 @@ export function createStoryCycle({
       cap: resolved.cap,
       next,
       tasks: facts.tasks,
-      lastPhase: "continue",
+      // 229/ADR-003 §1 — the item's plan facts ride the gate's decision too (plan-steps.mjs).
+      ...(facts.plan !== undefined ? { steps: [...facts.plan.steps], caps: { ...facts.plan.caps } } : {}),
+      lastPhase: "build",
       cycle,
       gate: gradedGate,
     }));
@@ -1478,15 +1655,21 @@ export function createStoryCycle({
     // 222/02 (ADR-003) — THE CHEAP RUNGS ARE CLEAN, SO THE PAID ONE MAY RUN: with code review on for
     // this run, a loop-built story crosses to verify only through a clean independent pass. A pass
     // with Blockers re-drives continue, under the same review budget the ladder's findings spend.
-    if (phaseRun.phase === "continue" && codeReviewOn(resolved)) {
-      const reviewed = await settleCodeReview({ item: phaseRun.item, ref }, bookkeeping, ctx, options);
+    // 229/ADR-003 §3 — per item: a plan's code-review step reviews its own story, never a neighbour.
+    // 229/08 (ADR-003 §2) — and a plan's security review after it, the same lifecycle with the security lens.
+    const storyType = phaseRun.item?.type ?? next?.type;
+    const lenses = phaseRun.phase !== "build" || storyType !== "story" ? []
+      : reviewLenses({ codeReview: codeReviewFor(resolved, { type: storyType, steps: facts.plan?.steps }), steps: facts.plan?.steps });
+    const reviewOwed = lenses.length > 0;
+    if (reviewOwed) {
+      const reviewed = await settleReviews({ item: phaseRun.item, ref, lenses, approvals: facts.plan?.approvals ?? [] }, bookkeeping, ctx, options);
       if (reviewed.next !== "verify") return { ...reviewed, gradeRecord: gradedRecord, gradedSummary };
     }
 
     // 228/ADR-001 §4 — WITH CODE REVIEW OFF the session makes the move to in-review itself, and a refusal there
     // leaves the story in-progress under a clean ladder. The loop does not cross to verify on a story that did
     // not reach review: it makes the move, which runs the ratchet, and a refusal is the same counted red build.
-    if (phaseRun.phase === "continue" && !codeReviewOn(resolved) && phaseRun.item?.type === "story") {
+    if (phaseRun.phase === "build" && !reviewOwed && phaseRun.item?.type === "story") {
       const refused = await moveStoryToReview({ ref, buildRun: phaseRun.record, changeBaseline: phaseRun.changeBaseline }, bookkeeping, ctx, options);
       if (refused != null) return { ...refused, gradeRecord: gradedRecord, gradedSummary };
     }
@@ -1494,6 +1677,11 @@ export function createStoryCycle({
     if (crossToVerify !== true) {
       return { next: "verify", gradeRecord: gradedRecord, gradedSummary };
     }
+
+    // 229/08 (ADR-003 §2) — the steps the plan places before verify settle first here too: an approval of the
+    // story's verify is asked, and an unanswered one parks as the verify session's own question would.
+    const stepped = await settleItemSteps({ ref, phase: "verify" }, { facts }, bookkeeping, ctx, options);
+    if (stepped != null) return { ...halt(stepped.halt.act, stepped.halt.details), gradeRecord: gradedRecord, gradedSummary, ...(stepped.parked == null ? {} : { parked: stepped.parked }) };
 
     // A clean deterministic gate immediately crosses to verify; asking work:next here would
     // offer the unchanged story and choose continue.
@@ -1564,7 +1752,8 @@ export function createStoryCycle({
     const pairs = [];
     for (const item of items) {
       for (const run of await readRuns(item)) {
-        if (run.state !== "running" || run.brief?.wave != null || standingAsk(run) == null) continue;
+        // 229/08 — an approval has no session to re-drive: its own step re-enters its wait when the walk reaches it.
+        if (run.state !== "running" || run.brief?.wave != null || standingAsk(run) == null || run.brief?.loop?.phase === APPROVE_PHASE) continue;
         if (liveOwnerHolds(run, { stalenessMs, nowMs, ownerHorizon })) continue;
         pairs.push({ item, run, file: await readAsk(dir, run.runId) });
       }
@@ -1575,7 +1764,7 @@ export function createStoryCycle({
     await reenterStandingAsks(pairs, async ({ item, run }) => {
       if (halt != null || stopped != null) return;
       const declaration = { ...run.brief?.loop, ...(resumedAutonomous === true ? { autonomous: true } : {}) };
-      const phase = declaration?.phase ?? "continue";
+      const phase = declaration?.phase ?? "build";
       const cycle = Number.isInteger(declaration?.cycle) ? declaration.cycle : 1;
       // 143/01 — a re-entered break-down refine keeps its cascade: the answer resumes the same
       // session, but a RETRY starts a fresh one from the composed prompt, which must carry it.
@@ -1591,14 +1780,16 @@ export function createStoryCycle({
       let settled = await settleDriven(waited.phaseRun, ctx, { now: input.now, narrate });
       bookkeeping.driven.push(drivenRow(settled));
       if (settled.outcome.outcome === "failed") {
-        const retried = await retryUntilTerminal(settled, { drive: redrive, ref: item.ref, phase, brief: run.brief }, bookkeeping, { ...ladderOptions, now: input.now });
+        // 229/ADR-003 §5 — a re-entered step keeps its own budget as its retry ceiling.
+        const stepCap = (await readFacts({ ref: item.ref, type: item.type ?? "story", state: "ready", path: item.dir }, ctx)).plan?.caps?.[phase];
+        const retried = await retryUntilTerminal(settled, { drive: redrive, ref: item.ref, phase, brief: run.brief }, bookkeeping, { ...ladderOptions, now: input.now, ...(stepCap != null ? { cap: stepCap } : {}) });
         settled = retried.phaseRun;
         if (retried.parked != null) { parked.push(retried.parked); return; }
         if (retried.halt != null) { halt = retried.halt; return; }
       }
-      if (settled.outcome.outcome === "done" && phase === "continue") {
-        const next = { ref: item.ref, type: "story", state: "ready" };
-        const graded = await settleStoryCycle(settled, bookkeeping, ctx, { ...ladderOptions, crossToVerify: true, now: input.now, next, facts: await readFacts(next, ctx) });
+      if (settled.outcome.outcome === "done" && phase === "build") {
+        const next = { ref: item.ref, type: "story", state: "ready", path: item.dir };
+        const graded = await settleStoryCycle(settled, bookkeeping, ctx, { ...ladderOptions, crossToVerify: ladderOptions.resolved?.holdVerify !== true, now: input.now, next, facts: await readFacts(next, ctx) });
         if (graded.parked != null) parked.push(graded.parked);
         else if (resumedAutonomous && graded.halt?.act.stop === "uat-gate") await parkUat(item.ref, item.type, graded.halt.details.uatCount);
         else if (graded.next === "halt") halt = graded.halt;
@@ -1642,6 +1833,9 @@ export function createStoryCycle({
     retryUntilTerminal,
     runBrief,
     settleCodeReview,
+    settleReviews,
+    settleItemSteps,
+    settleApproval,
     settleDriven,
     settleStoryCycle,
     transitionOptionsFor

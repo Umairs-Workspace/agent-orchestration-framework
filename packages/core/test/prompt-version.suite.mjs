@@ -49,12 +49,12 @@ const codes = (diagnostics, severity) => diagnostics.filter((entry) => entry.sev
 const V1 = rendered({});
 const V2 = rendered({ version: "2" });
 
-const LIFECYCLE = ["continue", "refine", "verify", "review"];
+const LIFECYCLE = ["build", "refine", "verify", "review"];
 const ROLE_AGENTS = ["aof-architect", "aof-compliance", "aof-designer", "aof-developer", "aof-product-owner", "aof-qa", "aof-researcher", "aof-security"];
 const HELPERS = ["aof-helper-light", "aof-helper-standard", "aof-judge"];
 const GUIDES = [
   "delegation", "reporting-bar", "build", "structural-review", "behavioural-review", "contract", "design",
-  "framing", "research", "security", "compliance", "continue-milestone", "finding-triage", "design-conformance",
+  "framing", "research", "security", "compliance", "build-milestone", "finding-triage", "design-conformance",
 ];
 
 const guide = (name) => V2.get(`.aof/guides/${name}.md`);
@@ -133,15 +133,15 @@ const MOVED_RULES = [
   ["delegation", "through the **codex-computer-use** skill"],
 ];
 
-// What version 2 `continue` relocated to a guide: each sentence is in the version 1 command, and
+// What version 2 `build` relocated to a guide: each sentence is in the version 1 command, and
 // must be in the guide the version 2 command points at.
 const RELOCATED = [
-  ["continue-milestone", "**The whole milestone — every story, never one slice.**"],
-  ["continue-milestone", "**Never ask it unscoped**"],
-  ["continue-milestone", "**Do not recompute or widen `wave`.**"],
-  ["continue-milestone", "**Still do not infer concurrency from prose.**"],
-  ["continue-milestone", "**Scope every walk to the span, never to the milestone.**"],
-  ["continue-milestone", "**Mint no MILESTONE run. Do not move the MILESTONE's status, and never accept it.**"],
+  ["build-milestone", "**The whole milestone — every story, never one slice.**"],
+  ["build-milestone", "**Never ask it unscoped**"],
+  ["build-milestone", "**Do not recompute or widen `wave`.**"],
+  ["build-milestone", "**Still do not infer concurrency from prose.**"],
+  ["build-milestone", "**Scope every walk to the span, never to the milestone.**"],
+  ["build-milestone", "**Mint no MILESTONE run. Do not move the MILESTONE's status, and never accept it.**"],
   ["finding-triage", "Put each surviving finding to these **five ordered questions** and take the first answer"],
   ["finding-triage", "**The loop creates NO item.**"],
   ["finding-triage", "**Allocate no finding id and print no `@finding-<id>` tag.**"],
@@ -194,7 +194,7 @@ export const promptVersionTests = [
       const contract = V2.get(".codex/aof/workflows/workflow-contract-v2.md");
       for (const [cmd, guides] of Object.entries({
         refine: ["framing", "research", "security", "compliance", "contract"],
-        continue: ["build", "continue-milestone", "reporting-bar"],
+        build: ["build", "build-milestone", "reporting-bar"],
         review: ["structural-review", "behavioural-review", "reporting-bar"],
         verify: ["design-conformance", "design"],
       })) {
@@ -204,8 +204,8 @@ export const promptVersionTests = [
         }
       }
       for (const needle of ["--solo", "zero helpers", "question token", "recorded answer", "independent", "fresh Codex session"]) assert.ok(contract.includes(needle), needle);
-      for (const needle of ["<gate_ladder>", "AOF_LOOP_CODE_REVIEW=1", "in-progress", "inline self-review"]) assert.ok(procedure("continue").includes(needle), needle);
-      for (const needle of [".agents/skills/aof-continue/procedure.md", "inline self-review", "AOF_REVIEW_RESULT", "changeId", "reviewRunId"]) assert.ok(procedure("review").includes(needle), needle);
+      for (const needle of ["<gate_ladder>", "AOF_LOOP_CODE_REVIEW=1", "in-progress", "inline self-review"]) assert.ok(procedure("build").includes(needle), needle);
+      for (const needle of [".agents/skills/aof-build/procedure.md", "inline self-review", "AOF_REVIEW_RESULT", "changeId", "reviewRunId"]) assert.ok(procedure("review").includes(needle), needle);
       for (const needle of ["@executable", "@manual", "@uat", "code-review-missing", "--skip-code-review", "inline self-review"]) assert.ok(procedure("verify").includes(needle), needle);
       assert.doesNotMatch(procedure("review"), /\.codex\/skills|aof-judge|aof-qa/u);
     },
@@ -315,8 +315,8 @@ export const promptVersionTests = [
   {
     name: "prompt-version: what version 2 continue relocated is in the version 1 command and in the guide it now names",
     run: () => {
-      const v1 = flat(V1.get(".claude/commands/aof/continue.md"));
-      const v2 = claudeCommand("continue");
+      const v1 = flat(V1.get(".claude/commands/aof/build.md"));
+      const v2 = claudeCommand("build");
       for (const [where, needle] of RELOCATED) {
         assert.ok(v1.includes(flat(needle)), `version 1 continue states: ${needle}`);
         assert.ok(flat(guide(where)).includes(flat(needle)), `${where}.md states: ${needle}`);
@@ -365,7 +365,7 @@ export const promptVersionTests = [
         "**Escalate once.**",
       ]) assert.ok(delegation.includes(needle), `delegation.md states ${needle}`);
       for (const id of LIFECYCLE) assert.ok(claudeCommand(id).includes(".aof/guides/delegation.md"), `${id} points at delegation.md`);
-      for (const id of ["continue", "refine", "review"]) {
+      for (const id of ["build", "refine", "review"]) {
         assert.match(flat(claudeCommand(id)), /`orchestrated`|resolves to orchestrated/u, `${id} names the orchestrated default`);
       }
     },
@@ -377,7 +377,7 @@ export const promptVersionTests = [
       assert.ok(refine.includes("**Ask the two conditional questions here, every time"), "refine asks them at Decide");
       assert.ok(refine.includes(".aof/guides/security.md") && refine.includes(".aof/guides/compliance.md"));
       assert.ok(refine.includes("the absence of the document IS the decision"));
-      const review = flat(claudeCommand("continue"));
+      const review = flat(claudeCommand("build"));
       assert.ok(review.includes("when the item's milestone carries a `SECURITY.md` or a `COMPLIANCE.md`"));
       assert.ok(review.includes("**Every lens reports against `.aof/guides/reporting-bar.md`**"));
     },
@@ -385,17 +385,17 @@ export const promptVersionTests = [
   {
     name: "prompt-version: a typed milestone continue runs at most three stories at once and names the loop for more",
     run: () => {
-      const walk = flat(guide("continue-milestone"));
+      const walk = flat(guide("build-milestone"));
       assert.ok(walk.includes("**and never more than three at once in one session, whatever the bound says**"));
       assert.ok(walk.includes("**Never run more than three stories at once from one session**"));
-      assert.ok(walk.includes("`aof work loop <NN>`") && walk.includes("`aof:continue <NN>/<MM-PP>`"));
+      assert.ok(walk.includes("`aof work loop <NN>`") && walk.includes("`aof:build <NN>/<MM-PP>`"));
       assert.ok(walk.includes("**A session the loop drives never fans out.**"));
     },
   },
   {
     name: "prompt-version: the gates, bounds and regions version 1 continue names survive in version 2",
     run: () => {
-      const v2 = claudeCommand("continue");
+      const v2 = claudeCommand("build");
       for (const region of ["<gate_ladder>", "<build_terminator>", "<review_rounds>", "<delta_review>", "<stall_detection>", "<read_depth>", "<progress_tracking>", "<review_lanes>", "<finding_triage>"]) {
         assert.ok(v2.includes(region), `version 2 continue keeps ${region}`);
       }
@@ -420,10 +420,10 @@ export const promptVersionTests = [
           "**Never pass `--skip-code-review` yourself**"]) assert.ok(verify.includes(needle), `${runtime} verify: ${needle}`);
         const review = text("review");
         for (const obligation of [/<loop_owned>/u, /## REVIEW PASS/u, /\$AOF_REVIEW_RESULT/u, /Move no status/u, /Edit nothing/u,
-          /never starts `aof:continue`/u, /locked-contract-violation/u, /"reviewRunId"/u,
+          /never starts `aof:build`/u, /locked-contract-violation/u, /"reviewRunId"/u,
           /`aof work status <ref> in-review --reviewed clean` \(`--reviewed findings` when Important findings or Nits were reported\)/u,
         ]) assert.match(review, obligation, `${runtime} review: ${obligation}`);
-        assert.ok(text("continue").includes("the session carries `AOF_LOOP_CODE_REVIEW=1`), leave the story `in-progress`"),
+        assert.ok(text("build").includes("the session carries `AOF_LOOP_CODE_REVIEW=1`), leave the story `in-progress`"),
           `${runtime} continue leaves the status move to a loop with code review on`);
       }
     },
@@ -441,8 +441,8 @@ export const promptVersionTests = [
       assert.equal(agentModeFromConfig({ config: { version: "2", work: { agents: { mode: "nonsense" } } } }), "orchestrated");
       assert.equal(agentModeFromConfig(undefined), "solo");
       // A loop-driven phase follows its own key first, then the same chain.
-      assert.equal(sessionAgentMode({ config: { version: "2" } }, "continue"), "orchestrated");
-      assert.equal(sessionAgentMode({ config: { version: "2", work: { loop: { agents: { continue: { mode: "solo" } } } } } }, "continue"), "solo");
+      assert.equal(sessionAgentMode({ config: { version: "2" } }, "build"), "orchestrated");
+      assert.equal(sessionAgentMode({ config: { version: "2", work: { loop: { agents: { build: { mode: "solo" } } } } } }, "build"), "solo");
       assert.equal(sessionAgentMode({ config: {} }, "refine"), "solo");
       assert.equal(sessionAgentMode({ config: { version: "2" } }, "verify"), null);
     },
@@ -490,8 +490,8 @@ export const promptVersionTests = [
       );
       refused({ remove: ["command:no-such"] }, /remove names "command:no-such", which no bundle member declares/u);
       refused({ replace: [{ id: "no-such", kind: "command" }] }, /replace names "command:no-such"/u);
-      refused({ add: [{ id: "continue", kind: "command" }] }, /add names "command:continue", which is already declared/u);
-      refused({ remove: ["command:continue"], replace: [{ id: "continue", kind: "command" }] }, /"command:continue" is named more than once/u);
+      refused({ add: [{ id: "build", kind: "command" }] }, /add names "command:build", which is already declared/u);
+      refused({ remove: ["command:build"], replace: [{ id: "build", kind: "command" }] }, /"command:build" is named more than once/u);
       // An empty overlay is version 1's members under version 2's name; it is not a refusal.
       const same = applyPromptVersion(descriptor, { version: 2 }, { readOverlay: () => ({}) });
       assert.deepEqual(same.members, descriptor.members);
@@ -499,11 +499,11 @@ export const promptVersionTests = [
       // remove drops the member, replace keeps its position, add appends.
       const edited = applyPromptVersion(descriptor, { version: 2 }, { readOverlay: () => ({
         remove: ["agent:aof-researcher"],
-        replace: [{ id: "continue", kind: "command", file: "x.md" }],
+        replace: [{ id: "build", kind: "command", file: "x.md" }],
         add: [{ id: "extra", kind: "asset", file: "x", target: "x" }],
       }) });
       assert.ok(!edited.members.some((member) => member.id === "aof-researcher"));
-      const before = descriptor.members.filter((member) => member.id !== "aof-researcher").findIndex((member) => member.kind === "command" && member.id === "continue");
+      const before = descriptor.members.filter((member) => member.id !== "aof-researcher").findIndex((member) => member.kind === "command" && member.id === "build");
       assert.equal(edited.members[before].file, "x.md");
       assert.equal(edited.members.at(-1).id, "extra");
       assert.equal(descriptor.members.some((member) => member.id === "aof-researcher"), true, "the base descriptor is not mutated");
@@ -582,12 +582,12 @@ function narrowedKeyTests() {
       name: "225/05 E5-E8: a role-keyed model or effort entry names the commands that lost it and the ones it still reaches",
       run: async () => {
         says(one(await diagnosticsFor(v2({ models: { "aof-architect": "opus" } })), "work.agents.models.aof-architect"),
-          ["continue", "refine"], ["assimilate-code", "migrate"]);
+          ["build", "refine"], ["assimilate-code", "migrate"]);
         says(one(await diagnosticsFor(v2({ effort: { "aof-qa": "high" } })), "work.agents.effort.aof-qa"),
-          ["continue", "refine", "verify"], ["assimilate-code"]);
+          ["build", "refine", "verify"], ["assimilate-code"]);
         const designer = one(await diagnosticsFor(v2({ models: { "aof-designer": "sonnet" } })), "work.agents.models.aof-designer");
-        says(designer, ["continue", "refine", "verify"], []);
-        assert.match(designer.message, /continue, refine and verify no longer name aof-designer/u);
+        says(designer, ["build", "refine", "verify"], []);
+        assert.match(designer.message, /build, refine and verify no longer name aof-designer/u);
         assert.match(designer.message, /now reaches no installed command/u);
         const security = one(await diagnosticsFor(v2({ models: { "aof-security": "opus" } })), "work.agents.models.aof-security");
         says(security, [], []);
@@ -645,7 +645,7 @@ function narrowedKeyTests() {
       run: async () => {
         assert.deepEqual(narrowed(await diagnosticsFor(v2({ models: { "aof-helper-standard": "sonnet", "aof-judge": "opus" } }))), []);
         const codex = await diagnosticsFor(v2({ runtimes: { codex: { models: { "aof-architect": "gpt-5.6" } } } }, ["claude", "codex"]));
-        says(one(codex, "work.agents.runtimes.codex.models.aof-architect"), ["continue", "refine"], ["assimilate-code", "migrate"]);
+        says(one(codex, "work.agents.runtimes.codex.models.aof-architect"), ["build", "refine"], ["assimilate-code", "migrate"]);
         const solo = await diagnosticsFor(v2({ mode: "solo", models: { "aof-architect": "opus" } }));
         assert.ok(codes(solo, "info").includes("model-map-inert-under-solo"));
         assert.deepEqual(narrowed(solo, "work.agents.models.aof-architect"), []);

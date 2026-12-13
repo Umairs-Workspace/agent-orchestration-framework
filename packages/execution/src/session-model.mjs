@@ -126,7 +126,7 @@ export function resolveSessionLaunch(config, phase, { thinking, choice, effortLe
 // refused with a code, never guessed at.
 
 // The loop's phases, in the order a refusal names them.
-export const SESSION_PHASES = Object.freeze(["refine", "continue", "verify"]);
+export const SESSION_PHASES = Object.freeze(["refine", "build", "verify"]);
 
 // ── CODE REVIEW (222/00, ADR-001) — the fourth phase of the execution plan, opt-in ──
 //
@@ -262,7 +262,7 @@ export function parseSessionChoices({ model = [], thinking = [] } = {}, { effort
   return { choices };
 }
 
-// resolveSessionTable(config, choices) -> { refine | continue | verify: { model, modelSource, effort, effortSource } }
+// resolveSessionTable(config, choices) -> { refine | build | verify: { model, modelSource, effort, effortSource } }
 //
 // Every phase resolved ONCE through `resolveSessionLaunch` (143/03, ADR-004 §1-§2), with `model` and
 // `modelSource` `null` when no model resolves. `choices` is `parseSessionChoices`'s answer. This table
@@ -275,7 +275,7 @@ export function resolveSessionTable(config, choices = {}) {
 }
 
 // sessionTableLine(table) -> the one line a loop narrates before its first drive (143/03, ADR-004 §5):
-// `Sessions: refine opus (--model) at xhigh (--model); continue default model at high (config); …`.
+// `Sessions: refine opus (--model) at xhigh (--model); build default model at high (config); …`.
 // 222/00 — a plan with code review on adds its `code-review` row, last.
 export function sessionTableLine(table) {
   const shown = table?.[CODE_REVIEW_PHASE] == null ? SESSION_PHASES : PLAN_PHASES;

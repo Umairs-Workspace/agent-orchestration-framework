@@ -10,7 +10,7 @@
 //       non-empty `reason`, carries NO statusOption (no fabricated value), and emits NO
 //       `create`/`patch` op for it (the skip is decided BEFORE any write).
 //   (b) APPLY HONESTY (source-grep packages/core/src/notion/sync.mjs): an op flagged `skip`/`noop`
-//       takes NO Notion spawn and NO write — the apply layer `continue`s on it before
+//       takes NO Notion spawn and NO write — the apply layer `build`s on it before
 //       reaching the spawn seam. Self-checked non-vacuous: the guard sees the skip/noop
 //       short-circuit and the matcher fires on a planted spawn-on-skip form.
 import assert from "node:assert/strict";
@@ -88,7 +88,7 @@ export const archTests = [
     async run() {
       const code = stripCommentsOnly(await readFile(SYNC, "utf8"));
       // The apply loop short-circuits skip/noop BEFORE the spawn seam — a guard that
-      // tests `op.op === "noop" || op.op === "skip"` and `continue`s with no spawn.
+      // tests `op.op === "noop" || op.op === "skip"` and `build`s with no spawn.
       const SKIP_SHORTCIRCUIT = /op\.op\s*===\s*["']noop["']\s*\|\|\s*op\.op\s*===\s*["']skip["']/;
       assert.ok(
         SKIP_SHORTCIRCUIT.test(code),
@@ -97,7 +97,7 @@ export const archTests = [
       // The spawn seam is reached ONLY on a create/patch op — a `notionSpawn(` call
       // sits under a `op.op === "create"` branch / the patch tail, never above the
       // skip/noop short-circuit. Structurally: the noop/skip branch carries no spawn.
-      // We assert the skip/noop branch body (up to its `continue`) contains no spawn.
+      // We assert the skip/noop branch body (up to its `build`) contains no spawn.
       const branchMatch = code.match(/op\.op\s*===\s*["']noop["']\s*\|\|\s*op\.op\s*===\s*["']skip["']\s*\)\s*\{([\s\S]*?)continue;/);
       assert.ok(branchMatch, "the skip/noop branch is present");
       assert.ok(

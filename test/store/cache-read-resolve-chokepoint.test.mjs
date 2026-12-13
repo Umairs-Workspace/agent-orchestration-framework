@@ -2,7 +2,7 @@
 //   .../06_story_cache-read-surface/tasks/01_resolve-chokepoint-moves-eight-commands.feature
 //
 // ADR-005 STAGE 1: `packages/core/src/commands/resolve.mjs` moves onto the seam. ONE edit; the graph's
-// eight dependents — `continue`, `doc`, `feedback`, `run-complete`, `run-retry`, `run-start`,
+// eight dependents — `build`, `doc`, `feedback`, `run-complete`, `run-retry`, `run-start`,
 // `run-status`, `tasks` — all migrate behind it.
 //
 // THE HEADLINE OUTCOME LIVES HERE: a work item authored by a REMOTE worker reads correctly on
@@ -157,15 +157,15 @@ export const cacheReadResolveChokepointTests = [
         assert.equal(error.detail?.ref, "07/01", `${id}'s document echoes the resolved ref 07/01`);
       }
 
-      // `continue` is the DISPATCH door: it must not fail ref-not-found for a cache-known ref.
+      // `build` is the DISPATCH door: it must not fail ref-not-found for a cache-known ref.
       // Its own contract (a mesh dispatch decision) then applies unchanged, whatever it is.
       let continueError = null;
       try {
-        await runCommand(fx, "work:continue", { ref: "07/01" });
+        await runCommand(fx, "work:build", { ref: "07/01" });
       } catch (error) {
         continueError = error;
       }
-      assert.notEqual(continueError?.code, "ref-not-found", "work:continue does NOT fail with code ref-not-found");
+      assert.notEqual(continueError?.code, "ref-not-found", "work:build does NOT fail with code ref-not-found");
     }, { stream: DISK_STREAM }),
   },
 

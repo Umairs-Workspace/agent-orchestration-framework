@@ -2,17 +2,21 @@
 // validation, then reports the groundedness, over ONE load of the registry, and returns both as two
 // keys of one result.
 //
-// ONLY THE VALIDATION CAN FAIL IT. Groundedness is advisory today and stays advisory: an unanchored
-// loop, a stale authority or a self-referential component is reported and never moves the exit.
-// The exit rule is the validation's own — any `error` finding exits 1 — and nothing here adds a
-// second one.
+// 229/ADR-008 — A THIRD REPORT, THE PLANS. Every `execution/plan.json` under `work.dir` is read and
+// judged by `validatePlan` from `@aof/contracts`, and its findings sit under a key of their own.
+//
+// ONLY THE VALIDATION AND THE PLANS CAN FAIL IT. Groundedness is advisory today and stays advisory:
+// an unanchored loop, a stale authority or a self-referential component is reported and never moves the exit.
+// The exit rule is the validation's own — any `error` finding exits 1 — and a plan's error is judged
+// by the same rule, under its own key.
 //
 // The two halves are the pre-rename `work:loops-validate` and `work:loops-groundedness`, merged
 // with their bodies unchanged: `validateControls` is the validation's run over a loaded model and
 // `groundControls` is the groundedness report's. Both stay exported so a caller that wants one half
 // (the document writer, a test) asks for it without re-deriving it.
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { PLAN_DIR, PLAN_FILE, validatePlan } from "@aof/contracts/work-plan";
 
 import {
   buildGroundednessReport,
@@ -176,6 +180,46 @@ export async function groundControls(model, workspace, options = {}) {
   };
 }
 
+// ------------------------------------------------------------------- plans ----
+
+// Every plan under the work tree, item and range plans alike (229/ADR-008 §1): an item's at
+// `<item folder>/execution/plan.json`, a range's at `<work.dir>/execution/<first>-<last>/plan.json`
+// (ADR-001 §1). A plan that is not JSON is reported as `plan-unreadable`, never skipped: a check that
+// cannot read a plan has not passed it.
+//
+// THE WALK IS THE TREE, NOT `listItems` (127/ADR-001's one enumerator), deliberately: a plan file the
+// enumerator would not reach — under a folder the item grammar rejects — is still a plan someone
+// wrote, and a check that skips it has passed what it never read.
+export async function checkPlans(workspace, { readText = readFile, listDir = readdir } = {}) {
+  const root = workspace?.workDir ?? null;
+  if (root == null) return { root, plans: 0, findings: [], summary: { error: 0 } };
+  const suffix = `${path.sep}${PLAN_DIR}${path.sep}${PLAN_FILE}`;
+  const entries = await listDir(root, { recursive: true }).catch((error) => {
+    if (error?.code === "ENOENT") return [];
+    throw error;
+  });
+  const isRangePlan = (file) => path.basename(file) === PLAN_FILE && path.dirname(path.dirname(file)) === path.join(root, PLAN_DIR);
+  const files = entries.map((entry) => path.join(root, String(entry))).filter((file) => file.endsWith(suffix) || isRangePlan(file)).sort(compareCodeUnits);
+  const findings = [];
+  for (const file of files) {
+    let plan;
+    try {
+      plan = JSON.parse(await readText(file, "utf8"));
+    } catch (error) {
+      findings.push({ code: "plan-unreadable", severity: "error", path: file, step: null, message: `${displayPath(file)} is not a readable JSON plan: ${error?.message ?? String(error)}` });
+      continue;
+    }
+    findings.push(...validatePlan(plan, { path: file }).map((item) => ({ ...item, message: item.message.replaceAll(file, displayPath(file)) })));
+  }
+  return { root, plans: files.length, findings, summary: { error: findings.filter((item) => item.severity === "error").length } };
+}
+
+function renderPlans(result) {
+  const lines = [`Plans: ${result.plans} plan(s), ${result.summary.error} error(s).`];
+  for (const item of result.findings) lines.push(`${item.severity} · ${item.code} · ${displayPath(item.path)}${item.step ? ` · ${item.step}` : ""} · ${item.message}`);
+  return lines;
+}
+
 // ------------------------------------------------------------------ the verb ----
 
 function renderValidation(result) {
@@ -199,6 +243,17 @@ function renderGroundedness(result) {
   return lines;
 }
 
+function renderRegistry(result) {
+  const { validation, groundedness } = result;
+  const source = displayPath(validation.source);
+  if (validation.present === false && validation.findings.length === 0) return `No control registry is declared at ${source}.`;
+  if (validation.present === false) return renderValidation(validation).join("\n");
+  if (groundedness.state === "unreadable") {
+    return [...renderValidation(validation), "", `Control registry unreadable at ${source}: ${groundedness.error.message}`].join("\n");
+  }
+  return [...renderValidation(validation), "", ...renderGroundedness(groundedness)].join("\n");
+}
+
 export function createControlsCheckCommand({
   loadLoops,
   hasCommand = () => false,
@@ -211,6 +266,7 @@ export function createControlsCheckCommand({
     input: { type: "object", properties: {}, additionalProperties: false },
 
     async run(_input, ctx) {
+      const plans = await checkPlans(ctx.workspace, { readText });
       // ONE load, shared by both halves.
       let model;
       try {
@@ -230,11 +286,12 @@ export function createControlsCheckCommand({
             summary: { error: 1, warn: 0, checks: {} },
           },
           groundedness: emptyGroundedness(source, "unreadable", failure),
+          plans,
         };
       }
       const validation = validateControls(model);
       const groundedness = await groundControls(model, ctx.workspace, { hasCommand, readText, getFrameworkRoot, resolveFrameworkModule });
-      return { validation, groundedness };
+      return { validation, groundedness, plans };
     },
 
     cli: {
@@ -242,14 +299,8 @@ export function createControlsCheckCommand({
       spec: { usage: "aof work controls check [--json]", flags: {} },
       argv: () => ({}),
       render(result) {
-        const { validation, groundedness } = result;
-        const source = displayPath(validation.source);
-        if (validation.present === false && validation.findings.length === 0) return `No control registry is declared at ${source}.`;
-        if (validation.present === false) return renderValidation(validation).join("\n");
-        if (groundedness.state === "unreadable") {
-          return [...renderValidation(validation), "", `Control registry unreadable at ${source}: ${groundedness.error.message}`].join("\n");
-        }
-        return [...renderValidation(validation), "", ...renderGroundedness(groundedness)].join("\n");
+        const registry = renderRegistry(result);
+        return result.plans.plans === 0 && result.plans.findings.length === 0 ? registry : [registry, "", ...renderPlans(result.plans)].join("\n");
       },
       json: (result) => ({
         validation: {
@@ -262,9 +313,16 @@ export function createControlsCheckCommand({
           source: displayPath(result.groundedness.source),
           findings: result.groundedness.findings.map((item) => ({ ...item, path: displayPath(item.path) })),
         },
+        plans: {
+          ...result.plans,
+          root: result.plans.root == null ? null : displayPath(result.plans.root),
+          findings: result.plans.findings.map((item) => ({ ...item, path: displayPath(item.path) })),
+        },
       }),
-      // Only the validation decides the exit: groundedness is advisory (228/ADR-006 §1).
-      exit: (result) => (result.validation.summary.error > 0 ? 1 : 0),
+      // The validation and the plans decide the exit: groundedness is advisory (228/ADR-006 §1,
+      // 229/ADR-008 §2).
+      exit: (result) => (result.validation.summary.error > 0 || result.plans.summary.error > 0 ? 1 : 0),
     },
   };
+
 }

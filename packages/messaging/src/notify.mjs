@@ -103,7 +103,7 @@ function resolveNotifyConfig(config) {
 // when the fields pass it (ADR-005 §3, as amended at 131/02: `stop` carries `ref`, the halting
 // item, because a loop event's `ref` is its scope).
 const ANSWER_PATH = (ref) => `aof work answer ${ref} "…"`;
-const RESUME_PATH = (ref) => `aof work loop ${ref} --resume`;
+const RESUME_PATH = (ref) => `aof work resume ${ref}`; // 229/05: the lifecycle verb (ADR-006 §2)
 const EVENT_SHAPES = Object.freeze({
   "session-needs-input": { phase: true, elapsedMs: true, question: true, choices: true, answerPath: ANSWER_PATH },
   "session-answered": { phase: true, elapsedMs: true, outcome: ["by", "answer"] },

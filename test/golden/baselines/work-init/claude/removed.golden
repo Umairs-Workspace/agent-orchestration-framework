@@ -14,13 +14,15 @@ project/.agents/skills/aof-add-uat/SKILL.md
 project/.agents/skills/aof-add-uat/agents/openai.yaml
 project/.agents/skills/aof-archive/SKILL.md
 project/.agents/skills/aof-archive/agents/openai.yaml
+project/.agents/skills/aof-assess/SKILL.md
+project/.agents/skills/aof-assess/agents/openai.yaml
 project/.agents/skills/aof-assimilate-code/SKILL.md
 project/.agents/skills/aof-assimilate-code/agents/openai.yaml
 project/.agents/skills/aof-autonomous/SKILL.md
 project/.agents/skills/aof-autonomous/agents/openai.yaml
-project/.agents/skills/aof-continue/SKILL.md
-project/.agents/skills/aof-continue/agents/openai.yaml
-project/.agents/skills/aof-continue/procedure.md
+project/.agents/skills/aof-build/SKILL.md
+project/.agents/skills/aof-build/agents/openai.yaml
+project/.agents/skills/aof-build/procedure.md
 project/.agents/skills/aof-delegate/SKILL.md
 project/.agents/skills/aof-delegate/agents/openai.yaml
 project/.agents/skills/aof-delegate/procedure.md
@@ -42,8 +44,6 @@ project/.agents/skills/aof-insert-story/SKILL.md
 project/.agents/skills/aof-insert-story/agents/openai.yaml
 project/.agents/skills/aof-insert-uat/SKILL.md
 project/.agents/skills/aof-insert-uat/agents/openai.yaml
-project/.agents/skills/aof-loop-diagram/SKILL.md
-project/.agents/skills/aof-loop-diagram/agents/openai.yaml
 project/.agents/skills/aof-manual/SKILL.md
 project/.agents/skills/aof-manual/agents/openai.yaml
 project/.agents/skills/aof-manual/procedure.md
@@ -109,9 +109,10 @@ project/.opencode/commands/aof/add-story.md
 project/.opencode/commands/aof/add-task.md
 project/.opencode/commands/aof/add-uat.md
 project/.opencode/commands/aof/archive.md
+project/.opencode/commands/aof/assess.md
 project/.opencode/commands/aof/assimilate-code.md
 project/.opencode/commands/aof/autonomous.md
-project/.opencode/commands/aof/continue.md
+project/.opencode/commands/aof/build.md
 project/.opencode/commands/aof/delegate.md
 project/.opencode/commands/aof/diagram-review.md
 project/.opencode/commands/aof/explain.md
@@ -121,7 +122,6 @@ project/.opencode/commands/aof/insert-chore.md
 project/.opencode/commands/aof/insert-milestone.md
 project/.opencode/commands/aof/insert-story.md
 project/.opencode/commands/aof/insert-uat.md
-project/.opencode/commands/aof/loop-diagram.md
 project/.opencode/commands/aof/manual.md
 project/.opencode/commands/aof/map-tests.md
 project/.opencode/commands/aof/migrate.md

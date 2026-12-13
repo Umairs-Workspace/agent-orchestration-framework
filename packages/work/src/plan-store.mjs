@@ -1,0 +1,107 @@
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { commandError } from "@aof/contracts/error";
+import { PLAN_DIR, PLAN_FILE, serializePlan, serializeRangePlan, validatePlan, RANGE_RECORD_FILE } from "@aof/contracts/work-plan";
+
+// An item's plan on disk (229/ADR-001 §1): `<item folder>/execution/plan.json`. This module is the
+// ONE writer of that file (FF-22902), and it runs `validatePlan` before every write, so a plan it
+// writes never fails `aof work controls check`.
+
+// THE PLAN'S FOLDER, item or range (ADR-001 §1), in one home: an item's `execution/` folder, or a
+// range's `<work.dir>/execution/<first>-<last>/`, which has no item folder. Every reader and the
+// diagram verbs ask here rather than joining the folder themselves.
+export function planDirFor({ itemDir = null, workDir = null, range = null } = {}) {
+  if (itemDir != null) return path.join(itemDir, PLAN_DIR);
+  if (workDir != null && typeof range === "string") return path.join(workDir, PLAN_DIR, range);
+  throw new TypeError("planDirFor needs an item folder, or a work folder and a range.");
+}
+
+export const planPathFor = (itemDir) => path.join(planDirFor({ itemDir }), PLAN_FILE);
+
+// The written plan and its exact text, or null when the item has none.
+export const readPlan = (itemDir) => readPlanFile(planPathFor(itemDir));
+
+// The plan at `file` — an item's, or a range's at `<work.dir>/execution/<first>-<last>/plan.json`,
+// which has no item folder (ADR-001 §1). `plan` is null when the text is not JSON.
+export async function readPlanFile(file) {
+  let text;
+  try {
+    text = await readFile(file, "utf8");
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    throw error;
+  }
+  try {
+    return { path: file, text, plan: JSON.parse(text) };
+  } catch {
+    return { path: file, text, plan: null };
+  }
+}
+
+// Writes `plan` in its canonical form, refusing it when it earns any finding. An unchanged text is
+// not rewritten, so a reassessment that adds nothing leaves the file byte-identical.
+export async function writePlan(itemDir, plan) {
+  const file = planPathFor(itemDir);
+  const findings = validatePlan(plan, { path: file });
+  if (findings.length > 0) {
+    throw commandError(`The plan for ${plan.item} is refused: ${findings.map((item) => `${item.code} (${item.step ?? "plan"})`).join(", ")}.`, "plan-invalid", 422);
+  }
+  const text = serializePlan(plan);
+  const prior = await readPlan(itemDir);
+  if (prior?.text === text) return { path: file, written: false };
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, text, "utf8");
+  return { path: file, written: true };
+}
+
+// A range's plan at `<work.dir>/execution/<first>-<last>/plan.json` (229/04), written the same way:
+// validated first, in canonical text, and left alone when the text is unchanged. The range has no
+// item folder, so it is addressed by the work folder and the range's ref.
+export const rangePlanPathFor = ({ workDir, range }) => path.join(planDirFor({ workDir, range }), PLAN_FILE);
+
+export const readRangePlan = (target) => readPlanFile(rangePlanPathFor(target));
+
+// Every range plan under `<work.dir>/execution/`, `{ range, path, plan }` each: an item may be a member of more
+// than one range, and its own plan names only the latest.
+export async function listRangePlans(workDir) {
+  let entries;
+  try {
+    entries = await readdir(path.join(workDir, PLAN_DIR), { withFileTypes: true });
+  } catch (error) {
+    if (error?.code === "ENOENT" || error?.code === "ENOTDIR") return [];
+    throw error;
+  }
+  const plans = [];
+  for (const entry of entries.filter((candidate) => candidate.isDirectory()).sort((left, right) => left.name.localeCompare(right.name))) {
+    const read = await readRangePlan({ workDir, range: entry.name });
+    if (read?.plan != null) plans.push({ range: entry.name, path: read.path, plan: read.plan });
+  }
+  return plans;
+}
+
+// The range's record, written by its run (229/04): `{ gates, decisions, … }`, or null when the range has not run.
+// A record that is not JSON reads as null: what it held cannot be trusted, so nothing in it is an approval.
+export const rangeRecordPathFor = ({ workDir, range }) => path.join(planDirFor({ workDir, range }), RANGE_RECORD_FILE);
+export async function readRangeRecord(target) {
+  try {
+    const record = JSON.parse(await readFile(rangeRecordPathFor(target), "utf8"));
+    return record != null && typeof record === "object" && !Array.isArray(record) ? record : null;
+  } catch (error) {
+    if (error?.code === "ENOENT" || error instanceof SyntaxError) return null;
+    throw error;
+  }
+}
+
+export async function writeRangePlan(target, plan) {
+  const file = rangePlanPathFor(target);
+  const findings = validatePlan(plan, { path: file });
+  if (findings.length > 0) {
+    throw commandError(`The plan for range ${plan.item} is refused: ${findings.map((item) => `${item.code} (${item.step ?? "plan"})`).join(", ")}.`, "plan-invalid", 422);
+  }
+  const text = serializeRangePlan(plan);
+  const prior = await readRangePlan(target);
+  if (prior?.text === text) return { path: file, written: false };
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, text, "utf8");
+  return { path: file, written: true };
+}

@@ -156,10 +156,10 @@ export const briefPinnedToTheStreamTests = [
       assert.ok(subjects.length > 50, `the stream has real stories with contracts to check (got ${subjects.length})`);
       const failures = [];
       for (const fact of subjects) {
-        const problem = contractIsCarried(fact.ref, fact.briefs.continue);
+        const problem = contractIsCarried(fact.ref, fact.briefs.build);
         if (problem != null) { failures.push(problem); continue; }
         // …and they are THIS story's criteria, in its author's own words.
-        const carried = scenarioTitles(sectionOf(fact.briefs.continue, "tasks").text);
+        const carried = scenarioTitles(sectionOf(fact.briefs.build, "tasks").text);
         const own = new Set(scenarioTitles(addressTaskContracts(fact.contracts)));
         if (!carried.every((title) => own.has(title))) failures.push(`${fact.ref}: the brief names a scenario this story does not have`);
         if (!carried.some((title) => own.has(title))) failures.push(`${fact.ref}: the brief names none of this story's own scenarios`);
@@ -177,13 +177,13 @@ export const briefPinnedToTheStreamTests = [
       assert.ok(subjects.length > 50, `the stream has real stories whose milestone records architecture (got ${subjects.length})`);
       const failures = [];
       for (const fact of subjects) {
-        const problem = architectureIsCarried(fact.ref, fact.briefs.continue);
+        const problem = architectureIsCarried(fact.ref, fact.briefs.build);
         if (problem != null) { failures.push(problem); continue; }
         if (fact.declared.length > 0) {
-          const slice = sectionOf(fact.briefs.continue, "architecture");
+          const slice = sectionOf(fact.briefs.build, "architecture");
           if (slice == null) failures.push(`${fact.ref}: declares ${fact.declared.join(", ")} but its brief carries no ARCHITECTURE SLICE`);
           else if (!fact.declared.some((id) => slice.text.includes(id))) failures.push(`${fact.ref}: its ARCHITECTURE SLICE names none of the ADRs it declared`);
-          if (sectionOf(fact.briefs.continue, "fitness") != null) failures.push(`${fact.ref}: declares its own ADRs but received the milestone register instead of them`);
+          if (sectionOf(fact.briefs.build, "fitness") != null) failures.push(`${fact.ref}: declares its own ADRs but received the milestone register instead of them`);
         }
       }
       assert.deepEqual(failures, [], `every real story receives the architecture that binds it (${subjects.length} stories checked)`);
@@ -259,7 +259,7 @@ export const briefPinnedToTheStreamTests = [
       const largest = stories.reduce((a, b) => (b.contractChars > a.contractChars ? b : a));
       const grown = await compileBriefForItem({
         itemRef: `${largest.ref}-grown`,
-        phase: "continue",
+        phase: "build",
         itemType: "story",
         itemDir: largest.dir,
         milestoneDir: largest.milestoneDir,
@@ -270,8 +270,8 @@ export const briefPinnedToTheStreamTests = [
       const { compilePhaseBrief } = await import("@aof/work/phase-brief");
       const quadrupled = compilePhaseBrief({
         itemRef: largest.ref,
-        phase: "continue",
-        story: sectionOf(largest.briefs.continue, "story")?.text,
+        phase: "build",
+        story: sectionOf(largest.briefs.build, "story")?.text,
         tasks: [...largest.contracts, ...largest.contracts, ...largest.contracts, ...largest.contracts],
         fitness: largest.register,
       });
@@ -310,7 +310,7 @@ export const briefPinnedToTheStreamTests = [
       const { stories } = await stream();
       const subject = stories.filter((fact) => (fact.contracts?.length ?? 0) > 0)
         .reduce((a, b) => (b.contractChars > a.contractChars ? b : a));
-      const brief = subject.briefs.continue;
+      const brief = subject.briefs.build;
 
       assert.equal(contractIsCarried(subject.ref, brief), null, "it holds for the compiled brief");
       const hollowed = { ...brief, sections: brief.sections.filter((section) => section.id !== "tasks") };
@@ -322,10 +322,10 @@ export const briefPinnedToTheStreamTests = [
       // the same, for the architecture assertion — a brief hollowed of BOTH forms fails.
       const withArchitecture = stories.find((fact) => fact.register != null);
       assert.ok(withArchitecture != null, "the stream has a story whose milestone records architecture");
-      assert.equal(architectureIsCarried(withArchitecture.ref, withArchitecture.briefs.continue), null, "the architecture assertion holds for the compiled brief");
+      assert.equal(architectureIsCarried(withArchitecture.ref, withArchitecture.briefs.build), null, "the architecture assertion holds for the compiled brief");
       const stripped = {
-        ...withArchitecture.briefs.continue,
-        sections: withArchitecture.briefs.continue.sections.filter((section) => section.id !== "fitness" && section.id !== "architecture"),
+        ...withArchitecture.briefs.build,
+        sections: withArchitecture.briefs.build.sections.filter((section) => section.id !== "fitness" && section.id !== "architecture"),
       };
       const archFailure = architectureIsCarried(withArchitecture.ref, stripped);
       assert.ok(archFailure != null && archFailure.includes(withArchitecture.ref), "and fails, naming the item, for the hollowed one");
@@ -351,7 +351,7 @@ export const briefPinnedToTheStreamTests = [
         // a story with task contracts | continue | its acceptance criteria are present, condensed or whole
         if (hasContracts) {
           count("continue-criteria");
-          const problem = contractIsCarried(fact.ref, fact.briefs.continue);
+          const problem = contractIsCarried(fact.ref, fact.briefs.build);
           if (problem != null) failures.push(problem);
         }
         // a story with task contracts | verify | what the phase checks against is carried, not a ref and a notice
@@ -364,7 +364,7 @@ export const briefPinnedToTheStreamTests = [
         // a story whose milestone records architecture | continue | it reaches the brief in some form
         if (fact.register != null || fact.declared.length > 0) {
           count("architecture");
-          const problem = architectureIsCarried(fact.ref, fact.briefs.continue);
+          const problem = architectureIsCarried(fact.ref, fact.briefs.build);
           if (problem != null) failures.push(problem);
         }
         // a story that declares its own ADRs | refine | the declared slice arrives rather than the whole register
@@ -419,7 +419,7 @@ export const briefPinnedToTheStreamTests = [
       const count = (row) => { counts[row] = (counts[row] ?? 0) + 1; };
 
       for (const fact of stories) {
-        const brief = fact.briefs.continue;
+        const brief = fact.briefs.build;
         const tasks = sectionOf(brief, "tasks");
 
         // task contracts many times the ceiling -> condensed to headlines and tags, carried
@@ -647,14 +647,14 @@ export const briefPinnedToTheStreamTests = [
     run: async () => {
       const { stories } = await stream();
       const subjects = stories.filter((fact) => (fact.contracts?.length ?? 0) > 0);
-      const chars = subjects.map((fact) => fact.briefs.continue.chars);
+      const chars = subjects.map((fact) => fact.briefs.build.chars);
       const average = chars.reduce((a, b) => a + b, 0) / chars.length;
       // F-11's measurement: briefs landed at 3,122–4,047 against 8,000 while the contract
       // was dropped — "less than half the budget spent". The invariant is the negation of
       // that finding, stated as a proportion of the ceiling rather than as a byte count.
       assert.ok(average > PHASE_BRIEF_MAX_CHARS / 2, `the average real build brief spends more than half its budget (${Math.round(average)} of ${PHASE_BRIEF_MAX_CHARS})`);
       for (const fact of subjects) {
-        const brief = fact.briefs.continue;
+        const brief = fact.briefs.build;
         assert.ok(brief.sections.length >= 2, `${fact.ref}: its build brief is more than the item's ref`);
         assert.ok(brief.chars <= brief.ceiling, `${fact.ref}: within the ceiling`);
       }

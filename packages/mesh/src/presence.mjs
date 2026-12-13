@@ -2,6 +2,7 @@ import path from "node:path";
 import { mkdir, readFile, readdir, stat } from "node:fs/promises";
 import { writeText } from "@aof/foundation/fs";
 import { readLoopDeclaration } from "@aof/work-loop/engine";
+import { currentRunPhase } from "@aof/contracts/legacy-run-values";
 
 export const DEFAULT_PRESENCE_STALENESS_SECONDS = 90;
 
@@ -169,7 +170,7 @@ async function loopEntriesFor(runs, { workspaceId = null, stopRequestFor = readS
       scope: loop.scope,
       level: loop.level,
       cap: loop.cap,
-      phase: loop.phase ?? null,
+      phase: currentRunPhase(loop.phase) ?? null,
       cycle: loop.cycle ?? null,
       ref: run.itemRef ?? null,
       runId: run.runId,

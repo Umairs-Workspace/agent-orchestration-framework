@@ -58,6 +58,8 @@ const STOP_FROM_54 = "grade-indeterminate";
 const STOPS_FROM_129 = Object.freeze(["lane-open-failed", "lane-merge-refused", "lane-merge-conflict"]);
 // 209/03 appends the board conflict after 129's lane stops.
 const STOPS_FROM_209 = Object.freeze(["board-conflict"]);
+// 229/08 appends the two plan-step stops: a failed benchmark and a refused approval.
+const STOPS_FROM_229 = Object.freeze(["benchmark-failed", "approval-refused"]);
 
 // A story is graded on the DELTA from a baseline the shell measures before its first drive
 // (2026-09-12): every spawn count below is that one measurement plus the grades the contract
@@ -87,8 +89,8 @@ export const loopOnlyFailRedrivesTests = [
     run: async () => {
       const cases = [
         { label: "inherited only", baseline: [["alpha", "red before the story"]], grade: [["alpha", "red before the story"]], expect: "verify", own: 0, inherited: 1 },
-        { label: "inherited plus own", baseline: [["alpha", "red before the story"]], grade: [["alpha", "red before the story"], ["beta", "the story broke beta"]], expect: "continue", own: 1, inherited: 1 },
-        { label: "own only", baseline: [], grade: [["beta", "the story broke beta"]], expect: "continue", own: 1, inherited: 0 },
+        { label: "inherited plus own", baseline: [["alpha", "red before the story"]], grade: [["alpha", "red before the story"], ["beta", "the story broke beta"]], expect: "build", own: 1, inherited: 1 },
+        { label: "own only", baseline: [], grade: [["beta", "the story broke beta"]], expect: "build", own: 1, inherited: 0 },
       ];
       for (const row of cases) {
         const fx = await gradingFixture({ cap: 2, reviewRounds: 9 });
@@ -103,15 +105,15 @@ export const loopOnlyFailRedrivesTests = [
 
           if (row.expect === "verify") {
             assert.ok(directives.includes("/aof:verify 03/01"), `${label} an inherited red does not hold the story: it crosses to verify`);
-            assert.equal(directives.filter((directive) => directive === "/aof:continue 03/01 --solo").length, 1, `${label} …and never re-drives`);
+            assert.equal(directives.filter((directive) => directive === "/aof:build 03/01 --solo").length, 1, `${label} …and never re-drives`);
             assert.equal(state.state, "done", `${label} …and the loop completes`);
           } else {
-            assert.equal(directives.filter((directive) => directive === "/aof:continue 03/01 --solo").length, 2, `${label} the story's own red re-drives continue`);
+            assert.equal(directives.filter((directive) => directive === "/aof:build 03/01 --solo").length, 2, `${label} the story's own red re-drives continue`);
             assert.equal(directives.includes("/aof:verify 03/01"), false, `${label} …and never crosses to verify`);
           }
 
           // THE ROW CARRIES THE DELTA: the story's own count, over the whole tier's total.
-          const driven = state.driven.find((entry) => entry.phase === "continue");
+          const driven = state.driven.find((entry) => entry.phase === "build");
           assert.equal(driven.verdict, row.own > 0 ? "fail" : "pass", `${label} the row's verdict is the delta's`);
           assert.equal(driven.cases.failed, row.own, `${label} the row counts the story's own failures`);
           assert.equal(driven.cases.total, row.grade.length + 1, `${label} …over every case the runner enumerated`);
@@ -135,8 +137,8 @@ export const loopOnlyFailRedrivesTests = [
           const graded = runs.find((run) => run.runId === driven.runId);
           assert.deepEqual(graded.brief.gradeBaseline.failures, row.baseline.map(([name]) => name), `${label} the graded drive carries the baseline it was measured against`);
           assert.equal(graded.brief.gradeBaseline.priorDrives, 0, `${label} …taken before the story's first drive`);
-          if (row.expect === "continue") {
-            const redriven = runs.find((run) => run.brief?.loop?.cycle === 2 && run.brief?.loop?.phase === "continue");
+          if (row.expect === "build") {
+            const redriven = runs.find((run) => run.brief?.loop?.cycle === 2 && run.brief?.loop?.phase === "build");
             assert.deepEqual(redriven.brief.grade.failures.map((failure) => failure.case), ["beta"], `${label} the re-drive carries only the story's own red`);
           }
         } finally {
@@ -150,7 +152,7 @@ export const loopOnlyFailRedrivesTests = [
     run: async () => {
       const rows = [
         { verdict: "pass", code: "none", act: "drive verify" },
-        { verdict: "fail", code: "case-failed", act: "drive continue" },
+        { verdict: "fail", code: "case-failed", act: "drive build" },
         { verdict: "indeterminate", code: "runner-timeout", act: "halt grade-indeterminate" },
         { verdict: "indeterminate", code: "runner-spawn-failed", act: "halt grade-indeterminate" },
         { verdict: "indeterminate", code: "report-missing", act: "halt grade-indeterminate" },
@@ -183,9 +185,9 @@ export const loopOnlyFailRedrivesTests = [
             assert.ok(directives.includes("/aof:verify 03/01"), `${label} the loop drives verify for that story`);
             assert.equal(state.state, "done", `${label} …and the loop completes`);
             assert.equal(state.act.stop, undefined, `${label} no halt was produced`);
-          } else if (row.act === "drive continue") {
+          } else if (row.act === "drive build") {
             assert.deepEqual(
-              directives.filter((directive) => directive === "/aof:continue 03/01 --solo").length,
+              directives.filter((directive) => directive === "/aof:build 03/01 --solo").length,
               2,
               `${label} the loop re-drives continue`,
             );
@@ -193,14 +195,14 @@ export const loopOnlyFailRedrivesTests = [
           } else {
             assert.equal(state.act.stop, "grade-indeterminate", `${label} the loop halts on grade-indeterminate`);
             assert.equal(state.act.producer, `work:grade:${row.code}`, `${label} …attributed to the code it returned`);
-            assert.equal(directives.filter((directive) => directive === "/aof:continue 03/01 --solo").length, 1, `${label} …without re-driving`);
+            assert.equal(directives.filter((directive) => directive === "/aof:build 03/01 --solo").length, 1, `${label} …without re-driving`);
           }
 
           // AND THE LOOP STATE RECORDS THE VERDICT AS <verdict> — for every row where a
           // rubric was declared. For `rubric-unconfigured` (flag (a) in this file's header)
           // the loop state deliberately records NOTHING, and the verdict is recorded where
           // it exists: on `work:grade`'s own answer, asserted at that door.
-          const driven = state.driven.find((entry) => entry.phase === "continue");
+          const driven = state.driven.find((entry) => entry.phase === "build");
           if (unconfigured) {
             assert.equal(driven.verdict, undefined, `${label} the loop state records nothing — byte-identical to today`);
             const answer = await invoke("work:grade", { ref: "03/01", run: true }, fx.ctx);
@@ -265,7 +267,7 @@ export const loopOnlyFailRedrivesTests = [
       //
       // Measured before the fix, with the registered command made to throw `EPERM` (the shape
       // a saturated `%TEMP%` produces on this machine, and the shape the reviewer's
-      // intermittent failures took): directives `["/aof:continue 03/01", "/aof:verify 03/01",
+      // intermittent failures took): directives `["/aof:build 03/01", "/aof:verify 03/01",
       // "/aof:verify 03"]`, `state=done`, **0 of 2 runs carrying a grade** — a `fail` fixture
       // reported as a completed loop. Silently, too: `reportDegrade` throttles the second
       // occurrence in a process to nothing at all.
@@ -337,9 +339,9 @@ export const loopOnlyFailRedrivesTests = [
         ]);
         const state = await runLoopBody({ scope: "03" }, gradingCtx(fx, { driver, report, spawn }));
 
-        // EACH CYCLE RE-DRIVES `continue`.
+        // EACH CYCLE RE-DRIVES `build`.
         assert.deepEqual(
-          state.driven.filter((row) => row.phase === "continue").map((row) => row.cycle),
+          state.driven.filter((row) => row.phase === "build").map((row) => row.cycle),
           [1, 2, 3],
           "the loop re-drove continue on every cycle up to the cap",
         );
@@ -376,11 +378,11 @@ export const loopOnlyFailRedrivesTests = [
         assert.equal(state.act.stop, "grade-indeterminate");
         assert.equal(state.state, "halted");
         // AND IT DOES NOT RE-DRIVE THE BUILD.
-        assert.deepEqual(driver.typed.map((input) => input.split("\n\n")[0]), ["/aof:continue 03/01 --solo"], "one build, and no second");
+        assert.deepEqual(driver.typed.map((input) => input.split("\n\n")[0]), ["/aof:build 03/01 --solo"], "one build, and no second");
         assert.equal(spawn.calls.length, 1 + 1, `${BASELINE_NOTE} one grade`);
         // AND THE CYCLE COUNT WAS NOT CONSUMED BY A RETRY: one continue row, at cycle 1, of
         // three the cap would have allowed.
-        assert.deepEqual(state.driven.filter((row) => row.phase === "continue").map((row) => row.cycle), [1]);
+        assert.deepEqual(state.driven.filter((row) => row.phase === "build").map((row) => row.cycle), [1]);
         assert.equal(state.cap, 3, "…with two cycles still unspent");
         assert.deepEqual(state.driven.map((row) => row.attempt), [1], "and no attempt was retried");
       } finally {
@@ -458,10 +460,10 @@ export const loopOnlyFailRedrivesTests = [
           // that 54 adds exactly ONE, which is what is measured here.)
           assert.deepEqual(
             [...stops].sort(),
-            [...STOPS_BEFORE_54, ...STOPS_FROM_69, STOP_FROM_54, ...STOPS_FROM_129, ...STOPS_FROM_209].sort(),
-            `${label} reports the eight, 69's three, 54's one, 129's three and 209/03's one — and no other`,
+            [...STOPS_BEFORE_54, ...STOPS_FROM_69, STOP_FROM_54, ...STOPS_FROM_129, ...STOPS_FROM_209, ...STOPS_FROM_229].sort(),
+            `${label} reports the eight, 69's three, 54's one, 129's three, 209/03's one and 229/08's two — and no other`,
           );
-          const contributedBy54 = stops.filter((stop) => !STOPS_BEFORE_54.includes(stop) && !STOPS_FROM_69.includes(stop) && !STOPS_FROM_129.includes(stop) && !STOPS_FROM_209.includes(stop));
+          const contributedBy54 = stops.filter((stop) => !STOPS_BEFORE_54.includes(stop) && !STOPS_FROM_69.includes(stop) && !STOPS_FROM_129.includes(stop) && !STOPS_FROM_209.includes(stop) && !STOPS_FROM_229.includes(stop));
           assert.deepEqual(contributedBy54, [STOP_FROM_54], "milestone 54 contributes exactly one member");
           assert.deepEqual([...stops], [...LOOP_STOPS], `${label} reports the closed set in full`);
         }
@@ -510,7 +512,7 @@ export const loopOnlyFailRedrivesTests = [
         // AND IT DOES SO WITHOUT ASKING `work:next` FOR A FRESH DECISION — read off the
         // ORDER of the real invocations, not inferred from the sequence of driver inputs: no
         // `work:next` call falls between the continue and the verify for the same story.
-        const between = trace.slice(trace.indexOf("/aof:continue 03/01 --solo") + 1, trace.indexOf("/aof:verify 03/01"));
+        const between = trace.slice(trace.indexOf("/aof:build 03/01 --solo") + 1, trace.indexOf("/aof:verify 03/01"));
         assert.deepEqual(between, [], `work:next was not asked between the continue and the verify (saw: ${between.join(", ")})`);
 
         // AND THE GRADE IS RECORDED ON THE RUN THAT PRODUCED IT.

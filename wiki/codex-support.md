@@ -24,7 +24,7 @@ Project overrides retain their final precedence over the selected bundled varian
 Install both bundles with `aof work init --runtime claude,codex`, then start one loop:
 
 ```powershell
-aof work loop 07 --level L2 --model refine=gpt-6-astra:high --model continue=sonnet:high --model verify=sonnet:high
+aof work loop 07 --level L2 --model refine=gpt-6-astra:high --model build=sonnet:high --model verify=sonnet:high
 ```
 
 This selects Codex/Astra for refinement and Claude/Sonnet for implementation and
@@ -33,7 +33,7 @@ requested native model and effort. `--dry-run --json` inspects the invocation wi
 starting model work. Solo operation uses `work.agents.mode: "solo"`.
 
 For standing choices, set `work.agents.session.models` and `.effort`, keyed by
-`refine`, `continue`, and `verify`. The configuration editor accepts these same
+`refine`, `build`, and `verify`. The configuration editor accepts these same
 model/effort choices and shows the saved inferred assistants.
 
 A phase-specific `--model` overrides an unqualified `--model`, then configured phase
@@ -41,7 +41,7 @@ choices. Neither `work loop` nor `work drive` accepts a runtime flag. Known Clau
 aliases/model IDs select Claude; OpenAI model IDs select Codex, and other native
 IDs are resolved through the advertised catalogue. Unknown or ambiguous IDs and
 unsupported model/effort pairs refuse before launch; there is no provider fallback.
-Review and repair use the implementation (`continue`) model and settings.
+Review and repair use the implementation (`build`) model and settings.
 
 Existing `work.loop.runtime` and `work.loop.runtimes` settings remain defaults for
 phases with no neutral model choice, including older runtime-scoped configuration.
@@ -72,8 +72,8 @@ Merge these settings into the existing `.aof/aof.config.json`; preserve its othe
     "agents": {
       "mode": "solo",
       "session": {
-        "models": { "refine": "gpt-6-astra", "continue": "sonnet", "verify": "sonnet" },
-        "effort": { "refine": "high", "continue": "high", "verify": "high" }
+        "models": { "refine": "gpt-6-astra", "build": "sonnet", "verify": "sonnet" },
+        "effort": { "refine": "high", "build": "high", "verify": "high" }
       }
     }
   }

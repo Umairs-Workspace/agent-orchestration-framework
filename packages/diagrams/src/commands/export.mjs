@@ -3,10 +3,10 @@ import path from "node:path";
 import { commandError } from "@aof/contracts/error";
 
 
-import { assertAdrId, diagramPaths, diagramsDir, findDiagramSources, LOOP_SUBJECT, loopDiagramPaths, loopRasterSvgPath, prototypeDiagramStem, readAdrTitle, readPrototypeBrief, renderDiagramBlock } from "../layout.mjs";
+import { assertAdrId, diagramPaths, diagramsDir, findDiagramSources, PLAN_SUBJECT, planDiagramPaths, planRasterSvgPath, prototypeDiagramStem, RANGE_REF, readAdrTitle, readPrototypeBrief, renderDiagramBlock, RETIRED_LOOP_SUBJECT } from "../layout.mjs";
 
 
-export function createDiagramExportCommand({ resolveWorkDiagrams, generatorFor, requireLocalCheckout, resolveItemExact, findBrowser, rasterizeSvg }) {
+export function createDiagramExportCommand({ resolveWorkDiagrams, generatorFor, requireLocalCheckout, resolveItemExact, findBrowser, rasterizeSvg, planDirFor }) {
 
 // diagram:export — `aof diagram export <ref> <ADR-NNN>` (milestone 133, ADR-004 §3, ADR-005). The
 // architect has drawn one source file; export writes its SVG through the generator's adapter, then
@@ -108,30 +108,36 @@ const diagramExportCommand = {
   // `tmp`) and `ctx.env` the ladder's environment; a face passes neither, so the CLI uses the real
   // ones. That is what lets a suite drive the PNG step in-process with a fake browser.
   async run(input, ctx) {
-    const { projectRoot, config } = ctx.workspace;
+    const { projectRoot, config, workDir } = ctx.workspace;
     const ref = typeof input.ref === "string" ? input.ref.trim() : "";
-    const item = await resolveItemExact(ctx, ref);
-    if (!item) throw commandError(`No item resolves to ref "${ref}".`, "ref-not-found", 404);
+    if (input.adr === RETIRED_LOOP_SUBJECT) {
+      throw commandError(`"${RETIRED_LOOP_SUBJECT}" is no longer a diagram subject (229/ADR-002 §5). Export an item's plan with \`aof diagram export ${ref} ${PLAN_SUBJECT}\`.`, "diagram-subject-retired", 404);
+    }
+    // A range's plan has no item folder (ADR-001 §1): it is exported from its own.
+    const range = input.adr === PLAN_SUBJECT && RANGE_REF.test(ref);
+    const item = range ? null : await resolveItemExact(ctx, ref);
+    if (!range && !item) throw commandError(`No item resolves to ref "${ref}".`, "ref-not-found", 404);
 
     const diagrams = resolveWorkDiagrams(config);
     if (!diagrams.enabled) {
       throw commandError("Diagrams are off for this project (work.diagrams is unset, off, or invalid), so there is nothing to export.", "diagram-disabled", 409);
     }
-    requireLocalCheckout(item, ref);
-    // 145 — the loop subject: the drawn `execution/` source, exported through the same tail. A
-    // loop diagram is pasted into no document, so it carries no block, and a done milestone's plan
-    // may still be drawn (it is a debugging aid, not a delivered ADR's figure). Its one export is
-    // the PNG, whatever `work.diagrams.formats` says (145 UAT): the SVG is the rasterizer's scratch.
-    if (input.adr === LOOP_SUBJECT) {
+    if (!range) requireLocalCheckout(item, ref);
+    // 229/ADR-002 §5 — the plan subject: the drawn source in the plan's own folder, exported through
+    // the same tail. A plan diagram is pasted into no document, so it carries no block, and a done
+    // item's plan may still be drawn. Its one export is the PNG, whatever `work.diagrams.formats`
+    // says (145 UAT): the SVG is the rasterizer's scratch.
+    if (input.adr === PLAN_SUBJECT) {
+      const planDir = range ? planDirFor({ workDir, range: ref }) : planDirFor({ itemDir: item.dir });
       const generator = generatorFor(diagrams.generator);
-      const loopPaths = loopDiagramPaths(toPosix(path.relative(projectRoot, item.dir)), generator.sourceExt);
-      const paths = { ...loopPaths, svg: loopRasterSvgPath(loopPaths) };
+      const planPaths = planDiagramPaths(toPosix(path.relative(projectRoot, planDir)), generator.sourceExt);
+      const paths = { ...planPaths, svg: planRasterSvgPath(planPaths) };
       let source;
       try {
         source = await readFile(path.resolve(projectRoot, paths.source), "utf8");
       } catch (error) {
         if (error.code !== "ENOENT") throw error;
-        throw commandError(`${paths.source} does not exist. Draw it first (aof diagram plan ${item.ref} ${LOOP_SUBJECT}).`, "diagram-source-missing", 404);
+        throw commandError(`${paths.source} does not exist. Draw it first (aof diagram plan ${ref} ${PLAN_SUBJECT}).`, "diagram-source-missing", 404);
       }
       return await exportSource({ generator, source, paths, diagrams: { ...diagrams, formats: ["png"] }, projectRoot, ctx, keepSvg: false });
     }
@@ -170,7 +176,7 @@ const diagramExportCommand = {
   cli: {
     route: ["diagram", "export"],
     spec: {
-      usage: "aof diagram export <ref> <ADR-NNN> [--json]\n       aof diagram export <milestone ref> loop [--json]\n       aof diagram export <prototype ref> <name> [--json]",
+      usage: "aof diagram export <ref> <ADR-NNN> [--json]\n       aof diagram export <ref|range> plan [--json]\n       aof diagram export <prototype ref> <name> [--json]",
     },
 
     argv: (positionals) => ({ ref: positionals[0], adr: positionals[1] }),

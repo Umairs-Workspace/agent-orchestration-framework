@@ -24,7 +24,7 @@ const fixture = async fn => {
 const caseOf = (name, run) => ({ name: `154/05 ${name}`, run });
 const highRisk = {
   refine: [/decisions/i, /examples/i, /contracts/i, /final review|single review|consolidated review/i],
-  continue: [/scope/i, /tests|test gate/i, /independent review|independent reviewer|spawned reviewer/i, /bound/i],
+  build: [/scope/i, /tests|test gate/i, /independent review|independent reviewer|spawned reviewer/i, /bound/i],
   verify: [/evidence/i, /accept/i, /Blocker/i],
   review: [/independent/i, /rereview|re-review/i, /round/i],
   repair: [/hand.?over/i, /diagnos/i, /bound/i],
@@ -33,19 +33,19 @@ const highRisk = {
 };
 
 export const bundleRuntimeVariantTests = [
-  caseOf('221 the Claude and Codex refine and continue procedures consult once at named points and the parent verifies the answer', () => {
+  caseOf('221 the Claude and Codex refine and build procedures consult once at named points and the parent verifies the answer', () => {
     const outputs = renderBundleOutputs(loadBundle(), { runtimes: ['codex', 'claude', 'opencode'] });
     const hits = outputs.filter(item => item.content?.includes('aof work advise'));
     assert.deepEqual(hits.map(item => portable(item.path)).sort(), [
-      '.agents/skills/aof-continue/procedure.md', '.agents/skills/aof-refine/procedure.md',
-      '.claude/commands/aof/continue.md', '.claude/commands/aof/refine.md']);
+      '.agents/skills/aof-build/procedure.md', '.agents/skills/aof-refine/procedure.md',
+      '.claude/commands/aof/build.md', '.claude/commands/aof/refine.md']);
     const triggers = {
       refine: ['which story owns a requirement', 'an acceptance criterion', 'whether to park a story', 'wording that leaves the acceptance identical'],
-      continue: ['cannot satisfy the written contract', 'ADRs leave a design choice open', 'same check is still red after one attempted correction', 'first red with an obvious fix is corrected without one'],
+      build: ['cannot satisfy the written contract', 'ADRs leave a design choice open', 'same check is still red after one attempted correction', 'first red with an obvious fix is corrected without one'],
     };
     const flat = text => text.replace(/\s+/gu, ' ');
     for (const hit of hits) {
-      const phase = portable(hit.path).includes('refine') ? 'refine' : 'continue';
+      const phase = portable(hit.path).includes('refine') ? 'refine' : 'build';
       const content = flat(hit.content);
       for (const text of triggers[phase]) assert.ok(content.includes(text), `${portable(hit.path)}: ${text}`);
       for (const rule of ['--autonomous', 'one consultation per material decision', 'check the cited source', 'operator', 'UAT sign-off',
@@ -57,7 +57,7 @@ export const bundleRuntimeVariantTests = [
   }),
   caseOf('221 the Claude procedures prefer the session tool and the Codex procedures never name one', () => {
     const outputs = renderBundleOutputs(loadBundle(), { runtimes: ['codex', 'claude'] });
-    for (const id of ['refine', 'continue']) {
+    for (const id of ['refine', 'build']) {
       const claude = output(outputs, `.claude/commands/aof/${id}.md`).content.replace(/\s+/gu, ' ');
       for (const rule of ['Prefer a native advisor tool when this session shows one', 'attached with `/advisor`', 'never also start `aof work advise`',
         'route: "native"', 'one-shot', 'decide from the record']) assert.ok(claude.includes(rule), `claude ${id}: ${rule}`);
@@ -77,7 +77,7 @@ export const bundleRuntimeVariantTests = [
       const body = output(outputs, name)?.content ?? '';
       assert.ok(body.length > 0, `${name} is rendered`);
       for (const obligation of [/<loop_owned>/u, /## REVIEW PASS/u, /\$AOF_REVIEW_RESULT/u, /Move no status/u, /Edit nothing/u,
-        /never starts\s+`[$/]?aof[:-]continue`/u, /aof[:-]teach/u, /locked-contract-violation/u, /"reviewRunId"/u,
+        /never starts\s+`[$/]?aof[:-]build`/u, /aof[:-]teach/u, /locked-contract-violation/u, /"reviewRunId"/u,
         /refuses a milestone/u, /moves the story to `in-review`/u, /no status is moved/u]) assert.match(body, obligation, `${name}: ${obligation}`);
     }
     assert.match(output(outputs, '.agents/skills/aof-review/SKILL.md')?.content ?? '', /loop-owned review[\s\S]*\$AOF_REVIEW_RESULT/u);
@@ -184,6 +184,29 @@ export const bundleRuntimeVariantTests = [
     assert.match(verify, /specialist attestation when the acceptance criterion[\s\S]*sign-off pending/);
     assert.doesNotMatch(verify, /prompt the user\*\* to perform each/);
   }),
+  // 229/05 task 03: the prompts' re-entry step runs `aof work run-retry` to list, `aof work run-retry <ref>` to re-enter.
+  ...[
+    ['build phase\'s command', 'build', 'claude'], ['build phase\'s command', 'build', 'codex'],
+    ['repair command', 'repair', 'claude'], ['manual command', 'manual', 'claude'], ['teach command', 'teach', 'claude']
+  ].map(([label, id, runtime]) => ({
+    name: `229/05 task03 outline · the prompts' re-entry step uses run-retry · ${label} for ${runtime}`,
+    run: () => {
+      const outputs = renderBundleOutputs(loadBundle(), { runtimes: [runtime] });
+      const entry = runtime === 'codex' ? output(outputs, `.agents/skills/aof-${id}/procedure.md`) : output(outputs, procedurePath(runtime, id));
+      assert.ok(entry, `${runtime}:${id} is rendered`);
+      const text = entry.content;
+      if (id === 'build') {
+        assert.match(text, /before anything else, run `aof work run-retry`/u, 'the re-entry step lists with run-retry');
+        assert.match(text, /resume its lineage with `aof work run-retry <ref>`/u, 'the re-entry step re-enters with run-retry <ref>');
+      } else if (id === 'repair') {
+        assert.match(text, /reclaimed by `aof work run-retry <ref>`/u, 'repair re-enters a stale run with run-retry <ref>');
+      } else {
+        assert.match(text, /never runs\s+`aof work run-retry`/u, `${id} names run-retry as the re-entry sweep it never walks`);
+      }
+      assert.doesNotMatch(text, /aof work resume <ref>/u, `${runtime}:${id} never names aof work resume <ref> for a run lineage`);
+      assert.doesNotMatch(text, /aof work resume`(?! the moment)/u, `${runtime}:${id} never names bare aof work resume for the run sweep`);
+    }
+  })),
   ...Object.entries(highRisk).map(([id, obligations]) => caseOf(`01 high-risk row: ${id}`, () => {
     const outputs = renderBundleOutputs(loadBundle(), { runtimes });
     for (const runtime of runtimes) {
@@ -192,8 +215,8 @@ export const bundleRuntimeVariantTests = [
       const own = runtime === 'codex' ? output(outputs, `.agents/skills/aof-${id}/procedure.md`) : null;
       const contract = runtime === 'codex' ? output(outputs, '.codex/aof/workflows/workflow-contract.md') : null;
       if (runtime === 'codex') assert.ok(own && contract, 'entry has only its own procedure and shared contract');
-      // Claude's review explicitly declares continue's related ladder as its supporting source.
-      const related = runtime === 'claude' && id === 'review' ? output(outputs, procedurePath(runtime, 'continue')).content : '';
+      // Claude's review explicitly declares build's related ladder as its supporting source.
+      const related = runtime === 'claude' && id === 'review' ? output(outputs, procedurePath(runtime, 'build')).content : '';
       const context = [entry.content, own?.content, contract?.content, related].filter(Boolean).join('\n');
       for (const obligation of obligations) assert.match(context, obligation, `${runtime}:${id} obligation ${obligation}`);
       if (runtime === 'codex') {
@@ -207,7 +230,7 @@ export const bundleRuntimeVariantTests = [
     // is audited in wiki/prompt-audit.md by the change that ships it.
     const audit = await readFile('wiki/prompt-audit.md', 'utf8');
     const members = readDescriptor().members.filter(item => ['agent', 'command', 'skill'].includes(item.kind));
-    assert.equal(members.length, 51); // 198/01 adds command:design-system (Claude Code only); PR #13 adds command:diagram-review; 168 adds the prototype command; 169/01 moves aof-prd to the Hyperagent integration's assets; 179/00 adds command:manual; 179/02 adds command:teach (Claude Code only); 190/04 adds command:map-tests
+    assert.equal(members.length, 50); // 229/07 removes command:autonomous; 198/01 adds command:design-system (Claude Code only); PR #13 adds command:diagram-review; 168 adds the prototype command; 169/01 moves aof-prd to the Hyperagent integration's assets; 179/00 adds command:manual; 179/02 adds command:teach (Claude Code only); 190/04 adds command:map-tests
     for (const member of members) {
       const row = audit.split('\n').filter(line => line.startsWith(`| ${member.kind}:${member.id} |`));
       assert.equal(row.length, 1, `exactly one decision for ${member.id}`);

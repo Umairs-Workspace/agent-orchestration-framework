@@ -13,7 +13,7 @@ export const workTestDeclaredTests = [
   {
     name: "210/00 the build lane reads project instructions and names chosen suites",
     async run() {
-      const doc = await readFile(new URL("../../../packages/acd/assets/commands/continue.md", import.meta.url), "utf8");
+      const doc = await readFile(new URL("../../../packages/acd/assets/commands/build.md", import.meta.url), "utf8");
       const build = doc.slice(doc.indexOf("<build_terminator>"), doc.indexOf("</build_terminator>"));
 
       assert.ok(build.length > 0, "the continue document carries a build terminator");
@@ -24,7 +24,7 @@ export const workTestDeclaredTests = [
   {
     name: "210/00 the review lane checks suite choices and leaves acceptance to the gate",
     async run() {
-      const doc = await readFile(new URL("../../../packages/acd/assets/commands/continue.md", import.meta.url), "utf8");
+      const doc = await readFile(new URL("../../../packages/acd/assets/commands/build.md", import.meta.url), "utf8");
       const review = doc.slice(doc.indexOf("<review_lanes>"), doc.indexOf("</review_lanes>"));
 
       assert.ok(review.length > 0, "the continue document carries the review lanes");
@@ -37,7 +37,7 @@ export const workTestDeclaredTests = [
   {
     name: "190/03 E1 · the review lanes share one run",
     async run() {
-      const review = region(await asset("commands/continue.md"), "<review_lanes>", "</review_lanes>");
+      const review = region(await asset("commands/build.md"), "<review_lanes>", "</review_lanes>");
       assert.match(review, /aof test <suite>… --reason/);
       assert.match(review, /unchanged covering run/);
       assert.match(review, /answered from its record/);
@@ -47,7 +47,7 @@ export const workTestDeclaredTests = [
   {
     name: "190/03 E2 · the build terminator names the answer as evidence",
     async run() {
-      const build = region(await asset("commands/continue.md"), "<build_terminator>", "</build_terminator>");
+      const build = region(await asset("commands/build.md"), "<build_terminator>", "</build_terminator>");
       assert.match(build, /a repeat on unchanged content is answered from it/);
       assert.match(build, /that answer is the evidence — written by the command/);
     },
@@ -83,7 +83,7 @@ export const workTestDeclaredTests = [
     name: "190/03 the Codex variants say the same",
     async run() {
       const variant = await asset("variants/codex/workflow.md");
-      const continueDoc = await asset("commands/continue.md");
+      const continueDoc = await asset("commands/build.md");
       for (const [open, close] of [["<review_lanes>", "</review_lanes>"], ["<build_terminator>", "</build_terminator>"]]) {
         assert.ok(variant.includes(region(continueDoc, open, close)), `the variant carries the source's ${open} region verbatim`);
       }

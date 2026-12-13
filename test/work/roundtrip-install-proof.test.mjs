@@ -143,7 +143,7 @@ export const installProofTests = [
         { kind: "agent", id: "aof-architect", location: ".claude/agents/aof-architect.md" },
         { kind: "agent", id: "aof-developer", location: ".claude/agents/aof-developer.md" },
         { kind: "command", id: "refine", location: ".claude/commands/aof/refine.md" },
-        { kind: "command", id: "continue", location: ".claude/commands/aof/continue.md" },
+        { kind: "command", id: "build", location: ".claude/commands/aof/build.md" },
         { kind: "command", id: "verify", location: ".claude/commands/aof/verify.md" },
         { kind: "template", id: "milestone", location: ".aof/templates/work/milestone/SPEC.md" },
         { kind: "template", id: "story", location: ".aof/templates/work/story/STORY.md" },

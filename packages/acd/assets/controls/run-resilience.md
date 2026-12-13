@@ -8,7 +8,7 @@ reference: [module:src/run-store.mjs#isLegalTransition, module:src/run-store.mjs
 measurement: [module:src/run-store.mjs#isStale, module:src/run-store.mjs#retryReadiness]
 actuator: [command:work:run-start, command:work:run-retry, command:work:run-complete]
 cadence: event:per-run-start
-ceiling: [config:work.autonomous.maxAttempts, module:src/run-store.mjs#shouldRetry]
+ceiling: [config:work.loop.maxAttempts, module:src/run-store.mjs#shouldRetry]
 owner: unknown
 optimizing: false
 layer: operational
@@ -30,7 +30,7 @@ The measurement authorities are `retryReadiness` at `packages/execution/src/runs
 `packages/core/src/application/bindings/command-core.mjs:242-247`. The local recovery scan occurs on run start (RESEARCH §Q1.5), establishing
 `event:per-run-start`; the mesh clock belongs to a different loop.
 
-The bound remains in `work.autonomous.maxAttempts` and is combined with classification by the defining
+The bound remains in `work.loop.maxAttempts` and is combined with classification by the defining
 export `shouldRetry` at `packages/execution/src/runs.mjs:74`; no numeric limit is duplicated here. The record's
 `node` provenance key is partition provenance, not ownership, and the frozen shape at
 `packages/execution/src/runs.mjs:550-570` has no owner key, so `owner: unknown` is honest. `optimizing: false` records a

@@ -19,7 +19,7 @@ doc: design
 ## Conformance source of truth
 
 <!--
-  The design-conformance review (aof:continue Review / aof:verify) renders each surface and judges it
+  The design-conformance review (aof:build Review / aof:verify) renders each surface and judges it
   against this baseline. The baseline is ONE of two things, in priority order:
 
   1. A COMMITTED MOCK — the conformance source of truth, when one exists. A mock MUST be a

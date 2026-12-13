@@ -43,11 +43,11 @@ const loopNode = (id, { ceiling = "none", owner = null, edges = {}, title = id }
 
 const actorNode = (id) => ({ id, kind: "actor", title: id, path: `.aof/controls/${id.slice(6)}.md`, fields: {}, edges: {} });
 
-// The bound a ceiling of "6" is realised through. `work.autonomous.maxAttempts` is the key
-// `autonomous-cascade.md` really declares, and it carries no clamp — so the number the projection
+// The bound a ceiling of "6" is realised through. `work.loop.maxAttempts` is the key
+// `plan-cascade.md` really declares, and it carries no clamp — so the number the projection
 // reports is the number the config says.
-const CAP_KEY = "work.autonomous.maxAttempts";
-const capOf = (value) => ({ work: { autonomous: { maxAttempts: value } } });
+const CAP_KEY = "work.loop.maxAttempts";
+const capOf = (value) => ({ work: { loop: { maxAttempts: value } } });
 const capped = (id) => loopNode(id, { ceiling: { config: CAP_KEY } });
 
 // A run record in the fifteen-key shape `run-store.mjs` writes (measured against a real record at
@@ -73,7 +73,7 @@ const run = ({ runId, createdAt, loop = null, state = "running", outcome = null,
 // `id` (and `stopReason` below) are the two the contract requires and the producer does NOT write —
 // the join hole recorded in 78/STATE.md. They are named here so the gap is visible in the fixture
 // rather than hidden behind a passing test.
-const declaration = ({ id, loopRunId, phase = "continue", cycle = 1, startedAt = "2026-09-01T00:00:00.000Z", ...rest }) => ({
+const declaration = ({ id, loopRunId, phase = "build", cycle = 1, startedAt = "2026-09-01T00:00:00.000Z", ...rest }) => ({
   loopRunId,
   id,
   scope: "78",
@@ -138,7 +138,7 @@ export const loopRecordProjectionTests = [
       assert.equal(model.engagements.length, 2);
       assert.deepEqual(model.engagements.map((e) => e.loopRunId), ["lr-a", "lr-b"]);
       assert.deepEqual(model.engagements.map((e) => e.cycles), [2, 1]);
-      assert.deepEqual(model.engagements.map((e) => e.phases), [["continue"], ["verify"]]);
+      assert.deepEqual(model.engagements.map((e) => e.phases), [["build"], ["verify"]]);
       assert.deepEqual(model.engagements.map((e) => e.outcome), [null, "failed"]);
     },
   },
@@ -168,13 +168,13 @@ export const loopRecordProjectionTests = [
   {
     name: "loop-record/00: phases continue, verify, continue report as continue, verify",
     run: () => {
-      const runs = ["continue", "verify", "continue"].map((phase, index) => run({
+      const runs = ["build", "verify", "build"].map((phase, index) => run({
         runId: `lr-1-000${index}`,
         createdAt: stamp(index),
         loop: declaration({ id: "loop:build-to-green", loopRunId: "lr-1", phase, cycle: index + 1 }),
       }));
       const model = project([loopNode("loop:build-to-green")], runs, {});
-      assert.deepEqual(model.engagements[0].phases, ["continue", "verify"]);
+      assert.deepEqual(model.engagements[0].phases, ["build", "verify"]);
     },
   },
 

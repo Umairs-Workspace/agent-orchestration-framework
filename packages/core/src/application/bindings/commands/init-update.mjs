@@ -382,6 +382,7 @@ export function assembleCommandsInitUpdate({ workInitServices, workMemoryService
         lines.push(...actionLines(result));
         lines.push(...notInstallableLines(result.notInstallable));
         lines.push(...memoryConfigLines(result.memoryConfig));
+        lines.push(...renamedKeysLines(result.renamedKeys, result.dryRun));
         lines.push(...controlsLines(result.controls));
         if (!result.dryRun) {
           const { created, updated, skipped, deleted } = result.summary;
@@ -410,6 +411,7 @@ export function assembleCommandsInitUpdate({ workInitServices, workMemoryService
           actions: jsonActions(result),
           notInstallable: result.notInstallable,
           ...(result.memoryConfig ? { memoryConfig: result.memoryConfig } : {}),
+          ...(result.renamedKeys ? { renamedKeys: result.renamedKeys } : {}),
           ...(result.controls ? { controls: result.controls } : {}),
           claudeSettings: result.claudeSettings ?? null,
           testLayout: result.testLayout ?? [],
@@ -423,6 +425,17 @@ export function assembleCommandsInitUpdate({ workInitServices, workMemoryService
   };
 
   return { workInitCommand, workInitConfigCommand, workUpdateCommand };
+}
+
+// 229/ADR-007 §4 — one line per renamed config key rewritten, and one per old key removed because the new
+// spelling was already set (its discarded value named). None when nothing is renamed, so a current
+// project's update output is unchanged.
+function renamedKeysLines(renamedKeys, dryRun) {
+  if (!renamedKeys) return [];
+  return [
+    ...renamedKeys.moves.map(({ from, to, file }) => `config: ${dryRun ? "would rewrite" : "rewrote"} ${from} → ${to} (${file})`),
+    ...renamedKeys.discarded.map(({ from, to, value, file }) => `config: ${dryRun ? "would remove" : "removed"} ${from} (${JSON.stringify(value)}) — ${to} is already set and wins (${file})`),
+  ];
 }
 
 // 180/ADR-006 — one line per memory key moved and per pair left as written; none when both are

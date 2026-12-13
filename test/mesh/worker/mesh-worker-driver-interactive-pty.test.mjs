@@ -102,7 +102,7 @@ export const meshWorkerDriverInteractivePtyTests = [
       const which = createFakeWhich(["claude"]);
       const { spawn, spawnCalls } = createFakePtySpawn({ onWrite: ({ emitExit }) => emitExit(0) });
       await driveInteractiveClaudeSession(
-        { itemRef: "38/05", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:continue" },
+        { itemRef: "38/05", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:build" },
         { ptySpawn: spawn, which },
       );
       assert.equal(spawnCalls.length, 1);

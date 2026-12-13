@@ -820,8 +820,8 @@ export const migrateCommandCoreTests = [
         const result = await invoke("migrate:folder", { folder: src, migratedAt: MIGRATED_AT }, await ctxFor(repo));
         assert.ok(result.findingCount >= 1, "a findings record is written for the delivered-with-gaps source");
         const state = await readState(workDir, result.milestoneRef);
-        assert.ok(/## Findings/.test(state), "the produced STATE.md carries a ## Findings section a developer picks up at aof:continue");
-        assert.ok(/aof:continue/.test(state), "the findings record points to aof:continue");
+        assert.ok(/## Findings/.test(state), "the produced STATE.md carries a ## Findings section a developer picks up at aof:build");
+        assert.ok(/aof:build/.test(state), "the findings record points to aof:build");
         // Each finding NAMES what to act on (an imperative verb), not just "something is wrong".
         for (const finding of result.findings) {
           assert.ok(/\b(record|author|write|verify|add)\b/i.test(finding), `the finding names an action to take: "${finding}"`);

@@ -82,7 +82,7 @@ async function parkFreshAssignment(fx, { assignmentId = "asg-park", sessionId = 
     itemRef: fx.itemRef,
     workspaceId: fx.workspaceId,
     at: NOW,
-    command: "/aof:continue 69/05 --autonomous",
+    command: "/aof:build 69/05 --autonomous",
   });
   const item = await findWork(fx.workDir, fx.itemRef).then((rows) => rows.find((row) => row.ref === fx.itemRef));
   const runs = await readRuns(item);
@@ -299,7 +299,7 @@ export const blockedRunParkingTests = [
       });
       const running = handler({
         kind: "directive", to: NODE_ID, assignmentId: "asg-ordered", itemRef: fx.itemRef,
-        workspaceId: fx.workspaceId, at: NOW, command: "/aof:continue 69/05 --autonomous",
+        workspaceId: fx.workspaceId, at: NOW, command: "/aof:build 69/05 --autonomous",
       });
       await waitFor(() => detected, "pending-question detection");
       assert.equal(recorder.effectSteps.filter((step) => step.payload?.code === "needs-input").length, 0, "no park is published while the process is live");
@@ -337,7 +337,7 @@ export const blockedRunParkingTests = [
         sendAssignmentStatus: recorder.sendAssignmentStatus, sendEffectStep: recorder.sendEffectStep,
         spawnRuntime: async () => ({ outcome: "failed", failureReason: "timeout", sessionId: "silent-conversation" }),
       });
-      await handler({ kind: "directive", to: NODE_ID, assignmentId: "asg-silent", itemRef: fx.itemRef, workspaceId: fx.workspaceId, at: NOW, command: "/aof:continue 69/05" });
+      await handler({ kind: "directive", to: NODE_ID, assignmentId: "asg-silent", itemRef: fx.itemRef, workspaceId: fx.workspaceId, at: NOW, command: "/aof:build 69/05" });
       assert.equal(recorder.frames.some((frame) => frame.code === "needs-input"), false, "silence never becomes a park publication");
       assert.equal(recorder.frames.at(-1).state, "failed", "the existing liveness failure path remains whole");
       const item = await findWork(fx.workDir, fx.itemRef).then((rows) => rows.find((row) => row.ref === fx.itemRef));
@@ -1257,7 +1257,7 @@ function workerAskTests() {
             return { outcome: "needs-input", sessionId: "conversation-ask" };
           },
         });
-        await handler({ kind: "directive", to: NODE_ID, assignmentId: "asg-ask", itemRef: fx.itemRef, workspaceId: fx.workspaceId, at: NOW, command: "/aof:continue 69/05 --autonomous" });
+        await handler({ kind: "directive", to: NODE_ID, assignmentId: "asg-ask", itemRef: fx.itemRef, workspaceId: fx.workspaceId, at: NOW, command: "/aof:build 69/05 --autonomous" });
         const park = recorder.effectSteps.filter((step) => step.payload?.state === "running" && step.payload?.code === "needs-input").at(-1);
         assert.ok(park, "the park was shipped from the worker's journal");
         assert.deepEqual(park.payload.ask, { question: FOUR_LINES, phase: "build", askedAt: NOW });

@@ -74,10 +74,10 @@ export const notifyDiscordTests = [
       const rows = [
         [E({ event: "session-answered", phase: "build", elapsedMs: 720000, outcome: { by: "umair", answer: "take b" } }), ["**127/02 — answered by umair** (build, 12m) · aof-wsl", "take b", "The session is resuming.", LINK_LINE]],
         [E({ event: "session-parked-unanswered", phase: "build", elapsedMs: 11400000, question: "Move?\nOptions: a, b" }), ["**127/02 — parked, unanswered** (build, 3h 10m) · aof-wsl", "Move? Options: a, b", 'Answer to resume: `aof work answer 127/02 "…"`', LINK_LINE]],
-        [E({ ref: "127", event: "loop-halted", elapsedMs: 60000, stop: { id: "story-failed", remedy: "Fix the gate.", ref: "127/03" } }), ["**127 — loop halted on story-failed at 127/03** · aof-wsl", "Fix the gate.", "Resume: `aof work loop 127 --resume`", "https://example.test/127"]],
-        [E({ ref: "127", event: "loop-halted", elapsedMs: 60000, stop: { id: "story-failed", remedy: "Fix the gate." } }), ["**127 — loop halted on story-failed** · aof-wsl", "Fix the gate.", "Resume: `aof work loop 127 --resume`", "https://example.test/127"]],
-        [E({ ref: "127", event: "loop-died", elapsedMs: 60000, outcome: { cause: "SIGKILL" } }), ["**127 — loop died** · aof-wsl", "SIGKILL", "Resume: `aof work loop 127 --resume`", "https://example.test/127"]],
-        [E({ ref: "127", event: "loop-died", elapsedMs: 60000 }), ["**127 — loop died** · aof-wsl", "Resume: `aof work loop 127 --resume`", "https://example.test/127"]],
+        [E({ ref: "127", event: "loop-halted", elapsedMs: 60000, stop: { id: "story-failed", remedy: "Fix the gate.", ref: "127/03" } }), ["**127 — loop halted on story-failed at 127/03** · aof-wsl", "Fix the gate.", "Resume: `aof work resume 127`", "https://example.test/127"]],
+        [E({ ref: "127", event: "loop-halted", elapsedMs: 60000, stop: { id: "story-failed", remedy: "Fix the gate." } }), ["**127 — loop halted on story-failed** · aof-wsl", "Fix the gate.", "Resume: `aof work resume 127`", "https://example.test/127"]],
+        [E({ ref: "127", event: "loop-died", elapsedMs: 60000, outcome: { cause: "SIGKILL" } }), ["**127 — loop died** · aof-wsl", "SIGKILL", "Resume: `aof work resume 127`", "https://example.test/127"]],
+        [E({ ref: "127", event: "loop-died", elapsedMs: 60000 }), ["**127 — loop died** · aof-wsl", "Resume: `aof work resume 127`", "https://example.test/127"]],
         [E({ ref: "127", event: "loop-relaunched", elapsedMs: 60000, outcome: { cause: "host slept" } }), ["**127 — loop relaunched** · aof-wsl", "host slept", "https://example.test/127"]],
         [E({ ref: "127", event: "loop-relaunched" }, { node: null, link: null }), ["**127 — loop relaunched**"]],
         [E({ ref: "131", event: "milestone-accepted", outcome: { title: "The human in the loop" } }), ["**131 — accepted** · aof-wsl", "The human in the loop", "https://example.test/131"]],
@@ -176,7 +176,7 @@ export const notifyDiscordTests = [
         ["session-needs-input", true, 'Answer: reply to this message, or `aof work answer 131/03 "…"`'],
         ["session-needs-input", false, 'Answer: `aof work answer 131/03 "…"`'],
         ["session-parked-unanswered", true, 'Answer to resume: reply to this message, or `aof work answer 131/03 "…"`'],
-        ["loop-halted", true, "Resume: `aof work loop 131 --resume`"],
+        ["loop-halted", true, "Resume: `aof work resume 131`"],
       ]) {
         assert.equal(renderDiscord(at(event), { replyable }).content.split("\n").at(-1), line, `${event} replyable ${replyable}`);
       }

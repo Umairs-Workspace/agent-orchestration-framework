@@ -1,4 +1,5 @@
 // Core assembly: construct once per application; collaborators are supplied explicitly.
+import { currentRunRecords } from "@aof/contracts/legacy-run-values";
 import { createPhaseDrivers } from "@aof/work-loop/commands/drive";
 import { compileBriefForItem } from "@aof/work/phase-brief-read";
 import {
@@ -23,7 +24,9 @@ export function assembleCommandsDrive({ runtimeSessionServices, loopAskServices,
   const { ensureWorktreeTrusted, ensureRepositoryApproved, repositoryRootOf } = claudeTrustServices;
 
   const { reportDegrade } = degradeServices;
-  const { readRuns } = runStoreServices;
+  // 229/06 (ADR-007 §3) — the loop reads every run record through the translation table, so a loop declared
+  // before the rename resumes at its build step. The record on disk is never rewritten.
+  const readRuns = async (item) => currentRunRecords(await runStoreServices.readRuns(item));
   const { recordSessionId } = runStoreServices;
   const { ASK_STATES } = loopAskRequestServices;
   const { readAsk } = loopAskRequestServices;
@@ -78,7 +81,7 @@ export function assembleCommandsDrive({ runtimeSessionServices, loopAskServices,
 
   const PHASE_MODE_FLAGS = implementation.PHASE_MODE_FLAGS;
   const composeFixInput = implementation.composeFixInput;
-  const continueDriverCommand = implementation.continueDriverCommand;
+  const buildDriverCommand = implementation.buildDriverCommand;
   const createPhaseDriverCommand = implementation.createPhaseDriverCommand;
   const phaseCommand = implementation.phaseCommand;
   const refineDriverCommand = implementation.refineDriverCommand;
@@ -86,5 +89,5 @@ export function assembleCommandsDrive({ runtimeSessionServices, loopAskServices,
   const resolvePhaseResumeTarget = implementation.resolvePhaseResumeTarget;
   const verifyDriverCommand = implementation.verifyDriverCommand;
 
-  return { PHASE_MODE_FLAGS, composeFixInput, continueDriverCommand, createPhaseDriverCommand, phaseCommand, refineDriverCommand, repairDriverCommand, resolvePhaseResumeTarget, verifyDriverCommand, reviewDriverCommand: implementation.reviewDriverCommand, driveNativePhase: implementation.driveNativePhase };
+  return { PHASE_MODE_FLAGS, composeFixInput, buildDriverCommand, createPhaseDriverCommand, phaseCommand, refineDriverCommand, repairDriverCommand, resolvePhaseResumeTarget, verifyDriverCommand, reviewDriverCommand: implementation.reviewDriverCommand, assessDriverCommand: implementation.assessDriverCommand, driveNativePhase: implementation.driveNativePhase };
 }

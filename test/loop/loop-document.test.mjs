@@ -87,8 +87,8 @@ function mermaidFence(text) {
 }
 
 const REGISTRY = [
-  node("loop:build-to-green", "loop", "Build to green", { monitoring: ["anchor:run-liveness"], above: ["loop:autonomous-cascade"] }),
-  node("loop:autonomous-cascade", "loop", "Advance a work range", { actuator: ["command:work-loop"] }),
+  node("loop:build-to-green", "loop", "Build to green", { monitoring: ["anchor:run-liveness"], above: ["loop:plan-cascade"] }),
+  node("loop:plan-cascade", "loop", "Advance a work range", { actuator: ["command:work-loop"] }),
   node("anchor:run-liveness", "anchor", "Run liveness"),
   node("actor:operator", "actor", "Human operator"),
 ];

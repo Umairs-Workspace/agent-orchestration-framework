@@ -90,7 +90,7 @@ function bundleFiles(root) {
 }
 
 // FF-22701 and FF-22702 exercise the installed Codex members and their versioned attachments.
-const commands = ["continue", "refine", "review", "verify"];
+const commands = ["build", "refine", "review", "verify"];
 const marker = "<!-- aof-prompt-version: 2 -->";
 const contract = ".codex/aof/workflows/workflow-contract-v2.md";
 

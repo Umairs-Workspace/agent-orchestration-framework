@@ -90,7 +90,9 @@ export const archTests = [
       // drive, an account line like every other halt. The account is printed HERE and nowhere in the family:
       // `packages/core/src/loop/` returns halts, it never prints them (the wave drains its lanes first).
       const reportLineCalls = [...shell.matchAll(/await reportLine\(\s*(\w+)/gu)].map((m) => m[1]);
-      assert.equal(reportLineCalls.length, 17, "seventeen reportLine call sites");
+      // 229/08 adds one: the halt of a plan step settled before a drive (a failed benchmark, a refused or
+      // parked approval), printed from what `settleItemSteps` answered.
+      assert.equal(reportLineCalls.length, 18, "eighteen reportLine call sites");
       for (const rel of FAMILY.slice(1)) assert.doesNotMatch(await source(rel), /reportLine\(/u, `${rel} prints no account line`);
       for (const seam of reportLineCalls) {
         assert.equal(seam, "report", "every reportLine site is handed the account seam");
@@ -166,7 +168,7 @@ export const archTests = [
       // 143/03 — the Sessions line replaced the Thinking line, on the same seam.
       assert.equal(seamOf("sessionTableLine(resolved.sessions"), "narrate", "the Sessions line is in flight (141, 143/03)");
       assert.equal(seamOf("codeReviewLine(resolved.codeReview"), "narrate", "the code-review line is in flight beside it (222/00)");
-      assert.equal(printCalls(await source("packages/work-loop/src/cycle.mjs")).filter((call) => call.seam === "narrate").length, 8, "eight in the ladder: Retrying, the settle conflict, Gate work:grade, Driving verify, 147's Driving repair, 222/02's code review pair — the Driving line of a review pass and the verdict line before its act — and 228/00's one line when the ratchet refuses the move to review");
+      assert.equal(printCalls(await source("packages/work-loop/src/cycle.mjs")).filter((call) => call.seam === "narrate").length, 12, "twelve in the ladder: Retrying, the settle conflict, Gate work:grade, Driving verify, 147's Driving repair, 222/02's code review pair — the Driving line of a review pass and the verdict line before its act — 228/00's one line when the ratchet refuses the move to review, and 229/08's four plan-step lines: the benchmark's Running and its result, and the approval's Asking and its answer");
       assert.ok(inFlight.length >= 19, `the family narrates at least the nineteen the shell and the ladder hold (${inFlight.length})`);
     },
   },
@@ -268,29 +270,29 @@ export const archTests = [
         // 191/04 — the SIXTEENTH property and the FOURTEENTH flag, `startHandOff` (`--hand-off-start`).
         // The SEVENTEENTH and the FIFTEENTH, `reclaim` (`--reclaim`), by the same rule.
         // 222/00 (ADR-001) — the EIGHTEENTH and the SIXTEENTH, `noCodeReview` (`--no-code-review`).
-        ["autonomous", "cap", "dryRun", "handOff", "level", "model", "noCodeReview", "noRepair", "quiet", "reclaim", "refine", "resume", "reviewClaims", "runtime", "scope", "startHandOff", "stop", "supervised", "thinking"],
+        // 229/04 adds `holdVerify` (`--hold-verify`); 229/05 (ADR-006 §3) takes away the five lifecycle switches —
+        // `stop`, `resume`, `reclaim`, `handOff` and `startHandOff` — which `aof work stop|resume|start` now carry.
+        ["autonomous", "cap", "dryRun", "holdVerify", "level", "model", "noCodeReview", "noRepair", "quiet", "refine", "reviewClaims", "runtime", "scope", "supervised", "thinking"],
         "properties gained exactly one key",
       );
       assert.ok(!("verbose" in schema.properties), "`verbose` is an additional key on a closed schema");
 
       const flags = loopCommand.cli.spec.flags;
-      assert.equal(Object.keys(flags).length, 17, "assistant inferred from --model; execution exposes no runtime flag");
+      assert.equal(Object.keys(flags).length, 13, "assistant inferred from --model; execution exposes no runtime flag; 229/04 adds --hold-verify and 229/05 takes the five lifecycle switches away");
       assert.equal(flags.quiet.type, "boolean");
       assert.ok(typeof flags.quiet.description === "string" && flags.quiet.description.length > 0);
       assert.match(loopCommand.cli.spec.usage, /\[--quiet\]/u);
 
       const argv = loopCommand.cli.argv;
       assert.deepEqual(argv(["03"], { quiet: true }), { scope: "03", quiet: true }, "shaped only when passed");
-      assert.deepEqual(argv(["03"], {}), { scope: "03" }, "…and absent otherwise, exactly as --resume and --dry-run are");
+      assert.deepEqual(argv(["03"], {}), { scope: "03" }, "…and absent otherwise, exactly as --dry-run is");
 
       const shell = await source(SHELL);
       assert.doesNotMatch(shell, /verbose/iu, "the ratchet is the flag's direction: silence is what has to be asked for");
 
-      // `--json` still never launches, so the frozen probe is untouched — and neither does
-      // `--stop` (130/02): a stop is on the probe side, printed through `render`.
+      // `--json` still never launches, so the frozen probe is untouched. The stop and the hand-off left the loop with
+      // 229/05 (`aof work stop`, `aof work resume --hand-off`), so no option of theirs reaches this predicate.
       assert.equal(loopCommand.cli.launch({ dryRun: true }), null);
-      assert.equal(loopCommand.cli.launch({ stop: true }), null);
-      assert.equal(loopCommand.cli.launch({ handOff: true }), null, "--hand-off starts nothing: it is on the probe side too (131/11)");
       assert.equal(typeof loopCommand.cli.launch({ quiet: true }), "function", "--quiet does not stop the body launching");
     },
   },

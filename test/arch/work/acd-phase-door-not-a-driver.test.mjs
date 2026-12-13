@@ -64,8 +64,8 @@ function driverProblems(rel, source) {
 // brace — with it. Measured 2026-08-20 on the sibling gate: the cut then failed as NOT FOUND.
 // So the braces live here, balanced, once; the plants below contribute a single body line each,
 // which is always source line 4 of the fixture.
-const door = (body) => `export const continueCommand = {\n  id: "work:continue",\n  run: async (brief, options) => {\n${body}\n  },\n};\n`;
-const driver = (body) => `export const driveContinueCommand = {\n  id: "work:drive-continue",\n  run: async (args, ctx) => {\n${body}\n  },\n};\n`;
+const door = (body) => `export const buildDoorCommand = {\n  id: "work:build",\n  run: async (brief, options) => {\n${body}\n  },\n};\n`;
+const driver = (body) => `export const driveContinueCommand = {\n  id: "work:drive-build",\n  run: async (args, ctx) => {\n${body}\n  },\n};\n`;
 const SLASHES = `${"/"}${"/"}`;
 const block = (text) => `${"/"}*${text}*${"/"}`;
 
@@ -85,7 +85,7 @@ export const archTests = [
     run: async () => {
       for (const { row, text, line, names } of [
         { row: "`ptySpawn(` in the shipped door", text: door('    await ptySpawn("claude", []);'), line: 4, names: "ptySpawn" },
-        { row: "`term.write(` in the shipped door", text: door('    term.write("/aof:continue");'), line: 4, names: "term.write" },
+        { row: "`term.write(` in the shipped door", text: door('    term.write("/aof:build");'), line: 4, names: "term.write" },
         { row: "`driveInteractiveClaudeSession(` in the shipped door", text: door("    return driveInteractiveClaudeSession(brief, options);"), line: 4, names: "driveInteractiveClaudeSession" },
         { row: "an import of `agent-session-driver.mjs` into the door", text: `import { driveInteractiveClaudeSession } from "../agent-session-driver.mjs";\n${door("    return null;")}`, line: 1, names: "../agent-session-driver.mjs" },
         { row: "an import of `mesh/worker-execution.mjs` into the door", text: `import { runAssignment } from "./mesh/worker-execution.mjs";\n${door("    return null;")}`, line: 1, names: "./mesh/worker-execution.mjs" },
@@ -107,7 +107,7 @@ export const archTests = [
       try {
         const fake = completingDriver(fx);
         const ctx = { ...fx.ctx, agentSessionDriverOptions: fake.options };
-        for (const phase of ["refine", "continue", "verify"]) {
+        for (const phase of ["refine", "build", "verify"]) {
           const door = getCommand(`work:${phase}`);
           assert.deepEqual(door.cli.route, ["work", phase]);
           const answer = await door.run({ ref: "03/01" }, ctx);
@@ -140,7 +140,7 @@ export const archTests = [
       const commands = listCommands();
       const table = deriveRouteTable(commands);
       assert.ok(table.size > 50, `the full registry was walked: ${table.size} routes`);
-      for (const words of [["work", "loop"], ["work", "refine"], ["work", "continue"], ["work", "verify"], ["work", "drive", "refine"], ["work", "drive", "continue"], ["work", "drive", "verify"]]) {
+      for (const words of [["work", "loop"], ["work", "refine"], ["work", "build"], ["work", "verify"], ["work", "drive", "refine"], ["work", "drive", "build"], ["work", "drive", "verify"]]) {
         assert.equal(resolveRoute(words, commands)?.command?.id, words[1] === "drive" ? `work:drive-${words[2]}` : `work:${words[1]}`);
       }
       // task 04 :79 and its Examples row: the failure travels "through the derivation's own collision
@@ -149,16 +149,16 @@ export const archTests = [
       // commands collided.
       let collision = null;
       try {
-        deriveRouteTable([...commands, { id: "planted:second-claimant", cli: { route: ["work", "drive", "continue"] } }]);
+        deriveRouteTable([...commands, { id: "planted:second-claimant", cli: { route: ["work", "drive", "build"] } }]);
       } catch (error) {
         collision = error;
       }
-      assert.ok(collision != null, "a second command claiming `work drive continue` must not derive silently");
+      assert.ok(collision != null, "a second command claiming `work drive build` must not derive silently");
       assert.match(collision.message, /collision/iu, "the derivation's own collision error is what refuses it");
-      for (const id of ["work:drive-continue", "planted:second-claimant"]) {
+      for (const id of ["work:drive-build", "planted:second-claimant"]) {
         assert.ok(collision.message.includes(id), `the collision error names \`${id}\` — found ${JSON.stringify(collision.message)}`);
       }
-      assert.match(collision.message, /work drive continue/u, "…and the three-word route both of them claimed");
+      assert.match(collision.message, /work drive build/u, "…and the three-word route both of them claimed");
     },
   },
   {
@@ -169,7 +169,7 @@ export const archTests = [
       assert.deepEqual(driverProblems(DRIVER, driverSource), []);
       for (const { row, text, line, names } of [
         { row: "`assignWork(` in `packages/core/src/commands/drive.mjs`", text: driver("    return assignWork(args.ref, ctx);"), line: 4, names: "assignWork" },
-        { row: "a `where` field on a driver's return", text: driver('    return { where: "mesh", command: "/aof:continue" };'), line: 4, names: "where" },
+        { row: "a `where` field on a driver's return", text: driver('    return { where: "mesh", command: "/aof:build" };'), line: 4, names: "where" },
         { row: "a `node` decision branch", text: driver('    if (args.node === "mac") return dispatch(args);'), line: 4, names: "node" },
       ]) {
         const found = driverProblems(DRIVER, text);

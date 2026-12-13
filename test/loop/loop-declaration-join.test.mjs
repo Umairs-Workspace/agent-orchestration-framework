@@ -44,11 +44,11 @@ const RECORD_KEYS = Object.freeze([
   "failureReason", "heartbeatAt", "retryOf", "reclaimedAt", "node", "resumeAfter", "spend", "asks",
 ]);
 
-const CONFIG = { work: { autonomous: { maxAttempts: 3 } } };
+const CONFIG = { work: { loop: { maxAttempts: 3 } } };
 
 // A declaration BUILT BY THE PRODUCER. Every field the caller supplies is supplied here; the
 // envelope's shape is the producer's answer, never this file's.
-function built({ loopRunId, id = SHELL_LOOP_ID, phase = "continue", cycle = 1 } = {}) {
+function built({ loopRunId, id = SHELL_LOOP_ID, phase = "build", cycle = 1 } = {}) {
   const declaration = buildLoopDeclaration({
     loopRunId,
     scope: "102",
@@ -282,7 +282,7 @@ async function shippedRegistry() {
 // A fixture repo on the shipped registry, with the cascade's `config:` ceiling set as this repo sets it.
 async function withShippedRepo(runs, body) {
   return await withRepo({ registry: await shippedRegistry(), runs }, async (repo) => {
-    await writeFile(path.join(repo.aofDir, "aof.config.json"), `${JSON.stringify({ name: "fixture", work: { dir: "./wiki/work", autonomous: { maxAttempts: 3 } } }, null, 2)}\n`, "utf8");
+    await writeFile(path.join(repo.aofDir, "aof.config.json"), `${JSON.stringify({ name: "fixture", work: { dir: "./wiki/work", loop: { maxAttempts: 3 } } }, null, 2)}\n`, "utf8");
     return await body(repo);
   });
 }
@@ -334,8 +334,8 @@ export const loopPhaseCreditTests = [
     async run() {
       const runs = [
         phaseRun("lr-1", "refine"),
-        phaseRun("lr-1", "continue", { cycle: 1 }),
-        phaseRun("lr-1", "continue", { cycle: 2 }),
+        phaseRun("lr-1", "build", { cycle: 1 }),
+        phaseRun("lr-1", "build", { cycle: 2 }),
         phaseRun("lr-1", "review", { cycle: 2 }),
         phaseRun("lr-1", "verify", { cycle: 2 }),
       ];
@@ -364,7 +364,7 @@ export const loopPhaseCreditTests = [
     // 228/03 task 01 — E6 · review inside a continue session is not credited to the review loop
     name: "loop-phase-credit/01 E6: continue runs alone credit build-to-green and the cascade, never the review loop",
     async run() {
-      const runs = [phaseRun("lr-2", "continue", { cycle: 1 }), phaseRun("lr-2", "continue", { cycle: 2 })];
+      const runs = [phaseRun("lr-2", "build", { cycle: 1 }), phaseRun("lr-2", "build", { cycle: 2 })];
       await withShippedRepo(runs, async (repo) => {
         const { text } = await recordOf(repo);
         const rows = whatRan(text);
@@ -377,7 +377,7 @@ export const loopPhaseCreditTests = [
     // 228/03 task 01 — E7 · two loop runs are two engagements of each loop
     name: "loop-phase-credit/01 E7: two loop runs are two engagements of build-to-green and two of the cascade",
     async run() {
-      const runs = [phaseRun("lr-1", "continue"), phaseRun("lr-2", "continue")];
+      const runs = [phaseRun("lr-1", "build"), phaseRun("lr-2", "build")];
       await withShippedRepo(runs, async (repo) => {
         const rows = whatRan((await recordOf(repo)).text);
         for (const loopRunId of ["lr-1", "lr-2"]) {
@@ -396,7 +396,7 @@ export const loopPhaseCreditTests = [
   ].map((row) => ({
     name: `loop-phase-credit/01 coverage: ${row.declared} declared + ${row.bare} bare reads "${row.found} runs found …, ${row.declared} carrying a loop declaration (${row.ratio})"`,
     async run() {
-      const phases = ["refine", "continue", "review", "verify", "continue"];
+      const phases = ["refine", "build", "review", "verify", "build"];
       const runs = [
         ...phases.slice(0, row.declared).map((phase, index) => phaseRun("lr-c", phase, { cycle: index + 1 })),
         ...Array.from({ length: row.bare }, () => bareRun()),
@@ -425,7 +425,7 @@ export const loopPhaseCreditTests = [
         const rows = whatRan(result.text);
         assert.equal(rows.length, 1);
         assert.equal(rows[0].loop, SHELL_LOOP_ID);
-        assert.match(rows[0].line, /phases `continue`; 3 attempts;/u);
+        assert.match(rows[0].line, /phases `build`; 3 attempts;/u);
         assert.ok(neverRan(result.text).includes(BUILD), "build-to-green is still declared, never ran");
         assert.ok(result.text.includes("\n# 03 · The loop execution record\n"), "the header's title line is unchanged");
         const from = result.text.indexOf("## Coverage");
@@ -437,7 +437,7 @@ export const loopPhaseCreditTests = [
     // 228/03 task 02 — E9 · a loop run resumed across the change credits each run to what it declared
     name: "loop-phase-credit/02 E9: a loop run resumed across the change counts both runs to the cascade and one to build-to-green",
     async run() {
-      const runs = [phaseRun("lr-r", "continue", { history: true }), phaseRun("lr-r", "continue", { cycle: 2 })];
+      const runs = [phaseRun("lr-r", "build", { history: true }), phaseRun("lr-r", "build", { cycle: 2 })];
       assert.equal(Object.hasOwn(runs[0].brief.loop, "parent"), false, "the earlier run carries no parent key");
       await withShippedRepo(runs, async (repo) => {
         const result = await recordOf(repo);

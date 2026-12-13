@@ -4,10 +4,10 @@ id: arbiter:speed-thoroughness-autonomy
 kind: arbiter
 title: Speed versus thoroughness versus autonomy
 resolves: how much of the same agent's effort each loop may spend
-priority: [loop:verify-triage-accept, loop:review-fix-rereview, loop:build-to-green, loop:autonomous-cascade]
+priority: [loop:verify-triage-accept, loop:review-fix-rereview, loop:build-to-green, loop:plan-cascade]
 dwell: cycles:2
-veto: [loop:autonomous-cascade, loop:build-to-green, loop:review-fix-rereview, loop:verify-triage-accept]
-parameter-tuning: [config:work.loop.reviewRounds, config:work.loop.buildNoProgressRounds, config:work.autonomous.maxAttempts]
+veto: [loop:plan-cascade, loop:build-to-green, loop:review-fix-rereview, loop:verify-triage-accept]
+parameter-tuning: [config:work.loop.reviewRounds, config:work.loop.buildNoProgressRounds, config:work.loop.maxAttempts]
 ---
 # Speed versus thoroughness versus autonomy
 
@@ -19,7 +19,7 @@ Framework record source: `packages/acd/assets/controls/speed-thoroughness-autono
 `loop:build-to-green` wants the developer to keep iterating on one task until it is green,
 `loop:review-fix-rereview` wants that same developer to apply confirmed findings and be re-reviewed,
 `loop:verify-triage-accept` wants deliberated triage and a genuine human stop for `@uat`
-(`packages/acd/assets/commands/verify.md:106-107`), and `loop:autonomous-cascade` wants all three folded into
+(`packages/acd/assets/commands/verify.md:106-107`), and `loop:plan-cascade` wants all three folded into
 an unattended pass over a whole range. That is the standing speed-versus-thoroughness-versus-autonomy
 trade-off, and until this record existed the way it got decided was whichever of the three the
 operator had front of mind that evening. `resolves:` states it in one phrase a reader can disagree
@@ -34,7 +34,7 @@ with without opening another file.
    A finding that is known and unapplied is thoroughness already spent and then thrown away.
 3. `loop:build-to-green` — the build keeps iterating inside its own no-progress tolerance, and that
    tolerance, not another loop's deadline, is what stops it.
-4. `loop:autonomous-cascade` — autonomy yields last, because an unattended pass that skips a gate is
+4. `loop:plan-cascade` — autonomy yields last, because an unattended pass that skips a gate is
    the failure the rest of this system exists to prevent.
 
 `priority:` is a permutation of this record's own `veto:` set — the same four loops, no omission and
@@ -51,7 +51,7 @@ runs within (ADR-003 §7). Three qualify:
   which cites it as its own ceiling.
 - `config:work.loop.buildNoProgressRounds` — **thoroughness**, and it bounds `loop:build-to-green`,
   which cites it as its own ceiling.
-- `config:work.autonomous.maxAttempts` — **autonomy**, and it bounds `loop:autonomous-cascade`,
+- `config:work.loop.maxAttempts` — **autonomy**, and it bounds `loop:plan-cascade`,
   which cites it as its own ceiling.
 
 Speed is not a knob; speed is what every one of those three is spent against. `loop:verify-triage-accept`

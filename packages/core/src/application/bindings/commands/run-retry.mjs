@@ -11,7 +11,7 @@ export function assembleCommandsRunRetry({ commandsResolveServices, effectsRunTr
 
   const { lockContextFor } = itemLockServices;
 
-  const { resolveAttemptCeiling, runRetryCommand } = createRunRetryCommand({ resolveItemExact, requireLocalCheckout, transitionRunStart, meshNodeIdOf, lockContextFor });
+  const { resolveAttemptCeiling } = createRunRetryCommand({ resolveItemExact, requireLocalCheckout, transitionRunStart, meshNodeIdOf, lockContextFor });
 
-  return { resolveAttemptCeiling, runRetryCommand };
+  return { resolveAttemptCeiling };
 }

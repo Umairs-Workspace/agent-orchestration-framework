@@ -63,7 +63,7 @@ export const workQuestionsTests = [
       const [row] = await commandOver({ asks: [ask({ ref: "04/02" })] }).run({ now: NOW }, ctx);
       assert.equal(row.liveness, "stale");
       assert.equal(row.answer, null);
-      assert.equal(row.resume, "aof work loop 04 --resume", "the ask's scope, else the ref's top-level item");
+      assert.equal(row.resume, "aof work resume 04", "the ask's scope, else the ref's top-level item");
     },
   },
   {

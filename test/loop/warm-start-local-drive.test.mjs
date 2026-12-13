@@ -71,7 +71,7 @@ const readCfg = async (home) => JSON.parse(await readFile(path.join(home, ".clau
 // compose seam checks: itemRef, phase, sections, truncated, dropped).
 const brief = (text) => ({
   itemRef: "70/06",
-  phase: "continue",
+  phase: "build",
   sections: [],
   truncated: false,
   dropped: [],
@@ -210,7 +210,7 @@ export const warmStartLocalDriveTests = [
       const { writes, spawn } = recordingPty();
       const context = brief(["## TASK CONTRACTS", "- one", "- two", "- three"].join(NL));
       const result = await driveInteractiveClaudeSession(
-        { itemRef: "70/06", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:continue 70/06", context },
+        { itemRef: "70/06", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:build 70/06", context },
         driverOptions(spawn),
       );
       assert.equal(result.outcome, "done");
@@ -221,7 +221,7 @@ export const warmStartLocalDriveTests = [
       assert.equal(submit, SUBMIT_KEY, "the Enter is its own write — inside the paste it is swallowed and never submits");
 
       const inner = body.slice(BRACKETED_PASTE_START.length, -BRACKETED_PASTE_END.length);
-      assert.ok(inner.startsWith("/aof:continue 70/06"), "the directive still LEADS the first input");
+      assert.ok(inner.startsWith("/aof:build 70/06"), "the directive still LEADS the first input");
       assert.ok(inner.includes("## TASK CONTRACTS"), "the compiled brief follows it, by value, in the same paste");
       assert.ok(inner.includes(NL), "the body really is multi-line — the case a raw write tore into eight turns");
     },
@@ -232,7 +232,7 @@ export const warmStartLocalDriveTests = [
       const { writes, spawn } = recordingPty();
       const lines = Array.from({ length: 40 }, (_, i) => `- context line ${i}`).join(NL);
       await driveInteractiveClaudeSession(
-        { itemRef: "70/06", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:continue 70/06", context: brief(lines) },
+        { itemRef: "70/06", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:build 70/06", context: brief(lines) },
         driverOptions(spawn),
       );
       const bodyWrites = writes.filter((w) => w !== SUBMIT_KEY);
@@ -260,7 +260,7 @@ export const warmStartLocalDriveTests = [
       // would end mid-brief and the remainder would be typed as raw keystrokes.
       const hostile = `before${BRACKETED_PASTE_END}after`;
       await driveInteractiveClaudeSession(
-        { itemRef: "70/06", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:continue 70/06", context: brief(hostile) },
+        { itemRef: "70/06", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:build 70/06", context: brief(hostile) },
         driverOptions(spawn),
       );
       const [body] = writes;
@@ -282,7 +282,7 @@ export const warmStartLocalDriveTests = [
         onWrite: ({ rawChunk, emitExit }) => { writes.push(rawChunk); emitExit(0); },
       });
       const result = await driveInteractiveClaudeSession(
-        { itemRef: "70/06", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:continue 70/06" },
+        { itemRef: "70/06", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:build 70/06" },
         driverOptions(spawn, { submitDelayMs: 50 }),
       );
       assert.equal(result.outcome, "done");

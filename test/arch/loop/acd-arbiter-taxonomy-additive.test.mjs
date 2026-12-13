@@ -59,13 +59,13 @@ const CANNOT_ACT = Object.freeze(["actuator", "measurement", "cadence", "ground"
 // oracle for "zero new findings", and deliberately not re-derived: an oracle re-measured from the
 // tree it is measuring proves nothing. `path.basename : code : the key the message names`.
 const PRE_58_SIGNATURE = Object.freeze([
-  "autonomous-cascade.md:loop-field-prose-only:actuator",
-  "autonomous-cascade.md:loop-owner-unknown:owner",
   "build-to-green.md:loop-field-prose-only:reference",
   "build-to-green.md:loop-field-prose-only:measurement",
   "build-to-green.md:loop-field-prose-only:actuator",
   "build-to-green.md:loop-owner-unknown:owner",
   "mesh-assignment-reclaim.md:loop-owner-unknown:owner",
+  "plan-cascade.md:loop-field-prose-only:actuator",
+  "plan-cascade.md:loop-owner-unknown:owner",
   "retrospective-memory-ingest.md:loop-field-prose-only:reference",
   "retrospective-memory-ingest.md:loop-field-prose-only:measurement",
   "retrospective-memory-ingest.md:loop-owner-unknown:owner",
@@ -86,12 +86,12 @@ const PRE_58_SIGNATURE = Object.freeze([
 // endpoints these fourteen declare — after 58/01 that pulls the arbiter in through `operator.md`'s
 // new edge, which is exactly what the closure is for (FF-5809).
 const PRE_58_RECORDS = Object.freeze([
-  "autonomous-cascade-watcher.md",
-  "autonomous-cascade.md",
   "build-to-green-watcher.md",
   "build-to-green.md",
   "mesh-assignment-reclaim.md",
   "operator.md",
+  "plan-cascade-watcher.md",
+  "plan-cascade.md",
   "product-owner.md",
   "retrospective-memory-ingest.md",
   "review-fix-rereview-watcher.md",

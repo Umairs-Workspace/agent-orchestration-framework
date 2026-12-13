@@ -38,7 +38,7 @@ export const VALID_STATUS = new Set(["not-started", "in-progress", "blocked", "i
 //
 // The edges are the ACD phases:
 //   not-started → in-progress   work started (a run minted, a lane cut, a local act)
-//   in-progress → in-review     built and under review (aof:continue's Review gate)
+//   in-progress → in-review     built and under review (aof:build's Review gate)
 //   in-review   → done          accepted after review (a story's path)
 //   in-progress → done          accepted without a review phase — the path a MILESTONE,
 //                               `uat` session, `spike` and `chore` actually take: a milestone

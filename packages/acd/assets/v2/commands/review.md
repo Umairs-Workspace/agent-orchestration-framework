@@ -1,5 +1,5 @@
 ---
-description: Review the operator's own build of a story — run its tests, walk continue's gate ladder and review lanes over the change, and hand every finding back. Builds nothing and fixes nothing; a clean review moves the story to in-review for aof:verify.
+description: Review the operator's own build of a story — run its tests, walk build's gate ladder and review lanes over the change, and hand every finding back. Builds nothing and fixes nothing; a clean review moves the story to in-review for aof:verify.
 argument-hint: "<story or task ref> [--solo | --orchestrated]"
 allowed-tools: [Read, Grep, Glob, Bash, Task]
 ---
@@ -10,7 +10,7 @@ run and status move. Do not assume it was `aof:manual`. Review that build exactl
 build is reviewed, and hand every finding back to the operator, who fixes it. Build nothing, fix
 nothing, and edit none of the operator's code: a clean review moves the story to `in-review`, ready
 for `aof:verify <ref>`. A Blocker goes back to the operator; this command never starts
-`aof:continue` or any other fix. When the loop launches it as a build's independent reviewer, the
+`aof:build` or any other fix. When the loop launches it as a build's independent reviewer, the
 `<loop_owned>` region below governs instead, and the report goes to the loop.
 </objective>
 
@@ -22,7 +22,7 @@ Read `.aof/aof.config.json` → `work.dir`, `work.agents`. Resolve `$ARGUMENTS`'
 chore** — name the ref and its type, mint nothing, and stop. A milestone's stories are reviewed one
 at a time, by their own refs.
 
-**Execution mode.** As continue resolves it: `work.agents.mode` governs, **an unset
+**Execution mode.** As build resolves it: `work.agents.mode` governs, **an unset
 `work.agents.mode` resolves to orchestrated**, and `--solo` or `--orchestrated` overrides it for the
 run; the two together are contradictory, so STOP before any work starts. Under orchestrated you
 decide how the lenses are performed — prefer one read-only `aof-judge` helper per lens
@@ -32,9 +32,9 @@ decide how the lenses are performed — prefer one read-only `aof-judge` helper 
 <where>
 **The gate ladder and the review lenses have one home, and it is not this file.** The gate ladder is
 the `<gate_ladder>` region, and the review lenses are the story lane's review step and its
-`<review_rounds>` region, of the `continue` command beside it. That command is rendered at
-`.claude/commands/aof/continue.md`, `.opencode/commands/aof/continue.md` and
-`.codex/skills/aof-continue/SKILL.md`. Read the one your runtime installed, and walk those regions
+`<review_rounds>` region, of the `build` command beside it. That command is rendered at
+`.claude/commands/aof/build.md`, `.opencode/commands/aof/build.md` and
+`.codex/skills/aof-build/SKILL.md`. Read the one your runtime installed, and walk those regions
 as written. This file holds only what differs from them.
 </where>
 
@@ -45,7 +45,7 @@ fresh session that did not build the change. The shell owns the run, the status 
 
 - **Skip steps 1 and 7.** Mint nothing and close nothing: the run is the shell's (`AOF_RUN_ID`), and
   its `run-start`/`run-complete` answer "driven by the shell". **Move no status**, and start no fix,
-  no ``aof:continue`` and no build helper.
+  no ``aof:build`` and no build helper.
 - **The change under review is the block's**, never step 3's merge-base diff: the build's captured
   change, or on a delta pass the fix delta and the prior Blockers it answers. A change already in
   the block's baseline is not the builder's, and is never reviewed as theirs.
@@ -53,6 +53,10 @@ fresh session that did not build the change. The shell owns the run, the status 
   driver compares the worktree before and after the session, and any edit outside the work records
   makes the review incomplete. A read-only `aof-judge` per lens keeps that boundary under
   orchestrated mode.
+- **One lens when the block names one.** A `Lens: security` line means this pass is the plan's
+  security review: judge the change through the security lens alone (`.aof/guides/security.md`,
+  against the milestone's `SECURITY.md` when it has one), give every finding `"lens": "security"`,
+  and run no other lens. A block with no `Lens:` line is the whole review.
 - **Write the report, then finish.** Write ONE JSON object to the report file. Without it the pass is
   incomplete, whatever the session says:
   `{"schema": 1, "ref": "<Story>", "buildRunId": "<Build run>", "changeId": "<Change>", "reviewRunId": "<Review run>", "status": "complete", "findings": []}`.
@@ -64,7 +68,7 @@ fresh session that did not build the change. The shell owns the run, the status 
 </loop_owned>
 
 <process>
-1. **Mint the run before anything else** — `aof work run-start <ref> --json`, exactly as continue's
+1. **Mint the run before anything else** — `aof work run-start <ref> --json`, exactly as build's
    story lane does at its step 2. A `duplicate-run` refusal means a run on this story is still open
    from a phase that died; the mint reclaims a stale one.
 2. **Run the story's tests first.** Read the file named in `work.test.instructions` before running anything. Choose the suites
@@ -86,7 +90,7 @@ Never run `aof test --all` in story work: the whole tree is the regression gate'
    untracked files `git status --short` lists. **A changed path outside the story's `files:` is
    reported as a contract gap**, a finding in its own right: the declaration is what the wave
    planner and the review trusted.
-4. **Walk the gate ladder** — continue's `<gate_ladder>`, scoped to this ref. A red rung is its own
+4. **Walk the gate ladder** — build's `<gate_ladder>`, scoped to this ref. A red rung is its own
    outcome, exactly as there: name the rung and its findings, start no review lens, and close the run
    as in step 2.
 5. **Rank the review by blast radius, before the structural lens.** Run `aof graph build .` (the
@@ -103,7 +107,7 @@ Never run `aof test --all` in story work: the whole tree is the regression gate'
    has the same advisory fallback. Record the unavailable graph and reason, then review the source
    without graph ranking. Do not request elevated access, change permissions, install tools, or
    retry outside the sandbox just to obtain this advisory graph.
-6. **Run the review lenses** — continue's review step and its `<review_rounds>` region, over the
+6. **Run the review lenses** — build's review step and its `<review_rounds>` region, over the
    change named in step 3, with these differences and no others:
    - **No helper is started to build or fix, and no review lens applies a fix.** A lens reports; the
      operator fixes.

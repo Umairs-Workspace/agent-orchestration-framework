@@ -43,11 +43,11 @@ const DECLARATION_KEYS = [...KEYS_BEFORE_PARENT, "parent"];
 // The loop a phase's run must declare, and its parent — ADR-004 §1's table, spelt out here once so
 // the assertions measure the shell against the ADR rather than against the table it reads.
 const ADR_004 = {
-  refine: { id: "loop:autonomous-cascade", parent: null },
-  continue: { id: "loop:build-to-green", parent: "loop:autonomous-cascade" },
-  review: { id: "loop:review-fix-rereview", parent: "loop:autonomous-cascade" },
-  verify: { id: "loop:verify-triage-accept", parent: "loop:autonomous-cascade" },
-  repair: { id: "loop:autonomous-cascade", parent: null },
+  refine: { id: "loop:plan-cascade", parent: null },
+  build: { id: "loop:build-to-green", parent: "loop:plan-cascade" },
+  review: { id: "loop:review-fix-rereview", parent: "loop:plan-cascade" },
+  verify: { id: "loop:verify-triage-accept", parent: "loop:plan-cascade" },
+  repair: { id: "loop:plan-cascade", parent: null },
 };
 const declaresItsPhaseLoop = (run) => {
   const expected = ADR_004[run.brief.loop.phase];
@@ -150,7 +150,7 @@ export const loopCommandBoardStateTests = [
               scope: "03",
               level: "L2",
               cap: 2,
-              phase: "continue",
+              phase: "build",
               cycle: 1,
               startedAt: "2026-08-15T00:00:00.000Z",
             },
@@ -271,10 +271,10 @@ export const loopCommandBoardStateTests = [
         await runLoopBody({ scope: "03" }, { ...fx.ctx, agentSessionDriverOptions: drivingTo(fx).options, report: () => {} });
         const status = await invoke("work:run-status", { ref: "03/01" }, fx.ctx);
         const byPhase = Object.fromEntries(status.runs.map((run) => [run.brief.loop.phase, run.brief.loop]));
-        assert.equal(byPhase.continue.id, "loop:build-to-green");
-        assert.equal(byPhase.continue.parent, "loop:autonomous-cascade");
+        assert.equal(byPhase.build.id, "loop:build-to-green");
+        assert.equal(byPhase.build.parent, "loop:plan-cascade");
         assert.equal(byPhase.verify.id, "loop:verify-triage-accept");
-        assert.equal(byPhase.verify.parent, "loop:autonomous-cascade");
+        assert.equal(byPhase.verify.parent, "loop:plan-cascade");
       } finally {
         await fx.cleanup();
       }
@@ -282,7 +282,7 @@ export const loopCommandBoardStateTests = [
   },
   {
     // E2 · a refine run declares the shell's own loop with no parent
-    name: "228/03 task00 E2: the loop's refine run declares loop:autonomous-cascade with a null parent",
+    name: "228/03 task00 E2: the loop's refine run declares loop:plan-cascade with a null parent",
     async run() {
       const fx = await loopFixture({ tasks: false });
       try {
@@ -297,7 +297,7 @@ export const loopCommandBoardStateTests = [
         const refines = (await allRuns(fx)).filter((run) => run.brief.loop.phase === "refine");
         assert.ok(refines.length > 0, `the loop minted a refine run: ${driver.typed.map((line) => line.split("\n")[0]).join(" | ")}`);
         for (const run of refines) {
-          assert.equal(run.brief.loop.id, "loop:autonomous-cascade");
+          assert.equal(run.brief.loop.id, "loop:plan-cascade");
           assert.equal(run.brief.loop.parent, null);
         }
       } finally {
@@ -312,7 +312,7 @@ export const loopCommandBoardStateTests = [
       const fx = await loopFixture();
       try {
         await runLoopBody({ scope: "03" }, { ...fx.ctx, agentSessionDriverOptions: drivingTo(fx).options, report: () => {} });
-        const [continued] = (await invoke("work:run-status", { ref: "03/01" }, fx.ctx)).runs.filter((run) => run.brief.loop.phase === "continue");
+        const [continued] = (await invoke("work:run-status", { ref: "03/01" }, fx.ctx)).runs.filter((run) => run.brief.loop.phase === "build");
         const keys = Object.keys(continued.brief.loop);
         assert.deepEqual(keys.slice(0, -1), KEYS_BEFORE_PARENT, "the keys a continue run carried before 228/03, in the same order");
         assert.equal(keys.at(-1), "parent");
@@ -326,7 +326,7 @@ export const loopCommandBoardStateTests = [
   // into the engine's `buildLoopDeclaration` — so the rows are measured at that seam: the shell's
   // own table, through the producer, for each phase. FF-22804 holds that `declarationFor` is the
   // one place a mint's id is set.
-  ...[["review", "loop:review-fix-rereview", "loop:autonomous-cascade"], ["repair", "loop:autonomous-cascade", null]].map(([phase, id, parent]) => ({
+  ...[["review", "loop:review-fix-rereview", "loop:plan-cascade"], ["repair", "loop:plan-cascade", null]].map(([phase, id, parent]) => ({
     name: `228/03 task00 outline: a ${phase} run declares ${id} with parent ${parent}`,
     run() {
       const declaration = buildLoopDeclaration({ loopRunId: "lr", scope: "03", level: "L2", cap: 3, phase, cycle: 1, startedAt: "2026-12-10T00:00:00.000Z", ...phaseLoop(phase) });

@@ -17,7 +17,7 @@ import { withShippedRegistry } from "../../support/registry-fixture.mjs";
 // back-compatibility failure. The count below is asserted against the closed set the helper
 // returns, never against this literal.
 const originalSeeds = [
-  "autonomous-cascade.md", "build-to-green.md", "mesh-assignment-reclaim.md", "operator.md",
+  "plan-cascade.md", "build-to-green.md", "mesh-assignment-reclaim.md", "operator.md",
   "product-owner.md", "retrospective-memory-ingest.md", "review-fix-rereview.md",
   "run-resilience.md", "verify-triage-accept.md",
 ];

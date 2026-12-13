@@ -1,4 +1,5 @@
 // Core assembly: construct once per application; collaborators are supplied explicitly.
+import { currentRunRecords } from "@aof/contracts/legacy-run-values";
 import { createStoryCycle } from "@aof/work-loop/cycle";
 import { ADVISORY_CODES, GRADE_CODES, GRADE_VERDICTS, boundGradeFailures } from "@aof/work/grade";
 import { PHASE_BRIEF_MAX_CHARS } from "@aof/work/phase-brief";
@@ -37,7 +38,9 @@ export function assembleLoopCycle({ commandsResolveServices, loopChildDriveServi
 
   const { isStale } = runStoreServices;
   const { parseResumeAfter } = runStoreServices;
-  const { readRuns } = runStoreServices;
+  // 229/06 (ADR-007 §3) — the loop reads every run record through the translation table, so a loop declared
+  // before the rename resumes at its build step. The record on disk is never rewritten.
+  const readRuns = async (item) => currentRunRecords(await runStoreServices.readRuns(item));
   const { recordReviewResult } = runStoreServices;
   const { transitionRunComplete } = effectsRunTransitionsServices;
   const { transitionRunStart } = effectsRunTransitionsServices;
@@ -60,6 +63,8 @@ export function assembleLoopCycle({ commandsResolveServices, loopChildDriveServi
     transitions: { transitionRunComplete, transitionRunStart },
     diagnostics: { reportDegrade },
     spend: { settleSpendFromTranscript },
+    // 229/08 — a plan's benchmark runs on the grade's bounded child-process runner.
+    benchmarks: { spawnBenchmark: commandsGradeServices.spawnRubricAsync },
     // Core composition: the package never imports the assembled registry.
     invoke: async (id, input, ctx) => {
       const { invoke } = await provideCommandCore();
@@ -94,7 +99,11 @@ export function assembleLoopCycle({ commandsResolveServices, loopChildDriveServi
   const settleDriven = implementation.settleDriven;
   const settleStoryCycle = implementation.settleStoryCycle;
   const settleCodeReview = implementation.settleCodeReview;
+  // 229/08 — the lenses a built story owes, and the item steps a plan places before a drive.
+  const settleReviews = implementation.settleReviews;
+  const settleItemSteps = implementation.settleItemSteps;
+  const settleApproval = implementation.settleApproval;
   const transitionOptionsFor = implementation.transitionOptionsFor;
 
-  return { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, reenterPrimaryAsks, repairLaneHalt, retryUntilTerminal, runBrief, settleCodeReview, settleDriven, settleStoryCycle, transitionOptionsFor };
+  return { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, reenterPrimaryAsks, repairLaneHalt, retryUntilTerminal, runBrief, settleCodeReview, settleApproval, settleDriven, settleItemSteps, settleReviews, settleStoryCycle, transitionOptionsFor };
 }

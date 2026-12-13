@@ -122,14 +122,14 @@ export const rekeySqliteParticipantsTests = [
     async run() {
       await withStore(async ({ store, plan, apply }) => {
         assignment(store, FROM, "as-7", { state: "done" });
-        setAssignmentPhase(store, "as-7", "continue", { now: AUGUST });
+        setAssignmentPhase(store, "as-7", "build", { now: AUGUST });
         const directiveBefore = store.db.prepare("SELECT * FROM global_assignment_directives WHERE assignment_id = 'as-7'").get();
         const following = (await plan()).find((entry) => entry.place === "global_assignment_directives");
         assert.deepEqual({ key: following.key, follows: following.detail.follows, count: following.count }, { key: "as-7", follows: "as-7", count: 0 });
         await apply();
         assert.equal(store.db.prepare("SELECT workspace_id FROM global_assignments WHERE assignment_id = 'as-7'").get().workspace_id, TO);
         assert.deepEqual(store.db.prepare("SELECT * FROM global_assignment_directives WHERE assignment_id = 'as-7'").get(), directiveBefore);
-        assert.equal(readAssignmentPhase(store, "as-7"), "continue");
+        assert.equal(readAssignmentPhase(store, "as-7"), "build");
       });
     },
   },
@@ -297,7 +297,7 @@ export const rekeySqliteParticipantsTests = [
         for (const table of workspaceKeyedTables()) oneRow(store, table, FROM);
         for (const table of workspaceKeyedTables()) oneRow(store, table, TO);
         assignment(store, FROM, "as-7");
-        setAssignmentPhase(store, "as-7", "continue", { now: AUGUST });
+        setAssignmentPhase(store, "as-7", "build", { now: AUGUST });
         const first = await plan();
         assert.ok(kinds(first, "collision").length > 0 && kinds(first, "move").length > 0, "the first plan both moves and collides");
         await apply();

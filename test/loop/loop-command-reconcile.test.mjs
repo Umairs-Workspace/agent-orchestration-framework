@@ -210,9 +210,9 @@ export const loopCommandReconcileTests = [
       await withLaneRepo(async (fx) => {
         const item = await resolveItemExact({ workspace: fx.workspace }, "07/01");
         // A continue run, then a successor run carrying the recorded grade (the sequential shape).
-        const c = await startRun(item, { brief: { loop: { loopRunId: "old", scope: "07", level: "L2", cap: 3, phase: "continue", cycle: 1, startedAt: NOW, id: "loop:autonomous-cascade", supervised: false } }, now: "2026-09-14T11:00:00.000Z" });
+        const c = await startRun(item, { brief: { loop: { loopRunId: "old", scope: "07", level: "L2", cap: 3, phase: "build", cycle: 1, startedAt: NOW, id: "loop:plan-cascade", supervised: false } }, now: "2026-09-14T11:00:00.000Z" });
         await completeRun(item, { runId: c.runId, outcome: "done", now: "2026-09-14T11:01:00.000Z" });
-        const v = await startRun(item, { brief: { loop: { loopRunId: "old", scope: "07", level: "L2", cap: 3, phase: "verify", cycle: 1, startedAt: NOW, id: "loop:autonomous-cascade", supervised: false }, grade: grade("pass") }, now: "2026-09-14T11:02:00.000Z" });
+        const v = await startRun(item, { brief: { loop: { loopRunId: "old", scope: "07", level: "L2", cap: 3, phase: "verify", cycle: 1, startedAt: NOW, id: "loop:plan-cascade", supervised: false }, grade: grade("pass") }, now: "2026-09-14T11:02:00.000Z" });
         await completeRun(item, { runId: v.runId, outcome: "failed", failureReason: "agent_error", now: "2026-09-14T11:03:00.000Z" });
         const gradeAsks = [];
         const registry = scriptedRegistry({ grade: async (input, ctx, real) => { gradeAsks.push(input); return await real(); } });
@@ -246,12 +246,12 @@ export const loopCommandReconcileTests = [
       for (const row of rows) {
         await withLaneRepo(async (fx) => {
           const item = await resolveItemExact({ workspace: fx.workspace }, "07/01");
-          const c = await startRun(item, { brief: { loop: { loopRunId: "old", scope: "07", level: "L2", cap: 3, phase: "continue", cycle: 1, startedAt: NOW, id: "loop:autonomous-cascade", supervised: false } }, now: "2026-09-14T11:00:00.000Z" });
+          const c = await startRun(item, { brief: { loop: { loopRunId: "old", scope: "07", level: "L2", cap: 3, phase: "build", cycle: 1, startedAt: NOW, id: "loop:plan-cascade", supervised: false } }, now: "2026-09-14T11:00:00.000Z" });
           await completeRun(item, { runId: c.runId, outcome: "done", now: "2026-09-14T11:01:00.000Z" });
           const recordedGrade = row.recorded === "pass" ? grade("pass")
             : row.recorded === "fail" ? grade("fail", { codes: ["case-failed"], failed: 1, failures: [{ case: "own-red", message: "m", scenario: "s" }] })
               : grade("indeterminate", { codes: ["rubric-unconfigured"], total: 0 });
-          const v = await startRun(item, { brief: { loop: { loopRunId: "old", scope: "07", level: "L2", cap: 3, phase: "verify", cycle: 1, startedAt: NOW, id: "loop:autonomous-cascade", supervised: false }, grade: recordedGrade }, now: "2026-09-14T11:02:00.000Z" });
+          const v = await startRun(item, { brief: { loop: { loopRunId: "old", scope: "07", level: "L2", cap: 3, phase: "verify", cycle: 1, startedAt: NOW, id: "loop:plan-cascade", supervised: false }, grade: recordedGrade }, now: "2026-09-14T11:02:00.000Z" });
           await completeRun(item, { runId: v.runId, outcome: "failed", failureReason: "agent_error", now: "2026-09-14T11:03:00.000Z" });
           const asked = [];
           const registry = scriptedRegistry({
@@ -263,13 +263,13 @@ export const loopCommandReconcileTests = [
           let fixInput = null;
           const { state } = await runLoop(fx, { registry, report, driver, input: { cap: 3 }, extra: { readChangeUnderReview: async () => "" } });
           const label = `validate=${row.validate} doctor=${row.doctor} recorded=${row.recorded}`;
-          assert.equal(driver.directives()[0], row.next === "continue" ? "/aof:continue 07/01 --solo" : `/aof:${row.next} 07/01`, `${label}: next act (${report.lines.join(" | ")})`);
+          assert.equal(driver.directives()[0], row.next === "continue" ? "/aof:build 07/01 --solo" : `/aof:${row.next} 07/01`, `${label}: next act (${report.lines.join(" | ")})`);
           const firstRow = state.driven.find((r) => r.ref === "07/01");
-          assert.equal(firstRow.phase, row.next, `${label}: phase`);
+          assert.equal(firstRow.phase, row.next === "continue" ? "build" : row.next, `${label}: phase`);
           assert.equal(firstRow.cycle, row.cycle, `${label}: cycle`);
           if (row.doctor === "not-asked") assert.equal(asked.includes("doctor"), false, `${label}: doctor not asked`);
           if (row.next === "continue") {
-            const redrive = (await laneRunsOf(fx, "07/01")).filter((run) => run.brief?.loop?.phase === "continue").at(-1);
+            const redrive = (await laneRunsOf(fx, "07/01")).filter((run) => run.brief?.loop?.phase === "build").at(-1);
             const carried = (redrive.brief.review?.admittedBlockerClaims ?? []).length;
             void carried;
             // the fix reached the driver: the second input line of the drive carries the findings
@@ -295,14 +295,14 @@ export const loopCommandReconcileTests = [
         const child = fakeLaneChild(fx);
         const report = collector();
         const { state } = await runLoop(fx, { registry, driver, child, report, extra: { readChangeUnderReview: async () => "" } });
-        assert.equal(driver.directives()[0], "/aof:continue 07/01 --solo");
+        assert.equal(driver.directives()[0], "/aof:build 07/01 --solo");
         const row = state.driven.find((r) => r.ref === "07/01");
         assert.equal(row.cycle, 2, "at cycle 2");
-        assert.equal(row.phase, "continue");
+        assert.equal(row.phase, "build");
         assert.match(driver.typed[0], /"code": "v-0"/u, "carrying the two findings as its fix");
         assert.match(driver.typed[0], /"code": "v-1"/u);
         const runs = await readRuns(item);
-        assert.ok(runs.some((run) => run.brief?.loop?.phase === "continue" && run.brief.loop.cycle === 2), "minted in the primary");
+        assert.ok(runs.some((run) => run.brief?.loop?.phase === "build" && run.brief.loop.cycle === 2), "minted in the primary");
         assert.equal(child.calls.length, 0, "spawnLaneDrive is never called");
         assert.equal(state.act.stop === "unmapped-item-type", false, "no unmapped-item-type halt");
       }, { git: "fake", stories: [{ number: "01", status: "in-review" }], config: { loop: { concurrency: "sequential" } } });
@@ -328,7 +328,7 @@ export const loopCommandReconcileTests = [
         const child = fakeLaneChild(fx);
         const { state } = await runLoop(fx, { registry, driver, child, extra: { readChangeUnderReview: async () => "" } });
         assert.equal(state.state, "done");
-        assert.deepEqual(driver.directives().slice(0, 3), ["/aof:continue 07/01 --solo", "/aof:verify 07/01", "/aof:refine 07/02 --solo"], "interleaved per story in ready order");
+        assert.deepEqual(driver.directives().slice(0, 3), ["/aof:build 07/01 --solo", "/aof:verify 07/01", "/aof:refine 07/02 --solo"], "interleaved per story in ready order");
         assert.ok(asks.every((input) => input.throughReview !== true), "no work:next ask carries throughReview");
         assert.equal(child.calls.length, 0, "no lane");
         assert.equal((await git(["log", "--format=%s"], fx.root)).stdout.includes("aof(loop):"), false, "no aof(loop) commit");
@@ -348,16 +348,16 @@ export const loopCommandReconcileTests = [
       for (const row of rows) {
         await withLaneRepo(async (fx) => {
           const item = await resolveItemExact({ workspace: fx.workspace }, "07/01");
-          const loop = (phase) => ({ loopRunId: "old", scope: "07", level: "L2", cap: 3, phase, cycle: 1, startedAt: NOW, id: "loop:autonomous-cascade", supervised: false });
+          const loop = (phase) => ({ loopRunId: "old", scope: "07", level: "L2", cap: 3, phase, cycle: 1, startedAt: NOW, id: "loop:plan-cascade", supervised: false });
           if (row.records.startsWith("successor")) {
-            const c = await startRun(item, { brief: { loop: loop("continue") }, now: "2026-09-14T11:00:00.000Z" });
+            const c = await startRun(item, { brief: { loop: loop("build") }, now: "2026-09-14T11:00:00.000Z" });
             await completeRun(item, { runId: c.runId, outcome: "done", now: "2026-09-14T11:01:00.000Z" });
             const g = row.records === "successor-pass" ? grade("pass") : grade("indeterminate", { codes: ["runner-timeout"], total: 0 });
             const v = await startRun(item, { brief: { loop: loop("verify"), grade: g }, now: "2026-09-14T11:02:00.000Z" });
             await completeRun(item, { runId: v.runId, outcome: "failed", failureReason: "agent_error", now: "2026-09-14T11:03:00.000Z" });
           }
           if (row.records.startsWith("ledger")) {
-            const c = await startRun(item, { brief: { loop: loop("continue") }, now: "2026-09-14T11:00:00.000Z" });
+            const c = await startRun(item, { brief: { loop: loop("build") }, now: "2026-09-14T11:00:00.000Z" });
             const done = await completeRun(item, { runId: c.runId, outcome: "done", now: "2026-09-14T11:01:00.000Z" });
             await appendProgressSample(item, done, { at: "2026-09-14T11:00:30.000Z", runId: done.runId, filesTouched: [], linesChanged: 0, commitsMade: 0, failingScenarios: row.records === "ledger-0" ? 0 : 2 });
           }
@@ -375,7 +375,7 @@ export const loopCommandReconcileTests = [
             assert.equal(state.act.stop, "grade-indeterminate", row.records);
             assert.equal(state.act.producer, "work:grade:runner-timeout", row.records);
           } else {
-            assert.equal(driver.directives()[0], row.next === "continue" ? "/aof:continue 07/01 --solo" : `/aof:${row.next} 07/01`, `${row.records}: next`);
+            assert.equal(driver.directives()[0], row.next === "continue" ? "/aof:build 07/01 --solo" : `/aof:${row.next} 07/01`, `${row.records}: next`);
             assert.equal(state.driven.find((r) => r.ref === "07/01").cycle, row.cycle, `${row.records}: cycle`);
           }
         }, { git: "fake", stories: [{ number: "01", status: "in-review" }], config: { loop: { concurrency: "sequential" } } });
@@ -429,7 +429,7 @@ export const loopCommandReconcileTests = [
         assert.match(report.lines.at(-1), /signal=SIGINT/u);
         assert.equal(dispatches.length, 1, "no further work:dispatch ask");
         for (const ref of ["07/01", "07/03"]) {
-          const row = state.driven.find((r) => r.ref === ref && r.phase === "continue");
+          const row = state.driven.find((r) => r.ref === ref && r.phase === "build");
           assert.ok(row?.merge && ["fast-forwarded", "merged"].includes(row.merge.outcome), `${ref}: graded, committed and merged`);
         }
         const wave = (await laneRunsOf(fx, "07")).filter((r) => r.brief?.wave != null).at(-1);
@@ -480,7 +480,7 @@ export const loopCommandReconcileTests = [
           assert.equal(runs[0].state, "cancelled", `${ref}: settled cancelled`);
           assert.equal(runs[0].failureReason, null, `${ref}: no reason`);
           assert.equal(runs.length, 1, `${ref}: no retry`);
-          const row = state.driven.find((r) => r.ref === ref && r.phase === "continue");
+          const row = state.driven.find((r) => r.ref === ref && r.phase === "build");
           assert.equal(row.outcome, "cancelled", `${ref}: the row`);
           assert.equal(row.merge, undefined, `${ref}: merge absent`);
         }
@@ -521,7 +521,7 @@ export const loopCommandReconcileTests = [
         assert.deepEqual(child.calls.map((c) => c.deadlineMs), [1100, 1100]);
         const runs = (await laneRunsOf(fx, "07/01")).filter((r) => r.brief?.lane != null);
         assert.deepEqual(runs.map((r) => [r.state, r.failureReason]), [["failed", "timeout"], ["done", null]]);
-        assert.ok(report.lines.includes("Retrying 07/01 — continue, attempt 2 of 3 (timeout)."));
+        assert.ok(report.lines.includes("Retrying 07/01 — build, attempt 2 of 3 (timeout)."));
         assert.equal(child.calls[0].lane, child.calls[1].lane, "the SAME lane worktree");
       }, { git: "fake", stories: ["01"], config: { loop: { startToCloseMs: 1000, startupGraceMs: 100 } } });
       await withLaneRepo(async (fx) => {
@@ -753,7 +753,7 @@ export const loopCommandReconcileTests = [
       await withLaneRepo(async (fx) => {
         await git(["worktree", "add", "-q", "-b", "aof/mesh/07-01", meshDispatchWorktreePath(fx.root, "07/01"), "HEAD"], fx.root);
         const item = await resolveItemExact({ workspace: fx.workspace }, "07/01");
-        const seeded = await startRun(item, { brief: { loop: { loopRunId: "seq", scope: "07", level: "L2", cap: 3, phase: "continue", cycle: 1, startedAt: NOW, id: "loop:autonomous-cascade", supervised: false } }, now: "2026-09-14T09:00:00.000Z" });
+        const seeded = await startRun(item, { brief: { loop: { loopRunId: "seq", scope: "07", level: "L2", cap: 3, phase: "build", cycle: 1, startedAt: NOW, id: "loop:plan-cascade", supervised: false } }, now: "2026-09-14T09:00:00.000Z" });
         void seeded;
         const { report } = await runLoop(fx, { input: { resume: true }, extra: { readChangeUnderReview: async () => "" } });
         assert.equal(report.lines.some((line) => line.startsWith("Reconciling")), false, "no reconciliation");
@@ -894,7 +894,7 @@ function reentryTests() {
         await withLaneRepo(async (fx) => {
           const item = await resolveItemExact({ workspace: fx.workspace }, "07/01");
           // A settled run carrying the loop's declaration, so the resume has a loop to resume.
-          const minted = await startRun(item, { brief: { loop: { loopRunId: "L-stale", scope: "07", level: "L2", cap: 3, phase: "continue", cycle: 1, startedAt: NOW, id: "id", supervised: false } }, now: NOW });
+          const minted = await startRun(item, { brief: { loop: { loopRunId: "L-stale", scope: "07", level: "L2", cap: 3, phase: "build", cycle: 1, startedAt: NOW, id: "id", supervised: false } }, now: NOW });
           await completeRun(item, { runId: minted.runId, outcome: "done", now: NOW });
           await openAsk(loopAsksDir(), { runId: minted.runId, ref: "07/01", workspaceId: resolveWorkspaceId(fx.workspace), sessionId: "S9", question: "Q", now: () => new Date() });
           await openAsk(loopAsksDir(), { runId: "R-OUT", ref: "08/01", workspaceId: resolveWorkspaceId(fx.workspace), sessionId: "S8", question: "Q", now: () => new Date() });

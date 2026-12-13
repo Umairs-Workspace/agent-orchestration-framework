@@ -1,5 +1,6 @@
 import path from "node:path";
 import { readFile } from "node:fs/promises";
+import { currentRunPhase } from "@aof/contracts/legacy-run-values";
 import { headingCaptureRe, idForm, registerDeclarations } from "@aof/work/declared-id";
 
 // 157/ADR-001 — THE EPISODIC LEAF. What already happened on an item becomes memory records:
@@ -22,9 +23,8 @@ export const EPISODIC_RECORD_TYPES = Object.freeze(["finding", "feedback", "run"
 // terminal run is something that HAPPENED; a queued, running or parked one is still happening.
 const TERMINAL_RUN_STATES = new Set(["done", "failed", "cancelled"]);
 
-// The loop phase a run (or a finding's declared Stage) names, mapped onto the stage vocabulary:
-// `continue` is the build; refine and verify keep their names. An absent phase stays empty.
-const PHASE_STAGES = Object.freeze({ continue: "build" });
+// The loop phase a run (or a finding's declared Stage) names is the stage vocabulary's own word. A value
+// written before the rename (`continue`) is read through the one translation table (229/ADR-007 §3).
 
 const FINDING_ID_RE = new RegExp(`^(?:${idForm("F").id})$`);
 // A heading's (id)(title) split, separator included, from the grammar's one home (FF-6604).
@@ -89,7 +89,7 @@ function instant(at) {
 
 function stageOf(phase) {
   const value = plain(phase).toLowerCase();
-  return PHASE_STAGES[value] ?? value;
+  return currentRunPhase(value);
 }
 
 async function readText(file) {
@@ -351,7 +351,7 @@ export function createEpisodicIndexing({ readRuns, runRecordPath, runNodeRecordP
     const records = [];
     for (const run of await readRuns(item)) {
       if (!TERMINAL_RUN_STATES.has(run.state)) continue;
-      const phase = run.brief?.loop?.phase ?? "";
+      const phase = currentRunPhase(run.brief?.loop?.phase) ?? "";
       const stage = phase ? stageOf(phase) : "";
       const stalls = await stallsOf(run, item, build);
       const summary = [run.state, run.failureReason].filter(Boolean).join(": ");

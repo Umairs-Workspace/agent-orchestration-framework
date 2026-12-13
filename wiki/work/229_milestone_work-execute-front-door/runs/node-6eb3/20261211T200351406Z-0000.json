@@ -1,0 +1,64 @@
+{
+  "runId": "20261211T200351406Z-0000",
+  "itemRef": "229",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "32c302a5-0fc5-4d9d-b3bb-9d8b2c3c199d",
+  "brief": {
+    "answers": [
+      {
+        "token": "229/08 Q1",
+        "question": "229/08 Q1 · What should a plan's `benchmark` step run, and what counts as passing? (Nothing in aof measures performance today, and steps can't be arbitrary project commands.)",
+        "answer": "Configured command (Recommended)",
+        "toolUseId": "toolu_01GiAt8DFieYeZK7ysaWG5sQ",
+        "sessionId": "32c302a5-0fc5-4d9d-b3bb-9d8b2c3c199d",
+        "at": "2026-12-12T00:38:41.610Z",
+        "entrypoint": "claude-vscode"
+      },
+      {
+        "token": "229/04 Q1",
+        "question": "229/04 Q1 · When `aof work start` runs a range containing a spike, who decides go or no-go for the items that depend on it?",
+        "answer": "Operator; model if autonomous (Recommended)",
+        "toolUseId": "toolu_01GiAt8DFieYeZK7ysaWG5sQ",
+        "sessionId": "32c302a5-0fc5-4d9d-b3bb-9d8b2c3c199d",
+        "at": "2026-12-12T00:38:41.610Z",
+        "entrypoint": "claude-vscode"
+      },
+      {
+        "token": "229/04 Q2",
+        "question": "229/04 Q2 · What is a \"joint gate\" over a range in `aof work start`, and when does the plan include one?",
+        "answer": "Your approval of the set (Recommended)",
+        "toolUseId": "toolu_01GiAt8DFieYeZK7ysaWG5sQ",
+        "sessionId": "32c302a5-0fc5-4d9d-b3bb-9d8b2c3c199d",
+        "at": "2026-12-12T00:38:41.610Z",
+        "entrypoint": "claude-vscode"
+      }
+    ]
+  },
+  "createdAt": "2026-12-11T20:03:51.406Z",
+  "updatedAt": "2026-12-12T00:42:06.297Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-6eb3",
+  "resumeAfter": null,
+  "spend": {
+    "model": "claude-opus-5-5",
+    "effort": "high",
+    "tokens": {
+      "input": 446,
+      "output": 200715,
+      "cacheRead": 35811630,
+      "cacheCreate": 944573
+    },
+    "costUsd": 17.29770075,
+    "costSource": "priced",
+    "priceTable": "price-table-2026-08-v1",
+    "turns": 223,
+    "toolCalls": 286,
+    "exitReason": "final_output"
+  },
+  "asks": []
+}

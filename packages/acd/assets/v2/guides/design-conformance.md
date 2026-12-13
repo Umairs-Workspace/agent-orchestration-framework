@@ -1,6 +1,6 @@
 # Design conformance
 
-Read by `aof:continue` and `aof:verify` when the item has UI.
+Read by `aof:build` and `aof:verify` when the item has UI.
 
 **Design conformance (when the story has UI) — render → hand to a judge → run the browser checks
 (ADR-001/002/003).** Catch design-gaps here (at build) — far cheaper than at the `aof:verify` gate

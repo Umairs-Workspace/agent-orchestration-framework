@@ -7,7 +7,7 @@
 // `packages/core/src/loop-bounds.mjs`, mapping to the leaf's own `resolveLoopConcurrency` /
 // `loopConcurrencyFromConfig` by identity, and the key SET of each map is pinned: the eight
 // FF-6901 numeric keys, this one, and (129/07) the loop's own three — `work.loop.dispatch.concurrency`,
-// `work.loop.agents.refine.mode`, `work.loop.agents.continue.mode` — and nothing else. A
+// `work.loop.agents.refine.mode`, `work.loop.agents.build.mode` — and nothing else. A
 // thirteenth key — a `work.loop.lanes`, a second number for "lanes at once" beside the one the
 // loop already owns — is the twin ADR-006 refuses (the bound on concurrent lanes is
 // `work:dispatch`'s own, NARROWED by the loop's key, never a second admission), and the pin is
@@ -63,7 +63,7 @@ export const NUMERIC_LOOP_KEYS = Object.freeze([
 export const SELF_CONTAINED_LOOP_KEYS = Object.freeze([
   "work.loop.dispatch.concurrency",
   "work.loop.agents.refine.mode",
-  "work.loop.agents.continue.mode",
+  "work.loop.agents.build.mode",
 ]);
 // 143/01 (ADR-002 §1) — the refine scope, a mode with this key's discipline, appended after the three.
 export const REFINE_SCOPE_KEY = "work.loop.refine";
@@ -150,7 +150,9 @@ export function sweepDispatchBoundReads(units) {
 // would answer a NUMBER the eight FF-6901 names do not carry is a concurrency number in a coat.
 export function sweepFamilyKeys(units) {
   const problems = [];
-  const pinned = new Set(PINNED_LOOP_KEYS);
+  // 229/ADR-007 §2: the attempt ceiling is the one `work.loop.*` key the family may NAME without a resolver-map entry — it is
+  // two bounds (61/ADR-009 §4), so the maps carry no range for it; the loop names it in the refusal that tells the operator what to set.
+  const pinned = new Set([...PINNED_LOOP_KEYS, "work.loop.maxAttempts"]);
   for (const { rel, code } of units) {
     if (!((rel.startsWith("packages/core/src/loop/") || rel.startsWith("packages/work-loop/src/")) || rel === "packages/work-loop/src/commands/loop.mjs")) continue;
     for (const match of code.matchAll(WORK_LOOP_KEY_RE)) {
@@ -250,16 +252,16 @@ export const archTests = [
       assert.equal(loopBounds.LOOP_BOUND_VALUE_RESOLVERS["work.loop.dispatch.concurrency"], loopBounds.resolveLoopDispatchConcurrency, "the lane bound's value resolver by identity");
       assert.equal(loopBounds.LOOP_BOUND_CONFIG_RESOLVERS["work.loop.dispatch.concurrency"], loopBounds.loopDispatchConcurrencyFromConfig, "…and its config resolver");
       assert.equal(loopBounds.LOOP_BOUND_VALUE_RESOLVERS["work.loop.agents.refine.mode"], loopBounds.resolveLoopAgentMode, "the refine mode's value resolver by identity");
-      assert.equal(loopBounds.LOOP_BOUND_VALUE_RESOLVERS["work.loop.agents.continue.mode"], loopBounds.resolveLoopAgentMode, "the continue mode's value resolver by identity");
+      assert.equal(loopBounds.LOOP_BOUND_VALUE_RESOLVERS["work.loop.agents.build.mode"], loopBounds.resolveLoopAgentMode, "the continue mode's value resolver by identity");
       assert.equal(loopBounds.LOOP_BOUND_CONFIG_RESOLVERS["work.loop.agents.refine.mode"], loopBounds.loopAgentRefineModeFromConfig, "…and the refine config resolver");
-      assert.equal(loopBounds.LOOP_BOUND_CONFIG_RESOLVERS["work.loop.agents.continue.mode"], loopBounds.loopAgentContinueModeFromConfig, "…and the continue config resolver");
+      assert.equal(loopBounds.LOOP_BOUND_CONFIG_RESOLVERS["work.loop.agents.build.mode"], loopBounds.loopAgentBuildModeFromConfig, "…and the continue config resolver");
       for (const key of SELF_CONTAINED_LOOP_KEYS) {
         assert.equal(loopBounds.LOOP_BOUND_VALUE_RESOLVERS[key](undefined), null, `${key}: unset answers null at the key — the lane bound inherits its workspace twin and a mode its phase's default, neither resolved here`);
       }
       assert.equal(loopBounds.rangeProbe("work.loop.dispatch.concurrency", 2).admissible, true, "a positive integer lane bound is admissible");
       assert.equal(loopBounds.rangeProbe("work.loop.dispatch.concurrency", 0).admissible, false, "zero is not");
       assert.equal(loopBounds.rangeProbe("work.loop.agents.refine.mode", "solo").admissible, true, "solo is admissible");
-      assert.equal(loopBounds.rangeProbe("work.loop.agents.continue.mode", "inline").admissible, false, "inline is not a mode");
+      assert.equal(loopBounds.rangeProbe("work.loop.agents.build.mode", "inline").admissible, false, "inline is not a mode");
     },
   },
   {

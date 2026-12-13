@@ -1,5 +1,5 @@
 import { commandError } from "@aof/contracts/error";
-import { heartbeatFromConfig } from "@aof/contracts/loop-bounds";
+import { heartbeatFromConfig, maxAttemptsFromConfig } from "@aof/contracts/loop-bounds";
 
 // Core supplies configured execution, mesh, notification and transition services.
 export function createReentryCommands({ resolveItem, resolveItemExact, requireLocalCheckout, readRuns, retryReadiness, isStale, standingAsk, transitionRunStart, transitionStaleRunsReclaimed, listStreamCacheFirst, meshNodeIdOf, lockContextFor, answerAsk, loopAsksDir, askEnvFor, readExecutionOverlay, resolveScopedExecution, executionScopeRef, awaitsAnswer, resolveWorkspaceId, buildNotifyEnvelope, notify, loadCommandCore }) {
@@ -125,12 +125,18 @@ function readinessRow(ref, runs, { maxAttempts, nowMs, stalenessThreshold }) {
   };
 }
 
-const resumeCommand = {
-  id: "work:resume",
+// 229/05 (ADR-006) — `work:run-retry` IS THE ONE RUN-LINEAGE COMMAND. The two faces this verb carried as
+// `work:resume` fold into it unchanged: with no ref it is the sweep of what is waiting to come back, and with a ref
+// it reclaims a stranded run and re-creates that item's lineage (`--run` names the prior run). "Resume" is now the
+// work's: `aof work resume` picks up a stopped start (work-loop's lifecycle verbs).
+const runRetryCommand = {
+  id: "work:run-retry",
   input: {
     type: "object",
     properties: {
       ref: { type: "string" },
+      // The prior run to retry; the store's latest retryable when absent.
+      runId: { type: "string" },
       maxAttempts: { type: "number" },
       // The park override, forwarded verbatim to the store's gate (run-retry's flag).
       force: { type: "boolean" },
@@ -146,7 +152,7 @@ const resumeCommand = {
     const nowMs = Date.parse(now);
     // The ceiling is resolved ONCE at this edge and passed down as data — the store
     // reads no config (08/ADR-002 basis-neutral), exactly as run-retry does.
-    const maxAttempts = input.maxAttempts ?? ctx.workspace.config?.work?.autonomous?.maxAttempts ?? 3;
+    const maxAttempts = input.maxAttempts ?? maxAttemptsFromConfig(ctx.workspace.config) ?? 3;
     const stalenessThreshold = heartbeatFromConfig(ctx.workspace);
     const ref = typeof input.ref === "string" ? input.ref.trim() : "";
     const seamOpts = { trackingWorkspace: ctx.workspace, lock: lockContextFor(ctx.workspace, ctx), journalOptions: ctx.effectsJournalOptions ?? {} };
@@ -172,7 +178,7 @@ const resumeCommand = {
       // would drift apart.
       const { record } = await transitionRunStart(
         item,
-        { mode: "retry", maxAttempts, now: input.now, node: meshNodeIdOf(ctx.workspace.config), force: Boolean(input.force) },
+        { mode: "retry", ...(typeof input.runId === "string" && input.runId.length > 0 ? { runId: input.runId } : {}), maxAttempts, now: input.now, node: meshNodeIdOf(ctx.workspace.config), force: Boolean(input.force) },
         seamOpts,
       );
       return { resumed: true, reclaimed: reclaimed.map((entry) => entry.record.runId), ...record };
@@ -208,17 +214,19 @@ const resumeCommand = {
   },
 
   cli: {
-    route: ["work", "resume"],
+    route: ["work", "run-retry"],
     spec: {
-      usage: "aof work resume [<ref>] [--force] [--max-attempts N] [--json]",
+      usage: "aof work run-retry [<ref>] [--run <runId>] [--max-attempts N] [--force] [--json]",
       flags: {
-        force: { type: "boolean", description: "resume a parked (session_limit) run before its stated reset" },
+        run: { type: "string", description: "the prior runId to retry (defaults to the latest retryable)" },
+        force: { type: "boolean", description: "retry a parked (session_limit) run before its stated reset" },
         maxAttempts: { type: "string", description: "override the retry attempt ceiling" },
       },
     },
 
     argv: (positionals, options) => ({
       ...(positionals[0] ? { ref: positionals[0] } : {}),
+      ...(typeof options.run === "string" ? { runId: options.run } : {}),
       ...(options.force ? { force: true } : {}),
       ...(options.maxAttempts != null ? { maxAttempts: Number(options.maxAttempts) } : {}),
     }),
@@ -228,10 +236,10 @@ const resumeCommand = {
         const reclaimed = result.reclaimed?.length
           ? `\nReclaimed ${result.reclaimed.join(", ")} first — it was left running by a killed session and had recorded no outcome.`
           : "";
-        return `Resumed run ${result.runId} for ${result.itemRef} — state ${result.state} (attempt ${result.attempt}).${reclaimed}`;
+        return `Retried run ${result.runId} for ${result.itemRef} — state ${result.state} (attempt ${result.attempt}${result.retryOf ? `, retrying ${result.retryOf}` : ""}).${reclaimed}`;
       }
       if (result.pending.length === 0) {
-        return "Nothing to resume — no retryable failed runs in the stream.";
+        return "Nothing to retry — no retryable failed runs in the stream.";
       }
       const lines = [];
       for (const row of result.pending) {
@@ -253,7 +261,7 @@ const resumeCommand = {
         const cause = row.state === "stranded" || row.state === "in-flight" ? "no terminal state recorded" : (row.failureReason ?? "unknown");
         lines.push(`  ${row.ref}  ${when}  — ${cause} (attempt ${row.attempt}/${row.maxAttempts}, run ${row.runId})`);
       }
-      const head = `${result.pending.length} item(s) with a resumable run:`;
+      const head = `${result.pending.length} item(s) with a retryable run:`;
       // The re-entry instruction is the POINT of this command — an operator coming
       // back to a dead run should not have to work out the next move.
       const ready = result.ready;
@@ -265,7 +273,7 @@ const resumeCommand = {
         ? `\n\nRead each question with: aof work questions\nAnswer:\n${waiting.map((r) => `  ${answerLine(r)}`).join("\n")}`
         : "";
       const tail = ready.length
-        ? `\n\nResume now:\n${ready.map((r) => `  aof work resume ${r}`).join("\n")}`
+        ? `\n\nRetry now:\n${ready.map((r) => `  aof work run-retry ${r}`).join("\n")}`
         : waiting.length
           ? "\n\nNothing is ready yet — answer the questions above, or re-run this command after the earliest readyAt."
           : "\n\nNothing is ready yet — re-run this command after the earliest readyAt above.";
@@ -404,7 +412,7 @@ const answerCommand = {
         state: record.state,
         by: record.by,
         answeredAt: record.answeredAt,
-        resume: parked ? `aof work loop ${scope} --resume` : null,
+        resume: parked ? `aof work resume ${scope}` : null,
       };
       answered = { phase: record.phase, elapsedMs: waitMs(record.askedAt, record.answeredAt), answer: record.answer };
     }
@@ -455,5 +463,5 @@ const answerCommand = {
   },
 };
 
-return { answerCommand, resumeCommand };
+return { answerCommand, runRetryCommand };
 }

@@ -904,12 +904,12 @@ const scopedRenderTests = [
   }),
   t198("01", "E8 · the shipped bundle renders one body for Claude and OpenCode, as it does today, except the 221 consult procedure in refine and continue", () => {
     const bundle = loadBundle({ config: { work: { examples: { enabled: true }, plan: { enabled: true } } } });
-    assert.deepEqual(bundle.resources.filter((entry) => entry.commonBodies).map((entry) => entry.id).sort(), ["continue", "refine"], "only the always-on consult fragments make a per-runtime common body");
+    assert.deepEqual(bundle.resources.filter((entry) => entry.commonBodies).map((entry) => entry.id).sort(), ["build", "refine"], "only the always-on consult fragments make a per-runtime common body");
     for (const [kind, id] of [["command", "verify"], ["agent", "aof-designer"]]) {
       const shipped = bundle.resources.find((entry) => entry.kind === kind && entry.id === id);
       assert.equal(resolveBundleVariant(shipped, "claude").body, resolveBundleVariant(shipped, "opencode").body, `${kind}:${id}`);
     }
-    for (const id of ["refine", "continue"]) {
+    for (const id of ["refine", "build"]) {
       const shipped = bundle.resources.find((entry) => entry.kind === "command" && entry.id === id);
       const claude = resolveBundleVariant(shipped, "claude").body;
       const opencode = resolveBundleVariant(shipped, "opencode").body;

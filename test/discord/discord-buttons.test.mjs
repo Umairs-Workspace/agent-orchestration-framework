@@ -241,9 +241,9 @@ export const discordButtonsTests = [
       assert.equal(sequence[0].kind, "request", `the deferral is sent before anything else: ${describe(sequence)}`);
       assert.equal(sequence[0].route, "/interactions/600000000000000001/itoken/callback");
       assert.deepEqual(sequence[0].body, { type: 5, data: { flags: 64 } }, "deferred ephemerally");
-      assert.deepEqual(invokes().map(({ id, input }) => ({ id, input })), [{ id: "work:loop", input: { scope: "191", handOff: true } }]);
+      assert.deepEqual(invokes().map(({ id, input }) => ({ id, input })), [{ id: "work:resume", input: { ref: "191", handOff: true } }]);
       assert.equal(invokes()[0].workspace, workspace, "in workspace ws-a, the index record's");
-      assert.match(edit(), /@sam handed 191 to the supervisor — it relaunches 191 with --resume on its next poll/u);
+      assert.match(edit(), /@sam handed 191 to the supervisor — it resumes 191 on its next poll/u);
     }),
   },
   {

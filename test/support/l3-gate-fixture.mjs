@@ -24,7 +24,7 @@ export function cleanL3Gate(overrides = {}) {
 export async function makeQualifiedL3Repo() {
   return await makeLoopReadyRepo({
     config: {
-      work: { autonomous: { maxAttempts: 3 } },
+      work: { loop: { maxAttempts: 3 } },
       memory: { backend: "local" },
     },
     loops: {

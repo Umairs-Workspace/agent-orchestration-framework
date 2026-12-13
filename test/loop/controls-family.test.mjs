@@ -213,6 +213,9 @@ export const controlsFamilyTests = [
         const result = {
           validation: { summary: { error: row.errors, warn: row.warnings, checks: {} } },
           groundedness: { summary: { unanchoredLoops: row.unanchored } },
+          // 229/ADR-008 §2: a plan's error exits too; these rows hold no plan error, and the plan rows
+          // are 229/00's (test/work/plan/work-assess.test.mjs).
+          plans: { summary: { error: 0 } },
         };
         assert.equal(command.cli.exit(result), row.exit, JSON.stringify(row));
       }
@@ -224,7 +227,8 @@ export const controlsFamilyTests = [
       const answer = run(["work", "controls", "check", "--json"]);
       assert.equal(answer.status, 0, answer.both);
       const result = JSON.parse(answer.stdout);
-      assert.deepEqual(Object.keys(result).sort(), ["groundedness", "validation"], "one envelope, two keys");
+      // 229/ADR-008: the plans are a third key of the same envelope.
+      assert.deepEqual(Object.keys(result).sort(), ["groundedness", "plans", "validation"], "one envelope, three keys");
       assert.equal(typeof result.validation.summary.error, "number");
       assert.equal(typeof result.validation.summary.warn, "number");
       assert.equal(typeof result.groundedness.summary.unanchoredLoops, "number");

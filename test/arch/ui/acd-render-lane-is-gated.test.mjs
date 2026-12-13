@@ -3,7 +3,7 @@
 // "No bundled asset renders through `npx playwright`, and no render is attempted before a
 //  renderability precondition."
 //
-// The defect this closes, measured at HEAD before 71: `continue.md` and `verify.md` both mandated
+// The defect this closes, measured at HEAD before 71: `build.md` and `verify.md` both mandated
 // `npx playwright screenshot`, which is policy-blocked on this machine, while `.aof/aof.config.json`
 // carried no `work.ui` key at all. Every UI story therefore burned three breakpoints x N surfaces of
 // failed invocations plus two agent spawns to reach an INCONCLUSIVE the config had already
@@ -25,7 +25,7 @@ const read = (rel) => readFileSync(path.join(root, rel), "utf8");
 const has = (rel, needle) => read(rel).toLowerCase().includes(needle.toLowerCase());
 
 const VERIFY = "packages/acd/assets/commands/verify.md";
-const CONTINUE = "packages/acd/assets/commands/continue.md";
+const CONTINUE = "packages/acd/assets/commands/build.md";
 const QA = "packages/acd/assets/agents/aof-qa.md";
 const COMMANDS = [VERIFY, CONTINUE];
 

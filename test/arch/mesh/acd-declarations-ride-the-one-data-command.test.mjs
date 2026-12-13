@@ -16,7 +16,7 @@ import path from "node:path";
 import { readFile, readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
-import { LEVEL_FLAG, RESUME_FLAG, argvFor, loopInputOf } from "@aof/work-loop/argv";
+import { LEVEL_FLAG, SUPERVISED_FLAG, argvFor, loopInputOf } from "@aof/work-loop/argv";
 const loopCommand = _aofApplication.getCommand("work:loop");
 const meshStatusCommand = _aofApplication.getCommand("mesh:status");
 const listCommands = _aofApplication.listCommands;
@@ -41,25 +41,27 @@ export const archTests = [
   {
     name: "arch/126/02 FF-12605 leg 1: the leaf composes one argv from one declaration",
     run() {
+      // 229/05 (ADR-006 §4) — the option is `supervised` (a start row); a resume row is composed over `aof work resume`'s
+      // own route and needs no flag, so the leaf emits no `--resume`.
       const rows = [
-        ["124", "L2", true, ["work", "loop", "124", "--level", "L2", "--resume"]],
-        ["120-130", "L1", true, ["work", "loop", "120-130", "--level", "L1", "--resume"]],
-        ["124", "L3", true, ["work", "loop", "124", "--level", "L3", "--resume"]],
+        ["124", "L2", true, ["work", "loop", "124", "--level", "L2", "--supervised"]],
+        ["120-130", "L1", true, ["work", "loop", "120-130", "--level", "L1", "--supervised"]],
+        ["124", "L3", true, ["work", "loop", "124", "--level", "L3", "--supervised"]],
         ["124", "L2", false, ["work", "loop", "124", "--level", "L2"]],
         ["120-130", "L2", false, ["work", "loop", "120-130", "--level", "L2"]],
         // An absent level emits neither the flag nor a value token.
-        ["124", undefined, true, ["work", "loop", "124", "--resume"]],
+        ["124", undefined, true, ["work", "loop", "124", "--supervised"]],
         // A scope the grammar refuses is composed VERBATIM: a check here would be a second scope
         // grammar beside `decideLoopScope`, and `work:loop` refuses it at its own door anyway.
-        ["53/02", "L2", true, ["work", "loop", "53/02", "--level", "L2", "--resume"]],
+        ["53/02", "L2", true, ["work", "loop", "53/02", "--level", "L2", "--supervised"]],
         ["130-120", "L2", false, ["work", "loop", "130-120", "--level", "L2"]],
       ];
-      for (const [scope, level, resume, expected] of rows) {
-        const argv = argvFor(ROUTE, loopInputOf({ scope, level }), { resume });
-        assert.deepEqual([...argv], expected, `${scope} / ${level} / resume=${resume}`);
+      for (const [scope, level, supervised, expected] of rows) {
+        const argv = argvFor(ROUTE, loopInputOf({ scope, level }), { supervised });
+        assert.deepEqual([...argv], expected, `${scope} / ${level} / supervised=${supervised}`);
         assert.ok(Object.isFrozen(argv));
         assert.ok(!argv.some((token) => String(token).includes("cap")), "no token names the cap");
-        assert.deepEqual([...argvFor(ROUTE, loopInputOf({ scope, level }), { resume })], expected, "composing twice yields the same array");
+        assert.deepEqual([...argvFor(ROUTE, loopInputOf({ scope, level }), { supervised })], expected, "composing twice yields the same array");
       }
       // Called with TWO arguments it composes exactly what it composed inside the trigger face,
       // which is what makes that move a move and not a change.
@@ -107,11 +109,13 @@ export const archTests = [
     },
   },
   {
+    // 229/05 (ADR-006 §4) — the leaf emits `--level` and, for a start row, `--supervised`; a resume row is composed over
+    // `aof work resume`'s route and carries no flag, so `--resume` is no longer a token the leaf can emit.
     name: "arch/126/02 FF-12605 leg 3: every flag the leaf can emit is one work:loop declares",
     run() {
       const flags = loopCommand.cli.spec.flags;
       const properties = loopCommand.input.properties;
-      for (const [token, inputKey] of [[LEVEL_FLAG, "level"], [RESUME_FLAG, "resume"]]) {
+      for (const [token, inputKey] of [[LEVEL_FLAG, "level"], [SUPERVISED_FLAG, "supervised"]]) {
         assert.ok(token.startsWith("--"), `${token} is spelled as a flag`);
         assert.ok(
           Object.prototype.hasOwnProperty.call(flags, flagKey(token)),
@@ -123,14 +127,14 @@ export const archTests = [
       const emitted = new Set();
       for (const scope of ["124", "120-130"]) {
         for (const level of ["L1", "L2", "L3", undefined]) {
-          for (const resume of [true, false]) {
-            for (const token of argvFor(ROUTE, loopInputOf({ scope, level }), { resume })) {
+          for (const supervised of [true, false]) {
+            for (const token of argvFor(ROUTE, loopInputOf({ scope, level }), { supervised })) {
               if (String(token).startsWith("--")) emitted.add(token);
             }
           }
         }
       }
-      assert.deepEqual([...emitted].sort(), [LEVEL_FLAG, RESUME_FLAG].sort(), "no other token the leaf can emit begins with --");
+      assert.deepEqual([...emitted].sort(), [LEVEL_FLAG, SUPERVISED_FLAG].sort(), "no other token the leaf can emit begins with --");
     },
   },
   {

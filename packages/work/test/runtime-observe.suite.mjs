@@ -35,7 +35,7 @@ export const runtimeObserveTests = [{ name: "154/08 task01 — Codex observation
     assert.equal((await observer.observeMilestone({ cwd, ref: "154/01", home: cwd, env: {} })).json.nativeRuns[0].attributedTo, "154/99", "capture wins over the directory-derived ref");
   } finally { await rm(cwd, { recursive: true, force: true }); }
 } }, { name: "154/08 task01 — Claude observation remains compatible with documented token, cost and cache measurements", run() {
-  const rollup = observer.applyCacheTarget(observer.rollupRunsByPhase([{ spend: { tokens: { input: 100, output: 20, cacheRead: 200, cacheCreate: 100 }, costUsd: 1.23 }, brief: { loop: { phase: "continue" } } }]), 2);
+  const rollup = observer.applyCacheTarget(observer.rollupRunsByPhase([{ spend: { tokens: { input: 100, output: 20, cacheRead: 200, cacheCreate: 100 }, costUsd: 1.23 }, brief: { loop: { phase: "build" } } }]), 2);
   assert.equal(rollup.total.tokens, 420); assert.equal(rollup.total.costUsd, 1.23); assert.equal(rollup.total.cacheRatio, 2); assert.equal(rollup.total.cacheVerdict, "met");
   const stats = observer.analyzeTranscript(JSON.stringify({ type: "assistant", message: { usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 200, cache_creation_input_tokens: 100 } } }));
   assert.deepEqual(stats.tokens, { inp: 100, out: 20, cacheRead: 200, cacheCreate: 100 });

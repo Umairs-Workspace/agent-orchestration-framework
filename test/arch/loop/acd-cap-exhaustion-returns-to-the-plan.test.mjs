@@ -84,10 +84,10 @@ export const archTests = [
     name: "arch/124/01 FF-12404 leg 2 (task 00): the act the invocation performs is the act the decider returned — the four answers the cycle-cap branch can receive",
     run: () => {
       const rows = [
-        { input: { ref: "124/01", type: "story", phase: "continue", cycle: 4, cap: 3, scope: "120-130", planReEntries: 0 }, act: { act: "drive", ref: "124", phase: "refine", cycle: 1 } },
+        { input: { ref: "124/01", type: "story", phase: "build", cycle: 4, cap: 3, scope: "120-130", planReEntries: 0 }, act: { act: "drive", ref: "124", phase: "refine", cycle: 1 } },
         { input: { ref: "124", type: "milestone", phase: "verify", cycle: 4, cap: 3, scope: "120-130", planReEntries: 0 }, act: { act: "drive", ref: "124", phase: "refine", cycle: 1 } },
         { input: { ref: "124", type: "milestone", phase: "refine", cycle: 4, cap: 3, scope: "120-130", planReEntries: 3 }, halt: "engine:plan-re-entry>=cap" },
-        { input: { ref: "124/01", type: "story", phase: "continue", cycle: 4, cap: 3, scope: "124", planReEntries: 3 }, halt: "engine:plan-re-entry>=cap" },
+        { input: { ref: "124/01", type: "story", phase: "build", cycle: 4, cap: 3, scope: "124", planReEntries: 3 }, halt: "engine:plan-re-entry>=cap" },
       ];
       for (const row of rows) {
         const act = decideCycleCapExhaustion(row.input);
@@ -133,7 +133,7 @@ export const archTests = [
   {
     name: "arch/124/01 FF-12404 leg 4 (task 03): a plan ref outside the declared scope is TERMINAL and names the plan",
     run: () => {
-      const act = decideCycleCapExhaustion({ ref: "124/01", type: "story", parent: 77, phase: "continue", cycle: 4, cap: 3, scope: "120-130", planReEntries: 0 });
+      const act = decideCycleCapExhaustion({ ref: "124/01", type: "story", parent: 77, phase: "build", cycle: 4, cap: 3, scope: "120-130", planReEntries: 0 });
       assert.equal(act.act, "halt", "a drive is never produced for a ref outside the declared scope");
       assert.equal(act.stop, "cap-exhausted");
       assert.equal(act.producer, "engine:plan-out-of-scope");
@@ -162,13 +162,13 @@ export const archTests = [
   {
     name: "arch/124/01 FF-12404 leg 5 (task 01): the phase comes from the set the driver admits, and the stop vocabulary is 124's twelve unrenamed plus only the three lane stops 129/01 appended after them",
     run: async () => {
-      const act = decideCycleCapExhaustion({ ref: "124/01", type: "story", phase: "continue", cycle: 4, cap: 3, scope: "124", planReEntries: 0 });
+      const act = decideCycleCapExhaustion({ ref: "124/01", type: "story", phase: "build", cycle: 4, cap: 3, scope: "124", planReEntries: 0 });
       const driverBody = await read(DRIVER);
       const phases = /PHASES\s*=\s*Object\.freeze\(\[([^\]]*)\]\)/u.exec(driverBody)?.[1];
       assert.ok(phases != null, "guard: `PHASES` was found in the phase-driver module");
       const admitted = [...phases.matchAll(/"([a-z]+)"/gu)].map((match) => match[1]);
       // 147/02 appended `repair`, the lane-halt repair session's driver; the hand-off never names it.
-      assert.deepEqual(admitted, ["refine", "continue", "verify", "repair", "review"], "guard: the admitted drivers add 147/02 repair and 154/06 native independent review; the cap decider still returns refine");
+      assert.deepEqual(admitted, ["refine", "build", "verify", "repair", "review", "assess"], "guard: the admitted drivers add 147/02 repair, 154/06 native independent review and 229/04's assess (the start's judgement session); the cap decider still returns refine");
       assert.ok(admitted.includes(act.phase), "the hand-off's phase is one `createPhaseDriverCommand` admits");
       // …AND A REGISTERED COMMAND EXISTS FOR IT. The id is BUILT from the phase
       // (`work:drive-${phase}`, `drive.mjs:105`) and the phase's own driver is exported at
@@ -187,13 +187,15 @@ export const archTests = [
         "unmapped-item-type", "operator-interrupt",
         "lane-open-failed", "lane-merge-refused", "lane-merge-conflict",
         "board-conflict",
-      ], "the vocabulary is 124's 12 members in the same order, then 129's 3 lane stops, then 209/03's board conflict");
+        // 229/08 appends the two plan steps that end an item, neither of which the hand-off raises.
+        "benchmark-failed", "approval-refused",
+      ], "the vocabulary is 124's 12 members in the same order, then 129's 3 lane stops, 209/03's board conflict and 229/08's two plan-step stops");
 
       // NO ACT KIND OUTSIDE `{done, drive, gate, halt}` — over every act this story's deciders
       // can mint, plus the exhausted-ready-set terminus.
       const kinds = new Set([
-        decideCycleCapExhaustion({ ref: "124/01", phase: "continue", cycle: 4, cap: 3, scope: "124", planReEntries: 0 }).act,
-        decideCycleCapExhaustion({ ref: "124/01", phase: "continue", cycle: 4, cap: 3, scope: "124", planReEntries: 3 }).act,
+        decideCycleCapExhaustion({ ref: "124/01", phase: "build", cycle: 4, cap: 3, scope: "124", planReEntries: 0 }).act,
+        decideCycleCapExhaustion({ ref: "124/01", phase: "build", cycle: 4, cap: 3, scope: "124", planReEntries: 3 }).act,
         decideReadySetExhausted({ ref: "124/01", cap: 3 }).act,
       ]);
       for (const kind of kinds) assert.ok(["done", "drive", "gate", "halt"].includes(kind), `${kind} is an existing act kind`);
@@ -261,7 +263,10 @@ export const archTests = [
       const consult = /decideCycleCapExhaustion\(\{[\s\S]*?\}\);/u.exec(shell)?.[0];
       assert.ok(consult != null, "the shell consults the engine at the cycle-cap branch");
       assert.ok(/cycle,/u.test(consult), "…handing it the cycle it was already holding");
-      assert.ok(/cap: resolved\.cap/u.test(consult), "…and the invocation's own resolved cap");
+      // 229/02 (ADR-003 §5): the cap it hands is the STEP's own budget when the item's plan gives one, and
+      // the invocation's resolved cap otherwise — still the shell's own number, never the engine's.
+      assert.ok(/cap: stepCap/u.test(consult), "…and the step's own cap");
+      assert.ok(/const stepCap = facts\?\.plan\?\.caps\?\.\[act\.phase\] \?\? resolved\.cap;/u.test(shell), "…which is the invocation's own resolved cap unless the step carries a budget");
       assert.equal((shell.match(/decideCycleCapExhaustion\(/gu) ?? []).length, 1, "exactly ONE consult site — a second cap site would be a second decision");
     },
   },
@@ -319,14 +324,15 @@ export const archTests = [
       // `cap-exhausted` producer (a review-round cap, the store's attempt ceiling) cannot become
       // non-terminal by sharing the word.
       assert.equal((walk.match(/setAside\.add\(exhaustedRef\)/gu) ?? []).length, 1, "one exhausted-unit hand-off site");
-      assert.ok(/if \(cycle > resolved\.cap\) \{/u.test(walk), "…entered on the shell's own cycle count, not on a stop name");
+      // 229/02 (ADR-003 §5): against the step's own ceiling (`stepCap`, the resolved cap when the plan gives none).
+      assert.ok(/if \(cycle > stepCap\) \{/u.test(walk), "…entered on the shell's own cycle count, not on a stop name");
       assert.equal(/setAside\.add\([\s\S]{0,200}?stop/u.test(walk), false, "the hand-off never reads a stop's name");
 
       // THE FIFTEEN, NAMED. Each is a member of the vocabulary and none of them is the one this
       // story changed — so "the others" is a computed set rather than a list that can drift; the
       // count is pinned so a member added without a home here is noticed.
       const others = LOOP_STOPS.filter((stop) => stop !== "cap-exhausted");
-      assert.equal(others.length, 15, "fifteen other stops — 124's eleven, 129's three lane stops and 209/03's board conflict");
+      assert.equal(others.length, 17, "seventeen other stops — 124's eleven, 129's three lane stops, 209/03's board conflict and 229/08's benchmark-failed and approval-refused");
       for (const stop of others) {
         assert.ok(LOOP_STOPS.includes(stop));
         // None of them is spelled at the hand-off, in either module.

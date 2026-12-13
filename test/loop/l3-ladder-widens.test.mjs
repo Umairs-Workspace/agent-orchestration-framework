@@ -38,7 +38,7 @@ export const l3LadderWidensTests = [
         const result = await loopCommand.run({ scope: "07", level: "L3" }, fx.ctx);
         assert.equal(result.level, "L3");
         assert.equal(result.act.act, "drive");
-        assert.equal(result.act.phase, "continue");
+        assert.equal(result.act.phase, "build");
       } finally {
         await fx.cleanup();
       }

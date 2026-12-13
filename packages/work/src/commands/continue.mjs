@@ -13,12 +13,12 @@ import { commandError } from "@aof/contracts/error";
 // input, a CLI flag and a usage token on the continue door only, refused exactly as manual is. An
 // empty list adds nothing.
 export function createPhaseDoorCommands({ assignWork, resolveItem, resolveItemExact, transitionItemStatus, readExecutionOverlay, resolveScopedExecution, executionScopeRef, readStreamedItemRow, beforeBuild = [], operatorModes = [] }) {
-// work:continue — "continue this task", with ONE option: WHERE to continue it.
+// work:build — "build this task", with ONE option: WHERE to continue it.
 //
 // THE DEFECT (operator, 2026-07-26): there were three different doors to the same act.
 // The board's Continue button opened a LOCAL agent on whatever machine serves the board;
 // the fleet's Run [continue] → Assign dispatched to a chosen node; the slash command
-// `/aof:continue <ref>` was typed by hand inside whichever session you happened to have.
+// `/aof:build <ref>` was typed by hand inside whichever session you happened to have.
 // So clicking Continue on a milestone a worker had been building started a second,
 // divergent line of work on the control node — against a checkout holding none of it.
 //
@@ -44,7 +44,7 @@ export function createPhaseDoorCommands({ assignWork, resolveItem, resolveItemEx
 // moved here unedited (119/02, FF-11908: the registry cites, it does not explain).
 //
 // From the comment on `continueCommand`'s COMMANDS entry:
-//   work:continue (2026-07-26) — THE single "continue this task [--node <id>]" door.
+//   work:build (2026-07-26, then called work:continue) — THE single "build this task [--node <id>]" door.
 //   Every face (board button, CLI, fleet) resolves WHERE a continue happens here, so a
 //   board click can no longer start a local run against work that lives on a worker.
 //
@@ -52,7 +52,7 @@ export function createPhaseDoorCommands({ assignWork, resolveItem, resolveItemEx
 //   m42 wave (b) — the one-door-per-act COMPLETION: refine and verify are the SAME
 //   door (one factory, one decision, one scope rule) with their own lifecycle phase.
 // 2026-08-16 — the LIFECYCLE half of the one-door-per-act rule. Opening the act is the
-// moment the item starts, so the door that opens it writes the status: `continue`/`refine`
+// moment the item starts, so the door that opens it writes the status: `build`/`refine`
 // on a LOCAL act moves a `not-started`/`blocked` item to `in-progress`. Before this, the
 // forward move was prose in the bundle ("set status: in-progress when build starts"),
 // filed under bookkeeping after the process steps — so it landed on the way out, or not
@@ -124,13 +124,13 @@ function resolveContinueDecision(overlay, ref, { requestedNode = "", localNodeId
 // the scope-ref dispatch rule and the loud refusal discipline can never drift
 // between the acts. The dispatched slash command is `/aof:<phase> <ref>`; the mesh
 // phase directive is the SAME closed set the fleet's assign picker already uses.
-const PHASE_VERBS = { continue: "Continuing", refine: "Refining", verify: "Verifying" };
-const PHASE_IMPERATIVES = { continue: "Continue", refine: "Refine", verify: "Verify" };
+const PHASE_VERBS = { build: "Building", refine: "Refining", verify: "Verifying" };
+const PHASE_IMPERATIVES = { build: "Build", refine: "Refine", verify: "Verify" };
 
 // resolveDirectivePhase(workspace, phase, dispatchRef, storeOptions) — WHAT continuing
 // this item means (operator, 2026-07-26: "continue xy should be a continuation of the
 // entire milestone. All stories. Why is it not CONTINUING UNTIL COMPLETION"). A
-// CONTINUE whose dispatch target is a MILESTONE resolves to the `autonomous` cascade —
+// BUILD whose dispatch target is a MILESTONE resolves to the `start` cascade —
 // the worker drives refine → build → verify across every story until the milestone is
 // done, stopping only at a genuine human gate — because a milestone continue that runs
 // one slice and parks is exactly the truncation the operator kept measuring. Every
@@ -140,7 +140,7 @@ const PHASE_IMPERATIVES = { continue: "Continue", refine: "Refine", verify: "Ver
 // an unresolvable type degrades to the single phase — the act must never be blocked
 // by a type lookup.
 async function resolveDirectivePhase(workspace, phase, dispatchRef, storeOptions) {
-  if (phase !== "continue") return phase;
+  if (phase !== "build") return phase;
   let type = null;
   try {
     // m43 / story 06 (ADR-005) — through the migrated chokepoint, so a ref only the cache
@@ -157,16 +157,16 @@ async function resolveDirectivePhase(workspace, phase, dispatchRef, storeOptions
   } catch {
     type = null;
   }
-  return type === "milestone" ? "autonomous" : phase;
+  return type === "milestone" ? "start" : phase;
 }
 
-// The PHASES that start work. Opening a `continue` (build) or a `refine` (author the
+// The PHASES that start work. Opening a `build` or a `refine` (author the
 // contract) means the item is being worked on from now, so the door moves it to
 // `in-progress`. `verify` does NOT: an item reaching verification is already past
 // in-progress, and its move — `done` — is the acceptance judgement at the END of that
 // phase, never a consequence of opening the door (`aof:verify` sets it through
 // `aof work status <ref> done` once the gates pass).
-const STARTING_PHASES = new Set(["continue", "refine"]);
+const STARTING_PHASES = new Set(["build", "refine"]);
 
 // startedHere(ctx, phase, ref) — the LOCAL act's status move, as result DATA.
 //
@@ -205,10 +205,10 @@ async function startedHere(ctx, phase, ref) {
 // is refused there as unknown.
 const OPERATOR_MODE_TYPES = new Set(["story", "task"]);
 // 179/ADR-002 — an operator-led mode is a descriptor: the door's flag, and the command a LOCAL
-// answer names. Manual is core behaviour, so its descriptor is built in; a local manual continue
-// answers `/aof:manual <ref>`, as a local milestone continue answers `/aof:autonomous`. Every other
+// answer names. Manual is core behaviour, so its descriptor is built in; a local manual build
+// answers `/aof:manual <ref>`, as a local milestone build answers `/aof:build`. Every other
 // mode is injected (`operatorModes` above) and refused by the same code, with its own flag in the code.
-const MANUAL_MODE = Object.freeze({ flag: "manual", command: "manual", description: "the operator builds: continue one story or task here and hand back a guide, never a build" });
+const MANUAL_MODE = Object.freeze({ flag: "manual", command: "manual", description: "the operator builds: guide one story or task here and hand back a guide, never a build" });
 const MODES = Object.freeze([MANUAL_MODE, ...operatorModes.map((mode) => Object.freeze({ ...mode }))]);
 for (const [at, mode] of MODES.entries()) {
   if (typeof mode.flag !== "string" || !/^[a-z][a-z-]*$/u.test(mode.flag) || typeof mode.command !== "string" || mode.command === "") {
@@ -218,7 +218,7 @@ for (const [at, mode] of MODES.entries()) {
 }
 
 function createPhaseDoorCommand(phase) {
-  const modes = phase === "continue" ? MODES : [];
+  const modes = phase === "build" ? MODES : [];
   return {
     id: `work:${phase}`,
     input: {
@@ -271,7 +271,7 @@ function createPhaseDoorCommand(phase) {
       if (active.length > 1) {
         throw commandError(
           `${active.map((mode) => `--${mode.flag}`).join(" and ")} cannot run together — each operator-led mode is a session of its own.`,
-          "continue-modes-exclusive",
+          "build-modes-exclusive",
           409,
         );
       }
@@ -280,16 +280,16 @@ function createPhaseDoorCommand(phase) {
       // milestone 135 / ADR-001 §3 — the build door's injected checks, here and only here: before the
       // overlay is read, so a refusal moves nothing, mints nothing and dispatches nothing. Only the
       // build door runs them — refine and verify are not builds.
-      if (phase === "continue") for (const check of beforeBuild) await check(ctx, exact);
+      if (phase === "build") for (const check of beforeBuild) await check(ctx, exact);
 
-      // 149 — a manual continue is one story or one task. Refused here, before the overlay is read,
-      // so a milestone (whose continue is the autonomous cascade) mints, dispatches and moves nothing.
+      // 149 — a manual build is one story or one task. Refused here, before the overlay is read,
+      // so a milestone (whose build is the start cascade) mints, dispatches and moves nothing.
       // Every operator-led mode is refused by this code, under its own flag (179/ADR-002 §2).
       if (mode && !OPERATOR_MODE_TYPES.has(exact?.type)) {
         const what = exact?.type == null ? "not a resolvable item" : `a ${exact.type}`;
         throw commandError(
-          `\`${ref}\` is ${what} — a ${mode.flag} continue guides one story or one task at a time.`,
-          `continue-${mode.flag}-not-a-story`,
+          `\`${ref}\` is ${what} — a ${mode.flag} build guides one story or one task at a time.`,
+          `build-${mode.flag}-not-a-story`,
           409,
         );
       }
@@ -305,8 +305,8 @@ function createPhaseDoorCommand(phase) {
       // was one. A `running` answer is still returned below — watching is not dispatching.
       if (mode && decision.where === "remote") {
         throw commandError(
-          `"${ref}" would continue on ${decision.node} — a ${mode.flag} continue runs here, where the operator builds.`,
-          `continue-${mode.flag}-remote`,
+          `"${ref}" would build on ${decision.node} — a ${mode.flag} build runs here, where the operator builds.`,
+          `build-${mode.flag}-remote`,
           409,
         );
       }
@@ -332,11 +332,12 @@ function createPhaseDoorCommand(phase) {
       // this node. The caller runs it in its own session; nothing is minted, so a
       // local act can never leave an assignment row behind for a run that only ever
       // existed in a terminal. Local acts keep the EXACT ref (a session can refine/
-      // continue/verify one story directly). A local MILESTONE continue carries the
-      // same cascade its remote form dispatches (resolveDirectivePhase) — the act
-      // means the same thing on every machine.
+      // continue/verify one story directly). A local MILESTONE build types
+      // `/aof:build`, which walks the whole milestone, as its remote form launches the loop (resolveDirectivePhase).
       if (decision.where === "local") {
-        const localPhase = mode ? mode.command : await resolveDirectivePhase(ctx.workspace, phase, ref, storeOptions);
+        // 229/ADR-007 §2 — the cascade command is gone, so a LOCAL milestone build is `/aof:build <ref>`, which walks
+        // the milestone itself; only the REMOTE form dispatches the loop (the assignment phase `start`).
+        const localPhase = mode ? mode.command : phase;
         return {
           ok: true,
           ref,
@@ -351,7 +352,7 @@ function createPhaseDoorCommand(phase) {
       // Remote — dispatched at the SCOPE ref (the unit of mesh execution: one
       // branch, one worktree per top-level item; assigning a child ref would mint a
       // divergent second line beside the milestone's own). A milestone continue
-      // dispatches the `autonomous` cascade (resolveDirectivePhase above).
+      // dispatches the `start` cascade (resolveDirectivePhase above).
       const directivePhase = await resolveDirectivePhase(ctx.workspace, phase, decision.dispatchRef, storeOptions);
       const result = await assignWork(ctx.workspace, decision.dispatchRef, decision.node, { phase: directivePhase, globalWorkStoreOptions: storeOptions });
       if (result?.ok !== true) {
@@ -406,9 +407,9 @@ function createPhaseDoorCommand(phase) {
   };
 }
 
-const continueCommand = createPhaseDoorCommand("continue");
+const buildDoorCommand = createPhaseDoorCommand("build");
 const refineDoorCommand = createPhaseDoorCommand("refine");
 const verifyDoorCommand = createPhaseDoorCommand("verify");
 
-return { continueCommand, createPhaseDoorCommand, refineDoorCommand, resolveContinueDecision, resolveDirectivePhase, verifyDoorCommand };
+return { buildDoorCommand, createPhaseDoorCommand, refineDoorCommand, resolveContinueDecision, resolveDirectivePhase, verifyDoorCommand };
 }

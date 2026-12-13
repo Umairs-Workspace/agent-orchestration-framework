@@ -82,7 +82,7 @@ For a map decision, cite `decided D<n>` on the question and `[decided D<n>]` on 
 Report what was decided (ADRs, research findings with sources), the stories with their boundaries
 and read/write sets, or the contracts written per story, plus the checklist result and the pull
 request. Next for the operator, on the branch: `aof work validate` and `aof work doctor <ref>`, then
-`/aof:continue <ref>` in Claude Code or `$aof-continue <ref>` in Codex to build it.
+`/aof:build <ref>` in Claude Code or `$aof-build <ref>` in Codex to build it.
 
 ## Hyperagent execution contract
 

@@ -10,7 +10,7 @@
       "session": {
         "effort": {
           "refine": "high",
-          "continue": "high",
+          "build": "high",
           "verify": "high"
         }
       }
@@ -126,9 +126,6 @@
         "deadlineMs": 900000
       }
     },
-    "autonomous": {
-      "maxAttempts": 3
-    },
     "tags": {
       "layers": [
         "@cli",
@@ -166,7 +163,8 @@
       "refine": "whole-item",
       "startToCloseMs": 14400000,
       "heartbeatMs": 1800000,
-      "scheduleToCloseMs": 43200000
+      "scheduleToCloseMs": 43200000,
+      "maxAttempts": 3
     },
     "ui": {
       "designSystem": {

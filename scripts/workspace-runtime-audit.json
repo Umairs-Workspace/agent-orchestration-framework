@@ -392,6 +392,14 @@
     "reason": "This is node-pty spawn, using the launch declaration provided by execution services; terminal byte transport does not locate application modules."
   },
   {
+    "file": "packages/work-loop/src/cycle.mjs",
+    "kind": "child-process",
+    "expression": "spawn(benchmark.command, benchmark.args, {\n      cwd: ctx.workspace.projectRoot, env: process.env, stdio: [\"ignore\", \"pipe\", \"pipe\"], timeout: benchmark.timeLimitMs, maxBuffer: BENCHMARK_CAPTURE_BYTES,\n    })",
+    "digest": "40e159c095284bb4f915c715f60124f966259d113a073f6411dab1eb997fb0da",
+    "sourceDigest": "a4bcf4ebc3f2ff6c5a28add128e12b712f2c211eaa929e4607ff95b4386a4908",
+    "reason": "229/08 (ADR-003 §2, Q1): a plan's benchmark step runs the project's own configured work.benchmark command (command and args from .aof/aof.config.json, read through resolveBenchmark) once, in the project root, through the injected bounded runner (the grade's spawnRubricAsync): its time limit kills the child, its capture is bounded, and it resolves rather than throws. No application module entry is constructed."
+  },
+  {
     "file": "packages/work/src/audit/census.mjs",
     "kind": "child-process",
     "expression": "spawn({ command: execPath, args: [probe, target], cwd: repoRoot, deadlineMs })",
@@ -668,7 +676,7 @@
     "kind": "child-process",
     "expression": "spawn(exe, ['work', 'ui', '--port', '0', '--target', project], {\n    cwd: project, env: childEnv, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,\n  })",
     "digest": "536d5bd6e5acd9fab777cb60e812e51d232229f279ee7a69c2441a112a4c4f8f",
-    "sourceDigest": "2fe7aec2ef09ab18b5b19b126129404f80df8c708b8992dda5805728af492d2b",
+    "sourceDigest": "bee3670296584b3ccd9fbe51a1860d0515fc9b231f7ef16fe9600e2be7c84d84",
     "reason": "Disposable distribution fixtures invoke the staged executable, reviewed installers and stable installed audit child paths; each payload closure is checked independently."
   },
   {
@@ -676,7 +684,7 @@
     "kind": "child-process",
     "expression": "execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-File', installer], { stdio: 'pipe', windowsHide: true })",
     "digest": "b923c4837e20281d7c63f075f26b69329d4df067cc275f735268aeff22c40136",
-    "sourceDigest": "2fe7aec2ef09ab18b5b19b126129404f80df8c708b8992dda5805728af492d2b",
+    "sourceDigest": "bee3670296584b3ccd9fbe51a1860d0515fc9b231f7ef16fe9600e2be7c84d84",
     "reason": "Disposable distribution fixtures invoke the staged executable, reviewed installers and stable installed audit child paths; each payload closure is checked independently."
   },
   {
@@ -684,7 +692,7 @@
     "kind": "child-process",
     "expression": "execFileSync('sh', ['-c', 'export AOF_INSTALL_TEST=1; . \"$AOF_PROOF_INSTALL_SH\"; aof_install_files \"$AOF_PROOF_STAGE\" \"$AOF_PROOF_BINARY\" \"$AOF_PROOF_SIDECAR\" \"$AOF_PROOF_INSTALLED\"'], {\n        stdio: 'pipe',\n        env: { ...process.env, AOF_PROOF_INSTALL_SH: path.join(repoRoot, 'install.sh'), AOF_PROOF_STAGE: stageDir, AOF_PROOF_BINARY: binary, AOF_PROOF_SIDECAR: sidecar, AOF_PROOF_INSTALLED: installed },\n      })",
     "digest": "9f4723ba7d5f6261a45b16800b0fada4183af5c26744e64944344da1c72ad41b",
-    "sourceDigest": "2fe7aec2ef09ab18b5b19b126129404f80df8c708b8992dda5805728af492d2b",
+    "sourceDigest": "bee3670296584b3ccd9fbe51a1860d0515fc9b231f7ef16fe9600e2be7c84d84",
     "reason": "Disposable distribution fixtures invoke the staged executable, reviewed installers and stable installed audit child paths; each payload closure is checked independently."
   },
   {
@@ -692,7 +700,7 @@
     "kind": "child-process",
     "expression": "execFileSync(exe, args, { cwd: project, env, encoding: 'utf8', timeout: 60_000, windowsHide: true })",
     "digest": "1f320669d6b7915390fb8867876ea20bb9a7fed57edb5e9a36a496ccdd63639c",
-    "sourceDigest": "2fe7aec2ef09ab18b5b19b126129404f80df8c708b8992dda5805728af492d2b",
+    "sourceDigest": "bee3670296584b3ccd9fbe51a1860d0515fc9b231f7ef16fe9600e2be7c84d84",
     "reason": "Disposable distribution fixtures invoke the staged executable, reviewed installers and stable installed audit child paths; each payload closure is checked independently."
   },
   {
@@ -700,7 +708,7 @@
     "kind": "child-process",
     "expression": "execFileSync(process.execPath, [path.join(repoRoot, 'packages/core/bin/aof.mjs'), '--help'], { cwd: project, env: { ...env, NODE_OPTIONS: '' }, encoding: 'utf8' })",
     "digest": "e077e42f6bb7028650dadbab410344f6e67f2911566f8c85577d2db82b9fd3e0",
-    "sourceDigest": "2fe7aec2ef09ab18b5b19b126129404f80df8c708b8992dda5805728af492d2b",
+    "sourceDigest": "bee3670296584b3ccd9fbe51a1860d0515fc9b231f7ef16fe9600e2be7c84d84",
     "reason": "Disposable distribution fixtures invoke the staged executable, reviewed installers and stable installed audit child paths; each payload closure is checked independently."
   },
   {
@@ -708,7 +716,7 @@
     "kind": "child-process",
     "expression": "execFileSync(node, [path.join(installed, 'src/work', child + '.mjs'), runner], { cwd: project, env, encoding: 'utf8', timeout: 60_000, windowsHide: true })",
     "digest": "bbdd776807c5dac288fafd9807731961bfa98e31bd5b83d0d5bcefb94f2a896e",
-    "sourceDigest": "2fe7aec2ef09ab18b5b19b126129404f80df8c708b8992dda5805728af492d2b",
+    "sourceDigest": "bee3670296584b3ccd9fbe51a1860d0515fc9b231f7ef16fe9600e2be7c84d84",
     "reason": "Disposable distribution fixtures invoke the staged executable, reviewed installers and stable installed audit child paths; each payload closure is checked independently."
   },
   {
@@ -756,7 +764,7 @@
     "kind": "child-process",
     "expression": "spawnSync(\"cargo\", [\"--version\"], { stdio: \"ignore\", shell: process.platform === \"win32\" })",
     "digest": "d24dbb7656f802bd2d307ddc79e71edc513cfbabc2388c3db65e0f860f4525c8",
-    "sourceDigest": "e2b2629a6701fc1cba2d8e1a4d9677528044888f77ebf717120bec2a67b14651",
+    "sourceDigest": "fef034268673ce0064659f2deb33d006e75a396b8b89968a0e4da7fd12246653",
     "reason": "Repository harness imports explicitly selected suite files and runs the current desktop Cargo lanes; per-case global homes and disposable fixtures remain isolated."
   },
   {
@@ -764,7 +772,7 @@
     "kind": "child-process",
     "expression": "spawnSync(\"cargo\", [\"test\", \"--manifest-path\", cargoManifest], { stdio: \"inherit\", shell: process.platform === \"win32\" })",
     "digest": "e16b72f5c0ed2aab32ae0a49f168e880902c66716f0ab48530871dac2f2ec631",
-    "sourceDigest": "e2b2629a6701fc1cba2d8e1a4d9677528044888f77ebf717120bec2a67b14651",
+    "sourceDigest": "fef034268673ce0064659f2deb33d006e75a396b8b89968a0e4da7fd12246653",
     "reason": "Repository harness imports explicitly selected suite files and runs the current desktop Cargo lanes; per-case global homes and disposable fixtures remain isolated."
   },
   {
@@ -772,7 +780,7 @@
     "kind": "child-process",
     "expression": "spawnSync(\"cargo\", [\"check\", \"--manifest-path\", appManifest, \"--quiet\"], { stdio: \"inherit\", shell: process.platform === \"win32\" })",
     "digest": "851b474db0e12fef1c1b6aa885d41db022ee9f2fc6fa548b9e64b6ff28e0f3dc",
-    "sourceDigest": "e2b2629a6701fc1cba2d8e1a4d9677528044888f77ebf717120bec2a67b14651",
+    "sourceDigest": "fef034268673ce0064659f2deb33d006e75a396b8b89968a0e4da7fd12246653",
     "reason": "Repository harness imports explicitly selected suite files and runs the current desktop Cargo lanes; per-case global homes and disposable fixtures remain isolated."
   },
   {
@@ -852,7 +860,7 @@
     "kind": "child-process",
     "expression": "execFile(bin, [\"--version\"], { cwd: options.cwd, env: options.env, signal: options.signal, timeout: 5000, maxBuffer: 65536, windowsHide: true }, (error, stdout) => {\n      if (error) reject(failure(\"runtime_unavailable\"));\n      else { const match = /^codex-cli (\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?)\\s*$/u.exec(String(stdout).trim()); match ? resolve(match[1]) : reject(failure(\"unsupported_profile\")); }\n    })",
     "digest": "27b4673e2938278c4bc521b70f7679f6e2c74ae29dd1187be06a333afd5b5a4b",
-    "sourceDigest": "220efcc0a64cd7a4a716b6d59aa1ce7fdba2676b17a4bc08ccbbfdd90d31a356",
+    "sourceDigest": "8fbb4c9b3cc34ddf96fc0d68842481091dfb0a013f17601c5db9e1915709badf",
     "reason": "156: probes the resolved Codex binary for its version, admitting a prerelease suffix. A fixed argv, a 5 s timeout and a bounded buffer; the binary path comes from codex-executable discovery, never from a module import. 158 re-review: both audited expressions are unchanged; native reviewer selection, acknowledgement and observation cleanup change the enclosing module. Server spawn remains explicit argv, shell:false, inherited sandbox policy and bounded owned-process cleanup. 181 re-reviewed at the main merge: the turn prompt gained the phase-completion contract (PHASE_COMPLETION_CONTRACT, imported from runtime-session.mjs); both audited calls are unchanged. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 222/01 re-stamped at 222's regression gate (2026-12-07): a code-review model or effort now outranks the QA role's default, the plan check carries the review phase, and the turn metadata names only the command's first line (222/02 F-03); both audited calls and their argv are byte-identical (expression digests unchanged)."
   },
   {
@@ -860,7 +868,7 @@
     "kind": "child-process",
     "expression": "execFile(\"taskkill.exe\", [\"/PID\", String(child.pid), \"/T\", \"/F\"], { timeout: 2000, windowsHide: true }, error => { if (error) child.kill(\"SIGKILL\"); resolve(); })",
     "digest": "b84eecd1f7b48c01c36a21272fa680ca975e45e1208a5e5bab7322cb731d90c1",
-    "sourceDigest": "220efcc0a64cd7a4a716b6d59aa1ce7fdba2676b17a4bc08ccbbfdd90d31a356",
+    "sourceDigest": "8fbb4c9b3cc34ddf96fc0d68842481091dfb0a013f17601c5db9e1915709badf",
     "reason": "154/02: owned Codex version probe, stdio server or bounded process-tree termination; explicit argv, no shell, approval override or credential access. 158 re-review: both audited expressions are unchanged; native reviewer selection, acknowledgement and observation cleanup change the enclosing module. Server spawn remains explicit argv, shell:false, inherited sandbox policy and bounded owned-process cleanup. 181 re-reviewed at the main merge: the turn prompt gained the phase-completion contract (PHASE_COMPLETION_CONTRACT, imported from runtime-session.mjs); both audited calls are unchanged. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 222/01 re-stamped at 222's regression gate (2026-12-07): a code-review model or effort now outranks the QA role's default, the plan check carries the review phase, and the turn metadata names only the command's first line (222/02 F-03); both audited calls and their argv are byte-identical (expression digests unchanged)."
   },
   {
@@ -972,16 +980,16 @@
     "kind": "child-process",
     "expression": "spawnSync(locator, [binary], { encoding: \"utf8\" })",
     "digest": "dc5db708145856b8186e5cca621b17108ba30b7c9b88167999c0d2962c14ec42",
-    "sourceDigest": "378c29d2a117f287171fedc048871249b27022d98444752d2f6a8e0685e44229",
-    "reason": "The platform locator (where/which) probes the requested external tool; no application module entry is constructed. 154/01 adds runtime execution inspection; the platform binary locator call and its argv are unchanged. 180/01 adds the memory node's legacy warnings and doctor check; the locator call and its argv are unchanged. 190/04 adds the test-layout family's tracked-file read beside it; the locator call and its argv are unchanged. 193/02-03 add the operator profile's diagnostics and the operator-aware switch beside the examples gate; this call and its argv are unchanged. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 199 adds the per-person local config (its provenance, its diagnostics and the local file read beside the project config) around it; this call and its argv are unchanged. The project-only machine-mesh-key warning (`config-mesh-machine-key`) is added beside it; this call and its argv are unchanged. Its identity keys are told to pin the id first, never just delete it; this call and its argv are unchanged. 204/01 counts a co-authored refusal as generated-output drift in the project doctor, beside it; this call and its argv are unchanged. 215 re-stamped it: the file gained the work.loop.autoApprove opt-in (its validation, its doctor lane, its launch refusal and halt remedy); this call and its argv are unchanged. Re-stamped for the prompt version switch: the file gained the top-level `version` check and a version-aware role set for the model and effort maps; this call and its argv are unchanged. 225/05 re-stamped it: the file gained the version 2 `agent-key-narrowed` warning, which renders the bundle to name what a role-steering key still reaches; this call and its argv are unchanged. 227/01 adds the incompatible Codex helper model diagnostic. The audited expression and arguments match the previous revision."
+    "sourceDigest": "c1d1c3e5a1446eba1b63e9e15b92a864294539b19481d77856366ce2cb02eb82",
+    "reason": "The platform locator (where/which) probes the requested external tool; no application module entry is constructed. 154/01 adds runtime execution inspection; the platform binary locator call and its argv are unchanged. 180/01 adds the memory node's legacy warnings and doctor check; the locator call and its argv are unchanged. 190/04 adds the test-layout family's tracked-file read beside it; the locator call and its argv are unchanged. 193/02-03 add the operator profile's diagnostics and the operator-aware switch beside the examples gate; this call and its argv are unchanged. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 199 adds the per-person local config (its provenance, its diagnostics and the local file read beside the project config) around it; this call and its argv are unchanged. The project-only machine-mesh-key warning (`config-mesh-machine-key`) is added beside it; this call and its argv are unchanged. Its identity keys are told to pin the id first, never just delete it; this call and its argv are unchanged. 204/01 counts a co-authored refusal as generated-output drift in the project doctor, beside it; this call and its argv are unchanged. 215 re-stamped it: the file gained the work.loop.autoApprove opt-in (its validation, its doctor lane, its launch refusal and halt remedy); this call and its argv are unchanged. Re-stamped for the prompt version switch: the file gained the top-level `version` check and a version-aware role set for the model and effort maps; this call and its argv are unchanged. 225/05 re-stamped it: the file gained the version 2 `agent-key-narrowed` warning, which renders the bundle to name what a role-steering key still reaches; this call and its argv are unchanged. 227/01 adds the incompatible Codex helper model diagnostic. The audited expression and arguments match the previous revision. 229/08 adds the work.benchmark shape diagnostic to validateWork; this call and its argv are unchanged."
   },
   {
     "file": "packages/core/src/application/bindings/config-inspect.mjs",
     "kind": "child-process",
     "expression": "spawnSync(\"git\", [\"ls-files\", \"-z\"], { cwd: projectDir, encoding: \"utf8\", timeout: 30_000, maxBuffer: 256 * 1024 * 1024 })",
     "digest": "cd18cc5d7c87dfe071a2d076953b4486b6c2dbe3027cba91c4ec321e7fc5fae0",
-    "sourceDigest": "378c29d2a117f287171fedc048871249b27022d98444752d2f6a8e0685e44229",
-    "reason": "190/ADR-008 §1: the project doctor's test-layout family lists the tracked files with `git ls-files` at its own edge, bounded by a timeout, to judge the declared test roots against the tree. It reads names only and constructs no application module. 193/02-03 add the operator profile's diagnostics and the operator-aware switch beside the examples gate; this call and its argv are unchanged. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 199 adds the per-person local config (its provenance, its diagnostics and the local file read beside the project config) around it; this call and its argv are unchanged. The project-only machine-mesh-key warning (`config-mesh-machine-key`) is added beside it; this call and its argv are unchanged. Its identity keys are told to pin the id first, never just delete it; this call and its argv are unchanged. 204/01 counts a co-authored refusal as generated-output drift in the project doctor, beside it; this call and its argv are unchanged. 215 re-stamped it: the file gained the work.loop.autoApprove opt-in (its validation, its doctor lane, its launch refusal and halt remedy); this call and its argv are unchanged. Re-stamped for the prompt version switch: the file gained the top-level `version` check and a version-aware role set for the model and effort maps; this call and its argv are unchanged. 225/05 re-stamped it: the file gained the version 2 `agent-key-narrowed` warning, which renders the bundle to name what a role-steering key still reaches; this call and its argv are unchanged. 227/01 adds the incompatible Codex helper model diagnostic. The audited expression and arguments match the previous revision."
+    "sourceDigest": "c1d1c3e5a1446eba1b63e9e15b92a864294539b19481d77856366ce2cb02eb82",
+    "reason": "190/ADR-008 §1: the project doctor's test-layout family lists the tracked files with `git ls-files` at its own edge, bounded by a timeout, to judge the declared test roots against the tree. It reads names only and constructs no application module. 193/02-03 add the operator profile's diagnostics and the operator-aware switch beside the examples gate; this call and its argv are unchanged. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. 199 adds the per-person local config (its provenance, its diagnostics and the local file read beside the project config) around it; this call and its argv are unchanged. The project-only machine-mesh-key warning (`config-mesh-machine-key`) is added beside it; this call and its argv are unchanged. Its identity keys are told to pin the id first, never just delete it; this call and its argv are unchanged. 204/01 counts a co-authored refusal as generated-output drift in the project doctor, beside it; this call and its argv are unchanged. 215 re-stamped it: the file gained the work.loop.autoApprove opt-in (its validation, its doctor lane, its launch refusal and halt remedy); this call and its argv are unchanged. Re-stamped for the prompt version switch: the file gained the top-level `version` check and a version-aware role set for the model and effort maps; this call and its argv are unchanged. 225/05 re-stamped it: the file gained the version 2 `agent-key-narrowed` warning, which renders the bundle to name what a role-steering key still reaches; this call and its argv are unchanged. 227/01 adds the incompatible Codex helper model diagnostic. The audited expression and arguments match the previous revision. 229/08 adds the work.benchmark shape diagnostic to validateWork; this call and its argv are unchanged."
   },
   {
     "file": "packages/core/src/application/bindings/work/doctor.mjs",
@@ -996,7 +1004,7 @@
     "kind": "child-process",
     "expression": "execFile(\"git\", args, { cwd, env, timeout: timeoutMs, windowsHide: true }, (error, stdout, stderr) => {\n      if (error && (error.code === \"ENOENT\" || error.killed || error.signal)) {\n        reject(error);\n        return;\n      }\n      resolve({ stdout: String(stdout ?? \"\"), stderr: String(stderr ?? \"\"), status: error ? (typeof error.code === \"number\" ? error.code : 1) : 0 });\n    })",
     "digest": "9ad28354e3ccdef15c04c6e9e272c1aa2a84311b4eb4902c9671f8f6552abae6",
-    "sourceDigest": "bb97604754542687fd94e916fdf21041b2ca10c40a31b7e29b0066a5cf2545f5",
+    "sourceDigest": "0de43d74be54f9b4d18361070e4a7578dd1998443f676ca9dc6f79f0a98f11af",
     "reason": "The exec port wraps Git publication of the admitted worker branch; the worker driver is injected separately. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged."
   },
   {
@@ -1004,7 +1012,7 @@
     "kind": "child-process",
     "expression": "exec([\"-c\", \"credential.helper=\", \"push\", \"origin\", branch], { cwd: worktreePath, env: pushEnv })",
     "digest": "c394dc1a235712fd4874d2d8271378638a054af8b5dfa11aa9ef9a6d6a391f39",
-    "sourceDigest": "bb97604754542687fd94e916fdf21041b2ca10c40a31b7e29b0066a5cf2545f5",
+    "sourceDigest": "0de43d74be54f9b4d18361070e4a7578dd1998443f676ca9dc6f79f0a98f11af",
     "reason": "The exec port wraps Git publication of the admitted worker branch; the worker driver is injected separately. 208 routes tracking reads through the workspace store; this Git call and its argv are unchanged."
   },
   {
@@ -1012,8 +1020,8 @@
     "kind": "child-process",
     "expression": "execFileAsync(\"git\", args, { cwd, env, timeout: 10_000, windowsHide: true, encoding: \"utf8\" })",
     "digest": "a71c6610e4891eb53258a408a9c0a696c644478047edea1f55e8f5c65809de8d",
-    "sourceDigest": "145ecb33b2d45dcf9b26f6a7027f2a34af6293b67fd26750dbfc7edc69a26562",
-    "reason": "Git-only process wrapper for loop repository operations, with bounded execution. 181 re-reviewed at the main merge: the loop now refuses an unusable work.rubric.command (rubric-command-unusable) before it starts anything; the audited git call is unchanged. 191/04 task 03 (F-14) re-stamped: the start spend resolves its workspace id through the injected resolveWorkspaceId; the audited git call is byte-identical. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. Re-stamped at the regression gate (2026-11-23): 7eae267f (chore 196, a halt's repair) and 4cac6cd8 (loop-reclaim: --resume --reclaim and the boot horizon) edit this file around it and left this stamp stale; the call, its argv and its 10 s bound are byte-identical (expression digest unchanged). Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged). Milestone 213 adds autonomous phase selection and parked-item reporting. The bounded Git invocation and its callers retain their arguments. 215 re-stamped it: the file gained the work.loop.autoApprove opt-in (its validation, its doctor lane, its launch refusal and halt remedy); this call and its argv are unchanged. Re-stamped at 222's regression gate (2026-12-07): 222/00–02 edit this file around it (the code-review opt-in, the review stage's dispatch, and the build baseline taken through treeKey); the call, its argv and its 10 s bound are byte-identical (expression digest unchanged). Re-stamped at 228/04's review close (2026-12-11): 228/03 edits this file around it (each phase's loop id read from `phase-loops.mjs`); the call, its argv and its 10 s bound are byte-identical (expression digest unchanged). 228/05 re-stamped: the control-family rename edits this module (the `work:controls-check` call and its result shape, `.validation` / `.groundedness`); the audited expression and its argv are byte-identical (expression digest unchanged)."
+    "sourceDigest": "4842b77cf6f91673cb56a3b44f19055088f37b2ee6b416859850437d828eb697",
+    "reason": "Git-only process wrapper for loop repository operations, with bounded execution. 181 re-reviewed at the main merge: the loop now refuses an unusable work.rubric.command (rubric-command-unusable) before it starts anything; the audited git call is unchanged. 191/04 task 03 (F-14) re-stamped: the start spend resolves its workspace id through the injected resolveWorkspaceId; the audited git call is byte-identical. Chores 195–197 (the loop-recovery branch, merged 2026-11-16) edit this file around it; this call and its argv are unchanged. Re-stamped at the regression gate (2026-11-23): 7eae267f (chore 196, a halt's repair) and 4cac6cd8 (loop-reclaim: --resume --reclaim and the boot horizon) edit this file around it and left this stamp stale; the call, its argv and its 10 s bound are byte-identical (expression digest unchanged). Re-stamped at 209/05 (2026-11-26): 209/03 edits this file around it (the board-conflict stop at each door into the workflow) and left this stamp stale; the call and its argv are byte-identical (expression digest unchanged). Milestone 213 adds autonomous phase selection and parked-item reporting. The bounded Git invocation and its callers retain their arguments. 215 re-stamped it: the file gained the work.loop.autoApprove opt-in (its validation, its doctor lane, its launch refusal and halt remedy); this call and its argv are unchanged. Re-stamped at 222's regression gate (2026-12-07): 222/00–02 edit this file around it (the code-review opt-in, the review stage's dispatch, and the build baseline taken through treeKey); the call, its argv and its 10 s bound are byte-identical (expression digest unchanged). Re-stamped at 228/04's review close (2026-12-11): 228/03 edits this file around it (each phase's loop id read from `phase-loops.mjs`); the call, its argv and its 10 s bound are byte-identical (expression digest unchanged). 228/05 re-stamped: the control-family rename edits this module (the `work:controls-check` call and its result shape, `.validation` / `.groundedness`); the audited expression and its argv are byte-identical (expression digest unchanged). Re-stamped at 229/05's build (2026-12-12): 229/02 (the plan facts), 229/04 (the held run, --hold-verify) and 229/05 (the five lifecycle switches moved to aof work stop/resume, and its review close's dead-code removal) edit this file around it; the call, its argv and its 10 s bound are byte-identical (expression digest unchanged)."
   },
   {
     "file": "packages/work-loop/src/progress.mjs",
@@ -1052,7 +1060,7 @@
     "kind": "child-process",
     "expression": "execFileAsync(\"git\", args, { cwd, timeout: 10_000, windowsHide: true, encoding: \"utf8\", maxBuffer: 64 * 1024 * 1024 })",
     "digest": "1ba1cf10abf3ddc5acdbec2e85601d39ed4484ad556733d0f195064061fcaa61",
-    "sourceDigest": "926d1c536594099a42828882a7d996f3459d82586f8111ecfc6130273ec80053",
-    "reason": "222/01: the loop's code review reads the change under review between two treeKey trees with git only (`diff --no-ext-diff`, `--name-status`, `--name-only`, each `--no-renames` and ended by `--`). A fixed program, argv built from validated tree ids, no shell, a 10 s timeout and a bounded 64 MiB buffer; the tree key itself still comes from the one producer, record.mjs treeKey (FF-19004)."
+    "sourceDigest": "0f091c399871fedb67d7892145c2cc9e9abc6e84d5a90ef12543d90af08b9f63",
+    "reason": "222/01: the loop's code review reads the change under review between two treeKey trees with git only (`diff --no-ext-diff`, `--name-status`, `--name-only`, each `--no-renames` and ended by `--`). A fixed program, argv built from validated tree ids, no shell, a 10 s timeout and a bounded 64 MiB buffer; the tree key itself still comes from the one producer, record.mjs treeKey (FF-19004). 229/08 adds the review pass lens (composeReviewInput, withLens); this git call and its argv are unchanged."
   }
 ]

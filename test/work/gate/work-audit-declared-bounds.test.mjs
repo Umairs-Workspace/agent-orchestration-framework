@@ -231,7 +231,7 @@ export const declaredBoundsTests = [
       assert.equal(result.resolvedLoops.length, 2, "the loops it reports as declaring a resolved bound number every loop in that model");
 
       // THE REPOSITORY THAT IS ALREADY IN IT: two of its ceiling pointers name
-      // `work.autonomous.maxAttempts`, which the bounds home does not hold.
+      // `work.loop.maxAttempts`, which the bounds home does not hold.
       const shipped = await loadLoops({ aofDir: path.join(repoRoot, "packages", "acd", "assets"), projectRoot: repoRoot });
       const own = lane({ model: shipped });
       assert.equal(own.findings.filter((finding) => finding.severity === "error").length, 0, "this repository's own registry returns nothing at error");

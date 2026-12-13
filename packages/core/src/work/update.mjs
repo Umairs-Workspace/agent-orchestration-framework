@@ -26,6 +26,8 @@ import path from "node:path";
 import { existsSync } from "node:fs";
 import { readdir, readFile, rm } from "node:fs/promises";
 import { rewriteLegacyMemoryConfig } from "@aof/knowledge/memory-config";
+import { renamedConfigKeys } from "@aof/contracts/legacy-run-values";
+import { LOCAL_CONFIG_FILE } from "@aof/contracts/local-config";
 import { readLock, writeLock } from "../lock.mjs";
 import { createLockManifest, executeApplyActions, planApplyActions } from "../render-plan.mjs";
 import { RUNTIMES } from "../model.mjs";
@@ -126,6 +128,7 @@ export async function updateWork(options = {}) {
     // 180/ADR-006 — the dry run reports the memory moves too. It read no config before, so a config
     // that does not parse still previews the bundle rather than failing here.
     const memoryConfig = await migrateMemoryConfig(await readConfig(targetDir).catch(() => null), { dryRun });
+    const renamedKeys = await migrateRenamedConfigKeys(targetDir, await readConfig(targetDir).catch(() => null), { dryRun });
     return {
       targetDir,
       runtimes,
@@ -138,6 +141,7 @@ export async function updateWork(options = {}) {
       manifestPath: lockPath,
       manifestWritten: false,
       ...(memoryConfig ? { memoryConfig } : {}),
+      ...(renamedKeys ? { renamedKeys } : {}),
       controls: await moveControls({ targetDir, actions, config: project.config, dryRun: true }),
       practices,
       summary: summarizeActions(actions)
@@ -160,6 +164,9 @@ export async function updateWork(options = {}) {
   await ensureWorkDirGitFiles(workDirFor(targetDir, config));
 
   const memoryConfig = await migrateMemoryConfig(projectConfig, { dryRun });
+  // 229/ADR-007 §4 — the renamed config keys are rewritten after the memory move, from a fresh read of the
+  // file that move may have written, so neither step overwrites the other.
+  const renamedKeys = await migrateRenamedConfigKeys(targetDir, await readConfig(targetDir), { dryRun });
 
   // 228/ADR-006 §4 — the registry moved from `.aof/loops/` to `.aof/controls/`. The plan above has
   // already removed each record aof installed there and left each one a person changed; this step
@@ -218,6 +225,7 @@ export async function updateWork(options = {}) {
     manifestPath: lockPath,
     manifestWritten: true,
     ...(memoryConfig ? { memoryConfig } : {}),
+    ...(renamedKeys ? { renamedKeys } : {}),
     controls,
     claudeSettings,
     practices,
@@ -316,6 +324,105 @@ async function migrateMemoryConfig(projectConfig, { dryRun }) {
   const written = moves.length > 0 && !dryRun;
   if (written) await writeConfig(projectConfig.configPath, config);
   return { moves, conflicts, written };
+}
+
+// 229/ADR-007 §4 — THE RENAMED CONFIG KEYS, rewritten through `LEGACY_CONFIG_KEYS` (the table the loop's
+// refusal and the doctor read, so the three can never disagree about which key is old). It sits beside the
+// memory move and has its shape: no project config means no step and no config created; nothing renamed
+// means no write at all, so a current config keeps its bytes and its mtime; a dry run reports the same
+// rewrite and writes nothing. When both spellings are present the new key's value wins, and the old key is
+// removed and named with the value it held. The per-person local file (`aof.config.local.json`) holds one of
+// these keys too (`work.agents.session.effort`), so it is rewritten the same way when it is there.
+const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+
+function valueAt(root, segments) {
+  let value = root;
+  for (const key of segments) {
+    if (!isObject(value) || !Object.hasOwn(value, key)) return { present: false, value: undefined };
+    value = value[key];
+  }
+  return { present: true, value };
+}
+
+// Removes the leaf, then every ancestor the removal left empty (never one that held anything else).
+function removeAt(root, segments) {
+  const chain = [root];
+  for (const key of segments.slice(0, -1)) chain.push(chain.at(-1)[key]);
+  delete chain.at(-1)[segments.at(-1)];
+  for (let depth = segments.length - 1; depth > 0; depth -= 1) {
+    if (Object.keys(chain[depth]).length > 0) break;
+    delete chain[depth - 1][segments[depth - 1]];
+  }
+}
+
+function setAt(root, segments, value) {
+  let node = root;
+  for (const key of segments.slice(0, -1)) {
+    if (!isObject(node[key])) node[key] = {};
+    node = node[key];
+  }
+  node[segments.at(-1)] = value;
+}
+
+// A key renamed IN PLACE keeps its position in the file: the object that holds it is rebuilt with the
+// new name where the old one stood.
+function renameKey(object, from, to) {
+  const entries = Object.entries(object).map(([key, value]) => [key === from ? to : key, value]);
+  for (const key of Object.keys(object)) delete object[key];
+  for (const [key, value] of entries) object[key] = value;
+}
+
+export function rewriteRenamedConfigKeys(config) {
+  const out = structuredClone(isObject(config) ? config : {});
+  const moves = [];
+  const discarded = [];
+  for (const { from, to, value } of renamedConfigKeys(out)) {
+    const fromSegments = from.split(".");
+    const toSegments = to.split(".");
+    const target = valueAt(out, toSegments);
+    if (target.present) {
+      discarded.push({ from, to, value, kept: target.value });
+      removeAt(out, fromSegments);
+      continue;
+    }
+    // The first segment the two spellings differ at: the whole branch moves when nothing else lives in it.
+    let at = 0;
+    while (fromSegments[at] === toSegments[at]) at += 1;
+    const container = valueAt(out, fromSegments.slice(0, at)).value;
+    const branch = at === fromSegments.length - 1 ? value : container[fromSegments[at]];
+    const alone = at === fromSegments.length - 1 || (isObject(branch) && Object.keys(branch).length === 1 && fromSegments.length - at === 2);
+    if (alone && !Object.hasOwn(container, toSegments[at])) renameKey(container, fromSegments[at], toSegments[at]);
+    else {
+      removeAt(out, fromSegments);
+      setAt(out, toSegments, value);
+    }
+    moves.push({ from, to });
+  }
+  return { config: out, moves, discarded };
+}
+
+async function migrateRenamedConfigKeys(targetDir, projectConfig, { dryRun }) {
+  const files = [];
+  if (projectConfig && existsSync(projectConfig.configPath)) files.push({ file: projectConfig.configPath, read: async () => projectConfig.config });
+  const localPath = path.join(path.dirname(projectConfig?.configPath ?? path.join(targetDir, ".aof", "aof.config.json")), LOCAL_CONFIG_FILE);
+  if (existsSync(localPath)) files.push({ file: localPath, read: async () => JSON.parse(await readFile(localPath, "utf8")) });
+  const moves = [];
+  const discarded = [];
+  let written = false;
+  for (const { file, read } of files) {
+    let config;
+    try { config = await read(); } catch { continue; }
+    const rewritten = rewriteRenamedConfigKeys(config);
+    const label = path.relative(targetDir, file).split(path.sep).join("/");
+    for (const move of rewritten.moves) moves.push({ ...move, file: label });
+    for (const gone of rewritten.discarded) discarded.push({ ...gone, file: label });
+    if ((rewritten.moves.length > 0 || rewritten.discarded.length > 0) && !dryRun) {
+      await writeConfig(file, rewritten.config);
+      written = true;
+    }
+  }
+  if (moves.length === 0 && discarded.length === 0) return null;
+  return { moves, discarded, written };
 }
 
 function normalizeRuntimes(runtimes) {

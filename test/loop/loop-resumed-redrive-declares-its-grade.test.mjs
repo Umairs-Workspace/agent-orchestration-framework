@@ -16,7 +16,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // is cheap and is the one a consumer can act on: 62, 63 and 78 do not need a grade on every
 // drive, they need to know WHICH drives carry one.
 //
-// THE INTERRUPTION IS SEEDED, NOT SIMULATED. A completed `continue` run carrying the loop's
+// THE INTERRUPTION IS SEEDED, NOT SIMULATED. A completed `build` run carrying the loop's
 // declaration is exactly the persisted lineage a process killed between a build and its
 // re-drive leaves behind, and it is written here through the shipped run store — so the
 // resume path below reconstructs from the same bytes production would.
@@ -65,10 +65,10 @@ const declarationFor = (cap) => ({
   scope: "03",
   level: "L2",
   cap,
-  phase: "continue",
+  phase: "build",
   cycle: 1,
   startedAt: "2026-09-01T00:00:00.000Z",
-  id: phaseLoop("continue").id,
+  id: phaseLoop("build").id,
   // 126/02 appends the NINTH key by the same discipline 102/00 used for the eighth, and it is
   // seeded here for the reason stated above: so the "unchanged" comparison below stays a real
   // check rather than an eight-against-nine mismatch. A genuinely pre-126 eight-key record still
@@ -83,7 +83,7 @@ const declarationFor = (cap) => ({
   // 143/03 — the thirteenth, likewise.
   sessions: null,
   // 228/03 (ADR-004 §2) — the fourteenth, likewise: a continue run's loop runs under the shell.
-  parent: phaseLoop("continue").parent,
+  parent: phaseLoop("build").parent,
 });
 
 /** A clean baseline of this rule's era: measured before the story's first drive, nothing inherited. */
@@ -91,7 +91,7 @@ const CLEAN_BASELINE = Object.freeze({ measuredAt: "2026-09-01T00:00:00.000Z", p
 
 /**
  * The state a loop is in when it is killed AFTER a build completed and BEFORE its re-drive
- * started: one completed `continue` run carrying the declaration, and a gate that is still
+ * started: one completed `build` run carrying the declaration, and a gate that is still
  * red. `grade` seeds a grade that was taken before the interruption.
  */
 async function seedInterrupted(fx, { cap = 3, grade = null, baseline = CLEAN_BASELINE } = {}) {
@@ -115,7 +115,7 @@ async function seedInterrupted(fx, { cap = 3, grade = null, baseline = CLEAN_BAS
 function resumingDriver(fx, spawn, seen) {
   return completingDriver(fx, {
     onCommand(command) {
-      if (command === "/aof:continue 03/01 --solo") {
+      if (command === "/aof:build 03/01 --solo") {
         seen.launchesWhenRedriveStarted ??= spawn.calls.length;
         writeFileSync(featurePath(fx), VALID_FEATURE);
       }
@@ -140,7 +140,7 @@ async function resumeOver(fx, { plan = emitsPassing(), grade = null, cap = 3, ba
 }
 
 /** The row of the drive the resume reconstructed — the continue that is not the seeded one. */
-const redriveRow = (state, buildRunId) => state.driven.find((row) => row.phase === "continue" && row.runId !== buildRunId);
+const redriveRow = (state, buildRunId) => state.driven.find((row) => row.phase === "build" && row.runId !== buildRunId);
 
 export const loopResumedRedriveDeclaresItsGradeTests = [
   {
@@ -267,7 +267,7 @@ export const loopResumedRedriveDeclaresItsGradeTests = [
         assert.equal(spawn.calls.length, 2, "…then exactly one grade, for the build the loop completed itself");
         const original = runs.find((run) => run.runId === buildRunId);
         assert.equal(original.brief.gradeBaseline, undefined, "the interrupted build's record is untouched");
-        const redriven = runs.find((run) => run.runId !== buildRunId && run.brief?.loop?.phase === "continue");
+        const redriven = runs.find((run) => run.runId !== buildRunId && run.brief?.loop?.phase === "build");
         assert.ok(redriven, "guard: the resume drove the reconstructed re-drive");
         assert.deepEqual(redriven.brief.gradeBaseline.failures, [], "the re-drive's record carries the baseline it was measured against");
         assert.equal(redriven.brief.gradeBaseline.priorDrives, 1, "…and says it was taken after one prior drive of this story");
@@ -294,7 +294,7 @@ export const loopResumedRedriveDeclaresItsGradeTests = [
         const state = await runLoopBody({ scope: "03" }, gradingCtx(graded, {
           driver, report: capturingReport(), spawn: stubRubric(emitsPassing()),
         }));
-        readings.gradedRow = state.driven.find((row) => row.phase === "continue");
+        readings.gradedRow = state.driven.find((row) => row.phase === "build");
       } finally {
         await graded.cleanup();
       }
@@ -318,7 +318,7 @@ export const loopResumedRedriveDeclaresItsGradeTests = [
           },
         });
         const state = await runLoopBody({ scope: "03" }, gradingCtx(plainFx, { driver, report: capturingReport() }));
-        readings.plainRow = state.driven.find((row) => row.phase === "continue");
+        readings.plainRow = state.driven.find((row) => row.phase === "build");
       } finally {
         await plainFx.cleanup();
       }

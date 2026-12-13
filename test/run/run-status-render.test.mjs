@@ -63,13 +63,13 @@ export const runStatusRenderTests = [
     name: "126/01 task00 — the loop envelope is READ: what the record holds is named, what it does not hold is not invented",
     run() {
       const rows = [
-        [{ phase: "continue", cycle: 2, cap: 3, level: "L2" }, ["continue", "2/3", "L2"], []],
+        [{ phase: "build", cycle: 2, cap: 3, level: "L2" }, ["build", "2/3", "L2"], []],
         [{ phase: "verify", cycle: 3, cap: 3 }, ["verify", "3/3"], ["L1", "L2", "L3"]],
         [{ phase: "refine", level: "L1" }, ["refine", "L1"], ["/"]],
-        [{ cycle: 1, cap: 1, level: "L3" }, ["1/1", "L3"], ["continue", "verify", "refine"]],
+        [{ cycle: 1, cap: 1, level: "L3" }, ["1/1", "L3"], ["build", "verify", "refine"]],
         [{ phase: "wibble", cycle: 2, cap: 3, level: "L2" }, ["wibble", "2/3", "L2"], []],
-        [{}, [], ["continue", "verify", "/", "L1", "L2", "L3"]],
-        [null, [], ["continue", "verify", "/", "L1", "L2", "L3"]],
+        [{}, [], ["build", "verify", "/", "L1", "L2", "L3"]],
+        [null, [], ["build", "verify", "/", "L1", "L2", "L3"]],
       ];
       for (const [loop, shown, absent] of rows) {
         const label = JSON.stringify(loop);
@@ -151,7 +151,7 @@ export const runStatusRenderTests = [
       const streamed = { runId: "w-1", itemRef: "03/01", state: "running", node: "aof-wsl" };
       const out = line([streamed], { now: `${DAY}12:00:00.000Z`, fromWorker: true, answeredFrom: "cache", reportedBy: "aof-wsl" });
       assert.ok(out.includes("w-1") && out.includes("running") && out.includes("node aof-wsl"));
-      for (const absent of ["attempt", "session", "continue", "verify", "L1", "L2", "L3", "elapsed", "last beat"]) {
+      for (const absent of ["attempt", "session", "build", "verify", "L1", "L2", "L3", "elapsed", "last beat"]) {
         assert.ok(!out.includes(absent), `a four-key record shows no ${absent} — ${out}`);
       }
       assertClean(out, "streamed record");
@@ -287,13 +287,13 @@ export const runStatusRenderTests = [
         createdAt: `${DAY}10:00:00.000Z`,
         heartbeatAt: `${DAY}10:10:00.000Z`,
         updatedAt: `${DAY}10:10:00.000Z`,
-        brief: { loop: { loopRunId: "l", scope: "03", level: "L2", cap: 3, phase: "continue", cycle: 2, startedAt: `${DAY}10:00:00.000Z`, id: "id" } },
+        brief: { loop: { loopRunId: "l", scope: "03", level: "L2", cap: 3, phase: "build", cycle: 2, startedAt: `${DAY}10:00:00.000Z`, id: "id" } },
       });
       const withoutNow = runStatusCommand.cli.render({ ref: "03/01", runs: [run], answeredFrom: "disk" }, {});
       const withNoCtx = runStatusCommand.cli.render({ ref: "03/01", runs: [run], answeredFrom: "disk" });
       for (const [label, out] of [["empty faceCtx", withoutNow], ["no faceCtx at all", withNoCtx]]) {
         assert.ok(out.includes(run.runId) && out.includes("running"), `${label}: the line is still a line — ${out}`);
-        assert.ok(out.includes("continue") && out.includes("2/3"), `${label}: the record's own facts survive — ${out}`);
+        assert.ok(out.includes("build") && out.includes("2/3"), `${label}: the record's own facts survive — ${out}`);
         assert.ok(!out.includes("elapsed") && !out.includes("last beat"), `${label}: the figures are absent, not invented — ${out}`);
         assertClean(out, label);
       }
@@ -342,13 +342,13 @@ aofVersion: 0.1.0
           configPath: path.join(projectRoot, ".aof", "aof.config.json"),
           config: { work: { dir: "wiki/work" } },
         };
-        const brief = { loop: { loopRunId: "l", scope: "03", level: "L2", cap: 3, phase: "continue", cycle: 2, startedAt: `${DAY}10:00:00.000Z`, id: "id" } };
+        const brief = { loop: { loopRunId: "l", scope: "03", level: "L2", cap: 3, phase: "build", cycle: 2, startedAt: `${DAY}10:00:00.000Z`, id: "id" } };
         await startRun({ ref: "03/01", dir: storyDir }, { brief, now: `${DAY}10:00:00.000Z`, node: "win-host-a" });
 
         const result = await invoke("work:run-status", { ref: "03/01" }, { workspace });
         const out = runStatusCommand.cli.render(result, { now: `${DAY}10:25:00.000Z` });
         assert.match(out, /^03\/01 — 1 run\(s\):$/mu);
-        assert.ok(out.includes("running") && out.includes("continue") && out.includes("2/3") && out.includes("L2"));
+        assert.ok(out.includes("running") && out.includes("build") && out.includes("2/3") && out.includes("L2"));
         assert.ok(out.includes("attempt 1") && out.includes("node win-host-a"));
         assert.ok(out.includes("elapsed 1500000ms"), out);
         assertClean(out, "invoked result");

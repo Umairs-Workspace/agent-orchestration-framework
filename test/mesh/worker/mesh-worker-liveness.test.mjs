@@ -33,7 +33,7 @@ function fakeTerm({ pid } = {}) {
   };
 }
 
-const BRIEF = { itemRef: "42/07", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:continue 42/07" };
+const BRIEF = { itemRef: "42/07", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:build 42/07" };
 
 export const meshWorkerLivenessTests = [
   {

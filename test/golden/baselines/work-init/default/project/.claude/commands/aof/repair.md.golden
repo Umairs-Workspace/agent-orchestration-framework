@@ -65,7 +65,7 @@ the primary. When no lane exists, the story was built in the primary.
   lane worktree holds uncommitted changes: inspect them in the lane; a heartbeat queue
   (`runs/.heartbeats.ndjson`) or another per-node file is removed from the index and ignored, real
   work is committed on the lane's branch. `run-store:duplicate-run` means a `running` run record
-  stands on the item (`aof work run-status <ref>`): a stale one is reclaimed by `aof work resume`
+  stands on the item (`aof work run-status <ref>`): a stale one is reclaimed by `aof work run-retry <ref>`
   or settled with `aof work run-complete <ref> --outcome failed`; a LIVE one (a session still
   heartbeating) is not yours — end the repair failed naming it. `at-capacity` means every lane slot is
   held (`aof work dispatch --list`); a stranded lane is swept with `aof work dispatch --sweep`.
@@ -123,7 +123,7 @@ These rules are what let an unattended repair run without doing harm. Each is ab
   one is resolved keeping the delivered text, never by rewriting a scenario, and a failing scenario
   is fixed in the code or its step definitions, never by weakening the contract.
 - **It never runs `aof work loop`; the loop resumes itself.** The loop that handed you this halt is
-  waiting on this session's outcome and re-enters its body with `--resume` the moment you end
+  waiting on this session's outcome and re-enters its body with `aof work resume` the moment you end
   `done`. Starting another loop would run two over one scope. Likewise never `aof work drive`.
 - **It fixes the cause, and only the cause.** No refactors, no unrelated fixes, no record edits
   beyond what the cause needs. A problem you notice that is not the cause is reported in your

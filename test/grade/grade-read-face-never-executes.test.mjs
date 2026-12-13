@@ -304,7 +304,7 @@ export const gradeReadFaceNeverExecutesTests = [
   {
     name: "grade/02 no prompt-layer wrapper is added for this command",
     run: async () => {
-      // `53/ADR-008`'s ruling, unchanged: `/aof:continue` and `/aof:verify` ARE the wrappers,
+      // `53/ADR-008`'s ruling, unchanged: `/aof:build` and `/aof:verify` ARE the wrappers,
       // and the prompt-layer wording is 71's.
       const bundleCommands = path.join(repoRoot, "packages", "acd", "assets", "commands");
       const files = await readdir(bundleCommands);

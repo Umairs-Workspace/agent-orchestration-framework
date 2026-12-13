@@ -157,10 +157,18 @@ export const archTests = [
       // 208/01: observation reads the selected workspace store (44 -> 47).
       // The two store modules and their coded-error leaf add no mesh or execution lifecycle edge.
       for (const leaf of ["packages/work/src/store/work-item-store.mjs", "packages/work/src/store/file-store.mjs", "packages/contracts/src/error.mjs"]) assert.ok(graph.seen.has(path.join(root, leaf)), leaf);
-      assert.equal(graph.seen.size, 47, "the 31-module assembly plus seven explicitly owned Codex/policy and observation leaves, the cost meter, the byte gate, the phase-completion contract's module, the awake clock, and the methodology registry with its contribution leaf");
+      // 229/02: runtime-selection reads a plan step's phase from the plan vocabulary's import-free contracts
+      // leaf (`PLAN_STEP_PHASES`), so 47 -> 48 with no lifecycle, provider or mesh edge.
+      assert.ok(graph.seen.has(path.join(root, "packages/contracts/src/work-plan.mjs")), "229/02 adds the plan vocabulary's leaf through runtime-selection");
+      // 229/06: runtime-selection reads a recorded execution envelope through the translation table
+      // (`currentExecution`), the import-free contracts leaf, so 48 -> 49 with no lifecycle, provider or mesh edge.
+      assert.ok(graph.seen.has(path.join(root, "packages/contracts/src/legacy-run-values.mjs")), "229/06 adds the translation table's leaf through runtime-selection");
+      assert.equal(graph.seen.size, 49, "the 31-module assembly plus seven explicitly owned Codex/policy and observation leaves, the cost meter, the byte gate, the phase-completion contract's module, the awake clock, and the methodology registry with its contribution leaf");
       assert.deepEqual(specifiers(source).filter(specifier => specifier.startsWith("@aof/")).sort(), ["@aof/execution/otel-attribution", "@aof/execution/pty", "@aof/execution/session-driver", "@aof/work/phase-brief"], "the adapter uses only the two execution APIs");
       const implementation = await walkImports(path.join(root, "packages/execution/src/session-driver.mjs"));
-      assert.deepEqual([...implementation.seen].map(file => path.relative(root, file).replaceAll("\\", "/")).sort(), ["packages/contracts/src/loop-bounds.mjs", "packages/contracts/src/tui-ready.mjs", "packages/execution/src/codex-app-server.mjs", "packages/execution/src/codex-executable.mjs", "packages/execution/src/codex-process-environment.mjs", "packages/execution/src/codex-protocol-profile.mjs", "packages/execution/src/pty.mjs", "packages/execution/src/runtime-events.mjs", "packages/execution/src/runtime-selection.mjs", "packages/execution/src/runtime-session.mjs", "packages/execution/src/session-driver.mjs", "packages/execution/src/session-model.mjs", "packages/foundation/src/awake-clock.mjs"], "native transport and observation stay in execution (beside the zero-import awake clock); no work, mesh or core import is introduced");
+      // 229/02: the plan vocabulary's import-free contracts leaf joins through runtime-selection (no work, mesh or core edge).
+      // 229/06: so does the translation table (`legacy-run-values.mjs`), whose one import is the coded-error leaf.
+      assert.deepEqual([...implementation.seen].map(file => path.relative(root, file).replaceAll("\\", "/")).sort(), ["packages/contracts/src/error.mjs", "packages/contracts/src/legacy-run-values.mjs", "packages/contracts/src/loop-bounds.mjs", "packages/contracts/src/tui-ready.mjs", "packages/contracts/src/work-plan.mjs", "packages/execution/src/codex-app-server.mjs", "packages/execution/src/codex-executable.mjs", "packages/execution/src/codex-process-environment.mjs", "packages/execution/src/codex-protocol-profile.mjs", "packages/execution/src/pty.mjs", "packages/execution/src/runtime-events.mjs", "packages/execution/src/runtime-selection.mjs", "packages/execution/src/runtime-session.mjs", "packages/execution/src/session-driver.mjs", "packages/execution/src/session-model.mjs", "packages/foundation/src/awake-clock.mjs"], "native transport and observation stay in execution (beside the zero-import awake clock); no work, mesh or core import is introduced");
       assert.deepEqual(deniedPaths(graph), [], "mesh lifecycle import chains are forbidden from the local session driver");
 
       const terminalWs = path.join(root, "packages/server/src/terminal-ws.mjs");
@@ -402,7 +410,12 @@ export const archTests = [
       // imported lazily on a review's first pass, so no other verb evaluates it. None is a driver or a
       // lifecycle module.
       for (const leaf of ["packages/work/src/testing/record.mjs", "packages/work/src/regression-record.mjs", "packages/execution/src/bounded-process.mjs"]) assert.ok(sinkGraph.seen.has(path.join(root, leaf)), leaf);
-      assert.equal(sinkGraph.seen.size, 200, "the configured worker facade includes the lane status transition alongside native phases and questions, the drive's loop-session ports and review snapshot, the integration registry's contributions, the awake clock, the operator profile, the graph path, the local config and the methodology registry");
+      // 229/02 — runtime-selection reads a plan step's phase from `@aof/contracts/work-plan`, an import-free
+      // contracts leaf (200 -> 201); not a driver or a lifecycle module.
+      assert.ok(sinkGraph.seen.has(path.join(root, "packages/contracts/src/work-plan.mjs")), "the plan vocabulary's leaf");
+      // 229/06 — the translation table (`@aof/contracts/legacy-run-values`), whose one import is already in the closure (201 -> 202).
+      assert.ok(sinkGraph.seen.has(path.join(root, "packages/contracts/src/legacy-run-values.mjs")), "the translation table's leaf");
+      assert.equal(sinkGraph.seen.size, 202, "the configured worker facade includes the lane status transition alongside native phases and questions, the drive's loop-session ports and review snapshot, the integration registry's contributions, the awake clock, the operator profile, the graph path, the local config and the methodology registry");
       assert.ok(sinkGraph.seen.size > graph.seen.size, `the session driver reaches ${graph.seen.size} modules versus the sink's ${sinkGraph.seen.size}`);
     },
   },

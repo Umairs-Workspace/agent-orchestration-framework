@@ -189,7 +189,7 @@ export function socketCapViolations(pair) {
   // ── THE CAP IS AN ARGUMENT, NOT MODULE SCOPE ─────────────────────────────────────────
   //
   // AND THE ARBITER HAS AN EXISTENCE FLOOR, because every clause in this block is scoped by
-  // FINDING the signature: rename `subscribedPaneSet` to anything and the `continue` below
+  // FINDING the signature: rename `subscribedPaneSet` to anything and the `build` below
   // silently vacates the cap-is-an-argument clause, the currently-subscribed clause AND the
   // no-module-scope clause in one edit, with the gate reporting zero violations. The constant
   // has such a floor (`declaring.length === 0` above) and the sibling gate

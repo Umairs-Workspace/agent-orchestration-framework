@@ -357,11 +357,11 @@ const task03 = [
 // The session's signal in each continue copy; the loop record names the stage that owns the move.
 const handoffOf = (rel) => (rel.endsWith("review-fix-rereview.md") ? /settleCodeReview/u : /AOF_LOOP_CODE_REVIEW/u);
 const HANDOFF_COPIES = Object.freeze([
-  ".agents/skills/aof-continue/SKILL.md",
-  ".agents/skills/aof-continue/procedure.md",
+  ".agents/skills/aof-build/SKILL.md",
+  ".agents/skills/aof-build/procedure.md",
   ".aof/controls/review-fix-rereview.md",
-  ".claude/commands/aof/continue.md",
-  ".opencode/commands/aof/continue.md",
+  ".claude/commands/aof/build.md",
+  ".opencode/commands/aof/build.md",
 ]);
 const OPERATOR_CONFIG = Object.freeze({ work: { agents: { codeReview: { runtime: "codex", model: "astra", effort: "high" } }, loop: { reviewRounds: 2 } } });
 const withoutHandoff = (rel, text) => {

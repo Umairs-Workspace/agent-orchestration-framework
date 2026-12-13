@@ -308,7 +308,12 @@ function assertUiFrozen(pairs) {
   // message effect keyed on the section, and its section metadata moves out whole to the new
   // `config/sections.tsx` (51 lines: the section list, label, JSON, count and hint helpers). Nothing new is
   // read: no fleet or home file, run-record key, cycle, level or loop state.
-  assert.equal(hash.digest("hex"), "0e21910835c61242fc8c1ffd980cbfa32910fbca23baf697514f4c65a579bd4d", "ui/ changed despite the zero-board-change contract");
+  // RE-PINNED by 229/06 (229/ADR-007 §1), measured: the board's build action reads `Build` and copies `/aof:build <ref>`
+  // (`board/action.mjs`, `action.d.mts`), the board posts the door at `/api/work/build` and types the phase `build`
+  // (`board/api.ts`, `Board.tsx`, `DetailPanel.tsx`), the fleet's phase picker and the runtime form name the phase
+  // `build` (`fleet/Fleet.tsx`, `fleet/api.ts`, `fleet/assign-affordance.d.mts`, `config/RuntimeSettings.tsx`). Only
+  // the word moved: no route, run key, cycle, level or loop state is read that was not read before.
+  assert.equal(hash.digest("hex"), "37221e646a601a45f01f8ff66e8ce80a4420baa56f04e1a534d49f5863f1fb08", "ui/ changed despite the zero-board-change contract");
 }
 
 export const archTests = [
@@ -471,7 +476,10 @@ export const archTests = [
         // byte-identical. Re-pinned rather than dropped, per 55/VERIFICATION F-55-02-1 — an
         // unpinned file is covered by no byte-freeze at all.
         // RE-PINNED by 142: work owns the unchanged command body; core supplies execution and cache services.
-        ["packages/work/src/commands/run-status.mjs", "7d2f994f5eaf1469e0c1e04da364a265d25cf958d0c59bd9f73b1ac714773ebe"],
+        // RE-PINNED by 229/06 (229/ADR-007 §3): the status verb reads each run record through the translation table
+        // (`currentRunRecords`), so a record written with phase `continue` is answered as `build`, and its line prints
+        // that. The record on disk and every key of the document are unchanged (+3 −1). No state edge moved.
+        ["packages/work/src/commands/run-status.mjs", "771e908c2feecfe4340f03df1b1b5cf7e481dedaaf77f576acaac3ef40ef83b7"],
         // RE-PINNED by 127/04 (ADR-006 §2, task 02): `/api/work/list` threads `includeArchived=1`
         // through to `work:list`'s own `all` — the ONE parameter that story adds. The run/board seam
         // is otherwise untouched: no run key, no loop-state read, the envelope's shape unchanged.
@@ -512,7 +520,10 @@ export const archTests = [
         // before its body, invokes `diagram:scene` `session` only, and hands the answer to the injected
         // `conversations` port, or answers 503 without one), and `streamDiagramEvents` forwarding that port's
         // events as `conversation` events. No run key, cycle or loop state is read; `handleWorkApi` byte-identical.
-        ["packages/server/src/board-ui.mjs", "499d77cf10ae861061472363874bda600ed4fcca67818935d992a9bcadb90600"],
+        // RE-PINNED by 229/06 (229/ADR-007 §1): the build door's route follows its phase, `/api/work/continue` →
+        // `/api/work/build` (two literals, one comment). The same `handlePhaseDoor` answers it, behind the same
+        // admission; no run key, cycle or loop state is read, and `handleWorkApi` is otherwise byte-identical.
+        ["packages/server/src/board-ui.mjs", "f04e380c291af20e6abe9bae6d63d691e16b098ee8f2a5dde0c928a317fdfd83"],
       ]);
       for (const [rel, digest] of pins) assert.equal(await normalizedDigest(path.join(root, rel)), digest, `${rel}: frozen run/board seam changed`);
       const uiPairs = await uiTreePairs();

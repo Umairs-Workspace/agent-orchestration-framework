@@ -157,7 +157,7 @@ export const archTests = [
       // only inside an assertion message, so both iterations executed an identical body and a
       // severity-keyed re-route planted at that site left the whole tier green.
       const model = await shipped();
-      const anchored = path.join(root, "packages", "acd", "assets", "commands", "continue.md");
+      const anchored = path.join(root, "packages", "acd", "assets", "commands", "build.md");
       const at = async (severity) => {
         const report = await runAudit({
           repoRoot: root,
@@ -179,7 +179,7 @@ export const archTests = [
       // every finding is addressed identically for a reason that has nothing to do with severity).
       assert.equal(warned.severity, "warn");
       assert.equal(errored.severity, "error");
-      assert.equal(warned.about, "prose:packages/acd/assets/commands/continue.md", "the anchor resolved to a declared instrument");
+      assert.equal(warned.about, "prose:packages/acd/assets/commands/build.md", "the anchor resolved to a declared instrument");
       assert.ok(ownersOfInstrument(warned.about, model).length >= 2, "…owned by more than one loop");
       assert.equal(resolveAddressees(warned.about, model, escalationActorOf(model)).via, "reference-owner", "…and resolving through a reference-owner");
 

@@ -99,12 +99,12 @@ const PRE_59_CODES = Object.freeze([
 // set while claiming to measure a fixed one, which is precisely what breaks the moment 59/04 ships
 // the day-one auditor into this directory.
 const PRE_59_RECORDS = Object.freeze([
-  "autonomous-cascade-watcher.md",
-  "autonomous-cascade.md",
   "build-to-green-watcher.md",
   "build-to-green.md",
   "mesh-assignment-reclaim.md",
   "operator.md",
+  "plan-cascade-watcher.md",
+  "plan-cascade.md",
   "product-owner.md",
   "retrospective-memory-ingest.md",
   "review-fix-rereview-watcher.md",
@@ -120,13 +120,13 @@ const PRE_59_RECORDS = Object.freeze([
 // The signature milestone 57 froze over the eleven records that existed then and 58 re-used over
 // fourteen — copied, never re-derived. `path.basename : code : the key the message names`.
 const PRE_59_SIGNATURE = Object.freeze([
-  "autonomous-cascade.md:loop-field-prose-only:actuator",
-  "autonomous-cascade.md:loop-owner-unknown:owner",
   "build-to-green.md:loop-field-prose-only:reference",
   "build-to-green.md:loop-field-prose-only:measurement",
   "build-to-green.md:loop-field-prose-only:actuator",
   "build-to-green.md:loop-owner-unknown:owner",
   "mesh-assignment-reclaim.md:loop-owner-unknown:owner",
+  "plan-cascade.md:loop-field-prose-only:actuator",
+  "plan-cascade.md:loop-owner-unknown:owner",
   "retrospective-memory-ingest.md:loop-field-prose-only:reference",
   "retrospective-memory-ingest.md:loop-field-prose-only:measurement",
   "retrospective-memory-ingest.md:loop-owner-unknown:owner",

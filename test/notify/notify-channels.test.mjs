@@ -376,7 +376,7 @@ export const notifyChannelsTests = [
     run() {
       const F = { ref: "127", phase: "build", elapsedMs: 720000, question: "Q?", stop: { id: "story-failed", producer: "gate", remedy: "Fix it.", ref: "127/03" }, outcome: { by: "umair", answer: "b", askedAt: "A", parkedAt: "P", cause: "SIGKILL", title: "T" } };
       const answer = 'aof work answer 127 "…"';
-      const resume = "aof work loop 127 --resume";
+      const resume = "aof work resume 127";
       for (const [event, phase, elapsedMs, question, stop, outcome, answerPath] of [
         ["session-needs-input", "build", 720000, "Q?", null, null, answer],
         ["session-answered", "build", 720000, null, null, { by: "umair", answer: "b" }, null],

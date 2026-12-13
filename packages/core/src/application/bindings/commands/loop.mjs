@@ -1,4 +1,5 @@
 // Core assembly: construct once per application; collaborators are supplied explicitly.
+import { currentRunRecords } from "@aof/contracts/legacy-run-values";
 import { createLoopShell } from "@aof/work-loop/commands/loop";
 import { CONTROL_FINDING_CODES } from "@aof/work/audit/controls";
 import {
@@ -16,7 +17,8 @@ import { createTestRecord } from "@aof/work/testing/record";
 import { runBounded } from "@aof/execution/bounded-process";
 import { resolveWorkspaceId } from "@aof/mesh/workspace-identity";
 
-import { claudeModelFamily, resolveCodeReview, resolveExecution, resolveExecutionResume } from "@aof/execution/runtime-selection";
+import { claudeModelFamily, resolveCodeReview, resolveExecution, resolveExecutionResume, withPlannedChoices } from "@aof/execution/runtime-selection";
+import { readPlan } from "@aof/work/plan-store";
 
 export function assembleCommandsLoop({ claudeTrustServices, runtimeSessionServices, workServices, loopProgressServices, loopCycleServices, commandsResolveServices, commandsGradeServices, runStoreServices, effectsRunTransitionsServices, degradeServices, meshWorktreeServices, loopWaveServices, loopChildDriveServices, loopAskServices, loopDiagServices, notifyNotifyServices, loopStopServices, loopStopRequestServices, provideCommandCore }) {
   // Core composition; @aof/work-loop owns the implementation.
@@ -51,6 +53,7 @@ export function assembleCommandsLoop({ claudeTrustServices, runtimeSessionServic
   const { settleDriven } = loopCycleServices;
   const { settleStoryCycle } = loopCycleServices;
   const { settleCodeReview } = loopCycleServices;
+  const { settleItemSteps, settleReviews } = loopCycleServices;
   const { transitionOptionsFor } = loopCycleServices;
   const { reenterPrimaryAsks } = loopCycleServices;
   // 147 — the repair of a lane halt, the launch's.
@@ -59,7 +62,9 @@ export function assembleCommandsLoop({ claudeTrustServices, runtimeSessionServic
   const { resolveItemExact } = commandsResolveServices;
   const { declaredRubric, usableCommand } = commandsGradeServices;
 
-  const { readRuns } = runStoreServices;
+  // 229/06 (ADR-007 §3) — the loop reads every run record through the translation table, so a loop declared
+  // before the rename resumes at its build step. The record on disk is never rewritten.
+  const readRuns = async (item) => currentRunRecords(await runStoreServices.readRuns(item));
   const { staleRunningRuns } = runStoreServices;
   const { transitionRunStart } = effectsRunTransitionsServices;
   const { transitionStaleRunsReclaimed } = effectsRunTransitionsServices;
@@ -103,8 +108,10 @@ export function assembleCommandsLoop({ claudeTrustServices, runtimeSessionServic
     work: { loadWorkspace },
     progress: { decideBuildProgress, evaluateProgressPolicy, readProgressSamples },
     doctor: { CONTROL_FINDING_CODES },
-    cycle: { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, retryUntilTerminal, runBrief, settleCodeReview, settleDriven, settleStoryCycle, transitionOptionsFor, reenterPrimaryAsks, repairLaneHalt },
-    sessions: { claudeModelFamily, codeReviewLine, configuredCodeReview, configuredSessionModels, normalizeEffort, parseSessionChoices, resolveSessionTable, SESSION_PHASES, sessionTableLine, resolveCodeReview, resolveExecution, resolveExecutionResume, runtimeSession: runtimeSessionServices },
+    cycle: { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, retryUntilTerminal, runBrief, settleCodeReview, settleDriven, settleItemSteps, settleReviews, settleStoryCycle, transitionOptionsFor, reenterPrimaryAsks, repairLaneHalt },
+    sessions: { claudeModelFamily, codeReviewLine, configuredCodeReview, configuredSessionModels, normalizeEffort, parseSessionChoices, resolveSessionTable, SESSION_PHASES, sessionTableLine, resolveCodeReview, resolveExecution, resolveExecutionResume, withPlannedChoices, runtimeSession: runtimeSessionServices },
+    // 229/ADR-001 §6 — the loop reads an item's plan through the plan's one store.
+    plans: { readPlan },
     items: { resolveItemExact },
     gradeCommand: { declaredRubric, usableCommand },
     placement: { meshNodeIdOf, resolveWorkspaceId },

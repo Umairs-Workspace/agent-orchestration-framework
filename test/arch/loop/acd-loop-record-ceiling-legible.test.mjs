@@ -13,7 +13,7 @@ import { renderExecutionDocument } from "@aof/work-graph/record-render";
 // 78/00's contract; this is the one that matters to a reader, and it is the one that can regress
 // silently when a renderer folds two branches together.
 
-const CAP_KEY = "work.autonomous.maxAttempts";
+const CAP_KEY = "work.loop.maxAttempts";
 
 const ceilingField = (declared) => (
   ["none", "unknown", "uncapped"].includes(declared)
@@ -46,7 +46,7 @@ const runs = Array.from({ length: 4 }, (unused, index) => ({
       scope: "78",
       level: "L1",
       cap: 3,
-      phase: "continue",
+      phase: "build",
       cycle: index + 1,
       startedAt: "2026-09-01T00:00:00.000Z",
     },
@@ -62,7 +62,7 @@ const runs = Array.from({ length: 4 }, (unused, index) => ({
 
 const renderUnder = (declared) => {
   const registry = registryFor(declared);
-  const model = projectExecution({ registry, runs, config: { work: { autonomous: { maxAttempts: 6 } } } });
+  const model = projectExecution({ registry, runs, config: { work: { loop: { maxAttempts: 6 } } } });
   return renderExecutionDocument({ model, registry, ref: "78/01" });
 };
 

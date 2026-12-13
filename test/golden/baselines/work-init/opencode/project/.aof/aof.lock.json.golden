@@ -159,6 +159,16 @@
         "generatedAt": "<timestamp>"
       },
       {
+        "path": ".opencode/commands/aof/assess.md",
+        "runtime": "opencode",
+        "resource": {
+          "id": "assess",
+          "kind": "command"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
         "path": ".opencode/commands/aof/assimilate-code.md",
         "runtime": "opencode",
         "resource": {
@@ -179,10 +189,10 @@
         "generatedAt": "<timestamp>"
       },
       {
-        "path": ".opencode/commands/aof/continue.md",
+        "path": ".opencode/commands/aof/build.md",
         "runtime": "opencode",
         "resource": {
-          "id": "continue",
+          "id": "build",
           "kind": "command"
         },
         "hash": "sha256:<hash>",
@@ -273,16 +283,6 @@
         "runtime": "opencode",
         "resource": {
           "id": "insert-uat",
-          "kind": "command"
-        },
-        "hash": "sha256:<hash>",
-        "generatedAt": "<timestamp>"
-      },
-      {
-        "path": ".opencode/commands/aof/loop-diagram.md",
-        "runtime": "opencode",
-        "resource": {
-          "id": "loop-diagram",
           "kind": "command"
         },
         "hash": "sha256:<hash>",

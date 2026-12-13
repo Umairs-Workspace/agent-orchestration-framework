@@ -24,7 +24,7 @@
 import { workStoryDependsTests } from "./work-story-depends.test.mjs";
 // THE STORY-SPAN REF (`NN/MM-PP`) — an operator naming a SLICE of a milestone to drive.
 // Both admitting surfaces in one suite (`findWork` resolves the ref, `nextWork` scopes the
-// walk), including the rule that keeps the form safe to hand to `aof:continue`: a span
+// walk), including the rule that keeps the form safe to hand to `aof:build`: a span
 // never offers its milestone for acceptance, because the stories outside it were never read.
 import { workStorySpanScopeTests } from "./work-story-span-scope.test.mjs";
 // milestone 66 / story 02 — THE CONTROLS LANE (ADR-003 §2/§3). `work:doctor` gains one

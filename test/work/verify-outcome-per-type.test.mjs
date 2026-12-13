@@ -30,7 +30,7 @@ const DEVELOPER_AGENT = path.join(BUNDLE, "agents", "aof-developer.md");
 // "instructs someone to author an OUTCOME.md" — the SAME shape
 // test/arch/run/acd-outcome-authored-by-verify.test.mjs uses for the developer agent, so
 // the two surfaces are judged by one rule. A prompt that merely NAMES the document
-// (continue.md: "`VERIFICATION.md`/`OUTCOME.md` authorship … belong to `aof:verify`")
+// (build.md: "`VERIFICATION.md`/`OUTCOME.md` authorship … belong to `aof:verify`")
 // is not an instruction to author one — the verb must PRECEDE the filename.
 const AUTHORING_INSTRUCTION = /\b(write|author|fill|edit|instantiate)[^\n]{0,60}OUTCOME\.md/i;
 

@@ -27,7 +27,7 @@ export const teachFrameTests = [
       const parts = ["Teaching mode:", "Objective:", "The work:", "Where it stands:", "First question:"].map((label) => opening.indexOf(`**${label}**`));
       assert.ok(parts.every((at) => at >= 0), "the header names all five parts");
       assert.deepEqual([...parts].sort((a, b) => a - b), parts, "the parts appear in order");
-      assert.match(opening, /the exits are `aof:continue <ref>` and `aof:manual <ref>`/u);
+      assert.match(opening, /the exits are `aof:build <ref>` and `aof:manual <ref>`/u);
       assert.match(opening, /Nothing else goes in the opening\.\*\* It names no run record, sync queue, test scope, permission setting, command internals or ADR, fitness-function or finding id, and it prints no outcome line/u);
       assert.doesNotMatch(source(), /<banner>/u, "the recited banner is gone");
     },
@@ -74,7 +74,7 @@ export const teachFrameTests = [
       const boundary = region("boundary");
       assert.match(boundary, /This holds in every turn of the session, not only the first/u);
       assert.match(boundary, /AOF edits no file under `files:`, spawns no developer and applies no fix/u);
-      assert.match(boundary, /A request to write the code, at any rung and in any wording, is answered by naming the exits, never by complying:\*\* `aof:continue <ref>`[^]*`aof:manual <ref>`/u);
+      assert.match(boundary, /A request to write the code, at any rung and in any wording, is answered by naming the exits, never by complying:\*\* `aof:build <ref>`[^]*`aof:manual <ref>`/u);
     },
   },
   {
@@ -108,7 +108,7 @@ export const teachFrameTests = [
       const handOff = region("hand_off");
       assert.match(handOff, /When the human asks to hand the story to an agent, the session appends `- <date> — Hand-off <ref> from teach:` under `## Notes & decisions in flight` in the item's `STATE\.md`/u);
       assert.match(handOff, /listing the `files:` the human changed, their commits since the run was minted, and the scenarios green and red/u);
-      assert.match(handOff, /The session then closes its run `done`(?: \([^)]*\))? and names `aof:continue <ref>`, saying the build will start from the human's files and report each human-written line it changes/u);
+      assert.match(handOff, /The session then closes its run `done`(?: \([^)]*\))? and names `aof:build <ref>`, saying the build will start from the human's files and report each human-written line it changes/u);
     },
   },
   {
@@ -135,9 +135,9 @@ export const teachFrameTests = [
     },
   },
   ...[
-    [/this command.s first act\.\*\* Run `aof work continue <ref> --teach --json`[^]*A door refusal ends the session with nothing minted/u, "the door is the first act, and a refusal mints nothing"],
-    [/A `continue-teach-not-a-story` refusal for a milestone or a `NN\/MM-PP` span runs `aof work next <ref> --json` and names the ready stories/u, "not-a-story names the ready stories"],
-    [/This session does not walk the re-entry sweep and never runs `aof work resume`/u, "no re-entry sweep, no resume"],
+    [/this command.s first act\.\*\* Run `aof work build <ref> --teach --json`[^]*A door refusal ends the session with nothing minted/u, "the door is the first act, and a refusal mints nothing"],
+    [/A `build-teach-not-a-story` refusal for a milestone or a `NN\/MM-PP` span runs `aof work next <ref> --json` and names the ready stories/u, "not-a-story names the ready stories"],
+    [/This session does not walk the re-entry sweep and never runs `aof work run-retry`/u, "no re-entry sweep, no resume"],
     [/Mint the run with `aof work run-start <ref> --json` before anything is printed/u, "the run is minted before anything is printed"],
     [/Close the run with `aof work run-complete <ref> --outcome done`, never `failed`/u, "the run closes done, never failed"],
     [/A story whose `reads:` is absent, or whose tasks are thin or untagged, halts and sends the operator to `aof:refine <ref>`/u, "an unrefined story halts to aof:refine"],
@@ -149,7 +149,7 @@ export const teachFrameTests = [
     name: "179/02 the order holds: the door, then the mint, then the opening",
     run: () => {
       const process = region("process");
-      const door = process.indexOf("aof work continue <ref> --teach --json");
+      const door = process.indexOf("aof work build <ref> --teach --json");
       const mint = process.indexOf("aof work run-start <ref> --json");
       const opening = process.indexOf("**Open** (`<opening>`)");
       assert.ok(door >= 0 && mint > door && opening > mint, "door → mint → opening");

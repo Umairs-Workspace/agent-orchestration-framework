@@ -85,6 +85,10 @@
         },
         {
           "action": "create",
+          "path": ".claude/commands/aof/assess.md"
+        },
+        {
+          "action": "create",
           "path": ".claude/commands/aof/assimilate-code.md"
         },
         {
@@ -93,7 +97,7 @@
         },
         {
           "action": "create",
-          "path": ".claude/commands/aof/continue.md"
+          "path": ".claude/commands/aof/build.md"
         },
         {
           "action": "create",
@@ -130,10 +134,6 @@
         {
           "action": "create",
           "path": ".claude/commands/aof/insert-uat.md"
-        },
-        {
-          "action": "create",
-          "path": ".claude/commands/aof/loop-diagram.md"
         },
         {
           "action": "create",

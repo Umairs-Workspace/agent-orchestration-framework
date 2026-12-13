@@ -75,14 +75,13 @@ const LAUNCH_COMPOSER = "packages/mesh/src/worker-launch.mjs";
 // The ONE module allowed to author a slash command for an assignment phase.
 const DIRECTIVE_HOME = "packages/mesh/src/assignment-directive.mjs";
 
-// The delivered four answers, byte for byte. Retyped ON PURPOSE: this is the one place a
+// The delivered answers, byte for byte (229/07 removed `autonomous`: the cascade is the loop launch `start`, which types no command). Retyped ON PURPOSE: this is the one place a
 // literal is the contract rather than a duplication, because the claim IS that the bytes a
 // worker types have not moved. Every other leg derives its expectation.
 const DELIVERED_COMMANDS = Object.freeze({
   refine: "/aof:refine 63 --all",
-  continue: "/aof:continue 63",
+  build: "/aof:build 63",
   verify: "/aof:verify 63",
-  autonomous: "/aof:autonomous 63",
 });
 
 const QUOTE = "[\"'`]";
@@ -268,17 +267,17 @@ export const archTests = [
     },
   },
   {
-    name: "arch/63 FF-6306: exactly ONE phase resolves to a launch that is not a session, it is `autonomous`, and the answer set is driven from ASSIGNMENT_PHASES rather than a list of four",
+    name: "arch/63 FF-6306: exactly ONE phase resolves to a launch that is not a session, it is `start`, and the answer set is driven from ASSIGNMENT_PHASES rather than a list of four",
     run: () => {
       const kinds = new Map(ASSIGNMENT_PHASES.map((phase) => [phase, assignmentDirectiveResolution(phase, "63").kind]));
       const loopPhases = [...kinds].filter(([, kind]) => kind === ASSIGNMENT_LAUNCH_LOOP).map(([phase]) => phase);
-      assert.deepEqual(loopPhases, ["autonomous"], "exactly one phase resolves to a loop, and it is the one with a coordinator to remove");
-      for (const phase of ASSIGNMENT_PHASES.filter((p) => p !== "autonomous")) {
+      assert.deepEqual(loopPhases, ["start"], "exactly one phase resolves to a loop, and it is the one with a coordinator to remove");
+      for (const phase of ASSIGNMENT_PHASES.filter((p) => p !== "start")) {
         assert.equal(kinds.get(phase), ASSIGNMENT_LAUNCH_SESSION, `${phase} resolves to the session kind`);
         assert.equal(assignmentDirectiveLaunch(assignmentDirectiveResolution(phase, "63")), null, `${phase} produces no launch for the wire`);
       }
       // The admitted answer's shape is EXACTLY ADR-010 §2's — never `{ program, argv }`.
-      const loop = assignmentDirectiveResolution("autonomous", "63");
+      const loop = assignmentDirectiveResolution("start", "63");
       assert.deepEqual(Object.keys(loop).sort(), ["command", "kind", "scope"], "the resolver returns { kind, command, scope } and nothing else");
       assert.equal(loop.command, null, "a loop resolution carries no command to type");
       assert.deepEqual(assignmentDirectiveLaunch(loop), { kind: ASSIGNMENT_LAUNCH_LOOP, scope: "63" }, "and the wire projection is the kind and the scope");
@@ -333,14 +332,14 @@ export const archTests = [
     run: () => {
       // Every plant is SYNTHESIZED rather than string-replaced into the real source, so a
       // correct refactor of the real files can never turn a plant into a vacuous no-op.
-      assert.deepEqual(authorsSlashCommand('const c = `/aof:autonomous ${itemRef}`;'), ["`/aof:autonomous ${itemRef}`"], "a second speller of the cascade command is detected");
+      assert.deepEqual(authorsSlashCommand('const c = `/aof:build ${itemRef}`;'), ["`/aof:build ${itemRef}`"], "a second speller of an assignment command is detected");
       assert.deepEqual(authorsSlashCommand('if (command.includes("/aof:refine")) return "refine";'), [], "…while READING a delivered command string is not a second speller");
 
       assert.ok(programLiteralProblems("planted.mjs", 'const launch = { program: "aof", args: ["work", "loop", scope] };').length > 0, "`{ program: \"aof\", args: [...] }` — the shape ADR-010 §2 struck — is caught");
       assert.ok(programLiteralProblems("planted.mjs", 'const cmd = `aof work loop ${scope}`;').length > 0, "…and so is the rendered-argv spelling FF-6305's adjacency sweep cannot see");
       assert.ok(programLiteralProblems("planted.mjs", 'frame.bin = "aof";').length > 0, "a bin property assigned a literal is caught too");
       assert.deepEqual(programLiteralProblems("clean.mjs", 'const launch = { program: declared.program, args: [...declared.args, scope] };'), [], "the correct, declaration-sourced form stays clean");
-      assert.deepEqual(programLiteralProblems("clean.mjs", 'const c = `/aof:continue ${itemRef}`;'), [], "and a slash command is not a command-shaped program prefix");
+      assert.deepEqual(programLiteralProblems("clean.mjs", 'const c = `/aof:build ${itemRef}`;'), [], "and a slash command is not a command-shaped program prefix");
 
       assert.ok(levelProblems("planted.mjs", 'const argv = ["work", "loop", scope, "--level", level];').length > 0, "a --level flag on this path is caught");
       assert.ok(levelProblems("planted.mjs", 'const level = "L3";').length > 0, "…and so is a level literal");
@@ -360,9 +359,9 @@ export const archTests = [
     },
   },
   {
-    name: "arch/63 FF-6306 (ADR-010 §3): a story-shaped ref on the autonomous phase is refused with a code, while the SAME ref on continue and verify resolves exactly as today",
+    name: "arch/63 FF-6306 (ADR-010 §3): a story-shaped ref on the start phase is refused with a code, while the SAME ref on continue and verify resolves exactly as today",
     run: () => {
-      const refused = assignmentDirectiveResolution("autonomous", "63/03");
+      const refused = assignmentDirectiveResolution("start", "63/03");
       assert.equal(refused.refused, true, "a story-shaped ref is refused by the resolver");
       assert.equal(refused.code, ASSIGNMENT_LOOP_SCOPE_UNSUPPORTED, "…with a code");
       assert.equal(refused.scope, null, "carrying no scope");
@@ -370,7 +369,7 @@ export const archTests = [
       assert.equal(assignmentDirectiveLaunch(refused), null, "and nothing for the wire");
       assert.ok(Array.isArray(refused.detail?.admits) && refused.detail.admits.length > 0, "the refusal names the scope forms that DO exist, from the loop's own answer");
 
-      for (const phase of ["continue", "verify", "refine"]) {
+      for (const phase of ["build", "verify", "refine"]) {
         const resolution = assignmentDirectiveResolution(phase, "63/03");
         assert.equal(resolution.refused, undefined, `${phase} is not refused for the SHAPE of its ref`);
         assert.equal(resolution.command, assignmentDirectiveCommand(phase, "63/03"), `${phase} resolves exactly as it does today`);
@@ -480,13 +479,13 @@ export const archTests = [
       // home. The count is pinned WITH its provenance: 63's twelve are the first twelve, unrenamed
       // and in order, and every member past them is one of 129's three — so a stop the mesh
       // needed and smuggled in would still be a red here, which is what this control is for.
-      assert.equal(LOOP_STOPS.length, 16, "the halt vocabulary is 63's twelve plus 129/01's three lane stops and 209/03's board conflict");
+      assert.equal(LOOP_STOPS.length, 18, "the halt vocabulary is 63's twelve plus 129/01's three lane stops, 209/03's board conflict and 229/08's two plan-step stops");
       assert.deepEqual(LOOP_STOPS.slice(0, 12), [
         "uat-gate", "dependency-blocked", "cap-exhausted", "deadline-exhausted",
         "progress-exhausted", "no-progress", "grade-indeterminate", "session-needs-input",
         "run-not-retryable", "retry-parked", "unmapped-item-type", "operator-interrupt",
       ], "the twelve frozen before 63 are the first twelve, unrenamed and in order");
-      assert.deepEqual(LOOP_STOPS.slice(12), ["lane-open-failed", "lane-merge-refused", "lane-merge-conflict", "board-conflict"], "…and the only members past them are 129/01's three lane stops and 209/03's board conflict");
+      assert.deepEqual(LOOP_STOPS.slice(12), ["lane-open-failed", "lane-merge-refused", "lane-merge-conflict", "board-conflict", "benchmark-failed", "approval-refused"], "…and the only members past them are 129/01's three lane stops, 209/03's board conflict and 229/08's benchmark-failed and approval-refused");
       assert.ok(Object.isFrozen(LOOP_STOPS), "…and it is frozen");
       const sources = await meshSources();
       for (const { rel, code } of sources) {

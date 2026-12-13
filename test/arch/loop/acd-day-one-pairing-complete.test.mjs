@@ -30,7 +30,7 @@ const CHECKS = Object.freeze([
 const OPTIMIZERS = Object.freeze([
   "loop:build-to-green",
   "loop:review-fix-rereview",
-  "loop:autonomous-cascade",
+  "loop:plan-cascade",
 ]);
 
 async function shippedFiles() {

@@ -161,7 +161,7 @@ tagged **milestone** or **spike**, and — under `"stream"` — the ref each was
 graph (edges + their rationale, incl. each milestone→spike gate), and the validate result. Next,
 under `"backlog"`: `aof:promote <slug>` for each driver in PRD order as the operator schedules it,
 then the steps below. Under `"stream"`, per milestone and in `depends` order: `aof:refine <NN>` to
-break it into stories, `aof:continue <NN>` to build and review it, `aof:verify <NN>` to accept it. A
-spike needs no refine — run the investigation, then `aof:verify <NN>`. (`aof:autonomous <range>`
-still drives the lot unattended, but it is deprecated in favour of loop engineering.)
+break it into stories, `aof:build <NN>` to build and review it, `aof:verify <NN>` to accept it. A
+spike needs no refine — run the investigation, then `aof:verify <NN>`. (`aof work start <range>`
+drives the lot unattended.)
 </output>

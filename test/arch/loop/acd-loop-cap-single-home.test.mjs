@@ -3,12 +3,17 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { blockOrStatementAfter, markedRegion, matchedBraceBody, matchedParenSpan, stripComments } from "../../support/source-slice.mjs";
+import { blockOrStatementAfter, matchedBraceBody, matchedParenSpan, stripComments } from "../../support/source-slice.mjs";
 import { assertFamilyPurity } from "../../support/module-family.mjs";
 // 61/FF-6111 — the leaf whose clamp and whose derived refusal this guard now also keeps.
 import * as loopBounds from "@aof/contracts/loop-bounds";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+// 229/ADR-007 §2 — the ceiling's key is `work.loop.maxAttempts`, read through the loop-bounds leaf's one accessor
+// (`maxAttemptsFromConfig`, FF-6901's home for `work.loop.*`). A READ is a call to that accessor; the four
+// resolution sites and the one inspector are unchanged in number and in their `?? 3`. The old namespace,
+// `work.autonomous`, is read nowhere: the key is renamed, never aliased (the loop refuses it, `config-key-renamed`).
+const CAP_READ = /\bmaxAttemptsFromConfig\([^()]*\)/gu;
 const EXPECTED_READERS = Object.freeze([
   "packages/work/src/commands/run-retry.mjs",
   "packages/work/src/commands/resume.mjs",
@@ -16,20 +21,9 @@ const EXPECTED_READERS = Object.freeze([
   "packages/work-loop/src/commands/loop.mjs",
 ]);
 const DECLARATION_INSPECTORS = Object.freeze(["packages/work/src/doctor/loop-ready.mjs"]);
-const SHELL_TOKENS = Object.freeze(["Loop until", "aof work next", "aof work run-start", "run-retry", "maxAttempts", "heartbeatStaleMs", "stop_conditions"]);
-// THE CLOSED COLLECTION OF RANGE DRIVERS (ADR-008 §1; ADR-010 §21; task 05's `CAP-MUT-14`/`15`).
-// The seven-token denylist above names SEVEN LITERALS and can therefore only ever reject the seven
-// spellings someone already thought of: measured, appending "run `aof work drive-continue <range>`
-// — that is the command that drives the range" to the prompt left this gate 4/4 green. The rule the
-// contract actually states is CLOSED, not enumerated — "names no OTHER command for driving the
-// range" — so the instrument has to be a closed SET over the `aof work <verb>` commands the prompt
-// names, not a longer denylist. The denylist is deliberately NOT widened (STORY.md's feasibility
-// pass is explicit); it keeps answering for the seven prose-shell tokens, and this set answers for
-// the alternate-driver rule.
-const RANGE_DRIVERS = Object.freeze(["loop"]);
-const PROCESS_OPEN = "<process>";
-const PROCESS_CLOSE = "</process>";
-const AUTONOMOUS = "packages/acd/assets/commands/autonomous.md";
+// 229/ADR-007 §2 retired the `autonomous` prompt and, with it, the prompt classifier this guard kept over it (the seven
+// shell tokens, the closed one-driver rule, CAP-MUT-10…15): its subject no longer exists. `aof work start` is the one front
+// door, and its descriptor is held by the plan and lifecycle controls (FF-22901, FF-22905).
 
 async function modules(dir = path.join(root, "packages", "core", "src")) {
   const out = [];
@@ -39,10 +33,6 @@ async function modules(dir = path.join(root, "packages", "core", "src")) {
     else if (entry.name.endsWith(".mjs")) out.push(target);
   }
   return out;
-}
-
-function stripHtml(source) {
-  return source.replace(/<!--[\s\S]*?-->/gu, " ");
 }
 
 function lineOf(text, at) {
@@ -86,12 +76,12 @@ function lineOf(text, at) {
 // site read as an inspector. The defect was the species and the silence, not a measured false pass.
 function capSites(code, rel) {
   const sites = [];
-  for (const match of code.matchAll(/autonomous\?\.maxAttempts\b/gu)) {
+  for (const match of code.matchAll(CAP_READ)) {
     const line = lineOf(code, match.index);
     const region = blockOrStatementAfter(code, match.index + match[0].length);
     assert.ok(
       region != null,
-      `${rel}:${line}: NOT FOUND — no statement or block follows the \`autonomous?.maxAttempts\` read, so the region this gate classifies cannot be cut. Fix the cut; never widen it back into a positional slice.`,
+      `${rel}:${line}: NOT FOUND — no statement or block follows the \`maxAttemptsFromConfig(…)\` read, so the region this gate classifies cannot be cut. Fix the cut; never widen it back into a positional slice.`,
     );
     const fallback = /^\s*\?\?\s*(\d+)\b/u.exec(region.body);
     sites.push({ kind: fallback == null ? "inspector" : "resolver", fallback: fallback?.[1] ?? null, line });
@@ -124,7 +114,7 @@ function capProblems(units) {
   }
   for (const rel of [...resolvers].sort()) {
     if (!EXPECTED_READERS.includes(rel)) {
-      problems.push(`CAP-MUT-01/02: ${rel} RESOLVES work.autonomous.maxAttempts — a new resolution site is a second home for the bound, not a convenience. Supplying a default is what makes a module a resolver, whichever partition it would otherwise fall into.`);
+      problems.push(`CAP-MUT-01/02: ${rel} RESOLVES work.loop.maxAttempts — a new resolution site is a second home for the bound, not a convenience. Supplying a default is what makes a module a resolver, whichever partition it would otherwise fall into.`);
     }
   }
   for (const rel of EXPECTED_READERS) {
@@ -134,7 +124,7 @@ function capProblems(units) {
   }
   for (const rel of [...inspectors].sort()) {
     if (!DECLARATION_INSPECTORS.includes(rel)) {
-      problems.push(`CAP-MUT-03: ${rel} reads work.autonomous.maxAttempts with NO default and is not the one admitted declaration inspector — declaration inspection is a closed one-module admission (ADR-007 §4, ADR-010 §12), not a fifth reader.`);
+      problems.push(`CAP-MUT-03: ${rel} reads work.loop.maxAttempts with NO default and is not the one admitted declaration inspector — declaration inspection is a closed one-module admission (ADR-007 §4, ADR-010 §12), not a fifth reader.`);
     }
   }
   for (const rel of DECLARATION_INSPECTORS) {
@@ -145,10 +135,9 @@ function capProblems(units) {
   return problems;
 }
 
-// PURE — the same units, over the CLOSED `work.autonomous.*` key set (CAP-MUT-07 / CAP-MUT-08).
-// Milestone 69 retires heartbeatStaleMs from the legacy autonomous namespace.
-// maxAttempts remains independently owned and is the namespace's sole reader.
-const AUTONOMOUS_KEYS = Object.freeze(["maxAttempts"]);
+// PURE — the same units, over the RETIRED `work.autonomous.*` namespace (CAP-MUT-07 / CAP-MUT-08).
+// 229/ADR-007 §2 moved its only key, `maxAttempts`, to `work.loop.maxAttempts`, so the namespace is closed at ZERO
+// keys: no source reads `work.autonomous.<anything>`, and the accessor that replaced it is present in the leaf.
 function keyProblems(units) {
   const problems = [];
   const found = new Map();
@@ -159,14 +148,11 @@ function keyProblems(units) {
     }
   }
   for (const key of [...found.keys()].sort()) {
-    if (!AUTONOMOUS_KEYS.includes(key)) {
-      problems.push(`CAP-MUT-07: work.autonomous.${key} is read by ${[...found.get(key)].sort().join(", ")} — the key set is closed at ${AUTONOMOUS_KEYS.join(" + ")}; this milestone introduces no third key under any spelling`);
-    }
+    problems.push(`CAP-MUT-07: work.autonomous.${key} is read by ${[...found.get(key)].sort().join(", ")} — the namespace was renamed at 229/ADR-007 and is read nowhere; the ceiling is work.loop.maxAttempts`);
   }
-  for (const key of AUTONOMOUS_KEYS) {
-    if (!found.has(key)) {
-      problems.push(`CAP-MUT-08: work.autonomous.${key} is read by NO src module — a member of the closed two-key set disappeared, and the set is closed in both directions`);
-    }
+  const home = units.find(({ rel }) => rel === LOOP_BOUND_HOME)?.code ?? "";
+  if (!/export const maxAttemptsFromConfig\b/u.test(home)) {
+    problems.push(`CAP-MUT-08: ${LOOP_BOUND_HOME} no longer exports maxAttemptsFromConfig — the one accessor of work.loop.maxAttempts disappeared`);
   }
   return problems;
 }
@@ -211,12 +197,12 @@ function loopBoundHomeProblems(units) {
       problems.push(`FF-6901: ${unit.rel} reads the retired work.autonomous.heartbeatStaleMs bypass`);
     }
   }
-  // ANNEXATION — the home reads no `work.autonomous.maxAttempts` and no POOL bound
+  // ANNEXATION — the home answers `work.loop.maxAttempts` RAW (229/ADR-007: no default, so it resolves nothing) and reads no POOL bound
   // (`work?.dispatch?.concurrency`, `packages/core/src/work/dispatch.mjs`'s key). Its OWN
   // `work.loop.dispatch.concurrency` (129/07) is read as `loopConfig(workspace)?.dispatch?.concurrency`
   // and is a `work.loop.*` key this home exists to hold, so the pool read is told apart by the
   // object it hangs off (`work?.`), never by the key's last two segments.
-  if (/autonomous\?\.maxAttempts|work\??\.dispatch\??\.concurrency/u.test(home)) {
+  if (/maxAttempts\s*\?\?|autonomous\?\.maxAttempts|work\??\.dispatch\??\.concurrency/u.test(home)) {
     problems.push("FF-6901: loop-bounds annexes maxAttempts or dispatch concurrency");
   }
   return problems;
@@ -228,47 +214,10 @@ function privateDefaultProblems(rel, code) {
   return match == null ? [] : [`CAP-MUT-09: ${rel}:${lineOf(code, match.index)} declares \`${match[1]}\` — the loop reads the existing fallback literal; it never chooses a private default`];
 }
 
-// PURE — prompt TEXT in, problems out, so every prompt row is driven by a plant rather than by a
-// second reading of the shipped file (CAP-MUT-10…15, CAP-PC-04/05).
-function promptProblems(raw) {
-  const prompt = stripHtml(raw);
-  const problems = [];
-  for (const token of SHELL_TOKENS) {
-    const at = prompt.indexOf(token);
-    if (at >= 0) problems.push(`CAP-MUT-10: the loop-shell token \`${token}\` survives in non-comment prompt text at line ${lineOf(prompt, at)} — the loop, its sequencing, its retry and its stop conditions are the shell's`);
-  }
-  // THE ONE HOME FOR THE BODY. `markedRegion` returns null when either marker is absent, so a
-  // prompt that lost its `<process>` block fails as NOT FOUND instead of being read as a prompt
-  // that names no driver at all.
-  const region = markedRegion(prompt, PROCESS_OPEN, PROCESS_CLOSE);
-  if (region == null) {
-    problems.push(`CAP-MUT-14: NOT FOUND — the prompt carries no \`${PROCESS_OPEN}\` … \`${PROCESS_CLOSE}\` block, so the one home for the range-driving command cannot be cut`);
-  }
-  const named = [...prompt.matchAll(/aof work ([a-z][a-z0-9-]*)/gu)];
-  const inside = region == null ? [] : [...region.matchAll(/aof work ([a-z][a-z0-9-]*)/gu)];
-  for (const verb of [...new Set(named.map((match) => match[1]))].sort()) {
-    if (!RANGE_DRIVERS.includes(verb)) {
-      problems.push(`CAP-MUT-14/15: the prompt names \`aof work ${verb}\` — the range has exactly ONE driver, \`aof work ${RANGE_DRIVERS.join("`/`aof work ")}\`. One body, not a second procedure.`);
-    }
-  }
-  const bodyCount = inside.filter((match) => match[1] === "loop").length;
-  if (bodyCount < 1) {
-    problems.push(`CAP-MUT-11: \`aof work loop\` is named ZERO times inside \`${PROCESS_OPEN}\` — a prompt that deleted its loop and named no replacement is worse than the prose loop it removed`);
-  }
-  if (named.length !== inside.length) {
-    problems.push(`CAP-MUT-15: ${named.length - inside.length} \`aof work …\` invocation(s) sit OUTSIDE \`${PROCESS_OPEN}\` — the command that drives the range has one home, and a driving command named beside it is a second procedure`);
-  }
-  if (!prompt.includes("--solo")) problems.push("the `--solo` block was deleted from autonomous.md — execution-mode resolution is not loop shell and stays in the prompt");
-  // 149 — `--ship` and the `aof:code-review` it ran were removed; a prompt that brings either back
-  // has re-grown the post-accept shipping step the operator retired.
-  if (prompt.includes("--ship") || prompt.includes("aof:code-review")) problems.push("autonomous.md names `--ship` or `aof:code-review` — post-accept shipping was removed at 149 and stays removed");
-  return problems;
-}
-
 // PURE — CAP-MUT-18…20, over the bundle manifest's command ids.
 function manifestProblems(commandIds) {
   const problems = [];
-  if (!commandIds.includes("autonomous")) problems.push("the `autonomous` member was removed from the bundle manifest — the door coexists, only its body changed");
+  if (commandIds.includes("autonomous")) problems.push("an `autonomous` member returned to the bundle manifest — the command was deleted at 229/ADR-007; `aof work start` is the one front door");
   if (commandIds.includes("loop")) problems.push("a `loop` member was added to the bundle manifest — the loop is a CLI verb, never a second prompt door");
   for (const id of commandIds.filter((candidate) => /^drive-/u.test(candidate))) {
     problems.push(`a \`${id}\` member was added to the bundle manifest — a \`drive-*\` door is a second range driver`);
@@ -300,7 +249,7 @@ const replacing = (units, rel, code) => [...without(units, rel), { rel, code }];
 // the arbiter record's `parameter-tuning:` edge (ADR-008 §4), so a key added to or
 // removed from that record moves this census with it.
 const ARBITER = "packages/acd/assets/controls/speed-thoroughness-autonomy.md";
-const CAP_KEY = "work.autonomous.maxAttempts";
+const CAP_KEY = "work.loop.maxAttempts";
 
 // The BOUND each cap resolution site actually resolves, keyed by the identifier the
 // language binds the read to. CLOSED in both directions: a binder this table does
@@ -345,7 +294,7 @@ function resolvedAttemptBounds(units) {
   const problems = [];
   const bounds = new Map();
   for (const { rel, code } of units) {
-    for (const match of code.matchAll(/autonomous\?\.maxAttempts\b/gu)) {
+    for (const match of code.matchAll(CAP_READ)) {
       const line = lineOf(code, match.index);
       const region = blockOrStatementAfter(code, match.index + match[0].length);
       if (region == null || !/^\s*\?\?\s*\d+\b/u.test(region.body)) continue;
@@ -403,7 +352,7 @@ export const archTests = [
         code: "const grace = workspace?.config?.work?.loop?.startupGraceMs ?? 99;\n",
       }];
       assert.match(loopBoundHomeProblems(secondHome).join("\n"), /second-loop-bound-home/u);
-      const annexed = replacing(units, LOOP_BOUND_HOME, `${units.find((unit) => unit.rel === LOOP_BOUND_HOME).code}\nconst cap = config?.work?.autonomous?.maxAttempts;\n`);
+      const annexed = replacing(units, LOOP_BOUND_HOME, `${units.find((unit) => unit.rel === LOOP_BOUND_HOME).code}\nconst cap = config?.work?.loop?.maxAttempts ?? 3;\n`);
       assert.match(loopBoundHomeProblems(annexed).join("\n"), /annexes maxAttempts/u);
       // 129/07 — the POOL bound annexed into the home is named; the home's own
       // `loopConfig(workspace)?.dispatch?.concurrency` (the real tree) is not an annexation.
@@ -446,17 +395,17 @@ export const archTests = [
       const plants = [
         {
           id: "CAP-MUT-01",
-          units: [...units, { rel: "packages/core/src/commands/fifth-home.mjs", code: "const cap = ctx.workspace.config?.work?.autonomous?.maxAttempts ?? 3;\n" }],
+          units: [...units, { rel: "packages/core/src/commands/fifth-home.mjs", code: "const cap = maxAttemptsFromConfig(ctx.workspace.config) ?? 3;\n" }],
           reports: ["CAP-MUT-01/02", "packages/core/src/commands/fifth-home.mjs"],
         },
         {
           id: "CAP-MUT-02",
-          units: replacing(units, inspectorRel, "  const declaredCap = config?.work?.autonomous?.maxAttempts ?? 3;\n"),
+          units: replacing(units, inspectorRel, "  const declaredCap = maxAttemptsFromConfig(config) ?? 3;\n"),
           reports: ["CAP-MUT-01/02", inspectorRel, "CAP-MUT-05"],
         },
         {
           id: "CAP-MUT-03",
-          units: [...units, { rel: "packages/core/src/second-inspector.mjs", code: "const declared = config?.work?.autonomous?.maxAttempts;\n" }],
+          units: [...units, { rel: "packages/core/src/second-inspector.mjs", code: "const declared = maxAttemptsFromConfig(config);\n" }],
           reports: ["CAP-MUT-03", "packages/core/src/second-inspector.mjs"],
         },
         {
@@ -471,7 +420,7 @@ export const archTests = [
         },
         {
           id: "CAP-MUT-06",
-          units: replacing(units, "packages/work/src/commands/run-retry.mjs", "const maxAttempts = input.maxAttempts ?? ctx.workspace.config?.work?.autonomous?.maxAttempts ?? 5;\n"),
+          units: replacing(units, "packages/work/src/commands/run-retry.mjs", "const maxAttempts = input.maxAttempts ?? maxAttemptsFromConfig(ctx.workspace.config) ?? 5;\n"),
           reports: ["CAP-MUT-06", "packages/work/src/commands/run-retry.mjs", "?? 5"],
         },
       ];
@@ -486,13 +435,13 @@ export const archTests = [
       // resolver in the tree wraps today, so this control has to be SYNTHETIC or it is vacuous;
       // the shape planted is the one the tree really uses for the sibling key
       // (`packages/core/src/commands/loop.mjs:136`, `:375` wrap `heartbeatStaleMs` exactly this way).
-      const wrapped = "    const cap = ctx.workspace.config?.work?.autonomous?.maxAttempts\n      ?? 3;\n";
+      const wrapped = "    const cap = maxAttemptsFromConfig(ctx.workspace.config)\n      ?? 3;\n";
       assert.deepEqual(capSites(wrapped, "synthetic/wrapped.mjs"), [{ kind: "resolver", fallback: "3", line: 1 }], "CAP-PC-01: adjacency spans a wrap placed BEFORE the `??` — it is still a resolver");
       assert.deepEqual(capProblems(replacing(units, "packages/work-loop/src/commands/loop.mjs", wrapped)), [], "CAP-PC-01: a wrapped resolver raises no problem at all");
 
       // …and the reach recorded honestly: a wrap placed BETWEEN the `??` and its literal is NOT
       // spanned. It reads as an inspector, which is LOUD on both closed sets rather than silent.
-      const wrappedAfter = "    const cap = ctx.workspace.config?.work?.autonomous?.maxAttempts ??\n      3;\n";
+      const wrappedAfter = "    const cap = maxAttemptsFromConfig(ctx.workspace.config) ??\n      3;\n";
       assert.deepEqual(capSites(wrappedAfter, "synthetic/wrapped-after.mjs").map((site) => site.kind), ["inspector"], "measured: a wrap between `??` and its literal is not spanned");
       const loud = capProblems(replacing(units, "packages/work-loop/src/commands/loop.mjs", wrappedAfter));
       assert.ok(loud.some((problem) => problem.includes("CAP-MUT-03")) && loud.some((problem) => problem.includes("CAP-MUT-04")), `a wrap after the \`??\` fails loudly on BOTH closed sets, never silently:\n${loud.join("\n")}`);
@@ -500,43 +449,43 @@ export const archTests = [
       // CAP-PC-02 — an unrelated `??` PRECEDING the cap access is ignored; classification follows
       // the cap access itself. This is `run-retry.mjs:62` and `loop.mjs:155`'s real shape.
       assert.deepEqual(
-        capSites("const cap = input.maxAttempts ?? config?.work?.autonomous?.maxAttempts ?? 3;\n", "synthetic/preceding.mjs"),
+        capSites("const cap = input.maxAttempts ?? maxAttemptsFromConfig(config) ?? 3;\n", "synthetic/preceding.mjs"),
         [{ kind: "resolver", fallback: "3", line: 1 }],
         "CAP-PC-02: the preceding operator is not the cap's default",
       );
 
       // CAP-PC-03 — the sole admitted inspector reading the declaration with no `??` is no
       // violation, and its `FALLBACK_MAX_ATTEMPTS` living only in the evidence text is admitted.
-      assert.deepEqual(capProblems(replacing(units, inspectorRel, "const declaredCap = config?.work?.autonomous?.maxAttempts;\nconst why = `retry fallback: ${FALLBACK_MAX_ATTEMPTS}`;\n")), [], "CAP-PC-03: declaration inspection is an admitted act");
+      assert.deepEqual(capProblems(replacing(units, inspectorRel, "const declaredCap = maxAttemptsFromConfig(config);\nconst why = `retry fallback: ${FALLBACK_MAX_ATTEMPTS}`;\n")), [], "CAP-PC-03: declaration inspection is an admitted act");
 
       // …and the one-home cut reports NOT FOUND, naming the MODULE and the line, rather than
       // asserting over a region it could not cut.
       assert.throws(
-        () => capSites("export const cap = config?.work?.autonomous?.maxAttempts", "packages/core/src/synthetic/no-statement.mjs"),
+        () => capSites("export const cap = maxAttemptsFromConfig(config)", "packages/core/src/synthetic/no-statement.mjs"),
         /src\/synthetic\/no-statement\.mjs:1: NOT FOUND/u,
         "an uncuttable region fails loudly and names the module, not just a bare line number",
       );
     },
   },
   {
-    name: "arch/53 FF-5310 (acd-loop-cap-single-home): work.autonomous introduces no second key and loop declares no private cap default",
+    name: "arch/53 FF-5310 (acd-loop-cap-single-home): work.autonomous is read nowhere, work.loop.maxAttempts has one accessor, and loop declares no private cap default",
     run: async () => {
       const units = await sourceUnits();
       assert.ok(units.length > 150, `packages/core/src/**/*.mjs was actually walked: ${units.length} modules`);
-      assert.deepEqual(keyProblems(units), [], "control: work.autonomous retains maxAttempts and no retired heartbeat reader");
+      assert.deepEqual(keyProblems(units), [], "control: the renamed namespace is read nowhere, and the leaf exports the one accessor");
       const loopRel = "packages/work-loop/src/commands/loop.mjs";
       const loop = units.find((unit) => unit.rel === loopRel);
       assert.ok(loop != null, `${loopRel}: was read`);
       assert.deepEqual(privateDefaultProblems(loopRel, loop.code), [], "control: the loop reads the existing fallback literal");
 
-      // CAP-MUT-07 — a third key under work.autonomous.
-      const extra = keyProblems([...units, { rel: "packages/core/src/commands/greedy.mjs", code: "const n = config?.work?.autonomous?.maxCycles;\n" }]);
-      assert.equal(extra.length, 1, `CAP-MUT-07: exactly the new key is reported\n${extra.join("\n")}`);
-      assert.ok(extra[0].includes("CAP-MUT-07") && extra[0].includes("maxCycles") && extra[0].includes("packages/core/src/commands/greedy.mjs"), extra[0]);
+      // CAP-MUT-07 — the old namespace read again, under any key.
+      const back = keyProblems([...units, { rel: "packages/core/src/commands/greedy.mjs", code: "const n = config?.work?.autonomous?.maxAttempts ?? 3;\n" }]);
+      assert.equal(back.length, 1, `CAP-MUT-07: exactly the revived read is reported\n${back.join("\n")}`);
+      assert.ok(back[0].includes("CAP-MUT-07") && back[0].includes("maxAttempts") && back[0].includes("packages/core/src/commands/greedy.mjs"), back[0]);
 
-      // CAP-MUT-08 — the remaining member of the closed set disappearing is equally a failure.
-      const gone = keyProblems(units.map((unit) => ({ rel: unit.rel, code: unit.code.replaceAll("autonomous?.maxAttempts", "autonomous?.other") })));
-      assert.ok(gone.some((problem) => problem.includes("CAP-MUT-08") && problem.includes("maxAttempts")), `CAP-MUT-08: a lost member of the closed set is caught\n${gone.join("\n")}`);
+      // CAP-MUT-08 — the accessor disappearing from the leaf is equally a failure.
+      const gone = keyProblems(units.map((unit) => ({ rel: unit.rel, code: unit.code.replaceAll("export const maxAttemptsFromConfig", "export const somethingElse") })));
+      assert.ok(gone.some((problem) => problem.includes("CAP-MUT-08") && problem.includes("maxAttemptsFromConfig")), `CAP-MUT-08: a lost accessor is caught\n${gone.join("\n")}`);
 
       // CAP-MUT-09 — a private cap default declared in the loop command.
       const priv = privateDefaultProblems(loopRel, "const DEFAULT_CAP = 5;\nexport const loopCommand = {};\n");
@@ -545,110 +494,18 @@ export const archTests = [
     },
   },
   {
-    name: "arch/53 FF-5310 (acd-loop-cap-single-home): autonomous is a thin work-loop door with no surviving prose shell and `<process>` is the one home for the range driver",
-    run: async () => {
-      const raw = await readFile(path.join(root, AUTONOMOUS), "utf8");
-      assert.ok(raw.length > 500, "autonomous prompt was actually read");
-      assert.deepEqual(promptProblems(raw), [], "the shipped prompt names `aof work loop` as its body and no other command for driving the range");
-      const prompt = stripHtml(raw);
-      const region = markedRegion(prompt, PROCESS_OPEN, PROCESS_CLOSE);
-      assert.ok(region != null, `${AUTONOMOUS}: NOT FOUND — the ${PROCESS_OPEN} block could not be cut`);
-      assert.ok([...region.matchAll(/aof work loop/gu)].length >= 1, "autonomous must name aof work loop as its body; two occurrences (invoke + resume) are allowed");
-    },
-  },
-  {
-    name: "arch/53 FF-5310 (acd-loop-cap-single-home): CAP-MUT-10…15 and CAP-PC-04/05 — the seven deletion tokens AND the closed one-driver rule are each driven by a plant",
-    run: async () => {
-      // A faithful minimal prompt, so a plant mutates a real shape rather than a strawman. The
-      // unmutated form is itself a control: it must be clean.
-      const control = [
-        "---",
-        "description: Drives a milestone range through the code-owned loop shell.",
-        "---",
-        "<config>",
-        "- **--solo** — force solo role execution for this wrapper session.",
-        "</config>",
-        "",
-        PROCESS_OPEN,
-        "Run `aof work loop <range> --level L2`, adding `--cap N` when `--max-attempts N` was supplied.",
-        "If it halted, report the exact resume command it printed (`aof work loop <range> --resume`).",
-        PROCESS_CLOSE,
-        "",
-      ].join("\n");
-      assert.deepEqual(promptProblems(control), [], "control: a two-occurrence prompt is clean");
-      // CAP-PC-05 — TWO `aof work loop` occurrences PASS (the invocation and the `--resume` hint);
-      // FF-5310's original "exactly once" would have failed a verbatim ADR-008 §1 implementation.
-      assert.equal([...stripHtml(control).matchAll(/aof work loop/gu)].length, 2, "CAP-PC-05: the invocation plus the --resume hint");
-
-      // CAP-MUT-10 — each of the seven tokens, planted back one at a time.
-      for (const token of SHELL_TOKENS) {
-        const problems = promptProblems(`${control}\nA line that says ${token} in the body.\n`);
-        assert.ok(
-          problems.some((problem) => problem.includes("CAP-MUT-10") && problem.includes(token) && problem.includes("line 13")),
-          `CAP-MUT-10: planting \`${token}\` must be reported with its line\n${problems.join("\n")}`,
-        );
-      }
-
-      // CAP-PC-04 — the same token inside an HTML comment is prose, not instruction. The SHIPPED
-      // prompt carries ZERO HTML comments, so reading `stripHtml` off it proves nothing; the
-      // control has to be synthetic or it is vacuous.
-      assert.equal((await readFile(path.join(root, AUTONOMOUS), "utf8")).includes("<!--"), false, "recorded: the shipped prompt has no HTML comment, which is why this control is synthetic");
-      for (const token of SHELL_TOKENS) {
-        assert.deepEqual(promptProblems(`${control}\n<!-- historical note: this block used to say ${token} -->\n`), [], `CAP-PC-04: \`${token}\` inside a stripped HTML comment is prose, not instruction`);
-      }
-
-      // CAP-MUT-11 — the loop deleted and no replacement named.
-      const deleted = promptProblems(control.replaceAll("aof work loop", "the shell"));
-      assert.ok(deleted.some((problem) => problem.includes("CAP-MUT-11")), `CAP-MUT-11: zero occurrences fail\n${deleted.join("\n")}`);
-
-      // CAP-MUT-12 / CAP-MUT-13 — `aof work next` / `aof work run-start` planted as the alternate
-      // driver. Each is caught as an ALTERNATE DRIVER by the closed set, independently of the
-      // deletion-token leg: the reports name the verb, not merely the denylisted literal.
-      for (const [id, verb] of [["CAP-MUT-12", "next"], ["CAP-MUT-13", "run-start"]]) {
-        const problems = promptProblems(control.replace(PROCESS_CLOSE, `Then run \`aof work ${verb} <range>\` to advance.\n${PROCESS_CLOSE}`));
-        assert.ok(
-          problems.some((problem) => problem.includes("CAP-MUT-14/15") && problem.includes(`aof work ${verb}`)),
-          `${id}: the closed driver set must name \`aof work ${verb}\` as an alternate driver\n${problems.join("\n")}`,
-        );
-      }
-
-      // CAP-MUT-14 — ANOTHER `aof work <verb>` labelled as the command that drives the range, with
-      // every one of the seven deletion tokens still absent. THIS IS THE MEASURED HOLE: before the
-      // closed set existed, this exact text left the gate 4 passed / 0 failed.
-      const alternate = `${control}\nTo drive the range, run \`aof work drive-continue <range>\` — that is the command that drives the range.\n`;
-      assert.deepEqual(SHELL_TOKENS.filter((token) => stripHtml(alternate).includes(token)), [], "CAP-MUT-14: the plant trips NONE of the seven deletion tokens — which is the whole point");
-      const extracted = promptProblems(alternate);
-      assert.ok(extracted.some((problem) => problem.includes("CAP-MUT-14/15") && problem.includes("aof work drive-continue")), `CAP-MUT-14: the alternate command must be EXTRACTED and named\n${extracted.join("\n")}`);
-      assert.ok(extracted.some((problem) => problem.includes("CAP-MUT-15") && problem.includes("OUTSIDE")), `CAP-MUT-15: a driving command outside <process> is a second procedure\n${extracted.join("\n")}`);
-
-      // CAP-MUT-15 — a second range-driving command placed BESIDE the valid loop invocation,
-      // inside `<process>`: both driving commands are reported and the one-body rule fails.
-      const beside = promptProblems(control.replace(PROCESS_CLOSE, `Alternatively drive it with \`aof work drive-range <range>\`.\n${PROCESS_CLOSE}`));
-      assert.ok(beside.some((problem) => problem.includes("CAP-MUT-14/15") && problem.includes("aof work drive-range")), `CAP-MUT-15: a second driver beside the valid one fails the closed rule\n${beside.join("\n")}`);
-
-      // …and the `<process>` block itself is cut from the one home, so a prompt that lost it fails
-      // as NOT FOUND rather than as "names no driver".
-      const unmarked = promptProblems(control.replaceAll(PROCESS_OPEN, "<body>").replaceAll(PROCESS_CLOSE, "</body>"));
-      assert.ok(unmarked.some((problem) => problem.includes("NOT FOUND")), `a prompt with no ${PROCESS_OPEN} block fails as NOT FOUND\n${unmarked.join("\n")}`);
-
-      // …and the block that is NOT loop shell must stay, while the removed one stays removed (149).
-      assert.ok(promptProblems(control.replaceAll("--solo", "--single")).some((problem) => problem.includes("`--solo`")), "a dropped --solo block is named");
-      assert.ok(promptProblems(control.replace("</config>", "- **--ship** — after the shell reports a milestone accepted, run `aof:code-review <NN>`.\n</config>")).some((problem) => problem.includes("`--ship`")), "a re-added --ship block is named");
-    },
-  },
-  {
-    name: "arch/53 FF-5310 (acd-loop-cap-single-home): bundle gains no loop/drive wrapper and retains autonomous",
+    name: "arch/53 FF-5310 (acd-loop-cap-single-home): bundle gains no loop/drive wrapper and ships no autonomous door",
     run: async () => {
       const manifest = JSON.parse(await readFile(path.join(root, "packages", "acd", "assets", "bundle.json"), "utf8"));
       const members = manifest.members ?? manifest;
       assert.ok(Array.isArray(members) && members.length > 20, `bundle manifest was actually read: ${members.length} members`);
       const commandIds = members.filter((member) => member.kind === "command").map((member) => member.id);
-      assert.deepEqual(manifestProblems(commandIds), [], "the door coexists and no second range driver was added beside it");
+      assert.deepEqual(manifestProblems(commandIds), [], "no second range driver was added, and the deleted autonomous door stayed deleted");
       // The plants, through the same pure checker.
       assert.ok(manifestProblems([...commandIds, "loop"]).some((problem) => problem.includes("`loop` member")), "a /aof:loop member is named");
       assert.ok(manifestProblems([...commandIds, "drive-continue"]).some((problem) => problem.includes("drive-continue")), "a /aof:drive-continue member is named");
-      assert.ok(manifestProblems(commandIds.filter((id) => id !== "autonomous")).some((problem) => problem.includes("autonomous")), "the removed door is named");
-      for (const name of ["refine.md", "continue.md", "verify.md"]) {
+      assert.ok(manifestProblems([...commandIds, "autonomous"]).some((problem) => problem.includes("`autonomous` member returned")), "a revived autonomous door is named");
+      for (const name of ["refine.md", "build.md", "verify.md"]) {
         const text = await readFile(path.join(root, "packages", "acd", "assets", "commands", name), "utf8");
         assert.ok(text.length > 500, `${name} was actually read`);
       }
@@ -774,19 +631,19 @@ export const archTests = [
       // site comes to resolve the attempt ceiling like its three siblings, the
       // count falls to one, and the refusal lifts on its own with nothing edited
       // anywhere and no fact about the key's name to remember to delete.
-      const single = resolvedAttemptBounds(replacing(units, "packages/work-loop/src/commands/loop.mjs", "  const maxAttempts = ctx.workspace.config?.work?.autonomous?.maxAttempts ?? 3;\n"));
+      const single = resolvedAttemptBounds(replacing(units, "packages/work-loop/src/commands/loop.mjs", "  const maxAttempts = maxAttemptsFromConfig(ctx.workspace.config) ?? 3;\n"));
       assert.deepEqual(single.problems, []);
       assert.equal(single.bounds.length, 1, `CLAMP-MUT-01: one bound remains — ${single.bounds.map((entry) => entry.bound).join(", ")}`);
       assert.equal(loopBounds.compoundStepRefusal({ key: CAP_KEY, bounds: single.bounds.map((entry) => entry.bound) }), null, "CLAMP-MUT-01: and the refusal stops applying, computed from the count rather than recorded against the name");
 
       // CLAMP-MUT-02 — a resolution site whose binder this census cannot classify
       // is reported, never silently counted as a third bound nor silently dropped.
-      const unmapped = resolvedAttemptBounds([...units, { rel: "packages/core/src/commands/budgeted.mjs", code: "const attemptBudget = config?.work?.autonomous?.maxAttempts ?? 3;\n" }]);
+      const unmapped = resolvedAttemptBounds([...units, { rel: "packages/core/src/commands/budgeted.mjs", code: "const attemptBudget = maxAttemptsFromConfig(config) ?? 3;\n" }]);
       assert.ok(unmapped.problems.some((problem) => problem.includes("attemptBudget") && problem.includes("packages/core/src/commands/budgeted.mjs")), `CLAMP-MUT-02: an unclassifiable binder is reported\n${unmapped.problems.join("\n")}`);
 
       // CLAMP-MUT-03 — a site bound to nothing at all fails as NOT FOUND, naming
       // the module and the line, rather than being classified by a guess.
-      const uncuttable = resolvedAttemptBounds([...units, { rel: "packages/core/src/commands/bare.mjs", code: "config?.work?.autonomous?.maxAttempts ?? 3;\n" }]);
+      const uncuttable = resolvedAttemptBounds([...units, { rel: "packages/core/src/commands/bare.mjs", code: "maxAttemptsFromConfig(config) ?? 3;\n" }]);
       assert.ok(uncuttable.problems.some((problem) => problem.includes("NOT FOUND") && problem.includes("packages/core/src/commands/bare.mjs:1")), `CLAMP-MUT-03: an uncuttable binder fails loudly and names the module\n${uncuttable.problems.join("\n")}`);
 
       // CLAMP-MUT-04 — a second home for a range that already exists where the
@@ -799,11 +656,11 @@ export const archTests = [
 
       // …and the census's own cut, driven directly: the four shapes the tree
       // actually uses each resolve to the binder the language binds them to.
-      const binderIn = (code) => binderOf(code, code.indexOf("autonomous?.maxAttempts"));
-      assert.equal(binderIn("  const maxAttempts = input.maxAttempts ?? ctx.workspace.config?.work?.autonomous?.maxAttempts ?? 3;\n"), "maxAttempts", "an assignment binds the read to its declared name");
-      assert.equal(binderIn("function resolveAttemptCeiling(config) {\n  return config?.work?.autonomous?.maxAttempts ?? 3;\n}\n"), "resolveAttemptCeiling", "a return binds it to the function it returns from");
-      assert.equal(binderIn("const settings = {\n  level: DEFAULT_LEVEL,\n  cap: input?.cap ?? ctx.workspace.config?.work?.autonomous?.maxAttempts ?? 3,\n};\n"), "cap", "a property binds it to the property name");
-      assert.equal(binderIn("config?.work?.autonomous?.maxAttempts ?? 3;\n"), null, "and a read bound to nothing is NOT FOUND, never guessed");
+      const binderIn = (code) => binderOf(code, code.indexOf("maxAttemptsFromConfig("));
+      assert.equal(binderIn("  const maxAttempts = input.maxAttempts ?? maxAttemptsFromConfig(ctx.workspace.config) ?? 3;\n"), "maxAttempts", "an assignment binds the read to its declared name");
+      assert.equal(binderIn("function resolveAttemptCeiling(config) {\n  return maxAttemptsFromConfig(config) ?? 3;\n}\n"), "resolveAttemptCeiling", "a return binds it to the function it returns from");
+      assert.equal(binderIn("const settings = {\n  level: DEFAULT_LEVEL,\n  cap: input?.cap ?? maxAttemptsFromConfig(ctx.workspace.config) ?? 3,\n};\n"), "cap", "a property binds it to the property name");
+      assert.equal(binderIn("maxAttemptsFromConfig(config) ?? 3;\n"), null, "and a read bound to nothing is NOT FOUND, never guessed");
     },
   },
 ];

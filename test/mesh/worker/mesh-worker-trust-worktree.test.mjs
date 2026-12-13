@@ -74,7 +74,7 @@ export const meshWorkerTrustWorktreeTests = [
       const which = createFakeWhich(["claude"]);
       const { spawn, spawnCalls } = createFakePtySpawn({ onWrite: ({ emitExit }) => emitExit(0) });
       const result = await driveInteractiveClaudeSession(
-        { itemRef: "38/05", worktreeCwd: "/tmp/wt-42", task: "demo", command: "/aof:continue" },
+        { itemRef: "38/05", worktreeCwd: "/tmp/wt-42", task: "demo", command: "/aof:build" },
         { ptySpawn: spawn, which, watchTranscriptSessionId: async () => null, trustWorktree: async (cwd) => { trustedWith.push(cwd); } },
       );
       assert.deepEqual(trustedWith, ["/tmp/wt-42"], "the worktree cwd was pre-trusted exactly once");
@@ -88,7 +88,7 @@ export const meshWorkerTrustWorktreeTests = [
       const which = createFakeWhich(["claude"]);
       const { spawn, spawnCalls } = createFakePtySpawn({ onWrite: ({ emitExit }) => emitExit(0) });
       const result = await driveInteractiveClaudeSession(
-        { itemRef: "38/05", worktreeCwd: "/tmp/wt-99", task: "demo", command: "/aof:continue" },
+        { itemRef: "38/05", worktreeCwd: "/tmp/wt-99", task: "demo", command: "/aof:build" },
         { ptySpawn: spawn, which, watchTranscriptSessionId: async () => null, trustWorktree: async () => { throw new Error("config locked"); } },
       );
       assert.equal(spawnCalls.length, 1, "a trust-write fault never blocks the spawn");

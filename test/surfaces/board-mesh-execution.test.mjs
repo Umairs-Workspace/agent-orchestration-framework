@@ -361,13 +361,13 @@ export const boardMeshExecutionTests = [
         const workspace = { projectRoot: home, workDir, config: {} };
 
         assert.equal(
-          await resolveDirectivePhase(workspace, "continue", "18", { env: { AOF_GLOBAL_HOME: home } }),
-          "autonomous",
+          await resolveDirectivePhase(workspace, "build", "18", { env: { AOF_GLOBAL_HOME: home } }),
+          "start",
           "continuing a milestone means continuing the WHOLE milestone — the cascade, never one slice",
         );
         assert.equal(
-          await resolveDirectivePhase(workspace, "continue", "18/02", { env: { AOF_GLOBAL_HOME: home } }),
-          "continue",
+          await resolveDirectivePhase(workspace, "build", "18/02", { env: { AOF_GLOBAL_HOME: home } }),
+          "build",
           "a single story continue keeps its single-phase directive",
         );
         assert.equal(
@@ -376,8 +376,8 @@ export const boardMeshExecutionTests = [
           "refine/verify are never rewritten — only what CONTINUE means changes with the item type",
         );
         assert.equal(
-          await resolveDirectivePhase(workspace, "continue", "99", { env: { AOF_GLOBAL_HOME: home } }),
-          "continue",
+          await resolveDirectivePhase(workspace, "build", "99", { env: { AOF_GLOBAL_HOME: home } }),
+          "build",
           "an unresolvable ref degrades to the single phase — the act is never blocked by a type lookup",
         );
       } finally {
@@ -416,18 +416,18 @@ export const boardMeshExecutionTests = [
         }
 
         assert.equal(
-          await resolveDirectivePhase(workspace, "continue", "44", { env }),
-          "autonomous",
+          await resolveDirectivePhase(workspace, "build", "44", { env }),
+          "start",
           "a milestone the local index misses resolves through the STREAMED row — the cascade still fires",
         );
         assert.equal(
-          await resolveDirectivePhase(workspace, "continue", "44/01", { env }),
-          "continue",
+          await resolveDirectivePhase(workspace, "build", "44/01", { env }),
+          "build",
           "a streamed STORY keeps its single-phase directive",
         );
         assert.equal(
-          await resolveDirectivePhase(workspace, "continue", "45", { env }),
-          "continue",
+          await resolveDirectivePhase(workspace, "build", "45", { env }),
+          "build",
           "no local item AND no streamed row degrades to the single phase",
         );
       } finally {
@@ -445,10 +445,10 @@ export const boardMeshExecutionTests = [
 //
 // W is an on-disk mesh workspace (`w1`, this node `node-7297`) holding story 149, milestone 148 with
 // story 148/01, milestone 179 with story 179/01, and uat session 32, under an isolated aof home per case. Mesh rows are written through
-// the assignment store's own writers; the door is the registered `work:continue`, and the refine and
+// the assignment store's own writers; the door is the registered `work:build`, and the refine and
 // verify rows go through the real CLI so the unknown-flag refusal is the parser's own.
 const CLI = path.join(REPO_ROOT, "packages", "core", "bin", "aof.mjs");
-const continueDoor = _aofApplication.getCommand("work:continue");
+const continueDoor = _aofApplication.getCommand("work:build");
 
 async function manualWorld(body) {
   const root = await mkdtemp(path.join(os.tmpdir(), "aof-manual-door-"));
@@ -526,31 +526,31 @@ function manualDoorTests() {
       // manual continue names the manual command of its own, as a milestone continue names autonomous.
       name: "179/00 E3 — a local manual continue names the manual command and starts the story",
       run: () => manualWorld(async ({ cli, status }) => {
-        const json = cli("work", "continue", "149", "--manual", "--json");
+        const json = cli("work", "build", "149", "--manual", "--json");
         assert.equal(json.status, 0, json.stderr);
         const result = JSON.parse(json.stdout);
         assert.equal(result.where, "local");
         assert.equal(result.command, "/aof:manual 149");
         assert.equal(await status[149](), "in-progress", "a local manual continue starts the story as any local continue does");
-        const plain = cli("work", "continue", "149", "--manual");
+        const plain = cli("work", "build", "149", "--manual");
         assert.equal(plain.status, 0, plain.stderr);
-        assert.equal(plain.stdout.trim(), 'Continue "149" here — run: /aof:manual 149');
+        assert.equal(plain.stdout.trim(), 'Build "149" here — run: /aof:manual 149');
       }),
     },
     {
       name: "149/01 E8 — the CLI door refuses a manual continue on another node, and mints nothing",
       run: () => manualWorld(async ({ cli, assignmentsFor, status }) => {
-        const result = cli("work", "continue", "149", "--manual", "--node", "node-2976", "--json");
+        const result = cli("work", "build", "149", "--manual", "--node", "node-2976", "--json");
         assert.notEqual(result.status, 0, "refused");
-        assert.match(`${result.stdout}${result.stderr}`, /continue-manual-remote/u);
+        assert.match(`${result.stdout}${result.stderr}`, /build-manual-remote/u);
         assert.equal(await assignmentsFor("149"), 0, "no assignment exists for 149");
         assert.equal(await status[149](), "not-started", "story 149 is still not-started");
       }),
     },
     ...[
-      ["story 149's last run was on node-2976 and none is active", "149", "continue-manual-remote", (w) => w.execution("149", "done")],
-      ["milestone 148 has never run", "148", "continue-manual-not-a-story", async () => {}],
-      ["uat session 32 has never run", "32", "continue-manual-not-a-story", async () => {}],
+      ["story 149's last run was on node-2976 and none is active", "149", "build-manual-remote", (w) => w.execution("149", "done")],
+      ["milestone 148 has never run", "148", "build-manual-not-a-story", async () => {}],
+      ["uat session 32 has never run", "32", "build-manual-not-a-story", async () => {}],
     ].map(([state, ref, code, given]) => ({
       // 179/00 holds these rows unchanged: the door's manual refusals, codes included, are 149's.
       name: `149/01 + 179/00 the door's manual refusals are unchanged [${state} → ${code}]`,
@@ -578,9 +578,9 @@ function manualDoorTests() {
     {
       name: "149/01 without --manual every door answers as before [continue 149 · refine 149 --manual · verify 149 --manual]",
       run: () => manualWorld(async ({ cli, status }) => {
-        const cont = cli("work", "continue", "149", "--json");
+        const cont = cli("work", "build", "149", "--json");
         assert.equal(cont.status, 0, cont.stderr);
-        assert.equal(JSON.parse(cont.stdout).command, "/aof:continue 149");
+        assert.equal(JSON.parse(cont.stdout).command, "/aof:build 149");
         for (const phase of ["refine", "verify"]) {
           const before = await status[149]();
           const refused = cli("work", phase, "149", "--manual", "--json");
@@ -600,36 +600,36 @@ function manualDoorTests() {
       name: "179/01 E1 — a local teaching continue names the teach command and starts the story",
       run: () => manualWorld(async ({ cli, status }) => {
         assert.equal(await status["179/01"](), "not-started");
-        const plain = cli("work", "continue", "179/01", "--teach");
+        const plain = cli("work", "build", "179/01", "--teach");
         assert.equal(plain.status, 0, plain.stderr);
-        assert.equal(plain.stdout.trim(), 'Continue "179/01" here — run: /aof:teach 179/01');
+        assert.equal(plain.stdout.trim(), 'Build "179/01" here — run: /aof:teach 179/01');
         assert.equal(await status["179/01"](), "in-progress", "a local teaching continue starts the story as any local continue does");
       }),
     },
     {
       name: "179/01 E2 — a teaching continue of a milestone is refused before anything moves",
       run: () => manualWorld(async ({ cli, status }) => {
-        const result = cli("work", "continue", "179", "--teach", "--json");
+        const result = cli("work", "build", "179", "--teach", "--json");
         assert.notEqual(result.status, 0, "refused");
-        assert.equal(JSON.parse(result.stdout).code, "continue-teach-not-a-story");
+        assert.equal(JSON.parse(result.stdout).code, "build-teach-not-a-story");
         assert.equal(await status[179](), "not-started", "179's status is unchanged");
       }),
     },
     {
       name: "179/01 E3 — a teaching continue on another node is refused and mints nothing",
       run: () => manualWorld(async ({ cli, assignmentsFor, status }) => {
-        const result = cli("work", "continue", "179/01", "--teach", "--node", "node-2976", "--json");
+        const result = cli("work", "build", "179/01", "--teach", "--node", "node-2976", "--json");
         assert.notEqual(result.status, 0, "refused");
-        assert.equal(JSON.parse(result.stdout).code, "continue-teach-remote");
+        assert.equal(JSON.parse(result.stdout).code, "build-teach-remote");
         assert.equal(await assignmentsFor("179"), 0, "no assignment exists for 179");
         assert.equal(await assignmentsFor("179/01"), 0, "…nor for 179/01");
         assert.equal(await status["179/01"](), "not-started");
       }),
     },
     ...[
-      ["story 149's last run was on node-2976, none active", "149", "continue-teach-remote", (w) => w.execution("149", "done")],
-      ["milestone 148 has never run", "148", "continue-teach-not-a-story", async () => {}],
-      ["uat session 32 has never run", "32", "continue-teach-not-a-story", async () => {}],
+      ["story 149's last run was on node-2976, none active", "149", "build-teach-remote", (w) => w.execution("149", "done")],
+      ["milestone 148 has never run", "148", "build-teach-not-a-story", async () => {}],
+      ["uat session 32 has never run", "32", "build-teach-not-a-story", async () => {}],
     ].map(([state, ref, code, given]) => ({
       name: `179/01 teach is refused wherever manual is [${state} → ${code}]`,
       run: () => manualWorld(async (world) => {
@@ -656,9 +656,9 @@ function manualDoorTests() {
     {
       name: "179/01 E4 — manual and teach together are refused before anything moves",
       run: () => manualWorld(async ({ cli, assignmentsFor, status }) => {
-        const result = cli("work", "continue", "179/01", "--manual", "--teach", "--json");
+        const result = cli("work", "build", "179/01", "--manual", "--teach", "--json");
         assert.notEqual(result.status, 0, "refused");
-        assert.equal(JSON.parse(result.stdout).code, "continue-modes-exclusive");
+        assert.equal(JSON.parse(result.stdout).code, "build-modes-exclusive");
         assert.equal(await status["179/01"](), "not-started");
         assert.equal(await assignmentsFor("179/01"), 0, "nothing is minted");
       }),
@@ -678,12 +678,12 @@ function manualDoorTests() {
     {
       name: "179/01 the CLI usage and command inventory carry --teach",
       run: async () => {
-        assert.equal(continueDoor.cli.spec.usage, "aof work continue <ref> [--node <id>] [--manual] [--teach] [--json]");
+        assert.equal(continueDoor.cli.spec.usage, "aof work build <ref> [--node <id>] [--manual] [--teach] [--json]");
         const inventory = JSON.parse(await readFile(path.join(REPO_ROOT, "test", "fixtures", "application", "command-inventory.json"), "utf8"));
         const withTeach = inventory.filter((entry) => entry.input?.properties?.teach !== undefined).map((entry) => entry.id);
-        assert.ok(withTeach.includes("work:continue"), "work:continue takes teach");
-        for (const id of withTeach) assert.equal(id, "work:continue", `${id} declares no teach — it is an input of work:continue only`);
-        assert.deepEqual(inventory.find((entry) => entry.id === "work:continue").input.properties.teach, { type: "boolean" });
+        assert.ok(withTeach.includes("work:build"), "work:build takes teach");
+        for (const id of withTeach) assert.equal(id, "work:build", `${id} declares no teach — it is an input of work:build only`);
+        assert.deepEqual(inventory.find((entry) => entry.id === "work:build").input.properties.teach, { type: "boolean" });
       },
     },
     {
@@ -691,8 +691,8 @@ function manualDoorTests() {
       run: async () => {
         const inventory = JSON.parse(await readFile(path.join(REPO_ROOT, "test", "fixtures", "application", "command-inventory.json"), "utf8"));
         const row = (id) => inventory.find((entry) => entry.id === id);
-        assert.deepEqual(row("work:continue").input.properties.manual, { type: "boolean" });
-        assert.equal(row("work:continue").cli.spec.usage, "aof work continue <ref> [--node <id>] [--manual] [--teach] [--json]", "179/01 adds --teach after --manual");
+        assert.deepEqual(row("work:build").input.properties.manual, { type: "boolean" });
+        assert.equal(row("work:build").cli.spec.usage, "aof work build <ref> [--node <id>] [--manual] [--teach] [--json]", "179/01 adds --teach after --manual");
         assert.deepEqual(continueDoor.input.properties.manual, { type: "boolean" }, "the registry agrees");
         for (const id of ["work:refine", "work:verify"]) {
           assert.equal(row(id).input.properties.manual, undefined, `${id} declares no manual`);

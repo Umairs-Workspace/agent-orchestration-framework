@@ -19,6 +19,7 @@
 // `enqueueHeartbeat`, at the wait's checks.
 
 import { existsSync } from "node:fs";
+import { currentRunPhase } from "@aof/contracts/legacy-run-values";
 import { decideScheduleToClose, loopScopeIncludes } from "./engine.mjs";
 import { DEFAULT_HEARTBEAT_MS } from "@aof/contracts/loop-bounds";
 import { ownerGone } from "@aof/contracts/freshness";
@@ -82,8 +83,10 @@ export function createAskOrchestration({
 
   // The drive phase onto DESIGN's three words. An unmapped phase has no word, and the cost then
   // omits itself (131/02 task 01).
-  const PHASE_WORDS = Object.freeze({ refine: "refine", continue: "build", fix: "build", verify: "verify" });
-  function phaseWord(phase) {
+  const PHASE_WORDS = Object.freeze({ refine: "refine", build: "build", fix: "build", verify: "verify" });
+  function phaseWord(recorded) {
+    // 229/06 — an ask recorded before the rename names its phase `continue`; the translation table reads it as `build`.
+    const phase = currentRunPhase(recorded);
     return typeof phase === "string" && Object.hasOwn(PHASE_WORDS, phase) ? PHASE_WORDS[phase] : null;
   }
 
@@ -219,10 +222,11 @@ export function createAskOrchestration({
   // awaitAnswer(phaseRun, site, deps) → `{ phaseRun }` (still unsettled — the site settles it as it
   // settles any drive) or `{ parked }`.
   //
-  //   site — { drive, ref, phase, item, scope, loopRunId, workspaceId, cwd, reenter }: `drive(answer)`
+  //   site — { drive, ref, phase, item, scope, loopRunId, workspaceId, cwd, reenter, asked }: `drive(answer)`
   //          is the site's own re-drive, handed `{ runId, sessionId, text }`, answering an UNSETTLED
   //          phase run; `item` is the record's item in the tree it lives in; `cwd` the tree the
-  //          session ran in (the transcript's key).
+  //          session ran in (the transcript's key). `asked` — `{ question, choices }` — is a question
+  //          the LOOP puts, with no session behind it (229/08: a plan's approval), so no transcript is read.
   //   deps — { workspace, env, notifyOptions, askWait, stopping, aborted, invokedAt, narrate,
   //          heartbeatMs, enqueueHeartbeat, node, dir }.
   async function awaitAnswer(phaseRun, site, deps = {}) {
@@ -286,10 +290,10 @@ export function createAskOrchestration({
         }
         if (!reenter) {
           if (!nativeRun) {
-          const pending = await pendingAt(answeredSince(current.record?.asks));
+          const pending = site.asked == null ? await pendingAt(answeredSince(current.record?.asks)) : null;
           lost = pending != null;
-          question = pending?.question ?? (await readAskQuestion({ cwd, env, sessionId, sinceOffset: 0 }));
-          choices = Array.isArray(pending?.choices) ? pending.choices : [];
+          question = site.asked?.question ?? pending?.question ?? (await readAskQuestion({ cwd, env, sessionId, sinceOffset: 0 }));
+          choices = Array.isArray(site.asked?.choices) ? [...site.asked.choices] : Array.isArray(pending?.choices) ? pending.choices : [];
           // THE RECORD IS THE FIRST WRITE: a refusal here is thrown unchanged, before any file,
           // notice or row (QA ruling 6).
           const record = await openRunAsk(item, runId, { question, phase: word, now: iso(opened) });
@@ -312,7 +316,8 @@ export function createAskOrchestration({
           choices = Array.isArray(file?.choices) ? file.choices : [];
           // The run record names its session; a record that never learned it falls back to the file's.
           sessionId = sessionId ?? file?.sessionId ?? null;
-          lost = (await pendingAt(answeredSince((Array.isArray(stored?.asks) ? stored.asks : []).slice(0, -1)))) != null;
+          lost = site.asked == null && (await pendingAt(answeredSince((Array.isArray(stored?.asks) ? stored.asks : []).slice(0, -1)))) != null;
+          if (site.asked != null && choices.length === 0 && Array.isArray(site.asked.choices)) choices = [...site.asked.choices];
           if (file == null || file.state === parked) {
             await openAsk(dir, { runId, ref, workspaceId, loopRunId, scope, sessionId, phase: entry?.phase ?? word, node, question, ...(choices.length > 0 ? { choices } : {}), runtime: ptyRuntime(stored), now: () => new Date(opened) });
           }

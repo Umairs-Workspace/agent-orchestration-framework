@@ -5,7 +5,7 @@ description: "Verify and accept a work item — run the automated + agent-run ch
 
 <!-- aof-generated: true; aof-runtime: codex -->
 
-Arguments: <item ref> [--url <baseUrl>] [--autonomous] [--skip-code-review <reason>] [--thinking <level>]
+Arguments: <item ref> [--url <baseUrl>] [--autonomous] [--skip-code-review <reason>] [--skip-step <step> --skip-reason <why>] [--thinking <level>]
 
 # verify
 

@@ -17,7 +17,7 @@ const IDS = ["grounding", "anchor-grounding", "pairing", "reference-ownership", 
 function composed(counts, { present = true, error = 0, warn = 0 } = {}) {
   return computeLoopReady({
     findings: [],
-    config: { work: { autonomous: { maxAttempts: 3 } }, memory: { backend: "local" } },
+    config: { work: { loop: { maxAttempts: 3 } }, memory: { backend: "local" } },
     snapshot: { items: [] },
     loops: {
       present,

@@ -17,7 +17,7 @@ export function createCountersCommand({ isRetryable, readRuns, resolveItem, reso
 //   observation edge; src/work/counters.mjs is arithmetic over injected records.
 
 // The attempt ceiling is READ here, never resolved here. 53/FF-5310 and 69/FF-6901
-// hold `work.autonomous.maxAttempts` to four resolution sites, and spelling the key
+// hold `work.loop.maxAttempts` to four resolution sites, and spelling the key
 // with a default anywhere else opens a fifth home for the bound — which is what this
 // module did until `F-57-M-1`. Importing the resolver keeps the classification this
 // counter makes and the ceiling a retry actually spends on the same number, by

@@ -90,7 +90,7 @@ export function integrationContributions(services, integrations = INTEGRATIONS, 
     .map((integration) => Object.freeze({ name: integration.name, commands: Object.freeze(integration.commands(services, built[integration.id])) }));
 }
 
-export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshContributionServices, workServices, commandsListServices, commandsControlsShowServices, commandsControlsMapServices, commandsControlsCheckServices, commandsControlsDocumentServices, commandsControlsRecordServices, commandsContinueServices, commandsDriveServices, commandsLoopServices, commandsResyncServices, commandsDocServices, commandsTasksServices, commandsValidateServices, commandsNextServices, commandsDispatchServices, commandsFeedbackServices, commandsDoctorServices, commandsAuditServices, commandsTriggerServices, commandsGradeServices, commandsRatchetServices, commandsCountersServices, commandsGraphBuildServices, commandsGraphQueryServices, commandsGraphTriageServices, commandsGraphExportServices, commandsGraphImportServices, commandsGraphFetchServices, commandsGraphPublishServices, commandsGraphPruneServices, commandsTestServices, commandsImportMilestoneServices, commandsMigrateFolderServices, integrationsServicesServices, diagramsRasterizeServices, commandsRunStartServices, commandsRunCompleteServices, commandsRunStatusServices, commandsItemStatusServices, commandsRegressionGateServices, commandsRunRetryServices, commandsResumeServices, commandsGraphServeServices, commandsDiagramPlanServices, commandsDiagramExportServices, commandsDiagramFileServices, commandsMessagingMessagingServices, commandsWorkUiServices, commandsAssetsUiServices, commandsFindServices, commandsObserveServices, commandsWorkMemoryServices, commandsInitUpdateServices, commandsProjectInitServices, commandsInsertMilestoneServices, commandsInsertUatServices, commandsInsertStoryServices, commandsInsertChoreServices, commandsPrototypeServices, commandsPromoteServices, commandsArchiveServices, commandsAutoApproveServices, commandsRenumberServices, commandsPromoteGapToChoreServices, commandsPromoteFindingToChoreServices, commandsUpgradeServices, commandsAssetsListServices, commandsPackagesListServices, commandsProjectShowServices, commandsAssetsShowServices, commandsAssetsAddServices, commandsAssetsRemoveServices, commandsAssetsRefsServices, commandsAssetsValidateServices, commandsAssetsApplyServices, commandsPackagesShowServices, commandsPackagesValidateServices, commandsPackagesInstallServices, commandsProjectValidateServices, commandsProjectDoctorServices, commandsProjectMigrateServices }) {
+export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshContributionServices, workServices, commandsListServices, commandsControlsShowServices, commandsControlsMapServices, commandsControlsCheckServices, commandsControlsDocumentServices, commandsControlsRecordServices, commandsContinueServices, commandsDriveServices, commandsLoopServices, commandsStartServices, commandsResyncServices, commandsDocServices, commandsTasksServices, commandsValidateServices, commandsNextServices, commandsDispatchServices, commandsFeedbackServices, commandsDoctorServices, commandsAuditServices, commandsTriggerServices, commandsGradeServices, commandsRatchetServices, commandsCountersServices, commandsGraphBuildServices, commandsGraphQueryServices, commandsGraphTriageServices, commandsGraphExportServices, commandsGraphImportServices, commandsGraphFetchServices, commandsGraphPublishServices, commandsGraphPruneServices, commandsTestServices, commandsImportMilestoneServices, commandsMigrateFolderServices, integrationsServicesServices, diagramsRasterizeServices, commandsRunStartServices, commandsRunCompleteServices, commandsRunStatusServices, commandsItemStatusServices, commandsRegressionGateServices, commandsRunRetryServices, commandsResumeServices, commandsAssessServices, commandsGraphServeServices, commandsDiagramPlanServices, commandsDiagramExportServices, commandsDiagramFileServices, commandsMessagingMessagingServices, commandsWorkUiServices, commandsAssetsUiServices, commandsFindServices, commandsObserveServices, commandsWorkMemoryServices, commandsInitUpdateServices, commandsProjectInitServices, commandsInsertMilestoneServices, commandsInsertUatServices, commandsInsertStoryServices, commandsInsertChoreServices, commandsPrototypeServices, commandsPromoteServices, commandsArchiveServices, commandsAutoApproveServices, commandsRenumberServices, commandsPromoteGapToChoreServices, commandsPromoteFindingToChoreServices, commandsUpgradeServices, commandsAssetsListServices, commandsPackagesListServices, commandsProjectShowServices, commandsAssetsShowServices, commandsAssetsAddServices, commandsAssetsRemoveServices, commandsAssetsRefsServices, commandsAssetsValidateServices, commandsAssetsApplyServices, commandsPackagesShowServices, commandsPackagesValidateServices, commandsPackagesInstallServices, commandsProjectValidateServices, commandsProjectDoctorServices, commandsProjectMigrateServices }) {
 
   const { meshContribution } = commandsMeshContributionServices;
   const { loadWorkspace } = workServices;
@@ -102,12 +102,12 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
   const { controlsDocumentCommand } = commandsControlsDocumentServices;
   // work:controls-record — 52/FF-5201, 78/ADR-008, 52/FF-5202, 228/ADR-006 — see ./commands/controls-record.mjs's header.
   const { controlsRecordCommand } = commandsControlsRecordServices;
-  const { continueCommand } = commandsContinueServices;
+  const { buildDoorCommand } = commandsContinueServices;
   const { refineDoorCommand } = commandsContinueServices;
   const { verifyDoorCommand } = commandsContinueServices;
   // work:drive-refine / work:drive-continue / work:drive-verify — see ./commands/drive.mjs's header.
   const { refineDriverCommand } = commandsDriveServices;
-  const { continueDriverCommand } = commandsDriveServices;
+  const { buildDriverCommand } = commandsDriveServices;
   const { verifyDriverCommand } = commandsDriveServices;
   // work:drive-repair — see ./commands/drive.mjs's header.
   const { repairDriverCommand } = commandsDriveServices;
@@ -169,13 +169,13 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
   const { itemStatusCommand } = commandsItemStatusServices;
   // work:regression-gate — see ./commands/regression-gate.mjs's header.
   const { regressionGateCommand } = commandsRegressionGateServices;
-  // work:run-retry — m09, m19, m21, 08/ADR-004 — see ./commands/run-retry.mjs's header.
-  const { runRetryCommand } = commandsRunRetryServices;
-  // work:resume — see ./commands/resume.mjs's header.
-  const { resumeCommand } = commandsResumeServices;
+  // work:run-retry — m09, m19, m21, 08/ADR-004; 229/05 folds the run sweep in — see ./commands/resume.mjs's header.
+  const { runRetryCommand } = commandsResumeServices;
   const { answerCommand } = commandsResumeServices;
   // work:questions — 163, the read side of work:answer — see ./commands/questions.mjs's header.
   const { questionsCommand } = commandsResumeServices;
+  // work:assess — 229/ADR-002 — see ./commands/assess.mjs's header.
+  const { assessCommand } = commandsAssessServices;
   // graph:serve — m42 — see ./commands/graph/serve.mjs's header.
   const { graphServeCommand } = commandsGraphServeServices;
   // diagram:plan — milestone 133 — see ./commands/diagram/plan.mjs's header.
@@ -317,9 +317,9 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
       itemStatusCommand,
       regressionGateCommand,
       runRetryCommand,
-      resumeCommand,
       answerCommand,
       questionsCommand,
+      assessCommand,
     ]),
     meshContribution,
     createKnowledgeContribution([
@@ -363,13 +363,13 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
       promoteGapToChoreCommand,
       promoteFindingToChoreCommand,
       upgradeCommand,
-      // work:continue — see ./commands/continue.mjs's header.
-      continueCommand,
+      // work:build — see ./commands/continue.mjs's header.
+      buildDoorCommand,
       // work:refine — m42 — see ./commands/continue.mjs's header.
       refineDoorCommand,
       verifyDoorCommand,
     ]),
-    createWorkLoopContribution({ loop: loopCommand, refine: refineDriverCommand, continue: continueDriverCommand, verify: verifyDriverCommand, repair: repairDriverCommand, review: commandsDriveServices.reviewDriverCommand }),
+    createWorkLoopContribution({ loop: loopCommand, refine: refineDriverCommand, build: buildDriverCommand, verify: verifyDriverCommand, repair: repairDriverCommand, review: commandsDriveServices.reviewDriverCommand, assess: commandsDriveServices.assessDriverCommand, start: commandsStartServices.startCommand, stop: commandsStartServices.stopCommand, resume: commandsStartServices.resumeCommand }),
     createResyncContribution(resyncCommand),
     { name: "aof", commands: [
       assetsListCommand,

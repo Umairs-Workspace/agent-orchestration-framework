@@ -2,7 +2,7 @@ import { defaultWorkspace as _aofWorkspace } from "aof/workspace-services";
 import { defaultApplication as _aofApplication } from "aof/default-application";
 // THE STORY-SPAN REF — `NN/MM-PP`, the stories MM..PP (inclusive) of driver NN.
 //
-// The form exists so an operator can drive a NAMED SLICE of a milestone (`aof:continue
+// The form exists so an operator can drive a NAMED SLICE of a milestone (`aof:build
 // 44/01-03`) without either of the two wrong answers that were available before it: typing
 // the milestone (which continues every story, by design) or typing one story at a time
 // (which loses the dependency walk between them).
@@ -14,7 +14,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // THE ONE PROPERTY WORTH STATING UP FRONT: A SPAN NEVER ACCEPTS. Every other scope form can
 // end with "this milestone is ready to accept"; a span cannot, because the stories outside
 // it were never looked at. Lanes 06 and 07 are that rule, and they are the reason the form
-// is safe to hand to `aof:continue` at all — a slice that reported its milestone acceptable
+// is safe to hand to `aof:build` at all — a slice that reported its milestone acceptable
 // would send an operator to `aof:verify` on unbuilt work.
 //
 // WHY THE RULE IS NOT IN `work-ref-scope.mjs`, the declared home of the subtree-scope rule
@@ -48,7 +48,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 //                about. These run over the ITEM-LOCK fixture, because held-ness is a
 //                store fact the pure work-layer fixture has no way to state.
 //   lanes 20-22  the PROMPT half of story 84's deliverable, which nothing asserted: the span
-//                branch of `packages/acd/assets/commands/continue.md` could be deleted and every test
+//                branch of `packages/acd/assets/commands/build.md` could be deleted and every test
 //                stayed green, because the bundle manifest hashes the file's CONTENT and so
 //                detects a change, never the absence of a claim within it.
 import assert from "node:assert/strict";
@@ -75,7 +75,7 @@ const EN_DASHED = "44/01\u201302";
 // ---------------------------------------------------------------------------
 // The shipped continue prompt, and the span branch it must carry (task 02).
 // ---------------------------------------------------------------------------
-const CONTINUE_PROMPT = path.join(repoRoot, "packages", "acd", "assets", "commands", "continue.md");
+const CONTINUE_PROMPT = path.join(repoRoot, "packages", "acd", "assets", "commands", "build.md");
 
 // The span branch's own region: its bullet, through to the next top-level branch bullet.
 // Used ONLY by the non-vacuity lane, to cut the claim out of a COPY.

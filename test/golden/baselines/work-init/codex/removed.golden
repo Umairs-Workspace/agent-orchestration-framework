@@ -14,9 +14,10 @@ project/.claude/commands/aof/add-story.md
 project/.claude/commands/aof/add-task.md
 project/.claude/commands/aof/add-uat.md
 project/.claude/commands/aof/archive.md
+project/.claude/commands/aof/assess.md
 project/.claude/commands/aof/assimilate-code.md
 project/.claude/commands/aof/autonomous.md
-project/.claude/commands/aof/continue.md
+project/.claude/commands/aof/build.md
 project/.claude/commands/aof/delegate.md
 project/.claude/commands/aof/design-system.md
 project/.claude/commands/aof/diagram-review.md
@@ -27,7 +28,6 @@ project/.claude/commands/aof/insert-chore.md
 project/.claude/commands/aof/insert-milestone.md
 project/.claude/commands/aof/insert-story.md
 project/.claude/commands/aof/insert-uat.md
-project/.claude/commands/aof/loop-diagram.md
 project/.claude/commands/aof/manual.md
 project/.claude/commands/aof/map-tests.md
 project/.claude/commands/aof/migrate.md
@@ -67,9 +67,10 @@ project/.opencode/commands/aof/add-story.md
 project/.opencode/commands/aof/add-task.md
 project/.opencode/commands/aof/add-uat.md
 project/.opencode/commands/aof/archive.md
+project/.opencode/commands/aof/assess.md
 project/.opencode/commands/aof/assimilate-code.md
 project/.opencode/commands/aof/autonomous.md
-project/.opencode/commands/aof/continue.md
+project/.opencode/commands/aof/build.md
 project/.opencode/commands/aof/delegate.md
 project/.opencode/commands/aof/diagram-review.md
 project/.opencode/commands/aof/explain.md
@@ -79,7 +80,6 @@ project/.opencode/commands/aof/insert-chore.md
 project/.opencode/commands/aof/insert-milestone.md
 project/.opencode/commands/aof/insert-story.md
 project/.opencode/commands/aof/insert-uat.md
-project/.opencode/commands/aof/loop-diagram.md
 project/.opencode/commands/aof/manual.md
 project/.opencode/commands/aof/map-tests.md
 project/.opencode/commands/aof/migrate.md

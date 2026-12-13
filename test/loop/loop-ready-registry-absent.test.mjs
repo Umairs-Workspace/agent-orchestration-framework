@@ -27,7 +27,7 @@ export const loopReadyRegistryAbsentTests = [
   {
     name: "loop-ready/01 absent registry is explicit, non-applicable, and outside the denominator",
     async run() {
-      await withLoopReadyRepo({ config: { work: { autonomous: { maxAttempts: 3 } }, memory: { backend: "local" } } }, async (fx) => {
+      await withLoopReadyRepo({ config: { work: { loop: { maxAttempts: 3 } }, memory: { backend: "local" } } }, async (fx) => {
         const { loopReady } = await invokeDoctor(fx);
         assert.deepEqual(loopReady.registry, { present: false, composed: false, error: 0, warn: 0 });
         assert.equal(loopReady.applicable, 4);
@@ -63,7 +63,7 @@ export const loopReadyRegistryAbsentTests = [
       for (const loops of [{}, { "README.txt": "notes", "notes.json": "{}" }]) {
         await withLoopReadyRepo({
           loops,
-          config: { work: { autonomous: { maxAttempts: 3 } }, memory: { backend: "local" } },
+          config: { work: { loop: { maxAttempts: 3 } }, memory: { backend: "local" } },
         }, async (fx) => {
           const { loopReady } = await invokeDoctor(fx);
           assert.deepEqual(loopReady.registry, { present: true, composed: true, error: 0, warn: 0 });

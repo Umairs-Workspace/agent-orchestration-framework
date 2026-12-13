@@ -365,7 +365,7 @@ export const archTests = [
       const which = createFakeWhich(["claude"]);
       const { spawn, ptys } = createFakePtySpawn({ onWrite: ({ emitExit }) => emitExit(0) });
       const result = await driveInteractiveClaudeSession(
-        { itemRef: "38/05", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:continue" },
+        { itemRef: "38/05", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:build" },
         { ptySpawn: spawn, which, watchTranscriptSessionId: async () => "sess-fitness-check" },
       );
       assert.equal(result.outcome, "done");

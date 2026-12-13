@@ -4,8 +4,8 @@ id: loop:review-fix-rereview
 kind: loop
 title: Review, fix, and re-review
 controlled: open review findings
-reference: [prose:packages/acd/assets/commands/continue.md]
-measurement: [prose:packages/acd/assets/commands/continue.md]
+reference: [prose:packages/acd/assets/commands/build.md]
+measurement: [prose:packages/acd/assets/commands/build.md]
 actuator: [prose:packages/acd/assets/agents/aof-developer.md]
 cadence: event:per-phase
 ceiling: [config:work.loop.reviewRounds]
@@ -19,17 +19,17 @@ Framework record source: `packages/acd/assets/controls/review-fix-rereview.md`; 
 
 The controlled variable is open structural, behavioural, and design-conformance findings, judged
 against the contract and ADRs; the reference, agent-judged measurement, and phase trigger are described
-at `packages/acd/assets/commands/continue.md:65-70` and RESEARCH §Q1.2. Because no deterministic grader is named,
+at `packages/acd/assets/commands/build.md:65-70` and RESEARCH §Q1.2. Because no deterministic grader is named,
 both evidence axes correctly point to that prose.
 
-Confirmed fixes are applied through the developer (`packages/acd/assets/commands/continue.md:65-66`), so the
+Confirmed fixes are applied through the developer (`packages/acd/assets/commands/build.md:65-66`), so the
 narrowest actuator is `packages/acd/assets/agents/aof-developer.md:1`, byte-identical to build-to-green's real
 shared lever. The ceiling points to `config:work.loop.reviewRounds`, whose resolver owns the number;
 RESEARCH found no loop owner, hence the uncited and honest `owner: unknown`.
 
 **With code review on for a loop run, the measurement gains an independent pass.** After the
 build's cheap checks are clean, the loop runs the installed review procedure in a session of its own
-and reads its validated verdict. A reproduced Blocker returns to continue as a fix under the same
+and reads its validated verdict. A reproduced Blocker returns to build as a fix under the same
 `config:work.loop.reviewRounds` ceiling, its hard cap and its non-decreasing-count stop, and a fresh
 reviewer checks the fix delta; only a clean pass moves the story to in-review. The pass, its verdict
 and the decision over it ride the review run's record, so a resumed loop finishes the review or fix
@@ -44,7 +44,7 @@ so no `monitoring` or `veto` edge is manufactured.
 scope sits inside a single phase, and the layer declared here is the one that scope implies. It is an
 ordinal, compared with the layer of the loop that sets this one, and no duration is derived from it.
 
-**Its reference is set by `loop:autonomous-cascade`, one layer above it.** The edge is declared on
+**Its reference is set by `loop:plan-cascade`, one layer above it.** The edge is declared on
 the cascade's own record and is labelled there as authored: the item the cascade selects is what
 determines what this loop judges — that item's contract and its ADRs. `owner:` is a different claim
 and stays `unknown`; naming who sets the reference does not name who is accountable, and the gap is

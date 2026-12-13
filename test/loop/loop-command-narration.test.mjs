@@ -136,7 +136,7 @@ export const loopCommandNarrationTests = [
         const lines = [];
         const driver = actingDriver(fx, {
           onCommand: async (command) => {
-            if (command === "/aof:continue 03/01 --solo") {
+            if (command === "/aof:build 03/01 --solo") {
               // The agent's closing act, as the store received it: the item's single running run.
               // Taken only once the driver's session-id capture has LANDED on the record (live:
               // the capture at ~2s, the act twenty minutes later). `recordSessionId` is a
@@ -172,14 +172,14 @@ export const loopCommandNarrationTests = [
         assert.deepEqual(
           lines.filter((line) => line.startsWith("Driving ")),
           [
-            "Driving 03/01 — continue, cycle 1 of 3, L2.",
+            "Driving 03/01 — build, cycle 1 of 3, L2.",
             "Driving 03/01 — verify, cycle 1 of 3, L2.",
             "Driving 03 — verify, cycle 1 of 3, L2.",
           ],
           "the conflict changed nothing about the walk",
         );
         assert.equal(state.state, "done", "the loop reached its terminal state");
-        const continued = state.driven.find((row) => row.ref === "03/01" && row.phase === "continue");
+        const continued = state.driven.find((row) => row.ref === "03/01" && row.phase === "build");
         assert.equal(continued.outcome, "done", "the driven row carries the driver's observation");
         assert.equal(continued.runId, settledByAgent[0], "…on the run the shell minted");
 
@@ -200,12 +200,12 @@ export const loopCommandNarrationTests = [
       try {
         const { lines } = await collect(fx, { now: "2026-09-08T10:00:00.000Z" }, { onCommand: closingCommands(fx) });
         // 141 — the effort line comes first, then the act line, both before the drive.
-        assert.equal(lines[0], "Sessions: refine default model at high (default); continue default model at high (default); verify default model at high (default).");
+        assert.equal(lines[0], "Sessions: refine default model at high (default); build default model at high (default); verify default model at high (default).");
         // 222/00 (ADR-001) — the code-review line follows it, still before the drive.
         assert.match(lines[1], /^Code review: off — /u);
         assert.equal(
           lines[2],
-          "Driving 03/01 — continue, cycle 1 of 3, L2.",
+          "Driving 03/01 — build, cycle 1 of 3, L2.",
           "the collector's first line after the effort line announces the drive",
         );
         const firstDriven = lines.findIndex((line) => line.startsWith("Driven "));
@@ -227,7 +227,7 @@ export const loopCommandNarrationTests = [
         assert.deepEqual(
           lines.filter((line) => line.startsWith("Driving ")),
           [
-            "Driving 03/01 — continue, cycle 1 of 3, L2.",
+            "Driving 03/01 — build, cycle 1 of 3, L2.",
             "Driving 03/01 — verify, cycle 1 of 3, L2.",
             "Driving 03 — verify, cycle 1 of 3, L2.",
           ],
@@ -249,7 +249,7 @@ export const loopCommandNarrationTests = [
       // the counter advances but never exercises a third act line.
       const fx = await loopFixture({ cap: 3, reviewRounds: 2 });
       try {
-        // A gate that stays red re-drives `continue` until the engine's cycle cap ends the range.
+        // A gate that stays red re-drives `build` until the engine's cycle cap ends the range.
         await writeFile(
           path.join(fx.storyDir, "tasks", "00_ready.feature"),
           "Feature: Invalid\n  Scenario: missing lane\n    Given a fixture\n",
@@ -258,9 +258,9 @@ export const loopCommandNarrationTests = [
         assert.deepEqual(
           lines.filter((line) => line.startsWith("Driving ")),
           [
-            "Driving 03/01 — continue, cycle 1 of 3, L2.",
-            "Driving 03/01 — continue, cycle 2 of 3, L2.",
-            "Driving 03/01 — continue, cycle 3 of 3, L2.",
+            "Driving 03/01 — build, cycle 1 of 3, L2.",
+            "Driving 03/01 — build, cycle 2 of 3, L2.",
+            "Driving 03/01 — build, cycle 3 of 3, L2.",
           ],
           "the cycle advances with the drive it announces",
         );
@@ -303,7 +303,7 @@ export const loopCommandNarrationTests = [
       try {
         const item = await resolveItemExact(fx.ctx, "03/01");
         const seeded = await startRun(item, {
-          brief: { loop: { loopRunId: "narrate-seeded", scope: "03", level: "L2", cap: 3, phase: "continue", cycle: 1, startedAt: "2026-09-08T10:00:00.000Z" } },
+          brief: { loop: { loopRunId: "narrate-seeded", scope: "03", level: "L2", cap: 3, phase: "build", cycle: 1, startedAt: "2026-09-08T10:00:00.000Z" } },
           now: "2026-09-08T10:00:00.000Z",
         });
         const { lines } = await collect(
@@ -363,8 +363,8 @@ export const loopCommandNarrationTests = [
         assert.deepEqual(
           lines.filter((line) => line.startsWith("Retrying ")),
           [
-            "Retrying 03/01 — continue, attempt 2 of 3 (timeout).",
-            "Retrying 03/01 — continue, attempt 3 of 3 (timeout).",
+            "Retrying 03/01 — build, attempt 2 of 3 (timeout).",
+            "Retrying 03/01 — build, attempt 3 of 3 (timeout).",
           ],
           "one line per admitted retry — and NO fourth, because the store refuses a fourth attempt",
         );
@@ -485,7 +485,7 @@ export const loopCommandNarrationTests = [
         const seed = async (fx) => {
           const item = await resolveItemExact(fx.ctx, "03/01");
           const prior = await startRun(item, {
-            brief: { loop: { loopRunId: "quiet-halt", scope: "03", level: "L2", cap: 3, phase: "continue", cycle: 1, startedAt: now } },
+            brief: { loop: { loopRunId: "quiet-halt", scope: "03", level: "L2", cap: 3, phase: "build", cycle: 1, startedAt: now } },
             now,
           });
           await completeRun(item, { runId: prior.runId, outcome: "failed", failureReason: "agent_error", now });
@@ -499,7 +499,7 @@ export const loopCommandNarrationTests = [
         assert.equal(b.state.act.stop, "run-not-retryable");
         assert.equal(b.lines.at(-1), a.lines.at(-1), "the last line is byte-identical");
         assert.match(b.lines.at(-1), /halted on run-not-retryable at 03\/01/u);
-        assert.match(b.lines.at(-1), /Resume with: aof work loop 03 --resume/u);
+        assert.match(b.lines.at(-1), /Resume with: aof work resume 03/u);
         assert.equal(b.lines.filter(isInFlight).length, 0);
         assert.deepEqual(
           b.lines.filter((line) => line.startsWith("Driven ") || line.startsWith("Accepted milestone ")),
@@ -579,7 +579,7 @@ export const loopCommandNarrationTests = [
           assert.equal(call.args.includes("--thinking"), false);
         }
         assert.equal(driver.typed.some((input) => input.includes("--thinking")), false, "no directive typed into a session carries --thinking");
-        assert.equal(lines[0], "Sessions: refine default model at xhigh (--thinking); continue default model at xhigh (--thinking); verify default model at xhigh (--thinking).", "the sessions line is narrated before the first drive");
+        assert.equal(lines[0], "Sessions: refine default model at xhigh (--thinking); build default model at xhigh (--thinking); verify default model at xhigh (--thinking).", "the sessions line is narrated before the first drive");
       } finally {
         await fx.cleanup();
       }
@@ -596,7 +596,7 @@ export const loopCommandNarrationTests = [
           const at = call.args.indexOf("--effort");
           assert.equal(call.args[at + 1], "high", "a continue and a verify with nothing configured launch at high");
         }
-        assert.equal(lines[0], "Sessions: refine default model at medium (config); continue default model at high (default); verify default model at high (default).");
+        assert.equal(lines[0], "Sessions: refine default model at medium (config); build default model at high (default); verify default model at high (default).");
       } finally {
         await fx.cleanup();
       }

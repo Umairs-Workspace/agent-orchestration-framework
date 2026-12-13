@@ -16,7 +16,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // prove:
 //
 //  1. `dispatchRef` (and `scopeRef` on a LOCAL continue) live on
-//     `resolveContinueDecision`'s verdict, not on `work:continue`'s envelope: the
+//     `resolveContinueDecision`'s verdict, not on `work:build`'s envelope: the
 //     running branch publishes `scopeRef` but no `dispatchRef`, and the local branch
 //     publishes neither. The feature's own FEASIBILITY note names
 //     `resolveContinueDecision` as where those fields are, so the decision is asserted
@@ -74,7 +74,7 @@ export const itemLockScopeOneHomeTests = [
       withItemLockFixture(async (fx) => {
         await seedActive(fx, { itemRef: "42", node: HOLDER, state: "running" });
 
-        const envelope = await invoke("work:continue", { ref }, fx.ctx);
+        const envelope = await invoke("work:build", { ref }, fx.ctx);
         assert.equal(envelope.scopeRef, scopeRef, "the envelope's scopeRef is the execution scope");
         assert.equal(envelope.where, "running", "the envelope's where is running");
         assert.equal(envelope.node, HOLDER, "the envelope's node is the holder");
@@ -106,7 +106,7 @@ export const itemLockScopeOneHomeTests = [
         assert.equal(decision.where, "local");
         assert.equal(decision.resolvedBy, "no-prior-run");
 
-        const envelope = await invoke("work:continue", { ref }, fx.ctx);
+        const envelope = await invoke("work:build", { ref }, fx.ctx);
         assert.equal(envelope.where, "local");
         assert.equal(envelope.resolvedBy, "no-prior-run");
       }),

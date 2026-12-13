@@ -43,5 +43,5 @@ export function assembleLoopStop({ workServices, runStoreServices, loopStopReque
   const ownerHorizonFor = implementation.ownerHorizonFor;
   const stopLoop = implementation.stopLoop;
 
-  return { HAND_OFF_REFUSALS, START_REFUSALS, STOP_REFUSALS, handOffLoop, handOffStart, hasLoopOn, hostBootedAtMs, leftRunningLines, ownerHorizonFor, stopLoop };
+  return { HAND_OFF_REFUSALS, START_REFUSALS, STOP_REFUSALS, handOffLoop, handOffStart, hasLoopOn, hostBootedAtMs, leftRunningLines, ownerHorizonFor, startsOnNode: implementation.startsOnNode, stopLoop };
 }

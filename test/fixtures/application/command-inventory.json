@@ -2202,6 +2202,15 @@
         "skipCodeReview": {
           "type": "string"
         },
+        "skipStep": {
+          "type": [
+            "array",
+            "string"
+          ]
+        },
+        "skipReason": {
+          "type": "string"
+        },
         "reviewed": {
           "type": "string"
         },
@@ -2226,7 +2235,7 @@
         "status"
       ],
       "spec": {
-        "usage": "aof work status <ref> [<status> [--if-applicable] [--gate-override \"<reason>\"] [--skip-code-review \"<reason>\"] [--reviewed clean|findings] [--base <commit> [--base-reason \"<why>\"]]] [--json]",
+        "usage": "aof work status <ref> [<status> [--if-applicable] [--gate-override \"<reason>\"] [--skip-code-review \"<reason>\"] [--skip-step <step>... --skip-reason \"<why>\"] [--reviewed clean|findings] [--base <commit> [--base-reason \"<why>\"]]] [--json]",
         "flags": {
           "ifApplicable": {
             "type": "boolean",
@@ -2239,6 +2248,15 @@
           "skipCodeReview": {
             "type": "string",
             "description": "accept one story that owes a code review without one, writing this reason into its record"
+          },
+          "skipStep": {
+            "type": "string",
+            "repeatable": true,
+            "description": "repeatable: on the move to done, accept the item without a step its plan requires (never approve); needs --skip-reason"
+          },
+          "skipReason": {
+            "type": "string",
+            "description": "why the --skip-step steps are waived; written into the item's record"
           },
           "reviewed": {
             "type": "string",
@@ -2337,9 +2355,6 @@
           "type": "string"
         }
       },
-      "required": [
-        "ref"
-      ],
       "additionalProperties": false
     },
     "cli": {
@@ -2348,55 +2363,15 @@
         "run-retry"
       ],
       "spec": {
-        "usage": "aof work run-retry <ref> [--run <runId>] [--max-attempts N] [--force] [--json]",
+        "usage": "aof work run-retry [<ref>] [--run <runId>] [--max-attempts N] [--force] [--json]",
         "flags": {
           "run": {
             "type": "string",
-            "description": "the prior runId to resume (defaults to the latest retryable)"
-          },
-          "maxAttempts": {
-            "type": "string",
-            "description": "override the retry attempt ceiling"
+            "description": "the prior runId to retry (defaults to the latest retryable)"
           },
           "force": {
             "type": "boolean",
-            "description": "resume a parked (session_limit) run before its stated reset"
-          }
-        }
-      }
-    }
-  },
-  {
-    "id": "work:resume",
-    "input": {
-      "type": "object",
-      "properties": {
-        "ref": {
-          "type": "string"
-        },
-        "maxAttempts": {
-          "type": "number"
-        },
-        "force": {
-          "type": "boolean"
-        },
-        "now": {
-          "type": "string"
-        }
-      },
-      "additionalProperties": false
-    },
-    "cli": {
-      "route": [
-        "work",
-        "resume"
-      ],
-      "spec": {
-        "usage": "aof work resume [<ref>] [--force] [--max-attempts N] [--json]",
-        "flags": {
-          "force": {
-            "type": "boolean",
-            "description": "resume a parked (session_limit) run before its stated reset"
+            "description": "retry a parked (session_limit) run before its stated reset"
           },
           "maxAttempts": {
             "type": "string",
@@ -2470,6 +2445,56 @@
           "all": {
             "type": "boolean",
             "description": "list the open questions of every workspace on this node"
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "work:assess",
+    "input": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string"
+        },
+        "dryRun": {
+          "type": "boolean"
+        },
+        "add": {
+          "type": "string"
+        },
+        "jointGate": {
+          "type": "boolean"
+        },
+        "now": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref"
+      ],
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "work",
+        "assess"
+      ],
+      "spec": {
+        "usage": "aof work assess <ref|range> [--dry-run] [--json]\n       aof work assess <ref> --add <file> [--json]\n       aof work assess <range> [--joint-gate] [--add <file>] [--dry-run] [--json]",
+        "flags": {
+          "dryRun": {
+            "type": "boolean",
+            "description": "answer the plan and write nothing"
+          },
+          "add": {
+            "type": "string",
+            "description": "a model's additions to the plan, each with its reason"
+          },
+          "jointGate": {
+            "type": "boolean",
+            "description": "a range: add a joint gate over every member, the operator's one approval of the set"
           }
         }
       }
@@ -3312,7 +3337,7 @@
         "plan"
       ],
       "spec": {
-        "usage": "aof diagram plan <ref> <ADR-NNN> --slug <slug> [--json]\n       aof diagram plan <milestone ref> loop [--json]\n       aof diagram plan <prototype ref> <name> [--json]",
+        "usage": "aof diagram plan <ref> <ADR-NNN> --slug <slug> [--json]\n       aof diagram plan <ref|range> plan [--json]\n       aof diagram plan <prototype ref> <name> [--json]",
         "flags": {
           "slug": {
             "type": "string",
@@ -3346,7 +3371,7 @@
         "export"
       ],
       "spec": {
-        "usage": "aof diagram export <ref> <ADR-NNN> [--json]\n       aof diagram export <milestone ref> loop [--json]\n       aof diagram export <prototype ref> <name> [--json]"
+        "usage": "aof diagram export <ref> <ADR-NNN> [--json]\n       aof diagram export <ref|range> plan [--json]\n       aof diagram export <prototype ref> <name> [--json]"
       }
     }
   },
@@ -5426,7 +5451,7 @@
     }
   },
   {
-    "id": "work:continue",
+    "id": "work:build",
     "input": {
       "type": "object",
       "properties": {
@@ -5451,10 +5476,10 @@
     "cli": {
       "route": [
         "work",
-        "continue"
+        "build"
       ],
       "spec": {
-        "usage": "aof work continue <ref> [--node <id>] [--manual] [--teach] [--json]",
+        "usage": "aof work build <ref> [--node <id>] [--manual] [--teach] [--json]",
         "flags": {
           "node": {
             "type": "string",
@@ -5462,7 +5487,7 @@
           },
           "manual": {
             "type": "boolean",
-            "description": "the operator builds: continue one story or task here and hand back a guide, never a build"
+            "description": "the operator builds: guide one story or task here and hand back a guide, never a build"
           },
           "teach": {
             "type": "boolean",
@@ -5549,9 +5574,6 @@
         "level": {
           "type": "string"
         },
-        "resume": {
-          "type": "boolean"
-        },
         "cap": {
           "type": "number"
         },
@@ -5565,18 +5587,6 @@
           "type": "boolean"
         },
         "supervised": {
-          "type": "boolean"
-        },
-        "stop": {
-          "type": "boolean"
-        },
-        "handOff": {
-          "type": "boolean"
-        },
-        "startHandOff": {
-          "type": "boolean"
-        },
-        "reclaim": {
           "type": "boolean"
         },
         "thinking": {
@@ -5608,6 +5618,9 @@
         },
         "noCodeReview": {
           "type": "boolean"
+        },
+        "holdVerify": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -5621,7 +5634,7 @@
         "loop"
       ],
       "spec": {
-        "usage": "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--resume] [--reclaim] [--stop] [--hand-off] [--hand-off-start] [--dry-run] [--quiet] [--supervised] [--autonomous] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole_item] [--no-repair] [--no-code-review] [--json]",
+        "usage": "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--dry-run] [--quiet] [--supervised] [--autonomous] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole_item] [--no-repair] [--no-code-review] [--hold-verify] [--json]",
         "flags": {
           "level": {
             "type": "string",
@@ -5634,26 +5647,6 @@
           "reviewClaims": {
             "type": "string",
             "description": "JSON structured blocker claims keyed by ref and completed review rounds"
-          },
-          "resume": {
-            "type": "boolean",
-            "description": "settle stranded runs and resume the last declaration"
-          },
-          "reclaim": {
-            "type": "boolean",
-            "description": "with --resume (or --hand-off): the loop being resumed is gone — settle every run it left running on this node at once, without waiting out the heartbeat window. Only when its process really is gone: a live loop's runs would be settled under it"
-          },
-          "stop": {
-            "type": "boolean",
-            "description": "ask the scope's running loop to stop: the first request drains, a second cancels the in-flight session; --resume clears it"
-          },
-          "handOff": {
-            "type": "boolean",
-            "description": "hand a halted supervised loop back to its supervisor, which relaunches it with --resume on its next poll; starts nothing here"
-          },
-          "handOffStart": {
-            "type": "boolean",
-            "description": "ask the supervisor to start this scope as a new supervised loop on its next poll; starts nothing here, and refuses a scope that is running or has a halted supervised loop to resume"
           },
           "dryRun": {
             "type": "boolean",
@@ -5670,12 +5663,12 @@
           "thinking": {
             "type": "string",
             "repeatable": true,
-            "description": "repeatable: [PHASE=]LEVEL — the effort a phase's sessions think at (low, medium, high, xhigh, max; extra-high is xhigh); with no PHASE= it overrides every phase for this run (refine, continue, verify; never code-review), and a resume inherits it. code-review=LEVEL sets code review's effort only when code review is on"
+            "description": "repeatable: [PHASE=]LEVEL — the effort a phase's sessions think at (low, medium, high, xhigh, max; extra-high is xhigh); with no PHASE= it overrides every phase for this run (refine, build, verify; never code-review), and a resume inherits it. code-review=LEVEL sets code review's effort only when code review is on"
           },
           "model": {
             "type": "string",
             "repeatable": true,
-            "description": "repeatable: [PHASE=][MODEL][:EFFORT] — the model (and effort) a phase's sessions run on, every phase when no PHASE= is given (refine, continue, verify); overrides the configured per-phase session model and effort for this run, and a resume inherits it. code-review=MODEL[:EFFORT] turns code review on for this run; an unphased value never does"
+            "description": "repeatable: [PHASE=][MODEL][:EFFORT] — the model (and effort) a phase's sessions run on, every phase when no PHASE= is given (refine, build, verify); overrides the configured per-phase session model and effort for this run, and a resume inherits it. code-review=MODEL[:EFFORT] turns code review on for this run; an unphased value never does"
           },
           "autonomous": {
             "type": "boolean",
@@ -5692,6 +5685,10 @@
           "noCodeReview": {
             "type": "boolean",
             "description": "turn a configured code review (work.agents.codeReview) off for this run; a resume keeps it off"
+          },
+          "holdVerify": {
+            "type": "boolean",
+            "description": "stop at built-and-reviewed and drive no verify: how aof work start holds the members of a joint gate until it is approved"
           }
         }
       }
@@ -5737,6 +5734,9 @@
         },
         "review": {
           "type": "string"
+        },
+        "decide": {
+          "type": "string"
         }
       },
       "required": [
@@ -5763,7 +5763,7 @@
           },
           "fix": {
             "type": "string",
-            "description": "a JSON file holding the fix transport; honoured by continue only"
+            "description": "a JSON file holding the fix transport; honoured by build only"
           },
           "answer": {
             "type": "string",
@@ -5779,7 +5779,7 @@
           },
           "autonomous": {
             "type": "boolean",
-            "description": "refine, continue and verify only: record decisions and ask only when completely blocked"
+            "description": "refine, build and verify only: record decisions and ask only when completely blocked"
           },
           "all": {
             "type": "boolean",
@@ -5792,13 +5792,17 @@
           "halt": {
             "type": "string",
             "description": "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>"
+          },
+          "decide": {
+            "type": "string",
+            "description": "assess only: decide Go or No-go for this item after the named spike, from its Finding (/aof:assess <ref> --decide <spike>)"
           }
         }
       }
     }
   },
   {
-    "id": "work:drive-continue",
+    "id": "work:drive-build",
     "input": {
       "type": "object",
       "properties": {
@@ -5837,6 +5841,9 @@
         },
         "review": {
           "type": "string"
+        },
+        "decide": {
+          "type": "string"
         }
       },
       "required": [
@@ -5848,10 +5855,10 @@
       "route": [
         "work",
         "drive",
-        "continue"
+        "build"
       ],
       "spec": {
-        "usage": "aof work drive continue <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--autonomous] [--dry-run] [--json]",
+        "usage": "aof work drive build <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--autonomous] [--dry-run] [--json]",
         "flags": {
           "dryRun": {
             "type": "boolean",
@@ -5863,7 +5870,7 @@
           },
           "fix": {
             "type": "string",
-            "description": "a JSON file holding the fix transport; honoured by continue only"
+            "description": "a JSON file holding the fix transport; honoured by build only"
           },
           "answer": {
             "type": "string",
@@ -5879,7 +5886,7 @@
           },
           "autonomous": {
             "type": "boolean",
-            "description": "refine, continue and verify only: record decisions and ask only when completely blocked"
+            "description": "refine, build and verify only: record decisions and ask only when completely blocked"
           },
           "all": {
             "type": "boolean",
@@ -5892,6 +5899,10 @@
           "halt": {
             "type": "string",
             "description": "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>"
+          },
+          "decide": {
+            "type": "string",
+            "description": "assess only: decide Go or No-go for this item after the named spike, from its Finding (/aof:assess <ref> --decide <spike>)"
           }
         }
       }
@@ -5937,6 +5948,9 @@
         },
         "review": {
           "type": "string"
+        },
+        "decide": {
+          "type": "string"
         }
       },
       "required": [
@@ -5963,7 +5977,7 @@
           },
           "fix": {
             "type": "string",
-            "description": "a JSON file holding the fix transport; honoured by continue only"
+            "description": "a JSON file holding the fix transport; honoured by build only"
           },
           "answer": {
             "type": "string",
@@ -5979,7 +5993,7 @@
           },
           "autonomous": {
             "type": "boolean",
-            "description": "refine, continue and verify only: record decisions and ask only when completely blocked"
+            "description": "refine, build and verify only: record decisions and ask only when completely blocked"
           },
           "all": {
             "type": "boolean",
@@ -5992,6 +6006,10 @@
           "halt": {
             "type": "string",
             "description": "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>"
+          },
+          "decide": {
+            "type": "string",
+            "description": "assess only: decide Go or No-go for this item after the named spike, from its Finding (/aof:assess <ref> --decide <spike>)"
           }
         }
       }
@@ -6037,6 +6055,9 @@
         },
         "review": {
           "type": "string"
+        },
+        "decide": {
+          "type": "string"
         }
       },
       "required": [
@@ -6063,7 +6084,7 @@
           },
           "fix": {
             "type": "string",
-            "description": "a JSON file holding the fix transport; honoured by continue only"
+            "description": "a JSON file holding the fix transport; honoured by build only"
           },
           "answer": {
             "type": "string",
@@ -6079,7 +6100,7 @@
           },
           "autonomous": {
             "type": "boolean",
-            "description": "refine, continue and verify only: record decisions and ask only when completely blocked"
+            "description": "refine, build and verify only: record decisions and ask only when completely blocked"
           },
           "all": {
             "type": "boolean",
@@ -6092,6 +6113,10 @@
           "halt": {
             "type": "string",
             "description": "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>"
+          },
+          "decide": {
+            "type": "string",
+            "description": "assess only: decide Go or No-go for this item after the named spike, from its Finding (/aof:assess <ref> --decide <spike>)"
           }
         }
       }
@@ -6137,6 +6162,9 @@
         },
         "review": {
           "type": "string"
+        },
+        "decide": {
+          "type": "string"
         }
       },
       "required": [
@@ -6163,7 +6191,7 @@
           },
           "fix": {
             "type": "string",
-            "description": "a JSON file holding the fix transport; honoured by continue only"
+            "description": "a JSON file holding the fix transport; honoured by build only"
           },
           "answer": {
             "type": "string",
@@ -6179,7 +6207,7 @@
           },
           "autonomous": {
             "type": "boolean",
-            "description": "refine, continue and verify only: record decisions and ask only when completely blocked"
+            "description": "refine, build and verify only: record decisions and ask only when completely blocked"
           },
           "all": {
             "type": "boolean",
@@ -6192,6 +6220,333 @@
           "halt": {
             "type": "string",
             "description": "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>"
+          },
+          "decide": {
+            "type": "string",
+            "description": "assess only: decide Go or No-go for this item after the named spike, from its Finding (/aof:assess <ref> --decide <spike>)"
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "work:drive-assess",
+    "input": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string"
+        },
+        "dryRun": {
+          "type": "boolean"
+        },
+        "run": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
+        },
+        "answer": {
+          "type": "string"
+        },
+        "thinking": {
+          "type": "string"
+        },
+        "all": {
+          "type": "boolean"
+        },
+        "autonomous": {
+          "type": "boolean"
+        },
+        "model": {
+          "type": "string"
+        },
+        "runtime": {
+          "type": "string"
+        },
+        "halt": {
+          "type": "string"
+        },
+        "review": {
+          "type": "string"
+        },
+        "decide": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref"
+      ],
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "work",
+        "drive",
+        "assess"
+      ],
+      "spec": {
+        "usage": "aof work drive assess <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--autonomous] [--dry-run] [--json]",
+        "flags": {
+          "dryRun": {
+            "type": "boolean",
+            "description": "report the phase directive without starting an agent session"
+          },
+          "run": {
+            "type": "string",
+            "description": "the lent run id: mint and settle nothing, heartbeat this record, and take stdin's end as the stop (a loop's child drive)"
+          },
+          "fix": {
+            "type": "string",
+            "description": "a JSON file holding the fix transport; honoured by build only"
+          },
+          "answer": {
+            "type": "string",
+            "description": "an answered ask file: resume the lent run's own session with the answer typed as its first input"
+          },
+          "thinking": {
+            "type": "string",
+            "description": "the effort this session thinks at (low, medium, high, xhigh, max; extra-high is xhigh), over the phase's configured effort"
+          },
+          "model": {
+            "type": "string",
+            "description": "the model this session runs on, over the phase's configured session model"
+          },
+          "autonomous": {
+            "type": "boolean",
+            "description": "refine, build and verify only: record decisions and ask only when completely blocked"
+          },
+          "all": {
+            "type": "boolean",
+            "description": "refine only: break the item down and author every contract in this one session (/aof:refine --all)"
+          },
+          "review": {
+            "type": "string",
+            "description": "review only: a JSON file holding the pass context — buildRun, changeBaseline (the tree before the build or fix) and priorBlockers"
+          },
+          "halt": {
+            "type": "string",
+            "description": "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>"
+          },
+          "decide": {
+            "type": "string",
+            "description": "assess only: decide Go or No-go for this item after the named spike, from its Finding (/aof:assess <ref> --decide <spike>)"
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "work:start",
+    "input": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string"
+        },
+        "dryRun": {
+          "type": "boolean"
+        },
+        "handOff": {
+          "type": "boolean"
+        },
+        "jointGate": {
+          "type": "boolean"
+        },
+        "level": {
+          "type": "string"
+        },
+        "model": {
+          "type": [
+            "array",
+            "string"
+          ]
+        },
+        "thinking": {
+          "type": [
+            "array",
+            "string"
+          ]
+        },
+        "autonomous": {
+          "type": "boolean"
+        },
+        "refine": {
+          "type": "string"
+        },
+        "noRepair": {
+          "type": "boolean"
+        },
+        "noCodeReview": {
+          "type": "boolean"
+        },
+        "quiet": {
+          "type": "boolean"
+        },
+        "supervised": {
+          "type": "boolean"
+        },
+        "now": {
+          "type": "string"
+        },
+        "resume": {
+          "type": "boolean"
+        },
+        "reclaim": {
+          "type": "boolean"
+        },
+        "cap": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "ref"
+      ],
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "work",
+        "start"
+      ],
+      "spec": {
+        "usage": "aof work start <ref|range> [--dry-run] [--hand-off] [--supervised] [--joint-gate] [--level L1|L2|L3] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--autonomous] [--refine per-story|whole_item] [--no-repair] [--no-code-review] [--quiet] [--json]",
+        "flags": {
+          "dryRun": {
+            "type": "boolean",
+            "description": "assess without writing and print the plan and the run flags; starts no session, and a needed judgement is reported pending"
+          },
+          "handOff": {
+            "type": "boolean",
+            "description": "ask the supervisor to start this work on its next poll; starts nothing here"
+          },
+          "jointGate": {
+            "type": "boolean",
+            "description": "a range only: hold every member at built-and-reviewed until the operator approves the set"
+          },
+          "level": {
+            "type": "string",
+            "description": "the loop level the work runs at (L1, L2 or L3)"
+          },
+          "model": {
+            "type": "string",
+            "repeatable": true,
+            "description": "repeatable: [PHASE=][MODEL][:EFFORT], as aof work loop takes it"
+          },
+          "thinking": {
+            "type": "string",
+            "repeatable": true,
+            "description": "repeatable: [PHASE=]LEVEL, as aof work loop takes it"
+          },
+          "autonomous": {
+            "type": "boolean",
+            "description": "settle decisions from evidence; never a joint gate"
+          },
+          "refine": {
+            "type": "string",
+            "description": "per-story or whole_item, as aof work loop takes it"
+          },
+          "noRepair": {
+            "type": "boolean",
+            "description": "do not hand a halt to a repair session"
+          },
+          "noCodeReview": {
+            "type": "boolean",
+            "description": "turn a configured code review off for this run"
+          },
+          "quiet": {
+            "type": "boolean",
+            "description": "silence the in-flight progress lines"
+          },
+          "supervised": {
+            "type": "boolean",
+            "description": "declare the loop supervised, so a restarted node relaunches it"
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "work:stop",
+    "input": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string"
+        },
+        "now": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "work",
+        "stop"
+      ],
+      "spec": {
+        "usage": "aof work stop [<ref>] [--json]",
+        "flags": {}
+      }
+    }
+  },
+  {
+    "id": "work:resume",
+    "input": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string"
+        },
+        "reclaim": {
+          "type": "boolean"
+        },
+        "handOff": {
+          "type": "boolean"
+        },
+        "holdVerify": {
+          "type": "boolean"
+        },
+        "quiet": {
+          "type": "boolean"
+        },
+        "cap": {
+          "type": "number"
+        },
+        "now": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "work",
+        "resume"
+      ],
+      "spec": {
+        "usage": "aof work resume [<ref>] [--reclaim] [--hand-off] [--cap N] [--json]",
+        "flags": {
+          "reclaim": {
+            "type": "boolean",
+            "description": "the start's loop is gone: settle every run it left running on this node at once, without waiting out the heartbeat window"
+          },
+          "handOff": {
+            "type": "boolean",
+            "description": "hand a halted supervised start back to its supervisor, which resumes it on its next poll; starts nothing here"
+          },
+          "holdVerify": {
+            "type": "boolean",
+            "description": "resume a range member held at built-and-reviewed (how aof work start resumes a joint-gated member)"
+          },
+          "quiet": {
+            "type": "boolean",
+            "description": "silence the in-flight progress lines"
+          },
+          "cap": {
+            "type": "string",
+            "description": "raise the per-(ref, phase) attempt ceiling, past a halt that spent every attempt"
           }
         }
       }

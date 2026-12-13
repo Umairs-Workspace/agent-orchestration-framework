@@ -139,7 +139,7 @@ export const workPrototypeFourMovesTests = [
     }),
   },
 
-  // ── task 01 · R2 — continue ─────────────────────────────────────────────────────────────────
+  // ── task 01 · R2 — build ─────────────────────────────────────────────────────────────────
   {
     name: "168/01 E5 · a new ask on an active prototype is added and logged",
     run: () => withStream(async ({ run }) => {

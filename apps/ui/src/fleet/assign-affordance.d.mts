@@ -151,7 +151,7 @@ export declare function assignAffordanceView(ctx: {
 
 // The lifecycle command the worker runs (VERIFICATION 2026-07-25) — OPTIONAL, defaults
 // to refine on the route when absent.
-export type AssignLifecyclePhase = "refine" | "continue" | "verify";
+export type AssignLifecyclePhase = "refine" | "build" | "verify";
 
 // Generic over the record the call answers (`WorkAssignment` for assign, the loop-stop
 // document for the loop line's Stop) — milestone 130 / story 03 rides the same orchestrator

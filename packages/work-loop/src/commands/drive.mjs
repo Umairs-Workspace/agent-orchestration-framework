@@ -12,6 +12,7 @@
 //   these additive commands execute only when the loop explicitly selects them.
 
 import { commandError } from "@aof/contracts/error";
+import { assertNoRenamedConfigKeys } from "@aof/contracts/legacy-run-values";
 
 // F-09 (`VERIFICATION.md`, blocker — 2026-08-21) — the run fact is reached through the
 // TRANSITION SEAM, never the bare store. 68/01 first wired this command straight to
@@ -86,9 +87,11 @@ export function createPhaseDrivers({
 
   // 147/02 — `repair` is the FOURTH phase driver: the session a lane halt is handed to. It is a
   // driver, not a session phase — `SESSION_PHASES` stays three, and a repair resolves its model and
-  // effort as `continue` does (ADR-004 §4's lend reads continue's row for it).
-  const PHASES = Object.freeze(["refine", "continue", "verify", "repair", "review"]);
-  const sessionPhaseOf = (phase) => (["repair", "review"].includes(phase) ? "continue" : phase);
+  // effort as `build` does (ADR-004 §4's lend reads build's row for it).
+  // 229/04 (ADR-005 §1) — `assess` is the judgement half of an item's assessment: a fresh session typing
+  // `/aof:assess <ref>`. Like repair it is a driver, not a session phase: it runs on refine's choice.
+  const PHASES = Object.freeze(["refine", "build", "verify", "repair", "review", "assess"]);
+  const sessionPhaseOf = (phase) => (["repair", "review"].includes(phase) ? "build" : phase === "assess" ? "refine" : phase);
 
   // 162/ADR-001 §3 + §5, ADR-002 §2 — a loop drive streams its session through this node's own
   // daemon; the producer has its own module (F-02), the drive only opens it and hangs it on its hooks.
@@ -112,9 +115,11 @@ export function createPhaseDrivers({
     return reviewModule;
   }
   const REVIEWABLE_TYPES = Object.freeze(["story", "task"]);
-  // 222/02 (ADR-003) — a continue the loop drives with code review on is told so in its environment:
+  // 222/02 (ADR-003) — a build the loop drives with code review on is told so in its environment:
   // the loop moves the story to in-review after its independent review, so the maker leaves it.
-  const loopCodeReviewEnv = (record, phase) => (phase === "continue" && record?.brief?.loop?.codeReview?.on === true ? { AOF_LOOP_CODE_REVIEW: "1" } : {});
+  // 229/08 — and so is one whose build owes any review lens (a plan's security review alone), by its brief.
+  const loopOwnsReviewMove = (record) => record?.brief?.loop?.codeReview?.on === true || (Array.isArray(record?.brief?.codeReview?.lenses) && record.brief.codeReview.lenses.length > 0);
+  const loopCodeReviewEnv = (record, phase) => (phase === "build" && loopOwnsReviewMove(record) ? { AOF_LOOP_CODE_REVIEW: "1" } : {});
 
   // The review's plan: the recorded one on a lent run, the loop's lend, else resolved here through the
   // central resolver — the same one the loop uses — with code review as its own phase whenever a
@@ -134,14 +139,14 @@ export function createPhaseDrivers({
     const needsCodex = Object.values(runtimes).some((selected) => selected.runtime === "codex");
     // A review that runs on Codex refuses a missing native asset first: that answer is free, and the
     // capability probe below starts the Codex CLI.
-    if ((runtimes.review ?? runtimes.continue)?.runtime === "codex") await validateNativeAssets(ctx.workspace.projectRoot, "review", config);
+    if ((runtimes.review ?? runtimes.build)?.runtime === "codex") await validateNativeAssets(ctx.workspace.projectRoot, "review", config);
     const base = ctx.agentSessionDriverOptions ?? {};
     const capabilities = needsCodex ? { codex: await runtimeSession.inspectCapabilities("codex", { ...base, cwd: ctx.workspace.projectRoot, env: base.env ?? process.env }) } : {};
     return execution.resolveExecution(config, { runtime: input.runtime, choices, capabilities, review });
   }
 
   // `--review <file>` — the review transport across the process boundary: `{ buildRun, changeBaseline,
-  // priorBlockers }`. Every way it fails to be a JSON object is `drive-review-unreadable`, before any mint.
+  // priorBlockers, lens }` (`lens` since 229/08: "security" for the plan's security review). Every way it fails to be a JSON object is `drive-review-unreadable`, before any mint.
   async function readReviewFile(file) {
     let parsed;
     try {
@@ -160,24 +165,26 @@ export function createPhaseDrivers({
   async function prepareReview({ item, ctx, command, runId, source }) {
     const cwd = ctx.workspace.projectRoot;
     const { change: reviewChange, REVIEW_RESULT_ENV, composeReviewInput, reviewResultPath } = await reviewKit();
+    const lens = typeof source?.lens === "string" ? source.lens : null;
     const change = await reviewChange.captureReviewChange(cwd, source?.changeBaseline ?? null);
     const before = change?.after ?? (await reviewChange.snapshot(cwd))?.tree ?? null;
     const resultFile = reviewResultPath(cwd, runId);
     const buildRun = source?.buildRun ?? null;
     const expected = { ref: item.ref, buildRunId: buildRun?.runId ?? null, changeId: change?.changeId ?? null, reviewRunId: runId };
-    const text = composeReviewInput(command, { ref: item.ref, buildRun, change, reviewRunId: runId, resultFile, priorBlockers: source?.priorBlockers ?? [] });
-    return { change, before, resultFile, expected, text, env: { [REVIEW_RESULT_ENV]: resultFile } };
+    const text = composeReviewInput(command, { ref: item.ref, buildRun, change, reviewRunId: runId, resultFile, priorBlockers: source?.priorBlockers ?? [], lens });
+    return { change, before, resultFile, expected, text, lens, env: { [REVIEW_RESULT_ENV]: resultFile } };
   }
 
   // After the session: prove the tree outside the work records is untouched, validate the report,
   // and record the verdict on the (still running) review run.
   async function settleReview({ item, ctx, runId, prepared, outcome }) {
     const cwd = ctx.workspace.projectRoot;
-    const { change: reviewChange, reviewModifiedPaths, reviewWritableRoots, settleReviewResult } = await reviewKit();
+    const { change: reviewChange, reviewModifiedPaths, reviewWritableRoots, settleReviewResult, withLens } = await reviewKit();
     const after = prepared.before == null ? null : (await reviewChange.snapshot(cwd))?.tree ?? null;
     const changed = after == null ? null : await reviewChange.changedPaths(cwd, prepared.before, after);
     const modifiedPaths = changed == null ? null : reviewModifiedPaths(changed, reviewWritableRoots({ projectRoot: cwd, workDir: ctx.workspace.workDir }));
-    const review = await settleReviewResult({ file: prepared.resultFile, expected: prepared.expected, sessionOutcome: outcome, modifiedPaths, reportDegrade });
+    // 229/08 — a lens pass's verdict carries its lens, complete or not (the accept gate reads it).
+    const review = withLens(await settleReviewResult({ file: prepared.resultFile, expected: prepared.expected, sessionOutcome: outcome, modifiedPaths, reportDegrade }), prepared.lens);
     await runs.recordReviewResult(item, { runId, review });
     return review;
   }
@@ -197,7 +204,7 @@ export function createPhaseDrivers({
     }
     selected = executionForPhase(execution.validateExecutionEnvelope(selected), choicePhase);
     if (selected.runtime !== "codex") throw commandError("The native drive differs from the recorded runtime", "execution-resume-conflict", 409);
-    // 222/01 — a review runs on its own pinned entry; a plan written before 222 answers with continue's.
+    // 222/01 — a review runs on its own pinned entry; a plan written before 222 answers with build's.
     const sessionPhase = reviewing && selected.phases.review != null ? "review" : sessionPhaseOf(phase);
     const halt = input.halt ?? null;
     if (phase === "repair") {
@@ -208,9 +215,9 @@ export function createPhaseDrivers({
     const answer = fileAnswer ?? (ctx.loopDrive?.answer == null ? null : { ...ctx.loopDrive.answer, state: ASK_ANSWERED });
     if (answer != null) await admitAnswer(answer, { lentRunId: managedRunId, item });
     const fixSource = answer == null ? (input.fix ? await readFixFile(input.fix) : ctx.loopDrive?.fix) : null;
-    const fix = phase === "continue" && fixSource?.buildRun ? fixSource : null;
+    const fix = phase === "build" && fixSource?.buildRun ? fixSource : null;
     const all = input.all === true || ctx.loopDrive?.all === true;
-    const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous: autonomous && !reviewing, halt }).replace(`/aof:${phase}`, `$aof-${phase}`);
+    const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous: autonomous && !reviewing, halt, decide: input.decide ?? ctx.loopDrive?.decide ?? null }).replace(`/aof:${phase}`, `$aof-${phase}`);
     const choice = selected.phases[sessionPhase];
     if (input.dryRun === true) return { ref: item.ref, phase, command, execution: selected, effort: { level: choice.effort, source: choice.effortSource }, model: { id: choice.model, source: choice.modelSource } };
     const briefItem = ctx.loopDrive?.briefItem ?? item;
@@ -335,7 +342,7 @@ export function createPhaseDrivers({
     env = process.env,
     isResumable = transcriptExists,
   } = {}) {
-    if (phase !== "continue" || recorded?.retryOf == null) return null;
+    if (phase !== "build" || recorded?.retryOf == null) return null;
     try {
       const prior = (await readRuns(item)).find((run) => run.runId === recorded.retryOf);
       if (prior?.failureReason !== "timeout") return null;
@@ -374,7 +381,7 @@ export function createPhaseDrivers({
 
   // 129/07 (ADR-001 §5), 155 — the phase's role mode, composed from the session chain in
   // `@aof/contracts/agent-mode` (the loop's own key, then the workspace key, then the one built-in
-  // default): `solo` → `--solo`, `orchestrated` → `--orchestrated`. Every refine and continue the
+  // default): `solo` → `--solo`, `orchestrated` → `--orchestrated`. Every refine and build the
   // loop drives therefore carries a flag, so its narration shows the mode it ran in; only `null`
   // — a phase that resolves no mode, `verify` — composes none. The drive reads no config key for
   // the mode and spells no default of its own.
@@ -384,10 +391,12 @@ export function createPhaseDrivers({
   // is the cascade `aof:refine --all` already performs. Absent, the command is byte-identical.
   // 147/02 — a REPAIR types `/aof:repair <ref> <hand-over file>`: the file's path is the session's
   // second argument, before any flag. Absent, the command is byte-identical to the other phases'.
-  function phaseCommand(phase, ref, mode = null, { all = false, autonomous = false, halt = null } = {}) {
+  // 229/04 — an ASSESS that decides after a spike types `--decide <spike>` last. Absent, byte-identical.
+  function phaseCommand(phase, ref, mode = null, { all = false, autonomous = false, halt = null, decide = null } = {}) {
     const flag = Object.prototype.hasOwnProperty.call(PHASE_MODE_FLAGS, mode) ? ` ${PHASE_MODE_FLAGS[mode]}` : "";
     const handOver = typeof halt === "string" && halt.length > 0 ? ` ${halt}` : "";
-    return `/aof:${phase} ${ref}${handOver}${flag}${all === true ? " --all" : ""}${autonomous === true ? " --autonomous" : ""}`;
+    const decision = typeof decide === "string" && decide.length > 0 ? ` --decide ${decide}` : "";
+    return `/aof:${phase} ${ref}${handOver}${flag}${all === true ? " --all" : ""}${autonomous === true ? " --autonomous" : ""}${decision}`;
   }
 
   // 147/02 — `--halt <file>` is the repair session's HAND-OVER across the process boundary: the JSON
@@ -555,12 +564,16 @@ export function createPhaseDrivers({
           halt: { type: "string" },
           // 222/01 — the code-review drive's pass context: the build run, change baseline and prior Blockers.
           review: { type: "string" },
+          // 229/04 — the spike an assess session decides after (Go or No-go for the item it assesses).
+          decide: { type: "string" },
         },
         required: ["ref"],
         additionalProperties: false,
       },
 
       async run(input, ctx) {
+        // 229/06 (ADR-007 §1) — a config key that still names the old phase is refused before any session starts.
+        assertNoRenamedConfigKeys(ctx?.workspace?.config);
         const ref = typeof input.ref === "string" ? input.ref.trim() : "";
         if (ref === "") {
           throw commandError(
@@ -582,7 +595,7 @@ export function createPhaseDrivers({
         // 222/01 — a review in an autonomous loop is accepted: it decides nothing, so it carries no
         // `--autonomous` into its session and never attaches an advisor. A repair still refuses it.
         if (autonomous && phase === "repair") {
-          throw commandError(`--autonomous is supported on refine, continue, verify and review; the requested phase is ${phase}.`, "drive-autonomous-phase", 400);
+          throw commandError(`--autonomous is supported on refine, build, verify and review; the requested phase is ${phase}.`, "drive-autonomous-phase", 400);
         }
         const reviewGiven = typeof input.review === "string" && input.review.length > 0 ? input.review : null;
         if (reviewGiven != null && phase !== "review") {
@@ -633,10 +646,18 @@ export function createPhaseDrivers({
         if (runtime === "codex" && managed != null && recorded == null) throw commandError("The native lent run has no durable record", "drive-run-not-found", 409);
         if (!reviewing && !["claude", "codex"].includes(input.runtime ?? runtime)) throw commandError("Unsupported runtime", "unsupported-runtime", 400);
         if (!reviewing && recorded != null && input.runtime != null && input.runtime !== runtime) throw commandError("The requested runtime differs from this run", "execution-resume-conflict", 409);
+        if (input.decide != null && phase !== "assess") {
+          throw commandError(`--decide is the assess session's decision after a spike; \`aof work drive ${phase}\` does not take it.`, "drive-decide-assess-only", 400);
+        }
         if (runtime === "codex") return driveNative(phase, item, input, ctx, recorded, autonomous, { reviewPlan, reviewSource });
         if (thinkingGiven != null && normalizeEffort(thinkingGiven) == null) throw commandError(thinkingUnknownLevelMessage(thinkingGiven), THINKING_UNKNOWN_LEVEL, 400);
 
-        const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous: autonomous && !reviewing, halt: haltGiven });
+        // 229/04 — `--decide <spike>`: the assess session that settles a range's decision after a spike.
+        const decideGiven = typeof input.decide === "string" && input.decide.length > 0 ? input.decide : typeof ctx.loopDrive?.decide === "string" ? ctx.loopDrive.decide : null;
+        if (decideGiven != null && phase !== "assess") {
+          throw commandError(`--decide is the assess session's decision after a spike; \`aof work drive ${phase}\` does not take it.`, "drive-decide-assess-only", 400);
+        }
+        const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous: autonomous && !reviewing, halt: haltGiven, decide: decideGiven });
         // milestone 70 / story 01 (ADR-005), story 141 — the SESSION model and effort, resolved per
         // phase from `work.agents.session` (distinct from the render-time role maps
         // `work.agents.models` / `work.agents.effort`; see src/session-model.mjs), with `--thinking`
@@ -660,7 +681,7 @@ export function createPhaseDrivers({
         const session = pinnedChoice == null ? resolveSessionLaunch(ctx.workspace?.config, sessionPhaseOf(phase), { thinking, choice }) : { ...pinnedChoice, model: pinnedChoice.model ?? undefined };
         const effort = { level: session.effort, source: session.effortSource };
         // 221/ADR-002 — the native advisor, judged BEFORE the dry run and any effect: an autonomous refine
-        // or continue is judged on the ORIGINAL phase (a fix round launches as `continue`'s own session), and
+        // or build is judged on the ORIGINAL phase (a fix round launches as `build`'s own session), and
         // a pair Claude Code would drop is refused here, never launched as if it were attached.
         const advisor = execution.nativeAdvisorFor(ctx.workspace.config, { phase, autonomous, model: session.model });
         if (input.dryRun === true) {
@@ -757,7 +778,7 @@ export function createPhaseDrivers({
         // fix is composed beside it (the fix rode the session's first turn), the build run's resume
         // target is not consulted, and the brief carries no context (a resumed session holds its tree).
         const fixSource = answer == null ? fixFromFile ?? ctx.loopDrive?.fix ?? null : null;
-        const fix = phase === "continue" && fixSource?.buildRun ? fixSource : null;
+        const fix = phase === "build" && fixSource?.buildRun ? fixSource : null;
         const launchPhase = fix == null ? phase : "fix";
         const timeoutResumeId = answer == null && fix == null
           ? await resolveTimeoutResumeTarget({
@@ -850,7 +871,7 @@ export function createPhaseDrivers({
           }),
           ...(resumeSessionId == null ? {} : { resumeSessionId }),
           // 222/01 — the review session learns its report file from its environment too.
-          // 222/02 — and a loop-built continue learns that the loop's code review moves its status.
+          // 222/02 — and a loop-built build learns that the loop's code review moves its status.
           ...(prepared == null && Object.keys(loopCodeReviewEnv(recorded, phase)).length === 0 ? {} : { env: { ...(baseOptions.env ?? process.env), ...(prepared?.env ?? {}), ...loopCodeReviewEnv(recorded, phase) } }),
         };
 
@@ -974,14 +995,15 @@ export function createPhaseDrivers({
           flags: {
             dryRun: { type: "boolean", description: "report the phase directive without starting an agent session" },
             run: { type: "string", description: "the lent run id: mint and settle nothing, heartbeat this record, and take stdin's end as the stop (a loop's child drive)" },
-            fix: { type: "string", description: "a JSON file holding the fix transport; honoured by continue only" },
+            fix: { type: "string", description: "a JSON file holding the fix transport; honoured by build only" },
             answer: { type: "string", description: "an answered ask file: resume the lent run's own session with the answer typed as its first input" },
             thinking: { type: "string", description: "the effort this session thinks at (low, medium, high, xhigh, max; extra-high is xhigh), over the phase's configured effort" },
             model: { type: "string", description: "the model this session runs on, over the phase's configured session model" },
-            autonomous: { type: "boolean", description: "refine, continue and verify only: record decisions and ask only when completely blocked" },
+            autonomous: { type: "boolean", description: "refine, build and verify only: record decisions and ask only when completely blocked" },
             all: { type: "boolean", description: "refine only: break the item down and author every contract in this one session (/aof:refine --all)" },
             review: { type: "string", description: "review only: a JSON file holding the pass context — buildRun, changeBaseline (the tree before the build or fix) and priorBlockers" },
             halt: { type: "string", description: "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>" },
+            decide: { type: "string", description: "assess only: decide Go or No-go for this item after the named spike, from its Finding (/aof:assess <ref> --decide <spike>)" },
           },
         },
         argv: (positionals, options) => ({
@@ -996,6 +1018,7 @@ export function createPhaseDrivers({
           ...(options.all === true ? { all: true } : {}),
           ...(typeof options.halt === "string" ? { halt: options.halt } : {}),
           ...(typeof options.review === "string" ? { review: options.review } : {}),
+          ...(typeof options.decide === "string" ? { decide: options.decide } : {}),
         }),
         render(result) {
           if (result.outcome == null) {
@@ -1016,16 +1039,18 @@ export function createPhaseDrivers({
   }
 
   const refineDriverCommand = createPhaseDriverCommand("refine");
-  const continueDriverCommand = createPhaseDriverCommand("continue");
+  const buildDriverCommand = createPhaseDriverCommand("build");
   const verifyDriverCommand = createPhaseDriverCommand("verify");
   const repairDriverCommand = createPhaseDriverCommand("repair");
   const reviewDriverCommand = createPhaseDriverCommand("review");
+  const assessDriverCommand = createPhaseDriverCommand("assess");
 
   return Object.freeze({
+    assessDriverCommand,
     driveNativePhase: driveNative,
     PHASE_MODE_FLAGS,
     composeFixInput,
-    continueDriverCommand,
+    buildDriverCommand,
     createPhaseDriverCommand,
     phaseCommand,
     refineDriverCommand,

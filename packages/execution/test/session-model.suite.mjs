@@ -40,33 +40,33 @@ export const sessionModelTests = [
   {
     name: "70/01 task01 a configured session model resolves from work.agents.session for the phase",
     run: async () => {
-      const config = { work: { agents: { session: { models: { continue: "claude-opus-4-1" } } } } };
-      assert.deepEqual(resolveSessionLaunch(config, "continue"), { model: "claude-opus-4-1", ...UNROUTED, ...FROM_CONFIG });
+      const config = { work: { agents: { session: { models: { build: "claude-opus-4-1" } } } } };
+      assert.deepEqual(resolveSessionLaunch(config, "build"), { model: "claude-opus-4-1", ...UNROUTED, ...FROM_CONFIG });
     },
   },
   // Scenario: the spawn states which effort it wants (resolver half)
   {
     name: "70/01 task01 a configured session effort resolves from work.agents.session for the phase",
     run: async () => {
-      const config = { work: { agents: { session: { effort: { continue: "high" } } } } };
-      assert.deepEqual(resolveSessionLaunch(config, "continue"), { effort: "high", effortSource: "config" });
+      const config = { work: { agents: { session: { effort: { build: "high" } } } } };
+      assert.deepEqual(resolveSessionLaunch(config, "build"), { effort: "high", effortSource: "config" });
     },
   },
   // Scenario: an unconfigured phase launches exactly as it does today (resolver half)
   {
     name: "70/01 task01 an unconfigured phase resolves nothing — no session config → {} (neither flag)",
     run: async () => {
-      assert.deepEqual(resolveSessionLaunch({ work: { agents: {} } }, "continue"), UNROUTED);
-      assert.deepEqual(resolveSessionLaunch({}, "continue"), UNROUTED);
-      assert.deepEqual(resolveSessionLaunch(undefined, "continue"), UNROUTED);
+      assert.deepEqual(resolveSessionLaunch({ work: { agents: {} } }, "build"), UNROUTED);
+      assert.deepEqual(resolveSessionLaunch({}, "build"), UNROUTED);
+      assert.deepEqual(resolveSessionLaunch(undefined, "build"), UNROUTED);
     },
   },
   // Scenario Outline: resolving the session model per phase
   {
     name: "70/01 task01 outline a model for every phase — each routed phase resolves its own model, other phases nothing",
     run: async () => {
-      const config = { work: { agents: { session: { models: { continue: "claude-opus-4-1", verify: "claude-sonnet-4-1" } } } } };
-      assert.deepEqual(resolveSessionLaunch(config, "continue"), { model: "claude-opus-4-1", ...UNROUTED, ...FROM_CONFIG });
+      const config = { work: { agents: { session: { models: { build: "claude-opus-4-1", verify: "claude-sonnet-4-1" } } } } };
+      assert.deepEqual(resolveSessionLaunch(config, "build"), { model: "claude-opus-4-1", ...UNROUTED, ...FROM_CONFIG });
       assert.deepEqual(resolveSessionLaunch(config, "verify"), { model: "claude-sonnet-4-1", ...UNROUTED, ...FROM_CONFIG });
     },
   },
@@ -75,49 +75,49 @@ export const sessionModelTests = [
     run: async () => {
       const config = { work: { agents: { session: { models: { verify: "claude-opus-4-1" } } } } };
       assert.deepEqual(resolveSessionLaunch(config, "verify"), { model: "claude-opus-4-1", ...UNROUTED, ...FROM_CONFIG });
-      assert.deepEqual(resolveSessionLaunch(config, "continue"), UNROUTED, "an unrouted phase resolves nothing");
+      assert.deepEqual(resolveSessionLaunch(config, "build"), UNROUTED, "an unrouted phase resolves nothing");
       assert.deepEqual(resolveSessionLaunch(config, "refine"), UNROUTED, "an unrouted phase resolves nothing");
     },
   },
   {
-    name: "70/01 task01 outline no per-phase configuration at all — the continue phase resolves neither flag",
+    name: "70/01 task01 outline no per-phase configuration at all — the build phase resolves neither flag",
     run: async () => {
-      assert.deepEqual(resolveSessionLaunch({ work: { agents: {} } }, "continue"), UNROUTED);
+      assert.deepEqual(resolveSessionLaunch({ work: { agents: {} } }, "build"), UNROUTED);
     },
   },
   {
-    name: "70/01 task01 outline an effort but no model — the continue phase resolves the effort only",
+    name: "70/01 task01 outline an effort but no model — the build phase resolves the effort only",
     run: async () => {
-      const config = { work: { agents: { session: { effort: { continue: "high" } } } } };
-      assert.deepEqual(resolveSessionLaunch(config, "continue"), { effort: "high", effortSource: "config" });
+      const config = { work: { agents: { session: { effort: { build: "high" } } } } };
+      assert.deepEqual(resolveSessionLaunch(config, "build"), { effort: "high", effortSource: "config" });
     },
   },
   // Scenario Outline: configuration that cannot be honoured
   {
     name: "70/01 task01 outline a known phase and a model — the model is resolved",
     run: async () => {
-      const r = resolveSessionLaunch({ work: { agents: { session: { models: { continue: "claude-opus-4-1" } } } } }, "continue");
+      const r = resolveSessionLaunch({ work: { agents: { session: { models: { build: "claude-opus-4-1" } } } } }, "build");
       assert.deepEqual(r, { model: "claude-opus-4-1", ...UNROUTED, ...FROM_CONFIG });
     },
   },
   {
     name: "70/01 task01 outline a phase name that is not one — that entry is not applied and the launch proceeds",
     run: async () => {
-      const r = resolveSessionLaunch({ work: { agents: { session: { models: { notAPhase: "claude-opus-4-1" } } } } }, "continue");
+      const r = resolveSessionLaunch({ work: { agents: { session: { models: { notAPhase: "claude-opus-4-1" } } } } }, "build");
       assert.deepEqual(r, UNROUTED, "an entry keyed by a phase that is not one is not applied");
     },
   },
   {
     name: "70/01 task01 outline an empty model string — no model is resolved",
     run: async () => {
-      const r = resolveSessionLaunch({ work: { agents: { session: { models: { continue: "" } } } } }, "continue");
+      const r = resolveSessionLaunch({ work: { agents: { session: { models: { build: "" } } } } }, "build");
       assert.deepEqual(r, UNROUTED, "an empty model string resolves no model");
     },
   },
   {
     name: "70/01 task01 outline not an object at all — no routing is applied and the launch proceeds",
     run: async () => {
-      const r = resolveSessionLaunch({ work: { agents: { session: "not-an-object" } } }, "continue");
+      const r = resolveSessionLaunch({ work: { agents: { session: "not-an-object" } } }, "build");
       assert.deepEqual(r, UNROUTED, "a non-object session value resolves nothing");
     },
   },
@@ -127,11 +127,11 @@ export const sessionModelTests = [
     run: async () => {
       // The role map `work.agents.models` is present and populated; the session resolver
       // must ignore it entirely — a role-keyed map is not a session route.
-      const config = { work: { agents: { models: { "aof-developer": "opus" }, session: { models: { continue: "claude-opus-4-1" } } } } };
-      assert.deepEqual(resolveSessionLaunch(config, "continue"), { model: "claude-opus-4-1", ...UNROUTED, ...FROM_CONFIG }, "the session model resolves from work.agents.session");
+      const config = { work: { agents: { models: { "aof-developer": "opus" }, session: { models: { build: "claude-opus-4-1" } } } } };
+      assert.deepEqual(resolveSessionLaunch(config, "build"), { model: "claude-opus-4-1", ...UNROUTED, ...FROM_CONFIG }, "the session model resolves from work.agents.session");
       // With NO session config at all, even a populated role map yields nothing.
       const configNoSession = { work: { agents: { models: { "aof-developer": "opus" } } } };
-      assert.deepEqual(resolveSessionLaunch(configNoSession, "continue"), UNROUTED, "the session resolver does not read work.agents.models");
+      assert.deepEqual(resolveSessionLaunch(configNoSession, "build"), UNROUTED, "the session resolver does not read work.agents.models");
     },
   },
   {
@@ -182,8 +182,8 @@ export const sessionModelTests = [
     run: async () => {
       const config = configured === undefined
         ? { work: { agents: {} } }
-        : { work: { agents: { session: { effort: { continue: configured } } } } };
-      const resolved = resolveSessionLaunch(config, "continue", thinking === undefined ? {} : { thinking });
+        : { work: { agents: { session: { effort: { build: configured } } } } };
+      const resolved = resolveSessionLaunch(config, "build", thinking === undefined ? {} : { thinking });
       assert.equal(resolved.effort, effort);
       assert.equal(resolved.effortSource, source);
       assert.equal(Object.hasOwn(resolved, "model"), false, "the model half keeps its absence-is-silence rule");
@@ -195,13 +195,13 @@ export const sessionModelTests = [
   ...[
     ["opus", "refine", { model: "opus", modelFlag: "--model" }],
     ["opus", "verify", { model: "opus", modelFlag: "--model" }],
-    ["sonnet:medium", "continue", { model: "sonnet", modelFlag: "--model", effort: "medium", effortFlag: "--model" }],
+    ["sonnet:medium", "build", { model: "sonnet", modelFlag: "--model", effort: "medium", effortFlag: "--model" }],
     ["verify=fable", "verify", { model: "fable", modelFlag: "--model" }],
     ["verify=fable", "refine", undefined],
     ["verify=fable:high", "verify", { model: "fable", modelFlag: "--model", effort: "high", effortFlag: "--model" }],
     ["refine=:xhigh", "refine", { effort: "xhigh", effortFlag: "--model" }],
     ["refine=:extra-high", "refine", { effort: "xhigh", effortFlag: "--model" }],
-    [":max", "continue", { effort: "max", effortFlag: "--model" }],
+    [":max", "build", { effort: "max", effortFlag: "--model" }],
     ["anthropic.claude-opus-v1:0", "refine", { model: "anthropic.claude-opus-v1:0", modelFlag: "--model" }],
     ["verify=anthropic.claude-opus-v1:0:high", "verify", { model: "anthropic.claude-opus-v1:0", modelFlag: "--model", effort: "high", effortFlag: "--model" }],
     ["opus:turbo", "refine", { model: "opus:turbo", modelFlag: "--model" }],
@@ -218,8 +218,8 @@ export const sessionModelTests = [
   ...[
     ["high", "refine", { effort: "high", effortFlag: "--thinking" }],
     ["verify=max", "verify", { effort: "max", effortFlag: "--thinking" }],
-    ["verify=max", "continue", undefined],
-    ["extra-high", "continue", { effort: "xhigh", effortFlag: "--thinking" }],
+    ["verify=max", "build", undefined],
+    ["extra-high", "build", { effort: "xhigh", effortFlag: "--thinking" }],
   ].map(([value, phase, choice]) => ({
     name: `143/02 task00 --thinking ${JSON.stringify(value)} → ${phase} ${choice === undefined ? "nothing chosen" : JSON.stringify(choice)}`,
     run: async () => {
@@ -247,8 +247,8 @@ export const sessionModelTests = [
   })),
   // Scenario Outline: a value it cannot read is refused with a code
   ...[
-    [{ model: ["build=opus"] }, SESSION_CHOICE_UNKNOWN_PHASE, ["build", "refine", "continue", "verify", "code-review"]],
-    [{ thinking: ["Refine=high"] }, SESSION_CHOICE_UNKNOWN_PHASE, ["Refine", "refine", "continue", "verify"]],
+    [{ model: ["continue=opus"] }, SESSION_CHOICE_UNKNOWN_PHASE, ["continue", "refine", "build", "verify", "code-review"]],
+    [{ thinking: ["Refine=high"] }, SESSION_CHOICE_UNKNOWN_PHASE, ["Refine", "refine", "build", "verify"]],
     [{ model: ["refine=:turbo"] }, THINKING_UNKNOWN_LEVEL, ["turbo", ...EFFORT_SPELLINGS]],
     [{ thinking: ["verify=ultra"] }, THINKING_UNKNOWN_LEVEL, ["ultra", ...EFFORT_SPELLINGS]],
     [{ model: [""] }, SESSION_CHOICE_EMPTY, ['""']],
@@ -303,8 +303,8 @@ export const sessionModelTests = [
   {
     name: "143/02 task01 the 141 option still means an unphased --thinking",
     run: async () => {
-      const config = { work: { agents: { session: { effort: { continue: "medium" } } } } };
-      assert.deepEqual(resolveSessionLaunch(config, "continue", { thinking: "extra-high" }), { effort: "xhigh", effortSource: "--thinking" });
+      const config = { work: { agents: { session: { effort: { build: "medium" } } } } };
+      assert.deepEqual(resolveSessionLaunch(config, "build", { thinking: "extra-high" }), { effort: "xhigh", effortSource: "--thinking" });
     },
   },
   // ═══════════ 143/03 — the table every phase resolves into, and the line the loop narrates ═══════════
@@ -312,13 +312,13 @@ export const sessionModelTests = [
     name: "143/03 resolveSessionTable resolves all three phases once, with nulls where no model resolves",
     run: async () => {
       const { choices } = parseSessionChoices({ model: ["refine=opus:xhigh", "verify=fable"], thinking: ["verify=high"] });
-      const table = resolveSessionTable({ work: { agents: { session: { effort: { continue: "high" } } } } }, choices);
+      const table = resolveSessionTable({ work: { agents: { session: { effort: { build: "high" } } } } }, choices);
       assert.deepEqual(table, {
         refine: { model: "opus", modelSource: "--model", effort: "xhigh", effortSource: "--model" },
-        continue: { model: null, modelSource: null, effort: "high", effortSource: "config" },
+        build: { model: null, modelSource: null, effort: "high", effortSource: "config" },
         verify: { model: "fable", modelSource: "--model", effort: "high", effortSource: "--thinking" },
       });
-      assert.equal(sessionTableLine(table), "Sessions: refine opus (--model) at xhigh (--model); continue default model at high (config); verify fable (--model) at high (--thinking).");
+      assert.equal(sessionTableLine(table), "Sessions: refine opus (--model) at xhigh (--model); build default model at high (config); verify fable (--model) at high (--thinking).");
       assert.deepEqual(resolveSessionTable(undefined).refine, { model: null, modelSource: null, effort: "high", effortSource: "default" });
     },
   },
@@ -326,7 +326,7 @@ export const sessionModelTests = [
     name: "143/02 task01 the role map does not leak into the session",
     run: async () => {
       const config = { work: { agents: { models: { "aof-developer": "haiku" } } } };
-      const resolved = resolveSessionLaunch(config, "continue", { choice: { effort: "low", effortFlag: "--thinking" } });
+      const resolved = resolveSessionLaunch(config, "build", { choice: { effort: "low", effortFlag: "--thinking" } });
       assert.equal(Object.hasOwn(resolved, "model"), false);
       assert.equal(Object.hasOwn(resolved, "modelSource"), false);
     },
@@ -338,7 +338,7 @@ export const sessionModelTests = [
       assert.deepEqual(parseSessionChoices({ model: ["code-review=opus:high"] }).choices, { review: { model: "opus", modelFlag: "--model", effort: "high", effortFlag: "--model" } });
       const unqualified = parseSessionChoices({ model: ["opus"], thinking: ["xhigh"] });
       assert.equal(unqualified.refusal, undefined);
-      assert.deepEqual(Object.keys(parseSessionChoices({ model: ["opus:high"] }).choices), ["refine", "continue", "verify"], "refine, continue and verify, and never code review");
+      assert.deepEqual(Object.keys(parseSessionChoices({ model: ["opus:high"] }).choices), ["refine", "build", "verify"], "refine, build and verify, and never code review");
       assert.deepEqual(parseSessionChoices({ model: ["opus:high", "code-review=sonnet"] }).choices.review, { model: "sonnet", modelFlag: "--model" }, "an unphased effort does not fill code review's part either");
       assert.deepEqual(parseSessionChoices({ thinking: ["code-review=extra-high"] }).choices, { review: { effort: "xhigh", effortFlag: "--thinking" } });
       const twice = parseSessionChoices({ model: ["code-review=opus", "code-review=sonnet"] });
@@ -346,7 +346,7 @@ export const sessionModelTests = [
       assert.match(twice.refusal.message, /for code-review\./u, "a refusal speaks the operator's word");
       const review = parseSessionChoices({ model: ["review=opus"] });
       assert.equal(review.refusal.code, SESSION_CHOICE_UNKNOWN_PHASE, "review alone is ambiguous, so it is not a phase word");
-      assert.match(review.refusal.message, /refine, continue, verify, code-review/u);
+      assert.match(review.refusal.message, /refine, build, verify, code-review/u);
     },
   },
   {
@@ -360,7 +360,7 @@ export const sessionModelTests = [
       assert.match(codeReviewLine({ on: false, source: "flag" }, {}), /^Code review: off for this run \(--no-code-review\)/u);
       assert.equal(codeReviewLine({ on: true, source: "settings" }, { review: { model: null, effort: "medium" } }), `Code review: on (${CODE_REVIEW_CONFIG_PATH}) — default model at medium.`);
       const sessions = resolveSessionTable({}, {});
-      assert.equal(sessionTableLine(sessions), "Sessions: refine default model at high (default); continue default model at high (default); verify default model at high (default).", "a plan without code review keeps its three rows");
+      assert.equal(sessionTableLine(sessions), "Sessions: refine default model at high (default); build default model at high (default); verify default model at high (default).", "a plan without code review keeps its three rows");
       assert.match(sessionTableLine({ ...sessions, review: table.review }), /; code-review opus \(--model\) at high \(--model\)\.$/u);
       assert.deepEqual(configuredCodeReview({ work: { agents: { codeReview: {} } } }), {});
       assert.equal(configuredCodeReview({ work: { agents: {} } }), undefined);

@@ -174,10 +174,10 @@ export const groundednessReportTests = [
         const before = await snapshot(temp);
         const command = createControlsCheckCommand({ loadLoops: async () => graph });
         const context = { workspace: { projectRoot: temp, aofDir: temp, config: {} } };
-        // `check` answers the validation and the groundedness report (228/ADR-006); this case is the
-        // groundedness half's contract, which is unchanged.
+        // `check` answers the validation, the groundedness report (228/ADR-006) and the plans (229/ADR-008);
+        // this case is the groundedness half's contract, which is unchanged.
         const whole = await command.run({}, context);
-        assert.deepEqual(Object.keys(whole), ["validation", "groundedness"]);
+        assert.deepEqual(Object.keys(whole), ["validation", "groundedness", "plans"]);
         const first = whole.groundedness;
         assert.deepEqual((await command.run({}, context)).groundedness, first);
         assert.deepEqual(Object.keys(first), ["source", "present", "state", "components", "unanchoredLoops", "authorities", "findings", "summary", "error"]);

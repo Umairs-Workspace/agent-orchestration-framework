@@ -15,7 +15,7 @@ const loopsDir = path.join(root, "packages", "acd", "assets", "controls");
 const WATCHERS = Object.freeze([
   { file: "build-to-green-watcher.md", id: "watcher:build-to-green-watcher", watches: "loop:build-to-green", counter: "whether the acceptance criteria got smaller", command: "work:ratchet" },
   { file: "review-fix-rereview-watcher.md", id: "watcher:review-fix-rereview-watcher", watches: "loop:review-fix-rereview", counter: "findings raised after the item was accepted", command: "work:counters" },
-  { file: "autonomous-cascade-watcher.md", id: "watcher:autonomous-cascade-watcher", watches: "loop:autonomous-cascade", counter: "how often a run needed a retry or a hand", command: "work:counters" },
+  { file: "plan-cascade-watcher.md", id: "watcher:plan-cascade-watcher", watches: "loop:plan-cascade", counter: "how often a run needed a retry or a hand", command: "work:counters" },
 ]);
 
 async function shippedFiles() {

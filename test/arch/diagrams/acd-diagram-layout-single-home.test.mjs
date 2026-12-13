@@ -15,7 +15,9 @@
 // is the drift that makes the doctor lane report a correct diagram as missing.
 //
 // Extended by 145: outside the layout, no module builds an `execution/` path or spells
-// `loop-plan.json` or `loop.html` either — the loop diagram's place has the same one home.
+// `loop-plan.json` or `loop.html` either — the loop diagram's place has the same one home. 229/01
+// replaced the loop diagram with the plan's (229/ADR-002 §5): the names held to this home are now
+// `plan.html` and `plan.png`. `plan.json` itself is the plan's, held to @aof/contracts by FF-22901/02.
 //
 // The ADR id's SHAPE is not this control's: FF-6604 already confines every `ADR-\d` spelling to
 // `packages/core/src/declared-id.mjs`, and the layout narrows that form rather than re-spelling it. What this
@@ -36,7 +38,7 @@ const MANIFEST = "packages/work/src/artifacts.mjs";
 const SEGMENT = ["dia", "grams"].join("");
 // Assembled for the same reason as SEGMENT: this file is not its own subject.
 const EXECUTION = ["exec", "ution"].join("");
-const LOOP_FILES = [["loop-plan", "json"].join("."), ["loop", "html"].join(".")];
+const LOOP_FILES = [["plan", "html"].join("."), ["plan", "png"].join(".")];
 
 async function modules() {
   const files = await readRuntimeFiles(repoRoot, { runtime: "node" });

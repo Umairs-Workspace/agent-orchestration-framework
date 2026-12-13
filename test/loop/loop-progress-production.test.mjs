@@ -97,7 +97,7 @@ async function productionFixture({ counts, mutate, cap = 3 }) {
   };
   const driver = completingDriver(fx, {
     onCommand(command) {
-      if (mutate && command === "/aof:continue 03/01 --solo") appendFileSync(subject, `round ${gradeIndex}\n`);
+      if (mutate && command === "/aof:build 03/01 --solo") appendFileSync(subject, `round ${gradeIndex}\n`);
     },
   });
   driver.options.resumeSessionAvailable = async () => true;
@@ -110,7 +110,7 @@ async function productionFixture({ counts, mutate, cap = 3 }) {
   };
   const state = await runLoopBody({ scope: "03", cap }, runCtx);
   const item = await resolveItemExact(fx.ctx, "03/01");
-  const continues = (await readRuns(item)).filter((run) => run.brief?.loop?.phase === "continue");
+  const continues = (await readRuns(item)).filter((run) => run.brief?.loop?.phase === "build");
   return { fx, state, driver, item, continues, gradeIndex, reports, runCtx };
 }
 

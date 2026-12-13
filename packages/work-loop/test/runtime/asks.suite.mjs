@@ -10,7 +10,7 @@ async function pending(f, token = "154/06 Q1") {
   const sessionId = codexFixture().fixture.nativeThreadId;
   await a.execution.runs.recordSessionId(f.item, { runId: run.runId, sessionId });
   const question = { token, text: "Choose the loop behaviour", choices: ["First", "Second", "Third"], sessionId };
-  await f.asks.persistNativeQuestion({ item: f.item, runId: run.runId, question, phase: "continue", ctx: f.ctx });
+  await f.asks.persistNativeQuestion({ item: f.item, runId: run.runId, question, phase: "build", ctx: f.ctx });
   return { run, question, dir: f.requests.loopAsksDir(), sessionId };
 }
 async function answerOwn(f, p) {
@@ -22,7 +22,7 @@ export const runtimeAskTests = [
   { name: "154/06 task01 — a failed ask projection after the ledger write recovers one pending decision before settlement", async run() {
     const f = await nativePhaseFixture({ scenario: "structured-question", failFirstAskFile: true });
     try {
-      const result = await f.drivers.continueDriverCommand.run({ ref: f.item.ref }, f.ctx);
+      const result = await f.drivers.buildDriverCommand.run({ ref: f.item.ref }, f.ctx);
       assert.equal(result.outcome, "needs-input", JSON.stringify(result));
       const run = (await a.execution.runs.readRuns(f.item))[0];
       assert.equal(run.state, "running"); assert.equal(run.asks.length, 1); assert.equal(run.asks[0].answeredAt, null);
@@ -36,7 +36,7 @@ export const runtimeAskTests = [
     const f = await nativePhaseFixture({ scenario: "structured-question" });
     try {
       const controller = new AbortController();
-      const result = await f.drivers.continueDriverCommand.run({ ref: f.item.ref }, { ...f.ctx, agentSessionDriverOptions: { signal: controller.signal, onQuestion: async () => { controller.abort(); } } });
+      const result = await f.drivers.buildDriverCommand.run({ ref: f.item.ref }, { ...f.ctx, agentSessionDriverOptions: { signal: controller.signal, onQuestion: async () => { controller.abort(); } } });
       assert.equal(result.outcome, "needs-input", JSON.stringify(result));
       const run = (await a.execution.runs.readRuns(f.item))[0];
       assert.equal(run.state, "running"); assert.equal(run.asks.length, 1); assert.equal(run.asks[0].answeredAt, null);
@@ -48,13 +48,13 @@ export const runtimeAskTests = [
   { name: "154/06 task01 — core-composed one-shot native question is durably parked and forbids cold-fix discard", async run() {
     const f = await nativePhaseFixture({ scenario: "structured-question", available: false });
     try {
-      const result = await f.drivers.continueDriverCommand.run({ ref: f.item.ref }, f.ctx);
+      const result = await f.drivers.buildDriverCommand.run({ ref: f.item.ref }, f.ctx);
       assert.equal(result.outcome, "needs-input", JSON.stringify(result));
       const run = (await a.execution.runs.readRuns(f.item))[0];
       assert.equal(run.state, "running"); assert.ok(run.asks[0].parkedAt);
       const file = await f.requests.readAsk(f.requests.loopAsksDir(), run.runId);
       assert.equal(file.state, "parked"); assert.equal(file.questionToken, "structured-token");
-      await assert.rejects(f.drivers.continueDriverCommand.run({ ref: f.item.ref }, { ...f.ctx, loopDrive: { runId: run.runId, fix: { buildRun: run, resumeBuildRun: null } } }), { code: "native-question-pending" });
+      await assert.rejects(f.drivers.buildDriverCommand.run({ ref: f.item.ref }, { ...f.ctx, loopDrive: { runId: run.runId, fix: { buildRun: run, resumeBuildRun: null } } }), { code: "native-question-pending" });
       assert.equal(f.probes.filter(p => p.calls.some(call => call.method === "turn/start")).length, 1);
     } finally { await f.cleanup(); }
   } },
@@ -66,8 +66,8 @@ export const runtimeAskTests = [
       let answered = false;
       const record = (await a.execution.runs.readRuns(f.item))[0];
       const result = await f.asks.awaitAnswer({ item: f.item, record, outcome: { outcome: "needs-input", sessionId: p.sessionId } }, {
-        reenter: true, item: f.item, ref: f.item.ref, phase: "continue", cwd: f.root,
-        drive: async answer => ({ record: (await a.execution.runs.readRuns(f.item))[0], outcome: await f.drivers.continueDriverCommand.run({ ref: f.item.ref }, { ...f.ctx, loopDrive: { runId: p.run.runId, answer } }) }),
+        reenter: true, item: f.item, ref: f.item.ref, phase: "build", cwd: f.root,
+        drive: async answer => ({ record: (await a.execution.runs.readRuns(f.item))[0], outcome: await f.drivers.buildDriverCommand.run({ ref: f.item.ref }, { ...f.ctx, loopDrive: { runId: p.run.runId, answer } }) }),
       }, { workspace: f.workspace, dir: p.dir, askWait: {
         now: () => new Date(), read: runId => f.requests.readAsk(p.dir, runId), expired: () => false,
         next: async () => { if (!answered) { await answerOwn(f, p); answered = true; } }, close: () => {},
@@ -85,7 +85,7 @@ export const runtimeAskTests = [
       const persisted = JSON.parse(await readFile(f.requests.askRequestPath(p.dir, p.run.runId), "utf8"));
       assert.equal(persisted.questionToken, p.question.token); assert.deepEqual(persisted.choices, p.question.choices);
       await answerOwn(f, p);
-      const result = await f.drivers.continueDriverCommand.run({ ref: f.item.ref, answer: f.requests.askRequestPath(p.dir, p.run.runId) }, { ...f.ctx, loopDrive: { runId: p.run.runId } });
+      const result = await f.drivers.buildDriverCommand.run({ ref: f.item.ref, answer: f.requests.askRequestPath(p.dir, p.run.runId) }, { ...f.ctx, loopDrive: { runId: p.run.runId } });
       assert.equal(result.outcome, "done", JSON.stringify(result));
       const probe = f.probes.at(-1);
       assert.equal(probe.calls.find(call => call.method === "thread/resume").params.threadId, p.sessionId);
@@ -102,7 +102,7 @@ export const runtimeAskTests = [
     try {
       const p = await pending(f), file = f.requests.askRequestPath(p.dir, p.run.runId);
       const before = await readFile(file, "utf8");
-      const submit = question => f.asks.persistNativeQuestion({ item: f.item, runId: p.run.runId, question, phase: "continue", ctx: f.ctx });
+      const submit = question => f.asks.persistNativeQuestion({ item: f.item, runId: p.run.runId, question, phase: "build", ctx: f.ctx });
       if (condition === "duplicate") await submit(p.question);
       else if (condition === "wrong-run") {
         const stored = await f.requests.readAsk(p.dir, p.run.runId);
@@ -152,7 +152,7 @@ export const runtimeAskTests = [
     const f = await nativePhaseFixture({ scenario: "structured-question" });
     try {
       const p = await pending(f); await answerOwn(f, p);
-      const result = await f.drivers.continueDriverCommand.run({ ref: f.item.ref, answer: f.requests.askRequestPath(p.dir, p.run.runId) }, { ...f.ctx, loopDrive: { runId: p.run.runId } });
+      const result = await f.drivers.buildDriverCommand.run({ ref: f.item.ref, answer: f.requests.askRequestPath(p.dir, p.run.runId) }, { ...f.ctx, loopDrive: { runId: p.run.runId } });
       assert.equal(result.outcome, "needs-input", JSON.stringify(result));
       const run = (await a.execution.runs.readRuns(f.item))[0], file = await f.requests.readAsk(p.dir, p.run.runId);
       assert.equal(run.asks.length, 2); assert.equal(run.asks[0].answer, "Second"); assert.equal(run.asks[1].answeredAt, null);
@@ -162,7 +162,7 @@ export const runtimeAskTests = [
   { name: "154/06 task01 — persistence failure never claims a parked native question", async run() {
     const f = await nativePhaseFixture({ scenario: "structured-question" });
     try {
-      const result = await f.drivers.continueDriverCommand.run({ ref: f.item.ref }, { ...f.ctx, agentSessionDriverOptions: { onIdentity: async () => { throw Error("persist failed"); } } });
+      const result = await f.drivers.buildDriverCommand.run({ ref: f.item.ref }, { ...f.ctx, agentSessionDriverOptions: { onIdentity: async () => { throw Error("persist failed"); } } });
       assert.equal(result.outcome, "failed"); assert.equal(result.failureReason, "persistence_failed");
       assert.deepEqual(await f.requests.readAsks(f.requests.loopAsksDir(), { workspaceId: "absent" }), []);
     } finally { await f.cleanup(); }

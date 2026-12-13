@@ -46,7 +46,7 @@ export const mapTestsCommandTests = [
       for (const file of renders("map-tests")) assert.ok((await read(file)).includes("work.test.instructions"), file);
     },
   },
-  ...["continue", "review", "verify", "manual", "repair", "teach"].map(name => ({
+  ...["build", "review", "verify", "manual", "repair", "teach"].map(name => ({
     name: `210/00 E1 E2 · ${name} reads instructions before selecting tests in its source and renders`,
     async run() {
       const files = name === "teach" ? ["packages/learning/assets/commands/teach.md", ".claude/commands/aof/teach.md"] : [source(name), ...renders(name)];
@@ -63,7 +63,7 @@ export const mapTestsCommandTests = [
     async run() {
       const files = ["packages/acd/assets/variants/codex/workflow.md", "packages/acd/assets/references/workflow-contract.md",
         "packages/learning/assets/commands/teach.md", ".claude/commands/aof/teach.md", ".codex/aof/workflows/workflow-contract.md",
-        ...["continue", "review", "verify", "manual", "repair", "map-tests", "add-uat"].flatMap(name => [source(name), ...renders(name)]),
+        ...["build", "review", "verify", "manual", "repair", "map-tests", "add-uat"].flatMap(name => [source(name), ...renders(name)]),
         ...await walk("test/golden/baselines/work-init")];
       for (const file of files) assert.doesNotMatch(await read(file), /--scope (?:impacted|file|all)|never name(?:s)? suite files|declared impacted test gate|`--scope file` wearing prose/iu, file);
     },
@@ -71,7 +71,7 @@ export const mapTestsCommandTests = [
   {
     name: "210/00 E7 E8 E9 · bounded fixes hand over and pre-existing reds are recorded",
     async run() {
-      for (const file of [source("continue"), ...renders("continue")]) {
+      for (const file of [source("build"), ...renders("build")]) {
         const region = section(await read(file), "<build_terminator>", "</build_terminator>");
         for (const phrase of ["aof test --failed", "Never run `aof test --all` in story work", "whole tree is the regression gate's", "test-fix-stopped", "blocker in the item's `STATE.md`", "loop's question to the operator, and stop", "pre-existing", "by case name", "## Feedback (for retro)", "not the story's to fix"]) assert.ok(region.includes(phrase), `${file}: ${phrase}`);
       }
@@ -84,7 +84,7 @@ export const mapTestsCommandTests = [
   {
     name: "210/00 · structural review compares recorded suite choices with suggestions and honours exclusions",
     async run() {
-      for (const file of [source("continue"), ...renders("continue")]) {
+      for (const file of [source("build"), ...renders("build")]) {
         const region = section(await read(file), "<review_lanes>", "</review_lanes>");
         // Version 1 says "structural lane"; version 2 says "The structural lens checks the choice of suites".
         assert.match(region, /structural lane|structural lens checks the choice of suites/u, `${file}: the structural lens checks the suites`);

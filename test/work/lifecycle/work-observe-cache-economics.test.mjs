@@ -112,14 +112,14 @@ export const workObserveCacheEconomicsTests = [
     async run() {
       const runs = [
         mkRun("a", { phase: "refine", tokens: B(100, 10), durMs: 5000 }),
-        mkRun("b", { phase: "continue", tokens: B(50, 10), durMs: 3000 }),
+        mkRun("b", { phase: "build", tokens: B(50, 10), durMs: 3000 }),
         // a run minted in no phase at all — nothing about its item/command/time places it
         mkRun("c", { phase: null, tokens: B(10, 1), durMs: 7000 }),
       ];
       const r = rollupRunsByPhase(runs);
       assert.equal(r.phases.length, 2, "only the two declared phases appear");
       assert.equal(r.phases.find((p) => p.phase === "refine").runCount, 1);
-      assert.equal(r.phases.find((p) => p.phase === "continue").runCount, 1);
+      assert.equal(r.phases.find((p) => p.phase === "build").runCount, 1);
       assert.equal(r.noPhase.runCount, 1, "the undeclared run is not folded into a phase");
       assert.equal(r.total.runCount, 3);
     },
@@ -238,20 +238,20 @@ export const workObserveCacheEconomicsTests = [
       const cwd = await makeTree(["70_milestone_warm-start"]);
       try {
         await writeRun(cwd, "70_milestone_warm-start", mkRun("a", { phase: "refine", tokens: B(2000, 500) }));
-        await writeRun(cwd, "70_milestone_warm-start", mkRun("b", { phase: "continue", tokens: B(0, 900) }));
-        await writeRun(cwd, "70_milestone_warm-start", mkRun("c", { phase: "continue", spend: false }));
+        await writeRun(cwd, "70_milestone_warm-start", mkRun("b", { phase: "build", tokens: B(0, 900) }));
+        await writeRun(cwd, "70_milestone_warm-start", mkRun("c", { phase: "build", spend: false }));
         const obs = await observeMilestone({ cwd, ref: "70", home: cwd, env: {}, generatedAt: T0 });
         assert.match(obs.report, /cacheRead ÷ cacheCreate/, "the report states what the ratio means");
         assert.match(obs.report, /refine.*4\.000/, "the report states each phase's ratio (fraction read vs written)");
-        assert.match(obs.report, /continue.*0\.000/, "a phase paying the cache-write rate reads as 0");
+        assert.match(obs.report, /build.*0\.000/, "a phase paying the cache-write rate reads as 0");
         assert.match(obs.report, /unmeasured/, "runs that contributed no measurement are named");
-        const cont = obs.json.runs.phases.find((p) => p.phase === "continue");
+        const cont = obs.json.runs.phases.find((p) => p.phase === "build");
         assert.equal(cont.unmeasuredSpend, 1, "how many runs contributed no measurement is visible");
         // The rendered markdown must carry the answer too, alongside the preserved
         // 68/04 cost and unmeasured-spend columns (review fix: the cache columns are
         // ADDED, never substituted for cost reporting).
-        const row = obs.report.split("\n").find((l) => l.startsWith("| continue "));
-        assert.ok(row, "the continue phase row is rendered");
+        const row = obs.report.split("\n").find((l) => l.startsWith("| build "));
+        assert.ok(row, "the build phase row is rendered");
         const cells = row.split("|").map((c) => c.trim()).filter((c) => c !== "");
         // cells: phase(0) runs(1) active(2) tokens(3) cost(4) unmeasured(5)
         //        cacheRead(6) cacheCreate(7) cacheRatio(8) verdict(9)
@@ -274,12 +274,12 @@ export const workObserveCacheEconomicsTests = [
     async run() {
       const runs = [
         mkRun("a", { phase: "refine", tokens: B(2000, 500) }), // ratio 4
-        mkRun("b", { phase: "continue", tokens: B(100, 500) }), // ratio 0.2
+        mkRun("b", { phase: "build", tokens: B(100, 500) }), // ratio 0.2
       ];
       const rollup = applyCacheTarget(rollupRunsByPhase(runs), 1);
       assert.equal(rollup.cacheTarget, 1);
       assert.equal(rollup.phases.find((p) => p.phase === "refine").cacheVerdict, "met");
-      assert.equal(rollup.phases.find((p) => p.phase === "continue").cacheVerdict, "missed");
+      assert.equal(rollup.phases.find((p) => p.phase === "build").cacheVerdict, "missed");
       const cwd = await makeTree(["70_milestone_warm-start"]);
       try {
         await writeRun(cwd, "70_milestone_warm-start", mkRun("a", { phase: "refine", tokens: B(2000, 500) }));

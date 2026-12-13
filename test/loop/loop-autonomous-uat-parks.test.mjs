@@ -11,7 +11,7 @@ const story = ref => ({ ref, itemType: "story", uat: 2 });
 const needsInput = { outcome: "document", document: { outcome: "needs-input", sessionId: "waiting" } };
 const features = "@uat\nFeature: Approval\n  Scenario: Approve copy\n    Then the operator approves\n  Scenario: Approve layout\n    Then the operator approves\n";
 
-async function withWalk(concurrency, run, { uat = ["01"], ask = null, askPhase = "continue", stories = ["01", "02", "03"], answerDuring = null, stalled = null } = {}) {
+async function withWalk(concurrency, run, { uat = ["01"], ask = null, askPhase = "build", stories = ["01", "02", "03"], answerDuring = null, stalled = null } = {}) {
   await withLaneRepo(async fx => {
     const report = collector();
     const calls = [];
@@ -31,11 +31,11 @@ async function withWalk(concurrency, run, { uat = ["01"], ask = null, askPhase =
         async spawnPhaseDrive(input) {
           calls.push(input);
           assert.ok(calls.length <= 25, "a parked item was offered repeatedly");
-          if (answerDuring && input.ref === answerDuring && input.phase === "continue") {
+          if (answerDuring && input.ref === answerDuring && input.phase === "build") {
             await answerAsk(dir, { workspaceId: resolveWorkspaceId(fx.workspace), ref: ask, text: "Approved access" });
           }
           if (input.ref === ask && input.phase === askPhase && !input.answerFile) return needsInput;
-          if (input.phase === "continue" && input.ref !== stalled) await replaceStatus(file(input.ref), "in-review");
+          if (input.phase === "build" && input.ref !== stalled) await replaceStatus(file(input.ref), "in-review");
           if (input.phase === "verify" && input.ref !== stalled && !uat.includes(input.ref.split("/")[1])) await replaceStatus(file(input.ref), "done");
           return { outcome: "document", document: { outcome: "done", sessionId: "completed" } };
         },

@@ -1,7 +1,12 @@
 import path from "node:path";
+import { STEP } from "@aof/contracts/work-plan";
 import { boardDocuments, readWorkItemView, resolveWorkItemStore } from "./store/work-item-store.mjs";
 
 // Domain-owned effect handlers. Core supplies the services; this package imports no assembled application.
+// 229/08 — the runs of a plan step that is not a session: an approval asked, a benchmark run. Neither is work on
+// the item, so neither starts it, pins its contract base or rolls it back.
+const PLAN_STEP_RUN_PHASES = Object.freeze([STEP.approve, STEP.benchmark]);
+
 export function createWorkEffects(getServices) {
   if (typeof getServices !== 'function') throw new TypeError('createWorkEffects requires a service provider.');
   async function eventWorkspace(event, ctx, loadWorkspace) {
@@ -36,6 +41,8 @@ export function createWorkEffects(getServices) {
     // 222/02 — nor does a code review run: it judges a build already made, so the item was started
     // by that build and the review owes its status nothing.
     if (phase === "review") return { skipped: true, reason: "review-run" };
+    // 229/08 — nor does a plan step that is not a session: asking an approval or running a benchmark starts nothing.
+    if (PLAN_STEP_RUN_PHASES.includes(phase)) return { skipped: true, reason: `${phase}-run` };
     // …and neither does an item whose TYPE carries none. An adhoc top-level `task` is a
     // folder holding one `.feature` and nothing else — "a task has no status field"
     // (add-task) — so there is no status to advance and no fault in there not being one.
@@ -65,6 +72,8 @@ export function createWorkEffects(getServices) {
     if (itemType !== "story") return { skipped: true, reason: "not-a-story" };
     if (phase === "repair") return { skipped: true, reason: "repair-run" };
     if (phase === "review") return { skipped: true, reason: "review-run" };
+    // 229/08 — an approval or a benchmark builds nothing, so it pins no contract base.
+    if (PLAN_STEP_RUN_PHASES.includes(phase)) return { skipped: true, reason: `${phase}-run` };
     const workspace = await eventWorkspace(event, ctx, loadWorkspace);
     if (!workspace?.projectRoot) return { skipped: true, reason: "no-workspace" };
     return await contractSnapshot.take({ projectRoot: workspace.projectRoot, ref, itemDir });
@@ -80,6 +89,7 @@ export function createWorkEffects(getServices) {
     // 222/02 — a failed code review leaves the build it judged standing: the story stays where that
     // build put it, and the loop's retry or halt decides what happens next.
     if (phase === "review") return { skipped: true, reason: "review-run" };
+    if (PLAN_STEP_RUN_PHASES.includes(phase)) return { skipped: true, reason: `${phase}-run` };
     // The advance-status mirror: an item type that carries no record doc was never owed a
     // rollback either, and must not be reported as a document fault.
     if (!typeHasRecordDoc(itemType)) return { skipped: true, reason: "type-has-no-record-doc" };

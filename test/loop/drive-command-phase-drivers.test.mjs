@@ -14,7 +14,7 @@ import path from "node:path";
 const composeFixInput = _aofApplication.loop.commandTools.drive.composeFixInput;
 const phaseCommand = _aofApplication.loop.commandTools.drive.phaseCommand;
 const PHASE_MODE_FLAGS = _aofApplication.loop.commandTools.drive.PHASE_MODE_FLAGS;
-const continueDriverCommand = _aofApplication.getCommand("work:drive-continue");
+const buildDriverCommand = _aofApplication.getCommand("work:drive-build");
 const refineDriverCommand = _aofApplication.getCommand("work:drive-refine");
 const verifyDriverCommand = _aofApplication.getCommand("work:drive-verify");
 // 147/02 — the fourth phase driver, the repair session's.
@@ -30,7 +30,7 @@ import { spawnSyncHardened } from "../support/cli-spawn.mjs";
 const transitionRunStart = _aofApplication.execution.transitions.transitionRunStart;
 const fixTransport = _aofApplication.loop.commandTools.loop.fixTransport;
 import { SOURCE_DIRECTORY_EXEMPTIONS, FLAT_LAYER_THRESHOLD } from "../arch/testing/acd-source-directory-budget.test.mjs";
-const continueCommand = _aofApplication.getCommand("work:continue");
+const buildDoorCommand = _aofApplication.getCommand("work:build");
 const refineDoorCommand = _aofApplication.getCommand("work:refine");
 const verifyDoorCommand = _aofApplication.getCommand("work:verify");
 const completeRun = _aofApplication.execution.runs.completeRun;
@@ -99,7 +99,7 @@ Feature: Ready
     projectRoot,
     workDir,
     configPath: path.join(projectRoot, ".aof", "aof.config.json"),
-    config: { work: { dir: "wiki/work", autonomous: { maxAttempts: 3 } } },
+    config: { work: { dir: "wiki/work", loop: { maxAttempts: 3 } } },
   };
   return { projectRoot, workspace, cleanup: () => rm(projectRoot, { recursive: true, force: true }) };
 }
@@ -269,8 +269,8 @@ const LANE_CHILD_OPTION_KEYS = Object.freeze(process.platform === "win32" ? ["cw
 const ENTRY = fileURLToPath(new URL("../../packages/core/src/cli.mjs", import.meta.url));
 const DOC = Object.freeze({
   ref: "127/02",
-  phase: "continue",
-  command: "/aof:continue 127/02",
+  phase: "build",
+  command: "/aof:build 127/02",
   outcome: "done",
   sessionId: "s1",
   settlementContext: { projectsDir: "C:/p", transcriptBaseline: null, spendBaselineAvailable: true },
@@ -282,7 +282,7 @@ const RENDERED_EXEC_PATH = /\s/u.test(process.execPath) ? JSON.stringify(process
 async function lane(overrides = {}) {
   const double = laneChildDouble(overrides.script ?? {});
   const { script: _script, ...args } = overrides;
-  const answer = await spawnLaneDrive({ ref: "127/02", phase: "continue", runId: "r1", lane: LANE, spawnChild: double.spawnChild, ...args });
+  const answer = await spawnLaneDrive({ ref: "127/02", phase: "build", runId: "r1", lane: LANE, spawnChild: double.spawnChild, ...args });
   return { answer, double };
 }
 
@@ -293,7 +293,7 @@ async function assertDriveComposes(phase, work, command) {
   try {
     const driver = scriptedDriver();
     const workspace = { ...fx.workspace, config: { work: { ...fx.workspace.config.work, ...work } } };
-    const byPhase = { refine: refineDriverCommand, continue: continueDriverCommand, verify: verifyDriverCommand };
+    const byPhase = { refine: refineDriverCommand, build: buildDriverCommand, verify: verifyDriverCommand };
     const result = await byPhase[phase].run({ ref: "03/01", dryRun: true }, { workspace, agentSessionDriverOptions: driver.options });
     assert.deepEqual(result, { ref: "03/01", phase, command, effort: DEFAULT_DRY_EFFORT, model: null });
     assert.equal(driver.spawnCalls.length, 0);
@@ -310,7 +310,7 @@ async function assertDriveComposes(phase, work, command) {
 // ── 147/02 — the repair session is a fourth drive phase with its own command ─────────────────
 //
 // `tasks/02_the-repair-session-is-a-fourth-drive-phase.feature`. `work:drive-repair` types
-// `/aof:repair <ref> <hand-over file>` in the PRIMARY on the session `continue` resolves to, under a
+// `/aof:repair <ref> <hand-over file>` in the PRIMARY on the session `build` resolves to, under a
 // lent run; it refuses what it cannot act on before any session starts.
 const TEN_HAND_OVER_KEYS = Object.freeze(["stop", "producer", "ref", "details", "diagLog", "lane", "branch", "base", "tip", "scope"]);
 const launchedEffort = (driver) => { const args = driver.spawnCalls[0].args; const at = args.indexOf("--effort"); return at >= 0 ? args[at + 1] : null; };
@@ -328,7 +328,7 @@ async function withHandOver(body, overrides = {}) {
     await rm(home, { recursive: true, force: true });
   }
 }
-const continueMedium = (fx) => ({ ...fx.workspace, config: { work: { ...fx.workspace.config.work, agents: { session: { effort: { continue: "medium", verify: "low", refine: "low" } } } } } });
+const continueMedium = (fx) => ({ ...fx.workspace, config: { work: { ...fx.workspace.config.work, agents: { session: { effort: { build: "medium", verify: "low", refine: "low" } } } } } });
 
 
 // ── 162 task 00 — a loop's drive streams through its node's own daemon ───────────────────────
@@ -380,7 +380,7 @@ async function withLoopDrive({ ingress = false, lent = true } = {}, body) {
     const stdin = stdinDouble();
     // A LOADED workspace names its .aof dir; the hand-built fixture is given it, as the session hook's node-id read needs.
     const workspace = { ...fx.workspace, aofDir: path.join(fx.projectRoot, ".aof") };
-    const pending = continueDriverCommand.run(lent ? { ref: "03/01", run: record.runId } : { ref: "03/01" }, { workspace, agentSessionDriverOptions: session.options, ...(lent ? { stdin } : {}) });
+    const pending = buildDriverCommand.run(lent ? { ref: "03/01", run: record.runId } : { ref: "03/01" }, { workspace, agentSessionDriverOptions: session.options, ...(lent ? { stdin } : {}) });
     await session.written();
     let result = null;
     const finish = async () => {
@@ -530,7 +530,7 @@ export const driveCommandPhaseDriverTests = [
         };
         await refused(repairDriverCommand, { ref: "03/01", run: "R9" }, "drive-repair-halt-required");
         await refused(repairDriverCommand, { ref: "03/01", run: "R9", halt: path.join(fx.projectRoot, "missing.json") }, "drive-repair-halt-unreadable");
-        await refused(continueDriverCommand, { ref: "03/01", run: "R9", halt: "h.json" }, "drive-halt-repair-only");
+        await refused(buildDriverCommand, { ref: "03/01", run: "R9", halt: "h.json" }, "drive-halt-repair-only");
         await refused(refineDriverCommand, { ref: "03/01", halt: "h.json" }, "drive-halt-repair-only");
         await refused(verifyDriverCommand, { ref: "03/01", halt: "h.json" }, "drive-halt-repair-only");
         // every way the file is not a JSON object is the one code
@@ -561,14 +561,14 @@ export const driveCommandPhaseDriverTests = [
       assert.ok(repairDriverCommand.cli.spec.usage.includes("--run <id>"));
       assert.deepEqual(repairDriverCommand.cli.argv(["03/01"], { run: "R9", halt: "C:/home/loop-repairs/R9.json" }), { ref: "03/01", run: "R9", halt: "C:/home/loop-repairs/R9.json" });
       assert.deepEqual(repairDriverCommand.cli.argv(["03/01"], {}), { ref: "03/01" });
-      for (const command of [refineDriverCommand, continueDriverCommand, verifyDriverCommand]) {
+      for (const command of [refineDriverCommand, buildDriverCommand, verifyDriverCommand]) {
         assert.equal(command.cli.spec.flags.halt.type, "string", `${command.id}: the flag is declared so the door can refuse it by its own code`);
         assert.deepEqual(command.cli.argv(["03/01"], { halt: "h.json" }), { ref: "03/01", halt: "h.json" });
       }
       assert.deepEqual(PHASE_MODE_FLAGS, { solo: "--solo", orchestrated: "--orchestrated" }, "a repair composes no mode flag of its own");
       assert.equal(phaseCommand("repair", "03/01", null, { halt: "C:/h.json" }), "/aof:repair 03/01 C:/h.json");
       assert.equal(phaseCommand("repair", "03/01"), "/aof:repair 03/01");
-      assert.equal(phaseCommand("continue", "03/01", "solo"), "/aof:continue 03/01 --solo", "the other phases are byte-identical");
+      assert.equal(phaseCommand("build", "03/01", "solo"), "/aof:build 03/01 --solo", "the other phases are byte-identical");
     },
   },
   {
@@ -578,7 +578,7 @@ export const driveCommandPhaseDriverTests = [
       try {
         for (const [command, phase] of [
           [refineDriverCommand, "refine"],
-          [continueDriverCommand, "continue"],
+          [buildDriverCommand, "build"],
           [verifyDriverCommand, "verify"],
         ]) {
           const driver = scriptedDriver();
@@ -619,11 +619,11 @@ export const driveCommandPhaseDriverTests = [
       const fx = await fixture();
       try {
         const driver = scriptedDriver();
-        const result = await continueDriverCommand.run(
+        const result = await buildDriverCommand.run(
           { ref: "03/01", dryRun: true },
           { workspace: fx.workspace, agentSessionDriverOptions: driver.options },
         );
-        assert.deepEqual(result, { ref: "03/01", phase: "continue", command: "/aof:continue 03/01 --solo", effort: DEFAULT_DRY_EFFORT, model: null });
+        assert.deepEqual(result, { ref: "03/01", phase: "build", command: "/aof:build 03/01 --solo", effort: DEFAULT_DRY_EFFORT, model: null });
         assert.equal(driver.spawnCalls.length, 0);
       } finally {
         await fx.cleanup();
@@ -669,14 +669,14 @@ export const driveCommandPhaseDriverTests = [
           env,
         };
         assert.equal("watchTranscriptCompletion" in options, false, "the real default watch is selected");
-        const result = await continueDriverCommand.run(
+        const result = await buildDriverCommand.run(
           { ref: "03/01" },
           { workspace: fx.workspace, agentSessionDriverOptions: options },
         );
         assert.deepEqual(result, {
           ref: "03/01",
-          phase: "continue",
-          command: "/aof:continue 03/01 --solo",
+          phase: "build",
+          command: "/aof:build 03/01 --solo",
           outcome: "done",
           sessionId: "session-default-watch",
           // 129/02 (ADR-005 §2) — every real drive reports the baseline its launch took.
@@ -697,7 +697,7 @@ export const driveCommandPhaseDriverTests = [
       const fx = await fixture();
       try {
         const fake = createFakePtySpawn();
-        const result = await continueDriverCommand.run(
+        const result = await buildDriverCommand.run(
           { ref: "03/01" },
           {
             workspace: fx.workspace,
@@ -723,7 +723,7 @@ export const driveCommandPhaseDriverTests = [
       const fx = await fixture();
       try {
         const done = scriptedDriver("done", undefined, "session-done");
-        const doneResult = await continueDriverCommand.run(
+        const doneResult = await buildDriverCommand.run(
           { ref: "03/01" },
           { workspace: fx.workspace, agentSessionDriverOptions: done.options },
         );
@@ -731,7 +731,7 @@ export const driveCommandPhaseDriverTests = [
         assert.equal(doneResult.sessionId, "session-done");
 
         const failed = scriptedDriver("failed", "agent_error", "session-failed");
-        const failedResult = await continueDriverCommand.run(
+        const failedResult = await buildDriverCommand.run(
           { ref: "03/01" },
           { workspace: fx.workspace, agentSessionDriverOptions: failed.options },
         );
@@ -740,7 +740,7 @@ export const driveCommandPhaseDriverTests = [
         assert.equal(failedResult.sessionId, "session-failed");
 
         const needsInputFake = createFakePtySpawn();
-        const needsInputResult = await continueDriverCommand.run(
+        const needsInputResult = await buildDriverCommand.run(
           { ref: "03/01" },
           {
             workspace: fx.workspace,
@@ -778,7 +778,7 @@ export const driveCommandPhaseDriverTests = [
             for (const chunk of recording.chunks) emitData(chunk.d);
           },
         });
-        const document = await continueDriverCommand.run(
+        const document = await buildDriverCommand.run(
           { ref: "03/01" },
           {
             workspace: fx.workspace,
@@ -806,7 +806,7 @@ export const driveCommandPhaseDriverTests = [
       const fx = await fixture();
       try {
         const driver = scriptedDriver();
-        await continueDriverCommand.run(
+        await buildDriverCommand.run(
           { ref: "03/01" },
           { workspace: fx.workspace, agentSessionDriverOptions: driver.options },
         );
@@ -817,7 +817,7 @@ export const driveCommandPhaseDriverTests = [
         assert.equal(runs[0].state, "done", "the run settles done");
 
         for (const [door, phase] of [
-          [continueCommand, "continue"],
+          [buildDoorCommand, "build"],
           [refineDoorCommand, "refine"],
           [verifyDoorCommand, "verify"],
         ]) {
@@ -840,7 +840,7 @@ export const driveCommandPhaseDriverTests = [
         const driver = scriptedDriver();
         for (const ref of ["", "99/99"]) {
           await assert.rejects(
-            () => continueDriverCommand.run(
+            () => buildDriverCommand.run(
               { ref },
               { workspace: fx.workspace, agentSessionDriverOptions: driver.options },
             ),
@@ -867,7 +867,7 @@ export const driveCommandPhaseDriverTests = [
       const fx = await fixture();
       try {
         const driver = scriptedDriver("done", undefined, "session-f04-late");
-        await continueDriverCommand.run(
+        await buildDriverCommand.run(
           { ref: "03/01" },
           { workspace: fx.workspace, agentSessionDriverOptions: driver.options },
         );
@@ -888,12 +888,12 @@ export const driveCommandPhaseDriverTests = [
       const fx = await fixture();
       try {
         const first = scriptedDriver("done", undefined, "session-f04-first");
-        await continueDriverCommand.run(
+        await buildDriverCommand.run(
           { ref: "03/01" },
           { workspace: fx.workspace, agentSessionDriverOptions: first.options },
         );
         const second = scriptedDriver("done", undefined, "session-f04-second");
-        const secondResult = await continueDriverCommand.run(
+        const secondResult = await buildDriverCommand.run(
           { ref: "03/01" },
           { workspace: fx.workspace, agentSessionDriverOptions: second.options },
         );
@@ -930,7 +930,7 @@ export const driveCommandPhaseDriverTests = [
         })}\n`);
         const driver = scriptedDriver("done", undefined, sessionId);
         driver.options.env = env;
-        await continueDriverCommand.run(
+        await buildDriverCommand.run(
           { ref: "03/01" },
           { workspace: fx.workspace, agentSessionDriverOptions: driver.options },
         );
@@ -957,7 +957,7 @@ export const driveCommandPhaseDriverTests = [
         driver.options.onSessionIdCaptured = async () => {
           throw new Error("up-channel down");
         };
-        const result = await continueDriverCommand.run(
+        const result = await buildDriverCommand.run(
           { ref: "03/01" },
           { workspace: fx.workspace, agentSessionDriverOptions: driver.options },
         );
@@ -977,7 +977,7 @@ export const driveCommandPhaseDriverTests = [
       const fx = await fixture();
       try {
         const driver = scriptedDriver("done", undefined, "session-f04-once");
-        await continueDriverCommand.run(
+        await buildDriverCommand.run(
           { ref: "03/01" },
           { workspace: fx.workspace, agentSessionDriverOptions: driver.options },
         );
@@ -1003,7 +1003,7 @@ export const driveCommandPhaseDriverTests = [
     run() {
       for (const [command, phase] of [
         [refineDriverCommand, "refine"],
-        [continueDriverCommand, "continue"],
+        [buildDriverCommand, "build"],
         [verifyDriverCommand, "verify"],
       ]) {
         assert.equal(command.id, `work:drive-${phase}`);
@@ -1040,7 +1040,7 @@ export const driveCommandPhaseDriverTests = [
       const fx = await fixture();
       try {
         const driver = scriptedDriver("done", undefined, "sess-1");
-        const result = await continueDriverCommand.run(
+        const result = await buildDriverCommand.run(
           { ref: "03/01", run: "20260912T000000000Z-0000" },
           { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin: stdinDouble() },
         );
@@ -1064,7 +1064,7 @@ export const driveCommandPhaseDriverTests = [
       try {
         const { item, runId } = await mintRunning(fx);
         const driver = scriptedDriver("done", undefined, "sess-1");
-        const result = await continueDriverCommand.run(
+        const result = await buildDriverCommand.run(
           { ref: "03/01", run: runId },
           { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin: stdinDouble() },
         );
@@ -1086,7 +1086,7 @@ export const driveCommandPhaseDriverTests = [
       try {
         const driver = scriptedDriver("done", undefined, "sess-1");
         let recorded = null;
-        const result = await continueDriverCommand.run(
+        const result = await buildDriverCommand.run(
           { ref: "03/01", run: "flag-run" },
           {
             workspace: fx.workspace,
@@ -1106,16 +1106,16 @@ export const driveCommandPhaseDriverTests = [
   {
     name: "129/02 task00 the phase, the run's owner and the fix compose independently — eleven rows of phase × input × ctx.loopDrive",
     async run() {
-      const commands = { refine: refineDriverCommand, continue: continueDriverCommand, verify: verifyDriverCommand };
+      const commands = { refine: refineDriverCommand, build: buildDriverCommand, verify: verifyDriverCommand };
       const rows = [
         // phase, input extra, loopDrive, task, records, runId
-        ["continue", {}, null, "continue", "one", "minted"],
-        ["continue", { run: "r1" }, null, "continue", "none", "r1"],
-        ["continue", { run: "r1", fix: "F" }, null, "fix", "none", "r1"],
-        ["continue", { fix: "F" }, null, "fix", "one", "minted"],
-        ["continue", {}, { runId: "ctx-run", fix: "T" }, "fix", "none", "ctx-run"],
-        ["continue", { run: "flag-run" }, { runId: "ctx-run", fix: "T" }, "fix", "none", "flag-run"],
-        ["continue", { run: "" }, null, "continue", "one", "minted"],
+        ["build", {}, null, "build", "one", "minted"],
+        ["build", { run: "r1" }, null, "build", "none", "r1"],
+        ["build", { run: "r1", fix: "F" }, null, "fix", "none", "r1"],
+        ["build", { fix: "F" }, null, "fix", "one", "minted"],
+        ["build", {}, { runId: "ctx-run", fix: "T" }, "fix", "none", "ctx-run"],
+        ["build", { run: "flag-run" }, { runId: "ctx-run", fix: "T" }, "fix", "none", "flag-run"],
+        ["build", { run: "" }, null, "build", "one", "minted"],
         ["refine", { run: "r1", fix: "F" }, null, "refine", "none", "r1"],
         ["verify", { run: "r1", fix: "F" }, null, "verify", "none", "r1"],
         ["refine", {}, { runId: "ctx-run", fix: "T" }, "refine", "none", "ctx-run"],
@@ -1160,11 +1160,11 @@ export const driveCommandPhaseDriverTests = [
         const bag = fixBag();
         const F = await writeFixFile(fx, "fix.json", bag);
         const driver = scriptedDriver("done", undefined, "sess-1");
-        await continueDriverCommand.run(
+        await buildDriverCommand.run(
           { ref: "03/01", run: "r1", fix: F },
           { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin: stdinDouble() },
         );
-        const expected = composeFixInput("/aof:continue 03/01 --solo", { findings: bag.findings, changeUnderReview: bag.changeUnderReview });
+        const expected = composeFixInput("/aof:build 03/01 --solo", { findings: bag.findings, changeUnderReview: bag.changeUnderReview });
         const typed = driver.typed[0];
         assert.ok(typed.startsWith(expected), `the brief command equals composeFixInput(...) (the compiled phase brief follows it)\n--- typed ---\n${typed.slice(0, expected.length + 40)}`);
         const findings = typed.indexOf("## REVIEW FINDINGS");
@@ -1192,14 +1192,14 @@ export const driveCommandPhaseDriverTests = [
         for (const [label, file] of unreadable) {
           const driver = scriptedDriver("done", undefined, "sess-1");
           await assert.rejects(
-            () => continueDriverCommand.run({ ref: "03/01", run: "r1", fix: file }, { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin: stdinDouble() }),
+            () => buildDriverCommand.run({ ref: "03/01", run: "r1", fix: file }, { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin: stdinDouble() }),
             (error) => error.code === "drive-fix-unreadable" && error.status === 400,
             `${label}: a refusal with code drive-fix-unreadable`,
           );
           assert.equal(driver.spawnCalls.length, 0, `${label}: the driver was never launched`);
           // The refusal also precedes the MINT: an OWNED drive over the same bad file leaks no record.
           await assert.rejects(
-            () => continueDriverCommand.run({ ref: "03/01", fix: file }, { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin: stdinDouble() }),
+            () => buildDriverCommand.run({ ref: "03/01", fix: file }, { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin: stdinDouble() }),
             (error) => error.code === "drive-fix-unreadable",
           );
           const item = await resolveItemExact({ workspace: fx.workspace }, "03/01");
@@ -1210,7 +1210,7 @@ export const driveCommandPhaseDriverTests = [
         {
           const F = await writeFixFile(fx, "no-build-run.json", fixBag({ buildRun: null }));
           const driver = scriptedDriver("done", undefined, "sess-1");
-          await continueDriverCommand.run({ ref: "03/01", run: "r1", fix: F }, { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin: stdinDouble() });
+          await buildDriverCommand.run({ ref: "03/01", run: "r1", fix: F }, { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin: stdinDouble() });
           assert.equal(driver.spawnCalls.length, 1, "buildRun: null — launched once");
           assert.doesNotMatch(driver.typed[0], /## REVIEW FINDINGS/u, "buildRun: null — the task is continue, not fix");
         }
@@ -1218,7 +1218,7 @@ export const driveCommandPhaseDriverTests = [
         {
           const F = await writeFixFile(fx, "undeclared.json", { ...fixBag(), gradeRecord: { verdict: "fail", marker: "GRADE-RECORD-BYTES" } });
           const driver = scriptedDriver("done", undefined, "sess-1");
-          await continueDriverCommand.run({ ref: "03/01", run: "r1", fix: F }, { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin: stdinDouble() });
+          await buildDriverCommand.run({ ref: "03/01", run: "r1", fix: F }, { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin: stdinDouble() });
           assert.equal(driver.spawnCalls.length, 1, "undeclared key — launched once");
           assert.match(driver.typed[0], /## REVIEW FINDINGS/u, "undeclared key — the task is fix");
           assert.doesNotMatch(driver.typed[0], /gradeRecord|GRADE-RECORD-BYTES/u, "…and the command holds no byte of the undeclared key");
@@ -1252,7 +1252,7 @@ export const driveCommandPhaseDriverTests = [
           const driver = scriptedDriver("done", undefined, "sess-1");
           driver.options.env = env;
           if (seam != null) driver.options.resumeSessionAvailable = seam;
-          const result = await continueDriverCommand.run(
+          const result = await buildDriverCommand.run(
             { ref: "03/01", run: "r1", fix: F2 },
             { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin: stdinDouble() },
           );
@@ -1277,14 +1277,14 @@ export const driveCommandPhaseDriverTests = [
   {
     name: "129/02 task00 the CLI face carries both flags into the input — ten argv rows through parseSpecArgv and the argv mapper",
     async run() {
-      const commands = { refine: refineDriverCommand, continue: continueDriverCommand, verify: verifyDriverCommand };
+      const commands = { refine: refineDriverCommand, build: buildDriverCommand, verify: verifyDriverCommand };
       const rows = [
-        ["continue", ["03/01", "--run", "r1"], { ref: "03/01", run: "r1" }],
-        ["continue", ["03/01", "--run", "r1", "--fix", "C:/tmp/fix.json"], { ref: "03/01", run: "r1", fix: "C:/tmp/fix.json" }],
-        ["continue", ["03/01", "--run=r1", "--fix=C:/tmp/fix.json"], { ref: "03/01", run: "r1", fix: "C:/tmp/fix.json" }],
-        ["continue", ["03/01", "--dry-run"], { ref: "03/01", dryRun: true }],
-        ["continue", ["03/01", "--run", "r1", "--dry-run"], { ref: "03/01", run: "r1", dryRun: true }],
-        ["continue", ["03/01"], { ref: "03/01" }],
+        ["build", ["03/01", "--run", "r1"], { ref: "03/01", run: "r1" }],
+        ["build", ["03/01", "--run", "r1", "--fix", "C:/tmp/fix.json"], { ref: "03/01", run: "r1", fix: "C:/tmp/fix.json" }],
+        ["build", ["03/01", "--run=r1", "--fix=C:/tmp/fix.json"], { ref: "03/01", run: "r1", fix: "C:/tmp/fix.json" }],
+        ["build", ["03/01", "--dry-run"], { ref: "03/01", dryRun: true }],
+        ["build", ["03/01", "--run", "r1", "--dry-run"], { ref: "03/01", run: "r1", dryRun: true }],
+        ["build", ["03/01"], { ref: "03/01" }],
         ["refine", ["03/01", "--run", "r1"], { ref: "03/01", run: "r1" }],
         ["verify", ["03/01", "--run", "r1", "--fix", "C:/tmp/fix.json"], { ref: "03/01", run: "r1", fix: "C:/tmp/fix.json" }],
       ];
@@ -1295,7 +1295,7 @@ export const driveCommandPhaseDriverTests = [
       }
       for (const argv of [["03/01", "--run"], ["03/01", "--fix"]]) {
         assert.throws(
-          () => parseSpecArgv(argv, continueDriverCommand.cli.spec, continueDriverCommand.id),
+          () => parseSpecArgv(argv, buildDriverCommand.cli.spec, buildDriverCommand.id),
           (error) => error.code === "missing-flag-value",
           `${argv.join(" ")}: a refusal with code missing-flag-value`,
         );
@@ -1305,10 +1305,10 @@ export const driveCommandPhaseDriverTests = [
   {
     name: "129/02 task00 the closed input schema and the flag spec declare both flags on all three phases",
     run() {
-      for (const command of [refineDriverCommand, continueDriverCommand, verifyDriverCommand]) {
+      for (const command of [refineDriverCommand, buildDriverCommand, verifyDriverCommand]) {
         // 131/03 (ADR-003 §7) appended the fifth, `answer`, in the same three homes. 222/01 appends
         // `review`, the code-review drive's pass context, which every other phase refuses (as `halt`).
-        assert.deepEqual(Object.keys(command.input.properties), ["ref", "dryRun", "run", "fix", "answer", "thinking", "all", "autonomous", "model", "runtime", "halt", "review"], `${command.id}: the closed schema includes autonomous decision mode`);
+        assert.deepEqual(Object.keys(command.input.properties), ["ref", "dryRun", "run", "fix", "answer", "thinking", "all", "autonomous", "model", "runtime", "halt", "review", "decide"], `${command.id}: the closed schema includes autonomous decision mode`);
         assert.equal(command.cli.spec.flags.runtime, undefined, "assistant is inferred from the model or recorded run");
         assert.deepEqual(command.input.properties.answer, { type: "string" }, `${command.id}: answer is a string`);
         assert.equal(command.cli.spec.flags.answer.type, "string", `${command.id}: --answer is a string flag`);
@@ -1328,7 +1328,7 @@ export const driveCommandPhaseDriverTests = [
       const fx = await fixture();
       try {
         const driver = scriptedDriver("done", undefined, "sess-1");
-        const result = await continueDriverCommand.run(
+        const result = await buildDriverCommand.run(
           { ref: "03/01" },
           { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin: stdinDouble() },
         );
@@ -1340,8 +1340,8 @@ export const driveCommandPhaseDriverTests = [
         assert.equal(runs[0].sessionId, "sess-1");
         assert.deepEqual(result, {
           ref: "03/01",
-          phase: "continue",
-          command: "/aof:continue 03/01 --solo",
+          phase: "build",
+          command: "/aof:build 03/01 --solo",
           outcome: "done",
           sessionId: "sess-1",
           settlementContext: coldSettlement(fx),
@@ -1358,11 +1358,11 @@ export const driveCommandPhaseDriverTests = [
       try {
         for (const extra of [{}, { run: "r1" }, { run: "r1", fix: "C:/nowhere/fix.json" }]) {
           const driver = scriptedDriver("done", undefined, "sess-1");
-          const result = await continueDriverCommand.run(
+          const result = await buildDriverCommand.run(
             { ref: "03/01", dryRun: true, ...extra },
             { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin: stdinDouble() },
           );
-          assert.deepEqual(result, { ref: "03/01", phase: "continue", command: "/aof:continue 03/01 --solo", effort: DEFAULT_DRY_EFFORT, model: null }, `dry-run ${JSON.stringify(extra)}`);
+          assert.deepEqual(result, { ref: "03/01", phase: "build", command: "/aof:build 03/01 --solo", effort: DEFAULT_DRY_EFFORT, model: null }, `dry-run ${JSON.stringify(extra)}`);
           assert.equal(driver.spawnCalls.length, 0, `dry-run ${JSON.stringify(extra)}: never launched`);
           const item = await resolveItemExact({ workspace: fx.workspace }, "03/01");
           assert.deepEqual(await readRuns(item), [], `dry-run ${JSON.stringify(extra)}: no record`);
@@ -1379,7 +1379,7 @@ export const driveCommandPhaseDriverTests = [
       try {
         const F = await writeFixFile(fx, "flag.json", fixBag({ findings: [{ gate: "work:grade", case: "flag-finding" }] }));
         const driver = scriptedDriver("done", undefined, "sess-1");
-        await continueDriverCommand.run(
+        await buildDriverCommand.run(
           { ref: "03/01", run: "r1", fix: F },
           {
             workspace: fx.workspace,
@@ -1405,8 +1405,8 @@ export const driveCommandPhaseDriverTests = [
   {
     name: "129/02 task01 ending stdin under --run stops the live session gracefully, whatever the phase — the bracket in order, the PTY killed, the cancelled result, and the parent's record untouched",
     async run() {
-      const commands = { refine: refineDriverCommand, continue: continueDriverCommand, verify: verifyDriverCommand };
-      for (const phase of ["continue", "refine", "verify"]) {
+      const commands = { refine: refineDriverCommand, build: buildDriverCommand, verify: verifyDriverCommand };
+      for (const phase of ["build", "refine", "verify"]) {
         const fx = await fixture();
         try {
           const { item, runId } = await mintRunning(fx);
@@ -1454,7 +1454,7 @@ export const driveCommandPhaseDriverTests = [
           const session = heldSession();
           const stdin = stdinDouble();
           stdin.push(null);
-          const pending = continueDriverCommand.run({ ref: "03/01", run: "r1" }, { workspace: fx.workspace, agentSessionDriverOptions: session.options, stdin });
+          const pending = buildDriverCommand.run({ ref: "03/01", run: "r1" }, { workspace: fx.workspace, agentSessionDriverOptions: session.options, stdin });
           await session.written();
           session.exit(0);
           const result = await pending;
@@ -1470,7 +1470,7 @@ export const driveCommandPhaseDriverTests = [
         try {
           const session = heldSession();
           const stdin = stdinDouble();
-          const pending = continueDriverCommand.run({ ref: "03/01", run: "r1" }, { workspace: fx.workspace, agentSessionDriverOptions: session.options, stdin });
+          const pending = buildDriverCommand.run({ ref: "03/01", run: "r1" }, { workspace: fx.workspace, agentSessionDriverOptions: session.options, stdin });
           await session.written();
           stdin.push(null);
           const result = await pending;
@@ -1487,7 +1487,7 @@ export const driveCommandPhaseDriverTests = [
         try {
           const session = heldSession();
           const stdin = stdinDouble();
-          const pending = continueDriverCommand.run({ ref: "03/01", run: "r1" }, { workspace: fx.workspace, agentSessionDriverOptions: session.options, stdin });
+          const pending = buildDriverCommand.run({ ref: "03/01", run: "r1" }, { workspace: fx.workspace, agentSessionDriverOptions: session.options, stdin });
           await session.written();
           session.exit(0);
           const result = await pending;
@@ -1505,7 +1505,7 @@ export const driveCommandPhaseDriverTests = [
         try {
           const session = heldSession();
           const stdin = stdinDouble();
-          const pending = continueDriverCommand.run({ ref: "03/01" }, { workspace: fx.workspace, agentSessionDriverOptions: session.options, stdin });
+          const pending = buildDriverCommand.run({ ref: "03/01" }, { workspace: fx.workspace, agentSessionDriverOptions: session.options, stdin });
           await session.written();
           stdin.push(null);
           await sleep(10);
@@ -1525,7 +1525,7 @@ export const driveCommandPhaseDriverTests = [
         try {
           const session = heldSession();
           const stdin = stdinDouble();
-          const result = await continueDriverCommand.run({ ref: "03/01", run: "r1", dryRun: true }, { workspace: fx.workspace, agentSessionDriverOptions: session.options, stdin });
+          const result = await buildDriverCommand.run({ ref: "03/01", run: "r1", dryRun: true }, { workspace: fx.workspace, agentSessionDriverOptions: session.options, stdin });
           assert.equal("outcome" in result, false, "row 5: the outcome is absent (a dry run)");
           assert.deepEqual(session.stops, [], "row 5: no breadcrumbs at all");
           assert.equal(stdin.listenerCount("end"), 0, "row 5: no end listener");
@@ -1541,7 +1541,7 @@ export const driveCommandPhaseDriverTests = [
     async run() {
       const fx = await fixture();
       try {
-        const brief = { itemRef: "03/01", worktreeCwd: fx.projectRoot, task: "continue", command: "/aof:continue 03/01" };
+        const brief = { itemRef: "03/01", worktreeCwd: fx.projectRoot, task: "build", command: "/aof:build 03/01" };
         // row 1: the signal aborts while the session is live
         {
           const controller = new AbortController();
@@ -1617,7 +1617,7 @@ export const driveCommandPhaseDriverTests = [
         controller.abort();
         const session = heldSession();
         const result = await driveInteractiveClaudeSession(
-          { itemRef: "03/01", worktreeCwd: fx.projectRoot, task: "continue", command: "/aof:continue 03/01" },
+          { itemRef: "03/01", worktreeCwd: fx.projectRoot, task: "build", command: "/aof:build 03/01" },
           { ...session.options, signal: controller.signal },
         );
         assert.equal(session.fake.spawnCalls.length, 0, "the PTY spawn double was never called");
@@ -1636,14 +1636,14 @@ export const driveCommandPhaseDriverTests = [
   // exit from the parse, never the exit code alone.
   // ═══════════════════════════════════════════════════════════════════════════════════════
   {
-    name: "129/02 task03 the argument vector is the CLI entry and the drive verb, no shell — continue, refine, verify, and with a fix file (a Node runtime)",
+    name: "129/02 task03 the argument vector is the CLI entry and the drive verb, no shell — build, refine, verify, and with a fix file (a Node runtime)",
     async run() {
       assert.ok(existsSync(ENTRY), `ENTRY exists on disk: ${ENTRY}`);
       const rows = [
-        ["continue", undefined, []],
+        ["build", undefined, []],
         ["refine", undefined, []],
         ["verify", undefined, []],
-        ["continue", "C:/home/.aof/mesh/loop-fixes/r1.json", ["--fix", "C:/home/.aof/mesh/loop-fixes/r1.json"]],
+        ["build", "C:/home/.aof/mesh/loop-fixes/r1.json", ["--fix", "C:/home/.aof/mesh/loop-fixes/r1.json"]],
       ];
       for (const [phase, fixFile, tail] of rows) {
         const { double } = await lane({ phase, ...(fixFile == null ? {} : { fixFile }), script: { stdout: JSON.stringify(DOC) } });
@@ -1673,10 +1673,10 @@ export const driveCommandPhaseDriverTests = [
     name: "129/02 task03 under a SEA (payload or embedded) the argument vector is the verb alone — process.execPath is the CLI and no entry element is spawned",
     async run() {
       const rows = [
-        ["continue", undefined, []],
+        ["build", undefined, []],
         ["refine", undefined, []],
         ["verify", undefined, []],
-        ["continue", "C:/home/.aof/mesh/loop-fixes/r1.json", ["--fix", "C:/home/.aof/mesh/loop-fixes/r1.json"]],
+        ["build", "C:/home/.aof/mesh/loop-fixes/r1.json", ["--fix", "C:/home/.aof/mesh/loop-fixes/r1.json"]],
       ];
       setSeaSentinelForTest(true);
       try {
@@ -1879,7 +1879,7 @@ export const driveCommandPhaseDriverTests = [
     async run() {
       for (const key of ["ref", "phase", "runId", "lane"]) {
         const double = laneChildDouble({ stdout: JSON.stringify(DOC) });
-        const args = { ref: "127/02", phase: "continue", runId: "r1", lane: LANE, spawnChild: double.spawnChild };
+        const args = { ref: "127/02", phase: "build", runId: "r1", lane: LANE, spawnChild: double.spawnChild };
         delete args[key];
         await assert.rejects(
           () => spawnLaneDrive(args),
@@ -1899,8 +1899,8 @@ export const driveCommandPhaseDriverTests = [
   ...[
     ["refine", { loop: { agents: { refine: { mode: "solo" } } } }, "/aof:refine 03/01 --solo"],
     ["refine", { loop: { agents: { refine: { mode: "orchestrated" } } } }, "/aof:refine 03/01 --orchestrated"],
-    ["continue", { loop: { agents: { continue: { mode: "solo" } } } }, "/aof:continue 03/01 --solo"],
-    ["verify", { loop: { agents: { continue: { mode: "solo" } } } }, "/aof:verify 03/01"],
+    ["build", { loop: { agents: { build: { mode: "solo" } } } }, "/aof:build 03/01 --solo"],
+    ["verify", { loop: { agents: { build: { mode: "solo" } } } }, "/aof:verify 03/01"],
   ].map(([phase, work, command]) => ({
     name: `129/07 task02 the phase drive composes the flag from the loop key [${phase}, ${JSON.stringify(work)} → ${command}]`,
     run: () => assertDriveComposes(phase, work, command),
@@ -1912,16 +1912,16 @@ export const driveCommandPhaseDriverTests = [
   // chain: the loop key when set, else `work.agents.mode`, else solo — a flag on every refine and
   // continue, none on verify. Each row runs in-process and off a real child process.
   ...[
-    ["E1", "continue", { agents: { mode: "orchestrated" } }, "/aof:continue 03/01 --orchestrated"],
-    ["E2", "continue", { agents: { mode: "orchestrated" }, loop: { agents: { continue: { mode: "solo" } } } }, "/aof:continue 03/01 --solo"],
+    ["E1", "build", { agents: { mode: "orchestrated" } }, "/aof:build 03/01 --orchestrated"],
+    ["E2", "build", { agents: { mode: "orchestrated" }, loop: { agents: { build: { mode: "solo" } } } }, "/aof:build 03/01 --solo"],
     ["E3", "refine", {}, "/aof:refine 03/01 --solo"],
-    ["E3", "continue", {}, "/aof:continue 03/01 --solo"],
-    ["E4", "continue", { agents: { mode: "orchestrated" }, loop: { agents: { continue: { mode: "Solo" } } } }, "/aof:continue 03/01 --orchestrated"],
+    ["E3", "build", {}, "/aof:build 03/01 --solo"],
+    ["E4", "build", { agents: { mode: "orchestrated" }, loop: { agents: { build: { mode: "Solo" } } } }, "/aof:build 03/01 --orchestrated"],
     ["edge", "refine", { agents: { mode: "orchestrated" } }, "/aof:refine 03/01 --orchestrated"],
     ["edge", "refine", { agents: { mode: "solo" }, loop: { agents: { refine: { mode: "orchestrated" } } } }, "/aof:refine 03/01 --orchestrated"],
-    ["edge", "refine", { loop: { agents: { continue: { mode: "orchestrated" } } } }, "/aof:refine 03/01 --solo"],
-    ["edge", "continue", { agents: { mode: "Orchestrated" } }, "/aof:continue 03/01 --solo"],
-    ["edge", "continue", { agents: { mode: "orchestrated" }, loop: { agents: { continue: { mode: "manual" } } } }, "/aof:continue 03/01 --orchestrated"],
+    ["edge", "refine", { loop: { agents: { build: { mode: "orchestrated" } } } }, "/aof:refine 03/01 --solo"],
+    ["edge", "build", { agents: { mode: "Orchestrated" } }, "/aof:build 03/01 --solo"],
+    ["edge", "build", { agents: { mode: "orchestrated" }, loop: { agents: { build: { mode: "manual" } } } }, "/aof:build 03/01 --orchestrated"],
     ["edge", "verify", { agents: { mode: "orchestrated" } }, "/aof:verify 03/01"],
   ].map(([example, phase, work, command]) => ({
     name: `155/00 ${example} the drive composes the loop key, else work.agents.mode, else solo [${phase}, ${JSON.stringify(work)} → ${command}]`,
@@ -1933,17 +1933,17 @@ export const driveCommandPhaseDriverTests = [
   // `--manual` is a per-run flag an operator types; it is no loop mode, so a `"manual"` loop key is
   // an unknown value and falls through the session chain (155/00) — here, to solo.
   {
-    name: "149/01 the loop never composes --manual [continue, {\"loop\":{\"agents\":{\"continue\":{\"mode\":\"manual\"}}}} → /aof:continue 03/01 --solo]",
+    name: "149/01 the loop never composes --manual [continue, {\"loop\":{\"agents\":{\"continue\":{\"mode\":\"manual\"}}}} → /aof:build 03/01 --solo]",
     async run() {
-      await assertDriveComposes("continue", { loop: { agents: { continue: { mode: "manual" } } } }, "/aof:continue 03/01 --solo");
+      await assertDriveComposes("build", { loop: { agents: { build: { mode: "manual" } } } }, "/aof:build 03/01 --solo");
       assert.equal(Object.hasOwn(PHASE_MODE_FLAGS, "manual"), false, "no mode flag spells --manual");
     },
   },
   // 179/01 — the same control extends to `--teach`: an operator-led mode is typed, never composed.
   {
-    name: "179/01 the loop never composes --teach [continue, {\"loop\":{\"agents\":{\"continue\":{\"mode\":\"teach\"}}}} → /aof:continue 03/01 --solo]",
+    name: "179/01 the loop never composes --teach [continue, {\"loop\":{\"agents\":{\"continue\":{\"mode\":\"teach\"}}}} → /aof:build 03/01 --solo]",
     async run() {
-      await assertDriveComposes("continue", { loop: { agents: { continue: { mode: "teach" } } } }, "/aof:continue 03/01 --solo");
+      await assertDriveComposes("build", { loop: { agents: { build: { mode: "teach" } } } }, "/aof:build 03/01 --solo");
       for (const flag of ["manual", "teach"]) assert.equal(Object.hasOwn(PHASE_MODE_FLAGS, flag), false, `no mode flag spells --${flag}`);
       assert.ok(Object.values(PHASE_MODE_FLAGS).every((value) => !/--(?:manual|teach)\b/u.test(String(value))), "no composed flag carries --manual or --teach");
     },
@@ -1968,14 +1968,14 @@ export const driveCommandPhaseDriverTests = [
     async run() {
       const fx = await fixture();
       try {
-        const workspace = { ...fx.workspace, config: { work: { ...fx.workspace.config.work, agents: { mode: "solo" }, loop: { agents: { refine: { mode: "solo" }, continue: { mode: "orchestrated" } } } } } };
+        const workspace = { ...fx.workspace, config: { work: { ...fx.workspace.config.work, agents: { mode: "solo" }, loop: { agents: { refine: { mode: "solo" }, build: { mode: "orchestrated" } } } } } };
         const refine = await refineDriverCommand.run({ ref: "03/01", dryRun: true }, { workspace });
-        const cont = await continueDriverCommand.run({ ref: "03/01", dryRun: true }, { workspace });
+        const cont = await buildDriverCommand.run({ ref: "03/01", dryRun: true }, { workspace });
         assert.equal(refine.command, "/aof:refine 03/01 --solo");
-        assert.equal(cont.command, "/aof:continue 03/01 --orchestrated");
-        assert.equal(phaseCommand("continue", "03/01", "orchestrated"), "/aof:continue 03/01 --orchestrated");
-        assert.equal(phaseCommand("continue", "03/01", null), "/aof:continue 03/01");
-        assert.equal(phaseCommand("continue", "03/01", "inline"), "/aof:continue 03/01", "a non-member composes no flag");
+        assert.equal(cont.command, "/aof:build 03/01 --orchestrated");
+        assert.equal(phaseCommand("build", "03/01", "orchestrated"), "/aof:build 03/01 --orchestrated");
+        assert.equal(phaseCommand("build", "03/01", null), "/aof:build 03/01");
+        assert.equal(phaseCommand("build", "03/01", "inline"), "/aof:build 03/01", "a non-member composes no flag");
         assert.deepEqual(PHASE_MODE_FLAGS, { solo: "--solo", orchestrated: "--orchestrated" });
       } finally {
         await fx.cleanup();
@@ -1988,14 +1988,14 @@ export const driveCommandPhaseDriverTests = [
       const fx = await fixture();
       try {
         const driver = scriptedDriver("done", undefined, "sess-1");
-        const workspace = { ...fx.workspace, config: { work: { ...fx.workspace.config.work, loop: { agents: { continue: { mode: "solo" } } } } } };
-        await continueDriverCommand.run({ ref: "03/01" }, { workspace, agentSessionDriverOptions: driver.options, stdin: stdinDouble() });
+        const workspace = { ...fx.workspace, config: { work: { ...fx.workspace.config.work, loop: { agents: { build: { mode: "solo" } } } } } };
+        await buildDriverCommand.run({ ref: "03/01" }, { workspace, agentSessionDriverOptions: driver.options, stdin: stdinDouble() });
         assert.equal(driver.spawnCalls.length, 1);
-        assert.ok(driver.typed[0].startsWith("/aof:continue 03/01 --solo"), `the typed directive carries the flag: ${driver.typed[0].slice(0, 60)}`);
+        assert.ok(driver.typed[0].startsWith("/aof:build 03/01 --solo"), `the typed directive carries the flag: ${driver.typed[0].slice(0, 60)}`);
         const item = await resolveItemExact({ workspace: fx.workspace }, "03/01");
         const runs = await readRuns(item);
         assert.equal(runs.length, 1);
-        assert.equal(runs[0].brief.phase ?? runs[0].brief?.loop?.phase ?? "continue", "continue");
+        assert.equal(runs[0].brief.phase ?? runs[0].brief?.loop?.phase ?? "build", "build");
       } finally {
         await fx.cleanup();
       }
@@ -2054,14 +2054,14 @@ function driveThinkingTests() {
       async run() {
         const fx = await fixture();
         try {
-          const flagged = await continueDriverCommand.run({ ref: "03/01", dryRun: true, thinking: "extra-high" }, { workspace: fx.workspace });
+          const flagged = await buildDriverCommand.run({ ref: "03/01", dryRun: true, thinking: "extra-high" }, { workspace: fx.workspace });
           assert.deepEqual(flagged.effort, { level: "xhigh", source: "--thinking" });
           assert.equal(flagged.command.includes("--thinking"), false, "the directive carries no --thinking token");
-          const plain = await continueDriverCommand.run({ ref: "03/01", dryRun: true }, { workspace: fx.workspace });
+          const plain = await buildDriverCommand.run({ ref: "03/01", dryRun: true }, { workspace: fx.workspace });
           assert.deepEqual(plain.effort, DEFAULT_DRY_EFFORT);
-          const configured = { ...fx.workspace, config: { work: { ...fx.workspace.config.work, agents: { session: { effort: { continue: "medium" } } } } } };
-          assert.deepEqual((await continueDriverCommand.run({ ref: "03/01", dryRun: true }, { workspace: configured })).effort, { level: "medium", source: "config" });
-          assert.deepEqual((await continueDriverCommand.run({ ref: "03/01", dryRun: true, thinking: "low" }, { workspace: configured })).effort, { level: "low", source: "--thinking" }, "the flag wins over the phase's config");
+          const configured = { ...fx.workspace, config: { work: { ...fx.workspace.config.work, agents: { session: { effort: { build: "medium" } } } } } };
+          assert.deepEqual((await buildDriverCommand.run({ ref: "03/01", dryRun: true }, { workspace: configured })).effort, { level: "medium", source: "config" });
+          assert.deepEqual((await buildDriverCommand.run({ ref: "03/01", dryRun: true, thinking: "low" }, { workspace: configured })).effort, { level: "low", source: "--thinking" }, "the flag wins over the phase's config");
         } finally {
           await fx.cleanup();
         }
@@ -2075,7 +2075,7 @@ function driveThinkingTests() {
           const driver = scriptedDriver();
           let refusal = null;
           try {
-            await continueDriverCommand.run({ ref: "03/01", thinking: "turbo" }, { workspace: fx.workspace, agentSessionDriverOptions: driver.options });
+            await buildDriverCommand.run({ ref: "03/01", thinking: "turbo" }, { workspace: fx.workspace, agentSessionDriverOptions: driver.options });
           } catch (error) {
             refusal = error;
           }
@@ -2103,7 +2103,7 @@ function driveThinkingTests() {
             [{ thinking: "medium" }, { thinking: "xhigh" }, "medium"],
           ]) {
             const driver = scriptedDriver();
-            await continueDriverCommand.run(
+            await buildDriverCommand.run(
               { ref: "03/01", ...input },
               { workspace: fx.workspace, agentSessionDriverOptions: driver.options, ...(loopDrive == null ? {} : { loopDrive }) },
             );
@@ -2124,7 +2124,7 @@ function driveThinkingTests() {
           const workspace = { ...fx.workspace, config: { work: { ...fx.workspace.config.work, agents: { session: { effort: { refine: "medium" } } } } } };
           for (const [command, loopDrive, expected] of [
             [refineDriverCommand, undefined, "medium"],
-            [continueDriverCommand, undefined, "high"],
+            [buildDriverCommand, undefined, "high"],
             [verifyDriverCommand, undefined, "high"],
             [refineDriverCommand, { thinking: "xhigh" }, "xhigh"],
             [verifyDriverCommand, { thinking: "xhigh" }, "xhigh"],
@@ -2158,7 +2158,7 @@ function driveThinkingTests() {
     {
       name: "141/00 the CLI face carries --thinking into the input, and the usage names it",
       async run() {
-        for (const command of [refineDriverCommand, continueDriverCommand, verifyDriverCommand]) {
+        for (const command of [refineDriverCommand, buildDriverCommand, verifyDriverCommand]) {
           assert.deepEqual(command.input.properties.thinking, { type: "string" });
           assert.equal(command.cli.spec.flags.thinking.type, "string");
           assert.ok(command.cli.spec.usage.includes("[--thinking LEVEL]"), `${command.id}: the usage names the flag`);
@@ -2174,7 +2174,7 @@ function driveThinkingTests() {
           await mkdir(path.dirname(fx.workspace.configPath), { recursive: true });
           await writeFile(fx.workspace.configPath, `${JSON.stringify({ name: "drive-fixture", work: fx.workspace.config.work }, null, 2)}\n`, "utf8");
           const env = { ...process.env, AOF_GLOBAL_HOME: process.env.AOF_GLOBAL_HOME ?? await mkdtemp(path.join(tmpdir(), "aof-drive-home-")) };
-          const drive = (...extra) => spawnSyncHardened(process.execPath, [ENTRY, "work", "drive", "continue", "03/01", ...extra, "--json"], { cwd: fx.projectRoot, encoding: "utf8", env });
+          const drive = (...extra) => spawnSyncHardened(process.execPath, [ENTRY, "work", "drive", "build", "03/01", ...extra, "--json"], { cwd: fx.projectRoot, encoding: "utf8", env });
           const flagged = drive("--thinking", "extra-high", "--dry-run");
           assert.equal(flagged.status, 0, flagged.stderr);
           assert.deepEqual(JSON.parse(flagged.stdout).effort, { level: "xhigh", source: "--thinking" });
@@ -2238,7 +2238,7 @@ function driveAnswerTests() {
       async run() {
         await withAnswered(async ({ fx, item, runId, A, env }) => {
           const driver = scriptedDriver("done", undefined, "S1");
-          await continueDriverCommand.run({ ref: "03/01", run: runId, answer: A }, { workspace: fx.workspace, agentSessionDriverOptions: { ...driver.options, env }, stdin: stdinDouble() });
+          await buildDriverCommand.run({ ref: "03/01", run: runId, answer: A }, { workspace: fx.workspace, agentSessionDriverOptions: { ...driver.options, env }, stdin: stdinDouble() });
           assert.equal(driver.spawnCalls.length, 1);
           const args = driver.spawnCalls[0].args;
           assert.deepEqual(args.slice(args.indexOf("--resume"), args.indexOf("--resume") + 2), ["--resume", "S1"]);
@@ -2251,7 +2251,7 @@ function driveAnswerTests() {
     {
       name: "131/03 task03 — the three homes carry the flag, and the argv parser reads --answer as it reads --fix (four rows)",
       async run() {
-        for (const command of [refineDriverCommand, continueDriverCommand, verifyDriverCommand]) {
+        for (const command of [refineDriverCommand, buildDriverCommand, verifyDriverCommand]) {
           assert.deepEqual(command.input.properties.answer, { type: "string" });
           assert.equal(command.cli.spec.flags.answer.type, "string");
           assert.ok(command.cli.spec.usage.includes("--answer <file>"));
@@ -2261,10 +2261,10 @@ function driveAnswerTests() {
           [["03/01", "--run", "R", "--json"], { ref: "03/01", run: "R" }],
           [["03/01", "--answer", "A", "--fix", "F"], { ref: "03/01", answer: "A", fix: "F" }],
         ]) {
-          const parsed = parseSpecArgv(argv.filter((a) => a !== "--json"), continueDriverCommand.cli.spec, continueDriverCommand.id);
-          assert.deepEqual(await continueDriverCommand.cli.argv(parsed._, parsed), expected, argv.join(" "));
+          const parsed = parseSpecArgv(argv.filter((a) => a !== "--json"), buildDriverCommand.cli.spec, buildDriverCommand.id);
+          assert.deepEqual(await buildDriverCommand.cli.argv(parsed._, parsed), expected, argv.join(" "));
         }
-        assert.throws(() => parseSpecArgv(["03/01", "--run", "R", "--answer"], continueDriverCommand.cli.spec, continueDriverCommand.id), (error) => error.code === "missing-flag-value");
+        assert.throws(() => parseSpecArgv(["03/01", "--run", "R", "--answer"], buildDriverCommand.cli.spec, buildDriverCommand.id), (error) => error.code === "missing-flag-value");
       },
     },
     {
@@ -2319,7 +2319,7 @@ function driveAnswerTests() {
             const stdin = stdinDouble();
             let resumed = false;
             stdin.resume = () => { resumed = true; return stdin; };
-            const error = await refusalOf(continueDriverCommand.run({ ref: "03/01", ...(lent == null ? {} : { run: lent }), answer: A }, { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin }));
+            const error = await refusalOf(buildDriverCommand.run({ ref: "03/01", ...(lent == null ? {} : { run: lent }), answer: A }, { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin }));
             const label = `${file} / ${lend}`;
             assert.equal(error?.code, code, `${label}: ${error?.message}`);
             assert.equal(error?.status, status, label);
@@ -2345,7 +2345,7 @@ function driveAnswerTests() {
           ["empty flag", { loop: { runId: "R", answer: { runId: "R", sessionId: "S1", text: "yes" } } }, "yes"],
           ["flag, lent by loop", { loop: { runId: "R" } }, "A"],
           ["flag+run, loop R2", { loop: { runId: "R2" } }, "A"],
-          ["no answer", { loop: { runId: "R" } }, "/aof:continue 03/01"],
+          ["no answer", { loop: { runId: "R" } }, "/aof:build 03/01"],
           ["loop answer R2", { loop: { runId: "R", answer: { runId: "R2", sessionId: "S1", text: "yes" } } }, "drive-answer-not-own"],
           ["loop answer empty", { loop: { runId: "R", answer: { runId: "R", sessionId: "S1", text: "" } } }, "drive-answer-unreadable"],
         ];
@@ -2360,7 +2360,7 @@ function driveAnswerTests() {
               ...(label === "flag, lent by loop" ? { answer: A } : {}),
             };
             const driver = scriptedDriver("done", undefined, "S1");
-            const error = await refusalOf(continueDriverCommand.run(input, { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin: stdinDouble(), loopDrive }));
+            const error = await refusalOf(buildDriverCommand.run(input, { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin: stdinDouble(), loopDrive }));
             if (expect.startsWith("drive-answer")) {
               assert.equal(error?.code, expect, label);
               assert.equal(driver.spawnCalls.length, 0, label);
@@ -2368,7 +2368,7 @@ function driveAnswerTests() {
             }
             assert.equal(error, null, `${label}: ${error?.message}`);
             const args = driver.spawnCalls[0].args;
-            if (expect === "/aof:continue 03/01") {
+            if (expect === "/aof:build 03/01") {
               assert.equal(args.includes("--resume"), false, label);
               assert.ok(driver.typed[0].startsWith(expect), label);
             } else {
@@ -2382,8 +2382,8 @@ function driveAnswerTests() {
     {
       name: "131/03 task03 — the resumed launch carries the answer and nothing else, on every phase (six rows)",
       async run() {
-        const commands = { refine: refineDriverCommand, continue: continueDriverCommand, verify: verifyDriverCommand };
-        for (const [phase, setup] of [["continue", "nothing"], ["continue", "fix"], ["continue", "raw resume"], ["continue", "tab"], ["refine", "nothing"], ["verify", "nothing"]]) {
+        const commands = { refine: refineDriverCommand, build: buildDriverCommand, verify: verifyDriverCommand };
+        for (const [phase, setup] of [["build", "nothing"], ["build", "fix"], ["build", "raw resume"], ["build", "tab"], ["refine", "nothing"], ["verify", "nothing"]]) {
           await withAnswered(async ({ fx, runId, A, env }) => {
             if (setup === "tab") await rewrite(A, { answer: "a\tb\r\nc" });
             const driver = scriptedDriver("done", undefined, "S1");
@@ -2411,15 +2411,15 @@ function driveAnswerTests() {
           const missing = path.join(fx.projectRoot, "no-such-ask.json");
           const badFix = await writeFixFile(fx, "bad.json", "{ not json");
           const goodFix = await writeFixFile(fx, "good.json", fixBag());
-          const dry = await continueDriverCommand.run({ ref: "03/01", run: runId, dryRun: true, answer: missing }, { workspace: fx.workspace });
+          const dry = await buildDriverCommand.run({ ref: "03/01", run: runId, dryRun: true, answer: missing }, { workspace: fx.workspace });
           // 143/03 — the dry run reports the model beside the effort.
           assert.deepEqual(Object.keys(dry).sort(), ["command", "effort", "model", "phase", "ref"]);
           const driver = scriptedDriver("done", undefined, "S1");
           const ctx = { workspace: fx.workspace, agentSessionDriverOptions: driver.options, stdin: stdinDouble() };
-          assert.equal((await refusalOf(continueDriverCommand.run({ ref: "03/01", run: runId, answer: missing, fix: badFix }, ctx)))?.code, "drive-answer-unreadable");
-          assert.equal((await refusalOf(continueDriverCommand.run({ ref: "03/01", run: runId, answer: A, fix: badFix }, ctx)))?.code, "drive-fix-unreadable");
+          assert.equal((await refusalOf(buildDriverCommand.run({ ref: "03/01", run: runId, answer: missing, fix: badFix }, ctx)))?.code, "drive-answer-unreadable");
+          assert.equal((await refusalOf(buildDriverCommand.run({ ref: "03/01", run: runId, answer: A, fix: badFix }, ctx)))?.code, "drive-fix-unreadable");
           assert.equal(driver.spawnCalls.length, 0);
-          await continueDriverCommand.run({ ref: "03/01", run: runId, answer: A, fix: goodFix }, ctx);
+          await buildDriverCommand.run({ ref: "03/01", run: runId, answer: A, fix: goodFix }, ctx);
           assert.deepEqual(driver.typed, [ANSWER], "a readable fix beside an answer is not composed");
         });
       },
@@ -2441,7 +2441,7 @@ function driveAnswerTests() {
           assert.deepEqual(ending(double), expected, `${String(answerFile)} / ${String(fixFile)}`);
         }
         const double = laneChildDouble({ stdout: JSON.stringify(DOC) });
-        await assert.rejects(spawnLaneDrive({ ref: "127/02", phase: "continue", runId: "r1", lane: LANE, answerFile: "A", fixFile: "F", spawnChild: double.spawnChild }), TypeError);
+        await assert.rejects(spawnLaneDrive({ ref: "127/02", phase: "build", runId: "r1", lane: LANE, answerFile: "A", fixFile: "F", spawnChild: double.spawnChild }), TypeError);
         assert.equal(double.calls.length, 0, "the spy was never called");
       },
     },
@@ -2483,7 +2483,7 @@ function driveAutonomousTests() {
         const fx = await fixture();
         try {
           const storyDir = path.join(fx.workspace.workDir, "03_milestone_fixture", "stories", "01_story_ready");
-          for (const command of [continueDriverCommand, verifyDriverCommand]) {
+          for (const command of [buildDriverCommand, verifyDriverCommand]) {
             const before = await readdir(storyDir);
             await assert.rejects(command.run({ ref: "03/01", all: true }, { workspace: fx.workspace }), (error) => error?.code === "drive-all-refine-only", command.id);
             await assert.rejects(command.run({ ref: "03/01" }, { workspace: fx.workspace, loopDrive: { all: true } }), (error) => error?.code === "drive-all-refine-only", `${command.id}: a lent flag too`);
@@ -2558,10 +2558,10 @@ function driveModelTests() {
       async run() {
         const fx = await fixture();
         try {
-          const result = await continueDriverCommand.run({ ref: "03/01", dryRun: true }, { workspace: fx.workspace });
+          const result = await buildDriverCommand.run({ ref: "03/01", dryRun: true }, { workspace: fx.workspace });
           assert.equal(result.model, null);
           assert.deepEqual(result.effort, { level: "high", source: "default" });
-          assert.ok(continueDriverCommand.cli.spec.usage.includes("[--model ID]"));
+          assert.ok(buildDriverCommand.cli.spec.usage.includes("[--model ID]"));
         } finally {
           await fx.cleanup();
         }
@@ -2570,7 +2570,7 @@ function driveModelTests() {
     ...[
       // `aof work loop 143 --model refine=opus:xhigh --model verify=haiku`, continue effort "medium" in config.
       ["refine", { model: "opus", thinking: "xhigh" }, ["--model", "opus", "--thinking", "xhigh"], { model: { id: "opus", source: "--model" }, effort: { level: "xhigh", source: "--thinking" } }],
-      ["continue", {}, [], { model: null, effort: { level: "medium", source: "config" } }],
+      ["build", {}, [], { model: null, effort: { level: "medium", source: "config" } }],
       ["verify", { model: "haiku" }, ["--model", "haiku"], { model: { id: "haiku", source: "--model" }, effort: { level: "high", source: "default" } }],
     ].map(([phase, lend, argv, launch]) => ({
       name: `143/03 task01 a ${phase} drive is lent its own phase's flag parts and nothing else — argv ${JSON.stringify(argv)}`,
@@ -2580,8 +2580,8 @@ function driveModelTests() {
         assert.deepEqual(args.slice(args.indexOf("--run") + 2, args.indexOf("--json")), argv);
         const fx = await fixture();
         try {
-          const workspace = withConfig(fx, { effort: { continue: "medium" } });
-          const byPhase = { refine: refineDriverCommand, continue: continueDriverCommand, verify: verifyDriverCommand };
+          const workspace = withConfig(fx, { effort: { build: "medium" } });
+          const byPhase = { refine: refineDriverCommand, build: buildDriverCommand, verify: verifyDriverCommand };
           const result = await byPhase[phase].run({ ref: "03/01", dryRun: true }, { workspace, loopDrive: lend });
           assert.deepEqual({ model: result.model, effort: result.effort }, launch, "the spawned claude's --model and --effort");
         } finally {
@@ -2599,7 +2599,7 @@ function driveAdvisorTests() {
   const advisorFlags = (driver) => driver.spawnCalls[0].args.flatMap((arg, at, args) => (arg === "--advisor" ? [args[at + 1]] : []));
   const withAgents = (fx, agents) => ({ ...fx.workspace, config: { work: { ...fx.workspace.config.work, agents } } });
   const claude = (model) => ({ runtime: "claude", model });
-  const pair = (parent, advisor, phase = "continue") => ({ session: { models: { [phase]: parent } }, advisor: claude(advisor) });
+  const pair = (parent, advisor, phase = "build") => ({ session: { models: { [phase]: parent } }, advisor: claude(advisor) });
   const launch = async (fx, command, agents, { input = {}, loopDrive } = {}) => {
     const driver = scriptedDriver();
     await command.run({ ref: "03/01", ...input }, { workspace: withAgents(fx, agents), agentSessionDriverOptions: driver.options, ...(loopDrive == null ? {} : { loopDrive }) });
@@ -2634,8 +2634,8 @@ function driveAdvisorTests() {
       async run() {
         const fx = await fixture();
         try {
-          assert.deepEqual(advisorFlags(await launch(fx, continueDriverCommand, pair("opus", "opus"), { input: { autonomous: true } })), ["opus"]);
-          assert.deepEqual(advisorFlags(await launch(fx, continueDriverCommand, { advisor: claude("claude-opus-5-5") }, { loopDrive: { autonomous: true, model: "claude-opus-5-5" } })), ["claude-opus-5-5"]);
+          assert.deepEqual(advisorFlags(await launch(fx, buildDriverCommand, pair("opus", "opus"), { input: { autonomous: true } })), ["opus"]);
+          assert.deepEqual(advisorFlags(await launch(fx, buildDriverCommand, { advisor: claude("claude-opus-5-5") }, { loopDrive: { autonomous: true, model: "claude-opus-5-5" } })), ["claude-opus-5-5"]);
         } finally {
           await fx.cleanup();
         }
@@ -2648,18 +2648,18 @@ function driveAdvisorTests() {
         try {
           const both = (phase) => pair("claude-opus-4-8", "claude-sonnet-5-5", phase);
           const rows = [
-            ["autonomous continue, Claude and Codex", continueDriverCommand, { session: { models: { continue: "claude-opus-4-8" } }, advisor: { runtime: "codex", model: "gpt-6.2-astra" } }, { autonomous: true }],
+            ["autonomous continue, Claude and Codex", buildDriverCommand, { session: { models: { build: "claude-opus-4-8" } }, advisor: { runtime: "codex", model: "gpt-6.2-astra" } }, { autonomous: true }],
             ["autonomous verify, Claude and Claude", verifyDriverCommand, both("verify"), { autonomous: true }],
             ["interactive refine, Claude and Claude", refineDriverCommand, both("refine"), {}],
-            ["autonomous continue, no advisor", continueDriverCommand, { session: { models: { continue: "claude-opus-4-8" } } }, { autonomous: true }],
+            ["autonomous continue, no advisor", buildDriverCommand, { session: { models: { build: "claude-opus-4-8" } } }, { autonomous: true }],
           ];
           for (const [label, command, agents, input] of rows) {
             assert.deepEqual(advisorFlags(await launch(fx, command, agents, { input })), [], label);
           }
           // Repair is never autonomous: its drive refuses the flag, and its launch carries none.
           await withHandOver(async (halt) => {
-            assert.deepEqual(advisorFlags(await launch(fx, repairDriverCommand, both("continue"), { input: { halt } })), [], "repair, Claude and Claude");
-            const refused = await repairDriverCommand.run({ ref: "03/01", halt, autonomous: true }, { workspace: withAgents(fx, both("continue")), agentSessionDriverOptions: scriptedDriver().options }).then(() => null, (error) => error);
+            assert.deepEqual(advisorFlags(await launch(fx, repairDriverCommand, both("build"), { input: { halt } })), [], "repair, Claude and Claude");
+            const refused = await repairDriverCommand.run({ ref: "03/01", halt, autonomous: true }, { workspace: withAgents(fx, both("build")), agentSessionDriverOptions: scriptedDriver().options }).then(() => null, (error) => error);
             assert.equal(refused?.code, "drive-autonomous-phase");
           });
         } finally {
@@ -2672,7 +2672,7 @@ function driveAdvisorTests() {
       async run() {
         const fx = await fixture();
         try {
-          const message = await refusal(fx, continueDriverCommand, pair("claude-sonnet-5-5", "claude-opus-4-8"));
+          const message = await refusal(fx, buildDriverCommand, pair("claude-sonnet-5-5", "claude-opus-4-8"));
           for (const named of ["claude-sonnet-5-5", "claude-opus-4-8", "rank at or above"]) assert.ok(message.includes(named), `the refusal names ${named}`);
         } finally {
           await fx.cleanup();
@@ -2685,10 +2685,10 @@ function driveAdvisorTests() {
         const fx = await fixture();
         try {
           const agents = pair("claude-opus-4-8", "claude-opus-4-8");
-          assert.deepEqual(advisorFlags(await launch(fx, continueDriverCommand, agents, { input: { autonomous: true } })), ["claude-opus-4-8"], "the project's own parent is accepted");
+          assert.deepEqual(advisorFlags(await launch(fx, buildDriverCommand, agents, { input: { autonomous: true } })), ["claude-opus-4-8"], "the project's own parent is accepted");
           const other = await fixture();
           try {
-            const message = await refusal(other, continueDriverCommand, agents, { model: "claude-sonnet-5-5" });
+            const message = await refusal(other, buildDriverCommand, agents, { model: "claude-sonnet-5-5" });
             assert.ok(message.includes("claude-sonnet-5-5") && message.includes("claude-opus-4-8"));
           } finally {
             await other.cleanup();
@@ -2703,9 +2703,9 @@ function driveAdvisorTests() {
       async run() {
         const fx = await fixture();
         try {
-          const message = await refusal(fx, continueDriverCommand, { advisor: claude("sonnet") });
-          assert.ok(message.includes("work.agents.session.models.continue"), "it names the selection that needs a model");
-          assert.ok((await refusal(fx, continueDriverCommand, pair("opusplan", "sonnet"))).includes("opusplan"));
+          const message = await refusal(fx, buildDriverCommand, { advisor: claude("sonnet") });
+          assert.ok(message.includes("work.agents.session.models.build"), "it names the selection that needs a model");
+          assert.ok((await refusal(fx, buildDriverCommand, pair("opusplan", "sonnet"))).includes("opusplan"));
         } finally {
           await fx.cleanup();
         }
@@ -2716,9 +2716,9 @@ function driveAdvisorTests() {
       async run() {
         const fx = await fixture();
         try {
-          assert.ok((await refusal(fx, continueDriverCommand, pair("claude-opus-4-8", "claude-haiku-4-5"))).includes("claude-haiku-4-5"));
-          assert.ok((await refusal(fx, continueDriverCommand, pair("claude-opus-4-8", "private-advisor-7"))).includes("private-advisor-7"));
-          assert.deepEqual(advisorFlags(await launch(fx, continueDriverCommand, pair("claude-sonnet-5-5", "sonnet"), { input: { autonomous: true } })), ["sonnet"]);
+          assert.ok((await refusal(fx, buildDriverCommand, pair("claude-opus-4-8", "claude-haiku-4-5"))).includes("claude-haiku-4-5"));
+          assert.ok((await refusal(fx, buildDriverCommand, pair("claude-opus-4-8", "private-advisor-7"))).includes("private-advisor-7"));
+          assert.deepEqual(advisorFlags(await launch(fx, buildDriverCommand, pair("claude-sonnet-5-5", "sonnet"), { input: { autonomous: true } })), ["sonnet"]);
         } finally {
           await fx.cleanup();
         }

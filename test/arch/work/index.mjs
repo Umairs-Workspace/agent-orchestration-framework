@@ -142,6 +142,8 @@ import { workStreamBoundaryTests } from "./acd-work-stream-golden-boundary.test.
 // milestone 228 / story 00 — FF-22801: the move to in-review runs the ratchet, and only the run.started reactor takes the snapshot.
 import { archTests as acdInReviewRunsTheRatchetTests } from "./acd-in-review-runs-the-ratchet.test.mjs";
 import { archTests as acdAcceptanceGatesInTheStatusVerbTests } from "./acd-acceptance-gates-in-the-status-verb.test.mjs";
+// 229/03 FF-22904 — every move to done reaches the plan gate, whose evidence rules have one home.
+import { archTests as acdAcceptRunsThePlanGateTests } from "./acd-accept-runs-the-plan-gate.test.mjs";
 // milestone 228 / story 05 — FF-22805 (see the import note): the control family is `aof work controls`, with no alias.
 import { archTests as acdControlsFamilyRenamedTests } from "./acd-controls-family-renamed.test.mjs";
 import { archTests as workItemStoreBoundaryTests } from "./acd-work-item-store-boundary.test.mjs";
@@ -152,6 +154,10 @@ import { archTests as boardWritesThroughJournalTests } from "./acd-board-writes-
 import { archTests as boardTemplatesLoadTests } from "./acd-board-templates-load.test.mjs";
 // milestone 219 / story 06 — FF-21904: only the document sync writes documents to a board.
 import { archTests as boardDocumentWritesOneDoorTests } from "./acd-board-document-writes-one-door.test.mjs";
+// milestone 229 / story 00 — FF-22902, a plan is written only through the assess writer (229/ADR-002).
+import { acdPlanWrittenOnlyByAssessTests } from "./acd-plan-written-only-by-assess.test.mjs";
+// milestone 229 / story 06 — FF-22907: a renamed command is gone, with no alias.
+import { archTests as acdRenamedCommandsGoneTests } from "./acd-renamed-commands-gone.test.mjs";
 export const tests = [
   ...boardProviderBoundaryTests,
   ...boardWritesThroughJournalTests,
@@ -221,6 +227,11 @@ export const tests = [
   // milestone 228 / story 00 — FF-22801 (see the import note).
   ...acdInReviewRunsTheRatchetTests,
   ...acdAcceptanceGatesInTheStatusVerbTests,
+  ...acdAcceptRunsThePlanGateTests,
   // milestone 228 / story 05 — FF-22805 (see the import note).
   ...acdControlsFamilyRenamedTests,
+  // milestone 229 / story 00 — FF-22902 (see the import note).
+  ...acdPlanWrittenOnlyByAssessTests,
+  // milestone 229 / story 06 — FF-22907.
+  ...acdRenamedCommandsGoneTests,
 ];

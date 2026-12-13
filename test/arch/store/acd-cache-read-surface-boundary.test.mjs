@@ -276,7 +276,7 @@ export const archTests = [
       for (const { file, subject, adapter, via, cacheSymbols = ["listItemsCacheFirst"], factory = "create(?:Notion\\w+|PromoteFindingCommand)", engineFactory = factory } of CONTROL_SIDE) {
         const full = path.join(repoRoot, file);
         // A MISSING module is a re-point signal, not a skip. The positive pins have always treated
-        // it as one (`assertPinned` just reads the file), and a `continue` here would let a deleted
+        // it as one (`assertPinned` just reads the file), and a `build` here would let a deleted
         // module satisfy the absence exactly as a relocated subject would — the same hole, one level
         // out. Closed at 110, with the anchor it belongs to.
         if (!existsSync(full)) {

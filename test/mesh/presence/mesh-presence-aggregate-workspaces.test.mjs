@@ -149,7 +149,7 @@ async function publishSeededRun(workDirRoot, record, env) {
 // A usable `brief.loop` for `loopRunId` over `scope` — the five keys the declaration read
 // requires plus the mint's other four.
 function loopBrief(loopRunId, scope) {
-  return { loop: { loopRunId, scope, level: "L2", cap: 3, phase: "continue", cycle: 1, startedAt: NOW, id: "loop-id", supervised: false } };
+  return { loop: { loopRunId, scope, level: "L2", cap: 3, phase: "build", cycle: 1, startedAt: NOW, id: "loop-id", supervised: false } };
 }
 
 async function pathExists(p) {

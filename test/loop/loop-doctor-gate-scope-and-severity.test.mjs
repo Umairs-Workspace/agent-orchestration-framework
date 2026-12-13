@@ -315,7 +315,7 @@ export const loopDoctorGateScopeAndSeverityTests = [
         const driver = completingDriver(fx);
         const state = await runLoopBody({ scope: "03" }, { ...fx.ctx, agentSessionDriverOptions: driver.options, report });
 
-        assert.deepEqual(state.driven.filter((row) => row.phase === "continue").map((row) => row.cycle), [1, 2], "the loop re-drives continue for that story");
+        assert.deepEqual(state.driven.filter((row) => row.phase === "build").map((row) => row.cycle), [1, 2], "the loop re-drives continue for that story");
         assert.equal(report.doctorAdmitted(), 1, "…on the doctor's own admitted finding");
 
         // THE RE-DRIVE CARRIES THE DOCTOR FINDING — the second continue's prompt is compiled

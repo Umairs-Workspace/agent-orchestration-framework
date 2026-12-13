@@ -13,7 +13,7 @@ from this session. Read-only: this command prints the questions and answers none
    and the local mesh store directly, so it answers when the portal is stale or down.
 2. Print what it printed, unchanged: each question in full, its choices, whether it is parked, stale
    or on another node, and its `aof work answer <ref> "…"` line. A stale row has no answer line — its
-   loop stopped, and `aof work loop <ref> --resume` clears it. A row from another workspace names the
+   loop stopped, and `aof work resume <ref>` clears it. A row from another workspace names the
    checkout to answer from.
 3. `No open questions.` is a complete answer: say so and stop.
 </process>

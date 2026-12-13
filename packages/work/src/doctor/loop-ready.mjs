@@ -1,3 +1,4 @@
+import { maxAttemptsFromConfig } from "@aof/contracts/loop-bounds";
 import { itemInScope as inScope } from "../ref-scope.mjs";
 
 // The Loop-Ready score is a pure projection over facts gathered at work:doctor's
@@ -31,7 +32,7 @@ function printable(value) {
 function baseChecks({ findings, config, snapshot, scope }) {
   const errors = findings.filter((finding) => finding.severity === "error").length;
 
-  const declaredCap = config?.work?.autonomous?.maxAttempts;
+  const declaredCap = maxAttemptsFromConfig(config);
   const capPasses = Number.isInteger(declaredCap) && declaredCap >= 0;
 
   const memoryBlock = config?.memory;
@@ -55,8 +56,8 @@ function baseChecks({ findings, config, snapshot, scope }) {
       id: BASE_CHECK_IDS[1],
       state: capPasses ? "pass" : "fail",
       evidence: capPasses
-        ? `work.autonomous.maxAttempts is declared as ${declaredCap}.`
-        : `work.autonomous.maxAttempts is not declared as a non-negative integer (declared: ${printable(declaredCap)}; retry fallback: ${FALLBACK_MAX_ATTEMPTS}).`,
+        ? `work.loop.maxAttempts is declared as ${declaredCap}.`
+        : `work.loop.maxAttempts is not declared as a non-negative integer (declared: ${printable(declaredCap)}; retry fallback: ${FALLBACK_MAX_ATTEMPTS}).`,
     },
     {
       id: BASE_CHECK_IDS[2],

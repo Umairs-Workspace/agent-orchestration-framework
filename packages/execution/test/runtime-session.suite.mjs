@@ -8,8 +8,8 @@ import { PHASE_BRIEF_MAX_CHARS } from "@aof/work/phase-brief";
 import { createFakePtySpawn, createFakeWhich } from "../../../test/support/mesh-worker-terminal-fixture.mjs";
 
 const contextText = "bounded phase context";
-const brief = { itemRef: "154/00", worktreeCwd: "/tmp/aof-runtime-fixture", command: "/aof:continue 154/00 --solo",
-  context: { itemRef: "154/00", phase: "continue", sections: [], truncated: false, dropped: [], notice: null,
+const brief = { itemRef: "154/00", worktreeCwd: "/tmp/aof-runtime-fixture", command: "/aof:build 154/00 --solo",
+  context: { itemRef: "154/00", phase: "build", sections: [], truncated: false, dropped: [], notice: null,
     chars: contextText.length, ceiling: PHASE_BRIEF_MAX_CHARS, text: contextText } };
 const nextTick = () => new Promise(resolve => setImmediate(resolve));
 const door = () => ({ feed() {}, dispose() {}, markPaste() {}, evidence: async () => null });

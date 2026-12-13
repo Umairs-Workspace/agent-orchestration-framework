@@ -510,7 +510,7 @@ export const archTests = [
       assert.ok(laneRecordOwnershipProblems(WAVE, wave.code).found.laneMints >= 2, "the shipped wave mints on a lane brief at least twice (the fresh mint and the retry)");
 
       // A lane run minted with its own scope, three spellings.
-      const scoped = wave.code.replace(/declarationFor\(\{ \.\.\.resolved, loopRunId, phase: "continue", cycle, startedAt \}\)/u, 'declarationFor({ ...resolved, loopRunId, phase: "continue", cycle, startedAt, scope: ref })');
+      const scoped = wave.code.replace(/declarationFor\(\{ \.\.\.resolved, loopRunId, phase: "build", cycle, startedAt \}\)/u, 'declarationFor({ ...resolved, loopRunId, phase: "build", cycle, startedAt, scope: ref })');
       assert.notEqual(scoped, wave.code, "the plant applied");
       const scopedProblems = declarationOverrideProblems(WAVE, scoped).problems;
       assert.ok(scopedProblems.some((problem) => problem.includes(WAVE) && problem.includes("brief.loop.scope")), `a scope override in declarationFor( is named:\n${scopedProblems.join("\n")}`);

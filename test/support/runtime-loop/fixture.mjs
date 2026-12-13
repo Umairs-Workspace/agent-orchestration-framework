@@ -36,7 +36,7 @@ Feature: Fixture answer
 `;
 const forbidden = () => { throw new Error("Unexpected fixture dependency or native launch"); };
 const configFor = runtime => ({
-  agents: { mode: "solo", ...(runtime === "codex" ? { runtimes: { codex: { session: { effort: { refine: "high", continue: "high", verify: "high" } } } } } : {}) },
+  agents: { mode: "solo", ...(runtime === "codex" ? { runtimes: { codex: { session: { effort: { refine: "high", build: "high", verify: "high" } } } } } : {}) },
   loop: { concurrency: "sequential", ...(runtime === "codex" ? { runtime } : {}) },
   test: { command: process.execPath, args: ["runner.cjs"], roots: ["src"], deadlineMs: 60_000, report: { format: "tap" } },
 });
@@ -78,9 +78,12 @@ async function validateGuide(context, commands) {
   try { await writeFile(file, JSON.stringify(sample)); await cli(context, "project validate --json", commands); }
   finally { await writeFile(file, before); }
   const command = app.getCommand("work:loop");
-  for (const argv of [["07", "--model", "refine=gpt-6-astra:high", "--model", "continue=sonnet:high", "--model", "verify=sonnet:high", "--level", "L2"], ["07", "--resume"], ["07", "--model", "sonnet"]]) {
+  for (const argv of [["07", "--model", "refine=gpt-6-astra:high", "--model", "build=sonnet:high", "--model", "verify=sonnet:high", "--level", "L2"], ["07", "--model", "sonnet"]]) {
     app.cli.parseSpecArgv(argv, command.cli.spec, command.id);
   }
+  // 229/05: the resume is its own verb, `aof work resume 07` (it was `aof work loop 07 --resume`).
+  const resume = app.getCommand("work:resume");
+  app.cli.parseSpecArgv(["07"], resume.cli.spec, resume.id);
 }
 
 function driversFor(fx, globalDir, probes, version, autoReview = false) {
@@ -134,8 +137,8 @@ export async function runRuntimeRegression(runtime, { failBuild = false, version
     assert.equal(inspection.execution.runtimeSource, runtime === "mixed" ? "phase-map" : runtime === "claude" ? "default" : "project");
     assert.ok(inspection.assetRuntimes.includes("claude") && inspection.assetRuntimes.includes("codex"));
     await validateGuide(context, commands);
-    await readFile(path.join(fx.root, ".agents/skills/aof-continue/SKILL.md"));
-    await readFile(path.join(fx.root, ".claude/commands/aof/continue.md"));
+    await readFile(path.join(fx.root, ".agents/skills/aof-build/SKILL.md"));
+    await readFile(path.join(fx.root, ".claude/commands/aof/build.md"));
     await git(["add", "-A"], fx.root); await git(["commit", "-qm", "fixture: native assets and task"], fx.root);
     fx.workspace = await defaultWorkspace.work.loadWorkspace(fx.root);
     const drivers = driversFor(fx, globalDir, probes, version, recoverPermissionFailure);
@@ -174,7 +177,7 @@ export async function runRuntimeRegression(runtime, { failBuild = false, version
           await writeFile(path.join(fx.storyDir("07/01"), "tasks/00_ready.feature"), task);
           if (resumeAfterRefine) stop.raise(1, "SIGINT");
         }
-        if (phase === "continue") {
+        if (phase === "build") {
           // Introduce the task case after a green harness baseline, so a regression
           // is not excluded as an inherited failure by the loop's baseline policy.
           await writeFile(path.join(fx.root, "src/s01.cjs"), `module.exports = { answer: ${failBuild ? 0 : 42} }; // task-ready\n`);
@@ -191,7 +194,7 @@ export async function runRuntimeRegression(runtime, { failBuild = false, version
     if (recoverPermissionFailure) {
       await writeFile(path.join(fx.root, "src/s01.cjs"), "module.exports = { answer: 42 }; // task-ready\n");
       const item = await app.work.commandTools.resolve.resolveItemExact(ctx, "07/01");
-      const build = await app.execution.runs.startRun(item, { execution: ctx.executionHandoff, brief: { phase: "continue" } });
+      const build = await app.execution.runs.startRun(item, { execution: ctx.executionHandoff, brief: { phase: "build" } });
       await app.execution.runs.completeRun(item, { runId: build.runId, outcome: "done" });
       const failed = await app.execution.runs.startRun(item, { execution: ctx.executionHandoff, brief: { phase: "verify" } });
       await app.execution.runs.completeRun(item, { runId: failed.runId, outcome: "failed", failureReason: "operator_action_required" });
@@ -209,8 +212,8 @@ export async function runRuntimeRegression(runtime, { failBuild = false, version
       assert.equal(state.act.stop, "operator-interrupt");
       assert.deepEqual(phases, ["refine"]);
       delete ctx.executionHandoff;
-      fx.workspace.config.work.loop.runtimes = { continue: "codex", refine: "claude" };
-      fx.workspace.config.work.agents.session.models.continue = "changed-after-start";
+      fx.workspace.config.work.loop.runtimes = { build: "codex", refine: "claude" };
+      fx.workspace.config.work.agents.session.models.build = "changed-after-start";
       ctx.stopSource = fakeStopSource();
       state = await app.loop.commandTools.loop.runLoopBody({ scope: "07", resume: true }, ctx);
     }
@@ -219,12 +222,12 @@ export async function runRuntimeRegression(runtime, { failBuild = false, version
     const runs = await app.execution.runs.readRuns(item);
     assert.ok(runs.every(run => run.state !== "running"));
     const buildLimit = (buildNoProgressRoundsFromConfig(fx.workspace) + 1) * (progressMaxResetsFromConfig(fx.workspace) + 1);
-    assert.ok(phases.filter(phase => phase === "continue").length <= buildLimit);
+    assert.ok(phases.filter(phase => phase === "build").length <= buildLimit);
     assert.ok(state.driven.every(row => row.cycle <= state.cap));
     assert.ok(calls.some(call => call.id === "work:grade"));
     if (!failBuild) {
       assert.ok(calls.some(call => call.id === "work:validate") && calls.some(call => call.id === "work:doctor"));
-      assert.ok((recoverPermissionFailure || phases.includes("continue")) && phases.includes("verify"));
+      assert.ok((recoverPermissionFailure || phases.includes("build")) && phases.includes("verify"));
     } else { assert.equal(phases.includes("verify"), false, "red task cannot cross into verify"); assert.equal(state.act.stop, "progress-exhausted"); }
     if (runtime === "codex") {
       assert.equal(pty.spawnCalls.length, 0);
@@ -239,7 +242,7 @@ export async function runRuntimeRegression(runtime, { failBuild = false, version
       assert.ok(runs.some(run => run.execution?.runtime === "codex"));
       assert.ok(runs.some(run => run.execution?.runtime === "claude"));
       assert.ok(runs.every(run => run.execution?.version === 1));
-    } else { assert.ok(pty.spawnCalls.length > 0); assert.equal(probes.length, 0); assert.ok(typed.some(text => text.includes("/aof:continue"))); }
+    } else { assert.ok(pty.spawnCalls.length > 0); assert.equal(probes.length, 0); assert.ok(typed.some(text => text.includes("/aof:build"))); }
     if (recoveryHistory) {
       assert.ok(phases.length > 0 && phases.every(phase => phase === "verify"), "158 E11: fresh verification does not rebuild or repair completed work");
       for (const prior of recoveryHistory) assert.deepEqual(runs.find(run => run.runId === prior.runId), prior);
@@ -249,7 +252,7 @@ export async function runRuntimeRegression(runtime, { failBuild = false, version
       assert.equal(current[0].brief.runtimeObservation.turns[0].reviews[0].status, "approved");
     }
     return { runtime, evidence: "deterministic-scripted-transports", accepted: false, profile: runtime === "codex" ? CODEX_PROFILE : null, commands, phases, gates: calls.filter(call => ["work:grade", "work:validate", "work:doctor"].includes(call.id)), state: state.state, stop: state.act.stop ?? null, buildLimit, runs: runs.map(run => ({ state: run.state, outcome: run.outcome, runtime: run.execution?.runtime ?? "claude", sessionId: run.sessionId, spend: run.spend })), globalStateIsolated: true };
-  }, { stories: [{ number: "01", files: ["src/s01.cjs"] }], config: runtime === "mixed" ? { ...configFor("codex"), loop: { concurrency: "sequential" }, agents: { mode: "solo", session: { models: { refine: codexFixture().fixture.models[0].model, continue: "sonnet", verify: "sonnet" }, effort: { refine: "high", continue: "high", verify: "high" } } } } : configFor(runtime), commit: { "runner.cjs": runner } }));
+  }, { stories: [{ number: "01", files: ["src/s01.cjs"] }], config: runtime === "mixed" ? { ...configFor("codex"), loop: { concurrency: "sequential" }, agents: { mode: "solo", session: { models: { refine: codexFixture().fixture.models[0].model, build: "sonnet", verify: "sonnet" }, effort: { refine: "high", build: "high", verify: "high" } } } } : configFor(runtime), commit: { "runner.cjs": runner } }));
 }
 
 export async function prepareLiveRuntimeFixture(runtime) {

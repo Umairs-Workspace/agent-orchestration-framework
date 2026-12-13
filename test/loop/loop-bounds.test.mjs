@@ -37,7 +37,7 @@ import {
   loopRefineFromConfig,
   loopDispatchConcurrencyFromConfig,
   loopAgentRefineModeFromConfig,
-  loopAgentContinueModeFromConfig,
+  loopAgentBuildModeFromConfig,
   loopAgentModeFromConfig,
   rangeProbe,
   resolveLoopConcurrency,
@@ -169,10 +169,10 @@ export const loopBoundsTests = [
       const source = stripComments(await readFile(path.join(root, "packages/contracts/src/loop-bounds.mjs"), "utf8"));
       // The POOL bound (`work.dispatch.concurrency`) and maxAttempts keep their homes; the home's
       // OWN `work.loop.dispatch.concurrency` (129/07) is read here and is not the pool's key.
-      assert.doesNotMatch(source, /work\??\.dispatch\??\.concurrency|autonomous\??\.maxAttempts/u);
+      assert.doesNotMatch(source, /work\??\.dispatch\??\.concurrency|autonomous\??\.maxAttempts|maxAttempts\s*\?\?/u);
       assert.equal(dispatchConcurrencyFromConfig({ config: { work: { dispatch: { concurrency: 7 } } } }), 7);
       const retry = await readFile(path.join(root, "packages", "work", "src", "commands", "run-retry.mjs"), "utf8");
-      assert.match(retry, /config\?\.work\?\.autonomous\?\.maxAttempts\s*\?\?\s*3/u);
+      assert.match(retry, /maxAttemptsFromConfig\(config\)\s*\?\?\s*3/u, "the retry verb resolves the ceiling through the leaf's accessor, with its own `?? 3` (229/ADR-007 §2)");
     },
   },
 ];
@@ -194,7 +194,7 @@ const REVIEW = "work.loop.reviewRounds";
 const NO_PROGRESS = "work.loop.buildNoProgressRounds";
 // The admitted key that is not one bound. It is DATA in this file and absent from
 // the production leaf entirely — nothing branches on it, which is task 01's point.
-const CONFLATED = "work.autonomous.maxAttempts";
+const CONFLATED = "work.loop.maxAttempts";
 const ATTEMPT_BOUND = "the attempt ceiling — how many times a failed run may be retried";
 const DRIVE_BOUND = "the per-(ref, phase) drive-cycle ceiling — how many drive cycles one phase may spend";
 
@@ -390,7 +390,13 @@ export const clampTests = [
       // the production leaf holds no fact about the key's name, so there is no
       // record of it to remember to delete on the day it means one thing.
       const source = await readFile(path.join(root, "packages/contracts/src/loop-bounds.mjs"), "utf8");
-      assert.doesNotMatch(source, /maxAttempts/u, "the leaf never spells the key");
+      // 229/ADR-007 §2 re-pin: the key moved into `work.loop.*`, whose one reader is this leaf (FF-6901), so the leaf now
+      // spells it ONCE, in the raw accessor the four resolution sites read through. It still holds no fact about the key in
+      // the step machinery: the refusal above is computed from the bounds' count, and no resolver map carries the key.
+      const spelled = stripComments(source).split("\n").filter((line) => /maxAttempts/u.test(line));
+      assert.equal(spelled.length, 1, `the leaf spells the key once: ${spelled.join(" | ")}`);
+      assert.match(spelled[0], /^export const maxAttemptsFromConfig = \(config\) => loopConfig\(\{ config \}\)\?\.maxAttempts;$/u);
+      assert.ok(!Object.hasOwn(loopBoundsModule.LOOP_BOUND_VALUE_RESOLVERS, "work.loop.maxAttempts"), "…and neither resolver map carries it");
     },
   },
   {
@@ -434,7 +440,7 @@ export const clampTests = [
   ...[[99, 99], [4, 4], ["unset", 3]].map(([configured, effect]) => ({
     name: `61/00/01 door — configured ${configured}, how many times a failed run may be retried is ${effect}`,
     run() {
-      const config = configured === "unset" ? { work: {} } : { work: { autonomous: { maxAttempts: configured } } };
+      const config = configured === "unset" ? { work: {} } : { work: { loop: { maxAttempts: configured } } };
       assert.equal(resolveAttemptCeiling(config), effect);
     },
   })),
@@ -446,7 +452,7 @@ export const clampTests = [
       try {
         const config = configured === "unset"
           ? { work: { dir: "wiki/work" } }
-          : { work: { dir: "wiki/work", autonomous: { maxAttempts: configured } } };
+          : { work: { dir: "wiki/work", loop: { maxAttempts: configured } } };
         const result = await loopCommand.run({ scope: "03" }, { workspace: { ...fx.workspace, config } });
         assert.equal(result.cap, effect);
       } finally {
@@ -690,7 +696,7 @@ export const clampTests = [
   {
     name: "129/07 task00 both maps retain the three ordered mode keys alongside later phase policy keys",
     run() {
-      const three = ["work.loop.dispatch.concurrency", "work.loop.agents.refine.mode", "work.loop.agents.continue.mode"];
+      const three = ["work.loop.dispatch.concurrency", "work.loop.agents.refine.mode", "work.loop.agents.build.mode"];
       // 143/01 appended a thirteenth, `work.loop.refine`, after the three; 147/00 a fourteenth, `work.loop.repair`;
       // 215 the seventeenth, `work.loop.autoApprove`.
       assert.equal(LOOP_BOUND_CONFIG_KEYS.length, 17);
@@ -703,9 +709,9 @@ export const clampTests = [
       assert.equal(LOOP_BOUND_VALUE_RESOLVERS["work.loop.dispatch.concurrency"], resolveLoopDispatchConcurrency);
       assert.equal(LOOP_BOUND_CONFIG_RESOLVERS["work.loop.dispatch.concurrency"], loopDispatchConcurrencyFromConfig);
       assert.equal(LOOP_BOUND_VALUE_RESOLVERS["work.loop.agents.refine.mode"], resolveLoopAgentMode);
-      assert.equal(LOOP_BOUND_VALUE_RESOLVERS["work.loop.agents.continue.mode"], resolveLoopAgentMode);
+      assert.equal(LOOP_BOUND_VALUE_RESOLVERS["work.loop.agents.build.mode"], resolveLoopAgentMode);
       assert.equal(LOOP_BOUND_CONFIG_RESOLVERS["work.loop.agents.refine.mode"], loopAgentRefineModeFromConfig);
-      assert.equal(LOOP_BOUND_CONFIG_RESOLVERS["work.loop.agents.continue.mode"], loopAgentContinueModeFromConfig);
+      assert.equal(LOOP_BOUND_CONFIG_RESOLVERS["work.loop.agents.build.mode"], loopAgentBuildModeFromConfig);
       assert.deepEqual([...LOOP_AGENT_MODES], ["solo", "orchestrated"]);
     },
   },
@@ -740,32 +746,32 @@ export const clampTests = [
     ["loopDispatchConcurrencyFromConfig", {}, null],
     ["loopDispatchConcurrencyFromConfig", undefined, null],
     ["loopAgentRefineModeFromConfig", { agents: { refine: { mode: "solo" } } }, "solo"],
-    ["loopAgentRefineModeFromConfig", { agents: { continue: { mode: "solo" } } }, null],
-    ["loopAgentContinueModeFromConfig", { agents: { continue: { mode: "orchestrated" } } }, "orchestrated"],
-    ["loopAgentContinueModeFromConfig", { agents: { refine: { mode: "orchestrated" } } }, null],
-    ["loopAgentContinueModeFromConfig", { agents: { continue: { mode: "SOLO" } } }, null],
-    ["loopAgentContinueModeFromConfig", { agents: "solo" }, null],
+    ["loopAgentRefineModeFromConfig", { agents: { build: { mode: "solo" } } }, null],
+    ["loopAgentBuildModeFromConfig", { agents: { build: { mode: "orchestrated" } } }, "orchestrated"],
+    ["loopAgentBuildModeFromConfig", { agents: { refine: { mode: "orchestrated" } } }, null],
+    ["loopAgentBuildModeFromConfig", { agents: { build: { mode: "SOLO" } } }, null],
+    ["loopAgentBuildModeFromConfig", { agents: "solo" }, null],
   ].map(([resolver, loop, answer]) => ({
     name: `129/07 task00 config resolver — ${resolver} over work.loop ${JSON.stringify(loop)} answers ${JSON.stringify(answer)}`,
     run() {
-      const resolve = { loopDispatchConcurrencyFromConfig, loopAgentRefineModeFromConfig, loopAgentContinueModeFromConfig }[resolver];
+      const resolve = { loopDispatchConcurrencyFromConfig, loopAgentRefineModeFromConfig, loopAgentBuildModeFromConfig }[resolver];
       const workspace = loop === undefined ? { config: { work: {} } } : { config: { work: { loop } } };
       assert.equal(resolve(workspace), answer);
       assert.equal(LOOP_BOUND_CONFIG_RESOLVERS[{
         loopDispatchConcurrencyFromConfig: "work.loop.dispatch.concurrency",
         loopAgentRefineModeFromConfig: "work.loop.agents.refine.mode",
-        loopAgentContinueModeFromConfig: "work.loop.agents.continue.mode",
+        loopAgentBuildModeFromConfig: "work.loop.agents.build.mode",
       }[resolver]](workspace), answer, "the map answers the same");
     },
   })),
   {
     name: "129/07 task00 loopAgentModeFromConfig(workspace, phase) answers the phase's key, and null for a phase that resolves no mode",
     run() {
-      const workspace = { config: { work: { loop: { agents: { refine: { mode: "solo" }, continue: { mode: "orchestrated" } } } } } };
+      const workspace = { config: { work: { loop: { agents: { refine: { mode: "solo" }, build: { mode: "orchestrated" } } } } } };
       assert.equal(loopAgentModeFromConfig(workspace, "refine"), "solo");
-      assert.equal(loopAgentModeFromConfig(workspace, "continue"), "orchestrated");
+      assert.equal(loopAgentModeFromConfig(workspace, "build"), "orchestrated");
       assert.equal(loopAgentModeFromConfig(workspace, "verify"), null, "verify resolves no mode");
-      assert.deepEqual(Object.keys(LOOP_AGENT_MODE_RESOLVERS), ["refine", "continue"]);
+      assert.deepEqual(Object.keys(LOOP_AGENT_MODE_RESOLVERS), ["refine", "build"]);
     },
   },
   // ── 155/00 — the chain and its default have one home ────────────────────────
@@ -787,14 +793,14 @@ export const clampTests = [
       assert.equal(agentModeFromConfig(ws({ agents: { mode: "solo" } })), "solo");
       assert.equal(agentModeFromConfig(ws({ agents: { mode: "Orchestrated" } })), "solo", "a non-member answers the default");
       assert.equal(agentModeFromConfig(undefined), "solo", "no workspace answers the default");
-      const loopSet = ws({ agents: { mode: "solo" }, loop: { agents: { refine: { mode: "orchestrated" }, continue: { mode: "orchestrated" } } } });
+      const loopSet = ws({ agents: { mode: "solo" }, loop: { agents: { refine: { mode: "orchestrated" }, build: { mode: "orchestrated" } } } });
       assert.equal(loopAgentModeFromConfig(loopSet, "refine"), "orchestrated", "a set loop key answers its value");
-      assert.equal(loopAgentModeFromConfig(loopSet, "continue"), "orchestrated");
+      assert.equal(loopAgentModeFromConfig(loopSet, "build"), "orchestrated");
       assert.equal(loopAgentModeFromConfig(unset, "refine"), null, "an unset loop key answers null — no default here");
-      assert.equal(loopAgentModeFromConfig(ws({ agents: { mode: "orchestrated" } }), "continue"), null, "the bounds home never reads the workspace key");
-      assert.equal(loopAgentModeFromConfig(ws({ loop: { agents: { continue: { mode: "Solo" } } } }), "continue"), null, "a non-member is unset");
+      assert.equal(loopAgentModeFromConfig(ws({ agents: { mode: "orchestrated" } }), "build"), null, "the bounds home never reads the workspace key");
+      assert.equal(loopAgentModeFromConfig(ws({ loop: { agents: { build: { mode: "Solo" } } } }), "build"), null, "a non-member is unset");
       assert.equal(loopAgentModeFromConfig(loopSet, "verify"), null, "verify resolves no mode");
-      for (const phase of ["refine", "continue"]) {
+      for (const phase of ["refine", "build"]) {
         assert.equal(sessionAgentMode(loopSet, phase), "orchestrated", `${phase}: the loop key wins`);
         assert.equal(sessionAgentMode(ws({ agents: { mode: "orchestrated" } }), phase), "orchestrated", `${phase}: else work.agents.mode`);
         assert.equal(sessionAgentMode(unset, phase), "solo", `${phase}: else the default`);
@@ -803,7 +809,7 @@ export const clampTests = [
       assert.equal(sessionAgentMode(ws({ agents: { mode: "orchestrated" } }), "verify"), null, "verify resolves no mode");
       assert.equal(resolveLoopAgentMode(undefined), null, "the value resolver still answers null for unset");
       assert.equal(loopAgentRefineModeFromConfig(unset), null, "…and so do the per-key config resolvers");
-      assert.equal(loopAgentContinueModeFromConfig(unset), null);
+      assert.equal(loopAgentBuildModeFromConfig(unset), null);
       assert.equal(LOOP_BOUND_CONFIG_RESOLVERS["work.loop.agents.refine.mode"](unset), null, "the registry map answers null too");
     },
   },
@@ -825,8 +831,8 @@ export const clampTests = [
     ["work.loop.agents.refine.mode", "solo", true, null],
     ["work.loop.agents.refine.mode", "orchestrated", true, null],
     ["work.loop.agents.refine.mode", "parallel", false, OUTSIDE_DECLARED_RANGE],
-    ["work.loop.agents.continue.mode", "solo", true, null],
-    ["work.loop.agents.continue.mode", 1, false, OUTSIDE_DECLARED_RANGE],
+    ["work.loop.agents.build.mode", "solo", true, null],
+    ["work.loop.agents.build.mode", 1, false, OUTSIDE_DECLARED_RANGE],
   ].map(([key, proposed, admissible, code]) => ({
     name: `129/07 task00 range probe — ${JSON.stringify(proposed)} for ${key} is ${admissible ? "admissible" : "refused"}`,
     run() {

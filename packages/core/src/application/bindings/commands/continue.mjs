@@ -22,7 +22,7 @@ export function assembleCommandsContinue({ meshAssignmentServices, commandsResol
   const { refuseOpenExamples } = createExamplesBuildDoor({ examplesEnabledFromConfig, examplesFindings, collectAnswers });
 
   // 179/ADR-004 §3 — teaching's operator-led mode, handed to the build door as one descriptor.
-  const { continueCommand, createPhaseDoorCommand, refineDoorCommand, resolveContinueDecision, resolveDirectivePhase, verifyDoorCommand } = createPhaseDoorCommands({ assignWork, resolveItem, resolveItemExact, transitionItemStatus, readExecutionOverlay, resolveScopedExecution, executionScopeRef, readStreamedItemRow, beforeBuild: [refuseOpenExamples], operatorModes: [teachMode] });
+  const { buildDoorCommand, createPhaseDoorCommand, refineDoorCommand, resolveContinueDecision, resolveDirectivePhase, verifyDoorCommand } = createPhaseDoorCommands({ assignWork, resolveItem, resolveItemExact, transitionItemStatus, readExecutionOverlay, resolveScopedExecution, executionScopeRef, readStreamedItemRow, beforeBuild: [refuseOpenExamples], operatorModes: [teachMode] });
 
-  return { continueCommand, createPhaseDoorCommand, refineDoorCommand, resolveContinueDecision, resolveDirectivePhase, verifyDoorCommand };
+  return { buildDoorCommand, createPhaseDoorCommand, refineDoorCommand, resolveContinueDecision, resolveDirectivePhase, verifyDoorCommand };
 }

@@ -51,14 +51,16 @@ export const yarnInstallationTests = [
         // file-level ports they carried in @aof/work.
         // The layout reads an ADR's brief through foundation's one HTML-comment stripper (main's markdown leaf,
         // reached at the merge of main into PR #13; FF-17001's expectation lists the same dependency).
-        'layout.mjs': ['@aof/contracts/error', '@aof/work/declared-id', '@aof/foundation/markdown'],
+        // 229/01: the plan subject's folder and file names come from the plan's one home.
+        'layout.mjs': ['@aof/contracts/error', '@aof/work/declared-id', '@aof/foundation/markdown', '@aof/contracts/work-plan'],
         // 170/ADR-010: the aof Mermaid profile and the scene's projection into it are import-free (the
         // projection imports only the profile), so the server and the browser editor run the same rules.
         'mermaid-profile.mjs': [],
         'scene-view.mjs': [],
         'generator-diagram-design.mjs': ['node:fs', 'node:path', '@aof/contracts/error'],
         'doctor-lane.mjs': ['node:path', '@aof/work/lifecycle'],
-        'commands/plan.mjs': ['node:fs', 'node:fs/promises', 'node:os', 'node:path', '@aof/contracts/error', '@aof/work/store/work-item-store'],
+        // 229/01: the plan subject writes nothing and reads the plan through the store core injects.
+        'commands/plan.mjs': ['node:fs', 'node:fs/promises', 'node:os', 'node:path', '@aof/contracts/error', '@aof/contracts/work-plan'],
         'commands/export.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error'],
         'commands/file.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error'],
         'commands/scene.mjs': ['node:fs/promises', 'node:fs', 'node:crypto', 'node:path', '@aof/contracts/error'],
@@ -112,7 +114,7 @@ export const yarnInstallationTests = [
         'memory/local-indexing.mjs': ['node:path', 'node:fs', 'node:fs/promises', '@aof/work/declared-id', '@aof/work/memory-vocabulary', '@aof/work/ref-scope', '@aof/work/records', '@aof/work/identity', '@aof/foundation/fs', '@aof/foundation/markdown', '@aof/foundation/text'],
         // 157/ADR-001: the episodic leaf reads its register through the declared-id home; its
         // run, snapshot and feedback readers are injected, never imported.
-        'memory/episodic-indexing.mjs': ['node:path', 'node:fs/promises', '@aof/work/declared-id'],
+        'memory/episodic-indexing.mjs': ['node:path', 'node:fs/promises', '@aof/work/declared-id', '@aof/contracts/legacy-run-values'],
         // 159/ADR-001: the auto-memory leaf reads the selected project's memory folder; its resolver and reporter are injected.
         // 180/ADR-002: its source list is the `operator` corpus, read and refused by the memory node.
         'memory/claude-auto-memory.mjs': ['node:path', 'node:fs/promises'],
@@ -153,7 +155,7 @@ export const yarnInstallationTests = [
         } : name === 'execution' ? {
         // 198 F-07: a page is served from its own folder on a loopback port for its render (`serveFolder`).
         "svg-rasterizer.mjs": ["node:child_process","node:fs","node:fs/promises","node:http","node:os","node:path","node:url","@aof/contracts/error"],
-        'run-transitions.mjs': [],
+        'run-transitions.mjs': ['@aof/contracts/legacy-run-values'],
         'reconcile.mjs': ["node:fs/promises"],
         'rubric-process.mjs': ['node:child_process'],
         'runs.mjs': ['node:path', 'node:fs/promises', 'node:fs', '@aof/foundation/fs', '@aof/contracts/claim-provenance', '@aof/contracts/freshness'],
@@ -172,7 +174,8 @@ export const yarnInstallationTests = [
         // 156: Windows Codex discovery (package bin, Store install) and the sandboxed child's PATH.
         'codex-executable.mjs': ['node:fs', 'node:fs/promises', 'node:child_process', 'node:module', 'node:path'],
         'codex-process-environment.mjs': ['node:fs', 'node:path'],
-        'runtime-selection.mjs': ['@aof/contracts/loop-bounds'],
+        // 229/02: a plan step's session reads the step -> phase map from the plan vocabulary's one home.
+        'runtime-selection.mjs': ['@aof/contracts/loop-bounds', '@aof/contracts/work-plan', '@aof/contracts/legacy-run-values'],
         // 154/ADR-001: the session adapter owns native availability and bounded ANSI decoding.
         'runtime-session.mjs': ['node:fs/promises', 'node:path', 'node:util'],
         'screen.mjs': ['@xterm/headless'],
@@ -206,7 +209,7 @@ export const yarnInstallationTests = [
         'session-spawn-handler.mjs': ["node:path","node:fs"],
         // 191/02 (ADR-003 §1): the one start core mints the session id and probes locality.
         'session-start.mjs': ["node:crypto","node:fs"],
-        'worker-execution.mjs': ["@aof/work/store/work-item-store","node:path","node:child_process","node:fs/promises","node:os","@aof/contracts/loop-bounds"],
+        'worker-execution.mjs': ["@aof/work/store/work-item-store","node:path","node:child_process","node:fs/promises","node:os","@aof/contracts/loop-bounds","@aof/contracts/legacy-run-values"],
         // 167/03: a backed-off workspace whose files changed is tried at once — the one stat digest.
         'launcher.mjs': ["node:os","node:path","node:fs","node:fs/promises","@aof/foundation/cost-meter","@aof/work/store/work-item-store"],
         'control-stream-server.mjs': ["ws","node:http"],
@@ -237,7 +240,7 @@ export const yarnInstallationTests = [
         'commands/ui.mjs': ["node:path","@aof/foundation/cost-meter"],
         'assignment-reclaim.mjs': ['node:fs', '@aof/contracts/loop-bounds'],
         'declarations.mjs': ['@aof/work/store/work-item-store','@aof/contracts/loop-bounds', '@aof/work-loop/engine', '@aof/work-loop/argv'],
-        'presence.mjs': ['node:path', 'node:fs/promises', '@aof/foundation/fs', '@aof/work-loop/engine'],
+        'presence.mjs': ['node:path', 'node:fs/promises', '@aof/foundation/fs', '@aof/work-loop/engine', '@aof/contracts/legacy-run-values'],
         'global-node-registry.mjs': ['node:path', 'node:fs/promises', '@aof/foundation/fs'],
         'global-query.mjs': [],
         // 164/00: the sync pass stat-walks the record files and digests what it saw.
@@ -253,7 +256,7 @@ export const yarnInstallationTests = [
         'launcher-lock.mjs': ['node:path', 'node:fs/promises', 'node:crypto'],
         'fabric.mjs': ['node:child_process', 'node:dns', 'node:os'],
         'repo-marker.mjs': ['node:child_process', '@aof/foundation/fs'],
-        'assignment-directive.mjs': ['@aof/work-loop/engine'],
+        'assignment-directive.mjs': ['@aof/work-loop/engine', '@aof/contracts/legacy-run-values'],
         'relay.mjs': ['node:http', 'node:crypto', 'ws'],
         'relay-client.mjs': ['ws'],
         // 162/ADR-001: the loopback terminal ingress — its server and its constant-time token check. No fs: its address is the mesh store's.
@@ -264,6 +267,13 @@ export const yarnInstallationTests = [
         // 154/06: the extracted invocation helper reuses the shell's contract leaves;
         // this exact file gains no platform, provider or assembled-core permission.
         'commands/runtime-invocation.mjs': ['@aof/contracts/error', '@aof/contracts/loop-bounds'],
+        // 229/02: the loop's step resolver takes an item's default plan from the vocabulary's one home.
+        'plan-steps.mjs': ['node:path', '@aof/contracts/legacy-run-values', '@aof/contracts/work-plan'],
+        // 229/04: the range runner keeps the range's record beside its plan; the start verb checks a plan is held.
+        'range-plan.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/work-plan'],
+        'commands/start.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/contracts/legacy-run-values'],
+        // 229/05: the lifecycle verbs refuse through the one error shape.
+        'commands/lifecycle.mjs': ['@aof/contracts/error'],
         // 156: a lane names the runtimes whose assets it carries, read from the contract leaf.
         'dispatch.mjs': ['node:path', 'node:fs', 'node:fs/promises', '@aof/contracts/loop-bounds'],
         'commands/dispatch.mjs': ['node:path', 'node:fs', '@aof/contracts/error'],
@@ -277,7 +287,7 @@ export const yarnInstallationTests = [
         // loop-reclaim (4cac6cd8, 2026-11-18): a resume reclaims a run whose owner is KNOWN gone. ask.mjs and
         // wave.mjs read the one pure predicate, `ownerGone`, from the contract leaf beside `isStale`; stop.mjs
         // reads this machine's boot instant (`os.uptime()`) for the horizon. One port per file, no more.
-        'ask.mjs': ['node:fs', '@aof/contracts/loop-bounds', '@aof/contracts/freshness'],
+        'ask.mjs': ['node:fs', '@aof/contracts/loop-bounds', '@aof/contracts/freshness', '@aof/contracts/legacy-run-values'],
         'stop.mjs': ['node:os', '@aof/contracts/loop-bounds'],
         'cycle.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/loop-bounds', '@aof/foundation/awake-clock'],
         // 222/01: the review's change and result leaf diffs snapshot trees with git and reads, then removes,
@@ -285,8 +295,8 @@ export const yarnInstallationTests = [
         'review-result.mjs': ['node:child_process', 'node:fs/promises', 'node:path', 'node:util'],
         'wave.mjs': ['node:fs/promises', 'node:fs', 'node:path', '@aof/contracts/freshness'],
         // 155/00: the drive composes its mode flag from the session chain's contract leaf.
-        'drive.mjs': ['node:fs/promises', 'node:os', 'node:path', '@aof/contracts/error', '@aof/contracts/loop-bounds', '@aof/contracts/agent-mode'],
-        'loop.mjs': ['node:crypto', 'node:child_process', 'node:fs/promises', 'node:os', 'node:path', 'node:util', '@aof/contracts/loop-bounds', '@aof/contracts/error'],
+        'drive.mjs': ['node:fs/promises', 'node:os', 'node:path', '@aof/contracts/error', '@aof/contracts/loop-bounds', '@aof/contracts/agent-mode', '@aof/contracts/legacy-run-values'],
+        'loop.mjs': ['node:crypto', 'node:child_process', 'node:fs/promises', 'node:os', 'node:path', 'node:util', '@aof/contracts/loop-bounds', '@aof/contracts/error', '@aof/contracts/legacy-run-values'],
         'ask-request.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs'],
         'stop-request.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs'],
         'child-drive.mjs': ['node:path'],
@@ -296,11 +306,12 @@ export const yarnInstallationTests = [
         'loop-session-stream.mjs': ['node:path'],
       } : name === 'work-graph' ? {
         'registry.mjs': ['node:fs/promises', 'node:path', '@aof/work/records', '@aof/contracts/loop-bounds'],
-        'record.mjs': ['@aof/contracts/loop-bounds'],
+        'record.mjs': ['@aof/contracts/legacy-run-values', '@aof/contracts/loop-bounds'],
         'document.mjs': ['node:path'],
         'controls-show.mjs': ['node:path'],
         'controls-map.mjs': ['node:path', '@aof/contracts/error'],
-        'controls-check.mjs': ['node:fs/promises', 'node:path'],
+        // 229/ADR-008: the check judges every execution/plan.json with validatePlan from its one home.
+        'controls-check.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/work-plan'],
         'controls-document.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs'],
         'controls-record.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/foundation/fs'],
       } : name === 'foundation' ? {
@@ -326,7 +337,8 @@ export const yarnInstallationTests = [
         'commands/board-publish.mjs': ['@aof/contracts/error'],
         'store/file-store.mjs': ['node:fs/promises', 'node:path'],
         // 208: replay checks which workspace owns the item before selecting its store.
-        'effects.mjs': ['node:path'],
+        // 229/08: the plan-step runs it skips are named from the plan's vocabulary home.
+        'effects.mjs': ['node:path', '@aof/contracts/work-plan'],
         'store/file-lifecycle.mjs': ['node:path', '@aof/contracts/error'],
         'store/file-placement.mjs': ['@aof/contracts/error'],
         'citation-history.mjs': ['node:path', 'node:fs/promises'],
@@ -363,10 +375,19 @@ export const yarnInstallationTests = [
         'commands/audit.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/agent-mode'],
         'commands/run-start.mjs': ['node:fs/promises', '@aof/contracts/error', '@aof/contracts/loop-bounds'],
         'commands/run-complete.mjs': ['@aof/contracts/error'],
-        'commands/run-retry.mjs': ['@aof/contracts/error'],
-        'commands/run-status.mjs': ['@aof/contracts/error'],
+        'commands/run-retry.mjs': [],
+        // 229/00: the assessment reads the item's documents and task features and writes its plan through the
+        // plan store, the plan's one writer; the vocabulary and validatePlan come from their one home.
+        'commands/assess.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/contracts/work-plan'],
+        'plan-store.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/contracts/work-plan'],
+        // 229/04: the range plan's nodes are built by value from the members, their depends and a graph answer; it imports nothing.
+        'range-assess.mjs': [],
+        // 229/03: the plan gate reads the item's plan through the plan store and records a skip through records.mjs.
+        // 229/06: a recorded run phase is read through the translation table, the import-free leaf @aof/contracts/legacy-run-values (229/ADR-007 §3).
+        'plan-gate.mjs': ['node:path', '@aof/contracts/error', '@aof/contracts/legacy-run-values', '@aof/contracts/work-plan'],
+        'commands/run-status.mjs': ['@aof/contracts/error', '@aof/contracts/legacy-run-values'],
         // 222/03: the code-review door writes a skip's reason into the story's record doc beside it.
-        'commands/item-status.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/foundation/fs'],
+        'commands/item-status.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/contracts/legacy-run-values', '@aof/foundation/fs'],
         'commands/continue.mjs': ['@aof/contracts/error'],
         'commands/resume.mjs': ['@aof/contracts/error', '@aof/contracts/loop-bounds'],
         // 152: the promote candidate list reads the backlog record docs it ranks.
@@ -389,10 +410,10 @@ export const yarnInstallationTests = [
         'importers.mjs': ['node:path', 'node:fs/promises', 'node:module'],
         // 190/00: the test record keys the working tree in a throwaway index under the temp dir, names its lock by a digest, and writes its store.
         'record.mjs': ['node:crypto', 'node:fs/promises', 'node:os', 'node:path'],
-        'observe.mjs': ['node:fs', 'node:fs/promises', 'node:os', 'node:path', '@aof/contracts/error'],
+        'observe.mjs': ['node:fs', 'node:fs/promises', 'node:os', 'node:path', '@aof/contracts/error', '@aof/contracts/legacy-run-values'],
         'debt.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs'],
         'artifacts.mjs': ['node:crypto', '@aof/contracts/decision-record'],
-        'doctor/index.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/decision-record'],
+        'doctor/index.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/decision-record', '@aof/contracts/legacy-run-values'],
         'doctor/decisions.mjs': ['node:path', '@aof/contracts/decision-record'],
         // 228/02: the run-open lane joins a finding's path from the item's folder; it reads no disk.
         'doctor/run-open.mjs': ['node:path'],

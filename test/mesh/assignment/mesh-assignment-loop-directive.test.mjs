@@ -18,7 +18,7 @@ import { defaultWorkspace as _aofWorkspace } from "aof/workspace-services";
 //   · the launch must arrive at the driver AS SENT, including a key this worker has no
 //     opinion about, because a field read in three places is a field re-derived in two;
 //   · a story-shaped ref must be refused AT THE CONTROL before a directive is sent, and
-//     the SAME ref on `continue`/`verify` must keep working, so the refusal is proven
+//     the SAME ref on `build`/`verify` must keep working, so the refusal is proven
 //     scoped to one phase rather than a new gate on story assignment;
 //   · and the machinery ABOVE the launch — leasing, routing, the terminal spawn, output
 //     chunking, withdraw and the NEEDS_INPUT path — is driven twice, once on a session
@@ -53,6 +53,7 @@ import {
   assignmentDirectiveLaunch,
   isAssignmentPhase,
   phaseRunsOnItemBranch,
+  readAssignmentPhase,
   setAssignmentPhase,
   setItemBranch,
 } from "@aof/mesh/assignment-directive";
@@ -209,7 +210,7 @@ export const meshAssignmentLoopDirectiveTests = [
       seedAssigned(store, { assignmentId: "asg-auto", itemRef: "63" });
       seedAssigned(store, { assignmentId: "asg-refine", itemRef: "64" });
       seedAssigned(store, { assignmentId: "asg-verify", itemRef: "65" });
-      setAssignmentPhase(store, "asg-auto", "autonomous");
+      setAssignmentPhase(store, "asg-auto", "start");
       setAssignmentPhase(store, "asg-verify", "verify");
 
       const server = fakeStreamServer();
@@ -223,6 +224,21 @@ export const meshAssignmentLoopDirectiveTests = [
       for (const id of ["asg-refine", "asg-verify"]) {
         assert.equal("launch" in byId.get(id), false, `${id} carries no launch key at all`);
       }
+    }),
+  },
+  {
+    name: "229/07 task02 E8 — an assignment persisted with the old phase `autonomous` resolves as `start`, goes out as the same loop launch, and its row still says autonomous",
+    run: async () => withIsolatedStore(async ({ store }) => {
+      seedAssigned(store, { assignmentId: "asg-old", itemRef: "228" });
+      setAssignmentPhase(store, "asg-old", "verify");
+      // The row as the previous aof wrote it: the phase word is plain text in the side table.
+      store.db.prepare("UPDATE global_assignment_directives SET phase = ? WHERE assignment_id = ?").run("autonomous", "asg-old");
+      assert.equal(store.db.prepare("SELECT phase FROM global_assignment_directives WHERE assignment_id = ?").get("asg-old").phase, "autonomous", "persisted under the old word");
+      assert.equal(readAssignmentPhase(store, "asg-old"), "start", "the reader resolves it as start, through the translation table");
+      const { byId } = await tick(store, fakeStreamServer());
+      assert.deepEqual(byId.get("asg-old")?.launch, { kind: ASSIGNMENT_LAUNCH_LOOP, scope: "228" }, "the worker launches the loop over 228, as the old phase did");
+      assert.equal("command" in byId.get("asg-old"), false);
+      assert.equal(store.db.prepare("SELECT phase FROM global_assignment_directives WHERE assignment_id = ?").get("asg-old").phase, "autonomous", "reading rewrote nothing");
     }),
   },
   {
@@ -253,7 +269,7 @@ export const meshAssignmentLoopDirectiveTests = [
     run: async () => withIsolatedStore(async ({ store }) => {
       const baseline = await (async () => {
         seedAssigned(store, { assignmentId: "asg-l-none", itemRef: "63" });
-        setAssignmentPhase(store, "asg-l-none", "autonomous");
+        setAssignmentPhase(store, "asg-l-none", "start");
         const server = fakeStreamServer();
         const { byId } = await tick(store, server);
         return byId.get("asg-l-none").launch;
@@ -282,7 +298,7 @@ export const meshAssignmentLoopDirectiveTests = [
       for (const [index, row] of rows.entries()) {
         const id = `asg-l-${index}`;
         seedAssigned(store, { assignmentId: id, itemRef: "63" });
-        setAssignmentPhase(store, id, "autonomous");
+        setAssignmentPhase(store, id, "start");
         const overrides = row.apply(id);
         try {
           const server = fakeStreamServer();
@@ -329,7 +345,7 @@ export const meshAssignmentLoopDirectiveTests = [
       ];
       for (const row of rows) {
         seedAssigned(store, { assignmentId: row.id, itemRef: row.ref });
-        setAssignmentPhase(store, row.id, "autonomous");
+        setAssignmentPhase(store, row.id, "start");
       }
       const server = fakeStreamServer();
       const { byId, logs } = await tick(store, server);
@@ -350,7 +366,7 @@ export const meshAssignmentLoopDirectiveTests = [
     name: "63/03 task00 — the refusal happens BEFORE anything is sent: no directive of any kind leaves the control for that assignment, and it is not retried in silence",
     run: async () => withIsolatedStore(async ({ store }) => {
       seedAssigned(store, { assignmentId: "asg-refused", itemRef: "63/03" });
-      setAssignmentPhase(store, "asg-refused", "autonomous");
+      setAssignmentPhase(store, "asg-refused", "start");
       const server = fakeStreamServer();
       const escalated = new Set();
       const { logs } = await tick(store, server, { tickOptions: { pickupEscalatedIds: escalated } });
@@ -373,7 +389,7 @@ export const meshAssignmentLoopDirectiveTests = [
     // MEASURED AT REVIEW. The refusal is connectivity-independent — the resolver reads only
     // the phase and the ref — but it used to be evaluated BELOW the not-connected guard, so a
     // story-shaped ref assigned to a worker that had not connected yet was swallowed: the tick
-    // `continue`d in silence every pass, the pickup deadline elapsed first, and the row
+    // `build`d in silence every pass, the pickup deadline elapsed first, and the row
     // escalated as `assignment-pickup-deadline-exceeded` ("operator action is required") while
     // the actual cause — a ref matching no declared scope form — was never reported at all. A
     // refusal a later guard can re-label is a refusal reported under the wrong code.
@@ -381,7 +397,7 @@ export const meshAssignmentLoopDirectiveTests = [
     run: async () => withIsolatedStore(async ({ store }) => {
       seedAssigned(store, { assignmentId: "asg-offline-story", itemRef: "63/03", targetNodeId: "worker-offline" });
       seedAssigned(store, { assignmentId: "asg-offline-session", itemRef: "63/04", targetNodeId: "worker-offline" });
-      setAssignmentPhase(store, "asg-offline-story", "autonomous");
+      setAssignmentPhase(store, "asg-offline-story", "start");
       setAssignmentPhase(store, "asg-offline-session", "verify");
 
       const offline = fakeStreamServer({ connected: [] });
@@ -413,7 +429,7 @@ export const meshAssignmentLoopDirectiveTests = [
       seedAssigned(store, { assignmentId: "asg-bound-holder", itemRef: "80", targetNodeId: "worker-busy" });
       updateAssignmentState(store, "asg-bound-holder", "accepted", { now: "2026-09-02T09:00:01.000Z" });
       seedAssigned(store, { assignmentId: "asg-bound-story", itemRef: "63/05", targetNodeId: "worker-busy" });
-      setAssignmentPhase(store, "asg-bound-story", "autonomous");
+      setAssignmentPhase(store, "asg-bound-story", "start");
       const busy = fakeStreamServer({ connected: ["worker-busy"] });
       const bound = await tick(store, busy, {
         ws: { workDir: "/tmp/none", projectRoot: "/tmp/none", config: { work: { dispatch: { concurrency: 1 } } } },
@@ -427,16 +443,16 @@ export const meshAssignmentLoopDirectiveTests = [
     run: async () => withIsolatedStore(async ({ store }) => {
       seedAssigned(store, { assignmentId: "asg-c", itemRef: "63/03" });
       seedAssigned(store, { assignmentId: "asg-v", itemRef: "63/03", workspaceId: "ws-1" });
-      setAssignmentPhase(store, "asg-c", "continue");
+      setAssignmentPhase(store, "asg-c", "build");
       setAssignmentPhase(store, "asg-v", "verify");
       const server = fakeStreamServer();
       const { byId, logs } = await tick(store, server);
 
-      assert.equal(byId.get("asg-c")?.command, assignmentDirectiveCommand("continue", "63/03"), "a story on continue resolves exactly as it does today");
+      assert.equal(byId.get("asg-c")?.command, assignmentDirectiveCommand("build", "63/03"), "a story on continue resolves exactly as it does today");
       assert.equal(byId.get("asg-v")?.command, assignmentDirectiveCommand("verify", "63/03"), "…and on verify too");
       assert.deepEqual(logs.filter((e) => e.code === ASSIGNMENT_LOOP_SCOPE_UNSUPPORTED), [], "neither is refused for the SHAPE of its ref");
       // The resolver itself says the same thing, per phase, driven from the vocabulary.
-      for (const phase of ASSIGNMENT_PHASES.filter((p) => p !== "autonomous")) {
+      for (const phase of ASSIGNMENT_PHASES.filter((p) => p !== "start")) {
         assert.equal(assignmentDirectiveResolution(phase, "63/03").refused, undefined, `${phase} never refuses a story-shaped ref`);
       }
     }),
@@ -445,7 +461,7 @@ export const meshAssignmentLoopDirectiveTests = [
     name: "63/03 task00 — the launch is resolved AT DISPATCH and never remembered: the record carries no scope, level or launch, and a second dispatch resolves again",
     run: async () => withIsolatedStore(async ({ store }) => {
       seedAssigned(store, { assignmentId: "asg-fresh", itemRef: "63" });
-      setAssignmentPhase(store, "asg-fresh", "autonomous");
+      setAssignmentPhase(store, "asg-fresh", "start");
       const minted = listAllAssignments(store).find((r) => r.assignmentId === "asg-fresh");
       for (const key of ["scope", "level", "launch"]) {
         assert.equal(key in minted, false, `nothing recorded at mint time carries a ${key}`);
@@ -477,7 +493,7 @@ export const meshAssignmentLoopDirectiveTests = [
         const frame = byId.get(`asg-alt-${index}`);
         assert.ok(frame, `${phase} dispatched`);
         assert.ok(!("launch" in frame && "command" in frame), `${phase}: never both a launch and a command to type`);
-        if ("launch" in frame) { withLaunch += 1; assert.equal(phase, "autonomous", "the one that carries a launch is the autonomous phase's"); }
+        if ("launch" in frame) { withLaunch += 1; assert.equal(phase, "start", "the one that carries a launch is the start phase's"); }
       }
       assert.equal(withLaunch, 1, "…and only that one");
     }),
@@ -489,9 +505,9 @@ export const meshAssignmentLoopDirectiveTests = [
     run: async () => withIsolatedStore(async ({ store }) => {
       const rows = [
         { phase: "refine", kind: ASSIGNMENT_LAUNCH_SESSION, command: "/aof:refine 63 --all", branch: false },
-        { phase: "continue", kind: ASSIGNMENT_LAUNCH_SESSION, command: "/aof:continue 63", branch: true },
+        { phase: "build", kind: ASSIGNMENT_LAUNCH_SESSION, command: "/aof:build 63", branch: true },
         { phase: "verify", kind: ASSIGNMENT_LAUNCH_SESSION, command: "/aof:verify 63", branch: true },
-        { phase: "autonomous", kind: ASSIGNMENT_LAUNCH_LOOP, command: null, branch: true },
+        { phase: "start", kind: ASSIGNMENT_LAUNCH_LOOP, command: null, branch: true },
         { phase: "an unrecognised one", kind: ASSIGNMENT_LAUNCH_SESSION, command: "/aof:refine 63 --all", branch: false },
       ];
       // The table's four real phases ARE the vocabulary — a fifth member could not be
@@ -540,21 +556,21 @@ export const meshAssignmentLoopDirectiveTests = [
     name: "63/03 task01 — the two spellings of \"autonomous\" stay different things, and neither answer is reached by matching the word in the other's command",
     run: async () => {
       const refine = assignmentDirectiveResolution("refine", "63");
-      const auto = assignmentDirectiveResolution("autonomous", "63");
+      const auto = assignmentDirectiveResolution("start", "63");
       assert.equal(refine.kind, ASSIGNMENT_LAUNCH_SESSION, "refine --all is a SESSION, deliberately");
       assert.ok(refine.command.includes("--all"), "…told to type its delivered command, flag included");
-      assert.equal(auto.kind, ASSIGNMENT_LAUNCH_LOOP, "the autonomous PHASE is a loop launch");
+      assert.equal(auto.kind, ASSIGNMENT_LAUNCH_LOOP, "the start PHASE is a loop launch");
       assert.equal(auto.command, null, "…that types nothing");
-      // The mapper's own answer for the autonomous phase still exists and is unchanged —
-      // so the loop answer cannot have been reached by matching the word in a string.
-      assert.equal(assignmentDirectiveCommand("autonomous", "63"), "/aof:autonomous 63", "the delivered mapper is byte-unchanged for all four phases");
+      // 229/07: the cascade phase is `start`, and the mapper has no command for it (the `autonomous` command was
+      // deleted) — so the loop answer cannot have been reached by matching a word in a string.
+      assert.equal(assignmentDirectiveCommand("start", "63"), assignmentDirectiveCommand("refine", "63"), "the mapper gives a loop phase no command of its own: it degrades to the refine default");
       assert.notEqual(refine.kind, auto.kind, "the two spellings resolve to different kinds");
     },
   },
   {
     name: "63/03 task01 — the three session directives are field-for-field what the DELIVERED producer builds, and a pre-story worker would behave identically on either",
     run: async () => withIsolatedStore(async ({ store }) => {
-      const phases = ["refine", "continue", "verify"];
+      const phases = ["refine", "build", "verify"];
       for (const [index, phase] of phases.entries()) {
         seedAssigned(store, { assignmentId: `asg-bytes-${index}`, itemRef: "63" });
         setAssignmentPhase(store, `asg-bytes-${index}`, phase);
@@ -584,7 +600,7 @@ export const meshAssignmentLoopDirectiveTests = [
   {
     name: "63/03 task01 — the phase vocabulary is still closed, and the set the assign face accepts is the set the dispatch answers for",
     run: async () => withIsolatedStore(async ({ store }) => {
-      for (const bad of ["", "Refine", "build", "loop", "autonomous ", null, 3]) {
+      for (const bad of ["", "Refine", "continue", "loop", "autonomous ", null, 3]) {
         assert.equal(isAssignmentPhase(bad), false, `${String(bad)} is outside the closed set`);
         assert.throws(() => setAssignmentPhase(store, "asg-x", bad), (e) => e.code === "assignment-phase-invalid", `${String(bad)} is refused at the face, exactly as today`);
         // The dispatch coerces the same way the face refuses: never a fifth kind.
@@ -607,11 +623,11 @@ export const meshAssignmentLoopDirectiveTests = [
       const PIN = "abc123def4567890abc123def4567890abc123de";
       const rows = [
         { id: "r-refine", phase: "refine", ref: "70", branch: null, launch: false, commit: PIN },
-        { id: "r-continue", phase: "continue", ref: "71", branch: "aof/mesh/71-x", launch: false, commit: PIN },
+        { id: "r-continue", phase: "build", ref: "71", branch: "aof/mesh/71-x", launch: false, commit: PIN },
         { id: "r-verify", phase: "verify", ref: "72", branch: "aof/mesh/72-x", launch: false, commit: PIN },
-        { id: "r-auto-branch", phase: "autonomous", ref: "73", branch: "aof/mesh/73-x", launch: true, commit: PIN },
-        { id: "r-auto-nobranch", phase: "autonomous", ref: "74", branch: null, launch: true, commit: PIN },
-        { id: "r-auto-nocommit", phase: "autonomous", ref: "75", branch: "aof/mesh/75-x", launch: true, commit: null },
+        { id: "r-auto-branch", phase: "start", ref: "73", branch: "aof/mesh/73-x", launch: true, commit: PIN },
+        { id: "r-auto-nobranch", phase: "start", ref: "74", branch: null, launch: true, commit: PIN },
+        { id: "r-auto-nocommit", phase: "start", ref: "75", branch: "aof/mesh/75-x", launch: true, commit: null },
       ];
       for (const row of rows) {
         seedAssigned(store, { assignmentId: row.id, itemRef: row.ref });
@@ -663,7 +679,7 @@ export const meshAssignmentLoopDirectiveTests = [
     run: async () => withIsolatedStore(async ({ store }) => {
       seedAssigned(store, { assignmentId: "asg-read-auto", itemRef: "63" });
       seedAssigned(store, { assignmentId: "asg-read-sess", itemRef: "64" });
-      setAssignmentPhase(store, "asg-read-auto", "autonomous");
+      setAssignmentPhase(store, "asg-read-auto", "start");
       setAssignmentPhase(store, "asg-read-sess", "verify");
       await tick(store, fakeStreamServer());
       for (const id of ["asg-read-auto", "asg-read-sess"]) {
@@ -817,7 +833,7 @@ export const meshAssignmentLoopDirectiveTests = [
       updateAssignmentState(store, "busy-holder", "accepted", { now: "2026-09-02T09:00:01.000Z" });
       seedAssigned(store, { assignmentId: "over-session", itemRef: "81" });
       seedAssigned(store, { assignmentId: "over-loop", itemRef: "82" });
-      setAssignmentPhase(store, "over-loop", "autonomous");
+      setAssignmentPhase(store, "over-loop", "start");
       const bound = fakeStreamServer();
       await tick(store, bound, { ws: { workDir: "/tmp/none", projectRoot: "/tmp/none", config: { work: { dispatch: { concurrency: 1 } } } } });
       assert.deepEqual(bound.dispatched.map((f) => f.assignmentId), [], "over the bound, NEITHER kind is dispatched");
@@ -952,8 +968,9 @@ export const meshAssignmentLoopDirectiveTests = [
         "progress-exhausted", "no-progress", "grade-indeterminate", "session-needs-input",
         "run-not-retryable", "retry-parked", "unmapped-item-type", "operator-interrupt",
         "lane-open-failed", "lane-merge-refused", "lane-merge-conflict", "board-conflict",
-      ], "the loop's stops are 53's twelve, member for member and in order, then 129's three lane stops and 209/03's board conflict");
-      assert.equal(LOOP_STOPS.length, 16, "sixteen: 63 added none, 129/01 appended three, 209/03 one");
+        "benchmark-failed", "approval-refused",
+      ], "the loop's stops are 53's twelve, member for member and in order, then 129's three lane stops, 209/03's board conflict and 229/08's two plan-step stops");
+      assert.equal(LOOP_STOPS.length, 18, "eighteen: 63 added none, 129/01 appended three, 209/03 one, 229/08 two");
       for (const stop of ["uat-gate", "cap-exhausted", "deadline-exhausted", "session-needs-input", "operator-interrupt"]) {
         assert.ok(LOOP_STOPS.includes(stop), `the halt named by this story's own outline (${stop}) is a member of the frozen set`);
       }
@@ -994,7 +1011,7 @@ export const meshAssignmentLoopDirectiveTests = [
   {
     name: "63/03 task04 — a withdraw arriving while a loop run is live notifies its holder exactly once and ends the live child, exactly as it does for a session run",
     run: async () => withIsolatedStore(async ({ store }) => {
-      for (const [id, phase] of [["wd-session", "verify"], ["wd-loop", "autonomous"]]) {
+      for (const [id, phase] of [["wd-session", "verify"], ["wd-loop", "start"]]) {
         seedAssigned(store, { assignmentId: id, itemRef: id === "wd-loop" ? "90" : "91" });
         setAssignmentPhase(store, id, phase);
         updateAssignmentState(store, id, "running", { now: "2026-09-02T09:01:00.000Z" });

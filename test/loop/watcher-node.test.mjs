@@ -12,7 +12,7 @@ import { withShippedRegistry } from "../support/registry-fixture.mjs";
 // SEEDS, not contents — the fixture copies the endpoint-CLOSED set derived from these
 // (58/ADR-007 §3a), and the node count below is asserted against that closure.
 const originalSeeds = [
-  "autonomous-cascade.md",
+  "plan-cascade.md",
   "build-to-green.md",
   "mesh-assignment-reclaim.md",
   "operator.md",
@@ -62,7 +62,7 @@ function watcher(stem, overrides = {}) {
 }
 
 function loop(stem, extra = "") {
-  return `---\nid: loop:${stem}\nkind: loop\ntitle: ${stem}\ncontrolled: scenarios green\nreference: [module:src/work/loops.mjs#loadLoops]\nmeasurement: [module:src/work/loops.mjs#loadLoops]\nactuator: [command:work:continue]\ncadence: event:per-item\nceiling: none\nowner: actor:product-owner\noptimizing: false\n${extra}---\n# ${stem}\n`;
+  return `---\nid: loop:${stem}\nkind: loop\ntitle: ${stem}\ncontrolled: scenarios green\nreference: [module:src/work/loops.mjs#loadLoops]\nmeasurement: [module:src/work/loops.mjs#loadLoops]\nactuator: [command:work:build]\ncadence: event:per-item\nceiling: none\nowner: actor:product-owner\noptimizing: false\n${extra}---\n# ${stem}\n`;
 }
 
 function actor(stem) {
@@ -153,7 +153,7 @@ export const watcherNodeTests = [
       for (const counter of [
         "module:src/work/loops.mjs#loadLoops",
         "command:work:loops",
-        "config:work.autonomous.maxAttempts",
+        "config:work.loop.maxAttempts",
         "prose:docs/counter.md",
         "unknown",
         "none",

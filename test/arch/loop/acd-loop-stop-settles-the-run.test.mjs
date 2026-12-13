@@ -152,8 +152,8 @@ export function interruptProducers(code) {
 // ── FF-13004's engine fixture — the literal run records `test/loop/work-loop-declarations` drives.
 const loop = (over = {}) => ({
   loopRunId: "lr-1", scope: "53", level: "L2", cap: 3,
-  phase: "continue", cycle: 1, startedAt: "2026-09-08T10:00:00.000Z",
-  id: "loop:autonomous-cascade", supervised: true, ...over,
+  phase: "build", cycle: 1, startedAt: "2026-09-08T10:00:00.000Z",
+  id: "loop:plan-cascade", supervised: true, ...over,
 });
 const failedTimeout = (over = {}) => ({
   runId: "run-1", retryOf: null, state: "failed", attempt: 1, failureReason: "timeout", resumeAfter: null,
@@ -269,11 +269,11 @@ export const archTests = [
         assert.equal(state.loopRunId, "L1");
         assert.deepEqual(state.act, { act: "halt", stop: "operator-interrupt", ref: "03/01", producer: "stop-request" }, `the halt is operator-interrupt with producer stop-request: ${last}`);
         const runs = await readRuns({ ref: "03/01", dir: fx.storyDir });
-        const cancelled = runs.filter((run) => run.brief?.loop?.phase === "continue");
+        const cancelled = runs.filter((run) => run.brief?.loop?.phase === "build");
         assert.equal(cancelled.length, 1, "exactly one continue drive was minted");
         assert.equal(cancelled[0].state, "cancelled", "the record is cancelled");
         assert.equal(cancelled[0].failureReason, null, "…with failureReason: null");
-        assert.deepEqual(state.driven, [{ ref: "03/01", phase: "continue", runId: cancelled[0].runId, outcome: "cancelled", attempt: 1, cycle: 1 }], "the driven row's outcome is \"cancelled\"");
+        assert.deepEqual(state.driven, [{ ref: "03/01", phase: "build", runId: cancelled[0].runId, outcome: "cancelled", attempt: 1, cycle: 1 }], "the driven row's outcome is \"cancelled\"");
         assert.ok(last.endsWith(`Details: signal=stop-request; level=2; request=${stopRequestPath(dir, "L1")}; by=win-host-a:4242; cancelled=${cancelled[0].runId}.`), `Details names the request and cancelled=<runId>: ${last}`);
         const file = JSON.parse(await readFile(stopRequestPath(dir, "L1"), "utf8"));
         assert.equal(file.state, "honoured", "the request file reads honoured");
@@ -308,12 +308,12 @@ export const archTests = [
         const driver = cancellableDriver(fx, { script: [{ outcome: "done" }] });
         const { state, last } = await runCollected({ scope: "03", resume: true, now: NOW }, { ...fx.ctx, agentSessionDriverOptions: driver.options, stopSource: source });
         assert.equal(driver.spawnCalls.length, 1, "one drive, and no second — the level stops dispatch");
-        const runs = (await readRuns({ ref: "03/01", dir: fx.storyDir })).filter((run) => run.brief?.loop?.phase === "continue");
+        const runs = (await readRuns({ ref: "03/01", dir: fx.storyDir })).filter((run) => run.brief?.loop?.phase === "build");
         assert.equal(runs.length, 1);
         assert.equal(runs[0].state, "done", "the drive settles done — as it ended");
         assert.equal(runs[0].failureReason, null);
         assert.deepEqual(state.act, { act: "halt", stop: "operator-interrupt", ref: "03/01", producer: "stop-request" }, last);
-        assert.deepEqual(state.driven.map((row) => [row.phase, row.outcome]), [["continue", "done"]]);
+        assert.deepEqual(state.driven.map((row) => [row.phase, row.outcome]), [["build", "done"]]);
         assert.ok(last.includes(`request=${stopRequestPath(dir, "L1")}`), `the halt names the request: ${last}`);
         assert.doesNotMatch(last, /cancelled=/u, "…and cancelled nothing");
         const file = JSON.parse(await readFile(stopRequestPath(dir, "L1"), "utf8"));

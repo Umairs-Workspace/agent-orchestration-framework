@@ -111,5 +111,5 @@ test('knowledge owns its graph and shared work namespace contributions without a
  assert.deepEqual(contribution.commands,commands);assert.notEqual(contribution.commands,commands);
  for(let i=0;i<commands.length;i++)assert.equal(contribution.commands[i],commands[i]);
  assert.ok(Object.isFrozen(contribution.commands));assert.equal(createKnowledgeContribution([commands.at(-1)]).commands[0].id,'import:milestone');
- for(const value of [[],null,[{id:'work:continue',run(){}}],[{id:'graph:build'}]])assert.throws(()=>createKnowledgeContribution(value),TypeError);
+ for(const value of [[],null,[{id:'work:build',run(){}}],[{id:'graph:build'}]])assert.throws(()=>createKnowledgeContribution(value),TypeError);
 });

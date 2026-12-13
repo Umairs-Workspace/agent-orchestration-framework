@@ -189,9 +189,9 @@ export const archTests = [
         );
       }
       // The POST surface is an EXPLICIT allowlist, not a count (changed 2026-07-26 when
-      // `/api/work/continue` landed). The rule this file enforces is "the board face
+      // `/api/work/build` landed). The rule this file enforces is "the board face
       // writes nothing and shells out to nothing" — every assertion above still holds
-      // for `continue`: it touches no fs verb, imports no child_process, and serves none
+      // for `build`: it touches no fs verb, imports no child_process, and serves none
       // of the run-* routes. Naming the permitted routes is STRICTER than counting them:
       // a count of 2 would admit any second POST, whereas this fails on an unlisted one.
       //
@@ -207,13 +207,13 @@ export const archTests = [
         .map(({ route }) => route);
       const allowedPosts = new Set([
         "feedback",   // the pre-existing feedback write
-        "continue",   // THE single continue door — decides WHERE a continue runs (local vs a worker node)
+        "build",   // THE single continue door — decides WHERE a continue runs (local vs a worker node)
         // m42 wave (b) — the one-door-per-act completion: refine and verify are the
         // SAME door (one factory, one decision, one scope rule) with their own phase.
         "refine",
         "verify",
         // m43 / story 04 (ADR-006 + ADR-010/R4.2) — THE RESYNC DOOR. It is a POST for the
-        // same reason `continue` is: it causes a node→node request to leave this machine
+        // same reason `build` is: it causes a node→node request to leave this machine
         // (the control asks the row's OWN reporting node to push a fresh copy), and it
         // carries the identical same-origin admission guard. It is admitted here WITHOUT
         // weakening this file's invariant, which is that the board face WRITES NOTHING and

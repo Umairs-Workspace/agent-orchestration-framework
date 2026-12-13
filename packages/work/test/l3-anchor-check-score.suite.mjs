@@ -32,7 +32,7 @@ export const l3AnchorCheckScoreTests = [
     run() {
       const result = computeLoopReady({
         findings: [],
-        config: { work: { autonomous: { maxAttempts: 3 } }, memory: { backend: "local" } },
+        config: { work: { loop: { maxAttempts: 3 } }, memory: { backend: "local" } },
         snapshot: { items: [] },
         loops: null,
         registryFault: "registry unreadable",

@@ -317,8 +317,8 @@ values and their source under `memory.recall.pick`.
 
 Memory is **built into the workflow**, not only callable: eight declared *decision-recall edges* recall at a
 moment a decision is about to be made, keep that result, and afterwards record what the decision did with
-it. Their authored sources are `shatter`, `refine`, `continue`, `verify` and `retrospective` in
-[packages/acd/assets/commands](../packages/acd/assets/commands/continue.md), rendered into each runtime;
+it. Their authored sources are `shatter`, `refine`, `build`, `verify` and `retrospective` in
+[packages/acd/assets/commands](../packages/acd/assets/commands/build.md), rendered into each runtime;
 the roster and each edge's protocol are enforced by
 [test/arch/memory/acd-learning-edge-reaches-every-cut.test.mjs](../test/arch/memory/acd-learning-edge-reaches-every-cut.test.mjs)
 ([153/ADR-004](work/153_milestone_memory-closes-the-loop/ARCHITECTURE.md),

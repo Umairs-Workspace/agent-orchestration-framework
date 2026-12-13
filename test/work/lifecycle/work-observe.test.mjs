@@ -272,7 +272,7 @@ function fixtureSession() {
   const L = (o) => JSON.stringify(o);
   return (
     [
-      L({ type: "user", timestamp: iso(0), message: { content: "<command-message>aof:continue</command-message> <command-name>/aof:continue</command-name> <command-args>348</command-args>" } }),
+      L({ type: "user", timestamp: iso(0), message: { content: "<command-message>aof:build</command-message> <command-name>/aof:build</command-name> <command-args>348</command-args>" } }),
       L({ type: "assistant", timestamp: iso(5 * minM), message: { content: [{ type: "text", text: "Spawning the developer." }], usage: { output_tokens: 10 } } }),
       L({ type: "user", timestamp: iso(30 * minM), message: { content: [{ type: "tool_result", tool_use_id: "t1", content: "failed: Agent terminated early due to an API error: You have hit your session limit · resets 1:10am (Europe/London)" }] } }),
       L({ type: "assistant", timestamp: iso(30 * minM + 1000), message: { content: [{ type: "text", text: "You have hit your session limit · resets 1:10am (Europe/London)" }], usage: { output_tokens: 5 } } }),
@@ -327,8 +327,8 @@ test("analyzeSessionThread separates a hand-restart from dead air the run woke f
 
 test("humanTurnText reads a slash-command invocation and rejects plumbing", () => {
   assert.equal(
-    humanTurnText({ type: "user", message: { content: "<command-message>x</command-message> <command-name>/aof:continue</command-name> <command-args>348</command-args>" } }),
-    "/aof:continue 348",
+    humanTurnText({ type: "user", message: { content: "<command-message>x</command-message> <command-name>/aof:build</command-name> <command-args>348</command-args>" } }),
+    "/aof:build 348",
   );
   assert.equal(humanTurnText({ type: "user", message: { content: [{ type: "tool_result", content: "ok" }] } }), null, "tool results are not human turns");
   assert.equal(humanTurnText({ type: "user", message: { content: "<task-notification>done</task-notification>" } }), null, "task notifications are not human turns");

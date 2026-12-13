@@ -52,7 +52,7 @@ export const meshWorkerCommandTimingTests = [
       const which = createFakeWhich(["claude"]);
       const { spawn, spawnCalls } = createFakePtySpawn({ onWrite: ({ chunk, emitExit }) => { if (chunk === "\r") emitExit(0); } });
       const result = await driveInteractiveClaudeSession(
-        { itemRef: "38/05", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:continue" },
+        { itemRef: "38/05", worktreeCwd: "/tmp/wt", task: "demo", command: "/aof:build" },
         { ptySpawn: spawn, which, watchTranscriptSessionId: async () => null, commandDelayMs: 0 },
       );
       assert.equal(spawnCalls.length, 1);

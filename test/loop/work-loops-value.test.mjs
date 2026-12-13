@@ -103,7 +103,7 @@ const GAP_KINDS = Object.freeze(["unknown", "uncapped", "none", "prose"]);
 const LIST_SHAPED_KEYS = Object.freeze(["reference", "measurement", "actuator", "ceiling"]);
 const SCALAR_SHAPED_KEYS = Object.freeze(["controlled", "cadence", "owner", "optimizing", "ground"]);
 
-const PROSE_DOC = "src/bundle/commands/continue.md";
+const PROSE_DOC = "src/bundle/commands/build.md";
 const DANGLING = "loop-graph-dangling-endpoint";
 
 /** Materialise, drive the exported loader, tear down. The subject stays in this file. */
@@ -477,8 +477,8 @@ const FIELD_VALUE_ROWS = [
   { field: "cadence", authored: "[periodic:15s]", kind: "n/a", codes: ["loop-expected-scalar"], severity: "error", spec: loopWith({ cadence: "[periodic:15s]" }), check: noField("cadence") },
   { field: "cadence", authored: "[]", kind: "n/a", codes: ["loop-expected-scalar"], severity: "error", spec: loopWith({ cadence: "[]" }), check: noField("cadence") },
 
-  { field: "ceiling", authored: "[config:work.autonomous.maxAttempts]", kind: "pointer", codes: [], severity: "—", spec: loopWith({ ceiling: "[config:work.autonomous.maxAttempts]" }), check: listField("ceiling", ["pointer"]) },
-  { field: "ceiling", authored: "[config:work.autonomous.maxAttempts, module:src/run-store.mjs#shouldRetry]", kind: "pointer", codes: [], severity: "—", spec: loopRecord({ fields: { ceiling: "[config:work.autonomous.maxAttempts, module:src/run-store.mjs#shouldRetry]" }, extraLines: ["# aof-generated: true"] }), check: listField("ceiling", ["pointer", "pointer"]) },
+  { field: "ceiling", authored: "[config:work.loop.maxAttempts]", kind: "pointer", codes: [], severity: "—", spec: loopWith({ ceiling: "[config:work.loop.maxAttempts]" }), check: listField("ceiling", ["pointer"]) },
+  { field: "ceiling", authored: "[config:work.loop.maxAttempts, module:src/run-store.mjs#shouldRetry]", kind: "pointer", codes: [], severity: "—", spec: loopRecord({ fields: { ceiling: "[config:work.loop.maxAttempts, module:src/run-store.mjs#shouldRetry]" }, extraLines: ["# aof-generated: true"] }), check: listField("ceiling", ["pointer", "pointer"]) },
   { field: "ceiling", authored: "uncapped", kind: "uncapped (one-entry list)", codes: ["loop-ceiling-uncapped"], severity: "warn", spec: loopWith({ ceiling: "uncapped" }), check: listField("ceiling", ["uncapped"], (entries) => assert.equal(entries.length, 1)) },
   { field: "ceiling", authored: "none", kind: "none (one-entry list)", codes: [], severity: "—", spec: loopWith({ ceiling: "none" }), check: listField("ceiling", ["none"], (entries) => assert.equal(entries.length, 1)) },
   { field: "ceiling", authored: "unknown", kind: "unknown (one-entry list)", codes: ["loop-ceiling-unknown"], severity: "warn", spec: loopWith({ ceiling: "unknown" }), check: listField("ceiling", ["unknown"], (entries) => assert.equal(entries.length, 1)) },
@@ -489,7 +489,7 @@ const FIELD_VALUE_ROWS = [
 
   { field: "owner", authored: "actor:product-owner", kind: "ref (actor / product-owner)", codes: [], severity: "—", spec: loopRecord(), check: scalarField("owner", "ref", (field) => { assert.equal(field.scheme, "actor"); assert.equal(field.operand, "product-owner"); }) },
   { field: "owner", authored: "unknown", kind: "unknown", codes: ["loop-owner-unknown"], severity: "warn", spec: loopWith({ owner: "unknown" }), check: scalarField("owner", "unknown") },
-  { field: "owner", authored: "loop:autonomous-cascade", kind: "n/a", codes: ["loop-bad-value"], severity: "error", spec: loopWith({ owner: "loop:autonomous-cascade" }), check: noField("owner") },
+  { field: "owner", authored: "loop:plan-cascade", kind: "n/a", codes: ["loop-bad-value"], severity: "error", spec: loopWith({ owner: "loop:plan-cascade" }), check: noField("owner") },
   { field: "owner", authored: "prose:src/bundle/commands/verify.md", kind: "n/a", codes: ["loop-bad-value"], severity: "error", spec: loopWith({ owner: "prose:src/bundle/commands/verify.md" }), check: noField("owner") },
   { field: "owner", authored: "uncapped", kind: "n/a", codes: ["loop-bad-value"], severity: "error", spec: loopWith({ owner: "uncapped" }), check: noField("owner") },
   { field: "owner", authored: "the product owner", kind: "n/a", codes: ["loop-bad-value"], severity: "error", spec: loopWith({ owner: "the product owner" }), check: noField("owner") },
@@ -527,7 +527,7 @@ const edgeEndpoint = (authored, parses, resolved, codes, note = "") => ({ positi
 const POINTER_ROWS = [
   fieldEntry("module:src/run-store.mjs#isRetryable", { scheme: "module", operand: "src/run-store.mjs", symbol: "isRetryable" }, []),
   fieldEntry("command:work:next", { scheme: "command", operand: "work:next" }, []),
-  fieldEntry("config:work.autonomous.maxAttempts", { scheme: "config", operand: "work.autonomous.maxAttempts" }, []),
+  fieldEntry("config:work.loop.maxAttempts", { scheme: "config", operand: "work.loop.maxAttempts" }, []),
   fieldEntry("module:src/does-not-exist.mjs#nope", { scheme: "module", operand: "src/does-not-exist.mjs", symbol: "nope" }, []),
   fieldEntry("module:src/work.mjs#notExported", { scheme: "module", operand: "src/work.mjs", symbol: "notExported" }, []),
   fieldEntry("command:work:no-such-verb", { scheme: "command", operand: "work:no-such-verb" }, []),
@@ -545,7 +545,7 @@ const POINTER_ROWS = [
   fieldEntry("command:work:doctor#run", null, ["loop-bad-value"]),
   fieldEntry("config:work.autonomous.max#m", null, ["loop-bad-value"]),
 
-  edgeEndpoint("loop:autonomous-cascade", { scheme: "loop", operand: "autonomous-cascade" }, true, [], "declared"),
+  edgeEndpoint("loop:plan-cascade", { scheme: "loop", operand: "autonomous-cascade" }, true, [], "declared"),
   edgeEndpoint("actor:operator", { scheme: "actor", operand: "operator" }, true, [], "declared"),
   edgeEndpoint("loop:ghost", { scheme: "loop", operand: "ghost" }, false, [DANGLING], "undeclared"),
   edgeEndpoint("actor:ghost", { scheme: "actor", operand: "ghost" }, false, [DANGLING], "undeclared"),
@@ -553,16 +553,16 @@ const POINTER_ROWS = [
   edgeEndpoint("item:52/00", { scheme: "item", operand: "52/00" }, null, []),
   edgeEndpoint("item:99/99", { scheme: "item", operand: "99/99" }, null, [], "no such item"),
   edgeEndpoint("command:work:doctor", { scheme: "command", operand: "work:doctor" }, null, []),
-  edgeEndpoint("config:work.autonomous.maxAttempts", { scheme: "config", operand: "work.autonomous.maxAttempts" }, null, []),
+  edgeEndpoint("config:work.loop.maxAttempts", { scheme: "config", operand: "work.loop.maxAttempts" }, null, []),
   edgeEndpoint("module:src/run-store.mjs#isStale", { scheme: "module", operand: "src/run-store.mjs", symbol: "isStale" }, null, []),
   edgeEndpoint("module:src/run-store.mjs", null, NO_RESOLUTION, ["loop-bad-value"]),
   edgeEndpoint("node:autonomous-cascade", null, NO_RESOLUTION, ["loop-bad-value"]),
   edgeEndpoint("autonomous-cascade", null, NO_RESOLUTION, ["loop-bad-value"]),
-  edgeEndpoint("loop:autonomous-cascade#x", null, NO_RESOLUTION, ["loop-bad-value"]),
+  edgeEndpoint("loop:plan-cascade#x", null, NO_RESOLUTION, ["loop-bad-value"]),
   edgeEndpoint("item:52/00#anchor", null, NO_RESOLUTION, ["loop-bad-value"]),
   edgeEndpoint("command:work:doctor#run", null, NO_RESOLUTION, ["loop-bad-value"]),
 
-  { position: "edge list", authored: "[loop:autonomous-cascade]", note: "declared", parses: "one endpoint on that key", resolved: true, codes: [], spec: loopWith({ monitoring: "[loop:autonomous-cascade]" }), check: (node) => assert.equal(node.edges.monitoring.length, 1) },
+  { position: "edge list", authored: "[loop:plan-cascade]", note: "declared", parses: "one endpoint on that key", resolved: true, codes: [], spec: loopWith({ monitoring: "[loop:plan-cascade]" }), check: (node) => assert.equal(node.edges.monitoring.length, 1) },
   { position: "edge list", authored: "[loop:a, loop:a]", note: "declared", parses: "one endpoint — deduplicated", resolved: true, codes: [], spec: loopWith({ monitoring: "[loop:a, loop:a]" }), check: (node) => { assert.equal(node.edges.monitoring.length, 1, "one fact stated twice is one edge"); assert.equal(JSON.stringify(node.edges).split("loop:a").length - 1, 1, "no second entry a consumer could count twice"); } },
   { position: "edge list", authored: "[loop:a, loop:a]", note: "a declares it — a SELF-edge", parses: "one SELF-edge — deduplicated", resolved: true, codes: [], file: "a.md", spec: loopWith({ monitoring: "[loop:a, loop:a]" }), check: (node) => { assert.equal(node.edges.monitoring.length, 1, "exactly one for a later check to see"); assert.equal(node.edges.monitoring[0].raw, node.id, "resolving to the declaring node itself"); } },
   { position: "edge list", authored: "[]", parses: "rejected — empty list", resolved: NO_RESOLUTION, codes: ["loop-empty-list"], spec: loopWith({ monitoring: "[]" }), check: (node) => assert.equal("monitoring" in node.edges, false, "nothing a consumer could read as declared-and-empty") },
@@ -576,7 +576,7 @@ const POINTER_CONTROL = POINTER_ROWS[7];
 // The three support records the resolution rows need: an endpoint resolves against a DECLARED id,
 // so a declared loop, a declared actor and a record whose `kind` the loader cannot read must exist.
 const POINTER_SUPPORT = {
-  "autonomous-cascade.md": loopRecord(),
+  "plan-cascade.md": loopRecord(),
   "operator.md": actorRecord(),
   "sensor.md": identityRecord({ id: "loop:sensor", kind: "sensor" }),
 };
@@ -870,7 +870,7 @@ export const workLoopsValueTests = [
     run: async () => {
       await overRegistry({
         "c-uncapped.md": loopWith({ ceiling: "uncapped" }),
-        "c-pointer.md": loopWith({ ceiling: "[config:work.autonomous.maxAttempts]" }),
+        "c-pointer.md": loopWith({ ceiling: "[config:work.loop.maxAttempts]" }),
         "c-none.md": loopWith({ ceiling: "none" }),
         "c-unknown.md": loopWith({ ceiling: "unknown" }),
         "scalars.md": loopRecord(),
@@ -1081,7 +1081,7 @@ export const workLoopsValueTests = [
     name: NAME.pointerSplit,
     run: async () => {
       await overRegistry({
-        "three.md": loopWith({ reference: "[module:src/run-store.mjs#isRetryable, command:work:next, config:work.autonomous.maxAttempts]" }),
+        "three.md": loopWith({ reference: "[module:src/run-store.mjs#isRetryable, command:work:next, config:work.loop.maxAttempts]" }),
         "retry.md": loopWith({ actuator: "[command:work:run-retry]" }),
         "bad.md": loopWith({ reference: "[command:]" }),
       }, (model, fixture) => {
@@ -1089,7 +1089,7 @@ export const workLoopsValueTests = [
         assert.deepEqual(entries.map((entry) => entry.pointer), [
           { scheme: "module", operand: "src/run-store.mjs", symbol: "isRetryable" },
           { scheme: "command", operand: "work:next" },
-          { scheme: "config", operand: "work.autonomous.maxAttempts" },
+          { scheme: "config", operand: "work.loop.maxAttempts" },
         ], "scheme, operand and an optional symbol");
         for (const entry of entries) carriesNoResolution(entry, `reference entry ${entry.raw}`);
         assert.equal(Object.hasOwn(entries[1].pointer, "symbol"), false, "a command pointer carries no symbol");
@@ -1152,17 +1152,17 @@ export const workLoopsValueTests = [
       // vocabulary and asserted against a literal, so 59/ADR-001 §3's sixth key (`reporting`) is
       // driven here the moment it exists rather than being a hole the cross silently skips.
       const SCHEMES = [
-        { raw: "loop:autonomous-cascade", scheme: "loop", operand: "autonomous-cascade", resolved: true },
+        { raw: "loop:plan-cascade", scheme: "loop", operand: "autonomous-cascade", resolved: true },
         { raw: "actor:operator", scheme: "actor", operand: "operator", resolved: true },
         { raw: "item:52/00", scheme: "item", operand: "52/00", resolved: null },
         { raw: "command:work:doctor", scheme: "command", operand: "work:doctor", resolved: null },
-        { raw: "config:work.autonomous.maxAttempts", scheme: "config", operand: "work.autonomous.maxAttempts", resolved: null },
+        { raw: "config:work.loop.maxAttempts", scheme: "config", operand: "work.loop.maxAttempts", resolved: null },
         { raw: "module:src/run-store.mjs#shouldRetry", scheme: "module", operand: "src/run-store.mjs", symbol: "shouldRetry", resolved: null },
       ];
       const keys = [...EDGE_KEYS];
       assert.equal(keys.length, 6, "six edge keys, from the loader's own vocabulary");
       const files = {
-        "autonomous-cascade.md": loopRecord(),
+        "plan-cascade.md": loopRecord(),
         "operator.md": actorRecord(),
         "both.md": loopWith({ reference: "[module:src/run-store.mjs#shouldRetry]", "target-setting": "[module:src/run-store.mjs#shouldRetry]" }),
         "bad-endpoint.md": loopWith({ monitoring: "[node:autonomous-cascade]" }),
@@ -1208,19 +1208,19 @@ export const workLoopsValueTests = [
       await overRegistry({
         "hash.md": loopWith({
           actuator: "[command:work:doctor#run]",
-          ceiling: "[config:work.autonomous.maxAttempts#max]",
+          ceiling: "[config:work.loop.maxAttempts#max]",
           monitoring: "[item:52/00#anchor]",
-          "data-feed": "[loop:autonomous-cascade#x]",
+          "data-feed": "[loop:plan-cascade#x]",
         }),
-        "autonomous-cascade.md": loopRecord(),
+        "plan-cascade.md": loopRecord(),
         "ghost-caller.md": loopWith({ "data-feed": "[loop:nowhere]" }),
       }, (model, fixture) => {
         const findings = expectCodes(model, fixture.pathOf("hash.md"), ["loop-bad-value", "loop-bad-value", "loop-bad-value", "loop-bad-value"], { why: "each of the four is rejected" });
         for (const finding of findings) assert.equal(finding.severity, "error");
         assert.deepEqual(findings.map((finding) => finding.message), [
           "Invalid value for actuator: command:work:doctor#run",
-          "Invalid value for ceiling: config:work.autonomous.maxAttempts#max",
-          "Invalid value for data-feed: loop:autonomous-cascade#x",
+          "Invalid value for ceiling: config:work.loop.maxAttempts#max",
+          "Invalid value for data-feed: loop:plan-cascade#x",
           "Invalid value for monitoring: item:52/00#anchor",
         ], "one per offending value, each naming its own key");
         const node = nodeFor(model, fixture.pathOf("hash.md"));
@@ -1234,7 +1234,7 @@ export const workLoopsValueTests = [
         assert.ok(operands.length >= 8, "the sweep is over a populated model");
         for (const operand of operands) assert.equal(operand.includes("#"), false, operand);
         // A VALUE REJECTED ON GRAMMAR IS NEVER TAKEN UP AS AN ENDPOINT TO RESOLVE: the rejected
-        // "loop:autonomous-cascade#x" raises no dangling finding, while a real undeclared endpoint
+        // "loop:plan-cascade#x" raises no dangling finding, while a real undeclared endpoint
         // in the same load does.
         expectNoCode(model, DANGLING, { at: fixture.pathOf("hash.md"), control: fixture.pathOf("ghost-caller.md"), why: "a rejected value was never an endpoint" });
         assert.equal(JSON.stringify(model.nodes).includes("#x"), false, "and it reaches no node at all");
@@ -1278,8 +1278,8 @@ export const workLoopsValueTests = [
       // Reference integrity belongs to the LOAD: it is the only thing that sees the whole directory,
       // and `resolved` is part of what it hands on. The only call this case makes is `loadLoops`.
       await overRegistry({
-        "run-resilience.md": loopWith({ "data-feed": "[loop:autonomous-cascade, loop:sensor]", veto: "[actor:operator]" }),
-        "autonomous-cascade.md": loopRecord(),
+        "run-resilience.md": loopWith({ "data-feed": "[loop:plan-cascade, loop:sensor]", veto: "[actor:operator]" }),
+        "plan-cascade.md": loopRecord(),
         "operator.md": actorRecord(),
         "sensor.md": identityRecord({ id: "loop:sensor", kind: "sensor" }),
         "ghost-caller.md": loopWith({ "data-feed": "[loop:ghost, actor:ghost]" }),
@@ -1591,7 +1591,7 @@ export const workLoopsValueTests = [
         // The support records are accounted for too: two clean, and the unreadable kind reported
         // exactly once — on its own file, never on the records whose endpoints name it.
         expectCodes(model, fixture.pathOf("sensor.md"), ["loop-bad-value"], { why: "sensor.md's own kind slip" });
-        for (const name of ["autonomous-cascade.md", "operator.md"]) {
+        for (const name of ["plan-cascade.md", "operator.md"]) {
           expectCodes(model, fixture.pathOf(name), [], { control, why: `${name} is a clean declaring record` });
         }
         assert.deepEqual(codesEmitted(model), ["loop-bad-value", "loop-empty-list", DANGLING].sort(), "the codes the table names are exactly the codes the load emitted");

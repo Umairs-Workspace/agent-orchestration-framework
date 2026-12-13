@@ -266,6 +266,8 @@ import { loopRecordSignoffShapeTests } from "./loop-record-signoff-shape.test.mj
 import { loopSuspendNotChargedTests } from "./loop-suspend-not-charged.test.mjs";
 // 2026-11-12 — a retry of a timed-out continue resumes the session the deadline cut.
 import { loopTimeoutRetryResumesSessionTests } from "./loop-timeout-retry-resumes-session.test.mjs";
+// milestone 229 / story 02 — the loop runs an item's steps from its plan (229/ADR-003); its own subject directory.
+import { tests as loopPlanTests } from "./plan/index.mjs";
 
 export const tests = [
   ...loopAutonomous,
@@ -396,4 +398,6 @@ export const tests = [
   // import note).
   ...loopRecordSignoffShapeTests,
   ...loopDiagTests,
+  // milestone 229 / story 02 — the loop runs the plan (see the import note).
+  ...loopPlanTests,
 ];

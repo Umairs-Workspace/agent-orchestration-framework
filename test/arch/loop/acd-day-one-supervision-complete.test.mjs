@@ -65,12 +65,12 @@ const CHECKS = Object.freeze([
 // kinds and no fourth. This literal is the DECISION — the one thing here that is authored rather
 // than computed — so an edge that silently moves fails on the row that names it.
 const HIERARCHY = Object.freeze([
-  ["loop:build-to-green", "loop:autonomous-cascade", "loop"],
-  ["loop:review-fix-rereview", "loop:autonomous-cascade", "loop"],
+  ["loop:build-to-green", "loop:plan-cascade", "loop"],
+  ["loop:review-fix-rereview", "loop:plan-cascade", "loop"],
   ["loop:run-resilience", "anchor:run-lifecycle-policy", "anchor"],
   ["loop:mesh-assignment-reclaim", "actor:operator", "actor"],
   ["loop:retrospective-memory-ingest", "actor:operator", "actor"],
-  ["loop:autonomous-cascade", "actor:operator", "actor"],
+  ["loop:plan-cascade", "actor:operator", "actor"],
   ["loop:verify-triage-accept", "actor:product-owner", "actor"],
 ].map((row) => Object.freeze(row)));
 
@@ -81,7 +81,7 @@ const LAYERS = Object.freeze([
   ["loop:review-fix-rereview", "event:per-phase", "operational", "corroborated"],
   ["loop:run-resilience", "event:per-run-start", "operational", "corroborated"],
   ["loop:mesh-assignment-reclaim", "periodic:15s", "operational", "argued"],
-  ["loop:autonomous-cascade", "event:per-item", "management", "corroborated"],
+  ["loop:plan-cascade", "event:per-item", "management", "corroborated"],
   ["loop:verify-triage-accept", "event:per-item", "management", "corroborated"],
   ["loop:retrospective-memory-ingest", "event:per-milestone", "governance", "corroborated"],
 ].map((row) => Object.freeze(row)));
@@ -271,8 +271,8 @@ export const archTests = [
       assert.deepEqual(
         crossings,
         [
-          ["loop:autonomous-cascade -> loop:build-to-green", 1],
-          ["loop:autonomous-cascade -> loop:review-fix-rereview", 1],
+          ["loop:plan-cascade -> loop:build-to-green", 1],
+          ["loop:plan-cascade -> loop:review-fix-rereview", 1],
         ],
         "the two loop-to-loop edges this milestone authored, both management -> operational",
       );
@@ -310,13 +310,13 @@ export const archTests = [
         .sort((left, right) => compare(left[0], right[0]));
       assert.deepEqual(shared, [
         ["prose:packages/acd/assets/agents/aof-developer.md", [
-          "loop:autonomous-cascade",
           "loop:build-to-green",
+          "loop:plan-cascade",
           "loop:review-fix-rereview",
           "loop:verify-triage-accept",
         ]],
-        ["prose:packages/acd/assets/agents/aof-product-owner.md", ["loop:autonomous-cascade", "loop:verify-triage-accept"]],
-        ["prose:packages/acd/assets/agents/aof-qa.md", ["loop:autonomous-cascade", "loop:verify-triage-accept"]],
+        ["prose:packages/acd/assets/agents/aof-product-owner.md", ["loop:plan-cascade", "loop:verify-triage-accept"]],
+        ["prose:packages/acd/assets/agents/aof-qa.md", ["loop:plan-cascade", "loop:verify-triage-accept"]],
       ], "three shared actuators and four distinct contenders");
 
       const vetoed = edgeRaws(arbiter, "veto");
@@ -360,7 +360,7 @@ export const archTests = [
         "loop:verify-triage-accept",
         "loop:review-fix-rereview",
         "loop:build-to-green",
-        "loop:autonomous-cascade",
+        "loop:plan-cascade",
       ], "the recorded trade-off, most-important-first");
       for (const id of priority) assert.equal(nodes.get(id)?.kind, "loop", `${id}: is a declared loop`);
 
@@ -396,7 +396,7 @@ export const archTests = [
       assert.deepEqual(knobs, [
         "config:work.loop.reviewRounds",
         "config:work.loop.buildNoProgressRounds",
-        "config:work.autonomous.maxAttempts",
+        "config:work.loop.maxAttempts",
       ], "the knobs the vetoed loops themselves cite as bounds");
     }),
   },

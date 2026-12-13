@@ -66,12 +66,12 @@ export function primaryAction(item, ctx) {
     case "in-review":
       return { kind: "verify", label: "Verify", command: `/aof:verify ${item.ref}` };
     case "not-started":
-      // No contract yet → refine it first; otherwise carry on (continue).
+      // No contract yet → refine it first; otherwise build.
       return ctx.hasBreakdown
-        ? { kind: "continue", label: "Continue", command: `/aof:continue ${item.ref}` }
+        ? { kind: "build", label: "Build", command: `/aof:build ${item.ref}` }
         : { kind: "refine", label: "Refine", command: `/aof:refine ${item.ref}` };
     case "in-progress":
-      return { kind: "continue", label: "Continue", command: `/aof:continue ${item.ref}` };
+      return { kind: "build", label: "Build", command: `/aof:build ${item.ref}` };
     case "done":
     default:
       // Done / null / unknown → an ad-hoc interactive agent (no command typed).
@@ -129,7 +129,7 @@ export function askCardState(ask, { ref, phase = "idle", error = null, sent = nu
   if (state === "answered") {
     const resumesWithLoop = ask.parkedAt != null || sent?.delivery === "parked";
     const scope = nonBlank(ask.scope) ? ask.scope : String(ref ?? "").split("/")[0];
-    const resume = nonBlank(sent?.resume) ? sent.resume : `aof work loop ${scope} --resume`;
+    const resume = nonBlank(sent?.resume) ? sent.resume : `aof work resume ${scope}`; // 229/05: the lifecycle verb
     const tail = resumesWithLoop ? `resumes with the loop (${resume})` : "the session is resuming";
     receipt = `✓ Answered by ${actor}${wait == null ? "" : ` · ${wait}`} — ${tail}`;
   }

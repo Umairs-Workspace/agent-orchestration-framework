@@ -45,7 +45,7 @@ const TREE_CENSUS_SOURCE = path.join(repoRoot, "test", "bundle", "bundle-asset-m
 //
 // WIDENED AT 63/02, IN THE BODY RATHER THAN AT THE ASSERTION (63/ADR-010 5, correcting
 // ADR-005 4). This map held THREE entries with a comment saying "the worker launch envelope
-// is deliberately absent", and `traceProblems` below `continue`s past any member whose
+// is deliberately absent", and `traceProblems` below `build`s past any member whose
 // enforcement point is not a key of it. So editing only the `deferred` deepEqual would have
 // armed the fourth enforcement point and BLINDED ITS OWN TRACE in one commit — this control
 // green while tracing nothing at the very point the milestone had just armed, which is

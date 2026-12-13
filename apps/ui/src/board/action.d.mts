@@ -15,11 +15,11 @@ import type { AnswerDocument, AskFact, WorkItem } from "./api";
 //              second run that the assign core then refused — running work is
 //              watched, not restarted)
 //   refine   — a thin/not-started contract → /aof:refine <ref>
-//   continue — work in flight (or refined-but-not-done) → /aof:continue <ref>
+//   build    — work in flight (or refined-but-not-done) → /aof:build <ref>
 //   verify   — in-review, ready for verification → /aof:verify <ref>
 //   adhoc    — done/unknown → spawn an interactive agent, no command
 //   blocked  — waiting on dependencies → disabled
-export type PrimaryActionKind = "view" | "mirror" | "running" | "refine" | "continue" | "verify" | "adhoc" | "blocked";
+export type PrimaryActionKind = "view" | "mirror" | "running" | "refine" | "build" | "verify" | "adhoc" | "blocked";
 
 export type PrimaryAction = {
   kind: PrimaryActionKind;

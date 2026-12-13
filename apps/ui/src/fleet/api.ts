@@ -451,7 +451,7 @@ export const fleetApi = {
   // work off a `200 ok`. There is no fallback: a blank/absent workspaceId is a
   // coded 400 `invalid-workspace`, so a stale client fails VISIBLY.
   // `phase` (OPTIONAL, VERIFICATION 2026-07-25) is the lifecycle command the worker
-  // runs — "refine" | "continue" | "verify". Absent ⇒ the route + dispatch default to
+  // runs — "refine" | "build" | "verify". Absent ⇒ the route + dispatch default to
   // refine (byte-identical to before), so an older caller is unaffected. The route
   // validates it against the closed set, so a bad value can never become arbitrary text
   // typed into a worker PTY.

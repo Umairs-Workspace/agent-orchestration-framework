@@ -112,7 +112,7 @@
       "type": "object",
       "properties": {
         "refine": { "type": "string", "minLength": 1, "pattern": "\\S" },
-        "continue": { "type": "string", "minLength": 1, "pattern": "\\S" },
+        "build": { "type": "string", "minLength": 1, "pattern": "\\S" },
         "verify": { "type": "string", "minLength": 1, "pattern": "\\S" }
       },
       "additionalProperties": false
@@ -403,16 +403,27 @@
       "type": "object",
       "description": "Configuration for the ACD (Acceptance-Criteria Development) work stream: the flat, chronological stream of milestone / story / task / uat items.",
       "properties": {
+        "benchmark": {
+          "type": "object",
+          "description": "229/08: the command a plan's `benchmark` step runs in the project root, once every story is reviewed and before verify. Exit 0 passes; a non-zero exit, or a run past timeLimitMs, halts the loop as benchmark-failed. A plan that holds `benchmark` in a project without this key is refused before any session starts (benchmark-unconfigured).",
+          "required": ["command"],
+          "additionalProperties": false,
+          "properties": {
+            "command": { "type": "string", "minLength": 1, "description": "The program to run." },
+            "args": { "type": "array", "items": { "type": "string" }, "default": [] },
+            "timeLimitMs": { "type": "integer", "minimum": 1, "default": 1800000, "description": "The benchmark is stopped, and fails, when it is still running at this limit." }
+          }
+        },
         "loop": {
           "type": "object",
           "properties": {
             "runtime": { "enum": ["claude", "codex"], "default": "claude" },
-            "runtimes": { "type": "object", "additionalProperties": false, "properties": { "refine": { "enum": ["claude", "codex"] }, "continue": { "enum": ["claude", "codex"] }, "verify": { "enum": ["claude", "codex"] } } },
+            "runtimes": { "type": "object", "additionalProperties": false, "properties": { "refine": { "enum": ["claude", "codex"] }, "build": { "enum": ["claude", "codex"] }, "verify": { "enum": ["claude", "codex"] } } },
             "agents": {
               "type": "object",
               "properties": {
                 "refine": { "type": "object", "properties": { "mode": { "type": "string", "description": "The role mode of every refine the loop drives: solo or orchestrated, composed onto the driven command as --solo or --orchestrated. Overrides work.agents.mode when set. An unset key, or any value that is not a mode, falls back to work.agents.mode, then to solo (the chain's home is packages/contracts/src/agent-mode.mjs)." } } },
-                "continue": { "type": "object", "properties": { "mode": { "type": "string", "description": "The role mode of every continue the loop drives: solo or orchestrated, composed onto the driven command as --solo or --orchestrated. Overrides work.agents.mode when set. An unset key, or any value that is not a mode, falls back to work.agents.mode, then to solo (the chain's home is packages/contracts/src/agent-mode.mjs)." } } }
+                "build": { "type": "object", "properties": { "mode": { "type": "string", "description": "The role mode of every build the loop drives: solo or orchestrated, composed onto the driven command as --solo or --orchestrated. Overrides work.agents.mode when set. An unset key, or any value that is not a mode, falls back to work.agents.mode, then to solo (the chain's home is packages/contracts/src/agent-mode.mjs)." } } }
               }
             }
           },
@@ -457,7 +468,7 @@
             },
             "advisor": {
               "type": "object",
-              "description": "Enable one-shot advice for autonomous refine and continue sessions on either runtime. Omit to disable. runtime is inferred from a known model family when omitted; a Claude advisor consulted from a Claude session is the session's own advisor tool, and every other pairing is one bounded child.",
+              "description": "Enable one-shot advice for autonomous refine and build sessions on either runtime. Omit to disable. runtime is inferred from a known model family when omitted; a Claude advisor consulted from a Claude session is the session's own advisor tool, and every other pairing is one bounded child.",
               "required": ["model"],
               "additionalProperties": false,
               "properties": {
@@ -468,7 +479,7 @@
             },
             "codeReview": {
               "type": "object",
-              "description": "Turn code review on for loop runs: an independent session reviews each story the loop builds. Omit it and code review is off unless a run passes --model code-review=<model>[:<effort>]. model, runtime and effort override continue's choice part by part; an empty {} reviews with continue's own. runtime is inferred from a known model family when omitted. --no-code-review turns it off for one run.",
+              "description": "Turn code review on for loop runs: an independent session reviews each story the loop builds. Omit it and code review is off unless a run passes --model code-review=<model>[:<effort>]. model, runtime and effort override build's choice part by part; an empty {} reviews with build's own. runtime is inferred from a known model family when omitted. --no-code-review turns it off for one run.",
               "additionalProperties": false,
               "properties": {
                 "runtime": { "enum": ["claude", "codex"] },
@@ -512,7 +523,7 @@
             },
             "session": {
               "type": "object",
-              "description": "Model and effort for each loop phase (refine / continue / verify). AOF infers Claude or Codex from the selected model. Distinct from per-role maps, which configure sub-agents.",
+              "description": "Model and effort for each loop phase (refine / build / verify). AOF infers Claude or Codex from the selected model. Distinct from per-role maps, which configure sub-agents.",
               "properties": {
                 "models": {
                   "type": "object",
@@ -604,7 +615,7 @@
         },
         "examples": {
           "type": "object",
-          "description": "OPTIONAL discovery gate (milestone 134, ADR-006). Absent means off, and off means today: refine runs no discovery beat, and the doctor lane and the continue door read no EXAMPLES.md. Only the boolean true turns it on. Authoritative validation is `aof project validate`. Closed (additionalProperties:false).",
+          "description": "OPTIONAL discovery gate (milestone 134, ADR-006). Absent means off, and off means today: refine runs no discovery beat, and the doctor lane and the build door read no EXAMPLES.md. Only the boolean true turns it on. Authoritative validation is `aof project validate`. Closed (additionalProperties:false).",
           "properties": {
             "enabled": { "type": "boolean", "description": "OPTIONAL. true turns the example-map discovery gate on; false or absent leaves it off." },
             "operatorAware": { "type": "boolean", "description": "OPTIONAL operator-aware discovery switch (milestone 193, ADR-006). Off by default: false or absent leaves it off, and only the boolean true turns it on. It needs enabled: true beside it, and is diagnosed examples-operator-aware-without-discovery without it. Read from the project's config only, never the global config, because rendered commands are committed. `aof work init-config --operator-aware on` turns it on." }

@@ -273,9 +273,9 @@ function oneJsonDocument(result, label) {
   let parsed;
   assert.doesNotThrow(() => { parsed = JSON.parse(result.stdout); },
     `${label}: stdout parses as one JSON document — ${result.stdout.slice(0, 200)}`);
-  // `aof work controls check --json` is `{ validation, groundedness }` (228/ADR-006): this suite reads the
-  // validation half, which is the document `loops validate --json` printed.
-  if (parsed && !Array.isArray(parsed) && Object.keys(parsed).join() === "validation,groundedness") return parsed.validation;
+  // `aof work controls check --json` is `{ validation, groundedness, plans }` (228/ADR-006, 229/ADR-008):
+  // this suite reads the validation half, which is the document `loops validate --json` printed.
+  if (parsed && !Array.isArray(parsed) && Object.keys(parsed).join() === "validation,groundedness,plans") return parsed.validation;
   return parsed;
 }
 
@@ -302,11 +302,11 @@ const DECLARED_VALUE_CASES = [
   { key: "reference", declared: "[command:work:next]", list: true, kind: "pointer", raw: "command:work:next", payload: { pointer: { scheme: "command", operand: "work:next" } } },
   { key: "actuator", declared: "[module:src/run-store.mjs#isStale]", list: true, kind: "pointer", raw: "module:src/run-store.mjs#isStale", payload: { pointer: { scheme: "module", operand: "src/run-store.mjs", symbol: "isStale" } } },
   { key: "actuator", declared: "[command:a, command:a]", list: true, kind: "pointer", raw: "command:a", entries: 2, payload: { pointer: { scheme: "command", operand: "a" } } },
-  { key: "measurement", declared: "[prose:src/bundle/commands/continue.md]", list: true, kind: "prose", raw: "prose:src/bundle/commands/continue.md", payload: { path: "src/bundle/commands/continue.md" } },
+  { key: "measurement", declared: "[prose:src/bundle/commands/build.md]", list: true, kind: "prose", raw: "prose:src/bundle/commands/build.md", payload: { path: "src/bundle/commands/build.md" } },
   { key: "cadence", declared: "periodic:15s", list: false, kind: "periodic", payload: { ms: 15000 } },
   { key: "cadence", declared: "event:per-item", list: false, kind: "event", payload: { trigger: "per-item" } },
   { key: "cadence", declared: "unknown", list: false, kind: "unknown", payload: {} },
-  { key: "ceiling", declared: "[config:work.autonomous.maxAttempts]", list: true, kind: "pointer", raw: "config:work.autonomous.maxAttempts", payload: { pointer: { scheme: "config", operand: "work.autonomous.maxAttempts" } } },
+  { key: "ceiling", declared: "[config:work.loop.maxAttempts]", list: true, kind: "pointer", raw: "config:work.loop.maxAttempts", payload: { pointer: { scheme: "config", operand: "work.loop.maxAttempts" } } },
   { key: "ceiling", declared: "uncapped", list: true, kind: "uncapped", payload: {} },
   { key: "ceiling", declared: "none", list: true, kind: "none", payload: {} },
   { key: "ceiling", declared: "unknown", list: true, kind: "unknown", payload: {} },
@@ -426,7 +426,7 @@ const GLYPH_LINE_CASES = [
   { subject: "endpoint loop:nowhere — dangling", key: "loop_nowhere", line: 'loop_nowhere[/"loop:nowhere"/]' },
   { subject: "endpoint command:work:next — extra-registry", key: "command_work_next", line: 'command_work_next[/"command:work:next"/]' },
   { subject: "endpoint module:src/run-store.mjs#isStale", key: "module_src_run_store_mjs_isStale", line: 'module_src_run_store_mjs_isStale[/"module:src/run-store.mjs#isStale"/]' },
-  { subject: "endpoint config:work.autonomous.maxAttempts", key: "config_work_autonomous_maxAttempts", line: 'config_work_autonomous_maxAttempts[/"config:work.autonomous.maxAttempts"/]' },
+  { subject: "endpoint config:work.loop.maxAttempts", key: "config_work_loop_maxAttempts", line: 'config_work_loop_maxAttempts[/"config:work.loop.maxAttempts"/]' },
   { subject: "endpoint module:src/a-b.mjs#run — collides, sorts first", key: "module_src_a_b_mjs_run", line: 'module_src_a_b_mjs_run[/"module:src/a-b.mjs#run"/]' },
   { subject: "endpoint module:src/a.b.mjs#run — collides, sorts second", key: "module_src_a_b_mjs_run_2", line: 'module_src_a_b_mjs_run_2[/"module:src/a.b.mjs#run"/]' },
   { subject: "edge loop:alpha --target-setting--> loop:beta", key: null, line: "loop_alpha -->|target-setting| loop_beta" },
@@ -453,7 +453,7 @@ const COUNTS_CASES = [
   { shape: "2 loop records, 1 loop->loop edge", nodeCount: 2, edgeCount: 1, lines: 2, files: { "alpha.md": loopRecord({ fields: { "data-feed": "[loop:beta]" } }), "beta.md": loopRecord() } },
   { shape: "2 loop records, 1 loop->loop edge and 1 dangling endpoint", nodeCount: 2, edgeCount: 2, lines: 3, files: { "alpha.md": loopRecord({ fields: { "data-feed": "[loop:beta, loop:nowhere]" } }), "beta.md": loopRecord() } },
   { shape: "2 loop records and 1 `command:` endpoint", nodeCount: 2, edgeCount: 1, lines: 3, files: { "alpha.md": loopRecord({ fields: { monitoring: "[command:work:next]" } }), "beta.md": loopRecord() } },
-  { shape: "1 loop record, 1 `module:` and 1 `config:` endpoint", nodeCount: 1, edgeCount: 2, lines: 3, files: { "alpha.md": loopRecord({ fields: { monitoring: "[module:src/run-store.mjs#isStale]", "parameter-tuning": "[config:work.autonomous.maxAttempts]" } }) } },
+  { shape: "1 loop record, 1 `module:` and 1 `config:` endpoint", nodeCount: 1, edgeCount: 2, lines: 3, files: { "alpha.md": loopRecord({ fields: { monitoring: "[module:src/run-store.mjs#isStale]", "parameter-tuning": "[config:work.loop.maxAttempts]" } }) } },
 ];
 
 // `03_registration-and-routing` Examples 0 — argv -> resolved command id + exit (17 rows). `spawn`
@@ -694,7 +694,7 @@ export const workLoopsCommandsTests = [
       // The two rows whose whole point is a CONTRAST live in one registry, so "the two kinds are
       // different values" is decided rather than inferred from two separate runs.
       await withWorkspace({
-        "alpha.md": loopRecord({ fields: { measurement: "[prose:src/bundle/commands/continue.md]", owner: "unknown" } }),
+        "alpha.md": loopRecord({ fields: { measurement: "[prose:src/bundle/commands/build.md]", owner: "unknown" } }),
         "beta.md": loopRecord({ fields: { actuator: "[command:a, command:a]" } }),
       }, async (fixture) => {
         const result = await runCommand(SHOW, {}, fixture.workDir);
@@ -1237,7 +1237,7 @@ export const workLoopsCommandsTests = [
             "data-feed": "[loop:nowhere]",
             "target-setting": "[loop:beta]",
             monitoring: "[command:work:next, module:src/run-store.mjs#isStale, module:src/a-b.mjs#run, module:src/a.b.mjs#run]",
-            "parameter-tuning": "[config:work.autonomous.maxAttempts]",
+            "parameter-tuning": "[config:work.loop.maxAttempts]",
           },
         }),
         "beta.md": loopRecord({ title: "Beta" }),
@@ -1255,7 +1255,7 @@ export const workLoopsCommandsTests = [
         // A `config:` endpoint takes the same TOTAL rule — BOTH dots replaced — and its edge counts
         // like any other; and the two colliding module endpoints are suffixed in id-sort order
         // ("-" sorts before "." under code units), never merged.
-        assert.ok(lines.includes("loop_alpha -->|parameter-tuning| config_work_autonomous_maxAttempts"), "the config endpoint's edge line");
+        assert.ok(lines.includes("loop_alpha -->|parameter-tuning| config_work_loop_maxAttempts"), "the config endpoint's edge line");
         assert.equal(result.edgeCount, 7, "edgeCount counts the config edge like any other — 1 data-feed + 1 target-setting + 4 monitoring + 1 parameter-tuning");
         assert.equal(nodeLines(result.text).length, 9, "two distinct node lines for the collision — nothing is merged");
         const collided = lines.filter((line) => line.startsWith("module_src_a_b_mjs_run"));

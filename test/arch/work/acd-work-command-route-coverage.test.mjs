@@ -96,6 +96,10 @@ const BOARD_DEFERRED = new Set([
   // ask overlay (131/ADR-006 §2), and a second door onto the same fact would be two answers to
   // one question. A deliberate carve-out recorded here, not an oversight.
   "questions",
+  // milestone 229 / story 00 — `assess` writes an item's execution/plan.json, a tracked file the
+  // operator or the loop commits with the item (229/ADR-002 §1). It is an operator and loop act at the
+  // terminal, like `run-retry`; the board has nothing to serve until a plan exists to read.
+  "assess",
   "insert-milestone",
   "insert-uat",
   "insert-story",
@@ -109,7 +113,7 @@ const BOARD_DEFERRED = new Set([
   "promote-finding",
   // milestone 127 / story 02 (127/ADR-003 §1) — `promote` inherits the insert family's carve-out
   // (a mechanical CLI placement act, and no board affordance was asked for) and one reason
-  // stronger: the mint belongs where the operator's STREAM is (ADR-003 §7 — `work:continue|refine|
+  // stronger: the mint belongs where the operator's STREAM is (ADR-003 §7 — `work:build|refine|
   // verify` refuse a backlog ref as `phase-backlog-ref` for the same reason, task 04), and a served
   // `/api/work/promote` would let the board HOST mint a number from its own copy of the stream. A
   // deliberate carve-out recorded here, not an oversight.
@@ -256,7 +260,7 @@ const BOARD_DEFERRED = new Set([
   // records; the story defines no board affordance.
   "counters",
   // 2026-08-20 (VERIFICATION F-14) — milestone 53's loop shell and its three local
-  // phase drivers. `drive-refine` / `drive-continue` / `drive-verify` each SPAWN an
+  // phase drivers. `drive-refine` / `drive-build` / `drive-verify` each SPAWN an
   // interactive agent session: they take exactly the `dispatch` carve-out above, and
   // for exactly its reason — the act reaches an agent through a spawned session, never
   // a `/api/work` route. `loop` joins them because the loop shell IS those drivers in
@@ -266,12 +270,18 @@ const BOARD_DEFERRED = new Set([
   // these four entries record the deferral, not an oversight.
   "loop",
   "drive-refine",
-  "drive-continue",
+  "drive-build",
   "drive-verify",
   // 147/02 — the fourth phase driver takes the same carve-out, for the same reason.
   "drive-repair",
   // 154/06 — native independent review spawns a role session, like its siblings.
   "drive-review",
+  // 229/04 — the assess phase driver spawns the judgement session, and `start` is the loop's front door: its
+  // registered run assesses and runs the plan, and its executing form is the `cli.launch` body. The loop's carve-out.
+  "drive-assess",
+  "start",
+  // 229/05 — the lifecycle's stop writes a stop request for a running start; the loop family's carve-out.
+  "stop",
   // milestone 59 / story 04 — `audit` takes the carve-out `grade` takes, and for the same reason
   // (54/ADR-003 §4): a served `/api/work/audit` would let a PAGE LOAD spawn a bounded child per
   // cited control, and this very gate stands the server up and hits every served route. The story
@@ -352,7 +362,7 @@ async function buildFixture() {
 // with a valid body (so it answers 200, not 400 missing-note) — the point is that
 // the ROUTE is served via the registry, whatever the status.
 async function hitRoute(url, op) {
-  // `continue` is the second POST (2026-07-26) — THE single "continue this task
+  // `build` is the second POST (2026-07-26) — THE single "continue this task
   // [--node]" door. It carries a same-origin guard, so the probe sends the server's own
   // origin; the fixture item has no prior run, so it resolves `where: "local"` and mints
   // nothing (this probe never dispatches anything to a real node).
@@ -363,7 +373,7 @@ async function hitRoute(url, op) {
   // POST carrying a ref. The fixture is not mesh-configured and its cache holds no row for
   // "03/01", so the door answers the coded `resync-no-owner` document at 200 without
   // dispatching anything or entering its bounded poll.
-  if (op === "continue" || op === "refine" || op === "verify" || op === "resync") {
+  if (op === "build" || op === "refine" || op === "verify" || op === "resync") {
     return fetch(new URL(`/api/work/${op}`, url), {
       method: "POST",
       headers: { "content-type": "application/json", origin: new URL(url).origin },

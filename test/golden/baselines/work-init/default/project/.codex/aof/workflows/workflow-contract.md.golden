@@ -17,7 +17,7 @@ actor's changes, write credentials or grant trust as part of workflow installati
 Tasks and ADRs are the locked contract. Delivered features are immutable; an amendment lands
 in the accepting item's own contract or a superseding ADR. The main governing session owns
 record prose, acceptance, outcomes and finding ids. Developers/reviewers return evidence and
-unnumbered findings. No continue/review close creates a work item or accepts a milestone.
+unnumbered findings. No build/review close creates a work item or accepts a milestone.
 
 Read the file named in `work.test.instructions` before running anything. Choose the suites
 from those instructions and the changed files, then run `aof test <suite>… --reason "<why these suites>"`.
@@ -52,7 +52,7 @@ unchanged Blocker counts stop. Build stops after two consecutive no-progress rou
 existing configured resolver selects another bounded value. Resolve these policies from
 `packages/contracts/src/loop-bounds.mjs`, never invent another setting. Route surviving Important
 findings once at close: contract amendment, cheap confirmed fix, or `story (operator)` shape;
-record Nits. No new item or finding id is allocated by continue/review.
+record Nits. No new item or finding id is allocated by build/review.
 
 Recall uses `aof memory recall "<domain / keywords>" --kind near-miss --block` before build,
 and unfiltered domain recall before framing. An empty block is harmless, including memory off.

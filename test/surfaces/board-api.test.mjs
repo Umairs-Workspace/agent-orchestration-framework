@@ -1389,14 +1389,14 @@ function boardAnswerTests() {
           ["POST", "resync", undefined, JSON_CT, answerBody({ ref: "03/01" }), 403, "cross-origin-refused"],
           ["POST", "resync", "SAME", "text/plain", answerBody({ ref: "03/01" }), 400, "invalid-content-type"],
           ["GET", "resync", "SAME", JSON_CT, null, 405, "method-not-allowed"],
-          ["GET", "continue", "SAME", JSON_CT, null, 405, "method-not-allowed"],
-          ["POST", "continue", undefined, JSON_CT, answerBody({ ref: "03/01" }), 403, "cross-origin-refused"],
+          ["GET", "build", "SAME", JSON_CT, null, 405, "method-not-allowed"],
+          ["POST", "build", undefined, JSON_CT, answerBody({ ref: "03/01" }), 403, "cross-origin-refused"],
           ["POST", "refine", "SAME", "text/plain", answerBody({ ref: "03/01" }), 400, "invalid-content-type"],
           ["GET", "verify", "SAME", JSON_CT, null, 405, "method-not-allowed"],
           ["POST", "verify", "http://evil.example", JSON_CT, answerBody({ ref: "03/01" }), 403, "cross-origin-refused"],
           ["POST", "feedback", "SAME", JSON_CT, "null", 400, "invalid-body"],
           ["POST", "resync", "SAME", JSON_CT, '["03/01"]', 400, "invalid-body"],
-          ["POST", "continue", "SAME", JSON_CT, '"03/01"', 400, "invalid-body"],
+          ["POST", "build", "SAME", JSON_CT, '"03/01"', 400, "invalid-body"],
           ["POST", "refine", "SAME", JSON_CT, "true", 400, "invalid-body"],
         ];
         assert.equal(rows.length, 42, "every row of the outline is walked");
@@ -1516,7 +1516,7 @@ function boardAnswerTests() {
         const rows = [
           ["answer", "evil.example:1234", WELL.answer, 403, "non-loopback-host"],
           ["feedback", "evil.example:1234", WELL.feedback, 403, "non-loopback-host"],
-          ["continue", "evil.example:1234", answerBody({ ref: "03/01" }), 403, "non-loopback-host"],
+          ["build", "evil.example:1234", answerBody({ ref: "03/01" }), 403, "non-loopback-host"],
           ["refine", "evil.example:1234", answerBody({ ref: "03/01" }), 403, "non-loopback-host"],
           ["verify", `10.0.0.1:${port}`, answerBody({ ref: "03/01" }), 403, "non-loopback-host"],
           ["resync", "evil.example:1234", answerBody({ ref: "03/01" }), 403, "non-loopback-host"],

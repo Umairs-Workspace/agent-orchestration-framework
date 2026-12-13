@@ -9,9 +9,9 @@ import { diagramPlanCommandTests } from "./diagram-plan-command.test.mjs";
 // milestone 133 / story 02 — export: the browser ladder and the rasterizer (tasks 00-01), and
 // `aof diagram export` (task 02).
 import { diagramExportCommandTests } from "./diagram-export-command.test.mjs";
-// 145 — the loop diagram: `aof diagram plan <ref> loop` (task 01), `aof diagram export <ref> loop`
-// (task 02) and the `/aof:loop-diagram` command's prose (task 03).
-import { loopDiagramCommandTests } from "./loop-diagram-command.test.mjs";
+// 229/01 — the plan diagram, which replaced 145's loop diagram: `/aof:assess` on every runtime
+// (task 01) and `aof diagram plan|export <ref|range> plan` (task 02).
+import { planDiagramCommandTests } from "./plan-diagram-command.test.mjs";
 // 151 — `/aof:add-diagram`: refine's diagram step run after the fact; the command's prose (tasks 01-02).
 import { addDiagramCommandTests } from "./add-diagram-command.test.mjs";
 import { diagramSceneCommandTests } from "./diagram-scene-command.test.mjs";
@@ -23,7 +23,7 @@ import { diagramConversationApiTests } from "./diagram-conversation-api.test.mjs
 export const tests = [
   ...diagramPlanCommandTests,
   ...diagramExportCommandTests,
-  ...loopDiagramCommandTests,
+  ...planDiagramCommandTests,
   ...addDiagramCommandTests,
   ...diagramSceneCommandTests,
   ...diagramSceneReviewTests,

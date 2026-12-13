@@ -33,9 +33,8 @@ export const LOOP_INPUT_KEYS = freeze(["scope", "level"]);
 // three in the morning in a log nobody reads. Any other token spelled here would be parsed as an
 // unknown flag and refused at the loop's door.
 export const LEVEL_FLAG = "--level";
-export const RESUME_FLAG = "--resume";
-// 191/04 (ADR-005 §3) — a start row's argv starts a NEW supervised loop: `--supervised`, never
-// `--resume`. The two options are one row's two kinds, so the composer never emits both.
+// 191/04 (ADR-005 §3) — a start row's argv starts a NEW supervised loop: `--supervised`. 229/05 (ADR-006 §4) — a
+// resume row is composed over `aof work resume`'s own route, which needs no flag, so the leaf emits no `--resume`.
 export const SUPERVISED_FLAG = "--supervised";
 
 export function loopInputOf(row) {
@@ -58,7 +57,6 @@ export function argvFor(route, input, options = {}) {
     ...route,
     input?.scope,
     ...(level == null ? [] : [LEVEL_FLAG, level]),
-    ...(options?.resume === true ? [RESUME_FLAG] : []),
-    ...(options?.supervised === true && options?.resume !== true ? [SUPERVISED_FLAG] : []),
+    ...(options?.supervised === true ? [SUPERVISED_FLAG] : []),
   ]);
 }

@@ -32,10 +32,10 @@ export async function nativePhaseFixture({ scenario = "complete", available = tr
   const workspace = {
     projectRoot: root, workDir: path.join(root, "wiki/work"),
     config: { work: { dir: "wiki/work", loop: { runtime: "codex" }, agents: {
-      mode: "solo", runtimes: { codex: { session: { effort: { refine: "high", continue: "high", verify: "high" } } } },
+      mode: "solo", runtimes: { codex: { session: { effort: { refine: "high", build: "high", verify: "high" } } } },
     } } },
   };
-  for (const phase of ["refine", "continue", "review", "verify", "repair"]) {
+  for (const phase of ["refine", "build", "review", "verify", "repair"]) {
     const folder = path.join(root, ".agents/skills", `aof-${phase}`);
     await mkdir(folder, { recursive: true });
     await writeFile(path.join(folder, "SKILL.md"), "<!-- aof-runtime: codex -->\nRead procedure.md\n");
@@ -128,7 +128,7 @@ export const runtimePhaseTests = [
     try {
       await installV2Review(f);
       const files = [
-        ...["review", "continue"].flatMap(command => ["SKILL.md", "procedure.md"].map(file => `.agents/skills/aof-${command}/${file}`)),
+        ...["review", "build"].flatMap(command => ["SKILL.md", "procedure.md"].map(file => `.agents/skills/aof-${command}/${file}`)),
         ".codex/aof/workflows/workflow-contract-v2.md",
         ...["reporting-bar", "structural-review", "behavioural-review"].map(guide => `.aof/guides/${guide}.md`),
       ];
@@ -165,7 +165,7 @@ export const runtimePhaseTests = [
       assert.equal(run.sessionId, codexFixture().fixture.nativeThreadId);
     } finally { await f.cleanup(); }
   } },
-  ...["refine", "continue", "verify", "repair", "review"].map(phase => ({ name: `158 task01 — ${phase} persists review waiting, heartbeat and terminal metadata through registered drive`, async run() {
+  ...["refine", "build", "verify", "repair", "review"].map(phase => ({ name: `158 task01 — ${phase} persists review waiting, heartbeat and terminal metadata through registered drive`, async run() {
     const beats = []; const states = []; let finish;
     const f = await nativePhaseFixture({ heartbeatEvents: beats, onStart: ({ emit }) => { emit(reviewFrame()); finish = () => emit(reviewFrame("approved"), ...finishFrames()); } });
     try {
@@ -195,12 +195,12 @@ export const runtimePhaseTests = [
       await mkdir(path.join(f.root, ".aof"), { recursive: true });
       await writeFile(path.join(f.root, ".aof/aof.config.json"), JSON.stringify(f.workspace.config));
       await writeFile(path.join(f.root, "wiki/work/154_milestone_fixture/SPEC.md"), "---\ntype: milestone\nnumber: 154\nslug: fixture\ntitle: Fixture\nstatus: in-progress\n---\n# Fixture\n");
-      const declaration = buildLoopDeclaration({ id: "loop:autonomous-cascade", loopRunId: "asset-preflight", scope: "154", level: "L2", cap: 3, phase: "refine", cycle: 1, startedAt: new Date().toISOString(), execution: f.selected });
+      const declaration = buildLoopDeclaration({ id: "loop:plan-cascade", loopRunId: "asset-preflight", scope: "154", level: "L2", cap: 3, phase: "refine", cycle: 1, startedAt: new Date().toISOString(), execution: f.selected });
       const record = await f.mint({ brief: { loop: declaration } });
       await a.execution.runs.completeRun(f.item, { runId: record.runId, outcome: "failed", failureReason: "agent_error", settleSpend: false });
       const before = await a.execution.runs.readRuns(f.item);
       await rm(path.join(f.root, ".agents/skills/aof-refine/SKILL.md"));
-      const child = spawnSync(process.execPath, [fileURLToPath(new URL("../../../core/bin/aof.mjs", import.meta.url)), "work", "loop", "154", "--resume", "--json"], { cwd: f.root, env: { ...process.env, AOF_GLOBAL_HOME: path.join(f.root, "global") }, encoding: "utf8", timeout: 30000, windowsHide: true });
+      const child = spawnSync(process.execPath, [fileURLToPath(new URL("../../../core/bin/aof.mjs", import.meta.url)), "work", "resume", "154", "--json"] /* 229/05: the resume is its own verb */, { cwd: f.root, env: { ...process.env, AOF_GLOBAL_HOME: path.join(f.root, "global") }, encoding: "utf8", timeout: 30000, windowsHide: true });
       assert.equal(child.status, 1, child.stderr);
       const answer = JSON.parse(child.stdout);
       assert.equal(answer.code, "runtime-asset-missing");
@@ -231,21 +231,21 @@ export const runtimePhaseTests = [
   { name: "156 — loop asset preflight checks only phases assigned to Codex", async run() {
     const f = await nativePhaseFixture();
     try {
-      await rm(path.join(f.root, ".agents/skills/aof-continue"), { recursive: true });
+      await rm(path.join(f.root, ".agents/skills/aof-build"), { recursive: true });
       await rm(path.join(f.root, ".agents/skills/aof-verify"), { recursive: true });
       const resolver = createRuntimeInvocation({ ...sessions, ...execution, runtimeSession: f.runtimeSession });
-      const input = { model: ["refine=" + f.selected.phases.refine.model, "continue=sonnet", "verify=sonnet"] };
+      const input = { model: ["refine=" + f.selected.phases.refine.model, "build=sonnet", "verify=sonnet"] };
       const resolved = {};
       await resolver.resolveRuntimeInvocation({ input, ctx: f.ctx, resolved, resume: {}, sessionRequest: resolver.requestedRuntimeSessions(input, f.ctx) });
       assert.equal(resolved.execution.phases.refine.runtime, "codex");
-      assert.equal(resolved.execution.phases.continue.runtime, "claude");
+      assert.equal(resolved.execution.phases.build.runtime, "claude");
       assert.equal(resolved.execution.phases.verify.runtime, "claude");
     } finally { await f.cleanup(); }
   } },
   { name: "156 — unavailable Codex preflight becomes an actionable command refusal", async run() {
     for (const code of ["runtime_unavailable", "unsupported_profile", "runtime_discovery_failed", "runtime_preflight_failed"]) {
       const resolver = createRuntimeInvocation({ ...sessions, ...execution, runtimeSession: { inspectCapabilities: async () => { throw Object.assign(new Error("Codex installation requires attention"), {code}); } } });
-      const input = { model: ["gpt-6-astra:high", "continue=sonnet:high"] };
+      const input = { model: ["gpt-6-astra:high", "build=sonnet:high"] };
       const ctx = { workspace: { config: {}, projectRoot: path.resolve(".tmp") } };
       await assert.rejects(resolver.resolveRuntimeInvocation({input,ctx,resolved:{},resume:{},sessionRequest:resolver.requestedRuntimeSessions(input,ctx)}), error => error.code === code && error.status === 409 && error.message === "Codex installation requires attention");
     }
@@ -258,13 +258,13 @@ export const runtimePhaseTests = [
       delete f.workspace.config.work.loop.runtime;
       assert.equal(command.cli.spec.flags.runtime, undefined);
       assert.throws(() => a.cli.parseSpecArgv(["154", "--runtime", "codex"], command.cli.spec, command.id));
-      const parsed = a.cli.parseSpecArgv(["154", "--model", "refine=" + f.selected.phases.refine.model + ":high", "--model", "continue=sonnet:high", "--model", "verify=sonnet:high"], command.cli.spec, command.id);
+      const parsed = a.cli.parseSpecArgv(["154", "--model", "refine=" + f.selected.phases.refine.model + ":high", "--model", "build=sonnet:high", "--model", "verify=sonnet:high"], command.cli.spec, command.id);
       const input = command.cli.argv(parsed._, parsed);
       const resolved = {};
       await resolver.resolveRuntimeInvocation({ input, ctx: f.ctx, resolved, resume: {}, sessionRequest: resolver.requestedRuntimeSessions(input, f.ctx) });
       assert.equal(f.probes.length, 1);
       const declaration = { execution: resolved.execution };
-      assert.deepEqual(sessionLendFor(declaration, "continue"), { runtime: "claude", model: "sonnet", thinking: "high" });
+      assert.deepEqual(sessionLendFor(declaration, "build"), { runtime: "claude", model: "sonnet", thinking: "high" });
       assert.equal(sessionLendFor(declaration, "refine").runtime, "codex");
       assert.equal(sessionLendFor(declaration, "repair").runtime, "claude");
       f.workspace.config.work.loop.runtime = "invalid-current-config";
@@ -303,7 +303,7 @@ export const runtimePhaseTests = [
       const run = managed ? await f.mint() : null;
       const parentEnv = { AOF_RUN_ID: "outer-run", AOF_RUN_ITEM_DIR: "outer-item", FIXTURE_INHERITED: "retained" };
       let observed;
-      const result = await f.drivers.continueDriverCommand.run({ ref: f.item.ref }, { ...f.ctx,
+      const result = await f.drivers.buildDriverCommand.run({ ref: f.item.ref }, { ...f.ctx,
         ...(managed ? { loopDrive: { runId: run.runId, execution: f.selected } } : {}),
         agentSessionDriverOptions: { env: parentEnv, onTurnStarted: async () => {
           const env = f.probes.at(-1).children[0].options.env;
@@ -332,7 +332,7 @@ export const runtimePhaseTests = [
     const beats = []; const f = await nativePhaseFixture({ scenario: "active", heartbeatEvents: beats });
     try {
       f.workspace.config.work.loop.heartbeatMs = 30;
-      const started = Date.now(); const result = await f.drivers.continueDriverCommand.run({ ref: f.item.ref }, { ...f.ctx, agentSessionDriverOptions: {
+      const started = Date.now(); const result = await f.drivers.buildDriverCommand.run({ ref: f.item.ref }, { ...f.ctx, agentSessionDriverOptions: {
         deadlinePolicy: { startToCloseMs: 150 },
         onTurnStarted: turn => {
           const child = f.probes.at(-1).child;
@@ -352,7 +352,7 @@ export const runtimePhaseTests = [
   { name: "154/08 task00 — native adapter usage reaches the actual configured run service", async run() {
     const f = await nativePhaseFixture();
     try {
-      const result = await f.drivers.continueDriverCommand.run({ ref: f.item.ref }, f.ctx); assert.equal(result.outcome, "done");
+      const result = await f.drivers.buildDriverCommand.run({ ref: f.item.ref }, f.ctx); assert.equal(result.outcome, "done");
       const record = (await a.execution.runs.readRuns(f.item))[0];
       assert.equal(record.brief.runtimeObservation.tokens.input, f.probes.at(-1).fixture.usage.tokenUsage.total.inputTokens);
       assert.equal(record.brief.runtimeObservation.tokens.total, 26); assert.equal(record.brief.runtimeObservation.costUsd, null);
@@ -363,12 +363,12 @@ export const runtimePhaseTests = [
     const f = await nativePhaseFixture();
     try {
       const resolver = createRuntimeInvocation({ ...sessions, ...execution, runtimeSession: f.runtimeSession });
-      const resolved = {}, input = { runtime: "codex", thinking: ["continue=xhigh"] };
+      const resolved = {}, input = { runtime: "codex", thinking: ["build=xhigh"] };
       await resolver.resolveRuntimeInvocation({ input, ctx: f.ctx, resume: { lastDeclaration: null }, resolved, sessionRequest: resolver.requestedSessions(input, true) });
-      assert.equal(resolved.execution.runtime, "codex"); assert.equal(resolved.sessions.continue.effort, "xhigh");
+      assert.equal(resolved.execution.runtime, "codex"); assert.equal(resolved.sessions.build.effort, "xhigh");
       const pinned = structuredClone(resolved.execution), probes = f.probes.length;
       f.workspace.config.work.loop.runtime = "claude";
-      f.workspace.config.work.agents.runtimes.codex.session.effort.continue = "unsupported-current-config";
+      f.workspace.config.work.agents.runtimes.codex.session.effort.build = "unsupported-current-config";
       const resumed = {};
       await resolver.resolveRuntimeInvocation({ input: { resume: true }, ctx: f.ctx, resume: { lastDeclaration: { execution: pinned } }, resolved: resumed, sessionRequest: { choices: {} } });
       assert.deepEqual(resumed.execution, pinned); assert.equal(f.probes.length, probes);
@@ -383,7 +383,7 @@ export const runtimePhaseTests = [
       assert.equal(result.outcome, "done", JSON.stringify(result));
       assert.equal(f.probes.at(-1).calls.find(call => call.method === "turn/start").params.effort, "xhigh");
       const run = (await a.execution.runs.readRuns(f.item))[0];
-      assert.equal(run.execution.roles["aof-qa"].effort, "xhigh"); assert.equal(run.execution.phases.continue.effort, "high");
+      assert.equal(run.execution.roles["aof-qa"].effort, "xhigh"); assert.equal(run.execution.phases.build.effort, "high");
     } finally { await f.cleanup(); }
   } },
   { name: "154/06 task00 — unsupported native profile refuses before a phase thread or run starts", async run() {
@@ -398,7 +398,7 @@ export const runtimePhaseTests = [
     const f = await nativePhaseFixture({ scenario: "active" });
     try {
       const controller = new AbortController();
-      const result = await f.drivers.continueDriverCommand.run({ ref: f.item.ref }, { ...f.ctx, agentSessionDriverOptions: {
+      const result = await f.drivers.buildDriverCommand.run({ ref: f.item.ref }, { ...f.ctx, agentSessionDriverOptions: {
         signal: controller.signal,
         // Include native setup and the run-store write before testing expiry of an active turn.
         deadlinePolicy: { startToCloseMs: 2000 },
@@ -416,15 +416,15 @@ export const runtimePhaseTests = [
     try {
       const run = await f.mint();
       f.workspace.config.work.loop.runtime = "claude";
-      f.workspace.config.work.agents.runtimes.codex.session.effort.continue = "unsupported-current-config";
-      await assert.rejects(f.drivers.continueDriverCommand.run({ ref: f.item.ref, runtime: "claude" }, { ...f.ctx, loopDrive: { runId: run.runId } }), { code: "execution-resume-conflict" });
-      const result = await f.drivers.continueDriverCommand.run({ ref: f.item.ref }, { ...f.ctx, loopDrive: { runId: run.runId } });
+      f.workspace.config.work.agents.runtimes.codex.session.effort.build = "unsupported-current-config";
+      await assert.rejects(f.drivers.buildDriverCommand.run({ ref: f.item.ref, runtime: "claude" }, { ...f.ctx, loopDrive: { runId: run.runId } }), { code: "execution-resume-conflict" });
+      const result = await f.drivers.buildDriverCommand.run({ ref: f.item.ref }, { ...f.ctx, loopDrive: { runId: run.runId } });
       assert.equal(result.outcome, "done", JSON.stringify(result));
-      assert.equal(f.probes.at(-1).calls.find(call => call.method === "turn/start").params.effort, f.selected.phases.continue.effort);
+      assert.equal(f.probes.at(-1).calls.find(call => call.method === "turn/start").params.effort, f.selected.phases.build.effort);
       assert.deepEqual((await a.execution.runs.readRuns(f.item))[0].execution, f.selected);
     } finally { await f.cleanup(); }
   } },
-  ...["refine", "continue", "verify", "repair", "review"].map(phase => ({ name: `154/06 task00 — ${phase} uses the native procedure, pinned settings and existing run seam`, async run() {
+  ...["refine", "build", "verify", "repair", "review"].map(phase => ({ name: `154/06 task00 — ${phase} uses the native procedure, pinned settings and existing run seam`, async run() {
     const f = await nativePhaseFixture();
     try {
       const input = { ref: f.item.ref };
@@ -440,7 +440,7 @@ export const runtimePhaseTests = [
         assert.ok(text.includes(context.text), "the existing bounded compiler output reaches native refine by value");
         assert.ok(text.includes("--solo"));
       }
-      assert.equal(start.params.effort, f.selected.phases[phase === "review" || phase === "repair" ? "continue" : phase].effort);
+      assert.equal(start.params.effort, f.selected.phases[phase === "review" || phase === "repair" ? "build" : phase].effort);
       assert.equal(result.settlementContext.projectsDir, null);
       const record = (await a.execution.runs.readRuns(f.item))[0];
       assert.deepEqual(record.execution, f.selected); assert.equal(record.state, "done");
@@ -462,9 +462,9 @@ export const runtimePhaseTests = [
   { name: "154/06 task00 — child argv carries runtime and settings from the recorded envelope", async run() {
     const f = await nativePhaseFixture();
     try {
-      const declaration = buildLoopDeclaration({ id: "loop:autonomous-cascade", loopRunId: "loop-native", scope: "154", level: "L2", cap: 2, phase: "continue", cycle: 1, startedAt: new Date().toISOString(), execution: f.selected });
+      const declaration = buildLoopDeclaration({ id: "loop:plan-cascade", loopRunId: "loop-native", scope: "154", level: "L2", cap: 2, phase: "build", cycle: 1, startedAt: new Date().toISOString(), execution: f.selected });
       const lend = sessionLendFor(declaration, "repair");
-      assert.equal(lend.runtime, "codex"); assert.equal(lend.model, f.selected.phases.continue.model);
+      assert.equal(lend.runtime, "codex"); assert.equal(lend.model, f.selected.phases.build.model);
       let args;
       const child = createChildDrive({ getRuntimeRoot: () => f.root, isPackaged: () => false, getCliEntry: () => "aof.mjs", runBounded: async input => { args = input.args; return { outcome: "done", exitCode: 0, stdout: JSON.stringify({ outcome: "done", sessionId: "thread-native" }), stderr: "" }; } });
       await child.spawnLaneDrive({ ref: f.item.ref, phase: "repair", runId: "run-native", lane: f.root, ...lend });
@@ -477,7 +477,7 @@ export const runtimePhaseTests = [
     try {
       const buildRun = { runId: "build-prior", sessionId: codexFixture().fixture.nativeThreadId };
       const run = await f.mint();
-      const result = await f.drivers.continueDriverCommand.run({ ref: f.item.ref }, { ...f.ctx, loopDrive: { runId: run.runId, fix: { buildRun, resumeBuildRun: buildRun, findings: [{ message: "REPRODUCED_BLOCKER" }], changeUnderReview: "ALLOWED_SCOPE" } } });
+      const result = await f.drivers.buildDriverCommand.run({ ref: f.item.ref }, { ...f.ctx, loopDrive: { runId: run.runId, fix: { buildRun, resumeBuildRun: buildRun, findings: [{ message: "REPRODUCED_BLOCKER" }], changeUnderReview: "ALLOWED_SCOPE" } } });
       assert.equal(result.outcome, "done", JSON.stringify(result));
       const p = f.probes.at(-1); assert.equal(p.calls.some(call => call.method === "thread/resume"), available);
       const text = p.calls.find(call => call.method === "turn/start").params.input[0].text;

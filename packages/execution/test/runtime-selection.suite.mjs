@@ -10,15 +10,15 @@ const codex = (options = {}) => resolveExecution({}, { runtime: "codex", capabil
 const refusal = (code, path) => error => error.code === code && (!path || error.path === path) && typeof error.source === "string";
 
 export const runtimeSelectionTests = [
-  { name: "221/01 task00 · a native advisor attaches only for an autonomous refine or continue whose advisor is a Claude model; a same-model pair is accepted by name, alias or id", run() {
+  { name: "221/01 task00 · a native advisor attaches only for an autonomous refine or build whose advisor is a Claude model; a same-model pair is accepted by name, alias or id", run() {
     const config = (advisor) => ({ work: { agents: { advisor } } });
-    const attach = (parent, advisor, options = {}) => nativeAdvisorFor(config({ runtime: "claude", model: advisor }), { phase: "continue", autonomous: true, model: parent, ...options });
+    const attach = (parent, advisor, options = {}) => nativeAdvisorFor(config({ runtime: "claude", model: advisor }), { phase: "build", autonomous: true, model: parent, ...options });
     assert.deepEqual(attach("claude-opus-4-8", "claude-sonnet-5-5"), { model: "claude-sonnet-5-5" }, "E1 · the configured name is what is attached");
     for (const same of ["opus", "claude-opus-5-5", "sonnet", "claude-sonnet-5-5", "haiku", "fable", "claude-fable-5-2", "claude-opus-4-8"]) assert.deepEqual(attach(same, same), { model: same }, `E2 · ${same} with itself`);
     assert.equal(attach("sonnet", "claude-sonnet-5-5").model, "claude-sonnet-5-5", "an alias and its resolved id are one model");
     for (const [options, label] of [[{ autonomous: false }, "interactive"], [{ phase: "verify" }, "verify"], [{ phase: "repair" }, "repair"], [{ phase: "review" }, "review"]]) assert.equal(attach("claude-opus-4-8", "claude-sonnet-5-5", options), null, label);
-    assert.equal(nativeAdvisorFor(config({ runtime: "codex", model: "gpt-6.2-astra" }), { phase: "continue", autonomous: true, model: "claude-opus-4-8" }), null, "a Codex advisor is the one-shot route");
-    assert.equal(nativeAdvisorFor({}, { phase: "continue", autonomous: true, model: "claude-opus-4-8" }), null, "no advisor, no attachment");
+    assert.equal(nativeAdvisorFor(config({ runtime: "codex", model: "gpt-6.2-astra" }), { phase: "build", autonomous: true, model: "claude-opus-4-8" }), null, "a Codex advisor is the one-shot route");
+    assert.equal(nativeAdvisorFor({}, { phase: "build", autonomous: true, model: "claude-opus-4-8" }), null, "no advisor, no attachment");
   } },
   { name: "221/01 task01 · the eligibility table: an advisor must rank at or above the session model; a model the table does not name is refused, never guessed", run() {
     const ok = (parent, advisor) => assert.ok(nativeAdvisorFor({ work: { agents: { advisor: { runtime: "claude", model: advisor } } } }, { phase: "refine", autonomous: true, model: parent }), `${parent} → ${advisor}`);
@@ -33,10 +33,10 @@ export const runtimeSelectionTests = [
     no("claude-sonnet-5-5", "claude-opus-4-8", "claude-sonnet-5-5", "claude-opus-4-8", "rank at or above");
     no("claude-opus-5-5", "claude-sonnet-5-5"); no("claude-opus-4-8", "claude-opus-4-6"); no("claude-fable-5-2", "claude-fable-5-1"); no("claude-fable-5-1", "claude-fable-5");
     no("claude-opus-4-8", "claude-haiku-4-5", "claude-haiku-4-5"); no("claude-sonnet-5", "claude-sonnet-4-6");
-    assert.ok(nativeAdvisorFor({ work: { agents: { advisor: { runtime: "claude", model: "claude-sonnet-5-5-20261201" } } } }, { phase: "continue", autonomous: true, model: "claude-opus-4-8[1m]" }), "a dated id and a [1m] variant are the same models");
+    assert.ok(nativeAdvisorFor({ work: { agents: { advisor: { runtime: "claude", model: "claude-sonnet-5-5-20261201" } } } }, { phase: "build", autonomous: true, model: "claude-opus-4-8[1m]" }), "a dated id and a [1m] variant are the same models");
     // E5: unidentifiable parent or advisor, and a parent the table does not name
     no("opusplan", "sonnet", "opusplan"); no("gpt-6.2-astra", "sonnet", "gpt-6.2-astra"); no("claude-opus-4-5", "opus", "claude-opus-4-5"); no("claude-opus-4-8", "private-advisor-7", "private-advisor-7");
-    assert.throws(() => nativeAdvisorFor({ work: { agents: { advisor: { runtime: "claude", model: "opus" } } } }, { phase: "continue", autonomous: true }), error => error.code === "advisor-ineligible" && error.message.includes("work.agents.session.models.continue"));
+    assert.throws(() => nativeAdvisorFor({ work: { agents: { advisor: { runtime: "claude", model: "opus" } } } }, { phase: "build", autonomous: true }), error => error.code === "advisor-ineligible" && error.message.includes("work.agents.session.models.build"));
   } },
 
   { name: "221/00 task00 E1 · a project that sets only a known model family gets that family's runtime, default effort, and nothing is read", run() {
@@ -62,7 +62,7 @@ export const runtimeSelectionTests = [
   } },
   { name: "156 — model-only choices infer assistants and preserve exact model, effort and recovery", run() {
     const catalog = { codex: { profile: "codex-app-server-v1", profileVersion: 1, models: [model("gpt-6-astra", ["high"], true)] } };
-    const { choices } = parseSessionChoices({ model: ["refine=gpt-6-astra:high", "continue=sonnet:high", "verify=sonnet:high"] });
+    const { choices } = parseSessionChoices({ model: ["refine=gpt-6-astra:high", "build=sonnet:high", "verify=sonnet:high"] });
     for (const config of [{}, { work: { loop: { runtime: "codex", runtimes: { refine: "claude" } } } }]) {
       const plan = resolveExecution(config, { choices, capabilities: catalog });
       assert.deepEqual(Object.values(plan.phases).map(entry => [entry.runtime, entry.model, entry.effort]), [["codex", "gpt-6-astra", "high"], ["claude", "sonnet", "high"], ["claude", "sonnet", "high"]]);
@@ -71,10 +71,10 @@ export const runtimeSelectionTests = [
       assert.deepEqual(resolveExecutionResume({ execution: plan }, { choices }), plan);
       assert.throws(() => resolveExecutionResume({ execution: plan }, { choices: { refine: { model: "sonnet" } } }), refusal("execution-resume-conflict"));
     }
-    const config = { work: { agents: { session: { models: { refine: "gpt-6-astra", continue: "sonnet", verify: "sonnet" }, effort: { refine: "high", continue: "high", verify: "high" } } } } };
+    const config = { work: { agents: { session: { models: { refine: "gpt-6-astra", build: "sonnet", verify: "sonnet" }, effort: { refine: "high", build: "high", verify: "high" } } } } };
     const plan = resolveExecution(config, { capabilities: catalog });
     assert.equal(plan.phases.refine.runtime, "codex");
-    assert.equal(plan.phases.continue.runtime, "claude");
+    assert.equal(plan.phases.build.runtime, "claude");
     assert.equal(plan.phases.refine.modelSource, "work.agents.session.models.refine");
     assert.equal(plan.phases.refine.effortSource, "work.agents.session.effort.refine");
   } },
@@ -85,7 +85,7 @@ export const runtimeSelectionTests = [
     assert.throws(() => resolveExecution({}, { choices: { refine: { model: "gpt-6-astra" } }, capabilities }), refusal("unsupported-model"));
     assert.throws(() => resolveExecution({}, { choices: { refine: { model: "gpt-6-astra" } } }), refusal("runtime-capabilities-unavailable"));
     assert.throws(() => resolveExecution({}, { choices: { refine: { model: "gpt-6-astra", effort: "max" } }, capabilities: { codex: { models: [model("gpt-6-astra", ["high"], true)] } } }), refusal("unsupported-effort"));
-    assert.equal(resolveExecution({}, { choices: { continue: { model: "native-small" } }, capabilities }).phases.continue.runtime, "codex", "exact catalogue IDs need no naming convention");
+    assert.equal(resolveExecution({}, { choices: { build: { model: "native-small" } }, capabilities }).phases.build.runtime, "codex", "exact catalogue IDs need no naming convention");
     assert.equal(resolveExecution({}, { choices: parseSessionChoices({ model: "sonnet:high" }).choices }).runtime, "claude");
     assert.equal(resolveExecution({}).runtime, "claude");
     assert.throws(() => resolveExecutionResume({}, { choices: { refine: { model: "gpt-6-astra" } } }), refusal("execution-resume-conflict"));
@@ -94,20 +94,20 @@ export const runtimeSelectionTests = [
     const catalog = { codex: { profile: "codex-app-server-v1", profileVersion: 1, models: [model("gpt-6-astra", ["high"], true)] } };
     const config = { work: { loop: { runtime: "claude", runtimes: { refine: "codex" } }, agents: { mode: "solo", runtimes: {
       codex: { session: { models: { refine: "gpt-6-astra" }, effort: { refine: "high" } } },
-      claude: { session: { models: { continue: "sonnet", verify: "sonnet" }, effort: { continue: "high", verify: "high" } } },
+      claude: { session: { models: { build: "sonnet", verify: "sonnet" }, effort: { build: "high", verify: "high" } } },
     } } } };
     const plan = resolveExecution(config, { capabilities: catalog });
     assert.equal(plan.version, 2);
     assert.deepEqual(executionRuntimes(plan), ["codex", "claude"]);
     assert.deepEqual(Object.values(plan.phases).map(entry => [entry.runtime, entry.model, entry.effort]), [["codex", "gpt-6-astra", "high"], ["claude", "sonnet", "high"], ["claude", "sonnet", "high"]]);
     assert.equal(executionForPhase(plan, "review").runtime, "claude");
-    assert.equal(executionForPhase(plan, "repair").phases.continue.model, "sonnet");
+    assert.equal(executionForPhase(plan, "repair").phases.build.model, "sonnet");
     assert.deepEqual(validateExecutionEnvelope(plan), plan);
     assert.deepEqual(validateExecutionCapabilities(plan, catalog), plan);
     config.work.loop.runtimes.refine = "claude";
     config.work.agents.runtimes.codex.session.models.refine = "changed-model";
     assert.deepEqual(resolveExecutionResume({ execution: plan }), plan, "resume must not re-resolve current config");
-    assert.deepEqual(resolveExecutionResume({ execution: plan }, { runtime: ["refine=codex", "continue=claude"] }), plan);
+    assert.deepEqual(resolveExecutionResume({ execution: plan }, { runtime: ["refine=codex", "build=claude"] }), plan);
     assert.throws(() => resolveExecutionResume({ execution: plan }, { runtime: "claude" }), refusal("execution-resume-conflict"));
     assert.throws(() => resolveExecutionResume({ execution: plan }, { choices: { refine: { model: "sonnet" } } }), refusal("execution-resume-conflict"));
     const corrupt = structuredClone(plan); corrupt.phases.refine.runtime = "claude";
@@ -116,21 +116,21 @@ export const runtimeSelectionTests = [
   } },
   { name: "156 — phase runtime flags override defaults without validating Sonnet as a Codex model", run() {
     const config = { work: { loop: { runtime: "codex", runtimes: { verify: "codex" } } } };
-    const result = resolveExecution(config, { runtime: ["claude", "refine=codex"], capabilities, choices: { refine: { model: "native-small", effort: "high" }, continue: { model: "sonnet", effort: "high" }, verify: { model: "sonnet", effort: "high" } } });
+    const result = resolveExecution(config, { runtime: ["claude", "refine=codex"], capabilities, choices: { refine: { model: "native-small", effort: "high" }, build: { model: "sonnet", effort: "high" }, verify: { model: "sonnet", effort: "high" } } });
     assert.equal(result.phases.refine.model, "native-small");
     assert.equal(result.phases.verify.runtime, "claude");
-    assert.equal(executionForPhase(result, "continue").version, 1);
+    assert.equal(executionForPhase(result, "build").version, 1);
     assert.equal(resolveExecution(config, { runtime: "claude" }).version, 1);
-    for (const runtime of [["refine=codex", "refine=claude"], "build=codex", "refine=unknown", ["claude", "codex"]]) assert.throws(() => parseRuntimeChoices(runtime), refusal("unsupported-runtime"));
+    for (const runtime of [["refine=codex", "refine=claude"], "continue=codex", "refine=unknown", ["claude", "codex"]]) assert.throws(() => parseRuntimeChoices(runtime), refusal("unsupported-runtime"));
     assert.throws(() => resolveExecution({ work: { loop: { runtimes: { repair: "codex" } } } }), refusal("invalid-runtime-settings"));
     assert.throws(() => resolveExecution(config, { runtime: ["claude", "refine=codex"], choices: { repair: {} }, capabilities }), refusal("invalid-runtime-settings"));
   } },
   {
     name: "154/01 task00 — advertised native model ids canonicalize phase and role values without aliases",
     run() {
-      const config = { work: { loop: { runtime: "codex" }, agents: { runtimes: { codex: { session: { models: { continue: "catalog-id" } }, models: { "aof-qa": "catalog-id" } } } } } };
+      const config = { work: { loop: { runtime: "codex" }, agents: { runtimes: { codex: { session: { models: { build: "catalog-id" } }, models: { "aof-qa": "catalog-id" } } } } } };
       const result = resolveExecution(config, { capabilities: { codex: { models: [{ ...model("catalog-id", undefined, true), model: "native-model" }] } }, roles: ["aof-qa"] });
-      assert.equal(result.phases.continue.model, "native-model"); assert.equal(result.roles["aof-qa"].model, "native-model");
+      assert.equal(result.phases.build.model, "native-model"); assert.equal(result.roles["aof-qa"].model, "native-model");
     },
   },
   ...[
@@ -157,8 +157,8 @@ export const runtimeSelectionTests = [
     },
   },
   ...[
-    [{ continue: { model: "opus", modelFlag: "--model" } }, "unsupported-model", "--model"],
-    [{ continue: { model: "native-small", effort: "ultra", effortFlag: "--thinking" } }, "unsupported-effort", "--thinking"],
+    [{ build: { model: "opus", modelFlag: "--model" } }, "unsupported-model", "--model"],
+    [{ build: { model: "native-small", effort: "ultra", effortFlag: "--thinking" } }, "unsupported-effort", "--thinking"],
   ].map(([choices, code, path]) => ({
     name: `154/01 task00 — incompatible Codex ${code} refuses before launch with source`,
     run() { assert.throws(() => codex({ choices }), refusal(code, path)); },
@@ -172,18 +172,18 @@ export const runtimeSelectionTests = [
   {
     name: "154/01 task00 — phase and role values retain distinct provenance; scoped Claude overrides only matching legacy values",
     run() {
-      const config = { work: { agents: { session: { models: { refine: "opus", continue: "sonnet" }, effort: { continue: "low" } }, models: { "aof-qa": "opus" }, runtimes: {
-        claude: { session: { models: { continue: "opus" } }, models: { "aof-qa": "sonnet" } },
-        codex: { session: { models: { continue: "native-small" }, effort: { verify: "xhigh" } }, models: { "aof-qa": "native-default" }, effort: { "aof-qa": "low" } },
+      const config = { work: { agents: { session: { models: { refine: "opus", build: "sonnet" }, effort: { build: "low" } }, models: { "aof-qa": "opus" }, runtimes: {
+        claude: { session: { models: { build: "opus" } }, models: { "aof-qa": "sonnet" } },
+        codex: { session: { models: { build: "native-small" }, effort: { verify: "xhigh" } }, models: { "aof-qa": "native-default" }, effort: { "aof-qa": "low" } },
       } } } };
       const claude = resolveExecution(config, { runtime: "claude", roles: ["aof-qa"] });
-      assert.equal(claude.phases.refine.model, "opus"); assert.equal(claude.phases.continue.model, "opus");
-      assert.equal(claude.phases.continue.effort, "low"); assert.equal(claude.roles["aof-qa"].model, "sonnet");
+      assert.equal(claude.phases.refine.model, "opus"); assert.equal(claude.phases.build.model, "opus");
+      assert.equal(claude.phases.build.effort, "low"); assert.equal(claude.roles["aof-qa"].model, "sonnet");
       const result = resolveExecution(config, { runtime: "codex", capabilities, roles: ["aof-qa"] });
-      assert.equal(result.phases.refine.model, "native-default"); assert.equal(result.phases.continue.model, "native-small");
-      assert.equal(result.phases.continue.effort, "high"); assert.equal(result.phases.verify.effort, "xhigh");
+      assert.equal(result.phases.refine.model, "native-default"); assert.equal(result.phases.build.model, "native-small");
+      assert.equal(result.phases.build.effort, "high"); assert.equal(result.phases.verify.effort, "xhigh");
       assert.equal(result.roles["aof-qa"].effort, "low");
-      assert.equal(result.phases.continue.modelSource, "work.agents.runtimes.codex.session.models.continue");
+      assert.equal(result.phases.build.modelSource, "work.agents.runtimes.codex.session.models.build");
       assert.equal(result.roles["aof-qa"].modelSource, "work.agents.runtimes.codex.models.aof-qa");
     },
   },
@@ -204,15 +204,15 @@ export const runtimeSelectionTests = [
       assert.equal(normalizeEffort("ultra"), null);
       assert.equal(normalizeEffort("ultra", { levels: ["ultra"] }), "ultra");
       assert.equal(parseSessionChoices({ thinking: "ultra" }).refusal.code, "thinking-unknown-level");
-      const { choices } = parseSessionChoices({ model: "continue=native-default:ultra" }, { effortLevels: ["ultra"] });
-      assert.equal(codex({ choices }).phases.continue.effort, "ultra");
-      assert.equal(resolveSessionLaunch({}, "continue").effort, "high");
+      const { choices } = parseSessionChoices({ model: "build=native-default:ultra" }, { effortLevels: ["ultra"] });
+      assert.equal(codex({ choices }).phases.build.effort, "ultra");
+      assert.equal(resolveSessionLaunch({}, "build").effort, "high");
     },
   },
   {
     name: "154/01 task00 — inherited reviewer effort is checked against each chosen phase model",
     run() {
-      const config = { work: { loop: { runtime: "codex" }, agents: { runtimes: { codex: { session: { models: { continue: "native-small" } }, effort: { "aof-qa": "ultra" } } } } } };
+      const config = { work: { loop: { runtime: "codex" }, agents: { runtimes: { codex: { session: { models: { build: "native-small" } }, effort: { "aof-qa": "ultra" } } } } } };
       assert.throws(() => resolveExecution(config, { capabilities, roles: ["aof-qa"] }), refusal("unsupported-effort", "work.agents.runtimes.codex.effort.aof-qa"));
     },
   },
@@ -222,14 +222,14 @@ export const runtimeSelectionTests = [
       const record = { execution: codex(), sessionId: "native-original" };
       const bytes = JSON.stringify(record);
       const pinned = resolveExecutionResume(record);
-      assert.deepEqual(pinned, record.execution); pinned.phases.continue.model = "changed";
+      assert.deepEqual(pinned, record.execution); pinned.phases.build.model = "changed";
       assert.equal(JSON.stringify(record), bytes); assert.equal(record.sessionId, "native-original");
       assert.equal(resolveExecution({ work: { loop: { runtime: "claude" } } }).runtime, "claude");
     },
   },
   ...[
     [{ runtime: "claude" }, "--runtime"],
-    [{ choices: { continue: { model: "different", modelFlag: "--model" } } }, "--model"],
+    [{ choices: { build: { model: "different", modelFlag: "--model" } } }, "--model"],
     [{ choices: { verify: { effort: "low", effortFlag: "--thinking" } } }, "--thinking"],
   ].map(([options, path]) => ({
     name: `154/01 task01 — conflicting resume ${path} refuses before mutation`,
@@ -250,41 +250,41 @@ export const runtimeSelectionTests = [
   // ═══════════ 222/00 — code review is a phase of the execution plan (ADR-001) ═══════════
   ...(() => {
     const catalog = { codex: { profile: "codex-app-server-v1", profileVersion: 1, models: [model("gpt-6.2-sol", ["low", "medium", "high", "xhigh"], true), model("gpt-6.2-astra", ["low", "medium", "high", "xhigh"])] } };
-    const project = (codeReview, session = { models: { continue: "gpt-6.2-sol" }, effort: { continue: "medium" } }) => ({ work: { agents: { session, ...(codeReview === undefined ? {} : { codeReview }) } } });
+    const project = (codeReview, session = { models: { build: "gpt-6.2-sol" }, effort: { build: "medium" } }) => ({ work: { agents: { session, ...(codeReview === undefined ? {} : { codeReview }) } } });
     const plan = (config, options = {}) => resolveExecution(config, { capabilities: catalog, review: resolveCodeReview(config, options).on, ...options });
     const pick = (execution, phase) => { const choice = phaseChoiceOf(execution, phase); return [choice.runtime, choice.model, choice.effort]; };
     return [
-      { name: "222/00 task00 E1 · Choose a stronger review model: continue shows Sol at medium and review shows Astra at high", run() {
+      { name: "222/00 task00 E1 · Choose a stronger review model: build shows Sol at medium and review shows Astra at high", run() {
         const execution = plan(project({ model: "gpt-6.2-astra", effort: "high" }));
-        assert.deepEqual(pick(execution, "continue"), ["codex", "gpt-6.2-sol", "medium"]);
+        assert.deepEqual(pick(execution, "build"), ["codex", "gpt-6.2-sol", "medium"]);
         assert.deepEqual(pick(execution, "review"), ["codex", "gpt-6.2-astra", "high"]);
         assert.equal(phaseChoiceOf(execution, "review").modelSource, "work.agents.codeReview.model");
         assert.equal(sessionTableLine(execution.phases).endsWith("code-review gpt-6.2-astra (work.agents.codeReview.model) at high (work.agents.codeReview.effort)."), true, sessionTableLine(execution.phases));
         assert.deepEqual(validateExecutionEnvelope(execution), execution, "the four-phase plan is a valid record");
         assert.deepEqual(validateExecutionCapabilities(execution, catalog), execution, "a receiving node re-checks the review choice too");
       } },
-      { name: "222/00 task00 E2 · Inherit each omitted part: review shows the same Codex model at high effort and continue still shows medium", run() {
+      { name: "222/00 task00 E2 · Inherit each omitted part: review shows the same Codex model at high effort and build still shows medium", run() {
         const execution = plan(project({ effort: "high" }));
         assert.deepEqual(pick(execution, "review"), ["codex", "gpt-6.2-sol", "high"]);
-        assert.deepEqual(pick(execution, "continue"), ["codex", "gpt-6.2-sol", "medium"]);
-        assert.equal(phaseChoiceOf(execution, "review").modelSource, "inherit-continue");
+        assert.deepEqual(pick(execution, "build"), ["codex", "gpt-6.2-sol", "medium"]);
+        assert.equal(phaseChoiceOf(execution, "review").modelSource, "inherit-build");
         assert.equal(phaseChoiceOf(execution, "review").effortSource, "work.agents.codeReview.effort");
       } },
       { name: "222/00 task00 E3 · Route a cross-runtime review: a Claude review model with no review runtime identifies Claude and the effective Claude model", run() {
         const execution = plan(project({ model: "claude-opus-5-5" }));
         assert.equal(execution.version, 2, "a review on another runtime makes the plan mixed");
-        assert.deepEqual(pick(execution, "review"), ["claude", "claude-opus-5-5", "medium"], "the model names Claude; effort is continue's, checked against Claude");
+        assert.deepEqual(pick(execution, "review"), ["claude", "claude-opus-5-5", "medium"], "the model names Claude; effort is build's, checked against Claude");
         assert.equal(executionForPhase(execution, "review").runtime, "claude", "the review drive gets its own native envelope");
         assert.equal(executionForPhase(execution, "review").runtimeSource, "model");
-        assert.deepEqual(pick(execution, "continue"), ["codex", "gpt-6.2-sol", "medium"]);
+        assert.deepEqual(pick(execution, "build"), ["codex", "gpt-6.2-sol", "medium"]);
         assert.deepEqual(executionRuntimes(execution).sort(), ["claude", "codex"]);
         assert.deepEqual(validateExecutionEnvelope(execution), execution);
         assert.deepEqual(validateExecutionCapabilities(execution, catalog), execution);
       } },
-      { name: "222/00 task00 outline · only continue model and effort, no phase flags → review selects the entire effective continue choice", run() {
+      { name: "222/00 task00 outline · only build model and effort, no phase flags → review selects the entire effective build choice", run() {
         const execution = plan(project({}));
-        assert.deepEqual(pick(execution, "review"), pick(execution, "continue"));
-        assert.deepEqual([phaseChoiceOf(execution, "review").modelSource, phaseChoiceOf(execution, "review").effortSource], ["inherit-continue", "inherit-continue"]);
+        assert.deepEqual(pick(execution, "review"), pick(execution, "build"));
+        assert.deepEqual([phaseChoiceOf(execution, "review").modelSource, phaseChoiceOf(execution, "review").effortSource], ["inherit-build", "inherit-build"]);
       } },
       { name: "222/00 task00 outline · review model and effort, a code-review-qualified model flag → the flag model and the configured review effort", run() {
         const { choices } = parseSessionChoices({ model: ["code-review=gpt-6.2-sol"] });
@@ -293,19 +293,19 @@ export const runtimeSelectionTests = [
         assert.equal(phaseChoiceOf(execution, "review").modelSource, "--model");
         assert.equal(phaseChoiceOf(execution, "review").effortSource, "work.agents.codeReview.effort");
       } },
-      { name: "222/00 task00 outline · only continue effort, a code-review-qualified thinking flag → the inherited model and the flag effort", run() {
+      { name: "222/00 task00 outline · only build effort, a code-review-qualified thinking flag → the inherited model and the flag effort", run() {
         const { choices } = parseSessionChoices({ thinking: ["code-review=low"] });
-        const config = project({}, { effort: { continue: "medium" } });
+        const config = project({}, { effort: { build: "medium" } });
         const execution = plan(config, { choices });
         assert.equal(execution.runtime, "claude");
-        assert.deepEqual([execution.phases.review.model, execution.phases.review.effort], [execution.phases.continue.model, "low"]);
+        assert.deepEqual([execution.phases.review.model, execution.phases.review.effort], [execution.phases.build.model, "low"]);
         assert.equal(execution.phases.review.effortSource, "--thinking");
-        assert.equal(execution.phases.continue.effort, "medium");
+        assert.equal(execution.phases.build.effort, "medium");
       } },
       { name: "222/00 task00 outline · an unsupported review effort, no phase flags → a validation error before a session starts", run() {
         assert.throws(() => plan(project({ effort: "ultra" })), refusal("unsupported-effort", "work.agents.codeReview.effort"));
         assert.throws(() => plan({ work: { agents: { codeReview: { effort: "ultra" } } } }), refusal("unsupported-effort", "work.agents.codeReview.effort"), "Claude's own effort words");
-        assert.throws(() => plan(project({ model: "claude-opus-5-5" }, { models: { continue: "gpt-6.2-sol" }, effort: { continue: "ultra" } }), { capabilities: { codex: { ...catalog.codex, models: [model("gpt-6.2-sol", ["high", "ultra"], true)] } } }), refusal("unsupported-effort", "work.agents.codeReview.effort"), "an inherited effort is checked against the review's own runtime");
+        assert.throws(() => plan(project({ model: "claude-opus-5-5" }, { models: { build: "gpt-6.2-sol" }, effort: { build: "ultra" } }), { capabilities: { codex: { ...catalog.codex, models: [model("gpt-6.2-sol", ["high", "ultra"], true)] } } }), refusal("unsupported-effort", "work.agents.codeReview.effort"), "an inherited effort is checked against the review's own runtime");
         assert.throws(() => resolveExecution({ work: { agents: { codeReview: { runtime: "opencode" } } } }), refusal("invalid-runtime-settings", "work.agents.codeReview.runtime"));
         assert.throws(() => resolveExecution({ work: { agents: { codeReview: { model: " " } } } }), refusal("invalid-runtime-settings", "work.agents.codeReview.model"));
         assert.throws(() => resolveExecution({ work: { agents: { codeReview: { reviewer: "x" } } } }), refusal("invalid-runtime-settings", "work.agents.codeReview.reviewer"));
@@ -314,7 +314,7 @@ export const runtimeSelectionTests = [
       { name: "222/00 task01 E4 · Resume a new mixed plan after config edits: the resumed review uses the original Claude choice", run() {
         const config = project({ model: "claude-opus-5-5", effort: "high" });
         const recorded = plan(config);
-        assert.deepEqual(pick(recorded, "continue")[0], "codex");
+        assert.deepEqual(pick(recorded, "build")[0], "codex");
         assert.deepEqual(pick(recorded, "review"), ["claude", "claude-opus-5-5", "high"]);
         config.work.agents.codeReview = { model: "gpt-6.2-astra", effort: "low" };
         const bytes = JSON.stringify(recorded);
@@ -330,11 +330,11 @@ export const runtimeSelectionTests = [
         assert.equal(resolveCodeReview(config).on, true, "the operator has since configured a different review model");
         const bytes = JSON.stringify(historical);
         const resumed = resolveExecutionResume({ execution: historical });
-        assert.deepEqual(pick(resumed, "review"), ["codex", "gpt-6.2-sol", "medium"], "the recorded continue choice, runtime included — never the configured review model");
+        assert.deepEqual(pick(resumed, "review"), ["codex", "gpt-6.2-sol", "medium"], "the recorded build choice, runtime included — never the configured review model");
         assert.deepEqual(validateExecutionEnvelope(historical), historical);
         assert.equal(JSON.stringify(historical), bytes, "the historical record is not rewritten");
         const v1 = codex();
-        assert.deepEqual(pick(resolveExecutionResume({ execution: v1 }), "review"), pick(v1, "continue"), "a single-runtime three-phase record reads the same way");
+        assert.deepEqual(pick(resolveExecutionResume({ execution: v1 }), "review"), pick(v1, "build"), "a single-runtime three-phase record reads the same way");
       } },
       ...[
         ["review model", { choices: { review: { model: "claude-sonnet-5-5", modelFlag: "--model" } } }, "--model"],

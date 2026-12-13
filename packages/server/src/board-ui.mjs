@@ -204,7 +204,7 @@ async function handleWorkApi(request, response, options = {}) {
     // (131/04, the fleet's posture), and every one passes `admitWriteRequest` before its body is
     // read.
     //
-    // THE phase doors (continue 2026-07-26; refine/verify m42 wave (b) — the
+    // THE phase doors (build 2026-07-26; refine/verify m42 wave (b) — the
     // one-door completion): "do this act, optionally naming where". Each may mint
     // an assignment. ONE implementation (handlePhaseDoor below); the routes are spelled
     // explicitly so the registry-derived route-coverage gate can see each literal.
@@ -222,8 +222,8 @@ async function handleWorkApi(request, response, options = {}) {
       sendJson(response, 200, result);
       return true;
     };
-    if (pathname === "/api/work/continue") {
-      return await handlePhaseDoor("continue");
+    if (pathname === "/api/work/build") {
+      return await handlePhaseDoor("build");
     }
     if (pathname === "/api/work/refine") {
       return await handlePhaseDoor("refine");

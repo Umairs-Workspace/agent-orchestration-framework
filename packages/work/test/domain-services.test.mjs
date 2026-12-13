@@ -26,13 +26,13 @@ test('brief reads use supplied item paths and the compiler remains bounded', asy
   await mkdir(path.join(story, 'tasks'), { recursive: true });
   await writeFile(path.join(root, 'SPEC.md'), '# Fixture\n\n## Objective\n\nPreserve the contract.\n');
   await writeFile(path.join(story, 'STORY.md'), '# Story\n\n## User story\n\nRead the supplied stream.\n');
-  const brief = await compileBriefForItem({ itemRef: '01/00', phase: 'continue', itemType: 'story', itemDir: story, milestoneDir: root });
+  const brief = await compileBriefForItem({ itemRef: '01/00', phase: 'build', itemType: 'story', itemDir: story, milestoneDir: root });
   assert.ok(brief);
   assert.match(JSON.stringify(brief), /01\/00/);
   assert.match(JSON.stringify(brief), /Read the supplied stream/);
   assert.throws(() => compilePhaseBrief({}), /no item ref/);
   assert.ok(brief.text.length <= PHASE_BRIEF_MAX_CHARS);
-  const bounded = compilePhaseBrief({ itemRef: "01/00", phase: "continue", story: "x".repeat(PHASE_BRIEF_MAX_CHARS * 2) });
+  const bounded = compilePhaseBrief({ itemRef: "01/00", phase: "build", story: "x".repeat(PHASE_BRIEF_MAX_CHARS * 2) });
   assert.ok(bounded.text.length <= PHASE_BRIEF_MAX_CHARS);
 });
 

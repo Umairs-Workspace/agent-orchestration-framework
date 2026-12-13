@@ -25,7 +25,7 @@ const read = (rel) => readFileSync(fileURLToPath(new URL(rel, root)), "utf8");
 const DESIGNER = "packages/acd/assets/agents/aof-designer.md";
 const QA = "packages/acd/assets/agents/aof-qa.md";
 const VERIFY = "packages/acd/assets/commands/verify.md";
-const CONTINUE = "packages/acd/assets/commands/continue.md";
+const CONTINUE = "packages/acd/assets/commands/build.md";
 const REFINE = "packages/acd/assets/commands/refine.md";
 const TEMPLATE = "packages/acd/assets/templates/milestone/DESIGN.md";
 

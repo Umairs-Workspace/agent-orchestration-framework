@@ -85,15 +85,15 @@ const DAY_ONE_LOOPS = [
   "loop:build-to-green",
   "loop:review-fix-rereview",
   "loop:verify-triage-accept",
-  "loop:autonomous-cascade",
+  "loop:plan-cascade",
   "loop:run-resilience",
   "loop:retrospective-memory-ingest",
   "loop:mesh-assignment-reclaim",
 ];
 const DAY_ONE_ACTORS = ["actor:operator", "actor:product-owner"];
-const DECLARED_OPTIMIZERS = ["loop:autonomous-cascade", "loop:build-to-green", "loop:review-fix-rereview"];
+const DECLARED_OPTIMIZERS = ["loop:plan-cascade", "loop:build-to-green", "loop:review-fix-rereview"];
 const OWNER_UNKNOWN_RECORDS = [
-  "autonomous-cascade.md",
+  "plan-cascade.md",
   "build-to-green.md",
   "mesh-assignment-reclaim.md",
   "retrospective-memory-ingest.md",
@@ -108,7 +108,7 @@ const CURRENT_CEILING_OVERRIDES = Object.freeze({
   "loop:review-fix-rereview": "config:work.loop.reviewRounds",
 });
 const DAY_ONE_EDGES = [
-  ["actor:operator", "target-setting", "loop:autonomous-cascade"],
+  ["actor:operator", "target-setting", "loop:plan-cascade"],
   ["actor:product-owner", "target-setting", "loop:verify-triage-accept"],
 ];
 // EDGES AUTHORED AFTER MILESTONE 52, ON DAY-ONE RECORDS — projected out of this HISTORICAL census
@@ -119,7 +119,7 @@ const DAY_ONE_EDGES = [
 //
 // TRIAGED, NOT QUIETLY UPDATED (this file's own rule, header, last paragraph). The discrepancy
 // reached a reviewer: 58/ADR-001 §2 AUTHORS five ownership edges as design acts, three of them on
-// `actor:operator` and two on `loop:autonomous-cascade`, because RESEARCH §Q1 found five loops with
+// `actor:operator` and two on `loop:plan-cascade`, because RESEARCH §Q1 found five loops with
 // no citable owner. Every one of them is named here rather than absorbed into a bigger number, so
 // the projection is itself a census a reviewer can read — and the day-one pin stays at exactly two.
 // The arbiter's own `veto`/`parameter-tuning` edges need no entry: `arbiter` is a later kind and the
@@ -132,9 +132,9 @@ const POST_52_EDGES = [
   // 58/ADR-001 §4 — the human sets the arbiter's priority; the only non-loop target admitted.
   ["actor:operator", "target-setting", "arbiter:speed-thoroughness-autonomy"],
   // 58/ADR-001 §3 — the cascade's selected item IS the build loop's setpoint.
-  ["loop:autonomous-cascade", "target-setting", "loop:build-to-green"],
+  ["loop:plan-cascade", "target-setting", "loop:build-to-green"],
   // 58/ADR-001 §3 — and the review loop's.
-  ["loop:autonomous-cascade", "target-setting", "loop:review-fix-rereview"],
+  ["loop:plan-cascade", "target-setting", "loop:review-fix-rereview"],
 ];
 const isPost52 = (edge) =>
   POST_52_EDGES.some(([source, key, target]) => edge.source === source && edge.key === key && edge.target === target);
@@ -145,7 +145,7 @@ const DAY_ONE_EVENT_CADENCE = {
   "loop:build-to-green": "event:per-phase",
   "loop:review-fix-rereview": "event:per-phase",
   "loop:verify-triage-accept": "event:per-item",
-  "loop:autonomous-cascade": "event:per-item",
+  "loop:plan-cascade": "event:per-item",
   "loop:run-resilience": "event:per-run-start",
   "loop:retrospective-memory-ingest": "event:per-milestone",
 };
@@ -388,9 +388,9 @@ const PHASE_LOOP_CASES = [
     optimizing: "false",
   },
   {
-    loop: "loop:autonomous-cascade",
+    loop: "loop:plan-cascade",
     owner: "unknown",
-    ceiling: "config:work.autonomous.maxAttempts",
+    ceiling: "config:work.loop.maxAttempts",
     measurement: "command:work:next",
     optimizing: "true",
   },
@@ -699,7 +699,7 @@ export const workLoopsRegistryCensusTests = [
         ["target-setting", ["loop:verify-triage-accept"]],
       ]);
       assert.ok(
-        byId.get("actor:operator").edges["target-setting"].some((endpoint) => endpoint.raw === "loop:autonomous-cascade"),
+        byId.get("actor:operator").edges["target-setting"].some((endpoint) => endpoint.raw === "loop:plan-cascade"),
         "the operator declares at least the cited floor",
       );
     },
@@ -1098,7 +1098,8 @@ export const workLoopsRegistryCensusTests = [
         const measurement = fieldEntries(node, "measurement").map((entry) => entry.raw);
         // The delivered feature table keeps the spelling it was accepted with; the shipped record names the
         // same document at its relocated home (142: src/bundle -> packages/core/assets).
-        const relocated = row.measurement.replace("prose:src/bundle/", "prose:packages/acd/assets/");
+        // 229/06: the command it names was renamed `build` (229/ADR-007), and the shipped record follows it.
+        const relocated = row.measurement.replace("prose:src/bundle/", "prose:packages/acd/assets/").replace("commands/continue.md", "commands/build.md");
         assert.ok(measurement.includes(relocated), `${row.loop}: measurement names ${relocated}`);
         const scheme = row.measurement.slice(0, row.measurement.indexOf(":") + 1);
         for (const raw of measurement) assert.ok(raw.startsWith(scheme), `${row.loop}: measurement kind ${scheme}`);

@@ -20,7 +20,7 @@
 // fourth runtime is therefore covered with no edit to this file. (`renderBundleOutputs` defaults to
 // `["claude"]` alone when handed nothing, so passing the derived set is load-bearing, not tidiness.)
 //
-// THE MEASURED DEFECT THIS CLOSES. Commit `231ee134` moved `packages/acd/assets/commands/continue.md`,
+// THE MEASURED DEFECT THIS CLOSES. Commit `231ee134` moved `packages/acd/assets/commands/build.md`,
 // `packages/acd/assets/manifest.json` and the three tracked runtime renders as ONE change. A control
 // stopping at the manifest would pass a story that left three tracked files stale — TECH_DEBT
 // item 54's drift one layer earlier. Milestone 71 verified those renders BY HAND at three separate
@@ -122,8 +122,8 @@ function trackedFiles() {
 
 // What ONE member renders, asked of the render engine rather than pattern-matched off an output's
 // resource id. That distinction is load-bearing and was measured: the codex render of
-// `packages/acd/assets/commands/continue.md` presents as `skill:aof-continue`, NOT `command:continue`, so a
-// control keyed on the output's own resource id silently loses `.codex/skills/aof-continue/SKILL.md`
+// `packages/acd/assets/commands/build.md` presents as `skill:aof-build`, NOT `command:build`, so a
+// control keyed on the output's own resource id silently loses `.codex/skills/aof-build/SKILL.md`
 // — one of the three tracked files commit `231ee134` moved — and would pass the very story this
 // control exists to catch. Rendering the member alone asks "what does THIS member produce?" and
 // needs no knowledge of any runtime's id-mapping convention, so a fourth runtime with a fourth
@@ -256,7 +256,7 @@ export const archTests = [
     name: "arch/71 FF-7106: non-vacuity — an open story declaring a bundle member WITHOUT the manifest is reported, naming the story and the missing sibling",
     run: async () => {
       const { sources, renders } = await world();
-      const member = "packages/acd/assets/commands/continue.md";
+      const member = "packages/acd/assets/commands/build.md";
       assert.ok(sources.has(member), "the plant's subject really is a bundle member");
 
       const declared = [member, ...[...(renders.get(sources.get(member)) ?? [])]];
@@ -277,7 +277,7 @@ export const archTests = [
     name: "arch/71 FF-7106: non-vacuity — an open story declaring a bundle member without its TRACKED RENDERED copies is reported, one finding per missing render",
     run: async () => {
       const { sources, renders } = await world();
-      const member = "packages/acd/assets/commands/continue.md";
+      const member = "packages/acd/assets/commands/build.md";
       const key = sources.get(member);
       const expectedRenders = [...(renders.get(key) ?? [])].sort();
 
@@ -302,7 +302,7 @@ export const archTests = [
     name: "arch/71 FF-7106: the horizon really excludes a done item — including the CRLF checkout, the read whose first draft reported 33 false violations",
     run: async () => {
       const { sources, renders } = await world();
-      const member = "packages/acd/assets/commands/continue.md";
+      const member = "packages/acd/assets/commands/build.md";
       const violating = [member]; // no manifest, no renders — a violation if it were open
 
       assert.ok(siblingViolations([plant(violating)], sources, renders).length > 0, "the plant IS a violation while open");
@@ -373,14 +373,14 @@ export const archTests = [
       // cannot show the filter working and an assertion that it does would be false.
       const narrowed = trackedRenders(bundle, runtimes, new Set([".aof/frozen-set.jsonc"]));
       assert.deepEqual([...(narrowed.get("asset:frozen-set-declaration") ?? [])], [".aof/frozen-set.jsonc"]);
-      assert.equal(narrowed.has("command:continue"), false, "a render git does not track is never demanded of a story");
+      assert.equal(narrowed.has("command:build"), false, "a render git does not track is never demanded of a story");
     },
   },
   {
     name: "arch/71 FF-7106: the registration leg is DELIBERATELY ABSENT — a complete write set is not asked for the test runner it does not change",
     run: async () => {
       const { sources, renders } = await world();
-      const member = "packages/acd/assets/commands/continue.md";
+      const member = "packages/acd/assets/commands/build.md";
       const complete = [member, MANIFEST, ...[...(renders.get(sources.get(member)) ?? [])]];
 
       assert.deepEqual(

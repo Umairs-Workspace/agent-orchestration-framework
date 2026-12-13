@@ -500,7 +500,7 @@ export const runCommandsTests = [
       try {
         await buildStream(workDir);
         const ctx = await ctxFor(repo);
-        // The driver's run is the MILESTONE's (a driven /aof:continue 19 orchestrator).
+        // The driver's run is the MILESTONE's (a driven /aof:build 19 orchestrator).
         const minted = await invoke("work:run-start", { ref: "19" }, ctx);
         const row = await itemRow(workDir, "19");
         const driven = { ...ctx, env: { AOF_RUN_ID: minted.runId, AOF_RUN_ITEM_DIR: row.dir } };

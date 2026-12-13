@@ -1,4 +1,5 @@
 import { decideLoopScope } from "@aof/work-loop/engine";
+import { currentAssignmentPhase } from "@aof/contracts/legacy-run-values";
 // src/mesh/assignment-directive.mjs — the per-assignment PHASE directive (which
 // lifecycle command a worker runs), for milestone 38's UI-driven assignment
 // (extending story 04). The dispatch tick used to hardcode ONE command for every
@@ -35,11 +36,12 @@ import { decideLoopScope } from "@aof/work-loop/engine";
 
 // The closed set of dispatchable phases (the ACD lifecycle verbs a worker can be told
 // to run). The three lifecycle verbs mirror apps/ui/src/board/action.mjs's own primaryAction
-// kinds (refine → continue → verify); `autonomous` is the CASCADE directive (operator,
+// kinds (refine → build → verify); `start` is the CASCADE directive (operator,
 // 2026-07-26: "continue xy should be a continuation of the entire milestone. All
-// stories") — the continue door resolves a MILESTONE continue to it, so the worker
-// drives refine → build → verify across the whole item instead of one slice.
-export const ASSIGNMENT_PHASES = ["refine", "continue", "verify", "autonomous"];
+// stories") — the build door resolves a MILESTONE build to it, so the worker
+// launches the loop over the whole item instead of one slice. It was called `autonomous` until
+// 229/ADR-007 §2; an assignment persisted under that word reads as `start` (the translation table).
+export const ASSIGNMENT_PHASES = ["refine", "build", "verify", "start"];
 export const DEFAULT_ASSIGNMENT_PHASE = "refine";
 
 export function isAssignmentPhase(value) {
@@ -50,9 +52,9 @@ export function isAssignmentPhase(value) {
 // item's EXISTING mesh branch". Every phase except `refine` accumulates on the
 // branch the refine created (continue-on-existing-branch, 2026-07-25): a refine
 // mints the branch, everything after builds on it. MEASURED (2026-07-27, the
-// first autonomous dispatch): the dispatch tick hand-spelled
-// `phase === "continue" || phase === "verify"` at its own call site, so the new
-// `autonomous` phase silently fell to the no-baseBranch default — the worker
+// first cascade dispatch): the dispatch tick hand-spelled
+// `phase === "build" || phase === "verify"` at its own call site, so the new
+// cascade phase silently fell to the no-baseBranch default — the worker
 // built milestone 18 in a FRESH worktree off main, where none of the refine's
 // stories exist, and the session reasoned from a wrong-base checkout. A phase
 // list spelled anywhere but here is that defect waiting to recur; an unknown
@@ -64,20 +66,17 @@ export function phaseRunsOnItemBranch(phase) {
 // assignmentDirectiveCommand(phase, itemRef) — the phase → whole-command-string mapper
 // the worker types into its interactive `claude` PTY. `refine` carries `--all`
 // (the headless-worker cascade — a worker has no human to stop at each sub-step, exactly
-// the pre-existing default); `continue`/`verify` do NOT (neither command's argument-hint
-// accepts `--all` — src/bundle/commands/{continue,verify}.md). `autonomous` is
-// the whole-item cascade (`/aof:autonomous <ref>` — src/bundle/commands/autonomous.md
-// takes a single NN range): drive the item refine → build → verify until done, stopping
-// only for a genuine human gate. An unknown phase degrades to the refine default (never
+// the pre-existing default); `build`/`verify` do NOT (neither command's argument-hint
+// accepts `--all` — src/bundle/commands/{build,verify}.md). `start` is the whole-item
+// cascade, and it is NOT a command: it launches the loop (see `assignmentDirectiveResolution`), so
+// it has no case here. An unknown phase degrades to the refine default (never
 // a blank/garbage command typed into a live PTY).
 export function assignmentDirectiveCommand(phase, itemRef) {
   switch (phase) {
-    case "continue":
-      return `/aof:continue ${itemRef}`;
+    case "build":
+      return `/aof:build ${itemRef}`;
     case "verify":
       return `/aof:verify ${itemRef}`;
-    case "autonomous":
-      return `/aof:autonomous ${itemRef}`;
     case "refine":
     default:
       return `/aof:refine ${itemRef} --all`;
@@ -94,13 +93,13 @@ export function assignmentDirectiveCommand(phase, itemRef) {
 export const ASSIGNMENT_LAUNCH_SESSION = "session";
 export const ASSIGNMENT_LAUNCH_LOOP = "loop";
 
-// The ONE phase with a coordinator to remove. `/aof:autonomous <ref>` is a session that
-// decides the order of refine, build and verify for itself on a machine nobody is
-// watching; that ordering is what moves into code here. `refine --all` is NOT
+// The ONE phase with a coordinator to remove. The cascade was a slash command once, a session that
+// decided the order of refine, build and verify for itself on a machine nobody is
+// watching; that ordering moved into code at 63, and the command was deleted at 229/07. `refine --all` is NOT
 // this phase and must never be reached by matching the word: it cascades WITHIN the
 // refine step, `GATE_ORDER` has no rung for it and `work:loop` has no scope form that
 // expresses it (ADR-006 §1a), so it stays a session with its delivered string.
-export const ASSIGNMENT_LOOP_PHASE = "autonomous";
+export const ASSIGNMENT_LOOP_PHASE = "start";
 
 // The coded refusal a scope the loop declares no form for produces. Raised HERE, at the
 // control, so the dispatch tick can decline to send anything at all (ADR-010 §3):
@@ -201,7 +200,8 @@ export function setAssignmentPhase(store, assignmentId, phase, { now } = {}) {
 export function readAssignmentPhase(store, assignmentId) {
   ensureAssignmentDirectiveTable(store);
   const row = store.db.prepare("SELECT phase FROM global_assignment_directives WHERE assignment_id = ?").get(assignmentId);
-  return row?.phase ?? null;
+  // 229/06 (ADR-007 §3) — an assignment written before the rename reads as `build`, through the table.
+  return currentAssignmentPhase(row?.phase ?? null);
 }
 
 // ── the item → ACTIVE mesh branch CACHE (VERIFICATION, continue-on-existing-branch

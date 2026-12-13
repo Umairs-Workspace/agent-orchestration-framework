@@ -813,7 +813,7 @@ const FASTER_THAN_THE_LOOP = [
     name: "63/00/03 a registry nobody supplied is not a registry that answered nothing",
     run: async () => {
       // THE FALSIFYING CASE. Compiled with no registry, the shipped declaration's four pointers
-      // were reported `loop-not-declared` — a positive claim that `loop:autonomous-cascade`,
+      // were reported `loop-not-declared` — a positive claim that `loop:plan-cascade`,
       // `loop:build-to-green`, `loop:review-fix-rereview` and `loop:verify-triage-accept` resolve
       // to nothing. All four ARE declared in `.aof/controls/`, so that answer was not imprecise, it
       // was FALSE, and 63/05's face would have rendered it as a sentence.

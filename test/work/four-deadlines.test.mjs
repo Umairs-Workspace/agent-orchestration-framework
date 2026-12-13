@@ -153,7 +153,7 @@ export const fourDeadlinesTests = [
           scope: "03",
           level: "L2",
           cap: 3,
-          phase: "continue",
+          phase: "build",
           cycle: 1,
           startedAt: "2026-08-22T10:00:00.000Z",
         };

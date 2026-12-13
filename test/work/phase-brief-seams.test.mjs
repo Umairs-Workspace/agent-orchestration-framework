@@ -16,7 +16,7 @@ import { mkdtemp, rm, mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 const driveInteractiveClaudeSession = _aofSessions.agentSessionDriver.driveInteractiveClaudeSession;
-const continueDriverCommand = _aofApplication.getCommand("work:drive-continue");
+const buildDriverCommand = _aofApplication.getCommand("work:drive-build");
 const refineDriverCommand = _aofApplication.getCommand("work:drive-refine");
 const verifyDriverCommand = _aofApplication.getCommand("work:drive-verify");
 import { createFakeWhich, createFakePtySpawn } from "../support/mesh-worker-terminal-fixture.mjs";
@@ -118,7 +118,7 @@ export const phaseBriefSeamsTests = [
       const fx = await driveFixture();
       try {
         const driver = scriptedDriver();
-        await continueDriverCommand.run({ ref: "03/01" }, { workspace: fx.workspace, agentSessionDriverOptions: driver.options });
+        await buildDriverCommand.run({ ref: "03/01" }, { workspace: fx.workspace, agentSessionDriverOptions: driver.options });
         const written = driver.fake.ptys[0].writes[0];
         assert.ok(written.includes("Item: 03/01"), "the driver received a compiled brief for that item (it names the item)");
         assert.ok(written.includes("## TASK CONTRACTS"), "the brief carries the task contracts");
@@ -152,7 +152,7 @@ export const phaseBriefSeamsTests = [
       });
       await handler({
         kind: "directive", to: NODE_ID, assignmentId: "asg-brief", itemRef: fx.itemRef,
-        workspaceId: fx.workspaceId, at: "2026-07-18T09:00:00.000Z", command: `/aof:continue ${fx.itemRef}`,
+        workspaceId: fx.workspaceId, at: "2026-07-18T09:00:00.000Z", command: `/aof:build ${fx.itemRef}`,
       });
       const written = ptys[0].writes[0];
       assert.ok(written.includes(`Item: ${fx.itemRef}`), "the driver received a compiled brief for that item, by value");
@@ -173,11 +173,11 @@ export const phaseBriefSeamsTests = [
       const which = createFakeWhich(["claude"]);
       const { spawn, spawnCalls, ptys } = createFakePtySpawn({ onWrite: ({ emitExit }) => emitExit(0) });
       const context = {
-        itemRef: "70/00", phase: "continue", truncated: false, dropped: [], notice: null,
+        itemRef: "70/00", phase: "build", truncated: false, dropped: [], notice: null,
         chars: "BRIEF-BODY".length, ceiling: 8000, text: "BRIEF-BODY",
         sections: [{ id: "item", title: "ITEM", text: "Item: 70/00" }],
       };
-      const brief = { itemRef: "70/00", worktreeCwd: "/wt", task: "continue", command: "/aof:continue 70/00", context };
+      const brief = { itemRef: "70/00", worktreeCwd: "/wt", task: "build", command: "/aof:build 70/00", context };
       const result = await driveInteractiveClaudeSession(brief, { ptySpawn: spawn, which });
       assert.equal(spawnCalls[0].options.cwd, "/wt", "worktreeCwd still drives the PTY cwd — unchanged");
       assert.equal(result.outcome, "done");
@@ -185,7 +185,7 @@ export const phaseBriefSeamsTests = [
       // command leads the PASTED BODY rather than the raw write. The framing is
       // transport (it is what makes a multi-line brief arrive as one turn instead of
       // eight); the CONTENT assertion is unchanged, and is read here through the frame.
-      assert.ok(unpasted(ptys[0].writes[0]).startsWith("/aof:continue 70/00"), "command still leads the directive input — unchanged");
+      assert.ok(unpasted(ptys[0].writes[0]).startsWith("/aof:build 70/00"), "command still leads the directive input — unchanged");
       assert.ok(unpasted(ptys[0].writes[0]).includes("BRIEF-BODY"), "the compiled context sits BESIDE the four keys, not replacing any");
     },
   },
@@ -196,14 +196,14 @@ export const phaseBriefSeamsTests = [
       const which = createFakeWhich(["claude"]);
       const { spawn, spawnCalls, ptys } = createFakePtySpawn({ onWrite: ({ emitExit }) => emitExit(0) });
       await driveInteractiveClaudeSession(
-        { itemRef: "70/00", worktreeCwd: "/wt", task: "continue", command: "/aof:continue 70/00" },
+        { itemRef: "70/00", worktreeCwd: "/wt", task: "build", command: "/aof:build 70/00" },
         { ptySpawn: spawn, which },
       );
       // "Byte-identical to today's" is a statement about what a caller with NO compiled
       // context gets relative to one WITH it: the bare command and nothing else. 70/06
       // changed the transport for both alike, so the invariant is read through the same
       // frame — the pasted body is exactly the command, with no brief appended.
-      assert.deepEqual(ptys[0].writes, [pasted("/aof:continue 70/00")[0]], "a caller that supplies no compiled context gets exactly today's single-command write");
+      assert.deepEqual(ptys[0].writes, [pasted("/aof:build 70/00")[0]], "a caller that supplies no compiled context gets exactly today's single-command write");
       assert.equal(spawnCalls.length, 1, "the spawn proceeds");
     },
   },
@@ -215,17 +215,17 @@ export const phaseBriefSeamsTests = [
       const { spawn, ptys } = createFakePtySpawn({ onWrite: ({ emitExit }) => emitExit(0) });
       const text = "As the loop, the phase is handed its full context by value and must not open any file to rediscover it.";
       const context = {
-        itemRef: "70/00", phase: "continue", truncated: false, dropped: [], notice: null,
+        itemRef: "70/00", phase: "build", truncated: false, dropped: [], notice: null,
         chars: text.length, ceiling: 8000, text,
         sections: [{ id: "story", title: "STORY", text: "the full context" }],
       };
       await driveInteractiveClaudeSession(
-        { itemRef: "70/00", worktreeCwd: "/wt", task: "continue", command: "/aof:continue 70/00", context },
+        { itemRef: "70/00", worktreeCwd: "/wt", task: "build", command: "/aof:build 70/00", context },
         { ptySpawn: spawn, which },
       );
       const first = ptys[0].writes[0];
       assert.ok(first.includes("the phase is handed its full context by value"), "the brief's content is present in the first input");
-      assert.ok(!first.includes("/aof:continue 70/00\n\nSTORY.md") && !first.match(/open.*(STORY|SPEC|ARCHITECTURE)/i), "the session is not merely told which files to open — the content itself is present");
+      assert.ok(!first.includes("/aof:build 70/00\n\nSTORY.md") && !first.match(/open.*(STORY|SPEC|ARCHITECTURE)/i), "the session is not merely told which files to open — the content itself is present");
     },
   },
   // Scenario Outline: both seams, same contract (local drive + mesh worker)
@@ -237,7 +237,7 @@ export const phaseBriefSeamsTests = [
       let driveWrite;
       try {
         const driver = scriptedDriver();
-        await continueDriverCommand.run({ ref: "03/01" }, { workspace: fx.workspace, agentSessionDriverOptions: driver.options });
+        await buildDriverCommand.run({ ref: "03/01" }, { workspace: fx.workspace, agentSessionDriverOptions: driver.options });
         driveWrite = driver.fake.ptys[0].writes[0];
       } finally {
         await fx.cleanup();
@@ -255,7 +255,7 @@ export const phaseBriefSeamsTests = [
           sendAssignmentStatus: recorder.sendAssignmentStatus, sendEffectStep: recorder.sendEffectStep,
           now: () => "2026-07-18T09:00:00.000Z", globalWorkStoreOptions: { env: fx.env }, ptySpawn: spawn, which: createFakeWhich(["claude"]),
         });
-        await handler({ kind: "directive", to: NODE_ID, assignmentId: "asg-seam", itemRef: fx.itemRef, workspaceId: fx.workspaceId, at: "2026-07-18T09:00:00.000Z", command: `/aof:continue ${fx.itemRef}` });
+        await handler({ kind: "directive", to: NODE_ID, assignmentId: "asg-seam", itemRef: fx.itemRef, workspaceId: fx.workspaceId, at: "2026-07-18T09:00:00.000Z", command: `/aof:build ${fx.itemRef}` });
         meshWrite = ptys[0].writes[0];
       }, { milestoneNumber: "35", storySlug: "demo", storyNumber: "00" });
       // both carried a compiled brief, and it has the shared compiler's canonical section
@@ -275,9 +275,9 @@ export const phaseBriefSeamsTests = [
         await refineDriverCommand.run({ ref: "03/01" }, { workspace: fx.workspace, agentSessionDriverOptions: d.options });
         const refineWrite = d.fake.ptys[0].writes[0];
         assert.ok(refineWrite.includes("## STORY") && refineWrite.includes("## MILESTONE OBJECTIVE") && refineWrite.includes("## STRUCTURAL CONSTRAINTS"), "a refine brief carries the full design picture");
-        // continue: outcome + contracts + constraints (no objective/dependencies section)
+        // build: outcome + contracts + constraints (no objective/dependencies section)
         d = scriptedDriver();
-        await continueDriverCommand.run({ ref: "03/01" }, { workspace: fx.workspace, agentSessionDriverOptions: d.options });
+        await buildDriverCommand.run({ ref: "03/01" }, { workspace: fx.workspace, agentSessionDriverOptions: d.options });
         const continueWrite = d.fake.ptys[0].writes[0];
         assert.ok(continueWrite.includes("## STORY") && continueWrite.includes("## TASK CONTRACTS"), "a continue brief carries outcome + contracts");
         assert.ok(!continueWrite.includes("## MILESTONE OBJECTIVE"), "a continue brief carries the sections that phase needs, not every section that exists (no objective)");

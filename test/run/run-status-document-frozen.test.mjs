@@ -46,7 +46,7 @@ export const runStatusDocumentFrozenTests = [
     async run() {
       await withCacheReadFixture(async (fx) => {
         // (1) resolved on disk, with a loop-minted run in its `runs/` dir
-        const brief = { loop: { loopRunId: "l", scope: "00", level: "L2", cap: 3, phase: "continue", cycle: 2, startedAt: "2026-09-08T10:00:00.000Z", id: "id" } };
+        const brief = { loop: { loopRunId: "l", scope: "00", level: "L2", cap: 3, phase: "build", cycle: 2, startedAt: "2026-09-08T10:00:00.000Z", id: "id" } };
         await mintDiskRun(fx, { brief });
         const diskWithRun = await status(fx, "00");
         assert.deepEqual(keysOf(diskWithRun), ["ref", "runs", "answeredFrom"]);
@@ -127,7 +127,7 @@ export const runStatusDocumentFrozenTests = [
     name: "126/01 task02 — what is inside `runs` is unreshaped",
     async run() {
       await withCacheReadFixture(async (fx) => {
-        const loop = { loopRunId: "l", scope: "00", level: "L2", cap: 3, phase: "continue", cycle: 2, startedAt: "2026-09-08T10:00:00.000Z", id: "id" };
+        const loop = { loopRunId: "l", scope: "00", level: "L2", cap: 3, phase: "build", cycle: 2, startedAt: "2026-09-08T10:00:00.000Z", id: "id" };
         await mintDiskRun(fx, { brief: { loop } });
         const document = await status(fx, "00");
         const [record] = document.runs;
@@ -151,7 +151,7 @@ export const runStatusDocumentFrozenTests = [
     name: "126/01 task02 — the instant belongs to the RENDER, and the document never learns of it",
     async run() {
       await withCacheReadFixture(async (fx) => {
-        await mintDiskRun(fx, { brief: { loop: { loopRunId: "l", scope: "00", level: "L2", cap: 3, phase: "continue", cycle: 1, startedAt: "2026-09-08T10:00:00.000Z", id: "id" } } });
+        await mintDiskRun(fx, { brief: { loop: { loopRunId: "l", scope: "00", level: "L2", cap: 3, phase: "build", cycle: 1, startedAt: "2026-09-08T10:00:00.000Z", id: "id" } } });
         const document = await status(fx, "00");
         const before = JSON.parse(JSON.stringify(document));
 

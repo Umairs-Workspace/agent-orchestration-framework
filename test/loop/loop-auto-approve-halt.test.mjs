@@ -61,7 +61,7 @@ async function portal({ lane = false, mcp = null, optIn, projects = {}, configTe
     projectRoot: checkout,
     workDir,
     configPath: path.join(checkout, ".aof", "aof.config.json"),
-    config: { work: { dir: "wiki/work", autonomous: { maxAttempts: 3 }, ...(optIn === undefined ? {} : { loop: { autoApprove: optIn } }) } },
+    config: { work: { dir: "wiki/work", loop: { maxAttempts: 3, ...(optIn === undefined ? {} : { autoApprove: optIn }) } } },
   };
   const home = await mkdtemp(path.join(os.tmpdir(), "aof-claude-home-"));
   const configPath = path.join(home, ".claude.json");
@@ -100,7 +100,7 @@ function claudeDouble(p) {
       onWrite: (chunk, live) => {
         if (chunk !== SUBMIT_KEY || !live.writes.some((write) => write.startsWith(pasteOf("").slice(0, 6)))) return;
         const directive = live.writes.find((write) => write.startsWith(pasteOf("").slice(0, 6))).slice(6).replace(/\u001b\[201~$/u, "").split("\n\n")[0];
-        if (directive === "/aof:continue 03/01") replaceStatus(p.storyDoc, "in-review");
+        if (directive === "/aof:build 03/01") replaceStatus(p.storyDoc, "in-review");
         if (directive === "/aof:verify 03/01") replaceStatus(p.storyDoc, "done");
         if (directive === "/aof:verify 03") replaceStatus(p.specDoc, "done");
         setTimeout(() => live.exit(0), 0);
@@ -133,7 +133,7 @@ async function runLoop(p, claude) {
   return { state, halt, lines, elapsedMs: Date.now() - startedAt };
 }
 
-const typedDirective = (spawn) => spawn.pty.writes.some((write) => write.startsWith(`${pasteOf("").slice(0, 6)}/aof:continue 03/01`));
+const typedDirective = (spawn) => spawn.pty.writes.some((write) => write.startsWith(`${pasteOf("").slice(0, 6)}/aof:build 03/01`));
 const runsOf = async (p) => readRuns(await resolveItemExact(p.ctx, "03/01"));
 
 function captureDegrades() {

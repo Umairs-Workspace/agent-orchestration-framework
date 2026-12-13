@@ -148,7 +148,7 @@ export function createLoopStops({
     if (read.refusal) return read.refusal;
     const { declaration, latest } = read;
     if (declaration == null) {
-      return refuse(STOP_REFUSALS.noDeclaration, `No run in scope ${read.scope} carries a loop declaration — there is no loop to stop. Start one with \`aof work loop ${read.scope}\` (${STOP_REFUSALS.noDeclaration}).`);
+      return refuse(STOP_REFUSALS.noDeclaration, `No run in scope ${read.scope} carries a loop declaration — there is no loop to stop. Start one with \`aof work start ${read.scope}\` (${STOP_REFUSALS.noDeclaration}).`);
     }
     const localNode = meshNodeIdOf(workspace.config);
     const runNode = typeof latest?.node === "string" && latest.node.length > 0 ? latest.node : null;
@@ -198,10 +198,10 @@ export function createLoopStops({
     if (read.refusal) return read.refusal;
     const { declaration, latest } = read;
     if (declaration == null) {
-      return refuse(HAND_OFF_REFUSALS.noDeclaration, `No run in scope ${read.scope} carries a loop declaration — there is no loop to hand to the supervisor. Start one with \`aof work loop ${read.scope} --supervised\` (${HAND_OFF_REFUSALS.noDeclaration}).`);
+      return refuse(HAND_OFF_REFUSALS.noDeclaration, `No run in scope ${read.scope} carries a loop declaration — there is no loop to hand to the supervisor. Start one with \`aof work start ${read.scope} --supervised\` (${HAND_OFF_REFUSALS.noDeclaration}).`);
     }
     if (declaration.supervised !== true) {
-      return refuse(HAND_OFF_REFUSALS.notSupervised, `Loop ${declaration.loopRunId} in scope ${read.scope} is not supervised, so no supervisor relaunches it — resume it from a terminal with \`aof work loop ${read.scope} --resume${reclaim === true ? " --reclaim" : ""}\` (${HAND_OFF_REFUSALS.notSupervised}).`);
+      return refuse(HAND_OFF_REFUSALS.notSupervised, `Loop ${declaration.loopRunId} in scope ${read.scope} is not supervised, so no supervisor relaunches it — resume it from a terminal with \`aof work resume ${read.scope}${reclaim === true ? " --reclaim" : ""}\` (${HAND_OFF_REFUSALS.notSupervised}).`);
     }
     // As the stop refuses it (130/ADR-006 §1): the request is a file in THIS machine's aof home, so a
     // declaration whose latest run names another node is handed back on that node, never here.
@@ -212,7 +212,7 @@ export function createLoopStops({
     }
     const clock = clockOf(now);
     if (reclaim !== true && latest != null && isRunning(latest) && !isStale(latest, clock().getTime(), heartbeatFromConfig(workspace))) {
-      return refuse(HAND_OFF_REFUSALS.running, `Loop ${declaration.loopRunId} in scope ${read.scope} is running — there is nothing to hand back. If its process is gone and only its records say so, hand it back with a reclaim: \`aof work loop ${read.scope} --hand-off --reclaim\`, or \`/loop resume\` with \`reclaim: True\` (${HAND_OFF_REFUSALS.running}).`);
+      return refuse(HAND_OFF_REFUSALS.running, `Loop ${declaration.loopRunId} in scope ${read.scope} is running — there is nothing to hand back. If its process is gone and only its records say so, hand it back with a reclaim: \`aof work resume ${read.scope} --hand-off --reclaim\`, or \`/loop resume\` with \`reclaim: True\` (${HAND_OFF_REFUSALS.running}).`);
     }
     const dir = loopResumesDir();
     await requestLoopResume(dir, {
@@ -234,13 +234,9 @@ export function createLoopStops({
   // (`loop-start-resumable`): a fresh start would reset that halted loop's total budget, so the
   // refusal names the resume instead. Answers `{ ok: true, requested: true, scope, path }`.
   // `--hand-off-start` is its own request: each companion flag is refused before any read, naming both.
-  const START_COMPANIONS = Object.freeze([["stop", "--stop"], ["resume", "--resume"], ["handOff", "--hand-off"], ["dryRun", "--dry-run"], ["reclaim", "--reclaim"]]);
-
-  async function handOffStart(workspace, { scope, level = null, now, ...flags } = {}) {
-    const companion = START_COMPANIONS.find(([key]) => flags[key] === true);
-    if (companion != null) {
-      return refuse("invalid-input", `--hand-off-start and ${companion[1]} are exclusive: --hand-off-start asks the supervisor to start a new supervised loop and is its own request — pass it without ${companion[1]}.`);
-    }
+  // 229/05 — the start request's companions are `aof work start --hand-off`'s to refuse (start-hand-off-unsupported);
+  // this core takes the scope and the level alone.
+  async function handOffStart(workspace, { scope, level = null, now } = {}) {
     // The grammar is asked before any read, the hand-off's own order.
     const read = await scopeDeclaration(workspace, scope, START_REFUSALS);
     if (read.refusal) return read.refusal;
@@ -262,7 +258,7 @@ export function createLoopStops({
     const runNode = typeof latest?.node === "string" && latest.node.length > 0 ? latest.node : null;
     const local = localNode == null || runNode == null || runNode === localNode;
     if (declaration != null && declaration.supervised === true && local) {
-      return refuse(START_REFUSALS.resumable, `Scope ${read.scope} has a halted supervised loop (${declaration.loopRunId}) — a fresh start would reset its budget. Resume it instead: \`/loop resume ${read.scope}\`, or \`aof work loop ${read.scope} --hand-off\` (${START_REFUSALS.resumable}).`);
+      return refuse(START_REFUSALS.resumable, `Scope ${read.scope} has a halted supervised loop (${declaration.loopRunId}) — a fresh start would reset its budget. Resume it instead: \`/loop resume ${read.scope}\`, or \`aof work resume ${read.scope} --hand-off\` (${START_REFUSALS.resumable}).`);
     }
     // The id the mesh resolves (191/F-14): pinned first, then the path derivation `aof mesh repo
     // publish` registered. Only a workspace with neither anchor is refused, and the refusal names the
@@ -344,14 +340,45 @@ export function createLoopStops({
         } else if (asked) {
           lines.push(`${left} beat at ${lastAlive}, after this resume began: its owner is alive, so the reclaim did not settle it.`);
         } else if (Date.parse(lastAlive) <= nowMs) {
-          lines.push(`${left} is inside its heartbeat window (last alive ${lastAlive}, reclaimable after ${new Date(Date.parse(lastAlive) + stalenessMs).toISOString()}). If the loop that owned it is gone, resume with --reclaim.`);
+          lines.push(`${left} is inside its heartbeat window (last alive ${lastAlive}, reclaimable after ${new Date(Date.parse(lastAlive) + stalenessMs).toISOString()}). If the loop that owned it is gone, resume with \`aof work resume <scope> --reclaim\`.`);
         }
       }
     }
     return lines;
   }
 
+  // 229/05 (ADR-006 §1-§2) — THE STARTS ON THIS NODE, for `aof work stop` and `aof work resume` with no ref, and to
+  // tell whether a named one is running: one per top-level item whose latest declared loop ran here, named by the
+  // DECLARATION's own scope (a start on `229/03` is `229/03`, not its milestone). The stream is listed once and each
+  // item's runs read once. A done or archived item holds no start. `live` is a running, fresh latest run that has beaten
+  // since this machine booted: a run left "running" by a loop that died with the host is not live (the boot horizon a
+  // resume reclaims by, 2026-11-17).
+  async function startsOnNode(workspace, { now, top = null } = {}) {
+    const nowMs = clockOf(now)().getTime();
+    const bootedAt = hostBootedAtMs();
+    const localNode = meshNodeIdOf(workspace.config);
+    const rows = (await listItems(workspace.workDir, { view: await readWorkItemView(workspace) }))
+      .filter((row) => typeof row.dir === "string" && typeof row.ref === "string" && row.archived !== true);
+    const topOf = (ref) => ref.split("/")[0];
+    const heads = rows.filter((row) => !row.ref.includes("/") && row.number != null && row.status !== "done" && (top == null || row.ref === top));
+    const starts = [];
+    for (const head of heads) {
+      const runs = [];
+      for (const row of rows.filter((candidate) => topOf(candidate.ref) === head.ref)) runs.push(...await readRuns(row));
+      const declaration = readLoopDeclaration(runs);
+      if (declaration == null) continue;
+      const latest = latestRunCarrying(runs, declaration.loopRunId);
+      const runNode = typeof latest?.node === "string" && latest.node.length > 0 ? latest.node : null;
+      if (localNode != null && runNode != null && runNode !== localNode) continue;
+      const beat = Date.parse(latest?.heartbeatAt ?? latest?.updatedAt ?? "");
+      const live = latest != null && isRunning(latest) && !isStale(latest, nowMs, heartbeatFromConfig(workspace)) && !(Number.isFinite(beat) && beat < bootedAt);
+      starts.push({ scope: typeof declaration.scope === "string" && declaration.scope.length > 0 ? declaration.scope : head.ref, top: head.ref, loopRunId: declaration.loopRunId, live, status: head.status ?? null });
+    }
+    return starts;
+  }
+
   return Object.freeze({
+    startsOnNode,
     HAND_OFF_REFUSALS,
     START_REFUSALS,
     STOP_REFUSALS,

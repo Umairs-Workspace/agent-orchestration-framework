@@ -102,7 +102,7 @@ const LOOP_ROW_CLASS = "flex items-center gap-2 text-[13px] font-semibold text-p
 
 // The task-03 loop entry, with overrides.
 function E1(overrides = {}) {
-  return { loopRunId: "L1", workspaceId: "w1", scope: "129", level: "L2", cap: 3, phase: "continue", cycle: 1, ref: "129/04", runId: "r1", supervised: false, stop: null, ...overrides };
+  return { loopRunId: "L1", workspaceId: "w1", scope: "129", level: "L2", cap: 3, phase: "build", cycle: 1, ref: "129/04", runId: "r1", supervised: false, stop: null, ...overrides };
 }
 
 const className = (node) => (typeof node?.props?.className === "string" ? node.props.className : "");
@@ -154,7 +154,7 @@ async function writeLoopStream129(root, { state = "running", node = "control-a",
   const now = new Date().toISOString();
   const record = {
     runId: "r1", itemRef: "129/04", state, attempt: 1, outcome: state === "running" ? null : state, sessionId: null,
-    brief: brief ?? { loop: { loopRunId: "L1", scope: "129", level: "L2", cap: 3, phase: "continue", cycle: 1, startedAt: "2026-09-13T00:00:00.000Z", id: "loop-id", supervised: false } },
+    brief: brief ?? { loop: { loopRunId: "L1", scope: "129", level: "L2", cap: 3, phase: "build", cycle: 1, startedAt: "2026-09-13T00:00:00.000Z", id: "loop-id", supervised: false } },
     createdAt: "2026-09-13T00:00:00.000Z", updatedAt: now, failureReason: null, heartbeatAt: now, retryOf: null, reclaimedAt: null, node,
   };
   await writeFile(path.join(storyDir, "runs", "r1.json"), JSON.stringify(record, null, 2), "utf8");
@@ -1580,19 +1580,19 @@ export const fleetScopeTests = [
     name: "the-line-and-the-button-are-pure/03 fleetLoopLines renders the anatomy from the entry's fields — the state word second, phase+ref only when both stand, cycle/cap fail-closed, level and supervised in the title only (Examples)",
     async run() {
       const rows = [
-        { entry: E1(), line: "loop 129 · continue 129/04 · cycle 1 of 3", title: "loop 129 · continue 129/04 · cycle 1 of 3 · L2", stop: null },
-        { entry: E1({ stop: "drain" }), line: "loop 129 · stopping · continue 129/04 · cycle 1 of 3", title: "loop 129 · stopping · continue 129/04 · cycle 1 of 3 · L2", stop: "drain" },
-        { entry: E1({ stop: "cancel" }), line: "loop 129 · cancelling · continue 129/04 · cycle 1 of 3", title: "loop 129 · cancelling · continue 129/04 · cycle 1 of 3 · L2", stop: "cancel" },
-        { entry: E1({ stop: "halt" }), line: "loop 129 · continue 129/04 · cycle 1 of 3", title: "loop 129 · continue 129/04 · cycle 1 of 3 · L2", stop: null },
+        { entry: E1(), line: "loop 129 · build 129/04 · cycle 1 of 3", title: "loop 129 · build 129/04 · cycle 1 of 3 · L2", stop: null },
+        { entry: E1({ stop: "drain" }), line: "loop 129 · stopping · build 129/04 · cycle 1 of 3", title: "loop 129 · stopping · build 129/04 · cycle 1 of 3 · L2", stop: "drain" },
+        { entry: E1({ stop: "cancel" }), line: "loop 129 · cancelling · build 129/04 · cycle 1 of 3", title: "loop 129 · cancelling · build 129/04 · cycle 1 of 3 · L2", stop: "cancel" },
+        { entry: E1({ stop: "halt" }), line: "loop 129 · build 129/04 · cycle 1 of 3", title: "loop 129 · build 129/04 · cycle 1 of 3 · L2", stop: null },
         { entry: E1({ ref: null }), line: "loop 129 · cycle 1 of 3", title: "loop 129 · cycle 1 of 3 · L2", stop: null },
         { entry: E1({ phase: null }), line: "loop 129 · cycle 1 of 3", title: "loop 129 · cycle 1 of 3 · L2", stop: null },
         { entry: E1({ phase: "refine", ref: "129/01" }), line: "loop 129 · refine 129/01 · cycle 1 of 3", title: "loop 129 · refine 129/01 · cycle 1 of 3 · L2", stop: null },
         { entry: E1({ phase: "verify", ref: "129" }), line: "loop 129 · verify 129 · cycle 1 of 3", title: "loop 129 · verify 129 · cycle 1 of 3 · L2", stop: null },
-        { entry: E1({ cap: null }), line: "loop 129 · continue 129/04 · cycle 1", title: "loop 129 · continue 129/04 · cycle 1 · L2", stop: null },
-        { entry: E1({ cap: 0 }), line: "loop 129 · continue 129/04 · cycle 1", title: "loop 129 · continue 129/04 · cycle 1 · L2", stop: null },
-        { entry: E1({ cycle: null }), line: "loop 129 · continue 129/04", title: "loop 129 · continue 129/04 · L2", stop: null },
+        { entry: E1({ cap: null }), line: "loop 129 · build 129/04 · cycle 1", title: "loop 129 · build 129/04 · cycle 1 · L2", stop: null },
+        { entry: E1({ cap: 0 }), line: "loop 129 · build 129/04 · cycle 1", title: "loop 129 · build 129/04 · cycle 1 · L2", stop: null },
+        { entry: E1({ cycle: null }), line: "loop 129 · build 129/04", title: "loop 129 · build 129/04 · L2", stop: null },
         { entry: E1({ stop: "drain", ref: null, cap: null }), line: "loop 129 · stopping · cycle 1", title: "loop 129 · stopping · cycle 1 · L2", stop: "drain" },
-        { entry: E1({ level: "L3", supervised: true }), line: "loop 129 · continue 129/04 · cycle 1 of 3", title: "loop 129 · continue 129/04 · cycle 1 of 3 · L3 · supervised", stop: null },
+        { entry: E1({ level: "L3", supervised: true }), line: "loop 129 · build 129/04 · cycle 1 of 3", title: "loop 129 · build 129/04 · cycle 1 of 3 · L3 · supervised", stop: null },
       ];
       for (const row of rows) {
         const lines = fleetLoopLines({ activeRuns: [], sessions: [], loops: [row.entry] });
@@ -1837,8 +1837,8 @@ export const fleetScopeTests = [
         assert.equal(row.props.className, "flex items-center gap-2 text-[13px] font-semibold text-primary", "control-a: the DESIGN's row classes");
         const text = rowText(row);
         assert.equal(text.props.className, "min-w-0 truncate", "control-a: the text span truncates");
-        assert.equal(textOf(text), "loop 129 · continue 129/04 · cycle 1 of 3", "control-a: the line");
-        assert.equal(text.props.title, "loop 129 · continue 129/04 · cycle 1 of 3 · L2", "control-a: the whole value plus the level tail in title");
+        assert.equal(textOf(text), "loop 129 · build 129/04 · cycle 1 of 3", "control-a: the line");
+        assert.equal(text.props.title, "loop 129 · build 129/04 · cycle 1 of 3 · L2", "control-a: the whole value plus the level tail in title");
         const button = rowButton(row);
         assert.ok(button, "control-a: ONE button");
         assert.equal(button.props.type, "button");
@@ -1853,7 +1853,7 @@ export const fleetScopeTests = [
         const remote = nodeCard(app, "umamis-mac-mini");
         const [remoteRow] = loopRows(remote);
         assert.ok(remoteRow, "umamis-mac-mini: the line renders");
-        assert.equal(textOf(rowText(remoteRow)), "loop 129 · continue 129/04 · cycle 1 of 3");
+        assert.equal(textOf(rowText(remoteRow)), "loop 129 · build 129/04 · cycle 1 of 3");
         assert.ok(rowText(remoteRow).props.title.endsWith("· L2 · remote — stop from umamis-mac-mini's own console"), `umamis-mac-mini: the remote tail — got ${rowText(remoteRow).props.title}`);
         assert.equal(rowButton(remoteRow), null, "umamis-mac-mini: no button");
         assert.equal(rowMessage(remoteRow), null, "umamis-mac-mini: no message span");
@@ -1866,7 +1866,7 @@ export const fleetScopeTests = [
         const local = nodeCard(app, "control-a");
         const [row] = loopRows(local);
         assert.ok(row, "control-a: the line renders");
-        assert.equal(rowText(row).props.title, "loop 129 · continue 129/04 · cycle 1 of 3 · L2", "control-a: no tail — neither local nor remote");
+        assert.equal(rowText(row).props.title, "loop 129 · build 129/04 · cycle 1 of 3 · L2", "control-a: no tail — neither local nor remote");
         assert.equal(rowButton(row), null, "control-a: no button with localNodeId null");
         assert.equal(rowMessage(row), null, "control-a: no message span");
       });
@@ -1880,7 +1880,7 @@ export const fleetScopeTests = [
       await withLoopFleet({ loops: (E) => [E(), E({ scope: "131", loopRunId: "L2", ref: "131/00" })], activeRuns: [] }, async ({ app }) => {
         const card = nodeCard(app, "control-a");
         const rows = loopRows(card);
-        assert.deepEqual(rows.map((row) => textOf(rowText(row))), ["loop 129 · continue 129/04 · cycle 1 of 3", "loop 131 · continue 131/00 · cycle 1 of 3"], "two rows, 129 before 131");
+        assert.deepEqual(rows.map((row) => textOf(rowText(row))), ["loop 129 · build 129/04 · cycle 1 of 3", "loop 131 · build 131/00 · cycle 1 of 3"], "two rows, 129 before 131");
         assert.deepEqual(rows.map((row) => rowButton(row)?.props["aria-label"]), ["Stop loop 129 — the current drive finishes first", "Stop loop 131 — the current drive finishes first"], "each with its own Stop naming its scope");
         assert.deepEqual(regionLines(card), [], "no pinned line at all — and never `idle` while a loop exists");
         assert.ok(!textOf(card).includes("idle"), "the region holds no idle line");
@@ -1906,7 +1906,7 @@ export const fleetScopeTests = [
         assert.equal(rowButton(inFlight).props.disabled, true, "while held the button is disabled");
         assert.equal(rowButton(inFlight).props["aria-busy"], "true", "…with aria-busy");
         assert.equal(textOf(rowButton(inFlight)), "Stop", "…still reading Stop");
-        assert.equal(textOf(rowText(inFlight)), "loop 129 · continue 129/04 · cycle 1 of 3", "…and the line is unchanged");
+        assert.equal(textOf(rowText(inFlight)), "loop 129 · build 129/04 · cycle 1 of 3", "…and the line is unchanged");
         // A second click while held sends nothing: the button is disabled, and even a forced
         // click reaches an orchestration that is already in flight.
         assert.equal(rowButton(inFlight).props.disabled, true);
@@ -1917,7 +1917,7 @@ export const fleetScopeTests = [
         await pending;
         await app.flush();
         const after = loopRows(nodeCard(app, "control-a"))[0];
-        assert.equal(textOf(rowText(after)), "loop 129 · stopping · continue 129/04 · cycle 1 of 3", "on the 2xx the line reads stopping");
+        assert.equal(textOf(rowText(after)), "loop 129 · stopping · build 129/04 · cycle 1 of 3", "on the 2xx the line reads stopping");
         assert.equal(textOf(rowButton(after)), "Stop now", "…and the button reads Stop now");
         assert.equal(rowButton(after).props["aria-label"], "Stop loop 129 now — cancels the in-flight session");
         assert.equal(rowButton(after).props.className, STOP_DESTRUCTIVE, "…in the DESIGN's destructive classes");
@@ -1935,13 +1935,13 @@ export const fleetScopeTests = [
         await publish("control-a", { loops: [E()] });
         await app.advance(POLL_MS);
         const gap = loopRows(nodeCard(app, "control-a"))[0];
-        assert.equal(textOf(rowText(gap)), "loop 129 · stopping · continue 129/04 · cycle 1 of 3", "the propagation gap keeps stopping");
+        assert.equal(textOf(rowText(gap)), "loop 129 · stopping · build 129/04 · cycle 1 of 3", "the propagation gap keeps stopping");
         assert.equal(textOf(rowButton(gap)), "Stop now", "…and Stop now");
         // …and once the wire carries `drain`, nothing moves.
         await publish("control-a", { loops: [E({ stop: "drain" })] });
         await app.advance(POLL_MS);
         const caughtUp = loopRows(nodeCard(app, "control-a"))[0];
-        assert.equal(textOf(rowText(caughtUp)), "loop 129 · stopping · continue 129/04 · cycle 1 of 3", "the wire caught up — same line");
+        assert.equal(textOf(rowText(caughtUp)), "loop 129 · stopping · build 129/04 · cycle 1 of 3", "the wire caught up — same line");
         assert.equal(textOf(rowButton(caughtUp)), "Stop now", "…same button");
         assert.equal(rowButton(caughtUp).props.disabled, false);
       });
@@ -1960,7 +1960,7 @@ export const fleetScopeTests = [
         const answered = app.requestsMatching("/api/mesh/loop-stop");
         assert.equal(answered.length, 1, "one POST");
         const cancelled = loopRows(nodeCard(app, "control-a"))[0];
-        assert.equal(textOf(rowText(cancelled)), "loop 129 · cancelling · continue 129/04 · cycle 1 of 3", "the line reads cancelling");
+        assert.equal(textOf(rowText(cancelled)), "loop 129 · cancelling · build 129/04 · cycle 1 of 3", "the line reads cancelling");
         assert.equal(rowButton(cancelled), null, "the row holds no button");
         assert.equal(rowMessage(cancelled), null, "…and no message span");
         // The loop halts: the next poll's presence lists no loop and no run.
@@ -1978,8 +1978,8 @@ export const fleetScopeTests = [
     name: "the-card-renders/04 after a cancel the card follows the drive, not the clock — the same runId with stop: null keeps cancelling with no button; a new runId reads as a fresh loop line with Stop (Examples)",
     async run() {
       const rows = [
-        { runId: "r1", line: "loop 129 · cancelling · continue 129/04 · cycle 1 of 3", button: null },
-        { runId: "r2", line: "loop 129 · continue 129/04 · cycle 1 of 3", button: "Stop" },
+        { runId: "r1", line: "loop 129 · cancelling · build 129/04 · cycle 1 of 3", button: null },
+        { runId: "r2", line: "loop 129 · build 129/04 · cycle 1 of 3", button: "Stop" },
       ];
       for (const row of rows) {
         await withLoopFleet({ loops: (E) => [E({ stop: "drain" })], requestFirst: true }, async ({ app, publish, E }) => {
@@ -2109,8 +2109,8 @@ export const fleetScopeTests = [
       // 131/04 stacks a third board-ui mover (one hoisted admission and one route onto
       // `work:answer`), so this window widens by its comment's length too; the diagrams opt-out seam
       // stacks a fifth (one GET `/api/diagram/capability` branch), widening it once more, and milestone 170 a sixth (the scene route's own body limit), 171/02 a seventh (the diagram events stream),
-      // and 172/02 an eighth for 172/00 (the conversation route), widening it by 600 as FF-12603 leg 6 does.
-      assert.match(gate, /RE-PINNED by 133\/04[\s\S]{0,4000}\["packages\/server\/src\/board-ui\.mjs"/, "the board-ui pin moved after this story only with 133's stated reason");
+      // and 172/02 an eighth for 172/00 (the conversation route), widening it by 600 as FF-12603 leg 6 does; 229/06 a ninth (the build door's route), widening it by 400.
+      assert.match(gate, /RE-PINNED by 133\/04[\s\S]{0,4400}\["packages\/server\/src\/board-ui\.mjs"/, "the board-ui pin moved after this story only with 133's stated reason");
       const { archTests } = await import("../arch/loop/acd-loop-state-rides-the-run-record.test.mjs");
       const control = archTests.find((test) => /frozen store and board read surfaces/.test(test.name));
       assert.ok(control, "the FF-5307 digest control exists");

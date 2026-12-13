@@ -3,7 +3,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { rename, readdir, stat } from "node:fs/promises";
 import os from "node:os";
-import { loopBoundsFromConfig } from "@aof/contracts/loop-bounds";
+import { loopBoundsFromConfig } from "@aof/contracts/loop-bounds"; import { currentRunRecord } from "@aof/contracts/legacy-run-values";
 
 
 // Configured runtime services are supplied by core. Construction starts no I/O or timers.
@@ -62,7 +62,7 @@ export function createWorkerExecutionServices({ settleStrandedRuns, nativeExecut
 // <file> --sandbox workspace-write --ask-for-approval never` is the documented
 // fallback. The brief carries { itemRef, worktreeCwd, task } for ONE non-interactive
 // turn — a BOUNDED proxy for the build half (STORY.md's documented-default scope
-// call), NOT aof:continue's multi-agent depth. `@executable` coverage ALWAYS injects a
+// call), NOT aof:build's multi-agent depth. `@executable` coverage ALWAYS injects a
 // scripted spawnRuntime (no real binary) — the real driver is exercised only by the
 // task-05 @manual soak.
 //
@@ -205,7 +205,7 @@ async function phaseBriefContext(itemRef, worktreeItem, directiveCommand) {
   const command = typeof directiveCommand === "string" ? directiveCommand : "";
   const phase = command.includes("/aof:refine") ? "refine"
     : command.includes("/aof:verify") ? "verify"
-    : "continue";
+    : "build";
   try {
     const context = await compileBriefForItem({
       itemRef,
@@ -1674,7 +1674,7 @@ function createMeshWorkerTerminalResumeHandler(options = {}) {
         return;
       }
       // A continued run mints nothing (and raises no run.started fact).
-      runRecord = priorRunning;
+      runRecord = currentRunRecord(priorRunning); // 229/06 — a run recorded before the rename resumes as `build` (the table)
       let nativeResumeItem = null;
       if (Object.hasOwn(runRecord, "execution")) {
         try {
@@ -1683,7 +1683,7 @@ function createMeshWorkerTerminalResumeHandler(options = {}) {
             await nativeExecution.prepare(ws.projectRoot, worktreePath);
             nativeResumeItem = await resolveRefInWorktree(ws.projectRoot, ws.workDir, worktreePath, itemRef);
             if (nativeResumeItem == null) throw assignmentError("assignment-ref-unresolved", "native phase subject is missing in the worktree");
-            await nativeExecution.inspectPhase({ item, worktreeItem: nativeResumeItem, worktreePath, ws, execution: runRecord.execution, phase: runRecord.brief.phase ?? "continue" }, options);
+            await nativeExecution.inspectPhase({ item, worktreeItem: nativeResumeItem, worktreePath, ws, execution: runRecord.execution, phase: runRecord.brief.phase ?? "build" }, options);
             if (!await nativeExecution.canResume(sessionId, worktreePath, options)) throw assignmentError("native-resume-unavailable", "recorded native thread is unavailable");
           }
         } catch (error) {
@@ -1711,7 +1711,7 @@ function createMeshWorkerTerminalResumeHandler(options = {}) {
       if (await checkpointCrashes("before-spawn")) return;
       const nativeResume = runRecord.execution?.runtime === "codex";
       const launchRuntime = nativeResume
-        ? (_brief, driverOptions) => nativeExecution.drive({ item, worktreeItem: nativeResumeItem, worktreePath, ws, runRecord, phase: runRecord.brief.phase ?? "continue", answer: frame.answer }, driverOptions)
+        ? (_brief, driverOptions) => nativeExecution.drive({ item, worktreeItem: nativeResumeItem, worktreePath, ws, runRecord, phase: runRecord.brief.phase ?? "build", answer: frame.answer }, driverOptions)
         : spawnRuntime;
       const outcome = await launchRuntime(
         // A resume re-attaches to the conversation; the operator's answer (131/04), when the frame

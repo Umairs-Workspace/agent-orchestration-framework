@@ -90,7 +90,7 @@ export const RECORDS = {
 // The `brief.loop` envelope, in the shape `buildLoopDeclaration` mints — plus the `id` the producer
 // does NOT yet write (the join hole recorded in 78/STATE.md), which the projection requires. Named
 // here so the gap stays visible in the fixture rather than hidden behind a passing test.
-export const declaration = ({ id, loopRunId, phase = "continue", cycle = 1, startedAt = "2026-09-01T00:00:00.000Z", ...rest }) => ({
+export const declaration = ({ id, loopRunId, phase = "build", cycle = 1, startedAt = "2026-09-01T00:00:00.000Z", ...rest }) => ({
   loopRunId,
   id,
   scope: ITEM_REF,
@@ -304,7 +304,7 @@ export const loopRecordCommandTests = [
         assert.equal(build.ceiling.state, "bounded", "its ceiling state");
         assert.equal(build.ceiling.bound, CEILING_BOUND, "resolved to the bound in effect");
         assert.equal(build.ceiling.comparison, "over", "and compared against it");
-        assert.deepEqual(build.phases, ["continue"], "its phases");
+        assert.deepEqual(build.phases, ["build"], "its phases");
         assert.equal(build.attempts, 3, "its attempts");
         assert.equal(build.outcome, "done", "and its outcome");
 

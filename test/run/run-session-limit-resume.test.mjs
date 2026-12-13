@@ -2,7 +2,7 @@ import { defaultWorkspace as _aofWorkspace } from "aof/workspace-services";
 import { defaultApplication as _aofApplication } from "aof/default-application";
 import { defaultFoundation as _aofFoundation } from "aof/foundation-services";
 // Traceability wiring for 348 auto-resume — the session-limit park gate and the
-// deterministic re-entry face (work:resume).
+// deterministic re-entry face (work:run-retry).
 //
 // WHY THIS SUITE EXISTS. On vista-app milestone 348 three API session limits cost
 // 6h18m of dead run. The vocabulary had no word for that failure, so every kill was
@@ -37,7 +37,7 @@ const answerRunAsk = _aofApplication.execution.runs.answerRunAsk;
 const heartbeat = _aofApplication.execution.runs.heartbeat;
 const runRecordPath = _aofApplication.execution.runs.runRecordPath;
 const answerCommand = _aofApplication.getCommand("work:answer");
-const resumeCommand = _aofApplication.getCommand("work:resume");
+const runRetryCommand = _aofApplication.getCommand("work:run-retry");
 const resolveItemExact = _aofApplication.work.commandTools.resolve.resolveItemExact;
 const loopAsksDir = _aofApplication.loop.askRequest.loopAsksDir;
 const openAsk = _aofApplication.loop.askRequest.openAsk;
@@ -295,26 +295,26 @@ export const runSessionLimitResumeTests = [
         await invoke("work:run-start", { ref: "349", now: "2026-08-05T20:28:00.000Z" }, ctx);
         await invoke("work:run-complete", { ref: "349", outcome: "failed", reason: "agent_error", now: "2026-08-05T21:05:00.000Z" }, ctx);
 
-        const parked = await invoke("work:resume", { now: "2026-08-05T21:06:00.000Z" }, ctx);
+        const parked = await invoke("work:run-retry", { now: "2026-08-05T21:06:00.000Z" }, ctx);
         assert.equal(parked.resumed, false, "a bare sweep REPORTS; it never acts");
         assert.deepEqual(parked.pending.map((row) => row.ref), ["348"], "a judged agent_error is not 'waiting to come back'");
         assert.equal(parked.pending[0].state, "parked");
         assert.equal(parked.pending[0].readyAt, "2026-08-06T00:10:00.000Z");
         assert.deepEqual(parked.ready, [], "nothing is offered as actionable while it is still parked");
 
-        const ready = await invoke("work:resume", { now: "2026-08-06T00:11:00.000Z" }, ctx);
+        const ready = await invoke("work:run-retry", { now: "2026-08-06T00:11:00.000Z" }, ctx);
         assert.deepEqual(ready.ready, ["348"], "after the reset the sweep names exactly what to resume");
         assert.equal(ready.pending[0].state, "ready");
 
         // And the ACT face resumes the lineage through the same store authority.
-        const resumed = await invoke("work:resume", { ref: "348", now: "2026-08-06T00:12:00.000Z" }, ctx);
+        const resumed = await invoke("work:run-retry", { ref: "348", now: "2026-08-06T00:12:00.000Z" }, ctx);
         assert.equal(resumed.resumed, true);
         assert.equal(resumed.attempt, 2);
 
         // An item whose run is now in flight is not offered again — resuming it
         // would be refused duplicate-run, and offering an impossible action is
         // exactly the "confidently wrong next step" this command exists to remove.
-        const after = await invoke("work:resume", { now: "2026-08-06T00:13:00.000Z" }, ctx);
+        const after = await invoke("work:run-retry", { now: "2026-08-06T00:13:00.000Z" }, ctx);
         assert.deepEqual(after.ready, [], "an item with a running run is not offered for resume");
       } finally {
         await rm(repo, { recursive: true, force: true });
@@ -340,19 +340,19 @@ export const runSessionLimitResumeTests = [
 
         // Inside the liveness window it is WORKING, not stranded. Offering to resume
         // here would fight a live agent.
-        const soon = await invoke("work:resume", { now: "2026-08-05T21:05:00.000Z" }, ctx);
+        const soon = await invoke("work:run-retry", { now: "2026-08-05T21:05:00.000Z" }, ctx);
         assert.equal(soon.pending[0].state, "in-flight", "a recent run is working, not stranded");
         assert.deepEqual(soon.ready, [], "a live run is never offered for resume");
 
         // Three hours later, silent past the heartbeat window: STRANDED and offered.
-        const later = await invoke("work:resume", { now: "2026-08-06T00:00:00.000Z" }, ctx);
+        const later = await invoke("work:run-retry", { now: "2026-08-06T00:00:00.000Z" }, ctx);
         assert.equal(later.pending[0].state, "stranded");
         assert.equal(later.pending[0].silentSince, "2026-08-05T21:00:00.000Z", "it says how long nothing has been driving it");
         assert.deepEqual(later.ready, ["348"], "the operator is given exactly one thing to do");
 
         // Acting on it reclaims the stranded run FIRST (it has no terminal state, so
         // a bare retry would refuse no-retryable-run) and then resumes its lineage.
-        const resumed = await invoke("work:resume", { ref: "348", now: "2026-08-06T00:01:00.000Z" }, ctx);
+        const resumed = await invoke("work:run-retry", { ref: "348", now: "2026-08-06T00:01:00.000Z" }, ctx);
         assert.equal(resumed.resumed, true);
         assert.equal(resumed.attempt, 2, "the resume is on the SAME lineage, not a fresh start");
         assert.equal(resumed.sessionId, "sess-1", "the killed session is carried forward");
@@ -383,7 +383,7 @@ export const runSessionLimitResumeTests = [
         await invoke("work:run-complete", { ref: "348", outcome: "failed", reason: "runtime_offline", now: "2026-08-05T21:03:00.000Z" }, ctx);
         await invoke("work:run-retry", { ref: "348", now: "2026-08-05T21:04:00.000Z" }, ctx);
 
-        const swept = await invoke("work:resume", { now: "2026-08-06T00:00:00.000Z" }, ctx);
+        const swept = await invoke("work:run-retry", { now: "2026-08-06T00:00:00.000Z" }, ctx);
         assert.equal(swept.pending[0].attempt, 3, "the stranded run is the third attempt");
         assert.equal(swept.pending[0].state, "attempts-exhausted", "the ceiling outranks strandedness");
         assert.deepEqual(swept.ready, [], "a genuinely-failing item halts instead of looping — 20/ADR-002 unchanged");
@@ -580,14 +580,14 @@ function answerCli(world, args, { env = {} } = {}) {
 function answerVerbTests() {
   return [
     {
-      name: "131/04 task00 — work:answer is registered beside work:resume with a closed five-key schema",
+      name: "131/04 task00 — work:answer is registered beside work:run-retry with a closed five-key schema",
       run: async () => {
         const command = getCommand("work:answer");
         assert.equal(command, answerCommand, "the registry entry is resume.mjs's answerCommand");
         assert.deepEqual(command.cli.route, ["work", "answer"]);
         assert.deepEqual(Object.keys(command.input.properties), ["ref", "text", "as", "via", "now"]);
         assert.equal(command.input.additionalProperties, false, "the schema is closed");
-        assert.equal(getCommand("work:resume"), resumeCommand, "work:resume is unchanged in its home");
+        assert.equal(getCommand("work:run-retry"), runRetryCommand, "work:run-retry is the one run-lineage command (229/05: it is the old work:resume)");
       },
     },
     {
@@ -651,7 +651,7 @@ function answerVerbTests() {
         const document = await invoke("work:answer", { ref: "03/01", text: "take b", as: "umami", now: ANSWER_NOW }, ctx);
         assert.equal(document.delivery, "parked");
         assert.equal(document.by.actor, "umami");
-        assert.equal(document.resume, "aof work loop 03 --resume");
+        assert.equal(document.resume, "aof work resume 03");
         const record = await readAsk(dir, "R1");
         assert.equal(record.state, "answered");
         assert.equal(record.parkedAt, "2026-09-23T17:05:00.000Z", "its parkedAt is kept");
@@ -661,11 +661,11 @@ function answerVerbTests() {
       name: "131/04 task00 — a parked ask's resume names the ask's scope, else the ref's top-level item (five rows)",
       run: async () => {
         const rows = [
-          ["03/01", "03", "aof work loop 03 --resume"],
-          ["03/01", null, "aof work loop 03 --resume"],
-          ["03/01", "", "aof work loop 03 --resume"],
-          ["03", null, "aof work loop 03 --resume"],
-          ["03/01", "03/01", "aof work loop 03/01 --resume"],
+          ["03/01", "03", "aof work resume 03"],
+          ["03/01", null, "aof work resume 03"],
+          ["03/01", "", "aof work resume 03"],
+          ["03", null, "aof work resume 03"],
+          ["03/01", "03/01", "aof work resume 03/01"],
         ];
         for (const [index, [ref, scope, resume]] of rows.entries()) {
           await withAnswerWorld({ ask: { ref, scope } }, async ({ ctx, dir }) => {
@@ -944,7 +944,7 @@ function answerVerbTests() {
       run: async () => {
         const rows = [
           [false, "Answered 03/01 — the waiting session resumes with your answer (run R1)."],
-          [true, "Answered 03/01 — its run is parked; resume the loop with: aof work loop 03 --resume"],
+          [true, "Answered 03/01 — its run is parked; resume the loop with: aof work resume 03"],
         ];
         for (const [parked, line] of rows) {
           await withAnswerWorld({}, async (world) => {
@@ -1227,7 +1227,7 @@ function answerSweepTests() {
       run: () => withSweepWorld(async ({ ctx, item }) => {
         const runId = await waitingRun(item);
         await heartbeat(item, runId, { now: "2026-08-05T23:59:30.000Z" });
-        const swept = await invoke("work:resume", { now: SWEEP_NOW }, ctx);
+        const swept = await invoke("work:run-retry", { now: SWEEP_NOW }, ctx);
         assert.equal(swept.pending.length, 1);
         const [row] = swept.pending;
         assert.equal(row.ref, "348");
@@ -1250,7 +1250,7 @@ function answerSweepTests() {
         await heartbeat(item, runId, { now: "2026-08-05T23:59:30.000Z" });
         await invoke("work:run-start", { ref: "349", now: "2026-08-05T23:00:00.000Z" }, ctx);
         await invoke("work:run-complete", { ref: "349", outcome: "failed", reason: "session_limit", resumeAfter: "2026-08-06T00:10:00.000Z", now: "2026-08-05T23:30:00.000Z" }, ctx);
-        const swept = await invoke("work:resume", { now: SWEEP_NOW }, ctx);
+        const swept = await invoke("work:run-retry", { now: SWEEP_NOW }, ctx);
         assert.deepEqual(swept.pending.map((row) => row.ref), ["348", "349"], "348 is listed before 349");
         const [waiting, parked] = swept.pending;
         assert.deepEqual(Object.keys(waiting), [...ELEVEN, "askedAt", "parkedAt", "status", "title"]);
@@ -1266,7 +1266,7 @@ function answerSweepTests() {
         const runId = await waitingRun(item);
         await heartbeat(item, runId, { now: "2026-08-05T21:00:00.000Z" });
         await parkRunAsk(item, runId, { now: "2026-08-05T22:00:00.000Z" });
-        const swept = await invoke("work:resume", { now: SWEEP_NOW }, ctx);
+        const swept = await invoke("work:run-retry", { now: SWEEP_NOW }, ctx);
         const row = swept.pending.find((entry) => entry.ref === "348");
         assert.equal(row.state, "waiting-on-you");
         assert.equal(row.parkedAt, "2026-08-05T22:00:00.000Z");
@@ -1277,22 +1277,22 @@ function answerSweepTests() {
     {
       name: "131/04 task04 — the render prints the answer command, with or without a parked clause, and never offers to resume it",
       run: () => withSweepWorld(async ({ ctx, item }) => {
-        const render = getCommand("work:resume").cli.render;
+        const render = getCommand("work:run-retry").cli.render;
         const runId = await waitingRun(item);
         await heartbeat(item, runId, { now: "2026-08-05T23:59:30.000Z" });
-        const unparked = render(await invoke("work:resume", { now: SWEEP_NOW }, ctx));
+        const unparked = render(await invoke("work:run-retry", { now: SWEEP_NOW }, ctx));
         assert.ok(
           sweepLines(unparked).includes(`  348  NEEDS YOUR ANSWER — asked 2026-08-05T21:00:00.000Z  — answer: aof work answer 348 "…" (attempt 1/3, run ${runId})`),
           unparked,
         );
         await parkRunAsk(item, runId, { now: "2026-08-05T22:00:00.000Z" });
-        const text = render(await invoke("work:resume", { now: SWEEP_NOW }, ctx));
+        const text = render(await invoke("work:run-retry", { now: SWEEP_NOW }, ctx));
         const lines = sweepLines(text);
         assert.ok(lines.includes(`  348  NEEDS YOUR ANSWER — asked 2026-08-05T21:00:00.000Z, parked 2026-08-05T22:00:00.000Z  — answer: aof work answer 348 "…" (attempt 1/3, run ${runId})`), text);
         const answerAt = lines.indexOf("Answer:");
         assert.ok(answerAt > 0, "the tail holds Answer:");
         assert.equal(lines[answerAt + 1], '  aof work answer 348 "…"');
-        assert.ok(!lines.includes("  aof work resume 348"), "no resume line for a waiting run");
+        assert.ok(!lines.includes("  aof work run-retry 348"), "no retry line for a waiting run");
         assert.ok(!text.includes("waiting on you"), "the sweep never spells the notify phrase");
       }),
     },
@@ -1302,7 +1302,7 @@ function answerSweepTests() {
         const NOTHING_WAITING = "Nothing is ready yet — answer the questions above, or re-run this command after the earliest readyAt.";
         const rows = [
           ["only 348 waits", ["", "Read each question with: aof work questions", "Answer:", '  aof work answer 348 "…"', "", NOTHING_WAITING]],
-          ["349 ready", ["", "Read each question with: aof work questions", "Answer:", '  aof work answer 348 "…"', "", "Resume now:", "  aof work resume 349"]],
+          ["349 ready", ["", "Read each question with: aof work questions", "Answer:", '  aof work answer 348 "…"', "", "Retry now:", "  aof work run-retry 349"]],
           ["349 parked", ["", "Read each question with: aof work questions", "Answer:", '  aof work answer 348 "…"', "", NOTHING_WAITING]],
           ["348 answered, 349 parked", ["", "Nothing is ready yet — re-run this command after the earliest readyAt above."]],
         ];
@@ -1316,8 +1316,8 @@ function answerSweepTests() {
               const resumeAfter = label === "349 ready" ? "2026-08-05T23:40:00.000Z" : "2026-08-06T00:10:00.000Z";
               await invoke("work:run-complete", { ref: "349", outcome: "failed", reason: "session_limit", resumeAfter, now: "2026-08-05T23:30:00.000Z" }, ctx);
             }
-            const result = await invoke("work:resume", { now: SWEEP_NOW }, ctx);
-            const lines = sweepLines(getCommand("work:resume").cli.render(result));
+            const result = await invoke("work:run-retry", { now: SWEEP_NOW }, ctx);
+            const lines = sweepLines(getCommand("work:run-retry").cli.render(result));
             const lastRow = lines.findLastIndex((line) => /^ {2}\d/u.test(line) && /\(attempt /u.test(line));
             assert.deepEqual(lines.slice(lastRow + 1), tail, label);
           });
@@ -1332,13 +1332,13 @@ function answerSweepTests() {
           const item = await resolveItemExact({ workspace }, "00");
           const runId = await waitingRun(item);
           await heartbeat(item, runId, { now: "2026-08-05T23:59:30.000Z" });
-          const without = await runCommand(fx, "work:resume", { now: SWEEP_NOW });
+          const without = await runCommand(fx, "work:run-retry", { now: SWEEP_NOW });
           await plantCacheRow(fx, "07", { node: WORKER_NODE });
           await streamRun(fx, { ref: "07", runId: "w-07", state: "running", node: WORKER_NODE });
           const listed = await runCommand(fx, "work:list", {});
           const cacheOnly = listed.find((row) => row.ref === "07");
           assert.ok(cacheOnly != null && !cacheOnly.dir, "the stream answers 07 as a cache-only row (no dir)");
-          const swept = await runCommand(fx, "work:resume", { now: SWEEP_NOW });
+          const swept = await runCommand(fx, "work:run-retry", { now: SWEEP_NOW });
           assert.ok(!swept.pending.some((row) => row.ref === "07"), "no row names 07");
           assert.deepEqual(swept, without, "the sweep answers as it does without that row");
           assert.equal(swept.pending[0]?.state, "waiting-on-you", "the local waiting run is still named");
@@ -1437,7 +1437,7 @@ function answerSweepTests() {
         for (const [label, build, expected] of rows) {
           await withSweepWorld(async ({ ctx, item }) => {
             const runId = await build(item);
-            const swept = await invoke("work:resume", { now: SWEEP_NOW }, ctx);
+            const swept = await invoke("work:run-retry", { now: SWEEP_NOW }, ctx);
             const row = swept.pending.find((entry) => entry.ref === "348");
             assert.ok(row, `${label}: a row for 348`);
             assert.equal(row.state, expected.state, `${label}: state`);
@@ -1456,7 +1456,7 @@ function answerSweepTests() {
           await heartbeat(item, runId, { now: "2026-08-05T23:59:30.000Z" });
           await parkRunAsk(item, runId, { now: "2026-08-05T22:00:00.000Z" });
           const before = await readFile(runRecordPath(item, runId), "utf8");
-          const error = await expectCode(() => invoke("work:resume", { ref: "348", now: SWEEP_NOW }, ctx), "no-retryable-run");
+          const error = await expectCode(() => invoke("work:run-retry", { ref: "348", now: SWEEP_NOW }, ctx), "no-retryable-run");
           assert.equal(error.status, 409);
           assert.equal((await readRuns(item)).length, 1, "348 has one run");
           assert.equal(await readFile(runRecordPath(item, runId), "utf8"), before, "R's record is byte-unchanged");
@@ -1465,7 +1465,7 @@ function answerSweepTests() {
           const runId = await waitingRun(item);
           await answerRunAsk(item, runId, { answer: "b", by: { actor: "you", via: "cli", node: null }, now: "2026-08-05T21:10:00.000Z" });
           await rewriteRecord(item, runId, (record) => ({ ...record, heartbeatAt: "2026-08-05T00:00:00.000Z", updatedAt: "2026-08-05T21:10:00.000Z" }));
-          const resumed = await invoke("work:resume", { ref: "348", now: SWEEP_NOW }, ctx);
+          const resumed = await invoke("work:run-retry", { ref: "348", now: SWEEP_NOW }, ctx);
           assert.equal(resumed.resumed, true);
           assert.deepEqual(resumed.reclaimed, [runId], "R is reclaimed first");
           assert.equal(resumed.attempt, 2, "and attempt 2 resumes — today's path");

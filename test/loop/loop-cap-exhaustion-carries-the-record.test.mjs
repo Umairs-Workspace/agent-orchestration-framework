@@ -120,7 +120,7 @@ export const loopCapExhaustionCarriesTheRecordTests = [
         const { state, record } = await exhaust(capped, emitsPassing(["alpha", "beta"]), { report: capturingReport(), driver });
         assert.deepEqual(
           driver.typed.map((input) => input.split("\n\n")[0]),
-          ["/aof:continue 03/01 --solo", "/aof:verify 03/01", "/aof:refine 03 --solo"],
+          ["/aof:build 03/01 --solo", "/aof:verify 03/01", "/aof:refine 03 --solo"],
           "guard: the loop drove the build, crossed to verify, came back to a story still in-progress, and handed it to its plan",
         );
         // THE STOP IS UNCHANGED AND ITS PRODUCER IS THE ENGINE'S — no module outside
@@ -605,7 +605,7 @@ async function planFixture({ stories = 2, cap = 1, authoredParents = {}, sibling
     projectRoot,
     workDir,
     configPath: path.join(projectRoot, ".aof", "aof.config.json"),
-    config: { work: { dir: "wiki/work", autonomous: { maxAttempts: cap } } },
+    config: { work: { dir: "wiki/work", loop: { maxAttempts: cap } } },
   };
   return {
     projectRoot,
@@ -658,7 +658,7 @@ export const loopCapExhaustionReturnsToThePlanTests = [
         const { state, directives, refines } = await walk(fx);
         // THE COMMAND THE SHELL INVOKED IS `work:drive-refine`, observed as the directive the
         // refine phase driver types. No new command id, no new act kind, no `GATE_ORDER` row.
-        assert.deepEqual(directives, ["/aof:continue 03/01 --solo", "/aof:verify 03/01", "/aof:refine 03 --solo"]);
+        assert.deepEqual(directives, ["/aof:build 03/01 --solo", "/aof:verify 03/01", "/aof:refine 03 --solo"]);
         // …AND `state.driven` GAINED THE ROW.
         assert.equal(refines.length, 1, "exactly one refine row");
         assert.equal(refines[0].ref, PLAN_MILESTONE, "…aimed at the plan, not at the unit");
@@ -685,7 +685,7 @@ export const loopCapExhaustionReturnsToThePlanTests = [
       const fx = await planFixture({ stories: 1, cap: 1, sibling: true, authoredParents: { "01": 4 } });
       try {
         const { directives, refines } = await walk(fx);
-        assert.deepEqual(directives, ["/aof:continue 03/01 --solo", "/aof:verify 03/01", "/aof:refine 03 --solo"], "the directory decides, the key does not");
+        assert.deepEqual(directives, ["/aof:build 03/01 --solo", "/aof:verify 03/01", "/aof:refine 03 --solo"], "the directory decides, the key does not");
         assert.deepEqual(refines.map((row) => row.ref), [PLAN_MILESTONE]);
       } finally {
         await fx.cleanup();
@@ -705,14 +705,14 @@ export const loopCapExhaustionReturnsToThePlanTests = [
         try {
           const { state, refines } = await walk(fx, { scope: row.scope });
           const cycles = (state.driven ?? [])
-            .filter((driven) => driven.ref === "03/01" && driven.phase === "continue")
+            .filter((driven) => driven.ref === "03/01" && driven.phase === "build")
             .map((driven) => driven.cycle);
           assert.equal(cycles.length, row.cap, `scope ${row.scope} at cap ${row.cap}: exactly ${row.cap} row(s) for the unit under one phase`);
           assert.deepEqual(cycles, Array.from({ length: row.cap }, (_unused, index) => index + 1), "…their cycles are 1..cap with no gap and no repeat");
           // THE DECISION THAT FOLLOWS THE CAP-TH IS THE CAP-EXHAUSTION DECISION — here, the
           // hand-off, which is what proves no cap+1th drive of the unit was taken.
           assert.equal(refines.length, 1, "the cap-th drive is followed by the plan hand-off, not by another drive of the unit");
-          assert.equal((state.driven ?? []).filter((driven) => driven.ref === "03/01" && driven.phase === "continue").length, row.cap);
+          assert.equal((state.driven ?? []).filter((driven) => driven.ref === "03/01" && driven.phase === "build").length, row.cap);
         } finally {
           await fx.cleanup();
         }
@@ -768,7 +768,7 @@ export const loopCapExhaustionReturnsToThePlanTests = [
       try {
         const { state } = await walk(fx);
         const cycles = (state.driven ?? [])
-          .filter((row) => row.ref === "03/01" && row.phase === "continue")
+          .filter((row) => row.ref === "03/01" && row.phase === "build")
           .map((row) => row.cycle);
         assert.deepEqual(cycles, [1, 2], "the unit was driven exactly `cap` times…");
         // …AND NEVER A cap+1th TIME within this invocation, which is what a reset would buy it.

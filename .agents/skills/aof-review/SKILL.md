@@ -1,6 +1,6 @@
 ---
 name: "aof-review"
-description: "Review the operator's own build of a story — run its tests, walk continue's gate ladder and review lanes over the change, and hand every finding back. Builds nothing and fixes nothing; a clean review moves the story to in-review for aof:verify."
+description: "Review the operator's own build of a story — run its tests, walk build's gate ladder and review lanes over the change, and hand every finding back. Builds nothing and fixes nothing; a clean review moves the story to in-review for aof:verify."
 ---
 
 <!-- aof-generated: true; aof-runtime: codex -->

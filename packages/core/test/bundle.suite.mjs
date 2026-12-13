@@ -50,9 +50,9 @@ const COMMAND_IDS = [
   "add-task",
   "add-uat",
   "archive",
+  "assess",
   "assimilate-code",
-  "autonomous",
-  "continue",
+  "build",
   "delegate",
   "design-system",
   "diagram-review",
@@ -63,7 +63,6 @@ const COMMAND_IDS = [
   "insert-milestone",
   "insert-story",
   "insert-uat",
-  "loop-diagram",
   "manual",
   "map-tests",
   "migrate",
@@ -198,7 +197,6 @@ const reviewCommandBundleTests = [
   },
   ...[
     "packages/acd/assets/commands/assimilate-code.md",
-    "packages/acd/assets/commands/autonomous.md",
     "README.md",
     "docs/acd.md",
     ".aof/aof.config.json",
@@ -328,8 +326,8 @@ const teachCommandBundleTests = [
     name: "179/02 a practice member whose id is already declared is refused at load",
     run: () => {
       const practice = Object.freeze({ id: "planted", name: "@aof/planted-practice", assets: Object.freeze({ package: "@aof/planted-practice" }) });
-      const readFragment = () => ({ members: [{ id: "continue", kind: "command", file: "commands/continue.md", runtimes: ["claude"] }] });
-      assert.throws(() => readDescriptor({ integrations: [], practices: [practice], readFragment }), /"continue" contributed by @aof\/planted-practice is already declared by core/u);
+      const readFragment = () => ({ members: [{ id: "build", kind: "command", file: "commands/build.md", runtimes: ["claude"] }] });
+      assert.throws(() => readDescriptor({ integrations: [], practices: [practice], readFragment }), /"build" contributed by @aof\/planted-practice is already declared by core/u);
     },
   },
   {
@@ -350,7 +348,7 @@ export const bundleTests = [
   // ====================================================================
 
   {
-    name: "bundle/source-tree: the bundle root holds the complete ACD actor set (8 agents, 40 commands, 8 templates, 3 skills, 12 hooks)",
+    name: "bundle/source-tree: the bundle root holds the complete ACD actor set (8 agents, 39 commands, 8 templates, 3 skills, 12 hooks)",
     run: async () => {
       const ids = new Set(memberIds());
       for (const id of AGENT_IDS) assert.ok(ids.has(id), `missing agent ${id}`);
@@ -360,7 +358,7 @@ export const bundleTests = [
       const byKind = (kind) => descriptorMembers().filter((m) => m.kind === kind).length;
       for (const id of HOOK_IDS) assert.ok(ids.has(id), `missing hook ${id}`);
       assert.equal(byKind("agent"), 8, "8 agents");
-      assert.equal(byKind("command"), 40, "40 commands (design-system — extraction, contributed by @aof/design-system through the practices registry since 198/01 — teach — teaching, contributed by @aof/learning through the practices registry since 179/02 — hyperplan — the Hyperagent planning delegation, contributed by @aof/integration-hyperagent since 169/01 — incl. the 4 insert-* placement twins, `promote` — the one mint, 127/02 — `archive` — the move, 127/03 — assimilate-code, delegate, observe, init, pay-debt, loop-diagram, 145 — repair, 147 — explain, 150 — add-diagram, 151 — diagram-review, PR #13 — questions, 163 — prototype, 168 — manual, 179/00 — and map-tests, 190/04)");
+      assert.equal(byKind("command"), 39, "39 commands (design-system — extraction, contributed by @aof/design-system through the practices registry since 198/01 — teach — teaching, contributed by @aof/learning through the practices registry since 179/02 — hyperplan — the Hyperagent planning delegation, contributed by @aof/integration-hyperagent since 169/01 — incl. the 4 insert-* placement twins, `promote` — the one mint, 127/02 — `archive` — the move, 127/03 — assimilate-code, delegate, observe, init, pay-debt, assess, 229/01, which replaced loop-diagram (145) — repair, 147 — explain, 150 — add-diagram, 151 — diagram-review, PR #13 — questions, 163 — prototype, 168 — manual, 179/00 — and map-tests, 190/04)");
       assert.equal(byKind("skill"), 3, "3 codex delegation skills");
       assert.equal(byKind("template"), 8, "milestone/story/task/uat/spike/chore/prototype templates + the type-agnostic `shared` (OUTCOME.md)");
       assert.equal(byKind("hook"), 12, "12 hooks: 3 Codex session-presence + 3 Claude session-presence + 3 OpenCode session-presence + artifact-sync + run-heartbeat + ask-pending (136/03)");
@@ -476,7 +474,7 @@ export const bundleTests = [
     name: "bundle/descriptor: every resource member (agent + command) names one or more target runtimes",
     run: async () => {
       const resourceMembers = descriptorMembers().filter((m) => m.kind === "agent" || m.kind === "command");
-      assert.equal(resourceMembers.length, 48, "48 resource members (8 agents + 40 commands)");
+      assert.equal(resourceMembers.length, 47, "47 resource members (8 agents + 39 commands)");
       for (const member of resourceMembers) {
         assert.ok(Array.isArray(member.runtimes) && member.runtimes.length >= 1, `${member.id} declares >=1 runtime`);
       }
@@ -553,14 +551,16 @@ export const bundleTests = [
     }
   },
   {
-    name: "bundle/loader (145/03): the bundle ships /aof:loop-diagram beside the other commands, with its argument hint",
+    name: "bundle/loader (229/01): the bundle ships /aof:assess for every runtime in place of /aof:loop-diagram, with its argument hint",
     run: async () => {
       const bundle = loadBundle();
-      const rendered = renderBundleOutputs(bundle, { runtimes: ["claude"] })
-        .find((o) => String(o.path).replaceAll("\\", "/") === ".claude/commands/aof/loop-diagram.md");
-      assert.ok(rendered, "the command renders to .claude/commands/aof/loop-diagram.md");
+      const paths = renderBundleOutputs(bundle, { runtimes: ["claude", "opencode", "codex"] }).map((o) => String(o.path).replaceAll("\\", "/"));
+      for (const expected of [".claude/commands/aof/assess.md", ".opencode/commands/aof/assess.md", ".agents/skills/aof-assess/SKILL.md"]) {
+        assert.ok(paths.includes(expected), `renders ${expected}`);
+      }
+      assert.equal(paths.filter((rendered) => rendered.includes("loop-diagram")).length, 0, "no runtime renders loop-diagram any more");
       // The loader carries the frontmatter value as written, quotes included, for every command.
-      assert.equal(String(bundle.resources.find((member) => member.id === "loop-diagram")?.argumentHint).replace(/^"|"$/g, ""), "<milestone ref>");
+      assert.equal(String(bundle.resources.find((member) => member.id === "assess")?.argumentHint).replace(/^"|"$/g, ""), "<ref|range> [--decide <spike>] [--autonomous]");
     }
   },
   {

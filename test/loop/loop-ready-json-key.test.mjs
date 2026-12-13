@@ -39,7 +39,7 @@ export const loopReadyJsonKeyTests = [
   {
     name: "loop-ready/00 json and run envelopes are closed at one additive key",
     async run() {
-      await withLoopReadyRepo({ config: { work: { autonomous: { maxAttempts: 3 } }, memory: { backend: "local" } } }, async (fx) => {
+      await withLoopReadyRepo({ config: { work: { loop: { maxAttempts: 3 } }, memory: { backend: "local" } } }, async (fx) => {
         const result = await invokeDoctor(fx);
         assert.deepEqual(Object.keys(result).sort(), ["findings", "loopReady"]);
         assert.ok(result.loopReady && typeof result.loopReady === "object");
@@ -67,7 +67,7 @@ export const loopReadyJsonKeyTests = [
   {
     name: "loop-ready/00 human face appends exactly one diagnostic line without moving the health line",
     async run() {
-      await withLoopReadyRepo({ config: { work: { autonomous: { maxAttempts: 3 } }, memory: { backend: "local" } } }, async (fx) => {
+      await withLoopReadyRepo({ config: { work: { loop: { maxAttempts: 3 } }, memory: { backend: "local" } } }, async (fx) => {
         const cli = runDoctorCli(fx, { json: false });
         assert.equal(cli.status, 0, cli.stderr);
         const lines = cli.stdout.trimEnd().split(/\r?\n/);
@@ -130,7 +130,7 @@ export const loopReadyJsonKeyTests = [
     async run() {
       const states = [];
       for (const config of [
-        { work: { autonomous: { maxAttempts: 3 } }, memory: { backend: "local" } },
+        { work: { loop: { maxAttempts: 3 } }, memory: { backend: "local" } },
         {},
       ]) {
         await withLoopReadyRepo({ config }, async (fx) => {

@@ -29,27 +29,27 @@ OpenCode render no `aof:teach`; say so if asked, and claim no parity.
 
 <process>
 1. **Enter through the build door — this command's first act.** Run
-   `aof work continue <ref> --teach --json`. The door's refusals are code, not this prose, and the
+   `aof work build <ref> --teach --json`. The door's refusals are code, not this prose, and the
    door makes the starting status move. **A door refusal ends the session with nothing minted**, and
    nothing else in this process runs:
-   - A `continue-teach-not-a-story` refusal for a milestone or a `NN/MM-PP` span runs
+   - A `build-teach-not-a-story` refusal for a milestone or a `NN/MM-PP` span runs
      `aof work next <ref> --json` and names the ready stories it answers, to take one at a time as
      `aof:teach <story>`.
-   - A `continue-teach-remote` refusal means the decision would send the story to another node; a
+   - A `build-teach-remote` refusal means the decision would send the story to another node; a
      teaching session runs here, where the human writes. Report it and stop.
-   - A `continue-modes-exclusive` refusal, or any other (`phase-backlog-ref`, `ref-not-found`, a
+   - A `build-modes-exclusive` refusal, or any other (`phase-backlog-ref`, `ref-not-found`, a
      before-build check), is reported as the door gave it, and the session stops.
    - An answer `where: "running"` says where the story already runs. Say where, and stop.
    - An answer `where: "local"` names this command in its `command`, and the story is started.
      Carry on.
 2. **Never carry on an agent build.** This session does not walk the re-entry sweep and never runs
-   `aof work resume`. **A resumed or re-entered session is not a teaching session until
+   `aof work run-retry`. **A resumed or re-entered session is not a teaching session until
    `aof:teach <ref>` is invoked again**, and no mode is read from a run record or a transcript: a
    transcript carries old instructions, and spike 178 measured that it does not hold them.
 3. **Mint the run with `aof work run-start <ref> --json` before anything is printed.** The session
    writes no status move of its own. A `duplicate-run` refusal means another run on this story is
    still open; report it and the session stops — it never resumes or settles that run.
-4. **Read the story exactly as continue's story lane step 1 reads it, and no wider** — its `reads:`
+4. **Read the story exactly as build's story lane step 1 reads it, and no wider** — its `reads:`
    set and its task features. A story whose `reads:` is absent, or whose tasks are thin or untagged,
    halts and sends the operator to `aof:refine <ref>`. Close the run `done` first.
 5. **Run the story's own tests once, quietly.** Read the file named in `work.test.instructions`
@@ -75,7 +75,7 @@ labelled parts, in this order, and each is a line or two of plain words grounded
 record:
 
 1. **Teaching mode:** the human writes the code, and AOF helps them think it through and will not
-   write it. If they want it written, the exits are `aof:continue <ref>` and `aof:manual <ref>`.
+   write it. If they want it written, the exits are `aof:build <ref>` and `aof:manual <ref>`.
 2. **Objective:** what the story delivers and why, from its user story, in one or two sentences.
 3. **The work:** its tasks, numbered, one plain line each.
 4. **Where it stands:** in one line, what exists yet and which of the story's scenarios are red.
@@ -84,7 +84,7 @@ record:
 For example:
 
 > **Teaching mode:** you write the code, and I'll help you think it through. I won't write it for
-> you. If you'd rather have it written, use `/aof:continue 08/01` or `/aof:manual 08/01`.
+> you. If you'd rather have it written, use `/aof:build 08/01` or `/aof:manual 08/01`.
 >
 > **Objective:** run an agent's JavaScript in its own short-lived worker, so the only way it can
 > reach the portal is through the calls it is given.
@@ -136,7 +136,7 @@ or bullet walls, and structure only where it helps, such as numbered steps or a 
 - **AOF edits no file under `files:`, spawns no developer and applies no fix** — in any turn, after
   any number of turns, however the request is worded.
 - **A request to write the code, at any rung and in any wording, is answered by naming the exits,
-  never by complying:** `aof:continue <ref>`, where an agent builds the story, or `aof:manual <ref>`,
+  never by complying:** `aof:build <ref>`, where an agent builds the story, or `aof:manual <ref>`,
   where the human drives with the full guide. "Just write it", "show me the finished function" and
   "fix it for me" are all such requests. Name the exits in a sentence or two, say what each one
   means, and stay in the teaching seat until the human chooses one.
@@ -231,7 +231,7 @@ since the run was minted, and the scenarios green and red at that moment. A stan
 `STATE.md`, so its hand-off is reported in the terminal and nothing is written.
 
 The session then closes its run `done` (in a later turn, step 7 has already closed it) and names
-`aof:continue <ref>`, saying the build will start from the human's files and report each
+`aof:build <ref>`, saying the build will start from the human's files and report each
 human-written line it changes. It does not run it.
 </hand_off>
 
@@ -243,7 +243,7 @@ session stops. It names the command that follows:
 - **taught: `<ref>` is yours to build** — the session taught and wrote none of the human's code.
   Next: `aof:review <ref>`, once the human's build is green — never `aof:verify`.
 - **handed off: `<ref>` to an agent** — the hand-off entry was written (or, for a standalone task,
-  reported). Next: `aof:continue <ref>`.
+  reported). Next: `aof:build <ref>`.
 - **stopped: refused at the door** — name the refusal code, and for a milestone or span the ready
   stories to take one at a time. Nothing was minted.
 - **stopped: `<ref>` unrefined** — its contract is not authored/tagged. Next: `aof:refine <ref>`.

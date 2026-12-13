@@ -11,9 +11,9 @@ import {createTerminalInput} from '@aof/mesh/terminal-input';
 import {createTerminalMirroring} from '@aof/mesh/terminal-mirror';
 
 test('assignment directives use the shared loop scope and cadence starts only through the supplied ticker',()=>{
- assert.deepEqual(assignmentDirectiveLaunch(assignmentDirectiveResolution('autonomous','42')),{kind:'loop',scope:'42'});
- assert.equal(assignmentDirectiveResolution('autonomous','not-a-scope').refused,true);
- assert.equal(assignmentDirectiveResolution('continue','42/01').command,'/aof:continue 42/01');
+ assert.deepEqual(assignmentDirectiveLaunch(assignmentDirectiveResolution('start','42')),{kind:'loop',scope:'42'});
+ assert.equal(assignmentDirectiveResolution('start','not-a-scope').refused,true);
+ assert.equal(assignmentDirectiveResolution('build','42/01').command,'/aof:build 42/01');
  const calls=[];let tick;const handle=startPresenceLoop({publishOnce:()=>calls.push('publish'),cadenceSeconds:resolvePresenceCadenceSeconds(7),ticker:{start:(seconds,callback)=>{calls.push(seconds);tick=callback;return 'fixture';},stop:value=>calls.push(value)}});
  assert.deepEqual(calls,[7]);tick();handle.stop();assert.deepEqual(calls,[7,'publish','fixture']);assert.equal(resolveSyncCadenceSeconds(23),23);
 });

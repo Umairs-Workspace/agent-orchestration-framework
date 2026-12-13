@@ -1240,7 +1240,7 @@ function AssignAffordance({ ref, workspaceId, nodes, onAssigned }: { ref: string
   // above the divider. Defaults to `refine` (the pre-existing dispatch default), so an
   // operator who ignores it gets byte-identical behaviour; `continue`/`verify` are the
   // opt-in phases for an already-refined item.
-  const [lifecyclePhase, setLifecyclePhase] = useState<"refine" | "continue" | "verify">("refine");
+  const [lifecyclePhase, setLifecyclePhase] = useState<"refine" | "build" | "verify">("refine");
   // REVIEW FIX QA-a (2026-07-24) — F21's defect class, relocated to the NODE
   // axis: the row must never NAME one target and POST another. This face is a
   // long-lived monitor that re-polls every POLL_MS, so the roster under the
@@ -1303,11 +1303,11 @@ function AssignAffordance({ ref, workspaceId, nodes, onAssigned }: { ref: string
           aria-label={`Lifecycle phase to run on ${ref}`}
           value={lifecyclePhase}
           disabled={view.pickerDisabled}
-          onChange={(event) => setLifecyclePhase(event.target.value as "refine" | "continue" | "verify")}
+          onChange={(event) => setLifecyclePhase(event.target.value as "refine" | "build" | "verify")}
           className="mono rounded-md border border-border bg-muted px-2 py-1 text-[11px] text-muted-foreground disabled:opacity-50"
         >
           <option value="refine">Refine — break down / author contracts</option>
-          <option value="continue">Continue — build tasks to green + review</option>
+          <option value="build">Build — build tasks to green + review</option>
           <option value="verify">Verify — checks + accept</option>
         </select>
       </div>

@@ -1,7 +1,7 @@
 import { defaultApplication as _aofApplication } from "aof/default-application";
 // Executable wiring for milestone 70 / story 04, task 01 (ADR-008).
 import assert from "node:assert/strict";
-const continueDriverCommand = _aofApplication.getCommand("work:drive-continue");
+const buildDriverCommand = _aofApplication.getCommand("work:drive-build");
 const refineDriverCommand = _aofApplication.getCommand("work:drive-refine");
 const resolvePhaseResumeTarget = _aofApplication.loop.commandTools.drive.resolvePhaseResumeTarget;
 const verifyDriverCommand = _aofApplication.getCommand("work:drive-verify");
@@ -118,7 +118,7 @@ export const reviewStaysColdTests = [
     name: "70/04 task01 outline production command paths resume only continue/fix; review, verify, and refine stay cold",
     async run() {
       const rows = [
-        ["fix", continueDriverCommand, true],
+        ["fix", buildDriverCommand, true],
         ["structural review", verifyDriverCommand, false],
         ["behavioural review", verifyDriverCommand, false],
         ["verify", verifyDriverCommand, false],
@@ -200,7 +200,7 @@ function reviewSession({ answer = () => null, edit = null } = {}) {
 
 async function reviewFixture(agents = {}) {
   const fx = await loopFixture();
-  fx.workspace.config.work.agents = { session: { models: { continue: "claude-opus-5-5" }, effort: { continue: "high" } }, ...agents };
+  fx.workspace.config.work.agents = { session: { models: { build: "claude-opus-5-5" }, effort: { build: "high" } }, ...agents };
   initRepo(fx.projectRoot);
   return { ...fx, item: { ...STORY, dir: fx.storyDir } };
 }
@@ -266,7 +266,7 @@ export const independentReviewDriveTests = [
         const models = codexFixture().fixture.models;
         const config = { work: { loop: { runtime: "codex" }, agents: { codeReview: { model: "claude-sonnet-5-5", effort: "low" } } } };
         const plan = resolveExecution(config, { capabilities: { codex: { models } }, review: true });
-        assert.equal(plan.phases.continue.runtime, "codex");
+        assert.equal(plan.phases.build.runtime, "codex");
         assert.equal(plan.phases.review.runtime, "claude");
         const { record } = await transitions.transitionRunStart(fx.item, { execution: executionForPhase(plan, "review") }); // as the loop mints a phase run
         const session = reviewSession({ answer: (pass) => report(pass) });
@@ -283,7 +283,7 @@ export const independentReviewDriveTests = [
   {
     name: "222/01 task00 outline · a review in an autonomous loop is cold, carries no --autonomous and attaches no advisor",
     async run() {
-      const fx = await reviewFixture({ session: { models: { continue: "claude-opus-4-8" } }, advisor: { runtime: "claude", model: "claude-sonnet-5-5" } });
+      const fx = await reviewFixture({ session: { models: { build: "claude-opus-4-8" } }, advisor: { runtime: "claude", model: "claude-sonnet-5-5" } });
       try {
         const session = reviewSession({ answer: (pass) => report(pass) });
         const result = await reviewDriverCommand.run({ ref: "03/01", autonomous: true }, { workspace: fx.workspace, agentSessionDriverOptions: { ...session.options, resumeSessionId: "caller-supplied" }, loopDrive: { review: { buildRun: { runId: "build-run", sessionId: "maker-session" } } } });
@@ -494,7 +494,7 @@ export const independentReviewDriveTests = [
         f.workspace.config.work.loop.runtime = "claude";
         f.workspace.config.work.agents.codeReview = { model: "native-fixture", effort: "xhigh" };
         const plan = resolveExecution(f.workspace.config, { capabilities: { codex: { models } }, review: true });
-        assert.equal(plan.phases.continue.runtime, "claude");
+        assert.equal(plan.phases.build.runtime, "claude");
         assert.equal(plan.phases.review.runtime, "codex");
         const { record } = await transitions.transitionRunStart(f.item, { execution: executionForPhase(plan, "review") }); // as the loop mints a phase run
         const result = await f.drivers.createPhaseDriverCommand("review").run({ ref: f.item.ref }, { ...f.ctx, loopDrive: { runId: record.runId } });

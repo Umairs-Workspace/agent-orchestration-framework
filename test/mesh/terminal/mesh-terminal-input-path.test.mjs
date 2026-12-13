@@ -213,7 +213,7 @@ export const meshTerminalInputPathTests = [
       const logs = [];
       const inputHandler = createMeshWorkerTerminalInputHandler({ onLog: (entry) => logs.push(entry) });
 
-      const running = handler({ kind: "directive", to: NODE_ID, assignmentId: "asg-input", itemRef: fx.itemRef, workspaceId: fx.workspaceId, at: NOW, command: "/aof:continue 35/00" });
+      const running = handler({ kind: "directive", to: NODE_ID, assignmentId: "asg-input", itemRef: fx.itemRef, workspaceId: fx.workspaceId, at: NOW, command: "/aof:build 35/00" });
 
       // Wait until the PTY is live AND the session binding exists (the driver's
       // command write proves the spawn; the binding lands when the injected

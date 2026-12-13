@@ -32,7 +32,7 @@ import {
   REVIEW_BLOCKER_CLASSES,
   reviewBlockerClaim,
 } from "@aof/work-loop/engine";
-// 71/00 — the marked regions of `continue.md` are cut structurally, so a renumbered step does not
+// 71/00 — the marked regions of `build.md` are cut structurally, so a renumbered step does not
 // move what these assertions read.
 // 124/00 — `stripComments`, for the one structural clause task 01 states in terms of the module's
 // own source ("holds no second coverage rule"). A claim about what a module does NOT contain has
@@ -361,8 +361,8 @@ const reviewCommandTests = [
   },
   ...[
     ["story or task only", /It accepts a story or a task, and refuses a milestone, a span, a uat session, a spike or a chore/u],
-    ["continue's regions", /The gate ladder is the `<gate_ladder>` region, and the review lanes are the story lane's review step and its `<review_rounds>` region, of the `continue` command beside it/u],
-    ["the three renders", /That command is rendered at `\.claude\/commands\/aof\/continue\.md`, `\.opencode\/commands\/aof\/continue\.md` and `\.codex\/skills\/aof-continue\/SKILL\.md`/u],
+    ["build's regions", /The gate ladder is the `<gate_ladder>` region, and the review lanes are the story lane's review step and its `<review_rounds>` region, of the `build` command beside it/u],
+    ["the three renders", /That command is rendered at `\.claude\/commands\/aof\/build\.md`, `\.opencode\/commands\/aof\/build\.md` and `\.codex\/skills\/aof-build\/SKILL\.md`/u],
     ["no developer, no fix", /`aof-developer` is never spawned, and no review lens applies a fix/u],
     ["the change under review", /the diff against the merge-base with the default branch, uncommitted changes included/u],
     ["the contract gap", /A changed path outside the story's `files:` is reported as a contract gap/u],
@@ -401,8 +401,8 @@ const reviewCommandTests = [
     name: `179/00 the docs and the review prompt name the manual command [${file}]`,
     async run() {
       const text = (await readFile(path.join(root, file), "utf8")).replace(/\s+/gu, " ");
-      assert.match(text, names, `${file} names aof:manual <ref> where it named aof:continue <ref> --manual`);
-      assert.ok(!text.includes("aof:continue <ref> --manual"), `${file} contains no aof:continue <ref> --manual`);
+      assert.match(text, names, `${file} names aof:manual <ref> where it named aof:build <ref> --manual`);
+      assert.ok(!text.includes("aof:build <ref> --manual"), `${file} contains no aof:build <ref> --manual`);
     },
   })),
 ];
@@ -596,7 +596,7 @@ export const storyContextContractTests = [
       assert.match(template, /^reads: \[\]$/m);
       assert.match(template, /^files: \[\]$/m);
 
-      const continuePrompt = await readFile(path.join(bundle, "commands", "continue.md"), "utf8");
+      const continuePrompt = await readFile(path.join(bundle, "commands", "build.md"), "utf8");
       for (const phrase of [
         "Read exactly the story's `reads:` set",
         "Do not recompute or widen `wave`",
@@ -700,9 +700,9 @@ export const storyContextContractTests = [
   {
     name: "71/00 the build step states BOTH terminators — success in all three legs, and the failure-to-progress stop with its round accounting",
     async run() {
-      const prompt = await readFile(path.join(bundle, "commands", "continue.md"), "utf8");
+      const prompt = await readFile(path.join(bundle, "commands", "build.md"), "utf8");
       const step = region(prompt, "<build_terminator>", "</build_terminator>");
-      assert.ok(step != null, "continue.md: NOT FOUND — the build terminator is not marked");
+      assert.ok(step != null, "build.md: NOT FOUND — the build terminator is not marked");
 
       // Success is all three legs: a green scenario over a tree that does not typecheck is not a
       // built story, and before this story the prompt named only the first.
@@ -728,16 +728,16 @@ export const storyContextContractTests = [
       // converse. Two copies of a round rule drift, and the one that drifts is the one nobody reads.
       assert.equal(/hard cap|review round/iu.test(step), false, "the build step states no review-round rule");
       const rounds = region(prompt, "<review_rounds>", "</review_rounds>");
-      assert.ok(rounds != null, "continue.md: NOT FOUND — the review rounds are not marked");
+      assert.ok(rounds != null, "build.md: NOT FOUND — the review rounds are not marked");
       assert.equal(/buildNoProgressRounds|failing-scenario count/u.test(rounds), false, "the review step states no build-round rule");
     },
   },
   {
     name: "71/00 the gate ladder step says what each rung's answer decides, and a red gate is its own outcome",
     async run() {
-      const prompt = await readFile(path.join(bundle, "commands", "continue.md"), "utf8");
+      const prompt = await readFile(path.join(bundle, "commands", "build.md"), "utf8");
       const gate = region(prompt, "<gate_ladder>", "</gate_ladder>");
-      assert.ok(gate != null, "continue.md: NOT FOUND — the gate ladder is not marked");
+      assert.ok(gate != null, "build.md: NOT FOUND — the gate ladder is not marked");
 
       // A red first rung short-circuits: the second is not walked and no reviewer is spawned.
       assert.match(gate, /stop here/iu, "a validate rung with findings stops the ladder");
@@ -769,7 +769,7 @@ export const storyContextContractTests = [
 
       // The hand-back vocabulary carries a gate outcome, so a red gate is reportable as itself.
       const output = region(prompt, "<output>", "</output>");
-      assert.ok(output != null, "continue.md: NOT FOUND — the output block is not marked");
+      assert.ok(output != null, "build.md: NOT FOUND — the output block is not marked");
       assert.match(output, /stopped: the gate is red/u, "a red gate is a named outcome");
       assert.match(output, /stopped: the build stopped progressing/u, "…and so is a build that stopped converging");
     },
@@ -783,9 +783,9 @@ export const storyContextContractTests = [
   {
     name: "71/02 the review lanes are spawned together, staggered, bounded — and no lane waits on another's output",
     async run() {
-      const prompt = await readFile(path.join(bundle, "commands", "continue.md"), "utf8");
+      const prompt = await readFile(path.join(bundle, "commands", "build.md"), "utf8");
       const lanes = region(prompt, "<review_lanes>", "</review_lanes>");
-      assert.ok(lanes != null, "continue.md: NOT FOUND — the review lanes are not marked");
+      assert.ok(lanes != null, "build.md: NOT FOUND — the review lanes are not marked");
 
       // Spawned together and waited on together — in the SAME terms the build fan-out already uses,
       // which is the whole complaint: `:135` said it for builds and the review step said nothing.
@@ -833,9 +833,9 @@ export const storyContextContractTests = [
   {
     name: "71/02 execution mode is derived from the wave, before anything is dispatched — and never widens a solo setting",
     async run() {
-      const prompt = await readFile(path.join(bundle, "commands", "continue.md"), "utf8");
+      const prompt = await readFile(path.join(bundle, "commands", "build.md"), "utf8");
       const mode = region(prompt, "<execution_mode>", "</execution_mode>");
-      assert.ok(mode != null, "continue.md: NOT FOUND — the execution-mode derivation is not marked");
+      assert.ok(mode != null, "build.md: NOT FOUND — the execution-mode derivation is not marked");
 
       // The derivation is taken BEFORE the dispatch step, which is what makes "no worktree, no agent"
       // reachable at all. The step header carries it, so it is read before the region is entered.
@@ -926,9 +926,9 @@ export const storyContextContractTests = [
   {
     name: "71/02 a granted second round re-reviews the delta — only the raising lens, only over the fix",
     async run() {
-      const prompt = await readFile(path.join(bundle, "commands", "continue.md"), "utf8");
+      const prompt = await readFile(path.join(bundle, "commands", "build.md"), "utf8");
       const delta = region(prompt, "<delta_review>", "</delta_review>");
-      assert.ok(delta != null, "continue.md: NOT FOUND — the delta review is not marked");
+      assert.ok(delta != null, "build.md: NOT FOUND — the delta review is not marked");
 
       // Which lenses re-spawn, and what happens to the ones that do not.
       assert.match(delta, /Re-spawn only the lens or lenses that raised a surviving Blocker/u, "only a raising lens re-spawns");

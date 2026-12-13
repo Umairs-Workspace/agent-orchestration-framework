@@ -117,6 +117,14 @@
         },
         {
           "action": "create",
+          "path": ".agents/skills/aof-assess/SKILL.md"
+        },
+        {
+          "action": "create",
+          "path": ".agents/skills/aof-assess/agents/openai.yaml"
+        },
+        {
+          "action": "create",
           "path": ".agents/skills/aof-assimilate-code/SKILL.md"
         },
         {
@@ -133,15 +141,15 @@
         },
         {
           "action": "create",
-          "path": ".agents/skills/aof-continue/SKILL.md"
+          "path": ".agents/skills/aof-build/SKILL.md"
         },
         {
           "action": "create",
-          "path": ".agents/skills/aof-continue/procedure.md"
+          "path": ".agents/skills/aof-build/procedure.md"
         },
         {
           "action": "create",
-          "path": ".agents/skills/aof-continue/agents/openai.yaml"
+          "path": ".agents/skills/aof-build/agents/openai.yaml"
         },
         {
           "action": "create",
@@ -218,14 +226,6 @@
         {
           "action": "create",
           "path": ".agents/skills/aof-insert-uat/agents/openai.yaml"
-        },
-        {
-          "action": "create",
-          "path": ".agents/skills/aof-loop-diagram/SKILL.md"
-        },
-        {
-          "action": "create",
-          "path": ".agents/skills/aof-loop-diagram/agents/openai.yaml"
         },
         {
           "action": "create",

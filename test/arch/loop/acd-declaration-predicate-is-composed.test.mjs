@@ -102,7 +102,7 @@ export const archTests = [
 
       // Driven proof that the two branches are genuinely distinct: one pair of fixtures on which
       // `isStale` ALONE flips the verdict, over a lineage the clock refuses.
-      const loop = { loopRunId: "lr", scope: "53", level: "L2", cap: 3, phase: "continue", cycle: 1, startedAt: "2026-09-08T00:00:00.000Z", id: "i", supervised: true };
+      const loop = { loopRunId: "lr", scope: "53", level: "L2", cap: 3, phase: "build", cycle: 1, startedAt: "2026-09-08T00:00:00.000Z", id: "i", supervised: true };
       const spent = {
         runId: "a", retryOf: null, state: "failed", failureReason: "timeout", attempt: 1,
         createdAt: "2026-09-08T00:00:00.000Z", updatedAt: "2026-09-08T04:00:00.000Z",
@@ -125,7 +125,7 @@ export const archTests = [
   {
     name: "arch/126/02 FF-12604 leg 4: a row is six keys and carries no verdict",
     run: async () => {
-      const loop = { loopRunId: "lr", scope: "53", level: "L2", cap: 3, phase: "continue", cycle: 1, startedAt: "2026-09-08T10:00:00.000Z", id: "i", supervised: true };
+      const loop = { loopRunId: "lr", scope: "53", level: "L2", cap: 3, phase: "build", cycle: 1, startedAt: "2026-09-08T10:00:00.000Z", id: "i", supervised: true };
       const { rows } = decideSupervisedDeclarations({
         workspaces: [{
           workspaceId: "w", projectRoot: "p",

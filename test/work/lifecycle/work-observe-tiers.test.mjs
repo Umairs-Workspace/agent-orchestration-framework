@@ -295,13 +295,13 @@ const messageTests = [
     assert.equal(stats.turns, 2);
   }),
   t("02", "E10 · the per-phase table still reads a run's recorded spend as it is", async () => {
-    const record = run("r-spend", { extra: { brief: { loop: { phase: "continue" } }, spend: { tokens: { output: 80019 }, costUsd: 5.66 } } });
+    const record = run("r-spend", { extra: { brief: { loop: { phase: "build" } }, spend: { tokens: { output: 80019 }, costUsd: 5.66 } } });
     const subject = await stream({ runs: [[MILESTONE, record]] });
     try {
       const file = path.join(subject.workDir, MILESTONE, "runs", "r-spend.json");
       const bytes = await readFile(file, "utf8");
       const { json } = await subject.observe("225");
-      assert.equal(json.runs.phases.find((phase) => phase.phase === "continue")?.tokens, 80019);
+      assert.equal(json.runs.phases.find((phase) => phase.phase === "build")?.tokens, 80019);
       assert.equal(await readFile(file, "utf8"), bytes, "no run record is rewritten");
     } finally {
       await subject.done();

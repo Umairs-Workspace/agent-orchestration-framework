@@ -326,10 +326,10 @@ export const agentModelOverrideTests = [
   })),
   // 141/00 Scenario Outline: a configured session effort is checked by project validate
   ...[
-    ["continue", "extra-high", false],
+    ["build", "extra-high", false],
     ["refine", "turbo", true],
     ["verify", "", true],
-    ["continue", 3, true],
+    ["build", 3, true],
   ].map(([phase, value, errors]) => ({
     name: `141/00 validate — work.agents.session.effort.${phase} = ${JSON.stringify(value)} reports ${errors ? "effort-bad-value" : "nothing"}`,
     run: async () => {

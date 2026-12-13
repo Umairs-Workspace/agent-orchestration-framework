@@ -82,7 +82,9 @@ async function collectRustFiles(dir) {
 // parse DROPS it (126/03 task 00), and a fixture naming a verb is not the app spawning
 // it. The strip is self-checking — each file is asserted to carry at most one
 // `#[cfg(test)]` and to end with it.
-const SPAWN_ROSTER = ["mesh status", "mesh serve", "mesh ui", "work loop"];
+// 229/05 (ADR-006 §1, §4) — the supervisor relaunches through the lifecycle verbs and stops through `aof work stop`, so
+// `work resume`, `work start` and `work stop` join the roster beside `work loop`. A mutation verb is still refused.
+const SPAWN_ROSTER = ["mesh status", "mesh serve", "mesh ui", "work loop", "work resume", "work start", "work stop"];
 
 // An argv literal's first two elements, tolerating the `"mesh".to_string(), "serve"`
 // form the owned `SupervisedChild` requires.
@@ -169,7 +171,7 @@ export const rosterTests = [
         'args(["mesh","status","--json"]);\n',
         'vec!["mesh".to_string(), "serve".to_string(), "--serve".to_string()]\n',
         'vec!["mesh".to_string(), "ui".to_string()]\n',
-        'pub const DECLARATION_ARGV_PREFIX: [&str; 2] = ["work", "loop"];\n',
+        'pub const DECLARATION_ARGV_PREFIXES: [[&str; 2]; 3] = [["work", "loop"], ["work", "resume"], ["work", "start"]];\n',
       ];
       for (const source of admitted) {
         assert.deepEqual(

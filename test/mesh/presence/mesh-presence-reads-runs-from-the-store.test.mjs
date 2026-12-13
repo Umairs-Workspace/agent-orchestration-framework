@@ -175,7 +175,7 @@ async function writeRunRecord(itemDir, { runId, itemRef, node = NODE_ID, brief =
 }
 
 function loopBrief(loopRunId, scope) {
-  return { loop: { loopRunId, scope, level: "L2", cap: 3, phase: "continue", cycle: 1, startedAt: NOW, id: "loop-id", supervised: false } };
+  return { loop: { loopRunId, scope, level: "L2", cap: 3, phase: "build", cycle: 1, startedAt: NOW, id: "loop-id", supervised: false } };
 }
 
 // ---------------------------------------------------------------- the launcher, the real one ----

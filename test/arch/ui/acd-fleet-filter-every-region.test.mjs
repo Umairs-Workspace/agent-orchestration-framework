@@ -384,7 +384,7 @@ export const archTests = [
       //
       // [Feasibility-4] IT RECURSES ONE LEVEL, for the identical reason `wireCollections` above
       // does — the fleet's one compound collection nests its rows inside an object, and a sweep
-      // that `continue`d on non-arrays could not reach them. One level, so structure and
+      // that `build`d on non-arrays could not reach them. One level, so structure and
       // behaviour see exactly the same set.
       const sweep = (subject, path) => {
         for (const [name, value] of Object.entries(subject)) {

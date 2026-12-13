@@ -83,7 +83,7 @@ const ladderOf = (registry) => async (ref, rounds, input, c, claims, narrate = (
   await narrate(`Gate work:doctor ${ref} — ${admitted.length} admitted finding(s).`);
   return { gate: "work:doctor", findings: admitted };
 };
-const laneRows = (state, ref) => state.driven.filter((row) => row.ref === ref && row.phase === "continue");
+const laneRows = (state, ref) => state.driven.filter((row) => row.ref === ref && row.phase === "build");
 const waveRows = (state) => state.driven.filter((row) => row.wave != null);
 const laneRunsOf = async (fx, ref) => await readRuns(await resolveItemExact({ workspace: fx.workspace }, ref));
 
@@ -95,7 +95,7 @@ export const loopCommandWaveTests = [
       const installed = await runCli({ projectDir: fx.root, globalDir: process.env.AOF_GLOBAL_HOME, dataDir: path.join(process.env.AOF_GLOBAL_HOME, "data") }, "work init --runtime claude,codex --json");
       assert.equal(installed.status, 0, installed.stderr);
       await git(["add", "-A"], fx.root); await git(["commit", "-qm", "fixture: both runtime assets"], fx.root);
-      const execution = resolveExecution({}, { runtime: ["claude", "refine=codex"], choices: { continue: { model: "sonnet", effort: "high" }, verify: { model: "sonnet", effort: "high" } }, capabilities: { codex: { models: [{ id: "astra", model: "astra", isDefault: true, supportedReasoningEfforts: ["high"] }] } } });
+      const execution = resolveExecution({}, { runtime: ["claude", "refine=codex"], choices: { build: { model: "sonnet", effort: "high" }, verify: { model: "sonnet", effort: "high" } }, capabilities: { codex: { models: [{ id: "astra", model: "astra", isDefault: true, supportedReasoningEfforts: ["high"] }] } } });
       const child = fakeLaneChild(fx, { onSpawn: async input => {
         assert.equal(input.runtime, "claude"); assert.equal(input.model, "sonnet"); assert.equal(input.thinking, "high");
         const item = await resolveRefInWorktree(fx.root, fx.workDir, input.lane, input.ref);
@@ -168,7 +168,7 @@ export const loopCommandWaveTests = [
           readChangeUnderReview: async (cwd) => { changeAsked.push(cwd); return ""; },
         };
         const bookkeeping = { pendingFixes: new Map(), pendingGrades: new Map(), progressStates: new Map(), reviewRounds: new Map(), reviewBlockerCounts: new Map(), cycles: new Map(), driven: [] };
-        const phaseRun = { item, record, outcome: { outcome: "done" }, cycle: 1, phase: "continue", changeBaseline: null, progressBaseCommit: null, gradeAbsent: null };
+        const phaseRun = { item, record, outcome: { outcome: "done" }, cycle: 1, phase: "build", changeBaseline: null, progressBaseCommit: null, gradeAbsent: null };
         const invokeReviewGate = ladderOf(registry);
         const answer = await settleStoryCycle(phaseRun, bookkeeping, ctx, {
           crossToVerify: false, narrate: () => {}, now: NOW, resolved: { scope: "07", level: "L2", cap: 3, l3Gate: null }, loopRunId: "lr", startedAt: NOW,
@@ -222,7 +222,7 @@ export const loopCommandWaveTests = [
             : async (input) => ({ at: NOW, runId: input.runId, filesTouched: [], linesChanged: 0, commitsMade: 0, failingScenarios: input.failingScenarios });
           const ctx = { workspace: fx.workspace, invokeRegistered: registry, sampleWorktreeProgress: sampler, readChangeUnderReview: async () => "" };
           const bookkeeping = { pendingFixes: new Map(), pendingGrades: new Map(), progressStates: new Map(), reviewRounds: new Map(), reviewBlockerCounts: new Map(), cycles: new Map(), driven: [] };
-          const phaseRun = { item, record, outcome: { outcome: "done" }, cycle: row.cycle, phase: "continue", changeBaseline: null, progressBaseCommit: null, gradeAbsent: null };
+          const phaseRun = { item, record, outcome: { outcome: "done" }, cycle: row.cycle, phase: "build", changeBaseline: null, progressBaseCommit: null, gradeAbsent: null };
           const invokeReviewGate = ladderOf(registry);
           const answer = await settleStoryCycle(phaseRun, bookkeeping, ctx, {
             crossToVerify: false, narrate: () => {}, now: NOW, resolved: { scope: "07", level: "L2", cap: 3, l3Gate: null }, loopRunId: "lr", startedAt: NOW,
@@ -276,7 +276,7 @@ export const loopCommandWaveTests = [
         const driver = primaryDriver(fx);
         const ctx = { workspace: fx.workspace, invokeRegistered: registry, agentSessionDriverOptions: driver.options, sampleWorktreeProgress: async (i) => ({ at: NOW, runId: i.runId, filesTouched: [], linesChanged: 0, commitsMade: 0, failingScenarios: i.failingScenarios }) };
         const bookkeeping = { pendingFixes: new Map(), pendingGrades: new Map(), progressStates: new Map(), reviewRounds: new Map(), reviewBlockerCounts: new Map(), cycles: new Map(), driven: [] };
-        const phaseRun = { item, record, outcome: { outcome: "done" }, cycle: 1, phase: "continue", changeBaseline: null, progressBaseCommit: null, gradeAbsent: null };
+        const phaseRun = { item, record, outcome: { outcome: "done" }, cycle: 1, phase: "build", changeBaseline: null, progressBaseCommit: null, gradeAbsent: null };
         const invokeReviewGate = ladderOf(registry);
         const options = (crossToVerify) => ({
           crossToVerify, narrate: (line) => lines.push(line), report: () => { throw new Error("report must not be printed by the ladder"); }, now: NOW,
@@ -284,7 +284,7 @@ export const loopCommandWaveTests = [
           next: { state: "ready", ref: "07/01", type: "story" }, facts: { tasks: { tasks: [{ counts: { uat: 0 } }] } },
           invokeReviewGate, haltDecision: (stop, ref, producer) => ({ act: "halt", stop, ref, producer }), requireDecision: (d) => d,
           bounds: { reviewCap: 1, progressBound: 2, progressResetBound: 2 },
-          declarationFor: ({ phase, cycle }) => ({ loopRunId: "lr", scope: "07", level: "L2", cap: 3, phase, cycle, startedAt: NOW, id: "loop:autonomous-cascade", supervised: false }),
+          declarationFor: ({ phase, cycle }) => ({ loopRunId: "lr", scope: "07", level: "L2", cap: 3, phase, cycle, startedAt: NOW, id: "loop:plan-cascade", supervised: false }),
         });
         const stopped = await settleStoryCycle(phaseRun, bookkeeping, ctx, options(false));
         assert.equal(stopped.next, "verify");
@@ -347,7 +347,7 @@ export const loopCommandWaveTests = [
             for (const sample of samples.slice(0, 2)) await appendProgressSample(item, record, sample);
           }
           const bookkeeping = { pendingFixes: new Map(), pendingGrades: new Map(), progressStates: new Map(), reviewRounds: new Map(), reviewBlockerCounts: new Map(), cycles: new Map(), driven: [] };
-          const phaseRun = { item, record, outcome: { outcome: "done" }, cycle: 1, phase: "continue", changeBaseline: null, progressBaseCommit: null, gradeAbsent: null };
+          const phaseRun = { item, record, outcome: { outcome: "done" }, cycle: 1, phase: "build", changeBaseline: null, progressBaseCommit: null, gradeAbsent: null };
           const invokeReviewGate = ladderOf(registry);
           await settleStoryCycle(phaseRun, bookkeeping, ctx, {
             crossToVerify: false, narrate: () => {}, now: NOW, resolved: { scope: "07", level: "L2", cap: 3, l3Gate: null }, loopRunId: "lr", startedAt: NOW,
@@ -390,7 +390,7 @@ export const loopCommandWaveTests = [
         const ctx = laneCtx(fx, { driver, report, registry, extra: { readChangeUnderReview: async () => "" } });
         const state = await runLoopBody({ scope: "07" }, ctx);
         assert.deepEqual(Object.keys(state), [...TOP_KEYS]);
-        const continueRow = state.driven.find((row) => row.phase === "continue" && row.ref !== "07");
+        const continueRow = state.driven.find((row) => row.phase === "build" && row.ref !== "07");
         assert.ok(continueRow, "guard: a story was driven continue");
         assert.deepEqual(Object.keys(continueRow), ["ref", "phase", "runId", "outcome", "attempt", "cycle"], "a sequential row: no lane, baseCommit or merge key");
       }, { git: "fake", rubric: false, config: { loop: { concurrency: "sequential" } } });
@@ -441,7 +441,13 @@ export const loopCommandWaveTests = [
       // choice and the line's text were placed in the leaves at build (runtime-selection's
       // `resolveCodeReview`, session-model's `codeReviewLine`, the engine's `declaredCodeReview`, which
       // the probe state reuses rather than restating); what stays is the passing, which only the shell can do.
-      assert.ok(lines <= 2379, `packages/work-loop/src/commands/loop.mjs is ${lines} lines, above the 2379 at 222/00's code-review opt-in — extract, or raise this bound with a reason`);
+      // 2379 -> 2383 is 229/02 (ADR-003): the plan's facts reach the engine per item and the run per scope.
+      // The reader, the per-item facts, the run's choices and the engine inputs live in plan-steps.mjs
+      // (`createPlanFacts`); what stays is the import, the one constructed collaborator, the `plans` port and
+      // the call sites only the shell can make. 2383 -> 2387 is 229/02's review close: one plan-facts reader
+      // the walk and the wave share, and a step's budget at the walk's own ceiling. The per-item review rule
+      // is the engine's (`codeReviewFor`); the shell only passes each item's steps to it.
+      assert.ok(lines <= 2387, `packages/work-loop/src/commands/loop.mjs is ${lines} lines, above the 2387 at 229/02's plan steps — extract, or raise this bound with a reason`);
     },
   },
 
@@ -470,7 +476,7 @@ export const loopCommandWaveTests = [
           assert.equal(path.resolve(laneRecord.brief.lane.worktree), path.resolve(meshDispatchWorktreePath(fx.root, ref)));
           assert.ok(/^[0-9a-f]{40}$/u.test(laneRecord.brief.lane.baseCommit), "the lane's base is a sha");
           assert.deepEqual(Object.keys(laneRecord.brief.loop), [...LOOP_KEYS]);
-          assert.equal(laneRecord.brief.loop.phase, "continue");
+          assert.equal(laneRecord.brief.loop.phase, "build");
           assert.equal(laneRecord.brief.loop.cycle, 1);
           assert.equal(laneRecord.brief.loop.loopRunId, state.loopRunId);
           const merged = await laneRunsOf(fx, ref);
@@ -521,9 +527,9 @@ export const loopCommandWaveTests = [
         assert.equal(state.state, "done");
         assert.equal(child.calls.length, 2);
         for (const call of child.calls) {
-          assert.equal(call.phase, "continue");
+          assert.equal(call.phase, "build");
           assert.equal(path.resolve(call.lane), path.resolve(meshDispatchWorktreePath(fx.root, call.ref)));
-          const laneRow = state.driven.find((row) => row.ref === call.ref && row.phase === "continue");
+          const laneRow = state.driven.find((row) => row.ref === call.ref && row.phase === "build");
           assert.equal(call.runId, laneRow.runId, "the lent id is the lane's record");
           assert.equal(call.fixFile, undefined, "no fix on a first drive");
           assert.equal(call.deadlineMs, 1000 + 100, "startToCloseMs + startupGraceMs from the fixture config");
@@ -658,7 +664,7 @@ export const loopCommandWaveTests = [
           assert.equal(first.state, row.state, `${label}: state`);
           assert.equal(first.failureReason, row.reason, `${label}: failureReason`);
           if (row.retried) {
-            assert.ok(report.lines.includes(`Retrying 07/01 — continue, attempt 2 of 3 (${row.reason}).`), `${label}: retried in the same lane`);
+            assert.ok(report.lines.includes(`Retrying 07/01 — build, attempt 2 of 3 (${row.reason}).`), `${label}: retried in the same lane`);
             assert.equal(child.calls.filter((c) => c.ref === "07/01").length, 2, `${label}: two spawns`);
             assert.equal(child.calls[0].lane, child.calls.find((c, i) => i > 0 && c.ref === "07/01").lane, `${label}: the SAME lane worktree`);
           } else {
@@ -781,7 +787,7 @@ export const loopCommandWaveTests = [
         } } });
         const { state, report } = await runWave(fx, { child, rubric: stubRubric(emits(passingTap())) });
         assert.equal(state.state, "done");
-        const row = state.driven.find((r) => r.ref === "07/01" && r.phase === "continue");
+        const row = state.driven.find((r) => r.ref === "07/01" && r.phase === "build");
         assert.ok(["fast-forwarded", "merged"].includes(row.merge.outcome), "the child's commit still merges home");
         assert.ok(report.lines.some((line) => /Lane 07\/01 — commit: /u.test(line)));
         assert.equal(existsSync(meshDispatchWorktreePath(fx.root, "07/01")), false, "cleanup ran");
@@ -868,7 +874,7 @@ export const loopCommandWaveTests = [
         });
         const { state } = await runWave(fx, { child: fakeLaneChild(fx), rubric: stubRubric(emits(passingTap())), registry });
         assert.equal(state.state, "done", "continues to the next act");
-        const row = state.driven.find((r) => r.ref === "07/01" && r.phase === "continue");
+        const row = state.driven.find((r) => r.ref === "07/01" && r.phase === "build");
         assert.ok(["fast-forwarded", "merged"].includes(row.merge.outcome));
         assert.ok(existsSync(meshDispatchWorktreePath(fx.root, "07/01")), "the lane is kept");
       }, { stories: ["01"] });
@@ -982,7 +988,7 @@ export const loopCommandWaveTests = [
           const { state, report } = await runWave(fx, { child, rubric, registry });
           assert.equal(state.act.stop, row.stop, `${row.fails}: stop`);
           assert.equal(state.act.ref, "07/01", `${row.fails}: the first halting lane is the act's ref`);
-          const row03 = state.driven.find((r) => r.ref === "07/03" && r.phase === "continue");
+          const row03 = state.driven.find((r) => r.ref === "07/03" && r.phase === "build");
           assert.ok(row03, `${row.fails}: 07/03's child finished`);
           assert.ok(["fast-forwarded", "merged"].includes(row03.merge?.outcome), `${row.fails}: 07/03 merged`);
           assert.equal(asked.length, 1, `${row.fails}: no further work:dispatch ask`);
@@ -1268,7 +1274,7 @@ export const loopCommandWaveTests = [
         assert.equal(state.state, "done");
         assert.equal(mintedBeforeDispatch.length, 1, "one milestone run minted before work:dispatch was first asked");
         const wave = mintedBeforeDispatch[0];
-        assert.equal(wave.brief.loop.phase, "continue");
+        assert.equal(wave.brief.loop.phase, "build");
         assert.deepEqual(Object.keys(wave.brief.loop), [...LOOP_KEYS]);
         assert.deepEqual(Object.keys(wave.brief.wave), ["members", "baseCommit", "bound"]);
         assert.deepEqual(wave.brief.wave.members, ["07/01", "07/03"]);
@@ -1287,7 +1293,7 @@ export const loopCommandWaveTests = [
         assert.equal(wave.brief.lane, undefined);
         const row = waveRows(state)[0];
         assert.equal(row.ref, "07");
-        assert.equal(row.phase, "continue");
+        assert.equal(row.phase, "build");
         assert.deepEqual(row.wave, { members: ["07/01", "07/03"], bound: 3 });
         assert.equal(row.outcome, "done");
         assert.equal(row.attempt, 1);

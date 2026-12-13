@@ -116,7 +116,7 @@ async function walkFiles(dir, out = []) {
 // The six-key record every producer emits today — `buildId` present because a stamped node
 // carries one; the loop key must land AFTER it (ADR-005 §1).
 const today = () => ({ nodeId: "n1", heartbeatAt: "2026-09-21T12:00:00.000Z", activeRuns: ["r1"], sessions: [], aofVersion: "0.1.0", buildId: "b1" });
-const loopEntry = () => ({ loopRunId: "L1", workspaceId: "ws-1", scope: "03", level: "L2", cap: 3, phase: "continue", cycle: 1, ref: "03/01", runId: "r1", supervised: false, stop: null });
+const loopEntry = () => ({ loopRunId: "L1", workspaceId: "ws-1", scope: "03", level: "L2", cap: 3, phase: "build", cycle: 1, ref: "03/01", runId: "r1", supervised: false, stop: null });
 const node = (nodeId) => ({ nodeId, presence: {} });
 
 export const archTests = [

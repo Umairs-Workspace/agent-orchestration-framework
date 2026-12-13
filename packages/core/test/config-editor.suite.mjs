@@ -14,14 +14,14 @@ const validateEditableResource = assets.configEditor.validateEditableResource;
 
 export const configEditorTests = [
   { name: "156 — phase assistant settings roundtrip without replacing unrelated loop settings", run: async () => withExecutionProject(async ({ root, configPath, options }) => {
-    const edit = { runtime: null, session: { models: { refine: "gpt-6-astra", continue: "sonnet", verify: "sonnet" }, effort: { refine: "high", continue: "high", verify: "high" } }, runtimes: {} };
+    const edit = { runtime: null, session: { models: { refine: "gpt-6-astra", build: "sonnet", verify: "sonnet" }, effort: { refine: "high", build: "high", verify: "high" } }, runtimes: {} };
     const result = await saveEditableSections(root, { executionSettings: edit }, options);
     assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
     const loaded = await loadEditableConfig(root, options);
     assert.deepEqual(loaded.executionSettings, edit);
     assert.equal(loaded.execution.runtime, "mixed");
     assert.equal(loaded.execution.phases.refine.runtime, "codex");
-    assert.equal(loaded.execution.phases.continue.model, "sonnet");
+    assert.equal(loaded.execution.phases.build.model, "sonnet");
     assert.equal(JSON.parse(await readFile(configPath, "utf8")).work.loop.reviewRounds, 2);
     const before = await readFile(configPath, "utf8");
     assert.equal((await saveEditableSections(root, { executionSettings: { phaseRuntimes: { refine: "unknown" } } }, options)).ok, false);
@@ -32,9 +32,9 @@ export const configEditorTests = [
   ...[
     ["unknown execution runtime", { runtime: "other" }, "work.loop.runtime"],
     ["malformed neutral model settings", { session: { models: [] } }, "work.agents.session.models"],
-    ["unsupported neutral effort", { session: { models: { continue: "gpt-fixture" }, effort: { continue: "no-such-effort" } } }, "work.agents.session.effort.continue"],
+    ["unsupported neutral effort", { session: { models: { build: "gpt-fixture" }, effort: { build: "no-such-effort" } } }, "work.agents.session.effort.build"],
     ["malformed phase settings", { runtimes: { codex: { session: { models: [] } } } }, "work.agents.runtimes.codex.session.models"],
-    ["unsupported effort for the selected model", { runtime: "codex", runtimes: { codex: { session: { models: { continue: "fixture" }, effort: { continue: "low" } } } } }, "work.agents.runtimes.codex.session.effort.continue"],
+    ["unsupported effort for the selected model", { runtime: "codex", runtimes: { codex: { session: { models: { build: "fixture" }, effort: { build: "low" } } } } }, "work.agents.runtimes.codex.session.effort.build"],
     ["invalid runtime-scoped model map", { runtimes: { codex: { models: [] } } }, "work.agents.runtimes.codex.models"],
   ].map(([name, edit, field]) => ({ name: `154/10 task00 invalid edit — ${name} leaves persisted bytes unchanged`, run: () => invalidExecutionEdit(edit, field) })),
   { name: "154/10 execution settings refuse global scope and do not create a global execution config", run: globalExecutionRefusal },
@@ -85,7 +85,7 @@ async function withExecutionProject(run) {
     name: "execution-editor", resources: [{ kind: "skill", id: "context", body: "Keep context", runtimes: ["claude", "codex"] }], packages: [],
     memory: { backend: "local" }, runtimes: { codex: { config: { model: "asset-model" } } },
     settings: { claude: { permissions: { allow: ["Read"] } } },
-    work: { dir: "./delivery", loop: { reviewRounds: 2 }, agents: { mode: "solo", session: { models: { continue: "sonnet" }, effort: { continue: "high" } }, runtimes: { claude: { models: { "aof-architect": "claude-role" } } } } },
+    work: { dir: "./delivery", loop: { reviewRounds: 2 }, agents: { mode: "solo", session: { models: { build: "sonnet" }, effort: { build: "high" } }, runtimes: { claude: { models: { "aof-architect": "claude-role" } } } } },
   };
   const options = { env: { ...process.env, AOF_GLOBAL_HOME: path.join(root, "global") } };
   try {
@@ -103,10 +103,10 @@ async function executionDefaults() {
     assert.equal(payload.execution.runtime, "claude");
     assert.equal(payload.execution.runtimeSource, "model");
     assert.deepEqual(payload.assetRuntimes, ["claude", "codex"]);
-    assert.equal(payload.execution.phases.continue.modelSource, "work.agents.session.models.continue");
+    assert.equal(payload.execution.phases.build.modelSource, "work.agents.session.models.build");
     assert.equal(payload.execution.roles["aof-architect"].modelSource, "work.agents.runtimes.claude.models.aof-architect");
     assert.equal(payload.executionSettings.runtime, null);
-    assert.equal(payload.executionByRuntime.codex.execution.phases.continue.model, null);
+    assert.equal(payload.executionByRuntime.codex.execution.phases.build.model, null);
     assert.equal(payload.executionByRuntime.codex.execution.unproven, true);
     assert.equal(await readFile(configPath, "utf8"), original);
   });
@@ -119,7 +119,7 @@ async function executionRoundtrip() {
     for (const key of Object.keys(originals)) childProcess[key] = (...args) => { calls.push([key, args[0]]); throw new Error("Configuration editing must not launch a process"); };
     syncBuiltinESMExports();
     try {
-      const edit = { runtime: "codex", runtimes: { ...config.work.agents.runtimes, codex: { session: { models: { continue: "codex-model" }, effort: { continue: "high" } }, models: { "aof-architect": "codex-role" } } } };
+      const edit = { runtime: "codex", runtimes: { ...config.work.agents.runtimes, codex: { session: { models: { build: "codex-model" }, effort: { build: "high" } }, models: { "aof-architect": "codex-role" } } } };
       const result = await saveEditableSections(root, { executionSettings: edit }, options);
       assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
       const saved = JSON.parse(await readFile(configPath, "utf8"));
@@ -133,8 +133,8 @@ async function executionRoundtrip() {
       assert.deepEqual(loaded.executionSettings, { ...edit, session: config.work.agents.session });
       assert.equal(loaded.execution.runtime, "mixed");
       assert.equal(loaded.execution.runtimeSource, "phase-map");
-      assert.equal(loaded.execution.phases.continue.model, "sonnet");
-      assert.equal(loaded.execution.phases.continue.modelSource, "work.agents.session.models.continue");
+      assert.equal(loaded.execution.phases.build.model, "sonnet");
+      assert.equal(loaded.execution.phases.build.modelSource, "work.agents.session.models.build");
       assert.equal(loaded.execution.phaseExecutions.refine.roles["aof-architect"].model, "codex-role");
       assert.deepEqual(calls, []);
       assert.deepEqual((await readdir(root)).sort(), [".aof"]);
@@ -404,8 +404,7 @@ async function preservesWorkConfig() {
   const targetDir = await mkdtemp(path.join(os.tmpdir(), "aof-"));
   const expectedWork = {
     dir: "./delivery",
-    autonomous: { maxAttempts: 3 },
-    loop: { reviewRounds: 2, buildNoProgressRounds: 4 },
+    loop: { maxAttempts: 3, reviewRounds: 2, buildNoProgressRounds: 4 },
   };
   try {
     await mkdir(path.join(targetDir, ".aof"), { recursive: true });

@@ -76,8 +76,8 @@ export const loopGateCostLadderTests = [
       assert.equal(GATE_ORDER.length, 5, "the declared order is five steps");
       assert.deepEqual(
         steps,
-        ["drive continue", "gate work:validate", "gate work:doctor", "gate work:grade", "drive verify"],
-        "the steps read drive continue, gate work:validate, gate work:doctor, gate work:grade, drive verify, in that order",
+        ["drive build", "gate work:validate", "gate work:doctor", "gate work:grade", "drive verify"],
+        "the steps read drive build, gate work:validate, gate work:doctor, gate work:grade, drive verify, in that order",
       );
 
       // EVERY GATE STEP NAMES A COMMAND AN OPERATOR CAN INVOKE BY HAND — resolved against the
@@ -109,7 +109,7 @@ export const loopGateCostLadderTests = [
         assert.ok(!report.lines.some((line) => line.includes("work:grade")), "no runner is spawned");
         assert.ok(!driver.typed.some((typed) => typed.startsWith("/aof:verify")), "no verify session is driven");
         // THE LOOP RE-DRIVES CONTINUE CARRYING THE VALIDATE FINDINGS.
-        assert.deepEqual(state.driven.filter((row) => row.phase === "continue").map((row) => row.cycle), [1, 2]);
+        assert.deepEqual(state.driven.filter((row) => row.phase === "build").map((row) => row.cycle), [1, 2]);
         assert.equal(state.act.stop, "cap-exhausted", "…until the review cap stops it, the gate staying red throughout");
       } finally {
         await fx.cleanup();
@@ -147,7 +147,7 @@ export const loopGateCostLadderTests = [
         const spawn = stubRubric(emitsFailing([["beta", "beta did not close"]], ["alpha"]));
         const state = await runLoopBody({ scope: "03" }, gradingCtx(configured, { driver, report, spawn }));
 
-        const builds = state.driven.filter((row) => row.phase === "continue" && row.outcome === "done").length;
+        const builds = state.driven.filter((row) => row.phase === "build" && row.outcome === "done").length;
         assert.equal(builds, 2, "guard: two builds completed, so 'once per completed build' is a real claim");
         // THE DECISION SHORT-CIRCUIT IS INTACT: the doctor is never asked, and no review turn
         // is spent, however red the register beneath it is.
@@ -167,7 +167,7 @@ export const loopGateCostLadderTests = [
         const carried = String(driver.typed[1] ?? "").split("## REVIEW FINDINGS")[1] ?? "";
         const producers = [...carried.matchAll(/"gate":\s*"([^"]+)"/gu)].map((match) => match[1]);
         assert.ok(producers.includes("work:validate"), "the payload carries the validate finding that decided the re-drive");
-        assert.deepEqual(state.driven.filter((row) => row.phase === "continue").map((row) => row.cycle), [1, 2], "the loop re-drives continue");
+        assert.deepEqual(state.driven.filter((row) => row.phase === "build").map((row) => row.cycle), [1, 2], "the loop re-drives continue");
         assert.equal(state.act.stop, "cap-exhausted", "…until the cap stops it");
       } finally {
         await configured.cleanup();
@@ -190,7 +190,7 @@ export const loopGateCostLadderTests = [
         assert.deepEqual(report.gates().slice(0, 2), ["work:validate", "work:doctor"], "work:validate was invoked before work:doctor");
         assert.ok(!report.lines.some((line) => line.includes("work:grade")), "no runner is spawned");
         assert.ok(!driver.typed.some((typed) => typed.startsWith("/aof:verify")), "no verify session is driven");
-        assert.deepEqual(state.driven.filter((row) => row.phase === "continue").map((row) => row.cycle), [1, 2], "the loop re-drives continue");
+        assert.deepEqual(state.driven.filter((row) => row.phase === "build").map((row) => row.cycle), [1, 2], "the loop re-drives continue");
         assert.equal(state.act.stop, "cap-exhausted", "…and the permanently red doctor is bounded by the review cap");
       } finally {
         await fx.cleanup();
@@ -279,7 +279,7 @@ export const loopGateCostLadderTests = [
         // continue).
         assert.deepEqual(
           driver.typed.map((typed) => typed.split("\n\n")[0]).slice(0, 2),
-          ["/aof:continue 03/01 --solo", "/aof:verify 03/01"],
+          ["/aof:build 03/01 --solo", "/aof:verify 03/01"],
           "the loop drives verify for that story without asking work:next for a fresh decision",
         );
         assert.equal(state.state, "done");

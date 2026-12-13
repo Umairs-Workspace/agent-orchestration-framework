@@ -12,6 +12,7 @@ const startRun = _aofApplication.execution.runs.startRun;
 const readRuns = _aofApplication.execution.runs.readRuns;
 const resolveItemExact = _aofApplication.work.commandTools.resolve.resolveItemExact;
 const loopCommand = _aofApplication.getCommand("work:loop");
+const resumeVerb = _aofApplication.getCommand("work:resume");
 const runLoopBody = _aofApplication.loop.commandTools.loop.runLoopBody;
 import { lineageElapsedMs } from "../../packages/work-loop/src/engine.mjs";
 import { compatiblePhaseRetry } from "../../packages/work-loop/src/commands/runtime-invocation.mjs";
@@ -55,13 +56,13 @@ const declaration = {
   scope: "03",
   level: "L2",
   cap: 2,
-  phase: "continue",
+  phase: "build",
   cycle: 1,
   startedAt: "2026-08-15T00:00:00.000Z",
 };
 
 // 126/00: the same declaration at cap 3. The cap a RESUME runs under is the declaration's own
-// (`resolveLoopResume`), not the fixture's `work.autonomous.maxAttempts` — so a lineage that has
+// (`resolveLoopResume`), not the fixture's `work.loop.maxAttempts` — so a lineage that has
 // to reach a third attempt must have declared room for one.
 const capThree = { ...declaration, cap: 3 };
 
@@ -81,7 +82,7 @@ export const loopCommandResumeTests = [
         } });
         const resumedLoop = await runLoopBody({ scope: "03", resume: true, now: "2026-09-08T11:00:00.000Z" },
           { ...fx.ctx, agentSessionDriverOptions: driver.options, report() {} });
-        assert.ok(commands.some(command => command.startsWith("/aof:continue ")), JSON.stringify({ commands, act: resumedLoop.act }));
+        assert.ok(commands.some(command => command.startsWith("/aof:build ")), JSON.stringify({ commands, act: resumedLoop.act }));
         assert.ok(commands.some(command => command.startsWith("/aof:verify ")), JSON.stringify(commands));
         for (const command of commands) assert.match(command, / --autonomous$/u);
         for (const { args } of driver.spawnCalls) assert.match(args[args.indexOf("--append-system-prompt") + 1], /completely blocked/u);
@@ -121,7 +122,7 @@ export const loopCommandResumeTests = [
       const state = await runLoopBody({ scope: "03", resume: true, now: "2026-08-15T00:00:02.000Z" }, { ...fx.ctx, agentSessionDriverOptions: driver.options, report: line => lines.push(line) });
       assert.equal(state.act.producer, "run-store:not-retryable");
       assert.match(state.act.remedy, /native automatic review/);
-      assert.match(lines.at(-1), /omit --resume/);
+      assert.match(lines.at(-1), /aof work start, not aof work resume/);
       assert.doesNotMatch(lines.at(-1), /Resume with:/);
       assert.equal(driver.spawnCalls.length, 0);
       assert.equal((await readRuns(item)).filter(run => run.retryOf === prior.runId).length, 0);
@@ -137,7 +138,7 @@ export const loopCommandResumeTests = [
       await completeRun(item, { runId: old.runId, outcome: "failed", failureReason: "runtime_offline", now: "2026-08-15T00:00:01.000Z" });
       const driver = completingDriver(fx, { onCommand: closing(fx) });
       const state = await runLoopBody({ scope: "03", resume: true, now: "2026-08-15T00:16:00.000Z" }, { ...fx.ctx, agentSessionDriverOptions: driver.options, report: () => {} });
-      assert.equal(state.driven[0].phase, "continue");
+      assert.equal(state.driven[0].phase, "build");
       const build = (await readRuns(item)).find(run => run.runId === state.driven[0].runId);
       assert.equal(build.attempt, 1);
       assert.ok(!build.retryOf);
@@ -151,7 +152,7 @@ export const loopCommandResumeTests = [
     assert.equal(compatiblePhaseRetry(entry, "verify", execution), null);
     entry.prior.execution = execution;
     assert.equal(compatiblePhaseRetry(entry, "verify", execution), entry);
-    assert.equal(compatiblePhaseRetry(entry, "continue", execution), null);
+    assert.equal(compatiblePhaseRetry(entry, "build", execution), null);
   } },
   {
     name: "loop command resume — the probe recovers the newest declaration and reports stranded without settling it",
@@ -160,7 +161,7 @@ export const loopCommandResumeTests = [
       try {
         const item = await resolveItemExact(fx.ctx, "03/01");
         const seeded = await startRun(item, { brief: { loop: declaration }, now: "2026-08-15T00:00:00.000Z", node: "offline-node" });
-        const state = await loopCommand.run({ scope: "03", resume: true, cap: 4 }, fx.ctx);
+        const state = await loopCommand.run({ scope: "03", cap: 4 }, fx.ctx);
         assert.equal(state.level, "L2");
         assert.equal(state.cap, 4, "explicit cap wins over the declaration");
         assert.equal(state.resumable.lastDeclaration.loopRunId, "loop-seeded");
@@ -192,7 +193,7 @@ export const loopCommandResumeTests = [
         assert.equal(prior.state, "failed");
         assert.equal(prior.failureReason, "runtime_offline");
         assert.ok(prior.reclaimedAt);
-        assert.equal(driver.typed[0].split("\n\n")[0], "/aof:continue 03/01 --solo", "resume re-asked work:next instead of restoring a phase pointer (the directive leads its first input)");
+        assert.equal(driver.typed[0].split("\n\n")[0], "/aof:build 03/01 --solo", "resume re-asked work:next instead of restoring a phase pointer (the directive leads its first input)");
         assert.equal(state.state, "done");
       } finally {
         await fx.cleanup();
@@ -492,7 +493,7 @@ export const loopCommandResumeTests = [
           brief: { loop: { ...capThree, supervised: true, startedAt: "2026-09-08T10:00:00.000Z" } },
           now: "2026-09-08T10:00:00.000Z",
         });
-        const probe = await loopCommand.run({ scope: "03", resume: true }, fx.ctx);
+        const probe = await loopCommand.run({ scope: "03" }, fx.ctx);
         assert.deepEqual(
           Object.keys(probe.resumable.lastDeclaration),
           ["loopRunId", "scope", "level", "cap", "startedAt", "supervised", "thinking", "promotedFrom", "refine", "sessions"],
@@ -598,7 +599,7 @@ export const loopCommandResumeTests = [
           assert.equal(file.state, "honoured", label);
           assert.equal(file.honouredAt, NOW, label);
           assert.equal(file.level, row.level, label);
-          const runs = (await readRuns({ ref: "03/01", dir: fx.storyDir })).filter((run) => run.brief?.loop?.phase === "continue");
+          const runs = (await readRuns({ ref: "03/01", dir: fx.storyDir })).filter((run) => run.brief?.loop?.phase === "build");
           const expectedCancelled = row.cancelled == null ? null : runs.find((run) => run.state === "cancelled")?.runId ?? "MISSING";
           assert.equal(file.cancelled, expectedCancelled, label);
           if (row.cancelled === "attempt 2") assert.equal(runs.find((run) => run.runId === file.cancelled)?.attempt, 2, label);
@@ -767,7 +768,7 @@ export const loopCommandResumeTests = [
         const driver = completingDriver(fx);
         const { state, lines } = await runCollected({ scope: "03", resume: true, now: NOW }, { ...fx.ctx, agentSessionDriverOptions: driver.options, stopSource: source });
         const cleared = lines.indexOf("Cleared stop request for L1 (honoured, level 1) — resumed.");
-        const driving = lines.findIndex((line) => line.startsWith("Driving 03/01 — continue"));
+        const driving = lines.findIndex((line) => line.startsWith("Driving 03/01 — build"));
         assert.ok(cleared > -1 && driving > cleared, lines.join("\n"));
         assert.equal(lines.filter((line) => line.startsWith("Cleared stop request")).length, 1, "once");
         assert.equal(state.act.stop, "operator-interrupt");
@@ -843,7 +844,7 @@ export const loopCommandResumeTests = [
           { ...fx.ctx, agentSessionDriverOptions: completingDriver(fx).options, report: (line) => bare.push(line) },
         );
         assert.equal(halted.act.producer, "run-store:attempts-exhausted", "a bare --resume re-reads the spent attempts");
-        assert.match(bare.at(-1), /Resume with: aof work loop 03 --resume --cap 4 /u);
+        assert.match(bare.at(-1), /Resume with: aof work resume 03 --cap 4 /u);
 
         const lines = [];
         const driver = completingDriver(fx);
@@ -1065,7 +1066,7 @@ loopCommandResumeTests.push(
         await runLoopBody({ scope: "03", resume: true, now: RESUMED }, { ...fx.ctx, agentSessionDriverOptions: driver.options, stopSource: fakeStopSource(), report: (line) => lines.push(line) }).catch(() => null);
         assert.equal((await readRuns(item)).find((run) => run.runId === record.runId).state, "running", "not reclaimed: its heartbeat is 7.5 minutes old against a 15-minute window");
         assert.ok(
-          lines.includes(`Left 03/01 — run ${record.runId} is inside its heartbeat window (last alive ${LAST_BEAT}, reclaimable after 2026-11-17T21:38:25.000Z). If the loop that owned it is gone, resume with --reclaim.`),
+          lines.includes(`Left 03/01 — run ${record.runId} is inside its heartbeat window (last alive ${LAST_BEAT}, reclaimable after 2026-11-17T21:38:25.000Z). If the loop that owned it is gone, resume with \`aof work resume <scope> --reclaim\`.`),
           lines.join("\n"),
         );
         assert.equal(lines.some((line) => line.startsWith("Reclaimed ")), false, lines.join("\n"));
@@ -1186,31 +1187,33 @@ loopCommandResumeTests.push(
     },
   },
   {
-    name: "reclaim — --reclaim is a word about a resume: alone, with --stop and with --hand-off-start it is refused before anything is read or written",
+    name: "reclaim — --reclaim is a word about a resume: the loop no longer takes it (an unknown flag), and aof work resume carries it (229/05: through aof work resume)",
     async run() {
       await resetLoopStops();
       const fx = await loopFixture();
       try {
         const { item, record } = await seedDeadLoop(fx);
-        for (const [label, input, code] of [
-          ["alone", { scope: "03", reclaim: true }, "loop-reclaim-needs-resume"],
-          ["with --stop", { scope: "03", reclaim: true, stop: true }, "loop-reclaim-needs-resume"],
-          ["with --hand-off-start", { scope: "03", reclaim: true, startHandOff: true }, "invalid-input"],
-        ]) {
-          await assert.rejects(loopCommand.run({ ...input, now: RESUMED }, fx.ctx), (error) => error.code === code && /--reclaim/u.test(error.message), label);
+        // 229/05: `aof work loop` keeps only what runs one item. The five lifecycle switches are gone from its schema,
+        // flags and argv, so the old refusals (`loop-reclaim-needs-resume`, the --stop and --hand-off-start companions)
+        // have nothing left to refuse: the CLI's unknown-flag answer replaces them.
+        for (const key of ["stop", "resume", "reclaim", "handOff", "startHandOff"]) {
+          assert.equal(key in loopCommand.input.properties, false, `work:loop declares no ${key}`);
+        }
+        for (const flag of ["--reclaim", "--resume", "--stop", "--hand-off", "--hand-off-start"]) {
+          assert.throws(() => _aofApplication.cli.parseSpecArgv(["03", flag], loopCommand.cli.spec, loopCommand.id), (error) => error.code === "unknown-flag" && error.message.includes(`Unknown flag "${flag}" for work:loop`), flag);
         }
         assert.equal((await readRuns(item)).find((run) => run.runId === record.runId).state, "running", "nothing was settled");
-        assert.deepEqual(loopCommand.cli.argv(["03"], { resume: true, reclaim: true }), { scope: "03", resume: true, reclaim: true });
-        assert.deepEqual(loopCommand.cli.argv(["03"], { resume: true }), { scope: "03", resume: true }, "shaped only when passed");
-        assert.match(loopCommand.cli.spec.usage, /\[--resume\] \[--reclaim\]/u);
-        assert.equal(loopCommand.cli.launch({ handOff: true, reclaim: true }), null, "--hand-off --reclaim starts nothing: it is on the probe side");
+        assert.deepEqual(resumeVerb.cli.argv(["03"], { reclaim: true }), { ref: "03", reclaim: true });
+        assert.deepEqual(resumeVerb.cli.argv(["03"], {}), { ref: "03" }, "shaped only when passed");
+        assert.match(resumeVerb.cli.spec.usage, /\[--reclaim\]/u);
+        assert.equal(resumeVerb.cli.launch({ handOff: true, reclaim: true }), null, "--hand-off --reclaim starts nothing: it is on the probe side");
       } finally {
         await fx.cleanup();
       }
     },
   },
   {
-    name: "reclaim — a hand-off of a loop that reads as running is refused naming the reclaim; with it the request carries the word, and the relaunch reads it, reclaims and clears it",
+    name: "reclaim — a hand-off of a loop that reads as running is refused naming the reclaim; with it the request carries the word, and the relaunch reads it, reclaims and clears it (229/05: through aof work resume --hand-off)",
     async run() {
       await resetLoopStops();
       const fx = await loopFixture();
@@ -1218,14 +1221,14 @@ loopCommandResumeTests.push(
         const supervised = { ...died, supervised: true };
         const { item, record } = await seedDeadLoop(fx, { declaration: supervised });
         await assert.rejects(
-          loopCommand.run({ scope: "03", handOff: true, now: RESUMED }, fx.ctx),
+          resumeVerb.run({ ref: "03", handOff: true, now: RESUMED }, fx.ctx),
           (error) => error.code === "loop-hand-off-running" && /--hand-off --reclaim/u.test(error.message),
           "inside the window the loop reads as running, and the refusal names the way out",
         );
         const resumes = loopResumesDir();
         assert.equal(await readResumeRequest(resumes, "L1"), null, "the refusal wrote nothing");
 
-        const answer = await loopCommand.run({ scope: "03", handOff: true, reclaim: true, now: RESUMED }, fx.ctx);
+        const answer = await resumeVerb.run({ ref: "03", handOff: true, reclaim: true, now: RESUMED }, fx.ctx);
         assert.equal(answer.handedOff, true);
         assert.equal(answer.reclaim, true);
         const request = await readResumeRequest(resumes, "L1");

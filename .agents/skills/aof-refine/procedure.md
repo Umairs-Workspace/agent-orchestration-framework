@@ -644,6 +644,14 @@ Still **doc-producing only**: stop before any build.
   a milestone only when every child was refined in that cascade. Local file mode reports a skip.
   A pending board result keeps its journal and local documents available. Retry the same publication
   before closing the run as done.
+- **Re-assess the plan before the close** (229/ADR-002 §6). Once the contracts are written and the
+  board is published, run `aof work assess <ref> --json` for the refined item, before its run is
+  completed. It re-reads the signals this refine produced (a new `SECURITY.md`, tagged scenarios, the
+  touched files) and adds the steps they name to the item's `execution/plan.json` at
+  `stage: refined`, never dropping a step already there. When it answers `"judgement": "needed"`,
+  a new ADR or a new `SECURITY.md` appeared: say so in the hand-back and name `$aof-assess <ref>` as the
+  next step that adds the steps only those decisions reveal. A refusal is reported and does not
+  stop the close: the plan is assessed again when the item starts.
 - Close the run at the phase's close — `aof work run-complete <ref> --outcome done`. A phase that
   returns without completing its run turns the `duplicate-run` guard from a backstop into a wall for
   the next phase on that item. **Under a driving shell** (the session carries `AOF_RUN_ID`) both the
@@ -661,7 +669,7 @@ When `work.examples.enabled` is on, it lists the business questions asked and th
 the default decisions taken, and names each story a deferred question left at the Contract gate.
 **spike / chore** — report the decline (nothing to break down/contract) and point at `$aof-verify <ref>`
 as the type's own close path; produce nothing on disk.
-Either way — Next: `$aof-continue <ref>`. If a story feeds a `uat` gate, restate that the gate is
+Either way — Next: `$aof-build <ref>`. If a story feeds a `uat` gate, restate that the gate is
 **still open** and is closed only by `$aof-verify <uat-ref>` once these amendments verify — so it isn't
 left dangling.
 </output>

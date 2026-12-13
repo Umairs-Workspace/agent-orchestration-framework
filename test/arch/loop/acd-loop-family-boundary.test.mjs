@@ -199,12 +199,12 @@ export const archTests = [
         child.kill = () => {};
         calls.push({ command, args, options });
         setImmediate(() => {
-          child.stdout.emit("data", JSON.stringify({ ref: "07/01", phase: "continue", outcome: "done", sessionId: "s" }));
+          child.stdout.emit("data", JSON.stringify({ ref: "07/01", phase: "build", outcome: "done", sessionId: "s" }));
           child.emit("close", 0, null);
         });
         return child;
       };
-      const lane = { ref: "07/01", phase: "continue", runId: "r1", lane: path.join(repoRoot, ".aof", "mesh", "dispatch-worktrees", "dispatch-07-01"), spawnChild };
+      const lane = { ref: "07/01", phase: "build", runId: "r1", lane: path.join(repoRoot, ".aof", "mesh", "dispatch-worktrees", "dispatch-07-01"), spawnChild };
       await spawnLaneDrive(lane);
       assert.equal(calls.length, 1, "the Node branch spawned once");
       assert.equal(calls[0].command, process.execPath, "the command is process.execPath");

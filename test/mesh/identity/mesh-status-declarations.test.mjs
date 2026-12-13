@@ -19,8 +19,8 @@ const NOW = "2026-09-08T12:00:00.000Z";
 
 const loop = (over = {}) => ({
   loopRunId: "lr-1", scope: "53", level: "L2", cap: 3,
-  phase: "continue", cycle: 1, startedAt: "2026-09-08T10:00:00.000Z",
-  id: "loop:autonomous-cascade", supervised: true, ...over,
+  phase: "build", cycle: 1, startedAt: "2026-09-08T10:00:00.000Z",
+  id: "loop:plan-cascade", supervised: true, ...over,
 });
 
 /** A reclaimed run — the shape the lid closing leaves behind, and a listed one. */
@@ -116,7 +116,7 @@ export const meshStatusDeclarationsTests = [
         assert.deepEqual(Object.keys(row), ["id", "label", "argv", "cwd", "scope", "level", "cap"]);
         assert.equal(row.id, "lr-1", "the id is the declaration's loopRunId");
         assert.match(row.label, /53/u, "the label names the scope");
-        assert.deepEqual(row.argv, ["work", "loop", "53", "--level", "L2", "--resume"]);
+        assert.deepEqual(row.argv, ["work", "resume", "53"], "229/05: a halted supervised start is relaunched through aof work resume, with no level and no --resume");
         assert.equal(row.cwd, dir, "each row's cwd is its own workspace's projectRoot");
         assert.notEqual(row.cwd, process.cwd(), "…and never the process's working directory");
         assert.equal(row.scope, "53");

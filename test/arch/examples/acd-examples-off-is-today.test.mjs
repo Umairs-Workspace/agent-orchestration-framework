@@ -209,7 +209,7 @@ export const archTests = [
           const row = (await snapshotOf(fx)).items.find((item) => item.ref === "134/04");
           assert.equal(row.extensions?.examples ?? null, null, label);
           assert.equal(EXAMPLES_DOC in row.docSizes, false, label);
-          const door = fx.cli("work", "continue", "134/04", "--json");
+          const door = fx.cli("work", "build", "134/04", "--json");
           assert.equal(door.json?.ok, true, `${label}: the continue is not refused — ${door.stdout || door.stderr}`);
         }).catch((error) => { error.message = `${label}: ${error.message}`; throw error; });
       }
@@ -227,7 +227,7 @@ export const archTests = [
       const cited = ["example-research-unanchored"];
       assert.deepEqual([...codes].sort(), EXAMPLE_LANE_CODES.filter((code) => !cited.includes(code)).sort(), "every example-* code is reported for 134/04");
       assert.equal(overBudgetMaps(findings).length, 1, "one doc-over-budget names EXAMPLES.md");
-      const door = fx.cli("work", "continue", "134/04", "--json");
+      const door = fx.cli("work", "build", "134/04", "--json");
       assert.equal(door.json?.code, "examples-question-open", door.stdout || door.stderr);
     }),
   },
@@ -255,7 +255,7 @@ export const archTests = [
         await withCited({ examples: examples === undefined ? ABSENT : examples, map: CITES_F3, research: HOLDS_F1 }, async (fx) => {
           const row = (await snapshotOf(fx)).items.find((item) => item.ref === "193/01");
           const findings = await doctorWork(fx.workDir, fx.config, undefined, { now: NOW, projectRoot: fx.project, projectsDir: fx.projectsDir });
-          const door = fx.cli("work", "continue", "193/01", "--json");
+          const door = fx.cli("work", "build", "193/01", "--json");
           const refusal = door.json?.code === "examples-question-open" ? { code: door.json.code, message: door.json.error } : null;
           assert.deepEqual(readWithGateOff({ row, findings, refusal }), [], label);
           assert.equal(door.json?.ok, true, `${label}: the continue is not refused — ${door.stdout || door.stderr}`);
@@ -265,7 +265,7 @@ export const archTests = [
       await withCited({ map: CITES_F3, research: HOLDS_F1 }, async (fx) => {
         const row = (await snapshotOf(fx)).items.find((item) => item.ref === "193/01");
         const findings = await doctorWork(fx.workDir, fx.config, undefined, { now: NOW, projectRoot: fx.project, projectsDir: fx.projectsDir });
-        const door = fx.cli("work", "continue", "193/01", "--json");
+        const door = fx.cli("work", "build", "193/01", "--json");
         assert.equal(readWithGateOff({ row, findings, refusal: { code: door.json?.code, message: door.json?.error ?? "" } }).length, 3);
       });
     },

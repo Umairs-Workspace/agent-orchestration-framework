@@ -16,7 +16,7 @@ export async function validateNativeAssets(cwd, phase, config) {
   const skills = path.join(cwd, ".agents", "skills");
   const procedure = path.join(skills, `aof-${phase}`, "SKILL.md");
   if (phase === "review" && promptVersionFromConfig(config) === 2) {
-    for (const command of ["review", "continue"]) {
+    for (const command of ["review", "build"]) {
       for (const file of ["SKILL.md", "procedure.md"]) {
         const target = path.join(skills, `aof-${command}`, file);
         const text = await readAsset(target);

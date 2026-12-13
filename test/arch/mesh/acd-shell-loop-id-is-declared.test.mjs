@@ -83,7 +83,7 @@ export const archTests = [
 
         // The value itself is pinned once, here, so a silent re-point of the shell to some other
         // declared loop is still a red test rather than a green one.
-        assert.equal(SHELL_LOOP_ID, "loop:autonomous-cascade");
+        assert.equal(SHELL_LOOP_ID, "loop:plan-cascade");
       });
     },
   },

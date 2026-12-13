@@ -233,12 +233,14 @@ export const archTests = [
 
       // The runtime gate's admitted prefix has ONE home, and the gate is its only reader
       // — a second admission rule at the spawn would give a refused row two homes.
-      const declaringFiles = [...sources].filter(([, s]) => /const\s+DECLARATION_ARGV_PREFIX/.test(s));
+      // 229/05 — the admitted prefixes (`DECLARATION_ARGV_PREFIXES`) are read through ONE predicate,
+      // `admitted_declaration_argv`, beside them; the parse is that predicate's one reader downstream.
+      const declaringFiles = [...sources].filter(([, s]) => /const\s+DECLARATION_ARGV_PREFIXES/.test(s));
       // ONE HOME, spelled as the floor plus a declared ceiling, never as a retyped count (FF-11902).
       assert.ok(declaringFiles.length >= 1, "the Rust subtree declares the admitted argv prefix somewhere");
       assert.ok(declaringFiles.length <= 1, `the admitted argv prefix is declared exactly once — found: ${declaringFiles.map(([file]) => file).join(", ")}`);
       assert.equal(declaringFiles[0][0], path.relative(repoRoot, CORE_SUPERVISION), "and it lives in the core crate");
-      const readers = [...sources].filter(([file, s]) => s.includes("DECLARATION_ARGV_PREFIX") && file !== declaringFiles[0][0]);
+      const readers = [...sources].filter(([file, s]) => s.includes("admitted_declaration_argv") && file !== declaringFiles[0][0]);
       assert.deepEqual(
         readers.map(([file]) => file),
         [path.join("apps", "desktop", "crates", "core", "src", "status.rs")],

@@ -35,9 +35,9 @@ const supplementalFixtures = [
   { name: "bound", fn: "resolveLoopBound", args: [5] },
   { name: "stop", fn: "decideLoopAction", args: [{ signal: "SIGTERM", next: { ref: "53/01" } }] },
   { name: "store-refusal", fn: "mapStoreRefusal", args: [{ code: "retry-parked", readyAt: { iso: "later" } }] },
-  { name: "declaration", fn: "buildLoopDeclaration", args: [{ loopRunId: "lr-7", scope: "53", level: "L2", cap: 3, phase: "continue", cycle: 2, startedAt: "supplied", id: "loop:autonomous-cascade" }] },
+  { name: "declaration", fn: "buildLoopDeclaration", args: [{ loopRunId: "lr-7", scope: "53", level: "L2", cap: 3, phase: "build", cycle: 2, startedAt: "supplied", id: "loop:plan-cascade" }] },
   { name: "declaration-read", fn: "readLoopDeclaration", args: [[{ runId: "r", createdAt: "supplied", brief: { loop: { loopRunId: "lr-7", scope: "53", level: "L2", cap: 3, startedAt: "supplied" } } }]] },
-  { name: "resume", fn: "resolveLoopResume", args: [{ scope: "53", declaration: { loopRunId: "lr-7", scope: "50-53", level: "L1", cap: 3, startedAt: "supplied", phase: "continue", cycle: 2 } }] },
+  { name: "resume", fn: "resolveLoopResume", args: [{ scope: "53", declaration: { loopRunId: "lr-7", scope: "50-53", level: "L1", cap: 3, startedAt: "supplied", phase: "build", cycle: 2 } }] },
 ];
 
 const fixtureMatrix = [

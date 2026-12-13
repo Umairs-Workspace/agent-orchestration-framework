@@ -15,12 +15,12 @@ const loop = (overrides = {}) => ({
   scope: "53",
   level: "L2",
   cap: 3,
-  phase: "continue",
+  phase: "build",
   cycle: 2,
   startedAt: "2026-08-15T00:52:42.569Z",
   // 102/00 - the eighth key, appended last. The seven above keep their names, values and
   // order, which is what makes this a supersession by APPEND rather than a reshape.
-  id: "loop:autonomous-cascade",
+  id: "loop:plan-cascade",
   ...overrides,
 });
 const run = (runId, createdAt, declaration = loop()) => ({ runId, createdAt, brief: { loop: declaration } });
@@ -114,7 +114,7 @@ export const workLoopDeclarationTests = [
       const first = JSON.stringify(buildLoopDeclaration(loop()));
       const second = JSON.stringify(buildLoopDeclaration(loop()));
       assert.equal(first, second);
-      assert.equal(first.endsWith('"id":"loop:autonomous-cascade","supervised":false,"thinking":null,"promotedFrom":null,"refine":null,"sessions":null,"parent":null}'), true, first);
+      assert.equal(first.endsWith('"id":"loop:plan-cascade","supervised":false,"thinking":null,"promotedFrom":null,"refine":null,"sessions":null,"parent":null}'), true, first);
     },
   },
   {
@@ -122,7 +122,7 @@ export const workLoopDeclarationTests = [
     //          Scenario: the id is checked for SHAPE, never for registry membership
     name: "loop declaration — the loop id is carried verbatim and never checked against a registry",
     run() {
-      for (const id of ["loop:autonomous-cascade", "loop:no-such-loop", "not-even-a-scheme"]) {
+      for (const id of ["loop:plan-cascade", "loop:no-such-loop", "not-even-a-scheme"]) {
         assert.equal(buildLoopDeclaration(loop({ id })).id, id, `carried verbatim: ${id}`);
       }
       // The engine minted no id of its own: an id it was not given is a refusal, never a default.
@@ -139,7 +139,7 @@ export const workLoopDeclarationTests = [
         { scope: "50-53", level: "L1" },
         { scope: "50-53", level: "L3", l3Gate },
       ].map((invocation) => buildLoopDeclaration(loop(invocation)));
-      assert.deepEqual([...new Set(invariant.map((entry) => entry.id))], ["loop:autonomous-cascade"]);
+      assert.deepEqual([...new Set(invariant.map((entry) => entry.id))], ["loop:plan-cascade"]);
       for (const entry of invariant) {
         assert.equal(entry.id.includes(entry.scope), false, "the scope does not appear in the id");
         assert.equal(entry.id.includes(entry.level), false, "the level does not appear in the id");
@@ -160,7 +160,7 @@ export const workLoopDeclarationTests = [
     // 102/00 - Scenario: a declaration cannot be built without a loop id
     name: "loop declaration — an absent, empty or non-string loop id is refused, naming the missing id",
     run() {
-      for (const id of [undefined, null, "", 42, {}, ["loop:autonomous-cascade"]]) {
+      for (const id of [undefined, null, "", 42, {}, ["loop:plan-cascade"]]) {
         const result = buildLoopDeclaration(loop({ id }));
         assert.equal(result.code, "loop-id-missing", `refused: ${JSON.stringify(id)}`);
         assert.equal(result.field, "id");

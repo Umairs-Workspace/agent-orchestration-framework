@@ -113,7 +113,7 @@ export const pruneProjectionTests = [
     async run() {
       await withHome(async ({ store, env }) => {
         seedSettledAssignment(store, { assignmentId: "as-7", workspaceId: PHANTOM });
-        setAssignmentPhase(store, "as-7", "continue", { now: NOW });
+        setAssignmentPhase(store, "as-7", "build", { now: NOW });
         const dry = prune(env);
         assert.match(dry.stdout, /global_assignment_directives: 1 row\(s\) following ph01's assignments/);
         const result = prune(env, { apply: true });
@@ -145,7 +145,7 @@ export const pruneProjectionTests = [
         seedEveryTable(store, PHANTOM);
         for (let seq = 1; seq <= 3; seq += 1) seedRow(store, "work_items", "keep", seq);
         seedSettledAssignment(store, { assignmentId: "as-keep", workspaceId: "keep" });
-        setAssignmentPhase(store, "as-keep", "continue", { now: NOW });
+        setAssignmentPhase(store, "as-keep", "build", { now: NOW });
         const result = prune(env, { apply: true });
         assert.equal(result.status, 0, result.stderr);
         assert.equal(countUnder(store, "work_items", "keep"), 3);

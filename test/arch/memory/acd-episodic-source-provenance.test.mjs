@@ -53,7 +53,7 @@ async function buildStream() {
   ].join("\n"));
   await put(path.join(m41, "SESSION.md"), ["# 41 · Session", "", "## Findings", "", "| id | severity | finding |", "|----|----------|---------|", "| F-01 | nit | a UAT observation |", ""].join("\n"));
   await put(path.join(m39, "FEEDBACK.ndjson"), [JSON.stringify(raw("r1", "the board lied")), "", JSON.stringify({ kind: "classification", id: "c1", raw: "r1", at: "2026-10-11T10:05:00Z", classification: { type: "bug" } }), JSON.stringify(raw("r2", "a second note")), ""].join("\n"));
-  await put(path.join(m39, "runs", "node-7297", "20261011T100000000Z-0000.json"), run("20261011T100000000Z-0000", "39", "done", { node: "node-7297", sessionId: "s-1", brief: { loop: { phase: "continue" } } }));
+  await put(path.join(m39, "runs", "node-7297", "20261011T100000000Z-0000.json"), run("20261011T100000000Z-0000", "39", "done", { node: "node-7297", sessionId: "s-1", brief: { loop: { phase: "build" } } }));
   await put(path.join(m39, "runs", "20261011T110000000Z-0001.json"), run("20261011T110000000Z-0001", "39", "running"));
   await put(path.join(s02, "runs", "node-7297", "20261011T120000000Z-0000.json"), run("20261011T120000000Z-0000", "39/02", "failed", { node: "node-7297", sessionId: "s-2", failureReason: "cap-exhausted" }));
   await put(path.join(m41, "runs", "20261011T130000000Z-0000.json"), run("20261011T130000000Z-0000", "41", "cancelled"));

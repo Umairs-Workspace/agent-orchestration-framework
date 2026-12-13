@@ -26,7 +26,7 @@ export const meshWorkerDriverDirectiveCommandTests = [
   {
     name: "task01/38-05 Scenario Outline — the directive's command string is typed into the PTY stdin as a whole line, never baked into the spawn argv (3 rows)",
     run: async () => {
-      const commands = ["/aof:refine 38/05 --all", "/aof:continue", "/aof:verify 38/05"];
+      const commands = ["/aof:refine 38/05 --all", "/aof:build", "/aof:verify 38/05"];
       for (const command of commands) {
         const which = createFakeWhich(["claude"]);
         const { spawn, spawnCalls, ptys } = createFakePtySpawn({ onWrite: ({ emitExit }) => emitExit(0) });
@@ -69,7 +69,7 @@ export const meshWorkerDriverDirectiveCommandTests = [
       // Assignment B — a SEPARATE call (a separate assignment), its own tracker/cwd.
       const b = createFakePtySpawn({ onWrite: ({ emitExit }) => emitExit(0) });
       const resultB = await driveInteractiveClaudeSession(
-        { itemRef: "38/06", worktreeCwd: "/tmp/wt-b", task: "demo-b", command: "/aof:continue" },
+        { itemRef: "38/06", worktreeCwd: "/tmp/wt-b", task: "demo-b", command: "/aof:build" },
         { ptySpawn: b.spawn, which },
       );
       assert.equal(b.spawnCalls.length, 1, "assignment B spawns its OWN exactly-one interactive session");

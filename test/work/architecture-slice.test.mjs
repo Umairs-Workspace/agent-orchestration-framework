@@ -149,7 +149,7 @@ export const architectureSliceTests = [
     name: "70/03 task00 omission is benign but means the milestone register still binds",
     run: () => withStory({}, async ({ storyDir, milestoneDir }) => {
       const declaration = declaredAdrsInStory(await readFile(path.join(storyDir, "STORY.md"), "utf8"));
-      const brief = await compileBriefForItem({ itemRef: "70/03", phase: "continue", itemDir: storyDir, milestoneDir });
+      const brief = await compileBriefForItem({ itemRef: "70/03", phase: "build", itemDir: storyDir, milestoneDir });
       assert.deepEqual(declaration.ids, []);
       assert.ok(brief.sections.some((section) => section.id === "fitness"), "the milestone register is carried");
     }),
@@ -271,7 +271,7 @@ export const architectureSliceTests = [
   {
     name: "70/03 task01 a story brief carries only its two declared ADR slices",
     run: () => withStory({ adrs: "[ADR-001, ADR-003]" }, async ({ storyDir, milestoneDir }) => {
-      const brief = await compileBriefForItem({ itemRef: "70/03", phase: "continue", itemDir: storyDir, milestoneDir });
+      const brief = await compileBriefForItem({ itemRef: "70/03", phase: "build", itemDir: storyDir, milestoneDir });
       const slice = brief.sections.find((section) => section.id === "architecture");
       assert.match(slice.text, /FIRST BODY/);
       assert.match(slice.text, /THIRD BODY/);
@@ -282,7 +282,7 @@ export const architectureSliceTests = [
   {
     name: "70/03 task01 a declaration-free story gets the fitness register, not the whole architecture",
     run: () => withStory({}, async ({ storyDir, milestoneDir }) => {
-      const brief = await compileBriefForItem({ itemRef: "70/03", phase: "continue", itemDir: storyDir, milestoneDir });
+      const brief = await compileBriefForItem({ itemRef: "70/03", phase: "build", itemDir: storyDir, milestoneDir });
       const register = brief.sections.find((section) => section.id === "fitness");
       assert.match(register.text, /FF-1/);
       assert.doesNotMatch(register.text, /FIRST BODY|PARTITION BODY/);
@@ -306,7 +306,7 @@ export const architectureSliceTests = [
     name: "70/03 task01 over-ceiling declared slices are bounded and name every dropped ADR",
     run: () => {
       const ids = ["ADR-101", "ADR-102"];
-      const brief = compilePhaseBrief({ itemRef: "70/03", phase: "continue", story: "story", tasks: ["task"], architecture: { declared: ids, text: "X".repeat(PHASE_BRIEF_CEILING_CHARS * 2) } });
+      const brief = compilePhaseBrief({ itemRef: "70/03", phase: "build", story: "story", tasks: ["task"], architecture: { declared: ids, text: "X".repeat(PHASE_BRIEF_CEILING_CHARS * 2) } });
       assert.ok(brief.text.length <= brief.ceiling);
       assert.equal(brief.truncated, true);
       assert.match(brief.notice, /ARCHITECTURE SLICE/);

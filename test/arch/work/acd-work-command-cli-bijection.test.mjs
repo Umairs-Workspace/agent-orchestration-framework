@@ -229,7 +229,7 @@ function argsFor(sub) {
     // real subprocess gate can never start an interactive agent.
     case "loop": return ["work", "loop", "03", "--json"];
     case "drive-refine": return ["work", "drive", "refine", "03/01", "--dry-run", "--json"];
-    case "drive-continue": return ["work", "drive", "continue", "03/01", "--dry-run", "--json"];
+    case "drive-build": return ["work", "drive", "build", "03/01", "--dry-run", "--json"];
     case "drive-verify": return ["work", "drive", "verify", "03/01", "--dry-run", "--json"];
     // 147/02 — the fourth phase driver; its dry run reports the directive and reads no hand-over.
     case "drive-repair": return ["work", "drive", "repair", "03/01", "--dry-run", "--json"];
@@ -281,6 +281,16 @@ function argsFor(sub) {
     // milestone 20 — run-retry resumes the seeded retryable failed run on milestone 03
     // (exit 0). The switch THROWS on an unmapped sub (19/R1), so this case is required.
     case "run-retry": return ["work", "run-retry", "03", "--json"];
+    // milestone 229 / story 00 — work:assess. The DRY RUN is the read: it answers the fixture story's
+    // plan and writes nothing, so no `execution/` folder lands under 03/01 for the probes after it.
+    case "assess": return ["work", "assess", "03/01", "--dry-run", "--json"];
+    // milestone 229 / story 04 — work:start's DRY RUN is its read (it writes nothing and starts no session), and
+    // the assess phase driver's dry run reports its directive, as the other phase drivers' do.
+    case "start": return ["work", "start", "03/01", "--dry-run", "--json"];
+    case "drive-assess": return ["work", "drive", "assess", "03/01", "--dry-run", "--json"];
+    // milestone 229 / story 05 — work:stop with no ref reads the starts on this node and, with none running, answers
+    // "nothing to stop" at exit 0, writing nothing.
+    case "stop": return ["work", "stop", "--json"];
     // 2026-08-16 — work:status, the item-lifecycle door. The BARE (no target) form is the
     // READ: the current status plus the item's legal next moves — exit 0, one parseable
     // document, and NOTHING moved. A target would MUTATE the fixture's "03/01" status, which
@@ -369,10 +379,10 @@ function argsFor(sub) {
     // mutates the fixture's "03"/"03/01" refs the other subcommand probes
     // above depend on (it only REPORTS what would change).
     case "upgrade": return ["work", "upgrade", "--dry-run", "--json"];
-    // 2026-07-26 — work:continue, THE single "continue this task [--node <id>]" door.
+    // 2026-07-26 — work:build, THE single "continue this task [--node <id>]" door.
     // The fixture is NOT mesh-configured and "03/01" has no prior run, so WHERE resolves
     // to `local`: exit 0, one parseable envelope, and NOTHING is dispatched or minted.
-    case "continue": return ["work", "continue", "03/01", "--json"];
+    case "build": return ["work", "build", "03/01", "--json"];
     // m42 wave (b) — refine/verify are the SAME door (one factory, one decision).
     case "refine": return ["work", "refine", "03/01", "--json"];
     case "verify": return ["work", "verify", "03/01", "--json"];

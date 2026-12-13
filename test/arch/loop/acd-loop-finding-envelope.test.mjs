@@ -441,7 +441,9 @@ export const archTests = [
       assert.match(checksSource, /severity:\s*GATING_CODES\.has\(code\)\s*\?\s*"error"\s*:\s*"warn"/u);
       assert.doesNotMatch(checksSource, /function finding\([^)]*\)\s*\{\s*return \{ code, severity: "warn"/u,
         "the finding constructor no longer hardcodes one severity");
-      assert.match(commandSource, /exit:\s*\(result\)\s*=>\s*\(result\.validation\.summary\.error\s*>\s*0\s*\?\s*1\s*:\s*0\)/u);
+      // 229/ADR-008 §2: a plan's error exits as a registry validation error does, so the face's one exit
+      // rule reads both reports; groundedness still never moves it.
+      assert.match(commandSource, /exit:\s*\(result\)\s*=>\s*\(result\.validation\.summary\.error\s*>\s*0\s*\|\|\s*result\.plans\.summary\.error\s*>\s*0\s*\?\s*1\s*:\s*0\)/u);
       assert.doesNotMatch(checksSource, /\bexit\b/u, "the pure check module decides no process exit");
     },
   },

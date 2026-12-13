@@ -1,6 +1,7 @@
 import { commandError } from "@aof/contracts/error";
 import { headingCaptureRe, idForm } from "@aof/work/declared-id";
 import { stripHtmlComments } from "@aof/foundation/markdown";
+import { PLAN_DIR, PLAN_FILE } from "@aof/contracts/work-plan";
 
 // THE ONE HOME of a diagram's place and spelling (milestone 133, ADR-003; FF-13302). Three parties
 // must agree on it — the writer (`aof diagram plan` / `export`), the reader (the doctor lane) and
@@ -96,25 +97,31 @@ export function diagramPaths(itemDir, stem, sourceExt, formats) {
   return paths;
 }
 
-// 145 — THE LOOP DIAGRAM'S PLACE, in the same home (FF-13302 extended). `aof diagram plan <ref>
-// loop` / `export <ref> loop` take the subject `loop` where the ADR plan takes an ADR id, and write
-// under the item's `execution/` folder: the plan aof computes, the source the session draws, and
-// the PNG. Forward-slash and project-relative like `diagramPaths`; `source` is present only when a
-// generator's extension is known. The loop diagram keeps no SVG (145 UAT, operator): the SVG the
+// 229/ADR-002 §5 — THE PLAN DIAGRAM'S PLACE, in the same home (FF-13302 extended), replacing 145's
+// `loop` subject. `aof diagram plan <ref|range> plan` / `export <ref|range> plan` take the subject
+// `plan` where the ADR plan takes an ADR id, and read and write under the plan's own folder: an
+// item's `execution/`, or a range's `<work.dir>/execution/<first>-<last>/` (ADR-001 §1). The folder
+// holds the plan `aof work assess` wrote, the source the session draws and the PNG. Forward-slash and
+// project-relative like `diagramPaths`; `source` is present only when a generator's extension is
+// known. The plan diagram keeps no SVG, as the loop diagram kept none (145 UAT, operator): the SVG the
 // rasterizer reads is a scratch file at `rasterSvg`, removed once the PNG is made.
-export const LOOP_SUBJECT = "loop";
-export const EXECUTION_DIR = "execution";
+export const PLAN_SUBJECT = "plan";
+// The subject 229 retired. It is still recognised, so it is refused by name, pointing at `plan`.
+export const RETIRED_LOOP_SUBJECT = "loop";
+export const EXECUTION_DIR = PLAN_DIR;
+// A range ref, `<first>-<last>` (ADR-001 §1): its plan has no item folder.
+export const RANGE_REF = /^(\d+)-(\d+)$/u;
 
-export function loopDiagramPaths(itemDir, sourceExt) {
-  const dir = `${slashBase(itemDir)}/${EXECUTION_DIR}`;
-  const paths = { dir, plan: `${dir}/${LOOP_SUBJECT}-plan.json` };
-  if (typeof sourceExt === "string") paths.source = `${dir}/${LOOP_SUBJECT}${sourceExt}`;
-  paths.png = `${dir}/${LOOP_SUBJECT}.png`;
+export function planDiagramPaths(planDir, sourceExt) {
+  const dir = slashBase(planDir);
+  const paths = { dir, plan: `${dir}/${PLAN_FILE}` };
+  if (typeof sourceExt === "string") paths.source = `${dir}/${PLAN_SUBJECT}${sourceExt}`;
+  paths.png = `${dir}/${PLAN_SUBJECT}.png`;
   return paths;
 }
 
-export function loopRasterSvgPath(paths) {
-  return `${paths.dir}/.${LOOP_SUBJECT}.raster.svg`;
+export function planRasterSvgPath(paths) {
+  return `${paths.dir}/.${PLAN_SUBJECT}.raster.svg`;
 }
 
 // The review records of one scene draft (collaborative refinement): the human's requests and the

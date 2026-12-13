@@ -32,7 +32,7 @@ const parkRunAsk = _aofApplication.execution.runs.parkRunAsk;
 const readRuns = _aofApplication.execution.runs.readRuns;
 const recordSessionId = _aofApplication.execution.runs.recordSessionId;
 const retryReadiness = _aofApplication.execution.runs.retryReadiness;
-import { LOOP_STOPS, attemptElapsedMs } from "../../packages/work-loop/src/engine.mjs";
+import { LOOP_STOPS, attemptElapsedMs, decideLoopPhase } from "../../packages/work-loop/src/engine.mjs";
 const PHASE_WORDS = _aofApplication.loop.ask.PHASE_WORDS;
 const askBlockLines = _aofApplication.loop.ask.askBlockLines;
 const awaitAnswer = _aofApplication.loop.ask.awaitAnswer;
@@ -183,7 +183,7 @@ function assertFrozenHalt(state, { stop, producer, ref }, report, detailPattern)
   assert.match(report, new RegExp(stop));
   assert.match(report, new RegExp(ref.replace("/", "\\/")));
   assert.match(report, new RegExp(producer.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-  assert.match(report, new RegExp(`aof work loop ${state.scope.replace("/", "\\/")} --resume`));
+  assert.match(report, new RegExp(`aof work resume ${state.scope.replace("/", "\\/")}`));
   assert.match(report, detailPattern);
 }
 
@@ -278,7 +278,7 @@ export const loopCommandStopsTests = [
           report: () => {},
         });
         assert.equal(needs.act.stop, "session-needs-input");
-        assert.match(renderLoopState(needs), /aof work loop 03 --resume/u);
+        assert.match(renderLoopState(needs), /aof work resume 03/u);
       } finally {
         await fx.cleanup();
       }
@@ -365,10 +365,15 @@ depends: []
 # Unknown
 `);
         const driver = completingDriver(spikeFx);
-        const unmapped = await runLoopBody({ scope: "03" }, { ...spikeFx.ctx, agentSessionDriverOptions: driver.options, report: () => {} });
-        assert.equal(unmapped.act.stop, "unmapped-item-type");
-        assert.equal(unmapped.act.producer, "work:next:type=spike");
-        assert.equal(driver.spawnCalls.length, 0);
+        // 229/ADR-003 §2: a spike runs its plan's build and verify on the item itself, so the loop no
+        // longer halts on it; the unmapped halt is the engine's answer to a caller that hands no steps.
+        const ran = await runLoopBody({ scope: "03" }, { ...spikeFx.ctx, agentSessionDriverOptions: driver.options, report: () => {} });
+        assert.notEqual(ran.act.stop, "unmapped-item-type");
+        // A closed count, as the zero it replaces was: the build, then verify to its ceiling (this driver never accepts).
+        assert.equal(driver.spawnCalls.length, 5, "the spike's build and its verify drives, and no more");
+        const unmapped = decideLoopPhase({ next: { state: "ready", ref: "03", type: "spike", status: "not-started" }, cap: 3 });
+        assert.equal(unmapped.stop, "unmapped-item-type");
+        assert.equal(unmapped.producer, "work:next:type=spike");
       } finally {
         await spikeFx.cleanup();
       }
@@ -446,7 +451,7 @@ depends: []
         const driver = completingDriver(taskUatFx);
         const result = await runReported({ scope: "03" }, taskUatFx, { agentSessionDriverOptions: driver.options });
         record("s02", "p02", result, { stop: "uat-gate", producer: "work:tasks:counts.uat", ref: "03/01" }, /uatCount=1/u);
-        assert.deepEqual(driver.typed.map((t) => t.split("\n\n")[0]), ["/aof:continue 03/01 --solo", "/aof:verify 03/01"]);
+        assert.deepEqual(driver.typed.map((t) => t.split("\n\n")[0]), ["/aof:build 03/01 --solo", "/aof:verify 03/01"]);
       } finally { await taskUatFx.cleanup(); }
 
       const blockedFx = await loopFixture();
@@ -486,7 +491,7 @@ depends: []
         assert.equal(driver.spawnCalls.length, 3);
         // 2026-09-27 — a bare --resume re-reads the three spent attempts and halts again at once;
         // the line names the one override that admits a fourth.
-        assert.match(result.report, /Resume with: aof work loop 03 --resume --cap 4 /u);
+        assert.match(result.report, /Resume with: aof work resume 03 --cap 4 /u);
       } finally { await exhaustedFx.cleanup(); }
 
       const needsFx = await loopFixture();
@@ -523,8 +528,11 @@ depends: []
           await replaceWithDriver(fx, { number, type, doc });
           const driver = completingDriver(fx);
           const result = await runReported({ scope: number }, fx, { agentSessionDriverOptions: driver.options });
-          record(stopRow, reportRow, result, { stop: "unmapped-item-type", producer: `work:next:type=${type}`, ref: number }, new RegExp(`itemType=${type}`));
-          assert.equal(driver.spawnCalls.length, 0);
+          // 229/ADR-003 §2: a spike and a chore run build and verify on the item; this driver never
+          // accepts, so each is held to its verify ceiling. The unmapped halt they once answered is now
+          // the engine's for a caller that hands no steps (the case above).
+          record(stopRow, reportRow, result, { stop: "cap-exhausted", producer: "engine:ready-set-exhausted", ref: number }, /cap-exhausted/u);
+          assert.equal(driver.spawnCalls.length, 5, `${type}: the build and its verify drives, and no more`);
         } finally { await fx.cleanup(); }
       }
 
@@ -695,7 +703,7 @@ aofVersion: 0.1.0
         });
         const completed = await runReported({ scope: "03" }, fx, { agentSessionDriverOptions: resumed.options });
         assert.equal(completed.state.state, "done");
-        assert.deepEqual(resumed.typed.slice(0, 2).map((t) => t.split("\n\n")[0]), ["/aof:continue 03/02 --solo", "/aof:verify 03/02"]);
+        assert.deepEqual(resumed.typed.slice(0, 2).map((t) => t.split("\n\n")[0]), ["/aof:build 03/02 --solo", "/aof:verify 03/02"]);
         assert.ok((await readRuns({ ref: "03/02", dir: secondDir })).length > 0, "the cleared rerun starts at the next stream item");
       } finally { await fx.cleanup(); }
     },
@@ -873,7 +881,7 @@ aofVersion: 0.1.0
           stopSource: source,
         });
         assert.equal(driver.spawnCalls.length, 3, JSON.stringify(state.driven));
-        assert.deepEqual(state.driven.map((row) => [row.phase, row.attempt, row.outcome]), [["continue", 1, "failed"], ["continue", 2, "done"], ["verify", 1, "done"]]);
+        assert.deepEqual(state.driven.map((row) => [row.phase, row.attempt, row.outcome]), [["build", 1, "failed"], ["build", 2, "done"], ["verify", 1, "done"]]);
         assert.deepEqual(source.registrations, ["abort", "abort", "abort"], "each spawn registered its abort listener on the source's own signal (===)");
         for (const call of driver.spawnCalls) assert.equal(call.options.env.AOF_130_MARK, "x", "the caller's env reached the spawn unchanged");
         assert.ok(stops.some((event) => event.phase === "stop-requested" && event.failureReason === "timeout"), `the caller's onSessionStop survived the spread: ${JSON.stringify(stops)}`);
@@ -903,7 +911,7 @@ aofVersion: 0.1.0
           assert.deepEqual(Object.keys(state), ["scope", "level", "cap", "loopRunId", "state", "next", "act", "stops", "resumable", "driven", "refine", "sessions"]);
           assert.deepEqual(state.act, { act: "halt", stop: "operator-interrupt", ref: "03/01", producer: row.producer });
           const details = row.details.replace("<path>", stopRequestPath(loopStopsDir(), state.loopRunId));
-          assert.equal(last, `03 — halted on operator-interrupt at 03/01 (producer ${row.producer}). Resume with: aof work loop 03 --resume Details: signal=${row.producer}; level=${row.level}${details}.`);
+          assert.equal(last, `03 — halted on operator-interrupt at 03/01 (producer ${row.producer}). Resume with: aof work resume 03 Details: signal=${row.producer}; level=${row.level}${details}.`);
           assert.equal(source.calls.poll, 1, "the tick head awaited one poll before the halt was decided");
         } finally {
           await fx.cleanup();
@@ -923,7 +931,7 @@ aofVersion: 0.1.0
         const driver = completingDriver(fx, { onCommand(command) { if (command === "/aof:verify 03/01") replaceStatus(path.join(fx.storyDir, "STORY.md"), "done"); } });
         const { state } = await runCollected({ scope: "03" }, { ...fx.ctx, agentSessionDriverOptions: driver.options, stopSource: source });
         assert.equal(driver.spawnCalls.length, 2);
-        assert.deepEqual(state.driven.map((row) => [row.phase, row.outcome]), [["continue", "done"], ["verify", "done"]]);
+        assert.deepEqual(state.driven.map((row) => [row.phase, row.outcome]), [["build", "done"], ["verify", "done"]]);
         assert.deepEqual(state.act, { act: "halt", stop: "operator-interrupt", ref: "03/01", producer: "stop-request" });
         assert.equal(state.next?.ref, "03", "guard: work:next was about to offer the milestone");
       } finally {
@@ -991,7 +999,8 @@ aofVersion: 0.1.0
       // 129 gate (2026-09-22), 209/03: the frozen sixteen-member literal is pinned ONCE, by
       // test/arch/loop/acd-loop-probe-contract (its STOPS); a loop suite that spelled it would name the
       // grade stop, which grade/01 (test/grade/grade-unconfigured-no-op) forbids of loop/loop-command-stops.
-      assert.equal(LOOP_STOPS.length, 16, "the vocabulary is the pinned sixteen; the literal itself lives in acd-loop-probe-contract");
+      // 229/08 appends two (benchmark-failed, approval-refused).
+      assert.equal(LOOP_STOPS.length, 18, "the vocabulary is the pinned eighteen; the literal itself lives in acd-loop-probe-contract");
       assert.equal(LOOP_STOPS[11], "operator-interrupt");
       const fx = await loopFixture();
       try {
@@ -1029,8 +1038,8 @@ aofVersion: 0.1.0
           assert.equal(runs[0].failureReason, row.reason);
           if (row.resumeAfter === "set") assert.ok(runs[0].resumeAfter, "resumeAfter is set"); else assert.equal(runs[0].resumeAfter, null);
           assert.equal(state.act.stop, "operator-interrupt");
-          assert.deepEqual(state.driven, [{ ref: "03/01", phase: "continue", runId: runs[0].runId, outcome: row.outcome, attempt: 1, cycle: 1 }]);
-          assert.ok(lines.indexOf(`Driven 03/01 — continue (${row.outcome}).`) > -1 && lines.indexOf(`Driven 03/01 — continue (${row.outcome}).`) < lines.indexOf(last), "the Driven row precedes the halt line");
+          assert.deepEqual(state.driven, [{ ref: "03/01", phase: "build", runId: runs[0].runId, outcome: row.outcome, attempt: 1, cycle: 1 }]);
+          assert.ok(lines.indexOf(`Driven 03/01 — build (${row.outcome}).`) > -1 && lines.indexOf(`Driven 03/01 — build (${row.outcome}).`) < lines.indexOf(last), "the Driven row precedes the halt line");
           assert.equal(driver.spawnCalls.length, 1);
         } finally {
           await fx.cleanup();
@@ -1059,7 +1068,7 @@ aofVersion: 0.1.0
           assert.equal(run.failureReason, null);
           assert.equal(run.sessionId, row.sessionId);
           assert.ok(run.updatedAt);
-          assert.deepEqual(state.driven, [{ ref: "03/01", phase: "continue", runId: run.runId, outcome: "cancelled", attempt: 1, cycle: 1 }]);
+          assert.deepEqual(state.driven, [{ ref: "03/01", phase: "build", runId: run.runId, outcome: "cancelled", attempt: 1, cycle: 1 }]);
           assert.ok(last.endsWith(`Details: signal=stop-request; level=2; request=${stopRequestPath(loopStopsDir(), state.loopRunId)}; by=win-host-a:4242; cancelled=${run.runId}.`), last);
           assert.equal(runs.filter((r) => r.state === "running").length, 0, "no running row is left behind");
           const item = await resolveItemExact(fx.ctx, "03/01");
@@ -1072,14 +1081,14 @@ aofVersion: 0.1.0
     },
   },
   {
-    name: "130/02 task03 [outline] the order holds at every drive site — continue, the retry and the verify drive (5 rows)",
+    name: "130/02 task03 [outline] the order holds at every drive site — build, the retry and the verify drive (5 rows)",
     async run() {
       const rows = [
-        { site: "continue attempt 1", level: 2, script: ["hold"], at: 1, rows: [["continue", 1, "cancelled"]], spawns: 1, state: "cancelled", cancelled: 0 },
-        { site: "retry attempt 2", level: 2, script: [{ outcome: "failed", failureReason: "timeout" }, "hold"], at: 2, rows: [["continue", 1, "failed"], ["continue", 2, "cancelled"]], spawns: 2, state: "cancelled", cancelled: 1 },
-        { site: "retry attempt 2", level: 1, script: [{ outcome: "failed", failureReason: "timeout" }, { outcome: "done" }], at: 2, rows: [["continue", 1, "failed"], ["continue", 2, "done"]], spawns: 2, state: "done", cancelled: null },
-        { site: "the verify drive", level: 2, script: [{ outcome: "done" }, "hold"], at: 2, rows: [["continue", 1, "done"], ["verify", 1, "cancelled"]], spawns: 2, state: "cancelled", cancelled: 1 },
-        { site: "the verify drive", level: 1, script: [{ outcome: "done" }, { outcome: "done" }], at: 2, rows: [["continue", 1, "done"], ["verify", 1, "done"]], spawns: 2, state: "done", cancelled: null },
+        { site: "continue attempt 1", level: 2, script: ["hold"], at: 1, rows: [["build", 1, "cancelled"]], spawns: 1, state: "cancelled", cancelled: 0 },
+        { site: "retry attempt 2", level: 2, script: [{ outcome: "failed", failureReason: "timeout" }, "hold"], at: 2, rows: [["build", 1, "failed"], ["build", 2, "cancelled"]], spawns: 2, state: "cancelled", cancelled: 1 },
+        { site: "retry attempt 2", level: 1, script: [{ outcome: "failed", failureReason: "timeout" }, { outcome: "done" }], at: 2, rows: [["build", 1, "failed"], ["build", 2, "done"]], spawns: 2, state: "done", cancelled: null },
+        { site: "the verify drive", level: 2, script: [{ outcome: "done" }, "hold"], at: 2, rows: [["build", 1, "done"], ["verify", 1, "cancelled"]], spawns: 2, state: "cancelled", cancelled: 1 },
+        { site: "the verify drive", level: 1, script: [{ outcome: "done" }, { outcome: "done" }], at: 2, rows: [["build", 1, "done"], ["verify", 1, "done"]], spawns: 2, state: "done", cancelled: null },
       ];
       for (const row of rows) {
         const fx = await loopFixture();
@@ -1228,7 +1237,7 @@ aofVersion: 0.1.0
         const item = await resolveItemExact(fx.ctx, "03/01");
         const [run] = await readRuns(item);
         assert.equal(call.ref, "03/01");
-        assert.equal(call.phase, "continue");
+        assert.equal(call.phase, "build");
         assert.equal(call.runId, run.runId, "the child is lent the run the parent minted");
         assert.equal(call.lane, fx.projectRoot, "the child runs in the primary");
         assert.equal(call.graceMs, LANE_CANCEL_GRACE_MS);
@@ -1267,7 +1276,7 @@ aofVersion: 0.1.0
         const child = fakePhaseChild([childDocument({ outcome: "done", sessionId: "s", settlementContext: { projectsDir: "p" } })], {
           onSpawn: async (args) => { seen = JSON.parse(await readFile(args.fixFile, "utf8")); },
         });
-        const driven = await drivePhase({ ref: "03/01", phase: "continue", cycle: 1, declaration: DECLARATION_L1, fix }, { ...fx.ctx, spawnPhaseDrive: child.spawn });
+        const driven = await drivePhase({ ref: "03/01", phase: "build", cycle: 1, declaration: DECLARATION_L1, fix }, { ...fx.ctx, spawnPhaseDrive: child.spawn });
         assert.deepEqual(seen, fix, "the child read the fix transport from its file");
         await assert.rejects(readFile(child.calls[0].fixFile, "utf8"), { code: "ENOENT" }, "the file is gone after the spawn");
         assert.deepEqual(driven.outcome, { outcome: "done", sessionId: "s" });
@@ -1366,7 +1375,7 @@ function composerTests() {
     };
   }
 
-  async function withComposer(body, { phase = "continue", transcript = [QUESTION_TURN], notifyBlock = { channels: { ops: { type: "discord", channelId: "123456789012345678", tokenEnv: "HOOK" } } }, fetch = null } = {}) {
+  async function withComposer(body, { phase = "build", transcript = [QUESTION_TURN], notifyBlock = { channels: { ops: { type: "discord", channelId: "123456789012345678", tokenEnv: "HOOK" } } }, fetch = null } = {}) {
     const root = await mkdtemp(path.join(os.tmpdir(), "aof-131-03-"));
     try {
       const dir = path.join(root, "wiki", "work", "03_milestone_x", "stories", "01_story_y");
@@ -1765,7 +1774,7 @@ function composerTests() {
         assert.ok(Object.isFrozen(PHASE_WORDS));
         for (const [phase, word, row] of [
           ["refine", "refine", "03/01 — waiting on you (refine, 12m): Decision needed: pick a store?"],
-          ["continue", "build", "03/01 — waiting on you (build, 12m): Decision needed: pick a store?"],
+          ["build", "build", "03/01 — waiting on you (build, 12m): Decision needed: pick a store?"],
           ["fix", "build", "03/01 — waiting on you (build, 12m): Decision needed: pick a store?"],
           ["verify", "verify", "03/01 — waiting on you (verify, 12m): Decision needed: pick a store?"],
           ["gate", null, "03/01 — waiting on you: Decision needed: pick a store?"],
@@ -1862,7 +1871,7 @@ function primaryAskTests() {
           const waited = runs.find((run) => run.asks.length > 0);
           assert.equal(waited.state, "done", "the waiting run was settled done");
           assert.equal(waited.asks[0].answer, "yes, split it");
-          assert.equal(runs.filter((run) => run.brief?.loop?.phase === "continue").length, 1, "no second continue run was minted for 03/01");
+          assert.equal(runs.filter((run) => run.brief?.loop?.phase === "build").length, 1, "no second continue run was minted for 03/01");
           assert.ok(driver.typed.some((typed) => typed.startsWith("/aof:verify 03/01")), "the walk went on to the act after the build");
         });
       },
@@ -1880,7 +1889,7 @@ function primaryAskTests() {
           const run = (await readRuns(await storyOf(fx)))[0];
           assert.equal(run.state, "running", "the run is still running");
           assert.ok(run.asks[0].parkedAt && run.asks[0].answeredAt == null, "with one parked ask");
-          const haltAt = lines.findIndex((line) => line.includes(" — halted on session-needs-input at 03/01 (producer driver:needs-input). Resume with: aof work loop 03 --resume"));
+          const haltAt = lines.findIndex((line) => line.includes(" — halted on session-needs-input at 03/01 (producer driver:needs-input). Resume with: aof work resume 03"));
           assert.ok(haltAt > -1, lines.join("\n"));
           const halt = lines[haltAt];
           assert.match(halt, new RegExp(`parked=\\[\\{"ref":"03/01","runId":"${run.runId}","sessionId":"session-1","askedAt":"[^"]+"\\}\\]`, "u"), "the halt line names the parked entry in four keys");
@@ -1965,7 +1974,7 @@ function primaryAskTests() {
           const retried = runs.find((run) => run.asks.length > 0);
           assert.equal(retried.attempt, 2, "the attempt that asked is the retried one");
           assert.equal(retried.state, "done", "settled done once");
-          assert.equal(runs.filter((run) => run.brief?.loop?.phase === "continue").length, 2, "no attempt 3 was minted");
+          assert.equal(runs.filter((run) => run.brief?.loop?.phase === "build").length, 2, "no attempt 3 was minted");
           // Chore 206 (2026-11-12): a continue retry after a `timeout` RESUMES the prior session, so the
           // retried attempt runs in session-1 and the answer re-drives that session under attempt 2's run.
           const third = driver.spawnCalls[2].args;
@@ -1978,8 +1987,8 @@ function primaryAskTests() {
       name: "131/03 task01 — a park at any primary site halts on the question and keeps the resume command (three rows)",
       async run() {
         for (const [site, script, attempt, phase] of [
-          ["the refine drive", [{ outcome: "needs-input" }], 1, "continue"],
-          ["attempt 2 of the build", [{ outcome: "failed", failureReason: "timeout" }, { outcome: "needs-input" }], 2, "continue"],
+          ["the refine drive", [{ outcome: "needs-input" }], 1, "build"],
+          ["attempt 2 of the build", [{ outcome: "failed", failureReason: "timeout" }, { outcome: "needs-input" }], 2, "build"],
           ["the verify drive", [{ outcome: "done" }, { outcome: "needs-input" }], 1, "verify"],
         ]) {
           await withPrimary(async ({ fx, env, fetch }) => {
@@ -1987,7 +1996,7 @@ function primaryAskTests() {
             const lines = [];
             const state = await runLoopBody({ scope: "03" }, { ...fx.ctx, notifyOptions: { env: { HOOK }, fetch }, agentSessionDriverOptions: { ...driver.options, env }, report: (line) => lines.push(line) });
             assert.equal(state.act.stop, "session-needs-input", `${site}: ${lines.join("\n")}`);
-            const halt = lines.find((line) => line.startsWith("03 — halted on session-needs-input at 03/01 (producer driver:needs-input). Resume with: aof work loop 03 --resume"));
+            const halt = lines.find((line) => line.startsWith("03 — halted on session-needs-input at 03/01 (producer driver:needs-input). Resume with: aof work resume 03"));
             assert.ok(halt, `${site}: the halt line`);
             const waiting = (await readRuns(await storyOf(fx))).find((run) => run.asks.length > 0);
             assert.equal(waiting.brief.loop.phase, phase, `${site}: the run that parked`);
@@ -2006,7 +2015,7 @@ function primaryAskTests() {
           await runLoopLaunch({ scope: "03", startedAt: "2026-09-23T17:00:00.000Z", now: "2026-09-23T18:30:00.000Z" }, { ...fx.ctx, notifyOptions: { env: { HOOK }, fetch }, agentSessionDriverOptions: { ...driver.options, env }, report: () => {} });
           assert.equal(posts.length, 1);
           // 131/13: line 1 names the project; this fixture's config has no `name`, so it is the folder.
-          assert.deepEqual(posts[0].content.split("\n"), [`**03 — loop halted on run-not-retryable at 03/01** · ${path.basename(fx.projectRoot)}`, "Resume: `aof work loop 03 --resume`"]);
+          assert.deepEqual(posts[0].content.split("\n"), [`**03 — loop halted on run-not-retryable at 03/01** · ${path.basename(fx.projectRoot)}`, "Resume: `aof work resume 03`"]);
         });
       },
     },
@@ -2018,17 +2027,17 @@ function primaryAskTests() {
           const item = await resolveItemExact({ workspace: fx.workspace }, "03/01");
           const { record } = await transitionRunStart(item, { now: new Date().toISOString() });
           const seen = [];
-          const registry = { "work:drive-continue": async (input, ctx) => { seen.push(ctx.loopDrive); return { outcome: "done" }; } };
+          const registry = { "work:drive-build": async (input, ctx) => { seen.push(ctx.loopDrive); return { outcome: "done" }; } };
           const ctx = { ...fx.ctx, invokeRegistered: async (id, input, c) => registry[id](input, c) };
           const answer = { runId: record.runId, sessionId: "S1", text: "go" };
-          await drivePhase({ ref: "03/01", phase: "continue", cycle: 1, declaration: {}, brief: {}, retryRecord: record, answer }, ctx);
-          await drivePhase({ ref: "03/01", phase: "continue", cycle: 1, declaration: {}, brief: {}, retryRecord: record, answer, fix: { buildRun: record } }, ctx);
+          await drivePhase({ ref: "03/01", phase: "build", cycle: 1, declaration: {}, brief: {}, retryRecord: record, answer }, ctx);
+          await drivePhase({ ref: "03/01", phase: "build", cycle: 1, declaration: {}, brief: {}, retryRecord: record, answer, fix: { buildRun: record } }, ctx);
           assert.deepEqual(seen.map((loopDrive) => ({ runId: loopDrive.runId, answer: loopDrive.answer, fix: loopDrive.fix })), [
             { runId: record.runId, answer, fix: undefined },
             { runId: record.runId, answer, fix: undefined },
           ]);
           assert.equal((await readRuns(item)).length, 1, "no run was minted");
-          await assert.rejects(drivePhase({ ref: "03/01", phase: "continue", cycle: 1, declaration: {}, brief: {}, answer }, ctx), TypeError);
+          await assert.rejects(drivePhase({ ref: "03/01", phase: "build", cycle: 1, declaration: {}, brief: {}, answer }, ctx), TypeError);
           assert.equal(seen.length, 2, "the driver was never called for an answer with no retryRecord");
         } finally {
           await fx.cleanup();
@@ -2103,7 +2112,7 @@ function primaryAskTests() {
           const redriven = runs.find((r) => r.runId === run.runId);
           assert.equal(redriven.state, "done", "the re-entered run settled done under its own record");
           assert.equal(redriven.attempt, run.attempt, "at the same attempt");
-          assert.equal(runs.filter((r) => r.brief?.loop?.phase === "continue").length, 1, "no retry was minted");
+          assert.equal(runs.filter((r) => r.brief?.loop?.phase === "build").length, 1, "no retry was minted");
           assert.equal(posts.slice(noticesBefore).filter((p) => p.content.includes("waiting on you")).length, 0, "the operator was not asked twice");
         });
       },
@@ -2121,7 +2130,7 @@ function primaryAskTests() {
         ]) {
           await withPrimary(async ({ fx, env, posts, fetch }) => {
             const item = await resolveItemExact({ workspace: fx.workspace }, "03/01");
-            const loop = { loopRunId: "L-dead", scope: "03", level: "L2", cap: 3, phase: "continue", cycle: 1, startedAt: "2026-09-23T12:00:00.000Z", id: "id", supervised };
+            const loop = { loopRunId: "L-dead", scope: "03", level: "L2", cap: 3, phase: "build", cycle: 1, startedAt: "2026-09-23T12:00:00.000Z", id: "id", supervised };
             const { record } = await transitionRunStart(item, { brief: { loop }, now: fresh ? new Date().toISOString() : "2026-09-23T12:00:00.000Z" });
             await recordSessionId(item, { runId: record.runId, sessionId: "session-dead", now: fresh ? new Date().toISOString() : "2026-09-23T12:00:00.000Z" });
             if (ask != null) {
@@ -2442,7 +2451,7 @@ function repairTests() {
       run: () => withRepairRepo(async (h) => {
         const { fx, posts } = h;
         const phase = phaseChild(fx, { repair: mendingRepair(fx) });
-        const { state, lines, haltLines } = await launch(h, { child: conflictingChild(fx), phase, input: { model: ["continue=opus"], thinking: ["high"] } });
+        const { state, lines, haltLines } = await launch(h, { child: conflictingChild(fx), phase, input: { model: ["build=opus"], thinking: ["high"] } });
         assert.equal(state.state, "done", lines.join("\n"));
         const repairs = phase.repairs();
         assert.equal(repairs.length, 1);
@@ -2456,10 +2465,10 @@ function repairTests() {
         assert.deepEqual(loopIds, [state.loopRunId], "one loopRunId across every run the loop minted, before and after the repair");
         assert.ok(runs.some((run) => run.brief?.loop?.phase === "repair" && run.state === "done"), "the repair run is among them, done");
         // the next continue drive — 07/03, dispatched once 07/01 merged — records the choices
-        const next = (await storyRuns(fx, "07/03")).find((run) => run.brief?.loop?.phase === "continue");
+        const next = (await storyRuns(fx, "07/03")).find((run) => run.brief?.loop?.phase === "build");
         assert.ok(next, "07/03 was driven after the resume");
-        assert.equal(next.brief.loop.sessions.continue.model, "opus");
-        assert.equal(next.brief.loop.sessions.continue.effort, "high");
+        assert.equal(next.brief.loop.sessions.build.model, "opus");
+        assert.equal(next.brief.loop.sessions.build.effort, "high");
         assert.equal(posts.length, 0, "no loop-halted notification for the repaired halt, and none for a loop that finished");
         const handOver = JSON.parse(await readFile(repairs[0].haltFile, "utf8"));
         assert.equal((await laneGit(["merge-base", "--is-ancestor", handOver.tip, "HEAD"], fx.root)).status, 0, "the lane's tip is an ancestor of the primary after the hand merge (the resume's cleanup removed the branch itself)");

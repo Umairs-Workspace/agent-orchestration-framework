@@ -42,7 +42,7 @@
     },
     {
       "id": "gate-order",
-      "protects": "the continue, validate, doctor, grade and verify gate order",
+      "protects": "the build, validate, doctor, grade and verify gate order",
       "enforcementPoint": "the worker launch envelope",
       "aofManaged": "gate-order",
       "rule": { "program": "aof", "args": ["work", "loop"] }

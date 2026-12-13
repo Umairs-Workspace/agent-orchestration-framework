@@ -187,9 +187,9 @@ export const discordCommandsTests = [
         ["an alpha user's /status", { name: "status", user: ALPHA_USER }, [["work:list", "alpha", { mesh: true }]], null],
         ["a stranger's /status", { name: "status", user: "444444444444444444" }, [], /discord-command-not-allowed/u],
         ["/status in another channel", { name: "status", user: ALPHA_USER, channel: "555555555555555555" }, [], /not an aof project channel/u],
-        ["an alpha user's /loop stop", { name: "loop", sub: "stop", options: { scope: "131" }, user: ALPHA_USER }, [["work:loop", "alpha", { scope: "131", stop: true }]], null],
+        ["an alpha user's /loop stop", { name: "loop", sub: "stop", options: { scope: "131" }, user: ALPHA_USER }, [["work:stop", "alpha", { ref: "131" }]], null],
       ]) {
-        const ctx = context({ invoke: async (id) => (id === "work:loop" ? { ok: true, request: "drain", state: "requested", live: true } : []) });
+        const ctx = context({ invoke: async (id) => (id === "work:stop" ? { ok: true, request: "drain", state: "requested", live: true } : []) });
         await handleInteraction(interaction(spec), ctx);
         assert.deepEqual(invokes(ctx.sequence).map((entry) => [entry.id, entry.workspace, entry.input]), invoked, label);
         if (reply != null) assert.match(edit(ctx.sequence), reply, `${label}: ${edit(ctx.sequence)}`);
@@ -210,7 +210,7 @@ export const discordCommandsTests = [
       assert.match(edit(ambiguous.sequence), /`project:`/u, "the refusal names the option by its one word");
       const picked = context({ workspaces: both, invoke: async () => ({ ok: true, request: "drain", state: "requested" }) });
       await handleInteraction(interaction({ name: "loop", sub: "stop", options: { scope: "131", project: "beta" } }), picked);
-      assert.deepEqual(invokes(picked.sequence).map((entry) => [entry.id, entry.workspace]), [["work:loop", "beta"]]);
+      assert.deepEqual(invokes(picked.sequence).map((entry) => [entry.id, entry.workspace]), [["work:stop", "beta"]]);
     },
   },
   {
@@ -222,7 +222,8 @@ export const discordCommandsTests = [
       for (const sub of ["stop", "resume"]) {
         const ctx = { ...context({ workspaces: both, invoke: answer }), hasLoopOn: onlyBeta };
         await handleInteraction(interaction({ name: "loop", sub, options: { scope: "131" } }), ctx);
-        assert.deepEqual(invokes(ctx.sequence).map((entry) => [entry.id, entry.workspace]), [["work:loop", "beta"]], `/loop ${sub} reaches the project with the loop, with no project:`);
+        // 229/05 — each sub reaches its lifecycle verb: `work:stop`, or `work:resume`'s hand-off.
+        assert.deepEqual(invokes(ctx.sequence).map((entry) => [entry.id, entry.workspace]), [[sub === "stop" ? "work:stop" : "work:resume", "beta"]], `/loop ${sub} reaches the project with the loop, with no project:`);
       }
       const none = { ...context({ workspaces: both, invoke: answer }), hasLoopOn: async () => false };
       await handleInteraction(interaction({ name: "loop", sub: "stop", options: { scope: "131" } }), none);
@@ -230,7 +231,7 @@ export const discordCommandsTests = [
       assert.match(edit(none.sequence), /No project in this channel has a loop on scope 131 .*\(discord-loop-not-found\)/u);
       const single = { ...context({ workspaces: [served("alpha", { allow: [ALPHA_USER] })], invoke: answer }), hasLoopOn: async () => { throw new Error("not consulted"); } };
       await handleInteraction(interaction({ name: "loop", sub: "stop", options: { scope: "131" } }), single);
-      assert.deepEqual(invokes(single.sequence).map((entry) => entry.id), ["work:loop"], "one project needs no lookup: the verb itself refuses a scope with no loop");
+      assert.deepEqual(invokes(single.sequence).map((entry) => entry.id), ["work:stop"], "one project needs no lookup: the verb itself refuses a scope with no loop");
     },
   },
   {
@@ -267,7 +268,7 @@ export const discordCommandsTests = [
         await recordAskMessage({ messageId: "900000000000000001", channelId: CHANNEL, event: "session-needs-input", ref: "131/03", workspaceId: resolveWorkspaceId(ALPHA), projectRoot: ALPHA.projectRoot });
         const rows = [
           { ref: "131/03", status: "in-progress", ask: { state: "waiting", phase: "build", askedAt: "2026-09-25T11:48:00.000Z", question: "Split the story?" } },
-          { ref: "131/05", status: "in-progress", ask: { state: "parked", phase: "continue", askedAt: "2026-09-25T09:00:00.000Z", question: "Ship it?" } },
+          { ref: "131/05", status: "in-progress", ask: { state: "parked", phase: "build", askedAt: "2026-09-25T09:00:00.000Z", question: "Ship it?" } },
           { ref: "131/06", status: "in-progress" },
         ];
         const ctx = context({ workspaces: [ALPHA], invoke: async () => rows });
@@ -275,7 +276,8 @@ export const discordCommandsTests = [
         assert.deepEqual(edit(ctx.sequence).split("\n"), [
           "131/03 — waiting on you (build, 12m): Split the story?",
           `https://discord.com/channels/${GUILD}/${CHANNEL}/900000000000000001`,
-          "131/05 — parked, unanswered (continue, 3h): Ship it?",
+          // 229/06 (ADR-007 §3): an ask recorded with the old phase word reads through the one table as build.
+          "131/05 — parked, unanswered (build, 3h): Ship it?",
         ]);
       } finally {
         if (previous === undefined) delete process.env.AOF_GLOBAL_HOME;
@@ -377,8 +379,8 @@ export const discordCommandsTests = [
       await withLoopProject({ live: false }, async ({ workspace, loopRunId, invokeReal, spawned }) => {
         const ctx = context({ workspaces: [workspace], invoke: invokeReal });
         await handleInteraction(interaction({ name: "loop", sub: "resume", options: { scope: "131" }, username: "umami" }), ctx);
-        assert.deepEqual(invokes(ctx.sequence).map((entry) => [entry.id, entry.input]), [["work:loop", { scope: "131", handOff: true }]]);
-        assert.equal(edit(ctx.sequence), "@umami handed 131 to the supervisor — it relaunches with --resume on its next poll");
+        assert.deepEqual(invokes(ctx.sequence).map((entry) => [entry.id, entry.input]), [["work:resume", { ref: "131", handOff: true }]]);
+        assert.equal(edit(ctx.sequence), "@umami handed 131 to the supervisor — it resumes 131 on its next poll");
         const request = JSON.parse(await readFile(path.join(loopResumesDir(), `${loopRunId}.json`), "utf8"));
         assert.deepEqual(Object.keys(request), ["loopRunId", "scope", "workspaceId", "by", "requestedAt"]);
         assert.equal(spawned.length, 0, "no process was spawned");
@@ -412,7 +414,7 @@ export const discordCommandsTests = [
 
         const ctx = context({ workspaces: [workspace], invoke: invokeReal });
         await handleInteraction(interaction({ name: "loop", sub: "resume", options: { scope: "131", reclaim: true }, username: "umami" }), ctx);
-        assert.deepEqual(invokes(ctx.sequence).map((entry) => [entry.id, entry.input]), [["work:loop", { scope: "131", handOff: true, reclaim: true }]]);
+        assert.deepEqual(invokes(ctx.sequence).map((entry) => [entry.id, entry.input]), [["work:resume", { ref: "131", handOff: true, reclaim: true }]]);
         assert.equal(edit(ctx.sequence), "@umami handed 131 to the supervisor with a reclaim — its relaunch settles every run the loop left running on this node, whatever its heartbeat, then resumes");
         const request = JSON.parse(await readFile(path.join(loopResumesDir(), `${loopRunId}.json`), "utf8"));
         assert.deepEqual(Object.keys(request), ["loopRunId", "scope", "workspaceId", "by", "requestedAt", "reclaim"]);
@@ -422,8 +424,8 @@ export const discordCommandsTests = [
         // `reclaim: False` is a plain hand-off: the word is carried only when it is given.
         const plain = context({ workspaces: [workspace], invoke: async () => ({ ok: true, handedOff: true }) });
         await handleInteraction(interaction({ name: "loop", sub: "resume", options: { scope: "131", reclaim: false }, username: "umami" }), plain);
-        assert.deepEqual(invokes(plain.sequence).map((entry) => entry.input), [{ scope: "131", handOff: true }]);
-        assert.equal(edit(plain.sequence), "@umami handed 131 to the supervisor — it relaunches with --resume on its next poll");
+        assert.deepEqual(invokes(plain.sequence).map((entry) => entry.input), [{ ref: "131", handOff: true }]);
+        assert.equal(edit(plain.sequence), "@umami handed 131 to the supervisor — it resumes 131 on its next poll");
       });
     },
   },
@@ -432,7 +434,7 @@ export const discordCommandsTests = [
   {
     name: "191/05 task00 — each command addresses the project it is given, by folder or by id (three rows)",
     async run() {
-      const answer = async (id) => (id === "work:loop" ? { ok: true, request: "drain", state: "requested", live: true } : []);
+      const answer = async (id) => (id === "work:stop" ? { ok: true, request: "drain", state: "requested", live: true } : []);
       for (const [label, spec] of [
         ["/status project:aof", { name: "status", options: { project: "aof" } }],
         ["/asks project:ws-a", { name: "asks", options: { project: "ws-a" } }],
@@ -463,7 +465,7 @@ export const discordCommandsTests = [
         const notes = projectAt("notes", "ws-n");
         const ctx = { ...context({ workspaces: [workspace, notes], invoke: invokeReal }), hasLoopOn: async () => true };
         await handleInteraction(interaction({ name: "loop", sub: "stop", options: { scope: "191", project: "aof" } }), ctx);
-        assert.deepEqual(invokes(ctx.sequence).map((entry) => [entry.id, entry.workspace]), [["work:loop", "aof"]]);
+        assert.deepEqual(invokes(ctx.sequence).map((entry) => [entry.id, entry.workspace]), [["work:stop", "aof"]]);
         const record = await readStopRequest(loopStopsDir(), loopRunId);
         assert.equal(record.scope, "191");
         assert.equal(record.workspaceId, "ws-a");
@@ -830,7 +832,7 @@ export const discordCommandsTests = [
     async run() {
       const sequence = await onBot(sam({ name: "loop", sub: "start", options: { scope: "191", project: "aof" } }), { workspaces: aofOnly(), invoke: fakeVerbs({ loop: { ok: true, requested: true, scope: "191", path: "/tmp/loop-starts/ws-a--191.json" } }) });
       assert.deepEqual(sequence[0], { kind: "request", method: "POST", route: "/interactions/700000000000000001/interaction-token/callback", body: { type: 5 } }, "the first request is the type 5 callback, with no flags");
-      assert.deepEqual(invokes(sequence).map((entry) => [entry.id, entry.input, entry.workspace]), [["work:loop", { scope: "191", startHandOff: true }, "aof"]]);
+      assert.deepEqual(invokes(sequence).map((entry) => [entry.id, entry.input, entry.workspace]), [["work:start", { ref: "191", handOff: true }, "aof"]]);
       assert.equal(edit(sequence), "@sam asked the supervisor to start 191 — it starts on its next poll");
     },
   },
@@ -852,7 +854,7 @@ export const discordCommandsTests = [
       await withLoopProject({ live: false, folder: "aof", workspaceId: "ws-a" }, async ({ workspace, invokeReal, spawned }) => {
         const ctx = context({ workspaces: [workspace], invoke: invokeReal });
         await handleInteraction(interaction({ name: "loop", sub: "start", options: { scope: "131", project: "aof" }, username: "sam" }), ctx);
-        assert.deepEqual(invokes(ctx.sequence).map((entry) => [entry.id, entry.input]), [["work:loop", { scope: "131", startHandOff: true }]], "the real verb takes the input the command hands it");
+        assert.deepEqual(invokes(ctx.sequence).map((entry) => [entry.id, entry.input]), [["work:start", { ref: "131", handOff: true }]], "the real verb takes the input the command hands it");
         assert.equal(edit(ctx.sequence), "/loop start 131 was refused (loop-start-resumable): 131 has a halted supervised loop, and a fresh start would reset its budget — resume it with `/loop resume scope:131`");
         assert.deepEqual(await readdir(loopStartsDir()).catch(() => []), [], "no start request was written");
         assert.equal(spawned.length, 0, "no process was spawned");
@@ -927,7 +929,7 @@ async function withLoopProject({ live, folder = "project", workspaceId = null, s
     const record = {
       runId: "run-1", itemRef: scope, retryOf: null, state: live ? "running" : "done", attempt: 1,
       failureReason: null, resumeAfter: null, reclaimedAt: null, createdAt: at, heartbeatAt: live ? at : null, updatedAt: at,
-      brief: { loop: { loopRunId, scope, level: "L2", cap: 3, phase: "continue", cycle: 1, startedAt: at, id: "loop:autonomous-cascade", supervised: true } },
+      brief: { loop: { loopRunId, scope, level: "L2", cap: 3, phase: "build", cycle: 1, startedAt: at, id: "loop:plan-cascade", supervised: true } },
     };
     await writeFile(path.join(itemDir, "runs", "run-1.json"), JSON.stringify(record, null, 2), "utf8");
     await writeFile(path.join(root, ".aof", "aof.config.json"), JSON.stringify({ name: "fixture", ...(workspaceId == null ? {} : { mesh: { workspaceId } }), work: { dir: "wiki/work", notify: { channels: { discord: { type: "discord", channelId: CHANNEL, allow: [ALPHA_USER] } } } } }, null, 2), "utf8");

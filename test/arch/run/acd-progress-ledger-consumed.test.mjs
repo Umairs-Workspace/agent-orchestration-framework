@@ -35,9 +35,9 @@ import { matchedParenSpan } from "../../support/source-slice.mjs";
 const root = process.cwd();
 
 // The module that DECLARES a bound cannot be the module that proves it consumed.
-// ADR-001 gave the `work.loop.*` family one home and deliberately left
-// `work.autonomous.maxAttempts` with its pre-existing readers, so a key the
-// bounds leaf does not resolve has no declaring module to exclude.
+// ADR-001 gave the `work.loop.*` family one home; 229/ADR-007 §2 moved the attempt ceiling into it
+// (`work.loop.maxAttempts`), so every ceiling the registry cites is resolved by the bounds leaf and has a
+// declaring module to exclude. A key the leaf does not resolve would have none.
 const BOUND_DECLARING_HOME = "loop-bounds.mjs";
 const declaringHomeFor = (key) => (resolvesLoopBoundConfigKey(key) ? BOUND_DECLARING_HOME : null);
 
@@ -241,7 +241,7 @@ export const archTests = [
       assert.ok(ceilings.length >= 3, `the registry supplied config ceilings to resolve: ${ceilings.length}`);
       assert.deepEqual(
         [...new Set(ceilings.map((entry) => entry.key))].sort(),
-        ["work.autonomous.maxAttempts", "work.loop.buildNoProgressRounds", "work.loop.reviewRounds"],
+        ["work.loop.buildNoProgressRounds", "work.loop.maxAttempts", "work.loop.reviewRounds"],
         "the quantification covers every config ceiling on disk, not a hand-listed subset",
       );
 
@@ -313,11 +313,11 @@ export const archTests = [
       assert.equal(readsBound(unit("const { buildNoProgressRounds } = somethingElse();\n"), key), false, "a bare field name with no import of the declaring home");
       assert.equal(readsBound({ rel: "loop-bounds.mjs", code: "export const resolveBuildNoProgressRounds = (v) => v;\n" }, key), false, "the declaring home is not its own consumer");
 
-      // The `work.autonomous.maxAttempts` family has no declaring leaf to
-      // exclude (ADR-001 left it with its pre-existing readers), so any
-      // production module reading the path counts.
-      assert.equal(declaringHomeFor("work.autonomous.maxAttempts"), null);
-      assert.equal(readsBound(unit("const cap = ctx.workspace.config?.work?.autonomous?.maxAttempts ?? 3;\n"), "work.autonomous.maxAttempts"), true);
+      // 229/ADR-007 §2: the attempt ceiling is a member of the bounds leaf's maps, so the leaf declares it and is excluded;
+      // its four resolution sites read it through the leaf's accessor.
+      assert.equal(declaringHomeFor("work.loop.maxAttempts"), "loop-bounds.mjs");
+      assert.equal(readsBound(unit("const cap = maxAttemptsFromConfig(ctx.workspace.config) ?? 3;\n"), "work.loop.maxAttempts"), true);
+      assert.equal(readsBound({ rel: "loop-bounds.mjs", code: "export const maxAttemptsFromConfig = (config) => config?.work?.loop?.maxAttempts;\n" }, "work.loop.maxAttempts"), false, "the declaring leaf is not its own consumer");
     },
   },
 ];

@@ -1,4 +1,5 @@
 // Core assembly: construct once per application; collaborators are supplied explicitly.
+import { currentRunRecords } from "@aof/contracts/legacy-run-values";
 import { createWaveOrchestration } from "@aof/work-loop/wave";
 import { executionForPhase } from "@aof/contracts/loop-bounds";
 
@@ -6,7 +7,9 @@ export function assembleLoopWave({ workServices, runStoreServices, runHeartbeatC
   // Core composition; @aof/work-loop owns the implementation.
 
   const { loadWorkspace } = workServices;
-  const { readRuns } = runStoreServices;
+  // 229/06 (ADR-007 §3) — the loop reads every run record through the translation table, so a loop declared
+  // before the rename resumes at its build step. The record on disk is never rewritten.
+  const readRuns = async (item) => currentRunRecords(await runStoreServices.readRuns(item));
   const { isRunning } = runStoreServices;
   const { isStale } = runStoreServices;
   const { consumeHeartbeatQueue } = runHeartbeatConsumptionServices;
@@ -43,6 +46,7 @@ export function assembleLoopWave({ workServices, runStoreServices, runHeartbeatC
   const { runBrief } = loopCycleServices;
   const { settleDriven } = loopCycleServices;
   const { settleStoryCycle } = loopCycleServices;
+  const { settleApproval, settleItemSteps } = loopCycleServices;
   const { transitionOptionsFor } = loopCycleServices;
 
   const implementation = createWaveOrchestration({
@@ -56,7 +60,7 @@ export function assembleLoopWave({ workServices, runStoreServices, runHeartbeatC
     worktrees: { headCommit, meshDispatchWorktreePath, memoGitReads, resolveExec },
     childDrive: { LANE_CANCEL_GRACE_MS, childDriveOutcome, loopFixFilePath, spawnLaneDrive: spawnLaneDriveChild },
     asks: { askEnvFor, askFileFor, awaitAnswer, liveOwnerHolds, parkedHalt, standingAsk },
-    cycle: { budgetElapsedMs, drivenRow, measureGradeBaseline, readGradeBaseline, retryUntilTerminal, runBrief, settleDriven, settleStoryCycle, transitionOptionsFor },
+    cycle: { budgetElapsedMs, drivenRow, measureGradeBaseline, readGradeBaseline, retryUntilTerminal, runBrief, settleApproval, settleDriven, settleItemSteps, settleStoryCycle, transitionOptionsFor },
     // Core composition: the package never imports the assembled registry.
     invoke: async (id, input, ctx) => {
       const { invoke } = await provideCommandCore();

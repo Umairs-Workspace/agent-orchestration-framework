@@ -153,8 +153,8 @@ export const packageSeamsTests = [
       let secondRan = false;
       const first = async () => { throw commandError("refused by the first check", "first-refusal", 409); };
       const second = async () => { secondRan = true; };
-      const { continueCommand, calls } = doors({ ref: "7/2", type: "story", dir: "wiki/work/7_milestone_m/stories/2_story_b", status: "not-started" }, [first, second]);
-      await assert.rejects(continueCommand.run({ ref: "7/2" }, { workspace: { config: ON, projectRoot: "/fixture" } }), (error) => error?.code === "first-refusal");
+      const { buildDoorCommand, calls } = doors({ ref: "7/2", type: "story", dir: "wiki/work/7_milestone_m/stories/2_story_b", status: "not-started" }, [first, second]);
+      await assert.rejects(buildDoorCommand.run({ ref: "7/2" }, { workspace: { config: ON, projectRoot: "/fixture" } }), (error) => error?.code === "first-refusal");
       assert.equal(secondRan, false, "the second check was not run");
       assert.deepEqual(calls, [], "no status moved, the overlay was not read and nothing was dispatched");
     },
@@ -163,8 +163,8 @@ export const packageSeamsTests = [
     name: "sbe/135-01 00 the continue door with no before-build checks refuses no story",
     run: () => withStream(async ({ root, stories }) => {
       await writeFile(path.join(stories["7/2"], "EXAMPLES.md"), OPEN_MAP, "utf8");
-      const { continueCommand, calls } = doors({ ref: "7/2", type: "story", dir: path.relative(root, stories["7/2"]), status: "not-started" });
-      const result = await continueCommand.run({ ref: "7/2" }, { workspace: { config: ON, projectRoot: root } });
+      const { buildDoorCommand, calls } = doors({ ref: "7/2", type: "story", dir: path.relative(root, stories["7/2"]), status: "not-started" });
+      const result = await buildDoorCommand.run({ ref: "7/2" }, { workspace: { config: ON, projectRoot: root } });
       assert.equal(result.ok, true);
       assert.equal(result.where, "local");
       assert.ok(calls.includes("readExecutionOverlay"), "the door went on past the before-build position");

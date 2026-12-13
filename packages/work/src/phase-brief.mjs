@@ -64,12 +64,12 @@ export const BRIEF_SECTION_PRIORITY = Object.freeze([
   "item", "story", "objective", "tasks", "architecture", "fitness", "dependencies",
 ]);
 
-export const PHASE_BRIEF_PHASES = Object.freeze(["refine", "continue", "verify"]);
+export const PHASE_BRIEF_PHASES = Object.freeze(["refine", "build", "verify"]);
 
 // Per-phase section selection (ADR-001's "the brief a phase is handed matches its phase").
 // Each phase carries only the sections that phase needs, not every section that exists:
 //   refine   — the full picture (the phase that decides the shape)
-//   continue — the outcome + contract + constraints it must satisfy while building
+//   build    — the outcome + contract + constraints it must satisfy while building
 //   verify   — the contract + constraints it must check against
 // `refine` is the WHOLE declared list, so it IS the declared list — a second element-for-
 // element copy of `BRIEF_SECTION_PRIORITY` would let an eighth section be added to the
@@ -79,7 +79,7 @@ export const PHASE_BRIEF_PHASES = Object.freeze(["refine", "continue", "verify"]
 // the same rule.
 const PHASE_SECTIONS = Object.freeze({
   refine: BRIEF_SECTION_PRIORITY,
-  continue: ["item", "story", "tasks", "architecture", "fitness"],
+  build: ["item", "story", "tasks", "architecture", "fitness"],
   verify: ["item", "tasks", "architecture", "fitness"],
 });
 
@@ -1334,7 +1334,7 @@ export function compilePhaseBrief(inputs = {}) {
   if (itemRef.length === 0) {
     throw new TypeError("compilePhaseBrief: no item ref — a brief with no subject names nothing.");
   }
-  const phase = PHASE_BRIEF_PHASES.includes(inputs?.phase) ? inputs.phase : "continue";
+  const phase = PHASE_BRIEF_PHASES.includes(inputs?.phase) ? inputs.phase : "build";
   const sectionTexts = buildSectionTexts({ ...inputs, itemRef });
   const ordered = PHASE_SECTIONS[phase]
     .map((id) => sectionTexts[id])

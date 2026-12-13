@@ -1,10 +1,12 @@
 import { readFile, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
+import { currentRunPhase } from "@aof/contracts/legacy-run-values";
 import { itemStatusEdges } from "../lifecycle.mjs";
 import { budgetGroup } from "../doctor/budget.mjs";
 import { parseFeature } from "../feature-parse.mjs";
-import { readItemMeta, recordDoc } from "../records.mjs";
+import { appendRecordLine, readItemMeta } from "../records.mjs";
+import { admitThroughPlan, checkStepSkip, isPlanStepRun, planCodeReview, rangeGates, readItemPlan, recordStepSkip, waivedSteps } from "../plan-gate.mjs";
 import { SIGN_OFF_FORM, SIGN_OFF_HEADING_TEXT, taskLabel, unsignedTasks } from "../uat-signoff.mjs";
 import { readWorkItemView } from "../store/work-item-store.mjs";
 import { writeText } from "@aof/foundation/fs";
@@ -35,15 +37,17 @@ import {
 // review run is the loop's `review` phase, or any run carrying a `reviewResult` (a hand-run
 // `aof:review` records one through `--reviewed`). A clean pass counts only when it is the newest
 // complete verdict bound to that build, so a later build makes an earlier clean pass stale.
+// A run of a step the plan gate checks (a security review, a benchmark, an approval) is neither: the
+// plan gate asks whose run it is (229/ADR-004).
 const CODE_REVIEW_MISSING = "code-review-missing";
 const SKIP_REASON_REQUIRED = "code-review-skip-reason-required";
 const SKIP_SCOPE = "code-review-skip-scope";
 const CODE_REVIEW_VERDICTS = Object.freeze(["clean", "findings"]);
 const SKIP_HEADING = "## Code review skipped";
 const NOT_A_CHANGE = Object.freeze(["refine", "verify"]);
-const phaseOf = (run) => run?.brief?.loop?.phase ?? null;
-const isReviewRun = (run) => phaseOf(run) === "review" || (run?.brief?.reviewResult != null && typeof run.brief.reviewResult === "object");
-const isBuildRun = (run) => !isReviewRun(run) && run?.brief?.wave == null && !NOT_A_CHANGE.includes(phaseOf(run));
+const phaseOf = (run) => currentRunPhase(run?.brief?.loop?.phase) ?? null;
+const isReviewRun = (run) => !isPlanStepRun(run) && (phaseOf(run) === "review" || (run?.brief?.reviewResult != null && typeof run.brief.reviewResult === "object"));
+const isBuildRun = (run) => !isPlanStepRun(run) && !isReviewRun(run) && run?.brief?.wave == null && !NOT_A_CHANGE.includes(phaseOf(run));
 const byRunId = (left, right) => (left.runId < right.runId ? -1 : left.runId > right.runId ? 1 : 0);
 const reviewedBuild = (run) => run?.brief?.reviewResult?.buildRunId ?? run?.brief?.codeReview?.buildRunId ?? null;
 const completeVerdict = (run) => (run?.brief?.reviewResult?.status === "complete" ? run.brief.reviewResult : null);
@@ -58,25 +62,28 @@ function currentBuildRun(runs, { except = null } = {}) {
   return [...(Array.isArray(runs) ? runs : [])].filter((run) => run?.runId !== except && isBuildRun(run)).sort(byRunId).at(-1) ?? null;
 }
 
-// codeReviewOwed({ runs, settings }) -> `{ owed, source, build, pass, stale }`. `settings` is whether
-// `work.agents.codeReview` is configured. `owed` is true only when a review is required AND no clean
-// pass is recorded for the current change; `stale` names a clean pass that reviewed an earlier change.
-function codeReviewOwed({ runs = [], settings = false } = {}) {
+// codeReviewOwed({ runs, settings, planned }) -> `{ owed, source, build, pass, stale, planReason? }`. `settings` is whether
+// `work.agents.codeReview` is configured, and `planned` the plan's own requirement (`{ reason }`, 229/ADR-004
+// §2: the plan is the third source). `owed` is true only when a review is required AND no clean pass is
+// recorded for the current change; `stale` names a clean pass that reviewed an earlier change.
+function codeReviewOwed({ runs = [], settings = false, planned = null } = {}) {
   const ordered = [...(Array.isArray(runs) ? runs : [])].filter((run) => typeof run?.runId === "string").sort(byRunId);
   const build = currentBuildRun(ordered);
-  const source = settings === true ? "settings" : build?.brief?.loop?.codeReview?.on === true ? "run" : null;
+  const source = settings === true ? "settings" : build?.brief?.loop?.codeReview?.on === true ? "run" : planned != null ? "plan" : null;
   const buildId = build?.runId ?? null;
   const verdicts = ordered.filter((run) => isReviewRun(run) && completeVerdict(run) != null);
   const latest = verdicts.filter((run) => reviewedBuild(run) === buildId).at(-1) ?? null;
   const pass = latest != null && isClean(latest) ? latest.runId : null;
   const stale = pass == null ? verdicts.filter((run) => isClean(run) && reviewedBuild(run) !== buildId).at(-1)?.runId ?? null : null;
-  return { owed: source !== null && pass === null, source, build: buildId, pass, stale };
+  return { owed: source !== null && pass === null, source, build: buildId, pass, stale, ...(source === "plan" ? { planReason: planned.reason ?? null } : {}) };
 }
 
 function codeReviewRefusal(item, answer) {
   const why = answer.source === "settings"
     ? "work.agents.codeReview is set"
-    : `the loop run ${answer.build} that built it had code review on`;
+    : answer.source === "plan"
+      ? `its plan requires code-review${answer.planReason == null ? "" : ` (${answer.planReason})`}`
+      : `the loop run ${answer.build} that built it had code review on`;
   const what = answer.stale != null
     ? `its clean code review (run ${answer.stale}) was for an earlier change, and its current change (build run ${answer.build ?? "none"}) has none`
     : answer.build == null ? "no clean code review is recorded for it" : `no clean code review is recorded for its current change (build run ${answer.build})`;
@@ -92,14 +99,8 @@ function codeReviewRefusal(item, answer) {
 // The skip's reason is written into the story's own record doc, under its own heading, BEFORE the
 // move — as `--gate-override` writes its row — so an accept never lands with its reason lost.
 async function recordCodeReviewSkip(item, reason, now) {
-  const doc = recordDoc(item);
-  const target = path.join(item.dir, doc);
-  const text = await readFile(target, "utf8");
   const day = (typeof now === "string" && now.length >= 10 ? now : new Date().toISOString()).slice(0, 10);
-  const line = `- ${day} · ${reason.replace(/\s+/gu, " ")}`;
-  const body = text.replace(/\s*$/u, "");
-  const next = body.includes(`\n${SKIP_HEADING}\n`) ? `${body}\n${line}\n` : `${body}\n\n${SKIP_HEADING}\n\n${line}\n`;
-  await writeText(target, next);
+  await appendRecordLine(item, SKIP_HEADING, `- ${day} · ${reason.replace(/\s+/gu, " ")}`);
   return { reason, day };
 }
 
@@ -316,7 +317,10 @@ async function storiesOwingReview(milestone, ctx) {
   const owing = [];
   for (const story of view.items.filter((child) => child.parent === milestone.ref && child.type === "story" && child.dir != null)) {
     const meta = await view.frontmatter(story);
-    if (meta.status !== "done" && codeReviewOwed({ runs: await readRuns(story), settings }).owed) owing.push(story.ref);
+    if (meta.status === "done") continue;
+    // A story whose plan cannot be read is named too: whether it owes a review is unknown, and unknown owes.
+    const plan = await readItemPlan(story).catch((error) => (error?.code === "plan-unreadable" ? { unreadable: true } : Promise.reject(error)));
+    if (plan?.unreadable === true || codeReviewOwed({ runs: await readRuns(story), settings, planned: planCodeReview(plan?.plan) }).owed) owing.push(story.ref);
   }
   return owing;
 }
@@ -423,13 +427,8 @@ function baseReasonRefusal(item, base) {
 }
 
 async function recordSuppliedBase(item, base, reason, now) {
-  const target = path.join(item.dir, recordDoc(item));
-  const text = await readFile(target, "utf8");
   const day = (typeof now === "string" && now.length >= 10 ? now : new Date().toISOString()).slice(0, 10);
-  const line = `- ${day} · base ${base.commit} (supplied as ${base.given}) · ${reason.replace(/\s+/gu, " ")}`;
-  const body = text.replace(/\s*$/u, "");
-  const next = body.includes(`\n${BASE_HEADING}\n`) ? `${body}\n${line}\n` : `${body}\n\n${BASE_HEADING}\n\n${line}\n`;
-  await writeText(target, next);
+  await appendRecordLine(item, BASE_HEADING, `- ${day} · base ${base.commit} (supplied as ${base.given}) · ${reason.replace(/\s+/gu, " ")}`);
   return { base: base.commit, reason, day };
 }
 
@@ -618,6 +617,10 @@ const itemStatusCommand = {
       // `done`. Like the gate override it is DATA: the reason is written into the story's record,
       // and an empty one is refused. A story-level function: refused on a milestone or any other ref.
       skipCodeReview: { type: "string" },
+      // 229/ADR-004 §4 — the operator's waiver of steps the item's plan requires, on the move to `done`, with one
+      // reason written into its record. `skipStep` repeats; an `approve` is never skipped.
+      skipStep: { type: ["array", "string"] },
+      skipReason: { type: "string" },
       // 222/03 (Q1) — a hand-run `aof:review` closing clean records its verdict (`clean` or
       // `findings`) on its own running run, bound to the story's current change, on the move to
       // `in-review`. The door then reads one kind of pass whichever way the review ran.
@@ -668,6 +671,12 @@ const itemStatusCommand = {
     const skipAsked = Object.hasOwn(input, "skipCodeReview");
     const skipReason = typeof input.skipCodeReview === "string" ? input.skipCodeReview.trim() : "";
     if (skipAsked) await refuseMisplacedSkip(item, toStatus, skipReason, ctx);
+    // 229/ADR-004 — the item's plan, read from the working tree on a move to done, and the operator's step skip,
+    // checked against it before anything is written.
+    // Read only on a legal move to done (or to check a skip), so an illegal one is the lifecycle's refusal, not the plan's.
+    const legalDone = toStatus === "done" && itemStatusEdges(item.status, item.type).includes("done");
+    const itemPlan = legalDone || (toStatus === "done" && (Object.hasOwn(input, "skipStep") || Object.hasOwn(input, "skipReason"))) ? await readItemPlan(item) : null;
+    const stepSkip = checkStepSkip(item, { toStatus, plan: itemPlan?.plan ?? null, input });
     // 228/ADR-001 §3 — THE RATCHET'S DOOR: a story's `in-progress → in-review` or `in-progress → done`, checked before anything is
     // written (the hand review's record included), so a refusal leaves the story where it stood. It is decided
     // from the record doc on disk, which is what the writer moves — never from the resolver row, which can be a
@@ -729,16 +738,35 @@ const itemStatusCommand = {
 
     // 222/03 (ADR-004) — THE CODE-REVIEW DOOR, beside the regression gate's: a story's `done`, on the
     // legal edge only. A milestone adds no check of its own — it already requires every story done.
+    // The plan is its third source (229/ADR-004 §2), and `--skip-step code-review` waives it as `--skip-code-review` does.
+    const accepting = legalDone;
+    const acceptRuns = accepting ? await readRuns(item) : [];
     let codeReviewAdmission = null;
-    if (toStatus === "done" && item.type === "story" && itemStatusEdges(item.status, item.type).includes("done")) {
-      const answer = codeReviewOwed({ runs: await readRuns(item), settings: codeReviewConfigured(ctx.workspace.config) === true });
-      if (answer.owed && !skipAsked) codeReviewRefusal(item, answer);
-      codeReviewAdmission = answer.owed ? { ...answer, skipped: await recordCodeReviewSkip(item, skipReason, input.now) } : answer.source == null ? null : answer;
+    if (accepting && item.type === "story") {
+      const answer = codeReviewOwed({ runs: acceptRuns, settings: codeReviewConfigured(ctx.workspace.config) === true, planned: planCodeReview(itemPlan?.plan) });
+      if (answer.owed && !skipAsked && stepSkip?.steps.includes("code-review") !== true) codeReviewRefusal(item, answer);
+      codeReviewAdmission = answer.owed || answer.source != null ? answer : null;
+    }
+
+    // 229/ADR-004 — THE PLAN GATE: each step the item's plan requires has a passing record, or the operator skipped it.
+    // It reads only, and its evidence rules live in plan-gate.mjs (FF-22904).
+    let planAdmission = null;
+    if (accepting) {
+      planAdmission = admitThroughPlan(item, { plan: itemPlan, runs: acceptRuns, build: currentBuildRun(acceptRuns)?.runId ?? null, skip: stepSkip, projectRoot: ctx.workspace.projectRoot, gates: await rangeGates(item, itemPlan, ctx.workspace.workDir) });
     }
 
     // The supplied base's line goes into the story's record only now, with every refusal before the move behind
-    // us, so a refused move leaves no line and a retry does not repeat it. A milestone's override row likewise.
+    // us, so a refused move leaves no line and a retry does not repeat it. A milestone's override row likewise, and
+    // each skip's reason.
     if (gateAdmission?.override != null) await writeGateOverride(item, gateAdmission.override);
+    if (codeReviewAdmission?.owed && skipAsked) codeReviewAdmission = { ...codeReviewAdmission, skipped: await recordCodeReviewSkip(item, skipReason, input.now) };
+    // Only on an accept, and only the steps it really waived.
+    const waived = accepting ? waivedSteps(stepSkip, { planAdmission, codeReviewOwed: codeReviewAdmission?.owed === true && !skipAsked }) : [];
+    if (waived.length > 0) {
+      const recorded = await recordStepSkip(item, { steps: waived, reason: stepSkip.reason }, input.now);
+      planAdmission = { ...(planAdmission ?? {}), skipped: recorded };
+      if (waived.includes("code-review")) codeReviewAdmission = { ...codeReviewAdmission, skipped: { reason: recorded.reason, day: recorded.day, step: "code-review" } };
+    }
     if (ratchetAdmission?.pendingRecord != null) {
       const { pendingRecord, ...admitted } = ratchetAdmission;
       ratchetAdmission = { ...admitted, supplied: await recordSuppliedBase(item, pendingRecord.base, pendingRecord.reason, input.now) };
@@ -783,6 +811,9 @@ const itemStatusCommand = {
           // 222/03 — present only when a code review was required: the pass that admitted it, or the
           // skip and its recorded reason.
           ...(codeReviewAdmission == null ? {} : { codeReview: codeReviewAdmission }),
+          // 229/ADR-004 — present only when the item's plan requires a step the plan gate checks, or a step was
+          // skipped: each step's passing run, and the skip with its recorded reason.
+          ...(planAdmission == null ? {} : { planGate: planAdmission }),
           // 228/ADR-001 §3 — the ratchet's answer on the move to review: its base, each leg's disposition,
           // and the base and reason a supplied `--base` recorded.
           ...(ratchetAdmission == null ? {} : { ratchet: ratchetAdmission }),
@@ -824,7 +855,7 @@ const itemStatusCommand = {
   cli: {
     route: ["work", "status"],
     spec: {
-      usage: "aof work status <ref> [<status> [--if-applicable] [--gate-override \"<reason>\"] [--skip-code-review \"<reason>\"] [--reviewed clean|findings] [--base <commit> [--base-reason \"<why>\"]]] [--json]",
+      usage: "aof work status <ref> [<status> [--if-applicable] [--gate-override \"<reason>\"] [--skip-code-review \"<reason>\"] [--skip-step <step>... --skip-reason \"<why>\"] [--reviewed clean|findings] [--base <commit> [--base-reason \"<why>\"]]] [--json]",
       flags: {
         ifApplicable: {
           type: "boolean",
@@ -842,6 +873,16 @@ const itemStatusCommand = {
         skipCodeReview: {
           type: "string",
           description: "accept one story that owes a code review without one, writing this reason into its record",
+        },
+        // 229/ADR-004 §4 — string flags, so a bare one is the face's own `missing-flag-value` refusal.
+        skipStep: {
+          type: "string",
+          repeatable: true,
+          description: "repeatable: on the move to done, accept the item without a step its plan requires (never approve); needs --skip-reason",
+        },
+        skipReason: {
+          type: "string",
+          description: "why the --skip-step steps are waived; written into the item's record",
         },
         reviewed: {
           type: "string",
@@ -873,6 +914,8 @@ const itemStatusCommand = {
       ...(typeof options.gateOverride === "string" ? { gateOverride: options.gateOverride } : {}),
       // Verbatim too: `--skip-code-review "   "` reaches the command's own no-reason refusal.
       ...(typeof options.skipCodeReview === "string" ? { skipCodeReview: options.skipCodeReview } : {}),
+      ...(options.skipStep === undefined ? {} : { skipStep: options.skipStep }),
+      ...(typeof options.skipReason === "string" ? { skipReason: options.skipReason } : {}),
       ...(typeof options.reviewed === "string" ? { reviewed: options.reviewed } : {}),
       ...(typeof options.base === "string" ? { base: options.base } : {}),
       ...(typeof options.baseReason === "string" ? { baseReason: options.baseReason } : {}),
@@ -882,7 +925,7 @@ const itemStatusCommand = {
       const edges = result.edges?.length > 0 ? result.edges.join(", ") : "none (terminal)";
       if (result.moved) {
         return renderWithPropagationWarnings(
-          `${result.ref} — ${result.from ?? "none"} → ${result.status}. Next legal moves: ${edges}.${result.codeReview?.skipped ? ` Code review skipped, reason recorded: ${result.codeReview.skipped.reason}` : result.codeReview?.pass ? ` Code review: clean pass on run ${result.codeReview.pass}.` : ""}${result.audit ? ` Scoped audit: 0 errors, ${result.audit.warnings.length} warning(s)${result.audit.warnings.map((finding) => `\n  warn: ${finding.code} — ${finding.message}`).join("")}${result.audit.explained.map((finding) => `\n  explained by evidence-no-register: ${finding.code} — ${finding.message}`).join("")}` : ""}`,
+          `${result.ref} — ${result.from ?? "none"} → ${result.status}. Next legal moves: ${edges}.${result.codeReview?.skipped && result.codeReview.skipped.step !== "code-review" ? ` Code review skipped, reason recorded: ${result.codeReview.skipped.reason}.` : result.codeReview?.pass ? ` Code review: clean pass on run ${result.codeReview.pass}.` : ""}${(result.planGate?.steps ?? []).filter((step) => step.run != null).map((step) => ` ${step.label ?? step.step}: passed on run ${step.run}.`).join("")}${result.planGate?.skipped ? ` Skipped ${result.planGate.skipped.steps.join(", ")}, reason recorded: ${result.planGate.skipped.reason}.` : ""}${result.audit ? ` Scoped audit: 0 errors, ${result.audit.warnings.length} warning(s)${result.audit.warnings.map((finding) => `\n  warn: ${finding.code} — ${finding.message}`).join("")}${result.audit.explained.map((finding) => `\n  explained by evidence-no-register: ${finding.code} — ${finding.message}`).join("")}` : ""}`,
           result,
         );
       }

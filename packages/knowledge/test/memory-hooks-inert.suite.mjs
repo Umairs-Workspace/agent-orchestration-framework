@@ -70,7 +70,7 @@ async function freshRoot() {
 // refine → architect scope, continue → developer's near-miss scope).
 const READ_HOOKS = [
   { command: "refine", argv: (q) => ["recall", q, "--area", "architecture", "--block"] },
-  { command: "continue", argv: (q) => ["recall", q, "--kind", "near-miss", "--block"] }
+  { command: "build", argv: (q) => ["recall", q, "--kind", "near-miss", "--block"] }
 ];
 
 export const memoryHooksInertTests = [

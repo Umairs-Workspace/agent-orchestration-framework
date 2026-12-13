@@ -3,10 +3,10 @@ type: milestone
 number: 229
 slug: work-execute-front-door
 title: "aof work start assesses the work and runs the plan it chose"
-status: not-started
+status: in-progress
 owner: product-owner
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-12
 schema: 1
 aofVersion: 0.1.0
 depends: [228]
@@ -159,7 +159,24 @@ Out of scope:
 
 ## Stories
 
-To be broken down.
+- [ ] [00 · An item's plan is a checked record that a mechanical assessment writes](stories/00_story_the-plan-is-a-checked-record/STORY.md)
+- [ ] [01 · /aof:assess adds the steps that need judgement and draws the plan](stories/01_story_assess-adds-judgement-and-draws-the-plan/STORY.md)
+- [ ] [02 · The loop runs an item's steps from its plan](stories/02_story_the-loop-runs-the-plan/STORY.md)
+- [ ] [03 · Acceptance refuses an item until its required steps have run](stories/03_story_acceptance-requires-the-plans-steps/STORY.md)
+- [ ] [04 · aof work start runs a plan, across items as well](stories/04_story_aof-work-start-runs-the-plan/STORY.md)
+- [ ] [05 · One way to stop and one way to resume](stories/05_story_one-way-to-stop-and-resume/STORY.md)
+- [ ] [06 · aof:continue is aof:build](stories/06_story_continue-is-build/STORY.md)
+- [ ] [07 · aof:autonomous is gone](stories/07_story_autonomous-is-gone/STORY.md)
+- [ ] [08 · The loop runs a security review, a benchmark and an approval](stories/08_story_the-loop-runs-the-new-steps/STORY.md)
+
+00 is the plan record ([ADR-001](ARCHITECTURE.md#adr-001-the-plan-is-a-json-record-at-executionplanjson-and-its-vocabulary-has-one-home-in-aofcontracts),
+[ADR-002](ARCHITECTURE.md#adr-002-assessment-is-mechanical-first-and-a-model-only-adds-steps-each-with-its-reason),
+[ADR-008](ARCHITECTURE.md#adr-008-aof-work-controls-check-validates-every-plan-with-three-control-rules)).
+01 to 03 each read it, and they touch disjoint seams: the assess command and the diagram, the loop
+engine, and the status verb. 08 adds the three new steps to the loop that 02 made read the plan. 04 composes 00 to 02 into the front door. 05 moves the loop's switches
+under that door. 06 and 07 rename what all the others touch, so they land last, as 228's rename
+did. The graph-derived coupling behind each cut is in `ARCHITECTURE.md`'s preamble and in each
+story's `reads:`.
 
 ## Dependencies
 

@@ -121,8 +121,7 @@ export async function withLaneRepo(body, { stories = ["01", "03"], rubric = true
     await mkdir(path.join(root, ".aof"), { recursive: true });
     const work = {
       dir: "./wiki/work",
-      loop: { concurrency: "refine_first", ...(config.loop ?? {}) },
-      autonomous: { maxAttempts: 3, ...(config.autonomous ?? {}) },
+      loop: { concurrency: "refine_first", maxAttempts: 3, ...(config.loop ?? {}), ...(config.autonomous ?? {}) },
       ...(rubric ? { rubric: { command: [process.execPath, "runner.cjs"], report: { format: "tap", path: "report.tap", floor: 1 } } } : {}),
       ...Object.fromEntries(Object.entries(config).filter(([key]) => !["loop", "autonomous"].includes(key))),
     };
@@ -172,7 +171,7 @@ export async function laneStoryFile(fx, lane, ref) {
 
 /**
  * fakeLaneChild({ answers, onSpawn }) — a recording `spawnLaneDrive`. By default it does what a
- * child `/aof:continue` session does at its close — moves the LANE's STORY.md to `in-review` —
+ * child `/aof:build` session does at its close — moves the LANE's STORY.md to `in-review` —
  * and answers a `done` document with `sessionId` `s-<ref>`. `answers[ref]` scripts the
  * answer(s) for one member: a single answer, an array consumed call by call (the last repeating),
  * or a function of the call. `pause[ref]` is a promise the child awaits AFTER the status move,

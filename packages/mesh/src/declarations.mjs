@@ -18,7 +18,7 @@ export function createSupervisedDeclarations({ resolveNodeWorkspaces, isRunning,
 //     satisfies a closure walk while doing it". `identity.mjs` is in that closure. This module is
 //     reached only through a dynamic import from inside the `--declarations` branch, so it is in
 //     no static closure and the registry read it performs is paid for only when asked for.
-//   · `69/FF-6901` / `53/FF-5310` (`acd-loop-cap-single-home`) hold `work.autonomous.maxAttempts`
+//   · `69/FF-6901` / `53/FF-5310` (`acd-loop-cap-single-home`) hold `work.loop.maxAttempts`
 //     to four resolution sites. A fifth is a second home for the bound whether or not it supplies
 //     a default, so the ceiling is read through `resolveAttemptCeiling` — an ADMITTED resolver —
 //     rather than re-derived here.
@@ -180,8 +180,12 @@ async function supervisedDeclarations(ws, localId, nowIso, ctx) {
   // rule, and the reason the leaf takes the route as a parameter: the argv's leading tokens ARE
   // the command the registry answers for. Being reachable only through this module's own dynamic
   // import, the registry is loaded when an operator asks for declarations and at no other time.
+  // 229/05 (ADR-006 §4) — the relaunch goes through the lifecycle verbs: a halted supervised start is resumed with
+  // `aof work resume <scope>`, and a requested scope is begun with `aof work start <scope> --supervised`. The request
+  // files on disk keep their shape, so a request written before the change is relaunched the same way.
   const { getCommand } = await loadCommandRegistry();
-  const route = getCommand("work:loop")?.cli?.route ?? [];
+  const resumeRoute = getCommand("work:resume")?.cli?.route ?? [];
+  const startRoute = getCommand("work:start")?.cli?.route ?? [];
 
   return Object.freeze({
     ok: true,
@@ -191,7 +195,7 @@ async function supervisedDeclarations(ws, localId, nowIso, ctx) {
       // A supervised relaunch is always a RESUME: the declaration it is relaunching already
       // exists, and a fresh one would reset the total budget and make a bounded loop unbounded
       // (`SPEC §Scope` refuses that by name).
-      argv: argvFor(route, { scope: row.scope, level: row.level }, { resume: true }),
+      argv: argvFor(resumeRoute, { scope: row.scope }),
       // Without this a login-autostarted supervisor spawns from `C:\WINDOWS\system32` —
       // TECH_DEBT item 4's measured shape, and workspace identity is still partly cwd-derived.
       cwd: row.projectRoot,
@@ -203,7 +207,7 @@ async function supervisedDeclarations(ws, localId, nowIso, ctx) {
       label: `loop ${start.scope}`,
       // A start row STARTS a new supervised loop and never resumes one (191/ADR-005 §3, FF-19105):
       // no declaration exists yet to resume, and the launch it makes clears the request.
-      argv: argvFor(route, { scope: start.scope, level: start.level }, { supervised: true }),
+      argv: argvFor(startRoute, { scope: start.scope, level: start.level }, { supervised: true }),
       cwd: start.projectRoot,
       scope: start.scope,
       level: start.level,

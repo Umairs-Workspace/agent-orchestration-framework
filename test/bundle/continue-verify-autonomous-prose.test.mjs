@@ -27,7 +27,7 @@ const autonomousProseTests = Object.entries(paths).map(([runtime, file]) => ({
   name: `213/05 ${runtime} renders autonomous build stops, verification and wrapper arguments`,
   run() {
     const dir = practiceFixtureRoot(root, "213-continue-verify", { ui: { designSystem: { enabled: true } } });
-    const build = read(dir, file("continue"));
+    const build = read(dir, file("build"));
     assertBlock(build, "Autonomous decisions (`--autonomous`)", [
       'aof work find "<ref>"', "changes who settles a question", "apply every ordinary gate",
       "operator profile", "the chat and research", "templates/work/milestone/DECISIONS.md",
@@ -36,7 +36,7 @@ const autonomousProseTests = Object.entries(paths).map(([runtime, file]) => ({
       "contract is unauthored", "story outside the span", "failure-to-progress bound",
       "review-round bound", "`test-fix-stopped` refusal", "current build status",
       "Never widen a span", "name every blocked member and its reason", "ordinary stops below",
-    ], file("continue"));
+    ], file("build"));
 
     const verify = read(dir, file("verify"));
     assertBlock(verify, "Autonomous verification (`--autonomous`)", [
@@ -48,7 +48,7 @@ const autonomousProseTests = Object.entries(paths).map(([runtime, file]) => ({
     ], file("verify"));
     if (runtime !== "codex") {
       // 216: the Claude Code gaps, rendered from the shared command source (Codex keeps its own variant).
-      for (const [prose, phase] of [[build, "continue"], [verify, "verify"]]) {
+      for (const [prose, phase] of [[build, "build"], [verify, "verify"]]) {
         for (const text of ["Never call `AskUserQuestion` except at the end stop, for a question that completely blocks.",
           "Claude Code's auto permission mode", "stops at its first permission prompt", "`--permission-mode auto`",
           "`run $AOF_RUN_ID` in a driven session", "`session $CLAUDE_CODE_SESSION_ID <instant>` in an interactive Claude Code session"]) {

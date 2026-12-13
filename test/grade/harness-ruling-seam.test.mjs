@@ -90,7 +90,7 @@ const CONFIG_TEXT = [
   '      "reviewRounds": 1,',
   '      "buildNoProgressRounds": 2',
   "    },",
-  '    "autonomous": { "maxAttempts": 3 }',
+  '    "loop": { "maxAttempts": 3 }',
   "  },",
   '  "memory": { "backend": "local" }',
   "}",

@@ -112,7 +112,9 @@ export function reviewModifiedPaths(paths, roots) {
 
 // The launch text that hands the reviewer its pass: identity, the handoff, the change, and on a
 // delta pass the prior Blockers. The reviewer is told plainly that it reports and changes nothing.
-export function composeReviewInput(command, { ref, buildRun = null, change = null, reviewRunId, resultFile, priorBlockers = [] } = {}) {
+// 229/08 (ADR-003 §2) — a pass with a `lens` judges through that one lens alone: the plan's security review
+// is this same pass with `lens: "security"`, and its verdict carries the lens (`withLens`).
+export function composeReviewInput(command, { ref, buildRun = null, change = null, reviewRunId, resultFile, priorBlockers = [], lens = null } = {}) {
   const delta = Array.isArray(priorBlockers) && priorBlockers.length > 0;
   const lines = [
     "## REVIEW PASS",
@@ -121,6 +123,7 @@ export function composeReviewInput(command, { ref, buildRun = null, change = nul
     `Change: ${change?.changeId ?? "none"}`,
     `Review run: ${reviewRunId}`,
     `Report file: ${resultFile} (also in $${REVIEW_RESULT_ENV})`,
+    ...(named(lens) ? [`Lens: ${lens} — judge the change through the ${lens} lens alone (.aof/guides/${lens}.md, against the milestone's ${lens.toUpperCase()}.md when it has one), give every finding "lens": "${lens}", and run no other lens.`] : []),
     // 222/02 F-04: a live reviewer shortened the change to its after tree, and its whole review was stale.
     `This is a loop-owned review, in a session of its own: the builder's conversation is not yours. Write the report to the report file, as the installed review procedure's loop-owned section defines it, with the four identifiers above copied exactly and whole${change?.changeId == null ? "" : ` (the change is "${change.changeId}": both trees and the ".." between them, never one tree of it)`}. Report findings only. Do not edit implementation, tests or task contracts, do not move any status, and start no fix.`,
   ];
@@ -204,6 +207,12 @@ export function validateReviewResult(report, expected = {}) {
     findings,
     blockers,
   });
+}
+
+// withLens(verdict, lens) -> the verdict as its run records it: stamped with the pass's lens, complete or
+// incomplete, so an incomplete security pass is never read as anyone's clean code review (229/08).
+export function withLens(verdict, lens) {
+  return named(lens) && verdict != null ? Object.freeze({ ...verdict, lens }) : verdict;
 }
 
 // settleReviewResult({ ... }) -> the verdict for one finished review session. Order matters: a

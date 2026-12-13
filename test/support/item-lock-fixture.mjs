@@ -216,7 +216,7 @@ export async function refuse(run) {
 // WHY THIS IS NOT `deepEqual(findings, [])` ANY MORE. `work:insert-story` scaffolds a
 // STORY.md carrying `reads: []` + `files: []`, and `packages/core/src/commands/validate.mjs` reports
 // exactly that signature as an unauthored contract — deliberately, so an untouched
-// scaffold cannot pass `aof:continue`'s missing-reads stop while declaring nothing. The
+// scaffold cannot pass `aof:build`'s missing-reads stop while declaring nothing. The
 // three call sites were written before that rule existed and were asserting structural
 // soundness through a `[]` that also happened to mean "every contract is authored".
 //

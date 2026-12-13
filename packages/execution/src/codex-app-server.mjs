@@ -256,13 +256,13 @@ export function createCodexAppServerAdapter({ spawnChild = spawn, readVersion = 
         if (!Array.isArray(catalog?.data) || catalog.nextCursor != null) throw failure("runtime_capabilities_unavailable");
         execution = options.execution === undefined ? resolveExecution(options.config ?? {}, { runtime: "codex", choices: options.choices ?? {}, capabilities: { codex: { models: catalog.data } } }) : validateExecutionEnvelope(options.execution);
         if (execution.runtime !== "codex") throw failure("unsupported_runtime");
-        const phase = brief.phase ?? "continue";
+        const phase = brief.phase ?? "build";
         const phaseChoice = execution.phases[phase];
         if (!phaseChoice) throw failure("invalid_phase");
         const roleChoice = brief.role == null ? null : execution.roles[brief.role];
         // 222/01 — a code-review model or effort selected for the review outranks the QA role's
-        // default; a part the review only inherited from continue still yields to the role.
-        const selectedForReview = part => phase === "review" && ![null, undefined, "inherit-continue", "runtime-default"].includes(phaseChoice[`${part}Source`]);
+        // default; a part the review only inherited from build still yields to the role.
+        const selectedForReview = part => phase === "review" && ![null, undefined, "inherit-build", "runtime-default"].includes(phaseChoice[`${part}Source`]);
         const choice = { ...phaseChoice, model: selectedForReview("model") ? phaseChoice.model : roleChoice?.model ?? phaseChoice.model, effort: selectedForReview("effort") ? phaseChoice.effort : roleChoice?.effort ?? phaseChoice.effort };
         // Revalidate pinned choices against this server without rewriting their provenance.
         const choices = Object.fromEntries(Object.entries(execution.phases).map(([key, value]) => [key, { model: value.model, effort: value.effort }]));

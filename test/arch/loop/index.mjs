@@ -3,6 +3,8 @@ import { archTests as autonomousOff } from "./acd-loop-autonomous-off-is-today.t
 import { archTests as cascadeIsAllTests } from "./acd-loop-cascade-is-all.test.mjs";
 // milestone 228 / story 03 — FF-22804: the phase-to-loop table has one home, every id a declared loop.
 import { archTests as phaseLoopIdsOneHome } from "./acd-phase-loop-ids-one-home.test.mjs";
+// milestone 229 / story 06 — FF-22906: old run-record values are translated in one table.
+import { archTests as acdLegacyRunValuesOneHomeTests } from "./acd-legacy-run-values-one-home.test.mjs";
 // THE ARCH/LOOP SUITES — this directory's index, and the ONE place its membership is
 // written down (119/03, ADR-010). The registry names directories; a directory names its own
 // suites. A new suite here is one import and one spread IN THIS FILE, and `scripts/test.mjs`
@@ -156,6 +158,12 @@ import { archTests as acdLoopAskReachesEveryFaceTests } from "./acd-loop-ask-rea
 import { archTests as acdLoopAskAnsweredFromDiscordTests } from "./acd-loop-ask-answered-from-discord.test.mjs";
 // milestone 160 / story 00 — FF-16001: one loop step asks git each ref or topology question once.
 import { archTests as acdLoopGitReadsOncePerStepTests } from "./acd-loop-git-reads-once-per-step.test.mjs";
+// milestone 229 / story 00 — FF-22901, the plan's vocabulary has one home (229/ADR-001 §6).
+import { acdPlanVocabularyOneHomeTests } from "./acd-plan-vocabulary-one-home.test.mjs";
+// milestone 229 / story 02 — FF-22903, the loop reads its steps from the plan (229/ADR-003).
+import { acdLoopReadsThePlanTests } from "./acd-loop-reads-the-plan.test.mjs";
+// 229/05 FF-22905 — work has one lifecycle family: the loop keeps no stop/resume switch.
+import { acdLifecycleVerbsOwnStopAndResumeTests } from "./acd-lifecycle-verbs-own-stop-and-resume.test.mjs";
 
 export const tests = [
   ...autonomousChoice,
@@ -244,4 +252,11 @@ export const tests = [
   ...acdLoopGitReadsOncePerStepTests,
   ...cascadeIsAllTests,
   ...phaseLoopIdsOneHome,
+  // milestone 229 / story 00 — FF-22901.
+  ...acdPlanVocabularyOneHomeTests,
+  // milestone 229 / story 02 — FF-22903.
+  ...acdLoopReadsThePlanTests,
+  ...acdLifecycleVerbsOwnStopAndResumeTests,
+  // milestone 229 / story 06 — FF-22906.
+  ...acdLegacyRunValuesOneHomeTests,
 ];

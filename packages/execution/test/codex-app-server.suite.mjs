@@ -82,7 +82,7 @@ export function codexFixture({ scenario = "complete", delivery = "ordinary", ver
     }
   });
   const adapter = adapterFactory({ selectExecutable: async () => ({ bin: "codex.exe", cliVersion: version }), readVersion: async () => version, spawnChild: (bin, args, options) => { children.push({ bin, args, options }); return child; }, terminate: async owned => { assert.equal(owned, child); owned.kill(); }, composePhaseBriefInput: (command, context) => `${command}\n${context?.text ?? ""}` });
-  const brief = { worktreeCwd: path.resolve(".tmp"), itemRef: "154/02", phase: "continue", procedure: "aof-continue", arguments: ["154/02", "--solo"], command: "$aof-continue 154/02 --solo", context: { text: "BOUNDED_CONTEXT" } };
+  const brief = { worktreeCwd: path.resolve(".tmp"), itemRef: "154/02", phase: "build", procedure: "aof-build", arguments: ["154/02", "--solo"], command: "$aof-build 154/02 --solo", context: { text: "BOUNDED_CONTEXT" } };
   const options = { requestTimeoutMs: 100, timeoutMs: 1000, closeMs: 20, interruptMs: 20 };
   return { adapter, brief, options, calls, events, children, child, fixture: wire };
 }
@@ -274,7 +274,7 @@ export const codexAppServerTests = [
     const result = await p.adapter.drive(p.brief, { ...p.options, onIdentity: async id => identities.push(id), onUsage: async value => usage.push(value) });
     assert.equal(result.outcome, "done"); assert.equal(result.sessionId, fixture.nativeThreadId); assert.deepEqual(identities, [fixture.nativeThreadId]);
     const start = p.calls.find(call => call.method === "turn/start");
-    for (const token of ["154/02", "aof-continue", "--solo", "BOUNDED_CONTEXT"]) assert.ok(start.params.input[0].text.includes(token));
+    for (const token of ["154/02", "aof-build", "--solo", "BOUNDED_CONTEXT"]) assert.ok(start.params.input[0].text.includes(token));
     assert.deepEqual(p.children[0].args, ["app-server", "--listen", "stdio://"]); assert.equal(p.children[0].options.shell, false);
     assert.equal(usage[0].total.totalTokens, 26); assert.equal(Object.hasOwn(usage[0], "costUsd"), false); released(p);
   } })),
@@ -380,7 +380,7 @@ codexAppServerTests.push({
   name: "181/00 A recorded decline completes on both runtimes",
   async run() {
     const driver = defaultSessionDriver.agentSessionDriver;
-    for (const phase of ["refine", "continue", "verify"]) {
+    for (const phase of ["refine", "build", "verify"]) {
       const p = codexFixture();
       p.brief.phase = phase;
       p.brief.command = "$aof-" + phase + " 154/02";

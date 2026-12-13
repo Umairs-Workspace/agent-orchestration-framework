@@ -414,7 +414,7 @@ const doctorTests = [
       const json = doctorOf(fx, "193/01");
       assert.equal(undeclaredOf(json).length, 1, "the warning is there");
       assert.deepEqual(json.findings.filter((finding) => finding.code.startsWith("example-") && finding.severity === "error"), []);
-      const door = fx.cli("work", "continue", "193/01", "--json");
+      const door = fx.cli("work", "build", "193/01", "--json");
       assert.ok(!String(door.json?.code ?? "").startsWith("examples-"), `not refused for the map: ${door.stdout || door.stderr}`);
     }),
   },

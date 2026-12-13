@@ -3,7 +3,7 @@
 //
 // The loop SHELL has always run `work:validate`, then — only on a clean result — `work:doctor`,
 // before it reaches its review gate (`invokeGateLadder`, `packages/core/src/commands/loop.mjs`). A direct
-// `aof:continue` never enters that shell, so before 71/00 every reviewer this repository spawned by
+// `aof:build` never enters that shell, so before 71/00 every reviewer this repository spawned by
 // hand was spawned with the free deterministic gate not having run: two commands that cost seconds
 // ordered after two agent lanes that cost tens of minutes.
 //
@@ -21,7 +21,7 @@ import { markedRegion, matchedBraceBody, stripComments } from "../../support/sou
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const SHELL = "packages/work-loop/src/commands/loop.mjs";
-const PROMPT = "packages/acd/assets/commands/continue.md";
+const PROMPT = "packages/acd/assets/commands/build.md";
 const LADDER_OPEN = "<gate_ladder>";
 const LADDER_CLOSE = "</gate_ladder>";
 

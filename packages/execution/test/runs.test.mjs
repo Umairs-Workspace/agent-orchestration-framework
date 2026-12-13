@@ -102,12 +102,12 @@ test("154/01 task01 — actual run mint/read/retry pins execution and native ide
   const runs = store();
   const execution = codexExecution();
   const original = await runs.startRun(item, { now: at, sessionId: "native-154", execution });
-  execution.phases.continue.model = "caller-mutated";
-  assert.equal((await runs.readRuns(item))[0].execution.phases.continue.model, "native-test");
+  execution.phases.build.model = "caller-mutated";
+  assert.equal((await runs.readRuns(item))[0].execution.phases.build.model, "native-test");
   await runs.completeRun(item, { runId: original.runId, outcome: "failed", failureReason: "timeout", now: at });
   const file = runs.runRecordPath(item, original.runId);
   const bytes = await readFile(file, "utf8");
-  for (const options of [{ runtime: "claude" }, { choices: { continue: { model: "different", modelFlag: "--model" } } }]) {
+  for (const options of [{ runtime: "claude" }, { choices: { build: { model: "different", modelFlag: "--model" } } }]) {
     await assert.rejects(runs.retryRun(item, options), error => error.code === "execution-resume-conflict");
     assert.equal(await readFile(file, "utf8"), bytes);
     assert.equal((await runs.readRuns(item)).length, 1);

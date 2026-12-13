@@ -63,14 +63,14 @@ const runtimeEntry = path.resolve("apps/ui/src/config/RuntimeSettings.tsx");
 const inputById = (app, id) => findAll(app.tree(), node => node.props?.id === id)[0];
 const runtimeForm = app => findAll(app.tree(), node => node.type === "form")[0];
 const editRuntime = async (app, value) => { inputById(app, "execution-runtime").props.onChange({ target: { value } }); await app.flush(); };
-const editContinue = async (app, runtime, part, value) => { inputById(app, `execution-${runtime}-phase-${part}-continue`).props.onChange({ target: { value } }); await app.flush(); };
+const editContinue = async (app, runtime, part, value) => { inputById(app, `execution-${runtime}-phase-${part}-build`).props.onChange({ target: { value } }); await app.flush(); };
 const submitRuntime = async app => { await runtimeForm(app).props.onSubmit({ preventDefault() {} }); await app.flush(); };
 
 async function withRuntimeApi(run, { legacy = false, failure = null } = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), "aof-runtime-form-"));
   const configPath = path.join(root, ".aof", "aof.config.json");
   const config = { name: "runtime-form", resources: [], packages: [], memory: { backend: "local" },
-    work: { agents: { session: { models: { continue: "opus" } }, ...(legacy ? {} : { runtimes: { codex: { session: { models: { continue: "saved-codex" }, effort: { continue: "high" } } }, claude: { session: { models: { continue: "saved-claude" } } } } }) } } };
+    work: { agents: { session: { models: { build: "opus" } }, ...(legacy ? {} : { runtimes: { codex: { session: { models: { build: "saved-codex" }, effort: { build: "high" } } }, claude: { session: { models: { build: "saved-claude" } } } } }) } } };
   await mkdir(path.dirname(configPath));
   await writeFile(configPath, JSON.stringify(config));
   const { server, url } = await serveSetupUi({ listItems: () => [], upsertItem: () => {} }, { port: 0, projectDir: root, env: { ...process.env, AOF_GLOBAL_HOME: path.join(root, "global") } });
@@ -98,9 +98,9 @@ async function mountedExecutionLoading() {
       // 156: a legacy session model is a Claude alias, so every phase infers Claude Code; the phase
       // field reads the shared `work.agents.session` value and its source names that key.
       assert.match(textOf(app.tree()), /Primary execution assistant: Claude Code/);
-      assert.match(textOf(app.tree()), /work.agents.session.models.continue/);
+      assert.match(textOf(app.tree()), /work.agents.session.models.build/);
       assert.equal(inputById(app, "execution-runtime").props.value, "");
-      assert.equal(inputById(app, "execution-claude-phase-models-continue").props.value, "opus");
+      assert.equal(inputById(app, "execution-claude-phase-models-build").props.value, "opus");
     });
   }, { legacy: true });
 }
@@ -111,24 +111,24 @@ async function mountedExecutionRoundtrip() {
     // inferred from each model, so the form has no per-assistant phase fields. Both providers' saved
     // scoped settings are preserved untouched by a phase edit.
     await withMountedApp({ entry: runtimeEntry, exportName: "RuntimeSettings", url }, async app => {
-      assert.equal(inputById(app, "execution-claude-phase-models-continue").props.value, "opus");
+      assert.equal(inputById(app, "execution-claude-phase-models-build").props.value, "opus");
       await editContinue(app, "claude", "models", "gpt-5-codex");
       await submitRuntime(app);
       assert.match(textOf(app.tree()), /Saved execution settings/);
-      assert.match(textOf(app.tree()), /continue · Codex/);
+      assert.match(textOf(app.tree()), /build · Codex/);
       const saved = JSON.parse(await readFile(configPath, "utf8"));
       assert.deepEqual(saved.memory, config.memory);
-      assert.equal(saved.work.agents.session.models.continue, "gpt-5-codex");
+      assert.equal(saved.work.agents.session.models.build, "gpt-5-codex");
       assert.deepEqual(saved.work.agents.runtimes, config.work.agents.runtimes);
       assert.deepEqual(app.requests().map(value => new URL(value.url).pathname), ["/api/config/project", "/api/config/sections"]);
     });
     await withMountedApp({ entry: runtimeEntry, exportName: "RuntimeSettings", url }, async app => {
-      assert.equal(inputById(app, "execution-claude-phase-models-continue").props.value, "gpt-5-codex");
-      assert.match(textOf(app.tree()), /work.agents.session.models.continue/);
+      assert.equal(inputById(app, "execution-claude-phase-models-build").props.value, "gpt-5-codex");
+      assert.match(textOf(app.tree()), /work.agents.session.models.build/);
       await editContinue(app, "claude", "models", "");
       await submitRuntime(app);
       const saved = JSON.parse(await readFile(configPath, "utf8"));
-      assert.equal(saved.work.agents.session?.models?.continue, undefined);
+      assert.equal(saved.work.agents.session?.models?.build, undefined);
       assert.deepEqual(saved.work.agents.runtimes, config.work.agents.runtimes);
       assert.match(textOf(app.tree()), /Primary execution assistant: Claude Code/);
     });
@@ -149,7 +149,7 @@ async function mountedExecutionValidation() {
         assert.match(node.props.className, /focus-visible:ring-2/);
       }
       await submitRuntime(app);
-      const field = inputById(app, "execution-claude-phase-effort-continue");
+      const field = inputById(app, "execution-claude-phase-effort-build");
       assert.equal(field.props.value, "invalid-effort");
       assert.equal(field.props["aria-invalid"], true);
       assert.match(textOf(inputById(app, field.props["aria-describedby"])), /must be one of|unsupported effort/);
@@ -190,7 +190,7 @@ async function mountedExecutionOldSavePayload() {
       await editContinue(app, "claude", "models", "retained-model");
       await submitRuntime(app);
       assert.match(textOf(app.tree()), /Could not save execution settings.*does not provide execution settings/);
-      assert.equal(inputById(app, "execution-claude-phase-models-continue").props.value, "retained-model");
+      assert.equal(inputById(app, "execution-claude-phase-models-build").props.value, "retained-model");
       assert.equal(await readFile(configPath, "utf8"), original);
       await submitRuntime(app);
       assert.match(textOf(app.tree()), /Saved execution settings/);
@@ -204,7 +204,7 @@ async function mountedExecutionSaveFailure() {
       await editContinue(app, "claude", "models", "retry-model");
       await submitRuntime(app);
       assert.match(textOf(app.tree()), /Fixture request unavailable/);
-      assert.equal(inputById(app, "execution-claude-phase-models-continue").props.value, "retry-model");
+      assert.equal(inputById(app, "execution-claude-phase-models-build").props.value, "retry-model");
       await submitRuntime(app);
       assert.match(textOf(app.tree()), /Saved execution settings/);
       assert.equal(app.requestsMatching("/api/config/sections").length, 2);

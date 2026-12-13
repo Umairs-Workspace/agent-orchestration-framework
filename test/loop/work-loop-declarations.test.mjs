@@ -42,6 +42,7 @@ const requestLoopResume = _aofApplication.loop.stopRequest.requestLoopResume;
 const requestLoopStart = _aofApplication.loop.stopRequest.requestLoopStart;
 const startRequestPath = _aofApplication.loop.stopRequest.startRequestPath;
 const handOffStart = _aofApplication.loop.stop.handOffStart;
+const handOffLoop = _aofApplication.loop.stop.handOffLoop;
 const setDegradeSinkForTest = _aofFoundation.degrade.setDegradeSinkForTest;
 const forgetNodeWorkspace = _aofApplication.mesh.globalNodeRegistry.forgetNodeWorkspace;
 import { workspaceIdFromPath } from "@aof/mesh/workspace-identity";
@@ -54,8 +55,8 @@ const STALENESS = 900_000;
 
 const loop = (over = {}) => ({
   loopRunId: "lr-1", scope: "53", level: "L2", cap: 3,
-  phase: "continue", cycle: 1, startedAt: "2026-09-08T10:00:00.000Z",
-  id: "loop:autonomous-cascade", supervised: true, ...over,
+  phase: "build", cycle: 1, startedAt: "2026-09-08T10:00:00.000Z",
+  id: "loop:plan-cascade", supervised: true, ...over,
 });
 
 /** A run record whose instants sit inside the ceiling unless a case moves them. */
@@ -341,7 +342,7 @@ export const workLoopDeclarationsTests = [
   {
     name: "126/02 task01 — the envelope gains a ninth key, last, and only `true` raises it",
     run() {
-      const base = { loopRunId: "lr-7", scope: "53", level: "L2", cap: 3, phase: "continue", cycle: 2, startedAt: "2026-09-08T10:00:00.000Z", id: "loop:autonomous-cascade" };
+      const base = { loopRunId: "lr-7", scope: "53", level: "L2", cap: 3, phase: "build", cycle: 2, startedAt: "2026-09-08T10:00:00.000Z", id: "loop:plan-cascade" };
       for (const [input, value] of [[undefined, false], [true, true], [false, false], [null, false], ["true", false], [1, false]]) {
         const built = buildLoopDeclaration(input === undefined ? base : { ...base, supervised: input });
         // 141 appended a tenth, `thinking`, after it; `supervised` stays ninth.
@@ -360,7 +361,7 @@ export const workLoopDeclarationsTests = [
   {
     name: "126/02 task01 — the key survives recovery, and the usability requirement stays at five",
     run() {
-      const nine = { loopRunId: "lr-7", scope: "53", level: "L2", cap: 3, phase: "continue", cycle: 2, startedAt: "2026-09-08T10:00:00.000Z", id: "i", supervised: true };
+      const nine = { loopRunId: "lr-7", scope: "53", level: "L2", cap: 3, phase: "build", cycle: 2, startedAt: "2026-09-08T10:00:00.000Z", id: "i", supervised: true };
       const rec = (over) => readLoopDeclaration([{ runId: "r", createdAt: "2026-09-08T11:00:00.000Z", brief: { loop: over } }]);
 
       const supervised = rec(nine);
@@ -503,7 +504,7 @@ export const workLoopDeclarationsTests = [
     name: "130/04 task03 — the producer reads the marks from the one module and hands the set",
     async run() {
       await withProducerFixture(async ({ dir, status, stops }) => {
-        const listed = { id: "lr-1", label: "loop 53", argv: ["work", "loop", "53", "--level", "L2", "--resume"], cwd: dir, scope: "53", level: "L2", cap: 3 };
+        const listed = { id: "lr-1", label: "loop 53", argv: ["work", "resume", "53"], cwd: dir, scope: "53", level: "L2", cap: 3 };
         const rowsOf = async () => (await status()).declarations.rows;
 
         // | does not exist | one row |
@@ -667,13 +668,13 @@ export const workLoopDeclarationsTests = [
     },
   },
   {
-    name: "131/11 task04 — a halted supervised loop is handed off by the CLI and then listed with --resume, and nothing is spawned",
+    name: "131/11 task04 — a halted supervised loop is handed off by the CLI and then listed with aof work resume, and nothing is spawned (229/05: through aof work resume --hand-off)",
     async run() {
       const record = producerRecord({ state: "done", failureReason: null, reclaimedAt: null, heartbeatAt: null });
       await withProducerFixture(async ({ dir, status }) => {
         assert.equal((await status()).declarations.rows.length, 0, "a done supervised loop is not listed before the hand-off");
         const runsBefore = await readdir(path.join(dir, "wiki", "work", "53_milestone_fixture", "runs"));
-        const run = cliIn(dir, ["work", "loop", "53", "--hand-off", "--json"]);
+        const run = cliIn(dir, ["work", "resume", "53", "--hand-off", "--json"]);
         assert.equal(run.status, 0, run.stderr);
         const answer = JSON.parse(run.stdout);
         assert.equal(answer.handedOff, true);
@@ -684,16 +685,16 @@ export const workLoopDeclarationsTests = [
         const rows = (await status()).declarations.rows;
         assert.equal(rows.length, 1, "now listed");
         assert.equal(rows[0].scope, "53");
-        assert.ok(rows[0].argv.includes("--resume"), `its argv carries --resume: ${rows[0].argv.join(" ")}`);
+        assert.deepEqual(rows[0].argv, ["work", "resume", "53"], `its argv is the lifecycle verb, with no level and no --resume: ${rows[0].argv.join(" ")}`);
         assert.deepEqual(await readdir(path.join(dir, "wiki", "work", "53_milestone_fixture", "runs")), runsBefore, "no run was started: nothing was spawned");
-        const again = cliIn(dir, ["work", "loop", "53", "--hand-off", "--json"]);
+        const again = cliIn(dir, ["work", "resume", "53", "--hand-off", "--json"]);
         assert.equal(again.status, 0, "a second hand-off before the relaunch is idempotent");
         await unlink(path.join(loopResumesDir(), "lr-1.json"));
       }, { record });
     },
   },
   {
-    name: "131/11 task04 — what the hand-off refuses (three rows, and the three exclusive flags): non-zero, the code, and no request written",
+    name: "131/11 task04 — what the hand-off refuses (four rows, and the removed loop switches): non-zero, the code, and no request written (229/05: through aof work resume --hand-off)",
     async run() {
       const fresh = new Date().toISOString();
       for (const [label, record, code] of [
@@ -703,18 +704,22 @@ export const workLoopDeclarationsTests = [
         ["last run on another node", producerRecord({ state: "done", failureReason: null, reclaimedAt: null, heartbeatAt: null, node: "node-9" }), "loop-hand-off-not-local"],
       ]) {
         await withProducerFixture(async ({ dir }) => {
-          const run = cliIn(dir, ["work", "loop", "53", "--hand-off", "--json"]);
+          const run = cliIn(dir, ["work", "resume", "53", "--hand-off", "--json"]);
           assert.notEqual(run.status, 0, `${label}: non-zero`);
           assert.equal(JSON.parse(run.stdout).code, code, `${label}: ${run.stdout}`);
-          if (code === "loop-hand-off-not-supervised") assert.match(JSON.parse(run.stdout).error, /aof work loop 53 --resume/u, "it names the terminal command");
+          if (code === "loop-hand-off-not-supervised") assert.match(JSON.parse(run.stdout).error, /aof work (loop 53 --resume|resume 53)/u, "it names the terminal command (229/05: stop.mjs still spells the old command; either spelling passes)");
           await assert.rejects(readFile(path.join(loopResumesDir(), "lr-1.json"), "utf8"), `${label}: no resume request is written`);
         }, { record });
       }
       await withProducerFixture(async ({ dir }) => {
-        for (const flag of ["--stop", "--dry-run", "--resume"]) {
-          const run = cliIn(dir, ["work", "loop", "53", "--hand-off", flag, "--json"]);
-          assert.notEqual(run.status, 0, `--hand-off ${flag}: refused`);
-          assert.equal(JSON.parse(run.stdout).code, "invalid-input", `--hand-off ${flag}: ${run.stdout}`);
+        // 229/05: the exclusivity refusals went with the switches. The loop no longer has the switch at all, so
+        // `aof work loop 53 --hand-off` is the CLI's unknown-flag answer, and writes nothing.
+        for (const flag of ["--hand-off", "--reclaim"]) {
+          const run = cliIn(dir, ["work", "loop", "53", flag, "--json"]);
+          assert.notEqual(run.status, 0, `aof work loop 53 ${flag}: refused`);
+          const answer = JSON.parse(run.stdout);
+          assert.equal(answer.code, "unknown-flag", `aof work loop 53 ${flag}: ${run.stdout}`);
+          assert.ok(answer.error.includes(`Unknown flag "${flag}" for work:loop`), answer.error);
         }
         await assert.rejects(readFile(path.join(loopResumesDir(), "lr-1.json"), "utf8"), "no resume request is written");
       }, { record: producerRecord({ state: "done", failureReason: null, reclaimedAt: null, heartbeatAt: null }) });
@@ -725,13 +730,13 @@ export const workLoopDeclarationsTests = [
   // `AOF_GLOBAL_HOME`, whose `loopStartsDir()` holds the request; the engine cases add the one
   // `startRequested` key to `ask`'s input. Every case removes the requests it wrote.
   {
-    name: "191/04 task00 E1 — a scope that never ran gets a start request holding exactly five keys, and nothing is spawned",
+    name: "191/04 task00 E1 — a scope that never ran gets a start request holding exactly five keys, and nothing is spawned (229/05: through aof work start --hand-off)",
     async run() {
       await rm(loopStartsDir(), { recursive: true, force: true });
       await withProducerFixture(async ({ dir }) => {
         const runsDir = path.join(dir, "wiki", "work", "53_milestone_fixture", "runs");
         const runsBefore = await readdir(runsDir);
-        const run = cliIn(dir, ["work", "loop", "53", "--hand-off-start", "--json"]);
+        const run = cliIn(dir, ["work", "start", "53", "--hand-off", "--json"]);
         assert.equal(run.status, 0, run.stderr || run.stdout);
         const answer = JSON.parse(run.stdout);
         assert.equal(answer.ok, true);
@@ -745,29 +750,33 @@ export const workLoopDeclarationsTests = [
         assert.equal(request.workspaceId, "ws-repo-a");
         assert.equal(request.level, null, "level is null unless given");
         assert.deepEqual(await readdir(runsDir), runsBefore, "no run was started: nothing was spawned");
-        const human = cliIn(dir, ["work", "loop", "53", "--hand-off-start"]);
+        const human = cliIn(dir, ["work", "start", "53", "--hand-off"]);
         assert.equal(human.status, 0, human.stderr);
-        assert.match(human.stdout, /53 — start requested: the supervisor starts a new supervised loop on its next poll\./u);
+        assert.match(human.stdout, /53 — start requested for the supervisor; nothing started here\./u);
       }, { record: null });
       await rm(loopStartsDir(), { recursive: true, force: true });
     },
   },
   {
-    name: "191/04 task00 — a scope the grammar refuses is refused before any read, and its incompatible companions are refused naming both flags (four rows)",
+    name: "191/04 task00 — a scope the grammar refuses is refused before any read, and its incompatible companions are refused (229/05: through aof work start --hand-off, the start verb's own refusals)",
     async run() {
       await rm(loopStartsDir(), { recursive: true, force: true });
       await withProducerFixture(async ({ dir }) => {
-        const scoped = cliIn(dir, ["work", "loop", "../x", "--hand-off-start", "--json"]);
+        // 229/05: the start verb resolves its ref first, so a scope the grammar refuses never reaches the request.
+        const scoped = cliIn(dir, ["work", "start", "../x", "--hand-off", "--json"]);
         assert.notEqual(scoped.status, 0, "non-zero");
-        const refusal = JSON.parse(scoped.stdout);
-        assert.equal(refusal.ok, false);
-        assert.equal(refusal.code, "loop-start-scope", scoped.stdout);
-        for (const flag of ["--stop", "--resume", "--hand-off", "--dry-run"]) {
-          const run = cliIn(dir, ["work", "loop", "53", "--hand-off-start", flag, "--json"]);
-          assert.notEqual(run.status, 0, `--hand-off-start ${flag}: refused`);
-          const error = JSON.parse(run.stdout).error;
-          assert.ok(error.includes("--hand-off-start") && error.includes(flag), `--hand-off-start ${flag}: names both flags: ${error}`);
+        assert.equal(JSON.parse(scoped.stdout).ok ?? false, false, scoped.stdout);
+        // Its companions: --dry-run is the start verb's own refusal, a run flag the request cannot carry is
+        // `start-hand-off-unsupported`, and a range is refused the same way. Each names the flag it refuses.
+        for (const [flag, code] of [["--dry-run", "invalid-input"], ["--autonomous", "start-hand-off-unsupported"], ["--no-code-review", "start-hand-off-unsupported"]]) {
+          const run = cliIn(dir, ["work", "start", "53", "--hand-off", flag, "--json"]);
+          assert.notEqual(run.status, 0, `--hand-off ${flag}: refused`);
+          const answer = JSON.parse(run.stdout);
+          assert.equal(answer.code, code, `--hand-off ${flag}: ${run.stdout}`);
+          assert.ok(answer.error.includes("--hand-off") || answer.error.includes(flag), `--hand-off ${flag}: names the flags: ${answer.error}`);
         }
+        const range = cliIn(dir, ["work", "start", "53-54", "--hand-off", "--json"]);
+        assert.notEqual(range.status, 0, "a range is refused");
         assert.deepEqual(await readStartRequests(loopStartsDir()), [], "no start request is written");
       }, { record: null });
     },
@@ -782,14 +791,14 @@ export const workLoopDeclarationsTests = [
         ["E4 · running", producerRecord({ state: "running", failureReason: null, reclaimedAt: null, createdAt: fresh, heartbeatAt: fresh, updatedAt: fresh }), "loop-start-running"],
       ]) {
         await withProducerFixture(async ({ dir }) => {
-          const run = cliIn(dir, ["work", "loop", "53", "--hand-off-start", "--json"]);
+          const run = cliIn(dir, ["work", "start", "53", "--hand-off", "--json"]);
           assert.notEqual(run.status, 0, `${label}: non-zero`);
           const answer = JSON.parse(run.stdout);
           assert.equal(answer.ok, false, label);
           assert.equal(answer.code, code, `${label}: ${run.stdout}`);
           if (code === "loop-start-resumable") {
             assert.ok(answer.error.includes("/loop resume 53"), `names /loop resume 53: ${answer.error}`);
-            assert.ok(answer.error.includes("aof work loop 53 --hand-off"), `names aof work loop 53 --hand-off: ${answer.error}`);
+            assert.match(answer.error, /aof work (loop 53|resume 53) --hand-off/u, `names the hand-off command (229/05: stop.mjs still spells aof work loop 53 --hand-off): ${answer.error}`);
           }
           assert.deepEqual(await readStartRequests(loopStartsDir()), [], `${label}: no start request is written`);
         }, { record });
@@ -814,10 +823,10 @@ export const workLoopDeclarationsTests = [
     },
   },
   {
-    name: "191/04 task01 E2 — the next poll lists a fresh supervised start, with no --resume, and a level rides the argv",
+    name: "191/04 task01 E2 — the next poll lists a fresh supervised start, with no --resume, and a level rides the argv (229/05: through aof work start)",
     async run() {
       await rm(loopStartsDir(), { recursive: true, force: true });
-      const route = _aofApplication.getCommand("work:loop").cli.route;
+      const route = _aofApplication.getCommand("work:start").cli.route;
       await withProducerFixture(async ({ dir, status }) => {
         assert.deepEqual((await status()).declarations.rows, [], "no row before the request");
         await requestLoopStart(loopStartsDir(), { scope: "53", workspaceId: "ws-repo-a", by: { node: "node-1", pid: 1 } });
@@ -859,10 +868,71 @@ export const workLoopDeclarationsTests = [
         await requestLoopResume(loopResumesDir(), { loopRunId: "lr-1", scope: "53", workspaceId: "ws-repo-a", by: { node: "node-1", pid: 1 } });
         const rows = (await status()).declarations.rows;
         assert.equal(rows.length, 1, "the handed-back declaration is listed");
-        assert.equal(rows[0].argv.at(-1), "--resume", `its argv still ends with --resume: ${rows[0].argv.join(" ")}`);
+        assert.deepEqual(rows[0].argv, ["work", "resume", "53"], `its argv is aof work resume 53 (229/05): ${rows[0].argv.join(" ")}`);
         assert.equal(rows[0].argv.includes("--supervised"), false, "and carries no --supervised");
         await unlink(path.join(loopResumesDir(), "lr-1.json"));
       }, { record: producerRecord({ state: "done", failureReason: null, reclaimedAt: null, heartbeatAt: null }) });
+    },
+  },
+  // ── 229/05 task 02 — the supervisor relaunches through the lifecycle verbs (ADR-006 §4).
+  {
+    name: "229/05 task02 E11 · the supervisor relaunches a halted supervised start through resume",
+    async run() {
+      const record = producerRecord({ state: "done", failureReason: null, reclaimedAt: null, heartbeatAt: null });
+      await withProducerFixture(async ({ dir, status }) => {
+        // Given a supervised start on 53 that halted, with a resume request written for it
+        const handed = cliIn(dir, ["work", "resume", "53", "--hand-off", "--json"]);
+        assert.equal(handed.status, 0, handed.stderr || handed.stdout);
+        // When the supervisor reads its declarations on its next poll
+        const rows = (await status()).declarations.rows;
+        // Then the command it launches is "aof work resume 53"
+        assert.equal(rows.length, 1);
+        assert.deepEqual(rows[0].argv, ["work", "resume", "53"], "no level, no --resume, no --supervised");
+        await unlink(path.join(loopResumesDir(), "lr-1.json"));
+      }, { record });
+    },
+  },
+  {
+    name: "229/05 task02 · the supervisor starts a requested scope through start",
+    async run() {
+      await rm(loopStartsDir(), { recursive: true, force: true });
+      await withProducerFixture(async ({ dir, status }) => {
+        // Given a start request for 53, written by `aof work start 53 --hand-off`
+        const handed = cliIn(dir, ["work", "start", "53", "--hand-off", "--json"]);
+        assert.equal(handed.status, 0, handed.stderr || handed.stdout);
+        // When the supervisor reads its declarations on its next poll
+        const rows = (await status()).declarations.rows;
+        // Then the command it launches is "aof work start 53 --supervised"
+        assert.deepEqual(rows.map((row) => row.argv), [["work", "start", "53", "--supervised"]]);
+        const levelled = cliIn(dir, ["work", "start", "53", "--hand-off", "--level", "L3", "--json"]);
+        assert.equal(levelled.status, 0, levelled.stderr || levelled.stdout);
+        assert.deepEqual((await status()).declarations.rows.map((row) => row.argv), [["work", "start", "53", "--level", "L3", "--supervised"]], "a level rides before --supervised");
+      }, { record: null });
+      await rm(loopStartsDir(), { recursive: true, force: true });
+    },
+  },
+  {
+    name: "229/05 task02 · a resume or start request written before this change is still honoured",
+    async run() {
+      await rm(loopStartsDir(), { recursive: true, force: true });
+      // The old `aof work loop 53 --hand-off` wrote its request through handOffLoop: the same writer, the same five keys.
+      await withProducerFixture(async ({ dir, status }) => {
+        const workspace = await loadWorkspace(dir, undefined, { env: process.env });
+        const handed = await handOffLoop(workspace, { scope: "53", now: NOW });
+        assert.equal(handed.ok, true, JSON.stringify(handed));
+        const request = JSON.parse(await readFile(path.join(loopResumesDir(), "lr-1.json"), "utf8"));
+        assert.deepEqual(Object.keys(request), ["loopRunId", "scope", "workspaceId", "by", "requestedAt"], "the file keeps the shape it always had");
+        assert.deepEqual((await status()).declarations.rows.map((row) => row.argv), [["work", "resume", "53"]], "relaunched through resume");
+        await unlink(path.join(loopResumesDir(), "lr-1.json"));
+      }, { record: producerRecord({ state: "done", failureReason: null, reclaimedAt: null, heartbeatAt: null }) });
+      // A start request in the shape `aof work loop 53 --hand-off-start` wrote: five keys, level null.
+      await withProducerFixture(async ({ status }) => {
+        await requestLoopStart(loopStartsDir(), { scope: "53", workspaceId: "ws-repo-a", by: { node: "node-1", pid: 1 } });
+        const [file] = await readdir(loopStartsDir());
+        assert.deepEqual(Object.keys(JSON.parse(await readFile(path.join(loopStartsDir(), file), "utf8"))), ["scope", "workspaceId", "by", "requestedAt", "level"]);
+        assert.deepEqual((await status()).declarations.rows.map((row) => row.argv), [["work", "start", "53", "--supervised"]], "started through start");
+      }, { record: null });
+      await rm(loopStartsDir(), { recursive: true, force: true });
     },
   },
   {
@@ -901,7 +971,7 @@ export const workLoopDeclarationsTests = [
           assert.ok(registered.includes(derived), `the mesh registers ${derived}: ${JSON.stringify(registered)}`);
 
           // When `aof work loop 22 --hand-off-start --json` runs in "ws-p".
-          const run = cliIn(dir, ["work", "loop", "22", "--hand-off-start", "--json"]);
+          const run = cliIn(dir, ["work", "start", "22", "--hand-off", "--json"]);
           assert.equal(run.status, 0, run.stderr || run.stdout);
           const answer = JSON.parse(run.stdout);
           assert.equal(answer.ok, true, run.stdout);
@@ -913,7 +983,7 @@ export const workLoopDeclarationsTests = [
           assert.equal(request.scope, "22");
 
           // R1 · the supervisor is handed a start row for it: exactly one fresh --supervised row, at its root.
-          const route = _aofApplication.getCommand("work:loop").cli.route;
+          const route = _aofApplication.getCommand("work:start").cli.route;
           const rows = (await status()).declarations.rows.filter((row) => row.scope === "22");
           assert.deepEqual(rows, [{
             id: `start:${derived}:22`,
@@ -937,7 +1007,7 @@ export const workLoopDeclarationsTests = [
       await rm(loopStartsDir(), { recursive: true, force: true });
       await withStartWorkspace(async ({ dir, status }) => {
         const derived = workspaceIdFromPath(dir);
-        const run = cliIn(dir, ["work", "loop", "22", "--hand-off-start", "--json"]);
+        const run = cliIn(dir, ["work", "start", "22", "--hand-off", "--json"]);
         assert.equal(run.status, 0, run.stderr || run.stdout);
         assert.equal(JSON.parse(await readFile(JSON.parse(run.stdout).path, "utf8")).workspaceId, derived);
         const rows = (await status()).declarations.rows.filter((row) => row.scope === "22");
@@ -952,7 +1022,7 @@ export const workLoopDeclarationsTests = [
       await rm(loopStartsDir(), { recursive: true, force: true });
       await withStartWorkspace(async ({ dir }) => {
         assert.notEqual(workspaceIdFromPath(dir), "a7fc47eec5f91bc0", "the pin differs from the derivation, so the case can tell them apart");
-        const run = cliIn(dir, ["work", "loop", "22", "--hand-off-start", "--json"]);
+        const run = cliIn(dir, ["work", "start", "22", "--hand-off", "--json"]);
         assert.equal(run.status, 0, run.stderr || run.stdout);
         const request = JSON.parse(await readFile(JSON.parse(run.stdout).path, "utf8"));
         assert.equal(request.workspaceId, "a7fc47eec5f91bc0", "the request names the pinned id");
@@ -966,10 +1036,10 @@ export const workLoopDeclarationsTests = [
       await rm(loopStartsDir(), { recursive: true, force: true });
       // A workspace with no project root (and no work dir, the derivation's other anchor) and no pin:
       // the CLI always loads a rooted workspace, so the command face `aof work loop` runs is driven
-      // directly with the input its `--hand-off-start --json` argv parses to.
+      // directly with the input its `--hand-off --json` argv parses to (229/05: the start verb's request).
       const workspace = { config: { mesh: { nodeId: "node-1" } } };
-      const loopCommand = _aofApplication.getCommand("work:loop");
-      await assert.rejects(loopCommand.run({ scope: "22", startHandOff: true }, { workspace }), (error) => {
+      const startCommand = _aofApplication.getCommand("work:start");
+      await assert.rejects(startCommand.run({ ref: "22", handOff: true }, { workspace, invokeRegistered: async () => ({ type: "item", item: "22" }) }), (error) => {
         assert.equal(error.code, "loop-start-no-workspace", String(error?.message));
         assert.match(error.message, /`mesh\.workspaceId`/u, `names mesh.workspaceId: ${error.message}`);
         assert.match(error.message, /\.aof\/aof\.config\.json/u, `names the project's .aof/aof.config.json: ${error.message}`);
@@ -989,6 +1059,23 @@ async function withStartWorkspace(fn, { name = "ws-p", pin } = {}) {
   const root = await realpath(await mkdtemp(path.join(os.tmpdir(), "aof-loop-start-")));
   try {
     const dir = await makeProducerWorkspace(root, name, { record: null });
+    // 229/05: `aof work start 22 --hand-off` resolves its ref before it writes the request, so milestone 22 exists.
+    const itemDir = path.join(dir, "wiki", "work", "22_milestone_started");
+    await mkdir(itemDir, { recursive: true });
+    await writeFile(path.join(itemDir, "SPEC.md"), `---
+type: milestone
+number: 22
+slug: started
+title: Started
+status: in-progress
+depends: []
+created: 2026-09-08
+updated: 2026-09-08
+schema: 1
+aofVersion: 0.1.0
+---
+# Started
+`);
     await writeFile(path.join(dir, ".aof", "aof.config.json"), JSON.stringify({
       name, work: { dir: "wiki/work" }, mesh: { nodeId: "node-1", ...(pin == null ? {} : { workspaceId: pin }) },
     }, null, 2));

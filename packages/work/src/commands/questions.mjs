@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 
 // work:questions — the READ side of `work:answer` (163). A loop that stops a lane to ask leaves its
-// question in an ask file, and nothing printed it: `aof work resume` names the ref without the
+// question in an ask file, and nothing printed it: `aof work run-retry` names the ref without the
 // question, and `aof work list --json` carries it as one buried field. This verb prints every
 // question waiting on the operator in full, with the line that answers it, from the ask files and
 // the local mesh store alone — no daemon round-trip, so it answers when the portal is stale.
@@ -29,7 +29,7 @@ export function createQuestionsCommand({ ASK_STATES, loopAsksDir, readAsks, askE
     return x < y ? -1 : x > y ? 1 : 0;
   };
   const answerLine = (ref) => `aof work answer ${ref} "…"`;
-  const resumeLine = (scope) => `aof work loop ${scope} --resume`;
+  const resumeLine = (scope) => `aof work resume ${scope}`; // 229/05: the lifecycle verb (ADR-006 §2)
 
   // The node's workspace descriptors, by id: `{ name, projectRoot }`. Absent or unreadable entries
   // are skipped — a row then names its workspace by id.

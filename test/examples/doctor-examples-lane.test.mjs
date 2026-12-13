@@ -530,7 +530,7 @@ export const doctorExamplesLaneTests = [
   {
     name: "examples/135-01 01 the continue door still refuses the story",
     run: () => withSeventwo(ON.work.examples, async (fx) => {
-      const door = fx.cli("work", "continue", "7/2", "--json");
+      const door = fx.cli("work", "build", "7/2", "--json");
       assert.equal(door.json?.code, "examples-question-open", door.stdout || door.stderr);
       const { error } = await inProcessContinue(fx, "7/2");
       assert.equal(error?.code, "examples-question-open");
@@ -712,7 +712,7 @@ export const doctorExamplesLaneTests = [
         await withSeventwo(examples, async (fx) => {
           const { json } = fx.cli("work", "doctor", "7/2", "--json");
           assert.deepEqual((json?.findings ?? []).filter((finding) => finding.code.startsWith("example-")), [], label);
-          const door = fx.cli("work", "continue", "7/2", "--json");
+          const door = fx.cli("work", "build", "7/2", "--json");
           assert.notEqual(door.json?.code, "examples-question-open", `${label}: ${door.stdout || door.stderr}`);
         });
       }
@@ -1017,7 +1017,7 @@ async function withSeventwo(examples, body) {
 async function inProcessContinue(fx, ref) {
   const workspace = await _aofApplication.loadWorkspace(fx.project, undefined, { env: fx.env });
   try {
-    return { result: await _aofApplication.invoke("work:continue", { ref }, { workspace, globalWorkStoreOptions: { env: fx.env }, effectsJournalOptions: { env: fx.env } }) };
+    return { result: await _aofApplication.invoke("work:build", { ref }, { workspace, globalWorkStoreOptions: { env: fx.env }, effectsJournalOptions: { env: fx.env } }) };
   } catch (error) {
     return { error };
   }
@@ -1060,7 +1060,7 @@ doctorExamplesLaneTests.push({
           await writeFile(path.join(dir, "DECISIONS.md"), register.replace("7/2 Q2", "9 Q1"));
           assert.deepEqual(unanchored(), []);
         }
-        const door = fx.cli("work", "continue", ref, "--json");
+        const door = fx.cli("work", "build", ref, "--json");
         assert.equal(door.status, 0, door.stderr || door.stdout);
       });
     }

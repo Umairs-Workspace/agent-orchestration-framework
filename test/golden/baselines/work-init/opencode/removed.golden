@@ -14,13 +14,15 @@ project/.agents/skills/aof-add-uat/SKILL.md
 project/.agents/skills/aof-add-uat/agents/openai.yaml
 project/.agents/skills/aof-archive/SKILL.md
 project/.agents/skills/aof-archive/agents/openai.yaml
+project/.agents/skills/aof-assess/SKILL.md
+project/.agents/skills/aof-assess/agents/openai.yaml
 project/.agents/skills/aof-assimilate-code/SKILL.md
 project/.agents/skills/aof-assimilate-code/agents/openai.yaml
 project/.agents/skills/aof-autonomous/SKILL.md
 project/.agents/skills/aof-autonomous/agents/openai.yaml
-project/.agents/skills/aof-continue/SKILL.md
-project/.agents/skills/aof-continue/agents/openai.yaml
-project/.agents/skills/aof-continue/procedure.md
+project/.agents/skills/aof-build/SKILL.md
+project/.agents/skills/aof-build/agents/openai.yaml
+project/.agents/skills/aof-build/procedure.md
 project/.agents/skills/aof-delegate/SKILL.md
 project/.agents/skills/aof-delegate/agents/openai.yaml
 project/.agents/skills/aof-delegate/procedure.md
@@ -42,8 +44,6 @@ project/.agents/skills/aof-insert-story/SKILL.md
 project/.agents/skills/aof-insert-story/agents/openai.yaml
 project/.agents/skills/aof-insert-uat/SKILL.md
 project/.agents/skills/aof-insert-uat/agents/openai.yaml
-project/.agents/skills/aof-loop-diagram/SKILL.md
-project/.agents/skills/aof-loop-diagram/agents/openai.yaml
 project/.agents/skills/aof-manual/SKILL.md
 project/.agents/skills/aof-manual/agents/openai.yaml
 project/.agents/skills/aof-manual/procedure.md
@@ -116,9 +116,10 @@ project/.claude/commands/aof/add-story.md
 project/.claude/commands/aof/add-task.md
 project/.claude/commands/aof/add-uat.md
 project/.claude/commands/aof/archive.md
+project/.claude/commands/aof/assess.md
 project/.claude/commands/aof/assimilate-code.md
 project/.claude/commands/aof/autonomous.md
-project/.claude/commands/aof/continue.md
+project/.claude/commands/aof/build.md
 project/.claude/commands/aof/delegate.md
 project/.claude/commands/aof/design-system.md
 project/.claude/commands/aof/diagram-review.md
@@ -129,7 +130,6 @@ project/.claude/commands/aof/insert-chore.md
 project/.claude/commands/aof/insert-milestone.md
 project/.claude/commands/aof/insert-story.md
 project/.claude/commands/aof/insert-uat.md
-project/.claude/commands/aof/loop-diagram.md
 project/.claude/commands/aof/manual.md
 project/.claude/commands/aof/map-tests.md
 project/.claude/commands/aof/migrate.md

@@ -193,10 +193,10 @@
       ]
     },
     {
-      "id": "loop-autonomous-cascade",
+      "id": "loop-plan-cascade",
       "kind": "asset",
-      "file": "controls/autonomous-cascade.md",
-      "target": ".aof/controls/autonomous-cascade.md",
+      "file": "controls/plan-cascade.md",
+      "target": ".aof/controls/plan-cascade.md",
       "runtimes": [
         "claude",
         "codex"
@@ -333,10 +333,10 @@
       ]
     },
     {
-      "id": "watcher-autonomous-cascade",
+      "id": "watcher-plan-cascade",
       "kind": "asset",
-      "file": "controls/autonomous-cascade-watcher.md",
-      "target": ".aof/controls/autonomous-cascade-watcher.md",
+      "file": "controls/plan-cascade-watcher.md",
+      "target": ".aof/controls/plan-cascade-watcher.md",
       "runtimes": [
         "claude",
         "codex"
@@ -489,6 +489,24 @@
       }
     },
     {
+      "id": "assess",
+      "kind": "command",
+      "file": "commands/assess.md",
+      "runtimes": [
+        "claude",
+        "opencode"
+      ],
+      "commandNamespace": "aof",
+      "variants": {
+        "claude": null,
+        "opencode": null,
+        "codex": {
+          "file": "variants/codex/workflow.md",
+          "section": "assess"
+        }
+      }
+    },
+    {
       "id": "assimilate-code",
       "kind": "command",
       "file": "commands/assimilate-code.md",
@@ -507,9 +525,9 @@
       }
     },
     {
-      "id": "autonomous",
+      "id": "build",
       "kind": "command",
-      "file": "commands/autonomous.md",
+      "file": "commands/build.md",
       "runtimes": [
         "claude",
         "opencode"
@@ -520,30 +538,12 @@
         "opencode": null,
         "codex": {
           "file": "variants/codex/workflow.md",
-          "section": "autonomous"
-        }
-      }
-    },
-    {
-      "id": "continue",
-      "kind": "command",
-      "file": "commands/continue.md",
-      "runtimes": [
-        "claude",
-        "opencode"
-      ],
-      "commandNamespace": "aof",
-      "variants": {
-        "claude": null,
-        "opencode": null,
-        "codex": {
-          "file": "variants/codex/workflow.md",
-          "section": "continue",
+          "section": "build",
           "associatedFiles": [
             {
               "path": "procedure.md",
               "file": "variants/codex/workflow.md",
-              "section": "procedure-continue"
+              "section": "procedure-build"
             }
           ]
         }
@@ -715,24 +715,6 @@
         "codex": {
           "file": "variants/codex/workflow.md",
           "section": "insert-uat"
-        }
-      }
-    },
-    {
-      "id": "loop-diagram",
-      "kind": "command",
-      "file": "commands/loop-diagram.md",
-      "runtimes": [
-        "claude",
-        "opencode"
-      ],
-      "commandNamespace": "aof",
-      "variants": {
-        "claude": null,
-        "opencode": null,
-        "codex": {
-          "file": "variants/codex/workflow.md",
-          "section": "loop-diagram"
         }
       }
     },
@@ -953,7 +935,10 @@
       "kind": "fragment",
       "target": "command:refine",
       "slot": "autonomous.consult",
-      "runtimes": ["claude", "codex"],
+      "runtimes": [
+        "claude",
+        "codex"
+      ],
       "file": "fragments/advisor/refine.md",
       "variants": {
         "codex": {
@@ -962,15 +947,18 @@
       }
     },
     {
-      "id": "advisor-consult-continue",
+      "id": "advisor-consult-build",
       "kind": "fragment",
-      "target": "command:continue",
+      "target": "command:build",
       "slot": "autonomous.consult",
-      "runtimes": ["claude", "codex"],
-      "file": "fragments/advisor/continue.md",
+      "runtimes": [
+        "claude",
+        "codex"
+      ],
+      "file": "fragments/advisor/build.md",
       "variants": {
         "codex": {
-          "file": "fragments/advisor/continue.codex.md"
+          "file": "fragments/advisor/build.codex.md"
         }
       }
     },

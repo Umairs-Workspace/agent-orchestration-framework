@@ -20,7 +20,7 @@ import { defaultSessionDriver as _aofSessions } from "aof/session-services";
 //
 // WHY CLAIM 5 IS THE ONE TO READ TWICE. The delivered arch pin this story widens
 // (`test/arch/bundle/acd-frozen-set-compiled.test.mjs`) holds a LOCAL enforcement-point map and its
-// `traceProblems` `continue`s past any member whose point is not a key of it. The map shipped
+// `traceProblems` `build`s past any member whose point is not a key of it. The map shipped
 // with three entries and a comment saying the envelope was "deliberately absent". So the
 // cheapest conforming edit — change the `deferred` deepEqual and nothing else — would have
 // ARMED THIS ENFORCEMENT POINT AND BLINDED ITS OWN TRACE IN ONE COMMIT: green while tracing
@@ -57,7 +57,7 @@ const ENVELOPE_MEMBER_ID = "gate-order";
 // re-pointing the member would be closing the record rather than the gap it was opened for.
 const DELIVERED_IDENTITY = Object.freeze({
   id: ENVELOPE_MEMBER_ID,
-  protects: "the continue, validate, doctor, grade and verify gate order",
+  protects: "the build, validate, doctor, grade and verify gate order",
   enforcementPoint: ENVELOPE_POINT,
 });
 
@@ -92,7 +92,7 @@ function withoutEnvelopeMember() {
 const ATTENDED = Object.freeze([
   { name: "the human session", options: {} },
   { name: "the refine directive's session", options: { command: "/aof:refine 63/02" } },
-  { name: "the continue directive's session", options: { command: "/aof:continue 63/02" } },
+  { name: "the continue directive's session", options: { command: "/aof:build 63/02" } },
   { name: "the verify directive's session", options: { command: "/aof:verify 63/02" } },
   { name: "a resumed session", options: { resumeSessionId: "resumed-conversation-id" } },
   { name: "a session with model and effort", options: { session: { model: "opus-5", effort: "high" } } },

@@ -34,7 +34,7 @@ const CODE = "examples-question-open";
 const OPEN_Q1 = mapOf(R(1, E(1)), QUESTIONS(Q(1, "business", "open")));
 
 // The door in process, for the status code the CLI's envelope leaves out.
-async function inProcess(fx, ref, phase = "continue") {
+async function inProcess(fx, ref, phase = "build") {
   const workspace = await loadWorkspace(fx.project, undefined, { env: fx.env });
   try {
     return { result: await invoke(`work:${phase}`, { ref }, { workspace, globalWorkStoreOptions: { env: fx.env }, effectsJournalOptions: { env: fx.env } }) };
@@ -72,7 +72,7 @@ export const continueDoorExamplesTests = [
     run: () => withCited({ map: mapOf(R(1, E(1), E(2, "[researched F3]"))), research: researchDoc(F(1)) }, async (fx) => {
       const storyPath = path.join(fx.s04.dir, "STORY.md");
       const before = await readFile(storyPath);
-      const answer = fx.cli("work", "continue", "193/01", "--json");
+      const answer = fx.cli("work", "build", "193/01", "--json");
       refusedWith(answer, "193/01", "E2", "example-research-unanchored");
       const { error } = await inProcess(fx, "193/01");
       assert.equal(error?.code, CODE);
@@ -87,14 +87,14 @@ export const continueDoorExamplesTests = [
     name: "examples/193-01 03 E11 · with the gate off, nothing is read and nothing is refused",
     run: () => withCited({ examples: { enabled: false }, map: mapOf(R(1, E(1, "[researched F3]"))) }, async (fx) => {
       assert.deepEqual(citedOf(fx.cli("work", "doctor", "193/01", "--json").json?.findings), []);
-      notRefused(fx.cli("work", "continue", "193/01", "--json"), "gate off");
+      notRefused(fx.cli("work", "build", "193/01", "--json"), "gate off");
     }),
   },
   {
     name: "examples/193-01 03 the build goes ahead once the finding is there",
     run: () => withCited({ map: mapOf(R(1, E(3, "[researched F3]"))), research: researchDoc(F(3)) }, async (fx) => {
       await writeTasks(fx, contract(rule("R1 · rule 1", scenario("E3 · example 3"))));
-      const answer = fx.cli("work", "continue", "193/01", "--json");
+      const answer = fx.cli("work", "build", "193/01", "--json");
       notRefused(answer, "the finding is there");
       assert.equal(answer.json?.ok, true, answer.stdout || answer.stderr);
     }),
@@ -107,7 +107,7 @@ export const continueDoorExamplesTests = [
     }, async (fx) => {
       const errors = citedOf(fx.cli("work", "doctor", "193/01", "--json").json?.findings).filter((finding) => finding.severity === "error");
       assert.deepEqual(errors.map((finding) => finding.code).sort(), ["example-question-open", "example-question-open", "example-research-unanchored"], "non-vacuity");
-      const door = fx.cli("work", "continue", "193/01", "--json");
+      const door = fx.cli("work", "build", "193/01", "--json");
       refusedWith(door);
       assert.deepEqual(pairsOf(door.json.findings), pairsOf(errors));
     }),
@@ -119,7 +119,7 @@ export const continueDoorExamplesTests = [
       const storyPath = path.join(fx.s04.dir, "STORY.md");
       const before = await readFile(storyPath);
       const runsBefore = await readdir(path.join(fx.s04.dir, "runs"));
-      const answer = fx.cli("work", "continue", "7/2", "--json");
+      const answer = fx.cli("work", "build", "7/2", "--json");
       refusedWith(answer, "7/2", "E2", "example-untraced");
       const { error } = await inProcess(fx, "7/2");
       assert.equal(error?.code, CODE);
@@ -135,9 +135,9 @@ export const continueDoorExamplesTests = [
   {
     name: "examples/135-04 02 restoring the example lets the build start",
     run: () => withTraced({ features: WITHOUT_E2 }, async (fx) => {
-      refusedWith(fx.cli("work", "continue", "7/2", "--json"), "E2");
+      refusedWith(fx.cli("work", "build", "7/2", "--json"), "E2");
       await writeTasks(fx, WITH_E2);
-      const answer = fx.cli("work", "continue", "7/2", "--json");
+      const answer = fx.cli("work", "build", "7/2", "--json");
       notRefused(answer, "restored");
       assert.equal(answer.json?.ok, true, answer.stdout || answer.stderr);
     }),
@@ -165,7 +165,7 @@ export const continueDoorExamplesTests = [
   {
     name: "examples/135-04 02 a story with no tasks is never refused on the trace",
     run: () => withTraced({ features: null }, async (fx) => {
-      const answer = fx.cli("work", "continue", "7/2", "--json");
+      const answer = fx.cli("work", "build", "7/2", "--json");
       notRefused(answer, "no tasks");
       assert.equal(answer.json?.ok, true, answer.stdout || answer.stderr);
     }),
@@ -198,7 +198,7 @@ export const continueDoorExamplesTests = [
         await withExamplesProject({ examples: { enabled: true } }, async (fx) => {
           await fx.writeMap(fx.s04, map);
           if (given) await given(fx);
-          const answer = fx.cli("work", "continue", "134/04", "--json");
+          const answer = fx.cli("work", "build", "134/04", "--json");
           if (outcome === "refused") {
             refusedWith(answer, ...words);
             const { error } = await inProcess(fx, "134/04");
@@ -222,7 +222,7 @@ export const continueDoorExamplesTests = [
           await fx.writeMap(fx.s04, OPEN_Q1);
           const storyPath = path.join(fx.s04.dir, "STORY.md");
           const before = await readFile(storyPath);
-          const answer = fx.cli("work", "continue", "134/04", "--json", ...flags);
+          const answer = fx.cli("work", "build", "134/04", "--json", ...flags);
           refusedWith(answer);
           const { error } = await inProcess(fx, "134/04");
           assert.equal(error?.status, 409);
@@ -247,7 +247,7 @@ export const continueDoorExamplesTests = [
       for (const [label, options, map, ref] of cases) {
         await withExamplesProject(options, async (fx) => {
           if (map != null) await fx.writeMap(fx.s04, map);
-          const answer = fx.cli("work", "continue", ref, "--json");
+          const answer = fx.cli("work", "build", ref, "--json");
           assert.equal(answer.json?.ok, true, `${label}: ${answer.stdout || answer.stderr}`);
         });
       }
@@ -265,7 +265,7 @@ export const continueDoorExamplesTests = [
       assert.equal(tree.some((entry) => /05_story_/.test(entry)), false, "this project holds no 134/05 folder");
       let refusal = null;
       try {
-        await runCommand(fx, "work:continue", { ref: "134/05" });
+        await runCommand(fx, "work:build", { ref: "134/05" });
       } catch (error) {
         refusal = error;
       }
@@ -284,7 +284,7 @@ export const continueDoorExamplesTests = [
         const { error } = await inProcess(fx, "134/04", phase);
         assert.notEqual(error?.code, CODE, phase);
       }
-      refusedWith(fx.cli("work", "continue", "134/04", "--json"), "Q1");
+      refusedWith(fx.cli("work", "build", "134/04", "--json"), "Q1");
     }),
   },
   {
@@ -293,7 +293,7 @@ export const continueDoorExamplesTests = [
       await fx.writeMap(fx.s04, mapOf(R(1, E(1, "[confirmed]")), QUESTIONS(Q(1, "business", "open"))));
       const doctor = fx.cli("work", "doctor", "134/04", "--json");
       const errors = (doctor.json?.findings ?? []).filter((finding) => finding.code.startsWith("example-") && finding.severity === "error");
-      const door = fx.cli("work", "continue", "134/04", "--json");
+      const door = fx.cli("work", "build", "134/04", "--json");
       refusedWith(door);
       const pairs = (findings) => findings.map((finding) => [finding.code, finding.message]).sort();
       assert.equal(errors.length, 2, "non-vacuity: one open question and one unanchored example");
@@ -316,7 +316,7 @@ continueDoorExamplesTests.push({
       if (text !== null) await writeFile(path.join(fx.milestone.dir, "DECISIONS.md"), text);
       const doctor = fx.cli("work", "doctor", ref, "--json").json;
       const findings = doctor.findings.filter(f => f.code === "example-decision-unanchored");
-      const door = fx.cli("work", "continue", ref, "--json");
+      const door = fx.cli("work", "build", ref, "--json");
       if (reason === null) {
         assert.deepEqual(findings, []);
         assert.equal(door.status, 0, door.stderr || door.stdout);

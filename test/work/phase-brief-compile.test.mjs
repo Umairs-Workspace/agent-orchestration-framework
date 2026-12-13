@@ -23,7 +23,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 function fullInputs(overrides = {}) {
   return {
     itemRef: "70/00",
-    phase: "continue",
+    phase: "build",
     story: "As the loop, I want the session handed a compiled brief so it starts from the extraction refine already performed.",
     tasks: ["Task 00: a pure compiler turns an item's documents into one brief.context.", "Task 01: the ceiling is enforced inside the compiler."],
     objective: "A phase is handed its context instead of rediscovering it.",
@@ -33,7 +33,7 @@ function fullInputs(overrides = {}) {
   };
 }
 
-// A helper that compiles a `continue` brief whose rendered length can be driven to a target
+// A helper that compiles a `build` brief whose rendered length can be driven to a target
 // by padding the LOWEST-priority selected section (fitness). Padding the lowest section is
 // what lets the boundary tests land "every section in full at exactly the ceiling": each
 // earlier section fits, then fitness takes it precisely to the target.
@@ -140,7 +140,7 @@ export const phaseBriefCompileTests = [
       const whitespace = compilePhaseBrief(fullInputs({ story: "   \t  " }));
       assert.ok(!whitespace.sections.some((s) => s.id === "story"), "a whitespace-only section is omitted, exactly as if absent");
       // no item ref at all -> a refusal
-      assert.throws(() => compilePhaseBrief({ phase: "continue" }), /no item ref/u, "no item ref -> refusal");
+      assert.throws(() => compilePhaseBrief({ phase: "build" }), /no item ref/u, "no item ref -> refusal");
     },
   },
 
@@ -249,7 +249,7 @@ export const phaseBriefCompileTests = [
       assert.ok(many.notice != null, "many times: notice present");
 
       // one section past on its own -> the item named, that section cut, notice present
-      const own = compilePhaseBrief(fullInputs({ phase: "continue", story: "S".repeat(300000), fitness: "F", tasks: ["T"] }));
+      const own = compilePhaseBrief(fullInputs({ phase: "build", story: "S".repeat(300000), fitness: "F", tasks: ["T"] }));
       assert.equal(own.sections[0].id, "item", "one section past on its own: the item named");
       assert.ok(own.dropped.includes("story"), "one section past on its own: that section cut");
       assert.ok(own.notice != null, "one section past on its own: notice present");
@@ -273,23 +273,23 @@ export const phaseBriefCompileTests = [
     name: "70/00 composePhaseBriefInput — the phase context reaches the model as input when present, and a bare command when absent (absence stays benign)",
     run: async () => {
       const ctx = compilePhaseBrief(fullInputs());
-      const input = composePhaseBriefInput("/aof:continue 70/00", ctx);
-      assert.ok(input.startsWith("/aof:continue 70/00"), "the command leads the first input");
+      const input = composePhaseBriefInput("/aof:build 70/00", ctx);
+      assert.ok(input.startsWith("/aof:build 70/00"), "the command leads the first input");
       assert.ok(input.includes(ctx.text), "the brief's content is present in the first input");
       assert.ok(input.includes("As the loop"), "the brief's content is the actual text, not a pointer to files");
-      assert.equal(composePhaseBriefInput("/aof:continue 70/00", undefined), "/aof:continue 70/00", "no compiled context -> exactly the command");
+      assert.equal(composePhaseBriefInput("/aof:build 70/00", undefined), "/aof:build 70/00", "no compiled context -> exactly the command");
       const truncated = compilePhaseBrief(paddedInputs(200000));
-      const tInput = composePhaseBriefInput("/aof:continue 70/00", truncated);
+      const tInput = composePhaseBriefInput("/aof:build 70/00", truncated);
       assert.ok(tInput.includes("TRUNCATED"), "a truncated brief's notice reaches the model as input too");
     },
   },
   {
     name: "70/03 regression the complete near-ceiling phase context actually sent, including its truncation notice, stays within PHASE_BRIEF_MAX_CHARS",
     run: () => {
-      const command = "/aof:continue 70/03";
+      const command = "/aof:build 70/03";
       const ctx = compilePhaseBrief({
         itemRef: `70/${"X".repeat(PHASE_BRIEF_MAX_CHARS)}`,
-        phase: "continue",
+        phase: "build",
         tasks: ["T".repeat(PHASE_BRIEF_MAX_CHARS)],
       });
       const composed = composePhaseBriefInput(command, ctx);

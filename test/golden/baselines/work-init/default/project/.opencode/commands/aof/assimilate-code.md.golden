@@ -141,5 +141,5 @@ Report: the story path + user story; the acceptance criteria authored (with each
 the architect verdict + any standards findings; the QA coverage verdict (SUFFICIENT / GAPS + the
 untested list) OR that coverage was skipped (`--skip-qa`); where the lessons landed (RETROSPECTIVE +
 memory); the `OUTCOME.md` authored at accept; and the final `aof work validate` result. State plainly that the code was left unchanged.
-Next: `aof:verify <ref>` when a blocking finding left the story `in-review`, or `aof:continue <ref>` if QA surfaced gaps you want built.
+Next: `aof:verify <ref>` when a blocking finding left the story `in-review`, or `aof:build <ref>` if QA surfaced gaps you want built.
 </output>

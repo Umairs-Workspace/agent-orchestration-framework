@@ -6,6 +6,8 @@
   "exports": {
     "./commands": "./src/commands.mjs",
     "./loop-bounds": "./src/loop-bounds.mjs",
+    "./work-plan": "./src/work-plan.mjs",
+    "./legacy-run-values": "./src/legacy-run-values.mjs",
     "./agent-mode": "./src/agent-mode.mjs",
     "./decision-record": "./src/decision-record.mjs",
     "./operator-profile": "./src/operator-profile.mjs",

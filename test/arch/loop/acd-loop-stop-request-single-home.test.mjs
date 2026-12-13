@@ -77,7 +77,8 @@ const READERS = Object.freeze(["packages/core/src/application/bindings/loop/stop
 const CONFIGURED_READERS = Object.freeze(["packages/mesh/src/declarations.mjs", "packages/mesh/src/presence.mjs"]);
 const SHELL = "packages/work-loop/src/commands/loop.mjs";
 const CORE = "packages/core/src/application/bindings/loop/stop.mjs";
-const CORE_IMPORTERS = Object.freeze(["packages/core/src/application/bindings/commands/loop.mjs", "packages/core/src/application/bindings/mesh/ui-serve.mjs"]);
+// 229/05 — the lifecycle verbs (`aof work stop`) are composed in the start binding: a third CALLER of the same core.
+const CORE_IMPORTERS = Object.freeze(["packages/core/src/application/bindings/commands/loop.mjs", "packages/core/src/application/bindings/commands/start.mjs", "packages/core/src/application/bindings/mesh/ui-serve.mjs"]);
 // 153/ADR-001 — a recall's verdict vocabulary (honoured / departed / irrelevant) is a SECOND, unrelated use
 // of the word "honoured": the decision-recall ledger row, not a stop request. Its one home is the ledger
 // parser. The exemption is exactly this file and exactly the "honoured" word: it still reds if the file
@@ -229,7 +230,7 @@ export const archTests = [
     },
   },
   {
-    name: "arch/130 FF-13003 (acd-loop-stop-request-single-home): fixture — run({ scope, stop: true }) is a probe-shaped write: one new file under <home>/mesh/loop-stops/, the project tree unchanged, zero spawns, the seven keys; a second call cancels; no declaration refuses by code; the probe keeps its ten keys",
+    name: "arch/130 FF-13003 (acd-loop-stop-request-single-home): fixture — the stop verb (work:stop since 229/05) is a probe-shaped write: one new file under <home>/mesh/loop-stops/, the project tree unchanged, zero spawns, the seven keys; a second call cancels; no declaration refuses by code; the probe keeps its ten keys",
     run: async () => {
       await resetLoopStops();
       const fx = await loopFixture({ mesh: { nodeId: "win-host-a" } });
@@ -241,8 +242,10 @@ export const archTests = [
         assertRead(`the fixture tree at ${fx.projectRoot}`, before.length, 3);
         const stopsBefore = await loopStopsFiles();
         const command = getCommand("work:loop");
+        // 229/05 (ADR-006 §1) — the stop is `aof work stop`, the same `stopLoop` behind its own verb.
+        const stopVerb = getCommand("work:stop");
 
-        const first = await command.run({ scope: "03", stop: true }, ctx);
+        const first = await stopVerb.run({ ref: "03" }, ctx);
         assert.deepEqual(Object.keys(first), [...DOCUMENT_KEYS], "the verb answers a document whose keys deep-equal the seven, in order");
         assert.equal(first.ok, true);
         assert.equal(first.loopRunId, "L1");
@@ -256,7 +259,7 @@ export const archTests = [
         assert.equal(fake.spawnCalls.length, 0, "the fake driver's spawnCalls stays at 0 — nothing launches");
         assert.ok(first.path.endsWith(`${path.sep}L1.json`) || first.path.endsWith("/L1.json"), `the document's path names the file: ${first.path}`);
 
-        const second = await command.run({ scope: "03", stop: true }, ctx);
+        const second = await stopVerb.run({ ref: "03" }, ctx);
         assert.deepEqual(Object.keys(second), [...DOCUMENT_KEYS]);
         assert.equal(second.request, "cancel", "a second call answers request: cancel");
         const file = JSON.parse(await readFile(second.path, "utf8"));
@@ -282,7 +285,7 @@ export const archTests = [
         const ctx = { ...bare.ctx, agentSessionDriverOptions: fake.options };
         const before = await treeFiles(bare.projectRoot);
         await assert.rejects(
-          getCommand("work:loop").run({ scope: "03", stop: true }, ctx),
+          getCommand("work:stop").run({ ref: "03" }, ctx),
           (error) => error?.code === "loop-stop-no-declaration",
           "a call with no declaration rejects with code loop-stop-no-declaration",
         );
@@ -295,39 +298,19 @@ export const archTests = [
     },
   },
   {
-    name: "arch/130 FF-13003 (acd-loop-stop-request-single-home): structural — stop is a key of the closed schema and of cli.spec.flags, appears in cli.argv's body, and cli.launch's predicate names options.stop",
+    name: "arch/130 FF-13003 (acd-loop-stop-request-single-home): structural — the stop is its own verb (229/05): work:stop's closed schema and argv carry the ref, it has no foreground launch, and work:loop declares no stop",
     run: async () => {
-      const command = getCommand("work:loop");
-      assert.deepEqual(command.input.properties.stop, { type: "boolean" }, "stop is a key of the closed input schema");
-      assert.equal(command.input.additionalProperties, false, "…and the schema is closed");
-      assert.equal(command.cli.spec.flags.stop?.type, "boolean", "stop is a key of cli.spec.flags");
-      assert.deepEqual(command.cli.argv(["03"], { stop: true }), { scope: "03", stop: true }, "cli.argv maps the flag");
-      assert.deepEqual(command.cli.argv(["03"], {}), { scope: "03" }, "…and only when it is passed");
-
+      const stopVerb = getCommand("work:stop");
+      assert.deepEqual(stopVerb.cli.route, ["work", "stop"]);
+      assert.equal(stopVerb.input.additionalProperties, false, "the stop's schema is closed");
+      assert.deepEqual(stopVerb.cli.argv(["03"], {}), { ref: "03" }, "cli.argv maps the ref");
+      assert.equal(stopVerb.cli.launch, undefined, "a stop never enters a foreground body: it has no launch");
+      const loop = getCommand("work:loop");
+      assert.equal(Object.hasOwn(loop.input.properties, "stop"), false, "work:loop declares no stop (FF-22905)");
+      assert.equal(Object.hasOwn(loop.cli.spec.flags, "stop"), false);
+      // `run` is the byte-identical probe alone (FF-5304); 129 gate: `async`.
       const shell = stripComments(await readFile(path.join(repoRoot, SHELL), "utf8"));
-      const argvAt = shell.indexOf("argv: (positionals, options) =>");
-      assert.ok(argvAt >= 0, `NOT FOUND: ${SHELL} — cli.argv's arrow header`);
-      const argvBody = matchedBraceBody(shell, argvAt);
-      assert.ok(argvBody != null, "cli.argv's body was cut structurally");
-      assert.match(argvBody, /\boptions\s*\.\s*stop\b/u, "stop appears in cli.argv's body — the flag lands in all three homes or does not exist (126/ADR-002 §6)");
-
-      // THE LAUNCH PREDICATE: the text of the arrow up to its `?` is the predicate, and it names
-      // `options.stop` — a `--stop` never enters the foreground body (ADR-002 §1).
-      const launchAt = shell.indexOf("launch: (options) =>");
-      assert.ok(launchAt >= 0, `NOT FOUND: ${SHELL} — cli.launch's arrow header`);
-      const ternaryAt = shell.indexOf("?", launchAt);
-      assert.ok(ternaryAt > launchAt, "cli.launch is a ternary over its options");
-      const predicate = shell.slice(launchAt, ternaryAt);
-      assert.match(predicate, /\boptions\s*\.\s*stop\s*===\s*true\b/u, `cli.launch's predicate names options.stop — a --stop stays on the probe side exactly as --dry-run does (ADR-002 §1); the predicate reads: ${predicate.trim()}`);
-      assert.equal(command.cli.launch({ stop: true }), null, "…and behaves so: launch({ stop: true }) answers null");
-      assert.equal(command.cli.launch({ dryRun: true }), null);
-      assert.equal(typeof command.cli.launch({}), "function");
-      // `run` dispatches on the flag alone — the probe is not edited (ADR-002 §2).
-      // 129 gate (2026-09-22): `async` admitted — command-core/00 pins every registered `run` as an AsyncFunction.
-      // As amended at 131/11 (ADR-009 §6): the hand-off is a second verb, dispatched first on its own
-      // flag; the stop's branch and the probe after it are unchanged.
-      // As amended at 191/04 (ADR-005 §2): the start request is a third verb, dispatched before the hand-off.
-      assert.match(shell, /run:\s*async\s*\(input,\s*ctx\)\s*=>\s*\{\s*if \(input\?\.startHandOff === true\) return handOffStartCommand\(input, ctx\);\s*if \(input\?\.handOff === true\) return handOffLoopCommand\(input, ctx\);\s*return input\?\.stop === true \? stopLoopCommand\(input, ctx\) : probeLoop\(input, ctx\);\s*\}/u, "run dispatches: startHandOff: true is the start, handOff: true is the hand-off, stop: true is the verb, otherwise the byte-identical probe");
+      assert.match(shell, /run:\s*async\s*\(input,\s*ctx\)\s*=>\s*probeLoop\(input,\s*ctx\)/u, "work:loop's run is the probe and nothing else");
     },
   },
   {
@@ -375,16 +358,15 @@ export const archTests = [
       assert.match(options, /\bsupervised\s*:\s*true\b/u, `a start row's argv asks for --supervised: argvFor(${argvCall.body})`);
       assert.doesNotMatch(options, /\bresume\b/u, `a start row's argv never asks for --resume: argvFor(${argvCall.body})`);
 
-      // And the composer behaves so: the start's options emit --supervised and no --resume, the
-      // resume's emit --resume and no --supervised — the two kinds of row, never both.
-      const { argvFor, RESUME_FLAG, SUPERVISED_FLAG } = await import("../../../packages/work-loop/src/argv.mjs");
-      const start = argvFor(["work", "loop"], { scope: "191", level: "L3" }, { supervised: true });
-      assert.deepEqual(start, ["work", "loop", "191", "--level", "L3", SUPERVISED_FLAG]);
-      assert.equal(start.includes(RESUME_FLAG), false, "a start row never carries --resume");
-      const resume = argvFor(["work", "loop"], { scope: "191" }, { resume: true });
-      assert.equal(resume.at(-1), RESUME_FLAG, "a resume row always does");
+      // And the composer behaves so (229/05, ADR-006 §4): a start row is composed over `aof work start`'s route with
+      // --supervised, and a resume row over `aof work resume`'s route with no flag at all — the two kinds of row.
+      const { argvFor, SUPERVISED_FLAG } = await import("../../../packages/work-loop/src/argv.mjs");
+      const start = argvFor(["work", "start"], { scope: "191", level: "L3" }, { supervised: true });
+      assert.deepEqual(start, ["work", "start", "191", "--level", "L3", SUPERVISED_FLAG]);
+      assert.equal(start.includes("--resume"), false, "a start row never carries --resume");
+      const resume = argvFor(["work", "resume"], { scope: "191" });
+      assert.deepEqual(resume, ["work", "resume", "191"], "a resume row is the lifecycle verb, and carries no flag");
       assert.equal(resume.includes(SUPERVISED_FLAG), false);
-      assert.equal(argvFor(["work", "loop"], { scope: "191" }, { resume: true, supervised: true }).includes(SUPERVISED_FLAG), false, "never both");
 
       // SELF-CHECK — the option probe reds on the planted defect the register names.
       assert.match("{ resume: true }", /\bresume\b/u, "self-check: a planted resume option is seen");

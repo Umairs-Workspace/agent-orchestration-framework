@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createRunStartCommand } from '@aof/work/commands/run-start';
 import { createRunCompleteCommand } from '@aof/work/commands/run-complete';
 import { createRunRetryCommand } from '@aof/work/commands/run-retry';
+import { createReentryCommands } from '@aof/work/commands/resume';
 import { createRunStatusCommand } from '@aof/work/commands/run-status';
 
 test('run start resolves exactly and echoes a driven run before reclaim or mint', async () => {
@@ -38,18 +39,20 @@ test('run complete validates before resolution and delegates one terminal transi
   assert.deepEqual(result, { runId: 'fixture', state: 'done', effects: [], eventId: 'event' });
 });
 
-test('run retry passes the resolved ceiling, node and lock without adding publish context', async () => {
+test('run retry (composed in resume.mjs since 229/05) passes the resolved ceiling, node and lock without adding publish context', async () => {
   const item = { ref: '01', dir: '/fixture' }, lock = { identity: 'fixture' }, calls = [];
-  const { runRetryCommand, resolveAttemptCeiling } = createRunRetryCommand({
+  const { resolveAttemptCeiling } = createRunRetryCommand({});
+  const { runRetryCommand } = createReentryCommands({
     resolveItemExact: async () => item, requireLocalCheckout: () => {},
     meshNodeIdOf: () => 'node-fixture', lockContextFor: () => lock,
+    transitionStaleRunsReclaimed: async () => [],
     transitionRunStart: async (target, input, options) => {
       assert.equal(target, item); assert.equal(options.lock, lock);
       assert.ok(!Object.hasOwn(options, 'workspace')); calls.push(input); return { record: input };
     },
   });
   assert.equal(resolveAttemptCeiling({}), 3);
-  const ctx = { workspace: { config: { work: { autonomous: { maxAttempts: 5 } } } } };
+  const ctx = { workspace: { config: { work: { loop: { maxAttempts: 5 } } } } };
   await runRetryCommand.run({ ref: '01', runId: 'prior' }, ctx);
   await runRetryCommand.run({ ref: '01', maxAttempts: 2, force: true }, ctx);
   assert.equal(calls[0].maxAttempts, 5); assert.equal(calls[0].node, 'node-fixture');

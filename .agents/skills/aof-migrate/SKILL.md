@@ -82,7 +82,7 @@ plus any flags (e.g. `--dry-run`) — every flag passes through to the CLI uncha
    findings — never duplicated, never
    fabricated (no finding the delivered work does not actually exhibit). Each finding names what is
    wrong, where in the delivered work it shows, and what addressing it entails — actionable at
-   `$aof-continue` without re-deriving the review. **No delivered work → no review lane runs**, and
+   `$aof-build` without re-deriving the review. **No delivered work → no review lane runs**, and
    no findings section is invented to look reviewed.
 5. **Validate.** After enrichment the produced item must still pass `aof work validate` — run
    `aof work validate <milestoneRef>` and fix any structural regression the enrichment introduced
@@ -93,5 +93,5 @@ plus any flags (e.g. `--dry-run`) — every flag passes through to the CLI uncha
 Report the CLI's mechanical result (ref, dir, status, counts), what the inference lane filled (each
 grounded addition naming its source document) or that honest absence stands, the review verdict (or
 that no delivered work meant no review), and the final `aof work validate` result.
-Next: `$aof-refine <milestoneRef>` to author real task contracts, or `$aof-continue <milestoneRef>`.
+Next: `$aof-refine <milestoneRef>` to author real task contracts, or `$aof-build <milestoneRef>`.
 </output>

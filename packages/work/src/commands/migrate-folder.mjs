@@ -644,7 +644,7 @@ function renderSpec({ number, slug, title, status, migratedAt, recovered, storie
 
 // The produced milestone STATE.md (A3/A5). Carries the recovered outcomes as the
 // delivered-work narrative, and — when delivered work has gaps — a `## Findings`
-// section a developer picks up at aof:continue. No delivered work → no `## Findings`
+// section a developer picks up at aof:build. No delivered work → no `## Findings`
 // section (no spurious findings).
 function renderState({ number, slug, title, status, migratedAt, stories, outcomes, findings }) {
   const fm = frontmatter({ doc: "state" });
@@ -667,7 +667,7 @@ function renderState({ number, slug, title, status, migratedAt, stories, outcome
     const findingLines = findings.map((f) => `- [ ] ${f}`).join("\n");
     body +=
       `\n## Findings\n\n` +
-      `Developer-actionable items from reconciling the delivered work (pick up at \`aof:continue ${number}\`):\n\n` +
+      `Developer-actionable items from reconciling the delivered work (pick up at \`aof:build ${number}\`):\n\n` +
       `${findingLines}\n`;
   }
   return body;

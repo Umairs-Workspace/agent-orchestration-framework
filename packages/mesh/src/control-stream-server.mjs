@@ -906,7 +906,7 @@ function freshnessLabel({ connected, everConnected, lastHeartbeatAt, now, window
 // conditional-inclusion pattern buildCloneCredentialFrame's own optional `code`
 // already uses, never breaking a consumer that destructures only the original five):
 // the assignment's WHOLE command string (`/aof:refine <ref> --all`,
-// `/aof:continue`, `/aof:verify <ref>`) the worker types into its interactive
+// `/aof:build`, `/aof:verify <ref>`) the worker types into its interactive
 // session's PTY stdin (mesh-worker-execution.mjs). This frame is otherwise
 // byte-identical to its pre-story-05 shape.
 // VERIFICATION (continue-on-existing-branch, 2026-07-25) — `baseBranch` is a NEW,

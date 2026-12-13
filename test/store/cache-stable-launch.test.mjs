@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, mkdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-const continueDriverCommand = _aofApplication.getCommand("work:drive-continue");
+const buildDriverCommand = _aofApplication.getCommand("work:drive-build");
 import { createFakeWhich, createFakePtySpawn } from "../support/mesh-worker-terminal-fixture.mjs";
 
 const store = await Promise.resolve(Object.freeze({
@@ -61,7 +61,7 @@ async function driveFixture({ session }) {
   const workDir = path.join(projectRoot, "wiki", "work");
   const storyDir = path.join(workDir, "03_milestone_fixture", "stories", "01_story_ready");
   await mkdir(path.join(storyDir, "tasks"), { recursive: true });
-  const config = { work: { dir: "wiki/work", autonomous: { maxAttempts: 3 } } };
+  const config = { work: { dir: "wiki/work", loop: { maxAttempts: 3 } } };
   if (session !== undefined) config.work.agents = { session };
   const workspace = {
     projectRoot,
@@ -93,10 +93,10 @@ export const cacheStableLaunchTests = [
   {
     name: "70/01 task01 outline the drive command passes the phase's session model — a continue drive with a session config resolves and passes the continue model/effort through to the launch",
     run: async () => {
-      const fx = await driveFixture({ session: { models: { continue: "claude-opus-4-1" }, effort: { continue: "high" } } });
+      const fx = await driveFixture({ session: { models: { build: "claude-opus-4-1" }, effort: { build: "high" } } });
       try {
         const driver = scriptedDriver("session-drive-csl");
-        await continueDriverCommand.run(
+        await buildDriverCommand.run(
           { ref: "03/01" },
           { workspace: fx.workspace, agentSessionDriverOptions: driver.options },
         );
@@ -117,7 +117,7 @@ export const cacheStableLaunchTests = [
       const fx = await driveFixture({});
       try {
         const driver = scriptedDriver("session-drive-none");
-        await continueDriverCommand.run(
+        await buildDriverCommand.run(
           { ref: "03/01" },
           { workspace: fx.workspace, agentSessionDriverOptions: driver.options },
         );

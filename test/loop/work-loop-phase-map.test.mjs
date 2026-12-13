@@ -35,7 +35,7 @@ const tasks = (count, uat = 0, extras = {}) => ({
 const story = (status, ref = "07/02") => ({ state: "ready", ref, type: "story", status });
 const oneTask = (uat = 0) => tasks(1, uat);
 const GATE = Object.freeze({ act: "gate", ref: "07/02", command: "work:validate" });
-const CONTINUE = (cycle = 1) => ({ act: "drive", ref: "07/02", phase: "continue", cycle });
+const CONTINUE = (cycle = 1) => ({ act: "drive", ref: "07/02", phase: "build", cycle });
 const REFINE = (ref) => ({ act: "drive", ref, phase: "refine", cycle: 1 });
 const capExhausted = (phase, cycle = 3) => ({ act: "halt", stop: "cap-exhausted", producer: "engine:cycle>=cap", ref: "07/02", phase, cycle, cap: 3 });
 const UAT_GATE = Object.freeze({ act: "halt", stop: "uat-gate", producer: "work:tasks:counts.uat", ref: "07/02", uat: 1 });
@@ -45,7 +45,7 @@ const loopConcurrencyTests = [
   // ── task 01 · an in-review story with tasks decides gate whatever the last phase was ──
   ...[
     [undefined, undefined, 0],
-    ["continue", undefined, 0],
+    ["build", undefined, 0],
     ["verify", undefined, 0],
     ["refine", undefined, 0],
     [undefined, 1, 0],
@@ -62,8 +62,8 @@ const loopConcurrencyTests = [
     ["not-started", undefined, undefined, 0, CONTINUE(1)],
     ["in-progress", undefined, undefined, 0, CONTINUE(1)],
     ["in-progress", undefined, 2, 0, CONTINUE(3)],
-    ["in-progress", undefined, 3, 0, capExhausted("continue")],
-    ["in-progress", "continue", undefined, 0, GATE],
+    ["in-progress", undefined, 3, 0, capExhausted("build")],
+    ["in-progress", "build", undefined, 0, GATE],
     ["in-progress", "verify", undefined, 0, { act: "drive", ref: "07/02", phase: "verify", cycle: 1 }],
     ["in-progress", "verify", 3, 0, capExhausted("verify")],
     ["in-progress", "verify", undefined, 1, UAT_GATE],
@@ -72,7 +72,7 @@ const loopConcurrencyTests = [
     ["done", undefined, undefined, 0, CONTINUE(1)],
     [null, undefined, undefined, 0, CONTINUE(1)],
     [undefined, undefined, undefined, 0, CONTINUE(1)],
-    [undefined, "continue", undefined, 0, GATE],
+    [undefined, "build", undefined, 0, GATE],
   ].map(([status, lastPhase, cycle, uat, decision]) => ({
     name: `129/01/01 status ${show(status)} decides as today — lastPhase ${show(lastPhase)}, cycle ${show(cycle)}, uat ${uat} → ${decision.act}${decision.stop ? ` ${decision.stop}` : decision.phase ? ` ${decision.phase}` : ""}`,
     run() {
@@ -81,9 +81,9 @@ const loopConcurrencyTests = [
   })),
   // Scenario Outline: an in-review story with a supplied gate still routes on the gate's findings.
   ...[
-    [[{ id: "a" }, { id: "b" }], 1, undefined, { act: "drive", ref: "07/02", phase: "continue", cycle: 2, findings: [{ id: "a" }, { id: "b" }] }],
-    [[{ id: "a" }, { id: "b" }], 3, undefined, capExhausted("continue")],
-    [[{ id: "a" }], undefined, undefined, { code: "loop-bound-unresolved", field: "cycle", value: undefined, resolution: "work.autonomous.maxAttempts" }],
+    [[{ id: "a" }, { id: "b" }], 1, undefined, { act: "drive", ref: "07/02", phase: "build", cycle: 2, findings: [{ id: "a" }, { id: "b" }] }],
+    [[{ id: "a" }, { id: "b" }], 3, undefined, capExhausted("build")],
+    [[{ id: "a" }], undefined, undefined, { code: "loop-bound-unresolved", field: "cycle", value: undefined, resolution: "work.loop.maxAttempts" }],
     [[], 1, undefined, { act: "drive", ref: "07/02", phase: "verify", cycle: 1 }],
     [[], 1, 2, { act: "drive", ref: "07/02", phase: "verify", cycle: 3 }],
     [[], 1, 3, capExhausted("verify")],
@@ -91,7 +91,7 @@ const loopConcurrencyTests = [
     name: `129/01/01 an in-review story with a supplied gate routes on its findings — ${findings.length} finding(s), cycle ${show(cycle)}, verifyCycle ${show(verifyCycle)}`,
     run() {
       assert.deepEqual(
-        decideLoopPhase({ next: story("in-review"), tasks: oneTask(0), gate: { findings }, lastPhase: "continue", cycle, verifyCycle, cap: 3 }),
+        decideLoopPhase({ next: story("in-review"), tasks: oneTask(0), gate: { findings }, lastPhase: "build", cycle, verifyCycle, cap: 3 }),
         decision,
       );
     },
@@ -99,7 +99,7 @@ const loopConcurrencyTests = [
   // Scenario Outline: an in-review story with no tasks still refines.
   ...[
     [{ tasks: [] }, undefined],
-    [{ tasks: [] }, "continue"],
+    [{ tasks: [] }, "build"],
     [undefined, undefined],
   ].map(([taskFacts, lastPhase]) => ({
     name: `129/01/01 an in-review story with tasks ${show(taskFacts)} and lastPhase ${show(lastPhase)} still refines`,
@@ -366,9 +366,9 @@ export const workLoopPhaseMapTests = [
         act: "drive", ref: "53/01", phase: "refine", cycle: 1,
       });
       assert.deepEqual(decideLoopAction({ next: ready("story"), tasks: tasks(2), cap: 3 }), {
-        act: "drive", ref: "53/01", phase: "continue", cycle: 1,
+        act: "drive", ref: "53/01", phase: "build", cycle: 1,
       });
-      assert.deepEqual(decideLoopAction({ next: ready("story"), tasks: tasks(2), lastPhase: "continue", cap: 3 }), {
+      assert.deepEqual(decideLoopAction({ next: ready("story"), tasks: tasks(2), lastPhase: "build", cap: 3 }), {
         act: "gate", ref: "53/01", command: "work:validate",
       });
     },
@@ -386,7 +386,7 @@ export const workLoopPhaseMapTests = [
         assert.equal(result.type, type);
         assert.equal("phase" in result, false);
       }
-      assert.equal(decideLoopAction({ next: ready("story", "53/04"), tasks: tasks(1, 1), cap: 3 }).phase, "continue");
+      assert.equal(decideLoopAction({ next: ready("story", "53/04"), tasks: tasks(1, 1), cap: 3 }).phase, "build");
       assert.deepEqual(decideLoopAction({ next: ready("story", "53/04"), tasks: tasks(1, 1), lastPhase: "verify", cycle: 1, cap: 3 }), {
         act: "halt", stop: "uat-gate", producer: "work:tasks:counts.uat", ref: "53/04", uat: 1,
       });
@@ -399,7 +399,7 @@ export const workLoopPhaseMapTests = [
       const a = decideLoopAction({ next, tasks: tasks(1, 0, { fromWorker: true }), cap: 3 });
       const b = decideLoopAction({ next: { ...next, status: "blocked" }, tasks: { tasks: [{ counts: { uat: 0, executable: 100 }, feature: "different" }] }, cap: 3 });
       assert.deepEqual(a, b);
-      assert.equal(a.phase, "continue");
+      assert.equal(a.phase, "build");
     },
   },
   // 129/01 — status routing, refine_first phases and decideWave ride this registered suite
@@ -464,6 +464,6 @@ workLoopPhaseMapTests.push({
     for (const lastPhase of [undefined, "verify"]) {
       assert.deepEqual(decideLoopPhase({ next: story("in-review"), tasks: oneTask(1), lastPhase, cap: 3 }), GATE);
     }
-    assert.deepEqual(decideLoopPhase({ next: story("in-progress"), tasks: oneTask(), cycle: 3, cap: 3 }), capExhausted("continue"));
+    assert.deepEqual(decideLoopPhase({ next: story("in-progress"), tasks: oneTask(), cycle: 3, cap: 3 }), capExhausted("build"));
   },
 });

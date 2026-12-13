@@ -54,7 +54,7 @@ screenshot against `DESIGN.md`, not asserted in a feature. A delivered `.feature
 ## The lifecycle
 
 Three commands carry an item through, and each is a slash command in Claude Code
-(`/aof:refine`, `/aof:continue`, `/aof:verify`) or a Codex skill:
+(`/aof:refine`, `/aof:build`, `/aof:verify`) or a Codex skill:
 
 1. **Refine** – a milestone is broken into independent stories; a story's tasks are authored by the
    **Three Amigos**: the product owner writes the scenarios, QA the example tables, the developer
@@ -75,6 +75,23 @@ Three commands carry an item through, and each is a slash command in Claude Code
    validate gate must pass, and `aof work status <ref> done` accepts. At the same moment the
    retrospective is written, `OUTCOME.md` states what is now true, and both are ingested into
    memory for the next item's refine.
+
+Each item also carries a **plan**: `execution/plan.json`, the steps it will run. `aof work assess <ref>`
+writes it from facts it reads without a model – the item's type, its milestone's `SECURITY.md`, its
+tagged scenarios and the code-review setting – so a security pass or a benchmark is on record before
+anything runs. `/aof:assess <ref>` then adds the steps only the item's decisions reveal, each with
+its reason, and draws the plan; a model only ever adds. Refine re-assesses at its close, and
+`aof work controls check` refuses a plan that is malformed or unsafe.
+
+`aof work start <ref|range>` is the one way to begin work: it assesses an item that has no plan, runs
+`/aof:assess` only when judgement is needed, then runs the plan on the loop (`--dry-run` shows the plan
+and starts nothing). A range `NN-MM` gets a range plan: members `depends` leaves independent and graph
+impact finds uncoupled run in parallel lanes, unknown coupling runs in sequence, a spike is followed by a
+Go/No-go decision, and `--joint-gate` holds the whole set for one approval before any member is
+verified. The accept door refuses an item until every step its plan requires has a passing record.
+`aof work stop [<ref>]` stops what was started (the first request drains, a second cancels the session in
+flight) and `aof work resume [<ref>]` picks it back up, an item or a range; `aof work run-retry` is the one
+command that re-creates a failed run's lineage, and with no ref it lists what is waiting to come back.
 
 Statuses move `not-started → in-progress → in-review → done` (or `blocked`), and only the status
 verb moves them – the transition is checked against the lifecycle, stamped, and published to the
@@ -112,7 +129,7 @@ a range through them in code, with the gates, retries and stop conditions enforc
 rather than by prompt discipline. Pointed at a backlog slug, `aof work loop <backlog-slug>` promotes
 the item first – through `aof work promote`, appended to the stream – and then loops at the number it
 was given (a path to the item's folder, `wiki/work/backlog/milestone_x`, or its record doc names the
-same item); a later `--resume` names that number, not the slug. `work.loop.refine` sets how it refines:
+same item); a later `aof work resume` names that number, not the slug. `work.loop.refine` sets how it refines:
 `per-story` (the default) drives one story's contract per refine session, and `whole_item` makes a
 milestone's break-down drive `/aof:refine <ref> --all`, which authors every contract in one
 session (`whole-item` is the older spelling and still works); `--refine per-story|whole_item`
@@ -120,7 +137,7 @@ overrides it for one run. Each phase's session runs on the
 model and effort the operator names — `aof work loop <ref> --model sonnet:high --model refine=opus:xhigh
 --model verify=fable:high` — where a value with no `PHASE=` applies to every phase and a phased one
 overrides it; `--thinking [PHASE=]LEVEL` sets the effort alone. The run record says which model ran
-which phase, and a `--resume` reruns on those choices unless new ones are given. A halt about the
+which phase, and an `aof work resume` reruns on those choices unless new ones are given. A halt about the
 loop's own bookkeeping – a lane that will not merge home or will not reopen (`lane-open-failed`,
 `lane-merge-refused`, `lane-merge-conflict`) – is handed to a fresh session typed `/aof:repair`,
 which diagnoses the cause from the hand-over the loop wrote and fixes only that; a repair that ends
@@ -137,5 +154,5 @@ aof work validate                # the stream is well-formed
 aof work next                    # the next item the depends graph allows
 ```
 
-Then `/aof:add-milestone`, `/aof:refine`, `/aof:continue`, `/aof:verify` – or `aof work loop` for
+Then `/aof:add-milestone`, `/aof:refine`, `/aof:build`, `/aof:verify` – or `aof work loop` for
 the whole run.

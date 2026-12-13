@@ -1,6 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { commandError } from "@aof/contracts/error";
-import { heartbeatFromConfig } from "@aof/contracts/loop-bounds";
+import { heartbeatFromConfig, maxAttemptsFromConfig } from "@aof/contracts/loop-bounds";
 
 // Core supplies configured resolution, execution, mesh and transition services.
 export function createRunStartCommand({ resolveItemExact, requireLocalCheckout, resolveDrivenRun, listStreamCacheFirst, localItemsOnly, reportReachThroughSkips, readRuns, runsDir, shouldRetry, isNodeStale, resolveStalenessSeconds, readPresenceRecord, meshNodeIdOf, transitionRunStart, transitionStaleRunsReclaimed, renderWithPropagationWarnings, threadPropagationWarnings, lockContextFor, resolveSessionIdFromLiveStore, resolveWorkspaceId }) {
@@ -298,7 +298,7 @@ const runStartCommand = {
       latest != null && latest.state === "failed" && latest.failureReason === "runtime_offline" && latest.reclaimedAt != null
         ? latest
         : null;
-    const maxAttempts = config.work?.autonomous?.maxAttempts ?? 3;
+    const maxAttempts = maxAttemptsFromConfig(config) ?? 3;
     const edge =
       reclaimedPrior != null && shouldRetry(reclaimedPrior, maxAttempts)
         ? { mode: "retry", runId: reclaimedPrior.runId, maxAttempts, brief: input.brief, now: nowIso, node: meshNodeId, sessionId }

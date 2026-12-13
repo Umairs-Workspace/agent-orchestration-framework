@@ -35,20 +35,20 @@ export const boardActionTests = [
     },
   },
   {
-    name: "board-action/not-started WITH a breakdown → Continue running /aof:continue <ref>",
+    name: "board-action/not-started WITH a breakdown → Build running /aof:build <ref>",
     async run() {
       const a = primaryAction(item("not-started"), { hasBreakdown: true, liveForRef: false });
-      assert.equal(a.kind, "continue");
-      assert.equal(a.label, "Continue");
-      assert.equal(a.command, "/aof:continue 03");
+      assert.equal(a.kind, "build");
+      assert.equal(a.label, "Build");
+      assert.equal(a.command, "/aof:build 03");
     },
   },
   {
-    name: "board-action/in-progress → Continue running /aof:continue <ref>",
+    name: "board-action/in-progress → Build running /aof:build <ref>",
     async run() {
       const a = primaryAction(item("in-progress"), { hasBreakdown: true, liveForRef: false });
-      assert.equal(a.kind, "continue");
-      assert.equal(a.command, "/aof:continue 03");
+      assert.equal(a.kind, "build");
+      assert.equal(a.command, "/aof:build 03");
     },
   },
   {
@@ -56,7 +56,7 @@ export const boardActionTests = [
     // offered "Continue", and clicking it dispatched a second run that the assign core
     // refused — "already has an active assignment held by <node>". The row already
     // carries the answer; running work is watched, not restarted.
-    name: "board-action/a worker is executing it (session not yet captured) → disabled, names the node, offers NO continue",
+    name: "board-action/a worker is executing it (session not yet captured) → disabled, names the node, offers NO build",
     async run() {
       const running = { ...item("in-progress"), execution: { assignmentId: "a1", active: true, state: "running", nodeId: "umamis-mac-mini", sessionId: null, updatedAt: null, branch: null } };
       const a = primaryAction(running, { hasBreakdown: true, liveForRef: false });
@@ -101,12 +101,12 @@ export const boardActionTests = [
     // The mirror case: a SETTLED remote run (withdrawn/done/failed) is not executing, so
     // the item is continuable again — the guard must key on `active`, not on the mere
     // presence of an execution record (every finished mesh run leaves one behind).
-    name: "board-action/a SETTLED remote run → Continue is offered again",
+    name: "board-action/a SETTLED remote run → Build is offered again",
     async run() {
       const settled = { ...item("in-progress"), execution: { assignmentId: "a1", active: false, state: "withdrawn", nodeId: "umamis-mac-mini", sessionId: null, updatedAt: null, branch: null } };
       const a = primaryAction(settled, { hasBreakdown: true, liveForRef: false });
-      assert.equal(a.kind, "continue");
-      assert.equal(a.command, "/aof:continue 03");
+      assert.equal(a.kind, "build");
+      assert.equal(a.command, "/aof:build 03");
     },
   },
   {
@@ -212,7 +212,7 @@ function askCardTests() {
           [A({ state: "parked", askedAt: null, parkedAt: at("17:10") }), {}, "parked", "PARKED — UNANSWERED", "build · parked 2m", PARKED_NOTICE, "Send answer and resume"],
           [A({ state: "answered", parkedAt: "2026-09-23T19:10:00.000Z", answeredAt: "2026-09-23T20:00:00.000Z", by: UB, answer: "take b" }), { nowMs: T("2026-09-23T20:10:00.000Z") }, "answered", "ANSWERED BY UMAMI", "build · 3h", null, null],
           [A(), { sent: D(), nowMs: T(at("17:30")) }, "answered", "ANSWERED BY UMAMI", "build · 12m", null, null],
-          [A({ state: "parked", parkedAt: at("17:10") }), { sent: D({ delivery: "parked", resume: "aof work loop 03 --resume" }) }, "answered", "ANSWERED BY UMAMI", "build · 12m", null, null],
+          [A({ state: "parked", parkedAt: at("17:10") }), { sent: D({ delivery: "parked", resume: "aof work resume 03" }) }, "answered", "ANSWERED BY UMAMI", "build · 12m", null, null],
           [A({ state: "answered", answeredAt: at("17:05"), by: YOU }), {}, "answered", "ANSWERED BY YOU", "build · 5m", null, null],
           [A({ state: "answered", answeredAt: null, by: null }), {}, "answered", "ANSWERED BY YOU", "build", null, null],
           [A({ phase: null }), {}, "waiting", "WAITING ON YOU", "12m", null, "Send answer"],
@@ -308,15 +308,15 @@ function askCardTests() {
         const answered = (fields) => A({ state: "answered", answeredAt: at("17:05"), by: UB, ...fields });
         const rows = [
           [A(), { sent: D(), nowMs: T(at("17:30")) }, "✓ Answered by umami · 12m — the session is resuming"],
-          [A(parked), { sent: D({ delivery: "parked", resume: "aof work loop 03 --resume" }) }, "✓ Answered by umami · 12m — resumes with the loop (aof work loop 03 --resume)"],
-          [A(parked), { sent: D({ delivery: "parked", resume: "aof work loop 03/01 --resume" }) }, "✓ Answered by umami · 12m — resumes with the loop (aof work loop 03/01 --resume)"],
-          [A(parked), { sent: D({ delivery: "parked", resume: null }) }, "✓ Answered by umami · 12m — resumes with the loop (aof work loop 03 --resume)"],
+          [A(parked), { sent: D({ delivery: "parked", resume: "aof work resume 03" }) }, "✓ Answered by umami · 12m — resumes with the loop (aof work resume 03)"],
+          [A(parked), { sent: D({ delivery: "parked", resume: "aof work resume 03/01" }) }, "✓ Answered by umami · 12m — resumes with the loop (aof work resume 03/01)"],
+          [A(parked), { sent: D({ delivery: "parked", resume: null }) }, "✓ Answered by umami · 12m — resumes with the loop (aof work resume 03)"],
           [answered({ answer: "take b" }), { nowMs: T(at("17:30")) }, "✓ Answered by umami · 5m — the session is resuming"],
-          [answered({ parkedAt: at("17:03") }), {}, "✓ Answered by umami · 5m — resumes with the loop (aof work loop 03 --resume)"],
-          [answered({ scope: null, parkedAt: at("17:03") }), { ref: "03/01" }, "✓ Answered by umami · 5m — resumes with the loop (aof work loop 03 --resume)"],
-          [answered({ scope: "  ", parkedAt: at("17:03") }), { ref: "03/01" }, "✓ Answered by umami · 5m — resumes with the loop (aof work loop 03 --resume)"],
-          [answered({ scope: null, parkedAt: at("17:03") }), { ref: "03" }, "✓ Answered by umami · 5m — resumes with the loop (aof work loop 03 --resume)"],
-          [answered({ scope: "03/01", parkedAt: at("17:03") }), { ref: "03/01" }, "✓ Answered by umami · 5m — resumes with the loop (aof work loop 03/01 --resume)"],
+          [answered({ parkedAt: at("17:03") }), {}, "✓ Answered by umami · 5m — resumes with the loop (aof work resume 03)"],
+          [answered({ scope: null, parkedAt: at("17:03") }), { ref: "03/01" }, "✓ Answered by umami · 5m — resumes with the loop (aof work resume 03)"],
+          [answered({ scope: "  ", parkedAt: at("17:03") }), { ref: "03/01" }, "✓ Answered by umami · 5m — resumes with the loop (aof work resume 03)"],
+          [answered({ scope: null, parkedAt: at("17:03") }), { ref: "03" }, "✓ Answered by umami · 5m — resumes with the loop (aof work resume 03)"],
+          [answered({ scope: "03/01", parkedAt: at("17:03") }), { ref: "03/01" }, "✓ Answered by umami · 5m — resumes with the loop (aof work resume 03/01)"],
           [answered({ by: { actor: "  ", via: "cli", node: null } }), {}, "✓ Answered by you · 5m — the session is resuming"],
           [answered({ by: null }), {}, "✓ Answered by you · 5m — the session is resuming"],
           [A(), { sent: D({ by: { actor: "", via: "board", node: null } }) }, "✓ Answered by you · 12m — the session is resuming"],
@@ -383,7 +383,7 @@ function askCardTests() {
           [{ status: "in-progress", execution: { ...EX, code: null }, ask: A() }, "mirror", "Open terminal — node-2976"],
           [{ status: "in-progress", execution: { ...EX, code: null } }, "mirror", "Open terminal — node-2976"],
           [{ status: "in-progress", execution: { ...EX, sessionId: null }, ask: A() }, "running", "Running on node-2976"],
-          [{ status: "in-progress", ask: A() }, "continue", "Continue"],
+          [{ status: "in-progress", ask: A() }, "build", "Build"],
           [{ status: "in-review", ask: A({ state: "parked", parkedAt: at("17:03") }) }, "verify", "Verify"],
           [{ status: "blocked", ask: A() }, "blocked", "Blocked"],
         ];

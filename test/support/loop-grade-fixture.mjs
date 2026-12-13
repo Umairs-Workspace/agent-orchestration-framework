@@ -84,7 +84,7 @@ export const INDETERMINATE_OUTCOMES = Object.freeze({
  * observation here, never an inference from the code.
  *
  * THE BASELINE COMES FIRST (2026-09-12). A story is graded on the DELTA from a baseline the
- * shell measures before the story's first `continue` drive — one extra spawn per story lineage,
+ * shell measures before the story's first `build` drive — one extra spawn per story lineage,
  * ahead of every cycle's grade. `baseline` is that first answer: a CLEAN tree by default, so a
  * `plan` written as "the grade says X" still means exactly that (nothing is inherited and the
  * grade is the whole delta). A contract about inheritance states its own baseline; `null`

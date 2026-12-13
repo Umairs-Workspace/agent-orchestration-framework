@@ -100,10 +100,10 @@ const WORK_IDS = [
   // story 215 — the auto-approve opt-in's one writer, CLI-only: it edits one person's local file.
   "work:auto-approve",
   "work:upgrade",
-  // work:continue (TECH_DEBT item 0 "one door per act") — the SINGLE continue door
+  // work:build (TECH_DEBT item 0 "one door per act") — the SINGLE continue door
   // (CLI, board POST, fleet all route through it; the where-to-run decision lives
   // inside the command) — another sanctioned in-namespace extension.
-  "work:continue",
+  "work:build",
   // m42 wave (b) — the one-door-per-act COMPLETION: refine and verify are the SAME
   // door (one factory, one decision, one scope rule) with their own phase.
   "work:refine",
@@ -177,7 +177,12 @@ const WORK_IDS = [
   "work:drive-repair",
   // 154/06 — the native independent review executor, in the same CLI-only family.
   "work:drive-review",
-  "work:drive-continue",
+  // 229/04 — the assess session's executor and the front door that runs a plan, in the loop's CLI-only family.
+  "work:drive-assess",
+  "work:start",
+  // 229/05 — the lifecycle's stop, beside the start (work:resume was already carried, below).
+  "work:stop",
+  "work:drive-build",
   "work:drive-verify",
   // PRE-EXISTING STALENESS, found at milestone 53's gate and recorded rather than
   // quietly folded in: neither of these is milestone 53's, and the census had already
@@ -194,6 +199,9 @@ const WORK_IDS = [
   // story 163 — work:questions, the read side of work:answer, composed beside it in the same
   // binding and BOARD_DEFERRED: the board reads the ask through work:list's overlay.
   "work:questions",
+  // milestone 229 / story 00 — work:assess, the mechanical half of an item's assessment (229/ADR-002 §1),
+  // CLI-only and BOARD_DEFERRED: it writes a tracked file, and the board reads the plan, not the verb.
+  "work:assess",
   // milestone 168 / story 01 — work:prototype, the prototype verb (start, ask, log, hand-off).
   "work:prototype",
   "work:publish-board",

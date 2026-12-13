@@ -32,10 +32,10 @@ const watcherKeys = Object.freeze([
 // SEEDS, not contents — the fixture copies the endpoint-CLOSED set derived from these
 // (58/ADR-007 §3a), and the node count below is asserted against that closure.
 const originalSeeds = Object.freeze([
-  "autonomous-cascade.md",
   "build-to-green.md",
   "mesh-assignment-reclaim.md",
   "operator.md",
+  "plan-cascade.md",
   "product-owner.md",
   "retrospective-memory-ingest.md",
   "review-fix-rereview.md",
@@ -45,13 +45,13 @@ const originalSeeds = Object.freeze([
   "verify-triage-accept.md",
 ]);
 const originalFindingSignature = Object.freeze([
-  "autonomous-cascade.md:loop-field-prose-only:actuator",
-  "autonomous-cascade.md:loop-owner-unknown:owner",
   "build-to-green.md:loop-field-prose-only:reference",
   "build-to-green.md:loop-field-prose-only:measurement",
   "build-to-green.md:loop-field-prose-only:actuator",
   "build-to-green.md:loop-owner-unknown:owner",
   "mesh-assignment-reclaim.md:loop-owner-unknown:owner",
+  "plan-cascade.md:loop-field-prose-only:actuator",
+  "plan-cascade.md:loop-owner-unknown:owner",
   "retrospective-memory-ingest.md:loop-field-prose-only:reference",
   "retrospective-memory-ingest.md:loop-field-prose-only:measurement",
   "retrospective-memory-ingest.md:loop-owner-unknown:owner",
@@ -141,7 +141,7 @@ export const archTests = [
       for (const counter of [
         "module:src/work/loops.mjs#loadLoops",
         "command:work:loops",
-        "config:work.autonomous.maxAttempts",
+        "config:work.loop.maxAttempts",
         "prose:docs/counter.md",
         "unknown",
         "none",

@@ -94,10 +94,10 @@ export const configInspectTests = [
         assert.equal(report.execution.runtime, "claude"); assert.equal(report.execution.runtimeSource, "default");
         assert.deepEqual(report.assetRuntimes, ["claude", "codex"]);
         assert.deepEqual(report.delegation, { enabled: "on", model: "delegated-model" });
-        config.work.loop = { runtime: "codex" }; config.work.agents.runtimes = { codex: { session: { models: { continue: "opus" } } } };
+        config.work.loop = { runtime: "codex" }; config.work.agents.runtimes = { codex: { session: { models: { build: "opus" } } } };
         await writeFile(file, JSON.stringify(config));
         report = await inspectConfig(dir, { capabilities: { codex: { models: [{ id: "native", model: "native", isDefault: true, supportedReasoningEfforts: [{ reasoningEffort: "high" }] }] } } });
-        assert.ok(report.diagnostics.some(value => value.code === "unsupported-model" && value.path === "work.agents.runtimes.codex.session.models.continue"));
+        assert.ok(report.diagnostics.some(value => value.code === "unsupported-model" && value.path === "work.agents.runtimes.codex.session.models.build"));
         assert.equal(report.execution, null);
         config.work.agents.runtimes.codex.session.models = [];
         await writeFile(file, JSON.stringify(config));

@@ -386,7 +386,7 @@ export function Board() {
 
   // The state-aware primary action for the selected item. `hasBreakdown` is true
   // for a milestone with >= 1 story (else Refine first); non-milestones default
-  // to a breakdown (aof:continue itself redirects to refine when a contract is
+  // to a breakdown (aof:build itself redirects to refine when a contract is
   // thin). `liveForRef` is true when the dock is open and bound to this ref.
   const selectedAction = useMemo(() => {
     if (!selectedItem) return null;
@@ -450,7 +450,7 @@ export function Board() {
   // longer start a rival run against this machine's checkout. (`dispatch` — the toast's
   // state — is declared beside the archive toggle above, which reports through it too.)
   const continueWork = useCallback(
-    async (ref: string, phase: "continue" | "refine" | "verify" = "continue") => {
+    async (ref: string, phase: "build" | "refine" | "verify" = "build") => {
       select(ref);
       setDispatch(null);
       try {
@@ -466,7 +466,7 @@ export function Board() {
           ref,
           message: result.where === "running"
             ? `Already running on ${result.node ?? "a worker"}`
-            : `${phase === "continue" ? "Continuing" : phase === "refine" ? "Refining" : "Verifying"} on ${result.node}`,
+            : `${phase === "build" ? "Building" : phase === "refine" ? "Refining" : "Verifying"} on ${result.node}`,
           error: false,
         });
         await load({ silent: true });

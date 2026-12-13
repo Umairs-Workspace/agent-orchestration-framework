@@ -225,12 +225,12 @@ const WORKER_ASK_MAX_CODE_POINTS = 8_000;
 const ASK_PHASES = Object.freeze(["refine", "build", "verify"]);
 
 // directivePhase(command) → ADR-004 §6's word for the drive a directive types: `refine`, `verify`,
-// or `build` for a continue; `null` for a command that names none of them.
+// or `build`; `null` for a command that names none of them.
 function directivePhase(command) {
   if (typeof command !== "string") return null;
   if (command.includes("/aof:refine")) return "refine";
   if (command.includes("/aof:verify")) return "verify";
-  if (command.includes("/aof:continue")) return "build";
+  if (command.includes("/aof:build")) return "build";
   return null;
 }
 

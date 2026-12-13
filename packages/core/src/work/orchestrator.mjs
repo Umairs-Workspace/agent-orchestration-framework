@@ -47,7 +47,7 @@ export function createWorkflowRoleLauncher(config, { profiles, bound, bundle = l
   const refuse = (code, message) => { throw Object.assign(new Error(message), { code }); };
   if (!Number.isSafeInteger(bound) || bound < 1) refuse("invalid-role-bound", "A native role launcher requires the resolved dispatch bound.");
   let active = 0;
-  return async function launch({ primary, role, phase = "continue", crossRuntime, delegationRequested = false, reviewRound = 1, independent = true, prompt }) {
+  return async function launch({ primary, role, phase = "build", crossRuntime, delegationRequested = false, reviewRound = 1, independent = true, prompt }) {
     if (!["claude", "codex"].includes(primary)) refuse("unsupported-runtime", `Unknown primary runtime ${primary}.`);
     const runtime = crossRuntime ?? primary;
     if (runtime !== primary && (!delegationRequested || readDelegation(config) !== "on")) {

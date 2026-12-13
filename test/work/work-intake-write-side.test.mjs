@@ -128,7 +128,7 @@ export const workIntakeWriteSideTests = [
         assert.match(before, /status: not-started/u, "…and it still reads status: not-started");
 
         // The other two doors, same code.
-        for (const [phase, ref] of [["continue", "gamma"], ["verify", "epsilon"]]) {
+        for (const [phase, ref] of [["build", "gamma"], ["verify", "epsilon"]]) {
           const answer = await doorRefusal(root, phase, ref);
           assert.equal(answer.refused, true, `work:${phase} ${ref} is refused`);
           assert.equal(answer.code, DOOR_CODE, `work:${phase} ${ref} carries the same code`);
@@ -190,12 +190,12 @@ export const workIntakeWriteSideTests = [
   // to a backlog row — every Examples row
   // ==========================================================================
   ...[
-    { door: "continue", ref: "epsilon", expect: "refused", why: "a leaf two groups deep, through the door a spike has instead of refine" },
+    { door: "build", ref: "epsilon", expect: "refused", why: "a leaf two groups deep, through the door a spike has instead of refine" },
     { door: "verify", ref: "gamma", expect: "refused", why: "the third door" },
     { door: "refine", ref: "DELTA", expect: "as-before", why: "the door resolves EXACTLY — DELTA is no row's ref" },
     { door: "refine", ref: "delt", expect: "as-before", why: "a substring is not an exact ref" },
     { door: "refine", ref: "ideas/delta", expect: "as-before", why: "a group path is not a ref" },
-    { door: "continue", ref: "10/00", expect: "local", why: "a story ref is a live row" },
+    { door: "build", ref: "10/00", expect: "local", why: "a story ref is a live row" },
     { door: "verify", ref: "10/00-00", expect: "local", why: "a span is live scope, never a backlog row" },
     { door: "refine", ref: "05", expect: "local", why: "an archived ref is numbered — this story adds no rule for it" },
     { door: "refine", ref: "12", expect: "as-before", why: "a number nothing holds resolves to no row, and no row is not a backlog row" },

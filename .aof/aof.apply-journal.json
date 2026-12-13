@@ -8,7 +8,7 @@
         "id": "workflow-contract",
         "kind": "workflow"
       },
-      "hash": "sha256:f2404e88b3ec18ae916fc8c3670bbed64c4a5034e25438a5a006a681b5e0aced"
+      "hash": "sha256:c7c09ea045a0a0f919992bec91705538a24f69b633dc73df42381ab688cc3d88"
     },
     {
       "path": ".codex/aof/workflows/workflow-contract-v2.md",
@@ -17,7 +17,7 @@
         "id": "workflow-contract-v2",
         "kind": "workflow"
       },
-      "hash": "sha256:12584f9d807a4609888227591874bd053b48859cb17c9b219e75a88d84eab074"
+      "hash": "sha256:118d2217177dd6fa6dac936a243519c7c2a759a82bdcfd178fe0cc12c8c45e48"
     },
     {
       "path": ".codex/agents/aof-architect.toml",
@@ -44,7 +44,7 @@
         "id": "aof-designer",
         "kind": "agent"
       },
-      "hash": "sha256:5de186bcd7b2b872e4542da111c87d7d85a825923b8cad18afff66e4194f9a73"
+      "hash": "sha256:afda35dfce6528363229e99a269637438158ae0ea8377e44c58437d2567cdb10"
     },
     {
       "path": ".codex/agents/aof-developer.toml",
@@ -239,13 +239,34 @@
       "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce"
     },
     {
+      "path": ".agents/skills/aof-assess/SKILL.md",
+      "runtime": "codex",
+      "resource": {
+        "id": "aof-assess",
+        "kind": "skill"
+      },
+      "hash": "sha256:48d27b4fc1495de4910ea1edd6ea4e573596074c7e35a603507907762b51a6d7"
+    },
+    {
+      "path": ".agents/skills/aof-assess/agents/openai.yaml",
+      "runtime": "codex",
+      "resource": {
+        "id": "aof-assess",
+        "kind": "skill",
+        "artifact": "associated-file",
+        "file": "agents/openai.yaml",
+        "sourceFile": "agents/openai.yaml"
+      },
+      "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce"
+    },
+    {
       "path": ".agents/skills/aof-assimilate-code/SKILL.md",
       "runtime": "codex",
       "resource": {
         "id": "aof-assimilate-code",
         "kind": "skill"
       },
-      "hash": "sha256:e80e59406300f0c8785278cac2f7b818a8b6e59c277af1992c1ff9a48f99aa45"
+      "hash": "sha256:56443195dd8afb29debbd90cb138bed247d18221f1e78fdb4a161b4be551a63b"
     },
     {
       "path": ".agents/skills/aof-assimilate-code/agents/openai.yaml",
@@ -260,52 +281,31 @@
       "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce"
     },
     {
-      "path": ".agents/skills/aof-autonomous/SKILL.md",
+      "path": ".agents/skills/aof-build/SKILL.md",
       "runtime": "codex",
       "resource": {
-        "id": "aof-autonomous",
+        "id": "aof-build",
         "kind": "skill"
       },
-      "hash": "sha256:9620ff5584fb6b1987bc26905c519b281147356d588308bb27daaf91af716ee9"
+      "hash": "sha256:a7388666a055b79080bb9fa46889b38859ba0f8e12a24d55327f13922309ec93"
     },
     {
-      "path": ".agents/skills/aof-autonomous/agents/openai.yaml",
+      "path": ".agents/skills/aof-build/procedure.md",
       "runtime": "codex",
       "resource": {
-        "id": "aof-autonomous",
-        "kind": "skill",
-        "artifact": "associated-file",
-        "file": "agents/openai.yaml",
-        "sourceFile": "agents/openai.yaml"
-      },
-      "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce"
-    },
-    {
-      "path": ".agents/skills/aof-continue/SKILL.md",
-      "runtime": "codex",
-      "resource": {
-        "id": "aof-continue",
-        "kind": "skill"
-      },
-      "hash": "sha256:c8edc97780bcd62f2c91c65f9e372f5ab81a75fe5ec54aec0b789ad7cd051850"
-    },
-    {
-      "path": ".agents/skills/aof-continue/procedure.md",
-      "runtime": "codex",
-      "resource": {
-        "id": "aof-continue",
+        "id": "aof-build",
         "kind": "skill",
         "artifact": "associated-file",
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:6edf866caef5cf6e8fbac436c590ce6140e15b083796a5579f6bf6c8fe90a353"
+      "hash": "sha256:aff9e766c1357f584577e1f2576a9489c415d8180f82c7404c81c432bdf7158a"
     },
     {
-      "path": ".agents/skills/aof-continue/agents/openai.yaml",
+      "path": ".agents/skills/aof-build/agents/openai.yaml",
       "runtime": "codex",
       "resource": {
-        "id": "aof-continue",
+        "id": "aof-build",
         "kind": "skill",
         "artifact": "associated-file",
         "file": "agents/openai.yaml",
@@ -515,34 +515,13 @@
       "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce"
     },
     {
-      "path": ".agents/skills/aof-loop-diagram/SKILL.md",
-      "runtime": "codex",
-      "resource": {
-        "id": "aof-loop-diagram",
-        "kind": "skill"
-      },
-      "hash": "sha256:cbafe3f687bbcb18ef6f604b6e2a395abeff1b34b563a5e0ab692c4a00fe68db"
-    },
-    {
-      "path": ".agents/skills/aof-loop-diagram/agents/openai.yaml",
-      "runtime": "codex",
-      "resource": {
-        "id": "aof-loop-diagram",
-        "kind": "skill",
-        "artifact": "associated-file",
-        "file": "agents/openai.yaml",
-        "sourceFile": "agents/openai.yaml"
-      },
-      "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce"
-    },
-    {
       "path": ".agents/skills/aof-manual/SKILL.md",
       "runtime": "codex",
       "resource": {
         "id": "aof-manual",
         "kind": "skill"
       },
-      "hash": "sha256:917fe1d2ab90b18fa5b01994729527da056d6bb823c7b4656c954bff63e27db9"
+      "hash": "sha256:36921c6c0d60e155873d0d5746ccb9c9108624acbc544110ed37092e2646a067"
     },
     {
       "path": ".agents/skills/aof-manual/procedure.md",
@@ -554,7 +533,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:1ae65b387fd56b0eed8ef695bb4cd57e89a688e6107e7d1fbc923d3dd1317b30"
+      "hash": "sha256:7da31ae827e52d037455279ce95b347421cd19fe136e634fa3ac6dba14a4e857"
     },
     {
       "path": ".agents/skills/aof-manual/agents/openai.yaml",
@@ -596,7 +575,7 @@
         "id": "aof-migrate",
         "kind": "skill"
       },
-      "hash": "sha256:c84d0fdc994d0ff3bf26013492d9f04090864b4460410af90ce4c82b78069d65"
+      "hash": "sha256:c16b6e66c61ff4fbf643a7ea5380bea835b420d32013350e6dcad7abfede6518"
     },
     {
       "path": ".agents/skills/aof-migrate/agents/openai.yaml",
@@ -722,7 +701,7 @@
         "id": "aof-questions",
         "kind": "skill"
       },
-      "hash": "sha256:c1dca690fdd9dc17d0674eb95d2f81d9789e2091cd6133aaebd19a52afd93ee8"
+      "hash": "sha256:c53a0ba8cf75516dfa5ad13bd09b2657d967e9bb12b669b52b896759abfb0df8"
     },
     {
       "path": ".agents/skills/aof-questions/agents/openai.yaml",
@@ -776,7 +755,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:60b7e4250e4b34cafb6065c763716edbe104c2dfbd6d5b5a04182bf560ff3c87"
+      "hash": "sha256:e99528ea7d843ba61b7f3fd164f3483fd27a7e85a2c64caa6aaf06070bf1c49b"
     },
     {
       "path": ".agents/skills/aof-refine/agents/openai.yaml",
@@ -809,7 +788,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:c2e46af7bd82e1b75e6fa4ff334dc608e703eaacf2e5dbcdcf09ddef8c7bea38"
+      "hash": "sha256:a05dfd736bcc29b6b0ca3e172325d33dadbb2e32772e6272f1426c45ff9e91f6"
     },
     {
       "path": ".agents/skills/aof-repair/agents/openai.yaml",
@@ -863,7 +842,7 @@
         "id": "aof-review",
         "kind": "skill"
       },
-      "hash": "sha256:50a6cbb0703cdf4991922d9d93d8dbc6355f13ed8616b1c146760dbeafd24a96"
+      "hash": "sha256:0604bd51f8b7c5da690e718427e8c665a1f519fd62cf210a20d7c0fab0cd9264"
     },
     {
       "path": ".agents/skills/aof-review/procedure.md",
@@ -875,7 +854,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:bcc58ec676f1cd75ed2a87fa0d63ca54e9819bebbb442989de28ee5e184c9992"
+      "hash": "sha256:683f5a35b35df308256f1c10d158b21d9357d5aaa469264f07816af64c70b938"
     },
     {
       "path": ".agents/skills/aof-review/agents/openai.yaml",
@@ -896,7 +875,7 @@
         "id": "aof-shatter",
         "kind": "skill"
       },
-      "hash": "sha256:c416e12580f3ebf1ab6285aa995cb05b29dbff1c6890f13fa818bdf1435319f4"
+      "hash": "sha256:6b915fb6119712d9c403b2e3346412b5e4f5a49c530c42a6dbeb325f1f861ae9"
     },
     {
       "path": ".agents/skills/aof-shatter/agents/openai.yaml",
@@ -938,7 +917,7 @@
         "id": "aof-verify",
         "kind": "skill"
       },
-      "hash": "sha256:f145193f1cf227139b642ad3bd479339f1aadb4b7c24f0491af55356c27a7569"
+      "hash": "sha256:f5fcb27019b045b35283c8b913869e7a6a02ae104bc061475cadba22b4170608"
     },
     {
       "path": ".agents/skills/aof-verify/procedure.md",
@@ -950,7 +929,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:f4cc6ffd1e05e8af36f78c5af5b467044f4a39a47069163a41bc950e8fbaa311"
+      "hash": "sha256:0713070b6c776d78c0471b99af66a39ec5b77ade4d418c0c3d445f1cdf01bf66"
     },
     {
       "path": ".agents/skills/aof-verify/agents/openai.yaml",
@@ -971,7 +950,7 @@
         "id": "aof-hyperplan",
         "kind": "skill"
       },
-      "hash": "sha256:94e2c2cf326a66667687f55c26e78887e2c2d5514d72a1ffe53d8280cfd85b18"
+      "hash": "sha256:8024dbbc6c5c59ea1bcc4ed048ec319caf4b6dce316edfc97a52b6ec5368c739"
     },
     {
       "path": ".agents/skills/aof-hyperplan/agents/openai.yaml",

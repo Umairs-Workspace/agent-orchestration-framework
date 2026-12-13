@@ -1,6 +1,6 @@
 // 228/03 (ADR-004 §1) — THE PHASE-TO-LOOP TABLE: which registry loop each phase the shell runs is.
 //
-// It replaces 102/01's single `SHELL_LOOP_ID` literal, which stamped `loop:autonomous-cascade` on
+// It replaces 102/01's single `SHELL_LOOP_ID` literal, which stamped `loop:autonomous-cascade` (now `loop:plan-cascade`) on
 // every run whatever its phase, so the execution record could only ever credit the cascade and
 // `build-to-green` / `review-fix-rereview` always read "declared, never ran" (228 RESEARCH R8).
 //
@@ -14,11 +14,11 @@
 
 // The loop the shell itself IS — its own constant, so remapping a phase row can never move it (the
 // application binding and every suite that imports `SHELL_LOOP_ID` keep resolving, ADR-004 §1, Q4).
-export const SHELL_LOOP_ID = "loop:autonomous-cascade";
+export const SHELL_LOOP_ID = "loop:plan-cascade";
 
 export const PHASE_LOOPS = Object.freeze({
   refine: SHELL_LOOP_ID,
-  continue: "loop:build-to-green",
+  build: "loop:build-to-green",
   review: "loop:review-fix-rereview",
   verify: "loop:verify-triage-accept",
   repair: SHELL_LOOP_ID,

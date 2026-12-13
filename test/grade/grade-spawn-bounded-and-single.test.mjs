@@ -269,7 +269,7 @@ export const gradeSpawnBoundedAndSingleTests = [
       // authority, and neither key was moved into the grade's path.
       const grade = await readFile(path.join(repoRoot, "packages", "work", "src", "commands", "grade.mjs"), "utf8");
       assert.ok(!grade.includes("work.dispatch.concurrency") && !grade.includes("dispatch?.concurrency"), "work.dispatch.concurrency still resolves from its existing single home");
-      assert.ok(!grade.includes("maxAttempts"), "work.autonomous.maxAttempts still resolves from its existing closed reader set");
+      assert.ok(!grade.includes("maxAttempts"), "work.loop.maxAttempts still resolves from its existing closed reader set");
     },
   },
 

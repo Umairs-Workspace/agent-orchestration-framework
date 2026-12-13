@@ -1,11 +1,11 @@
-<!-- variant:continue -->
-# continue
+<!-- variant:build -->
+# build
 
 <!-- aof-prompt-version: 2 -->
 
-Build the requested scope and review each story. Use the arguments supplied to `$aof-continue`. Read {{files.procedure.md}} and {{references.workflow-contract-v2}} before starting.
+Build the requested scope and review each story. Use the arguments supplied to `$aof-build`. Read {{files.procedure.md}} and {{references.workflow-contract-v2}} before starting.
 
-<!-- variant:procedure-continue -->
+<!-- variant:procedure-build -->
 <!-- aof-prompt-version: 2 -->
 
 <objective>
@@ -37,7 +37,7 @@ phase (ADR-003 §7, ADR-005 §3). This is the ONE door for a chore and a spike t
 refine. The promotion APPENDS: a position is the operator's to name through `$aof-promote <slug> at
 <P>`, never this command's to choose. A promote REFUSAL IS A STOP — report it and stop;
 `promote-depends-backlog` means the item's `depends:` names another backlog item, so the two ways out
-are promoting that one first or dropping the entry. (`aof work continue <ref>` on the CLI refuses a
+are promoting that one first or dropping the entry. (`aof work build <ref>` on the CLI refuses a
 backlog ref outright as `phase-backlog-ref`, for the same reason this step is local: a mint belongs
 where the operator is and is never dispatched to a worker.)
 </config>
@@ -55,13 +55,13 @@ this run; the two together are contradictory, so STOP before any work starts and
   itself, and the rules every delegation keeps. Doing everything inline is a valid answer.
 - **`solo`** — start no helper at all; every part of the work is done in this session, in turn.
 
-The loop composes a flag on every continue it drives: `work.loop.agents.continue.mode` when set,
+The loop composes a flag on every build it drives: `work.loop.agents.build.mode` when set,
 else `work.agents.mode`, else the default. The flag changes only WHO does the work, never WHAT is
 produced — the same build, the same review lenses, the same gates. **A session the loop drives
 (`AOF_RUN_ID` is set) never fans out across stories**: the loop owns the lanes, and this session
 works on its one item, using helpers inside it where that pays.
 
-With `--thinking <level>`, stop before minting or editing. Set the reasoning effort in the native Codex client, then re-run $aof-continue without the flag. A driven session uses the effort selected at launch.
+With `--thinking <level>`, stop before minting or editing. Set the reasoning effort in the native Codex client, then re-run $aof-build without the flag. A driven session uses the effort selected at launch.
 </config>
 
 <process>
@@ -89,11 +89,11 @@ the original scope. Never widen a span to build its outside dependency. At the e
 blocked member and its reason together, including members waiting on a blocked prerequisite.
 Without the flag, follow the ordinary stops below.
 
-**Re-entry first — before anything else, run `aof work resume`.** This command is the thing an operator
+**Re-entry first — before anything else, run `aof work run-retry`.** This command is the thing an operator
 types after a run died, so the first question is always "was something already in flight?". The sweep
 answers it deterministically: every retryable failed run, its reason, its attempt against the ceiling, and
 — for a run killed by an API session limit — whether its stated reset has passed. If the target ref is
-listed **READY**, resume its lineage with `aof work resume <ref>` and carry on from there rather than
+listed **READY**, resume its lineage with `aof work run-retry <ref>` and carry on from there rather than
 starting fresh: the prior session and its working tree are intact, and a fresh start pays for that work
 twice. If it is listed **parked**, say when it becomes ready and stop — retrying early burns one of three
 attempts on a kill that is certain to repeat. If the sweep is empty, proceed normally.
@@ -101,11 +101,11 @@ attempts on a kill that is certain to repeat. If the sweep is empty, proceed nor
 Dispatch on the item's `type` — or, when the ref was a `NN/MM-PP` span, on the span:
 
 - **story span (`NN/MM-PP`)** — the stories MM..PP of milestone NN, to **built-and-reviewed**:
-  the milestone walk run against a **named subset**. Read `.aof/guides/continue-milestone.md` and
+  the milestone walk run against a **named subset**. Read `.aof/guides/build-milestone.md` and
   follow its span section. Never retry a span as its bare milestone, never widen it mid-walk, and
   mint no milestone run for it.
 - **milestone** — the whole milestone, to **built-and-reviewed**: every story, never one slice.
-  Read `.aof/guides/continue-milestone.md` and follow it. In short: this command is the walk's one
+  Read `.aof/guides/build-milestone.md` and follow it. In short: this command is the walk's one
   implementation and its scope is **build + review only**; a member whose contract is not
   authored/tagged **halts the walk** and sends the operator to `$aof-refine <ref>`; the walk loops on
   the CLI's `state` (`ready` → build that set and ask again, `done` → hand back at the Review gate,
@@ -396,7 +396,7 @@ Dispatch on the item's `type` — or, when the ref was a `NN/MM-PP` span, on the
      answer is success — never retry it, never reach for `--run`, never settle the run by hand.
      **Under a loop with code review on** (the session carries `AOF_LOOP_CODE_REVIEW=1`), leave the
      story `in-progress`: do not run `aof work status <ref> in-review`. The loop sends the change to
-     an independent code review in a session of its own, returns any reproduced Blocker to continue
+     an independent code review in a session of its own, returns any reproduced Blocker to build
      as a fix, and moves the story to `in-review` itself once a pass is clean. Your own review lenses
      still run, and their confirmed fixes are still applied; only the status move is the loop's.
 - **task** — build that single task to green, then review.
@@ -436,9 +436,9 @@ republish. (This session remains the single writer of milestone SPEC/STATE **pro
   legal next moves. Ask it rather than guessing — a wrong move is refused and writes nothing.
 - Finding the item already started is the COMMON case, not the exception, and no prompt here writes
   that move. **Two** mechanisms make it: the **phase door** (`STARTING_PHASES`,
-  `packages/work/src/commands/continue.mjs`) on any local `continue`/`refine` act — which is why
+  `packages/work/src/commands/continue.mjs`) on any local `build`/`refine` act — which is why
   `$aof-refine <story-ref>` starts the story it refines — and the **`run.started` reactor**
-  (`packages/work/src/effects.mjs`) on every run mint, which is how the mints above, `aof work resume` and a
+  (`packages/work/src/effects.mjs`) on every run mint, which is how the mints above, `aof work run-retry` and a
   worker's dispatch all start theirs. A re-entered lane arrives the same way. Both are bounded to the
   same starting edge, so a repeat is reported as not applicable and changes nothing — which is what
   makes the mint safe to run unconditionally at the top of a lane.
@@ -464,9 +464,9 @@ which outcome this was, and the command that follows it. Never print the accept 
 - **walked to the Review gate** — every member built and reviewed. Next: `$aof-verify <ref>`.
 - **stopped: `<ref>` unrefined** — its contract is not authored/tagged. Next: `$aof-refine <ref>`.
 - **stopped: blocked on `<waitingOn>`** — `aof work next` answered `blocked`. Next: finish what it
-  names, then re-run `$aof-continue <ref>`.
+  names, then re-run `$aof-build <ref>`.
 - **stopped: the gate is red** — name the rung that answered and its findings (or its error), and
-  say that no review ran. Next: fix what the rung named, then re-run `$aof-continue <ref>`,
+  say that no review ran. Next: fix what the rung named, then re-run `$aof-build <ref>`,
   which walks the ladder again from its first rung.
 - **stopped: the build stopped progressing** — report the round count, the failing scenarios by name,
   and `work.loop.buildNoProgressRounds` as the bound that stopped it. Never print the accept hand-off.
@@ -862,6 +862,14 @@ Still **doc-producing only**: stop before any build.
   a milestone only when every child was refined in that cascade. Local file mode reports a skip.
   A pending board result keeps its journal and local documents available. Retry the same publication
   before closing the run as done.
+- **Re-assess the plan before the close** (229/ADR-002 §6). Once the contracts are written and the
+  board is published, run `aof work assess <ref> --json` for the refined item, before its run is
+  completed. It re-reads the signals this refine produced (a new `SECURITY.md`, tagged scenarios, the
+  touched files) and adds the steps they name to the item's `execution/plan.json` at
+  `stage: refined`, never dropping a step already there. When it answers `"judgement": "needed"`,
+  a new ADR or a new `SECURITY.md` appeared: say so in the hand-back and name `$aof-assess <ref>` as the
+  next step that adds the steps only those decisions reveal. A refusal is reported and does not
+  stop the close: the plan is assessed again when the item starts.
 - Close the run at the phase's close — `aof work run-complete <ref> --outcome done`. A phase that
   returns without completing its run turns the `duplicate-run` guard from a backstop into a wall for
   the next phase on that item. **Under a driving shell** (the session carries `AOF_RUN_ID`) both the
@@ -878,7 +886,7 @@ With `--autonomous`, list every decision (id, question and option) separately fr
 <!-- slot:output.all -->
 **spike / chore** — report the decline (nothing to break down/contract) and point at `$aof-verify <ref>`
 as the type's own close path; produce nothing on disk.
-Either way — Next: `$aof-continue <ref>`. If a story feeds a `uat` gate, restate that the gate is
+Either way — Next: `$aof-build <ref>`. If a story feeds a `uat` gate, restate that the gate is
 **still open** and is closed only by `$aof-verify <uat-ref>` once these amendments verify — so it isn't
 left dangling.
 </output>
@@ -900,7 +908,7 @@ checks; pull the human in ONLY when a scenario genuinely needs one (`@uat`).
 
 <config>
 Read `.aof/aof.config.json` → `work.dir`, `work.agents`, `work.ui.baseUrl`. Parse `$ARGUMENTS` into the
-**ref**, optional **`--autonomous`**, an optional **`--url <baseUrl>`**, an optional **`--skip-code-review "<reason>"`** and an optional **`--thinking <level>`**. Resolve the ref by
+**ref**, optional **`--autonomous`**, an optional **`--url <baseUrl>`**, an optional **`--skip-code-review "<reason>"`**, an optional repeatable **`--skip-step <step>`** with its **`--skip-reason "<why>"`**, and an optional **`--thinking <level>`**. Resolve the ref by
 running `aof work find "<ref>" --json` (never glob `**/*.md`), then detect which verification lanes
 are in scope — `@executable`, `@manual`, `@uat`. The **design-review base URL** = `--url` if given,
 else `work.ui.baseUrl` (may be absent — ACD never boots the app; the project serves it).
@@ -935,6 +943,14 @@ through unchanged as `aof work status <story> done --skip-code-review "<reason>"
 story and writes the reason into its record. A skip with no reason is refused, and nothing is
 accepted. On a milestone ref the flag is refused: the status verb answers `code-review-skip-scope`,
 naming the stories that owe a code review. Report that refusal and stop, accepting nothing.
+
+**A plan's required steps at acceptance (229/03).** When the item's plan (`execution/plan.json`)
+requires a `security-review`, a `benchmark` or an `approve`, its `done` is refused `plan-step-missing`
+until that step has a passing record. The refusal names each step, the plan's reason for it and the
+remedy, `aof work start <ref>`. **`--skip-step <step> --skip-reason "<why>"` is the operator's waiver**:
+pass it through unchanged on `aof work status <ref> done`, which writes the reason into the item's record.
+An `approve` is never skipped (`step-not-skippable`): it is answered with `aof work answer`. **Never pass
+`--skip-step` yourself**, under `--autonomous` too: set the item aside and report the refusal with its remedy.
 
 **Autonomous verification (`--autonomous`).** Run all automated and agent-run checks, including
 those on stories with human acceptance pending. Settle judgement calls from the project record,
@@ -1038,7 +1054,7 @@ that have content** — no empty "None" placeholders (absence of a section is in
 3. **Findings.** Log each defect/gap found in either step under **## Findings** (id, observed, type,
    severity, triage, routed-to, status), with the **id ALONE in the first cell** — that is what makes
    the block a register a check can read. Triage (`.aof/guides/framing.md`): **blocker** → new `@bug` (+ `@finding-<id>`)
-   task scenario + fix (back to `$aof-continue`); **non-blocker** → defer to backlog; **design-gap** →
+   task scenario + fix (back to `$aof-build`); **non-blocker** → defer to backlog; **design-gap** →
    the `DESIGN.md` rule is set first (`.aof/guides/design.md`). Findings live in `VERIFICATION.md`, never in a task folder.
 
    **Developer handback on a blocker decline.** After recording the finding and its new `@bug`
@@ -1048,7 +1064,7 @@ that have content** — no empty "None" placeholders (absence of a section is in
    Use the status verb, never edit frontmatter directly, and check that it succeeded before
    reporting the handback complete.
    Record the decline and routing in the accept decision. This status is the loop's durable
-   instruction to run `$aof-continue` next, including after restart; a story genuinely awaiting
+   instruction to run `$aof-build` next, including after restart; a story genuinely awaiting
    review stays `in-review`. Missing human sign-off alone is not developer rework.
    A recorded decline with findings routed completes the verify procedure; it is not a phase
    execution failure, even though the story has not been accepted.
@@ -1117,7 +1133,7 @@ that have content** — no empty "None" placeholders (absence of a section is in
    85: 57 `RETROSPECTIVE.md` at driver level and **zero** under `stories/`. The conditional is
    unchanged — a story that surfaced nothing worth a lesson writes no doc, and says so. Then
    **fold the just-written lessons into memory**: run `aof memory ingest` so this milestone's
-   `R<n>` entries + `ADR-NNN` blocks become recallable in the next milestone's `$aof-refine`/`$aof-continue`
+   `R<n>` entries + `ADR-NNN` blocks become recallable in the next milestone's `$aof-refine`/`$aof-build`
    (a no-op when memory is off — safe to run always). Then **archive** the STATE `## Feedback (for retro)`
    section as part of the compaction — its lessons have graduated, exactly as durable decisions graduate
    into ADRs.
@@ -1184,11 +1200,13 @@ lifecycle, stamps `updated:`, and publishes the acceptance to the board and the 
 reachable from `in-progress` or `in-review` and from NEITHER `not-started` NOR `blocked` — so an item
 nobody ever started cannot be accepted, and a blocked one must be unblocked first. If the verb refuses,
 read it as evidence about the item (it never started; it is still blocked), never as a reason to edit
-the file by hand. Whether a STORY has been through `$aof-continue`'s Review gate stays YOUR gate here:
+the file by hand. Whether a STORY has been through `$aof-build`'s Review gate stays YOUR gate here:
 a story you are accepting should already read `in-review`.
 - **Story** — `aof work status <ref> done`; tick its box in the milestone `SPEC.md` `## Stories`.
   A story that owes a code review is refused `code-review-missing` here. Pass the operator's
   `--skip-code-review "<reason>"` through when they gave one, and never add it yourself.
+  A story whose plan requires a step with no passing record is refused `plan-step-missing`, and a
+  milestone likewise for its `benchmark` and `approve`. Pass the operator's `--skip-step` through, never your own.
   A story with `@uat` work is refused `uat-unsigned` until each `@uat` task carries a PASS sign-off
   under **## User sign-off** — the milestone's `VERIFICATION.md`, or a standalone story's own — one
   bullet per task in the form `- **<story ref> task <NN> — <title>: PASS** (<who>, <date>)`. Only `PASS` signs, a later
@@ -1262,7 +1280,7 @@ run and status move. Do not assume it was `$aof-manual`. Review that build exact
 build is reviewed, and hand every finding back to the operator, who fixes it. Build nothing, fix
 nothing, and edit none of the operator's code: a clean review moves the story to `in-review`, ready
 for `$aof-verify <ref>`. A Blocker goes back to the operator; this command never starts
-`$aof-continue` or any other fix. When the loop launches it as a build's independent reviewer, the
+`$aof-build` or any other fix. When the loop launches it as a build's independent reviewer, the
 `<loop_owned>` region below governs instead, and the report goes to the loop.
 </objective>
 
@@ -1274,7 +1292,7 @@ Read `.aof/aof.config.json` → `work.dir`, `work.agents`. Resolve `$ARGUMENTS`'
 chore** — name the ref and its type, mint nothing, and stop. A milestone's stories are reviewed one
 at a time, by their own refs.
 
-**Execution mode.** As continue resolves it: `work.agents.mode` governs, **an unset
+**Execution mode.** As build resolves it: `work.agents.mode` governs, **an unset
 `work.agents.mode` resolves to orchestrated**, and `--solo` or `--orchestrated` overrides it for the
 run; the two together are contradictory, so STOP before any work starts. In either mode perform interactive lenses here as **inline self-review**. For a loop-owned REVIEW PASS, the fresh Codex session performs its own lenses.
 </config>
@@ -1282,7 +1300,7 @@ run; the two together are contradictory, so STOP before any work starts. In eith
 <where>
 **The gate ladder and the review lenses have one home, and it is not this file.** The gate ladder is
 the `<gate_ladder>` region, and the review lenses are the story lane's review step and its
-`<review_rounds>` region, of the `continue` command beside it. Read `.agents/skills/aof-continue/procedure.md` and walk those regions as written. Read `.aof/guides/structural-review.md`, `.aof/guides/behavioural-review.md` and `.aof/guides/reporting-bar.md`. This file holds only what differs from them.
+`<review_rounds>` region, of the `build` command beside it. Read `.agents/skills/aof-build/procedure.md` and walk those regions as written. Read `.aof/guides/structural-review.md`, `.aof/guides/behavioural-review.md` and `.aof/guides/reporting-bar.md`. This file holds only what differs from them.
 </where>
 
 <loop_owned>
@@ -1292,13 +1310,17 @@ fresh session that did not build the change. The shell owns the run, the status 
 
 - **Skip steps 1 and 7.** Mint nothing and close nothing: the run is the shell's (`AOF_RUN_ID`), and
   its `run-start`/`run-complete` answer "driven by the shell". **Move no status**, and start no fix,
-  no ``$aof-continue`` and no build helper.
+  no ``$aof-build`` and no build helper.
 - **The change under review is the block's**, never step 3's merge-base diff: the build's captured
   change, or on a delta pass the fix delta and the prior Blockers it answers. A change already in
   the block's baseline is not the builder's, and is never reviewed as theirs.
 - **Edit nothing.** Implementation, tests and task contracts stay exactly as you found them. The
   driver compares the worktree before and after the session, and any edit outside the work records
   makes the review incomplete. The fresh review session performs the lenses itself.
+- **One lens when the block names one.** A `Lens: security` line means this pass is the plan's
+  security review: judge the change through the security lens alone (`.aof/guides/security.md`,
+  against the milestone's `SECURITY.md` when it has one), give every finding `"lens": "security"`,
+  and run no other lens. A block with no `Lens:` line is the whole review.
 - **Write the report, then finish.** Write ONE JSON object to the report file. Without it the pass is
   incomplete, whatever the session says:
   `{"schema": 1, "ref": "<Story>", "buildRunId": "<Build run>", "changeId": "<Change>", "reviewRunId": "<Review run>", "status": "complete", "findings": []}`.
@@ -1310,7 +1332,7 @@ fresh session that did not build the change. The shell owns the run, the status 
 </loop_owned>
 
 <process>
-1. **Mint the run before anything else** — `aof work run-start <ref> --json`, exactly as continue's
+1. **Mint the run before anything else** — `aof work run-start <ref> --json`, exactly as build's
    story lane does at its step 2. A `duplicate-run` refusal means a run on this story is still open
    from a phase that died; the mint reclaims a stale one.
 2. **Run the story's tests first.** Read the file named in `work.test.instructions` before running anything. Choose the suites
@@ -1332,7 +1354,7 @@ Never run `aof test --all` in story work: the whole tree is the regression gate'
    untracked files `git status --short` lists. **A changed path outside the story's `files:` is
    reported as a contract gap**, a finding in its own right: the declaration is what the wave
    planner and the review trusted.
-4. **Walk the gate ladder** — continue's `<gate_ladder>`, scoped to this ref. A red rung is its own
+4. **Walk the gate ladder** — build's `<gate_ladder>`, scoped to this ref. A red rung is its own
    outcome, exactly as there: name the rung and its findings, start no review lens, and close the run
    as in step 2.
 5. **Rank the review by blast radius, before the structural lens.** Run `aof graph build .` (the
@@ -1349,7 +1371,7 @@ Never run `aof test --all` in story work: the whole tree is the regression gate'
    has the same advisory fallback. Record the unavailable graph and reason, then review the source
    without graph ranking. Do not request elevated access, change permissions, install tools, or
    retry outside the sandbox just to obtain this advisory graph.
-6. **Run the review lenses** — continue's review step and its `<review_rounds>` region, over the
+6. **Run the review lenses** — build's review step and its `<review_rounds>` region, over the
    change named in step 3, with these differences and no others:
    - **No helper is started to build or fix, and no review lens applies a fix.** A lens reports; the
      operator fixes.

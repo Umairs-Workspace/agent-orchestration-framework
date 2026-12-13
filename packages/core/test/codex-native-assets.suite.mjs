@@ -109,7 +109,7 @@ export const codexNativeAssetTests = [
     assert.match(skill.content, /\nInstructions\n$/);
   } },
   { name: "154/03 explicit procedure emits native invocation policy with attributable ownership", async run() {
-    for (const resource of [{ kind: "skill", id: "explicit", disableModelInvocation: true, body: "Run explicitly" }, ...installableBundleResources([{ kind: "command", id: "continue", body: "Continue" }], ["codex"])]) {
+    for (const resource of [{ kind: "skill", id: "explicit", disableModelInvocation: true, body: "Run explicitly" }, ...installableBundleResources([{ kind: "command", id: "build", body: "Continue" }], ["codex"])]) {
       const plan = await planFor([resource]);
       const policy = output(plan, `.agents/skills/${resource.id}/agents/openai.yaml`);
       assert.ok(policy);

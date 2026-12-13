@@ -314,7 +314,7 @@ const KEY_ORDER = Object.freeze([
 const KEY_RANK = new Map(KEY_ORDER.map((key, index) => [key, index]));
 const UNIT_MS = Object.freeze({ ms: 1, s: 1_000, m: 60_000, h: 3_600_000, d: 86_400_000 });
 const RESERVED_FIELD_PREFIXES = Object.freeze(["module:", "command:", "config:", "prose:"]);
-const EXISTING_CEILING_CONFIG_KEYS = frozenSet("work.autonomous.maxAttempts");
+const EXISTING_CEILING_CONFIG_KEYS = frozenSet("work.loop.maxAttempts");
 // Core supplies framework module location through getFrameworkRoot; project records
 // resolve against their own project. Neither root depends on this package's file depth.
 

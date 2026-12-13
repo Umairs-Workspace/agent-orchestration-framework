@@ -30,7 +30,7 @@ const read = (rel) => readFileSync(fileURLToPath(new URL(rel, root)), "utf8");
 const DESIGNER = "packages/acd/assets/agents/aof-designer.md";
 const QA = "packages/acd/assets/agents/aof-qa.md";
 const VERIFY = "packages/acd/assets/commands/verify.md";
-const CONTINUE = "packages/acd/assets/commands/continue.md";
+const CONTINUE = "packages/acd/assets/commands/build.md";
 
 // Parse the frontmatter `tools:` CSV list of an agent file.
 function toolsOf(rel) {
@@ -136,7 +136,7 @@ export const archTests = [
     // the cached Chromium, not `npx playwright`. Every other leg here is 07/ADR-001's role split —
     // the hand-off, the QA spawn, and "not instruct the designer to run the browser" — which this
     // milestone actively wants kept, so they are asserted unchanged below.
-    name: "arch/ADR-001 (orchestration slice): verify.md + continue.md render via the cached Chromium, hand the screenshot to the designer to JUDGE, and spawn QA — without telling the designer to run the browser",
+    name: "arch/ADR-001 (orchestration slice): verify.md + build.md render via the cached Chromium, hand the screenshot to the designer to JUDGE, and spawn QA — without telling the designer to run the browser",
     run: async () => {
       for (const cmd of [VERIFY, CONTINUE]) {
         assert.ok(!has(cmd, "npx playwright"), `${cmd} no longer performs the render via the superseded npx playwright`);

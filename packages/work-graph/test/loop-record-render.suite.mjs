@@ -17,8 +17,8 @@ const KIND_SHAPES = _aofPublic_aof_work_graph_commands_loops_graph.KIND_SHAPES;
 // MODEL is never hand-built — it comes from `projectExecution`, so this suite renders the same
 // object story 02 will hand it rather than a convenient stand-in for it.
 
-const CAP_KEY = "work.autonomous.maxAttempts";
-const capOf = (value) => ({ work: { autonomous: { maxAttempts: value } } });
+const CAP_KEY = "work.loop.maxAttempts";
+const capOf = (value) => ({ work: { loop: { maxAttempts: value } } });
 
 const ceilingField = (declared) => {
   if (declared == null) return null;
@@ -62,7 +62,7 @@ const run = ({ runId, createdAt, loop, state = "running", outcome = null, failur
   node: "test-node",
 });
 
-const declaration = ({ id, loopRunId, phase = "continue", cycle = 1, startedAt = "2026-09-01T00:00:00.000Z", ...rest }) => ({
+const declaration = ({ id, loopRunId, phase = "build", cycle = 1, startedAt = "2026-09-01T00:00:00.000Z", ...rest }) => ({
   loopRunId, id, scope: "78", level: "L1", cap: 3, phase, cycle, startedAt, ...rest,
 });
 
@@ -334,7 +334,7 @@ export const loopRecordRenderTests = [
     name: "loop-render/01: a row carries the phases entered, the attempt count and the terminal outcome",
     run: () => {
       const registry = [loopNode("loop:the-loop")];
-      const runs = ["continue", "verify", "continue"].map((phase, index) => run({
+      const runs = ["build", "verify", "build"].map((phase, index) => run({
         runId: `lr-1-000${index}`,
         createdAt: stamp(index),
         retryOf: index === 0 ? null : `lr-1-000${index - 1}`,
@@ -342,7 +342,7 @@ export const loopRecordRenderTests = [
         ...(index === 2 ? { state: "done", outcome: "done" } : {}),
       }));
       const document = renderExecutionDocument({ model: modelFor(registry, runs), registry, ref: "78/01" });
-      assert.ok(document.includes("phases `continue` → `verify`"), "the phases entered, in first-entry order");
+      assert.ok(document.includes("phases `build` → `verify`"), "the phases entered, in first-entry order");
       assert.ok(document.includes("3 attempts"), "the attempt count");
       assert.ok(document.includes("ended `done`"), "the terminal outcome");
 

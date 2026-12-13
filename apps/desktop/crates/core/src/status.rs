@@ -29,7 +29,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use crate::guard::{Budget, DaemonReport, DaemonState};
-use crate::supervision::{SupervisedChild, DECLARATION_ARGV_PREFIX};
+use crate::supervision::{admitted_declaration_argv, SupervisedChild};
 
 /// One live coding-assistant session (38/ADR-001) — a projection, never an authority:
 /// `workspaceId` (the join key), `repo` (the human label the fleet line renders),
@@ -322,10 +322,7 @@ fn declaration_child(row: &serde_json::Value) -> Option<SupervisedChild> {
         .iter()
         .map(|arg| arg.as_str().map(str::to_string))
         .collect::<Option<Vec<String>>>()?;
-    if argv.len() < DECLARATION_ARGV_PREFIX.len() {
-        return None;
-    }
-    if !argv.iter().zip(DECLARATION_ARGV_PREFIX.iter()).all(|(got, want)| got == want) {
+    if !admitted_declaration_argv(&argv) {
         return None;
     }
 
@@ -679,6 +676,21 @@ mod tests {
                 "the declaration set holds {expected} row(s) — {why}"
             );
         }
+    }
+
+    /// 229/05 (ADR-006 §4): the supervisor relaunches through the lifecycle verbs, so a row composed over
+    /// `aof work resume` or `aof work start` is admitted beside a `work loop` row, and nothing else is.
+    #[test]
+    fn the_gate_admits_the_lifecycle_verbs_and_nothing_else() {
+        let declarations = r#"{"ok":true,"rows":[
+            {"id":"r","argv":["work","resume","229"],"cwd":"C:/p"},
+            {"id":"s","argv":["work","start","229","--supervised"],"cwd":"C:/p"},
+            {"id":"m","argv":["mesh","serve","--serve"],"cwd":"C:/p"},
+            {"id":"w","argv":["work","stop","229"],"cwd":"C:/p"}
+        ],"skipped":[]}"#;
+        let children = parse_status(&doc_with(Some(declarations))).unwrap().declaration_children();
+        let ids: Vec<&str> = children.iter().map(|child| child.id.as_str()).collect();
+        assert_eq!(ids, vec!["r", "s"], "a resume row and a start row survive; a mesh verb and a stop never spawn as a declaration");
     }
 
     #[test]

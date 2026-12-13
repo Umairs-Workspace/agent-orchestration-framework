@@ -78,7 +78,7 @@ export function createMeshLauncher({ globalMeshPaths, readNodeRecords, forgetNod
 // server's admission gate warrants), so THIS launcher — which already owns config,
 // the workspace handle and every other injected provider — builds the resolver and
 // hands it down through the server's existing `resolveOrigin` seam.
-// milestone 38 / story 06 — ADR-014 AMENDMENT (2026-07-19, `aof:continue 38/06`
+// milestone 38 / story 06 — ADR-014 AMENDMENT (2026-07-19, `aof:build 38/06`
 // closing BLOCKER F-38.06 — the HYBRID transport). An option-(a) draft (push the
 // worker's frames straight at the mesh-relay broker) was FALSIFIED at source:
 // `serveRelay` binds LOOPBACK ONLY (mesh-relay.mjs:622), so a worker on ANOTHER
@@ -1225,7 +1225,7 @@ async function startLauncher(ws, options = {}) {
     // Hoist for the control recovery-push dispatch tick (below) — recovery mints through
     // the identical control-side write provider the PULL seam already resolved here.
     controlMintWriteCredential = resolvedMintWriteCredential;
-    // milestone 38 / story 06 — ADR-014 AMENDMENT (2026-07-19, `aof:continue 38/06`
+    // milestone 38 / story 06 — ADR-014 AMENDMENT (2026-07-19, `aof:build 38/06`
     // closing BLOCKER F-38.06 — the HYBRID transport's SAME-MACHINE leg). The
     // cross-machine leg is the FABRIC (the worker sends a terminal-frame UP its stream
     // client; this control server branches it to onTerminalFrame — below — never a

@@ -160,7 +160,7 @@ export type NextResponse = {
 
 export type FeedbackResponse = { ok: true; bullet: string };
 
-// The /api/work/continue envelope. `where` is the server's answer to the only question
+// The /api/work/build envelope. `where` is the server's answer to the only question
 // this endpoint exists to settle: does this continue run HERE, on a worker node — or is
 // it ALREADY running ("running": the ref or its milestone scope has an active
 // assignment; nothing was spawned or minted, the caller watches it instead)?
@@ -339,12 +339,12 @@ export const workApi = {
   // must not make that decision itself: that is how clicking Continue on a milestone a
   // worker owns used to start a rival local run on the control node.
   async continueWork(input: { ref: string; node?: string }): Promise<ContinueResponse> {
-    return this.dispatchPhase("continue", input);
+    return this.dispatchPhase("build", input);
   },
   // m42 wave (b) — one door per act: refine and verify are the SAME envelope with
   // their own phase. The server decides WHERE (running/local/remote); the button
   // never chooses a machine.
-  async dispatchPhase(phase: "continue" | "refine" | "verify", input: { ref: string; node?: string }): Promise<ContinueResponse> {
+  async dispatchPhase(phase: "build" | "refine" | "verify", input: { ref: string; node?: string }): Promise<ContinueResponse> {
     const response = await fetch(`/api/work/${phase}`, {
       method: "POST",
       headers: { "content-type": "application/json" },

@@ -13,7 +13,7 @@ import { defaultSessionDriver as _aofSessions } from "aof/session-services";
 // module: the live-PTY wait is not built (ADR-001 §2). The driver has no branch that skips
 // `stopForOutcome` for `needs-input`: it compares no outcome against the word, and every
 // `"needs-input"` it spells outside its transcript mapping (`readTranscriptTerminalOutcome`) is an
-// argument of `stopForOutcome(`. Fixture: `work:drive-continue` with `--answer` whose `runId` or
+// argument of `stopForOutcome(`. Fixture: `work:drive-build` with `--answer` whose `runId` or
 // session is not the lent run's refuses `drive-answer-not-own` before any mint or spawn; with its
 // own run, the fake PTY (the drive suite's, `test/support/mesh-worker-terminal-fixture.mjs`)
 // receives `--resume <the ask's session>` and a typed body byte-identical to the answer.
@@ -94,6 +94,8 @@ const WAIT_SITES = Object.freeze([
   { file: "packages/work-loop/src/wave.mjs", fn: "runLane", what: "wave.mjs's lane branch" },
   // 2026-11-14 — a repair session may ask the operator a decision or permission; it waits in place too.
   { file: "packages/work-loop/src/cycle.mjs", fn: "repairLaneHalt", what: "cycle.mjs's repair of a halt" },
+  // 229/08 (ADR-003 §2) — a plan's approval is the loop's ask with no session behind it; it waits in place too.
+  { file: "packages/work-loop/src/cycle.mjs", fn: "settleApproval", what: "cycle.mjs's plan approval" },
 ]);
 const REENTRY_SITE = Object.freeze({ file: "packages/work-loop/src/cycle.mjs", fn: "reenterPrimaryAsks", what: "the --resume re-entry" });
 const HALT_SPELLING = 'haltDecision("session-needs-input"';
@@ -105,6 +107,9 @@ const LOOP_STOPS_AT_130 = Object.freeze([
   "operator-interrupt", "lane-open-failed", "lane-merge-refused", "lane-merge-conflict",
   // 209/03 appends the board conflict, a halt a waiting lane never raises.
   "board-conflict",
+  // 229/08 appends a failed benchmark and a refused approval. A waiting approval parks on the one
+  // `session-needs-input` halt like any ask; only the operator's Reject, once answered, is `approval-refused`.
+  "benchmark-failed", "approval-refused",
 ]);
 
 function assertRead(what, count, floor, unit = "file(s)") {
@@ -213,7 +218,7 @@ async function withLentAnswer(body) {
       projectRoot,
       workDir,
       configPath: path.join(projectRoot, ".aof", "aof.config.json"),
-      config: { work: { dir: "wiki/work", autonomous: { maxAttempts: 3 } } },
+      config: { work: { dir: "wiki/work", loop: { maxAttempts: 3 } } },
     };
     const item = await resolveItemExact({ workspace }, "03/01");
     ({ record: { runId } } = await transitionRunStart(item, { now: new Date().toISOString() }));
@@ -317,10 +322,10 @@ export const archTests = [
     },
   },
   {
-    name: "arch/131 FF-13104 (acd-loop-ask-waits-in-place): fixture — work:drive-continue with an --answer that is not the lent run's own refuses drive-answer-not-own before any mint or spawn",
+    name: "arch/131 FF-13104 (acd-loop-ask-waits-in-place): fixture — work:drive-build with an --answer that is not the lent run's own refuses drive-answer-not-own before any mint or spawn",
     run: async () => {
-      const command = getCommand("work:drive-continue");
-      assert.ok(command != null, "NOT FOUND: work:drive-continue is not registered");
+      const command = getCommand("work:drive-build");
+      assert.ok(command != null, "NOT FOUND: work:drive-build is not registered");
       for (const [label, over] of [["a foreign run", { runId: "20260925T000000000Z-9999" }], ["a foreign session", { sessionId: "S2" }]]) {
         await withLentAnswer(async ({ workspace, item, runId, file }) => {
           const record = JSON.parse(await readFile(file, "utf8"));
@@ -331,7 +336,7 @@ export const archTests = [
           let resumed = false;
           stdin.resume = () => { resumed = true; return stdin; };
           const error = await refusalOf(command.run({ ref: "03/01", run: runId, answer: file }, { workspace, agentSessionDriverOptions: pty.options, stdin }));
-          assert.equal(error?.code, "drive-answer-not-own", `${label}: work:drive-continue refuses drive-answer-not-own before any mint or spawn — it answered ${error?.code ?? "no refusal"} (${error?.message ?? "it ran"})`);
+          assert.equal(error?.code, "drive-answer-not-own", `${label}: work:drive-build refuses drive-answer-not-own before any mint or spawn — it answered ${error?.code ?? "no refusal"} (${error?.message ?? "it ran"})`);
           assert.equal(pty.spawnCalls.length, 0, `${label}: refuses drive-answer-not-own before any mint or spawn — the PTY was spawned`);
           assert.equal(resumed, false, `${label}: stdin was never resumed`);
           assert.equal(JSON.stringify(await readRuns(item)), before, `${label}: refuses drive-answer-not-own before any mint or spawn — the runs changed`);
@@ -344,7 +349,7 @@ export const archTests = [
     run: async () => {
       await withLentAnswer(async ({ workspace, item, runId, file, env }) => {
         const pty = scriptedPty("S1");
-        await getCommand("work:drive-continue").run({ ref: "03/01", run: runId, answer: file }, { workspace, agentSessionDriverOptions: { ...pty.options, env }, stdin: new Readable({ read() {} }) });
+        await getCommand("work:drive-build").run({ ref: "03/01", run: runId, answer: file }, { workspace, agentSessionDriverOptions: { ...pty.options, env }, stdin: new Readable({ read() {} }) });
         assert.equal(pty.spawnCalls.length, 1, "one session was spawned");
         const args = pty.spawnCalls[0].args;
         const at = args.indexOf("--resume");

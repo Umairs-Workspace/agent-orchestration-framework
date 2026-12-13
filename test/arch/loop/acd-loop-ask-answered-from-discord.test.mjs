@@ -91,7 +91,9 @@ const INDEX = "packages/messaging/src/ask-messages.mjs";
 const ASK_WRITES = Object.freeze(["openAsk", "parkAsk", "clearAsk", "answerAsk"]);
 // FF-13113 (131/11, ADR-009), amended by FF-19106 (191/06, 191/ADR-006 §5): exactly these six.
 const COMMANDS_MODULE = "packages/messaging/src/discord-commands.mjs";
-const ALLOWED_VERBS = Object.freeze(["work:list", "work:loop", "mesh:session-start", "mesh:session-list", "mesh:session-end", "mesh:status"]);
+// 229/05 (229/ADR-006): the loop's stop, resume and start moved off `work:loop` onto the lifecycle verbs, so the
+// one `work:loop` of 191/ADR-006 §5 is now `work:start`, `work:stop` and `work:resume` — the ADR that widens the list.
+const ALLOWED_VERBS = Object.freeze(["work:list", "work:start", "work:stop", "work:resume", "mesh:session-start", "mesh:session-list", "mesh:session-end", "mesh:status"]);
 // Where each registered command answers, keyed `<command> <subcommand>`: 64 a private view, null an
 // action the channel sees. A row of the table with no entry here fails the fixture by name.
 const COMMAND_FLAGS = Object.freeze({
@@ -109,7 +111,8 @@ const STOP_CORE = "packages/work-loop/src/stop.mjs";
 const RESUME_SEGMENT = "loop-resumes";
 // FF-19107 (191/07, ADR-007).
 const BUTTONS_MODULE = "packages/messaging/src/discord-buttons.mjs";
-const BUTTON_VERBS = Object.freeze(["work:answer", "work:loop", "mesh:session-start"]);
+// 229/05 (229/ADR-006): the resume button's hand-off is `work:resume --hand-off`.
+const BUTTON_VERBS = Object.freeze(["work:answer", "work:resume", "mesh:session-start"]);
 const BUTTON_ID_PREFIXES = Object.freeze(["aof:answer:", "aof:resume", "aof:session"]);
 const MESSAGING_SRC = "packages/messaging/src/";
 
@@ -414,7 +417,7 @@ export const archTests = [
       const spawners = childProcessImporters(units);
       assert.deepEqual(spawners, [], `packages/core/src/discord/** imports no node:child_process — found in ${spawners.join(", ")}. A command dispatches a registered verb and starts no process (ADR-009's invariant)`);
       // FF-19106: exactly the six of 191/ADR-006 §5 — none other named, and none of them unnamed.
-      assert.deepEqual([...ALLOWED_VERBS], ["work:list", "work:loop", "mesh:session-start", "mesh:session-list", "mesh:session-end", "mesh:status"], "ALLOWED_VERBS is exactly the six verbs of 191/ADR-006 §5");
+      assert.deepEqual([...ALLOWED_VERBS], ["work:list", "work:start", "work:stop", "work:resume", "mesh:session-start", "mesh:session-list", "mesh:session-end", "mesh:status"], "ALLOWED_VERBS is exactly 191/ADR-006 §5's six, with work:loop's three actions on 229/ADR-006's lifecycle verbs");
       const { dispatched, strays, unreached } = verbCensus(commands.code);
       assertRead(`the invoke( calls in ${COMMANDS_MODULE}`, dispatched.length, ALLOWED_VERBS.length, "call(s)");
       assert.deepEqual(strays, [], `every invoke( in ${COMMANDS_MODULE} names one of ${ALLOWED_VERBS.join(", ")} — it also names ${strays.join(", ")}. A command dispatches only a verb 191/ADR-006 §5 lists; widening the list is an ADR, not an edit here`);
@@ -471,7 +474,7 @@ export const archTests = [
       const done = [{
         runId: "run-1", retryOf: null, state: "done", attempt: 1, failureReason: null, resumeAfter: null, reclaimedAt: null,
         createdAt: "2026-09-25T11:00:00.000Z", heartbeatAt: null, updatedAt: "2026-09-25T11:30:00.000Z",
-        brief: { loop: { loopRunId: "lr-1", scope: "131", level: "L2", cap: 3, phase: "continue", cycle: 1, startedAt: "2026-09-25T11:00:00.000Z", id: "loop:autonomous-cascade", supervised: true } },
+        brief: { loop: { loopRunId: "lr-1", scope: "131", level: "L2", cap: 3, phase: "build", cycle: 1, startedAt: "2026-09-25T11:00:00.000Z", id: "loop:plan-cascade", supervised: true } },
       }];
       const decide = (resumeRequested) => decideSupervisedDeclarations({
         workspaces: [{ workspaceId: "w", projectRoot: "C:/repo", items: [{ ref: "131", runs: done }] }],
@@ -538,7 +541,7 @@ export const archTests = [
         await press(`aof:resume:${other.projectRoot}:ws-b:999`);
         await press("aof:session:ws-b:192/00:node-b");
         assert.deepEqual(dispatched.map(({ id, input, root }) => ({ id, input, root })), [
-          { id: "work:loop", input: { scope: "191", handOff: true }, root: home.projectRoot },
+          { id: "work:resume", input: { ref: "191", handOff: true }, root: home.projectRoot },
           { id: "mesh:session-start", input: { project: "ws-a", item: "191/02", node: "node-a", waitMs: 45000 }, root: home.projectRoot },
         ], "the scope, item, node, project and workspace are the index record's — nothing from the id's extra segments");
       } finally {

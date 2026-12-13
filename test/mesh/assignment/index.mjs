@@ -12,7 +12,7 @@
 // milestone 63 / story 03 — A MESH ASSIGNMENT RESOLVES TO A LOOP CALL: the one dispatchable
 // phase with an orchestrator session to remove (`autonomous`) stops being a slash command
 // typed into an interactive PTY and becomes a LOOP LAUNCH carrying the assigned scope, riding
-// the directive additively beside `baseBranch` and `commit`; `refine`, `continue` and `verify`
+// the directive additively beside `baseBranch` and `commit`; `refine`, `build` and `verify`
 // keep the exact bytes a delivered tree sends; a story-shaped ref is refused AT THE CONTROL
 // before a directive is sent; and no leasing, reclaim, presence, routing, PTY, streaming,
 // completion or NEEDS_INPUT machinery moves. Task features 00, 01, 02 and 04 (03 is @manual),

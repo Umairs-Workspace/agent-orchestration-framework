@@ -145,12 +145,12 @@ const recorderTests = [
       assert.deepEqual(proc.stderrOut, ["boom\n"], "stderr still reaches its stream");
       assert.match(log(), /stderr boom/);
       proc.stderrOut.length = 0;
-      proc.stdout.write("Driving 127/01 — continue, cycle 1 of 6, L2.\n");
-      assert.deepEqual(proc.stdoutOut, ["Driving 127/01 — continue, cycle 1 of 6, L2.\n"], "stdout still reaches its stream, untouched");
+      proc.stdout.write("Driving 127/01 — build, cycle 1 of 6, L2.\n");
+      assert.deepEqual(proc.stdoutOut, ["Driving 127/01 — build, cycle 1 of 6, L2.\n"], "stdout still reaches its stream, untouched");
       assert.deepEqual(proc.stderrOut, [`Exit diagnostics: ${handle.logPath}\n`], "…and the FIRST stdout line is what announces the log, once, on stderr");
       proc.stdout.write("Driving 127/02 — refine, cycle 1 of 6, L2.\n");
       assert.equal(proc.stderrOut.length, 1, "once");
-      assert.match(log(), /stdout Driving 127\/01 — continue/, "…and the loop's own narration is in the log, so it reads as the whole run");
+      assert.match(log(), /stdout Driving 127\/01 — build/, "…and the loop's own narration is in the log, so it reads as the whole run");
       assert.ok(!log().includes("stderr Exit diagnostics"), "the announcement itself is not teed back into the log");
       handle.uninstall();
     },

@@ -141,7 +141,7 @@ export const memoryVocabularyTests = [
         ["none", null, "conforming"],
         ["rule:.aof/rules/cleanup.md", "45/R13", "conforming"],
         ["control:153/FF-15301", "45/R13", "conforming"],
-        ["prompt:packages/acd/assets/commands/continue.md", "45/R13", "conforming"],
+        ["prompt:packages/acd/assets/commands/build.md", "45/R13", "conforming"],
         ["prompt:", null, "promotion"],
         ["invented:value", null, "promotion"],
         ["none", "nonsense", "recurs"],

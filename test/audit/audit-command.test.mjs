@@ -87,7 +87,7 @@ const REGISTRY = Object.freeze({
     "measurement: [module:src/run-store.mjs#attempts]",
     "actuator: [command:work:run-start]",
     "cadence: event:per-item",
-    "ceiling: [config:work.autonomous.maxAttempts]",
+    "ceiling: [config:work.loop.maxAttempts]",
     "owner: actor:chief",
     "optimizing: false",
     "layer: operational",
@@ -624,7 +624,7 @@ export const auditCommandTests = [
       // so the culprit-subtraction was never reached and deleting it left the case green. This
       // instrument is owned by two loops whose reference is set by a third — read off the shipped
       // records here so the pin fails if the registry stops having that shape.
-      const OWNED = "prose:packages/acd/assets/commands/continue.md";
+      const OWNED = "prose:packages/acd/assets/commands/build.md";
       const owners = ownersOfInstrument(OWNED, model);
       assert.ok(owners.length >= 2, `non-vacuous: ${OWNED} is owned by ${owners.length} loops`);
       const audience = resolveAddressees(OWNED, model, escalationActorOf(model));
@@ -643,7 +643,7 @@ export const auditCommandTests = [
           finding("audit-suite-unregistered", "error", "test/arch/a.test.mjs"),
           // A NON-escalating census code, so the addressee set this leg compares is the pure
           // reference-owner resolution and not one the bypass has already widened.
-          finding("audit-baseline-unreasoned", "error", "packages/acd/assets/commands/continue.md"),
+          finding("audit-baseline-unreasoned", "error", "packages/acd/assets/commands/build.md"),
         ]),
         evidence: evidenceLane([]),
       });
@@ -1052,8 +1052,8 @@ export const auditCommandTests = [
 
         // …WHILE A FILE THE REGISTRY NAMES ONCE still resolves to that pointer, which is what lets
         // an owner be found at all — the ambiguity rule is a refusal, not a blanket fallback.
-        const single = instrumentFor({ path: path.join(repoRoot, "packages", "acd", "assets", "commands", "continue.md") }, { model: await loadLoops(BUNDLE), repoRoot });
-        assert.equal(single, "prose:packages/acd/assets/commands/continue.md");
+        const single = instrumentFor({ path: path.join(repoRoot, "packages", "acd", "assets", "commands", "build.md") }, { model: await loadLoops(BUNDLE), repoRoot });
+        assert.equal(single, "prose:packages/acd/assets/commands/build.md");
       });
     },
   },

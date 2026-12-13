@@ -115,7 +115,7 @@ export const meshWorkerWithdrawSettleTests = [
 
       const running = handler({
         kind: "directive", to: NODE_ID, assignmentId: "asg-live", itemRef: fx.itemRef,
-        workspaceId: fx.workspaceId, at: NOW, command: "/aof:continue",
+        workspaceId: fx.workspaceId, at: NOW, command: "/aof:build",
       });
       await waitFor(() => exitLever != null && ptys.length === 1);
 
@@ -309,7 +309,7 @@ export const meshWorkerWithdrawSettleTests = [
           onLog: (entry) => logs.push(entry),
           spawnRuntime: scriptedSpawnRuntime("done"),
         });
-        await handler({ kind: "directive", to: NODE_ID, assignmentId: "asg-wsl", itemRef: fx.itemRef, workspaceId: fx.workspaceId, at: NOW, command: "/aof:continue" });
+        await handler({ kind: "directive", to: NODE_ID, assignmentId: "asg-wsl", itemRef: fx.itemRef, workspaceId: fx.workspaceId, at: NOW, command: "/aof:build" });
         const log = logs.find((entry) => entry.code === "workspace-load-failed");
         assert.ok(log, "the failure reaches onLog with its code");
         assert.equal(log.level, "warn", "…at level warn");
@@ -332,7 +332,7 @@ export const meshWorkerWithdrawSettleTests = [
           onLog: (entry) => logs.push(entry),
           spawnRuntime: scriptedSpawnRuntime("done"),
         });
-        await handler({ kind: "directive", to: NODE_ID, assignmentId: "asg-ref", itemRef: "99/99", workspaceId: fx.workspaceId, at: NOW, command: "/aof:continue" });
+        await handler({ kind: "directive", to: NODE_ID, assignmentId: "asg-ref", itemRef: "99/99", workspaceId: fx.workspaceId, at: NOW, command: "/aof:build" });
         const log = logs.find((entry) => entry.code === "assignment-ref-unresolved");
         assert.ok(log, "the unresolved ref reaches onLog with its code");
         assert.equal(log.level, "warn");
@@ -360,7 +360,7 @@ export const meshWorkerWithdrawSettleTests = [
             throw new Error("driver blew up mid-run");
           },
         });
-        await handler({ kind: "directive", to: NODE_ID, assignmentId: "asg-boom", itemRef: fx.itemRef, workspaceId: fx.workspaceId, at: NOW, command: "/aof:continue" });
+        await handler({ kind: "directive", to: NODE_ID, assignmentId: "asg-boom", itemRef: fx.itemRef, workspaceId: fx.workspaceId, at: NOW, command: "/aof:build" });
         const log = logs.find((entry) => entry.code === "assignment-execution-failed");
         assert.ok(log, "the generic fault reaches onLog with its code");
         assert.equal(log.level, "warn");

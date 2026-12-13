@@ -1,4 +1,5 @@
 import { commandError } from "@aof/contracts/error";
+import { currentRunPhase, currentRunRecords } from "@aof/contracts/legacy-run-values";
 
 // Core supplies configured resolution, execution, mesh and transition services.
 export function createRunStatusCommand({ resolveItem, readRuns, readWorkerRuns, readStreamedItemRow, executionScopeRef, attemptElapsedMs }) {
@@ -50,7 +51,7 @@ function runLine(run, now) {
 
   // The loop envelope, READ. A cycle without a cap, or a cap without a cycle, is not a ratio and
   // is not printed as one.
-  if (loop?.phase != null) parts.push(loop.phase);
+  if (loop?.phase != null) parts.push(currentRunPhase(loop.phase));
   if (loop?.cycle != null && loop?.cap != null) parts.push(`${loop.cycle}/${loop.cap}`);
   if (loop?.level != null) parts.push(loop.level);
 
@@ -105,7 +106,7 @@ const runStatusCommand = {
       // runs is an EMPTY history — "Could not load runs" for a listed item was
       // a lie about existence.
       const streamed = await streamedScoped(ref);
-      if (streamed != null) return { ref, runs: streamed.runs, fromWorker: true, answeredFrom: "cache", reportedBy: streamed.reportedBy };
+      if (streamed != null) return { ref, runs: currentRunRecords(streamed.runs), fromWorker: true, answeredFrom: "cache", reportedBy: streamed.reportedBy };
       const row = await readStreamedItemRow(ctx.workspace, ref, { globalWorkStoreOptions: ctx.globalWorkStoreOptions ?? {} });
       if (row != null) return { ref, runs: [], fromWorker: true, answeredFrom: "cache" };
       throw commandError(`No item resolves to ref "${ref}".`, "ref-not-found", 404);
@@ -118,7 +119,7 @@ const runStatusCommand = {
     // takes it for a statement about the item rather than about this checkout.
     if (item.dir == null) {
       const streamed = await streamedScoped(item.ref);
-      if (streamed != null) return { ref: item.ref, runs: streamed.runs, fromWorker: true, answeredFrom: "cache", reportedBy: streamed.reportedBy };
+      if (streamed != null) return { ref: item.ref, runs: currentRunRecords(streamed.runs), fromWorker: true, answeredFrom: "cache", reportedBy: streamed.reportedBy };
       return { ref: item.ref, runs: [], fromWorker: true, answeredFrom: "cache", reportedBy: item.reportedBy ?? null };
     }
 
@@ -128,9 +129,10 @@ const runStatusCommand = {
     const runs = await readRuns(item);
     if (runs.length === 0) {
       const streamed = await streamedScoped(item.ref);
-      if (streamed != null) return { ref: item.ref, runs: streamed.runs, fromWorker: true, answeredFrom: "cache", reportedBy: streamed.reportedBy };
+      if (streamed != null) return { ref: item.ref, runs: currentRunRecords(streamed.runs), fromWorker: true, answeredFrom: "cache", reportedBy: streamed.reportedBy };
     }
-    return { ref: item.ref, runs, answeredFrom: item.answeredFrom ?? "disk" };
+    // 229/06 (ADR-007 §3) — the records are READ as `build`; the files on disk keep what they were written with.
+    return { ref: item.ref, runs: currentRunRecords(runs), answeredFrom: item.answeredFrom ?? "disk" };
   },
 
   cli: {

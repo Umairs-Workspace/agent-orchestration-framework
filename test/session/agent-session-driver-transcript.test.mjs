@@ -984,7 +984,7 @@ export const agentSessionDriverTranscriptTests = [
       await writeFile(path.join(dir, "known-session.jsonl"), "{}\n", "utf8");
       const fake = createFakePtySpawn({ onWrite: ({ emitExit }) => emitExit(0) });
       const result = await driveInteractiveClaudeSession(
-        { itemRef: "70/04", worktreeCwd: cwd, task: "fix", command: "/aof:continue 70/04" },
+        { itemRef: "70/04", worktreeCwd: cwd, task: "fix", command: "/aof:build 70/04" },
         {
           ptySpawn: fake.spawn,
           which: createFakeWhich(["claude"]),
@@ -1029,7 +1029,7 @@ export const agentSessionDriverTranscriptTests = [
     run: async () => {
       const fake = createFakePtySpawn({ onWrite: ({ emitData }) => emitData("Decision needed: …\r\nNEEDS_INPUT\r\n") });
       const result = await driveInteractiveClaudeSession(
-        { itemRef: "05/01", worktreeCwd: os.tmpdir(), task: "build", command: "/aof:continue 05/01" },
+        { itemRef: "05/01", worktreeCwd: os.tmpdir(), task: "build", command: "/aof:build 05/01" },
         { ptySpawn: fake.spawn, which: createFakeWhich(["claude"]), env: { ...process.env, CLAUDE_CONFIG_DIR: path.join(os.tmpdir(), "aof-f13117-none") }, commandDelayMs: 0 },
       );
       assert.equal(result.outcome, "needs-input");

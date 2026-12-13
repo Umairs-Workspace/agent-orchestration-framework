@@ -18,7 +18,7 @@ const has = (rel, needle) => read(rel).toLowerCase().includes(needle.toLowerCase
 
 const DESIGNER = "packages/acd/assets/agents/aof-designer.md";
 const VERIFY = "packages/acd/assets/commands/verify.md";
-const CONTINUE = "packages/acd/assets/commands/continue.md";
+const CONTINUE = "packages/acd/assets/commands/build.md";
 
 export const archTests = [
   {

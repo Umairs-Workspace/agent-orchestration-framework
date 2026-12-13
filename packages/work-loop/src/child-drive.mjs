@@ -146,6 +146,26 @@ export function createChildDrive({ getRuntimeRoot, isPackaged, getCliEntry, runB
   // `runBounded`'s own seam. A missing `ref`/`phase`/`runId`/`lane` is a caller error and
   // throws before any spawn — never a `died`. `status` (optional, 162/ADR-004) arms the status
   // ticker for the life of the spawn.
+  // THE FAMILY'S ONE SPAWN (FF-12902): every child this module starts — a lane drive, and 229/04's start children —
+  // is this bounded, shell-less process, in its own console.
+  async function boundedChild({ args, cwd, env, deadlineMs, signal, graceMs, spawnChild }) {
+    return await runBounded({
+      command: process.execPath,
+      args,
+      cwd,
+      env: { ...process.env, ...(env ?? {}) },
+      stdin: "pipe",
+      // 129/06 F-63 — the lane child holds its OWN console: the session it drives is killed with a
+      // console-scoped kill (node-pty's ConPTY console-list agent) and that kill must never reach
+      // the loop's console (loop death #5, 2026-09-15). A no-op off win32.
+      ownConsole: true,
+      ...(deadlineMs == null ? {} : { deadlineMs }),
+      ...(signal == null ? {} : { signal }),
+      ...(graceMs == null ? {} : { graceMs }),
+      ...(spawnChild == null ? {} : { spawnChild }),
+    });
+  }
+
   async function spawnLaneDrive({
     ref,
     phase,
@@ -211,21 +231,7 @@ export function createChildDrive({ getRuntimeRoot, isPackaged, getCliEntry, runB
     const ticker = driveStatus?.startDriveStatus({ ref, runId, lane, env, status }) ?? null;
     let spawn;
     try {
-      spawn = await runBounded({
-        command: process.execPath,
-        args,
-        cwd: lane,
-        env: { ...process.env, ...(env ?? {}) },
-        stdin: "pipe",
-        // 129/06 F-63 — the lane child holds its OWN console: the session it drives is killed with a
-        // console-scoped kill (node-pty's ConPTY console-list agent) and that kill must never reach
-        // the loop's console (loop death #5, 2026-09-15). A no-op off win32.
-        ownConsole: true,
-        ...(deadlineMs == null ? {} : { deadlineMs }),
-        ...(signal == null ? {} : { signal }),
-        ...(graceMs == null ? {} : { graceMs }),
-        ...(spawnChild == null ? {} : { spawnChild }),
-      });
+      spawn = await boundedChild({ args, cwd: lane, env, deadlineMs, signal, graceMs, spawnChild });
     } finally {
       // Settled — timed out, cancelled or finished — so no status line for it is printed after.
       ticker?.stop();
@@ -249,5 +255,19 @@ export function createChildDrive({ getRuntimeRoot, isPackaged, getCliEntry, runB
     return answer(document.ok === false ? "refused" : "document");
   }
 
-  return Object.freeze({ loopFixFilePath, loopRepairFilePath, loopReviewFilePath, childDriveOutcome, spawnLaneDrive, withDriveStatus });
+  // 229/04 — `aof work start`'s two children, through this module's one spawn seam: the judgement session
+  // (`aof work drive assess <ref> [--autonomous] [--decide <spike>] --json`, which reads one JSON document as a
+  // lane drive's does) and a range member's loop (`aof work loop <ref> --quiet [flags]` in its lane, whose
+  // exit is its answer: the parent reads the member's status from the record once the lane is merged home).
+  async function spawnStartChild({ verb, cwd, env, deadlineMs, signal, graceMs, spawnChild } = {}) {
+    if (!Array.isArray(verb) || verb.length === 0 || typeof cwd !== "string" || cwd.length === 0) {
+      throw new TypeError("spawnStartChild: \"verb\" and \"cwd\" are required.");
+    }
+    const spawn = await boundedChild({ args: isPackaged() ? verb : [getCliEntry(), ...verb], cwd, env, deadlineMs, signal, graceMs, spawnChild });
+    const document = parseDocument(spawn.stdout);
+    const outcome = spawn.outcome === "deadline-expired" ? "timeout" : spawn.outcome === "aborted" ? "aborted" : spawn.outcome !== "exited" ? "died" : "exited";
+    return { outcome, document, exitCode: spawn.exitCode ?? null, stderrTail: stderrTail(spawn.stderr) };
+  }
+
+  return Object.freeze({ loopFixFilePath, loopRepairFilePath, loopReviewFilePath, childDriveOutcome, spawnLaneDrive, spawnStartChild, withDriveStatus });
 }

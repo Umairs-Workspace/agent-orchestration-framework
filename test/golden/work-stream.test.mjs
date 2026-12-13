@@ -504,12 +504,12 @@ workStreamTests.push(
       // E4 and E5's second half: resumed, the loop drives the story through build and review, and
       // each status change the run and its sessions make reaches the board in that order.
       const driver = completingDriver(fx, { onCommand: (command) => {
-        if (command.startsWith("/aof:continue")) session("in-review");
+        if (command.startsWith("/aof:build")) session("in-review");
         if (command.startsWith("/aof:verify")) session("done");
       } });
       const resumed = await runCollected({ scope: "03" }, { ...ctx, agentSessionDriverOptions: driver.options });
       assert.notEqual(resumed.state.act.stop, "board-conflict", resumed.lines.join("\n"));
-      assert.ok(driver.typed.some(command => command.startsWith("/aof:continue")), "the loop drove the next phase");
+      assert.ok(driver.typed.some(command => command.startsWith("/aof:build")), "the loop drove the next phase");
       const mapped = boardDefinition(fx.projectRoot).mappings.states.story;
       const sequence = states();
       assert.deepEqual(sequence.slice(-2), [mapped["in-review"], mapped.done], `the board saw ${sequence.join(" → ")}`);
@@ -1080,10 +1080,10 @@ workStreamTests.push(
       assert.equal(story().title, "03/01 · Renamed upstream", "no update for 03/01's issue reached the board");
       assert.equal((await defaultApplication.invoke("work:resync-board", { ref: "03/01" }, ctx)).resynced, true);
       assert.notEqual(story().title, "03/01 · Renamed upstream", "the issue's title is AOF's again");
-      const driver = completingDriver(fx, { onCommand: command => { if (command.startsWith("/aof:continue")) aof("status", "03/01", "in-review"); } });
+      const driver = completingDriver(fx, { onCommand: command => { if (command.startsWith("/aof:build")) aof("status", "03/01", "in-review"); } });
       const resumed = await runCollected({ scope: "03" }, { ...ctx, agentSessionDriverOptions: driver.options });
       assert.notEqual(resumed.state.act.stop, "board-conflict", resumed.lines.join("\n"));
-      assert.ok(driver.typed.some(command => command.startsWith("/aof:continue")), "the loop drove the next phase");
+      assert.ok(driver.typed.some(command => command.startsWith("/aof:build")), "the loop drove the next phase");
     });
   } },
   { name: "219/03 task01 E4 · An edit overwritten by AOF's write is caught by the next poll", async run() {

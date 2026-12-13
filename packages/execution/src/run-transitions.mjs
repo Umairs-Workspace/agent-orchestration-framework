@@ -1,6 +1,4 @@
-
-
-
+import { currentRunPhase } from "@aof/contracts/legacy-run-values";
 // Domain transitions receive the configured effect runtime from core. Construction performs no I/O.
 export function createRunTransitions({ completeRun, startRun, retryRun, reclaimRun, staleRunningRuns, consumeHeartbeatQueue, applicableReactors, openEffectsJournal, appendEvent, drainEffects, runEffectsEphemeral, reachableLoci, reportDegrade, guardItemLock, claudeProjectsDir }) {
 // src/effects/run-transitions.mjs — the run store's TRANSITION seam (m42 wave (d) leg
@@ -241,9 +239,10 @@ async function transitionStaleRunsReclaimed(items, { now, stalenessThreshold, ow
 // completion in an `autoSync: true` workspace pay its own integration step in
 // place while every other posture leaves it deferred for the integration's verb.
 // runPhase(record) — the loop phase a run was minted for: `brief.loop.phase` when a loop declared one
-// (`refine`, `continue`, `verify`, `repair`), `null` for every other run. Read here, once, for both events.
+// (`refine`, `build`, `verify`, `repair`), `null` for every other run. Read here, once, for both events.
 function runPhase(record) {
-  const phase = record?.brief?.loop?.phase;
+  // 229/06 (ADR-007 §3) — a run recorded before the rename names its phase `continue`; the event says `build`.
+  const phase = currentRunPhase(record?.brief?.loop?.phase);
   return typeof phase === "string" && phase.length > 0 ? phase : null;
 }
 

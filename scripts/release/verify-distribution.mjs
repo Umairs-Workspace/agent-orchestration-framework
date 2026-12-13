@@ -117,7 +117,7 @@ export async function verifyDistribution({ stageDir, os: targetOs, arch }) {
     assert.ok(reported.startsWith(version + ' (embedded '), reported);
     assert.equal(run(['--help']), execFileSync(process.execPath, [path.join(repoRoot, 'packages/core/bin/aof.mjs'), '--help'], { cwd: project, env: { ...env, NODE_OPTIONS: '' }, encoding: 'utf8' }));
     run(['work', 'init', project, '--runtime', 'claude,codex', '--json']);
-    assert.match(await readFile(path.join(project, '.codex/skills/aof-continue/SKILL.md'), 'utf8'), /aof work/u);
+    assert.match(await readFile(path.join(project, '.codex/skills/aof-build/SKILL.md'), 'utf8'), /aof work/u);
     // Child entries are self-contained bundles; the release has no core CLI
     // payload and no workspace packages from which they could import code.
     assert.ok(!(await readdir(path.join(installed, 'src'))).includes('cli.mjs'));

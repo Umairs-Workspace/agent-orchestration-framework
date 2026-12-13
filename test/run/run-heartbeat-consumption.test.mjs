@@ -95,7 +95,7 @@ export const runHeartbeatConsumptionTests = [
       const fake = createFakePtySpawn();
       let completionArgs = null;
       const result = await driveInteractiveClaudeSession(
-        { itemRef: "69/01", worktreeCwd: "/tmp/wt", task: "heartbeat", command: "/aof:continue 69/01" },
+        { itemRef: "69/01", worktreeCwd: "/tmp/wt", task: "heartbeat", command: "/aof:build 69/01" },
         {
           ptySpawn: fake.spawn,
           which: createFakeWhich(["claude"]),

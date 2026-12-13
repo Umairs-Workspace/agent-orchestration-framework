@@ -66,7 +66,7 @@ async function writeLoopStream(root, { state = "running", node = null, heartbeat
   const record = {
     runId: "run-1", itemRef: "03/01", state, attempt: 1, outcome: state === "running" ? null : state,
     sessionId: null,
-    brief: brief ?? { loop: { loopRunId: "L1", scope: "03", level: "L2", cap: 3, phase: "continue", cycle: 1, startedAt: "2026-09-13T00:00:00.000Z", id: "loop-id", supervised: false } },
+    brief: brief ?? { loop: { loopRunId: "L1", scope: "03", level: "L2", cap: 3, phase: "build", cycle: 1, startedAt: "2026-09-13T00:00:00.000Z", id: "loop-id", supervised: false } },
     createdAt: "2026-09-13T00:00:00.000Z", updatedAt: heartbeatAt,
     failureReason: null, heartbeatAt, retryOf: null, reclaimedAt: null, node,
   };

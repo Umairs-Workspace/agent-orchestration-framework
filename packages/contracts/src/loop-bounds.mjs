@@ -117,6 +117,41 @@ export function progressMaxResetsFromConfig(workspace) {
   return resolveProgressMaxResets(loopConfig(workspace)?.progressMaxResets);
 }
 
+// ── THE BENCHMARK COMMAND (229/08 Q1, 229/ADR-003 §2) ─────────────────────────
+//
+// A plan's benchmark step runs the project's own command, configured as `work.rubric` is:
+// `work.benchmark: { command, args, timeLimitMs }`, and exit 0 passes. Read here beside the loop's
+// other bounds, through this one resolver, so the loop refuses a missing or malformed key before
+// any session starts rather than after a build has been paid for.
+export const BENCHMARK_CONFIG_KEY = "work.benchmark";
+export const DEFAULT_BENCHMARK_TIME_LIMIT_MS = 30 * 60 * 1000;
+
+// resolveBenchmark(value) → `{ configured: false }` when the key is absent; `{ configured: true,
+// invalid }` naming what is wrong; else `{ configured: true, command, args, timeLimitMs, line }`, where
+// `line` is the command as the operator reads it.
+export function resolveBenchmark(value) {
+  if (value === undefined || value === null) return { configured: false };
+  if (typeof value !== "object" || Array.isArray(value)) {
+    return { configured: true, invalid: `${BENCHMARK_CONFIG_KEY} must be an object, { "command": "<program>", "args": [...], "timeLimitMs": <ms> }` };
+  }
+  if (typeof value.command !== "string" || value.command.trim() === "") {
+    return { configured: true, invalid: `${BENCHMARK_CONFIG_KEY} has no "command": name the program the benchmark runs` };
+  }
+  const args = value.args ?? [];
+  if (!Array.isArray(args) || !args.every((arg) => typeof arg === "string")) {
+    return { configured: true, invalid: `${BENCHMARK_CONFIG_KEY}.args must be a list of strings` };
+  }
+  const timeLimitMs = value.timeLimitMs ?? DEFAULT_BENCHMARK_TIME_LIMIT_MS;
+  if (!Number.isSafeInteger(timeLimitMs) || timeLimitMs <= 0) {
+    return { configured: true, invalid: `${BENCHMARK_CONFIG_KEY}.timeLimitMs, the time limit, must be a positive whole number of milliseconds` };
+  }
+  return { configured: true, command: value.command, args: [...args], timeLimitMs, line: [value.command, ...args].join(" ") };
+}
+
+export function benchmarkFromConfig(workspace) {
+  return resolveBenchmark(workspace?.config?.work?.benchmark);
+}
+
 // ── THE CONCURRENCY MODE (129/ADR-001 §1) ────────────────────────────────────
 //
 // `work.loop.concurrency` is a MODE, not a number, and it lives here because every
@@ -277,7 +312,7 @@ export function withAutoApproveSetting(config, value) {
 // The loop's settings are self-contained under `work.loop`: beside the mode sit
 // `work.loop.dispatch.concurrency` — the loop's own bound on concurrent lanes — and
 // `work.loop.agents.<phase>.mode` for the two driven phases that resolve a role mode
-// (`refine`, `continue`; `verify` reads none). Each answers its member VERBATIM and
+// (`refine`, `build`; `verify` reads none). Each answers its member VERBATIM and
 // `null` for anything else — no clamp, no trim, no case-fold, never a throw — and `null`
 // means UNSET. This leaf declares `work.loop.*` keys and nothing else (69/ADR-001; FF-6901
 // holds the line), so no workspace twin is read here. An unset lane bound inherits
@@ -306,8 +341,8 @@ export function loopAgentRefineModeFromConfig(workspace) {
   return resolveLoopAgentMode(loopAgentsConfig(workspace)?.refine?.mode);
 }
 
-export function loopAgentContinueModeFromConfig(workspace) {
-  return resolveLoopAgentMode(loopAgentsConfig(workspace)?.continue?.mode);
+export function loopAgentBuildModeFromConfig(workspace) {
+  return resolveLoopAgentMode(loopAgentsConfig(workspace)?.build?.mode);
 }
 
 // The phase → config-shaped resolver map the drive composes its flag from (129/07 task 02).
@@ -315,7 +350,7 @@ export function loopAgentContinueModeFromConfig(workspace) {
 // `null` — no flag.
 export const LOOP_AGENT_MODE_RESOLVERS = Object.freeze({
   refine: loopAgentRefineModeFromConfig,
-  continue: loopAgentContinueModeFromConfig,
+  build: loopAgentBuildModeFromConfig,
 });
 
 // The loop key's member value, or `null` when it is unset or the phase resolves no mode. The
@@ -324,6 +359,14 @@ export function loopAgentModeFromConfig(workspace, phase) {
   if (!Object.prototype.hasOwnProperty.call(LOOP_AGENT_MODE_RESOLVERS, phase)) return null;
   return LOOP_AGENT_MODE_RESOLVERS[phase](workspace);
 }
+
+// THE ATTEMPT CEILING'S ACCESSOR (229/ADR-007 §2). The ceiling moved from the `autonomous` namespace to the loop's, and this
+// leaf is the one reader of the loop's keys (FF-6901), so every site that resolves it asks here. The answer is the RAW value,
+// with no default: each of the four resolution sites supplies the one fallback literal it always did (53/FF-5310), and the
+// doctor's `cap-declared` check inspects the declaration as written. It is NOT a member of the resolver maps below: the
+// key is TWO bounds (the loop's per-phase cap and the retry ceiling), so it is given no range and no clamp here
+// (61/ADR-009 §4 and FF-6111 hold that, and `acd-prompt-bounds-name-their-home` names it as the one key it admits without one).
+export const maxAttemptsFromConfig = (config) => loopConfig({ config })?.maxAttempts;
 
 // The registry's config-pointer authority is derived from callable resolvers,
 // never from a parallel allow-list that can claim a key nobody actually reads.
@@ -345,7 +388,7 @@ export const LOOP_BOUND_CONFIG_RESOLVERS = Object.freeze({
   // this order; each answers null when unset (inherit the workspace twin).
   "work.loop.dispatch.concurrency": loopDispatchConcurrencyFromConfig,
   "work.loop.agents.refine.mode": loopAgentRefineModeFromConfig,
-  "work.loop.agents.continue.mode": loopAgentContinueModeFromConfig,
+  "work.loop.agents.build.mode": loopAgentBuildModeFromConfig,
   // 143/01 (ADR-002 §1) — the refine mode, appended last with the concurrency mode's discipline, so
   // the loop family names no `work.loop.*` key these maps do not carry (FF-12901).
   "work.loop.refine": loopRefineFromConfig,
@@ -413,7 +456,7 @@ export const LOOP_BOUND_VALUE_RESOLVERS = Object.freeze({
   // 129/07 — the value-shaped twins of the three above, in the same order.
   "work.loop.dispatch.concurrency": resolveLoopDispatchConcurrency,
   "work.loop.agents.refine.mode": resolveLoopAgentMode,
-  "work.loop.agents.continue.mode": resolveLoopAgentMode,
+  "work.loop.agents.build.mode": resolveLoopAgentMode,
   // 143/01 — its value-shaped twin, in the same position.
   "work.loop.refine": resolveLoopRefine,
   // 147/00 — its value-shaped twin, in the same position.
@@ -517,7 +560,7 @@ export function loopRuntimeFromConfig(workspace) {
 export function resolveLoopPhaseRuntimes(value) {
   if (value === undefined) return {};
   if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
-  return Object.entries(value).every(([phase, runtime]) => ["refine", "continue", "verify"].includes(phase) && EXECUTION_RUNTIMES.includes(runtime)) ? value : null;
+  return Object.entries(value).every(([phase, runtime]) => ["refine", "build", "verify"].includes(phase) && EXECUTION_RUNTIMES.includes(runtime)) ? value : null;
 }
 export function loopPhaseRuntimesFromConfig(workspace) {
   return resolveLoopPhaseRuntimes(loopConfig(workspace)?.runtimes);
@@ -534,7 +577,7 @@ export function loopPhaseRuntimesSettingFromConfig(workspace) {
 // off, or a record written before 222) answers review with its recorded continue envelope.
 export function executionForPhase(execution, phase) {
   const reviewed = phase === "review" && execution?.version === 2 && execution.phaseExecutions?.review != null;
-  const selected = reviewed ? "review" : phase === "repair" || phase === "review" || phase === "build" ? "continue" : phase;
+  const selected = reviewed ? "review" : phase === "repair" || phase === "review" ? "build" : phase;
   return execution?.version === 2 ? execution.phaseExecutions[selected] : execution;
 }
 // The resolved `{ runtime, model, modelSource, effort, effortSource }` a phase runs on. Review reads its
@@ -542,7 +585,7 @@ export function executionForPhase(execution, phase) {
 export function phaseChoiceOf(execution, phase) {
   if (execution == null) return null;
   const native = executionForPhase(execution, phase);
-  const key = phase === "review" && native?.phases?.review != null ? "review" : phase === "repair" || phase === "review" || phase === "build" ? "continue" : phase;
+  const key = phase === "review" && native?.phases?.review != null ? "review" : phase === "repair" || phase === "review" ? "build" : phase;
   const entry = native?.phases?.[key];
   return entry == null ? null : { runtime: native.runtime, model: entry.model, modelSource: entry.modelSource, effort: entry.effort, effortSource: entry.effortSource };
 }
@@ -555,7 +598,7 @@ export function parseRuntimeChoices(value) {
   const result = {};
   const named = value => typeof value === "string" && value.length > 0;
   const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
-  const SESSION_PHASES = ["refine", "continue", "verify"];
+  const SESSION_PHASES = ["refine", "build", "verify"];
   const fail = (code, path, source, message) => { throw Object.assign(new Error(message), { code, path, source }); };
   if (value === undefined) return result;
   for (const raw of Array.isArray(value) ? value : [value]) {
@@ -564,7 +607,7 @@ export function parseRuntimeChoices(value) {
     // 222/00 — the operator spells the code-review phase `code-review`; the plan keys it `review`.
     const phase = parts.length === 1 ? "default" : parts[0] === "code-review" ? "review" : parts[0];
     const runtime = parts.at(-1);
-    if (parts.length > 2 || (parts.length === 2 && phase === "default") || !["default", ...SESSION_PHASES, "code-review"].includes(parts.length === 1 ? "default" : parts[0]) || !EXECUTION_RUNTIMES.includes(runtime)) fail("unsupported-runtime", "--runtime", "flag", "expected [refine|continue|verify|code-review=]claude or codex");
+    if (parts.length > 2 || (parts.length === 2 && phase === "default") || !["default", ...SESSION_PHASES, "code-review"].includes(parts.length === 1 ? "default" : parts[0]) || !EXECUTION_RUNTIMES.includes(runtime)) fail("unsupported-runtime", "--runtime", "flag", "expected [refine|build|verify|code-review=]claude or codex");
     if (own(result, phase)) fail("unsupported-runtime", "--runtime", "flag", `duplicate ${phase} runtime`);
     result[phase] = runtime;
   }

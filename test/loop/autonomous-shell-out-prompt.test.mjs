@@ -45,7 +45,7 @@ const autonomousPreStoryHashes = new Map([
 const preStoryManifestResidueHash = "sha256:5e90cb38b3e02e763808b7268493d9c834c65cff0f9dad5ef46a0d168ae35d52";
 // The sibling phase commands 53/04 must not have disturbed. Held as IDS, not as frozen
 // addresses — see the loop that reads them for why the addresses had to go.
-const phaseIds = ["continue", "refine", "verify"];
+const phaseIds = ["build", "refine", "verify"];
 const commandIdsBeforeStory = [
   // `add-diagram` ADDED AT 151, in the descriptor's own order (after `add-chore`): the
   // `/aof:add-diagram` wrapper over `aof diagram plan|export <ref> <ADR-NNN>`, refine's diagram step
@@ -57,15 +57,16 @@ const commandIdsBeforeStory = [
   // and its shipping half went with `--ship` and `work.codeReview.autoComplete`.
   // `diagram-review` ADDED AT PR #13, WITH the diff that lands it, in the descriptor's own order (after
   // `delegate`): the `/aof:diagram-review` session the board's Excalidraw editor starts for one request.
-  "assimilate-code", "autonomous", "continue", "delegate", "diagram-review", "explain", "feedback",
-  // `loop-diagram` ADDED AT 145, in the descriptor's own order (after `insert-uat`): the
-  // `/aof:loop-diagram` wrapper over `aof diagram plan|export <ref> loop` — the same species as
-  // `promote` and `archive`, repaired at `aof:verify 145`.
-  // `manual` ADDED AT 179/00 (after `loop-diagram`, the descriptor's own order): 149's guide moved
-  // out of `continue` into the `/aof:manual` command of its own (179/ADR-001).
+  // `assess` ADDED AT 229/01, in the descriptor's own order (before `assimilate-code`): `/aof:assess`,
+  // the judgement half over `aof work assess` and the plan's drawing, which replaces `loop-diagram`.
+  "assess", "assimilate-code", "autonomous", "build", "delegate", "diagram-review", "explain", "feedback",
+  // `loop-diagram` ADDED AT 145 and REMOVED AT 229/01: `/aof:assess` draws an item's plan, its build
+  // waves inside it (229/ADR-002 §5).
+  // `manual` ADDED AT 179/00 (after `insert-uat`, the descriptor's own order): 149's guide moved
+  // out of `build` into the `/aof:manual` command of its own (179/ADR-001).
   // `map-tests` ADDED AT 190/04 (after `manual`, the descriptor's own order): `/aof:map-tests`
   // declares a project's `work.test` layout and proves it by replay (190/ADR-008 §3).
-  "init", "insert-chore", "insert-milestone", "insert-story", "insert-uat", "loop-diagram", "manual", "map-tests", "migrate",
+  "init", "insert-chore", "insert-milestone", "insert-story", "insert-uat", "manual", "map-tests", "migrate",
   // `pay-debt` ADDED AT 119/03, and late: the command shipped with the tech-debt ledger work and
   // this list — the control that says the pre-existing member set is COMPLETE and undisturbed —
   // was not updated with it, so the leg has been red on this branch since. It surfaced here
@@ -196,12 +197,11 @@ async function launcherFixture(kind) {
     work: {
       dir: "./wiki/work",
       agents: { mode: "solo" },
-      autonomous: { maxAttempts: 1 },
       // 131/03 (ADR-001): a session that prints NEEDS_INPUT now WAITS for an answer, bounded by
       // `scheduleToCloseMs` counted from the ask, where it used to halt at once. The story fixture's
       // provider asks and nobody answers, so an unbounded wait here is this suite's 60s hang guard
       // firing on the behaviour, not a hang. A 1 ms bound parks it at the wait's first check.
-      ...(kind === "story" ? { loop: { scheduleToCloseMs: 1 } } : {}),
+      loop: { maxAttempts: 1, ...(kind === "story" ? { scheduleToCloseMs: 1 } : {}) },
     },
     memory: { backend: "none" },
     runtimes: ["claude", "codex"],
@@ -332,16 +332,18 @@ export const autonomousShellOutPromptTests = [
       assert.doesNotMatch(text, /aof work loop <range> --level L2 --json/);
       assert.match(text, /The `--json` form is a read-only probe and never launches work; do not add it to this command\./);
       assert.match(text, /Do not re-implement the loop, the phase mapping, the gate, the retry or the stop conditions; they are the shell's\./);
-      assert.equal((text.match(/aof work loop/g) ?? []).length, 2, "the family appears only as the drive and resume forms");
-      assert.doesNotMatch(text, /aof work (?:next|run-start|run-complete|run-retry|validate|refine|continue|verify)\b/);
-      assert.doesNotMatch(text, /\/aof:(?:refine|continue|verify|loop|drive-)/);
+      // 229/05 (ADR-006): the resume form is `aof work resume <range>`, a verb of its own beside the one `aof work loop` drive.
+      assert.equal((text.match(/aof work loop/g) ?? []).length, 1, "the family appears only as the drive form");
+      assert.equal((text.match(/aof work resume <range>/g) ?? []).length, 1, "the resume form is the work-resume verb");
+      assert.doesNotMatch(text, /aof work (?:next|run-start|run-complete|run-retry|validate|refine|build|verify)\b/);
+      assert.doesNotMatch(text, /\/aof:(?:refine|build|verify|loop|drive-)/);
       const commandFamilies = [...text.matchAll(/`(aof(?: work)?[^`]+|aof:[^`]+)`/g)]
         .map((match) => match[1])
         .filter((value) => value.startsWith("aof work") || value.startsWith("aof:"));
       assert.deepEqual(
         [...new Set(commandFamilies.map((value) => value.startsWith("aof work loop") ? "aof work loop" : value))].sort(),
-        ["aof work loop"],
-        "the shell is the only command family — aof:code-review left it at 149",
+        ["aof work loop", "aof work resume <range>"],
+        "the shell is the only command family, plus its resume verb (229/05) — aof:code-review left it at 149",
       );
     },
   },
@@ -375,7 +377,7 @@ export const autonomousShellOutPromptTests = [
         const runs = await readRuns({ ref: "03/01", dir: drive.storyDir });
         assert.ok(calls.length >= 1, "b01: the real provider path received a phase directive");
         assert.ok(runs.length >= 1, "b01: the real run store minted a run for 03/01");
-        assert.match(result.stdout, /Driven 03\/01 — (?:refine|continue|verify) \((?:done|failed|needs-input)\)\./u);
+        assert.match(result.stdout, /Driven 03\/01 — (?:refine|build|verify) \((?:done|failed|needs-input)\)\./u);
         childRows.add("b01");
         reportRows.add("h01");
       } finally { await drive.cleanup(); }
@@ -388,7 +390,7 @@ export const autonomousShellOutPromptTests = [
         assert.deepEqual(await snapshotTree(halt.projectRoot), before, "b02: the halt mints no run and rewrites nothing");
         assert.match(result.stdout, /halted on uat-gate at 04/u);
         assert.match(result.stdout, /parked=\[\{"ref":"04","itemType":"uat","uat":0\}\]/u);
-        assert.match(result.stdout, /aof work loop 04 --resume/u);
+        assert.match(result.stdout, /aof work resume 04/u);
         assert.doesNotMatch(result.stdout, /^\s*\{/u, "b02: stdout is the human report, not JSON");
         childRows.add("b02");
         reportRows.add("h03");
@@ -479,7 +481,7 @@ export const autonomousShellOutPromptTests = [
       assert.match(text, /does not reach the sessions the shell drives/);
       for (const gone of ["--ship", "aof:code-review", "work.codeReview.autoComplete"]) assert.ok(!text.includes(gone), `149 E13: the body names no ${gone}`);
       const configKeys = [...text.matchAll(/work\.[A-Za-z.]+/g)].map((match) => match[0]);
-      assert.deepEqual([...new Set(configKeys)].sort(), ["work.agents", "work.agents.mode", "work.dispatch.concurrency", "work.loop.agents.continue.mode", "work.loop.agents.refine.mode", "work.loop.concurrency", "work.loop.dispatch.concurrency"], "129/07: the loop's three keys and their two workspace twins join the mode; 149 removed work.codeReview.autoComplete");
+      assert.deepEqual([...new Set(configKeys)].sort(), ["work.agents", "work.agents.mode", "work.dispatch.concurrency", "work.loop.agents.build.mode", "work.loop.agents.refine.mode", "work.loop.concurrency", "work.loop.dispatch.concurrency"], "129/07: the loop's three keys and their two workspace twins join the mode; 149 removed work.codeReview.autoComplete");
     },
   },
   {
@@ -527,7 +529,7 @@ export const autonomousShellOutPromptTests = [
         assert.notEqual(entry.hash, autonomousPreStoryHashes.get(runtimePath), `${runtimePath} moved from its pre-story address`);
       }
       // THE SIBLING PHASES ARE CHECKED FOR SOUNDNESS, NOT FROZEN. This loop compared
-      // `continue`/`refine`/`verify` against addresses captured before 53/04 — a claim
+      // `build`/`refine`/`verify` against addresses captured before 53/04 — a claim
       // about THAT story's diff ("it touched no sibling phase"), which is permanently
       // true and no longer measurable: `continue.md` has legitimately changed since, so
       // the pin reported a correct edit as a defect. Measured: it was red at `HEAD`
@@ -600,11 +602,11 @@ export const autonomousShellOutPromptTests = [
     run: async () => {
       const fixture = await directiveFixture();
       try {
-        assert.equal(spawnCli(fixture.root, fixture.globalHome, "work", "continue", "03").command, "/aof:autonomous 03");
-        assert.equal(spawnCli(fixture.root, fixture.globalHome, "work", "continue", "03/01").command, "/aof:continue 03/01");
+        assert.equal(spawnCli(fixture.root, fixture.globalHome, "work", "build", "03").command, "/aof:autonomous 03");
+        assert.equal(spawnCli(fixture.root, fixture.globalHome, "work", "build", "03/01").command, "/aof:build 03/01");
         assert.equal(spawnCli(fixture.root, fixture.globalHome, "work", "refine", "03").command, "/aof:refine 03");
         assert.equal(spawnCli(fixture.root, fixture.globalHome, "work", "verify", "03").command, "/aof:verify 03");
-        assert.equal(spawnCli(fixture.root, fixture.globalHome, "work", "continue", "99").command, "/aof:continue 99");
+        assert.equal(spawnCli(fixture.root, fixture.globalHome, "work", "build", "99").command, "/aof:build 99");
       } finally {
         await rm(fixture.root, { recursive: true, force: true });
       }
@@ -625,7 +627,7 @@ export const autonomousShellOutPromptTests = [
   // `…/07_story_the-loop-settings-are-self-contained/tasks/02_the-drive-carries-the-phase-mode.feature`
   // — the prompt-side rows (the drive's rows are in `drive-command-phase-drivers`). The row's
   // "falling back to `work.agents.mode`" clause was superseded by 140/00, itself superseded by 155/01.
-  ...["refine", "continue"].map((prompt) => ({
+  ...["refine", "build"].map((prompt) => ({
     name: `129/07 task02 ${prompt}.md parses --orchestrated as --solo's twin and names its loop key`,
     run: () => {
       const bundle = loadBundle();
@@ -656,21 +658,21 @@ export const autonomousShellOutPromptTests = [
       const paragraphs = String(member.body).replace(/<!--[^]*?-->/g, " ").split(/\n\s*\n/u).map((p) => p.replace(/\s+/g, " ").trim());
       const paragraph = paragraphs.filter((p) => p.includes("work.loop.concurrency"));
       assert.equal(paragraph.length, 1, "exactly one paragraph names the mode");
-      for (const key of ["work.loop.dispatch.concurrency", "work.loop.agents.refine.mode", "work.loop.agents.continue.mode", "work.dispatch.concurrency", "work.agents.mode"]) {
+      for (const key of ["work.loop.dispatch.concurrency", "work.loop.agents.refine.mode", "work.loop.agents.build.mode", "work.dispatch.concurrency", "work.agents.mode"]) {
         assert.ok(paragraph[0].includes(key), `the paragraph names ${key}`);
       }
       assert.match(paragraph[0], /falls back to its workspace twin/u);
       const { sentences, statedValues, unitOf } = await import("../arch/command/acd-prompt-bounds-name-their-home.test.mjs");
       for (const sentence of sentences(paragraph[0])) {
-        for (const key of ["work.loop.dispatch.concurrency", "work.loop.agents.refine.mode", "work.loop.agents.continue.mode"]) {
+        for (const key of ["work.loop.dispatch.concurrency", "work.loop.agents.refine.mode", "work.loop.agents.build.mode"]) {
           if (sentence.includes(key)) assert.deepEqual(statedValues(sentence, unitOf(key)), [], `no cardinal is stated for ${key}: ${sentence}`);
         }
       }
-      assert.equal((text.match(/aof work loop/g) ?? []).length, 2, "the family count is unchanged");
+      assert.equal((text.match(/aof work loop/g) ?? []).length, 1, "the drive form is unchanged (229/05: the resume form is now `aof work resume`)");
       const configKeys = [...text.matchAll(/work\.[A-Za-z.]+/g)].map((match) => match[0]);
       assert.deepEqual([...new Set(configKeys)].sort(), [
         "work.agents", "work.agents.mode", "work.dispatch.concurrency",
-        "work.loop.agents.continue.mode", "work.loop.agents.refine.mode", "work.loop.concurrency", "work.loop.dispatch.concurrency",
+        "work.loop.agents.build.mode", "work.loop.agents.refine.mode", "work.loop.concurrency", "work.loop.dispatch.concurrency",
       ]);
     },
   },
@@ -682,7 +684,7 @@ export const autonomousShellOutPromptTests = [
   {
     name: "155/01 E5 an unset work.agents.mode runs a hand-typed continue solo",
     run: () => {
-      const config = configBlocksOf("continue");
+      const config = configBlocksOf("build");
       assert.match(config, /An unset `work\.agents\.mode` resolves to solo\b/u, "the one default");
       assert.match(config, /`work\.agents\.mode: "orchestrated"` resolves to orchestrated\b/u, "the set value still governs");
       assert.doesNotMatch(config, /An unset `work\.agents\.mode` resolves to orchestrated/iu, "the old default is gone");
@@ -706,7 +708,7 @@ export const autonomousShellOutPromptTests = [
   {
     name: "155/01 E7 a flag still overrides the configured mode for one run",
     run: () => {
-      const config = configBlocksOf("continue");
+      const config = configBlocksOf("build");
       assert.match(config, /`--orchestrated` OVERRIDES a solo config to orchestrated for this run/u);
       assert.match(config, /`--solo` OVERRIDES an orchestrated config to solo for this run/u);
       assert.match(config, /The two together are contradictory: STOP before any role runs/u);
@@ -715,7 +717,7 @@ export const autonomousShellOutPromptTests = [
   {
     name: "155/01 E8 the mesh worker's directive stays flagless",
     run: () => {
-      assert.equal(assignmentDirectiveCommand("continue", "12/03"), "/aof:continue 12/03");
+      assert.equal(assignmentDirectiveCommand("build", "12/03"), "/aof:build 12/03");
     },
   },
   {
@@ -725,10 +727,10 @@ export const autonomousShellOutPromptTests = [
       const body = flattened(member.body);
       assert.doesNotMatch(body, /work\.agents\.mode/u, "verify names no work.agents.mode");
       assert.doesNotMatch(body, /--solo|--orchestrated/u, "nor a mode flag");
-      assert.equal(String(member.argumentHint).replace(/^"|"$/gu, ""), "<item ref> [--url <baseUrl>] [--autonomous] [--skip-code-review <reason>] [--thinking <level>]", "verify takes the autonomous decision flag, and 222/03's one-story code-review skip");
+      assert.equal(String(member.argumentHint).replace(/^"|"$/gu, ""), "<item ref> [--url <baseUrl>] [--autonomous] [--skip-code-review <reason>] [--skip-step <step> --skip-reason <why>] [--thinking <level>]", "verify takes the autonomous decision flag, 222/03's one-story code-review skip, and 229/03's plan step skip");
     },
   },
-  ...["refine", "continue"].map((prompt) => ({
+  ...["refine", "build"].map((prompt) => ({
     name: `155/01 ${prompt}.md names the loop's chain and the default's home`,
     run: () => {
       const config = configBlocksOf(prompt);
@@ -742,7 +744,7 @@ export const autonomousShellOutPromptTests = [
     run: async () => {
       const { bundle, member } = bundleFacts();
       const loopParagraph = (body) => String(body).replace(/<!--[^]*?-->/g, " ").split(/\n\s*\n/u).map((p) => p.replace(/\s+/g, " ").trim()).filter((p) => p.includes("work.loop.concurrency"));
-      const modes = /`work\.loop\.agents\.refine\.mode` and `work\.loop\.agents\.continue\.mode` \([^)]*\) override `work\.agents\.mode` when set, and when unset fall back to `work\.agents\.mode`, then to `solo`/u;
+      const modes = /`work\.loop\.agents\.refine\.mode` and `work\.loop\.agents\.build\.mode` \([^)]*\) override `work\.agents\.mode` when set, and when unset fall back to `work\.agents\.mode`, then to `solo`/u;
       const bound = /`work\.loop\.dispatch\.concurrency` — [^—]*— which falls back to its workspace twin `work\.dispatch\.concurrency` when unset/u;
       const [paragraph, ...more] = loopParagraph(member.body);
       assert.equal(more.length, 0, "exactly one paragraph names the mode");
@@ -753,7 +755,7 @@ export const autonomousShellOutPromptTests = [
         assert.ok(Object.hasOwn(LOOP_BOUND_VALUE_RESOLVERS, key), `${key} resolves through LOOP_BOUND_VALUE_RESOLVERS`);
       }
       const { sentences, statedValues, unitOf } = await import("../arch/command/acd-prompt-bounds-name-their-home.test.mjs");
-      const keys = ["work.loop.dispatch.concurrency", "work.loop.agents.refine.mode", "work.loop.agents.continue.mode"];
+      const keys = ["work.loop.dispatch.concurrency", "work.loop.agents.refine.mode", "work.loop.agents.build.mode"];
       for (const sentence of sentences(paragraph)) {
         for (const key of keys.filter((k) => sentence.includes(k))) assert.deepEqual(statedValues(sentence, unitOf(key)), [], `no value is stated for ${key}: ${sentence}`);
       }
@@ -774,7 +776,7 @@ export const autonomousShellOutPromptTests = [
       const description = work.agents.properties.mode.description;
       assert.match(description, /An unset key resolves to solo for every command that reads a mode/u);
       assert.match(description, /A loop-driven session uses work\.loop\.agents\.<phase>\.mode when set and this key otherwise/u);
-      for (const phase of ["refine", "continue"]) {
+      for (const phase of ["refine", "build"]) {
         const loopKey = work.loop.properties.agents.properties[phase].properties.mode.description;
         assert.match(loopKey, /An unset key, or any value that is not a mode, falls back to work\.agents\.mode, then to solo/u, `work.loop.agents.${phase}.mode`);
       }
@@ -797,7 +799,7 @@ export const autonomousShellOutPromptTests = [
           ? `${text}\n${readFileSync(path.join(fixture, path.posix.dirname(rel), "procedure.md"), "utf8")}`
           : text;
       };
-      for (const prompt of ["refine", "continue", "review", "assimilate-code", "migrate", "autonomous"]) {
+      for (const prompt of ["refine", "build", "review", "assimilate-code", "migrate", "autonomous"]) {
         const renders = renderBundleOutputs(bundle, { runtimes: ["claude", "codex", "opencode"] }).filter((entry) => (entry.resource.id === prompt || entry.resource.id === `aof-${prompt}`) && entry.resource.artifact !== "associated-file" && entry.resource.kind !== "asset");
         assert.equal(renders.length, 3, `${prompt}: one render per runtime`);
         for (const render of renders) {
@@ -860,7 +862,7 @@ export const autonomousShellOutPromptTests = [
         assert.ok(!text.includes("<manual_mode>"), `${where} holds no <manual_mode> region`);
         assert.ok(!text.includes("guided: `<ref>` is yours to build"), `${where} lists no guided: outcome`);
       }
-      const member = loadBundle().resources.find((entry) => entry.id === "continue");
+      const member = loadBundle().resources.find((entry) => entry.id === "build");
       assert.equal(member.argumentHint, '"<item ref, or a NN/MM-PP story span> [--solo | --orchestrated] [--autonomous] [--thinking <level>]"');
     },
   },
@@ -875,7 +877,7 @@ export const autonomousShellOutPromptTests = [
   },
   ...[
     [/A story whose `reads:` is absent, or whose tasks are thin or untagged, halts and sends the operator to `aof:refine <ref>`/u, "an unrefined story halts to aof:refine"],
-    [/Read the story exactly as continue's story lane step 1 reads it, and no wider/u, "the read is continue's step 1, no wider"],
+    [/Read the story exactly as build's story lane step 1 reads it, and no wider/u, "the read is build's step 1, no wider"],
     [/No gate ladder is walked and no reviewer is spawned/u, "no gate ladder and no reviewer"],
     [/The guide is printed in the terminal only\*\*, and no guide file is written to the story folder/u, "the guide is terminal-only"],
     [/When every scenario is green the guide says so, and names `aof:review <ref>` as the next step/u, "a green story names aof:review"],
@@ -888,12 +890,12 @@ export const autonomousShellOutPromptTests = [
     name: "179/00 E4 · a manual session on a milestone is refused at the door and names the ready stories",
     run: () => {
       const manual = manualBody();
-      assert.match(manual, /Enter through the build door — this command's first act\.\*\* Run `aof work continue <ref> --manual --json`/u);
-      const door = manual.indexOf("aof work continue <ref> --manual --json");
+      assert.match(manual, /Enter through the build door — this command's first act\.\*\* Run `aof work build <ref> --manual --json`/u);
+      const door = manual.indexOf("aof work build <ref> --manual --json");
       for (const later of ["aof work run-start <ref> --json", "aof test <suite>… --reason \"<why these suites>\"", "Print the guide"]) {
         assert.ok(manual.indexOf(later) > door, `the door comes before ${later}`);
       }
-      assert.match(manual, /A `continue-manual-not-a-story` refusal for a milestone or a `NN\/MM-PP` span runs `aof work next <ref> --json` and names the ready stories it answers, to take one at a time/u);
+      assert.match(manual, /A `build-manual-not-a-story` refusal for a milestone or a `NN\/MM-PP` span runs `aof work next <ref> --json` and names the ready stories it answers, to take one at a time/u);
       assert.match(manual, /Nothing is minted after a door refusal\*\*/u);
     },
   },
@@ -901,7 +903,7 @@ export const autonomousShellOutPromptTests = [
     name: "179/00 E5 · a READY agent lineage is reported, never resumed",
     run: () => {
       const manual = manualBody();
-      assert.match(manual, /This session does not walk the re-entry sweep and never runs `aof work resume`/u);
+      assert.match(manual, /This session does not walk the re-entry sweep and never runs\s+`aof work run-retry`/u);
       assert.match(manual, /A `duplicate-run` refusal from `aof work run-start <ref> --json` means another run on this story is still open[^.]*\. Report it and the session stops/u);
       assert.match(manual, /a resumed session is not a manual session until `aof:manual <ref>` is invoked again/u);
     },
@@ -914,13 +916,13 @@ export const autonomousShellOutPromptTests = [
       assert.match(handOff, /When the human asks, in any turn, to hand the story to an agent, the session appends a hand-off entry under `## Notes & decisions in flight` in the item's `STATE\.md`/u);
       assert.match(handOff, /The entry opens `- <date> — Hand-off <ref> from manual:`, then lists the `files:` the human changed, their commits since the run was minted, and the scenarios green and red/u);
       assert.match(handOff, /the STATE is the parent milestone's for a nested story, and the story's own for a standalone one/u);
-      assert.match(handOff, /The session then names `aof:continue <ref>` and does not run it/u);
+      assert.match(handOff, /The session then names `aof:build <ref>` and does not run it/u);
     },
   },
   {
     name: "179/00 E8 · continue's story lane reads the hand-off entry and builds from the human's code",
     run: () => {
-      for (const [where, text] of continuePrompts().filter(([where]) => !where.endsWith("#continue"))) {
+      for (const [where, text] of continuePrompts().filter(([where]) => !where.endsWith("#build"))) {
         const at = text.indexOf("1. Read exactly the story's `reads:` set");
         assert.ok(at >= 0, `${where}: NOT FOUND — the story lane's step 1 could not be cut`);
         const step = flattened(text.slice(at, text.indexOf("2. **Mint its run", at)));
@@ -955,18 +957,18 @@ function manualBody() {
 
 // The build prompt and its two Codex sections, raw — each must carry no operator-led mode (179/00).
 function continuePrompts() {
-  const member = loadBundle().resources.find((entry) => entry.id === "continue");
+  const member = loadBundle().resources.find((entry) => entry.id === "build");
   assert.ok(member, "continue is a bundle member");
   const codex = readFileSync(path.join(repoRoot, "packages", "acd", "assets", "variants", "codex", "workflow.md"), "utf8");
-  const sections = ["continue", "procedure-continue"].map((section) => {
+  const sections = ["build", "procedure-build"].map((section) => {
     const body = codexSection(codex, section);
     assert.ok(body != null, `workflow.md: NOT FOUND — the Codex \`${section}\` section could not be cut`);
     return [`variants/codex/workflow.md#${section}`, body];
   });
-  return [["commands/continue.md", String(member.body)], ...sections];
+  return [["commands/build.md", String(member.body)], ...sections];
 }
 
-// The `<config>` blocks of a bundled prompt, flattened — continue.md carries two.
+// The `<config>` blocks of a bundled prompt, flattened — build.md carries two.
 function configBlocksOf(prompt) {
   const member = loadBundle().resources.find((entry) => entry.id === prompt);
   assert.ok(member, `${prompt} is a bundle member`);

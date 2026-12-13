@@ -16,6 +16,7 @@ export function assembleLoopChildDrive({ workspaceServices, runStoreServices, wo
     loopReviewFilePath,
     childDriveOutcome,
     spawnLaneDrive,
+    spawnStartChild,
     withDriveStatus
   } = createChildDrive({
     getRuntimeRoot: (env) => globalMeshPaths({ env }).meshRoot,
@@ -32,5 +33,5 @@ export function assembleLoopChildDrive({ workspaceServices, runStoreServices, wo
     }),
   });
 
-  return { "LANE_CANCEL_GRACE_MS": api0.LANE_CANCEL_GRACE_MS, loopFixFilePath, loopRepairFilePath, loopReviewFilePath, childDriveOutcome, spawnLaneDrive, withDriveStatus };
+  return { "LANE_CANCEL_GRACE_MS": api0.LANE_CANCEL_GRACE_MS, loopFixFilePath, loopRepairFilePath, loopReviewFilePath, childDriveOutcome, spawnLaneDrive, spawnStartChild, withDriveStatus };
 }

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { currentRunPhase } from "@aof/contracts/legacy-run-values";
 import { readWorkItemView } from "./store/work-item-store.mjs";
 import { BACKLOG_ROOT, ARCHIVE_ROOT } from "./identity.mjs";
 
@@ -78,7 +79,7 @@ function claudeProjectsDir({ cwd = process.cwd(), home = os.homedir(), env = pro
 // driver re-exports both, so its frozen seventeen do not move).
 const NEEDS_INPUT_SENTINEL = "NEEDS_INPUT";
 // The closed set of tools whose PENDING call means the session is waiting on a human (measured
-// live 2026-07-27, `/aof:autonomous 18`: a scope question asked through the widget read as a
+// live 2026-07-27, a milestone cascade on 18: a scope question asked through the widget read as a
 // healthy `running` for 28+ minutes). An ordinary pending tool is still working and never matches.
 const HUMAN_INPUT_TOOL_NAMES = ["AskUserQuestion"];
 
@@ -1595,7 +1596,7 @@ function rollupRunsByPhase(runs = []) {
   const noPhase = EMPTY_PHASE_BUCKET();
   const map = new Map();
   for (const run of runs) {
-    const phase = run?.brief?.loop?.phase ?? null;
+    const phase = currentRunPhase(run?.brief?.loop?.phase) ?? null;
     if (phase == null) {
       addRunToBucket(noPhase, run);
     } else {

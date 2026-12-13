@@ -100,7 +100,7 @@ async function installedWorkspace(body) {
     await mkdir(path.join(dir, ".aof"), { recursive: true });
     await writeFile(
       path.join(dir, ...CONFIG_RELPATH.split("/")),
-      `${JSON.stringify({ name: "fixture", work: { autonomous: { maxAttempts: 3 } } }, null, 2)}\n`,
+      `${JSON.stringify({ name: "fixture", work: { loop: { maxAttempts: 3 } } }, null, 2)}\n`,
       "utf8",
     );
     return await body(dir);
@@ -481,7 +481,7 @@ export const acceptorCriterionTests = [
       const before = criterionDigest(await readCriterion(dir));
       const configPath = path.join(dir, ...CONFIG_RELPATH.split("/"));
       const config = JSON.parse(await readFile(configPath, "utf8"));
-      config.work = { ...(config.work ?? {}), autonomous: { maxAttempts: 2 } };
+      config.work = { ...(config.work ?? {}), loop: { ...(config.work?.loop ?? {}), maxAttempts: 2 } };
       // The change is not refused — nothing stands between an operator and this file, by
       // design (ADR-005 §4): a knob move is what a commit IS.
       await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`, "utf8");
@@ -696,9 +696,9 @@ export const acceptorCriterionTests = [
       assert.equal(rules.some((rule) => rule.includes("aof.config.json")), false, "the edit is not denied");
       const configPath = path.join(dir, ...CONFIG_RELPATH.split("/"));
       const config = JSON.parse(await readFile(configPath, "utf8"));
-      config.work = { ...(config.work ?? {}), autonomous: { maxAttempts: 2 } };
+      config.work = { ...(config.work ?? {}), loop: { ...(config.work?.loop ?? {}), maxAttempts: 2 } };
       await writeFile(configPath, `${JSON.stringify(config, null, 2)}\n`, "utf8");
-      assert.equal(JSON.parse(await readFile(configPath, "utf8")).work.autonomous.maxAttempts, 2, "…and it lands");
+      assert.equal(JSON.parse(await readFile(configPath, "utf8")).work.loop.maxAttempts, 2, "…and it lands");
       // No criterion refusal is raised: the criterion carries no knob value, so a knob edit
       // is not a criterion revision and there is nothing for the seam to refuse.
       assert.deepEqual(criterionDigest(await readCriterion(dir)), criterionDigest(defaultCriterion()));

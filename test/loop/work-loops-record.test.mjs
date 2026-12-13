@@ -168,7 +168,7 @@ const SHAPE_TABLE_CASES = [
   { expects: "list", authored: "(empty after the colon)", outcome: "loop-expected-list", file: "shape-list-empty-value.md", spec: loopRecord({ fields: { reference: "" } }), codes: ["loop-expected-list"], check: (node) => assert.equal("reference" in node.fields, false) },
   { expects: "list", authored: '(indented "- " block lines)', outcome: "loop-expected-list", file: "shape-list-block.md", spec: loopRecord({ fields: { reference: "" }, after: { reference: ["  - module:src/run-store.mjs#isRetryable", "  - command:work:next"] } }), codes: ["loop-expected-list"], check: (node) => { assert.equal("reference" in node.fields, false); assert.equal(JSON.stringify(node).includes("isRetryable"), false); } },
   { expects: "list", authored: "[]", outcome: "loop-empty-list", file: "shape-list-empty.md", spec: loopRecord({ fields: { reference: "[]" } }), codes: ["loop-empty-list"], check: (node) => assert.equal("reference" in node.fields, false) },
-  { expects: "edge list", authored: "[loop:autonomous-cascade]", outcome: "loads as one edge", file: "shape-edge-loads.md", spec: loopRecord({ fields: { "data-feed": "[loop:autonomous-cascade]" } }), codes: [], check: (node) => { assert.deepEqual(Object.keys(node.edges), ["data-feed"]); assert.equal(node.edges["data-feed"].length, 1); assert.equal(node.edges["data-feed"][0].resolved, true); } },
+  { expects: "edge list", authored: "[loop:plan-cascade]", outcome: "loads as one edge", file: "shape-edge-loads.md", spec: loopRecord({ fields: { "data-feed": "[loop:plan-cascade]" } }), codes: [], check: (node) => { assert.deepEqual(Object.keys(node.edges), ["data-feed"]); assert.equal(node.edges["data-feed"].length, 1); assert.equal(node.edges["data-feed"][0].resolved, true); } },
   { expects: "edge list", authored: "[]", outcome: "loop-empty-list", file: "shape-edge-empty.md", spec: loopRecord({ fields: { "data-feed": "[]" } }), codes: ["loop-empty-list"], check: (node) => assert.deepEqual(Object.keys(node.edges), []) },
   { expects: "edge list", authored: "(key absent)", outcome: "no edge key, no finding", file: "shape-edge-absent.md", spec: loopRecord(), codes: [], check: (node) => assert.deepEqual(Object.keys(node.edges), []) },
   { expects: "scalar", authored: "actor:product-owner", outcome: "loads as one field", file: "shape-scalar-loads.md", spec: loopRecord(), codes: [], check: (node) => { assert.equal(Array.isArray(node.fields.owner), false); assert.equal(node.fields.owner.kind, "ref"); } },
@@ -249,7 +249,7 @@ const RECORD_CONTENT_CASES = [
   { content: "status: not-started", code: "loop-unknown-key", severity: "error", file: "rc-unknown-key.md", spec: loopRecord({ fields: { status: "not-started" } }), codes: ["loop-unknown-key"] },
   { content: "ground: exogenous (on a kind: loop record)", code: "loop-key-not-admitted-for-kind", severity: "error", file: "rc-ground-on-loop.md", spec: loopRecord({ fields: { ground: "exogenous" } }), codes: ["loop-key-not-admitted-for-kind"] },
   { content: "cadence: periodic:15s (on a kind: actor record)", code: "loop-key-not-admitted-for-kind", severity: "error", file: "rc-cadence-on-actor.md", spec: actorRecord({ fields: { cadence: "periodic:15s" } }), codes: ["loop-key-not-admitted-for-kind"] },
-  { content: "veto/constraint: [loop:autonomous-cascade]", code: "loop-malformed-frontmatter-line", severity: "error", file: "rc-malformed-line.md", spec: loopRecord({ extraLines: ["veto/constraint: [loop:autonomous-cascade]"] }), codes: ["loop-malformed-frontmatter-line"] },
+  { content: "veto/constraint: [loop:plan-cascade]", code: "loop-malformed-frontmatter-line", severity: "error", file: "rc-malformed-line.md", spec: loopRecord({ extraLines: ["veto/constraint: [loop:plan-cascade]"] }), codes: ["loop-malformed-frontmatter-line"] },
   { content: 'an indented "  - module:a.mjs#b" continuation line', code: null, severity: "—", file: "rc-continuation.md", spec: loopRecord({ after: { reference: ["  - module:a.mjs#b"] } }), codes: [] },
   { content: "id: loop:other (in run-resilience.md)", code: "loop-id-mismatch", severity: "error", file: "run-resilience.md", spec: loopRecord({ id: "loop:other" }), codes: ["loop-id-mismatch"] },
   { content: "data-feed: [loop:ghost] with no declaring record", code: "loop-graph-dangling-endpoint", severity: "error", file: "rc-dangling.md", spec: loopRecord({ fields: { "data-feed": "[loop:ghost]" } }), codes: ["loop-graph-dangling-endpoint"] },
@@ -257,7 +257,7 @@ const RECORD_CONTENT_CASES = [
   { content: "cadence: unknown", code: "loop-cadence-unknown", severity: "warn", file: "rc-cadence-unknown.md", spec: loopRecord({ fields: { cadence: "unknown" } }), codes: ["loop-cadence-unknown"] },
   { content: "ceiling: unknown", code: "loop-ceiling-unknown", severity: "warn", file: "rc-ceiling-unknown.md", spec: loopRecord({ fields: { ceiling: "unknown" } }), codes: ["loop-ceiling-unknown"] },
   { content: "ceiling: uncapped", code: "loop-ceiling-uncapped", severity: "warn", file: "rc-ceiling-uncapped.md", spec: loopRecord({ fields: { ceiling: "uncapped" } }), codes: ["loop-ceiling-uncapped"] },
-  { content: "measurement: [prose:src/bundle/commands/continue.md]", code: "loop-field-prose-only", severity: "warn", file: "rc-prose-measurement.md", spec: loopRecord({ fields: { measurement: "[prose:src/bundle/commands/continue.md]" } }), codes: ["loop-field-prose-only"] },
+  { content: "measurement: [prose:src/bundle/commands/build.md]", code: "loop-field-prose-only", severity: "warn", file: "rc-prose-measurement.md", spec: loopRecord({ fields: { measurement: "[prose:src/bundle/commands/build.md]" } }), codes: ["loop-field-prose-only"] },
   { content: "owner: actor:product-owner", code: null, severity: "—", file: "rc-owner-filled.md", spec: loopRecord(), codes: [] },
   { content: "ceiling: none", code: null, severity: "—", file: "rc-ceiling-none.md", spec: loopRecord({ fields: { ceiling: "none" } }), codes: [] },
   { content: "data-feed: [item:52/00]", code: null, severity: "—", file: "rc-item-endpoint.md", spec: loopRecord({ fields: { "data-feed": "[item:52/00]" } }), codes: [] },
@@ -837,21 +837,21 @@ export const workLoopsRecordTests = [
         "a.md": loopRecord({
           fields: { reference: "" },
           after: { reference: ["  - module:src/run-store.mjs#isRetryable", "  - command:work:next"] },
-          extraLines: ["veto/constraint: [loop:autonomous-cascade]"],
+          extraLines: ["veto/constraint: [loop:plan-cascade]"],
         }),
         "b.md": loopRecord({ fields: { "veto-constraint": "[loop:x]" } }),
       }), (model, fixture) => {
         const a = fixture.pathOf("a.md");
         const malformed = findingsFor(model, a).filter((finding) => finding.code === "loop-malformed-frontmatter-line");
         assert.equal(malformed.length, 1, "exactly one, for the TOP-LEVEL line — neither indented line is reported on its own");
-        assert.ok(malformed[0].message.endsWith("veto/constraint: [loop:autonomous-cascade]"), "quoting the line");
+        assert.ok(malformed[0].message.endsWith("veto/constraint: [loop:plan-cascade]"), "quoting the line");
         assert.deepEqual(codesFor(model, a), ["loop-malformed-frontmatter-line", "loop-expected-list"]);
         assert.equal(findingsFor(model, a).filter((finding) => finding.message.includes("reference")).length, 1, "exactly one finding for reference");
 
         const node = nodeFor(model, a);
         assert.equal("veto/constraint" in node.fields, false);
         assert.equal("veto" in node.edges, false, "no veto edge is invented from the dropped line");
-        assert.equal(JSON.stringify(node).includes("loop:autonomous-cascade"), false);
+        assert.equal(JSON.stringify(node).includes("loop:plan-cascade"), false);
         assert.equal(JSON.stringify(node).includes("isRetryable"), false, "no entry from the indented lines reaches the node");
 
         // A key that REACHED the model and a line that never became one are different facts.
@@ -951,8 +951,8 @@ export const workLoopsRecordTests = [
     name: "loops-record/04 declared gaps warn, never block, and never equal a filled field",
     run: async () => {
       await overRegistry(registry({
-        "filled.md": loopRecord({ fields: { ceiling: "[config:work.autonomous.maxAttempts]" } }),
-        "gapped.md": loopRecord({ fields: { measurement: "[prose:src/bundle/commands/continue.md]", cadence: "unknown", ceiling: "uncapped", owner: "unknown" } }),
+        "filled.md": loopRecord({ fields: { ceiling: "[config:work.loop.maxAttempts]" } }),
+        "gapped.md": loopRecord({ fields: { measurement: "[prose:src/bundle/commands/build.md]", cadence: "unknown", ceiling: "uncapped", owner: "unknown" } }),
         "gapped-ceiling.md": loopRecord({ fields: { ceiling: "unknown" } }),
       }), (model, fixture) => {
         assert.deepEqual(codesFor(model, fixture.pathOf("gapped.md")), [
@@ -1308,12 +1308,12 @@ export const workLoopsRecordTests = [
     run: async () => {
       await overRegistry(registry({
         "run-resilience.md": loopRecord(),
-        "autonomous-cascade.md": loopRecord(),
+        "plan-cascade.md": loopRecord(),
         "operator.md": actorRecord(),
       }), (model, fixture) => {
         assert.equal(model.present, true);
         assert.equal(model.nodes.length, 3, "exactly three nodes — one per file");
-        for (const name of ["run-resilience.md", "autonomous-cascade.md", "operator.md"]) {
+        for (const name of ["run-resilience.md", "plan-cascade.md", "operator.md"]) {
           const node = nodeFor(model, fixture.pathOf(name));
           assert.ok(node, name);
           assert.equal(node.id, `${name === "operator.md" ? "actor" : "loop"}:${path.basename(name, ".md")}`, "each node's id is the one its own file declared");
@@ -1328,7 +1328,7 @@ export const workLoopsRecordTests = [
       const files = registry({
         // The supporting record that makes the edge row's endpoint resolve, so "loads as one
         // edge" is not quietly also a dangling-endpoint case.
-        "autonomous-cascade.md": loopRecord(),
+        "plan-cascade.md": loopRecord(),
         ...Object.fromEntries(SHAPE_TABLE_CASES.map((row) => [row.file, row.spec])),
         // The scalar rule holds for every scalar key, not just the two the table samples.
         "shape-scalar-cadence.md": loopRecord({ fields: { cadence: "[event:per-item]" } }),
@@ -1453,7 +1453,7 @@ export const workLoopsRecordTests = [
     run: async () => {
       await overRegistry(registry({
         "present.md": loopRecord(),
-        "hub.md": loopRecord({ fields: { "data-feed": "[loop:present, actor:steward, item:52/00, command:work:next, config:work.autonomous.maxAttempts, module:src/run-store.mjs#isRetryable]" } }),
+        "hub.md": loopRecord({ fields: { "data-feed": "[loop:present, actor:steward, item:52/00, command:work:next, config:work.loop.maxAttempts, module:src/run-store.mjs#isRetryable]" } }),
       }), (model, fixture) => {
         assert.deepEqual(findingsFor(model, fixture.pathOf("hub.md")), [], "all six are admitted — the membership of the set itself is FF-5203's, not re-asserted here");
         const endpoints = nodeFor(model, fixture.pathOf("hub.md")).edges["data-feed"];

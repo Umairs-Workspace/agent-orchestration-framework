@@ -1,6 +1,6 @@
 ---
 description: Verify and accept a work item — run the automated + agent-run checks, bring a human in only for genuine @uat acceptance, log/triage findings, capture process lessons in RETROSPECTIVE, sign off, mark done. A milestone is accepted once its stories are.
-argument-hint: "<item ref> [--url <baseUrl>] [--autonomous] [--skip-code-review <reason>] [--thinking <level>]"
+argument-hint: "<item ref> [--url <baseUrl>] [--autonomous] [--skip-code-review <reason>] [--skip-step <step> --skip-reason <why>] [--thinking <level>]"
 allowed-tools: [Read, Grep, Glob, Write, Edit, Bash, Task, SlashCommand]
 ---
 <objective>
@@ -10,7 +10,7 @@ checks; pull the human in ONLY when a scenario genuinely needs one (`@uat`).
 
 <config>
 Read `.aof/aof.config.json` → `work.dir`, `work.agents`, `work.ui.baseUrl`. Parse `$ARGUMENTS` into the
-**ref**, optional **`--autonomous`**, an optional **`--url <baseUrl>`**, an optional **`--skip-code-review "<reason>"`** and an optional **`--thinking <level>`**. Resolve the ref by
+**ref**, optional **`--autonomous`**, an optional **`--url <baseUrl>`**, an optional **`--skip-code-review "<reason>"`**, an optional repeatable **`--skip-step <step>`** with its **`--skip-reason "<why>"`**, and an optional **`--thinking <level>`**. Resolve the ref by
 running `aof work find "<ref>" --json` (never glob `**/*.md`), then detect which verification lanes
 are in scope — `@executable`, `@manual`, `@uat`. The **design-review base URL** = `--url` if given,
 else `work.ui.baseUrl` (may be absent — ACD never boots the app; the project serves it).
@@ -61,6 +61,14 @@ through unchanged as `aof work status <story> done --skip-code-review "<reason>"
 story and writes the reason into its record. A skip with no reason is refused, and nothing is
 accepted. On a milestone ref the flag is refused: the status verb answers `code-review-skip-scope`,
 naming the stories that owe a code review. Report that refusal and stop, accepting nothing.
+
+**A plan's required steps at acceptance (229/03).** When the item's plan (`execution/plan.json`)
+requires a `security-review`, a `benchmark` or an `approve`, its `done` is refused `plan-step-missing`
+until that step has a passing record. The refusal names each step, the plan's reason for it and the
+remedy, `aof work start <ref>`. **`--skip-step <step> --skip-reason "<why>"` is the operator's waiver**:
+pass it through unchanged on `aof work status <ref> done`, which writes the reason into the item's record.
+An `approve` is never skipped (`step-not-skippable`): it is answered with `aof work answer`. **Never pass
+`--skip-step` yourself**, under `--autonomous` too: set the item aside and report the refusal with its remedy.
 
 **Autonomous verification (`--autonomous`).** Run all automated and agent-run checks, including
 those on stories with human acceptance pending. Settle judgement calls from the project record,
@@ -180,7 +188,7 @@ that have content** — no empty "None" placeholders (absence of a section is in
 3. **Findings.** Log each defect/gap found in either step under **## Findings** (id, observed, type,
    severity, triage, routed-to, status), with the **id ALONE in the first cell** — that is what makes
    the block a register a check can read. Triage (PO): **blocker** → new `@bug` (+ `@finding-<id>`)
-   task scenario + fix (back to `aof:continue`); **non-blocker** → defer to backlog; **design-gap** →
+   task scenario + fix (back to `aof:build`); **non-blocker** → defer to backlog; **design-gap** →
    `aof-designer` sets the `DESIGN.md` rule first. Findings live in `VERIFICATION.md`, never in a task folder.
 
    **Developer handback on a blocker decline.** After recording the finding and its new `@bug`
@@ -190,7 +198,7 @@ that have content** — no empty "None" placeholders (absence of a section is in
    Use the status verb, never edit frontmatter directly, and check that it succeeded before
    reporting the handback complete.
    Record the decline and routing in the accept decision. This status is the loop's durable
-   instruction to run `aof:continue` next, including after restart; a story genuinely awaiting
+   instruction to run `aof:build` next, including after restart; a story genuinely awaiting
    review stays `in-review`. Missing human sign-off alone is not developer rework.
    A recorded decline with findings routed completes the verify procedure; it is not a phase
    execution failure, even though the story has not been accepted.
@@ -259,7 +267,7 @@ that have content** — no empty "None" placeholders (absence of a section is in
    85: 57 `RETROSPECTIVE.md` at driver level and **zero** under `stories/`. The conditional is
    unchanged — a story that surfaced nothing worth a lesson writes no doc, and says so. Then
    **fold the just-written lessons into memory**: run `aof memory ingest` so this milestone's
-   `R<n>` entries + `ADR-NNN` blocks become recallable in the next milestone's `aof:refine`/`aof:continue`
+   `R<n>` entries + `ADR-NNN` blocks become recallable in the next milestone's `aof:refine`/`aof:build`
    (a no-op when memory is off — safe to run always). Then **archive** the STATE `## Feedback (for retro)`
    section as part of the compaction — its lessons have graduated, exactly as durable decisions graduate
    into ADRs.
@@ -326,11 +334,13 @@ lifecycle, stamps `updated:`, and publishes the acceptance to the board and the 
 reachable from `in-progress` or `in-review` and from NEITHER `not-started` NOR `blocked` — so an item
 nobody ever started cannot be accepted, and a blocked one must be unblocked first. If the verb refuses,
 read it as evidence about the item (it never started; it is still blocked), never as a reason to edit
-the file by hand. Whether a STORY has been through `aof:continue`'s Review gate stays YOUR gate here:
+the file by hand. Whether a STORY has been through `aof:build`'s Review gate stays YOUR gate here:
 a story you are accepting should already read `in-review`.
 - **Story** — `aof work status <ref> done`; tick its box in the milestone `SPEC.md` `## Stories`.
   A story that owes a code review is refused `code-review-missing` here. Pass the operator's
   `--skip-code-review "<reason>"` through when they gave one, and never add it yourself.
+  A story whose plan requires a step with no passing record is refused `plan-step-missing`, and a
+  milestone likewise for its `benchmark` and `approve`. Pass the operator's `--skip-step` through, never your own.
   A story with `@uat` work is refused `uat-unsigned` until each `@uat` task carries a PASS sign-off
   under **## User sign-off** — the milestone's `VERIFICATION.md`, or a standalone story's own — one
   bullet per task in the form `- **<story ref> task <NN> — <title>: PASS** (<who>, <date>)`. Only `PASS` signs, a later

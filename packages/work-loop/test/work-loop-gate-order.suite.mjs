@@ -28,17 +28,17 @@ export const workLoopGateOrderTests = [
     // session) — with each rung short-circuiting the ones after it. The three rows this test
     // pinned are still the first, second and last of the five, in the same relative order:
     // nothing was reordered, and the freeze this test exists to hold is unchanged.
-    name: "loop gate order — continue, deterministic validate, doctor, grade, verify is frozen",
+    name: "loop gate order — build, deterministic validate, doctor, grade, verify is frozen",
     run() {
       assert.equal(Object.isFrozen(GATE_ORDER), true);
       assert.deepEqual(GATE_ORDER, [
-        { act: "drive", phase: "continue" },
+        { act: "drive", phase: "build" },
         { act: "gate", command: "work:validate" },
         { act: "gate", command: "work:doctor" },
         { act: "gate", command: "work:grade" },
         { act: "drive", phase: "verify" },
       ]);
-      assert.equal(decideLoopAction({ next: story, tasks, lastPhase: "continue", session: { outcome: "done", declared: true }, cap: 3 }).act, "gate");
+      assert.equal(decideLoopAction({ next: story, tasks, lastPhase: "build", session: { outcome: "done", declared: true }, cap: 3 }).act, "gate");
     },
   },
   {
@@ -49,7 +49,7 @@ export const workLoopGateOrderTests = [
       });
       const findings = [{ code: "red-a" }, { code: "red-b" }];
       assert.deepEqual(decideLoopAction({ next: story, tasks, gate: { findings }, cycle: 1, cap: 3 }), {
-        act: "drive", ref: "53/01", phase: "continue", cycle: 2, findings,
+        act: "drive", ref: "53/01", phase: "build", cycle: 2, findings,
       });
     },
   },
@@ -58,7 +58,7 @@ export const workLoopGateOrderTests = [
     run() {
       for (const [cap, cycle] of [[1, 1], [3, 3], [3, 4]]) {
         const result = decideLoopAction({ next: story, tasks, gate: { findings: 2 }, cycle, cap });
-        assert.deepEqual(result, { act: "halt", stop: "cap-exhausted", producer: "engine:cycle>=cap", ref: "53/01", phase: "continue", cycle, cap });
+        assert.deepEqual(result, { act: "halt", stop: "cap-exhausted", producer: "engine:cycle>=cap", ref: "53/01", phase: "build", cycle, cap });
       }
       assert.equal(decideLoopAction({ next: story, tasks, lastPhase: "verify", cycle: 3, cap: 3 }).stop, "cap-exhausted");
       assert.equal(decideLoopAction({ next: { ...story, ref: "53/02" }, tasks, cap: 3 }).cycle, 1);
@@ -95,7 +95,7 @@ export const workLoopGateOrderTests = [
       for (const cap of [1, 2, 3, 5, 10]) {
         const result = decideLoopAction({ next: story, tasks, gate: { findings: 1 }, cycle: 2, cap });
         if (cap <= 2) assert.equal(result.stop, "cap-exhausted");
-        else assert.deepEqual(result, { act: "drive", ref: "53/01", phase: "continue", cycle: 3, findings: 1 });
+        else assert.deepEqual(result, { act: "drive", ref: "53/01", phase: "build", cycle: 3, findings: 1 });
       }
     },
   },

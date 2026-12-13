@@ -1,5 +1,5 @@
 import path from "node:path";
-import { rm } from "node:fs/promises";
+import { rm, rmdir } from "node:fs/promises";
 import { writeText } from "@aof/foundation/fs";
 import { hashContent, hashFileIfExists, LOCK_VERSION } from "./lock.mjs";
 import { renderConfigOutputs } from "./adapters.mjs";
@@ -132,7 +132,8 @@ export async function planApplyActions(desiredOutputs, previousLock, options = {
       continue;
     }
 
-    actions.push(action(prior.runtime === "codex" ? "conflict" : "drift-warning", staleOutput, "stale generated file was modified; not deleting"));
+    // `stale` lets the face say what happened: a retired render that was edited is KEPT, not removed.
+    actions.push({ ...action(prior.runtime === "codex" ? "conflict" : "drift-warning", staleOutput, "stale generated file was modified; not deleting"), stale: true });
   }
 
   // Migration is one preflight: any drift in a legacy skill blocks the native
@@ -174,12 +175,30 @@ export async function executeApplyActions(actions) {
     }
     if (item.action === "delete") {
       await rm(item.absolutePath, { force: true });
+      await pruneEmptyParents(item.absolutePath, item.path);
       results.push({ path: item.absolutePath, action: "delete" });
       continue;
     }
     results.push({ path: item.absolutePath, action: item.action });
   }
   return results;
+}
+
+// A removed render can leave its folder empty: a retired skill's `.agents/skills/aof-<id>/` once its
+// files are gone (229/01, `aof:loop-diagram`). Each parent inside the render's own relative path is
+// removed while it is empty, nearest first, and never the path's first segment (the runtime's root).
+// `rmdir` refuses a folder that still holds anything, so nothing of the user's can go with it.
+async function pruneEmptyParents(absolutePath, relativePath) {
+  const depth = String(relativePath ?? "").split(/[\\/]/u).filter(Boolean).length - 2;
+  let dir = path.dirname(absolutePath);
+  for (let level = 0; level < depth; level += 1) {
+    try {
+      await rmdir(dir);
+    } catch {
+      return;
+    }
+    dir = path.dirname(dir);
+  }
 }
 
 export function createLockManifest({ actions, desiredOutputs, previousLock, config, runtimes, global = false, generatedAt = new Date().toISOString() }) {
@@ -250,7 +269,7 @@ export function formatFriendlyApplyAction(item, options = {}) {
       "drift-warning": "Warning"
     };
     const verb = verbs[item.action] ?? item.action;
-    if (item.action === "drift-warning") return `drift-warning: ${displayPath} was modified; not overwriting`;
+    if (item.action === "drift-warning") return driftLine(item, displayPath);
     return `${verb} ${displayPath}`;
   }
 
@@ -261,8 +280,16 @@ export function formatFriendlyApplyAction(item, options = {}) {
     skip: "Kept",
     "drift-warning": "Warning"
   };
-  if (item.action === "drift-warning") return `drift-warning: ${displayPath} was modified; not overwriting`;
+  if (item.action === "drift-warning") return driftLine(item, displayPath);
   return `${successMarker()} ${verbs[item.action] ?? item.action} ${displayPath}`;
+}
+
+// A modified file aof would have rewritten is left as it is; a modified file aof no longer renders
+// (229/01: an edited `loop-diagram` command after `/aof:assess` replaced it) is kept rather than removed.
+function driftLine(item, displayPath) {
+  return item.stale === true
+    ? `drift-warning: ${displayPath} was modified; kept, not removed`
+    : `drift-warning: ${displayPath} was modified; not overwriting`;
 }
 
 export function successMarker() {

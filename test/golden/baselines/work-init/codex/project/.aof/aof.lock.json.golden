@@ -260,6 +260,29 @@
         "generatedAt": "<timestamp>"
       },
       {
+        "path": ".agents/skills/aof-assess/SKILL.md",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-assess",
+          "kind": "skill"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
+        "path": ".agents/skills/aof-assess/agents/openai.yaml",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-assess",
+          "kind": "skill",
+          "artifact": "associated-file",
+          "file": "agents/openai.yaml",
+          "sourceFile": "agents/openai.yaml"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
         "path": ".agents/skills/aof-assimilate-code/SKILL.md",
         "runtime": "codex",
         "resource": {
@@ -306,20 +329,20 @@
         "generatedAt": "<timestamp>"
       },
       {
-        "path": ".agents/skills/aof-continue/SKILL.md",
+        "path": ".agents/skills/aof-build/SKILL.md",
         "runtime": "codex",
         "resource": {
-          "id": "aof-continue",
+          "id": "aof-build",
           "kind": "skill"
         },
         "hash": "sha256:<hash>",
         "generatedAt": "<timestamp>"
       },
       {
-        "path": ".agents/skills/aof-continue/procedure.md",
+        "path": ".agents/skills/aof-build/procedure.md",
         "runtime": "codex",
         "resource": {
-          "id": "aof-continue",
+          "id": "aof-build",
           "kind": "skill",
           "artifact": "associated-file",
           "file": "procedure.md",
@@ -329,10 +352,10 @@
         "generatedAt": "<timestamp>"
       },
       {
-        "path": ".agents/skills/aof-continue/agents/openai.yaml",
+        "path": ".agents/skills/aof-build/agents/openai.yaml",
         "runtime": "codex",
         "resource": {
-          "id": "aof-continue",
+          "id": "aof-build",
           "kind": "skill",
           "artifact": "associated-file",
           "file": "agents/openai.yaml",
@@ -553,29 +576,6 @@
         "runtime": "codex",
         "resource": {
           "id": "aof-insert-uat",
-          "kind": "skill",
-          "artifact": "associated-file",
-          "file": "agents/openai.yaml",
-          "sourceFile": "agents/openai.yaml"
-        },
-        "hash": "sha256:<hash>",
-        "generatedAt": "<timestamp>"
-      },
-      {
-        "path": ".agents/skills/aof-loop-diagram/SKILL.md",
-        "runtime": "codex",
-        "resource": {
-          "id": "aof-loop-diagram",
-          "kind": "skill"
-        },
-        "hash": "sha256:<hash>",
-        "generatedAt": "<timestamp>"
-      },
-      {
-        "path": ".agents/skills/aof-loop-diagram/agents/openai.yaml",
-        "runtime": "codex",
-        "resource": {
-          "id": "aof-loop-diagram",
           "kind": "skill",
           "artifact": "associated-file",
           "file": "agents/openai.yaml",

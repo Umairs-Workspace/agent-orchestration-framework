@@ -654,7 +654,11 @@ const ACCEPTED_CEILINGS = Object.freeze([
     // byte is frozen at its new value, and the next unattributed byte still fails. Re-stamped once more
     // at 228/05's review close: a comment that quotes the pre-rename module path, which the rename's
     // sweep had rewritten, was restored to its HEAD bytes.
-    residue: "6d74b7504b7943b10244ab78d8295d7a2a99fc301eebe9983a62796d5617502a",
+    // RE-STAMPED by 229/00 (ADR-008 §2): `controls check` exits 1 on a plan's error as on a registry
+    // validation error, so FF-5703's pin of the face's one exit rule reads both reports. That one
+    // assertion and the two comment lines above it moved; the mask set is unchanged, and the next
+    // unattributed byte still fails.
+    residue: "3cd3052a9e64d155959d1fe986e92e326714dae790736508c53c9331b7480c90",
     regions: [
       {
         id: "FF-5209 roster",

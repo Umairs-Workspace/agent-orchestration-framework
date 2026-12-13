@@ -100,7 +100,7 @@ export function DetailPanel({
   onRunAgent: (ref: string, command?: string) => void;
   // CONTINUE is routed separately (2026-07-26): the server decides whether it runs
   // here or on the worker node that last worked on the item.
-  onContinue: (ref: string, phase?: "continue" | "refine" | "verify") => void;
+  onContinue: (ref: string, phase?: "build" | "refine" | "verify") => void;
   onMirror: (ref: string, nodeId: string, sessionId: string) => void;
   onViewTerminal: () => void;
   onRevealRef: (ref: string) => void;
@@ -371,7 +371,7 @@ function PrimaryActionButton({
   item: WorkItem;
   action: PrimaryAction;
   onRunAgent: (ref: string, command?: string) => void;
-  onContinue: (ref: string, phase?: "continue" | "refine" | "verify") => void;
+  onContinue: (ref: string, phase?: "build" | "refine" | "verify") => void;
   onMirror: (ref: string, nodeId: string, sessionId: string) => void;
   onViewTerminal: () => void;
 }) {
@@ -386,7 +386,7 @@ function PrimaryActionButton({
     // m42 wave (b) — refine and verify route through the SAME door as continue:
     // the server decides WHERE (running/local/remote); the button never spawns a
     // local session on its own authority.
-    if (action.kind === "continue" || action.kind === "refine" || action.kind === "verify") {
+    if (action.kind === "build" || action.kind === "refine" || action.kind === "verify") {
       return onContinue(item.ref, action.kind);
     }
     onRunAgent(item.ref, action.command);

@@ -283,7 +283,7 @@ export const watcherIndependenceGateTests = [
       const equal = watcherNode("watcher:equal", { counter: "scenarios green", watches: [watched.id] });
       const different = watcherNode("watcher:different", { counter: "contract shrink events", watches: [watched.id] });
       const invalid = watcherNode("watcher:invalid", {
-        measurement: ["config:work.autonomous.maxAttempts", "prose:wiki/metric.md"],
+        measurement: ["config:work.loop.maxAttempts", "prose:wiki/metric.md"],
         watches: [watched.id],
       });
       const executable = watcherNode("watcher:executable", {
@@ -296,7 +296,7 @@ export const watcherIndependenceGateTests = [
       const rejected = withCode(findings, "loop-counter-not-deterministic");
       assert.equal(rejected.length, 2, "config and prose are each named as contradictory authorities");
       assert.ok(rejected.every((finding) => finding.path === invalid.path));
-      assert.ok(rejected.some((finding) => finding.message.includes("config:work.autonomous.maxAttempts")));
+      assert.ok(rejected.some((finding) => finding.message.includes("config:work.loop.maxAttempts")));
       assert.ok(rejected.some((finding) => finding.message.includes("prose:wiki/metric.md")));
       assert.equal(rejected.some((finding) => finding.path === executable.path || finding.path === judge.path), false,
         "command/module counters hold and judge prose is outside the deterministic claim");

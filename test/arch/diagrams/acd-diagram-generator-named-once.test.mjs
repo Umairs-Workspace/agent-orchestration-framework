@@ -62,7 +62,8 @@ function filesNamingTheGenerator(entries) {
 // both roots are swept, and the sweep must reach every command whose prose drives the generator
 // (151 added the second: `/aof:add-diagram`, refine's diagram step run after the fact).
 const BUNDLE_ROOT = path.join(repoRoot, "packages", "acd", "assets");
-const DIAGRAM_COMMANDS = ["packages/acd/assets/commands/loop-diagram.md", "packages/acd/assets/commands/add-diagram.md"];
+// 229/01: `/aof:assess` replaced `/aof:loop-diagram` as the command that draws an item's plan.
+const DIAGRAM_COMMANDS = ["packages/acd/assets/commands/assess.md", "packages/acd/assets/commands/add-diagram.md"];
 
 // The adapter moved to @aof/diagrams with the rest of diagramming, so the sweep covers that package's
 // src too: the one home is there, and the registry beside it is the only module allowed to reach it.

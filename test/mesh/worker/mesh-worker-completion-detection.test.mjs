@@ -224,7 +224,7 @@ export const meshWorkerCompletionDetectionTests = [
   // ~3 SECONDS of silence — so a real run whose agent had just said "Waiting for 3
   // background agents to finish" was declared `done` while those agents were still
   // working: the PTY was killed and a PARTIAL diff was committed and pushed
-  // (measured on `/aof:continue 18`, cut off at 14.7 min). A settled outcome must now
+  // (measured on `/aof:build 18`, cut off at 14.7 min). A settled outcome must now
   // hold across a FULLY QUIET idle window before the session is called finished.
   {
     name: "premature-done: an `end_turn` that goes quiet but RESUMES (a background agent reporting back) is NEVER settled — only a fully-quiet idle window settles it",
@@ -295,7 +295,7 @@ export const meshWorkerCompletionDetectionTests = [
 
   // ── the SESSION-TREE quiet clock (operator-verified truncation #2, 2026-07-26) ──
   //
-  // The 5-minute parent-file window truncated `/aof:continue 18` AGAIN: the parent
+  // The 5-minute parent-file window truncated `/aof:build 18` AGAIN: the parent
   // ended its turn ("waiting for 3 background agents"), its OWN transcript went quiet,
   // and the real work streamed into `<sessionId>/subagents/*.jsonl` — files the watch
   // never looked at. The quiet clock now reads the whole session tree.

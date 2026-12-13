@@ -823,7 +823,7 @@ const DECOMPOSITION_TESTS = [
   {
     name: NAME.declaredOnly,
     run: () => {
-      const extraRegistry = ["command:work:next", "module:src/run-store.mjs#isStale", "config:work.autonomous.maxAttempts", "item:50"];
+      const extraRegistry = ["command:work:next", "module:src/run-store.mjs#isStale", "config:work.loop.maxAttempts", "item:50"];
       const subject = loopNode("loop:a", {
         edges: { "data-feed": [dangling("loop:absent"), ...extraRegistry] },
       });

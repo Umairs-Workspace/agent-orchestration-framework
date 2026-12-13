@@ -150,7 +150,7 @@ function configBlocks(markdown) {
 }
 
 async function phaseCommandsStopOnThinking() {
-  for (const command of ["continue", "refine", "verify"]) {
+  for (const command of ["build", "refine", "verify"]) {
     const config = configBlocks(await readFile(path.join(REPO_ROOT, "packages", "acd", "assets", "commands", `${command}.md`), "utf8"));
     const flat = config.replace(/\s+/gu, " ");
     assert.match(flat, /--thinking <level>/u, `${command}: names the flag`);
@@ -191,7 +191,7 @@ async function rendersManifestAndLockAgree() {
   }
   const stop = "**`--thinking <level>` is a STOP, never a setting.**";
   const renders = {
-    continue: [".claude/commands/aof/continue.md", ".agents/skills/aof-continue/SKILL.md", ".opencode/commands/aof/continue.md"],
+    build: [".claude/commands/aof/build.md", ".agents/skills/aof-build/SKILL.md", ".opencode/commands/aof/build.md"],
     refine: [".claude/commands/aof/refine.md", ".agents/skills/aof-refine/SKILL.md", ".opencode/commands/aof/refine.md"],
     verify: [".claude/commands/aof/verify.md", ".agents/skills/aof-verify/SKILL.md", ".opencode/commands/aof/verify.md"],
   };

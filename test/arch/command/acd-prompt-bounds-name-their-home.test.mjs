@@ -67,9 +67,9 @@ const CARDINALS = new Map([
 // record declares. `anchor` locates the sentence that states the fact; `home` is what that sentence
 // must name beside its value.
 export const BOUND_FACTS = Object.freeze([
-  { asset: "commands/continue.md", fact: "review rounds by default", anchor: /Review runs one round by default/u, home: "work.loop.reviewRounds" },
-  { asset: "commands/continue.md", fact: "the review hard cap", anchor: /Three rounds is the hard cap/u, home: "MAX_REVIEW_ROUNDS" },
-  { asset: "commands/continue.md", fact: "the build no-progress stop", anchor: /consecutive no-progress rounds/u, home: "work.loop.buildNoProgressRounds" },
+  { asset: "commands/build.md", fact: "review rounds by default", anchor: /Review runs one round by default/u, home: "work.loop.reviewRounds" },
+  { asset: "commands/build.md", fact: "the review hard cap", anchor: /Three rounds is the hard cap/u, home: "MAX_REVIEW_ROUNDS" },
+  { asset: "commands/build.md", fact: "the build no-progress stop", anchor: /consecutive no-progress rounds/u, home: "work.loop.buildNoProgressRounds" },
   { asset: "controls/review-fix-rereview.md", fact: "the review ceiling", anchor: /^ceiling: \[config:/mu, home: "work.loop.reviewRounds" },
   { asset: "controls/build-to-green.md", fact: "the build ceiling", anchor: /^ceiling: \[config:/mu, home: "work.loop.buildNoProgressRounds" },
 ].map((row) => Object.freeze(row)));
@@ -142,6 +142,12 @@ export function statedValues(sentence, unit) {
 // never its first two segments (`work.loop.agents`), which no map carries.
 const KEY_RE = /work\.loop\.[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)*/gu;
 
+// THE ONE KEY THE BUNDLE MAY NAME WITHOUT A RESOLVER. `work.loop.maxAttempts` (229/ADR-007 §2; it was
+// `work.autonomous.maxAttempts`) is TWO bounds, the loop's per-phase cap and the retry ceiling, so 61/ADR-009 §4 and FF-6111
+// give it no range and no clamp in the leaf's resolver maps. The loop records cite it as their `ceiling:`, which is a
+// NAME, not a statement of a value: this set is closed at that one key, and leg (a) still names any other key the maps lack.
+const TWO_BOUND_KEYS = Object.freeze(["work.loop.maxAttempts"]);
+
 // ── the checker (pure over a supplied asset set, so mutations can be planted) ─
 export function boundStatementProblems(assets) {
   const problems = [];
@@ -154,6 +160,7 @@ export function boundStatementProblems(assets) {
       const known = [];
       for (const key of named) {
         if (Object.prototype.hasOwnProperty.call(loopBounds.LOOP_BOUND_VALUE_RESOLVERS, key)) known.push(key);
+        else if (TWO_BOUND_KEYS.includes(key)) continue;
         else problems.push(`${rel}: names \`${key}\`, which LOOP_BOUND_VALUE_RESOLVERS does not carry — an invented or renamed key`);
       }
       if (known.length === 0) continue;
@@ -229,7 +236,7 @@ export const archTests = [
       const assets = await bundleAssets();
       assert.ok(assets.length > 60, `the bundle was actually read: ${assets.length} assets`);
       assert.ok(CLAMPS.length > 0, "the clamp set was derived from the leaf's exports");
-      assert.ok(assets.some(({ rel }) => rel === "commands/continue.md"), "continue.md is in the swept set");
+      assert.ok(assets.some(({ rel }) => rel === "commands/build.md"), "continue.md is in the swept set");
 
       assert.deepEqual(boundStatementProblems(assets), [], "legs (a) and (b) over the shipped bundle");
       assert.deepEqual(boundFactProblems(assets), [], "leg (c) — the bound facts the bundle states each name their home");
@@ -275,12 +282,16 @@ export const archTests = [
     name: "arch/71 FF-7101: leg (a) — a key the resolver map does not carry is named",
     run: async () => {
       const assets = await bundleAssets();
-      const renamed = planted(assets, "commands/continue.md", (text) => text.replaceAll("work.loop.reviewRounds", "work.loop.reviewRoundz"));
+      const renamed = planted(assets, "commands/build.md", (text) => text.replaceAll("work.loop.reviewRounds", "work.loop.reviewRoundz"));
       const problems = boundStatementProblems(renamed);
       assert.ok(
         problems.some((problem) => problem.includes("work.loop.reviewRoundz") && problem.includes("LOOP_BOUND_VALUE_RESOLVERS")),
         `a renamed key is reported naming the asset and the unknown key\n${problems.join("\n")}`,
       );
+      // 229/07 — the two-bound key is admitted by name, and only by name: a misspelling of it is still an invented key.
+      const misspelt = boundStatementProblems(planted(assets, "controls/run-resilience.md", (text) => text.replaceAll("work.loop.maxAttempts", "work.loop.maxAttemptz")));
+      assert.ok(misspelt.some((problem) => problem.includes("work.loop.maxAttemptz")), `a misspelt two-bound key is reported\n${misspelt.join("\n")}`);
+      assert.deepEqual(boundStatementProblems(assets), [], "…while the real key is admitted wherever the loop records cite it");
       // 129/07 — a DOTTED key is read whole: the real prompt's `work.loop.agents.refine.mode` resolves
       // (never reported as `work.loop.agents`), and a wrong last segment is reported whole.
       assert.ok(assets.some((asset) => asset.rel === "commands/refine.md" && asset.text.includes("work.loop.agents.refine.mode")), "commands/refine.md: NOT FOUND — the prompt does not name work.loop.agents.refine.mode");
@@ -302,18 +313,18 @@ export const archTests = [
 
       for (const [label, stated] of [["one more", defaultRounds + 1], ["one less", defaultRounds - 1], ["another loop key's default", loopBounds.DEFAULT_REVIEW_ROUNDS]]) {
         if (stated === defaultRounds) continue;
-        const mutated = planted(assets, "commands/continue.md", (text) =>
+        const mutated = planted(assets, "commands/build.md", (text) =>
           text.replace(/\*\*\d+ consecutive no-progress rounds\*\*/u, `**${stated} consecutive no-progress rounds**`));
         const problems = boundStatementProblems(mutated);
         assert.ok(
-          problems.some((problem) => problem.includes("commands/continue.md") && problem.includes("work.loop.buildNoProgressRounds") && problem.includes(`states ${stated}`)),
+          problems.some((problem) => problem.includes("commands/build.md") && problem.includes("work.loop.buildNoProgressRounds") && problem.includes(`states ${stated}`)),
           `${label}: the asset, the key, the stated value and the resolved one are all named\n${problems.join("\n")}`,
         );
       }
 
       // …and the key standing alone with no numeral is GREEN, because a citation with no value
       // states nothing to compare.
-      const citationOnly = planted(assets, "commands/continue.md", (text) =>
+      const citationOnly = planted(assets, "commands/build.md", (text) =>
         text.replace(/\*\*\d+ consecutive no-progress rounds\*\*/u, "**consecutive no-progress rounds**"));
       assert.deepEqual(
         boundStatementProblems(citationOnly).filter((problem) => problem.includes("buildNoProgressRounds")),
@@ -332,7 +343,7 @@ export const archTests = [
       assert.deepEqual(boundStatementProblems(assets).filter((problem) => problem.includes("reviewRounds")), [], "the shipped hard-cap sentence is green");
 
       // Drop the clamp identifier and the same numeral must bind to the key instead — and fail.
-      const unclamped = planted(assets, "commands/continue.md", (text) => text.replaceAll("`MAX_REVIEW_ROUNDS` clamp on ", "clamp on "));
+      const unclamped = planted(assets, "commands/build.md", (text) => text.replaceAll("`MAX_REVIEW_ROUNDS` clamp on ", "clamp on "));
       assert.ok(
         boundStatementProblems(unclamped).some((problem) => problem.includes("work.loop.reviewRounds") && problem.includes(`states ${loopBounds.MAX_REVIEW_ROUNDS}`)),
         "without the clamp in the sentence the numeral binds to the key, and 3 is not the key's default",
@@ -344,9 +355,9 @@ export const archTests = [
     run: async () => {
       const assets = await bundleAssets();
       const deletions = [
-        ["the review default", "commands/continue.md", (text) => text.replaceAll("work.loop.reviewRounds", "the configured ceiling"), "review rounds by default"],
-        ["the review hard cap", "commands/continue.md", (text) => text.replaceAll("MAX_REVIEW_ROUNDS", "the clamp"), "the review hard cap"],
-        ["the build no-progress stop", "commands/continue.md", (text) => text.replaceAll("work.loop.buildNoProgressRounds", "the configured bound"), "the build no-progress stop"],
+        ["the review default", "commands/build.md", (text) => text.replaceAll("work.loop.reviewRounds", "the configured ceiling"), "review rounds by default"],
+        ["the review hard cap", "commands/build.md", (text) => text.replaceAll("MAX_REVIEW_ROUNDS", "the clamp"), "the review hard cap"],
+        ["the build no-progress stop", "commands/build.md", (text) => text.replaceAll("work.loop.buildNoProgressRounds", "the configured bound"), "the build no-progress stop"],
       ];
       for (const [label, rel, mutate, fact] of deletions) {
         const problems = boundFactProblems(planted(assets, rel, mutate));
@@ -375,7 +386,7 @@ export const archTests = [
         ["a count of the keys named", "\n\nThe two numbers this gate resolves — `work.loop.heartbeatMs` and `mesh.presence.stalenessSeconds` — are changed by a hand edit.\n"],
       ];
       for (const [label, line] of plants) {
-        const problems = boundStatementProblems(planted(assets, "commands/continue.md", (text) => text + line));
+        const problems = boundStatementProblems(planted(assets, "commands/build.md", (text) => text + line));
         assert.deepEqual(problems, [], `${label}: leaves the control green\n${problems.join("\n")}`);
       }
     },

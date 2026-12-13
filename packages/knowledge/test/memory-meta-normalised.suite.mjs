@@ -246,7 +246,7 @@ export const memoryMetaNormalisedTests = [
     },
   },
   ...[
-    { kind: "defect", area: "testing", stage: "continue" },
+    { kind: "defect", area: "testing", stage: "build" },
     { kind: "confirmed approach", area: "planning", stage: "review" },
     { kind: "process", area: "memory/accounting", stage: "accept" },
   ].map((row) => ({

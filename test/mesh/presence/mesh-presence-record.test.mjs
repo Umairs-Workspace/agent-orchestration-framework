@@ -127,7 +127,7 @@ async function makeLoopRepo() {
 // A USABLE `brief.loop` (the declaration read's five-key rule plus the mint's other four),
 // with any override set to `undefined` DELETED — the way a missing key is missing.
 function loopBrief(overrides = {}) {
-  const loop = { loopRunId: "L1", scope: "03", level: "L2", cap: 3, phase: "continue", cycle: 1, startedAt: "2026-06-29T00:00:00.000Z", id: "loop-id", supervised: false, ...overrides };
+  const loop = { loopRunId: "L1", scope: "03", level: "L2", cap: 3, phase: "build", cycle: 1, startedAt: "2026-06-29T00:00:00.000Z", id: "loop-id", supervised: false, ...overrides };
   for (const key of Object.keys(loop)) if (loop[key] === undefined) delete loop[key];
   return { loop };
 }
@@ -151,7 +151,7 @@ async function seedLoopRun(fx, ref, state, brief, extra = {}) {
 }
 
 function sampleLoopEntry() {
-  return { loopRunId: "L1", workspaceId: "w1", scope: "03", level: "L2", cap: 3, phase: "continue", cycle: 1, ref: "03/01", runId: "run-03-01", supervised: false, stop: null };
+  return { loopRunId: "L1", workspaceId: "w1", scope: "03", level: "L2", cap: 3, phase: "build", cycle: 1, ref: "03/01", runId: "run-03-01", supervised: false, stop: null };
 }
 
 // Seed a peer's presence record directly through the store seam (a peer that synced in).
@@ -306,7 +306,7 @@ export const meshPresenceRecordTests = [
     async run() {
       const rows = [
         { label: "none", records: [], answer: [] },
-        { label: "03/01 running under L1", records: [["03/01", "running", loopBrief({ loopRunId: "L1" })]], answer: [{ loopRunId: "L1", ref: "03/01", cap: 3, phase: "continue", cycle: 1, supervised: false, stop: null }] },
+        { label: "03/01 running under L1", records: [["03/01", "running", loopBrief({ loopRunId: "L1" })]], answer: [{ loopRunId: "L1", ref: "03/01", cap: 3, phase: "build", cycle: 1, supervised: false, stop: null }] },
         { label: "03/01 done with a brief.loop", records: [["03/01", "done", loopBrief({ loopRunId: "L1" })]], answer: [] },
         { label: "03/01 queued with a brief.loop", records: [["03/01", "queued", loopBrief({ loopRunId: "L1" })]], answer: [] },
         { label: "03/01 running with no brief.loop", records: [["03/01", "running", {}]], answer: [] },

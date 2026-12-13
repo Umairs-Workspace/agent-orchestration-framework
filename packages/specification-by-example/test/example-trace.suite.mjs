@@ -5,7 +5,7 @@
 // and, for milestone 193 / story 01, the map-level scenario of its task 03 that a researched example
 // carried under its rule is traced (193/ADR-001 §8).
 // and the id readers `map.mjs` exports for it (ADR-004 §1). The same cases are driven through the
-// real CLI (`aof work doctor`, `aof work continue`) in `test/examples/doctor-examples-lane.test.mjs`
+// real CLI (`aof work doctor`, `aof work build`) in `test/examples/doctor-examples-lane.test.mjs`
 // and `test/examples/continue-door-examples.test.mjs`, which import this file's fixture builders so
 // the two levels judge one contract.
 //

@@ -29,7 +29,7 @@ is never passed as a flag; this prompt forwards nothing for it. Beside the mode,
 sits the loop's own `work.loop.dispatch.concurrency` — the bound on the lanes the loop runs
 together, narrowing the workspace's `work.dispatch.concurrency` and never exceeding it — which
 falls back to its workspace twin `work.dispatch.concurrency` when unset. The role mode of each
-driven phase sits there too: `work.loop.agents.refine.mode` and `work.loop.agents.continue.mode`
+driven phase sits there too: `work.loop.agents.refine.mode` and `work.loop.agents.build.mode`
 (`solo` or `orchestrated`, composed onto the phase command by the shell's drive) override
 `work.agents.mode` when set, and when unset fall back to `work.agents.mode`, then to `solo` — the
 chain whose one home is `packages/contracts/src/agent-mode.mjs`.
@@ -50,7 +50,7 @@ are the shell's.
 When the shell returns, read the output file the notification names, and quote its output rather
 than calculating a second account. Report the items
 the shell says it drove. If it halted, report the shell's stop id, the ref where it halted, and the
-exact resume command it printed (`aof work loop <range> --resume`). End with the first item still
+exact resume command it printed (`aof work resume <range>`). End with the first item still
 needing a human and that resume command. If it completed, report the accepted milestones the shell
 named.
 </process>

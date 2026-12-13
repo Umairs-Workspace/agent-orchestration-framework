@@ -50,7 +50,7 @@ import { archTests as acdNoOtlpReceiverTests } from "./acd-no-otlp-receiver.test
 // `invokeGateLadder` rather than from a literal pair).
 import { archTests as acdPromptBoundsNameTheirHomeTests } from "./acd-prompt-bounds-name-their-home.test.mjs";
 import { archTests as acdPromptGateLadderParityTests } from "./acd-prompt-gate-ladder-parity.test.mjs";
-// milestone 179 / story 00 — FF-17901: `continue` builds only; an operator-led mode is its own command.
+// milestone 179 / story 00 — FF-17901: `build` builds only; an operator-led mode is its own command.
 import { archTests as acdContinueBuildsOnlyTests } from "./acd-continue-builds-only.test.mjs";
 // milestone 179 / story 01 — FF-17902: @aof/learning's dependencies run one way; @aof/work never names the practice.
 import { archTests as acdLearningPackageOneWayTests } from "./acd-learning-package-one-way.test.mjs";

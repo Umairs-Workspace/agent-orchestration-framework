@@ -691,6 +691,8 @@ export const workUpdateTests = [
 
   // ════════════════ milestone 180 / story 02 task 00 — the memory node migration ════════════════
   ...memoryMigrationTests(),
+  ...renamedKeyTests(),
+  ...autonomousGoneTests(),
 
   // ════════════════ milestone 192 / story 00 task 03 — a render reads the project's own config ════════════════
   ...projectConfigRenderTests(),
@@ -1140,5 +1142,264 @@ function templateVariantUpdateTests() {
         assert.deepEqual(await snapshot(repo), before, "the dry run writes nothing");
       }),
     },
+  ];
+}
+
+// 229/06 task 03 — `aof work update` rewrites the config keys that named `continue`, and replaces the commands
+// (229/ADR-007 §4). THE FIXTURE is the memory move's: a temp project initialised by the engine path init uses,
+// its config replaced by the scenario's. The previous aof's install is stood in for by copying each `build`
+// render to its old `continue` path and recording the copy in the lock under the same hash, which is what the
+// previous bundle's install left behind.
+function renamedKeyTests() {
+  const { workUpdateCommand } = assembleCommandsInitUpdate({ workInitServices: assets.work.init, workMemoryServices: assembleWorkMemory({}) });
+  const PAST = new Date("2026-01-01T00:00:00Z");
+  const t = (name, run) => ({ name: `229/06 task03 ${name}`, run });
+  const configFile = (repo) => p(repo, ".aof", "aof.config.json");
+  const RUNTIMES = ["claude", "codex", "opencode"];
+  // Each render of the build command, and the path the previous aof installed the same command at.
+  const OLD_OF = {
+    ".claude/commands/aof/build.md": ".claude/commands/aof/continue.md",
+    ".opencode/commands/aof/build.md": ".opencode/commands/aof/continue.md",
+    ".agents/skills/aof-build/SKILL.md": ".agents/skills/aof-continue/SKILL.md",
+    ".agents/skills/aof-build/procedure.md": ".agents/skills/aof-continue/procedure.md",
+    ".agents/skills/aof-build/agents/openai.yaml": ".agents/skills/aof-continue/agents/openai.yaml",
+  };
+  const EDITED = ".claude/commands/aof/continue.md";
+  // Every rendered file under the three runtimes' folders, by path and bytes.
+  async function renderedSnapshot(repo) {
+    const out = {};
+    const walk = async (dir) => {
+      if (!existsSync(dir)) return;
+      for (const entry of await readdir(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) await walk(full);
+        else out[fwd(path.relative(repo, full))] = (await readFile(full)).toString("base64");
+      }
+    };
+    for (const root of [".claude", ".opencode", ".agents"]) await walk(p(repo, root));
+    return out;
+  }
+
+  async function withProject(config, run, { previous = false } = {}) {
+    const repo = await tempRepo("aof-229-06-");
+    try {
+      await installBase(repo, loadBundle(), RUNTIMES);
+      if (previous) {
+        // Review close (229/06): the previous aof rendered `continue` and never `build`, so each build render is MOVED to
+        // its old path, on disk and in the lock — the update must create every build file, not find it already there.
+        const section = await readWorkSection(repo);
+        let files = [...section.files];
+        for (const [built, old] of Object.entries(OLD_OF)) {
+          const entry = files.find((file) => fwd(file.path) === built);
+          assert.ok(entry != null, `the install rendered ${built}`);
+          await mkdir(path.dirname(p(repo, old)), { recursive: true });
+          await writeFile(p(repo, old), await readFile(p(repo, built)));
+          await rm(p(repo, built));
+          files = files.map((file) => (file === entry ? { ...entry, path: old } : file));
+        }
+        await writeLock(workLockPath(repo), { work: { ...section, files } });
+      }
+      if (config !== undefined) {
+        await mkdir(p(repo, ".aof"), { recursive: true });
+        await writeFile(configFile(repo), `${JSON.stringify(config, null, 2)}\n`);
+        await utimes(configFile(repo), PAST, PAST);
+      }
+      await run(repo);
+    } finally {
+      await rm(repo, { recursive: true, force: true });
+    }
+  }
+  async function update(repo, { dryRun = false } = {}) {
+    const result = await workUpdateCommand.run({ targetDir: repo, ...(dryRun ? { dryRun } : {}) });
+    return { result, json: workUpdateCommand.cli.json(result), text: workUpdateCommand.cli.render(result) };
+  }
+  const readConfigFile = async (repo) => JSON.parse(await readFile(configFile(repo), "utf8"));
+  const fileState = async (repo) => ({ bytes: await readFile(configFile(repo), "utf8"), mtime: (await stat(configFile(repo))).mtimeMs });
+  const configLines = (text) => text.split("\n").filter((line) => line.startsWith("config:"));
+  const base = (work) => ({ name: "p", resources: [], work: { dir: "./wiki/work", ...work } });
+
+  return [
+    t("E13 · a renamed key is rewritten in place and named", () => withProject(base({ agents: { session: { effort: { refine: "high", continue: "high", verify: "high" } } } }), async (repo) => {
+      const { json, text } = await update(repo);
+      const config = await readConfigFile(repo);
+      assert.deepEqual(config.work.agents.session.effort, { refine: "high", build: "high", verify: "high" });
+      assert.deepEqual(Object.keys(config.work.agents.session.effort), ["refine", "build", "verify"], "the key keeps its place in the file");
+      assert.ok(!Object.hasOwn(config.work.agents.session.effort, "continue"));
+      assert.deepEqual(json.renamedKeys.moves, [{ from: "work.agents.session.effort.continue", to: "work.agents.session.effort.build", file: ".aof/aof.config.json" }]);
+      assert.equal(json.renamedKeys.written, true);
+      assert.deepEqual(configLines(text), ["config: rewrote work.agents.session.effort.continue → work.agents.session.effort.build (.aof/aof.config.json)"]);
+    })),
+    t("E14 · when both spellings are present, the new one wins and the old value is named", () => withProject(base({ agents: { session: { effort: { continue: "low", build: "high" } } } }), async (repo) => {
+      const { json, text } = await update(repo);
+      assert.deepEqual((await readConfigFile(repo)).work.agents.session.effort, { build: "high" });
+      assert.deepEqual(json.renamedKeys.moves, []);
+      assert.deepEqual(json.renamedKeys.discarded, [{ from: "work.agents.session.effort.continue", to: "work.agents.session.effort.build", value: "low", kept: "high", file: ".aof/aof.config.json" }]);
+      assert.match(configLines(text)[0], /removed work\.agents\.session\.effort\.continue \("low"\) — work\.agents\.session\.effort\.build is already set and wins/u);
+    })),
+    t("E15 · the generated continue files are removed, build is installed, and an edited copy is kept and named", () => withProject(base({}), async (repo) => {
+      await writeFile(p(repo, EDITED), `${await readFile(p(repo, EDITED), "utf8")}\nA line the operator added by hand.\n`);
+      const { result, text } = await update(repo);
+      for (const old of Object.values(OLD_OF)) {
+        if (old === EDITED) continue;
+        assert.ok(!existsSync(p(repo, old)), `${old} is removed`);
+        assert.equal(classOf(result, old), "delete", `${old} is removed by the plan's stale-file rule`);
+      }
+      assert.ok(existsSync(p(repo, EDITED)), "the hand-edited copy stays");
+      assert.match(await readFile(p(repo, EDITED), "utf8"), /A line the operator added by hand\./u);
+      assert.equal(classOf(result, EDITED), "drift-warning");
+      assert.ok(text.includes(`drift-warning: ${EDITED} was modified; kept, not removed`), "the update names the file it kept");
+      for (const built of Object.keys(OLD_OF)) {
+        assert.equal(classOf(result, built), "create", `${built} is created by the update — it was not there before`);
+        assert.ok(existsSync(p(repo, built)), `${built} is installed`);
+      }
+      assert.deepEqual((await readWorkSection(repo)).files.filter((file) => /aof-continue|aof\/continue/u.test(file.path)).map((file) => fwd(file.path)), [EDITED], "the lock keeps only the edited copy");
+    }, { previous: true })),
+    t("E16 · a dry run shows the rewrite and the file changes and writes nothing", () => withProject(base({ agents: { session: { effort: { continue: "high" } } } }), async (repo) => {
+      const before = await fileState(repo);
+      const rendered = await renderedSnapshot(repo);
+      const { json, text } = await update(repo, { dryRun: true });
+      assert.deepEqual(configLines(text), ["config: would rewrite work.agents.session.effort.continue → work.agents.session.effort.build (.aof/aof.config.json)"]);
+      assert.equal(json.renamedKeys.written, false);
+      for (const old of Object.values(OLD_OF)) assert.ok(json.actions.some((action) => action.action === "delete" && action.path === old), `the dry run lists the removal of ${old}`);
+      for (const built of Object.keys(OLD_OF)) assert.ok(json.actions.some((action) => action.action === "create" && fwd(action.path) === built), `the dry run lists the install of ${built}`);
+      assert.deepEqual(await fileState(repo), before, "the config is unchanged");
+      assert.deepEqual(await renderedSnapshot(repo), rendered, "every rendered file, on every runtime, is byte-identical");
+      for (const old of Object.values(OLD_OF)) assert.ok(existsSync(p(repo, old)), `${old} is still there`);
+    }, { previous: true })),
+    ...[
+      ["work.agents.session.models.continue", "work.agents.session.models.build", { agents: { session: { models: { continue: "opus" } } } }, (work) => work.agents.session.models],
+      ["work.loop.agents.continue.mode", "work.loop.agents.build.mode", { loop: { agents: { refine: { mode: "solo" }, continue: { mode: "orchestrated" } } } }, (work) => work.loop.agents],
+      ["work.loop.runtimes.continue", "work.loop.runtimes.build", { loop: { runtimes: { continue: "codex" } } }, (work) => work.loop.runtimes],
+      ["work.agents.runtimes.codex.session.effort.continue", "work.agents.runtimes.codex.session.effort.build", { agents: { runtimes: { codex: { session: { effort: { continue: "high" } } } } } }, (work) => work.agents.runtimes.codex.session.effort],
+    ].map(([from, to, work, at]) => t(`outline · every renamed key is rewritten — ${from}`, () => withProject(base(work), async (repo) => {
+      const { json } = await update(repo);
+      const after = (await readConfigFile(repo)).work;
+      const valueAt = (root, dotted) => dotted.split(".").slice(1).reduce((node, key) => node?.[key], { work: root });
+      assert.equal(JSON.stringify(valueAt(after, to)), JSON.stringify(valueAt(work, from)), `${to} holds the value ${from} held`);
+      assert.equal(valueAt(after, from), undefined, `${from} is gone`);
+      assert.ok(!JSON.stringify(at(after)).includes("continue"), "no continue key is left beneath it");
+      assert.deepEqual(json.renamedKeys.moves.map((move) => move.from), [from]);
+    }))),
+    t("a repository with no renamed key is left as it was", () => withProject(base({ agents: { session: { effort: { refine: "high", build: "high" } } } }), async (repo) => {
+      const before = await fileState(repo);
+      const { json, text } = await update(repo);
+      assert.deepEqual(await fileState(repo), before, "the config is byte-identical, and so is its modification time");
+      assert.equal(json.renamedKeys, undefined);
+      assert.deepEqual(configLines(text), [], "the update names no key rewrite");
+    })),
+    t("the per-person local file holds the same key and is rewritten with the project's", () => withProject(base({}), async (repo) => {
+      await writeFile(p(repo, ".aof", "aof.config.local.json"), `${JSON.stringify({ work: { agents: { session: { effort: { continue: "max" } } } } }, null, 2)}\n`);
+      const { json } = await update(repo);
+      assert.deepEqual(JSON.parse(await readFile(p(repo, ".aof", "aof.config.local.json"), "utf8")), { work: { agents: { session: { effort: { build: "max" } } } } });
+      assert.deepEqual(json.renamedKeys.moves, [{ from: "work.agents.session.effort.continue", to: "work.agents.session.effort.build", file: ".aof/aof.config.local.json" }]);
+    })),
+  ];
+}
+
+// 229/07 — `aof:autonomous` is gone, and `aof work update` carries a repository across (229/ADR-007 §2-§4). THE FIXTURE is the
+// rename's own: an install of the CURRENT bundle with the previous aof's leftovers added by hand — the command renders for each
+// runtime (recorded in the lock under the bytes they hold) and the cascade's two control records at their old names, moved from
+// their new ones — so the update has something to remove, and something an operator edited to keep.
+function autonomousGoneTests() {
+  const { workUpdateCommand } = assembleCommandsInitUpdate({ workInitServices: assets.work.init, workMemoryServices: assembleWorkMemory({}) });
+  const t = (name, run) => ({ name: `229/07 ${name}`, run });
+  const RUNTIMES = ["claude", "codex", "opencode"];
+  const AUTONOMOUS_FILES = [".claude/commands/aof/autonomous.md", ".opencode/commands/aof/autonomous.md", ".agents/skills/aof-autonomous/SKILL.md", ".agents/skills/aof-autonomous/agents/openai.yaml"];
+  const OLD_CONTROLS = { ".aof/controls/plan-cascade.md": ".aof/controls/autonomous-cascade.md", ".aof/controls/plan-cascade-watcher.md": ".aof/controls/autonomous-cascade-watcher.md" };
+  const configFile = (repo) => p(repo, ".aof", "aof.config.json");
+  const base = (work) => ({ name: "p", resources: [], work: { dir: "./wiki/work", ...work } });
+
+  async function withProject(config, run, { previous = false } = {}) {
+    const repo = await tempRepo("aof-229-07-");
+    try {
+      await installBase(repo, loadBundle(), RUNTIMES);
+      if (previous) {
+        const section = await readWorkSection(repo);
+        let files = [...section.files];
+        const template = files.find((file) => fwd(file.path) === ".claude/commands/aof/build.md");
+        assert.ok(template != null, "the install rendered a command to copy the lock entry from");
+        for (const old of AUTONOMOUS_FILES) {
+          const bytes = `<!-- aof-generated: true -->\nthe previous aof's ${path.basename(old)}\n`;
+          await mkdir(path.dirname(p(repo, old)), { recursive: true });
+          await writeFile(p(repo, old), bytes);
+          files.push({ ...template, path: old, hash: hashContent(bytes) });
+        }
+        for (const [current, old] of Object.entries(OLD_CONTROLS)) {
+          const entry = files.find((file) => fwd(file.path) === current);
+          assert.ok(entry != null, `the install rendered ${current}`);
+          await writeFile(p(repo, old), await readFile(p(repo, current)));
+          await rm(p(repo, current));
+          files = files.map((file) => (file === entry ? { ...entry, path: old } : file));
+        }
+        await writeLock(workLockPath(repo), { work: { ...section, files } });
+      }
+      await mkdir(p(repo, ".aof"), { recursive: true });
+      await writeFile(configFile(repo), `${JSON.stringify(config ?? base({}), null, 2)}\n`);
+      await run(repo);
+    } finally {
+      await rm(repo, { recursive: true, force: true });
+    }
+  }
+  async function update(repo, { dryRun = false } = {}) {
+    const result = await workUpdateCommand.run({ targetDir: repo, ...(dryRun ? { dryRun } : {}) });
+    return { result, json: workUpdateCommand.cli.json(result), text: workUpdateCommand.cli.render(result) };
+  }
+  const readConfigFile = async (repo) => JSON.parse(await readFile(configFile(repo), "utf8"));
+
+  return [
+    t("task00 E2 · an update removes the generated autonomous command from every runtime, and keeps and names an edited copy", () => withProject(undefined, async (repo) => {
+      const edited = ".opencode/commands/aof/autonomous.md";
+      await writeFile(p(repo, edited), `${await readFile(p(repo, edited), "utf8")}A line the operator added by hand.\n`);
+      const { result, text } = await update(repo);
+      for (const gone of [".claude/commands/aof/autonomous.md", ".agents/skills/aof-autonomous/SKILL.md", ".agents/skills/aof-autonomous/agents/openai.yaml"]) {
+        assert.ok(!existsSync(p(repo, gone)), `${gone} is removed`);
+        assert.equal(classOf(result, gone), "delete", `${gone} goes by the plan's stale-file rule`);
+      }
+      assert.ok(!existsSync(p(repo, ".agents/skills/aof-autonomous")), "the skill's folder is gone with its files");
+      assert.ok(existsSync(p(repo, edited)), "the hand-edited copy stays");
+      assert.equal(classOf(result, edited), "drift-warning");
+      assert.ok(text.includes(`drift-warning: ${edited} was modified; kept, not removed`), "and the update names it");
+    }, { previous: true })),
+    t("task02 E9 · the update rewrites work.autonomous.maxAttempts to work.loop.maxAttempts and drops the empty block", () => withProject(base({ autonomous: { maxAttempts: 4 } }), async (repo) => {
+      const { json, text } = await update(repo);
+      const config = await readConfigFile(repo);
+      assert.equal(config.work.loop.maxAttempts, 4);
+      assert.ok(!Object.hasOwn(config.work, "autonomous"), "work.autonomous is gone because it is empty");
+      assert.deepEqual(Object.keys(config.work), ["dir", "loop"], "the loop block takes the old block's place in the file");
+      assert.deepEqual(json.renamedKeys.moves, [{ from: "work.autonomous.maxAttempts", to: "work.loop.maxAttempts", file: ".aof/aof.config.json" }]);
+      assert.ok(text.includes("config: rewrote work.autonomous.maxAttempts → work.loop.maxAttempts (.aof/aof.config.json)"), "and it names the rewrite");
+    })),
+    t("task02 E9 · beside an existing loop block the key joins it, and a work.autonomous that held another key keeps that key", () => withProject(base({ loop: { reviewRounds: 2 }, autonomous: { maxAttempts: 4, note: "kept" } }), async (repo) => {
+      await update(repo);
+      const config = await readConfigFile(repo);
+      assert.deepEqual(config.work.loop, { reviewRounds: 2, maxAttempts: 4 });
+      assert.deepEqual(config.work.autonomous, { note: "kept" }, "only the key the table names moves");
+    })),
+    t("task02 an update that finds both keys keeps the new one and names the discarded value", () => withProject(base({ autonomous: { maxAttempts: 4 }, loop: { maxAttempts: 6 } }), async (repo) => {
+      const { json, text } = await update(repo);
+      const config = await readConfigFile(repo);
+      assert.equal(config.work.loop.maxAttempts, 6);
+      assert.ok(!Object.hasOwn(config.work, "autonomous"));
+      assert.deepEqual(json.renamedKeys.discarded, [{ from: "work.autonomous.maxAttempts", to: "work.loop.maxAttempts", value: 4, kept: 6, file: ".aof/aof.config.json" }]);
+      assert.match(text, /config: removed work\.autonomous\.maxAttempts \(4\) — work\.loop\.maxAttempts is already set and wins/u);
+    })),
+    t("task02 the update moves the cascade's control records and leaves an edited one, named", () => withProject(undefined, async (repo) => {
+      const edited = ".aof/controls/autonomous-cascade-watcher.md";
+      await writeFile(p(repo, edited), `${await readFile(p(repo, edited), "utf8")}\nAn operator's note.\n`);
+      const { result, text } = await update(repo);
+      assert.ok(existsSync(p(repo, ".aof/controls/plan-cascade.md")) && existsSync(p(repo, ".aof/controls/plan-cascade-watcher.md")), "the renamed records are installed");
+      assert.ok(!existsSync(p(repo, ".aof/controls/autonomous-cascade.md")), "the unedited old record is removed");
+      assert.equal(classOf(result, ".aof/controls/autonomous-cascade.md"), "delete");
+      assert.ok(existsSync(p(repo, edited)), "an edited old record stays");
+      assert.ok(text.includes(`drift-warning: ${edited} was modified; kept, not removed`), "and is named");
+    }, { previous: true })),
+    t("task02 a dry run lists the key rewrite and the removals and writes nothing", () => withProject(base({ autonomous: { maxAttempts: 4 } }), async (repo) => {
+      const before = await readFile(configFile(repo), "utf8");
+      const { json, text } = await update(repo, { dryRun: true });
+      assert.ok(text.includes("config: would rewrite work.autonomous.maxAttempts → work.loop.maxAttempts"));
+      for (const old of AUTONOMOUS_FILES) assert.ok(json.actions.some((action) => action.action === "delete" && action.path === old), `the dry run lists the removal of ${old}`);
+      assert.equal(await readFile(configFile(repo), "utf8"), before, "the config is unchanged");
+      for (const old of AUTONOMOUS_FILES) assert.ok(existsSync(p(repo, old)), `${old} is still there`);
+    }, { previous: true })),
   ];
 }
