@@ -43,6 +43,27 @@ Feature: A range plan follows the coupling
       When I run "aof work start <range>" with a stand-in runtime
       Then no more than 2 item loops run at once, each in its own worktree lane
 
+    @bug @finding-F-01
+    Scenario: a member's loop runs past a minute in its lane
+      Given a range whose first member's loop, in its lane, takes longer than 60 seconds to build and verify
+      When I run "aof work start <range>"
+      Then the member's loop runs to its own end and the member is done
+      And the range is not halted "item-not-finished" because the loop's spawn hit the one-minute default bound
+
+    @bug @finding-F-01
+    Scenario: a member loop that is cut off does not come home
+      Given a range whose first member's loop is ended by its spawn's bound while its build run is still running
+      When I run "aof work start <range>"
+      Then the range halts naming "lane-loop-timeout" for that member
+      And the lane is not committed or merged home, so no run record left "running" reaches the primary
+
+    @bug @finding-F-02
+    Scenario: a member loop's own halt in its lane reaches the operator
+      Given a range whose first member's loop, in its lane, halts on its own with a stop and a remedy
+      When I run "aof work start <range>"
+      Then the range's halt line names the member loop's stop and prints its remedy
+      And the JSON answer carries that halt under the member's "loop"
+
     Scenario: a graph that cannot be built makes every edge sequential
       Given two independent milestones, and a project where graph impact is unavailable
       When I run "aof work assess <range> --dry-run --json"

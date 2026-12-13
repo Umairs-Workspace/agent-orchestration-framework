@@ -45,7 +45,7 @@ flowchart LR
   loop_run_resilience["loop:run-resilience · Keep runs within their lifecycle policy"]
   loop_verify_triage_accept["loop:verify-triage-accept · Verify, triage, and accept an item"]
   watcher_build_to_green_watcher{{"watcher:build-to-green-watcher · Build-to-green watched against contract shrinking"}}
-  watcher_plan_cascade_watcher{{"watcher:plan-cascade-watcher · Autonomous cascade watched against intervention rate"}}
+  watcher_plan_cascade_watcher{{"watcher:plan-cascade-watcher · Plan cascade watched against intervention rate"}}
   watcher_review_fix_rereview_watcher{{"watcher:review-fix-rereview-watcher · Review-fix-rereview watched against finding escape"}}
   actor_operator -->|target-setting| arbiter_speed_thoroughness_autonomy
   actor_operator -->|target-setting| loop_mesh_assignment_reclaim
@@ -111,7 +111,7 @@ flowchart LR
 ### `auditor:instrument-audit` – The instruments are audited by something none of them supervises
 
 - kind: auditor
-- audits: module:scripts/test.mjs#tests, module:src/work-audit/census.mjs#runCensus, module:src/work-audit/evidence.mjs#runEvidence, module:src/work-audit/spawn.mjs#runBounded, module:src/work/doctor-controls.mjs#fitnessDeclarations, module:src/work/loops-checks.mjs#buildGroundednessReport, command:work:controls-check, watcher:autonomous-cascade-watcher, watcher:build-to-green-watcher, watcher:review-fix-rereview-watcher, anchor:rubric-process-exit, anchor:run-lifecycle-policy, anchor:run-liveness
+- audits: module:scripts/test.mjs#tests, module:src/work-audit/census.mjs#runCensus, module:src/work-audit/evidence.mjs#runEvidence, module:src/work-audit/spawn.mjs#runBounded, module:src/work/doctor-controls.mjs#fitnessDeclarations, module:src/work/loops-checks.mjs#buildGroundednessReport, command:work:controls-check, watcher:plan-cascade-watcher, watcher:build-to-green-watcher, watcher:review-fix-rereview-watcher, anchor:rubric-process-exit, anchor:run-lifecycle-policy, anchor:run-liveness
 - measurement: command:work:audit
 - cadence: event:per-milestone
 - escalation: actor:operator
@@ -214,7 +214,7 @@ flowchart LR
 - determinism: counter
 - measurement: command:work:ratchet
 
-### `watcher:plan-cascade-watcher` – Autonomous cascade watched against intervention rate
+### `watcher:plan-cascade-watcher` – Plan cascade watched against intervention rate
 
 - kind: watcher
 - counter: how often a run needed a retry or a hand

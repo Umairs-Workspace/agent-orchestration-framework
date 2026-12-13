@@ -4,7 +4,7 @@ number: 08
 slug: the-loop-runs-the-new-steps
 title: "The loop runs a security review, a benchmark and an approval"
 parent: 229
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-11
 updated: 2026-12-13

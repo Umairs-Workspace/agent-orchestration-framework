@@ -294,6 +294,18 @@ branches with a join; one shared upstream feeding several items; and a joint gat
    item's loop is an ordinary loop run with its own declaration. The range has one declaration of
    its own, which `aof work resume` picks up (ADR-006).
 
+   *Amendment, 229 verify (2026-12-13, F-01 and F-02).* A member's loop is spawned through the
+   family's one bounded seam, so it is given a fuse sized from its own plan
+   (`memberLoopFuseMs` in `commands/start.mjs`): each drive step's attempts at a drive's bound plus
+   an ask's wait, once per story for a story step and for refine, a review step twice for its fix,
+   doubled when repair is on, and an approval's ask wait. Work the fuse cannot size (no valid plan,
+   or a milestone with no stories yet) is bounded only by the timer's ceiling. A member whose loop
+   ends any way but a clean exit is not committed or merged home; its lane is kept for a resume,
+   which reads the lane's runs to choose `aof work resume` over a fresh loop. The member's loop
+   hands its final act, remedy included, back through the file `AOF_LOOP_RESULT_FILE` names
+   (`child-drive.mjs`), so a member's own halt reaches the range's answer and its line. The
+   judgement child is bounded as one drive.
+
 **Alternatives considered.**
 - *A general DAG engine.* Rejected by the SPEC's out-of-scope list. Four node kinds and the
   existing lanes cover the four shapes it names.
@@ -457,5 +469,5 @@ monitor. Nothing today checks irreversibility or budgets.
 | FF-22903 | `decideLoopPhase` and `settleStoryCycle` take their next step from `planSteps`. No work-loop module holds its own ordered phase sequence. | `test/arch/loop/acd-loop-reads-the-plan.test.mjs`, registered in `test/arch/loop/index.mjs` — registered (229/02) | ADR-003 |
 | FF-22904 | Every move to `done` reaches `plan-gate.mjs`. The plan gate's evidence rules live only there. | `test/arch/work/acd-accept-runs-the-plan-gate.test.mjs`, registered in `test/arch/work/index.mjs` — registered (229/03) | ADR-004 |
 | FF-22905 | No `work:loop` descriptor declares `stop`, `resume`, `reclaim`, `handOff` or `handOffStart`. `work:stop` and `work:resume` route to the work-loop lifecycle, and the run-lineage module answers only `work:run-retry`. | `test/arch/loop/acd-lifecycle-verbs-own-stop-and-resume.test.mjs`, registered in `test/arch/loop/index.mjs` — registered (229/05) | ADR-006 |
-| FF-22906 | Old run-record values are translated in `packages/contracts/src/legacy-run-values.mjs` alone. No source module compares a run's phase with `"continue"` or names `loop:autonomous-cascade`. | `test/arch/loop/acd-legacy-run-values-one-home.test.mjs`, registered in `test/arch/loop/index.mjs` — pending | ADR-007 |
-| FF-22907 | The bundle ships no `continue`, `autonomous` or `loop-diagram` command on any runtime or prompt version. No source or asset names `aof:continue`, `aof:autonomous` or `aof:loop-diagram`. | `test/arch/work/acd-renamed-commands-gone.test.mjs`, registered in `test/arch/work/index.mjs` — pending | ADR-007 |
+| FF-22906 | Old run-record values are translated in `packages/contracts/src/legacy-run-values.mjs` alone. No source module compares a run's phase with `"continue"` or names `loop:autonomous-cascade`. | `test/arch/loop/acd-legacy-run-values-one-home.test.mjs`, registered in `test/arch/loop/index.mjs` — registered (229/06) | ADR-007 |
+| FF-22907 | The bundle ships no `continue`, `autonomous` or `loop-diagram` command on any runtime or prompt version. No source or asset names `aof:continue`, `aof:autonomous` or `aof:loop-diagram`. | `test/arch/work/acd-renamed-commands-gone.test.mjs`, registered in `test/arch/work/index.mjs` — registered (229/06, 229/07) | ADR-007 |

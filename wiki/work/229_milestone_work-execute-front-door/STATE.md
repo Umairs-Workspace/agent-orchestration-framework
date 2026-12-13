@@ -125,6 +125,35 @@ put to the operator at the end of the refine, and each was answered with the rec
   names (`continue-developer`, `continue-episodic`) stay, as ledger history. `aof work update` rewrote this
   repository's `work.agents.session.effort.continue` to `…effort.build` and removed the generated continue files.
 
+- 2026-12-13 (229/07 build, run 20261213T015350690Z-0000): built by the same helper as 06, its context already
+  holding 06's tables; the session re-ran the tests, walked the ladder and ran the lenses. A checkpoint commit
+  (f4b41d72, at the operator's request) caught 07 part-way. It extends 06's one table (assignment phase
+  `autonomous` → `start`, loop id `loop:autonomous-cascade` → `loop:plan-cascade`) and its renamed-key table
+  (`work.autonomous.maxAttempts` → `work.loop.maxAttempts`), adding no third mechanism. The ceiling is read
+  through one raw accessor, `maxAttemptsFromConfig` in `loop-bounds.mjs`, NOT the resolver maps: FF-6111 counts
+  the key as two bounds, so a resolver row would be a compound step; the FF-6901/FF-5310 pins were re-pinned to
+  the accessor, citing ADR-007. E3's loop row was not met as handed back (the loop's probe said nothing of how
+  decisions are settled); the probe now carries `autonomous: true` and prints "Autonomous: decisions settled from
+  evidence." under `--autonomous`, and E3 asserts it for both verbs. `aof work update` rewrote this repository's
+  `work.autonomous` to `work.loop.maxAttempts: 3` and moved the cascade's control records.
+
+- 2026-12-13 (verify, `aof:verify 229`): 00, 01, 02, 03 and 08 accepted. A live range start on a real runtime
+  found F-01: a range member's loop child is spawned with `runBounded`'s 60 s default bound, so it is killed
+  mid-build and the timed-out lane is committed home anyway; and F-02, a lane member's own halt never reaches the
+  range's report. 229/04 is back in progress with `@bug` scenarios on tasks 00 and 01. 05, 06 and 07 stay in
+  review behind it. Findings F-03 to F-07 are deferred to the backlog (VERIFICATION `## Findings`); TECH_DEBT
+  items 95 and 96 ledger the two duplicated rules the builds recorded.
+- 2026-12-13 (verify, fixed inline at the operator's request): 229/04 F-01 and F-02. A range member's loop gets a fuse
+  sized from its plan (`memberLoopFuseMs`), a lane whose loop ends any way but a clean exit stays unmerged and a resume
+  reads the lane's runs, the judgement child is bounded as one drive, and the member's final act (remedy included)
+  comes back through `AOF_LOOP_RESULT_FILE` (`child-drive.mjs`). ADR-005 §4 amended. A read-only judge reviewed the
+  first version (structural and craft): no Blocker, four Importants (a resume after a timeout started a fresh loop; a
+  non-zero exit was merged home with no reason; the remedy never reached the range in a real run; the fuse missed asks,
+  per-story refine and review fixes) and the Nits; all were fixed before 04 returned to review. Live: the two-chore
+  range on a real runtime ran to `range done` (01's loop 16 min 50 s, 02's 1 min 44 s). The fix's reach swept every
+  `test/arch` control and found 17 reds in 229's earlier stories' code (VERIFICATION F-10), fixed here.
+
+
 ## Feedback (for retro)
 
 - 2026-12-12 · 229/00 · process · The story's `files:` missed six censuses a new `work:*` command
@@ -467,6 +496,23 @@ put to the operator at the end of the refine, and each was answered with the rec
   a second time; E6, E9 and E10 assert through a probe, a non-flag session source and a fixture-supplied loop id
   respectively; the build door's module keeps the name `commands/continue.mjs` (`resolveContinueDecision`,
   `commandTools.continue`), and about fifteen comments still call the step continue.
+- 2026-12-13 · 229/05 · contract · `test/run/run-retry-command.test.mjs` still pinned run-retry's pre-229 answer
+  (a 14-key record, and an empty ref refused as `ref-not-found`), red since 05 folded `aof work resume` into it.
+  Re-pinned to 05's locked E12 and ADR-006: the answer leads with `resumed` and `reclaimed`, and no ref is the
+  sweep, which retries nothing. Every typo row still refuses `ref-not-found` with no run retried.
+- 2026-12-13 · 229/07 · review · One round, no Blocker (structural, behavioural and craft). Fixed at the close:
+  the prompt-classifier suite's dead setup for the deleted command (seven imports, its census and hashes, two
+  helpers; 96 lines); the renamed watcher still titled "Autonomous cascade" (asset, render, `wiki/work/controls.md`,
+  goldens, manifest, and the README and docs lists); the control-record move case, which hand-edited the watcher
+  and so never proved an unedited one is removed (now one case as written and one for Q3's kept copy); the
+  prompts outline, which matched `--autonomous` and "evidence" anywhere in the file (now the flag's own
+  paragraph); and two stale comments (`loop-bounds.mjs`, `record.mjs`). Recorded, not fixed (Nits): a remote
+  milestone `aof work build --json` answers `command: "/aof:start <ref>"`, a slash command that does not exist
+  (nothing reads the field; what it should name is a contract question); E6 is proven where the phase is decided,
+  not by reading back a stored assignment row; the records outline says every record's "ceiling" names the key
+  where `arbiter:speed-thoroughness-autonomy` cites it as a parameter (the case reads it right; the feature's
+  wording is loose); `worker-execution.mjs` was compacted onto long lines to stay under its sink ratchet (line
+  1127 worst); the FF-6111 test's name still says maxAttempts "stays put".
 ## Verification
 
 - [ ] `@executable` suite green

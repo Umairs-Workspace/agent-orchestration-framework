@@ -4,10 +4,10 @@ number: 00
 slug: the-plan-is-a-checked-record
 title: "An item's plan is a checked record that a mechanical assessment writes"
 parent: 229
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-11
-updated: 2026-12-12
+updated: 2026-12-13
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-001, ADR-002, ADR-008]

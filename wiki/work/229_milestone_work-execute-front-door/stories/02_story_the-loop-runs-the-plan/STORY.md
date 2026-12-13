@@ -4,10 +4,10 @@ number: 02
 slug: the-loop-runs-the-plan
 title: "The loop runs an item's steps from its plan"
 parent: 229
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-11
-updated: 2026-12-12
+updated: 2026-12-13
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-003, ADR-001]

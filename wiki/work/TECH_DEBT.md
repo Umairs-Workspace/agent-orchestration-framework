@@ -3463,6 +3463,9 @@ and delete its duplicates; needs a ruling on module ownership. `src/commands/loo
 ## 92. The loop shell is one 2,177-line module holding seven doors, and it grows by every loop feature
 
 **Status:** open (raised 2026-10-03 by architect, at 143/00 review). **Severity:** medium.
+**Re-measured** 2026-12-13 at 229's verify: 2,374 lines, against 2,376 at 228's accept. 229/05 moved the
+stop and hand-off doors to `commands/lifecycle.mjs`, and 229/02 and 229/08 added the plan steps, so the module
+stayed the same size. Five doors remain.
 **What's wrong.** `commands/loop.mjs` holds the probe, the stop, the hand-off, the launch body,
 the L1 report, the resume reconciliation and the sequential walk in one closure; 143 alone adds
 the backlog promotion, the refine mode and the per-phase sessions to it.
@@ -3499,3 +3502,31 @@ order) are restated per walker, so a change to them lands in some and not others
 **The fix.** One enumerator in `@aof/work` (beside `feature-parse.mjs`) that answers a story's
 tasks as `{ number, file }`, and each walker calling it. About ten call sites across six packages,
 so story-sized. `packages/work/src/commands/item-status.mjs:437`
+
+---
+
+## 95. An approval's answer is read by two private rules, one in the loop and one at the accept gate
+
+**Status:** open (raised 2026-12-13 at 229's verify, from 229/08's review close). **Severity:** low.
+**What's wrong.** The loop decides whether an `approve` run was answered Approve with `cycle.mjs`'s
+`lastAnswered` and `approvalAnswer`, and the accept gate decides the same thing with `plan-gate.mjs`'s
+`answerOf`, `approves` and `approvedStep`. Each finds the newest answered ask and reads its word.
+**How it bites.** A change to what counts as an answer (a trimmed word, a second accepted spelling, a
+withdrawn ask) lands in one reader, and the loop then runs past an approval the gate refuses, or halts on one
+the gate accepts.
+**The fix.** One reader of an approve run's answer, beside the step vocabulary in `@aof/contracts/work-plan`,
+called by both. `packages/work/src/plan-gate.mjs:38`
+
+---
+
+## 96. The review lenses owed on a built story are composed at four call sites
+
+**Status:** open (raised 2026-12-13 at 229's verify, from 229/08's review close). **Severity:** low.
+**What's wrong.** `reviewLenses({ codeReview: codeReviewFor(resolved, { type, steps }), steps })` is
+written out in `cycle.mjs`, twice in `commands/loop.mjs` and in `wave.mjs`, each with its own reading of the
+item's type and its plan's steps.
+**How it bites.** The sequential walk, the gate and a wave lane can disagree on which lenses a story owes
+once one site reads the type or the steps differently; the code-review decision has already moved once
+(222/03 to 229/02).
+**The fix.** One `lensesFor(item, facts, resolved)` beside `reviewLenses` in `plan-steps.mjs`, and the four
+sites calling it. `packages/work-loop/src/commands/loop.mjs:410`

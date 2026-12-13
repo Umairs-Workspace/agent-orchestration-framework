@@ -4,7 +4,7 @@ number: 03
 slug: acceptance-requires-the-plans-steps
 title: "Acceptance refuses an item until its required steps have run"
 parent: 229
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-11
 updated: 2026-12-13

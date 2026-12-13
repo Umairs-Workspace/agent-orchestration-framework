@@ -19,6 +19,12 @@ Feature: aof work start runs an item
       And an assess session runs "/aof:assess <milestone>" before any refine, build or verify session
       And the loop then runs the milestone's plan
 
+    @bug @finding-F-01
+    Scenario: the judgement session is bounded like a drive, not by the one-minute default
+      Given a milestone with no plan, whose judgement session takes longer than 60 seconds
+      When I run "aof work start <milestone>"
+      Then the judgement session runs to its end under the drive's own bound, and its additions are written to the plan
+
     Scenario: E3 · an item that has a plan runs it with no assessment
       Given a milestone that holds "execution/plan.json"
       When I run "aof work start <milestone>" with a stand-in runtime

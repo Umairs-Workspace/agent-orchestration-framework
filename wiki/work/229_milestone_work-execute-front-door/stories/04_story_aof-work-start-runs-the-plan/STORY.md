@@ -7,7 +7,7 @@ parent: 229
 status: in-review
 owner: product-owner
 created: 2026-12-11
-updated: 2026-12-12
+updated: 2026-12-13
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-005, ADR-002]
