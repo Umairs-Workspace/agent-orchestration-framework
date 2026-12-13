@@ -54,7 +54,8 @@ export const archTests = [
       const source = await sourceOf(MODULE);
       const direct = importsOf(source, MODULE);
       assert.ok(direct.length > 0, "the projection has at least one direct local import to follow");
-      assert.deepEqual(direct, ["packages/contracts/src/loop-bounds.mjs"],
+      // 229/06 (ADR-007 §3): an old run's phase reads through the one translation table, a contracts leaf the rule below checks.
+      assert.deepEqual(direct, ["packages/contracts/src/loop-bounds.mjs", "packages/contracts/src/legacy-run-values.mjs"],
         "the projection's direct import set is the one this gate has checked — a new import re-opens the question");
       for (const rel of direct) {
         const imported = await sourceOf(rel);
@@ -69,7 +70,7 @@ export const archTests = [
     run: async () => {
       const source = await sourceOf(MODULE);
       const bare = [...source.matchAll(/\bfrom\s+["']([^."'][^"']*)["']/g)].map((match) => match[1]);
-      assert.deepEqual(bare, ["@aof/contracts/loop-bounds"], "a pure leaf imports nothing it does not own");
+      assert.deepEqual(bare, ["@aof/contracts/loop-bounds", "@aof/contracts/legacy-run-values"], "a pure leaf imports nothing it does not own");
     },
   },
   {

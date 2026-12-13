@@ -271,7 +271,8 @@ export const yarnInstallationTests = [
         'plan-steps.mjs': ['node:path', '@aof/contracts/legacy-run-values', '@aof/contracts/work-plan'],
         // 229/04: the range runner keeps the range's record beside its plan; the start verb checks a plan is held.
         'range-plan.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/work-plan'],
-        'commands/start.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/contracts/legacy-run-values'],
+        // 229 verify (F-01): a range member's fuse reads the loop's bounds and its plan's steps, and its result file lives in the OS temp folder.
+        'commands/start.mjs': ['node:fs/promises', 'node:os', 'node:path', '@aof/contracts/error', '@aof/contracts/legacy-run-values', '@aof/contracts/loop-bounds', '@aof/contracts/work-plan'],
         // 229/05: the lifecycle verbs refuse through the one error shape.
         'commands/lifecycle.mjs': ['@aof/contracts/error'],
         // 156: a lane names the runtimes whose assets it carries, read from the contract leaf.
@@ -299,7 +300,8 @@ export const yarnInstallationTests = [
         'loop.mjs': ['node:crypto', 'node:child_process', 'node:fs/promises', 'node:os', 'node:path', 'node:util', '@aof/contracts/loop-bounds', '@aof/contracts/error', '@aof/contracts/legacy-run-values'],
         'ask-request.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs'],
         'stop-request.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs'],
-        'child-drive.mjs': ['node:path'],
+        // 229 verify (F-02): a start child's own account is written to and read from the file its runner names.
+        'child-drive.mjs': ['node:fs/promises', 'node:path'],
         // 162/ADR-004: the drive status ticker reads the lane's subagent transcripts (names and mtimes only).
         'drive-status.mjs': ['node:path', 'node:fs/promises'],
         // 162 verify (F-02): the loop drive's terminal producer, extracted from commands/drive.mjs (the session record's repo basename).
@@ -375,7 +377,8 @@ export const yarnInstallationTests = [
         'commands/audit.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/agent-mode'],
         'commands/run-start.mjs': ['node:fs/promises', '@aof/contracts/error', '@aof/contracts/loop-bounds'],
         'commands/run-complete.mjs': ['@aof/contracts/error'],
-        'commands/run-retry.mjs': [],
+        // 229/07: the attempt ceiling's raw accessor lives in the loop-bounds leaf (FF-6901), so the retry verb reads it from there.
+        'commands/run-retry.mjs': ['@aof/contracts/loop-bounds'],
         // 229/00: the assessment reads the item's documents and task features and writes its plan through the
         // plan store, the plan's one writer; the vocabulary and validatePlan come from their one home.
         'commands/assess.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/contracts/work-plan'],
@@ -415,6 +418,8 @@ export const yarnInstallationTests = [
         'artifacts.mjs': ['node:crypto', '@aof/contracts/decision-record'],
         'doctor/index.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/decision-record', '@aof/contracts/legacy-run-values'],
         'doctor/decisions.mjs': ['node:path', '@aof/contracts/decision-record'],
+        // 229/07: the `cap-declared` inspector reads the declaration through the loop-bounds leaf's raw accessor (FF-6901).
+        'doctor/loop-ready.mjs': ['@aof/contracts/loop-bounds'],
         // 228/02: the run-open lane joins a finding's path from the item's folder; it reads no disk.
         'doctor/run-open.mjs': ['node:path'],
         // 167/00: the cache-first read and the daemon-cost lane count and judge through the cost meter leaf.

@@ -110,8 +110,8 @@ function positiveIntegerOrNull(value) {
 // A `config:` ceiling pointer resolved to the number actually IN EFFECT. The `work.loop.*` knobs
 // answer through their own resolvers (`src/loop-bounds.mjs`), so a configured value above its
 // clamp resolves to the clamp — the bound the machinery would really enforce, not the bound the
-// file claims. Any other dotted key is read straight off the injected config, which is how
-// `work.loop.maxAttempts` is read everywhere else (`src/work/doctor-loop-ready.mjs`).
+// file claims. Any other dotted key is read straight off the injected config; `work.loop.maxAttempts`,
+// which is two bounds, is one of them (its readers elsewhere go through `maxAttemptsFromConfig`, 229/07).
 // Pure either way: the config object is handed in, never read from disk.
 //
 // The bounds home now holds a MODE beside its numbers — `work.loop.concurrency` resolves to

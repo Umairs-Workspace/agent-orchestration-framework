@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createPhaseDoorCommands } from '@aof/work/commands/continue';
 import { createReentryCommands } from '@aof/work/commands/resume';
 
-test('phase doors use autonomous for milestone continue and leave verify status alone', async () => {
+test('phase doors type /aof:build for a local milestone build (229/07: the cascade command is gone) and leave verify status alone', async () => {
   const item = { ref: '01', dir: '/fixture', type: 'milestone' }, moved = [];
   const { buildDoorCommand, refineDoorCommand, verifyDoorCommand } = createPhaseDoorCommands({
     resolveItemExact: async () => item, resolveItem: async () => item,
@@ -12,7 +12,7 @@ test('phase doors use autonomous for milestone continue and leave verify status 
     transitionItemStatus: async (_item, input) => { moved.push(input); return { record: { status: 'in-progress', from: 'not-started' } }; },
   });
   const ctx = { workspace: { config: {} } };
-  assert.equal((await buildDoorCommand.run({ ref: '01' }, ctx)).command, '/aof:autonomous 01');
+  assert.equal((await buildDoorCommand.run({ ref: '01' }, ctx)).command, '/aof:build 01');
   assert.equal((await refineDoorCommand.run({ ref: '01' }, ctx)).command, '/aof:refine 01');
   assert.equal((await verifyDoorCommand.run({ ref: '01' }, ctx)).command, '/aof:verify 01');
   assert.equal(moved.length, 2);

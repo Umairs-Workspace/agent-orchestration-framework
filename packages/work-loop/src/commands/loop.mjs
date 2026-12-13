@@ -46,6 +46,7 @@ import {
   declaredCodeReview,
 } from "../engine.mjs";
 import { PHASE_LOOPS, SHELL_LOOP_ID, phaseLoop } from "../phase-loops.mjs";
+import { MEMBER_RESULT_ENV, writeMemberResult } from "../child-drive.mjs";
 import { PLAN_STEP_NAMES, benchmarkRefusal, createPlanFacts, reviewLenses } from "../plan-steps.mjs";
 import {
   MAX_REVIEW_ROUNDS,
@@ -368,7 +369,8 @@ export function createLoopShell({
   // drives (or would drive) on.
   // 222/00 (ADR-001) — `codeReview` after it, only when the engine's rule says it says something.
   // 229/08 — the benchmark key last, only when a plan in scope runs one: the command it runs and its time limit.
-  function loopState({ scope, level, cap, loopRunId, next, act, resumable, driven = [], refine = null, sessions = null, codeReview = null, benchmark = null }) {
+  // 229/07 — `autonomous` only when --autonomous is on: the probe says decisions are settled from evidence.
+  function loopState({ scope, level, cap, loopRunId, next, act, resumable, driven = [], refine = null, sessions = null, codeReview = null, benchmark = null, autonomous = false }) {
     return {
       scope,
       level,
@@ -384,6 +386,7 @@ export function createLoopShell({
       sessions,
       ...(declaredCodeReview(codeReview) === null ? {} : { codeReview: declaredCodeReview(codeReview) }),
       ...(benchmark == null ? {} : { benchmark }),
+      ...(autonomous === true ? { autonomous: true } : {}),
     };
   }
 
@@ -710,6 +713,7 @@ export function createLoopShell({
       sessions: resolved.sessions,
       codeReview: resolved.codeReview,
       benchmark: resolved.benchmark ?? null,
+      autonomous: resolved.autonomous === true,
     });
   }
 
@@ -1089,7 +1093,7 @@ export function createLoopShell({
     let body = input;
     for (;;) {
       let ended = null;
-      const state = await runLoopBody(body, { ...ctx, onLoopEnd: (end) => { ended = end; } });
+      const state = await runLoopBody(body, { ...ctx, onLoopEnd: (end) => { ended = end; ctx.onLoopEnd?.(end); } });
       const act = ended?.act;
       if (!(act?.act === "halt" && ended.nothingToResume !== true && ended.level !== "L1" && !isParkedHalt(act) && ended.workspace != null)) return state;
       const repaired = ended.resolved == null ? { decision: "stop", facts: null } : await repairLaneHalt({
@@ -2203,7 +2207,7 @@ export function createLoopShell({
     if (state.act.act === "halt") return permissionHaltLine(state) ?? `${state.scope} — halted on ${state.act.stop} at ${state.act.ref ?? state.scope} (producer ${state.act.producer ?? "unknown"}). Resume with: ${loopResumeCommand(state)}`;
     const target = state.act.ref ? ` ${state.act.ref}` : "";
     const phase = state.act.phase ? ` ${state.act.phase}` : "";
-    return `${state.scope} — ${state.level}, cap ${state.cap}: ${state.act.act}${phase}${target}. ${codeReviewLine(state.codeReview ?? null, state.sessions)}${state.benchmark == null ? "" : ` Benchmark: ${state.benchmark.command}.`}`;
+    return `${state.scope} — ${state.level}, cap ${state.cap}: ${state.act.act}${phase}${target}. ${codeReviewLine(state.codeReview ?? null, state.sessions)}${state.benchmark == null ? "" : ` Benchmark: ${state.benchmark.command}.`}${state.autonomous === true ? " Autonomous: decisions settled from evidence." : ""}`;
   }
 
   // loopResumeCommand(state) — the command a halt tells the operator to run next. A run that has
@@ -2315,6 +2319,10 @@ export function createLoopShell({
           // debugged; `AOF_LOOP_DIAG=0` opts out. It tees stdout and stderr into its log and
           // announces the log's path on stderr, so the printer below stays the one it was.
           const diag = installLoopDiagnostics({ argv: process.argv.slice(2) });
+          // 229 verify F-02 — a range member's loop hands its final act, remedy included, back through the named file.
+          const resultFile = process.env[MEMBER_RESULT_ENV];
+          delete process.env[MEMBER_RESULT_ENV];
+          let rawAct = null;
           return runLoopLaunch(input, {
             executionHandoff: decodeExecutionHandoff(process.env.AOF_MESH_EXECUTION, sessions.resolveExecutionResume),
             // 131/03 — this invocation's own log, which the death report of the loop it resumes skips.
@@ -2338,7 +2346,8 @@ export function createLoopShell({
             // the reason `commands/loop.mjs` is a declared `cli.launch` printer rather
             // than a core that prints (m42 PRINTERS category 2).
             report: (line) => console.log(line),
-          });
+            onLoopEnd: (end) => { rawAct = end.act; },
+          }).then((state) => writeMemberResult(resultFile, state, rawAct));
         },
       render: renderLoopState,
       json: (result) => result,

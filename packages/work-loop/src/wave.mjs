@@ -518,7 +518,7 @@ export function createWaveOrchestration({
             const waiting = { before: reentry.run.brief.approve?.before ?? "verify", reason: reentry.run.brief.approve?.reason ?? null };
             reentry = null;
             if (waiting.before !== PLAN_STEP_NAMES.build) {
-              const stepped = await settleApproval(laneItem, waiting, laneCtx, { ...ladderOptions, ctx: laneCtx, now: clock(), ask: laneAsk, transitionOptions: laneOpts });
+              const stepped = await settleApproval(laneItem, waiting, laneCtx, { ...ladderOptions, ctx: laneCtx, now: clock(), ask: laneAsk, transitionOptions: laneOpts, worktreePath: open.worktree });
               if (stepped?.parked != null) return await parkedLane(stepped.parked);
               if (stepped != null) return await committedHalt(stepped.halt.act, stepped.halt.details);
             }
@@ -547,7 +547,7 @@ export function createWaveOrchestration({
           // 229/08 (ADR-003 §2) — the approvals the story's plan places before its build are asked before the lane
           // builds it, as the sequential walk asks them; a refusal halts and an unanswered ask parks the lane.
           if (reentry == null) {
-            const stepped = await settleItemSteps({ ref, phase: "build" }, { facts: laneFacts }, bookkeeping, laneCtx, { ...ladderOptions, ctx: laneCtx, now: clock(), ask: laneAsk, transitionOptions: laneOpts });
+            const stepped = await settleItemSteps({ ref, phase: "build" }, { facts: laneFacts }, bookkeeping, laneCtx, { ...ladderOptions, ctx: laneCtx, now: clock(), ask: laneAsk, transitionOptions: laneOpts, worktreePath: open.worktree });
             if (stepped?.parked != null) return await parkedLane(stepped.parked);
             if (stepped != null) return await committedHalt(stepped.halt.act, stepped.halt.details);
           }

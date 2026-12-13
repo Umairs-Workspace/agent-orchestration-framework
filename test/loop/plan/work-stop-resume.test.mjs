@@ -313,7 +313,7 @@ export const workStopResumeTests = [
   ].map(([state, flags, check]) => ({
     name: `${T03} outline · run-retry keeps the flags the two faces carried: ${state} ${JSON.stringify(flags)}`,
     run: () => withFixture(async (fx) => {
-      fx.workspace.config.work.autonomous = { maxAttempts: 3 };
+      fx.workspace.config.work.loop = { ...(fx.workspace.config.work.loop ?? {}), maxAttempts: 3 };
       const item = await addDriver(fx, { number: "19", type: "chore" });
       if (state.startsWith("parked")) {
         const run = await runs.startRun(item, { brief: {} });

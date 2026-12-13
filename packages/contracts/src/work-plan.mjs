@@ -43,6 +43,9 @@ export const PLAN_STEP_SCOPES = Object.freeze({
 });
 
 export const PLAN_STAGES = Object.freeze(["intake", "refined"]);
+// The stage a first assessment records. The word is spelled here alone: elsewhere it names the backlog config key
+// (`work.intake`), whose readers FF-12704 bounds, so every other module names this stage by this constant.
+export const INITIAL_PLAN_STAGE = PLAN_STAGES[0];
 export const PLAN_SOURCES = Object.freeze(["default", "signal", "model"]);
 
 // The default plan by type (ADR-001 §5): what `aof work loop` runs today, plus the two types it
@@ -137,7 +140,7 @@ export function planStep(step, { source = "default", reason = null, attempts } =
 
 // The default plan for an item of `type`, before any signal. `attempts` is the resolved per-step
 // drive ceiling; the caller resolves it, because this leaf reads no config.
-export function defaultPlan({ item, type, at, stage = "intake", attempts }) {
+export function defaultPlan({ item, type, at, stage = INITIAL_PLAN_STAGE, attempts }) {
   const steps = (DEFAULT_PLAN_STEPS[type] ?? []).map((name) => planStep(name, { attempts }));
   return { schema: PLAN_SCHEMA, item, type, assessed: { at, stage }, range: null, steps };
 }

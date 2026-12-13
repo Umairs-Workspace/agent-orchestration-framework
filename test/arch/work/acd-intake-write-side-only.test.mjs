@@ -41,7 +41,7 @@ const TOKEN = /intake/iu;
 
 // The WRITE side, by path. `packages/acd/assets/commands/*.md` is a glob because the prompts are the scaffold
 // path as a class — a new `aof:add-*` prompt reads the key the day it ships.
-const ALLOWED_FILES = Object.freeze(["packages/core/src/application/bindings/work/init.mjs", /* compatibility export of intake policy */ "packages/core/src/application/bindings/work/init.mjs", "packages/core/src/application/bindings/commands/init-update.mjs", "packages/work/src/commands/promote.mjs"]);
+const ALLOWED_FILES = Object.freeze(["packages/core/src/application/bindings/work/init.mjs", /* compatibility export of intake policy */ "packages/core/src/application/bindings/work/init.mjs", "packages/core/src/application/bindings/commands/init-update.mjs", "packages/work/src/commands/promote.mjs", /* 229/ADR-001 §2: a plan's first assessment stage, a different word spelled once in the plan vocabulary's home */ "packages/contracts/src/work-plan.mjs"]);
 const ALLOWED_GLOB = /^src\/bundle\/commands\/[^/]+\.md$/u;
 // The two that must carry it — the writer and the reader (ADR-005 §1).
 const MUST_CARRY = Object.freeze(["packages/core/src/application/bindings/work/init.mjs", "packages/work/src/commands/promote.mjs"]);

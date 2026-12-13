@@ -4,7 +4,7 @@ id: actor:operator
 kind: actor
 title: Human operator
 ground: exogenous
-target-setting: [loop:autonomous-cascade, loop:mesh-assignment-reclaim, loop:retrospective-memory-ingest, arbiter:speed-thoroughness-autonomy]
+target-setting: [loop:plan-cascade, loop:mesh-assignment-reclaim, loop:retrospective-memory-ingest, arbiter:speed-thoroughness-autonomy]
 ---
 # Operator
 
@@ -18,11 +18,11 @@ This record declares four target-setting edges, and they did not all arrive the 
 discovered and three were authored**, and each is labelled below so a reader meets the claim where
 it is declared rather than having to open another file to find out which kind it is.
 
-**`loop:autonomous-cascade` — DISCOVERED.** The operator sets the cascade's range through the command
-argument at `packages/acd/assets/commands/autonomous.md:15` (*"a range — an inclusive `NN-MM` range or a single
-`NN`; pass it to the shell verbatim"*), which is threaded into the shell's `scope`; the cascade then
-drives that range until `work:next` reports done. That artifact states the relation, so this edge is
-read off the repository and cites it.
+**`loop:plan-cascade` — DISCOVERED.** The operator sets the cascade's range through the command
+argument of `aof work start <range>` (`packages/work-loop/src/commands/start.mjs`; the deleted `autonomous`
+command took the same range, *"an inclusive `NN-MM` range or a single `NN`"*), which is threaded into the shell's
+`scope`; the cascade then drives that range until `work:next` reports done. That command states the relation, so
+this edge is read off the repository and cites it.
 
 **`loop:mesh-assignment-reclaim` — AUTHORED, and no citation is offered for the relation.** What is
 *discovered* is that this loop's reference is two genuinely config-settable numbers — `work.loop.heartbeatMs`

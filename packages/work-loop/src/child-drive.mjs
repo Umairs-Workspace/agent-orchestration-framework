@@ -27,8 +27,23 @@
 // crosses. A caller that hands `status: { narrate, item }` gets a status line every five minutes
 // while the child is pending, printed through ITS narrate (so `--quiet` silences it), and the
 // ticker stops when the child settles. The ticker READS the lane's run record; it writes nothing.
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createDriveStatus, withDriveStatus } from "./drive-status.mjs";
+
+// A START CHILD'S OWN ACCOUNT (229 verify, F-02). A range member's loop runs as a start child, and its stdout is its
+// printed account, never a document. So its launch writes its final act to the file this variable names, remedy
+// included (the loop document's act drops it), and the lane runner reads it back. The launch reads the name and
+// removes it from its own environment first, so no process it starts inherits it.
+export const MEMBER_RESULT_ENV = "AOF_LOOP_RESULT_FILE";
+export async function writeMemberResult(file, state, rawAct = null) {
+  if (typeof file !== "string" || file.length === 0) return state;
+  const act = state?.act ?? null;
+  const remedy = act?.act === "halt" ? rawAct?.remedy ?? null : null;
+  await writeFile(file, `${JSON.stringify({ act: remedy == null ? act : { ...act, remedy } })}\n`, "utf8");
+  return state;
+}
+export const readMemberResult = (file) => readFile(file, "utf8").then((text) => JSON.parse(text), (error) => (error?.code === "ENOENT" ? null : Promise.reject(error)));
 
 // THE CANCEL GRACE — the family's one named constant (129/04 ruling): how long an aborted
 // child is given to exit on its own after its stdin is ended, before it is killed. NOT a config

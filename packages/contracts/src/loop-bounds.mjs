@@ -390,7 +390,8 @@ export const LOOP_BOUND_CONFIG_RESOLVERS = Object.freeze({
   "work.loop.agents.refine.mode": loopAgentRefineModeFromConfig,
   "work.loop.agents.build.mode": loopAgentBuildModeFromConfig,
   // 143/01 (ADR-002 §1) — the refine mode, appended last with the concurrency mode's discipline, so
-  // the loop family names no `work.loop.*` key these maps do not carry (FF-12901).
+  // the loop family names no `work.loop.*` key these maps do not carry (FF-12901), save
+  // `work.loop.maxAttempts`, which is two bounds and is read through `maxAttemptsFromConfig` (229/07).
   "work.loop.refine": loopRefineFromConfig,
   // 147/00 — the repair switch, appended last with the same discipline.
   "work.loop.repair": loopRepairFromConfig,

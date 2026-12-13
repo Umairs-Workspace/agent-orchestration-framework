@@ -1383,6 +1383,16 @@ function autonomousGoneTests() {
       assert.deepEqual(json.renamedKeys.discarded, [{ from: "work.autonomous.maxAttempts", to: "work.loop.maxAttempts", value: 4, kept: 6, file: ".aof/aof.config.json" }]);
       assert.match(text, /config: removed work\.autonomous\.maxAttempts \(4\) — work\.loop\.maxAttempts is already set and wins/u);
     })),
+    // Review close (229/07): the scenario as written — two unedited generated records, both moved.
+    t("task02 the update moves the cascade's control records: both old records gone, both new ones installed", () => withProject(undefined, async (repo) => {
+      const { result } = await update(repo);
+      for (const now of [".aof/controls/plan-cascade.md", ".aof/controls/plan-cascade-watcher.md"]) assert.ok(existsSync(p(repo, now)), `${now} is installed`);
+      for (const old of [".aof/controls/autonomous-cascade.md", ".aof/controls/autonomous-cascade-watcher.md"]) {
+        assert.ok(!existsSync(p(repo, old)), `${old} no longer exists`);
+        assert.equal(classOf(result, old), "delete", `${old} is removed by the plan's stale-file rule`);
+      }
+    }, { previous: true })),
+    // Q3 (229/07): a hand-edited old record stays, and the update names it.
     t("task02 the update moves the cascade's control records and leaves an edited one, named", () => withProject(undefined, async (repo) => {
       const edited = ".aof/controls/autonomous-cascade-watcher.md";
       await writeFile(p(repo, edited), `${await readFile(p(repo, edited), "utf8")}\nAn operator's note.\n`);

@@ -132,7 +132,6 @@ const EXCLUDED = Object.freeze({
   // the plan (replacing 145's loop-diagram); it reads the item's partition, never makes one.
   "assess.md": "adds an item's plan steps and draws the plan; cuts nothing",
   "assimilate-code.md": "governs code already written; its memory call is `ingest`",
-  "autonomous.md": "sequences existing items through the loop shell; cuts nothing",
   "build.md": "builds an existing story; carries its own recall regardless",
   "delegate.md": "sets two model decisions",
   // 198/01 — @aof/design-system's command: extracts the project's one design system and names it in config.

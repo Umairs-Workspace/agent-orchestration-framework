@@ -171,7 +171,7 @@ Dispatch on the item's `type` — or, when the ref was a `NN/MM-PP` span, on the
 
 - **milestone** — the whole milestone, to **built-and-reviewed**. **This command is the walk's one
   implementation and calls no other command**: build+review lives here, and a sequencer above it
-  (`aof:autonomous`) only decides which item to hand it next. Its scope is **build + review only**.
+  (`aof work start`) only decides which item to hand it next. Its scope is **build + review only**.
   A member whose contract is not authored/tagged **halts the walk immediately** — name it, send the
   operator to `aof:refine <ref>`, and stop; build never refines, and never skips it to re-ask
   either, which would leave it in the ready set forever. Accepting is likewise never taken here: the

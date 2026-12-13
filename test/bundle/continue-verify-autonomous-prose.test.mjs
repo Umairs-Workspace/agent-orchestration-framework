@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import os from "node:os";
@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 const paths = {
   claude: phase => `.claude/commands/aof/${phase}.md`,
   opencode: phase => `.opencode/commands/aof/${phase}.md`,
-  codex: phase => `.agents/skills/aof-${phase}/${phase === "autonomous" ? "SKILL" : "procedure"}.md`,
+  codex: phase => `.agents/skills/aof-${phase}/procedure.md`,
 };
 
 function read(dir, file) {
@@ -24,7 +24,7 @@ function assertBlock(prose, title, checks, file) {
 }
 
 const autonomousProseTests = Object.entries(paths).map(([runtime, file]) => ({
-  name: `213/05 ${runtime} renders autonomous build stops, verification and wrapper arguments`,
+  name: `213/05 ${runtime} renders autonomous build stops and verification (229/07: the wrapper command is gone, the flag stays)`,
   run() {
     const dir = practiceFixtureRoot(root, "213-continue-verify", { ui: { designSystem: { enabled: true } } });
     const build = read(dir, file("build"));
@@ -55,16 +55,11 @@ const autonomousProseTests = Object.entries(paths).map(([runtime, file]) => ({
           assert.ok(prose.includes(text), `${file(phase)} lacks ${text}`);
         }
       }
-      const wrapper = read(dir, file("autonomous"));
-      for (const text of ["`run_in_background: true`, never in the foreground", "10-minute limit", "Do not poll its output",
-        "exit notification"]) assert.ok(wrapper.includes(text), `${file("autonomous")} lacks ${text}`);
     }
     if (runtime === "claude") {
       assert.match(verify, /Under `--autonomous`, judge that surface against its binding checklist.*name the canvas as still awaiting approval/u);
     }
-    assertBlock(read(dir, file("autonomous")), "Run `aof work loop <range> --level L2 --autonomous`", [
-      "insert `--cap N` immediately before `--autonomous`", "`--json` form is a read-only probe",
-    ], file("autonomous"));
+    assert.ok(!existsSync(path.join(dir, file("autonomous"))), `${file("autonomous")}: the wrapper command is not installed (229/07)`);
   },
 }));
 

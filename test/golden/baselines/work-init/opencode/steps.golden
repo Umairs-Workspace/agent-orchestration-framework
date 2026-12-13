@@ -15,7 +15,7 @@
       ],
       "dryRun": false,
       "summary": {
-        "created": 72,
+        "created": 71,
         "updated": 0,
         "skipped": 0,
         "drift-warning": 0,
@@ -90,10 +90,6 @@
         {
           "action": "create",
           "path": ".opencode/commands/aof/assimilate-code.md"
-        },
-        {
-          "action": "create",
-          "path": ".opencode/commands/aof/autonomous.md"
         },
         {
           "action": "create",

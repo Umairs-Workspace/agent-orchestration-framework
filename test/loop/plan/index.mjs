@@ -11,6 +11,8 @@ import { workStartTests } from "./work-start.test.mjs";
 import { workStopResumeTests } from "./work-stop-resume.test.mjs";
 // milestone 229 / story 06 — the step is `build` wherever a person types or reads it; an old run record reads as build (229/ADR-007).
 import { continueIsBuildTests } from "./continue-is-build.test.mjs";
+// milestone 229 / story 07 — `aof:autonomous` is gone: its cascade, ceiling key and assignment phase are renamed (229/ADR-007 §2).
+import { autonomousIsGoneTests } from "./autonomous-is-gone.test.mjs";
 
 export const tests = [
   ...loopRunsThePlanTests,
@@ -18,4 +20,5 @@ export const tests = [
   ...workStartTests,
   ...workStopResumeTests,
   ...continueIsBuildTests,
+  ...autonomousIsGoneTests,
 ];

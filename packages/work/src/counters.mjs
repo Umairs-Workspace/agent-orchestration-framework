@@ -1,5 +1,5 @@
 
-// Deterministic counter-metrics for the review and autonomous-cascade loops
+// Deterministic counter-metrics for the review and plan-cascade loops
 // (57/04), and — added beside them by 61/04 — the acceptor's TRIAL METRIC
 // (61/ADR-002 §7). The repository edge supplies already-read item, feedback and
 // run records; this leaf performs arithmetic only and writes nothing.

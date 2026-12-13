@@ -26,7 +26,7 @@ export function createLoopStops({
   placement,
   stopRequests
 }) {
-  const { listItems, readWorkItemView } = work;
+  const { listItems, isLiveStreamRow, readWorkItemView } = work;
   const { isRunning, isStale, readRuns } = runs;
   // `resolveWorkspaceId` is the mesh's ONE identity precedence (pinned `mesh.workspaceId`, then the id
   // derived from the project root), supplied by the core binding so a start names the id the mesh
@@ -358,7 +358,7 @@ export function createLoopStops({
     const bootedAt = hostBootedAtMs();
     const localNode = meshNodeIdOf(workspace.config);
     const rows = (await listItems(workspace.workDir, { view: await readWorkItemView(workspace) }))
-      .filter((row) => typeof row.dir === "string" && typeof row.ref === "string" && row.archived !== true);
+      .filter((row) => typeof row.dir === "string" && typeof row.ref === "string" && isLiveStreamRow(row));
     const topOf = (ref) => ref.split("/")[0];
     const heads = rows.filter((row) => !row.ref.includes("/") && row.number != null && row.status !== "done" && (top == null || row.ref === top));
     const starts = [];

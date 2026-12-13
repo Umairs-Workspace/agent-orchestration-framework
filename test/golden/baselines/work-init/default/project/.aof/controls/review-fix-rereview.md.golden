@@ -44,7 +44,7 @@ so no `monitoring` or `veto` edge is manufactured.
 scope sits inside a single phase, and the layer declared here is the one that scope implies. It is an
 ordinal, compared with the layer of the loop that sets this one, and no duration is derived from it.
 
-**Its reference is set by `loop:autonomous-cascade`, one layer above it.** The edge is declared on
+**Its reference is set by `loop:plan-cascade`, one layer above it.** The edge is declared on
 the cascade's own record and is labelled there as authored: the item the cascade selects is what
 determines what this loop judges — that item's contract and its ADRs. `owner:` is a different claim
 and stays `unknown`; naming who sets the reference does not name who is accountable, and the gap is

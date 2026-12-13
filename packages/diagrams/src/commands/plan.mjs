@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
-import { validatePlan } from "@aof/contracts/work-plan";
+import { INITIAL_PLAN_STAGE, validatePlan } from "@aof/contracts/work-plan";
 
 
 import { assertAdrId, assertSlug, diagramPaths, diagramStem, hasAdrSection, PLAN_SUBJECT, planDiagramPaths, prototypeDiagramStem, RANGE_REF, readDiagramBrief, readPrototypeBrief, RETIRED_LOOP_SUBJECT } from "../layout.mjs";
@@ -90,7 +90,7 @@ function stepLine(step, index) {
 // and a milestone's build waves inside its build step.
 function itemBrief(plan, waves) {
   const lines = [
-    `The plan for ${plan.type} ${plan.item}: the steps it runs, in order (assessed at stage "${plan.assessed?.stage ?? "intake"}").`,
+    `The plan for ${plan.type} ${plan.item}: the steps it runs, in order (assessed at stage "${plan.assessed?.stage ?? INITIAL_PLAN_STAGE}").`,
     "Draw the steps left to right as one flow. Mark a step aof added from a signal or a model distinctly from a default step, and write its reason beside it. Draw an approve as a gate in front of the step it approves, and mark an irreversible step.",
     "",
   ];

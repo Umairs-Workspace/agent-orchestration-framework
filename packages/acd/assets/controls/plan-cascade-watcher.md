@@ -2,13 +2,13 @@
 # aof-generated: true — framework loop record; installed by `aof work update`, edit it in aof, not here.
 id: watcher:plan-cascade-watcher
 kind: watcher
-title: Autonomous cascade watched against intervention rate
+title: Plan cascade watched against intervention rate
 counter: how often a run needed a retry or a hand
 determinism: counter
 measurement: [command:work:counters]
 monitoring: [loop:plan-cascade]
 ---
-# Autonomous cascade — watcher
+# Plan cascade — watcher
 
 Framework record source: `packages/acd/assets/controls/plan-cascade-watcher.md`; installed by `aof work update` — edit it in aof, not here, and put per-project values in `.aof/aof.config.json` behind a `config:` pointer.
 

@@ -176,8 +176,11 @@ export const runRetryCommandTests = [
         assert.equal(result.sessionId, "sess-3", "the result run record sessionId is sess-3 (carried)");
         assert.equal(result.attempt, 2, "the result run record attempt is 2");
         assert.equal(result.retryOf, prior.runId, "the result run record retryOf is the prior run's runId");
-        // the record carries exactly the frozen fourteen keys
-        assert.deepEqual(Object.keys(result), FROZEN_KEYS, "the result is a frozen 14-key run record");
+        // the record carries exactly the frozen fourteen keys, after the two 229/05 put ahead of them when
+        // `aof work resume` folded into this verb (229/ADR-006): `resumed`, and the runs it `reclaimed` first.
+        assert.deepEqual(Object.keys(result), ["resumed", "reclaimed", ...FROZEN_KEYS], "the result is the resume's two keys and the frozen 14-key run record");
+        assert.equal(result.resumed, true);
+        assert.deepEqual(result.reclaimed, [], "nothing was stranded running, so nothing was reclaimed");
       } finally {
         await rm(repo, { recursive: true, force: true });
       }
@@ -200,7 +203,8 @@ export const runRetryCommandTests = [
         { ref: "20/99", kind: "ref-not-found" },
         { ref: "autonomous-run-resilience", kind: "ref-not-found" },
         { ref: "2", kind: "ref-not-found" },
-        { ref: "", kind: "ref-not-found" },
+        // 229/05 E12 (229/ADR-006): run-retry with NO ref is the sweep of what waits to come back; it retries nothing.
+        { ref: "", kind: "sweep" },
       ];
       for (const { ref, kind } of rows) {
         const { repo, workDir } = await makeRepo();
@@ -210,7 +214,10 @@ export const runRetryCommandTests = [
           // item 20 has a retryable failed run
           const prior = await seedRun(workDir, "20", { sessionId: "sess-x", attempt: 1, failureReason: "timeout" });
 
-          if (kind === "resumes") {
+          if (kind === "sweep") {
+            await invoke("work:run-retry", { ref }, ctx);
+            assert.deepEqual(await runFiles(workDir, "20"), [`${prior.runId}.json`], "the sweep retries no run");
+          } else if (kind === "resumes") {
             const result = await invoke("work:run-retry", { ref }, ctx);
             assert.equal(result.state, "running", `${ref} resumes the run`);
             assert.equal(result.retryOf, prior.runId, `${ref} links the prior run`);

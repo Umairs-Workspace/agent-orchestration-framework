@@ -1,11 +1,11 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
-import { CODE_REVIEW_TYPES, PLAN_SCHEMA, PLAN_SIGNAL_STEPS, RANGE_PLAN_TYPE, addPlanStep, defaultPlan, planNeedsJudgement, planStep, validatePlan, weakenedSteps } from "@aof/contracts/work-plan";
+import { CODE_REVIEW_TYPES, INITIAL_PLAN_STAGE, PLAN_SCHEMA, PLAN_SIGNAL_STEPS, RANGE_PLAN_TYPE, addPlanStep, defaultPlan, planNeedsJudgement, planStep, validatePlan, weakenedSteps } from "@aof/contracts/work-plan";
 import { isLiveStreamRow, listItems } from "../discovery.mjs";
 import { asList } from "../dependencies.mjs";
+import { headingCaptureRe } from "../declared-id.mjs";
 import { parseFeature } from "../feature-parse.mjs";
-import { ITEM_RE } from "../identity.mjs";
 import { planPathFor, rangePlanPathFor, readPlan, readRangePlan, writePlan, writeRangePlan } from "../plan-store.mjs";
 import { parseRangeRef, buildRangeNodes, pairsNeedingGraph } from "../range-assess.mjs";
 import { readItemMeta } from "../records.mjs";
@@ -35,23 +35,23 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
   });
 
   // The task features an item's scenarios live in: a story's own, or every story's for a milestone.
-  async function featureFiles(item) {
+  async function featureFiles(item, ctx) {
     const taskFiles = async (dir) => (await listDir(path.join(dir, "tasks")))
       .filter((entry) => entry.isFile() && entry.name.endsWith(".feature"))
       .map((entry) => path.join(dir, "tasks", entry.name));
     if (item.type === "story") return (await taskFiles(item.dir)).sort();
     if (item.type !== "milestone") return [];
-    // Only an item folder is a story: a folder the item grammar rejects is dropped by every command.
-    const stories = (await listDir(path.join(item.dir, "stories"))).filter((entry) => entry.isDirectory() && ITEM_RE.test(entry.name));
+    // The milestone's stories are the stream's own rows (FF-12701: one enumerator of the work tree).
+    const rows = await listItems(ctx.workspace.workDir, { view: await readWorkItemView(ctx.workspace) });
     const files = [];
-    for (const story of stories) files.push(...await taskFiles(path.join(item.dir, "stories", story.name)));
+    for (const story of rows.filter((row) => row.type === "story" && row.parent === item.ref)) files.push(...await taskFiles(story.dir));
     return files.sort();
   }
 
   // Each tag of TAG_STEPS belongs to the first scenario after it, so a reason can name the scenario.
-  async function taggedScenarios(item) {
+  async function taggedScenarios(item, ctx) {
     const found = Object.fromEntries(Object.keys(TAG_STEPS).map((tag) => [tag, []]));
-    for (const file of await featureFiles(item)) {
+    for (const file of await featureFiles(item, ctx)) {
       const parsed = parseFeature(await readFile(file, "utf8"));
       const where = path.relative(item.dir, file).replaceAll("\\", "/");
       for (const { tag, line } of parsed.tags) {
@@ -76,7 +76,9 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
     const milestoneDir = await milestoneDirOf(ctx, item);
     if (milestoneDir == null) return { milestoneDir, adrs: [], security: false };
     const architecture = await readFile(path.join(milestoneDir, "ARCHITECTURE.md"), "utf8").catch(() => "");
-    const adrs = [...new Set([...architecture.matchAll(/^## (ADR-\d+)\b/gmu)].map((match) => match[1]))].sort();
+    // An ADR heading is the id grammar's one home's (FF-6604), read line by line as its split loops read it.
+    const adrHeading = headingCaptureRe("ADR");
+    const adrs = [...new Set(architecture.split(/\r?\n/u).map((line) => adrHeading.exec(line)?.[1]).filter(Boolean))].sort();
     return { milestoneDir, adrs, security: await exists(path.join(milestoneDir, "SECURITY.md")) };
   }
 
@@ -89,7 +91,7 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
     if (security) {
       added.push({ step: PLAN_SIGNAL_STEPS.securityDocument, reason: `the milestone ${path.basename(milestoneDir)} holds SECURITY.md` });
     }
-    const tagged = await taggedScenarios(item);
+    const tagged = await taggedScenarios(item, ctx);
     for (const [tag, scenarios] of Object.entries(tagged)) {
       if (scenarios.length === 0) continue;
       added.push({ step: TAG_STEPS[tag], reason: `${scenarios.length === 1 ? "a task scenario is" : `${scenarios.length} task scenarios are`} tagged ${tag}: ${scenarios.join("; ")}` });
@@ -306,7 +308,7 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
     }
 
     const nodes = buildRangeNodes({ members, impact: await impactFor(ctx, members), gates });
-    let plan = { schema: PLAN_SCHEMA, item: ref, type: RANGE_PLAN_TYPE, assessed: { at, stage: "intake" }, members: refs, nodes };
+    let plan = { schema: PLAN_SCHEMA, item: ref, type: RANGE_PLAN_TYPE, assessed: { at, stage: INITIAL_PLAN_STAGE }, members: refs, nodes };
     // Assessed again from the same facts, the plan is the one already written, byte for byte.
     if (priorRange?.plan != null && JSON.stringify({ members: priorRange.plan.members, nodes: priorRange.plan.nodes }) === JSON.stringify({ members: refs, nodes })) plan = priorRange.plan;
     const [finding] = validatePlan(plan, { path: rangePlanPathFor(target) });

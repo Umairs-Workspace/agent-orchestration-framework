@@ -10,10 +10,15 @@
 // The run flags are the loop's own (`--level`, `--model`, `--thinking`, `--autonomous`, `--refine`,
 // `--no-repair`, `--no-code-review`, `--quiet`, `--supervised`), passed through unchanged: their defaults are
 // the loop's, and this verb resolves none of them.
-import { cp, mkdir, rm, stat } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, rm, stat } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
 import { assertNoRenamedConfigKeys } from "@aof/contracts/legacy-run-values";
+import { benchmarkFromConfig, loopBoundsFromConfig, loopRepairFromConfig } from "@aof/contracts/loop-bounds";
+import { PLAN_STEP_PHASES, PLAN_STEP_SCOPES, STEP, validatePlan } from "@aof/contracts/work-plan";
+import { planSteps } from "../plan-steps.mjs";
+import { MEMBER_RESULT_ENV, readMemberResult } from "../child-drive.mjs";
 
 export const START_USAGE = "aof work start <ref|range> [--dry-run] [--hand-off] [--supervised] [--joint-gate] [--level L1|L2|L3] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--autonomous] [--refine per-story|whole_item] [--no-repair] [--no-code-review] [--quiet] [--json]";
 
@@ -36,6 +41,34 @@ export const loopFlagArgs = (flags) => [
   ...(flags.noCodeReview === true ? ["--no-code-review"] : []),
 ];
 
+// A MEMBER'S LOOP IS A WHOLE LOOP, NOT ONE DRIVE (229 verify, F-01). Its child is spawned through the family's one
+// bounded seam, whose default bound is a minute, so the bound is sized here from the member's own plan. Each drive is
+// counted at the drive bound (`startToCloseMs + startupGraceMs`, the bound the wave gives one lane drive), plus an
+// ask's wait (`scheduleToCloseMs`) unless decisions are settled from evidence, since any drive may ask; each step's
+// attempts, once per story for a story step and for refine (which the loop drives per story), once more for verify's
+// item pass; a review step twice, for the fix each round may send back to build; and the whole doubled when a halt
+// may be handed to a repair session. An approval adds its ask's wait. Every activity inside the loop keeps its own
+// bound, so this is a fuse against a loop that stops making progress, never the pace of one that is working.
+// A timer longer than this fires at once, so no fuse is armed past it.
+export const MAX_FUSE_MS = 2 ** 31 - 1;
+const REVIEW_PHASE = PLAN_STEP_PHASES[STEP.codeReview];
+export function memberLoopFuseMs({ steps, caps = {}, cap = 1, stories = 1, bounds, benchmarkMs = 0, repair = true, asks = true }) {
+  const drive = bounds.startToCloseMs + bounds.startupGraceMs + (asks ? bounds.scheduleToCloseMs : 0);
+  let total = 0;
+  for (const step of steps) {
+    if (step === STEP.approve) {
+      total += bounds.scheduleToCloseMs;
+      continue;
+    }
+    const scope = step === STEP.refine ? "story" : PLAN_STEP_SCOPES[step];
+    const passes = scope === "story" ? stories : scope === "story-then-item" ? stories + 1 : 1;
+    const phase = step === STEP.securityReview ? REVIEW_PHASE : PLAN_STEP_PHASES[step];
+    const each = step === STEP.benchmark ? Math.max(drive, benchmarkMs) : phase === REVIEW_PHASE ? 2 * drive : drive;
+    total += Math.max(caps[phase] ?? 0, cap) * passes * each * (repair ? 2 : 1);
+  }
+  return Math.min(MAX_FUSE_MS, Math.max(drive, total));
+}
+
 // A RANGE MEMBER IN ITS OWN LANE (229/ADR-005 §4): `work:dispatch` opens a worktree for it, its loop runs there as
 // a child, the lane is committed and merged home through the dispatch verbs, and the lane is cleaned up. The
 // member's status is read in the primary once it is home.
@@ -44,8 +77,35 @@ export const loopFlagArgs = (flags) => [
 // `execution/` folder and the range's are CARRIED into the lane for the run — the member's loop then runs its own
 // plan, and its accept gate reads the range's approval — and each carried file is put back as the lane held it
 // before the lane is committed, so the lane's merge carries none of them home.
-export function createLaneItemRunner({ invokeRegistered, spawnLoop, commitLane, mergeHome, resolveItemExact, ctx, flags = {}, rangeFolder = null }) {
+export function createLaneItemRunner({ invokeRegistered, spawnLoop, commitLane, mergeHome, resolveItemExact, readPlan = null, ctx, flags = {}, rangeFolder = null }) {
   const root = ctx.workspace.projectRoot;
+  // The member's fuse, from the plan it is about to run. Work the fuse cannot size is bounded only by the timer's
+  // ceiling: a member with no valid plan (the loop runs its default at a ceiling this runner does not read), and a
+  // milestone with no stories yet, whose refine has not drawn them.
+  async function fuseFor(item) {
+    const workspace = ctx.workspace;
+    const read = item?.dir == null || readPlan == null ? null : await readPlan(item.dir);
+    const plan = read?.plan != null && validatePlan(read.plan, { path: read.path }).length === 0 ? read.plan : null;
+    if (plan == null) return MAX_FUSE_MS;
+    const { steps, caps } = planSteps({ type: item?.type, plan, noCodeReview: flags.noCodeReview === true });
+    let stories = 1;
+    if (item?.type === "milestone") {
+      const rows = await invokeRegistered("work:list", {}, ctx);
+      stories = (Array.isArray(rows) ? rows : []).filter((row) => row.parent === item.ref && row.type === "story").length;
+      if (stories === 0) return MAX_FUSE_MS;
+    }
+    return memberLoopFuseMs({
+      steps,
+      caps,
+      // A step with no phase of its own (a benchmark) counts at the plan's largest budget, or a resume's --cap.
+      cap: Math.max(1, ...Object.values(caps), Number.isSafeInteger(flags.cap) ? flags.cap : 0),
+      stories,
+      bounds: loopBoundsFromConfig(workspace),
+      benchmarkMs: benchmarkFromConfig(workspace)?.timeLimitMs ?? 0,
+      repair: flags.noRepair !== true && loopRepairFromConfig(workspace) !== false,
+      asks: flags.autonomous !== true,
+    });
+  }
   async function carry(lane, folders) {
     const restore = [];
     for (const folder of folders.filter((entry) => typeof entry === "string")) {
@@ -74,7 +134,8 @@ export function createLaneItemRunner({ invokeRegistered, spawnLoop, commitLane, 
   let homeward = Promise.resolve();
   const oneAtATime = (work) => {
     const turn = homeward.then(work, work);
-    homeward = turn.catch(() => {});
+    // The member that threw is answered through `turn`, which its caller awaits; the chain only orders the next lane home.
+    homeward = turn.then(() => undefined, () => undefined);
     return turn;
   };
 
@@ -83,16 +144,33 @@ export function createLaneItemRunner({ invokeRegistered, spawnLoop, commitLane, 
     const lane = opened?.worktree;
     if (typeof lane !== "string" || lane.length === 0) return { status: null, halt: { stop: "lane-open-failed", ref, ...(opened?.code ? { code: opened.code } : {}) } };
     const item = await resolveItemExact(ctx, ref);
-    const putBack = await carry(lane, [item?.dir == null ? null : path.join(item.dir, "execution"), rangeFolder]);
+    const resultDir = await mkdtemp(path.join(os.tmpdir(), "aof-member-"));
+    const resultFile = path.join(resultDir, "result.json");
     let child;
+    let account = null;
     try {
-      // A member whose loop was declared is resumed in its lane (`aof work resume <ref>`), never started twice.
-      const words = resumeWords(flags);
-      child = await spawnLoop({ ref, lane, resume, args: [...(resume ? [...(words.reclaim ? ["--reclaim"] : []), ...(words.cap ? ["--cap", String(words.cap)] : [])] : loopFlagArgs(flags)), ...(holdVerify ? ["--hold-verify"] : [])] });
-    } catch (error) {
-      child = { outcome: "died", error: error?.code ?? String(error?.message ?? error) };
+      const putBack = await carry(lane, [item?.dir == null ? null : path.join(item.dir, "execution"), rangeFolder]);
+      try {
+        // A member whose loop was declared is resumed in its lane (`aof work resume <ref>`), never started twice.
+        const words = resumeWords(flags);
+        const args = [...(resume ? [...(words.reclaim ? ["--reclaim"] : []), ...(words.cap ? ["--cap", String(words.cap)] : [])] : loopFlagArgs(flags)), ...(holdVerify ? ["--hold-verify"] : [])];
+        child = await spawnLoop({ ref, lane, resume, args, deadlineMs: await fuseFor(item), env: { [MEMBER_RESULT_ENV]: resultFile } });
+      } catch (error) {
+        child = { outcome: "died", error: error?.code ?? String(error?.message ?? error) };
+      } finally {
+        await putBack();
+      }
+      account = child.outcome === "exited" ? await readMemberResult(resultFile) : null;
     } finally {
-      await putBack();
+      await rm(resultDir, { recursive: true, force: true });
+    }
+    // A loop that did not end on its own, or ended in an error (its fuse expired, it was stopped, it died, it refused or
+    // threw), left its lane mid-run: nothing in it comes home, and the lane stays for `aof work resume` or
+    // `aof work dispatch --sweep`. The halt carries what the child said, so the cause is never lost.
+    if (child.outcome !== "exited" || child.exitCode !== 0) {
+      const stop = child.outcome !== "exited" ? `lane-loop-${child.outcome}` : "lane-loop-failed";
+      const said = child.error ?? child.stderrTail?.at(-1) ?? null;
+      return { status: null, lane, halt: { stop, ref, lane, ...(child.exitCode != null ? { exitCode: child.exitCode } : {}), ...(said ? { remedy: `${said} The lane is kept at ${lane}: resume the range, or clear it with \`aof work dispatch --sweep\`.` } : {}) } };
     }
     let merge;
     try {
@@ -105,7 +183,7 @@ export function createLaneItemRunner({ invokeRegistered, spawnLoop, commitLane, 
     }
     if (merge?.outcome === "refused" || merge?.outcome === "conflict") return { status: null, lane, halt: { stop: `lane-merge-${merge.outcome === "conflict" ? "conflict" : "refused"}`, ref } };
     await invokeRegistered("work:dispatch", { cleanup: true, ref, remove: true }, ctx).catch(() => null);
-    return { status: (await resolveItemExact(ctx, ref))?.status ?? null, lane, ...(child?.outcome && child.outcome !== "exited" ? { halt: { stop: `lane-loop-${child.outcome}`, ref } } : {}) };
+    return { status: (await resolveItemExact(ctx, ref))?.status ?? null, lane, ...(account?.act?.act === "halt" ? { halt: account.act } : {}) };
   };
 }
 
@@ -339,7 +417,9 @@ export function renderStart(result) {
   if (result?.range != null) {
     const notBuilt = result.range.notBuilt.map((entry) => `${entry.ref} not built: ${entry.because}`);
     const tail = act.act === "wait" ? `waiting on ${act.waitingOn.map((ask) => `${ask.question.split("\n")[0]} (${ask.answer})`).join("; ")}` : act.act === "halt" ? `halted on ${act.stop}${act.ref ? ` at ${act.ref}` : ""}` : "done";
-    return `${head}${result.scope} — range ${tail}.${notBuilt.length ? ` ${notBuilt.join("; ")}.` : ""}`;
+    // A member's own halt follows the range's: its stop, then its remedy, so the operator reads why it did not finish.
+    const member = act.act === "halt" && act.loop?.stop != null ? ` ${act.loop.ref ?? act.ref} halted on ${act.loop.stop}.${act.loop.remedy ? ` ${act.loop.remedy}` : ""}` : "";
+    return `${head}${result.scope} — range ${tail}.${member}${notBuilt.length ? ` ${notBuilt.join("; ")}.` : ""}`;
   }
   if (act.act === "halt") return `${head}${result.scope} — halted on ${act.stop}${act.ref ? ` at ${act.ref}` : ""}.`;
   return `${head}${result?.scope ?? ""} — ${act.act ?? "done"}.`;

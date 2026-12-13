@@ -388,9 +388,9 @@ const PHASE_LOOP_CASES = [
     optimizing: "false",
   },
   {
-    loop: "loop:plan-cascade",
+    loop: "loop:autonomous-cascade",
     owner: "unknown",
-    ceiling: "config:work.loop.maxAttempts",
+    ceiling: "config:work.autonomous.maxAttempts",
     measurement: "command:work:next",
     optimizing: "true",
   },
@@ -1086,13 +1086,16 @@ export const workLoopsRegistryCensusTests = [
         PHASE_LOOP_CASES.map((row) => [row.loop, row.owner, row.ceiling, row.measurement, row.optimizing]),
       );
 
+      // 229/ADR-007 §2: the delivered feature's table keeps the spelling it was accepted with; the shipped records carry the
+      // renamed loop id and ceiling key.
+      const current = (text) => text.replace("loop:autonomous-cascade", "loop:plan-cascade").replace("work.autonomous.maxAttempts", "work.loop.maxAttempts");
       for (const row of PHASE_LOOP_CASES) {
-        const node = byId.get(row.loop);
+        const node = byId.get(current(row.loop));
         assert.ok(node, `${row.loop} is declared`);
         assert.equal(node.fields.owner.raw, row.owner, `${row.loop}: owner`);
         assert.deepEqual(
           fieldEntries(node, "ceiling").map((entry) => entry.raw),
-          [CURRENT_CEILING_OVERRIDES[row.loop] ?? row.ceiling],
+          [current(CURRENT_CEILING_OVERRIDES[row.loop] ?? row.ceiling)],
           `${row.loop}: ceiling (day-one value is superseded only where milestone 69 declares an authority)`,
         );
         const measurement = fieldEntries(node, "measurement").map((entry) => entry.raw);

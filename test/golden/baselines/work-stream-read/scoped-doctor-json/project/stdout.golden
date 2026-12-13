@@ -43,7 +43,7 @@
       {
         "id": "cap-declared",
         "state": "fail",
-        "evidence": "work.autonomous.maxAttempts is not declared as a non-negative integer (declared: absent; retry fallback: 3)."
+        "evidence": "work.loop.maxAttempts is not declared as a non-negative integer (declared: absent; retry fallback: 3)."
       },
       {
         "id": "memory-on",

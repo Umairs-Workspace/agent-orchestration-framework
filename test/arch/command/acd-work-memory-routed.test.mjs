@@ -240,7 +240,8 @@ export const archTests = [
       const printers = printersSource.slice(printersOpen, printersEnd);
       assert.doesNotMatch(printers, /"work\/memory\.mjs"/, "PRINTERS has no work/memory.mjs row");
       assert.match(printers, /"\.\.\/\.\.\/mesh\/src\/commands\/session\.mjs"/, "…and keeps the mesh session face's printer row (aof session is not this story's)");
-      assert.match(printersSource, /const\s+PRINTER_CEILING\s*=\s*11\s*;/, "PRINTER_CEILING is 11 — the ratchet fell from 12");
+      // 229/08 raised the ceiling back to 12 for `aof work start`'s launch body, argued in FF-42's row.
+      assert.match(printersSource, /const\s+PRINTER_CEILING\s*=\s*12\s*;/, "PRINTER_CEILING is 12 — the ratchet fell to 11 at 128/01, and 229/08's launch body took the twelfth");
 
       // The seam prints nothing.
       const seam = stripComments(await read(...SEAM));

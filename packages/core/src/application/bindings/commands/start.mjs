@@ -4,7 +4,8 @@ import path from "node:path";
 import { createLaneItemRunner, createStartCommand } from "@aof/work-loop/commands/start";
 import { createLifecycleCommands } from "@aof/work-loop/commands/lifecycle";
 import { createRangeRunner } from "@aof/work-loop/range-plan";
-import { planDirFor, readPlanFile } from "@aof/work/plan-store";
+import { planDirFor, readPlan, readPlanFile } from "@aof/work/plan-store";
+import { loopBoundsFromConfig } from "@aof/contracts/loop-bounds";
 import { resolveWorkspaceId } from "@aof/mesh/workspace-identity";
 import { meshNodeIdOf } from "@aof/mesh/commands/gate";
 import { argvFor } from "@aof/work-loop/argv";
@@ -28,6 +29,7 @@ export function assembleCommandsStart({ loopStopServices, commandsLoopServices, 
     rangeDir,
     resolveItemExact,
     readDocument,
+    recordDoc: workServices.recordDoc,
     askFiles: { ASK_STATES, loopAsksDir, openAsk, readAsk, askEnvFor },
     workspaceIdOf: (workspace) => {
       try {
@@ -45,8 +47,10 @@ export function assembleCommandsStart({ loopStopServices, commandsLoopServices, 
     const ctx = { workspace };
     const env = typeof process.env.AOF_GLOBAL_HOME === "string" ? { AOF_GLOBAL_HOME: process.env.AOF_GLOBAL_HOME } : {};
     const loopLauncher = loopCommand.cli.launch({});
+    // The judgement session is one drive, so it has a drive's bound, as each lane drive of the wave does (229 verify, F-01).
+    const bounds = loopBoundsFromConfig(workspace);
     const driveAssess = async ({ ref, autonomous = false, decide = null }) => {
-      const child = await spawnStartChild({ verb: ["work", "drive", "assess", ref, ...(autonomous ? ["--autonomous"] : []), ...(decide ? ["--decide", decide] : []), "--json"], cwd: workspace.projectRoot, env });
+      const child = await spawnStartChild({ verb: ["work", "drive", "assess", ref, ...(autonomous ? ["--autonomous"] : []), ...(decide ? ["--decide", decide] : []), "--json"], cwd: workspace.projectRoot, env, deadlineMs: bounds.startToCloseMs + bounds.startupGraceMs });
       return child.document ?? { outcome: child.outcome === "exited" ? "failed" : child.outcome, failureReason: child.stderrTail.at(-1) ?? null };
     };
     const node = meshNodeIdOf(workspace.config);
@@ -57,9 +61,12 @@ export function assembleCommandsStart({ loopStopServices, commandsLoopServices, 
       flags: input,
       rangeFolder: range == null ? null : rangeDir(workspace, range),
       resolveItemExact,
+      readPlan,
       // A member whose loop was declared is resumed in its lane through the lifecycle verb (229/05), never started twice.
       // The argv is the one leaf's composition over each verb's own route (FF-12605).
-      spawnLoop: async ({ ref, lane, args, resume = false }) => spawnStartChild({ verb: [...argvFor(resume && await loopStopServices.hasLoopOn(workspace, ref) ? lifecycle.resumeCommand.cli.route : loopCommand.cli.route, { scope: ref }), "--quiet", ...args], cwd: lane, env }),
+      // Its bound is the member's own fuse, sized from its plan by the runner; the seam's one-minute default is never a loop's.
+      // Whether its loop was declared is read in the LANE: a member cut off mid-run left its runs there, unmerged.
+      spawnLoop: async ({ ref, lane, args, resume = false, deadlineMs, env: memberEnv = {} }) => spawnStartChild({ verb: [...argvFor(resume && await loopStopServices.hasLoopOn(await loadWorkspace(lane), ref) ? lifecycle.resumeCommand.cli.route : loopCommand.cli.route, { scope: ref }), "--quiet", ...args], cwd: lane, env: { ...env, ...memberEnv }, deadlineMs }),
       commitLane: (lane, ref) => commitDispatchLane(lane, { message: `aof(start): ${ref} — lane commit`, node }),
       mergeHome: (ref, item) => mergeDispatchLaneHome(workspace.projectRoot, ref, { ...(item?.type === "milestone" ? { milestoneDir: item.dir } : {}), node }),
     });

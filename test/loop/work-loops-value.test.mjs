@@ -545,7 +545,7 @@ const POINTER_ROWS = [
   fieldEntry("command:work:doctor#run", null, ["loop-bad-value"]),
   fieldEntry("config:work.autonomous.max#m", null, ["loop-bad-value"]),
 
-  edgeEndpoint("loop:plan-cascade", { scheme: "loop", operand: "autonomous-cascade" }, true, [], "declared"),
+  edgeEndpoint("loop:plan-cascade", { scheme: "loop", operand: "plan-cascade" }, true, [], "declared"),
   edgeEndpoint("actor:operator", { scheme: "actor", operand: "operator" }, true, [], "declared"),
   edgeEndpoint("loop:ghost", { scheme: "loop", operand: "ghost" }, false, [DANGLING], "undeclared"),
   edgeEndpoint("actor:ghost", { scheme: "actor", operand: "ghost" }, false, [DANGLING], "undeclared"),
@@ -1152,7 +1152,7 @@ export const workLoopsValueTests = [
       // vocabulary and asserted against a literal, so 59/ADR-001 §3's sixth key (`reporting`) is
       // driven here the moment it exists rather than being a hole the cross silently skips.
       const SCHEMES = [
-        { raw: "loop:plan-cascade", scheme: "loop", operand: "autonomous-cascade", resolved: true },
+        { raw: "loop:plan-cascade", scheme: "loop", operand: "plan-cascade", resolved: true },
         { raw: "actor:operator", scheme: "actor", operand: "operator", resolved: true },
         { raw: "item:52/00", scheme: "item", operand: "52/00", resolved: null },
         { raw: "command:work:doctor", scheme: "command", operand: "work:doctor", resolved: null },

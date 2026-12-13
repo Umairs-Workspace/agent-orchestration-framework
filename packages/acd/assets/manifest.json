@@ -786,7 +786,7 @@
         "id": "auditor-instrument-audit",
         "kind": "asset"
       },
-      "hash": "sha256:1a29fe4014e044f18bbc8705f79bb689bcabfdf684672fe828e27ab3a99f4d5f"
+      "hash": "sha256:cd72f5b9b80ab14613af860f2bf0a6c415b4af36d3d1798738369368898074ec"
     },
     {
       "path": ".aof/controls/mesh-assignment-reclaim.md",
@@ -813,7 +813,7 @@
         "id": "watcher-plan-cascade",
         "kind": "asset"
       },
-      "hash": "sha256:8f0afb4a04473141964fd101845c2e2f1731762d86370c28043ccbc9c015230b"
+      "hash": "sha256:6e1fd8b2b1224d6ea1c83e2b402f4068c152ef59f345b9e1360483f8256bdb10"
     },
     {
       "path": ".aof/controls/plan-cascade.md",

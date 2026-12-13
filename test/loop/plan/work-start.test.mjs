@@ -21,7 +21,10 @@ import { writeRangePlan } from "@aof/work/plan-store";
 import { appendRegressionRow, regressionRecordPath } from "@aof/work/regression-record";
 import { plantAuditorRecord } from "../../support/work/auditor-record-fixture.mjs";
 import { addStory, codeReviewFixture, codeReviewRegistry, runLoop, storyStatus } from "../../support/loop/code-review-fixture.mjs";
-import { createLaneItemRunner } from "../../../packages/work-loop/src/commands/start.mjs";
+import { MAX_FUSE_MS, createLaneItemRunner, memberLoopFuseMs } from "../../../packages/work-loop/src/commands/start.mjs";
+import { MEMBER_RESULT_ENV, writeMemberResult } from "../../../packages/work-loop/src/child-drive.mjs";
+import { DEFAULT_DEADLINE_MS } from "@aof/execution/bounded-process";
+import { readPlan } from "@aof/work/plan-store";
 
 const start = aof.getCommand("work:start");
 const T00 = "229/04 task00";
@@ -493,5 +496,114 @@ export const workStartTests = [
       const text = start.cli.render(await run(fx, codeReviewRegistry(fx), { ref: "03", dryRun: true, model: ["verify=opus"] }));
       assert.doesNotMatch(text, /every phase on/u);
     }),
+  },
+  // ---- 229 verify, F-01 and F-02: a member's loop in its lane, against the spawn seam's own bound ----------------
+  {
+    name: `${T01} @bug F-01 · a member's fuse is sized from its plan, never the spawn seam's one-minute default`,
+    run: () => {
+      const bounds = { startToCloseMs: 30 * 60_000, startupGraceMs: 5 * 60_000, scheduleToCloseMs: 2 * 3_600_000 };
+      const drive = 35 * 60_000;
+      const quiet = { bounds, repair: false, asks: false };
+      const chore = memberLoopFuseMs({ steps: ["build", "verify"], caps: { build: 3, verify: 3 }, ...quiet });
+      assert.equal(chore, 3 * drive + 3 * 2 * drive, "build once, verify for the story and the item, three attempts each");
+      assert.ok(chore > DEFAULT_DEADLINE_MS, "far past the seam's default");
+      assert.equal(memberLoopFuseMs({ steps: ["build", "verify"], caps: { build: 3, verify: 3 }, bounds, repair: true, asks: false }), 2 * chore, "a repair session per drive doubles it");
+      assert.equal(memberLoopFuseMs({ steps: ["build"], caps: { build: 1 }, bounds, repair: false, asks: true }), drive + bounds.scheduleToCloseMs, "a drive that may ask waits its ask's bound too");
+      assert.equal(memberLoopFuseMs({ steps: ["build"], caps: { build: 2 }, stories: 4, ...quiet }), 4 * 2 * drive, "a story step runs once per story");
+      assert.equal(memberLoopFuseMs({ steps: ["refine"], caps: { refine: 1 }, stories: 4, ...quiet }), 4 * drive, "refine is driven per story");
+      assert.equal(memberLoopFuseMs({ steps: ["code-review"], caps: { review: 2 }, ...quiet }), 2 * 2 * drive, "a review round may send a fix back to build");
+      assert.equal(memberLoopFuseMs({ steps: ["build"], caps: {}, cap: 3, ...quiet }), 3 * drive, "a step with no budget counts at the loop's ceiling");
+      assert.equal(memberLoopFuseMs({ steps: ["approve", "build"], caps: { build: 1 }, ...quiet }), bounds.scheduleToCloseMs + drive, "an approval waits its ask's bound");
+      assert.equal(memberLoopFuseMs({ steps: ["build"], caps: { build: 10_000 }, stories: 50, bounds }), MAX_FUSE_MS, "never armed past the timer's ceiling");
+    },
+  },
+  {
+    name: `${T01} @bug F-01 · the lane runner bounds a member's loop by its fuse, and a lane cut off or ended in an error is not committed or merged home`,
+    run: () => withFixture({}, async (fx) => {
+      const dir = await addDriver(fx, { number: "04", type: "chore" });
+      await aof.invoke("work:assess", { ref: "04" }, fx.ctx);
+      const registry = codeReviewRegistry(fx, { overrides: {
+        "work:dispatch": async (input) => {
+          if (input.cleanup === true) return { outcome: "removed" };
+          const worktree = path.join(fx.projectRoot, ".lanes", input.ref);
+          await mkdir(worktree, { recursive: true });
+          return { action: "open", ref: input.ref, worktree };
+        },
+      } });
+      const spawned = [];
+      const homeward = [];
+      const runnerFor = (child) => createLaneItemRunner({
+        invokeRegistered: registry,
+        ctx: fx.ctx,
+        readPlan,
+        resolveItemExact: async (_ctx, ref) => ({ ref, type: "chore", dir, status: await statusAt(dir, "chore") }),
+        spawnLoop: async (call) => {
+          spawned.push(call);
+          return child;
+        },
+        commitLane: async (_lane, ref) => homeward.push(`commit ${ref}`),
+        mergeHome: async (ref) => (homeward.push(`merge ${ref}`), { outcome: "merged" }),
+      });
+      const cut = await runnerFor({ outcome: "timeout", exitCode: null, stderrTail: [] })("04");
+      assert.ok(spawned[0].deadlineMs > DEFAULT_DEADLINE_MS, `the member's loop is given its fuse (${spawned[0].deadlineMs} ms), not the seam's default`);
+      assert.equal(cut.halt.stop, "lane-loop-timeout");
+      assert.equal(cut.halt.lane, cut.lane, "the halt names the lane it kept");
+      const failed = await runnerFor({ outcome: "exited", exitCode: 1, stderrTail: ["aof: --reclaim only means something on a resume."] })("04");
+      assert.equal(failed.halt.stop, "lane-loop-failed");
+      assert.match(failed.halt.remedy, /--reclaim only means something on a resume\. The lane is kept at /u, "the child's own words are the cause");
+      assert.deepEqual(homeward, [], "nothing in a lane cut off or ended in an error comes home");
+      await runnerFor({ outcome: "exited", exitCode: 0, stderrTail: [] })("04");
+      assert.deepEqual(homeward, ["commit 04", "merge 04"], "a loop that ended on its own comes home");
+    }),
+  },
+  {
+    name: `${T01} @bug F-02 · a member loop's own halt in its lane reaches the range's answer and its line, remedy included`,
+    run: () => withFixture({}, async (fx) => {
+      const dirs = { "04": { dir: await addDriver(fx, { number: "04", type: "chore" }), type: "chore" } };
+      await aof.invoke("work:assess", { ref: "04" }, fx.ctx);
+      const registry = codeReviewRegistry(fx, { overrides: {
+        "work:dispatch": async (input) => {
+          if (input.list === true) return { action: "list", bound: 1, lanes: [] };
+          if (input.cleanup === true) return { outcome: "removed" };
+          const worktree = path.join(fx.projectRoot, ".lanes", input.ref);
+          await mkdir(worktree, { recursive: true });
+          return { action: "open", ref: input.ref, worktree };
+        },
+      } });
+      // The loop document's act is shaped without its remedy; the raw act the loop ended on carries it.
+      const shaped = { act: "halt", ref: "04", stop: "run-not-retryable", producer: "run-store:not-retryable" };
+      const raw = { ...shaped, remedy: "Run `aof work auto-approve --trust` here." };
+      const runner = createLaneItemRunner({
+        invokeRegistered: registry,
+        ctx: fx.ctx,
+        readPlan,
+        resolveItemExact: async (_ctx, ref) => ({ ref, type: "chore", dir: dirs[ref].dir, status: await statusAt(dirs[ref].dir, "chore") }),
+        // The child's side of the channel, as the loop's launch does it: the file its env names, the raw act's remedy.
+        spawnLoop: async ({ env }) => {
+          await writeMemberResult(env[MEMBER_RESULT_ENV], { act: shaped }, raw);
+          return { outcome: "exited", exitCode: 0, stderrTail: [] };
+        },
+        commitLane: async () => ({ committed: true }),
+        mergeHome: async () => ({ outcome: "merged" }),
+      });
+      const state = await startRange(fx, registry, runner, { ref: "04-04" });
+      assert.equal(state.act.stop, "item-not-finished");
+      assert.deepEqual(state.act.loop, raw, "the JSON answer carries the member's own halt under loop");
+      assert.match(start.cli.render(state), /range halted on item-not-finished at 04\. 04 halted on run-not-retryable\. Run `aof work auto-approve --trust` here\./u);
+    }),
+  },
+  {
+    name: `${T00} @bug F-01 · the judgement child and every member loop are spawned with a bound of their own`,
+    run: async () => {
+      const binding = await readFile(new URL("../../../packages/core/src/application/bindings/commands/start.mjs", import.meta.url), "utf8");
+      const calls = [...binding.matchAll(/spawnStartChild\(\{[^\n]*\}\)/gu)].map((match) => match[0]);
+      assert.equal(calls.length, 2, "the judgement child and the member loop");
+      for (const call of calls) assert.match(call, /deadlineMs/u, `${call.slice(0, 60)}… names its bound`);
+      assert.match(binding, /deadlineMs: bounds\.startToCloseMs \+ bounds\.startupGraceMs/u, "the judgement session has a drive's bound");
+      assert.match(binding, /hasLoopOn\(await loadWorkspace\(lane\), ref\)/u, "a resume reads the lane's runs");
+      const loop = await readFile(new URL("../../../packages/work-loop/src/commands/loop.mjs", import.meta.url), "utf8");
+      assert.match(loop, /delete process\.env\[MEMBER_RESULT_ENV\];/u, "the launch takes the file's name out of what it passes on");
+      assert.match(loop, /\.then\(\(state\) => writeMemberResult\(resultFile, state, rawAct\)\);/u, "and hands its final act back, remedy included");
+    },
   },
 ];

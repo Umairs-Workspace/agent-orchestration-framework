@@ -35,9 +35,10 @@ import { matchedParenSpan } from "../../support/source-slice.mjs";
 const root = process.cwd();
 
 // The module that DECLARES a bound cannot be the module that proves it consumed.
-// ADR-001 gave the `work.loop.*` family one home; 229/ADR-007 §2 moved the attempt ceiling into it
-// (`work.loop.maxAttempts`), so every ceiling the registry cites is resolved by the bounds leaf and has a
-// declaring module to exclude. A key the leaf does not resolve would have none.
+// ADR-001 gave the `work.loop.*` family one home and deliberately left the attempt ceiling, which is two
+// bounds (61/ADR-009 §4), with its resolution sites. 229/ADR-007 §2 renamed it `work.loop.maxAttempts` and gave those
+// sites one raw accessor in the leaf (`maxAttemptsFromConfig`), but no resolver-map entry: a key the leaf does not
+// resolve has no declaring module to exclude.
 const BOUND_DECLARING_HOME = "loop-bounds.mjs";
 const declaringHomeFor = (key) => (resolvesLoopBoundConfigKey(key) ? BOUND_DECLARING_HOME : null);
 
@@ -313,11 +314,10 @@ export const archTests = [
       assert.equal(readsBound(unit("const { buildNoProgressRounds } = somethingElse();\n"), key), false, "a bare field name with no import of the declaring home");
       assert.equal(readsBound({ rel: "loop-bounds.mjs", code: "export const resolveBuildNoProgressRounds = (v) => v;\n" }, key), false, "the declaring home is not its own consumer");
 
-      // 229/ADR-007 §2: the attempt ceiling is a member of the bounds leaf's maps, so the leaf declares it and is excluded;
-      // its four resolution sites read it through the leaf's accessor.
-      assert.equal(declaringHomeFor("work.loop.maxAttempts"), "loop-bounds.mjs");
+      // The `work.loop.maxAttempts` family has no declaring leaf to exclude (no map entry, 229/ADR-007 §2), so any
+      // production module reading it counts — through the leaf's accessor, which is the only spelling left.
+      assert.equal(declaringHomeFor("work.loop.maxAttempts"), null);
       assert.equal(readsBound(unit("const cap = maxAttemptsFromConfig(ctx.workspace.config) ?? 3;\n"), "work.loop.maxAttempts"), true);
-      assert.equal(readsBound({ rel: "loop-bounds.mjs", code: "export const maxAttemptsFromConfig = (config) => config?.work?.loop?.maxAttempts;\n" }, "work.loop.maxAttempts"), false, "the declaring leaf is not its own consumer");
     },
   },
 ];

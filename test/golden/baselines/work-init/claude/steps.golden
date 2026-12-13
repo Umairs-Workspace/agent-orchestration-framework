@@ -15,7 +15,7 @@
       ],
       "dryRun": false,
       "summary": {
-        "created": 94,
+        "created": 93,
         "updated": 0,
         "skipped": 0,
         "drift-warning": 0,
@@ -90,10 +90,6 @@
         {
           "action": "create",
           "path": ".claude/commands/aof/assimilate-code.md"
-        },
-        {
-          "action": "create",
-          "path": ".claude/commands/aof/autonomous.md"
         },
         {
           "action": "create",
@@ -333,7 +329,7 @@
         },
         {
           "action": "create",
-          "path": ".aof/controls/autonomous-cascade.md"
+          "path": ".aof/controls/plan-cascade.md"
         },
         {
           "action": "create",
@@ -389,7 +385,7 @@
         },
         {
           "action": "create",
-          "path": ".aof/controls/autonomous-cascade-watcher.md"
+          "path": ".aof/controls/plan-cascade-watcher.md"
         },
         {
           "action": "create",

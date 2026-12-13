@@ -60,7 +60,9 @@ export const archTests = [
       }
       for (const { word, became } of RETIRED) {
         for (const dir of ["commands", path.join("v2", "commands"), path.join("v2", "guides"), path.join("fragments", "advisor")]) {
-          const names = (await readdir(path.join(assets, dir))).filter((name) => name.startsWith(`${word}.`) || name.startsWith(`${word}-`));
+          const listed = await readdir(path.join(assets, dir));
+          assert.ok(listed.length > 0, `packages/acd/assets/${dir}: the walk is non-vacuous`);
+          const names = listed.filter((name) => name.startsWith(`${word}.`) || name.startsWith(`${word}-`));
           assert.deepEqual(names, [], `packages/acd/assets/${dir} ships nothing named for \`${word}\``);
         }
         if (became != null) assert.ok(existsSync(path.join(assets, "commands", `${became}.md`)) && existsSync(path.join(assets, "v2", "commands", `${became}.md`)), `\`${became}\` ships in both prompt versions`);

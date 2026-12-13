@@ -179,16 +179,6 @@
         "generatedAt": "<timestamp>"
       },
       {
-        "path": ".opencode/commands/aof/autonomous.md",
-        "runtime": "opencode",
-        "resource": {
-          "id": "autonomous",
-          "kind": "command"
-        },
-        "hash": "sha256:<hash>",
-        "generatedAt": "<timestamp>"
-      },
-      {
         "path": ".opencode/commands/aof/build.md",
         "runtime": "opencode",
         "resource": {

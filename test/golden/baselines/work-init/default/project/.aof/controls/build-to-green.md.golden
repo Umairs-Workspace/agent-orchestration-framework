@@ -41,7 +41,7 @@ and the layer this record declares is the one that scope implies. The layer is a
 a second axis, never a duration: it is compared with the layer of the loop that sets this one, and no
 interval is derived from it.
 
-**Its reference is set by `loop:autonomous-cascade`, one layer above it.** The edge is declared on
+**Its reference is set by `loop:plan-cascade`, one layer above it.** The edge is declared on
 the cascade's own record, where it is labelled as this milestone's judgment rather than a citation:
 the item the cascade selects is what determines this loop's setpoint, its task `.feature`. A
 management loop setting an operational loop's reference crosses exactly one layer, which is what

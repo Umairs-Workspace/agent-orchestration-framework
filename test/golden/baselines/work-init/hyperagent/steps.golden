@@ -17,7 +17,7 @@
       ],
       "dryRun": false,
       "summary": {
-        "created": 240,
+        "created": 236,
         "updated": 0,
         "skipped": 0,
         "drift-warning": 0,
@@ -92,10 +92,6 @@
         {
           "action": "create",
           "path": ".claude/commands/aof/assimilate-code.md"
-        },
-        {
-          "action": "create",
-          "path": ".claude/commands/aof/autonomous.md"
         },
         {
           "action": "create",
@@ -336,14 +332,6 @@
         {
           "action": "create",
           "path": ".agents/skills/aof-assimilate-code/agents/openai.yaml"
-        },
-        {
-          "action": "create",
-          "path": ".agents/skills/aof-autonomous/SKILL.md"
-        },
-        {
-          "action": "create",
-          "path": ".agents/skills/aof-autonomous/agents/openai.yaml"
         },
         {
           "action": "create",
@@ -679,10 +667,6 @@
         },
         {
           "action": "create",
-          "path": ".opencode/commands/aof/autonomous.md"
-        },
-        {
-          "action": "create",
           "path": ".opencode/commands/aof/build.md"
         },
         {
@@ -919,7 +903,7 @@
         },
         {
           "action": "create",
-          "path": ".aof/controls/autonomous-cascade.md"
+          "path": ".aof/controls/plan-cascade.md"
         },
         {
           "action": "create",
@@ -975,7 +959,7 @@
         },
         {
           "action": "create",
-          "path": ".aof/controls/autonomous-cascade-watcher.md"
+          "path": ".aof/controls/plan-cascade-watcher.md"
         },
         {
           "action": "create",

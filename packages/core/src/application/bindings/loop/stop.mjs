@@ -7,7 +7,7 @@ import { resolveWorkspaceId } from "@aof/mesh/workspace-identity";
 export function assembleLoopStop({ workServices, runStoreServices, loopStopRequestServices }) {
   // Core composition; @aof/work-loop owns the implementation.
 
-  const { listItems } = workServices;
+  const { listItems, isLiveStreamRow } = workServices;
   const { isRunning } = runStoreServices;
   const { isStale } = runStoreServices;
   const { readRuns } = runStoreServices;
@@ -26,7 +26,7 @@ export function assembleLoopStop({ workServices, runStoreServices, loopStopReque
   const { startRequestPath } = loopStopRequestServices;
 
   const implementation = createLoopStops({
-    work: { listItems, readWorkItemView },
+    work: { listItems, isLiveStreamRow, readWorkItemView },
     runs: { isRunning, isStale, readRuns },
     placement: { meshNodeIdOf, resolveWorkspaceId },
     stopRequests: { STOP_LEVELS, loopResumesDir, loopStopsDir, markStopHonoured, readResumeRequest, requestLoopResume, requestLoopStop, resumeRequestPath, stopRequestPath, loopStartsDir, requestLoopStart, startRequestPath },

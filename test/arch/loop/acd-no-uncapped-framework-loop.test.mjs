@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { LOOP_BOUND_CONFIG_RESOLVERS } from "@aof/contracts/loop-bounds";
+import { LOOP_BOUND_CONFIG_RESOLVERS, maxAttemptsFromConfig } from "@aof/contracts/loop-bounds";
 const loadLoops = _aofApplication.graph.work.loops.loadLoops;
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -41,7 +41,11 @@ function loopBoundConfigPointers(model) {
     });
 }
 
-function resolverProblems(model, resolvers = LOOP_BOUND_CONFIG_RESOLVERS) {
+// 229/ADR-007 §2: `work.loop.maxAttempts` is two bounds (FF-6111), so it has no resolver row; its authority is the
+// loop-bounds leaf's one accessor.
+const CEILING_AUTHORITIES = Object.freeze({ ...LOOP_BOUND_CONFIG_RESOLVERS, "work.loop.maxAttempts": maxAttemptsFromConfig });
+
+function resolverProblems(model, resolvers = CEILING_AUTHORITIES) {
   const problems = [];
   for (const pointer of loopBoundConfigPointers(model)) {
     if (typeof resolvers[pointer.operand] !== "function") {
@@ -62,7 +66,7 @@ export const archTests = [
       assert.deepEqual(ceilingProblems(model), []);
       assert.deepEqual(resolverProblems(model), []);
       for (const pointer of configCeilings) {
-        assert.equal(typeof LOOP_BOUND_CONFIG_RESOLVERS[pointer.operand], "function", `${pointer.nodeId}: ${pointer.operand} resolves to a callable`);
+        assert.equal(typeof CEILING_AUTHORITIES[pointer.operand], "function", `${pointer.nodeId}: ${pointer.operand} resolves to a callable`);
       }
       assert.equal(model.findings.some((finding) => finding.code === "loop-ceiling-uncapped"), false);
       assert.equal(model.findings.some((finding) => finding.code === "loop-ceiling-pointer-unresolved"), false);

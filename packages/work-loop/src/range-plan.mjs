@@ -32,7 +32,6 @@ const gateAnswer = (text) => ({ approve: APPROVE, approved: APPROVE, reject: REJ
 const askKeyOf = (range, id) => `range-${range}-${id}`.replace(/[^a-z0-9-_.]/giu, "-");
 
 // A member's record doc, by type, and a ref as a number, so `depends: [04]` and the member `4` are one item.
-const RECORD_DOCS = Object.freeze({ milestone: "SPEC.md", story: "STORY.md", spike: "SPIKE.md", chore: "CHORE.md", uat: "SESSION.md" });
 const numbered = (ref) => String(ref).replace(/^0+(?=\d)/u, "");
 
 // The question a decision or a gate asks, spelled once.
@@ -85,7 +84,8 @@ export function readyNodes(plan, record, { dependsOf = null } = {}) {
 }
 
 // Application services are supplied once; construction performs no I/O.
-export function createRangeRunner({ rangeDir, resolveItemExact, readDocument, askFiles, workspaceIdOf = () => null, now: clock = () => new Date().toISOString() }) {
+// `recordDoc(item)` is the work package's one type → record-doc rule (168/ADR-002), handed in by core (FF-16801).
+export function createRangeRunner({ rangeDir, resolveItemExact, readDocument, recordDoc, askFiles, workspaceIdOf = () => null, now: clock = () => new Date().toISOString() }) {
   const recordPath = (workspace, range) => path.join(rangeDir(workspace, range), RANGE_RECORD_FILE);
 
   async function readRecord(workspace, range) {
@@ -124,10 +124,11 @@ export function createRangeRunner({ rangeDir, resolveItemExact, readDocument, as
     record.nodes = { ...record.nodes, [id]: { state, at: clock(), ...extra } };
   };
 
-  async function docOf(ctx, ref, name) {
+  // The item's record doc, or the named file beside it.
+  async function docOf(ctx, ref, name = null) {
     const item = await resolveItemExact(ctx, ref);
     if (item?.dir == null) return null;
-    return await readDocument(path.join(item.dir, name));
+    return await readDocument(path.join(item.dir, name ?? recordDoc(item)));
   }
 
   // The asked question's answer, read from the ask the range posted; null while it is unanswered.
@@ -168,8 +169,7 @@ export function createRangeRunner({ rangeDir, resolveItemExact, readDocument, as
     // A member's `depends`, read off its record doc's frontmatter (a resolved row carries none), as numbers.
     const depends = new Map();
     for (const node of plan.nodes.filter((entry) => entry.kind === "item")) {
-      const item = await resolveItemExact(ctx, node.ref);
-      const text = item?.dir == null ? null : await readDocument(path.join(item.dir, RECORD_DOCS[item.type] ?? "SPEC.md"));
+      const text = await docOf(ctx, node.ref);
       const listed = /^depends:\s*\[([^\]]*)\]/mu.exec(text ?? "")?.[1] ?? "";
       depends.set(node.ref, new Set(listed.split(",").map((dep) => dep.trim().replace(/^["']|["']$/gu, "")).filter(Boolean).map(numbered)));
     }
@@ -259,7 +259,7 @@ export function createRangeRunner({ rangeDir, resolveItemExact, readDocument, as
           const dependents = plan.nodes.filter((other) => other.kind === "item" && other.after.includes(node.id)).map((other) => other.ref);
           let decided = record.decisions[node.id] ?? null;
           if (decided == null) {
-            const finding = spikeFinding(await docOf(ctx, node.ref, "SPIKE.md"));
+            const finding = spikeFinding(await docOf(ctx, node.ref));
             if (finding == null) return await halt("decision-without-finding", { ref: node.ref });
             if (input.autonomous === true) {
               await decide({ spike: node.ref, dependents, finding });

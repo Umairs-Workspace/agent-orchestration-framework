@@ -251,9 +251,9 @@ const CONFIG_TEXT = [
   '    "tags": { "layers": ["@cli", "@ui"] },',
   '    "loop": {',
   '      "reviewRounds": 1,',
-  '      "buildNoProgressRounds": 2',
-  "    },",
-  '    "loop": { "maxAttempts": 3 }',
+  '      "buildNoProgressRounds": 2,',
+  '      "maxAttempts": 3',
+  "    }",
   "  },",
   '  "memory": { "backend": "local" }',
   "}",
@@ -375,7 +375,7 @@ export const archTests = [
       // leave a declared knob unwritable in a configuration that simply never named it.
       const inserted = JSON.parse(setKnobValue(CONFIG_TEXT, "work.loop.newRounds", 7));
       assert.equal(inserted.work.loop.newRounds, 7, "an absent key is inserted");
-      assert.deepEqual(keyPaths(inserted.work.loop), ["reviewRounds", "buildNoProgressRounds", "newRounds"], "…after the members already there, never ahead of them");
+      assert.deepEqual(keyPaths(inserted.work.loop), ["reviewRounds", "buildNoProgressRounds", "maxAttempts", "newRounds"], "…after the members already there, never ahead of them");
       const created = JSON.parse(setKnobValue(CONFIG_TEXT, "work.pace.rounds", 3));
       assert.equal(created.work.pace.rounds, 3, "an absent section is created");
       assert.deepEqual(keyPaths(created).slice(0, 3), keyPaths(before).slice(0, 3), "…with everything before it untouched");

@@ -181,16 +181,6 @@
         "generatedAt": "<timestamp>"
       },
       {
-        "path": ".claude/commands/aof/autonomous.md",
-        "runtime": "claude",
-        "resource": {
-          "id": "autonomous",
-          "kind": "command"
-        },
-        "hash": "sha256:<hash>",
-        "generatedAt": "<timestamp>"
-      },
-      {
         "path": ".claude/commands/aof/build.md",
         "runtime": "claude",
         "resource": {
@@ -789,29 +779,6 @@
         "runtime": "codex",
         "resource": {
           "id": "aof-assimilate-code",
-          "kind": "skill",
-          "artifact": "associated-file",
-          "file": "agents/openai.yaml",
-          "sourceFile": "agents/openai.yaml"
-        },
-        "hash": "sha256:<hash>",
-        "generatedAt": "<timestamp>"
-      },
-      {
-        "path": ".agents/skills/aof-autonomous/SKILL.md",
-        "runtime": "codex",
-        "resource": {
-          "id": "aof-autonomous",
-          "kind": "skill"
-        },
-        "hash": "sha256:<hash>",
-        "generatedAt": "<timestamp>"
-      },
-      {
-        "path": ".agents/skills/aof-autonomous/agents/openai.yaml",
-        "runtime": "codex",
-        "resource": {
-          "id": "aof-autonomous",
           "kind": "skill",
           "artifact": "associated-file",
           "file": "agents/openai.yaml",
@@ -1739,16 +1706,6 @@
         "generatedAt": "<timestamp>"
       },
       {
-        "path": ".opencode/commands/aof/autonomous.md",
-        "runtime": "opencode",
-        "resource": {
-          "id": "autonomous",
-          "kind": "command"
-        },
-        "hash": "sha256:<hash>",
-        "generatedAt": "<timestamp>"
-      },
-      {
         "path": ".opencode/commands/aof/build.md",
         "runtime": "opencode",
         "resource": {
@@ -2365,10 +2322,10 @@
         "generatedAt": "<timestamp>"
       },
       {
-        "path": ".aof/controls/autonomous-cascade.md",
+        "path": ".aof/controls/plan-cascade.md",
         "runtime": "claude",
         "resource": {
-          "id": "loop-autonomous-cascade",
+          "id": "loop-plan-cascade",
           "kind": "asset"
         },
         "hash": "sha256:<hash>",
@@ -2505,10 +2462,10 @@
         "generatedAt": "<timestamp>"
       },
       {
-        "path": ".aof/controls/autonomous-cascade-watcher.md",
+        "path": ".aof/controls/plan-cascade-watcher.md",
         "runtime": "claude",
         "resource": {
-          "id": "watcher-autonomous-cascade",
+          "id": "watcher-plan-cascade",
           "kind": "asset"
         },
         "hash": "sha256:<hash>",

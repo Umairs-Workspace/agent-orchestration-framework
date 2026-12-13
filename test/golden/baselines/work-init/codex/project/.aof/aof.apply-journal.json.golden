@@ -272,27 +272,6 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".agents/skills/aof-autonomous/SKILL.md",
-      "runtime": "codex",
-      "resource": {
-        "id": "aof-autonomous",
-        "kind": "skill"
-      },
-      "hash": "sha256:<hash>"
-    },
-    {
-      "path": ".agents/skills/aof-autonomous/agents/openai.yaml",
-      "runtime": "codex",
-      "resource": {
-        "id": "aof-autonomous",
-        "kind": "skill",
-        "artifact": "associated-file",
-        "file": "agents/openai.yaml",
-        "sourceFile": "agents/openai.yaml"
-      },
-      "hash": "sha256:<hash>"
-    },
-    {
       "path": ".agents/skills/aof-build/SKILL.md",
       "runtime": "codex",
       "resource": {
@@ -1238,10 +1217,10 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".aof/controls/autonomous-cascade.md",
+      "path": ".aof/controls/plan-cascade.md",
       "runtime": "codex",
       "resource": {
-        "id": "loop-autonomous-cascade",
+        "id": "loop-plan-cascade",
         "kind": "asset"
       },
       "hash": "sha256:<hash>"
@@ -1364,10 +1343,10 @@
       "hash": "sha256:<hash>"
     },
     {
-      "path": ".aof/controls/autonomous-cascade-watcher.md",
+      "path": ".aof/controls/plan-cascade-watcher.md",
       "runtime": "codex",
       "resource": {
-        "id": "watcher-autonomous-cascade",
+        "id": "watcher-plan-cascade",
         "kind": "asset"
       },
       "hash": "sha256:<hash>"

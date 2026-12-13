@@ -67,6 +67,9 @@ export const NUMBER_CONSUMER_FILES = Object.freeze([
   // 219/02 orders the backlog last and maps rank and membership for the whole stream, each behind
   // the same explicit null guard. Guarded; none is allow-listed.
   "packages/work/src/store/board-migration.mjs",
+  // 229/00 and 229/04 — the assessment reads a milestone's stories by its number and a range's members by theirs,
+  // each over the live stream or a resolved item (229 verify).
+  "packages/work/src/commands/assess.mjs",
 ]);
 
 // The sites the rule cannot classify, each with the reason it is admitted. Keyed by file +

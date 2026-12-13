@@ -67,6 +67,8 @@ import { tests as gradeTests } from "../test/grade/index.mjs";
 import { tests as goldenTests } from "../test/golden/index.mjs";
 import { tests as graphTests } from "../test/graph/index.mjs";
 import { tests as loopTests } from "../test/loop/index.mjs";
+// milestone 229 — the loop runs the plan, start, stop/resume and the renames: a subject directory of its own (229 verify).
+import { tests as loopPlanTests } from "../test/loop/plan/index.mjs";
 import { tests as memoryTests } from "../test/memory/index.mjs";
 import { tests as meshTests } from "../test/mesh/index.mjs";
 import { tests as meshAssignmentTests } from "../test/mesh/assignment/index.mjs";
@@ -150,6 +152,7 @@ export const tests = [
   ...goldenTests,
   ...graphTests,
   ...loopTests,
+  ...loopPlanTests,
   ...memoryTests,
   ...meshTests,
   ...meshAssignmentTests,

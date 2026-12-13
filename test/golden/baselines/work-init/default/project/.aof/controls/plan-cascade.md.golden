@@ -1,6 +1,6 @@
 ---
 # aof-generated: true — framework loop record; installed by `aof work update`, edit it in aof, not here.
-id: loop:autonomous-cascade
+id: loop:plan-cascade
 kind: loop
 title: Advance a work range to done
 controlled: items reaching done over a work range
@@ -8,25 +8,25 @@ reference: [command:work:next]
 measurement: [command:work:next]
 actuator: [prose:packages/acd/assets/agents/aof-product-owner.md, prose:packages/acd/assets/agents/aof-developer.md, prose:packages/acd/assets/agents/aof-qa.md]
 cadence: event:per-item
-ceiling: [config:work.autonomous.maxAttempts]
+ceiling: [config:work.loop.maxAttempts]
 owner: unknown
 optimizing: true
 layer: management
 target-setting: [loop:build-to-green, loop:review-fix-rereview]
 ---
-# Autonomous cascade
+# Plan cascade
 
-Framework record source: `packages/acd/assets/controls/autonomous-cascade.md`; installed by `aof work update` — edit it in aof, not here, and put per-project values in `.aof/aof.config.json` behind a `config:` pointer.
+Framework record source: `packages/acd/assets/controls/plan-cascade.md`; installed by `aof work update` — edit it in aof, not here, and put per-project values in `.aof/aof.config.json` behind a `config:` pointer.
 
-The loop controls items reaching done over an operator-selected range (`packages/acd/assets/commands/autonomous.md:3-10`).
+The loop controls items reaching done over an operator-selected range (`aof work start <range>`, which replaced the deleted `autonomous` command at 229/07).
 Both reference and measurement are the dependency-aware result of `work:next`, invoked repeatedly by
 the loop shell at `packages/work-loop/src/commands/loop.mjs:970`. The per-ready-item phase dispatch at
 `packages/work-loop/src/engine.mjs:596-611` establishes `event:per-item`, not a clock.
 
 Those same lines dispatch refine, build, and verify. Their narrowest acting artifacts are the
-product-owner, developer, and QA agent definitions listed in `actuator`, rather than the autonomous
-orchestration prompt itself. The retry bound is owned by `work.autonomous.maxAttempts`, read at
-`packages/acd/assets/commands/autonomous.md:14`; the record points at the config authority and deliberately does
+product-owner, developer, and QA agent definitions listed in `actuator`, rather than the cascade's
+orchestration prompt itself. The retry bound is owned by `work.loop.maxAttempts` (it was
+`work.autonomous.maxAttempts` until 229/07); the record points at the config authority and deliberately does
 not duplicate its numeric value. RESEARCH §Q1.4 found no declared loop owner, so `owner` is `unknown`.
 That gap is unchanged and is not silenced by this record's edges: `owner:` names the role accountable
 for the loop, and it is still nobody. What is now declared is the separate fact of who sets this

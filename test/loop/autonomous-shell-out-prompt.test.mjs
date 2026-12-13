@@ -1,6 +1,8 @@
-import { bundleFixtureRoot, installedBundlePath, readBundleProse } from "../support/cli-spawn.mjs";
+import { bundleFixtureRoot, readBundleProse } from "../support/cli-spawn.mjs";
 import { defaultApplication as _aofApplication } from "aof/default-application";
-// Milestone 53 / story 04 — executable evidence for the autonomous prompt hand-off.
+// Milestone 53 / story 04 — executable evidence for the loop hand-off: the directive a mesh worker types, the
+// launcher fixtures and the bundle's other phase prompts. 229/07 deleted aof:autonomous and, with it, the
+// prompt-classifier cases and their census.
 // The human soak in task 01 is deliberately absent: it is @uat and belongs to verify.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -9,113 +11,21 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { loadBundle, readDescriptor, renderBundleOutputs } from "../../packages/core/src/work/bundle.mjs";
+import { loadBundle, renderBundleOutputs } from "../../packages/core/src/work/bundle.mjs";
 import {
   generateBundleManifest,
   manifestPath,
-  readShippedManifest,
   serializeBundleManifest,
 } from "../../packages/core/src/work/bundle-manifest.mjs";
-import { hashContent } from "../../packages/core/src/lock.mjs";
-import { executeApplyActions, planApplyActions } from "../../packages/core/src/render-plan.mjs";
 import { markedRegion } from "../support/source-slice.mjs";
 import { codexSection } from "../arch/command/acd-continue-builds-only.test.mjs";
 import { assignmentDirectiveCommand } from "@aof/mesh/assignment-directive";
-import { LOOP_BOUND_VALUE_RESOLVERS } from "@aof/contracts/loop-bounds";
 const readRuns = _aofApplication.execution.runs.readRuns;
 
 const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
 const cliPath = fileURLToPath(new URL("../../packages/core/bin/aof.mjs", import.meta.url));
-const promptPath = path.join(repoRoot, "packages", "acd", "assets", "commands", "autonomous.md");
-const renderedPath = ".claude/commands/aof/autonomous.md";
-const mappedSkillPath = ".agents/skills/aof-autonomous/SKILL.md";
-const autonomousPreStoryHashes = new Map([
-  [renderedPath, "sha256:7e54cc8968803780629bb321877a872b6aa40f498e0b4df16547989940c8316b"],
-  [mappedSkillPath, "sha256:63ed9dc4565106057cd3ae490461628ca5b910f3263c0f4a4cfa9a4b8e51e0fd"],
-]);
-// The 94-entry residue's content address. RE-CAPTURED 2026-08-20 at milestone 53's
-// gate: closing VERIFICATION F-18 stamped the nine `.aof/controls/*.md` records with the
-// `# aof-generated:` line ADR-005 requires of a rendered asset, which moves nine hashes
-// INSIDE this residue. The claim this constant protects is unchanged and still true —
-// 53/04's own diff moved exactly the two named autonomous addresses and no third — but
-// the constant is a snapshot of the rest of the tree, so any later legitimate change to
-// any other member necessarily invalidates it. Re-capture it with the diff that moves
-// the tree, and say which change moved it, or the next reader debugs the wrong story.
-// Previous value (pre-F-18): sha256:b3b614299963a0d8d8916adb3762bb34cbd4d67a2bcbb404c8b835e58ac3f6af
-const preStoryManifestResidueHash = "sha256:5e90cb38b3e02e763808b7268493d9c834c65cff0f9dad5ef46a0d168ae35d52";
-// The sibling phase commands 53/04 must not have disturbed. Held as IDS, not as frozen
-// addresses — see the loop that reads them for why the addresses had to go.
-const phaseIds = ["build", "refine", "verify"];
-const commandIdsBeforeStory = [
-  // `add-diagram` ADDED AT 151, in the descriptor's own order (after `add-chore`): the
-  // `/aof:add-diagram` wrapper over `aof diagram plan|export <ref> <ADR-NNN>`, refine's diagram step
-  // run after the fact.
-  "add-chore", "add-diagram", "add-milestone", "add-spike", "add-story", "add-task", "add-uat",
-  // `explain` ADDED AT 150, WITH the diff that lands it, in the descriptor's own order (after
-  // `delegate`): the read-only `/aof:explain` command, composed of the existing read verbs.
-  // `code-review` REMOVED AT 149, with the diff that deletes it: its review half is `aof:review`,
-  // and its shipping half went with `--ship` and `work.codeReview.autoComplete`.
-  // `diagram-review` ADDED AT PR #13, WITH the diff that lands it, in the descriptor's own order (after
-  // `delegate`): the `/aof:diagram-review` session the board's Excalidraw editor starts for one request.
-  // `assess` ADDED AT 229/01, in the descriptor's own order (before `assimilate-code`): `/aof:assess`,
-  // the judgement half over `aof work assess` and the plan's drawing, which replaces `loop-diagram`.
-  "assess", "assimilate-code", "autonomous", "build", "delegate", "diagram-review", "explain", "feedback",
-  // `loop-diagram` ADDED AT 145 and REMOVED AT 229/01: `/aof:assess` draws an item's plan, its build
-  // waves inside it (229/ADR-002 §5).
-  // `manual` ADDED AT 179/00 (after `insert-uat`, the descriptor's own order): 149's guide moved
-  // out of `build` into the `/aof:manual` command of its own (179/ADR-001).
-  // `map-tests` ADDED AT 190/04 (after `manual`, the descriptor's own order): `/aof:map-tests`
-  // declares a project's `work.test` layout and proves it by replay (190/ADR-008 §3).
-  "init", "insert-chore", "insert-milestone", "insert-story", "insert-uat", "manual", "map-tests", "migrate",
-  // `pay-debt` ADDED AT 119/03, and late: the command shipped with the tech-debt ledger work and
-  // this list — the control that says the pre-existing member set is COMPLETE and undisturbed —
-  // was not updated with it, so the leg has been red on this branch since. It surfaced here
-  // because 119/03 is the run that had to get the whole tree green, not because 119 touched it.
-  // `promote` ADDED AT 127/02, WITH the diff that lands it — the one verb that mints a number
-  // (127/ADR-003 §1) ships `packages/acd/assets/commands/promote.md` as a `/aof:promote` wrapper, so the
-  // pre-existing member set this leg calls COMPLETE grew by one. Recorded here the same way
-  // `pay-debt` had to be, and for the same reason the residue pins above were retired: a literal
-  // census only tells the truth if the diff that moves the tree moves it too.
-  // `archive` ADDED AT 127/03, in the descriptor's own order (after `promote`), at the milestone door:
-  // `packages/acd/assets/commands/archive.md` is the `/aof:archive` wrapper over the one move verb (127/ADR-004),
-  // and it landed outside the story's declared write set — the same species as `promote`, repaired
-  // at `aof:verify 127`.
-  // `repair` ADDED AT 147 (after `refine`, the descriptor's own order): the `/aof:repair` session a
-  // loop hands a lane halt to. `review` ADDED AT 149 (after `retrospective`): `/aof:review` reviews
-  // the operator's own build. `questions` ADDED AT 163 (after `archive`, the descriptor's own
-  // order): the `/aof:questions` wrapper over `aof work questions`, the read side of `work:answer`.
-  // `prototype` ADDED AT 168/01 (after `promote`, the descriptor's own order): the `/aof:prototype`
-  // wrapper over `aof work prototype`, built inline in the operator's session.
-  "observe", "pay-debt", "promote", "prototype", "archive", "questions", "recent", "refine", "repair", "retrospective", "review", "shatter", "validate", "verify",
-  // `hyperplan` ADDED AT 169/01, after core's members: it is the Hyperagent integration's command,
-  // and the descriptor appends each integration's fragment after core's own (169/ADR-004).
-  "hyperplan",
-  // `teach` ADDED AT 179/02, after the integrations': it is @aof/learning's command, and the
-  // descriptor appends each practice's fragment after the integrations' (179/ADR-004 §4).
-  "teach",
-  // `design-system` ADDED AT 198/01, after `teach`: it is @aof/design-system's command, a
-  // practice's fragment like `teach`'s, appended in the same practice order (179/ADR-004 §4).
-  "design-system",
-];
-const delegatedCommandRows = [
-  ["c01", "/aof:autonomous 03", "aof work loop 03 --level L2 --autonomous"],
-  ["c02", "/aof:autonomous 03-05", "aof work loop 03-05 --level L2 --autonomous"],
-  ["c03", "/aof:autonomous 03 --max-attempts 5", "aof work loop 03 --level L2 --cap 5 --autonomous"],
-  ["c04", "/aof:autonomous 03 --solo", "aof work loop 03 --level L2 --autonomous"],
-  // c05 and c06 carried `--ship`, removed at 149; c06 keeps its two surviving flags together.
-  ["c06", "/aof:autonomous 03 --solo --max-attempts 5", "aof work loop 03 --level L2 --cap 5 --autonomous"],
-];
 const CHILD_ROWS = ["b01", "b02", "b03", "b04"];
 const REPORT_ROWS = ["h01", "h02", "h03"];
-
-function bundleFacts() {
-  const bundle = loadBundle();
-  const member = bundle.resources.find((entry) => entry.id === "autonomous");
-  const rendered = renderBundleOutputs(bundle, { runtimes: ["claude"] })
-    .find((entry) => entry.resource.id === "autonomous");
-  assert.ok(member && rendered, "the loaded and rendered autonomous members exist");
-  return { bundle, member, rendered };
-}
 
 function flattened(value) {
   return String(value).replace(/<!--[^]*?-->/g, " ").replace(/\s+/g, " ").trim();
@@ -154,14 +64,6 @@ async function directiveFixture() {
     "utf8",
   );
   return { root, globalHome };
-}
-
-function delegatedCommand(invocation, template) {
-  const args = invocation.split(/\s+/u).slice(1);
-  const range = args[0];
-  const capAt = args.indexOf("--max-attempts");
-  const command = template.replace("<range>", range);
-  return capAt < 0 ? command : command.replace("--autonomous", `--cap ${args[capAt + 1]} --autonomous`);
 }
 
 async function snapshotTree(root) {
@@ -324,47 +226,6 @@ async function providerCalls(file) {
 
 export const autonomousShellOutPromptTests = [
   {
-    name: "autonomous-shell-out/body: one shell command owns the drive and all five loop responsibilities are explicitly refused here",
-    run: () => {
-      const { member } = bundleFacts();
-      const text = flattened(`${member.description} ${member.body}`);
-      assert.match(text, /Run `aof work loop <range> --level L2 --autonomous`/);
-      assert.doesNotMatch(text, /aof work loop <range> --level L2 --json/);
-      assert.match(text, /The `--json` form is a read-only probe and never launches work; do not add it to this command\./);
-      assert.match(text, /Do not re-implement the loop, the phase mapping, the gate, the retry or the stop conditions; they are the shell's\./);
-      // 229/05 (ADR-006): the resume form is `aof work resume <range>`, a verb of its own beside the one `aof work loop` drive.
-      assert.equal((text.match(/aof work loop/g) ?? []).length, 1, "the family appears only as the drive form");
-      assert.equal((text.match(/aof work resume <range>/g) ?? []).length, 1, "the resume form is the work-resume verb");
-      assert.doesNotMatch(text, /aof work (?:next|run-start|run-complete|run-retry|validate|refine|build|verify)\b/);
-      assert.doesNotMatch(text, /\/aof:(?:refine|build|verify|loop|drive-)/);
-      const commandFamilies = [...text.matchAll(/`(aof(?: work)?[^`]+|aof:[^`]+)`/g)]
-        .map((match) => match[1])
-        .filter((value) => value.startsWith("aof work") || value.startsWith("aof:"));
-      assert.deepEqual(
-        [...new Set(commandFamilies.map((value) => value.startsWith("aof work loop") ? "aof work loop" : value))].sort(),
-        ["aof work loop", "aof work resume <range>"],
-        "the shell is the only command family, plus its resume verb (229/05) — aof:code-review left it at 149",
-      );
-    },
-  },
-  {
-    name: "autonomous-shell-out/arguments: c01-c04 and c06 delegate the exact no-json command and only max-attempts adds cap",
-    run: () => {
-      const prose = flattened(bundleFacts().member.body);
-      const template = /Run `(aof work loop [^`]+)`/u.exec(prose)?.[1];
-      assert.ok(template, "the prompt supplies the command to expand");
-      assert.match(prose, /insert `--cap N` immediately before `--autonomous`/u);
-      const exercised = new Set();
-      for (const [row, invocation, expected] of delegatedCommandRows) {
-        const actual = delegatedCommand(invocation, template);
-        assert.equal(actual, expected, `${row}: exact delegated command`);
-        assert.equal(actual.includes("--json"), false, `${row}: human launcher, never the probe`);
-        exercised.add(row);
-      }
-      assert.deepEqual([...exercised], delegatedCommandRows.map(([row]) => row));
-    },
-  },
-  {
     name: "autonomous-shell-out/black-box: b01-b04 and h01-h03 prove source-local human drive, halt, accepted milestone and inert JSON probe",
     run: async () => {
       const childRows = new Set();
@@ -440,169 +301,11 @@ export const autonomousShellOutPromptTests = [
     },
   },
   {
-    name: "autonomous-shell-out/body: reports driven items and halt fields verbatim, with no prose phase map, run ledger, stop list, or reader-owned progress",
-    run: () => {
-      const { member } = bundleFacts();
-      const text = flattened(member.body);
-      for (const phrase of [
-        "Report the items the shell says it drove",
-        "the shell's stop id",
-        "the ref where it halted",
-        "the exact resume command it printed",
-        "first item still needing a human",
-        "quote its output rather than calculating a second account",
-      ]) assert.ok(text.includes(phrase), `report contract retains: ${phrase}`);
-      for (const removed of [
-        "Loop until", "aof work next", "aof work run-start", "run-retry", "maxAttempts",
-        "heartbeatStaleMs", "retry-parked", "dependency-blocked", "session-needs-input",
-        "unmapped-item-type", "go back", "repeat an earlier", "spike", "chore",
-        "self-triggering", "duplicate-run",
-      ]) assert.ok(!text.includes(removed), `old loop-shell token is absent: ${removed}`);
-      assert.doesNotMatch(text, /milestone with no stories|story whose tasks|story with tasks|uat session \(ready\)/i);
-      assert.match(text, /Do not infer a phase, retry, gate result, stop reason, or progress position independently/);
-    },
-  },
-  {
-    name: "autonomous-shell-out/survivors: range, solo and max-attempts keep their admitted effects while prompt-owned config names the loop surface and its twins (149 E13: no --ship)",
-    run: () => {
-      const { member } = bundleFacts();
-      assert.equal(
-        member.argumentHint,
-        '"<range — NN-MM or NN> [--max-attempts N] [--solo]"',
-        "149 E13: the advertised argument contract lost --ship and nothing else",
-      );
-      const text = flattened(member.body);
-      for (const value of ["NN-MM", "single `NN`", "--max-attempts N", "--solo"]) {
-        assert.ok(text.includes(value), `argument effect is stated: ${value}`);
-      }
-      assert.match(text, /--max-attempts N.*forward `N` to the shell as `--cap N`/);
-      assert.match(text, /work\.agents\.mode/);
-      assert.match(text, /governs only the roles this session plays itself/);
-      assert.match(text, /does not reach the sessions the shell drives/);
-      for (const gone of ["--ship", "aof:code-review", "work.codeReview.autoComplete"]) assert.ok(!text.includes(gone), `149 E13: the body names no ${gone}`);
-      const configKeys = [...text.matchAll(/work\.[A-Za-z.]+/g)].map((match) => match[0]);
-      assert.deepEqual([...new Set(configKeys)].sort(), ["work.agents", "work.agents.mode", "work.dispatch.concurrency", "work.loop.agents.build.mode", "work.loop.agents.refine.mode", "work.loop.concurrency", "work.loop.dispatch.concurrency"], "129/07: the loop's three keys and their two workspace twins join the mode; 149 removed work.codeReview.autoComplete");
-    },
-  },
-  {
-    name: "autonomous-shell-out/door: identity, namespace, invocation and complete pre-existing command-member set are unchanged; no rival loop or drive door exists",
-    run: () => {
-      const descriptor = readDescriptor();
-      const autonomous = descriptor.members.find((entry) => entry.id === "autonomous");
-      const { variants, ...commonAutonomous } = autonomous;
-      assert.ok(variants.codex, "154/05 supplies the native variant separately");
-      assert.deepEqual(commonAutonomous, {
-        id: "autonomous",
-        kind: "command",
-        file: "commands/autonomous.md",
-        runtimes: ["claude", "opencode"],
-        commandNamespace: "aof",
-      });
-      const commands = descriptor.members.filter((entry) => entry.kind === "command").map((entry) => entry.id);
-      assert.deepEqual(commands, commandIdsBeforeStory);
-      assert.ok(!commands.includes("loop"));
-      assert.ok(!commands.some((id) => id.startsWith("drive-")));
-      const { rendered } = bundleFacts();
-      assert.equal(rendered.path.replaceAll("\\", "/"), renderedPath);
-      assert.match(rendered.content, /^aof-invocation: \/aof:autonomous$/m);
-    },
-  },
-  {
-    name: "autonomous-shell-out/distribution: derived manifest carries both autonomous runtime addresses and a clean render writes the edited body",
-    run: async () => {
-      const { member, rendered } = bundleFacts();
-      const shippedBytes = readFileSync(manifestPath(), "utf8");
-      assert.equal(serializeBundleManifest(generateBundleManifest()), shippedBytes, "the shipped manifest is regenerated, never hand-maintained");
-      const shipped = readShippedManifest();
-      const runtimeRenders = renderBundleOutputs(loadBundle(), { runtimes: ["claude", "codex"] })
-        .filter((item) => item.resource.id === "autonomous" || item.resource.id === "aof-autonomous");
-      assert.deepEqual(
-        runtimeRenders.map((item) => item.path.replaceAll("\\", "/")).sort(),
-        [...autonomousPreStoryHashes.keys(), ".agents/skills/aof-autonomous/agents/openai.yaml"].sort(),
-        "one authored command produces the two primary renders and the native invocation policy",
-      );
-      for (const runtimeRender of runtimeRenders) {
-        const runtimePath = runtimeRender.path.replaceAll("\\", "/");
-        const entry = shipped.entries.find((item) => item.path === runtimePath);
-        assert.ok(entry, `manifest carries the autonomous render at ${runtimePath}`);
-        assert.equal(entry.hash, hashContent(runtimeRender.content), `${runtimePath} has a true content address`);
-        assert.notEqual(entry.hash, autonomousPreStoryHashes.get(runtimePath), `${runtimePath} moved from its pre-story address`);
-      }
-      // THE SIBLING PHASES ARE CHECKED FOR SOUNDNESS, NOT FROZEN. This loop compared
-      // `build`/`refine`/`verify` against addresses captured before 53/04 — a claim
-      // about THAT story's diff ("it touched no sibling phase"), which is permanently
-      // true and no longer measurable: `continue.md` has legitimately changed since, so
-      // the pin reported a correct edit as a defect. Measured: it was red at `HEAD`
-      // before this branch, `5e09633b` against a pinned `b2a34c2b`.
-      //
-      // What is durable is that each sibling's manifest entry is a TRUE CONTENT ADDRESS
-      // of the member it names — which is what a reader of this manifest relies on, and
-      // which no later edit can quietly break.
-      for (const id of phaseIds) {
-        const entry = shipped.entries.find((item) => item.resource.id === id);
-        assert.ok(entry, `the manifest carries the ${id} phase command`);
-        const rendered = renderBundleOutputs(loadBundle(), { runtimes: ["claude"], targetDir: repoRoot })
-          .find((item) => item.resource.id === id && item.path.replaceAll("\\", "/").endsWith(`/aof/${id}.md`));
-        assert.ok(rendered, `the ${id} phase command renders`);
-        assert.equal(entry.hash, hashContent(rendered.content), `${id}'s manifest address is a true content address of its render`);
-      }
-
-      const target = await mkdtemp(path.join(os.tmpdir(), "aof-autonomous-render-"));
-      try {
-        const cleanRender = renderBundleOutputs(loadBundle(), { runtimes: ["claude"], targetDir: target })
-          .find((item) => item.resource.id === "autonomous");
-        const actions = await planApplyActions([cleanRender], null, { targetDir: target });
-        assert.deepEqual(actions.map((item) => item.action), ["create"]);
-        await executeApplyActions(actions);
-        assert.equal(await readFile(cleanRender.absolutePath, "utf8"), cleanRender.content);
-        assert.equal(cleanRender.body, member.body, "the rendered member's body is the edited source body");
-      } finally {
-        await rm(target, { recursive: true, force: true });
-      }
-    },
-  },
-  {
-    name: "autonomous-shell-out/distribution: exactly the named Claude and Codex content-addresses move, and no third",
-    run: () => {
-      const entries = readShippedManifest().entries;
-      // THE TWO WHOLE-TREE PINS ARE RETIRED, and this test's own comment predicted why:
-      // the residue constant "is a snapshot of the rest of the tree, so any later
-      // legitimate change to any other member necessarily invalidates it", with each
-      // future author asked to re-capture it. Nobody did — the same instrument, and the
-      // same outcome, as the bundle census literal that was told to move five times and
-      // moved by its causing diff zero times. A 96-entry membership count and a hash of
-      // "everything except my two files" are claims about 53/04's diff, permanently true
-      // and unmeasurable from today's tree.
-      //
-      // Retired rather than re-captured, because re-capturing buys one more release of
-      // the same false confidence. What they were reaching for — that the manifest is
-      // sound for every member — IS measured, per member and content-derived, by
-      // `bundle/manifest: each entry hash equals hashContent of the re-rendered member`
-      // and `arch/ADR-002`'s membership equality against the rendered set. Those cannot
-      // go stale, because they DERIVE the expectation instead of storing it.
-      //
-      // What stays here is the claim this story can still make: its two named renders
-      // exist, and both moved off their pre-story addresses.
-      assert.ok(entries.length > 0, "non-vacuity: the shipped manifest was read");
-      const current = entries.filter((entry) => autonomousPreStoryHashes.has(entry.path));
-      assert.equal(current.length, autonomousPreStoryHashes.size, "neither named runtime output was deleted");
-      const moved = current
-        .filter((entry) => entry.hash !== autonomousPreStoryHashes.get(entry.path))
-        .map((entry) => entry.path)
-        .sort();
-      assert.deepEqual(
-        moved,
-        [...autonomousPreStoryHashes.keys()].sort(),
-        "exactly the Claude command and mapped Codex skill moved from their recorded pre-story addresses",
-      );
-    },
-  },
-  {
-    name: "autonomous-shell-out/directive: spawned CLI keeps milestone continue on autonomous, story continue and refine/verify single-phase, and unresolved refs degrading safely",
+    name: "autonomous-shell-out/directive: spawned CLI answers a milestone build with the build command (229/07: the cascade command is gone), and story build and refine/verify stay single-phase, and unresolved refs degrade safely",
     run: async () => {
       const fixture = await directiveFixture();
       try {
-        assert.equal(spawnCli(fixture.root, fixture.globalHome, "work", "build", "03").command, "/aof:autonomous 03");
+        assert.equal(spawnCli(fixture.root, fixture.globalHome, "work", "build", "03").command, "/aof:build 03");
         assert.equal(spawnCli(fixture.root, fixture.globalHome, "work", "build", "03/01").command, "/aof:build 03/01");
         assert.equal(spawnCli(fixture.root, fixture.globalHome, "work", "refine", "03").command, "/aof:refine 03");
         assert.equal(spawnCli(fixture.root, fixture.globalHome, "work", "verify", "03").command, "/aof:verify 03");
@@ -650,32 +353,6 @@ export const autonomousShellOutPromptTests = [
       }
     },
   })),
-  {
-    name: "129/07 task02 the autonomous prompt names the three keys and their fallbacks beside the mode, states no cardinal for them, and its key set is the seven (149 removed work.codeReview.autoComplete)",
-    run: async () => {
-      const { member } = bundleFacts();
-      const text = flattened(member.body);
-      const paragraphs = String(member.body).replace(/<!--[^]*?-->/g, " ").split(/\n\s*\n/u).map((p) => p.replace(/\s+/g, " ").trim());
-      const paragraph = paragraphs.filter((p) => p.includes("work.loop.concurrency"));
-      assert.equal(paragraph.length, 1, "exactly one paragraph names the mode");
-      for (const key of ["work.loop.dispatch.concurrency", "work.loop.agents.refine.mode", "work.loop.agents.build.mode", "work.dispatch.concurrency", "work.agents.mode"]) {
-        assert.ok(paragraph[0].includes(key), `the paragraph names ${key}`);
-      }
-      assert.match(paragraph[0], /falls back to its workspace twin/u);
-      const { sentences, statedValues, unitOf } = await import("../arch/command/acd-prompt-bounds-name-their-home.test.mjs");
-      for (const sentence of sentences(paragraph[0])) {
-        for (const key of ["work.loop.dispatch.concurrency", "work.loop.agents.refine.mode", "work.loop.agents.build.mode"]) {
-          if (sentence.includes(key)) assert.deepEqual(statedValues(sentence, unitOf(key)), [], `no cardinal is stated for ${key}: ${sentence}`);
-        }
-      }
-      assert.equal((text.match(/aof work loop/g) ?? []).length, 1, "the drive form is unchanged (229/05: the resume form is now `aof work resume`)");
-      const configKeys = [...text.matchAll(/work\.[A-Za-z.]+/g)].map((match) => match[0]);
-      assert.deepEqual([...new Set(configKeys)].sort(), [
-        "work.agents", "work.agents.mode", "work.dispatch.concurrency",
-        "work.loop.agents.build.mode", "work.loop.agents.refine.mode", "work.loop.concurrency", "work.loop.dispatch.concurrency",
-      ]);
-    },
-  },
   // ── 155/01 — every hand-run command defaults to solo, and says what the loop composes ──
   //
   // `155_story_one-agent-mode-setting/tasks/01_every-prompt-defaults-to-solo.feature`, superseding
@@ -695,7 +372,6 @@ export const autonomousShellOutPromptTests = [
     ["E6", "assimilate-code"],
     ["", "migrate"],
     ["", "refine"],
-    ["", "autonomous"],
   ].map(([example, prompt]) => ({
     name: `155/01 ${example ? `${example} ` : ""}every other role-spawning command defaults to solo [${prompt}.md]`,
     run: () => {
@@ -740,35 +416,6 @@ export const autonomousShellOutPromptTests = [
     },
   })),
   {
-    name: "155/01 the autonomous prompt names the chain beside the loop's other keys",
-    run: async () => {
-      const { bundle, member } = bundleFacts();
-      const loopParagraph = (body) => String(body).replace(/<!--[^]*?-->/g, " ").split(/\n\s*\n/u).map((p) => p.replace(/\s+/g, " ").trim()).filter((p) => p.includes("work.loop.concurrency"));
-      const modes = /`work\.loop\.agents\.refine\.mode` and `work\.loop\.agents\.build\.mode` \([^)]*\) override `work\.agents\.mode` when set, and when unset fall back to `work\.agents\.mode`, then to `solo`/u;
-      const bound = /`work\.loop\.dispatch\.concurrency` — [^—]*— which falls back to its workspace twin `work\.dispatch\.concurrency` when unset/u;
-      const [paragraph, ...more] = loopParagraph(member.body);
-      assert.equal(more.length, 0, "exactly one paragraph names the mode");
-      assert.match(paragraph, modes);
-      assert.match(paragraph, bound);
-      assert.doesNotMatch(paragraph, /do not fall back to `work\.agents\.mode`/u);
-      for (const key of [...paragraph.matchAll(/`(work\.loop\.[A-Za-z.]+)`/gu)].map((match) => match[1])) {
-        assert.ok(Object.hasOwn(LOOP_BOUND_VALUE_RESOLVERS, key), `${key} resolves through LOOP_BOUND_VALUE_RESOLVERS`);
-      }
-      const { sentences, statedValues, unitOf } = await import("../arch/command/acd-prompt-bounds-name-their-home.test.mjs");
-      const keys = ["work.loop.dispatch.concurrency", "work.loop.agents.refine.mode", "work.loop.agents.build.mode"];
-      for (const sentence of sentences(paragraph)) {
-        for (const key of keys.filter((k) => sentence.includes(k))) assert.deepEqual(statedValues(sentence, unitOf(key)), [], `no value is stated for ${key}: ${sentence}`);
-      }
-      const renders = renderBundleOutputs(bundle, { runtimes: ["claude", "codex", "opencode"] }).filter((entry) => (entry.resource.id === "autonomous" || entry.resource.id === "aof-autonomous") && entry.resource.artifact !== "associated-file");
-      assert.equal(renders.length, 3, "three rendered files");
-      for (const render of renders) {
-        const [onDisk] = loopParagraph(readFileSync(installedBundlePath(render.path, repoRoot), "utf8"));
-        assert.match(onDisk ?? "", modes, `${render.path} carries the chain`);
-        assert.match(onDisk ?? "", bound, `${render.path} carries the lane bound's fallback`);
-      }
-    },
-  },
-  {
     name: "155/01 the schema describes one default and the chain",
     run: () => {
       const schema = JSON.parse(readFileSync(path.join(repoRoot, "schemas", "aof.schema.json"), "utf8"));
@@ -799,7 +446,7 @@ export const autonomousShellOutPromptTests = [
           ? `${text}\n${readFileSync(path.join(fixture, path.posix.dirname(rel), "procedure.md"), "utf8")}`
           : text;
       };
-      for (const prompt of ["refine", "build", "review", "assimilate-code", "migrate", "autonomous"]) {
+      for (const prompt of ["refine", "build", "review", "assimilate-code", "migrate"]) {
         const renders = renderBundleOutputs(bundle, { runtimes: ["claude", "codex", "opencode"] }).filter((entry) => (entry.resource.id === prompt || entry.resource.id === `aof-${prompt}`) && entry.resource.artifact !== "associated-file" && entry.resource.kind !== "asset");
         assert.equal(renders.length, 3, `${prompt}: one render per runtime`);
         for (const render of renders) {

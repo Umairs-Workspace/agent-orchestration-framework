@@ -39,7 +39,7 @@ export const loopReadyBaseChecksTests = [
         const result = ready({ config });
         const check = row(result, "cap-declared");
         assert.equal(check.state, passes ? "pass" : "fail", String(value));
-        assert.match(check.evidence, passes ? new RegExp(`\\b${value}\\b`) : /work\.autonomous\.maxAttempts/);
+        assert.match(check.evidence, passes ? new RegExp(`\\b${value}\\b`) : /work\.loop\.maxAttempts/);
         if (!passes) assert.match(check.evidence, /fallback: 3/);
       }
     },

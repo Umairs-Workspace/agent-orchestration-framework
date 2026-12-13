@@ -291,7 +291,7 @@ export const runtimePhaseTests = [
     const ctx = { workspace: { config: {} } };
     const id = "arn:aws:bedrock:us-east-1:123:inference-profile/us.anthropic.claude-sonnet-v1:0";
     const request = resolver.requestedRuntimeSessions({ model: [id] }, ctx);
-    assert.equal(request.choices.continue.model, id);
+    assert.equal(request.choices.build.model, id);
     assert.equal(execution.resolveExecution({}, { choices: request.choices }).runtime, "claude");
     const mixed = resolver.requestedRuntimeSessions({ model: ["sonnet:high", "refine=gpt-6-astra:high"] }, ctx);
     assert.equal(mixed.choices.verify.model, "sonnet");

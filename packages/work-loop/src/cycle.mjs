@@ -1317,7 +1317,8 @@ export function createStoryCycle({
   // benchmark run as `pass` or `fail` with its exit code. Which record ACCEPTS an item is the plan gate's rule
   // (FF-22904), so the loop remembers its own pass in its bookkeeping rather than reading that record back.
   async function settleBenchmark(item, bookkeeping, ctx, options) {
-    const { narrate = NO_PRINT, now, haltDecision } = options;
+    // The ladder is handed its path (FF-12905): a lane's benchmark runs in the lane's tree, the sequential walk's in the primary.
+    const { narrate = NO_PRINT, now, haltDecision, worktreePath = ctx.workspace.projectRoot } = options;
     const benchmarked = bookkeeping.benchmarked ??= new Set();
     if (benchmarked.has(item.ref)) return null;
     const benchmark = benchmarkFromConfig(ctx.workspace);
@@ -1330,7 +1331,7 @@ export function createStoryCycle({
     const spawn = ctx.spawnBenchmark ?? spawnBenchmark;
     if (typeof spawn !== "function") throw new TypeError("createStoryCycle: a benchmark needs `benchmarks.spawnBenchmark` (the bounded child-process runner)");
     const ran = await spawn(benchmark.command, benchmark.args, {
-      cwd: ctx.workspace.projectRoot, env: process.env, stdio: ["ignore", "pipe", "pipe"], timeout: benchmark.timeLimitMs, maxBuffer: BENCHMARK_CAPTURE_BYTES,
+      cwd: worktreePath, env: process.env, stdio: ["ignore", "pipe", "pipe"], timeout: benchmark.timeLimitMs, maxBuffer: BENCHMARK_CAPTURE_BYTES,
     });
     const timedOut = ran?.error?.code === "ETIMEDOUT";
     const exitCode = Number.isSafeInteger(ran?.status) ? ran.status : null;
@@ -1364,7 +1365,7 @@ export function createStoryCycle({
   // when its ask still stands, and otherwise asked on a fresh `approve` run. An answer that is neither Approve
   // nor Reject is no decision, and the question is put again on the same run.
   async function settleApproval(item, { before, reason }, ctx, options) {
-    const { narrate = NO_PRINT, now, loopRunId, haltDecision, ask } = options;
+    const { narrate = NO_PRINT, now, loopRunId, haltDecision, ask, worktreePath = ctx.workspace.projectRoot } = options;
     const prior = (await readRuns(item))
       .filter((run) => run?.brief?.loop?.phase === APPROVE_PHASE && (run.brief?.approve?.before ?? "verify") === before)
       .sort((left, right) => (left.runId < right.runId ? -1 : left.runId > right.runId ? 1 : 0))
@@ -1389,7 +1390,7 @@ export function createStoryCycle({
         ref: item.ref,
         phase: APPROVE_PHASE,
         item,
-        cwd: ctx.workspace.projectRoot,
+        cwd: worktreePath,
         reenter,
         asked: { question, choices: APPROVAL_CHOICES },
         // The answer settles the step itself; no session is resumed with it.

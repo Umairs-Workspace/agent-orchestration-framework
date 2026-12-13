@@ -24,13 +24,14 @@ const originalSeeds = [
   "run-resilience.md",
   "verify-triage-accept.md",
 ];
+// 229/07: the cascade record is `plan-cascade.md` now, so its two findings sort after `mesh-assignment-reclaim.md`.
 const originalFindingCodes = Object.freeze([
   "loop-field-prose-only",
-  "loop-owner-unknown",
-  "loop-field-prose-only",
   "loop-field-prose-only",
   "loop-field-prose-only",
   "loop-owner-unknown",
+  "loop-owner-unknown",
+  "loop-field-prose-only",
   "loop-owner-unknown",
   "loop-field-prose-only",
   "loop-field-prose-only",

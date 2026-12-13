@@ -236,7 +236,7 @@ export const declaredBoundsTests = [
       const own = lane({ model: shipped });
       assert.equal(own.findings.filter((finding) => finding.severity === "error").length, 0, "this repository's own registry returns nothing at error");
       const limit = own.limits.find((entry) => entry.sweep === DECLARED_BOUNDS_SWEEPS[0].id);
-      assert.match(limit.consequence, /work\.autonomous\.maxAttempts/u, "every loop whose pointer names a key the bounds home does not hold is named in the stated limit");
+      assert.match(limit.consequence, /work\.loop\.maxAttempts/u, "every loop whose pointer names a key the bounds home does not hold is named in the stated limit");
       for (const pointer of own.unresolvedPointers) {
         assert.equal(own.resolvedLoops.includes(pointer.split(" ")[0]), false, "…never counted as declaring one");
       }

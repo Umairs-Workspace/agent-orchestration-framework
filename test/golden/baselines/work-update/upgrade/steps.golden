@@ -17,7 +17,7 @@
       "summary": {
         "created": 1,
         "updated": 1,
-        "skipped": 234,
+        "skipped": 230,
         "drift-warning": 0,
         "deleted": 1
       },
@@ -90,10 +90,6 @@
         {
           "action": "skip",
           "path": ".claude/commands/aof/assimilate-code.md"
-        },
-        {
-          "action": "skip",
-          "path": ".claude/commands/aof/autonomous.md"
         },
         {
           "action": "skip",
@@ -330,14 +326,6 @@
         {
           "action": "skip",
           "path": ".agents/skills/aof-assimilate-code/agents/openai.yaml"
-        },
-        {
-          "action": "skip",
-          "path": ".agents/skills/aof-autonomous/SKILL.md"
-        },
-        {
-          "action": "skip",
-          "path": ".agents/skills/aof-autonomous/agents/openai.yaml"
         },
         {
           "action": "skip",
@@ -665,10 +653,6 @@
         },
         {
           "action": "skip",
-          "path": ".opencode/commands/aof/autonomous.md"
-        },
-        {
-          "action": "skip",
           "path": ".opencode/commands/aof/build.md"
         },
         {
@@ -901,7 +885,7 @@
         },
         {
           "action": "skip",
-          "path": ".aof/controls/autonomous-cascade.md"
+          "path": ".aof/controls/plan-cascade.md"
         },
         {
           "action": "skip",
@@ -957,7 +941,7 @@
         },
         {
           "action": "skip",
-          "path": ".aof/controls/autonomous-cascade-watcher.md"
+          "path": ".aof/controls/plan-cascade-watcher.md"
         },
         {
           "action": "skip",

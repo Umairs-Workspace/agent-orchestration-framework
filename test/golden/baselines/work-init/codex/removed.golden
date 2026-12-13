@@ -16,7 +16,6 @@ project/.claude/commands/aof/add-uat.md
 project/.claude/commands/aof/archive.md
 project/.claude/commands/aof/assess.md
 project/.claude/commands/aof/assimilate-code.md
-project/.claude/commands/aof/autonomous.md
 project/.claude/commands/aof/build.md
 project/.claude/commands/aof/delegate.md
 project/.claude/commands/aof/design-system.md
@@ -69,7 +68,6 @@ project/.opencode/commands/aof/add-uat.md
 project/.opencode/commands/aof/archive.md
 project/.opencode/commands/aof/assess.md
 project/.opencode/commands/aof/assimilate-code.md
-project/.opencode/commands/aof/autonomous.md
 project/.opencode/commands/aof/build.md
 project/.opencode/commands/aof/delegate.md
 project/.opencode/commands/aof/diagram-review.md
