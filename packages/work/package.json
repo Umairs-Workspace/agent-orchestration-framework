@@ -21,6 +21,7 @@
     "./acceptor/store": "./src/acceptor/store.mjs",
     "./acceptor/observations": "./src/acceptor/observations.mjs",
     "./audit/reads": "./src/audit/reads.mjs",
+    "./decision-review": "./src/decision-review.mjs",
     "./declared-id": "./src/declared-id.mjs",
     "./memory-vocabulary": "./src/memory-vocabulary.mjs",
     "./memory-accounting": "./src/memory-accounting.mjs",

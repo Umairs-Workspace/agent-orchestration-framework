@@ -19,9 +19,10 @@ export const workDecisionsTests = [{
     const complete = doctor();
     assert.ok(complete.findings.some(row => row.code === "example-question-open" && row.message.includes("Q2")));
     assert.ok(complete.findings.every(row => !row.code.startsWith("decision-") && row.code !== "example-provenance-unanchored"));
-    await writeFile(file, text + "\n## D3 · Missing a decision\n");
+    await writeFile(file, text + "\n" + text + "\n## D3 · Missing a decision\n");
     const incomplete = doctor();
     assert.equal(incomplete.healthy, false);
+    assert.ok(incomplete.findings.some(row => row.code === "decision-duplicate" && row.message.includes("D1")));
     assert.ok(incomplete.findings.some(row => row.code === "decision-incomplete" && row.message.includes("D3")));
   }),
 }, {
@@ -69,3 +70,133 @@ export const workDecisionsTests = [{
     assert.equal(decisionNamed(readDecisions(source), "D1").complete, true);
   },
 }];
+
+import { compareDecisionRevision, decisionRevision, readDecisionRevision } from "@aof/work/decision-review";
+import { decisionsLane } from "../../packages/work/src/doctor/decisions.mjs";
+
+const choice = (id, stage, taken = "session sample 2026-12-12", decision = "Allow five loans") => [
+  "## " + id + " · Loan limit?",
+  "- **Settles:** 7/2 Q1", "- **Decision:** " + decision, "- **Evidence:** SPEC.md#loans",
+  "- **Why:** lower latency", "- **Taken:** " + taken, ...(stage ? ["- **Stage:** " + stage] : []), "",
+].join("\n");
+const first = choice("D1"), second = choice("D2", "refine");
+const adr = "## ADR-001 · Storage\nDecision text\n", other = "## ADR-002 · Cache\nAlternatives considered\n";
+const revision = (decisions = first, architecture = "", runs = []) => decisionRevision({ owner: "7", architecture, decisions, runs });
+const clean = current => ({ ...current, kind: "decision-review", verdict: "clean" });
+
+workDecisionsTests.push({
+  name: "230/02 task00 E1 E2 E3 · siblings share the owner's documents, standalone and unrelated evidence stay distinct",
+  async run() {
+    const read = async file => file.endsWith("ARCHITECTURE.md") ? adr : first;
+    const owner = await readDecisionRevision({ ref: "7", dir: "/work/7", type: "milestone" }, { read });
+    const evidence = clean(owner);
+    for (const ref of ["7/2", "7/3"]) {
+      const current = await readDecisionRevision({ ref, dir: "/work/7/stories/" + ref.split("/")[1], type: "story" }, {
+        read: file => { assert.equal(path.basename(path.dirname(file)), "7"); return read(file); },
+      });
+      assert.deepEqual(current, owner);
+      assert.equal(compareDecisionRevision(current, { evidence }).state, "covered");
+      for (const kind of ["code-review", "security-review"]) assert.ok(compareDecisionRevision(current, { evidence: { ...evidence, kind } }).owed);
+    }
+    const standalone = await readDecisionRevision({ ref: "8", dir: "/work/8", type: "story" }, { read });
+    assert.notEqual(standalone.revision, owner.revision);
+    assert.equal(compareDecisionRevision(standalone, { evidence }).state, "outstanding");
+    const check = extra => compareDecisionRevision(standalone, { evidence: { ...clean(standalone), ...extra } }).state;
+    assert.equal(check({}), "covered");
+    assert.equal(check({ verdict: "waived", reason: "operator exception" }), "waived");
+    assert.equal(check({ verdict: "waived", reason: " " }), "outstanding");
+    assert.equal(check({ verdict: "waived", reason: "old", revision: owner.revision }), "outstanding");
+    for (const type of ["chore", "spike"]) {
+      assert.equal(compareDecisionRevision(await readDecisionRevision({ type, ref: "10" })).state, "exempt");
+    }
+    assert.equal(compareDecisionRevision(revision("")).state, "exempt");
+  },
+}, {
+  name: "230/02 task01 E4 E5 E6 · stage, proven origin, late formulation, changing stage and supersession",
+  run() {
+    const evidence = clean(revision());
+    const check = (decisions, runs) => compareDecisionRevision(revision(decisions, "", runs), { evidence });
+    assert.deepEqual(check(first + second).added, ["D2"]);
+    assert.equal(check(first + second).owed, true);
+    assert.equal(decisionNamed(readDecisions(first), "D1").complete, true);
+    for (const [stage, phase, expected] of [
+      ["refine", null, true], ["verify", null, false], ["build", null, false],
+      [null, "refine", true], [null, "build", false], [null, "continue", false], [null, "verify", false], [null, null, true],
+    ]) {
+      const next = check(first + choice("D3", stage, stage ? "session sample 2026-12-12" : "run sample"),
+        phase ? [{ runId: "sample", brief: { loop: { phase } } }] : []);
+      assert.equal(next.owed, expected, String(stage ?? phase));
+      assert.deepEqual(next.added, expected ? ["D3"] : []);
+    }
+    assert.equal(check(choice("D1", "deploy")).state, "invalid");
+    assert.equal(check(first + choice("D4", "verify")).state, "covered");
+    assert.deepEqual(check(choice("D1", "verify")).removed, ["D1"]);
+    const replacement = first + choice("D4", "build", "run four", "Replaces D1 with six loans");
+    assert.equal(check(replacement).problems[0].code, "superseding-decision-required");
+    assert.equal(check(replacement + choice("D5", "refine", "run five", "Supersedes D1 with six loans")).state, "outstanding");
+  },
+}, {
+  name: "230/02 task01 · doctor reports duplicate, incomplete and invalid Stage without granting example anchors",
+  run() {
+    const text = first + first + second.replace("- **Why:** lower latency", "") + choice("D3", "deploy");
+    const findings = decisionsLane({ items: [{ dir: "7", ref: "7", docTexts: { "DECISIONS.md": text } }] });
+    for (const [code, pattern] of [["decision-duplicate", /D1/u], ["decision-incomplete", /D2.*why/iu], ["decision-invalid-stage", /D3.*Stage/u]]) {
+      assert.ok(findings.some(row => row.code === code && pattern.test(row.message)));
+    }
+    const register = readDecisions(text);
+    assert.equal(decisionNamed(register, "D1"), null);
+    assert.equal(decisionNamed(register, "D2").complete, false);
+    assert.equal(decisionNamed(register, "D3").complete, false);
+  },
+}, {
+  name: "230/02 task02 E7 E8 · ignore order, tracking, diagram, fitness and disposition while locating each changed decision",
+  run() {
+    const evidence = clean(revision(first + second, adr + other));
+    const check = (decisions, architecture = adr + other) => compareDecisionRevision(revision(decisions, architecture), { evidence });
+    for (const current of [
+      check((second + first + "- **Review disposition:** kept\n").replaceAll("\n", "\r\n"), (other + adr).replaceAll("\n", "\r\n")),
+      check(first.replace("2026-12-12", "2026-12-13") + second, "---\nstatus: done\n---\n" + adr + "```mermaid\nA-->B\n```\n" + other + "## Fitness functions\n| FF |\n"),
+    ]) {
+      assert.equal(current.state, "covered");
+      assert.deepEqual(current.members, evidence.members);
+    }
+    for (const part of ["Loan limit?", "7/2 Q1", "five loans", "SPEC.md#loans", "lower latency"]) {
+      const result = check(first.replace(part, "lower cost") + second);
+      assert.deepEqual(result.edited, ["D1"]);
+      assert.equal(result.owed, true);
+    }
+    assert.deepEqual(check(first + second, adr.replace("text", "changed") + other).edited, ["ADR-001"]);
+    assert.deepEqual(check(first + second, adr + other.replace("considered", "changed")).edited, ["ADR-002"]);
+    assert.deepEqual(check(first + second, adr).removed, ["ADR-002"]);
+    const renamed = check(first.replace("D1", "D5") + second);
+    assert.deepEqual(renamed.added, ["D5"]);
+    assert.deepEqual(renamed.removed, ["D1"]);
+  },
+}, {
+  name: "230/02 task02 E9 · damaged, unreadable and repeatedly missing registers never self-clear",
+  async run() {
+    for (const current of [revision("", adr + adr), revision(first + first), revision(first.replace("SPEC.md#loans", "")), revision("## D0 · Broken")]) {
+      assert.equal(compareDecisionRevision(current).state, "invalid");
+      assert.equal(current.revision, null);
+    }
+    const item = { ref: "7", type: "milestone", dir: "/work/7" };
+    for (const file of ["ARCHITECTURE.md", "DECISIONS.md"]) {
+      const current = await readDecisionRevision(item, { read: async target => {
+        if (target.endsWith(file)) throw Object.assign(new Error("denied"), { code: "EACCES" });
+        return "";
+      } });
+      assert.equal(current.problems[0].file, file);
+      assert.equal(compareDecisionRevision(current).state, "invalid");
+    }
+    for (const [id, prior] of [["D1", revision()], ["ADR-001", revision("", adr)]]) {
+      let previous = clean(prior);
+      for (let i = 0; i < 2; i++) {
+        const missing = await readDecisionRevision(item, { read: async () => { throw Object.assign(new Error(), { code: "ENOENT" }); } });
+        const result = compareDecisionRevision(missing, { evidence: clean(prior), previous });
+        previous = result;
+        assert.deepEqual(result.removed, [id]);
+        assert.equal(result.state, "outstanding");
+      }
+    }
+  },
+});

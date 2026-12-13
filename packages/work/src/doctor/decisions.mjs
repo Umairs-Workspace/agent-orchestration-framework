@@ -8,9 +8,15 @@ export function decisionsLane(snapshot) {
     if (!text) continue;
     const file = path.join(item.dir, DECISIONS_DOC);
     const register = readDecisions(text);
+    for (const line of register.malformed ?? []) {
+      findings.push({ code: "decision-malformed", severity: "error", path: file, message: `${item.ref} malformed decision at line ${line}` });
+    }
     for (const entry of register.entries) {
-      if (!entry.complete) findings.push({ code: "decision-incomplete", severity: "error", path: file,
-        message: `${item.ref} ${entry.id} (line ${entry.line}) is missing ${entry.missing.join(", ")}` });
+      if (entry.missing.includes("stage")) findings.push({ code: "decision-invalid-stage", severity: "error", path: file,
+        message: `${item.ref} ${entry.id} (line ${entry.line}) Stage must be refine, build or verify` });
+      const missing = entry.missing.filter(key => key !== "stage");
+      if (missing.length) findings.push({ code: "decision-incomplete", severity: "error", path: file,
+        message: `${item.ref} ${entry.id} (line ${entry.line}) is missing ${missing.join(", ")}` });
     }
     for (const id of register.duplicates) {
       findings.push({ code: "decision-duplicate", severity: "error", path: file,

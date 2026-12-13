@@ -9,6 +9,7 @@
 // Every binding the registry spread for a suite is spread here — including both of the two
 // that four suites in this tree export, which a one-binding-per-file index would halve.
 
+import { archTests as decisionReviewTests } from "./acd-decision-review.test.mjs";
 import { archTests as acdPhaseDoorNotADriverTests } from "./acd-phase-door-not-a-driver.test.mjs";
 import { archTests as workContentFreeDiscoveryTests } from "./work-content-free-discovery.test.mjs";
 // milestone 59 (architect, at the milestone close) — FF-5911: `--strict` means two
@@ -234,4 +235,5 @@ export const tests = [
   ...acdPlanWrittenOnlyByAssessTests,
   // milestone 229 / story 06 — FF-22907.
   ...acdRenamedCommandsGoneTests,
+  ...decisionReviewTests,
 ];

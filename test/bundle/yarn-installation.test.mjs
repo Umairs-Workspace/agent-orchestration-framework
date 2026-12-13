@@ -370,6 +370,7 @@ export const yarnInstallationTests = [
         'commands/counters.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error'],
         'commands/ratchet.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error'],
         // 228/ADR-001: the contract snapshot builds its commit in a throwaway index kept in a temp directory.
+        'decision-review.mjs': ['node:crypto', 'node:fs/promises', 'node:path', '@aof/contracts/decision-record', '@aof/contracts/legacy-run-values'],
         'review-capture.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error', '@aof/contracts/legacy-run-values'],
         'contract-snapshot.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error'],
         // 168: the prototype verb reads and writes its own folder's PROTOTYPE.md and log.
