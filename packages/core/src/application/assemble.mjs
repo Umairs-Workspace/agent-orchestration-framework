@@ -306,7 +306,7 @@ export function assembleApplication({ env = process.env, base = createBaseServic
   const graphify = assembleGraphify({  });
   const knowledgeEngine = assembleKnowledgeEngine({ graphifyServices: graphify });
   // 229/04 — the assessment asks graph impact through the code engine's port, so it follows the engine.
-  const commandsAssess = assembleCommandsAssess({ commandsResolveServices: commandsResolve, commandsRunRetryServices: commandsRunRetry, knowledgeEngineServices: knowledgeEngine });
+  const commandsAssess = assembleCommandsAssess({ runStoreServices: runStore, commandsResolveServices: commandsResolve, commandsRunRetryServices: commandsRunRetry, knowledgeEngineServices: knowledgeEngine });
   const commandsGraphBuild = assembleCommandsGraphBuild({ graphifyServices: graphify, knowledgeEngineServices: knowledgeEngine });
   const commandsGraphImpact = assembleCommandsGraphImpact({ knowledgeEngineServices: knowledgeEngine });
   const commandsGraphQuery = assembleCommandsGraphQuery({ graphifyServices: graphify });

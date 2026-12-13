@@ -2,7 +2,7 @@ import { EXECUTION_RUNTIMES, resolveLoopRuntime, loopRuntimeSettingFromConfig, l
 import { PLAN_STEP_PHASES } from "@aof/contracts/work-plan";
 import { promptVersionFromConfig } from "@aof/contracts/agent-mode";
 import { currentExecution } from "@aof/contracts/legacy-run-values";
-import { EFFORT_LEVELS, SESSION_PHASES, PLAN_PHASES, CODE_REVIEW_PHASE, CODE_REVIEW_FLAG_PHASE, CODE_REVIEW_CONFIG_PATH, normalizeEffort, resolveSessionLaunch } from "./session-model.mjs";
+import { DEFAULT_EFFORT, EFFORT_LEVELS, SESSION_PHASES, PLAN_PHASES, CODE_REVIEW_PHASE, CODE_REVIEW_FLAG_PHASE, CODE_REVIEW_CONFIG_PATH, normalizeEffort, resolveSessionLaunch } from "./session-model.mjs";
 
 const own = (object, key) => Object.prototype.hasOwnProperty.call(object ?? {}, key);
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -111,10 +111,15 @@ export function nativeAdvisorFor(config, { phase, autonomous, model } = {}) {
 // build's part by part, and an empty `{}` reviews with build's own choice. Answers the validated
 // block, or null when it is absent (code review off in settings).
 export function codeReviewSetting(config) {
+  return reviewerSetting(config, "codeReview", CODE_REVIEW_CONFIG_PATH);
+}
+
+export const decisionReviewSetting = config => reviewerSetting(config, "decisionReview", "work.agents.decisionReview");
+
+function reviewerSetting(config, name, key) {
   const agents = config?.work?.agents;
-  if (!own(agents, "codeReview")) return null;
-  const key = CODE_REVIEW_CONFIG_PATH;
-  const setting = agents.codeReview;
+  if (!own(agents, name)) return null;
+  const setting = agents[name];
   closed(setting, ["runtime", "model", "effort"], key);
   if (setting.runtime !== undefined && !EXECUTION_RUNTIMES.includes(setting.runtime)) fail("invalid-runtime-settings", `${key}.runtime`, "project", "expected runtime claude or codex");
   for (const part of ["model", "effort"]) if (setting[part] !== undefined && !named(setting[part])) fail("invalid-runtime-settings", `${key}.${part}`, "project", "must be a non-empty string");
@@ -217,6 +222,7 @@ export function validateRuntimeSettings(config, { roles = null } = {}) {
     }
   }
   codeReviewSetting(config);
+  decisionReviewSetting(config);
   if (!own(agents, "runtimes")) return;
   const root = "work.agents.runtimes";
   closed(agents.runtimes, EXECUTION_RUNTIMES, root);
@@ -370,38 +376,9 @@ export function resolveExecution(config, { runtime: flagged, choices = {}, capab
   const scoped = agents.runtimes?.[runtime] ?? {};
   const legacy = runtime === "claude" ? agents.session ?? {} : {};
   const session = Object.fromEntries(["models", "effort"].map(part => [part, { ...(legacy[part] ?? {}), ...(scoped.session?.[part] ?? {}) }]));
-  const catalog = capabilities[runtime]?.models;
-  if (catalog !== undefined && (!Array.isArray(catalog) || catalog.some(model => !object(model) || !named(model.id) || !named(model.model) || !Array.isArray(model.supportedReasoningEfforts) || model.supportedReasoningEfforts.some(value => !named(typeof value === "string" ? value : value?.reasoningEffort))))) {
-    fail("invalid-runtime-capabilities", `execution.${runtime}.models`, "native", "malformed native model catalog");
-  }
-  const proven = Array.isArray(catalog) && catalog.length > 0;
   const reviewSetting = review === true ? codeReviewSetting(config) ?? {} : {};
-  const unprovenEfforts = runtime === "codex" && !proven && allowUnproven
-    ? [...Object.values(session.effort ?? {}), ...Object.values(scoped.effort ?? {}), ...Object.values(choices).map(choice => choice.effort), reviewSetting.effort, reviewBase?.effort].filter(named) : [];
-  const levels = [...new Set([...EFFORT_LEVELS, ...unprovenEfforts, ...(catalog ?? []).flatMap(model => model.supportedReasoningEfforts?.map(value => typeof value === "string" ? value : value.reasoningEffort) ?? [])])];
-  const diagnostics = [];
-  if (runtime === "codex" && !proven) {
-    if (!allowUnproven) fail("runtime-capabilities-unavailable", "execution.codex.models", runtimeSource, "native model capabilities are required before launch");
-    diagnostics.push({ code: "runtime-capabilities-unavailable", path: "execution.codex.models", source: runtimeSource, message: "Native model capabilities are unproven; no launch compatibility is claimed." });
-  }
-  function compatible(entry, modelPath, effortPath) {
-    const rawEffort = entry.effort;
-    if (rawEffort !== null) {
-      const canonical = normalizeEffort(rawEffort, { levels });
-      if (canonical === null) fail("unsupported-effort", effortPath, entry.effortSource, `unsupported effort ${rawEffort}`);
-      entry.effort = canonical;
-    }
-    if (!proven) return entry;
-    const defaults = catalog.filter(value => value.isDefault === true);
-    if (entry.model === null && defaults.length > 1) fail("invalid-runtime-capabilities", modelPath, "native", "native default model is ambiguous");
-    const model = entry.model === null ? defaults[0] : catalog.find(value => value.id === entry.model || value.model === entry.model);
-    if (!model) fail("unsupported-model", modelPath, entry.modelSource ?? "runtime-default", "model is not advertised by the selected runtime");
-    const supported = model.supportedReasoningEfforts?.map(value => typeof value === "string" ? value : value.reasoningEffort) ?? [];
-    if (entry.effort !== null && !supported.includes(entry.effort)) fail("unsupported-effort", effortPath, entry.effortSource, `effort is not advertised for ${model.model}`);
-    if (entry.model === null) entry.modelSource = "runtime-default";
-    entry.model = model.model;
-    return entry;
-  }
+  const { compatible, levels, diagnostics } = nativeChoices(runtime, runtimeSource, capabilities, allowUnproven,
+    [...Object.values(session.effort ?? {}), ...Object.values(scoped.effort ?? {}), ...Object.values(choices).map(choice => choice.effort), reviewSetting.effort, reviewBase?.effort]);
   const phases = Object.fromEntries(SESSION_PHASES.map(phase => {
     const entry = resolveSessionLaunch({ work: { agents: { session } } }, phase, { choice: choices[phase], effortLevels: levels });
     const modelPath = own(scoped.session?.models, phase) ? `work.agents.runtimes.${runtime}.session.models.${phase}` : `work.agents.session.models.${phase}`;
@@ -449,6 +426,89 @@ export function resolveExecution(config, { runtime: flagged, choices = {}, capab
   }));
   return { version: 1, runtime, runtimeSource, ...EXECUTION_PROFILES[runtime], phases, roles: resolvedRoles,
     ...(diagnostics.length ? { unproven: true, diagnostics } : {}) };
+}
+
+function nativeChoices(runtime, runtimeSource, capabilities, allowUnproven, efforts) {
+  const catalog = capabilities[runtime]?.models;
+  if (catalog !== undefined && (!Array.isArray(catalog) || catalog.some(model => !object(model) || !named(model.id) || !named(model.model) || !Array.isArray(model.supportedReasoningEfforts) || model.supportedReasoningEfforts.some(value => !named(typeof value === "string" ? value : value?.reasoningEffort))))) {
+    fail("invalid-runtime-capabilities", `execution.${runtime}.models`, "native", "malformed native model catalog");
+  }
+  const proven = Array.isArray(catalog) && catalog.length > 0;
+  const unprovenEfforts = runtime === "codex" && !proven && allowUnproven
+    ? efforts.filter(named) : [];
+  const levels = [...new Set([...EFFORT_LEVELS, ...unprovenEfforts, ...(catalog ?? []).flatMap(model => model.supportedReasoningEfforts?.map(value => typeof value === "string" ? value : value.reasoningEffort) ?? [])])];
+  const diagnostics = [];
+  if (runtime === "codex" && !proven) {
+    if (!allowUnproven) fail("runtime-capabilities-unavailable", "execution.codex.models", runtimeSource, "native model capabilities are required before launch");
+    diagnostics.push({ code: "runtime-capabilities-unavailable", path: "execution.codex.models", source: runtimeSource, message: "Native model capabilities are unproven; no launch compatibility is claimed." });
+  }
+  function compatible(entry, modelPath, effortPath) {
+    const rawEffort = entry.effort;
+    if (rawEffort !== null) {
+      const canonical = normalizeEffort(rawEffort, { levels });
+      if (canonical === null) fail("unsupported-effort", effortPath, entry.effortSource, `unsupported effort ${rawEffort}`);
+      entry.effort = canonical;
+    }
+    if (!proven) return entry;
+    const defaults = catalog.filter(value => value.isDefault === true);
+    if (entry.model === null && defaults.length > 1) fail("invalid-runtime-capabilities", modelPath, "native", "native default model is ambiguous");
+    const model = entry.model === null ? defaults[0] : catalog.find(value => value.id === entry.model || value.model === entry.model);
+    if (!model) fail("unsupported-model", modelPath, entry.modelSource ?? "runtime-default", "model is not advertised by the selected runtime");
+    const supported = model.supportedReasoningEfforts?.map(value => typeof value === "string" ? value : value.reasoningEffort) ?? [];
+    if (entry.effort !== null && !supported.includes(entry.effort)) fail("unsupported-effort", effortPath, entry.effortSource, `effort is not advertised for ${model.model}`);
+    if (entry.model === null) entry.modelSource = "runtime-default";
+    entry.model = model.model;
+    return entry;
+  }
+  return { compatible, levels, diagnostics };
+}
+
+// Decision review has its own declaration. It never lends a choice to the build or code reviewer.
+export function resolveDecisionReview(config, {
+  choice = {}, runtime, suppress = false, recorded, step, refine = {}, subject,
+  attempts, capabilities = {}, allowUnproven = false,
+} = {}) {
+  const key = "decision-review";
+  const flagRuntime = parseRuntimeChoices(runtime)[key];
+  const flagged = choice.model != null || choice.effort != null || flagRuntime != null;
+  if (recorded !== undefined) {
+    const change = (suppress && !recorded?.suppressed) || (flagged && !recorded)
+      || (choice.model != null && choice.model !== recorded?.model)
+      || (choice.effort != null && choice.effort !== recorded?.effort)
+      || (flagRuntime != null && flagRuntime !== recorded?.runtime);
+    if (change) fail("execution-resume-conflict", key, "flag", "resume keeps the recorded reviewer and suppression. Start a new run to change them.");
+    return recorded;
+  }
+  if (suppress && flagged) fail("decision-review-conflict", "--no-decision-review", "flag", "remove suppression or the decision-review model, effort or runtime flag");
+  const setting = decisionReviewSetting(config);
+  const required = step?.required === true;
+  const source = required ? "plan" : choice.model != null ? "flag" : setting ? "settings" : subject?.obligation ? "prior" : null;
+  if (!source) {
+    if (flagged) fail("decision-review-off", choice.effortFlag ?? "--runtime", "flag", "enable review with --model decision-review=<model> or work.agents.decisionReview");
+    return null;
+  }
+  if (subject === null) return null;
+  const layers = [required ? step : {}, { ...choice, runtime: flagRuntime }, setting ?? {}];
+  const part = name => layers.find(layer => layer[name] !== undefined)?.[name];
+  const selected = part("model");
+  const base = refine.runtime ?? "claude";
+  const route = layers.find(layer => layer.runtime != null || layer.model != null);
+  const target = route?.runtime ?? (selected == null ? base : runtimeForModel(selected, capabilities, { allowUnproven, path: key }));
+  const model = selected ?? (target === base ? refine.model : null) ?? null;
+  const effort = part("effort") ?? refine.effort ?? DEFAULT_EFFORT;
+  if (!EXECUTION_RUNTIMES.includes(target) || (model != null && (target === "claude") !== claudeModelFamily(model))) {
+    fail("plan-step-runtime-mismatch", key, source, `model ${model} cannot run on ${target}`);
+  }
+  const { compatible, diagnostics } = nativeChoices(target, source, capabilities, allowUnproven, [effort]);
+  const checked = compatible({ model, effort, modelSource: source, effortSource: source }, key + ".model", key + ".effort");
+  const reason = required ? step.reason ?? "required plan step" : source === "flag" ? "--model decision-review"
+    : source === "settings" ? "work.agents.decisionReview" : "outstanding review from an earlier run";
+  const budget = step?.budget?.attempts ?? attempts;
+  const used = subject?.used ?? 0;
+  return { owner: subject?.owner, revision: subject?.revision, members: subject?.members, source, reason,
+    runtime: target, model: checked.model, effort: checked.effort, ...(diagnostics.length ? { unproven: true } : {}),
+    suppressed: suppress, state: subject?.state ?? "deferred", owed: subject?.owed === true,
+    attempts: budget, used, remaining: Math.max(0, budget - used) };
 }
 
 // 222/00 — an inspection shows the code-review phase whenever settings turn it on.

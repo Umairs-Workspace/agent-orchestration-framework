@@ -2130,6 +2130,8 @@ function primaryAskTests() {
         ]) {
           await withPrimary(async ({ fx, env, posts, fetch }) => {
             const item = await resolveItemExact({ workspace: fx.workspace }, "03/01");
+            // An answered ask resumes this session. Arm the simulated watcher with a real baseline.
+            await writeFile(path.join(claudeProjectsDir({ cwd: fx.projectRoot, env }), "session-dead.jsonl"), "");
             const loop = { loopRunId: "L-dead", scope: "03", level: "L2", cap: 3, phase: "build", cycle: 1, startedAt: "2026-09-23T12:00:00.000Z", id: "id", supervised };
             const { record } = await transitionRunStart(item, { brief: { loop }, now: fresh ? new Date().toISOString() : "2026-09-23T12:00:00.000Z" });
             await recordSessionId(item, { runId: record.runId, sessionId: "session-dead", now: fresh ? new Date().toISOString() : "2026-09-23T12:00:00.000Z" });

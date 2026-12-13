@@ -13,6 +13,7 @@ export const PLAN_DIR = "execution";
 // `verify` when it names none.
 export const PLAN_STEPS = Object.freeze([
   "refine",
+  "decision-review",
   "build",
   "code-review",
   "security-review",
@@ -34,6 +35,7 @@ export const STEP = Object.freeze(Object.fromEntries(PLAN_STEPS.map((name) => [n
 // The scope each step runs at is the vocabulary's, never the plan's (ADR-001 §4).
 export const PLAN_STEP_SCOPES = Object.freeze({
   refine: "item",
+  "decision-review": "item",
   build: "story",
   "code-review": "story",
   "security-review": "story",
@@ -72,6 +74,7 @@ export const CODE_REVIEW_TYPES = Object.freeze(["milestone", "story"]);
 // The signal table (ADR-002 §2): the step each mechanical signal adds. The assessment reads the
 // signals; which step a signal names is the vocabulary's, so it is written here and nowhere else.
 export const PLAN_SIGNAL_STEPS = Object.freeze({
+  decisionReview: "decision-review",
   codeReview: "code-review",
   securityDocument: "security-review",
   tags: Object.freeze({ "@security": "security-review", "@benchmark": "benchmark" }),
@@ -115,7 +118,7 @@ export const isRangePlan = (plan) => plan != null && typeof plan === "object" &&
 
 // A producing step and the later steps that independently verify it (ADR-008 §1).
 const VERIFIERS = Object.freeze({
-  refine: Object.freeze(["verify"]),
+  refine: Object.freeze([STEP.decisionReview, "verify"]),
   build: Object.freeze(["code-review", "security-review", "verify"]),
 });
 

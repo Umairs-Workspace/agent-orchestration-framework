@@ -1706,6 +1706,7 @@ export function buildLoopDeclaration(input = {}) {
     // 222/00 (ADR-001) — whether code review is on for this run, `{ on, source }`, appended (before
     // `execution`) as `autonomous` is: only when it says something a resume must keep — code review
     // on, or turned off by `--no-code-review`. Off by default records nothing.
+    ...(input.decisionReview == null ? {} : { decisionReview: copyPlain(input.decisionReview) }),
     ...(declaredCodeReview(input.codeReview) === null ? {} : { codeReview: declaredCodeReview(input.codeReview) }),
     ...(Object.prototype.hasOwnProperty.call(input, "execution") ? { execution: copyPlain(input.execution) } : {}),
     // 228/03 (ADR-004 §2) — the loop this run's loop runs inside, APPENDED LAST, after the
@@ -1834,6 +1835,7 @@ function recoverableDeclaration(loop) {
     sessions: declaredSessions(loop.sessions),
     ...(loop.autonomous === true ? { autonomous: true } : {}),
     // 222/00 — projected like `autonomous`; a declaration written before 222 has none.
+    ...(loop.decisionReview == null ? {} : { decisionReview: copyPlain(loop.decisionReview) }),
     ...(declaredCodeReview(loop.codeReview) === null ? {} : { codeReview: declaredCodeReview(loop.codeReview) }),
     ...(Object.prototype.hasOwnProperty.call(loop, "execution") ? { execution: copyPlain(loop.execution) } : {}),
   };

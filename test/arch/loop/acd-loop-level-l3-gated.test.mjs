@@ -64,7 +64,7 @@ export const archTests = [
       assert.deepEqual(
         Object.keys(loopCommand.input.properties),
         // 229/05 (ADR-006 §3) removes the five lifecycle switches: `aof work stop`, `aof work resume` and `aof work start` carry them.
-        ["scope", "level", "cap", "reviewClaims", "dryRun", "quiet", "supervised", "thinking", "model", "runtime", "refine", "autonomous", "noRepair", "noCodeReview", "holdVerify"],
+        ["scope", "level", "cap", "reviewClaims", "dryRun", "quiet", "supervised", "thinking", "model", "runtime", "refine", "autonomous", "noRepair", "noDecisionReview", "noCodeReview", "holdVerify"],
       );
       assert.equal(loopCommand.input.additionalProperties, false);
     },

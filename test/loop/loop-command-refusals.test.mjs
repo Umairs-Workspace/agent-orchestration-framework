@@ -820,6 +820,79 @@ async function planCodeReview(config, input = {}, { resume } = {}) {
 const planChoice = (resolved, phase) => { const entry = phaseChoiceOf(resolved.execution, phase); return [entry.runtime, entry.model, entry.effort]; };
 
 export const loopCommandCodeReviewTests = [
+  { name: "230/03 task01 E4 E5 · dry starts preview deferred review without writing or discovering a live model", async run() {
+    const fx = await loopFixture();
+    try {
+      const start = lifecycleVerb("work:start");
+      const preview = model => start.run({ ref: "03", dryRun: true, model: [model] }, fx.ctx);
+      const before = await treeFiles(fx.projectRoot);
+      assert.equal((await preview("sonnet")).probe.decisionReview, undefined);
+      const once = await preview("decision-review=opus");
+      assert.match(start.cli.render(once), /deferred.*--model decision-review.*claude opus.*3 of 3/);
+      assert.equal(once.probe.decisionReview.owed, false);
+      assert.equal(fx.workspace.config.work.agents, undefined);
+      withCodeReviewAgents(fx, { decisionReview: { runtime: "codex" } });
+      assert.match(start.cli.render(await preview("sonnet")), /codex default.*pending validation/);
+      assert.deepEqual(await treeFiles(fx.projectRoot), before);
+    } finally { await fx.cleanup(); }
+  } },
+  { name: "230/03 task01 E6 + task03 E11 · required and configured reviews retain suppression and owner evidence", async run() {
+    const fx = await loopFixture();
+    try {
+      await writeFile(path.join(fx.milestoneDir, "ARCHITECTURE.md"), "## ADR-001 · Shared service\\n\\nA client registers.\\n");
+      const model = ["decision-review=opus"];
+      const preview = await lifecycleVerb("work:start").run({ ref: "03", model, dryRun: true }, fx.ctx);
+      assert.equal(preview.plan.steps[1].step, "decision-review");
+      assert.equal(existsSync(path.join(fx.milestoneDir, "execution", "plan.json")), false);
+      const flagged = await probeCodeReview(fx, { model });
+      assert.equal(flagged.decisionReview.source, "flag");
+      assert.equal(flagged.decisionReview.owed, true);
+      withCodeReviewAgents(fx, { decisionReview: {}, codeReview: {} });
+      assert.equal((await probeCodeReview(fx, { noCodeReview: true })).decisionReview.owed, true);
+      const input = parseLoopArgv(["--no-decision-review"]);
+      const suppressed = await probeCodeReview(fx, input);
+      assert.equal(suppressed.codeReview.on, true);
+      assert.equal(suppressed.decisionReview.suppressed, true);
+      assert.match(loopCommand.cli.render(suppressed), /outstanding.*suppressed.*without --no-decision-review/);
+      const declaration = { ...DECLARATION_L1, decisionReview: suppressed.decisionReview };
+      await writeDeclarationRun(fx, { declaration, state: "done" });
+      withCodeReviewAgents(fx, {});
+      assert.deepEqual((await probeCodeReview(fx, { resume: true })).decisionReview, suppressed.decisionReview);
+      const fresh = await probeCodeReview(fx, {});
+      assert.equal(fresh.decisionReview.owed, true);
+      assert.equal(fresh.decisionReview.suppressed, false);
+      withCodeReviewAgents(fx, { decisionReview: {}, codeReview: {} });
+      const plan = await lifecycleVerb("work:assess").run({ ref: "03" }, fx.ctx);
+      assert.equal(plan.plan.steps[1].step, "decision-review");
+      withCodeReviewAgents(fx, {});
+      const required = await probeCodeReview(fx, input);
+      assert.equal(required.decisionReview.source, "plan");
+      assert.equal(required.decisionReview.suppressed, true);
+      assert.equal(required.codeReview.on, true);
+      const review = required.decisionReview;
+      const runs = path.join(fx.milestoneDir, "runs");
+      await mkdir(runs, { recursive: true });
+      await writeFile(path.join(runs, "r7.json"), JSON.stringify({ itemRef: "03", runId: "r7", state: "done",
+        brief: { decisionReviewResult: { ...review, kind: "decision-review", verdict: "clean" } } }));
+      const covered = await probeCodeReview(fx, {});
+      assert.equal(covered.decisionReview.owed, false);
+      assert.equal(covered.decisionReview.state, "covered");
+      await writeFile(path.join(fx.milestoneDir, "ARCHITECTURE.md"), "## ADR-002 · A new choice\\n\\nRegister differently.\\n");
+      assert.equal((await probeCodeReview(fx, {})).decisionReview.owed, true);
+    } finally { await fx.cleanup(); }
+  } },
+  { name: "230/03 task01 · conflicting and orphan choices never mint a run", async run() {
+    const fx = await loopFixture();
+    try {
+      const before = await treeFiles(fx.projectRoot);
+      for (const option of [{ thinking: "decision-review=high" }, { runtime: "decision-review=codex" }]) {
+        await refusal(probeCodeReview(fx, option), "decision-review-off");
+        await refusal(probeCodeReview(fx, { ...option, noDecisionReview: true }), "decision-review-conflict");
+      }
+      await refusal(lifecycleVerb("work:start").run({ ref: "03", model: ["decision-review=opus"], noDecisionReview: true }, fx.ctx), "decision-review-conflict");
+      assert.deepEqual(await treeFiles(fx.projectRoot), before);
+    } finally { await fx.cleanup(); }
+  } },
   // ── task 00 — review has its own effective runtime, model and effort ──
   {
     name: "222/00 task00 E1 · the loop plan shows continue on Sol at medium and code review on Astra at high",

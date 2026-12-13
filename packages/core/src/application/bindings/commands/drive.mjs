@@ -1,5 +1,5 @@
 // Core assembly: construct once per application; collaborators are supplied explicitly.
-import { managedCodexAssets } from "../../../work/bundle.mjs";
+const managedCodexAssets = async config => (await import("../../../work/bundle.mjs")).managedCodexAssets(config);
 import { currentRunRecords } from "@aof/contracts/legacy-run-values";
 import { createPhaseDrivers } from "@aof/work-loop/commands/drive";
 import { compileBriefForItem } from "@aof/work/phase-brief-read";

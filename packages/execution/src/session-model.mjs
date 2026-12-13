@@ -137,7 +137,7 @@ export const CODE_REVIEW_PHASE = "review";
 export const CODE_REVIEW_FLAG_PHASE = "code-review";
 export const CODE_REVIEW_CONFIG_PATH = "work.agents.codeReview";
 export const PLAN_PHASES = Object.freeze([...SESSION_PHASES, CODE_REVIEW_PHASE]);
-const FLAG_PHASES = Object.freeze([...SESSION_PHASES, CODE_REVIEW_FLAG_PHASE]);
+const FLAG_PHASES = Object.freeze([...SESSION_PHASES, CODE_REVIEW_FLAG_PHASE, "decision-review"]);
 
 // The `work.agents.codeReview` block as configured (`undefined` when absent), read here so the loop
 // never reads session config itself (FF-14303). Its validation is runtime-selection's.
@@ -250,11 +250,11 @@ export function parseSessionChoices({ model = [], thinking = [] } = {}, { effort
     }
   }
   const choices = {};
-  for (const phase of PLAN_PHASES) {
+  for (const phase of [...PLAN_PHASES, "decision-review"]) {
     const entry = {};
     for (const part of ["model", "effort"]) {
       // 222/00 — code review is reached only by a value that names it.
-      const writer = slots.get(`${phase}:${part}`) ?? (phase === CODE_REVIEW_PHASE ? undefined : slots.get(`*:${part}`));
+      const writer = slots.get(`${phase}:${part}`) ?? (SESSION_PHASES.includes(phase) ? slots.get(`*:${part}`) : undefined);
       if (writer) Object.assign(entry, { [part]: writer[part], [`${part}Flag`]: writer.flag });
     }
     if (Object.keys(entry).length > 0) choices[phase] = entry;

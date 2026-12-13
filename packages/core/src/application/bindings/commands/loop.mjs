@@ -18,8 +18,8 @@ import { createTestRecord } from "@aof/work/testing/record";
 import { runBounded } from "@aof/execution/bounded-process";
 import { resolveWorkspaceId } from "@aof/mesh/workspace-identity";
 
-import { claudeModelFamily, resolveCodeReview, resolveExecution, resolveExecutionResume, withPlannedChoices } from "@aof/execution/runtime-selection";
-import { readPlan } from "@aof/work/plan-store";
+import { resolveDecisionReview, claudeModelFamily, resolveCodeReview, resolveExecution, resolveExecutionResume, withPlannedChoices } from "@aof/execution/runtime-selection";
+import { readPlan, decisionSubject } from "@aof/work/plan-store";
 
 export function assembleCommandsLoop({ claudeTrustServices, runtimeSessionServices, workServices, loopProgressServices, loopCycleServices, commandsResolveServices, commandsGradeServices, runStoreServices, effectsRunTransitionsServices, degradeServices, meshWorktreeServices, loopWaveServices, loopChildDriveServices, loopAskServices, loopDiagServices, notifyNotifyServices, loopStopServices, loopStopRequestServices, provideCommandCore }) {
   // Core composition; @aof/work-loop owns the implementation.
@@ -110,9 +110,9 @@ export function assembleCommandsLoop({ claudeTrustServices, runtimeSessionServic
     progress: { decideBuildProgress, evaluateProgressPolicy, readProgressSamples },
     doctor: { CONTROL_FINDING_CODES },
     cycle: { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, retryUntilTerminal, runBrief, settleCodeReview, settleDriven, settleItemSteps, settleReviews, settleStoryCycle, transitionOptionsFor, reenterPrimaryAsks, repairLaneHalt },
-    sessions: { managedCodexAssets, claudeModelFamily, codeReviewLine, configuredCodeReview, configuredSessionModels, normalizeEffort, parseSessionChoices, resolveSessionTable, SESSION_PHASES, sessionTableLine, resolveCodeReview, resolveExecution, resolveExecutionResume, withPlannedChoices, runtimeSession: runtimeSessionServices },
+    sessions: { resolveDecisionReview, managedCodexAssets, claudeModelFamily, codeReviewLine, configuredCodeReview, configuredSessionModels, normalizeEffort, parseSessionChoices, resolveSessionTable, SESSION_PHASES, sessionTableLine, resolveCodeReview, resolveExecution, resolveExecutionResume, withPlannedChoices, runtimeSession: runtimeSessionServices },
     // 229/ADR-001 §6 — the loop reads an item's plan through the plan's one store.
-    plans: { readPlan },
+    plans: { readPlan, decisionSubject },
     items: { resolveItemExact },
     gradeCommand: { declaredRubric, usableCommand },
     placement: { meshNodeIdOf, resolveWorkspaceId },

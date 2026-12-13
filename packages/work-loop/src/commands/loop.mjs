@@ -10,6 +10,7 @@
 // moved here unedited (119/02, FF-11908: the registry cites, it does not explain).
 //
 //   milestone 53 / story 02 — launcher probe/body plus the executor family.
+import { decisionReviewLine } from "../plan-steps.mjs";
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import path from "node:path";
@@ -370,7 +371,7 @@ export function createLoopShell({
   // 222/00 (ADR-001) — `codeReview` after it, only when the engine's rule says it says something.
   // 229/08 — the benchmark key last, only when a plan in scope runs one: the command it runs and its time limit.
   // 229/07 — `autonomous` only when --autonomous is on: the probe says decisions are settled from evidence.
-  function loopState({ scope, level, cap, loopRunId, next, act, resumable, driven = [], refine = null, sessions = null, codeReview = null, benchmark = null, autonomous = false }) {
+  function loopState({ scope, level, cap, loopRunId, next, act, resumable, driven = [], refine = null, sessions = null, codeReview = null, decisionReview = null, benchmark = null, autonomous = false }) {
     return {
       scope,
       level,
@@ -384,6 +385,7 @@ export function createLoopShell({
       driven,
       refine,
       sessions,
+      ...(decisionReview ? { decisionReview } : {}),
       ...(declaredCodeReview(codeReview) === null ? {} : { codeReview: declaredCodeReview(codeReview) }),
       ...(benchmark == null ? {} : { benchmark }),
       ...(autonomous === true ? { autonomous: true } : {}),
@@ -619,6 +621,8 @@ export function createLoopShell({
     }
 
     const planned = await planFacts.forRun(resume.items, input);
+    const owner = resume.items.find(item => !item.ref.includes("/"));
+    if (owner && plans?.decisionSubject) planned.subject = await plans.decisionSubject(owner, { readRuns, runs: resume.runs });
     await resolveRuntimeInvocation({ input, ctx, resume, resolved, sessionRequest, planned });
     // 229/08 (Q1) — a plan that runs a benchmark in a project that cannot is refused here, before any session.
     if (planned.benchmark) {
@@ -712,6 +716,7 @@ export function createLoopShell({
       refine: resolved.refine,
       sessions: resolved.sessions,
       codeReview: resolved.codeReview,
+      decisionReview: resolved.decisionReview,
       benchmark: resolved.benchmark ?? null,
       autonomous: resolved.autonomous === true,
     });
@@ -752,7 +757,7 @@ export function createLoopShell({
   // are constants, never derived from `scope` or `level` (F-78-A), and no flag sets them;
   // `SHELL_LOOP_ID` stays exported beside the table, for the drift checks (F-78-E).
 
-  function declarationFor({ loopRunId, scope, level, cap, l3Gate, phase, cycle, startedAt, supervised, thinking, promotedFrom, refine, sessions, autonomous, codeReview, execution }) {
+  function declarationFor({ loopRunId, scope, level, cap, l3Gate, phase, cycle, startedAt, supervised, thinking, promotedFrom, refine, sessions, autonomous, codeReview, decisionReview, execution }) {
     // The id is an INPUT to the engine, exactly as `loopRunId` and `startedAt` are. Nothing here
     // opens `.aof/controls/` to obtain or validate it: whether it resolves to a declared node is the
     // reader's question, answered as a `ran-undeclared` gap and never as a run-time refusal.
@@ -760,7 +765,7 @@ export function createLoopShell({
     // `supervised` arrives the same way, already resolved by `resolveLoopResume`'s explicit-wins /
     // absent-inherits rule (126/02) — this seam carries it, it does not decide it. `thinking` (141)
     // arrives the same way, already a canonical level or `null`, and so does `promotedFrom` (143/00).
-    return buildLoopDeclaration({ loopRunId, scope, level, cap, l3Gate, phase, cycle, startedAt, supervised, thinking, promotedFrom, refine, sessions, autonomous, codeReview, ...phaseLoop(phase), ...(execution == null ? {} : { execution }) });
+    return buildLoopDeclaration({ loopRunId, scope, level, cap, l3Gate, phase, cycle, startedAt, supervised, thinking, promotedFrom, refine, sessions, autonomous, codeReview, decisionReview, ...phaseLoop(phase), ...(execution == null ? {} : { execution }) });
   }
 
   function haltDecision(stop, ref, producer) {
@@ -984,7 +989,7 @@ export function createLoopShell({
     if (parked != null) for (const line of askBlockLines(parked.filter(entry => entry.itemType == null))) await report(line);
   }
 
-  async function runL1({ scope, level, cap, loopRunId, startedAt, resume, refine, sessions, codeReview }, ctx, report) {
+  async function runL1({ scope, level, cap, loopRunId, startedAt, resume, refine, sessions, codeReview, decisionReview }, ctx, report) {
     const { rows } = await localScopeItems(scope, ctx);
     const first = await nextDecision(scope, level, cap, ctx, { rows, refine });
     const reports = [];
@@ -1015,7 +1020,7 @@ export function createLoopShell({
       resumable: { stranded: resume.stranded, lastDeclaration: resume.lastDeclaration },
       refine,
       sessions,
-      codeReview,
+      codeReview, decisionReview,
     });
     for (const row of reports) await report(`${row.ref} — ${row.act}${row.phase ? ` ${row.phase}` : ""}${row.stop ? ` (${row.stop})` : ""}`);
     return state;
@@ -1560,6 +1565,7 @@ export function createLoopShell({
         // 143/03 (ADR-004 §5) — `Sessions:`, replacing 141's `Thinking:` line; the leaf composes it.
         await narrate(sessionTableLine(resolved.sessions));
         await narrate(codeReviewLine(resolved.codeReview, resolved.sessions));
+        if (resolved.decisionReview) await narrate(decisionReviewLine(resolved.decisionReview));
       };
 
       // milestone 124 / story 01 (ADR-005 §5) — THE UNITS HANDED BACK TO THEIR PLAN, set aside for
@@ -2207,7 +2213,7 @@ export function createLoopShell({
     if (state.act.act === "halt") return permissionHaltLine(state) ?? `${state.scope} — halted on ${state.act.stop} at ${state.act.ref ?? state.scope} (producer ${state.act.producer ?? "unknown"}). Resume with: ${loopResumeCommand(state)}`;
     const target = state.act.ref ? ` ${state.act.ref}` : "";
     const phase = state.act.phase ? ` ${state.act.phase}` : "";
-    return `${state.scope} — ${state.level}, cap ${state.cap}: ${state.act.act}${phase}${target}. ${codeReviewLine(state.codeReview ?? null, state.sessions)}${state.benchmark == null ? "" : ` Benchmark: ${state.benchmark.command}.`}${state.autonomous === true ? " Autonomous: decisions settled from evidence." : ""}`;
+    return `${state.scope} — ${state.level}, cap ${state.cap}: ${state.act.act}${phase}${target}. ${codeReviewLine(state.codeReview ?? null, state.sessions)}${state.decisionReview ? " " + decisionReviewLine(state.decisionReview) : ""}${state.benchmark == null ? "" : ` Benchmark: ${state.benchmark.command}.`}${state.autonomous === true ? " Autonomous: decisions settled from evidence." : ""}`;
   }
 
   // loopResumeCommand(state) — the command a halt tells the operator to run next. A run that has
@@ -2258,6 +2264,7 @@ export function createLoopShell({
         autonomous: { type: "boolean" },
         // 147/00 R1 — repair off for this run, in the same three homes.
         noRepair: { type: "boolean" },
+        noDecisionReview: { type: "boolean" },
         noCodeReview: { type: "boolean" },
         // 229/04 — stop each item at built-and-reviewed: a range's joint gate stands between review and verify.
         holdVerify: { type: "boolean" },
@@ -2272,7 +2279,7 @@ export function createLoopShell({
     cli: {
       route: ["work", "loop"],
       spec: {
-        usage: "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--dry-run] [--quiet] [--supervised] [--autonomous] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole_item] [--no-repair] [--no-code-review] [--hold-verify] [--json]",
+        usage: "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--dry-run] [--quiet] [--supervised] [--autonomous] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole_item] [--no-repair] [--no-code-review] [--no-decision-review] [--hold-verify] [--json]",
         flags: {
           level: { type: "string", description: "loop level (L1 report-only, L2 assisted, or L3 unattended when its computed gate passes)" },
           cap: { type: "string", description: "override the per-(ref, phase) drive ceiling" },
@@ -2285,6 +2292,7 @@ export function createLoopShell({
           autonomous: { type: "boolean", description: "settle phase decisions from evidence and ask only when completely blocked; a resume inherits this choice" },
           refine: { type: "string", description: "per-story (one story's contract per refine drive) or whole_item / whole-item (a milestone's break-down drive authors every contract in one session); overrides work.loop.refine, and a resume inherits it" },
           noRepair: { type: "boolean", description: "do not hand a halt to a repair session (every stop but uat-gate, session-needs-input, operator-interrupt, retry-parked and deadline-exhausted is handed over by default); stop for the operator instead. work.loop.repair: false is the standing form" },
+          noDecisionReview: { type: "boolean", description: "suppress automatic decision review for this run while keeping the obligation. --model decision-review=MODEL[:EFFORT] enables review" },
           noCodeReview: { type: "boolean", description: "turn a configured code review (work.agents.codeReview) off for this run; a resume keeps it off" },
           holdVerify: { type: "boolean", description: "stop at built-and-reviewed and drive no verify: how aof work start holds the members of a joint gate until it is approved" },
         },
@@ -2302,6 +2310,7 @@ export function createLoopShell({
         ...(options.model !== undefined ? { model: options.model } : {}),
         ...(typeof options.refine === "string" ? { refine: options.refine } : {}),
         ...(options.noRepair === true ? { noRepair: true } : {}),
+        ...(options.noDecisionReview === true ? { noDecisionReview: true } : {}),
         ...(options.noCodeReview === true ? { noCodeReview: true } : {}),
         ...(options.holdVerify === true ? { holdVerify: true } : {}),
       }),

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { nativeAdvisorFor, refinementAdvisor, resolveCodeReview, resolveExecution, resolveExecutionResume, inspectExecution, validateExecutionEnvelope, validateExecutionCapabilities } from "../src/runtime-selection.mjs";
+import { resolveDecisionReview, nativeAdvisorFor, refinementAdvisor, resolveCodeReview, resolveExecution, resolveExecutionResume, inspectExecution, validateExecutionEnvelope, validateExecutionCapabilities } from "../src/runtime-selection.mjs";
 import { executionForPhase, executionRuntimes, parseRuntimeChoices, phaseChoiceOf } from "@aof/contracts/loop-bounds";
 import { normalizeEffort, parseSessionChoices, resolveSessionLaunch, sessionTableLine } from "../src/session-model.mjs";
 import { loopRuntimeFromConfig, resolveLoopRuntime, LOOP_BOUND_CONFIG_KEYS, LOOP_BOUND_VALUE_KEYS } from "@aof/contracts/loop-bounds";
@@ -10,6 +10,47 @@ const codex = (options = {}) => resolveExecution({}, { runtime: "codex", capabil
 const refusal = (code, path) => error => error.code === code && (!path || error.path === path) && typeof error.source === "string";
 
 export const runtimeSelectionTests = [
+  { name: "230/03 task02 E7 E8 E9 · choose compatible review parts independently of refine", run() {
+    const refine = { runtime: "claude", model: "sonnet", effort: "medium" };
+    const select = (setting, flag, plan, catalogue = [model("gpt-6.1-sol", ["medium", "high"], true)]) =>
+      resolveDecisionReview({ work: { agents: { decisionReview: setting } } }, {
+        refine, attempts: 3, capabilities: { codex: { models: catalogue } },
+        choice: flag && parseSessionChoices({ model: ["decision-review=" + flag] }).choices["decision-review"],
+        step: plan && { required: true, ...plan },
+      });
+    for (const [setting, flag, plan, expected] of [
+      [{ effort: "medium" }, "opus:high", { model: "sonnet" }, "claude sonnet high"],
+      [{ runtime: "codex" }, undefined, undefined, "codex gpt-6.1-sol medium"],
+      [{}, undefined, undefined, "claude sonnet medium"],
+      [{ model: "opus", effort: "high" }, undefined, undefined, "claude opus high"],
+      [{ runtime: "claude" }, "gpt-6.1-sol", { effort: "high" }, "codex gpt-6.1-sol high"],
+      [{ model: "gpt-6.1-sol" }, undefined, undefined, "codex gpt-6.1-sol medium"],
+      [{ model: "opus" }, "sonnet:high", { effort: "medium" }, "claude sonnet medium"],
+    ]) {
+      const { runtime, model: selected, effort } = select(setting, flag, plan);
+      assert.equal([runtime, selected, effort].join(" "), expected);
+    }
+    assert.throws(() => select({}, "gpt-6.1-sol", { runtime: "claude" }), /decision-review.*gpt-6.1-sol.*claude/);
+    assert.throws(() => select({}, undefined, { model: "opus", runtime: "codex" }), /opus.*codex/);
+    assert.throws(() => select({ runtime: "bad" }), /decisionReview.runtime/);
+    assert.throws(() => select({ model: " " }), /decisionReview.model/);
+    assert.throws(() => select({ model: "gpt-6.2-sol" }), refusal("unsupported-model"));
+    assert.throws(() => select({ runtime: "codex" }, undefined, undefined, [model("gpt-6.1-sol", ["low"], true)]), refusal("unsupported-effort"));
+    assert.equal(refine.model, "sonnet");
+  } },
+  { name: "230/03 task03 E10 E12 · re-entry pins attempts and selection across settings, plan edits and historical runs", run() {
+    const recorded = resolveDecisionReview({}, { step: { required: true, model: "opus", effort: "high", reason: "shared contract", budget: { attempts: 3 } },
+      subject: { owner: "7", revision: "A", used: 1, owed: true, state: "outstanding" } });
+    const resume = extra => resolveDecisionReview({ work: { agents: { decisionReview: { runtime: "codex" } } } },
+      { recorded, step: { required: true, model: "sonnet" }, ...extra });
+    assert.deepEqual([recorded.remaining, recorded.revision, recorded.reason], [2, "A", "shared contract"]);
+    assert.deepEqual(resume({}), recorded);
+    assert.deepEqual(resume({ choice: { model: "opus", effort: "high" } }), recorded);
+    assert.equal(resume({ recorded: null }), null);
+    for (const change of [{ choice: { model: "sonnet" } }, { choice: { effort: "medium" } }, { runtime: "decision-review=codex" }, { suppress: true }]) {
+      assert.throws(() => resume(change), refusal("execution-resume-conflict"));
+    }
+  } },
   { name: "221/01 task00 · a native advisor attaches only for an autonomous refine or build whose advisor is a Claude model; a same-model pair is accepted by name, alias or id", run() {
     const config = (advisor) => ({ work: { agents: { advisor } } });
     const attach = (parent, advisor, options = {}) => nativeAdvisorFor(config({ runtime: "claude", model: advisor }), { phase: "build", autonomous: true, model: parent, ...options });

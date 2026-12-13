@@ -17,13 +17,13 @@ import { commandError } from "@aof/contracts/error";
 import { assertNoRenamedConfigKeys } from "@aof/contracts/legacy-run-values";
 import { benchmarkFromConfig, loopBoundsFromConfig, loopRepairFromConfig } from "@aof/contracts/loop-bounds";
 import { PLAN_STEP_PHASES, PLAN_STEP_SCOPES, STEP, validatePlan } from "@aof/contracts/work-plan";
-import { planSteps } from "../plan-steps.mjs";
+import { decisionReviewLine, planSteps } from "../plan-steps.mjs";
 import { MEMBER_RESULT_ENV, readMemberResult } from "../child-drive.mjs";
 
-export const START_USAGE = "aof work start <ref|range> [--dry-run] [--hand-off] [--supervised] [--joint-gate] [--level L1|L2|L3] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--autonomous] [--refine per-story|whole_item] [--no-repair] [--no-code-review] [--quiet] [--json]";
+export const START_USAGE = "aof work start <ref|range> [--dry-run] [--hand-off] [--supervised] [--joint-gate] [--level L1|L2|L3] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--autonomous] [--refine per-story|whole_item] [--no-repair] [--no-code-review] [--no-decision-review] [--quiet] [--json]";
 
 // The loop's run flags, by input key: the one list this verb passes through.
-const RUN_FLAGS = Object.freeze(["level", "model", "thinking", "autonomous", "refine", "noRepair", "noCodeReview", "quiet", "supervised"]);
+const RUN_FLAGS = Object.freeze(["level", "model", "thinking", "autonomous", "refine", "noRepair", "noCodeReview", "noDecisionReview", "quiet", "supervised"]);
 const runFlagsOf = (input) => Object.fromEntries(RUN_FLAGS.filter((key) => input[key] !== undefined).map((key) => [key, input[key]]));
 const exists = (file) => stat(file).then(() => true, () => false);
 const listOf = (value) => (value === undefined ? [] : Array.isArray(value) ? value : [value]);
@@ -38,6 +38,7 @@ export const loopFlagArgs = (flags) => [
   ...(typeof flags.refine === "string" ? ["--refine", flags.refine] : []),
   ...(flags.autonomous === true ? ["--autonomous"] : []),
   ...(flags.noRepair === true ? ["--no-repair"] : []),
+  ...(flags.noDecisionReview === true ? ["--no-decision-review"] : []),
   ...(flags.noCodeReview === true ? ["--no-code-review"] : []),
 ];
 
@@ -199,7 +200,8 @@ export function createStartCommand({ loop, rangePlans, rangeRunner, invoke, laun
     return await invoke(id, input, ctx);
   }
 
-  const assessInput = (input, extra = {}) => ({ ref: input.ref, ...(input.jointGate === true ? { jointGate: true } : {}), ...(input.now == null ? {} : { now: input.now }), ...extra });
+  const assessInput = (input, extra = {}) => ({ ref: input.ref,
+    ...(listOf(input.model).some(value => /^decision-review=[^:]/u.test(value)) ? { decisionReviewRequested: true } : {}), ...(input.jointGate === true ? { jointGate: true } : {}), ...(input.now == null ? {} : { now: input.now }), ...extra });
 
   // The plan the item already holds, judged from the path the assessment names: an item with one is run,
   // never assessed again (E3).
@@ -208,8 +210,12 @@ export function createStartCommand({ loop, rangePlans, rangeRunner, invoke, laun
   }
 
   // What the run flags would launch with, read off the loop's own read-only probe, so this verb resolves none.
+  const decisionFlags = input => input.noDecisionReview || [...listOf(input.model), ...listOf(input.thinking)].some(value => value.startsWith("decision-review="));
   async function flagsProbe(scope, input, ctx) {
-    const probe = await invokeRegistered("work:loop", { scope, dryRun: true, ...runFlagsOf(input) }, ctx).catch(() => null);
+    const probe = await invokeRegistered("work:loop", { scope, dryRun: true, ...runFlagsOf(input) }, ctx).catch(error => {
+      if (decisionFlags(input) || error.path?.includes("decision-review") || error.path?.includes("decisionReview")) throw error;
+      return null;
+    });
     const models = Object.values(probe?.sessions?.phases ?? probe?.sessions ?? {}).map((phase) => phase?.model ?? null);
     const lines = [`level ${probe?.level ?? input.level ?? "L1"}`];
     if (listOf(input.model).length > 0 && models.length > 0 && models.every((model) => model != null && model === models[0])) lines.push(`every phase on "${models[0]}"`);
@@ -217,6 +223,7 @@ export function createStartCommand({ loop, rangePlans, rangeRunner, invoke, laun
     if (input.autonomous === true) lines.push("decisions settled from evidence");
     if (input.noCodeReview === true) lines.push("code review off for this run");
     if (listOf(input.thinking).length > 0) lines.push(`thinking ${listOf(input.thinking).join(", ")}`);
+    lines.push(decisionReviewLine(probe?.decisionReview));
     return { probe, lines };
   }
 
@@ -251,6 +258,7 @@ export function createStartCommand({ loop, rangePlans, rangeRunner, invoke, laun
     // 229/06 (ADR-007 §1) — refused before the assessment, so no judgement session starts under a key aof no longer reads.
     assertNoRenamedConfigKeys(ctx?.workspace?.config);
     const checked = await invokeRegistered("work:assess", assessInput(input, { dryRun: true }), ctx);
+    if (decisionFlags(input) || checked.plan?.steps?.some(step => step.step === STEP.decisionReview)) await flagsProbe(checked.item, input, ctx);
     // `--joint-gate` on a range that already holds a plan re-assesses it, so the gate is in the plan the run and the
     // accept gate read (a re-assessment keeps what the plan holds and only adds).
     const held = (await heldPlan(checked, ctx)) && !(input.jointGate === true && checked.type === "range");
@@ -311,6 +319,7 @@ export function createStartCommand({ loop, rangePlans, rangeRunner, invoke, laun
         autonomous: { type: "boolean" },
         refine: { type: "string" },
         noRepair: { type: "boolean" },
+        noDecisionReview: { type: "boolean" },
         noCodeReview: { type: "boolean" },
         quiet: { type: "boolean" },
         supervised: { type: "boolean" },
@@ -363,6 +372,7 @@ export function createStartCommand({ loop, rangePlans, rangeRunner, invoke, laun
           autonomous: { type: "boolean", description: "settle decisions from evidence; never a joint gate" },
           refine: { type: "string", description: "per-story or whole_item, as aof work loop takes it" },
           noRepair: { type: "boolean", description: "do not hand a halt to a repair session" },
+          noDecisionReview: { type: "boolean", description: "suppress automatic decision review without clearance. Enable review with --model decision-review=MODEL[:EFFORT]" },
           noCodeReview: { type: "boolean", description: "turn a configured code review off for this run" },
           quiet: { type: "boolean", description: "silence the in-flight progress lines" },
           supervised: { type: "boolean", description: "declare the loop supervised, so a restarted node relaunches it" },
@@ -370,7 +380,7 @@ export function createStartCommand({ loop, rangePlans, rangeRunner, invoke, laun
       },
       argv: (positionals, options) => ({
         ref: positionals[0],
-        ...Object.fromEntries(["dryRun", "handOff", "jointGate", "autonomous", "noRepair", "noCodeReview", "quiet", "supervised"].filter((key) => options[key] === true).map((key) => [key, true])),
+        ...Object.fromEntries(["dryRun", "handOff", "jointGate", "autonomous", "noRepair", "noCodeReview", "noDecisionReview", "quiet", "supervised"].filter((key) => options[key] === true).map((key) => [key, true])),
         ...(typeof options.level === "string" ? { level: options.level } : {}),
         ...(typeof options.refine === "string" ? { refine: options.refine } : {}),
         ...(options.model !== undefined ? { model: options.model } : {}),

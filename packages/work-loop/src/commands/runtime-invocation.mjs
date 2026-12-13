@@ -101,7 +101,7 @@ function reviewRow(execution, table) {
   return { ...loopSessionTable({ review: choice }).review, modelSource: choice.model == null ? null : INHERITED, effortSource: INHERITED };
 }
 
-export function createRuntimeInvocation({ claudeModelFamily, configuredSessionModels, configuredCodeReview, normalizeEffort, parseSessionChoices, resolveCodeReview, resolveExecution, resolveExecutionResume, runtimeSession, managedCodexAssets, validateAssets = validateNativeAssets, withPlannedChoices = ({ choices, runtime }) => ({ choices, runtime }) }) {
+export function createRuntimeInvocation({ claudeModelFamily, configuredSessionModels, configuredCodeReview, normalizeEffort, parseSessionChoices, resolveDecisionReview, resolveCodeReview, resolveExecution, resolveExecutionResume, runtimeSession, managedCodexAssets, validateAssets = validateNativeAssets, withPlannedChoices = ({ choices, runtime }) => ({ choices, runtime }) }) {
   const flagValues = (value) => (Array.isArray(value) ? value : typeof value === "string" && value.length > 0 ? [value] : []);
   function requestedSessions(input, native = false) {
     const model = flagValues(input?.model);
@@ -110,7 +110,8 @@ export function createRuntimeInvocation({ claudeModelFamily, configuredSessionMo
     const parsed = parseSessionChoices({ model, thinking }, effortLevels == null ? {} : { effortLevels });
     if (parsed.refusal) throw commandError(parsed.refusal.message, parsed.refusal.code, 400);
     const unphased = thinking.find((value) => typeof value === "string" && !value.includes("="));
-    return { choices: parsed.choices, explicit: model.length + thinking.length > 0, thinking: unphased === undefined ? null : normalizeEffort(unphased) };
+    const { "decision-review": decisionChoice, ...choices } = parsed.choices;
+    return { choices, decisionChoice, explicit: model.length + thinking.length > 0, thinking: unphased === undefined ? null : normalizeEffort(unphased) };
   }
 
 
@@ -132,7 +133,7 @@ export function createRuntimeInvocation({ claudeModelFamily, configuredSessionMo
   }
 
   // A code-review refusal from the resolver, as the command-error contract the loop's door speaks.
-  const CODE_REVIEW_REFUSALS = { "code-review-off": 400, "code-review-conflict": 400, "execution-resume-conflict": 409, "plan-step-runtime-mismatch": 400 };
+  const CODE_REVIEW_REFUSALS = { "decision-review-off": 400, "decision-review-conflict": 400, "code-review-off": 400, "code-review-conflict": 400, "execution-resume-conflict": 409, "plan-step-runtime-mismatch": 400 };
   function codeReviewDecision(decide) {
     try { return decide(); }
     catch (error) {
@@ -171,6 +172,15 @@ export function createRuntimeInvocation({ claudeModelFamily, configuredSessionMo
       }
     };
     // A plan with code review on is always resolved, so its choice is pinned with the declaration.
+    let capabilities = {};
+    const decision = (allowUnproven) => codeReviewDecision(() => resolveDecisionReview?.(ctx.workspace.config, {
+      choice: sessionRequest.decisionChoice, runtime: input.runtime, suppress: input.noDecisionReview === true,
+      recorded: resuming ? resume.lastDeclaration.decisionReview ?? null : undefined,
+      step: planned.decisionStep, subject: planned.subject, attempts: resolved.cap,
+      refine: phaseChoiceOf(resolved.execution, "refine") ?? resolved.sessions?.refine,
+      capabilities, allowUnproven,
+    }));
+    const previewReview = decision(true);
     const hasRuntime = review || fresh.runtime !== undefined || configured.present || loopPhaseRuntimesSettingFromConfig(ctx.workspace).value !== undefined
       || Object.values(fresh.choices).some(choice => choice.model !== undefined) || Object.keys(configuredSessionModels(ctx.workspace.config)).length > 0;
     if (resuming) {
@@ -184,7 +194,6 @@ export function createRuntimeInvocation({ claudeModelFamily, configuredSessionMo
       // out, choices and all, before the plans' choices are laid (plan-steps.mjs `forRun`).
       const { choices } = fresh;
       const preview = resolveExecution(ctx.workspace.config, { runtime: fresh.runtime, choices, allowUnproven: true, review });
-      let capabilities = {};
       try {
         if (executionRuntimes(preview).includes("codex")) capabilities = { codex: await runtimeSession.inspectCapabilities("codex", { ...(ctx.agentSessionDriverOptions ?? {}), cwd: ctx.workspace.projectRoot }) };
       } catch (error) {
@@ -196,6 +205,13 @@ export function createRuntimeInvocation({ claudeModelFamily, configuredSessionMo
     }
     if (review) resolved.sessions = { ...Object.fromEntries(Object.entries(resolved.sessions ?? {}).filter(([phase]) => phase !== "review")), review: reviewRow(resolved.execution, resolved.sessions) };
     else if (resolved.sessions?.review !== undefined) resolved.sessions = Object.fromEntries(Object.entries(resolved.sessions).filter(([phase]) => phase !== "review"));
+    if (previewReview) {
+      const selected = decision(true);
+      if (!resuming && selected.runtime === "codex" && !capabilities.codex && !input.dryRun) {
+        capabilities.codex = await runtimeSession.inspectCapabilities("codex", { ...(ctx.agentSessionDriverOptions ?? {}), cwd: ctx.workspace.projectRoot });
+      }
+      resolved.decisionReview = decision(input.dryRun === true);
+    }
     await checkAssets(resolved.execution);
   }
   return Object.freeze({ requestedSessions, requestedRuntimeSessions, resolveRuntimeInvocation });

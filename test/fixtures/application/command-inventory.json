@@ -2461,6 +2461,9 @@
         "dryRun": {
           "type": "boolean"
         },
+        "decisionReviewRequested": {
+          "type": "boolean"
+        },
         "add": {
           "type": "string"
         },
@@ -5616,6 +5619,9 @@
         "noRepair": {
           "type": "boolean"
         },
+        "noDecisionReview": {
+          "type": "boolean"
+        },
         "noCodeReview": {
           "type": "boolean"
         },
@@ -5634,7 +5640,7 @@
         "loop"
       ],
       "spec": {
-        "usage": "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--dry-run] [--quiet] [--supervised] [--autonomous] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole_item] [--no-repair] [--no-code-review] [--hold-verify] [--json]",
+        "usage": "aof work loop <driver|NN-MM|backlog-slug|backlog-path> [--level L1|L2|L3] [--cap N] [--review-claims JSON] [--dry-run] [--quiet] [--supervised] [--autonomous] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--refine per-story|whole_item] [--no-repair] [--no-code-review] [--no-decision-review] [--hold-verify] [--json]",
         "flags": {
           "level": {
             "type": "string",
@@ -5681,6 +5687,10 @@
           "noRepair": {
             "type": "boolean",
             "description": "do not hand a halt to a repair session (every stop but uat-gate, session-needs-input, operator-interrupt, retry-parked and deadline-exhausted is handed over by default); stop for the operator instead. work.loop.repair: false is the standing form"
+          },
+          "noDecisionReview": {
+            "type": "boolean",
+            "description": "suppress automatic decision review for this run while keeping the obligation. --model decision-review=MODEL[:EFFORT] enables review"
           },
           "noCodeReview": {
             "type": "boolean",
@@ -6377,6 +6387,9 @@
         "noRepair": {
           "type": "boolean"
         },
+        "noDecisionReview": {
+          "type": "boolean"
+        },
         "noCodeReview": {
           "type": "boolean"
         },
@@ -6410,7 +6423,7 @@
         "start"
       ],
       "spec": {
-        "usage": "aof work start <ref|range> [--dry-run] [--hand-off] [--supervised] [--joint-gate] [--level L1|L2|L3] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--autonomous] [--refine per-story|whole_item] [--no-repair] [--no-code-review] [--quiet] [--json]",
+        "usage": "aof work start <ref|range> [--dry-run] [--hand-off] [--supervised] [--joint-gate] [--level L1|L2|L3] [--model [PHASE=][MODEL][:EFFORT]]... [--thinking [PHASE=]LEVEL]... [--autonomous] [--refine per-story|whole_item] [--no-repair] [--no-code-review] [--no-decision-review] [--quiet] [--json]",
         "flags": {
           "dryRun": {
             "type": "boolean",
@@ -6449,6 +6462,10 @@
           "noRepair": {
             "type": "boolean",
             "description": "do not hand a halt to a repair session"
+          },
+          "noDecisionReview": {
+            "type": "boolean",
+            "description": "suppress automatic decision review without clearance. Enable review with --model decision-review=MODEL[:EFFORT]"
           },
           "noCodeReview": {
             "type": "boolean",

@@ -608,7 +608,7 @@ export function parseRuntimeChoices(value) {
     // 222/00 — the operator spells the code-review phase `code-review`; the plan keys it `review`.
     const phase = parts.length === 1 ? "default" : parts[0] === "code-review" ? "review" : parts[0];
     const runtime = parts.at(-1);
-    if (parts.length > 2 || (parts.length === 2 && phase === "default") || !["default", ...SESSION_PHASES, "code-review"].includes(parts.length === 1 ? "default" : parts[0]) || !EXECUTION_RUNTIMES.includes(runtime)) fail("unsupported-runtime", "--runtime", "flag", "expected [refine|build|verify|code-review=]claude or codex");
+    if (parts.length > 2 || (parts.length === 2 && phase === "default") || !["default", ...SESSION_PHASES, "code-review", "decision-review"].includes(parts.length === 1 ? "default" : parts[0]) || !EXECUTION_RUNTIMES.includes(runtime)) fail("unsupported-runtime", "--runtime", "flag", "expected [refine|build|verify|code-review|decision-review=]claude or codex");
     if (own(result, phase)) fail("unsupported-runtime", "--runtime", "flag", `duplicate ${phase} runtime`);
     result[phase] = runtime;
   }

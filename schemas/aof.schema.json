@@ -477,6 +477,16 @@
                 "effort": { "enum": ["low", "medium", "high", "xhigh"], "default": "high" }
               }
             },
+            "decisionReview": {
+              "type": "object",
+              "description": "Enable independent review of refinement decisions. An empty object inherits refine. A runtime change uses its own default model. --no-decision-review suppresses launch for one run and leaves the review owed.",
+              "additionalProperties": false,
+              "properties": {
+                "runtime": { "enum": ["claude", "codex"] },
+                "model": { "type": "string", "pattern": "\\S" },
+                "effort": { "type": "string", "pattern": "\\S" }
+              }
+            },
             "codeReview": {
               "type": "object",
               "description": "Turn code review on for loop runs: an independent session reviews each story the loop builds. Omit it and code review is off unless a run passes --model code-review=<model>[:<effort>]. model, runtime and effort override build's choice part by part; an empty {} reviews with build's own. runtime is inferred from a known model family when omitted. --no-code-review turns it off for one run.",

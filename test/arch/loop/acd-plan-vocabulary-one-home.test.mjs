@@ -40,7 +40,7 @@ export const acdPlanVocabularyOneHomeTests = [
   {
     name: "arch/229 FF-22901: the plan's vocabulary, order, scopes, default plan and validatePlan live in @aof/contracts/work-plan",
     run: async () => {
-      assert.deepEqual(PLAN_STEPS, ["refine", "build", "code-review", "security-review", "benchmark", "approve", "verify"]);
+      assert.deepEqual(PLAN_STEPS, ["refine", "decision-review", "build", "code-review", "security-review", "benchmark", "approve", "verify"]);
       assert.deepEqual(Object.keys(PLAN_STEP_SCOPES), PLAN_STEPS, "every step has its scope, in the canonical order");
       assert.deepEqual(Object.keys(DEFAULT_PLAN_STEPS).sort(), ["chore", "milestone", "spike", "story", "uat"]);
       for (const fn of [validatePlan, defaultPlan, requiredSteps]) assert.equal(typeof fn, "function");

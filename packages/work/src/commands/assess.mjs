@@ -6,7 +6,7 @@ import { isLiveStreamRow, listItems } from "../discovery.mjs";
 import { asList } from "../dependencies.mjs";
 import { headingCaptureRe } from "../declared-id.mjs";
 import { parseFeature } from "../feature-parse.mjs";
-import { planPathFor, rangePlanPathFor, readPlan, readRangePlan, writePlan, writeRangePlan } from "../plan-store.mjs";
+import { decisionSubject, planPathFor, rangePlanPathFor, readPlan, readRangePlan, writePlan, writeRangePlan } from "../plan-store.mjs";
 import { parseRangeRef, buildRangeNodes, pairsNeedingGraph } from "../range-assess.mjs";
 import { readItemMeta } from "../records.mjs";
 import { readWorkItemView } from "../store/work-item-store.mjs";
@@ -24,7 +24,7 @@ import { readWorkItemView } from "../store/work-item-store.mjs";
 // builds from `depends` and from graph impact. `graphImpact(paths, ctx)` is core's port over the code
 // graph: it answers `{ files: [{ file, present, dependencies, dependents }] }` in the order asked, or
 // `{ unavailable: "<why>" }`; this package imports no knowledge, and an absent port reads as unavailable.
-export function createAssessCommand({ resolveItemExact, requireLocalCheckout, resolveAttemptCeiling, codeReviewSetting, graphImpact = null }) {
+export function createAssessCommand({ resolveItemExact, requireLocalCheckout, resolveAttemptCeiling, codeReviewSetting, decisionReviewSetting, readRuns, graphImpact = null }) {
   // The tags that add a step, and the step each adds (ADR-002 §2).
   const TAG_STEPS = PLAN_SIGNAL_STEPS.tags;
 
@@ -87,6 +87,14 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
     const added = [];
     if (CODE_REVIEW_TYPES.includes(item.type) && codeReviewSetting(ctx.workspace.config) !== null) {
       added.push({ step: PLAN_SIGNAL_STEPS.codeReview, reason: "work.agents.codeReview is set" });
+    }
+    if (CODE_REVIEW_TYPES.includes(item.type) && !item.ref.includes("/")) {
+      const configured = decisionReviewSetting?.(ctx.workspace.config) != null;
+      const subject = await decisionSubject(item, { readRuns });
+      if ((configured || ctx.decisionReviewRequested || subject.obligation) && subject.state !== "deferred") {
+        added.push({ step: PLAN_SIGNAL_STEPS.decisionReview, reason: configured
+          ? "work.agents.decisionReview is set and the owner has decisions" : ctx.decisionReviewRequested ? "--model decision-review requested for this run" : "review requested by the refining run" });
+      }
     }
     if (security) {
       added.push({ step: PLAN_SIGNAL_STEPS.securityDocument, reason: `the milestone ${path.basename(milestoneDir)} holds SECURITY.md` });
@@ -328,6 +336,7 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
       properties: {
         ref: { type: "string" },
         dryRun: { type: "boolean" },
+        decisionReviewRequested: { type: "boolean" },
         // `--add <file>` — the judgement half's additions (ADR-002 §4).
         add: { type: "string" },
         // `--joint-gate` — a gate node over every member of a range (229/04, ADR-005 §3).
@@ -341,6 +350,7 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
     },
 
     async run(input, ctx) {
+      if (input.decisionReviewRequested) ctx = { ...ctx, decisionReviewRequested: true };
       const ref = typeof input.ref === "string" ? input.ref.trim() : "";
       const bounds = parseRangeRef(ref);
       if (bounds !== null) return assessRange(input, ctx, ref, bounds);

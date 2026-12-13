@@ -1,8 +1,6 @@
 // Core assembly: construct once per application; collaborators are supplied explicitly.
 import { createRunStore } from "@aof/execution/runs";
 
-import { createReviewCapture } from "@aof/work/review-capture";
-import { createTestRecord } from "@aof/work/testing/record";
 import { runBounded } from "@aof/execution/bounded-process";
 
 export function assembleRunStore({ degradeServices, provideWorkExamplesAnswers }) {
@@ -10,15 +8,23 @@ export function assembleRunStore({ degradeServices, provideWorkExamplesAnswers }
 
   const { reportDegrade } = degradeServices;
 
-  const reviewCapture = createReviewCapture({
-    treeKey: createTestRecord({ runBounded, reportDegrade }).treeKey,
-    reportDegrade,
-    async git(cwd, args) {
-      const result = await runBounded({ command: "git", args, cwd, env: process.env, deadlineMs: 30000 });
-      if (result.outcome !== "exited" || result.exitCode !== 0) throw new Error("Git review operation failed: " + args[0]);
-      return result.stdout;
-    },
-  });
+  // Loading the run store need not load review evidence, plan gates or the test record.
+  let capture;
+  async function createCapture() {
+    const { createReviewCapture } = await import("@aof/work/review-capture");
+    const { createTestRecord } = await import("@aof/work/testing/record");
+    return createReviewCapture({
+      treeKey: createTestRecord({ runBounded, reportDegrade }).treeKey,
+      reportDegrade,
+      async git(cwd, args) {
+        const result = await runBounded({ command: "git", args, cwd, env: process.env, deadlineMs: 30000 });
+        if (result.outcome !== "exited" || result.exitCode !== 0) throw new Error("Git review operation failed: " + args[0]);
+        return result.stdout;
+      },
+    });
+  }
+  const reviewCapture = Object.fromEntries(["begin", "seal", "recover", "current"].map(method =>
+    [method, async (...args) => (await (capture ??= createCapture()))[method](...args)]));
   const implementation = createRunStore({
     reviewCapture,
     reportDegrade,

@@ -1,6 +1,7 @@
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
+import { decisionOwner, readDecisionRevision, compareDecisionRevision } from "./decision-review.mjs";
 import { PLAN_DIR, PLAN_FILE, serializePlan, serializeRangePlan, validatePlan, RANGE_RECORD_FILE } from "@aof/contracts/work-plan";
 
 // An item's plan on disk (229/ADR-001 §1): `<item folder>/execution/plan.json`. This module is the
@@ -17,6 +18,24 @@ export function planDirFor({ itemDir = null, workDir = null, range = null } = {}
 }
 
 export const planPathFor = (itemDir) => path.join(planDirFor({ itemDir }), PLAN_FILE);
+
+// Review attempts and checked reports live on the owner. A child can also carry a
+// one-run request on its refine declaration before the owner has a review run.
+export async function decisionSubject(item, { readRuns, runs = [] } = {}) {
+  const owner = decisionOwner(item);
+  if (!owner) return null;
+  const history = readRuns ? await readRuns(owner) : [];
+  const all = [...history, ...runs.filter(run => run.itemRef !== owner.ref)];
+  const current = await readDecisionRevision(item, { runs: all });
+  const prior = all.map(run => run.brief?.loop?.decisionReview).filter(value => value?.owner === owner.ref);
+  const results = history.map(run => run.brief?.decisionReviewResult).filter(value => value?.kind === "decision-review" && value.owner === owner.ref);
+  const evidence = results.findLast(value => value.revision === current.revision && value.verdict === "clean");
+  const previous = results.findLast(value => value.members?.length) ?? prior.findLast(value => value.members?.length);
+  const { state, owed } = compareDecisionRevision(current, { evidence, previous });
+  return { ...current, state: state === "exempt" ? "deferred" : state, owed,
+    obligation: prior.some(value => value.owed && value.revision === current.revision),
+    used: results.filter(value => value.revision === current.revision).length };
+}
 
 // The written plan and its exact text, or null when the item has none.
 export const readPlan = (itemDir) => readPlanFile(planPathFor(itemDir));

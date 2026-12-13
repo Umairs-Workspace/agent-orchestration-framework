@@ -465,7 +465,8 @@ export const archTests = [
         // sweep knows whose owner is alive; the store stays fleet-blind), and the comment above the
         // skip says who resolves a status. No record key, state edge, writer or board/UI reader changed,
         // and the line-cited exports did not move.
-        ["packages/execution/src/runs.mjs", "5110351061a3923c23b9547211665c495c8ddd8b443f16abf56b2b501eda4747"],
+        // 230/03 reviewed the store change. 230/00 adds baseline and sealed trees only inside brief.capture.
+        ["packages/execution/src/runs.mjs", "51633f7eae0803f00b21b396fa1fbde2f372fe2407a6acf2c4c8d06eb284fb18"],
         // RE-PINNED by 126/01 (ADR-003 §4), and the invariant it belongs to is NARROWED in the
         // open rather than quietly worked around: `53/ADR-004`'s intent was that loop state needs
         // no new FACE — which remains true and is why the `--json` document is untouched by that

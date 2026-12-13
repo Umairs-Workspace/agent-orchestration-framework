@@ -12,6 +12,16 @@ plan format, `build` name and lifecycle commands before writing the affected con
 
 ## Notes & decisions in flight
 
+- 2026-12-13 — 230/03 attempt 2 resumed build `20261213T155432914Z-0001`, reclaimed
+  as `runtime_offline` after the test handoff below. Delivery recall returned the
+  completed refinement and the failed build, with no separate findings. The milestone
+  build resumes from the original baseline and checks the run-store pins and Git audit
+  in a new named test run.
+- 2026-12-13 — 230/03 resumed successfully. The 19-suite run and the additional
+  assessment suite passed after checking the capture change and unchanged Git call.
+  The missing transcript fixture now completes. Validation and doctor passed and
+  inline self-review found no blockers. The earlier test handoff is resolved.
+
 - 2026-12-11 — The company-portal coupling in ai-workforce-platform passed every existing
   AOF gate. The operator chose a configurable, independent review of the decisions themselves.
   Adding a rule after each mistake would only catch cases already seen. As with code review
@@ -44,6 +54,25 @@ plan format, `build` name and lifecycle commands before writing the affected con
   running record and applied the missing status transition with the status verb. No second mint.
 - Both memory queries returned lexical results. The root graph built locally. Remote sharing
   was unavailable. The [boundary rationale](ARCHITECTURE.md#story-boundaries) uses the fresh graph.
+
+## Feedback (for retro)
+
+- 2026-12-13 — **230/03 build blocked** on `test-fix-stopped` in run
+  `20261213T155432914Z-0001`. AOF stopped on “new suite failing” at test run 2.
+  The first run reported 10 failures. The interrupted rerun reported three before
+  completing its suite list, so the remaining cases have no verdict.
+  - FF-5307 in `test/arch/loop/acd-loop-state-rides-the-run-record.test.mjs`
+    and 130/02 task03 in `test/loop/loop-command-stops.test.mjs` expect the
+    `packages/execution/src/runs.mjs` hash from before 230/00 (`d7190cc4`).
+    Check the changes to the store against both controls before renewing the pins.
+  - The workspace boundary check in `test/bundle/core-workspace.test.mjs` reports
+    a stale audit entry and an unrecognised Git call in the loop shell. The call
+    moved from line 162 to 163 with the new import. Review its runtime audit entry.
+  - The shard stalled on the missing synthetic transcript for `session-dead` in
+    131/03 task06. Stopped that shard and added the baseline to the fixture.
+    The case passed in isolation. The eight focused 230/03 cases also passed.
+  - Operator handoff required before a new named test run. No review ran.
+    230/04 depends on 230/03 and its build has not started.
 
 ## Verification
 

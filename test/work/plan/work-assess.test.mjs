@@ -133,6 +133,56 @@ const T01 = "229/00 task01";
 const T02 = "229/00 task02";
 
 export const workAssessTests = [
+  {
+    name: "230/03 task00 E1 E2 · assessment follows the owner's first decisions and shares a single budget",
+    run: () => withStream(async fx => {
+      fx.ctx.workspace.config.work.agents = { decisionReview: {} };
+      const count = result => stepsOf(result).filter(name => name === "decision-review").length;
+      for (const ref of ["10", "11", "12"]) assert.equal(count(await dry(fx, ref)), 0);
+      await writeFile(path.join(fx.workDir, MILESTONE, "ARCHITECTURE.md"), ADRS);
+      const assessed = await run(fx, "11");
+      assert.deepEqual(stepsOf(assessed), ["refine", "decision-review", "build", "verify"]);
+      const review = stepNamed(assessed, "decision-review");
+      assert.equal(review.budget.attempts, 3);
+      assert.equal(review.source, "signal");
+      assert.match(review.reason, /decisionReview/);
+      assert.equal(count(await run(fx, "11")), 1);
+      for (const ref of ["11/00", "11/01"]) assert.equal(count(await run(fx, ref)), 0);
+    }),
+  },
+  {
+    name: "230/03 task00 · standalone decisions added after intake count, operational entries do not",
+    run: () => withStream(async fx => {
+      fx.ctx.workspace.config.work.agents = { decisionReview: {} };
+      const dir = path.join(fx.workDir, "14_story_standalone");
+      await mkdir(dir);
+      await writeFile(path.join(dir, "STORY.md"), record("story", 14, "standalone"));
+      const decision = stage => "## D1 · Which client?\n\n- **Settles:** 14 Q1\n- **Decision:** External.\n- **Evidence:** STORY.md\n- **Why:** Shared service.\n- **Taken:** run example\n- **Stage:** " + stage + "\n";
+      await writeFile(path.join(dir, "DECISIONS.md"), decision("verify"));
+      assert.equal(stepNamed(await run(fx, "14"), "decision-review"), undefined);
+      await writeFile(path.join(dir, "DECISIONS.md"), decision("refine"));
+      assert.equal(stepNamed(await run(fx, "14"), "decision-review").required, true);
+    }),
+  },
+  {
+    name: "230/03 task00 E3 · controls check review order, justification, uniqueness and positive attempt budgets",
+    run: () => withStream(async fx => {
+      const refine = step("refine"), review = step("decision-review", { budget: { attempts: 1 } });
+      for (const [steps, expected] of [
+        [[refine, review], null],
+        [[review, refine], "plan-step-out-of-order"],
+        [[refine, step("build"), review, step("verify")], "plan-step-out-of-order"],
+        [[refine, review, review], "plan-step-duplicate"],
+        [[refine, { ...review, source: "signal" }], "plan-step-unexplained"],
+        ...[undefined, 0, -1].map(attempts => [[refine, { ...review, budget: { attempts } }], "plan-step-unbudgeted"]),
+      ]) {
+        await plantPlan(fx, STORY, handPlan(steps));
+        const errors = (await checked(fx)).plans.findings;
+        if (!expected) assert.deepEqual(errors, []);
+        else assert.ok(errors.some(e => e.code === expected && e.step === "decision-review" || e.code === expected && expected === "plan-step-out-of-order"), JSON.stringify(errors));
+      }
+    }),
+  },
   // ---- task 00 · the assessment writes the default plan ------------------------------------
   {
     name: `${T00} E1 — a plain chore resolves without a model and a dry run writes nothing`,

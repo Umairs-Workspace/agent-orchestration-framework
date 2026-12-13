@@ -157,11 +157,22 @@ export function createPlanFacts({ readPlan = null } = {}) {
     }
     // 229/08 — whether a plan in scope runs a benchmark, so a project without `work.benchmark` is refused
     // before any session starts.
+    const decisionStep = written.flatMap(plan => plan.steps).find(step => step.step === STEP.decisionReview && step.required);
     const benchmark = written.some((plan) => plan.steps.some((step) => step.step === STEP.benchmark));
     const securityReview = written.some(plan => planSteps({ plan }).steps.includes(STEP.securityReview));
     return { codeReview: !off && written.some((plan) => planSteps({ plan }).planned), steps: [...chosen.values()], benchmark,
+      ...(decisionStep ? { decisionStep } : {}),
       ...(securityReview ? { securityReview } : {}) };
   }
 
   return Object.freeze({ forItem, engineInputs, forRun });
+}
+
+// Use the declaration for narration, preview and refine's handoff.
+export function decisionReviewLine(review) {
+  if (!review) return "Decision review off. Enable with --model decision-review=MODEL.";
+  const state = review.state === "deferred" ? "enabled, deferred until decisions exist" : review.state;
+  const next = review.suppressed ? "Automatic launch suppressed. Start without --no-decision-review to run the review."
+    : review.owed ? "Complete decision review before contracts." : review.state === "deferred" ? "Check again at Decide." : "Current evidence covers this revision.";
+  return `Decision review ${state} for ${review.owner} (${review.reason}). ${review.runtime} ${review.model ?? "default"} at ${review.effort}${review.unproven ? " (pending validation)" : ""}. ${review.remaining} of ${review.attempts} attempts left. ${next}`;
 }

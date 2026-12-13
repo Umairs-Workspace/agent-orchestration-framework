@@ -217,7 +217,7 @@ export const continueIsBuildTests = [
       for (const [flag, value] of [["model", "continue=opus"], ["thinking", "continue=high"]]) {
         const error = await refusalOf(() => loopCommand.run({ scope: "03", dryRun: true, [flag]: [value] }, fx.ctx));
         assert.equal(error.code, "session-choice-unknown-phase", `--${flag} ${value}`);
-        assert.match(error.message, /Use one of: refine, build, verify, code-review\./u, `--${flag} refuses naming build among the phases it accepts`);
+        assert.match(error.message, /Use one of: refine, build, verify, code-review, decision-review\./u, `--${flag} refuses naming build among the phases it accepts`);
       }
     }),
   },

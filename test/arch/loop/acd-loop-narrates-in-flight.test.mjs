@@ -160,13 +160,14 @@ export const archTests = [
       // review is on for the run, and how to turn it on when it is not. Printed before the first drive.
       const inFlight = calls.filter((call) => call.seam === "narrate");
       assert.equal(calls.filter((call) => call.seam === "report" && /^`(?:Gate |Driving |Retrying |Resumed |Reclaimed |Lane |Wave |Baseline |Cleared |Left |Run )/u.test(call.text)).length, 0, "no in-flight line is on report anywhere in the family");
-      assert.equal(printCalls(shell).filter((call) => call.seam === "narrate").length, 19, "nineteen in-flight lines in the shell including the 213/06 sign-off wait and 222/00's code-review line: the two ladder rungs, the fresh gate's three grade lines, Reclaimed and why it did not wait, what a reclaim left running, the refine-phase line, the sequential baseline, Resumed, Driving, the cleared stop request, the cleared resume request, the cleared start request, the Thinking line and the Promoted line");
+      assert.equal(printCalls(shell).filter((call) => call.seam === "narrate").length, 20, "twenty in-flight lines in the shell including the decision-review choice, the 213/06 sign-off wait and 222/00's code-review line: the two ladder rungs, the fresh gate's three grade lines, Reclaimed and why it did not wait, what a reclaim left running, the refine-phase line, the sequential baseline, Resumed, Driving, the cleared stop request, the cleared resume request, the cleared start request, the Thinking line and the Promoted line");
       assert.equal(seamOf("waits for a human sign-off"), "narrate", "a parked UAT item is still in flight");
       assert.equal(seamOf("ownerHorizon.line(entry"), "narrate", "why a reclaim did not wait is in flight");
       assert.equal(seamOf("Cleared the start request for ${spent.scope}"), "narrate", "the cleared start request is in flight (191/04)");
       assert.equal(seamOf("Promoted ${resolved.promotedFrom}"), "narrate", "the Promoted line is in flight (143/00)");
       // 143/03 — the Sessions line replaced the Thinking line, on the same seam.
       assert.equal(seamOf("sessionTableLine(resolved.sessions"), "narrate", "the Sessions line is in flight (141, 143/03)");
+      assert.equal(seamOf("decisionReviewLine(resolved.decisionReview"), "narrate", "decision review is in flight (230/03)");
       assert.equal(seamOf("codeReviewLine(resolved.codeReview"), "narrate", "the code-review line is in flight beside it (222/00)");
       assert.equal(printCalls(await source("packages/work-loop/src/cycle.mjs")).filter((call) => call.seam === "narrate").length, 12, "twelve in the ladder: Retrying, the settle conflict, Gate work:grade, Driving verify, 147's Driving repair, 222/02's code review pair — the Driving line of a review pass and the verdict line before its act — 228/00's one line when the ratchet refuses the move to review, and 229/08's four plan-step lines: the benchmark's Running and its result, and the approval's Asking and its answer");
       assert.ok(inFlight.length >= 19, `the family narrates at least the nineteen the shell and the ladder hold (${inFlight.length})`);
@@ -272,13 +273,13 @@ export const archTests = [
         // 222/00 (ADR-001) — the EIGHTEENTH and the SIXTEENTH, `noCodeReview` (`--no-code-review`).
         // 229/04 adds `holdVerify` (`--hold-verify`); 229/05 (ADR-006 §3) takes away the five lifecycle switches —
         // `stop`, `resume`, `reclaim`, `handOff` and `startHandOff` — which `aof work stop|resume|start` now carry.
-        ["autonomous", "cap", "dryRun", "holdVerify", "level", "model", "noCodeReview", "noRepair", "quiet", "refine", "reviewClaims", "runtime", "scope", "supervised", "thinking"],
+        ["autonomous", "cap", "dryRun", "holdVerify", "level", "model", "noCodeReview", "noDecisionReview", "noRepair", "quiet", "refine", "reviewClaims", "runtime", "scope", "supervised", "thinking"],
         "properties gained exactly one key",
       );
       assert.ok(!("verbose" in schema.properties), "`verbose` is an additional key on a closed schema");
 
       const flags = loopCommand.cli.spec.flags;
-      assert.equal(Object.keys(flags).length, 13, "assistant inferred from --model; execution exposes no runtime flag; 229/04 adds --hold-verify and 229/05 takes the five lifecycle switches away");
+      assert.equal(Object.keys(flags).length, 14, "assistant inferred from --model; execution exposes no runtime flag; 229/04 adds --hold-verify and 229/05 takes the five lifecycle switches away");
       assert.equal(flags.quiet.type, "boolean");
       assert.ok(typeof flags.quiet.description === "string" && flags.quiet.description.length > 0);
       assert.match(loopCommand.cli.spec.usage, /\[--quiet\]/u);

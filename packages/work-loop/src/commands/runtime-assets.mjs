@@ -25,7 +25,7 @@ export async function validateNativeAssets(cwd, phase, config, { managedCodexAss
   const skills = path.join(cwd, ".agents", "skills");
   const procedure = path.join(skills, `aof-${phase}`, "SKILL.md");
   if (promptVersionFromConfig(config) === 2 && Object.hasOwn(guides, phase)) {
-    const inventory = managedCodexAssets(config);
+    const inventory = await managedCodexAssets(config);
     const check = async file => {
       const target = path.join(cwd, file);
       const installed = await readAsset(target);

@@ -363,9 +363,9 @@ export const loopCommandProbeTests = [
       }
       for (const flag of ["stop", "resume", "reclaim", "handOff", "startHandOff"]) assert.equal(flag in command.cli.spec.flags, false, `no ${flag} flag`);
       assert.doesNotMatch(command.cli.spec.usage, /--stop|--resume|--reclaim|--hand-off/u);
-      assert.deepEqual(Object.keys(command.input.properties).sort(), ["autonomous", "cap", "dryRun", "level", "quiet", "reviewClaims", "scope", "supervised", "thinking", "refine", "model", "noRepair", "noCodeReview", "runtime", "holdVerify"].sort(), "the closed loop schema includes autonomous decision mode, and 229/04's held run");
+      assert.deepEqual(Object.keys(command.input.properties).sort(), ["autonomous", "cap", "dryRun", "level", "quiet", "reviewClaims", "scope", "supervised", "thinking", "refine", "model", "noRepair", "noCodeReview", "noDecisionReview", "runtime", "holdVerify"].sort(), "the closed loop schema includes autonomous decision mode, and 229/04's held run");
       // 222/00 (ADR-001) adds `noCodeReview` by the same rule: a configured code review off for one run.
-      assert.equal(Object.keys(command.cli.spec.flags).length, 13, "assistant inferred from --model; no runtime flag; 229/04's --hold-verify; 229/05 removed five");
+      assert.equal(Object.keys(command.cli.spec.flags).length, 14, "assistant inferred from --model; no runtime flag; 229/04's --hold-verify; 229/05 removed five");
       assert.equal(command.cli.launch({ dryRun: true }), null);
       // The stop's three homes are the lifecycle verb's: a ref, the injected clock, and no flag.
       assert.deepEqual(stopVerb.input.properties, { ref: { type: "string" }, now: { type: "string" } });
