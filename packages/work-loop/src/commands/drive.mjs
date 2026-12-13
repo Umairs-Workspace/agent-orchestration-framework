@@ -162,17 +162,22 @@ export function createPhaseDrivers({
 
   // Before the session: capture the change under review and the tree the review must leave as it
   // found it, and compose the launch text. The pass identity is what the report must echo.
+  function directBrief(phase, fix) {
+    const blockers = fix?.blockers ?? (fix?.blocker ? [fix.blocker] : []);
+    return { phase, ...(phase === "build" && blockers.length ? { review: { admittedBlockerClaims: blockers } } : {}) };
+  }
+
   async function prepareReview({ item, ctx, command, runId, source }) {
     const cwd = ctx.workspace.projectRoot;
     const { change: reviewChange, REVIEW_RESULT_ENV, composeReviewInput, reviewResultPath } = await reviewKit();
     const lens = typeof source?.lens === "string" ? source.lens : null;
-    const change = await reviewChange.captureReviewChange(cwd, source?.changeBaseline ?? null);
-    const before = change?.after ?? (await reviewChange.snapshot(cwd))?.tree ?? null;
+    const change = source?.capturedChange ?? await reviewChange.captureReviewChange(cwd, source?.changeBaseline ?? null);
+    const before = (await reviewChange.snapshot(cwd))?.tree ?? null;
     const resultFile = reviewResultPath(cwd, runId);
     const buildRun = source?.buildRun ?? null;
     const expected = { ref: item.ref, buildRunId: buildRun?.runId ?? null, changeId: change?.changeId ?? null, reviewRunId: runId };
     const text = composeReviewInput(command, { ref: item.ref, buildRun, change, reviewRunId: runId, resultFile, priorBlockers: source?.priorBlockers ?? [], lens });
-    return { change, before, resultFile, expected, text, lens, env: { [REVIEW_RESULT_ENV]: resultFile } };
+    return { change, before, resultFile, expected, text, lens, sealed: source?.sealed != null, env: { [REVIEW_RESULT_ENV]: resultFile } };
   }
 
   // After the session: prove the tree outside the work records is untouched, validate the report,
@@ -184,7 +189,19 @@ export function createPhaseDrivers({
     const changed = after == null ? null : await reviewChange.changedPaths(cwd, prepared.before, after);
     const modifiedPaths = changed == null ? null : reviewModifiedPaths(changed, reviewWritableRoots({ projectRoot: cwd, workDir: ctx.workspace.workDir }));
     // 229/08 — a lens pass's verdict carries its lens, complete or not (the accept gate reads it).
-    const review = withLens(await settleReviewResult({ file: prepared.resultFile, expected: prepared.expected, sessionOutcome: outcome, modifiedPaths, reportDegrade }), prepared.lens);
+    let verdict = await settleReviewResult({ file: prepared.resultFile, expected: prepared.expected, sessionOutcome: outcome, modifiedPaths, reportDegrade });
+    if (prepared.sealed && verdict.status === "complete") {
+      try {
+        const current = await snapshots.reviewCapture.recover(item, await readRuns(item), null);
+        if (current?.buildRun?.runId !== verdict.buildRunId || current.changeBaseline + ".." + current.sealed.after !== verdict.changeId) {
+          verdict = { status: "incomplete", reason: "result-stale" };
+        }
+      } catch (error) {
+        if (error.code !== "review-capture-unavailable") throw error;
+        verdict = { status: "incomplete", reason: "result-stale" };
+      }
+    }
+    const review = withLens(verdict, prepared.lens);
     await runs.recordReviewResult(item, { runId, review });
     return review;
   }
@@ -234,7 +251,7 @@ export function createPhaseDrivers({
         coldStartReason = "native-thread-unavailable";
       }
     }
-    const runRecord = recorded ?? (managedRunId == null ? (await transitionRunStart(item, { execution: selected, now: new Date().toISOString() }, { trackingWorkspace: ctx.workspace })).record : { runId: managedRunId });
+    const runRecord = recorded ?? (managedRunId == null ? (await transitionRunStart(item, { brief: directBrief(phase, fix), execution: selected, now: new Date().toISOString() }, { trackingWorkspace: ctx.workspace })).record : { runId: managedRunId });
     const prepared = reviewing ? await prepareReview({ item, ctx, command, runId: runRecord.runId, source: reviewSource }) : null;
     const settlementContext = { runtime: "codex", projectsDir: null, transcriptBaseline: null, spendBaselineAvailable: false, reason: "runtime-spend-unavailable" };
     ctx.loopDrive?.recordSettlementContext?.(settlementContext);
@@ -634,13 +651,22 @@ export function createPhaseDrivers({
         if (reviewing && !REVIEWABLE_TYPES.includes(item.type)) {
           throw commandError(`${item.ref} is a ${item.type ?? "work item"}; code review takes a story or a task. Review each story by its own ref.`, "drive-review-scope", 400);
         }
-        const reviewSource = reviewing ? (reviewGiven != null ? await readReviewFile(reviewGiven) : ctx.loopDrive?.review ?? null) : null;
+        let reviewSource = reviewing ? (reviewGiven != null ? await readReviewFile(reviewGiven) : ctx.loopDrive?.review ?? null) : null;
 
         const managed = input.run ?? ctx.loopDrive?.runId ?? null;
         const recorded = managed == null ? null : (await readRuns(item)).find(run => run.runId === managed);
         // 222/01 — the review's runtime is its OWN choice's: a Codex build may be reviewed on Claude,
         // and a Claude build on Codex, on the model the review selected.
         const reviewPlan = reviewing ? await resolveReviewPlan({ ...input, model: input.model ?? ctx.loopDrive?.model, thinking: thinkingGiven ?? undefined }, ctx, recorded) : null;
+        if (reviewing && item.type === "story" && snapshots.reviewCapture) {
+          const history = (await readRuns(item)).filter(run => run.runId !== managed);
+          reviewSource = await snapshots.reviewCapture.recover(item, history, reviewSource, { explicit: reviewGiven != null });
+          if (reviewSource?.sealed) {
+            const { change } = await reviewKit();
+            reviewSource.capturedChange = await change.captureReviewChange(ctx.workspace.projectRoot, reviewSource.changeBaseline, reviewSource.sealed);
+            if (!reviewSource.capturedChange) throw commandError("Cannot read the recorded change. Capture a new build on the owning checkout.", "review-capture-unavailable", 409);
+          }
+        }
         const runtime = reviewing ? phaseChoiceOf(reviewPlan, "review")?.runtime ?? "claude"
           : recorded == null ? ctx.loopDrive?.execution?.runtime ?? input.runtime ?? inferredRuntime ?? inferRuntime() : recorded.execution?.runtime ?? "claude";
         if (runtime === "codex" && managed != null && recorded == null) throw commandError("The native lent run has no durable record", "drive-run-not-found", 409);
@@ -755,7 +781,7 @@ export function createPhaseDrivers({
             : null);
         const ownsRun = managedRunId == null;
         const runRecord = managedRunId == null
-          ? await transitionRunStart(item, { now: new Date().toISOString(), ...(selectedExecution == null ? {} : { execution: selectedExecution }) }, { trackingWorkspace: ctx.workspace })
+          ? await transitionRunStart(item, { brief: directBrief(phase, fixFromFile ?? ctx.loopDrive?.fix), now: new Date().toISOString(), ...(selectedExecution == null ? {} : { execution: selectedExecution }) }, { trackingWorkspace: ctx.workspace })
             .then(({ record }) => record)
             .catch((error) => {
               // 222/01 — a review's verdict is bound to its run, so a review without one does not start.

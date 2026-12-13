@@ -588,3 +588,260 @@ function initRepoAt(root) {
   git(root, "add", "-A");
   git(root, "commit", "-qm", "base");
 }
+
+// 230/00 — real Git, run writer and driver. Only the model is scripted.
+async function recordedBuild(item, edit, brief = { phase: "build" }) {
+  const run = await runStore.startRun(item, { brief });
+  edit();
+  await runStore.completeRun(item, { runId: run.runId, outcome: "done" });
+  return (await runStore.readRuns(item)).find(row => row.runId === run.runId);
+}
+
+independentReviewDriveTests.push({
+  name: "230/00 task00 E1, E3 and task01 E4 · the printed remedy recovers the sealed change and fixes keep the wider scope",
+  async run() {
+    const fx = await reviewFixture({ codeReview: {} });
+    const { item, projectRoot: root, workspace } = fx;
+    try {
+      const put = (name, value) => writeFileSync(path.join(root, name), value);
+      put("src/other.mjs", "staged before build");
+      git(root, "add", "src/other.mjs");
+      const staged = git(root, "diff", "--cached");
+      const build = await recordedBuild(item, () => {
+        put("src/app.mjs", "round(1.5)");
+        put("price.test.js", "test('rounding')");
+      });
+      assert.equal(git(root, "diff", "--cached"), staged);
+      const c = build.brief.capture;
+      assert.deepEqual(c.paths, ["price.test.js", "src/app.mjs"]);
+      assert.equal(JSON.stringify(build).includes("round(1.5)"), false);
+      put("stock.js", "unrelated");
+      const session = reviewSession({ answer: pass => report(pass, [BLOCKER]) });
+      const drive = options => reviewDriverCommand.run({ ref: item.ref }, { workspace, agentSessionDriverOptions: options });
+      const first = await drive(session.options);
+      assert.equal(first.review.buildRunId, build.runId);
+      assert.equal(first.review.changeId, c.baseline + ".." + c.after);
+      assert.match(session.typed[0], /round\(1\.5\)/u);
+      assert.doesNotMatch(session.typed[0], /stock\.js|staged before build|runs\//u);
+      const fixed = await recordedBuild(item, () => put("src/app.mjs", "round(2.5)"),
+        { loop: { phase: "build" }, review: { admittedBlockerClaims: first.review.blockers } });
+      const again = reviewSession({ answer: pass => report(pass) });
+      const second = await drive(again.options);
+      assert.equal(second.review.buildRunId, fixed.runId);
+      assert.notEqual(second.review.reviewRunId, first.review.reviewRunId);
+      assert.match(again.typed[0], /PRIOR BLOCKERS[\s\S]*E4 requires[\s\S]*FIX DELTA/u);
+      assert.doesNotMatch(again.typed[0], /price\.test\.js/u);
+      put("price.test.js", "changed");
+      await assert.rejects(drive(again.options), { code: "review-capture-unavailable" });
+      assert.equal(again.fake.spawnCalls.length, 1);
+    } finally { await fx.cleanup(); }
+  },
+}, {
+  name: "230/00 task00 E2 · both trees survive a merged and removed wave lane",
+  async run() {
+    const fx = await reviewFixture();
+    const root = fx.projectRoot, lane = path.join(path.dirname(root), path.basename(root) + "-lane");
+    try {
+      git(root, "worktree", "add", "-q", "--detach", lane);
+      const item = { ...fx.item, dir: path.join(lane, path.relative(root, fx.storyDir)) };
+      const build = await recordedBuild(item, () => {
+        writeFileSync(path.join(lane, "new.js"), "new file");
+        rmSync(path.join(lane, "src/app.mjs"));
+      }, { loop: { phase: "build" }, lane: { worktree: lane } });
+      git(lane, "add", "-A");
+      git(lane, "commit", "-qm", "lane");
+      git(root, "merge", "--ff-only", git(lane, "rev-parse", "HEAD"));
+      git(root, "worktree", "remove", lane);
+      writeFileSync(path.join(root, "stock.js"), "sibling");
+      const session = reviewSession({ answer: pass => report(pass) });
+      const result = await reviewDriverCommand.run({ ref: item.ref }, { workspace: fx.workspace, agentSessionDriverOptions: session.options });
+      assert.equal(result.review.buildRunId, build.runId);
+      assert.match(session.typed[0], /new file/u);
+      assert.match(session.typed[0], /deleted file/u);
+      assert.doesNotMatch(session.typed[0], /stock\.js|runs\//u);
+    } finally {
+      if (existsSync(lane)) git(root, "worktree", "remove", "--force", lane);
+      await fx.cleanup();
+    }
+  },
+}, {
+  name: "230/00 task01 E5 · unsealed builds and substituted handoffs refuse before mint and paid launch",
+  async run() {
+    const fx = await reviewFixture();
+    try {
+      const build = await recordedBuild(fx.item, () => {});
+      const source = { buildRun: { runId: build.runId, node: null }, changeBaseline: build.brief.capture.baseline };
+      const handoff = path.join(fx.projectRoot, "handoff.json");
+      const session = reviewSession({ answer: pass => report(pass) });
+      const drive = input => reviewDriverCommand.run({ ref: fx.item.ref, ...input }, { workspace: fx.workspace, agentSessionDriverOptions: session.options });
+      for (const bad of [{ buildRun: { runId: "earlier" } }, { buildRun: { ...source.buildRun, node: "peer" } }, { changeBaseline: "elsewhere" }]) {
+        writeFileSync(handoff, JSON.stringify({ ...source, ...bad }));
+        await assert.rejects(drive({ review: handoff }), { code: "review-capture-unavailable" });
+      }
+      assert.equal((await runStore.readRuns(fx.item)).length, 1);
+      writeFileSync(handoff, JSON.stringify(source));
+      const lent = await drive({ review: handoff });
+      const direct = await drive({});
+      assert.equal(lent.review.changeId, direct.review.changeId);
+      assert.notEqual(lent.review.reviewRunId, direct.review.reviewRunId);
+      const pending = await runStore.startRun(fx.item, { brief: { phase: "build" } });
+      await assert.rejects(drive({}), /complete the current build/u);
+      await runStore.completeRun(fx.item, { runId: pending.runId, outcome: "failed" });
+      await assert.rejects(drive({}), /capture a new build/u);
+      assert.equal(session.fake.spawnCalls.length, 2);
+    } finally { await fx.cleanup(); }
+  },
+}, {
+  name: "230/00 task01 E4 · native Codex receives the recorded build after an unassisted direct drive",
+  async run() {
+    const f = await nativePhaseFixture();
+    try {
+      initRepoAt(f.root);
+      const source = path.join(f.root, "new.mjs");
+      const ref = f.item.ref;
+      await f.drivers.buildDriverCommand.run({ ref }, { ...f.ctx, agentSessionDriverOptions: { onTurnStarted: async () => writeFileSync(source, "built") } });
+      const [build] = await runStore.readRuns(f.item);
+      const result = await f.drivers.createPhaseDriverCommand("review").run({ ref }, { ...f.ctx, agentSessionDriverOptions: { onTurnStarted: async () => {
+        const text = f.probes.at(-1).calls.find(call => call.method === "turn/start").params.input[0].text;
+        assert.match(text, /new\.mjs/u);
+        const pass = passOf(text);
+        mkdirSync(path.dirname(pass.file), { recursive: true });
+        writeFileSync(pass.file, JSON.stringify(report(pass)));
+      } } });
+      assert.equal(result.review.verdict, "clean");
+      assert.equal(result.review.buildRunId, build.runId);
+      assert.equal(result.review.changeId, build.brief.capture.baseline + ".." + build.brief.capture.after);
+    } finally { await f.cleanup(); }
+  },
+});
+
+independentReviewDriveTests.push({
+  name: "230/00 task00 outline · retry keeps the first baseline, deletion, rename, mode and undeclared edits",
+  async run() {
+    const fx = await reviewFixture();
+    try {
+      const { item, projectRoot: root } = fx;
+      const run = await runStore.startRun(item, { brief: { loop: { phase: "build" } } });
+      git(root, "mv", "src/app.mjs", "src/moved.mjs");
+      await runStore.completeRun(item, { runId: run.runId, outcome: "failed", failureReason: "runtime_offline" });
+      const retried = await runStore.retryRun(item, { runId: run.runId, brief: { loop: { phase: "build" } } });
+      assert.equal(retried.brief.capture.baseline, run.brief.capture.baseline);
+      writeFileSync(path.join(root, "undeclared.mjs"), "added after retry");
+      if (process.platform !== "win32") {
+        const { chmod } = await import("node:fs/promises");
+        await chmod(path.join(root, "src/other.mjs"), 0o755);
+      }
+      await runStore.completeRun(item, { runId: retried.runId, outcome: "done" });
+      const capture = (await runStore.readRuns(item)).at(-1).brief.capture;
+      for (const file of ["src/app.mjs", "src/moved.mjs", "undeclared.mjs"]) assert.ok(capture.paths.includes(file), file);
+      if (process.platform !== "win32") assert.ok(capture.paths.includes("src/other.mjs"));
+      assert.equal(git(root, "for-each-ref", "--format=%(objectname)", "refs/aof/reviews").split("\n").length, 3);
+    } finally { await fx.cleanup(); }
+  },
+}, {
+  name: "230/00 task02 · a reviewer edit cannot become a clean report when the file is restored later",
+  async run() {
+    const fx = await reviewFixture();
+    try {
+      const file = path.join(fx.projectRoot, "price.test.js");
+      await recordedBuild(fx.item, () => writeFileSync(file, "original"));
+      const session = reviewSession({ answer: pass => report(pass), edit: () => writeFileSync(file, "during review") });
+      const result = await reviewDriverCommand.run({ ref: fx.item.ref }, { workspace: fx.workspace, agentSessionDriverOptions: session.options });
+      writeFileSync(file, "original");
+      assert.equal(result.review.status, "incomplete");
+      assert.equal((await runStore.readRuns(fx.item)).at(-1).brief.reviewResult.reason, "review-modified-tree");
+    } finally { await fx.cleanup(); }
+  },
+});
+
+// Launch a clean application with the CLI's own routing and argv parser. The
+// only session adapter this child can start is the scripted review PTY.
+export async function drivePrintedReview(argv, workspace) {
+  const { command, rest } = _aofApplication.cli.resolveRoute(argv);
+  assert.equal(command, reviewDriverCommand);
+  const session = reviewSession({ answer: pass => report(pass) });
+  const result = await command.run(command.cli.argv(rest, {}), { workspace, agentSessionDriverOptions: session.options });
+  assert.match(session.typed[0], /new price/u);
+  return result.review;
+}
+
+function freshReview(remedy, workspace) {
+  const code = `import { drivePrintedReview } from ${JSON.stringify(import.meta.url)};
+    const workspace = JSON.parse(process.argv[1]);
+    console.log(JSON.stringify(await drivePrintedReview(process.argv.slice(3), workspace)));`;
+  const output = execFileSync(process.execPath, ["--input-type=module", "-e", code, JSON.stringify(workspace), ...remedy.split(" ")], { encoding: "utf8" });
+  return JSON.parse(output.trim());
+}
+
+for (const runtime of ["claude", "codex"]) {
+  for (const requirement of ["settings", "run", "plan"]) {
+    independentReviewDriveTests.push({
+      name: "230/00 task01 E4 · " + runtime + " recovers the exact build owed by " + requirement,
+      async run() {
+        const native = runtime === "codex";
+        const fx = native ? await nativePhaseFixture() : await reviewFixture();
+        const { item, workspace } = fx;
+        try {
+          if (native) initRepoAt(fx.root);
+          if (requirement === "settings") workspace.config.work.agents.codeReview = {};
+          if (requirement === "plan") {
+            const steps = ["refine", "build", "code-review", "verify"].map(step => ({ step, required: true,
+              source: step === "code-review" ? "signal" : "default", reason: step === "code-review" ? "review required" : null, budget: { attempts: 3 } }));
+            const dir = path.join(item.dir, "execution");
+            mkdirSync(dir, { recursive: true });
+            writeFileSync(path.join(dir, "plan.json"), JSON.stringify({ schema: 1, item: item.ref, type: "story",
+              assessed: { at: "2026-12-12T00:00:00.000Z", stage: "refined", judgement: "done" }, range: null, steps }));
+          }
+          const build = await recordedBuild(item, () => writeFileSync(path.join(workspace.projectRoot, "price.js"), "new price"),
+            requirement === "run" ? { loop: { phase: "build", codeReview: { on: true, source: "flag" } } } : { phase: "build" });
+          const { CLEAN_RATCHET } = await import("../support/work/ratchet-fixture.mjs");
+          const ctx = { ...fx.ctx, workspace, ...CLEAN_RATCHET };
+          const accept = () => _aofApplication.invoke("work:status", { ref: item.ref, status: "done" }, ctx);
+          let remedy;
+          await assert.rejects(accept, error => {
+            assert.equal(error.code, "code-review-missing", error.message);
+            assert.equal(error.detail.source, requirement);
+            remedy = error.message.match(/`(aof work drive review [0-9/]+)`/u)?.[1];
+            return true;
+          });
+          assert.equal(remedy, "aof work drive review " + item.ref);
+          const driver = native ? fx.drivers.createPhaseDriverCommand("review") : reviewDriverCommand;
+          const options = native ? { onTurnStarted: async () => {
+            const pass = passOf(fx.probes.at(-1).calls.find(call => call.method === "turn/start").params.input[0].text);
+            mkdirSync(path.dirname(pass.file), { recursive: true });
+            writeFileSync(pass.file, JSON.stringify(report(pass)));
+          } } : reviewSession({ answer: pass => report(pass) }).options;
+          const result = !native && requirement === "settings"
+            ? { review: freshReview(remedy, workspace) }
+            : await driver.run({ ref: remedy.split(" ").at(-1) }, { ...ctx, agentSessionDriverOptions: options });
+          assert.equal(result.review.buildRunId, build.runId);
+          assert.equal(result.review.verdict, "clean");
+          assert.equal((await accept()).codeReview.pass, result.review.reviewRunId);
+        } finally { await fx.cleanup(); }
+      },
+    });
+  }
+}
+
+independentReviewDriveTests.push({
+  name: "230/00 task01 E5 · historical builds and missing Git objects never use today's checkout as a baseline",
+  async run() {
+    const fx = await reviewFixture();
+    try {
+      const { item, workspace } = fx;
+      const build = await recordedBuild(item, () => {});
+      const file = runStore.runRecordPath(item, build.runId);
+      const session = reviewSession({ answer: pass => report(pass) });
+      const missing = { ...build.brief.capture, after: "f".repeat(40) };
+      for (const brief of [{ loop: { phase: "continue" } }, { phase: "build", capture: missing }]) {
+        const stored = JSON.stringify({ ...build, brief });
+        writeFileSync(file, stored);
+        await assert.rejects(reviewDriverCommand.run({ ref: item.ref }, { workspace, agentSessionDriverOptions: session.options }),
+          /owning checkout or capture a new build/u);
+        assert.equal(readFileSync(file, "utf8"), stored);
+        assert.equal((await runStore.readRuns(item)).length, 1);
+      }
+      assert.equal(session.fake.spawnCalls.length, 0);
+    } finally { await fx.cleanup(); }
+  },
+});

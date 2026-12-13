@@ -27,7 +27,7 @@ export function assembleCommandsItemStatus({ commandsResolveServices, effectsIte
   const { auditCommand } = commandsAuditServices;
   const auditItem = (ref, ctx) => auditCommand.run({ scope: ref }, ctx);
 
-  const { CODE_REVIEW_MISSING, GATE_MISSING, GATE_RED, OVERRIDE_REASON_REQUIRED, SKIP_REASON_REQUIRED, SKIP_SCOPE, codeReviewOwed, itemStatusCommand } = createItemStatusCommand({ resolveItem, resolveItemExact, requireLocalCheckout, transitionItemStatus, renderWithPropagationWarnings, threadPropagationWarnings, doctorWork, headCommit, buildNotifyEnvelope, notify, readRuns, recordReviewResult, codeReviewConfigured, ratchetCommand, contractSnapshot, auditItem });
+  const { CODE_REVIEW_MISSING, GATE_MISSING, GATE_RED, OVERRIDE_REASON_REQUIRED, SKIP_REASON_REQUIRED, SKIP_SCOPE, codeReviewOwed, itemStatusCommand } = createItemStatusCommand({ reviewCapture: runStoreServices.reviewCapture, resolveItem, resolveItemExact, requireLocalCheckout, transitionItemStatus, renderWithPropagationWarnings, threadPropagationWarnings, doctorWork, headCommit, buildNotifyEnvelope, notify, readRuns, recordReviewResult, codeReviewConfigured, ratchetCommand, contractSnapshot, auditItem });
 
   return { CODE_REVIEW_MISSING, GATE_MISSING, GATE_RED, OVERRIDE_REASON_REQUIRED, SKIP_REASON_REQUIRED, SKIP_SCOPE, codeReviewOwed, itemStatusCommand };
 }

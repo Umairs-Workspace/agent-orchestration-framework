@@ -9,6 +9,7 @@
 import { defaultApplication as aof } from "aof/default-application";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 
 import { validateReviewResult, withLens } from "../../../packages/work-loop/src/review-result.mjs";
 import { loopFixture } from "../../loop/loop-command-probe.test.mjs";
@@ -29,6 +30,7 @@ export const nit = (summary = "a variable could be named better") => ({ severity
 
 export async function codeReviewFixture({ codeReview = {}, reviewRounds, cap = 6, ...rest } = {}) {
   const fx = await loopFixture({ cap, reviewRounds, ...rest });
+  execFileSync("git", ["init", "-q"], { cwd: fx.projectRoot });
   if (codeReview != null) fx.workspace.config.work.agents = { codeReview };
   return fx;
 }
@@ -105,7 +107,8 @@ export function codeReviewRegistry(fx, { reviews = [], continues = [], onContinu
 // record the verdict on the review run (`validateReviewResult` + `runs.recordReviewResult`).
 export async function recordReview(workspace, { ref, runId, buildRunId, findings, lens = null }) {
   const item = await resolveItemExact({ workspace }, ref);
-  const identity = { ref, buildRunId, changeId: null, reviewRunId: runId };
+  const capture = (await readRuns(item)).find(r => r.runId === buildRunId)?.brief.capture;
+  const identity = { ref, buildRunId, changeId: capture?.after ? capture.baseline + ".." + capture.after : null, reviewRunId: runId };
   const verdict = validateReviewResult({ schema: 1, status: "complete", ...identity, findings }, identity);
   await recordReviewResult(item, { runId, review: withLens(verdict, lens) });
 }

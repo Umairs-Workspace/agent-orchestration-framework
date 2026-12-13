@@ -370,6 +370,7 @@ export const yarnInstallationTests = [
         'commands/counters.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error'],
         'commands/ratchet.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error'],
         // 228/ADR-001: the contract snapshot builds its commit in a throwaway index kept in a temp directory.
+        'review-capture.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error', '@aof/contracts/legacy-run-values'],
         'contract-snapshot.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error'],
         // 168: the prototype verb reads and writes its own folder's PROTOTYPE.md and log.
         'commands/prototype.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error', '@aof/foundation/fs', '@aof/foundation/markdown'],
@@ -390,7 +391,7 @@ export const yarnInstallationTests = [
         'plan-gate.mjs': ['node:path', '@aof/contracts/error', '@aof/contracts/legacy-run-values', '@aof/contracts/work-plan'],
         'commands/run-status.mjs': ['@aof/contracts/error', '@aof/contracts/legacy-run-values'],
         // 222/03: the code-review door writes a skip's reason into the story's record doc beside it.
-        'commands/item-status.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/contracts/legacy-run-values', '@aof/foundation/fs'],
+        'commands/item-status.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/foundation/fs'],
         'commands/continue.mjs': ['@aof/contracts/error'],
         'commands/resume.mjs': ['@aof/contracts/error', '@aof/contracts/loop-bounds'],
         // 152: the promote candidate list reads the backlog record docs it ranks.

@@ -45,7 +45,7 @@ export function assembleCommandsDrive({ runtimeSessionServices, loopAskServices,
   const { treeKey } = createTestRecord({ runBounded, reportDegrade });
 
   const implementation = createPhaseDrivers({
-    snapshots: { treeKey },
+    snapshots: { treeKey, reviewCapture: runStoreServices.reviewCapture },
     runtimeSession: runtimeSessionServices,
     nativeAsks: loopAskServices,
     execution: { resolveExecution, resolveExecutionResume, validateExecutionEnvelope, resolvePhaseRuntimes, nativeAdvisorFor, codeReviewSetting },

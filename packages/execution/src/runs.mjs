@@ -76,7 +76,7 @@ export function shouldRetry(record, maxAttempts) {
 }
 
 // Composition performs no I/O; callers supply application policy explicitly.
-export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnswers }) {
+export function createRunStore({ reviewCapture, reportDegrade, getAnswerTokens, readSessionAnswers }) {
   if (typeof reportDegrade !== "function") throw new TypeError("createRunStore: reportDegrade is required");
   if (typeof getAnswerTokens !== "function") throw new TypeError("createRunStore: getAnswerTokens is required");
   if (typeof readSessionAnswers !== "function") throw new TypeError("createRunStore: readSessionAnswers is required");
@@ -640,6 +640,13 @@ export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnsw
         continue;
       }
       const record = buildRecord({ runId, itemRef: item.ref, sessionId, brief, createdAt, attempt, retryOf, node, execution });
+      // Only the capture service can supply a build's tree pair, including on retry.
+      if (reviewCapture && Object.hasOwn(record.brief, "capture")) {
+        record.brief = { ...record.brief };
+        delete record.brief.capture;
+      }
+      const capture = await reviewCapture?.begin(item, record, existing);
+      if (capture) record.brief = { ...record.brief, capture };
       await persist(item, record);
       return record;
     }
@@ -836,6 +843,10 @@ export function createRunStore({ reportDegrade, getAnswerTokens, readSessionAnsw
       brief: settleRuntimeReviews(record, toState),
       updatedAt: now ?? new Date().toISOString(),
     };
+    if (toState === "done" && record.brief?.capture) {
+      const capture = await reviewCapture?.seal(item, record);
+      if (capture) updated.brief = { ...updated.brief, capture };
+    }
     if (toState === "failed") {
       updated.failureReason = failureReason ?? record.failureReason ?? null;
       // The park stamp rides the SAME →failed edge that records the reason, so a

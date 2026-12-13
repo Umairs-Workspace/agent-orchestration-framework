@@ -92,6 +92,7 @@
     "./commands/grade": "./src/commands/grade.mjs",
     "./feedback-records": "./src/feedback-records.mjs",
     "./ratchet": "./src/ratchet.mjs",
+    "./review-capture": "./src/review-capture.mjs",
     "./contract-snapshot": "./src/contract-snapshot.mjs",
     "./commands/feedback": "./src/commands/feedback.mjs",
     "./commands/counters": "./src/commands/counters.mjs",

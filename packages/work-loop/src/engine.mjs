@@ -846,7 +846,7 @@ export function decideCodeReviewOwed(input = {}) {
     // The Blockers the fix was ADMITTED for (one per defect, however many lenses reported it), else
     // the verdict's own.
     priorBlockers: priorResult?.verdict === "blockers" ? copyPlain(prior.brief?.reviewDecision?.blockers ?? priorResult.blockers ?? []) : [],
-    baseline: (priorResult?.verdict === "blockers" ? reviewedAfter(priorResult) : null)
+    baseline: build.brief?.capture?.baseline ?? (priorResult?.verdict === "blockers" ? reviewedAfter(priorResult) : null)
       ?? build.brief?.codeReview?.changeBaseline
       ?? build.brief?.lane?.baseCommit
       ?? null,

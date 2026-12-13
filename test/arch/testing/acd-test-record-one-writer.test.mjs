@@ -134,3 +134,20 @@ export const archTests = [
     },
   },
 ];
+
+archTests.push({
+  name: "arch/230 FF-23001 · capture uses treeKey and the drive and acceptance use one build lookup",
+  async run() {
+    const code = async file => stripComments(await readFile(path.join(repoRoot, file), "utf8"));
+    const capture = await code("packages/work/src/review-capture.mjs");
+    const store = await code("packages/core/src/application/bindings/run-store.mjs");
+    const status = await code("packages/work/src/commands/item-status.mjs");
+    const drive = await code("packages/work-loop/src/commands/drive.mjs");
+    assert.match(store, /createReviewCapture\(\{\s*treeKey: createTestRecord\([^)]+\)\.treeKey/u);
+    assert.match(capture, /await treeKey\(/u);
+    assert.match(capture, /function recover\b[^]*?const build = currentBuildRun\(runs\)/u);
+    assert.match(drive, /await snapshots\.reviewCapture\.recover\(/u);
+    assert.match(status, /import \{ currentBuildRun, isReviewRun \} from "\.\.\/review-capture\.mjs"/u);
+    assert.match(status, /const build = currentBuildRun\(ordered\)/u);
+  },
+});

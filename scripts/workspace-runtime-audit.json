@@ -1060,7 +1060,7 @@
     "kind": "child-process",
     "expression": "execFileAsync(\"git\", args, { cwd, timeout: 10_000, windowsHide: true, encoding: \"utf8\", maxBuffer: 64 * 1024 * 1024 })",
     "digest": "1ba1cf10abf3ddc5acdbec2e85601d39ed4484ad556733d0f195064061fcaa61",
-    "sourceDigest": "0f091c399871fedb67d7892145c2cc9e9abc6e84d5a90ef12543d90af08b9f63",
+    "sourceDigest": "92a6db5da36d23d5845e557e46c948dca4e2a3d88200b89f933c82af16e76b7b",
     "reason": "222/01: the loop's code review reads the change under review between two treeKey trees with git only (`diff --no-ext-diff`, `--name-status`, `--name-only`, each `--no-renames` and ended by `--`). A fixed program, argv built from validated tree ids, no shell, a 10 s timeout and a bounded 64 MiB buffer; the tree key itself still comes from the one producer, record.mjs treeKey (FF-19004). 229/08 adds the review pass lens (composeReviewInput, withLens); this git call and its argv are unchanged."
   }
 ]

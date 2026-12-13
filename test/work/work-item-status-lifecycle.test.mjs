@@ -909,7 +909,9 @@ async function loopReview(item, minute, buildRunId, verdict) {
     ? [{ class: "production-defect", finding: "the door admits a stale pass", file: "src/door.mjs", line: 12, evidence: "ran the fixture" }]
     : [];
   const findings = verdict === "clean" ? [] : [{ severity: verdict === "blockers" ? "blocker" : "important", summary: "a finding" }];
-  await runs.recordReviewResult(item, { runId: run.runId, review: { status: "complete", verdict, ref: item.ref, buildRunId, changeId: null, reviewRunId: run.runId, findings, blockers } });
+  const capture = (await runs.readRuns(item)).find(r => r.runId === buildRunId)?.brief.capture;
+  const changeId = capture?.after ? capture.baseline + ".." + capture.after : null;
+  await runs.recordReviewResult(item, { runId: run.runId, review: { status: "complete", verdict, ref: item.ref, buildRunId, changeId, reviewRunId: run.runId, findings, blockers } });
   await runs.completeRun(item, { runId: run.runId, outcome: "done", now: instant(minute) });
   return run.runId;
 }
@@ -1137,3 +1139,77 @@ export const workCodeReviewDoorTests = [
     },
   },
 ];
+
+workCodeReviewDoorTests.push({
+  name: "230/00 task02 E7 E8 · bookkeeping survives and implementation, mode, declared additions, deleted and contract paths reopen review",
+  run: () => withReviewFixture({ codeReview: true }, async ({ root, ctx, items }) => {
+    const item = items["05"];
+    const doc = path.join(item.dir, "STORY.md");
+    const tasks = path.join(item.dir, "tasks");
+    await mkdir(tasks);
+    await writeFile(doc, (await readFile(doc, "utf8")).replace(/^---/u, "---\nfiles: [future.js]"));
+    const feature = "@executable\nFeature: prices\n  Scenario: price\n    Then price is one\n";
+    const task = path.join(tasks, "00_price.feature");
+    await writeFile(task, feature);
+    const old = path.join(root, "old.js"), impl = path.join(root, "new.js"), test = path.join(root, "price.test.js");
+    await writeFile(old, "original");
+    const build = await runs.startRun(item, { brief: { phase: "build" }, now: instant(1) });
+    await rm(old);
+    await writeFile(impl, "original");
+    await writeFile(test, "new test");
+    await runs.completeRun(item, { runId: build.runId, outcome: "done", now: instant(2) });
+    const review = await loopReview(item, 3, build.runId, "findings");
+    await writeFile(doc, (await readFile(doc, "utf8")) + "\n## Review notes\nReviewed.\n");
+    await writeFile(path.join(root, "stock.js"), "another story");
+    for (const [file, before, after] of [
+      [impl, "original", "modified"], [old, null, "restored"], [test, "new test", null], [test, "new test", "changed"],
+      [path.join(root, "future.js"), null, "added"], [task, feature, feature + "    And extra\n"], [task, feature, null],
+      [path.join(tasks, "01_more.feature"), null, feature],
+    ]) {
+      if (after == null) await rm(file); else await writeFile(file, after);
+      await assertRefused(ctx, item);
+      if (before == null) await rm(file); else await writeFile(file, before);
+    }
+    if (process.platform !== "win32") {
+      const { chmod } = await import("node:fs/promises");
+      await chmod(impl, 0o755);
+      await assertRefused(ctx, item);
+      await chmod(impl, 0o644);
+    }
+    assert.equal((await moveDone(ctx, item)).codeReview.pass, review);
+  }),
+}, {
+  name: "230/00 task02 E9 · a late verdict cannot cover a newer identical build",
+  run: () => withReviewFixture({ codeReview: true }, async ({ ctx, items }) => {
+    const item = items["05"];
+    const earlier = await loopBuild(item, 1);
+    await loopBuild(item, 2);
+    await loopReview(item, 3, earlier, "clean");
+    await assertRefused(ctx, item);
+  }),
+}, {
+  name: "230/00 task01 E6 · a clean operator review covers a hand build with no run",
+  run: () => withReviewFixture({ codeReview: true, stories: { "05": "in-progress" } }, async ({ ctx, items }) => {
+    const review = await handReview(ctx, items["05"], 1, "clean");
+    assert.equal((await moveDone(ctx, items["05"])).codeReview.pass, review);
+  }),
+});
+
+workCodeReviewDoorTests.push({
+  name: "230/00 task02 · a different lens, decision pass or truncated tree pair cannot clear code review",
+  run: () => withReviewFixture({ codeReview: true }, async ({ ctx, items }) => {
+    const item = items["05"];
+    const buildRunId = await loopBuild(item, 1);
+    const [{ brief: { capture } }] = await runs.readRuns(item);
+    const pair = capture.baseline + ".." + capture.after;
+    for (const [minute, phase, lens, changeId] of [
+      [2, "review", "security", pair], [3, "decision-review", null, pair], [4, "review", null, capture.after],
+    ]) {
+      const { runId } = await runs.startRun(item, { brief: { phase }, now: instant(minute) });
+      const review = { status: "complete", verdict: "clean", ref: item.ref, buildRunId, changeId, reviewRunId: runId, lens };
+      await runs.recordReviewResult(item, { runId, review });
+      await runs.completeRun(item, { runId, outcome: "done", now: instant(minute) });
+      assert.equal((await assertRefused(ctx, item)).detail.build, buildRunId);
+    }
+  }),
+});

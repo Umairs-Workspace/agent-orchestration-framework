@@ -1,12 +1,12 @@
 import { readFile, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
-import { currentRunPhase } from "@aof/contracts/legacy-run-values";
+import { currentBuildRun, isReviewRun } from "../review-capture.mjs";
 import { itemStatusEdges } from "../lifecycle.mjs";
 import { budgetGroup } from "../doctor/budget.mjs";
 import { parseFeature } from "../feature-parse.mjs";
 import { appendRecordLine, readItemMeta } from "../records.mjs";
-import { admitThroughPlan, checkStepSkip, isPlanStepRun, planCodeReview, rangeGates, readItemPlan, recordStepSkip, waivedSteps } from "../plan-gate.mjs";
+import { admitThroughPlan, checkStepSkip, planCodeReview, rangeGates, readItemPlan, recordStepSkip, waivedSteps } from "../plan-gate.mjs";
 import { SIGN_OFF_FORM, SIGN_OFF_HEADING_TEXT, taskLabel, unsignedTasks } from "../uat-signoff.mjs";
 import { readWorkItemView } from "../store/work-item-store.mjs";
 import { writeText } from "@aof/foundation/fs";
@@ -44,10 +44,6 @@ const SKIP_REASON_REQUIRED = "code-review-skip-reason-required";
 const SKIP_SCOPE = "code-review-skip-scope";
 const CODE_REVIEW_VERDICTS = Object.freeze(["clean", "findings"]);
 const SKIP_HEADING = "## Code review skipped";
-const NOT_A_CHANGE = Object.freeze(["refine", "verify"]);
-const phaseOf = (run) => currentRunPhase(run?.brief?.loop?.phase) ?? null;
-const isReviewRun = (run) => !isPlanStepRun(run) && (phaseOf(run) === "review" || (run?.brief?.reviewResult != null && typeof run.brief.reviewResult === "object"));
-const isBuildRun = (run) => !isPlanStepRun(run) && !isReviewRun(run) && run?.brief?.wave == null && !NOT_A_CHANGE.includes(phaseOf(run));
 const byRunId = (left, right) => (left.runId < right.runId ? -1 : left.runId > right.runId ? 1 : 0);
 const reviewedBuild = (run) => run?.brief?.reviewResult?.buildRunId ?? run?.brief?.codeReview?.buildRunId ?? null;
 const completeVerdict = (run) => (run?.brief?.reviewResult?.status === "complete" ? run.brief.reviewResult : null);
@@ -56,11 +52,6 @@ const isClean = (run) => {
   if (result == null) return false;
   return result.verdict === "clean" || result.verdict === "findings" || run.brief?.reviewDecision?.act === "promote";
 };
-
-// The newest build run of a story, or null when none is recorded (an operator build with no run).
-function currentBuildRun(runs, { except = null } = {}) {
-  return [...(Array.isArray(runs) ? runs : [])].filter((run) => run?.runId !== except && isBuildRun(run)).sort(byRunId).at(-1) ?? null;
-}
 
 // codeReviewOwed({ runs, settings, planned }) -> `{ owed, source, build, pass, stale, planReason? }`. `settings` is whether
 // `work.agents.codeReview` is configured, and `planned` the plan's own requirement (`{ reason }`, 229/ADR-004
@@ -73,9 +64,24 @@ function codeReviewOwed({ runs = [], settings = false, planned = null } = {}) {
   const buildId = build?.runId ?? null;
   const verdicts = ordered.filter((run) => isReviewRun(run) && completeVerdict(run) != null);
   const latest = verdicts.filter((run) => reviewedBuild(run) === buildId).at(-1) ?? null;
-  const pass = latest != null && isClean(latest) ? latest.runId : null;
+  const result = completeVerdict(latest);
+  const capture = build?.brief?.capture;
+  const bound = capture == null
+    ? build == null || result?.by === "aof:review"
+    : capture.after && result?.ref === build.itemRef && result.reviewRunId === latest.runId
+      && result.changeId === capture.baseline + ".." + capture.after;
+  const pass = bound && latest?.state === "done" && isClean(latest) ? latest.runId : null;
   const stale = pass == null ? verdicts.filter((run) => isClean(run) && reviewedBuild(run) !== buildId).at(-1)?.runId ?? null : null;
   return { owed: source !== null && pass === null, source, build: buildId, pass, stale, ...(source === "plan" ? { planReason: planned.reason ?? null } : {}) };
+}
+
+async function checkedReview(item, runs, settings, planned, capture) {
+  const answer = codeReviewOwed({ runs, settings, planned });
+  const build = currentBuildRun(runs);
+  if (answer.source && answer.pass && build?.brief?.capture && !await capture?.current(item, build)) {
+    return { ...answer, owed: true, stale: answer.pass, pass: null };
+  }
+  return answer;
 }
 
 function codeReviewRefusal(item, answer) {
@@ -105,7 +111,7 @@ async function recordCodeReviewSkip(item, reason, now) {
 }
 
 // Core supplies configured resolution, execution, notification and transition services.
-export function createItemStatusCommand({ resolveItem, resolveItemExact, requireLocalCheckout, transitionItemStatus, renderWithPropagationWarnings, threadPropagationWarnings, doctorWork, headCommit, buildNotifyEnvelope, notify, readRuns = async () => [], recordReviewResult = null, codeReviewConfigured = () => false, ratchetCommand = null, contractSnapshot = null, auditItem = null }) {
+export function createItemStatusCommand({ reviewCapture, resolveItem, resolveItemExact, requireLocalCheckout, transitionItemStatus, renderWithPropagationWarnings, threadPropagationWarnings, doctorWork, headCommit, buildNotifyEnvelope, notify, readRuns = async () => [], recordReviewResult = null, codeReviewConfigured = () => false, ratchetCommand = null, contractSnapshot = null, auditItem = null }) {
 // work:status — read or MOVE an item's lifecycle status, through the one guarded door.
 //
 // THE DEFECT THIS CLOSES (operator, 2026-08-16: "when it starts a story it doesn't mark it
@@ -320,7 +326,7 @@ async function storiesOwingReview(milestone, ctx) {
     if (meta.status === "done") continue;
     // A story whose plan cannot be read is named too: whether it owes a review is unknown, and unknown owes.
     const plan = await readItemPlan(story).catch((error) => (error?.code === "plan-unreadable" ? { unreadable: true } : Promise.reject(error)));
-    if (plan?.unreadable === true || codeReviewOwed({ runs: await readRuns(story), settings, planned: planCodeReview(plan?.plan) }).owed) owing.push(story.ref);
+    if (plan?.unreadable === true || (await checkedReview(story, await readRuns(story), settings, planCodeReview(plan?.plan), reviewCapture)).owed) owing.push(story.ref);
   }
   return owing;
 }
@@ -743,7 +749,7 @@ const itemStatusCommand = {
     const acceptRuns = accepting ? await readRuns(item) : [];
     let codeReviewAdmission = null;
     if (accepting && item.type === "story") {
-      const answer = codeReviewOwed({ runs: acceptRuns, settings: codeReviewConfigured(ctx.workspace.config) === true, planned: planCodeReview(itemPlan?.plan) });
+      const answer = await checkedReview(item, acceptRuns, codeReviewConfigured(ctx.workspace.config) === true, planCodeReview(itemPlan?.plan), reviewCapture);
       if (answer.owed && !skipAsked && stepSkip?.steps.includes("code-review") !== true) codeReviewRefusal(item, answer);
       codeReviewAdmission = answer.owed || answer.source != null ? answer : null;
     }
