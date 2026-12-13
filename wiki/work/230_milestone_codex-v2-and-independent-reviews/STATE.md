@@ -5,10 +5,15 @@ doc: state
 
 ## Progress
 
-2026-12-13 — All [seven stories](SPEC.md#stories) are in review. All 25 task files
+2026-12-13 — Refined [07](stories/07_story_delegate-within-a-story/STORY.md) under
+ADR-008. Three tasks cover story ownership, choosing independent work and verifying
+helper results. The eight proposed examples raised no open business questions.
+Stories 00–06 remain in review. AOF created 07's first execution plan at intake
+with judgement pending. Next run `$aof-assess 230/07`, then `$aof-build 230/07`.
+
+2026-12-13 — Before 07 was added, stories 00–06 entered review. All 25 task files
 are ticked. `aof work next 230 --through-review` returned `done` with no held work.
-The milestone build run `20261213T173346999Z-0001` closed successfully. The milestone
-stays in progress until acceptance. Next run `$aof-verify 230`.
+The milestone build run `20261213T173346999Z-0001` closed successfully.
 
 The resumed build completed 03–06 in this checkout, one ready story at a time.
 Structural, behavioural, craft and security checks found no remaining blockers in
@@ -24,6 +29,11 @@ Each has declared context, write ownership and dependencies. None has a task con
 plan format, `build` name and lifecycle commands before writing the affected contracts.
 
 ## Notes & decisions in flight
+
+- 2026-12-13 — The first 07 run wrote a run record before the local database refused
+  the status update. Closed that attempt as failed and restarted through AOF. Decision
+  review was off at the 07 checkpoint. The v2 guide change retains the current helper
+  permissions and handles no new personal data.
 
 - 2026-12-13 — 230/03 attempt 2 resumed build `20261213T155432914Z-0001`, reclaimed
   as `runtime_offline` after the test handoff below. Delivery recall returned the
@@ -99,6 +109,7 @@ the checks each story owes. FF-23003 and FF-23007 share a test file still to be 
 
 All seven controls rejected their negative examples and passed against the unchanged
 implementation. [Verification](VERIFICATION.md) records the mutations and failures.
-Run the milestone regression gate and the six manual scenarios in 00, 01, 04 and 06
-during verification. Scripted sessions tested review ordering, recovery and handoff.
+Run the milestone regression gate, the six manual scenarios in 00, 01, 04 and 06,
+and the two 07 launch comparisons during verification. Scripted sessions tested review
+ordering, recovery and handoff.
 The portal replay, unseen comparison and live runtime sessions still need evidence.

@@ -82,6 +82,9 @@ and refine revises only the choices the operator returns to it.
   and installed guidance. A model ID in a helper's TOML shows how it is configured. Selecting
   that helper requires a launcher that exposes named profiles. Otherwise work inline and avoid
   claiming a helper ran on the pinned model. See [227's live observation](../227_milestone_codex-prompt-v2/VERIFICATION.md#22701--accepted-with-a-measured-capability-limit).
+- **Allow delegation within one story.** When only one story is ready, keep its build in
+  the current checkout. An orchestrated session can still use helpers for independent
+  work inside that story. Preserve solo mode, dispatch limits and review independence.
 
 ### Run decision review before contract authoring
 
@@ -210,6 +213,7 @@ and never counts as a clean verdict. A generic plan skip cannot substitute for i
 - [ ] [04 · A fresh reviewer challenges decisions on Claude or Codex](stories/04_story_independent-decision-verdict/STORY.md)
 - [ ] [05 · The operator can keep or return each decision and recover after a stop](stories/05_story_settle-decision-findings/STORY.md)
 - [ ] [06 · Refinement pauses before contracts and every build checks the current review](stories/06_story_gate-contracts-and-builds/STORY.md)
+- [ ] [07 · An orchestrated build can delegate work within a single story](stories/07_story_delegate-within-a-story/STORY.md)
 
 00 and 01 can proceed together. Decision review reuses the corrected build review machinery
 from 00. Complete 01 before making prompt v2 the default. See the

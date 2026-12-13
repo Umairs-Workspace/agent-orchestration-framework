@@ -212,6 +212,31 @@ A parallel set of open asks on one ref loses routing. Reuse the question channel
 run writers. Display the exact next command on both prompt generations and prove it works
 after a process restart.
 
+## ADR-008 · Separate story dispatch from delegation within a build
+
+**Context.** On 2026-12-13 the build of 03–06 ran one story at a time. The v2 milestone
+guide forbade helpers for each of those stories. The build procedure allowed independent
+parts to go to helpers. A wave describes which stories can run together. It says nothing
+about whether the tests for a settled interface can proceed alongside its implementation.
+
+**Decision.** For prompt v2, supersede the blanket restriction on spawning in
+[m71/ADR-006](../archive/71_milestone_loop-discipline/ARCHITECTURE.md#adr-006--review-lanes-are-spawned-concurrently-with-a-small-stagger-and-execution-mode-is-read-off-the-wave-rather-than-off-static-config)
+only for work inside a story. Keep the wave result and its dispatch semantics. One member
+stays with its owner in the assigned checkout. The session never starts another build
+for that member. A driven session leaves lane creation to the loop, as in m129/ADR-001.
+
+Use the effective session mode and the existing delegation guide to decide whether
+independent work merits a helper. Keep parallel writes disjoint within the story's
+declared files. Serialise work that shares a decision or a file. The main session
+checks the result, owns the records and reports the choice. Retain ADR-002's launcher
+limits and the existing separation between implementation and independent review.
+
+**Alternatives and consequences.** Changing the wave result would let a session dispatch
+a second build. Requiring a helper on every story would add startup cost to small changes.
+Keep the criteria in the shared guide and check the instructions an operator actually
+installs. No new mode, CLI flag, scheduling API or helper permission is needed.
+Version 1 retains its existing behaviour.
+
 ## Fitness functions
 
 | id | invariant | enforced by (arch-test) | from |
@@ -257,3 +282,10 @@ unrelated importers, use the existing registered suites, and treat future files 
 with no graph coverage as unknown. Framing recall `0d61c006-c83f-41fd-929c-443b1e5c310c`
 informed the separate interactive and driven routes, cold launch and one-turn input limit.
 The captured-payload lesson from 38 informs the live verification requirement.
+
+For 07 the code graph built at 2026-12-13T20:12:17.588Z with 24,407 nodes, 54,270 edges
+and no extraction egress. The registered prompt-version suite already consumes the mode
+resolver and bundle renderer. The graph does not cover Markdown. Following the v2 bundle
+descriptor by hand connects the shared guides, runtime build procedures and Codex contract
+to their installed copies. Keep those changes and their rendering checks together in 07.
+The engine's 72 dependents need no change to the wave result.
