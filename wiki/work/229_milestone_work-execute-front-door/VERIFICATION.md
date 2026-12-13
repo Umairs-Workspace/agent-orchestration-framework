@@ -60,6 +60,24 @@ Definition of Done; `aof work init`, an isolated `AOF_GLOBAL_HOME`, then
 verifies → `stories/04_story_aof-work-start-runs-the-plan/tasks/01_a-range-plan-follows-the-coupling.feature`
 (the parallel-members scenario, whose stand-in runtime could not reach the spawn's bound)
 
+### The fix of 229/04 (F-01, F-02) and the sweep that followed it
+
+- `test/loop/plan/work-start.test.mjs` gained four `@bug` cases (the fuse's sizing; the lane runner's bound and its
+  refusal to merge a lane cut off or ended in an error; a member's own halt and remedy in the range's answer and
+  line; the spawns' bounds and the lane read on resume): 35 cases, green.
+  verifies → `stories/04_story_aof-work-start-runs-the-plan/tasks/00_start-runs-an-item.feature`,
+  `stories/04_story_aof-work-start-runs-the-plan/tasks/01_a-range-plan-follows-the-coupling.feature`
+- A read-only judge reviewed the first version (structural and craft): no Blocker, four Importants, five Nits;
+  all were fixed before 229/04 returned to review (STATE, 2026-12-13).
+- Every `test/arch` control (568 files) and the plan, stop/resume, range, census and golden suites, run by file
+  with `scripts/test-shard.mjs` in batches, each with its own `AOF_GLOBAL_HOME`: green after F-10's fixes, but
+  for `test/loop/loop-command-stops.test.mjs`, whose one slow row is F-09 (green in 228's gate).
+- Live, on the same throwaway two-chore project, now with Sonnet for verify (Haiku had twice put its completion
+  marker inside a sentence): `aof work start 01-02` printed `01-02 — range done.`, both chores `done`,
+  `greeting.txt` `hello` then `world`, 02 run after 01, each in its own lane, both merged and removed. Member 01's
+  loop ran 16 min 50 s and 02's 1 min 44 s, each far past the old one-minute kill. A run stopped part way merged
+  nothing home and kept its lane.
+
 ## Findings
 
 | id | observed | type | severity | triage | routed-to | status |
@@ -72,12 +90,22 @@ verifies → `stories/04_story_aof-work-start-runs-the-plan/tasks/01_a-range-pla
 | F-06 | A plan's `security-review` step carries a model, effort and runtime, but its session takes the review phase's choices: `PLAN_STEP_PHASES` gives the step no phase of its own. | Contract | Non-blocker | Recorded at 229/08 and routed as an operator story. No prior finding matched. | Backlog (operator's story) | Deferred |
 | F-07 | The loop prints `Accepted milestone 01.` for a chore it verified done (`commands/loop.mjs:961-966` treats every all-digit ref as a milestone). Before 229/02 a chore never reached the loop's verify. | Copy | Low | Seen live. The driven rows carry no item type, so the fix threads it through every `drivenRow` site. No prior finding matched. | Backlog | Deferred |
 | F-08 | `README.md`'s `aof work loop` line still documented `--stop`, `--resume` and `--resume --reclaim`, which 229/05 removed. | Docs | Low | No control reads the README's switch text. | 229 (verify) | Fixed at verify: the line names `aof work stop` and `aof work resume [--reclaim]`. |
-| F-09 | The pre-gate sweep, one `aof test … --reason` over 777 named suites (every `test/arch` control and each suite naming the renamed verbs), stopped making progress after about 20 minutes: the `test-shard.mjs` process sat at 0% CPU with no child for over 5 minutes, holding three kqueues and three directory handles open, and its log stayed empty. It was stopped (exit 143), so the sweep has no verdict. | Tooling | Non-blocker | Second occurrence of m228/F-07 (same command shape, same idle shard). New evidence: the open kqueues and directory handles point at `fs.watch` watchers a suite leaves open, holding the shard's event loop after its last case. | Backlog | Deferred. The accepted stories rest on their own suites and controls, which is the story gate. |
+| F-09 | The pre-gate sweep, one `aof test … --reason` over 777 named suites (every `test/arch` control and each suite naming the renamed verbs), stopped making progress after about 20 minutes: the `test-shard.mjs` process sat at 0% CPU with no child for over 5 minutes, holding three kqueues and three directory handles open, and its log stayed empty. It was stopped (exit 143), so the sweep has no verdict. | Tests | Non-blocker | Second occurrence of m228/F-07. Cause found: `test/loop/loop-command-stops.test.mjs` "131/03 task06 — the next invocation reports a loop that died…", row "waiting on a human". Its ask wait reads the open ask as answered, so the resume re-drives the run's session through the real session driver, which the fixture never ends; the drive waits its 30-minute start-to-close bound (three pending timers traced to `session-driver.mjs`'s heartbeat and deadline). The same at 228's accept commit `6252b84c` and at HEAD before 229/07. A suite run in one shard stalls on it; the sharded gate absorbs it inside a unit. | Backlog | Deferred: give that row an ask that stays open and parks, so it ends at once. |
 | F-10 | The run of every `test/arch` control over the fix's reach was red on 17 cases in code 229's earlier stories wrote, which no story lane had selected: `test/loop/plan/`'s index was reached only through `test/loop/index.mjs`, so the registry missed it (FF-11906, and the runtime-boundary census); 229/08's benchmark and approval read the primary checkout inside the ladder (FF-12905); 229/05's `stop.mjs` read `.archived` itself (FF-12706); 229/04's `range-plan.mjs` held its own record-doc map (FF-16801) and a silent `.catch` (m42-item-3); 229/00's `assess.mjs` held its own ADR id pattern (FF-6604) and its own walk of a milestone's stories (FF-12701), and parsed `.number` unlisted (FF-12702); `work-plan.mjs` spelled the token `intake` (FF-12704); 229/07's control narrowed a walk with no non-vacuity leg (FF-11902), its `files:` and 230/06's missed renders (FF-7106); and three controls pinned facts 229 changed: the projection's import set (FF-7801), `work.loop.maxAttempts`'s authority (FF-6902) and the printer ceiling 229/08 raised to 12 (128/01). | Code and controls | Blocker (gate) | The class of m201's and m228's pre-gate reds: repo-wide controls no story lane selects. No prior finding with this cause and evidence. | 229 (verify) | Fixed at verify: each code site moved onto its one home (the registry, the ladder's handed path, `isLiveStreamRow`, `recordDoc`, `headingCaptureRe`, `listItems`, `INITIAL_PLAN_STAGE`); each control amended with its reason where 229 changed the fact it pins; the runtime audit re-stamped. |
+| F-11 | The regression gate at `b965b1ff` (49.2 min, sharded) was red on four cases: `asset-base-seam/01` read `bundle/commands/autonomous.md`, which 229/07 deleted; `work-store/208-01` drew the `loop` diagram subject 229/01 retired; `loop-ready/01`'s fixture set `work.autonomous.maxAttempts`, which 229/07 renamed; and 131/01's run-store control read the fuse's `asks` parameter in `commands/start.mjs` as a run record's reserved key. | Tests and code | Blocker (gate) | 229's own, outside every story lane and the arch sweep: three fixtures still spelled what 07 and 01 retired, and one name collided with a reserved key. No prior finding with this cause and evidence. | 229 (verify) | Fixed at `b4dbca99`: the parameter is `waitsOnAsks`, the three fixtures name what exists. The four suites plus `work-start`, `run-store-record` and `acd-stream-reindex-cascade` ran green by file: 109 cases. Not re-run as a gate, under the operator's standing rule. |
 
 Health items recorded at the builds and not yet ledgered are now TECH_DEBT items 95 (the approval answer is
 read by two private rules) and 96 (the review lenses are composed at four sites). TECH_DEBT item 92 was
 re-measured as 229/05 asked: `commands/loop.mjs` is 2,374 lines, against 2,376 at 228's accept.
+
+## Regression gate
+
+One run, `aof work regression-gate 229` in a clean detached worktree of `b965b1ff` with cloned `node_modules`
+and an isolated `AOF_GLOBAL_HOME`: red on four cases in 49.2 min (REGRESSION.md, F-11). Its two `not isolated`
+rows do not fail it: 201/03's judge timeout under load, a known flake, and `acd-stream-reindex-cascade`, which ran
+its four cases green alone. The slowest file was `loop-command-stops.test.mjs` at 2,446 s summed, F-09's slow
+row. The four reds were fixed at `b4dbca99` and are green by file, and the milestone's `done` carries a
+`--gate-override` citing this run and that commit.
 
 ## Accept decision
 
@@ -93,3 +121,10 @@ re-measured as 229/05 asked: `commands/loop.mjs` is 2,374 lines, against 2,376 a
   whose fix touches the start binding and the range runner they build on. 229/07's change is still uncommitted.
 - **The milestone stays open.** No regression gate was run: it answers only the milestone's own `done`, which
   waits on 229/04 to 229/07.
+- **Milestone accepted 2026-12-13, on the operator's standing rule:** every story is done, `aof work validate 229`
+  passes, no blocker finding is open, and the gate's four reds are fixed and green by file (F-11), so `done`
+  carries `--gate-override` rather than a second gate run.
+- **Accepted 2026-12-13, on the second pass (`aof:verify 229` after the inline fix):** 229/04, 229/05, 229/06 and
+  229/07. 229/04 passed its `@bug` scenarios and the live range; 05 to 07 passed their suites and controls, and
+  each depends only on stories now done. None owes a code review or a plan step, and none holds `@uat` work.
+  Each carries its OUTCOME.md and RETROSPECTIVE.md.

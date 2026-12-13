@@ -4,7 +4,7 @@ number: 05
 slug: one-way-to-stop-and-resume
 title: "One way to stop and one way to resume"
 parent: 229
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-11
 updated: 2026-12-13

@@ -4,7 +4,7 @@ number: 04
 slug: aof-work-start-runs-the-plan
 title: "aof work start runs a plan, across items as well"
 parent: 229
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-11
 updated: 2026-12-13

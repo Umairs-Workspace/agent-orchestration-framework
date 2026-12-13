@@ -3,7 +3,7 @@ type: milestone
 number: 229
 slug: work-execute-front-door
 title: "aof work start assesses the work and runs the plan it chose"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-08
 updated: 2026-12-13
@@ -163,10 +163,10 @@ Out of scope:
 - [x] [01 · /aof:assess adds the steps that need judgement and draws the plan](stories/01_story_assess-adds-judgement-and-draws-the-plan/STORY.md)
 - [x] [02 · The loop runs an item's steps from its plan](stories/02_story_the-loop-runs-the-plan/STORY.md)
 - [x] [03 · Acceptance refuses an item until its required steps have run](stories/03_story_acceptance-requires-the-plans-steps/STORY.md)
-- [ ] [04 · aof work start runs a plan, across items as well](stories/04_story_aof-work-start-runs-the-plan/STORY.md)
-- [ ] [05 · One way to stop and one way to resume](stories/05_story_one-way-to-stop-and-resume/STORY.md)
-- [ ] [06 · aof:continue is aof:build](stories/06_story_continue-is-build/STORY.md)
-- [ ] [07 · aof:autonomous is gone](stories/07_story_autonomous-is-gone/STORY.md)
+- [x] [04 · aof work start runs a plan, across items as well](stories/04_story_aof-work-start-runs-the-plan/STORY.md)
+- [x] [05 · One way to stop and one way to resume](stories/05_story_one-way-to-stop-and-resume/STORY.md)
+- [x] [06 · aof:continue is aof:build](stories/06_story_continue-is-build/STORY.md)
+- [x] [07 · aof:autonomous is gone](stories/07_story_autonomous-is-gone/STORY.md)
 - [x] [08 · The loop runs a security review, a benchmark and an approval](stories/08_story_the-loop-runs-the-new-steps/STORY.md)
 
 00 is the plan record ([ADR-001](ARCHITECTURE.md#adr-001-the-plan-is-a-json-record-at-executionplanjson-and-its-vocabulary-has-one-home-in-aofcontracts),

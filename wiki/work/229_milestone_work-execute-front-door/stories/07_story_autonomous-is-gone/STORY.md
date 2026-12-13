@@ -4,7 +4,7 @@ number: 07
 slug: autonomous-is-gone
 title: "aof:autonomous is gone"
 parent: 229
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-11
 updated: 2026-12-13

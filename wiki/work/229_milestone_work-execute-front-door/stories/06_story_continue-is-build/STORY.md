@@ -4,7 +4,7 @@ number: 06
 slug: continue-is-build
 title: "aof:continue is aof:build"
 parent: 229
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-11
 updated: 2026-12-13
