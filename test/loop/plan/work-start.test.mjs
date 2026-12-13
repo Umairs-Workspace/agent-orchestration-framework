@@ -503,12 +503,12 @@ export const workStartTests = [
     run: () => {
       const bounds = { startToCloseMs: 30 * 60_000, startupGraceMs: 5 * 60_000, scheduleToCloseMs: 2 * 3_600_000 };
       const drive = 35 * 60_000;
-      const quiet = { bounds, repair: false, asks: false };
+      const quiet = { bounds, repair: false, waitsOnAsks: false };
       const chore = memberLoopFuseMs({ steps: ["build", "verify"], caps: { build: 3, verify: 3 }, ...quiet });
       assert.equal(chore, 3 * drive + 3 * 2 * drive, "build once, verify for the story and the item, three attempts each");
       assert.ok(chore > DEFAULT_DEADLINE_MS, "far past the seam's default");
-      assert.equal(memberLoopFuseMs({ steps: ["build", "verify"], caps: { build: 3, verify: 3 }, bounds, repair: true, asks: false }), 2 * chore, "a repair session per drive doubles it");
-      assert.equal(memberLoopFuseMs({ steps: ["build"], caps: { build: 1 }, bounds, repair: false, asks: true }), drive + bounds.scheduleToCloseMs, "a drive that may ask waits its ask's bound too");
+      assert.equal(memberLoopFuseMs({ steps: ["build", "verify"], caps: { build: 3, verify: 3 }, bounds, repair: true, waitsOnAsks: false }), 2 * chore, "a repair session per drive doubles it");
+      assert.equal(memberLoopFuseMs({ steps: ["build"], caps: { build: 1 }, bounds, repair: false, waitsOnAsks: true }), drive + bounds.scheduleToCloseMs, "a drive that may ask waits its ask's bound too");
       assert.equal(memberLoopFuseMs({ steps: ["build"], caps: { build: 2 }, stories: 4, ...quiet }), 4 * 2 * drive, "a story step runs once per story");
       assert.equal(memberLoopFuseMs({ steps: ["refine"], caps: { refine: 1 }, stories: 4, ...quiet }), 4 * drive, "refine is driven per story");
       assert.equal(memberLoopFuseMs({ steps: ["code-review"], caps: { review: 2 }, ...quiet }), 2 * 2 * drive, "a review round may send a fix back to build");

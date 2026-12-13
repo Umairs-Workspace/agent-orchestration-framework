@@ -88,9 +88,9 @@ export const assetBaseSeamTests = [
       try {
         setSeaSentinelForTest(true);
         setSidecarAnchorForTest(fixture);
-        const throughSeam = readAssetText("bundle", "commands/autonomous.md");
-        const direct = readFileSync(path.join(fixture, "bundle", "commands", "autonomous.md"), "utf8");
-        assert.equal(throughSeam, direct, "reading a nested bundle member (commands/autonomous.md) through the seam returns its packaged bytes");
+        const throughSeam = readAssetText("bundle", "commands/build.md");
+        const direct = readFileSync(path.join(fixture, "bundle", "commands", "build.md"), "utf8");
+        assert.equal(throughSeam, direct, "reading a nested bundle member (commands/build.md, 229/07 retired autonomous.md) through the seam returns its packaged bytes");
       } finally {
         resetSeam();
         await rm(fixture, { recursive: true, force: true });

@@ -52,8 +52,8 @@ export const loopFlagArgs = (flags) => [
 // A timer longer than this fires at once, so no fuse is armed past it.
 export const MAX_FUSE_MS = 2 ** 31 - 1;
 const REVIEW_PHASE = PLAN_STEP_PHASES[STEP.codeReview];
-export function memberLoopFuseMs({ steps, caps = {}, cap = 1, stories = 1, bounds, benchmarkMs = 0, repair = true, asks = true }) {
-  const drive = bounds.startToCloseMs + bounds.startupGraceMs + (asks ? bounds.scheduleToCloseMs : 0);
+export function memberLoopFuseMs({ steps, caps = {}, cap = 1, stories = 1, bounds, benchmarkMs = 0, repair = true, waitsOnAsks = true }) {
+  const drive = bounds.startToCloseMs + bounds.startupGraceMs + (waitsOnAsks ? bounds.scheduleToCloseMs : 0);
   let total = 0;
   for (const step of steps) {
     if (step === STEP.approve) {
@@ -103,7 +103,7 @@ export function createLaneItemRunner({ invokeRegistered, spawnLoop, commitLane, 
       bounds: loopBoundsFromConfig(workspace),
       benchmarkMs: benchmarkFromConfig(workspace)?.timeLimitMs ?? 0,
       repair: flags.noRepair !== true && loopRepairFromConfig(workspace) !== false,
-      asks: flags.autonomous !== true,
+      waitsOnAsks: flags.autonomous !== true,
     });
   }
   async function carry(lane, folders) {

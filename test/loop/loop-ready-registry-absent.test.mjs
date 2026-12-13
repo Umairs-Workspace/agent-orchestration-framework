@@ -13,7 +13,8 @@ function injectedBase(states) {
   return computeLoopReady({
     findings: states[0] === "fail" ? [{ severity: "error" }] : [],
     config: {
-      work: { autonomous: states[1] === "pass" ? { maxAttempts: 3 } : {} },
+      // 229/ADR-007 §2: the ceiling is `work.loop.maxAttempts`.
+      work: { loop: states[1] === "pass" ? { maxAttempts: 3 } : {} },
       memory: states[2] === "pass" ? { backend: "local" } : {},
     },
     snapshot: {

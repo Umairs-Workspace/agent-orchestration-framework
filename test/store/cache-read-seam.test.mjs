@@ -1,3 +1,4 @@
+import { planLoopWaves } from "@aof/work/ready-wave";
 import { defaultApplication as _aofApplication } from "aof/default-application";
 import { defaultWorkspace as _aofWorkspace } from "aof/workspace-services";
 // Traceability wiring for milestone 43 / story 06 (the readers migrate), task
@@ -176,7 +177,7 @@ async function withSelectedStore(body) {
     }, config: { ...base.config, work: { ...base.config.work, loop: { concurrency: "refine_first" }, diagrams: { enabled: false } } } };
     const invoke = (id, input) => _aofApplication.invoke(id, input, { workspace,
       globalWorkStoreOptions: { env: fx.env }, effectsJournalOptions: { env: fx.env } });
-    return body({ fx, invoke });
+    return body({ fx, invoke, workspace });
   });
 }
 
@@ -229,10 +230,10 @@ export const cacheReadSeamTests = [
     }),
   },
   {
-    name: "work-store/208-01 assembled diagram planning reads selected driver and children",
-    run: () => withSelectedStore(async ({ invoke, fx }) => {
-      const result = await invoke("diagram:plan", { ref: "10", adr: "loop" });
-      const plan = JSON.parse(await readFile(path.join(fx.root, result.plan), "utf8"));
+    // 229/01 retired the `loop` diagram subject; the plan diagram draws a milestone's build waves through this planner.
+    name: "work-store/208-01 the plan diagram's build waves read the selected driver and children",
+    run: () => withSelectedStore(async ({ workspace }) => {
+      const plan = await planLoopWaves(workspace.workDir, "10", { projectRoot: workspace.projectRoot, workspace });
       assert.deepEqual(plan.waves.map(wave => wave.members.map(item => item.ref)), [["10/00"], ["10/01"]]);
     }),
   },
