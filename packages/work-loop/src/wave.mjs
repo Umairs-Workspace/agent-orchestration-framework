@@ -59,6 +59,7 @@ const ownerGoneLine = (entry, horizon) => (entry.ownerGone === true && typeof ho
 
 // Core supplies application services; creating this interface starts no work.
 export function createWaveOrchestration({
+  checkDecisions,
   managedCodexAssets,
   executionForPhase,
   work,
@@ -418,6 +419,7 @@ export function createWaveOrchestration({
     // re-driven FROM ITS OWN TREE, dirt in place, never advanced first. Every other reopened lane is
     // advanced to the primary's HEAD (ADR-002 §7) through the lane home's own verb.
     async function openLane(ref, baseCommit, exec) {
+      await checkDecisions?.(ctx, ref, { choice: resolved.decisionReview });
       const lanePath = meshDispatchWorktreePath(primaryRoot, ref);
       let advance = !laneRetries.has(ref) && isObjectName(baseCommit);
       if (existsSync(lanePath)) {
@@ -472,6 +474,7 @@ export function createWaveOrchestration({
         }
         laneWorkspace = await loadWorkspace(open.worktree, undefined, { env: ctx.globalWorkStoreOptions?.env });
         laneCtx = { ...ctx, workspace: laneWorkspace, nativeAskContext: laneAsk.site };
+        await checkDecisions?.(laneCtx, laneItem, { choice: resolved.decisionReview });
         laneOpts = laneTransitionOptionsFor(laneWorkspace);
 
         // EVERY OPEN RECLAIMS FIRST (129/04 ruling): a stale running record in the lane is settled
@@ -788,6 +791,7 @@ export function createWaveOrchestration({
         const committed = await commitLane();
         return { ref, outcome: "closed", lane, ...committed };
       } catch (error) {
+        if (error?.code === "decision-review-missing") return halt(haltDecision(error.code, ref, "lane:decision-review-missing"), { error: error.message });
         reportDegrade("loop-lane", error);
         return halt(haltDecision("lane-open-failed", ref, `lane:${error?.code ?? "error"}`), { error: String(error?.message ?? error), lane: open.worktree });
       } finally {
@@ -968,6 +972,8 @@ export function createWaveOrchestration({
         const exhausted = decideReadySetExhausted({ ref: capped.at(-1) ?? null, cap });
         return { halt: { act: exhausted, details: { cap } } };
       }
+
+      for (const ref of wave.dispatch) await checkDecisions?.(ctx, ref, { choice: resolved.decisionReview });
 
       // THE WAVE RUN IS MINTED BEFORE THE FIRST DISPATCH (ADR-007 §2). The bound on its brief is
       // dispatch's own answer — read off `--list` when no dispatch has answered yet this loop. The

@@ -13,6 +13,16 @@ export const createGraphImpactPort = ({ relations }) => async (paths, ctx) => {
   return { files: answer.files };
 };
 
+function createDecisionCheck({ commandsResolve, runStore }) {
+  return async (ctx, target, options = {}) => {
+    const item = typeof target === "string" ? await commandsResolve.resolveItemExact(ctx, target) : target;
+    if (!item?.dir || !["milestone", "story"].includes(item.type)) return null;
+    const { decisionAdmission } = await import("@aof/work/plan-store");
+    return decisionAdmission(item, { readRuns: runStore.readRuns,
+      enabled: decisionReviewSetting(ctx.workspace.config) != null, ...options });
+  };
+}
+
 export function assembleCommandsAssess({ runStoreServices, commandsResolveServices, commandsRunRetryServices, knowledgeEngineServices = null }) {
   // Core composition for the work-owned assessment: the attempt ceiling comes from its one resolver
   // (run-retry's, FF-6901), code review's setting from the one owner of execution choices, and a
@@ -26,5 +36,5 @@ export function assembleCommandsAssess({ runStoreServices, commandsResolveServic
 
   const { assessCommand } = createAssessCommand({ resolveItemExact, requireLocalCheckout, resolveAttemptCeiling, codeReviewSetting, decisionReviewSetting, readRuns: runStoreServices?.readRuns, graphImpact });
 
-  return { assessCommand };
+  return { assessCommand, checkDecisions: createDecisionCheck({ commandsResolve: commandsResolveServices, runStore: runStoreServices }) };
 }

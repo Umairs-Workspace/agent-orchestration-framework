@@ -1560,6 +1560,16 @@ to built-and-reviewed — never one slice. Accepting it is `$aof-verify`'s phase
 **Whatever ref you were handed, you continue ALL of it.** That rule is what a `NN/MM-PP` span
 changes and does not weaken: the operator, not this command, chose the boundary — and then every
 story inside it is driven, exactly as every story of a milestone is.
+
+Declare build purpose before any edits, including resumed work and each lane. On
+`decision-review-missing`, stop and show the named owner and `aof work drive decision-review <owner>`.
+For a parked finding show `aof work questions` and the displayed `aof work answer <owner> "<answer>"`.
+Only the operator can run `aof work drive decision-review <owner> --skip-decision-review "<reason>"`
+for this revision. Never grant an exception in an automated turn. Retry the original build after clearance.
+
+In DECISIONS.md use `- **Stage:** refine` for design choices, `- **Stage:** build` for
+implementation choices and `- **Stage:** verify` for verification choices. A change to a
+design choice needs a superseding refine decision even if discovered later.
 </objective>
 
 <config>
@@ -1698,7 +1708,7 @@ Dispatch on the item's `type` — or, when the ref was a `NN/MM-PP` span, on the
   parks is the exact defect this lane exists to refuse.
 
   **Mint the MILESTONE's run once — here, in THIS checkout, before the fan-out.** `aof work
-  run-start <NN> --json` is the orchestrator's mint and nobody else's, taken before the first
+  run-start <NN> --brief '{"phase":"build"}' --json` is the orchestrator's mint and nobody else's, taken before the first
   dispatch below; `aof work run-complete <NN> --outcome done` closes it at the walk's end. The mint
   is what STARTS the milestone — `run.started`'s reactor (`packages/work/src/effects.mjs`) makes the
   `not-started → in-progress` move — so no status move is written here by hand.
@@ -1804,7 +1814,7 @@ Dispatch on the item's `type` — or, when the ref was a `NN/MM-PP` span, on the
        than a blank, and the build's report names every human-written line it changed, and why.
        The entry informs the build; it confers no mode and protects nothing.
      </read_depth>
-  2. **Mint its run — before any code.** `aof work run-start <ref> --json`, where `<ref>` is
+  2. **Mint its run — before any code.** `aof work run-start <ref> --brief '{"phase":"build"}' --json`, where `<ref>` is
      **this member's own story — never the milestone**, whose run the orchestrator already minted
      once above (a lane that also mints it drives N branches through one shared frontmatter hunk).
      Run it inside the lane's worktree, when this member was dispatched into one — that is the tree
@@ -2157,7 +2167,7 @@ and the fleet. A hand edit does none of that, and stays invisible until somethin
 republish. (The PO remains the single writer of milestone SPEC/STATE **prose**.)
 
 - **Task** — done when its `@executable` feature is green. Tick its box in the parent `STORY.md` `## Tasks`.
-- **Story** — `aof work run-start <ref> --json` when the build starts (step 2 above), whose reactor
+- **Story** — `aof work run-start <ref> --brief '{"phase":"build"}' --json` when the build starts (step 2 above), whose reactor
   makes the `in-progress` move; then `aof work status <ref> in-review` once built, gated and reviewed,
   and `aof work run-complete <ref> --outcome done` to close the run (step 6). `in-review` takes no skip flag:
   the move runs the contract ratchet against the snapshot that `run-start` pinned, so a `ratchet-…` refusal is
@@ -2166,7 +2176,7 @@ republish. (The PO remains the single writer of milestone SPEC/STATE **prose**.)
   `in-progress → done` runs the same gate. `--base` and `--base-reason` are the operator's, never a way past a
   refusal.
   `done` is set later, at `$aof-verify`.
-- **Milestone** — `aof work run-start <NN> --json` **once, by the orchestrator, in its own checkout
+- **Milestone** — `aof work run-start <NN> --brief '{"phase":"build"}' --json` **once, by the orchestrator, in its own checkout
   before the fan-out**, closed by `aof work run-complete <NN> --outcome done` at the walk's end (the
   walk above); no lane mints it, and a span mints none at all. Record notable events in `STATE.md`.
 - **Driven session** — when a shell owns this session's run (`AOF_RUN_ID` is set), `run-start` and
@@ -3780,6 +3790,28 @@ Read {{files.procedure.md}} for this procedure and {{references.workflow-contrac
 <objective>
 Deepen a work item: break a milestone into **independent** stories (the doc-producing stage), or
 author a story's task `.feature` files via Three Amigos.
+
+**Decision checkpoint.** At Decide, before breakdown or any contract writer, and again before
+each dependent contract, run `aof work drive decision-review <owner> --checkpoint <scope>`,
+preserving `--all` and `--autonomous` when supplied. The owner is the milestone or standalone
+story. Scope is the requested numeric ref or story span. Check the owner even on direct story entry.
+Continue on off, deferred, covered, retained or skipped. A new choice requires another check.
+On outstanding review stop before authoring tasks, including in autonomous mode. Inline review
+cannot clear it. A driven turn yields to the loop. For interactive work close your refine run with
+`aof work run-complete <ref> --outcome done`, repeat the checkpoint to save the remaining scope,
+and hand back the reviewer, reason and `aof work drive decision-review <owner>`.
+Show `aof work questions` and the displayed `aof work answer <owner> "<answer>"` for one pending
+finding at a time. The operator alone may keep with a reason, return a choice or run
+`aof work drive decision-review <owner> --skip-decision-review "<reason>"` for this revision.
+After clearance re-enter refine for unfinished work, or use `aof work resume <scope>` for a paused loop.
+
+A driven `--decide-only` turn ends immediately after Decide. With `--after-decide` continue
+breakdown and unfinished contracts only. With `--revise-decisions <ids>` supersede only those
+returned choices and yield for a fresh review. Preserve every delivered contract.
+
+In DECISIONS.md use `- **Stage:** refine` for design choices, `- **Stage:** build` for
+implementation choices and `- **Stage:** verify` for verification choices. A change to a
+design choice needs a superseding refine decision even if discovered later.
 </objective>
 
 <config>
@@ -4984,6 +5016,13 @@ Read {{files.procedure.md}} for this procedure and {{references.workflow-contrac
 <objective>
 Confirm a work item is truly done, then accept it. Run the automated suite and the agent-runnable
 checks; pull the human in ONLY when a scenario genuinely needs one (`@uat`).
+
+Acceptance checks the owner's current decision review independently of code review.
+A generic step skip cannot clear it. On a missing review show `aof work drive decision-review <owner>`.
+
+In DECISIONS.md use `- **Stage:** refine` for design choices, `- **Stage:** build` for
+implementation choices and `- **Stage:** verify` for verification choices. A change to a
+design choice needs a superseding refine decision even if discovered later.
 </objective>
 
 <config>

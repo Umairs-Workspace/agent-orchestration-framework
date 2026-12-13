@@ -2098,3 +2098,44 @@ export function resolveLoopResume(input = {}) {
     ...(execution === undefined ? {} : { execution }),
   };
 }
+
+// The public loop document exposes only the fields applicable to this act.
+export function actShape(act) {
+  const shaped = { act: act?.act ?? "done" };
+  // milestone 124 / story 01 (ADR-005 §6) — `plan` JOINS THE HALT SHAPE, and it joins
+  // unconditionally rather than behind a check on the stop's name. A terminal cap exhaustion is
+  // now terminal for one of two reasons — the plan is outside the declared scope, or it has
+  // already been re-entered `cap` times — and both are questions about a ref the reader has not
+  // been shown; a halt that hides the ref it refused sends the operator to the wrong file. Every
+  // other halt simply carries no `plan`, and the filter below drops what is absent, so this
+  // needs no stop-specific branch — and this module must not grow one, because the shell no
+  // longer spells that stop's name anywhere (124/01 task 00).
+  const keys = shaped.act === "halt" ? ["ref", "stop", "producer", "plan"] : ["ref", "phase", "stop", "producer"];
+  if (shaped.act === "halt" && typeof act?.producer === "string" && act.producer.startsWith("review:")) {
+    keys.push(
+      "round", "cap", "hardCap", "blockerCount", "previousBlockerCount", "blockers",
+      "blockerClasses", "findings", "workItems",
+    );
+  }
+  if (shaped.act === "halt" && act?.stop === "deadline-exhausted") {
+    keys.push("deadline", "ceilingMs", "elapsedMs", "disposition");
+  }
+  if (shaped.act === "halt" && act?.stop === "progress-exhausted") {
+    keys.push("resets", "stalls", "resetBound", "summary", "disposition");
+  }
+  if (shaped.act === "halt" && act?.stop === "no-progress") {
+    keys.push("failingCount", "noProgressRounds", "progressBound");
+  }
+  for (const key of keys) {
+    if (act?.[key] != null) shaped[key] = act[key];
+  }
+  return shaped;
+}
+
+export function stateFor(act, next) {
+  if (act?.act === "done") return "done";
+  if (act?.act === "halt") {
+    return next?.state === "blocked" || next?.state === "held" ? "blocked" : "halted";
+  }
+  return "ready";
+}

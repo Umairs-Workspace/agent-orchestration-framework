@@ -3,6 +3,22 @@ import { readFile } from "node:fs/promises";
 import { compareDecisionRevision, decisionRevision, readDecisionRevision } from "@aof/work/decision-review";
 
 export const archTests = [{
+  name: "arch/230 FF-23007 · decision admission precedes the hand-run mint, phase, dispatch, checkout and acceptance",
+  async run() {
+    for (const [file, call, before] of [
+      ["work/src/commands/run-start", "await checkDecisions", "const driven = await resolveDrivenRun"],
+      ["work-loop/src/commands/drive", "await checkDecisions", "await compileBriefForItem"],
+      ["work-loop/src/commands/loop", "await checkDecisions", "const stepped = await settleItemSteps"],
+      ["work-loop/src/commands/dispatch", "await checkDecisions", "const materialised = await dispatchReadySet"],
+      ["work-loop/src/wave", "await checkDecisions?.(laneCtx", "const reclaimed = await transitionStaleRunsReclaimed([laneItem]"],
+      ["work/src/commands/item-status", "await checkDecisions", "planAdmission = admitThroughPlan"],
+      ["core/src/application/bindings/commands/continue", "beforeBuild: [refuseOpenExamples, checkDecisions]", "return { buildDoorCommand"],
+    ]) {
+      const source = await readFile(new URL("../../../packages/" + file + ".mjs", import.meta.url), "utf8");
+      assert.ok(source.includes(call) && source.indexOf(call) < source.indexOf(before), file);
+    }
+  },
+}, {
   name: "arch/230 FF-23003 · owner and revision use the shared ADR, decision and historical phase readers",
   async run() {
     const source = await readFile(new URL("../../../packages/work/src/decision-review.mjs", import.meta.url), "utf8");

@@ -151,8 +151,8 @@ export const continueIsBuildTests = [
     run: async () => {
       const refused = await cli(["work", "drive", "continue", "229/03"]);
       assert.notEqual(refused.status, 0, "the old phase is refused");
-      const accepted = /accepts ([a-z, ]+)\./u.exec(refused.text)?.[1].split(/,\s*/u) ?? [];
-      assert.ok(accepted.includes("build") && !accepted.includes("continue"), `build is among the phases the refusal names: ${refused.text.split("\n")[0]}`);
+      const accepted = /accepts ([a-z, -]+)\./u.exec(refused.text)?.[1].split(/,\s*/u) ?? [];
+      assert.ok(accepted.includes("build") && accepted.includes("decision-review") && !accepted.includes("continue"), `build is among the phases the refusal names: ${refused.text.split("\n")[0]}`);
       const fx = await loopFixture();
       try {
         const dry = await getCommand("work:drive-build").run({ ref: "03/01", dryRun: true }, fx.ctx);

@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { commandError } from "@aof/contracts/error";
 
 // Core supplies work discovery, configured worktrees, locking and effect delivery.
-export function createDispatchCommand({ listItemsCacheFirst, nextWorkCacheFirst, effectsJournalPath, openEffectsJournal, readUnsettledSteps, drainEffects, LOCAL_LOCI, resolveDispatchLane, inspectDispatchLanes, sweepDispatchLanes, cleanupDispatchLane, overlappingFiles, dispatchReadySet, dispatchConcurrencyFromConfig, narrowDispatchBound, inspectDispatchLaneAdmission, planDispatchLaneAdmissions, withDispatchLaneAdmissionLock }) {
+export function createDispatchCommand({ checkDecisions, listItemsCacheFirst, nextWorkCacheFirst, effectsJournalPath, openEffectsJournal, readUnsettledSteps, drainEffects, LOCAL_LOCI, resolveDispatchLane, inspectDispatchLanes, sweepDispatchLanes, cleanupDispatchLane, overlappingFiles, dispatchReadySet, dispatchConcurrencyFromConfig, narrowDispatchBound, inspectDispatchLaneAdmission, planDispatchLaneAdmissions, withDispatchLaneAdmissionLock }) {
 // work:dispatch — the LOCAL door onto the concurrent-dispatch lane (story 65 / task 02).
 //
 // WHY A COMMAND AT ALL, given the engine is a module. Who dispatches is deliberately not
@@ -105,6 +105,7 @@ const dispatchCommand = {
     // admitted; fresh members reserve in request order; over-bound members remain
     // unopened and receive a per-member coded refusal. The pool still bounds its
     // real, smaller job: concurrent lane MATERIALISATION.
+    for (const ref of requestedRefs) await checkDecisions?.(ctx, ref);
     const inspectAdmission = typeof ctx.inspectDispatchLaneAdmission === "function"
       ? ctx.inspectDispatchLaneAdmission
       : (root, refs) => inspectDispatchLaneAdmission(root, refs, port);

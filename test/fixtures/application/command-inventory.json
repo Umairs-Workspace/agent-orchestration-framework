@@ -6247,6 +6247,15 @@
         "ref": {
           "type": "string"
         },
+        "checkpoint": {
+          "type": "string"
+        },
+        "all": {
+          "type": "boolean"
+        },
+        "autonomous": {
+          "type": "boolean"
+        },
         "skipDecisionReview": {
           "type": "string"
         }
@@ -6263,8 +6272,20 @@
         "decision-review"
       ],
       "spec": {
-        "usage": "aof work drive decision-review <owner> [--skip-decision-review <reason>] [--json]",
+        "usage": "aof work drive decision-review <owner> [--checkpoint <scope> [--all] [--autonomous] | --skip-decision-review <reason>] [--json]",
         "flags": {
+          "checkpoint": {
+            "type": "string",
+            "description": "save the unfinished refine scope and report admission without launching"
+          },
+          "all": {
+            "type": "boolean",
+            "description": "preserve whole-item refinement"
+          },
+          "autonomous": {
+            "type": "boolean",
+            "description": "preserve autonomous refinement"
+          },
           "skipDecisionReview": {
             "type": "string",
             "description": "record an operator exception for this revision only"

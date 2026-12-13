@@ -4,7 +4,7 @@ import { currentRunRecords } from "@aof/contracts/legacy-run-values";
 import { createWaveOrchestration } from "@aof/work-loop/wave";
 import { executionForPhase } from "@aof/contracts/loop-bounds";
 
-export function assembleLoopWave({ workServices, runStoreServices, runHeartbeatConsumptionServices, effectsRunTransitionsServices, degradeServices, workDispatchServices, meshWorktreeServices, loopChildDriveServices, loopAskServices, loopCycleServices, provideCommandCore }) {
+export function assembleLoopWave({ checkDecisions, workServices, runStoreServices, runHeartbeatConsumptionServices, effectsRunTransitionsServices, degradeServices, workDispatchServices, meshWorktreeServices, loopChildDriveServices, loopAskServices, loopCycleServices, provideCommandCore }) {
   // Core composition; @aof/work-loop owns the implementation.
 
   const { loadWorkspace } = workServices;
@@ -50,7 +50,7 @@ export function assembleLoopWave({ workServices, runStoreServices, runHeartbeatC
   const { settleApproval, settleItemSteps } = loopCycleServices;
   const { transitionOptionsFor } = loopCycleServices;
 
-  const implementation = createWaveOrchestration({
+  const implementation = createWaveOrchestration({ checkDecisions,
     managedCodexAssets,
     executionForPhase,
     work: { loadWorkspace },

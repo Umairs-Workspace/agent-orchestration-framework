@@ -21,7 +21,7 @@ import { resolveWorkspaceId } from "@aof/mesh/workspace-identity";
 import { resolveDecisionReview, claudeModelFamily, resolveCodeReview, resolveExecution, resolveExecutionResume, withPlannedChoices } from "@aof/execution/runtime-selection";
 import { readPlan, decisionSubject } from "@aof/work/plan-store";
 
-export function assembleCommandsLoop({ claudeTrustServices, runtimeSessionServices, workServices, loopProgressServices, loopCycleServices, commandsResolveServices, commandsGradeServices, runStoreServices, effectsRunTransitionsServices, degradeServices, meshWorktreeServices, loopWaveServices, loopChildDriveServices, loopAskServices, loopDiagServices, notifyNotifyServices, loopStopServices, loopStopRequestServices, provideCommandCore }) {
+export function assembleCommandsLoop({ checkDecisions, coordinateDecision, claudeTrustServices, runtimeSessionServices, workServices, loopProgressServices, loopCycleServices, commandsResolveServices, commandsGradeServices, runStoreServices, effectsRunTransitionsServices, degradeServices, meshWorktreeServices, loopWaveServices, loopChildDriveServices, loopAskServices, loopDiagServices, notifyNotifyServices, loopStopServices, loopStopRequestServices, provideCommandCore }) {
   // Core composition; @aof/work-loop owns the implementation.
 
   const { loadWorkspace } = workServices;
@@ -105,7 +105,7 @@ export function assembleCommandsLoop({ claudeTrustServices, runtimeSessionServic
   const { readStopRequest } = loopStopRequestServices;
   const { stopRequestPath } = loopStopRequestServices;
 
-  const implementation = createLoopShell({
+  const implementation = createLoopShell({ checkDecisions, coordinateDecision,
     work: { loadWorkspace },
     progress: { decideBuildProgress, evaluateProgressPolicy, readProgressSamples },
     doctor: { CONTROL_FINDING_CODES },

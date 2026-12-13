@@ -6,6 +6,9 @@ doc: decisions
 # Decisions
 
 <!--
+In DECISIONS.md use `- **Stage:** refine` for design choices, `- **Stage:** build` for
+implementation choices and `- **Stage:** verify` for verification choices. A change to a
+design choice needs a superseding refine decision even if discovered later.
 Keep this register beside the milestone's RESEARCH.md, or in a standalone story's folder.
 Replace the worked entry below when starting a register. Give each decision a unique D number.
 Settles names the story and question or example token, or the named question when there is no map.
@@ -19,6 +22,7 @@ When nothing bears on the question, it blocks its story. Leave it open and omit 
 
 ## D1 · Does a swap at the desk count as one visit?
 
+- **Stage:** refine
 - **Settles:** 7/2 Q2
 - **Decision:** Count the swap as one visit.
 - **Evidence:** SPEC.md#scope

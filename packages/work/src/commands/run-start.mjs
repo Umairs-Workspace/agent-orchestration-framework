@@ -3,7 +3,7 @@ import { commandError } from "@aof/contracts/error";
 import { heartbeatFromConfig, maxAttemptsFromConfig } from "@aof/contracts/loop-bounds";
 
 // Core supplies configured resolution, execution, mesh and transition services.
-export function createRunStartCommand({ resolveItemExact, requireLocalCheckout, resolveDrivenRun, listStreamCacheFirst, localItemsOnly, reportReachThroughSkips, readRuns, runsDir, shouldRetry, isNodeStale, resolveStalenessSeconds, readPresenceRecord, meshNodeIdOf, transitionRunStart, transitionStaleRunsReclaimed, renderWithPropagationWarnings, threadPropagationWarnings, lockContextFor, resolveSessionIdFromLiveStore, resolveWorkspaceId }) {
+export function createRunStartCommand({ checkDecisions, resolveItemExact, requireLocalCheckout, resolveDrivenRun, listStreamCacheFirst, localItemsOnly, reportReachThroughSkips, readRuns, runsDir, shouldRetry, isNodeStale, resolveStalenessSeconds, readPresenceRecord, meshNodeIdOf, transitionRunStart, transitionStaleRunsReclaimed, renderWithPropagationWarnings, threadPropagationWarnings, lockContextFor, resolveSessionIdFromLiveStore, resolveWorkspaceId }) {
 // work:run-start — mint a new run for an item, ALREADY in `running` (19/ADR-001:
 // work:run-start creates-and-begins; the operator triggers and runs in one step).
 //
@@ -62,6 +62,7 @@ const runStartCommand = {
     // and minting one would create a second authority for an item another node owns — the
     // disease, reintroduced by the cure. Refuse coded, before the reclaim scan or any write.
     requireLocalCheckout(item, ref);
+    if ((input.brief?.loop?.phase ?? input.brief?.phase) === "build") await checkDecisions?.(ctx, item);
 
     // THE DRIVER OWNS ITS RUN (resolveDrivenRun — the run-complete mirror). A session a
     // shell spawned is already running AS a run that shell minted; the bundle's "mint on

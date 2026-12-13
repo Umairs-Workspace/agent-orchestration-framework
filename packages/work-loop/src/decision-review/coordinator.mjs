@@ -35,6 +35,9 @@ function question(ref, finding, token) {
 
 export async function coordinateDecision(ports, input, ctx, mode) {
   const { ref } = input;
+  if (mode === "checkpoint" && (typeof input.checkpoint !== "string" || input.checkpoint.split("/")[0] !== ref)) {
+    throw invalid("Checkpoint scope must belong to the named owner.");
+  }
   const skip = Object.hasOwn(input, "skipDecisionReview");
   const env = ports.askEnvFor(ctx);
   if (!/^\d+$/u.test(ref) || (mode === "direct" && Object.keys(input).some(k => !["ref", "skipDecisionReview"].includes(k)))
@@ -54,37 +57,64 @@ export async function coordinateDecision(ports, input, ctx, mode) {
   const lock = await ports.lock({ paths: { meshRoot: dir }, lockName: key + ".decision.lock" });
   if (!lock.acquired) return { ref, state: "active", message: "Decision review already active on " + ref };
   try {
-    return await recover(ports, { item, ctx, mode, dir, workspaceId, skip: skip ? input.skipDecisionReview.trim() : null });
+    return await recover(ports, { item, input, ctx, mode, dir, workspaceId, skip: skip ? input.skipDecisionReview.trim() : null });
   } finally { await lock.release(); }
 }
 
-async function recover(ports, { item, ctx, mode, dir, workspaceId, skip }) {
+async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }) {
   const { ref } = item;
   const { asks, runs, readRuns } = ports;
   const history = await readRuns(item);
   const active = history.find(run => ["running", "queued"].includes(run.state));
-  const checkpoint = history.findLast(run => run.brief?.decisionCheckpoint)?.brief.decisionCheckpoint;
+  let checkpoint = history.findLast(run => run.brief?.decisionCheckpoint)?.brief.decisionCheckpoint;
   if (mode === "resume" && !checkpoint && !history.some(run => [review, resolving].includes(phase(run)))) return null;
   const { decisionSubject, readPlan, resolveDecisionReview } = await ports.selection();
   const inspect = () => decisionSubject(item, { readRuns });
   const subject = await inspect();
   const { revision, used } = subject;
   const remedy = "aof work drive decision-review " + ref;
-  const scope = checkpoint?.scope ?? ref;
-  const handoff = checkpoint?.loop ? "aof work resume " + scope : "$aof-refine " + scope;
+  const scope = input.checkpoint ?? checkpoint?.scope ?? ref;
+  const handoff = checkpoint?.loop ? "aof work resume " + scope : "$aof-refine " + scope
+    + (checkpoint?.all ? " --all" : "") + (checkpoint?.autonomous ? " --autonomous" : "");
   const done = (state, returned = []) => ({ ref, revision, state, returned,
     message: ref + " decision review " + state + ". " + (returned.length ? "Supersede only " + returned.join(", ") + " in refine. " : "")
       + handoff + (checkpoint?.unfinished?.length ? " for " + checkpoint.unfinished.join(", ") : "") });
   const config = ctx.workspace.config;
+  const atBoundary = mode === "checkpoint" || mode === "loop";
   const plan = (await readPlan(item.dir))?.plan;
   const step = plan?.steps?.find(s => s.step === STEP.decisionReview && s.required);
   const prior = history.map(selection).findLast(c => c?.owner === ref && c.revision === revision && c.owed);
-  const choice = prior ?? resolveDecisionReview(config, { subject, step, attempts: ports.ceiling(config),
+  const pinned = input.choice ?? prior ?? checkpoint?.choice;
+  let choice = pinned ? { ...pinned, owner: ref, revision, members: subject.members, owed: subject.owed, state: subject.state,
+    used, remaining: Math.max(0, (pinned.attempts ?? ports.ceiling(config)) - used) } : resolveDecisionReview(config, { subject, step, attempts: ports.ceiling(config),
     refine: phaseChoiceOf(ports.resolveExecution(config, { allowUnproven: true }), "refine"), allowUnproven: true });
+  if (atBoundary && choice && !active) {
+    const assessment = await ports.assess({ ref, decisionReviewRequested: true }, ctx);
+    const budget = assessment.plan.steps.find(s => s.step === STEP.decisionReview)?.budget?.attempts;
+    if (budget) choice = { ...choice, attempts: budget, remaining: Math.max(0, budget - used) };
+    const references = history.findLast(run => phase(run) === "refine" && run.brief?.decisionReviewInput)?.brief.decisionReviewInput;
+    const position = { revision, scope, loop: mode === "loop", all: !!input.all, autonomous: !!input.autonomous,
+      unfinished: input.unfinished ?? [scope], choice,
+      ...(references ? { decisionReviewInput: { sources: references.sources, history: references.history } } : {}) };
+    if (JSON.stringify(checkpoint) !== JSON.stringify(position)) {
+      const options = { trackingWorkspace: ctx.workspace };
+      const { record } = await ports.transitionRunStart(item, { brief: { phase: "decision-checkpoint",
+        decisionReview: choice, decisionCheckpoint: position } }, options);
+      await ports.transitionRunComplete(item, { runId: record.runId, outcome: "done" }, options);
+      checkpoint = position;
+    }
+  }
   if (!choice || !subject.owed) {
     if (skip) throw invalid("No outstanding decision review to skip.");
     if (mode === "resume" && (checkpoint?.loop || history.some(run => run.brief?.loop))) return null;
     return done(choice ? subject.state : "off");
+  }
+  if ((mode === "checkpoint" || (choice.suppressed && ["loop", "resume"].includes(mode))) && phase(active) !== resolving) {
+    const returned = history.findLast(run => run.state === "done" && resolution(run)?.revision === revision)?.brief.decisionProgress?.returned;
+    if (returned?.length) return done("returned", returned);
+    return { ref, state: "outstanding", revision, choice,
+      message: (choice.suppressed ? "Automatic decision review suppressed. " : "") + ref + " needs " + choice.runtime + " "
+        + (choice.model ?? "default") + " (" + choice.reason + "). Run " + remedy };
   }
   if (!revision || !subject.members.length) throw invalid("Repair DECISIONS.md or ARCHITECTURE.md on " + ref + " before review.");
   const opts = { trackingWorkspace: ctx.workspace };
@@ -106,7 +136,10 @@ async function recover(ports, { item, ctx, mode, dir, workspaceId, skip }) {
     owner = null;
   }
   const previous = history.findLast(run => phase(run) === resolving && run.state === "done" && resolution(run)?.revision === revision);
-  if (!skip && previous && resolution(previous).state === "returned") return done("returned", resolution(previous).returned);
+  if (!skip && previous && resolution(previous).state === "returned") {
+    if (mode === "resume" && checkpoint?.loop) return null;
+    return done("returned", resolution(previous).returned);
+  }
   let checked = history.filter(run => run.state === "done" && phase(run) === review).map(report)
     .findLast(r => r?.revision === revision && r.owner === ref && r.status === "complete" && r.verdict === "findings");
   const attempts = choice.attempts ?? ports.ceiling(config);
@@ -126,7 +159,7 @@ async function recover(ports, { item, ctx, mode, dir, workspaceId, skip }) {
     await close(record, result.outcome === "done");
     if (result.outcome !== "done") return incomplete(used + 1, checked?.reason ?? "Review interrupted");
     if (await currentRevision() !== revision) throw invalid("Decisions changed. Run " + remedy);
-    if (checked.verdict === "clean") return done("covered");
+    if (checked.verdict === "clean") return mode === "resume" && checkpoint?.loop ? null : done("covered");
   }
   owner ??= await start({ phase: resolving, decisionReview: selected });
   const { runId } = owner;
@@ -170,5 +203,5 @@ async function recover(ports, { item, ctx, mode, dir, workspaceId, skip }) {
   }
   if (ask) await asks.clearAsk(dir, runId);
   await close(owner, true);
-  return done(progress.state, progress.returned);
+  return mode === "resume" && checkpoint?.loop ? null : done(progress.state, progress.returned);
 }

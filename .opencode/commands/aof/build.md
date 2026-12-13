@@ -10,6 +10,16 @@ to built-and-reviewed — never one slice. Accepting it is `aof:verify`'s phase,
 **Whatever ref you were handed, you continue ALL of it.** That rule is what a `NN/MM-PP` span
 changes and does not weaken: the operator, not this command, chose the boundary — and then every
 story inside it is driven, exactly as every story of a milestone is.
+
+Declare build purpose before any edits, including resumed work and each lane. On
+`decision-review-missing`, stop and show the named owner and `aof work drive decision-review <owner>`.
+For a parked finding show `aof work questions` and the displayed `aof work answer <owner> "<answer>"`.
+Only the operator can run `aof work drive decision-review <owner> --skip-decision-review "<reason>"`
+for this revision. Never grant an exception in an automated turn. Retry the original build after clearance.
+
+In DECISIONS.md use `- **Stage:** refine` for design choices, `- **Stage:** build` for
+implementation choices and `- **Stage:** verify` for verification choices. A change to a
+design choice needs a superseding refine decision even if discovered later.
 </objective>
 
 <config>
@@ -137,7 +147,7 @@ Dispatch on the item's `type` — or, when the ref was a `NN/MM-PP` span, on the
        than a blank, and the build's report names every human-written line it changed, and why.
        The entry informs the build; it confers no mode and protects nothing.
      </read_depth>
-  2. **Mint its run — before any code.** `aof work run-start <ref> --json`, where `<ref>` is
+  2. **Mint its run — before any code.** `aof work run-start <ref> --brief '{"phase":"build"}' --json`, where `<ref>` is
      **this member's own story — never the milestone**, whose run the milestone walk already minted
      once (a lane that also mints it drives N branches through one shared frontmatter hunk).
      Run it inside the lane's worktree, when this member was dispatched into one — that is the tree
@@ -446,7 +456,7 @@ and the fleet. A hand edit does none of that, and stays invisible until somethin
 republish. (This session remains the single writer of milestone SPEC/STATE **prose** — never a helper.)
 
 - **Task** — done when its `@executable` feature is green. Tick its box in the parent `STORY.md` `## Tasks`.
-- **Story** — `aof work run-start <ref> --json` when the build starts (step 2 above), whose reactor
+- **Story** — `aof work run-start <ref> --brief '{"phase":"build"}' --json` when the build starts (step 2 above), whose reactor
   makes the `in-progress` move; then `aof work status <ref> in-review` once built, gated and reviewed,
   and `aof work run-complete <ref> --outcome done` to close the run (step 6). `in-review` takes no skip flag:
   the move runs the contract ratchet against the snapshot that `run-start` pinned, so a `ratchet-…` refusal is
@@ -455,7 +465,7 @@ republish. (This session remains the single writer of milestone SPEC/STATE **pro
   `in-progress → done` runs the same gate. `--base` and `--base-reason` are the operator's, never a way past a
   refusal.
   `done` is set later, at `aof:verify`.
-- **Milestone** — `aof work run-start <NN> --json` **once, by the session walking the milestone, in its
+- **Milestone** — `aof work run-start <NN> --brief '{"phase":"build"}' --json` **once, by the session walking the milestone, in its
   own checkout before any fan-out**, closed by `aof work run-complete <NN> --outcome done` at the walk's end (the
   walk above); no lane mints it, and a span mints none at all. Record notable events in `STATE.md`.
 - **Driven session** — when a shell owns this session's run (`AOF_RUN_ID` is set), `run-start` and

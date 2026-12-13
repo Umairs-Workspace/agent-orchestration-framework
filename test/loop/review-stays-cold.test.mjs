@@ -6,7 +6,7 @@ const refineDriverCommand = _aofApplication.getCommand("work:drive-refine");
 const resolvePhaseResumeTarget = _aofApplication.loop.commandTools.drive.resolvePhaseResumeTarget;
 const verifyDriverCommand = _aofApplication.getCommand("work:drive-verify");
 import { createFakePtySpawn, createFakeWhich } from "../support/mesh-worker-terminal-fixture.mjs";
-import { loopFixture } from "./loop-command-probe.test.mjs";
+import { loopFixture, runCollected, fakeStopSource } from "./loop-command-probe.test.mjs";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -311,6 +311,115 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
 const challenged = pass => ({ ...pass, verdict: "findings", findings: [challenge, { ...challenge, question: "When?" }] });
 
 export const independentReviewDriveTests = [
+  { name: "230/06 driven E1 E3 E4 · the decision turn yields, suppression persists and the first writer follows clearance", async run() {
+    for (const suppressed of [false, true]) {
+      const fx = await loopFixture({ tasks: false });
+      try {
+        const root = fx.projectRoot;
+        const owner = { ref: "03", dir: fx.milestoneDir, type: "milestone" };
+        rmSync(path.join(owner.dir, "stories"), { recursive: true });
+        fx.workspace.config.work.agents = { decisionReview: { model: "sonnet", effort: "high" } };
+        const asset = renderBundleOutputsWithConfig(loadBundle({ config: fx.workspace.config }), fx.workspace.config, { runtimes: ["claude"] })
+          .find(o => o.path.endsWith("decision-review.md"));
+        mkdirSync(path.dirname(path.join(root, asset.path)), { recursive: true });
+        writeFileSync(path.join(root, asset.path), asset.content);
+        mkdirSync(path.dirname(fx.workspace.configPath), { recursive: true });
+        writeFileSync(fx.workspace.configPath, JSON.stringify(fx.workspace.config));
+        initRepo(root);
+        const source = fakeStopSource();
+        const trace = [];
+        const fake = createFakePtySpawn({ onWrite({ chunk, emitExit }) {
+          if (chunk.includes("--decide-only")) {
+            trace.push("decide");
+            writeFileSync(path.join(owner.dir, "ARCHITECTURE.md"), "## ADR-003 · Interface\nShared\n");
+          } else if (chunk.includes("Clean shape:")) {
+            trace.push("review");
+            writeFileSync(path.join(root, /report to (\S+) /u.exec(chunk)[1]), /Clean shape: (.+)/u.exec(chunk)[1]);
+          } else {
+            trace.push(chunk.includes("--after-decide") ? "formulate" : chunk.slice(0, 80));
+            source.raise(1, "SIGINT");
+          }
+          emitExit(0);
+        } });
+        const ctx = { ...fx.ctx, stopSource: source, agentSessionDriverOptions: { ptySpawn: fake.spawn, which: createFakeWhich(["claude"]),
+          watchTranscriptSessionId: async () => "phase-" + trace.length, commandDelayMs: 0 } };
+        const { state } = await runCollected({ scope: owner.ref, refine: "whole-item", autonomous: true, noDecisionReview: suppressed }, ctx);
+        assert.deepEqual(trace, suppressed ? ["decide"] : ["decide", "review", "formulate"], JSON.stringify(state.act));
+        const records = await runStore.readRuns(owner);
+        assert.equal(records.find(r => r.brief.decisionCheckpoint)?.brief.decisionCheckpoint.all, true);
+        if (suppressed) {
+          assert.equal(state.act.stop, "decision-review-missing");
+          const resumed = await _aofApplication.getCommand("work:resume").run({ ref: owner.ref }, ctx);
+          assert.match(resumed.message, /suppressed/u);
+          assert.deepEqual(trace, ["decide"]);
+        }
+      } finally { await fx.cleanup(); }
+    }
+  } },
+  { name: "230/06 E1–E5 E11 · a new decision pauses the whole scope before contracts and resumes once", async run() {
+    await decisionLaunch({ async recover({ drive, history, item, calls, register, entry, invoke, cli }) {
+      const checkpoint = { checkpoint: item.ref, all: true, autonomous: true };
+      writeFileSync(register, "");
+      assert.equal((await drive(checkpoint)).state, "deferred");
+      assert.equal(calls.length, 0);
+      writeFileSync(register, entry);
+      const paused = await drive(checkpoint);
+      assert.equal(paused.state, "outstanding");
+      assert.match(paused.message, /sonnet.*work drive decision-review 08/u);
+      const plan = JSON.parse(readFileSync(path.join(item.dir, "execution/plan.json"))).steps.map(s => s.step);
+      assert.ok(plan.indexOf("refine") < plan.indexOf("decision-review") && plan.indexOf("decision-review") < plan.indexOf("build"));
+      const saved = (await history()).at(-1);
+      assert.equal(saved.state, "done");
+      assert.equal(saved.brief.decisionCheckpoint.revision, paused.revision);
+      assert.equal(saved.brief.decisionCheckpoint.autonomous, true);
+      const existing = path.join(item.dir, "tasks/01_existing.feature");
+      const before = readFileSync(existing);
+      assert.match((await drive()).message, /--all --autonomous/u);
+      assert.equal(cli("drive", "decision-review", item.ref, "--checkpoint", item.ref, "--all", "--autonomous").state, "covered");
+      assert.equal(calls.length, 1);
+      assert.deepEqual(readFileSync(existing), before);
+      writeFileSync(register, entry + entry.replace("D1", "D2"));
+      await assert.rejects(invoke("run-start", { ref: item.ref, brief: { phase: "build" } }), { code: "decision-review-missing" });
+      assert.equal((await drive(checkpoint)).state, "outstanding");
+      assert.equal(calls.length, 1);
+    } });
+  } },
+  { name: "230/06 E6–E9 · child builds and lane requests read current parent clearance", async run() {
+    const fx = await loopFixture();
+    try {
+      const ref = "03/01";
+      const adr = path.join(fx.milestoneDir, "ARCHITECTURE.md");
+      writeFileSync(adr, "## ADR-003 · Interface\nShared\n");
+      const invoke = (id, args) => _aofApplication.getCommand("work:" + id).run({ ref, ...args }, fx.ctx);
+      assert.ok((await invoke("drive-build", { dryRun: true })).command);
+      fx.workspace.config.work.agents = { decisionReview: { model: "sonnet" } };
+      const child = { ref, type: "story", dir: fx.storyDir };
+      const missing = error => error.code === "decision-review-missing" && error.message.includes("aof work drive decision-review 03");
+      for (const [id, args] of [["drive-build", {}], ["build", {}], ["run-start", { brief: { phase: "build" } }], ["dispatch", {}]]) {
+        await assert.rejects(invoke(id, args), missing, id);
+      }
+      assert.deepEqual(await runStore.readRuns(child), []);
+      await invoke("drive-decision-review", { ref: "03", skipDecisionReview: "approved migration" });
+      const run = await invoke("run-start", { brief: { phase: "build" } });
+      assert.equal(run.brief.phase, "build");
+      writeFileSync(adr, "## ADR-003 · Interface\nEdited\n");
+      await assert.rejects(invoke("drive-build", { run: run.runId }), missing);
+    } finally { await fx.cleanup(); }
+  } },
+  { name: "230/06 E9 · a parked finding precedes a build and an ordinary run remains administrative", async run() {
+    await decisionLaunch({ output: challenged, async recover({ drive, invoke, calls, item, ctx }) {
+      const ref = item.ref;
+      const admin = await invoke("run-start", { ref });
+      assert.equal(admin.brief.capture, undefined);
+      await transitions.transitionRunComplete(item, { runId: admin.runId, outcome: "done" });
+      const waiting = await drive();
+      assert.equal(waiting.state, "waiting");
+      await assert.rejects(invoke("answer", { ref, text: waiting.decisionToken + " keep automatic" }, { ...ctx, loopDrive: {} }),
+        { code: "decision-answer-operator" });
+      await assert.rejects(invoke("drive-build", { ref }), /questions.*F1.*work answer 08/su);
+      assert.equal(calls.length, 1);
+    } });
+  } },
   { name: "230/05 E1–E3 · recovery uses the recorded budget and never starts a build", async run() {
     for (const success of [true, false]) {
       let n = 0;

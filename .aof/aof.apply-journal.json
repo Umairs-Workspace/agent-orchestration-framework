@@ -2,6 +2,15 @@
   "version": 1,
   "files": [
     {
+      "path": ".codex/aof/workflows/decision-review.md",
+      "runtime": "codex",
+      "resource": {
+        "id": "decision-review",
+        "kind": "workflow"
+      },
+      "hash": "sha256:b4fc571b41d4ad93e3dbb173de36902d9af00411bd57e4b070a4a90ef01b2db0"
+    },
+    {
       "path": ".codex/aof/workflows/workflow-contract.md",
       "runtime": "codex",
       "resource": {
@@ -299,7 +308,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:aff9e766c1357f584577e1f2576a9489c415d8180f82c7404c81c432bdf7158a"
+      "hash": "sha256:271b06faf58fd33e4cd393bade0b91b8f48e644ed5e3e3e9dfbeb890b13a95b1"
     },
     {
       "path": ".agents/skills/aof-build/agents/openai.yaml",
@@ -755,7 +764,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:e99528ea7d843ba61b7f3fd164f3483fd27a7e85a2c64caa6aaf06070bf1c49b"
+      "hash": "sha256:09b61d7881246808615f310dd94f1607ca8c3b07c50d269ce2dfccbc403d14c9"
     },
     {
       "path": ".agents/skills/aof-refine/agents/openai.yaml",
@@ -929,7 +938,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:0713070b6c776d78c0471b99af66a39ec5b77ade4d418c0c3d445f1cdf01bf66"
+      "hash": "sha256:5957a287fcaee77d946e7dd9217d6a62b627cb9422432b7de517fa4e88e16a2b"
     },
     {
       "path": ".agents/skills/aof-verify/agents/openai.yaml",

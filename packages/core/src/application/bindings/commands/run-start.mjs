@@ -3,7 +3,7 @@ import { createRunStartCommand } from "@aof/work/commands/run-start";
 import { meshNodeIdOf } from "@aof/mesh/commands/gate";
 import { resolveWorkspaceId } from "@aof/mesh/workspace-identity";
 
-export function assembleCommandsRunStart({ commandsResolveServices, workReadServices, runStoreServices, meshPresenceServices, effectsRunTransitionsServices, globalWorkPublisherServices, itemLockServices, meshSessionServices }) {
+export function assembleCommandsRunStart({ checkDecisions, commandsResolveServices, workReadServices, runStoreServices, meshPresenceServices, effectsRunTransitionsServices, globalWorkPublisherServices, itemLockServices, meshSessionServices }) {
   // Core composition for work-owned run-start commands.
 
   const { resolveItemExact } = commandsResolveServices;
@@ -26,7 +26,7 @@ export function assembleCommandsRunStart({ commandsResolveServices, workReadServ
   const { lockContextFor } = itemLockServices;
   const { resolveSessionIdFromLiveStore } = meshSessionServices;
 
-  const { runStartCommand } = createRunStartCommand({ resolveItemExact, requireLocalCheckout, resolveDrivenRun, listStreamCacheFirst, localItemsOnly, reportReachThroughSkips, readRuns, runsDir, shouldRetry, isNodeStale, resolveStalenessSeconds, readPresenceRecord, meshNodeIdOf, transitionRunStart, transitionStaleRunsReclaimed, renderWithPropagationWarnings, threadPropagationWarnings, lockContextFor, resolveSessionIdFromLiveStore, resolveWorkspaceId });
+  const { runStartCommand } = createRunStartCommand({ checkDecisions, resolveItemExact, requireLocalCheckout, resolveDrivenRun, listStreamCacheFirst, localItemsOnly, reportReachThroughSkips, readRuns, runsDir, shouldRetry, isNodeStale, resolveStalenessSeconds, readPresenceRecord, meshNodeIdOf, transitionRunStart, transitionStaleRunsReclaimed, renderWithPropagationWarnings, threadPropagationWarnings, lockContextFor, resolveSessionIdFromLiveStore, resolveWorkspaceId });
 
   return { runStartCommand };
 }

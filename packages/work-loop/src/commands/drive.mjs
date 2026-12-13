@@ -33,6 +33,7 @@ import path from "node:path";
 
 // Core supplies application services; creating this interface starts no work.
 export function createPhaseDrivers({
+  checkDecisions,
   decisionInputs,
   sessionDriver,
   trust,
@@ -207,6 +208,16 @@ export function createPhaseDrivers({
     return review;
   }
 
+  async function refineInstruction(phase, item, ctx, recorded) {
+    if (phase !== "refine") return "";
+    const gate = await checkDecisions?.(ctx, item, { inspect: true, choice: recorded?.brief?.loop?.decisionReview });
+    if (!gate) return "";
+    if (gate.returned.length) return " --revise-decisions " + gate.returned.join(",");
+    if (gate.subject.owed) throw commandError(gate.message, "decision-review-missing", 409);
+    if (item.type !== "milestone") return "";
+    return gate.checkpoint || gate.subject.state !== "deferred" ? " --after-decide" : " --decide-only";
+  }
+
   async function driveNative(phase, item, input, ctx, recorded, autonomous, { reviewPlan = null, reviewSource = null } = {}) {
     const managedRunId = input.run ?? ctx.loopDrive?.runId ?? null;
     const base = ctx.agentSessionDriverOptions ?? {};
@@ -235,7 +246,8 @@ export function createPhaseDrivers({
     const fixSource = answer == null ? (input.fix ? await readFixFile(input.fix) : ctx.loopDrive?.fix) : null;
     const fix = phase === "build" && fixSource?.buildRun ? fixSource : null;
     const all = input.all === true || ctx.loopDrive?.all === true;
-    const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous: autonomous && !reviewing, halt, decide: input.decide ?? ctx.loopDrive?.decide ?? null }).replace(`/aof:${phase}`, `$aof-${phase}`);
+    if (phase === "build" && !input.dryRun) await checkDecisions?.(ctx, item, { choice: recorded?.brief?.loop?.decisionReview });
+    const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous: autonomous && !reviewing, halt, decide: input.decide ?? ctx.loopDrive?.decide ?? null }).replace(`/aof:${phase}`, `$aof-${phase}`) + await refineInstruction(phase, item, ctx, recorded);
     const choice = selected.phases[sessionPhase];
     if (input.dryRun === true) return { ref: item.ref, phase, command, execution: selected, effort: { level: choice.effort, source: choice.effortSource }, model: { id: choice.model, source: choice.modelSource } };
     const briefItem = ctx.loopDrive?.briefItem ?? item;
@@ -649,6 +661,7 @@ export function createPhaseDrivers({
         const reviewing = phase === "review";
         const managed = input.run ?? ctx.loopDrive?.runId ?? null;
         const recorded = managed == null ? null : (await readRuns(item)).find(run => run.runId === managed);
+        if (phase === "build" && !input.dryRun) await checkDecisions?.(ctx, item, { choice: recorded?.brief?.loop?.decisionReview });
         if (reviewing && (recorded?.brief?.loop?.phase ?? recorded?.brief?.phase) === "decision-review") {
           const { driveDecisionReview } = await import("../decision-review/driver.mjs");
           return driveDecisionReview({ item, recorded, ctx, dryRun: input.dryRun, decisionInputs,
@@ -689,7 +702,7 @@ export function createPhaseDrivers({
         if (decideGiven != null && phase !== "assess") {
           throw commandError(`--decide is the assess session's decision after a spike; \`aof work drive ${phase}\` does not take it.`, "drive-decide-assess-only", 400);
         }
-        const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous: autonomous && !reviewing, halt: haltGiven, decide: decideGiven });
+        const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous: autonomous && !reviewing, halt: haltGiven, decide: decideGiven }) + await refineInstruction(phase, item, ctx, recorded);
         // milestone 70 / story 01 (ADR-005), story 141 — the SESSION model and effort, resolved per
         // phase from `work.agents.session` (distinct from the render-time role maps
         // `work.agents.models` / `work.agents.effort`; see src/session-model.mjs), with `--thinking`
@@ -1101,16 +1114,21 @@ export function createDecisionCommand(ports) {
   };
   const decisionReviewCommand = {
     id: "work:drive-decision-review",
-    input: { type: "object", properties: { ref: { type: "string" }, skipDecisionReview: { type: "string" } },
+    input: { type: "object", properties: { ref: { type: "string" }, checkpoint: { type: "string" }, all: { type: "boolean" }, autonomous: { type: "boolean" }, skipDecisionReview: { type: "string" } },
       required: ["ref"], additionalProperties: false },
-    run: async (input, ctx) => coordinate(input, ctx, ctx.decisionAnswer ? "answer" : "direct"),
+    run: async (input, ctx) => coordinate(input, ctx, ctx.decisionAnswer ? "answer" : input.checkpoint != null ? "checkpoint" : "direct"),
     cli: {
       route: ["work", "drive", "decision-review"],
-      spec: { usage: "aof work drive decision-review <owner> [--skip-decision-review <reason>] [--json]",
-        flags: { skipDecisionReview: { type: "string", description: "record an operator exception for this revision only" } } },
+      spec: { usage: "aof work drive decision-review <owner> [--checkpoint <scope> [--all] [--autonomous] | --skip-decision-review <reason>] [--json]",
+        flags: { checkpoint: { type: "string", description: "save the unfinished refine scope and report admission without launching" },
+          all: { type: "boolean", description: "preserve whole-item refinement" },
+          autonomous: { type: "boolean", description: "preserve autonomous refinement" },
+          skipDecisionReview: { type: "string", description: "record an operator exception for this revision only" } } },
       argv(positionals, options) {
         if (positionals.length !== 1) throw commandError("Name one decision owner", "invalid-input", 400);
-        return { ref: positionals[0], ...(options.skipDecisionReview !== undefined ? { skipDecisionReview: options.skipDecisionReview } : {}) };
+        return { ref: positionals[0], ...(options.checkpoint != null ? { checkpoint: options.checkpoint } : {}),
+          ...(options.all ? { all: true } : {}), ...(options.autonomous ? { autonomous: true } : {}),
+          ...(options.skipDecisionReview !== undefined ? { skipDecisionReview: options.skipDecisionReview } : {}) };
       },
       json: result => result,
       render: result => result.message,

@@ -393,6 +393,10 @@ const answerCommand = {
     const now = typeof input.now === "string" ? () => new Date(input.now) : () => new Date();
     const dir = loopAsksDir(askEnvFor(ctx));
     const validateDecision = async ask => {
+      const env = askEnvFor(ctx);
+      if (ctx.loopDrive || env.AOF_RUN_ID || env.AOF_LOOP_RUN_ID || env.AOF_LOOP_RESULT_FILE) {
+        throw commandError("Only the operator can answer a decision finding.", "decision-answer-operator", 409);
+      }
       const { decisionSubject } = await import("../plan-store.mjs");
       const current = await decisionSubject(item, { readRuns });
       if (current?.revision !== ask.revision || !current.owed) {

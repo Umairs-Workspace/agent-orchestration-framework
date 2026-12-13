@@ -82,6 +82,7 @@ const EVIDENCE = Object.freeze({
 });
 
 const NEVER_SKIPPED = Object.freeze({
+  [STEP.decisionReview]: "only a reasoned operator exception on the current decision revision can waive review",
   approve: "an approval's record is the human's: answer it with `aof work answer`",
   refine: "a move to done already implies it",
   build: "a move to done already implies it",
@@ -191,8 +192,12 @@ export async function rangeGates(item, plan, workDir) {
 // plan requires none of the steps this gate checks. `plan` is `readItemPlan`'s answer, `build` the story's
 // current build run id as 222's gate reads it, and `skip` `checkStepSkip`'s answer. Refuses `plan-step-missing`
 // naming every step with no passing record that was not skipped.
-export function admitThroughPlan(item, { plan = null, runs = [], build = null, skip = null, projectRoot = null, gates = [] } = {}) {
+export function admitThroughPlan(item, { decision = null, plan = null, runs = [], build = null, skip = null, projectRoot = null, gates = [] } = {}) {
   if (plan?.plan == null) return null;
+  if (requiredSteps(plan.plan).includes(STEP.decisionReview) && (!decision || decision.subject.owed)) {
+    throw commandError(decision?.message ?? "Review outstanding. Run aof work drive decision-review " + item.ref.split("/")[0],
+      "decision-review-missing", 409);
+  }
   // A joint gate is the human's approval of the set: it is never skipped, and nothing else stands in for it.
   const unapproved = gates.filter((gate) => gate.answer !== RANGE_ANSWERS.approve);
   if (unapproved.length > 0) {

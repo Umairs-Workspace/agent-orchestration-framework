@@ -111,7 +111,7 @@ async function recordCodeReviewSkip(item, reason, now) {
 }
 
 // Core supplies configured resolution, execution, notification and transition services.
-export function createItemStatusCommand({ reviewCapture, resolveItem, resolveItemExact, requireLocalCheckout, transitionItemStatus, renderWithPropagationWarnings, threadPropagationWarnings, doctorWork, headCommit, buildNotifyEnvelope, notify, readRuns = async () => [], recordReviewResult = null, codeReviewConfigured = () => false, ratchetCommand = null, contractSnapshot = null, auditItem = null }) {
+export function createItemStatusCommand({ checkDecisions, reviewCapture, resolveItem, resolveItemExact, requireLocalCheckout, transitionItemStatus, renderWithPropagationWarnings, threadPropagationWarnings, doctorWork, headCommit, buildNotifyEnvelope, notify, readRuns = async () => [], recordReviewResult = null, codeReviewConfigured = () => false, ratchetCommand = null, contractSnapshot = null, auditItem = null }) {
 // work:status — read or MOVE an item's lifecycle status, through the one guarded door.
 //
 // THE DEFECT THIS CLOSES (operator, 2026-08-16: "when it starts a story it doesn't mark it
@@ -746,6 +746,7 @@ const itemStatusCommand = {
     // legal edge only. A milestone adds no check of its own — it already requires every story done.
     // The plan is its third source (229/ADR-004 §2), and `--skip-step code-review` waives it as `--skip-code-review` does.
     const accepting = legalDone;
+    const decision = accepting ? await checkDecisions?.(ctx, item) : null;
     const acceptRuns = accepting ? await readRuns(item) : [];
     let codeReviewAdmission = null;
     if (accepting && item.type === "story") {
@@ -758,7 +759,7 @@ const itemStatusCommand = {
     // It reads only, and its evidence rules live in plan-gate.mjs (FF-22904).
     let planAdmission = null;
     if (accepting) {
-      planAdmission = admitThroughPlan(item, { plan: itemPlan, runs: acceptRuns, build: currentBuildRun(acceptRuns)?.runId ?? null, skip: stepSkip, projectRoot: ctx.workspace.projectRoot, gates: await rangeGates(item, itemPlan, ctx.workspace.workDir) });
+      planAdmission = admitThroughPlan(item, { decision, plan: itemPlan, runs: acceptRuns, build: currentBuildRun(acceptRuns)?.runId ?? null, skip: stepSkip, projectRoot: ctx.workspace.projectRoot, gates: await rangeGates(item, itemPlan, ctx.workspace.workDir) });
     }
 
     // The supplied base's line goes into the story's record only now, with every refusal before the move behind

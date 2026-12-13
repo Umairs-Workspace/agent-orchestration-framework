@@ -3,7 +3,7 @@ import { createPhaseDoorCommands } from "@aof/work/commands/continue";
 import { createExamplesBuildDoor } from "@aof/specification-by-example/build-door";
 import { teachMode } from "@aof/learning/mode";
 
-export function assembleCommandsContinue({ meshAssignmentServices, commandsResolveServices, effectsItemTransitionsServices, boardMeshExecutionServices, cacheReadServices, configInspectServices, workDoctorExamplesServices, provideWorkExamplesAnswers }) {
+export function assembleCommandsContinue({ checkDecisions, meshAssignmentServices, commandsResolveServices, effectsItemTransitionsServices, boardMeshExecutionServices, cacheReadServices, configInspectServices, workDoctorExamplesServices, provideWorkExamplesAnswers }) {
   // Core composition for work-owned continue commands.
 
   const { assignWork } = meshAssignmentServices;
@@ -22,7 +22,7 @@ export function assembleCommandsContinue({ meshAssignmentServices, commandsResol
   const { refuseOpenExamples } = createExamplesBuildDoor({ examplesEnabledFromConfig, examplesFindings, collectAnswers });
 
   // 179/ADR-004 §3 — teaching's operator-led mode, handed to the build door as one descriptor.
-  const { buildDoorCommand, createPhaseDoorCommand, refineDoorCommand, resolveContinueDecision, resolveDirectivePhase, verifyDoorCommand } = createPhaseDoorCommands({ assignWork, resolveItem, resolveItemExact, transitionItemStatus, readExecutionOverlay, resolveScopedExecution, executionScopeRef, readStreamedItemRow, beforeBuild: [refuseOpenExamples], operatorModes: [teachMode] });
+  const { buildDoorCommand, createPhaseDoorCommand, refineDoorCommand, resolveContinueDecision, resolveDirectivePhase, verifyDoorCommand } = createPhaseDoorCommands({ assignWork, resolveItem, resolveItemExact, transitionItemStatus, readExecutionOverlay, resolveScopedExecution, executionScopeRef, readStreamedItemRow, beforeBuild: [refuseOpenExamples, checkDecisions].filter(Boolean), operatorModes: [teachMode] });
 
   return { buildDoorCommand, createPhaseDoorCommand, refineDoorCommand, resolveContinueDecision, resolveDirectivePhase, verifyDoorCommand };
 }

@@ -151,6 +151,58 @@ const RELOCATED = [
 ];
 
 export const promptVersionTests = [
+  { name: "230/06 E10 · a second update leaves the installed decision handoff unchanged", async run() {
+    for (const runtime of ["claude", "codex"]) {
+      const root = await mkdtemp(path.join(os.tmpdir(), "aof-decision-handoff-"));
+      const cwd = path.join(root, "project");
+      const cli = fileURLToPath(new URL("../bin/aof.mjs", import.meta.url));
+      const run = (...args) => {
+        const result = spawnCliSync(process.execPath, [cli, "work", ...args, "--json"], {
+          cwd, encoding: "utf8", env: { ...process.env, AOF_GLOBAL_HOME: path.join(root, "home") },
+        });
+        assert.equal(result.status, 0, result.stderr || result.stdout);
+        return JSON.parse(result.stdout);
+      };
+      try {
+        await mkdir(cwd);
+        run("init", "--runtime", runtime);
+        const config = path.join(cwd, ".aof/aof.config.json");
+        const initial = JSON.parse(await readFile(config, "utf8").catch(error => {
+          if (error.code === "ENOENT") return "{}";
+          throw error;
+        }));
+        for (const version of ["1", "2"]) {
+          await writeFile(config, JSON.stringify({ ...initial, version }));
+          run("update");
+          const files = rendered({ ...initial, version });
+          const second = run("update").summary;
+          assert.equal(second.created + second.updated + second.deleted + second["drift-warning"], 0);
+          for (const command of ["build", "refine"]) {
+            const file = runtime === "codex" ? ".agents/skills/aof-" + command + "/procedure.md" : ".claude/commands/aof/" + command + ".md";
+            assert.equal(await readFile(path.join(cwd, file), "utf8"), files.get(file));
+          }
+        }
+      } finally { await rm(root, { recursive: true, force: true }); }
+    }
+  } },
+  { name: "230/06 E10 · both installed prompt versions agree on checkpoints, purpose and answers", run() {
+    for (const version of ["1", "2"]) {
+      const files = rendered({ version });
+      const again = rendered({ version });
+      for (const command of ["refine", "build", "verify"]) {
+        for (const key of [".agents/skills/aof-" + command + "/procedure.md", ".claude/commands/aof/" + command + ".md"]) {
+          const body = files.get(key);
+          assert.equal(again.get(key), body);
+          assert.match(body, /Stage:\*\* refine.*Stage:\*\* build.*Stage:\*\* verify/su);
+          assert.ok(body.includes("aof work drive decision-review <owner>"));
+          if (command === "verify") continue;
+          assert.ok(body.includes("--skip-decision-review") && body.includes("aof work answer"));
+          if (command === "build") assert.ok(body.includes(`--brief '{"phase":"build"}'`));
+          else assert.ok(body.includes("--checkpoint") && body.includes("aof work resume"));
+        }
+      }
+    }
+  } },
   { name: "230/04 E1 · both installed prompt generations carry the standalone decision lens", run() {
     for (const version of ["1", "2"]) {
       const outputs = rendered({ version });
@@ -415,7 +467,7 @@ export const promptVersionTests = [
       }
       for (const needle of [
         "`aof work validate <ref>`", "`aof work doctor <ref>`", "`work.loop.buildNoProgressRounds`", "`work.loop.reviewRounds`",
-        "`aof work run-start <ref> --json`", "`aof work run-complete <ref> --outcome done`", "`aof work status <ref> in-review`",
+        "`aof work run-start <ref> --brief '{\"phase\":\"build\"}' --json`", "`aof work run-complete <ref> --outcome done`", "`aof work status <ref> in-review`",
         "`aof memory record-recall <ref> --input <observation file>`", "Never run `aof test --all` in story work",
       ]) assert.ok(v2.includes(needle), `version 2 continue keeps ${needle}`);
     },

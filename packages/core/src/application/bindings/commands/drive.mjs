@@ -26,7 +26,7 @@ import { CLAUDE_HOOK_ASSISTANT } from "@aof/mesh/session-spawn-directive";
 import { createTestRecord } from "@aof/work/testing/record";
 import { runBounded } from "@aof/execution/bounded-process";
 
-export function assembleCommandsDrive({ meshLauncherLockServices, commandsRunRetryServices, runtimeSessionServices, loopAskServices, agentSessionDriverServices, claudeTrustServices, degradeServices, runStoreServices, loopAskRequestServices, runHeartbeatConsumptionServices, effectsRunTransitionsServices, runSessionCaptureServices, commandsResolveServices, workObserveServices, runSpendIngestServices, meshStoreServices, meshTerminalRelayBridgeServices, meshSessionServices, commandsMeshSessionServices }) {
+export function assembleCommandsDrive({ checkDecisions, commandsAssess, meshLauncherLockServices, commandsRunRetryServices, runtimeSessionServices, loopAskServices, agentSessionDriverServices, claudeTrustServices, degradeServices, runStoreServices, loopAskRequestServices, runHeartbeatConsumptionServices, effectsRunTransitionsServices, runSessionCaptureServices, commandsResolveServices, workObserveServices, runSpendIngestServices, meshStoreServices, meshTerminalRelayBridgeServices, meshSessionServices, commandsMeshSessionServices }) {
   // Core composition; @aof/work-loop owns the implementation.
 
   const { driveInteractiveClaudeSession } = agentSessionDriverServices;
@@ -54,7 +54,7 @@ export function assembleCommandsDrive({ meshLauncherLockServices, commandsRunRet
   // 222/01 — a review's change is snapshot with the ONE worktree content-key producer (FF-19004).
   const { treeKey } = createTestRecord({ runBounded, reportDegrade });
 
-  const implementation = createPhaseDrivers({
+  const implementation = createPhaseDrivers({ checkDecisions,
     decisionInputs,
     snapshots: { treeKey, reviewCapture: runStoreServices.reviewCapture },
     runtimeSession: runtimeSessionServices,
@@ -102,6 +102,7 @@ export function assembleCommandsDrive({ meshLauncherLockServices, commandsRunRet
 
   const decision = createDecisionCommand({
     resolveWorkspaceId, resolveItemExact, requireLocalCheckout, readRuns, resolveExecution,
+    assess: commandsAssess?.assessCommand.run,
     transitionRunStart, transitionRunComplete, runs: runStoreServices, asks: loopAskRequestServices,
     askEnvFor: loopAskServices.askEnvFor, driver: implementation.reviewDriverCommand,
     lock: meshLauncherLockServices?.acquireMeshLauncherLock, ceiling: commandsRunRetryServices?.resolveAttemptCeiling,

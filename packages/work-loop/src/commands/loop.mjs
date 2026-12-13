@@ -10,7 +10,6 @@
 // moved here unedited (119/02, FF-11908: the registry cites, it does not explain).
 //
 //   milestone 53 / story 02 — launcher probe/body plus the executor family.
-import { decisionReviewLine } from "../plan-steps.mjs";
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import path from "node:path";
@@ -28,6 +27,7 @@ import {
   // milestone 124 / story 01 (ADR-005 §2) — the cycle-cap decision, and the walk's own
   // "nothing left to offer". Both live in the engine, which is why this module no longer
   // spells `cap-exhausted` anywhere: the shell consults, it does not decide.
+  actShape, stateFor,
   decideCycleCapExhaustion,
   decideReadySetExhausted,
   loopPlanRef,
@@ -48,7 +48,7 @@ import {
 } from "../engine.mjs";
 import { PHASE_LOOPS, SHELL_LOOP_ID, phaseLoop } from "../phase-loops.mjs";
 import { MEMBER_RESULT_ENV, writeMemberResult } from "../child-drive.mjs";
-import { PLAN_STEP_NAMES, benchmarkRefusal, createPlanFacts, reviewLenses } from "../plan-steps.mjs";
+import { PLAN_STEP_NAMES, decisionReviewLine, benchmarkRefusal, createPlanFacts, reviewLenses } from "../plan-steps.mjs";
 import {
   MAX_REVIEW_ROUNDS,
   benchmarkFromConfig,
@@ -102,6 +102,7 @@ import { createRuntimeInvocation, decodeExecutionHandoff, phaseRetryKey, compati
 
 // Core supplies application services; creating this interface starts no work.
 export function createLoopShell({
+  checkDecisions, coordinateDecision,
   work,
   progress,
   doctor,
@@ -322,46 +323,6 @@ export function createLoopShell({
     if (decision?.refusal) throwRefusal(decision.refusal);
     if (decision?.admitted !== true && decision?.code) throwRefusal(decision);
     return decision;
-  }
-
-  function actShape(act) {
-    const shaped = { act: act?.act ?? "done" };
-    // milestone 124 / story 01 (ADR-005 §6) — `plan` JOINS THE HALT SHAPE, and it joins
-    // unconditionally rather than behind a check on the stop's name. A terminal cap exhaustion is
-    // now terminal for one of two reasons — the plan is outside the declared scope, or it has
-    // already been re-entered `cap` times — and both are questions about a ref the reader has not
-    // been shown; a halt that hides the ref it refused sends the operator to the wrong file. Every
-    // other halt simply carries no `plan`, and the filter below drops what is absent, so this
-    // needs no stop-specific branch — and this module must not grow one, because the shell no
-    // longer spells that stop's name anywhere (124/01 task 00).
-    const keys = shaped.act === "halt" ? ["ref", "stop", "producer", "plan"] : ["ref", "phase", "stop", "producer"];
-    if (shaped.act === "halt" && typeof act?.producer === "string" && act.producer.startsWith("review:")) {
-      keys.push(
-        "round", "cap", "hardCap", "blockerCount", "previousBlockerCount", "blockers",
-        "blockerClasses", "findings", "workItems",
-      );
-    }
-    if (shaped.act === "halt" && act?.stop === "deadline-exhausted") {
-      keys.push("deadline", "ceilingMs", "elapsedMs", "disposition");
-    }
-    if (shaped.act === "halt" && act?.stop === "progress-exhausted") {
-      keys.push("resets", "stalls", "resetBound", "summary", "disposition");
-    }
-    if (shaped.act === "halt" && act?.stop === "no-progress") {
-      keys.push("failingCount", "noProgressRounds", "progressBound");
-    }
-    for (const key of keys) {
-      if (act?.[key] != null) shaped[key] = act[key];
-    }
-    return shaped;
-  }
-
-  function stateFor(act, next) {
-    if (act?.act === "done") return "done";
-    if (act?.act === "halt") {
-      return next?.state === "blocked" || next?.state === "held" ? "blocked" : "halted";
-    }
-    return "ready";
   }
 
   // 143/01 (ADR-002 §3) — `refine`, the ELEVENTH key, appended last: the refine mode this invocation
@@ -1622,6 +1583,24 @@ export function createLoopShell({
       // A plan hand-off a lane returned (124/ADR-005 §5, at the wave grain): the act the next tick
       // performs INSTEAD of asking `work:next` — the plan's refine, in the primary.
       let pendingAct = null;
+      // The first turn of a cascade ends at Decide. Re-read the register after
+      // each authoring turn, before handing any unfinished contract to a writer.
+      const reviewBoundary = async (act, after) => {
+        if (act.phase !== "refine" || !checkDecisions || !coordinateDecision) return null;
+        const gate = await checkDecisions(ctx, act.ref, { inspect: true, choice: resolved.decisionReview });
+        if (!gate || (!after && (!gate.subject.owed || gate.returned.length))) return null;
+        const unfinished = await unrefinedStories(resolved.scope, ctx);
+        const answer = await coordinateDecision({ ref: gate.subject.owner, choice: gate.choice, checkpoint: resolved.scope,
+          unfinished, autonomous: resolved.autonomous, all: act.all === true || gate.checkpoint?.all === true }, ctx, "loop");
+        await narrate(answer.message);
+        if (["covered", "retained", "skipped", "deferred", "off"].includes(answer.state)) return null;
+        if (answer.state === "returned" && !after) return null;
+        const halt = haltDecision("decision-review-missing", gate.subject.owner, "refine:decision-review");
+        const state = endState({ ...resolved, loopRunId, next: null, act: halt,
+          resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
+        await reportLine(report, state, { message: answer.message }, parked);
+        return state;
+      };
       const waveBounds = {
         heartbeatMs: stalenessMs,
         stalenessMs,
@@ -1861,6 +1840,9 @@ export function createLoopShell({
         }
         // 229/08 (ADR-003 §2) — THE STEPS THE PLAN PLACES BEFORE THIS DRIVE settle first: a benchmark before
         // verify, then each approval of the step. A parked approval waits as a session's question does.
+        const boundary = await reviewBoundary(act, false);
+        if (boundary) return boundary;
+        if (act.phase === "build") await checkDecisions?.(ctx, act.ref, { choice: resolved.decisionReview });
         const stepped = await settleItemSteps(act, { facts }, bookkeeping, ctx, { ...ladderOptions, now: input.now });
         if (stepped != null) {
           if (stepped.parked != null && source.level() >= 1) return await haltOnStop(next, act.ref, null, [stepped.parked]);
@@ -2142,6 +2124,8 @@ export function createLoopShell({
         }
 
         if (phaseRun.outcome.outcome !== "done") continue;
+        const checkpoint = await reviewBoundary(act, true);
+        if (checkpoint) return checkpoint;
         // REFINE's tally — what the phase's closing line reports and what decides whether the
         // loop has own writes to commit before the lanes are cut.
         if (phase === "refine" && act.phase === "refine") refined += 1;

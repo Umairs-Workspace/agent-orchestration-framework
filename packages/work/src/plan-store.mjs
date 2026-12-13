@@ -2,7 +2,7 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
 import { decisionOwner, readDecisionRevision, compareDecisionRevision } from "./decision-review.mjs";
-import { PLAN_DIR, PLAN_FILE, serializePlan, serializeRangePlan, validatePlan, RANGE_RECORD_FILE } from "@aof/contracts/work-plan";
+import { STEP, PLAN_DIR, PLAN_FILE, serializePlan, serializeRangePlan, validatePlan, RANGE_RECORD_FILE } from "@aof/contracts/work-plan";
 
 // An item's plan on disk (229/ADR-001 §1): `<item folder>/execution/plan.json`. This module is the
 // ONE writer of that file (FF-22902), and it runs `validatePlan` before every write, so a plan it
@@ -27,7 +27,7 @@ export async function decisionSubject(item, { readRuns, runs = [] } = {}) {
   const history = readRuns ? await readRuns(owner) : [];
   const all = [...history, ...runs.filter(run => run.itemRef !== owner.ref)];
   const current = await readDecisionRevision(item, { runs: all });
-  const prior = all.map(run => run.brief?.loop?.decisionReview).filter(value => value?.owner === owner.ref);
+  const prior = all.map(run => run.brief?.loop?.decisionReview ?? run.brief?.decisionReview).filter(value => value?.owner === owner.ref);
   const reviews = history.filter(run => run.itemRef === owner.ref && (run.brief?.loop?.phase ?? run.brief?.phase) === "decision-review");
   const results = reviews.flatMap(run => {
     const value = run.brief.decisionReviewResult;
@@ -42,8 +42,41 @@ export async function decisionSubject(item, { readRuns, runs = [] } = {}) {
   const previous = results.findLast(value => value.members?.length) ?? prior.findLast(value => value.members?.length);
   const { state, owed } = compareDecisionRevision(current, { evidence, previous });
   return { ...current, state: settled?.state ?? (state === "exempt" ? "deferred" : state), owed: !settled && owed,
-    obligation: prior.some(value => value.owed && value.revision === current.revision),
+    obligation: prior.some(value => value.owed || value.source === "flag"),
     used: reviews.filter(run => (run.brief.decisionReviewResult ?? run.brief.decisionReview ?? run.brief.loop?.decisionReview)?.revision === current.revision).length };
+}
+
+// Every writer checks the owner in its own checkout. A read for planning or
+// recovery returns the same evidence without spending an attempt.
+export async function decisionAdmission(item, { readRuns, enabled = false, choice, inspect = false } = {}) {
+  const owner = item?.dir && decisionOwner(item);
+  if (!owner) return null;
+  const history = await readRuns(owner);
+  const child = item.ref === owner.ref ? [] : await readRuns(item);
+  const subject = await decisionSubject(item, { readRuns: async () => history, runs: child });
+  const { plan } = await readPlan(owner.dir) ?? {};
+  const step = plan?.steps?.find(s => s.step === STEP.decisionReview && s.required);
+  const prior = [...history, ...child].map(run => run.brief?.loop?.decisionReview ?? run.brief?.decisionReview)
+    .findLast(value => value?.owner === owner.ref);
+  const requested = choice?.owner === owner.ref ? choice : prior;
+  if (!enabled && !step && !requested && !subject.obligation) return null;
+  const checkpoint = history.findLast(run => run.state === "done" && run.brief?.decisionCheckpoint)?.brief.decisionCheckpoint;
+  const current = history.findLast(run => run.brief?.decisionProgress?.revision === subject.revision && run.state !== "failed");
+  const progress = current?.brief.decisionProgress;
+  const returned = progress?.state === "returned" ? progress.returned : [];
+  const pending = current?.state === "running" ? current.asks.at(-1) : null;
+  const remedy = "aof work drive decision-review " + owner.ref;
+  const reason = step?.reason ?? requested?.reason ?? "work.agents.decisionReview";
+  const action = pending && !pending.answeredAt ? "aof work questions\n" + pending.question
+    : returned.length ? "Refine only " + returned.join(", ") + " and run " + remedy : remedy;
+  const message = "Decision review required for " + owner.ref + " (" + reason + "). " + action;
+  const gate = { subject, step, choice: requested, checkpoint, returned, message };
+  if (subject.owed && !inspect) {
+    const error = commandError(message, "decision-review-missing", 409);
+    error.detail = { owner: owner.ref, revision: subject.revision, remedy, reason };
+    throw error;
+  }
+  return gate;
 }
 
 // The written plan and its exact text, or null when the item has none.

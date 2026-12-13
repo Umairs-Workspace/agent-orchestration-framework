@@ -18,6 +18,10 @@ aof owns the plan, its validation and the export. This session owns two things: 
 item's decisions add, and drawing the diagram by following the instructions the plan answers. A model
 only ever adds. It never removes a step, never weakens one, and never edits `execution/plan.json` by
 hand. Nothing is spawned: no `claude -p`, no second session.
+Reassess at Decide before contracts. A required decision-review step belongs between refine and build.
+In DECISIONS.md use `- **Stage:** refine` for design choices, `- **Stage:** build` for
+implementation choices and `- **Stage:** verify` for verification choices. A change to a
+design choice needs a superseding refine decision even if discovered later.
 </objective>
 
 <config>

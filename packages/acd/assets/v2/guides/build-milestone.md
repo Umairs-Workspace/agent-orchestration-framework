@@ -24,7 +24,7 @@ the operator to accept a milestone no one built. A milestone build that builds o
 parks is the exact defect this lane exists to refuse.
 
 **Mint the MILESTONE's run once — here, in THIS checkout, before the fan-out.** `aof work
-run-start <NN> --json` is this session's mint and nobody else's, taken before the first
+run-start <NN> --brief '{"phase":"build"}' --json` is this session's mint and nobody else's, taken before the first
 dispatch below; `aof work run-complete <NN> --outcome done` closes it at the walk's end. The mint
 is what STARTS the milestone — `run.started`'s reactor (`packages/work/src/effects.mjs`) makes the
 `not-started → in-progress` move — so no status move is written here by hand.
