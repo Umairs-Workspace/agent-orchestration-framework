@@ -11,23 +11,38 @@ async function readAsset(target) {
   try { return await readFile(target, "utf8"); } catch { throw missing(target); }
 }
 
+const reviewGuides = ["reporting-bar", "structural-review", "behavioural-review"];
+const guides = {
+  refine: ["contract", "framing"],
+  build: ["build", ...reviewGuides],
+  review: ["build", ...reviewGuides],
+  verify: ["build", "framing"],
+};
+const canonical = text => text.replaceAll("\r\n", "\n");
+
 // The loop checks before minting a run; each drive checks again in its own checkout.
-export async function validateNativeAssets(cwd, phase, config) {
+export async function validateNativeAssets(cwd, phase, config, { managedCodexAssets, lens } = {}) {
   const skills = path.join(cwd, ".agents", "skills");
   const procedure = path.join(skills, `aof-${phase}`, "SKILL.md");
-  if (phase === "review" && promptVersionFromConfig(config) === 2) {
-    for (const command of ["review", "build"]) {
-      for (const file of ["SKILL.md", "procedure.md"]) {
-        const target = path.join(skills, `aof-${command}`, file);
-        const text = await readAsset(target);
-        const nativeEntry = file !== "SKILL.md" || text.includes("aof-runtime: codex");
-        if (!nativeEntry || !/^<!-- aof-prompt-version: 2 -->$/mu.test(text)) throw incompatible(target);
-      }
+  if (promptVersionFromConfig(config) === 2 && Object.hasOwn(guides, phase)) {
+    const inventory = managedCodexAssets(config);
+    const check = async file => {
+      const target = path.join(cwd, file);
+      const installed = await readAsset(target);
+      const expected = inventory.get(file);
+      if (expected == null || canonical(installed) !== canonical(expected)) throw incompatible(target);
+    };
+    for (const name of phase === "review" ? ["review", "build"] : [phase]) {
+      await check(`.agents/skills/aof-${name}/SKILL.md`);
+      await check(`.agents/skills/aof-${name}/procedure.md`);
     }
-    for (const asset of [".codex/aof/workflows/workflow-contract-v2.md", ".aof/guides/reporting-bar.md", ".aof/guides/structural-review.md", ".aof/guides/behavioural-review.md"]) {
-      await readAsset(path.join(cwd, asset));
-    }
-    return { procedure, role: null, roleInstructions: "", reviewGuidance: "Follow the installed $aof-review procedure and its structural-review, behavioural-review and reporting-bar guide references in this fresh Codex review session." };
+    await check(".codex/aof/workflows/workflow-contract-v2.md");
+    for (const guide of guides[phase]) await check(`.aof/guides/${guide}.md`);
+    if (lens === "security") await check(".aof/guides/security.md");
+    const reviewGuidance = phase === "review"
+      ? "Follow the installed $aof-review procedure and its structural-review, behavioural-review and reporting-bar guide references in this fresh Codex review session."
+      : undefined;
+    return { procedure, role: null, roleInstructions: "", reviewGuidance };
   }
   const skill = await readAsset(procedure);
   if (!skill.includes("aof-runtime: codex")) throw incompatible(procedure);

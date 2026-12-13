@@ -20,7 +20,7 @@ const planFor = resources => createRenderPlan({ resources: resources.map(resourc
 
 export const codexNativeAssetTests = [
   ...[
-    [undefined, undefined], [undefined, "gpt-6.2-sol"], ["gpt-6-luna", "gpt-6.2-sol"],
+    ["haiku", "gpt-6.1-sol"], ["opus", "haiku"], ["haiku", "gpt-unknown"], [undefined, undefined], [undefined, "gpt-6.2-sol"], ["gpt-6-luna", "gpt-6.2-sol"],
     ["gpt-6.2-sol", "sonnet"], ["opus", undefined], ["fable", "haiku"],
   ].map(([light, standard]) => ({ name: `227/01 named Codex tier pins: light ${light}, standard ${standard}`, async run() {
     const tiers = ["aof-helper-light", "aof-helper-standard"];

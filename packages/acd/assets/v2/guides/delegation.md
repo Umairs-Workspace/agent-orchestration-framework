@@ -16,6 +16,13 @@ Nothing here changes a gate, a document or a contract.
 The mode changes only WHO does the work, never WHAT is produced: the same documents, the same
 contract, the same gates and the same review lenses.
 
+## Codex launchers
+
+If the launcher exposes named profiles, select the `aof-helper-light` profile for a small task
+or `aof-helper-standard` for a larger change. If it exposes only task names, work inline.
+A task name or a model pin in TOML does not prove which model ran. Look for a launch record
+that identifies the selected profile and model. Label interactive judgements **inline self-review**.
+
 ## When a helper pays for itself
 
 Reach for a helper when one of these is true, and say which in your report:

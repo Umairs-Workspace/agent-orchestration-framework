@@ -1,5 +1,6 @@
 import { EXECUTION_RUNTIMES, resolveLoopRuntime, loopRuntimeSettingFromConfig, loopPhaseRuntimesSettingFromConfig, executionForPhase, parseRuntimeChoices, phaseChoiceOf } from "@aof/contracts/loop-bounds";
 import { PLAN_STEP_PHASES } from "@aof/contracts/work-plan";
+import { promptVersionFromConfig } from "@aof/contracts/agent-mode";
 import { currentExecution } from "@aof/contracts/legacy-run-values";
 import { EFFORT_LEVELS, SESSION_PHASES, PLAN_PHASES, CODE_REVIEW_PHASE, CODE_REVIEW_FLAG_PHASE, CODE_REVIEW_CONFIG_PATH, normalizeEffort, resolveSessionLaunch } from "./session-model.mjs";
 
@@ -248,6 +249,13 @@ export { parseRuntimeChoices };
 // that exact model/effort can launch. Unknown names require catalogue discovery.
 // A Claude alias or id, known without any capability catalogue. The loop's door asks this before
 // any read, to keep Claude's effort vocabulary strict when no model could route to Codex.
+// A Codex v2 tier can inherit the phase model. Other roles and the
+// phase model itself still require an advertised native identifier.
+export function incompatibleCodexHelperModel(config, role, model) {
+  return promptVersionFromConfig(config) === 2 && (role === "aof-helper-light" || role === "aof-helper-standard")
+    && named(model) && claudeModelFamily(model.trim());
+}
+
 export const claudeModelFamily = (model) => /^(?:sonnet|opus|haiku|fable)(?:\[1m\])?$|^opusplan$|^claude-|(?:^|[.:/])(?:anthropic\.)?claude[-.]/.test(model);
 
 export function runtimeForModel(model, capabilities = {}, { allowUnproven = false, path = "--model", source = "flag" } = {}) {
@@ -427,7 +435,8 @@ export function resolveExecution(config, { runtime: flagged, choices = {}, capab
   const resolvedRoles = Object.fromEntries(roleKeys.map(role => {
     const modelPath = own(scoped.models, role) ? `work.agents.runtimes.${runtime}.models.${role}` : `work.agents.models.${role}`;
     const effortPath = own(scoped.effort, role) ? `work.agents.runtimes.${runtime}.effort.${role}` : `work.agents.effort.${role}`;
-    const entry = { model: roleModels[role] ?? null, modelSource: roleModels[role] ? modelPath : "inherit-session", effort: roleEffort[role] ?? null, effortSource: roleEffort[role] ? effortPath : "inherit-session" };
+    const model = runtime === "codex" && incompatibleCodexHelperModel(config, role, roleModels[role]) ? null : roleModels[role] ?? null;
+    const entry = { model, modelSource: model ? modelPath : "inherit-session", effort: roleEffort[role] ?? null, effortSource: roleEffort[role] ? effortPath : "inherit-session" };
     // Check inheritance against every resolved phase rather than guessing one phase.
     if (entry.model !== null || entry.effort !== null) {
       for (const phase of Object.values(phases)) {

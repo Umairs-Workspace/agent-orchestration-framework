@@ -6,7 +6,7 @@
 // Load the descriptor; assert the declared-member set == the set of member files
 // in the bundle root, and assert the declared agent ids equal the 8 ACD actors.
 import assert from "node:assert/strict";
-import { readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { readDescriptor, bundleRoot, loadBundle, renderBundleOutputsWithConfig, PROMPT_OVERLAY_FILE } from "../../../packages/core/src/work/bundle.mjs";
 import { FROZEN_SET_OVERLAY_FILE } from "../../../packages/core/src/frozen-set.mjs";
@@ -187,3 +187,34 @@ export const archTests = [
     assert.throws(() => checkReview(exposed), /unexpected Codex judge TOML/u);
   } },
 ];
+
+archTests.push({
+  name: "arch/230 FF-23002 · tier policy and installed asset validation have single owners",
+  async run() {
+    const source = file => readFileSync(new URL("../../../" + file, import.meta.url), "utf8");
+    for (const file of ["packages/core/src/work/bundle.mjs", "packages/core/src/application/bindings/config-inspect.mjs"]) {
+      const text = source(file);
+      assert.match(text, /import \{[^}]*incompatibleCodexHelperModel[^}]*\} from "@aof\/execution\/runtime-selection"/u);
+      assert.match(text, /incompatibleCodexHelperModel\(/u);
+    }
+    assert.match(source("packages/execution/src/runtime-selection.mjs"), /incompatibleCodexHelperModel\(config, role, roleModels\[role\]\)/u);
+    for (const file of ["commands/drive", "commands/runtime-invocation", "wave"]) {
+      assert.match(source("packages/work-loop/src/" + file + ".mjs"), /import \{ validateNativeAssets \} from ["'].*runtime-assets\.mjs/u);
+    }
+  },
+}, {
+  name: "230/01 E7 E8 · installed and operator guides explain named profiles, task names and inline review",
+  async run() {
+    const config = { version: 2 };
+    const outputs = renderBundleOutputsWithConfig(loadBundle({ config }), config, { runtimes: ["codex"] });
+    const installed = outputs.find(entry => entry.path.replaceAll("\\", "/") === ".aof/guides/delegation.md").content;
+    const operator = readFileSync(new URL("../../../wiki/planning/work-prompts-v2/prompt-version-2.md", import.meta.url), "utf8");
+    for (const text of [installed, operator]) {
+      assert.match(text, /named profiles[^]*select the `aof-helper-light` profile/u);
+      assert.match(text, /only task names, work inline/u);
+      assert.match(text, /does not prove which model ran/u);
+      assert.match(text, /inline self-review/u);
+    }
+    for (const phase of ["refine", "build", "review", "verify"]) assert.ok(operator.includes("$aof-" + phase));
+  },
+});

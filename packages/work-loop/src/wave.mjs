@@ -38,6 +38,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
+import { validateNativeAssets } from "./commands/runtime-assets.mjs";
 import { PLAN_STEP_NAMES, reviewLenses } from "./plan-steps.mjs";
 import {
   codeReviewFor,
@@ -58,6 +59,7 @@ const ownerGoneLine = (entry, horizon) => (entry.ownerGone === true && typeof ho
 
 // Core supplies application services; creating this interface starts no work.
 export function createWaveOrchestration({
+  managedCodexAssets,
   executionForPhase,
   work,
   runs,
@@ -575,7 +577,15 @@ export function createWaveOrchestration({
           const lenses = reviewLenses({ codeReview: codeReviewFor(resolved, { type: "story", steps: laneFacts.plan?.steps }), steps: laneFacts.plan?.steps });
           if (lenses.length > 0) brief.codeReview = { ...(brief.codeReview ?? {}), lenses };
 
-          if (declaration.execution != null) brief.nativeAskContext = laneAsk.site;
+          if (declaration.execution != null) {
+            brief.nativeAskContext = laneAsk.site;
+            if (executionForPhase(declaration.execution, "build").runtime === "codex") {
+              await validateNativeAssets(open.worktree, "build", laneWorkspace.config, { managedCodexAssets });
+            }
+            if (lenses.length && executionForPhase(declaration.execution, "review").runtime === "codex") {
+              await validateNativeAssets(open.worktree, "review", laneWorkspace.config, { managedCodexAssets, lens: lenses.includes("security") ? "security" : null });
+            }
+          }
 
           // ---- MINT, in the lane (ADR-004 §1-§2) ----
           let record;

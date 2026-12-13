@@ -366,3 +366,30 @@ export const runtimeSelectionTests = [
     ];
   })(),
 ];
+
+runtimeSelectionTests.push({
+  name: "230/01 E1–E3 · only Codex v2 helper aliases inherit, with phase, effort and other models preserved",
+  async run() {
+    const light = "aof-helper-light", standard = "aof-helper-standard", qa = "aof-qa";
+    const primary = "gpt-6.2-sol", smaller = "gpt-6.1-sol";
+    const catalog = { codex: { models: [model(primary, undefined, true), model(smaller)] } };
+    const launch = (version, models, session = primary) => resolveExecution({ version, work: { agents: { runtimes: { codex: {
+      models, session: { models: { build: session } }, effort: version === 2 ? { [light]: "high" } : {},
+    } } } } }, { runtime: "codex", capabilities: catalog });
+    for (const [a, b, expectedA, expectedB] of [
+      ["haiku", smaller, null, smaller], ["opus", "haiku", null, null], [smaller, "sonnet", smaller, null],
+    ]) {
+      const plan = launch(2, { [light]: a, [standard]: b });
+      assert.equal(plan.roles[light].model, expectedA);
+      assert.equal(plan.roles[light].effort, "high");
+      assert.equal(plan.roles[standard].model, expectedB);
+      assert.equal(plan.phases.build.model, primary);
+    }
+    assert.equal(launch(2, {}).roles[light].model, null);
+    assert.equal(launch(1, { [qa]: smaller }).roles[qa].model, smaller);
+    for (const [version, pins, role] of [[2, { [light]: "gpt-unknown" }, light], [2, { [light]: "haiku", [standard]: "gpt-unknown" }, standard], [1, { [qa]: "haiku" }, qa]]) {
+      assert.throws(() => launch(version, pins), refusal("unsupported-model", "work.agents.runtimes.codex.models." + role));
+    }
+    assert.throws(() => launch(2, {}, "haiku"), refusal("unsupported-model"));
+  },
+});

@@ -41,7 +41,7 @@ session decide how to split its own work.
 | `design.md`, `design-conformance.md` | items with UI |
 | `contract.md`, `framing.md`, `research.md` | refine |
 | `security.md`, `compliance.md` | refine's Decide step asks whether each applies, every time |
-| `continue-milestone.md` | `continue` on a milestone or a story span |
+| `build-milestone.md` | `build` on a milestone or a story span |
 | `finding-triage.md` | the close of a review with surviving non-Blocker findings |
 
 **Helper tiers on Claude Code and OpenCode.** They carry a model and a tool boundary, not a role; the guidance a helper
@@ -70,8 +70,8 @@ it for one run.
 
 `work.loop.agents.<phase>.mode` still overrides it for a loop-driven phase.
 
-**The lifecycle commands.** `continue`, `refine`, `verify` and `review` are rewritten for the above.
-`continue` moves its milestone walk, finding triage and design-conformance procedure into guides, so
+**The lifecycle commands.** `build`, `refine`, `verify` and `review` are rewritten for the above.
+`build` moves its milestone walk, finding triage and design-conformance procedure into guides, so
 a session building one story no longer loads them.
 
 **Practice prose.** A session at version 2 reads no role brief, so the prose a practice adds to a
@@ -96,7 +96,7 @@ on has a brief fragment for a selected runtime and no version 2 fragment for tha
 
 ## Codex
 
-The native skills are `$aof-refine`, `$aof-continue`, `$aof-review` and `$aof-verify`. Select `aof-helper-light` or `aof-helper-standard` by name for build work. Pin each tier in `work.agents.runtimes.codex.models` using a native model ID. Unpinned tiers inherit the session model. Codex custom agents inherit the parent sandbox, so the judge is absent. Interactive review is labelled **inline self-review**. Independent loop review uses a fresh Codex session for the captured build.
+The native skills are `$aof-refine`, `$aof-build`, `$aof-review` and `$aof-verify`. If the launcher exposes named profiles, select the `aof-helper-light` profile or `aof-helper-standard` for build work. If it exposes only task names, work inline. A model pin in TOML does not prove which model ran. Check the launch record for the profile and model. Pin each tier in `work.agents.runtimes.codex.models` using a native model ID. Unpinned tiers inherit the session model. Codex custom agents inherit the parent sandbox, so the judge is absent. Interactive review is labelled **inline self-review**. Independent loop review uses a fresh Codex session for the captured build.
 
 ## What version 2 does not change yet
 

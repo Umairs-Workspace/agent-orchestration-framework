@@ -1,4 +1,5 @@
 // Core assembly: construct once per application; collaborators are supplied explicitly.
+import { managedCodexAssets } from "../../../work/bundle.mjs";
 import { currentRunRecords } from "@aof/contracts/legacy-run-values";
 import { createPhaseDrivers } from "@aof/work-loop/commands/drive";
 import { compileBriefForItem } from "@aof/work/phase-brief-read";
@@ -48,7 +49,7 @@ export function assembleCommandsDrive({ runtimeSessionServices, loopAskServices,
     snapshots: { treeKey, reviewCapture: runStoreServices.reviewCapture },
     runtimeSession: runtimeSessionServices,
     nativeAsks: loopAskServices,
-    execution: { resolveExecution, resolveExecutionResume, validateExecutionEnvelope, resolvePhaseRuntimes, nativeAdvisorFor, codeReviewSetting },
+    execution: { managedCodexAssets, resolveExecution, resolveExecutionResume, validateExecutionEnvelope, resolvePhaseRuntimes, nativeAdvisorFor, codeReviewSetting },
     sessionDriver: { driveInteractiveClaudeSession, INTERACTIVE_COMMAND_READY_DELAY_MS },
     trust: { ensureWorktreeTrusted, ensureRepositoryApproved, repositoryRootOf },
     briefCompiler: { compileBriefForItem },

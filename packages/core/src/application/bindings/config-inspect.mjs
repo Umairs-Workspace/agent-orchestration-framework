@@ -25,9 +25,9 @@ import {
   supportedRuntimes,
   supportedTrustModes
 } from "../../model.mjs";
-import { readDescriptor, applyPromptVersion, incompatibleCodexHelperModel, agentModelMap, loadBundle, renderBundleOutputsWithConfig, AGENT_MODEL_MAP_PATH, AGENT_EFFORT_MAP_PATH } from "../../work/bundle.mjs";
+import { readDescriptor, applyPromptVersion, agentModelMap, loadBundle, renderBundleOutputsWithConfig, AGENT_MODEL_MAP_PATH, AGENT_EFFORT_MAP_PATH } from "../../work/bundle.mjs";
 import { EFFORT_SPELLINGS, normalizeEffort } from "@aof/execution/session-model";
-import { inspectExecution, refinementAdvisor, validateRuntimeSettings } from "@aof/execution/runtime-selection";
+import { incompatibleCodexHelperModel, inspectExecution, refinementAdvisor, validateRuntimeSettings } from "@aof/execution/runtime-selection";
 import { readDelegation, readDelegationModel } from "../../work/delegation.mjs";
 import { resolveManagedBinary, toolDescriptors } from "../../tool-store.mjs";
 import { delimiter } from "node:path";
@@ -1530,7 +1530,7 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
     }
     if (promptVersionFromConfig(validatedVersion) === 2) {
       for (const [tier, pin] of Object.entries(work.agents?.runtimes?.codex?.models ?? {})) {
-        if (incompatibleCodexHelperModel(tier, pin)) diagnostics.push(diagnostic(
+        if (incompatibleCodexHelperModel(validatedVersion, tier, pin)) diagnostics.push(diagnostic(
           "warning", `work.agents.runtimes.codex.models.${tier}`,
           `Codex helper ${tier} inherits the session model because ${pin} selects a Claude model. Use a native Codex model ID to pin this tier.`,
           "codex-helper-model-incompatible"

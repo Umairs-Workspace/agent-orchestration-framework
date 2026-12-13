@@ -139,7 +139,7 @@ export function createPhaseDrivers({
     const needsCodex = Object.values(runtimes).some((selected) => selected.runtime === "codex");
     // A review that runs on Codex refuses a missing native asset first: that answer is free, and the
     // capability probe below starts the Codex CLI.
-    if ((runtimes.review ?? runtimes.build)?.runtime === "codex") await validateNativeAssets(ctx.workspace.projectRoot, "review", config);
+    if ((runtimes.review ?? runtimes.build)?.runtime === "codex") await validateNativeAssets(ctx.workspace.projectRoot, "review", config, { managedCodexAssets: execution.managedCodexAssets, lens: input.lens });
     const base = ctx.agentSessionDriverOptions ?? {};
     const capabilities = needsCodex ? { codex: await runtimeSession.inspectCapabilities("codex", { ...base, cwd: ctx.workspace.projectRoot, env: base.env ?? process.env }) } : {};
     return execution.resolveExecution(config, { runtime: input.runtime, choices, capabilities, review });
@@ -212,7 +212,7 @@ export function createPhaseDrivers({
     const cwd = ctx.workspace.projectRoot, env = base.env ?? process.env;
     const reviewing = phase === "review";
     const choicePhase = reviewing ? "review" : sessionPhaseOf(phase);
-    const { procedure, role, roleInstructions, reviewGuidance } = await validateNativeAssets(cwd, phase, ctx.workspace.config);
+    const { procedure, role, roleInstructions, reviewGuidance } = await validateNativeAssets(cwd, phase, ctx.workspace.config, { managedCodexAssets: execution.managedCodexAssets, lens: reviewSource?.lens });
     const supplied = { ...(input.model == null ? {} : { model: input.model }), ...(input.thinking == null ? {} : { effort: input.thinking === "extra-high" ? "xhigh" : input.thinking }) };
     let selected = reviewing ? reviewPlan : recorded == null ? ctx.loopDrive?.execution ?? null : execution.resolveExecutionResume(recorded, { ...(input.runtime == null ? {} : { runtime: input.runtime }), choices: { [choicePhase]: supplied } });
     if (selected == null) {
@@ -657,7 +657,7 @@ export function createPhaseDrivers({
         const recorded = managed == null ? null : (await readRuns(item)).find(run => run.runId === managed);
         // 222/01 — the review's runtime is its OWN choice's: a Codex build may be reviewed on Claude,
         // and a Claude build on Codex, on the model the review selected.
-        const reviewPlan = reviewing ? await resolveReviewPlan({ ...input, model: input.model ?? ctx.loopDrive?.model, thinking: thinkingGiven ?? undefined }, ctx, recorded) : null;
+        const reviewPlan = reviewing ? await resolveReviewPlan({ ...input, lens: reviewSource?.lens, model: input.model ?? ctx.loopDrive?.model, thinking: thinkingGiven ?? undefined }, ctx, recorded) : null;
         if (reviewing && item.type === "story" && snapshots.reviewCapture) {
           const history = (await readRuns(item)).filter(run => run.runId !== managed);
           reviewSource = await snapshots.reviewCapture.recover(item, history, reviewSource, { explicit: reviewGiven != null });

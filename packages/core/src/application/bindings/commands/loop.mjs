@@ -1,4 +1,5 @@
 // Core assembly: construct once per application; collaborators are supplied explicitly.
+import { managedCodexAssets } from "../../../work/bundle.mjs";
 import { currentRunRecords } from "@aof/contracts/legacy-run-values";
 import { createLoopShell } from "@aof/work-loop/commands/loop";
 import { CONTROL_FINDING_CODES } from "@aof/work/audit/controls";
@@ -109,7 +110,7 @@ export function assembleCommandsLoop({ claudeTrustServices, runtimeSessionServic
     progress: { decideBuildProgress, evaluateProgressPolicy, readProgressSamples },
     doctor: { CONTROL_FINDING_CODES },
     cycle: { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, retryUntilTerminal, runBrief, settleCodeReview, settleDriven, settleItemSteps, settleReviews, settleStoryCycle, transitionOptionsFor, reenterPrimaryAsks, repairLaneHalt },
-    sessions: { claudeModelFamily, codeReviewLine, configuredCodeReview, configuredSessionModels, normalizeEffort, parseSessionChoices, resolveSessionTable, SESSION_PHASES, sessionTableLine, resolveCodeReview, resolveExecution, resolveExecutionResume, withPlannedChoices, runtimeSession: runtimeSessionServices },
+    sessions: { managedCodexAssets, claudeModelFamily, codeReviewLine, configuredCodeReview, configuredSessionModels, normalizeEffort, parseSessionChoices, resolveSessionTable, SESSION_PHASES, sessionTableLine, resolveCodeReview, resolveExecution, resolveExecutionResume, withPlannedChoices, runtimeSession: runtimeSessionServices },
     // 229/ADR-001 §6 — the loop reads an item's plan through the plan's one store.
     plans: { readPlan },
     items: { resolveItemExact },

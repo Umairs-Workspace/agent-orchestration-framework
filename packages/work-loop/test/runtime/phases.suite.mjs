@@ -17,13 +17,13 @@ import { createMeshLauncherLock } from "../../../mesh/src/launcher-lock.mjs";
 import { resolveWorkspaceId } from "../../../mesh/src/workspace-identity.mjs";
 import { createChildDrive } from "../../src/child-drive.mjs";
 import { buildLoopDeclaration, sessionLendFor, decideLoopAction, decideScheduleToClose, decideHaltRepair } from "../../src/engine.mjs";
-import { loadBundle, renderBundleOutputsWithConfig } from "../../../core/src/work/bundle.mjs";
+import { managedCodexAssets, loadBundle, renderBundleOutputsWithConfig } from "../../../core/src/work/bundle.mjs";
 import { createRuntimeInvocation } from "../../src/commands/runtime-invocation.mjs";
 import { createWorkResolvers } from "../../../work/src/commands/resolve.mjs";
 import { createRunStartCommand } from "../../../work/src/commands/run-start.mjs";
 import { createRunCompleteCommand } from "../../../work/src/commands/run-complete.mjs";
 
-export async function nativePhaseFixture({ scenario = "complete", available = true, version, failFirstAskFile = false, heartbeatEvents = null, onStart = null } = {}) {
+export async function nativePhaseFixture({ catalog, scenario = "complete", available = true, version, failFirstAskFile = false, heartbeatEvents = null, onStart = null } = {}) {
   const root = await mkdtemp(path.join(tmpdir(), "aof-native-loop-"));
   const dir = path.join(root, "wiki/work/154_milestone_fixture/stories/06_story_native");
   await mkdir(path.join(dir, "tasks"), { recursive: true });
@@ -44,7 +44,7 @@ export async function nativePhaseFixture({ scenario = "complete", available = tr
   await mkdir(path.join(root, ".codex/agents"), { recursive: true });
   await writeFile(path.join(root, ".codex/agents/aof-qa.toml"), 'name = "aof-qa"\ndeveloper_instructions = "Review the declared tasks and change. Report findings without editing production."\n');
   const probes = [];
-  const models = codexFixture().fixture.models.map(model => ({ ...model, supportedReasoningEfforts: [...model.supportedReasoningEfforts, { reasoningEffort: "xhigh", description: "Native role fixture level" }] }));
+  const models = (catalog ?? codexFixture().fixture.models).map(model => ({ ...model, supportedReasoningEfforts: [...model.supportedReasoningEfforts, { reasoningEffort: "xhigh", description: "Native role fixture level" }] }));
   let driveScenario = scenario;
   const runtimeSession = createRuntimeSession({ adapters: { codex: {
     capabilities: { nativeIdentity: true },
@@ -106,7 +106,7 @@ export const runtimePhaseTests = [
       await installV2Review(f);
       f.workspace.config.work.agents.codeReview = {};
       await rm(path.join(f.root, ".codex/agents/aof-qa.toml"));
-      const resolver = createRuntimeInvocation({ ...sessions, ...execution, runtimeSession: f.runtimeSession });
+      const resolver = createRuntimeInvocation({ ...sessions, ...execution, managedCodexAssets, runtimeSession: f.runtimeSession });
       const fresh = { runtime: "codex" };
       const resolved = {};
       const preflight = (input, lastDeclaration, result = {}) => resolver.resolveRuntimeInvocation({
@@ -379,10 +379,12 @@ export const runtimePhaseTests = [
     const f = await nativePhaseFixture();
     try {
       f.workspace.config.work.agents.runtimes.codex.effort = { "aof-qa": "xhigh" };
+      f.workspace.config.work.agents.runtimes.codex.models = { "aof-qa": "native-fixture" };
       const result = await f.drivers.createPhaseDriverCommand("review").run({ ref: f.item.ref }, f.ctx);
       assert.equal(result.outcome, "done", JSON.stringify(result));
       assert.equal(f.probes.at(-1).calls.find(call => call.method === "turn/start").params.effort, "xhigh");
       const run = (await a.execution.runs.readRuns(f.item))[0];
+      assert.equal(run.execution.roles["aof-qa"].model, "native-fixture");
       assert.equal(run.execution.roles["aof-qa"].effort, "xhigh"); assert.equal(run.execution.phases.build.effort, "high");
     } finally { await f.cleanup(); }
   } },
@@ -496,3 +498,115 @@ export const runtimePhaseTests = [
     assert.notEqual(decideHaltRepair({ stop: "lane-open-failed", repairOn: true, priorRepair: { runId: "done-repair" } }), "repair");
   } },
 ];
+
+runtimePhaseTests.push({
+  name: "230/01 E2 E4 · all four direct Codex phases reject a missing contract before mint, then start with inherited standard",
+  async run() {
+    for (const phase of ["refine", "build", "review", "verify"]) {
+      const f = await nativePhaseFixture();
+      try {
+        f.workspace.config.work.agents.runtimes.codex.models = { "aof-helper-standard": "sonnet" };
+        await installV2Review(f);
+        const target = path.join(f.root, ".codex/aof/workflows/workflow-contract-v2.md");
+        const contract = await readFile(target);
+        await rm(target);
+        const drive = () => f.drivers.createPhaseDriverCommand(phase).run({ ref: f.item.ref }, f.ctx);
+        await assert.rejects(drive, error => error.code === "runtime-asset-missing" && error.message.includes(target) && error.message.includes("aof work update"));
+        assert.equal(f.probes.length, 0);
+        assert.deepEqual(await a.execution.runs.readRuns(f.item), []);
+        await writeFile(target, contract);
+        await drive();
+        assert.ok(f.probes.some(p => p.calls.some(c => c.method === "thread/start")));
+        const [record] = await a.execution.runs.readRuns(f.item);
+        assert.equal(record.execution.roles["aof-helper-standard"].model, null);
+      } finally { await f.cleanup(); }
+    }
+  },
+}, {
+  name: "230/01 E5 · a resumed checkout rechecks its managed installation and keeps the recorded helper selection",
+  async run() {
+    const main = await nativePhaseFixture(), lane = await nativePhaseFixture();
+    try {
+      const light = "aof-helper-light", standard = "aof-helper-standard";
+      main.workspace.config.work.agents.runtimes.codex.models = { [light]: "haiku", [standard]: "native-fixture" };
+      main.workspace.config.work.agents.codeReview = {};
+      await installV2Review(main);
+      await installV2Review(lane);
+      const r = createRuntimeInvocation({ ...sessions, ...execution, managedCodexAssets, runtimeSession: main.runtimeSession });
+      const check = async (f, lastDeclaration, planned) => {
+        const input = lastDeclaration ? { resume: true } : { runtime: "codex" };
+        const resolved = {};
+        await r.resolveRuntimeInvocation({ input, ctx: f.ctx, resume: { lastDeclaration }, resolved, planned, sessionRequest: r.requestedSessions(input, true) });
+        return resolved;
+      };
+      const start = await check(main);
+      lane.workspace.config.work.agents.runtimes.codex.models = { [light]: "native-fixture", [standard]: "gpt-unknown" };
+      for (const [route, file, replacement] of [
+        ["resume", ".agents/skills/aof-build/procedure.md", "version one"],
+        ["resume", ".agents/skills/aof-verify/SKILL.md", "aof-runtime: codex"],
+        ["resume", ".codex/aof/workflows/workflow-contract-v2.md"],
+        ["fresh", ".agents/skills/aof-build/SKILL.md", "aof-runtime: claude"],
+        ["fresh", ".agents/skills/aof-refine/procedure.md", "version one"],
+        ["fresh", ".codex/aof/workflows/workflow-contract-v2.md"],
+        ["fresh", ".aof/guides/behavioural-review.md"],
+        ["direct", ".agents/skills/aof-refine/SKILL.md"],
+        ["direct", ".aof/guides/contract.md"],
+        ["direct", ".aof/guides/build.md"],
+        ["dry", ".agents/skills/aof-build/procedure.md"],
+        ["direct", ".aof/guides/structural-review.md", "stale"],
+        ["direct", ".codex/aof/workflows/workflow-contract-v2.md", "version one"],
+      ]) {
+        const f = route === "resume" ? lane : main;
+        const target = path.join(f.root, file);
+        const saved = await readFile(target);
+        const phase = /refine|contract\.md/u.test(file) ? "refine" : /build/u.test(file) ? "build" : "review";
+        const attempt = () => ["direct", "dry"].includes(route)
+          ? f.drivers.createPhaseDriverCommand(phase).run({ ref: f.item.ref, dryRun: route === "dry" }, f.ctx)
+          : check(f, route === "resume" ? start : null);
+        if (replacement) await writeFile(target, replacement); else await rm(target);
+        await assert.rejects(attempt, error => error.message.includes(target) && error.message.includes("aof work update")
+          && error.code === (replacement ? "runtime-asset-incompatible" : "runtime-asset-missing"));
+        await writeFile(target, saved);
+        const result = await check(f, route === "resume" ? start : null);
+        assert.equal(result.execution.roles[light].model, null);
+        assert.equal(result.execution.roles[standard].model, "native-fixture");
+      }
+      const security = path.join(main.root, ".aof/guides/security.md");
+      await rm(security);
+      await check(main);
+      await assert.rejects(() => check(main, null, { codeReview: true, steps: [], securityReview: true }), error => error.message.includes(security));
+      for (const f of [main, lane]) {
+        assert.deepEqual(await a.execution.runs.readRuns(f.item), []);
+        assert.ok(f.probes.every(p => p.calls.every(c => c.method !== "thread/start")));
+      }
+    } finally { await main.cleanup(); await lane.cleanup(); }
+  },
+});
+
+runtimePhaseTests.push({
+  name: "230/01 E1 E3 · projected tier, session model and launched roles agree, unknown native pin starts no session",
+  async run() {
+    const primary = "gpt-6.2-sol", smaller = "gpt-6.1-sol";
+    const catalog = [primary, smaller].map(id => ({ ...codexFixture().fixture.models[0], model: id, id, isDefault: id === primary }));
+    const f = await nativePhaseFixture({ catalog });
+    try {
+      const settings = f.workspace.config.work.agents.runtimes.codex;
+      settings.models = { "aof-helper-light": "haiku", "aof-helper-standard": smaller };
+      settings.session.models = { build: primary };
+      await installV2Review(f);
+      const toml = tier => readFile(path.join(f.root, ".codex/agents/aof-helper-" + tier + ".toml"), "utf8");
+      assert.doesNotMatch(await toml("light"), /^model =/mu);
+      assert.match(await toml("standard"), /^model = "gpt-6\.1-sol"$/mu);
+      const launch = () => f.drivers.buildDriverCommand.run({ ref: f.item.ref }, f.ctx);
+      settings.models["aof-helper-light"] = "gpt-unknown";
+      await assert.rejects(launch, error => error.code === "unsupported-model" && error.path.endsWith("aof-helper-light"));
+      assert.ok(f.probes.every(p => p.calls.every(c => c.method !== "thread/start")));
+      settings.models["aof-helper-light"] = "haiku";
+      await launch();
+      const [run] = await a.execution.runs.readRuns(f.item);
+      assert.equal(run.execution.roles["aof-helper-light"].model, null);
+      assert.equal(run.execution.roles["aof-helper-standard"].model, smaller);
+      assert.equal(f.probes.at(-1).calls.find(c => c.method === "thread/start").params.model, primary);
+    } finally { await f.cleanup(); }
+  },
+});

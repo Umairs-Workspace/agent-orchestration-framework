@@ -175,7 +175,7 @@ export const yarnInstallationTests = [
         'codex-executable.mjs': ['node:fs', 'node:fs/promises', 'node:child_process', 'node:module', 'node:path'],
         'codex-process-environment.mjs': ['node:fs', 'node:path'],
         // 229/02: a plan step's session reads the step -> phase map from the plan vocabulary's one home.
-        'runtime-selection.mjs': ['@aof/contracts/loop-bounds', '@aof/contracts/work-plan', '@aof/contracts/legacy-run-values'],
+        'runtime-selection.mjs': ['@aof/contracts/loop-bounds', '@aof/contracts/work-plan', '@aof/contracts/agent-mode', '@aof/contracts/legacy-run-values'],
         // 154/ADR-001: the session adapter owns native availability and bounded ANSI decoding.
         'runtime-session.mjs': ['node:fs/promises', 'node:path', 'node:util'],
         'screen.mjs': ['@xterm/headless'],

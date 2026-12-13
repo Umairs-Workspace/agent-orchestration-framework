@@ -158,7 +158,9 @@ export function createPlanFacts({ readPlan = null } = {}) {
     // 229/08 — whether a plan in scope runs a benchmark, so a project without `work.benchmark` is refused
     // before any session starts.
     const benchmark = written.some((plan) => plan.steps.some((step) => step.step === STEP.benchmark));
-    return { codeReview: !off && written.some((plan) => planSteps({ plan }).planned), steps: [...chosen.values()], benchmark };
+    const securityReview = written.some(plan => planSteps({ plan }).steps.includes(STEP.securityReview));
+    return { codeReview: !off && written.some((plan) => planSteps({ plan }).planned), steps: [...chosen.values()], benchmark,
+      ...(securityReview ? { securityReview } : {}) };
   }
 
   return Object.freeze({ forItem, engineInputs, forRun });

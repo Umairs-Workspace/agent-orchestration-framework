@@ -101,7 +101,7 @@ function reviewRow(execution, table) {
   return { ...loopSessionTable({ review: choice }).review, modelSource: choice.model == null ? null : INHERITED, effortSource: INHERITED };
 }
 
-export function createRuntimeInvocation({ claudeModelFamily, configuredSessionModels, configuredCodeReview, normalizeEffort, parseSessionChoices, resolveCodeReview, resolveExecution, resolveExecutionResume, runtimeSession, validateAssets = validateNativeAssets, withPlannedChoices = ({ choices, runtime }) => ({ choices, runtime }) }) {
+export function createRuntimeInvocation({ claudeModelFamily, configuredSessionModels, configuredCodeReview, normalizeEffort, parseSessionChoices, resolveCodeReview, resolveExecution, resolveExecutionResume, runtimeSession, managedCodexAssets, validateAssets = validateNativeAssets, withPlannedChoices = ({ choices, runtime }) => ({ choices, runtime }) }) {
   const flagValues = (value) => (Array.isArray(value) ? value : typeof value === "string" && value.length > 0 ? [value] : []);
   function requestedSessions(input, native = false) {
     const model = flagValues(input?.model);
@@ -158,6 +158,18 @@ export function createRuntimeInvocation({ claudeModelFamily, configuredSessionMo
       : codeReviewDecision(() => resolveCodeReview(ctx.workspace.config, { choices: sessionRequest.choices, runtime: input.runtime, off: input.noCodeReview === true, recorded: resuming ? resume.lastDeclaration.codeReview : null, planned: planned.codeReview === true }));
     resolved.codeReview = codeReview;
     const review = codeReview.on === true;
+    const checkAssets = async execution => {
+      const security = planned.securityReview === true;
+      const phases = review || security ? ["refine", "build", "verify", "review"] : ["refine", "build", "verify"];
+      let inventory;
+      for (const phase of phases) {
+        if (execution == null || executionForPhase(execution, phase).runtime !== "codex") continue;
+        await validateAssets(ctx.workspace.projectRoot, phase, ctx.workspace.config, {
+          managedCodexAssets: config => inventory ??= managedCodexAssets(config),
+          lens: phase === "review" && security ? "security" : null,
+        });
+      }
+    };
     // A plan with code review on is always resolved, so its choice is pinned with the declaration.
     const hasRuntime = review || fresh.runtime !== undefined || configured.present || loopPhaseRuntimesSettingFromConfig(ctx.workspace).value !== undefined
       || Object.values(fresh.choices).some(choice => choice.model !== undefined) || Object.keys(configuredSessionModels(ctx.workspace.config)).length > 0;
@@ -184,9 +196,7 @@ export function createRuntimeInvocation({ claudeModelFamily, configuredSessionMo
     }
     if (review) resolved.sessions = { ...Object.fromEntries(Object.entries(resolved.sessions ?? {}).filter(([phase]) => phase !== "review")), review: reviewRow(resolved.execution, resolved.sessions) };
     else if (resolved.sessions?.review !== undefined) resolved.sessions = Object.fromEntries(Object.entries(resolved.sessions).filter(([phase]) => phase !== "review"));
-    for (const phase of review ? ["refine", "build", "verify", "review"] : ["refine", "build", "verify"]) {
-      if (resolved.execution != null && executionForPhase(resolved.execution, phase).runtime === "codex") await validateAssets(ctx.workspace.projectRoot, phase, ctx.workspace.config);
-    }
+    await checkAssets(resolved.execution);
   }
   return Object.freeze({ requestedSessions, requestedRuntimeSessions, resolveRuntimeInvocation });
 }

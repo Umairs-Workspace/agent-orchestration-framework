@@ -1,6 +1,7 @@
 // 213/ADR-001 supersedes the cascade field in 143/01.
 import { defaultApplication as _aofApplication } from "aof/default-application";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -791,6 +792,8 @@ const parseLoopArgv = (argv) => {
   return loopCommand.cli.argv(parsed._, parsed);
 };
 async function launchCodeReview(fx, input) {
+  // The real loop now hands off two pinned Git trees, even with a scripted reviewer.
+  if (!existsSync(path.join(fx.projectRoot, ".git"))) execFileSync("git", ["init", "-q"], { cwd: fx.projectRoot });
   const reports = [];
   const driver = completingDriver(fx);
   const state = await runLoopBody({ scope: "03", cap: 1, ...input }, { ...fx.ctx, agentSessionDriverOptions: driver.options, report: (line) => reports.push(line) });

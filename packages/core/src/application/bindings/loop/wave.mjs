@@ -1,4 +1,5 @@
 // Core assembly: construct once per application; collaborators are supplied explicitly.
+import { managedCodexAssets } from "../../../work/bundle.mjs";
 import { currentRunRecords } from "@aof/contracts/legacy-run-values";
 import { createWaveOrchestration } from "@aof/work-loop/wave";
 import { executionForPhase } from "@aof/contracts/loop-bounds";
@@ -50,6 +51,7 @@ export function assembleLoopWave({ workServices, runStoreServices, runHeartbeatC
   const { transitionOptionsFor } = loopCycleServices;
 
   const implementation = createWaveOrchestration({
+    managedCodexAssets,
     executionForPhase,
     work: { loadWorkspace },
     runs: { readRuns, isRunning, isStale },
