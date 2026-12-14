@@ -397,6 +397,23 @@ export const independentReviewDriveTests = [
       assert.equal(calls.length, 1);
     } });
   } },
+  { name: "230/06 F-14 · cleared checkpoints restore whole scope and autonomy independently", async run() {
+    for (const all of [false, true]) for (const autonomous of [false, true]) {
+      await decisionLaunch({ async recover({ drive, history, item }) {
+        const paused = await drive({ checkpoint: item.ref, all, autonomous });
+        assert.equal(paused.state, "outstanding");
+        const saved = (await history()).at(-1).brief.decisionCheckpoint;
+        assert.equal(saved.all, all);
+        assert.equal(saved.autonomous, autonomous);
+        const cleared = await drive();
+        assert.equal(cleared.state, "covered");
+        const flags = cleared.message.split("$aof-refine " + item.ref)[1];
+        assert.ok(flags != null, cleared.message);
+        assert.equal(flags.includes("--all"), all);
+        assert.equal(flags.includes("--autonomous"), autonomous);
+      } });
+    }
+  } },
   { name: "230/06 E6–E9 · child builds and lane requests read current parent clearance", async run() {
     const fx = await loopFixture();
     try {

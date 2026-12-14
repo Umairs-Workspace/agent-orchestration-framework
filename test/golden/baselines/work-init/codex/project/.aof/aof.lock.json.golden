@@ -9,6 +9,16 @@
     ],
     "files": [
       {
+        "path": ".codex/aof/workflows/decision-review.md",
+        "runtime": "codex",
+        "resource": {
+          "id": "decision-review",
+          "kind": "workflow"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
         "path": ".codex/aof/workflows/workflow-contract.md",
         "runtime": "codex",
         "resource": {

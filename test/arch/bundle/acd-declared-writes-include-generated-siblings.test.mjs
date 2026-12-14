@@ -78,6 +78,12 @@ const slash = (value) => String(value).split("\\").join("/");
 
 // ── the tree, derived ────────────────────────────────────────────────────────────────────────────
 
+// References have their own descriptor list, but each is also the source of a rendered workflow.
+function bundleMembers(bundle) {
+  const references = (bundle.descriptor.references ?? []).map((ref) => ({ ...ref, kind: "workflow" }));
+  return [...bundle.descriptor.members, ...references];
+}
+
 // Every path a member's change lands on disk under `packages/acd/assets/`, mapped to that member's key.
 // Templates declare a `dir` rather than a `file`, so their member files are the directory's own
 // contents — read the same way `acd-bundle-membership` reads them, so the two controls agree.
@@ -85,7 +91,7 @@ const slash = (value) => String(value).split("\\").join("/");
 // (`packages/integration-hyperagent/assets/...` for a contributed member), never at core's.
 function memberSources(bundle) {
   const sources = new Map();
-  for (const member of bundle.descriptor.members) {
+  for (const member of bundleMembers(bundle)) {
     const key = `${member.kind}:${member.id}`;
     const bundleDir = assetPath(member.assetClass ?? "bundle");
     const base = slash(path.relative(root, bundleDir));
@@ -105,7 +111,7 @@ function memberSources(bundle) {
 // runtime joins the render here with no edit to this file (ADR-009 §3).
 function declaredRuntimes(bundle) {
   const runtimes = new Set();
-  for (const member of bundle.descriptor.members) {
+  for (const member of bundleMembers(bundle)) {
     for (const runtime of member.runtimes ?? []) runtimes.add(runtime);
   }
   return [...runtimes].sort();
@@ -136,7 +142,11 @@ function memberOutputs(bundle, member, runtimes) {
     assets: (bundle.assets ?? []).filter((a) => a.kind === member.kind && a.id === member.id),
     hooks: (bundle.hooks ?? []).filter(() => member.kind === "hook").filter((h) => h.id === member.id),
   };
-  return renderBundleOutputs(alone, { runtimes }).map((output) => slash(output.path));
+  // Commands need all workflows present to expand references in their bodies. Only the
+  // reference file itself owns the workflow output, even when a command links to it.
+  return renderBundleOutputs(alone, { runtimes })
+    .filter((output) => output.resource.kind !== "workflow" || (member.kind === "workflow" && output.source.file === member.file))
+    .map((output) => slash(output.path));
 }
 
 // memberKey -> the set of its rendered outputs that git actually tracks. An untracked render is not
@@ -144,7 +154,7 @@ function memberOutputs(bundle, member, runtimes) {
 // bolted onto it.
 function trackedRenders(bundle, runtimes, tracked) {
   const renders = new Map();
-  for (const member of bundle.descriptor.members) {
+  for (const member of bundleMembers(bundle)) {
     const key = `${member.kind}:${member.id}`;
     const kept = memberOutputs(bundle, member, runtimes).filter((rel) => tracked.has(rel));
     if (kept.length > 0) renders.set(key, new Set(kept));
@@ -223,14 +233,38 @@ function plant(files, { status = "in-progress", eol = "\n", rel = "wiki/work/00_
   return { rel, text };
 }
 
-async function world() {
-  const bundle = await loadBundle();
+async function world(config) {
+  const bundle = await loadBundle({ config });
   const tracked = trackedFiles();
   const runtimes = declaredRuntimes(bundle);
   return { bundle, tracked, runtimes, sources: memberSources(bundle), renders: trackedRenders(bundle, runtimes, tracked) };
 }
 
 export const archTests = [
+  {
+    name: "230/06 F-04 · FF-7106 attributes workflow outputs only to their source and still catches a missing sibling",
+    run: async () => {
+      for (const version of ["1", "2"]) {
+        const { sources, renders } = await world({ version });
+        const workflow = "packages/acd/assets/references/decision-review.md";
+        const expected = [".claude/aof/workflows/decision-review.md", ".codex/aof/workflows/decision-review.md"];
+        assert.deepEqual([...(renders.get(sources.get(workflow)) ?? [])].sort(), expected);
+        for (const key of ["command:manual", "command:review", "command:teach", "workflow:decision-review"]) {
+          const [source] = [...sources].find(([, owner]) => owner === key) ?? [];
+          assert.ok(source, key);
+          const siblings = [...(renders.get(key) ?? [])];
+          assert.ok(siblings.length > 0, key);
+          if (source !== workflow) assert.ok(siblings.every((file) => !file.includes("/workflows/")), key);
+          const complete = plant([source, MANIFEST, ...siblings]);
+          assert.deepEqual(siblingViolations([complete], sources, renders), []);
+          const missing = plant([source, MANIFEST, ...siblings.slice(1)]);
+          assert.deepEqual(siblingViolations([missing], sources, renders), [
+            `${missing.rel}: declares bundle member ${source} and must also declare its tracked render ${siblings[0]}`,
+          ]);
+        }
+      }
+    },
+  },
   {
     name: "arch/71 FF-7106: every OPEN story declaring a bundle member also declares the manifest and every git-tracked render of that member",
     run: async () => {
@@ -353,7 +387,7 @@ export const archTests = [
       assert.deepEqual(siblingViolations([plant([MANIFEST])], sources, renders), [], "declaring the manifest alone is not a subject");
 
       // (c) The runtime set is the members' own union — assert it is not this file's opinion.
-      assert.deepEqual(runtimes, [...new Set(bundle.descriptor.members.flatMap((m) => m.runtimes ?? []))].sort());
+      assert.deepEqual(runtimes, [...new Set(bundleMembers(bundle).flatMap((m) => m.runtimes ?? []))].sort());
 
       // (d) Every render this control can demand is git-tracked, so it never asks for a file the
       // repository does not keep.
@@ -365,7 +399,7 @@ export const archTests = [
       // render alone equals what the whole bundle renders. A member whose outputs this control
       // could not attribute would be a silent hole exactly where the codex mapping was.
       const whole = renderBundleOutputs(bundle, { runtimes }).map((o) => slash(o.path));
-      const perMember = new Set(bundle.descriptor.members.flatMap((m) => memberOutputs(bundle, m, runtimes)));
+      const perMember = new Set(bundleMembers(bundle).flatMap((m) => memberOutputs(bundle, m, runtimes)));
       assert.deepEqual(whole.filter((rel) => !perMember.has(rel)), [], "every rendered output is attributable to a member");
 
       // (f) The intersection is APPLIED, and it is asserted on a fabricated tracked set rather than

@@ -11,6 +11,16 @@
     ],
     "files": [
       {
+        "path": ".claude/aof/workflows/decision-review.md",
+        "runtime": "claude",
+        "resource": {
+          "id": "decision-review",
+          "kind": "workflow"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
         "path": ".claude/agents/aof-architect.md",
         "runtime": "claude",
         "resource": {
@@ -506,6 +516,16 @@
         "resource": {
           "id": "design-system",
           "kind": "command"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
+        "path": ".codex/aof/workflows/decision-review.md",
+        "runtime": "codex",
+        "resource": {
+          "id": "decision-review",
+          "kind": "workflow"
         },
         "hash": "sha256:<hash>",
         "generatedAt": "<timestamp>"

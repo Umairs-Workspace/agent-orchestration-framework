@@ -75,7 +75,7 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
   const remedy = "aof work drive decision-review " + ref;
   const scope = input.checkpoint ?? checkpoint?.scope ?? ref;
   const handoff = checkpoint?.loop ? "aof work resume " + scope : "$aof-refine " + scope
-    + (checkpoint?.all ? " --all" : "") + (checkpoint?.autonomous ? " --autonomous" : "");
+    + (checkpoint?.all === true ? " --all" : "") + (checkpoint?.autonomous === true ? " --autonomous" : "");
   const done = (state, returned = []) => ({ ref, revision, state, returned,
     message: ref + " decision review " + state + ". " + (returned.length ? "Supersede only " + returned.join(", ") + " in refine. " : "")
       + handoff + (checkpoint?.unfinished?.length ? " for " + checkpoint.unfinished.join(", ") : "") });
@@ -93,7 +93,7 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
     const budget = assessment.plan.steps.find(s => s.step === STEP.decisionReview)?.budget?.attempts;
     if (budget) choice = { ...choice, attempts: budget, remaining: Math.max(0, budget - used) };
     const references = history.findLast(run => phase(run) === "refine" && run.brief?.decisionReviewInput)?.brief.decisionReviewInput;
-    const position = { revision, scope, loop: mode === "loop", all: !!input.all, autonomous: !!input.autonomous,
+    const position = { revision, scope, loop: mode === "loop", all: input.all === true, autonomous: input.autonomous === true,
       unfinished: input.unfinished ?? [scope], choice,
       ...(references ? { decisionReviewInput: { sources: references.sources, history: references.history } } : {}) };
     if (JSON.stringify(checkpoint) !== JSON.stringify(position)) {

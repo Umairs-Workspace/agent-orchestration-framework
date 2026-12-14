@@ -1127,7 +1127,7 @@ export function createDecisionCommand(ports) {
       argv(positionals, options) {
         if (positionals.length !== 1) throw commandError("Name one decision owner", "invalid-input", 400);
         return { ref: positionals[0], ...(options.checkpoint != null ? { checkpoint: options.checkpoint } : {}),
-          ...(options.all ? { all: true } : {}), ...(options.autonomous ? { autonomous: true } : {}),
+          ...(options.all === true ? { all: true } : {}), ...(options.autonomous === true ? { autonomous: true } : {}),
           ...(options.skipDecisionReview !== undefined ? { skipDecisionReview: options.skipDecisionReview } : {}) };
       },
       json: result => result,

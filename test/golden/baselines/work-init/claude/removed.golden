@@ -89,6 +89,7 @@ project/.codex/agents/aof-product-owner.toml
 project/.codex/agents/aof-qa.toml
 project/.codex/agents/aof-researcher.toml
 project/.codex/agents/aof-security.toml
+project/.codex/aof/workflows/decision-review.md
 project/.codex/aof/workflows/workflow-contract.md
 project/.codex/hooks.json
 project/.opencode/agents/aof-architect.md

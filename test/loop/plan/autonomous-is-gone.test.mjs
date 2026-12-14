@@ -12,7 +12,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // Everything else is here, driven through the real command registry, the real loop body and the real run store over the
 // loop fixtures' repositories, with every session a stand-in. What the CLI prints is read from a real subprocess.
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -90,16 +90,20 @@ export const autonomousIsGoneTests = [
       assert.ok(![...files.keys()].some((file) => file.startsWith(".aof/controls/autonomous-cascade")), "and not under the old ones");
     },
   })),
-  ...[["start", ["work", "start", "229", "--autonomous", "--dry-run"]], ["loop", ["work", "loop", "229", "--autonomous", "--dry-run"]]].map(([verb, args]) => ({
-    name: `229/07 ${T0}E3 · aof work ${verb} 229 --autonomous --dry-run accepts the flag, and the probe says decisions are settled from evidence`,
-    run: async () => {
-      const answer = await cli(args);
+  // 230/06 F-05 — a completed milestone stops before the loop prints the decision policy.
+  ...["start", "loop"].map((verb) => ({
+    name: `229/07 ${T0}E3 · aof work ${verb} 03 --autonomous --dry-run accepts the flag, and the probe says decisions are settled from evidence`,
+    run: () => withLoop({}, async ({ projectRoot, workspace }) => {
+      await mkdir(path.dirname(workspace.configPath), { recursive: true });
+      await writeFile(workspace.configPath, JSON.stringify(workspace.config));
+      const answer = await cli(["work", verb, "03", "--autonomous", "--dry-run"], { cwd: projectRoot });
       assert.equal(answer.status, 0, answer.text);
       assert.ok(!/Unknown flag|unknown option/iu.test(answer.text), answer.text);
-      assert.match(answer.text, /decisions settled from evidence/u, `aof work ${verb}'s probe says how decisions are settled`);
-      const help = await cli(["work", verb, "--help"]);
+      assert.match(answer.text, /decisions settled from evidence/u, answer.text);
+      const help = await cli(["work", verb, "--help"], { cwd: projectRoot });
+      assert.equal(help.status, 0, help.text);
       assert.match(help.text, /--autonomous/u, `aof work ${verb} still declares the flag`);
-    },
+    }),
   })),
   ...["refine", "build", "verify"].flatMap((command) => ["1", "2"].map((version) => ({
     name: `229/07 ${T0}outline · the rendered ${command} command for claude (prompt version ${version}) describes --autonomous as settling decisions from evidence, and never names aof:autonomous`,

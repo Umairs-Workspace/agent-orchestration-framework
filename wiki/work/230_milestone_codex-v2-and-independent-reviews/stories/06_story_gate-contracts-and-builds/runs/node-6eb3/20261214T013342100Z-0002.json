@@ -1,0 +1,709 @@
+{
+  "runId": "20261214T013342100Z-0002",
+  "itemRef": "230/06",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "230/06",
+      "node": "node-6eb3",
+      "buildRunId": "20261214T013342100Z-0002",
+      "baseline": "6eb4a5768824999a157697c582280d7d817bf36b",
+      "work": "wiki/work",
+      "tasks": "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/06_story_gate-contracts-and-builds/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/commands/continue.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/run-start.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/assess.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/plan-gate.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/loop.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/start.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/plan-steps.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/engine.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/cycle.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/wave.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/phase-loops.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/continue.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/run-start.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/loop.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/loop/cycle.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/loop/wave.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/assemble.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/verify.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/assess.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/verify.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/variants/codex/workflow.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/variants/codex/workflow.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/templates/milestone/DECISIONS.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/manifest.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/test/prompt-version.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/test/bundle-runtime-variants.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/test/work-loop-gate-order.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/plan/loop-runs-the-plan.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/plan/work-start.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-decision-review.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/loop/acd-loop-reads-the-plan.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines",
+          "directory": true,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/yarn-installation.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/loop/acd-loop-cap-single-home.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/loop/acd-loop-narrates-in-flight.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".codex/aof/workflows/workflow-contract.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-build/SKILL.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-build/agents/openai.yaml",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-build/procedure.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-refine/SKILL.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-refine/agents/openai.yaml",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-refine/procedure.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-verify/SKILL.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-verify/agents/openai.yaml",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-verify/procedure.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/verify.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/verify.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/AOF.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/ARCHITECTURE.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/COMPLIANCE.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/DECISIONS.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/DESIGN.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/RESEARCH.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/SECURITY.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/SPEC.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/STATE.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/UAT.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/VERIFICATION.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-assess/SKILL.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-assess/agents/openai.yaml",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/assess.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/assess.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/plan-store.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/item-status.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/dispatch.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/lifecycle.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/child-drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/runtime-invocation.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/dispatch.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/item-status.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/start.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/assess.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/loop/child-drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/test/dispatch.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/test/services.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/test/runtime/phases.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/run-commands.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/plan/accept-plan-gate.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/plan/work-assess.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/lifecycle/work-dispatch-lanes.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/drive-command-phase-drivers.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/loop-command-resume.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/loop-command-wave.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/plan/loop-runs-the-new-steps.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/plan/continue-is-build.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-phase-door-not-a-driver.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "scripts/workspace-runtime-audit.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/decision-review/coordinator.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/review-stays-cold.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/bundle.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/guides/build-milestone.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/guides/build-milestone.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".codex/aof/workflows/workflow-contract-v2.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".codex/aof/workflows/decision-review.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/aof/workflows/decision-review.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/aof/workflows/decision-review.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/aof.apply-journal.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/aof.lock.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/resume.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/bundle/acd-declared-writes-include-generated-siblings.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/plan/autonomous-is-gone.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/surfaces/fleet-boards-branch-deleted.test.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/work-loop/src/commands/drive.mjs",
+        "packages/work-loop/src/decision-review/coordinator.mjs",
+        "test/arch/bundle/acd-declared-writes-include-generated-siblings.test.mjs",
+        "test/golden/baselines/project-init/after-work-init/project/.aof/aof.lock.json.golden",
+        "test/golden/baselines/project-init/after-work-init/steps.golden",
+        "test/golden/baselines/work-init/all-practices/project/.agents/skills/aof-refine/procedure.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.aof/aof.lock.json.golden",
+        "test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.opencode/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/all-practices/steps.golden",
+        "test/golden/baselines/work-init/claude/project/.aof/aof.lock.json.golden",
+        "test/golden/baselines/work-init/claude/removed.golden",
+        "test/golden/baselines/work-init/claude/steps.golden",
+        "test/golden/baselines/work-init/codex/project/.aof/aof.apply-journal.json.golden",
+        "test/golden/baselines/work-init/codex/project/.aof/aof.lock.json.golden",
+        "test/golden/baselines/work-init/codex/removed.golden",
+        "test/golden/baselines/work-init/codex/steps.golden",
+        "test/golden/baselines/work-init/customised/steps.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-build/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-refine/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-verify/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.aof/aof.apply-journal.json.golden",
+        "test/golden/baselines/work-init/default/project/.aof/aof.lock.json.golden",
+        "test/golden/baselines/work-init/default/project/.aof/templates/work/milestone/DECISIONS.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/aof/workflows/decision-review.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/assess.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/build.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-init/default/project/.codex/aof/workflows/decision-review.md.golden",
+        "test/golden/baselines/work-init/default/project/.codex/aof/workflows/workflow-contract.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/assess.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/build.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-init/default/steps.golden",
+        "test/golden/baselines/work-init/hyperagent/project/.aof/aof.apply-journal.json.golden",
+        "test/golden/baselines/work-init/hyperagent/project/.aof/aof.lock.json.golden",
+        "test/golden/baselines/work-init/hyperagent/steps.golden",
+        "test/golden/baselines/work-init/notion/steps.golden",
+        "test/golden/baselines/work-init/opencode/removed.golden",
+        "test/golden/baselines/work-update/customised-update/project/.aof/aof.lock.json.golden",
+        "test/golden/baselines/work-update/customised-update/project/.claude/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-update/customised-update/steps.golden",
+        "test/golden/baselines/work-update/upgrade/steps.golden",
+        "test/loop/plan/autonomous-is-gone.test.mjs",
+        "test/loop/review-stays-cold.test.mjs",
+        "test/surfaces/fleet-boards-branch-deleted.test.mjs",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/06_story_gate-contracts-and-builds/tasks/00_pause-before-contracts.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/06_story_gate-contracts-and-builds/tasks/01_resume-refinement.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/06_story_gate-contracts-and-builds/tasks/02_guard-every-build.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/06_story_gate-contracts-and-builds/tasks/03_install-and-exercise-the-flow.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/06_story_gate-contracts-and-builds/tasks/04_verify-installed-output.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/06_story_gate-contracts-and-builds/tasks/05_isolate-the-autonomous-probe.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/06_story_gate-contracts-and-builds/tasks/06_verify-clean-install.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/06_story_gate-contracts-and-builds/tasks/07_restore-the-refinement-scope.feature"
+      ],
+      "blockers": [],
+      "after": "13e4c286829a60771601d6300ee66bd9bf6008ae",
+      "paths": [
+        "packages/work-loop/src/commands/drive.mjs",
+        "packages/work-loop/src/decision-review/coordinator.mjs",
+        "test/arch/bundle/acd-declared-writes-include-generated-siblings.test.mjs",
+        "test/golden/baselines/project-init/after-work-init/project/.aof/aof.lock.json.golden",
+        "test/golden/baselines/project-init/after-work-init/steps.golden",
+        "test/golden/baselines/work-init/all-practices/project/.agents/skills/aof-refine/procedure.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.aof/aof.lock.json.golden",
+        "test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.opencode/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/all-practices/steps.golden",
+        "test/golden/baselines/work-init/claude/project/.aof/aof.lock.json.golden",
+        "test/golden/baselines/work-init/claude/removed.golden",
+        "test/golden/baselines/work-init/claude/steps.golden",
+        "test/golden/baselines/work-init/codex/project/.aof/aof.apply-journal.json.golden",
+        "test/golden/baselines/work-init/codex/project/.aof/aof.lock.json.golden",
+        "test/golden/baselines/work-init/codex/removed.golden",
+        "test/golden/baselines/work-init/codex/steps.golden",
+        "test/golden/baselines/work-init/customised/steps.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-build/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-refine/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-verify/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.aof/aof.apply-journal.json.golden",
+        "test/golden/baselines/work-init/default/project/.aof/aof.lock.json.golden",
+        "test/golden/baselines/work-init/default/project/.aof/templates/work/milestone/DECISIONS.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/aof/workflows/decision-review.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/assess.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/build.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-init/default/project/.codex/aof/workflows/decision-review.md.golden",
+        "test/golden/baselines/work-init/default/project/.codex/aof/workflows/workflow-contract.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/assess.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/build.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-init/default/steps.golden",
+        "test/golden/baselines/work-init/hyperagent/project/.aof/aof.apply-journal.json.golden",
+        "test/golden/baselines/work-init/hyperagent/project/.aof/aof.lock.json.golden",
+        "test/golden/baselines/work-init/hyperagent/steps.golden",
+        "test/golden/baselines/work-init/notion/steps.golden",
+        "test/golden/baselines/work-init/opencode/removed.golden",
+        "test/golden/baselines/work-update/customised-update/project/.aof/aof.lock.json.golden",
+        "test/golden/baselines/work-update/customised-update/project/.claude/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-update/customised-update/steps.golden",
+        "test/golden/baselines/work-update/upgrade/steps.golden",
+        "test/loop/plan/autonomous-is-gone.test.mjs",
+        "test/loop/review-stays-cold.test.mjs",
+        "test/surfaces/fleet-boards-branch-deleted.test.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-14T01:33:42.100Z",
+  "updatedAt": "2026-12-14T01:44:23.798Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-6eb3",
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

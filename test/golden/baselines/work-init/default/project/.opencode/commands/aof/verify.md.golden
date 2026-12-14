@@ -5,6 +5,13 @@ description: Verify and accept a work item — run the automated + agent-run che
 <objective>
 Confirm a work item is truly done, then accept it. Run the automated suite and the agent-runnable
 checks; pull the human in ONLY when a scenario genuinely needs one (`@uat`).
+
+Acceptance checks the owner's current decision review independently of code review.
+A generic step skip cannot clear it. On a missing review show `aof work drive decision-review <owner>`.
+
+In DECISIONS.md use `- **Stage:** refine` for design choices, `- **Stage:** build` for
+implementation choices and `- **Stage:** verify` for verification choices. A change to a
+design choice needs a superseding refine decision even if discovered later.
 </objective>
 
 <config>

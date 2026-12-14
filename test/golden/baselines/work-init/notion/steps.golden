@@ -17,7 +17,7 @@
       ],
       "dryRun": false,
       "summary": {
-        "created": 232,
+        "created": 234,
         "updated": 0,
         "skipped": 0,
         "drift-warning": 0,
@@ -25,6 +25,10 @@
       },
       "manifest": ".aof/aof.lock.json",
       "actions": [
+        {
+          "action": "create",
+          "path": ".claude/aof/workflows/decision-review.md"
+        },
         {
           "action": "create",
           "path": ".claude/agents/aof-architect.md"
@@ -220,6 +224,10 @@
         {
           "action": "create",
           "path": ".claude/commands/aof/design-system.md"
+        },
+        {
+          "action": "create",
+          "path": ".codex/aof/workflows/decision-review.md"
         },
         {
           "action": "create",

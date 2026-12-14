@@ -17,12 +17,16 @@
       "summary": {
         "created": 1,
         "updated": 1,
-        "skipped": 230,
+        "skipped": 232,
         "drift-warning": 0,
         "deleted": 1
       },
       "manifest": ".aof/aof.lock.json",
       "actions": [
+        {
+          "action": "skip",
+          "path": ".claude/aof/workflows/decision-review.md"
+        },
         {
           "action": "skip",
           "path": ".claude/agents/aof-architect.md"
@@ -218,6 +222,10 @@
         {
           "action": "skip",
           "path": ".claude/commands/aof/design-system.md"
+        },
+        {
+          "action": "skip",
+          "path": ".codex/aof/workflows/decision-review.md"
         },
         {
           "action": "skip",

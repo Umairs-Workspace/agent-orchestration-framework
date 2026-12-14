@@ -679,17 +679,13 @@ export const fleetBoardsBranchDeletedTests = [
   {
     name: "fleet-boards-branch-deleted/01 the orphaned wire types leave cleanly — `yarn ui:build` is green and the surface still mounts (01 scenario 6)",
     async run() {
-      // GUARD-IF-PRESENT, the house ethos for a lane that shells a toolchain: without the
-      // ui/ dependency tree there is nothing to build, and a lane that failed for that would
-      // be reporting on the checkout rather than on the code.
-      const uiModules = path.join(repoRoot, "apps", "ui", "node_modules");
-      assert.ok(existsSync(uiModules), `the ui dependency tree is present at ${uiModules} — install it before running this lane`);
-
+      // Yarn resolves workspace tools whether they are local or hoisted.
       const build = spawnSync(process.execPath, [path.join("scripts", "ui-build.mjs")], {
         cwd: repoRoot,
         encoding: "utf8",
         env: { ...process.env, NODE_NO_WARNINGS: "1" },
       });
+      assert.ifError(build.error);
       const output = `${build.stdout ?? ""}${build.stderr ?? ""}`;
       assert.equal(
         build.status,

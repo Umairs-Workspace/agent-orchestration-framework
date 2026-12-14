@@ -106,6 +106,7 @@ project/.claude/agents/aof-product-owner.md
 project/.claude/agents/aof-qa.md
 project/.claude/agents/aof-researcher.md
 project/.claude/agents/aof-security.md
+project/.claude/aof/workflows/decision-review.md
 project/.claude/commands/aof/add-chore.md
 project/.claude/commands/aof/add-diagram.md
 project/.claude/commands/aof/add-milestone.md
@@ -158,5 +159,6 @@ project/.codex/agents/aof-product-owner.toml
 project/.codex/agents/aof-qa.toml
 project/.codex/agents/aof-researcher.toml
 project/.codex/agents/aof-security.toml
+project/.codex/aof/workflows/decision-review.md
 project/.codex/aof/workflows/workflow-contract.md
 project/.codex/hooks.json

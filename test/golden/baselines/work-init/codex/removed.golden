@@ -6,6 +6,7 @@ project/.claude/agents/aof-product-owner.md
 project/.claude/agents/aof-qa.md
 project/.claude/agents/aof-researcher.md
 project/.claude/agents/aof-security.md
+project/.claude/aof/workflows/decision-review.md
 project/.claude/commands/aof/add-chore.md
 project/.claude/commands/aof/add-diagram.md
 project/.claude/commands/aof/add-milestone.md

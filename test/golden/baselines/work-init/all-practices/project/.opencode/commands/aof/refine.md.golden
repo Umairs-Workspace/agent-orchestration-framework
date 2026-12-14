@@ -5,6 +5,28 @@ description: Refine a work item — break a milestone into independent stories, 
 <objective>
 Deepen a work item: break a milestone into **independent** stories (the doc-producing stage), or
 author a story's task `.feature` files via Three Amigos.
+
+**Decision checkpoint.** At Decide, before breakdown or any contract writer, and again before
+each dependent contract, run `aof work drive decision-review <owner> --checkpoint <scope>`,
+preserving `--all` and `--autonomous` when supplied. The owner is the milestone or standalone
+story. Scope is the requested numeric ref or story span. Check the owner even on direct story entry.
+Continue on off, deferred, covered, retained or skipped. A new choice requires another check.
+On outstanding review stop before authoring tasks, including in autonomous mode. Inline review
+cannot clear it. A driven turn yields to the loop. For interactive work close your refine run with
+`aof work run-complete <ref> --outcome done`, repeat the checkpoint to save the remaining scope,
+and hand back the reviewer, reason and `aof work drive decision-review <owner>`.
+Show `aof work questions` and the displayed `aof work answer <owner> "<answer>"` for one pending
+finding at a time. The operator alone may keep with a reason, return a choice or run
+`aof work drive decision-review <owner> --skip-decision-review "<reason>"` for this revision.
+After clearance re-enter refine for unfinished work, or use `aof work resume <scope>` for a paused loop.
+
+A driven `--decide-only` turn ends immediately after Decide. With `--after-decide` continue
+breakdown and unfinished contracts only. With `--revise-decisions <ids>` supersede only those
+returned choices and yield for a fresh review. Preserve every delivered contract.
+
+In DECISIONS.md use `- **Stage:** refine` for design choices, `- **Stage:** build` for
+implementation choices and `- **Stage:** verify` for verification choices. A change to a
+design choice needs a superseding refine decision even if discovered later.
 </objective>
 
 <config>

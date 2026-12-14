@@ -9,6 +9,16 @@
     ],
     "files": [
       {
+        "path": ".claude/aof/workflows/decision-review.md",
+        "runtime": "claude",
+        "resource": {
+          "id": "decision-review",
+          "kind": "workflow"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
         "path": ".claude/agents/aof-architect.md",
         "runtime": "claude",
         "resource": {
