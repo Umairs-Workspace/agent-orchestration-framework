@@ -1,0 +1,109 @@
+{
+  "runId": "20261214T172658644Z-0003",
+  "itemRef": "230/02",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "230/02",
+      "node": null,
+      "buildRunId": "20261214T172658644Z-0003",
+      "baseline": "3873241b4d027ffebc7b397fd6020a3e70f4b3d3",
+      "work": "wiki/work",
+      "tasks": "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks",
+      "declared": [
+        {
+          "path": "packages/contracts/src/decision-record.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/decision-review.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/package.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/doctor/decisions.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/work-decisions.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/examples/acd-decision-id-parity.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-decision-review.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/testing/acd-source-directory-budget.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/yarn-installation.test.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/contracts/src/decision-record.mjs",
+        "packages/work/package.json",
+        "packages/work/src/decision-review.mjs",
+        "packages/work/src/doctor/decisions.mjs",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/arch/work/acd-decision-review.test.mjs",
+        "test/arch/work/index.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/work/work-decisions.test.mjs",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/00_resolve-the-review-owner.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/01_classify-decisions.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/02_compare-revisions.feature"
+      ],
+      "blockers": [],
+      "after": "5f6f8554d8de90320aba4bcb098091bafef54fc9",
+      "paths": [
+        "packages/contracts/src/decision-record.mjs",
+        "packages/work/package.json",
+        "packages/work/src/decision-review.mjs",
+        "packages/work/src/doctor/decisions.mjs",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/arch/work/acd-decision-review.test.mjs",
+        "test/arch/work/index.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/work/work-decisions.test.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-14T17:26:58.644Z",
+  "updatedAt": "2026-12-14T17:27:05.539Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}
