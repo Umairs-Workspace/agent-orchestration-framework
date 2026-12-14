@@ -1,0 +1,149 @@
+{
+  "runId": "20261214T211328249Z-0012",
+  "itemRef": "230/05",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a27667-4a6a-7732-93cb-857b1d4a190e",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a27667-4a6a-7732-93cb-857b1d4a190e",
+          "turnId": "01a27667-4b39-7073-a2aa-dfdfbc857c0f",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 1345880,
+            "output": 3296,
+            "cacheRead": 1288024,
+            "cacheCreate": 0,
+            "reasoningOutput": 349,
+            "total": 1349176
+          },
+          "tokens": {
+            "input": 1345880,
+            "output": 3296,
+            "cacheRead": 1288024,
+            "cacheCreate": 0,
+            "reasoningOutput": 349,
+            "total": 1349176
+          },
+          "lastActivityAt": "2026-12-14T21:25:14.056Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request",
+          "reviews": [
+            {
+              "reviewId": "ec73286d-aaa2-41d6-9a92-bf316e9d375e",
+              "targetItemId": "exec-b203ee54-3c74-4020-9540-7b5a55c8ffd1",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797283099266,
+              "completedAtMs": 1797283102998,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            }
+          ],
+          "activity": null
+        }
+      ],
+      "tokens": {
+        "input": 1345880,
+        "output": 3296,
+        "cacheRead": 1288024,
+        "cacheCreate": 0,
+        "reasoningOutput": 349,
+        "total": 1349176
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-14T21:25:14.056Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "230/05",
+      "buildRunId": "20261214T211114961Z-0011",
+      "changeId": "67528bdf562b24cfe7093315449ed4074ce92a9f..f39cea62443d5a68923ea2f8cdea1b948b3e7aef",
+      "reviewRunId": "20261214T211328249Z-0012",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "F-29 stops at the first operator answer in the loop-owned test run, before it can verify that a delivered return survives a skip.",
+          "lens": "security",
+          "file": "test/loop/review-stays-cold.test.mjs",
+          "line": 533,
+          "evidence": "The named run of aof test test/loop/review-stays-cold.test.mjs exited 1. At line 533 the fixture's first keep failed with “Only the operator can answer a decision finding.” Lines 538–545 never exercised delivery, skip refusal or recovery. The suite also reported failures for 230/05 E4–E7, E8–E9, F-22, E10–E11 and 230/06 E6–E9. The stack resolved the suite in rv05 and application modules in the main checkout. This blocks verification of the executable F-29 contract in this run. It does not establish a production failure. The procedure stopped before validation, doctor and the security verdict.",
+          "class": "locked-contract-violation"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "The named run of aof test test/loop/review-stays-cold.test.mjs exited 1. At line 533 the fixture's first keep failed with “Only the operator can answer a decision finding.” Lines 538–545 never exercised delivery, skip refusal or recovery. The suite also reported failures for 230/05 E4–E7, E8–E9, F-22, E10–E11 and 230/06 E6–E9. The stack resolved the suite in rv05 and application modules in the main checkout. This blocks verification of the executable F-29 contract in this run. It does not establish a production failure. The procedure stopped before validation, doctor and the security verdict.",
+          "file": "test/loop/review-stays-cold.test.mjs",
+          "lens": "security",
+          "line": 533,
+          "class": "locked-contract-violation",
+          "finding": "F-29 stops at the first operator answer in the loop-owned test run, before it can verify that a delivered return survives a skip."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-14T21:13:28.249Z",
+  "updatedAt": "2026-12-14T21:25:15.328Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-14T21:23:30.209Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "review": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "inherit-build",
+        "effort": "high",
+        "effortSource": "--thinking"
+      }
+    },
+    "roles": {}
+  }
+}

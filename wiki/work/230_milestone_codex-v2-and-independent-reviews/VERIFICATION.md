@@ -23,6 +23,39 @@ The live checks below record which behaviours were observed outside the scripted
 
 ## Verification evidence
 
+### Third repair round on 2026-12-14
+
+The Codex session running the second round stopped at 19:54Z on a content flag, with the 03
+build still running and the 00 repair left in a separate checkout. Run `20261214T195250594Z-0006`
+was cancelled. Its work and the 00 repair were checked and integrated on the main checkout.
+
+- **Passed** · verifies → 230/03 tasks 04–06 (F-41, F-42, F-43). Both range owners were refused
+  until each had its own review. A removed decision did not restore an earlier skip or clean
+  verdict. Resume reported the changed set as outstanding. The F-42 boundary first counted the
+  reviewer selection on an ordinary loop run, which records the revision at loop start. That turned
+  230/06 driven E1 E3 E4 red. Only a coordinator attempt, its report or a resolution now sets the
+  boundary, and the case passed again.
+- **Passed** · verifies → 230/02 task 03 (F-35). The block is read in document order. A comment
+  marker inside a diagram is diagram text, and a fence inside a comment is hidden. The reviewer's
+  reproduction now changes the revision when five loans become six. An unclosed diagram stays in
+  the revision, and a comment still hides only its own text. The case failed before the change.
+- **Passed** · verifies → 230/04 tasks 15, 16 and 18 (F-25, F-26, F-44). History must be an earlier
+  `DECISIONS.md` or `ARCHITECTURE.md` in the work stream, and a source must be code. A request, the
+  owner's story and a Markdown source were refused on both runtimes. ADR-009 keeps review references
+  on the public brief, so the check sits in the driver. A permission change to the ignored local
+  settings made the review incomplete. A verify drive naming the active decision run was refused
+  before any launch on both runtimes. All three cases failed before the change.
+- **Passed** · verifies → 230/00 task 09 (F-33). A sealed path that Git expands beyond the sealed
+  set makes the review unavailable. DEL, C1 controls and line separators are escaped in the
+  argument line, which still parses to the original filename.
+- **Build checks** · 36 suites passed on tree `7e2e352`: the suggested reach of the diff, FF-23004
+  and FF-23006. Validation returned `[]`. Doctor reported no errors.
+- **Build evidence** · verifies → F-15. In one detached checkout at `80778b6b`, each story's repair
+  was reversed for the build start and restored before completion. The sealed paths matched each
+  repair exactly: 7 for 03, 3 for 02, 6 for 04, 2 for 00 and 5 for 05. 05's repair at `9738bf1d`
+  had not been reviewed. A later 02 commit changed the context of its `decision-review.mjs` hunk,
+  so that hunk was reversed by hand. Every capture ends on the same tree.
+
 ### Security reviews on rebuilt changes
 
 Verifies → F-15. The plan gate reads the completed security review for the story’s current build.
@@ -348,7 +381,7 @@ a separate security-review step in the real plans.
 | F-30 | An intervening test edit can disappear between the prior capture and a fix baseline. | Defect | Blocker | The earlier concurrent edits involved other gates. This gap occurs within the inherited build scope. | 230/00 task 06 | Repaired, awaiting security review |
 | F-31 | The capture omits undeclared source under the work directory. | Defect | Blocker | Unlike m129/F-29, Git already listed the changed file. The directory filter dropped it. | 230/00 task 07 | Repaired, awaiting security review |
 | F-32 | The legacy continue phase is a build at capture time but bypasses the decision check at launch. | Defect | Blocker | F-17 concerns minted decision reviews. Here the phase translation happens too late. | 230/00 task 08 | Repaired, awaiting security review |
-| F-33 | The large diff instruction names both trees without limiting paths. | Defect | Blocker | The earlier handoff issues concern startup. This instruction can disclose excluded records after launch. | 230/00 task 09 | Repaired, awaiting security review |
+| F-33 | The large diff instruction names both trees without limiting paths. | Defect | Blocker | The earlier handoff issues concern startup. This instruction can disclose excluded records after launch. | 230/00 task 09 | Reopened by review `20261214T211328693Z-0010` for the Paths list; repaired again, awaiting security review |
 | F-35 | An indented closing fence swallowed decision text up to the next diagram. | Defect | Blocker | The defect is in diagram removal. | 230/02 task 03 | Repaired, awaiting security review |
 | F-36 | A supersession with the same target can clear a different replacement. | Defect | Blocker | Matching only the ID ignores conflicting replacements. | 230/02 task 04 | Repaired again, awaiting review |
 | F-37 | A formatted ID evades the operational replacement check. | Defect | Blocker | The reader assumed unformatted references. | 230/02 task 05 | Repaired, awaiting security review |
@@ -359,7 +392,10 @@ a separate security-review step in the real plans.
 | F-41 | A range drops the one-run decision reviewer after the first owner. | Defect | Blocker | Earlier range failures involved a timeout or a halt. Here the next owner could proceed. | 230/03 task 04 | Repaired, awaiting security review |
 | F-42 | Restoring an older decision set reactivates an expired skip or clean result. | Defect | Blocker | F-29 concerns a delivered answer on the same revision. This failure crosses a revision boundary. | 230/03 task 05 | Repaired, awaiting security review |
 | F-43 | A resume describes changed decisions as covered. | Defect | Important | F-18 changed membership. This admission check was correct but its printed verdict was stale. | 230/03 task 06 | Repaired, awaiting security review |
-| F-44 | A public refine brief can supply the original request as history. | Defect | Blocker | F-20 concerns size. The issue here is who can select documents. | 230/04 task 18 | Repaired, awaiting security review |
+| F-44 | A public refine brief can supply the original request as history. | Defect | Blocker | F-20 concerns size. The issue here is who can select documents. | 230/04 task 18 | Reopened by review `20261214T211328801Z-0017`: the owner's own register passed; repaired again, awaiting security review |
+| F-45 | Run inside a loop session, the operator cases of `review-stays-cold.test.mjs` inherit `AOF_RUN_ID` and the operator guard refuses their answers, so F-29's delivery and skip steps never run. | Test defect | Blocker | Honours m230/F-16: the guard is correct, and the fixture must state that it acts as the operator. No other candidate applied. | 230/05 task 08 | Repaired, awaiting security review |
+| F-46 | The F-26 verify case counts the coordinator's launch on a fresh fixture, not on the run the public caller named. | Test defect | Important | No prior candidate. Task 16 requires the same reserved run to stay usable once. | 230/04 task 16 | Repaired, awaiting security review |
+| F-47 | `yarn-installation/extracted kernels cannot import core…` is red: `work/src/commands/run-start.mjs` imports `@aof/contracts/legacy-run-values` (added at `c0477894`) outside its declared ports. | Regression | Blocker | Recurs after m178/F-01, m161/F-01, m175/F-01, m145/F-145-01 and m172/F-172-03: a kernel import added without its allowlist entry. The leaf is already allowed for a dozen sibling modules. | 230/00 | Repaired, awaiting security review |
 
 The fourteen stream-wide recalls and their 47 candidate verdicts
 are in FEEDBACK.ndjson. The 33 individual comparison failures are listed in STATE.md.

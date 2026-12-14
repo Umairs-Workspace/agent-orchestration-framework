@@ -1,0 +1,135 @@
+{
+  "runId": "20261214T211328693Z-0010",
+  "itemRef": "230/00",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a27667-4ccf-76c3-b071-8248003095b5",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a27667-4ccf-76c3-b071-8248003095b5",
+          "turnId": "01a27667-4dc2-7101-8a1b-75e0d3864f05",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 640007,
+            "output": 2372,
+            "cacheRead": 595154,
+            "cacheCreate": 0,
+            "reasoningOutput": 93,
+            "total": 642379
+          },
+          "tokens": {
+            "input": 640007,
+            "output": 2372,
+            "cacheRead": 595154,
+            "cacheCreate": 0,
+            "reasoningOutput": 93,
+            "total": 642379
+          },
+          "lastActivityAt": "2026-12-14T21:15:59.303Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request"
+        }
+      ],
+      "tokens": {
+        "input": 640007,
+        "output": 2372,
+        "cacheRead": 595154,
+        "cacheCreate": 0,
+        "reasoningOutput": 93,
+        "total": 642379
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-14T21:15:59.303Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "230/00",
+      "buildRunId": "20261214T211107403Z-0009",
+      "changeId": "959e65d857ec33da848995fb14a683c4e0d164ab..881d051ad9661d976b31d7c9b0cbf2b892075b41",
+      "reviewRunId": "20261214T211328693Z-0010",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "F-33 still sends raw filename controls to the terminal through the Paths list when Git core.quotePath is false. The new test omits change.files, so it misses this part of the handoff.",
+          "lens": "security",
+          "file": "test/run/run-store-record.test.mjs",
+          "line": 96,
+          "evidence": "In a temporary Git repository I captured a diff larger than REVIEW_DIFF_CHARS with the filename from line 95 using captureReviewChange, then passed the complete change to composeReviewInput. With core.quotePath=false the Paths list contained raw U+009B and U+2028. With core.quotePath=true neither appeared. Both argument arrays decoded to the exact filename and reproduced the diff. In packages/work-loop/src/review-result.mjs line 155 the Paths list passes through typeable (line 34), which retains both characters. The escaping at lines 163–165 covers only the argument array. F-33 requires the complete terminal input to contain no raw controls.",
+          "class": "locked-contract-violation"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "In a temporary Git repository I captured a diff larger than REVIEW_DIFF_CHARS with the filename from line 95 using captureReviewChange, then passed the complete change to composeReviewInput. With core.quotePath=false the Paths list contained raw U+009B and U+2028. With core.quotePath=true neither appeared. Both argument arrays decoded to the exact filename and reproduced the diff. In packages/work-loop/src/review-result.mjs line 155 the Paths list passes through typeable (line 34), which retains both characters. The escaping at lines 163–165 covers only the argument array. F-33 requires the complete terminal input to contain no raw controls.",
+          "file": "test/run/run-store-record.test.mjs",
+          "lens": "security",
+          "line": 96,
+          "class": "locked-contract-violation",
+          "finding": "F-33 still sends raw filename controls to the terminal through the Paths list when Git core.quotePath is false. The new test omits change.files, so it misses this part of the handoff."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-14T21:13:28.693Z",
+  "updatedAt": "2026-12-14T21:16:00.825Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-14T21:13:30.809Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "review": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "inherit-build",
+        "effort": "high",
+        "effortSource": "--thinking"
+      }
+    },
+    "roles": {}
+  }
+}

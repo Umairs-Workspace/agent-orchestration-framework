@@ -1,0 +1,202 @@
+{
+  "runId": "20261214T211328801Z-0017",
+  "itemRef": "230/04",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a27667-4de3-7650-ba76-6b40cf98849b",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a27667-4de3-7650-ba76-6b40cf98849b",
+          "turnId": "01a27667-4ed7-7f70-9350-86338dd5ca79",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 2896232,
+            "output": 5663,
+            "cacheRead": 2832779,
+            "cacheCreate": 0,
+            "reasoningOutput": 907,
+            "total": 2901895
+          },
+          "tokens": {
+            "input": 2896232,
+            "output": 5663,
+            "cacheRead": 2832779,
+            "cacheCreate": 0,
+            "reasoningOutput": 907,
+            "total": 2901895
+          },
+          "lastActivityAt": "2026-12-14T21:37:11.818Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request",
+          "reviews": [
+            {
+              "reviewId": "6541c95c-e224-43b3-878f-ec793348f0b7",
+              "targetItemId": "exec-2b96e202-cfa7-40dc-a542-7d65917613c2",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797283007253,
+              "completedAtMs": 1797283010096,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "882c13fe-84e0-4538-94e9-2344d24ff889",
+              "targetItemId": "exec-ccee984e-9c09-4434-8b3a-dc801c6a3e17",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797283089182,
+              "completedAtMs": 1797283091149,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "9bd2ac52-69c6-47b4-a855-99d0a79fe4df",
+              "targetItemId": "exec-f269f747-92fb-49a8-9760-e0c76b8977bb",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797283097563,
+              "completedAtMs": 1797283100703,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "0a1a5f01-27e0-42e6-85d8-a8a0c2b00685",
+              "targetItemId": "exec-82018213-05f0-45cb-b922-163008f061b6",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797283478975,
+              "completedAtMs": 1797283481207,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "7366d3dd-fa81-40d3-8ec7-10e2613dbcb1",
+              "targetItemId": "exec-09636fc1-f286-44c2-a6aa-e4d8f93bdfc1",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797283611679,
+              "completedAtMs": 1797283613814,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            }
+          ],
+          "activity": null
+        }
+      ],
+      "tokens": {
+        "input": 2896232,
+        "output": 5663,
+        "cacheRead": 2832779,
+        "cacheCreate": 0,
+        "reasoningOutput": 907,
+        "total": 2901895
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-14T21:37:11.818Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "230/04",
+      "buildRunId": "20261214T211101260Z-0016",
+      "changeId": "f3b131fdc6dbd94c27453cd19e969f8a7a0dc8ec..92fddb1ce5982e56e373799fa82d13dc94936bce",
+      "reviewRunId": "20261214T211328801Z-0017",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "F-44 still treats a register’s location and name as approval for earlier decision history.",
+          "lens": "security",
+          "file": "packages/work-loop/src/decision-review/driver.mjs",
+          "line": 54,
+          "evidence": "T3 and ADR-006 limit history to earlier decisions. Lines 38–44 select the owner’s current decisions by ID. For the same owner register supplied as history, lines 54–58 check only its basename and work directory, then add the entire cleaned document to the reviewer input. This includes text outside the selected decisions. The passing F-44 examples at test/loop/review-stays-cold.test.mjs:684 cover Markdown documents with other names and do not establish that the register belongs to earlier work.",
+          "class": "locked-contract-violation"
+        },
+        {
+          "severity": "important",
+          "summary": "The F-26 verify scenario checks coordinator launch on a different run from the one the public caller named.",
+          "lens": "security",
+          "file": "test/loop/review-stays-cold.test.mjs",
+          "line": 710,
+          "evidence": "Task 16 requires the coordinator to retain its launch on the same reserved run. Lines 329–335 check zero launches, running state and absence of a result, then line 354 disposes of the fixture. Lines 710–713 count launches in a fresh fixture. A refusal that left the first run running but unusable by its coordinator would still pass this check.",
+          "class": "locked-contract-violation"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "T3 and ADR-006 limit history to earlier decisions. Lines 38–44 select the owner’s current decisions by ID. For the same owner register supplied as history, lines 54–58 check only its basename and work directory, then add the entire cleaned document to the reviewer input. This includes text outside the selected decisions. The passing F-44 examples at test/loop/review-stays-cold.test.mjs:684 cover Markdown documents with other names and do not establish that the register belongs to earlier work.",
+          "file": "packages/work-loop/src/decision-review/driver.mjs",
+          "lens": "security",
+          "line": 54,
+          "class": "locked-contract-violation",
+          "finding": "F-44 still treats a register’s location and name as approval for earlier decision history."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-14T21:13:28.801Z",
+  "updatedAt": "2026-12-14T21:37:15.108Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-14T21:33:31.111Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "review": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "inherit-build",
+        "effort": "high",
+        "effortSource": "--thinking"
+      }
+    },
+    "roles": {}
+  }
+}
