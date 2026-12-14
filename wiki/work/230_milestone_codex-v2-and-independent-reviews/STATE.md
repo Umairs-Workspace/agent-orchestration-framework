@@ -1,14 +1,21 @@
 ---
 doc: state
+updated: 2026-12-13
 ---
 # 230 · Codex v2 launch checks and independent review of builds and decisions — State
 
 ## Progress
 
+2026-12-13 — **Milestone verification declined.** [Fourteen findings](VERIFICATION.md#findings)
+belong to 00, 04, 05 and 06. The original 28 task files stay ticked. Thirteen new bug tasks cover
+the fourteen blockers. The status command returned those four stories to development.
+Start at 230/00. The focused run passed 62 of 63 cases and all seven controls. All eight local plans
+require security review and the story run histories show no passing security-review phase.
+The [whole-tree gate](REGRESSION.md) reached its two-hour limit during retries. Resume
+had no completion report to read. Run a fresh gate after the repairs.
+
 2026-12-13 — [07](stories/07_story_delegate-within-a-story/STORY.md) reached review.
-Stories 00–07 are in review with 28 task files ticked. The separate plan assessment
-for 07 still has judgement pending. Milestone acceptance remains open, including
-the live launch comparison and the pre-existing failures listed below.
+Stories 00–07 are in review with 28 task files ticked. The local 07 plan records completed intake judgement and requires security review.
 
 2026-12-13 — Before 07 was added, stories 00–06 entered review. All 25 task files
 are ticked. `aof work next 230 --through-review` returned `done` with no held work.
@@ -89,7 +96,9 @@ plan format, `build` name and lifecycle commands before writing the affected con
 2026-12-13 — 230/07 ran 56 suites. The initial test record lacked a baseline because
 the story was uncommitted. After committing its contract, a fresh rerun of the six
 failing suites reproduced every failure on `5a6c3eb8`. The 50 other suites passed.
-Keep the wider regression result open. AOF reported these 33 pre-existing cases.
+Keep the wider regression result open. These 33 cases reproduced before 07.
+Verification traced 32 to changes within 230 and one to the earlier closure of 229.
+See [F-02 through F-05](VERIFICATION.md#findings) for the attribution.
 
 ```text
 arch/71 FF-7106: every OPEN story declaring a bundle member also declares the manifest and every git-tracked render of that member (test/arch/bundle/acd-declared-writes-include-generated-siblings.test.mjs)
@@ -165,7 +174,6 @@ the checks each story owes. FF-23003 and FF-23007 share a test file still to be 
 
 All seven controls rejected their negative examples and passed against the unchanged
 implementation. [Verification](VERIFICATION.md) records the mutations and failures.
-Run the milestone regression gate, the six manual scenarios in 00, 01, 04 and 06,
-and the two 07 launch comparisons during verification. Scripted sessions tested review
-ordering, recovery and handoff.
-The portal replay, unseen comparison and live runtime sessions still need evidence.
+The 07 comparison passed in both modes. The Codex catalogue and the two unfamiliar
+designs passed. Live checks still open include Claude sessions, the historical replay
+and the complete cross-runtime revision cycle. See [verification evidence](VERIFICATION.md#verification-evidence).
