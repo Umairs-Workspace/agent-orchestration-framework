@@ -1,9 +1,9 @@
 {
   "runId": "20261214T190146907Z-0005",
   "itemRef": "230/02",
-  "state": "running",
+  "state": "done",
   "attempt": 1,
-  "outcome": null,
+  "outcome": "done",
   "sessionId": null,
   "brief": {
     "phase": "build",
@@ -67,12 +67,31 @@
           "anchor": null
         }
       ],
-      "scope": [],
-      "blockers": []
+      "scope": [
+        "packages/contracts/src/decision-record.mjs",
+        "packages/work/src/decision-review.mjs",
+        "test/work/work-decisions.test.mjs",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/00_resolve-the-review-owner.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/01_classify-decisions.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/02_compare-revisions.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/03_preserve-prose-between-diagrams.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/04_check-the-replacement.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/05_recognise-formatted-targets.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/06_reject-misheaded-decisions.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/07_reject-missing-adr-blocks.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/08_reject-repeated-fields.feature"
+      ],
+      "blockers": [],
+      "after": "22a628e48685f70e33879bd81fdc3033176e696c",
+      "paths": [
+        "packages/contracts/src/decision-record.mjs",
+        "packages/work/src/decision-review.mjs",
+        "test/work/work-decisions.test.mjs"
+      ]
     }
   },
   "createdAt": "2026-12-14T19:01:46.907Z",
-  "updatedAt": "2026-12-14T19:01:46.907Z",
+  "updatedAt": "2026-12-14T19:23:18.697Z",
   "failureReason": null,
   "heartbeatAt": null,
   "retryOf": null,

@@ -6,6 +6,13 @@ updated: 2026-12-14
 
 ## Progress
 
+2026-12-14 — **01 accepted with one follow-up.** The security lens returned no
+blocker for 01. F-34 is in the backlog. The repairs to 00, 02, 04 and 05 have
+passed their scoped checks and still require fresh security verdicts. Overlapping
+story scopes mean 04 and 05 need refreshed build evidence. F-21 remains deferred.
+The two recorded whole-tree attempts are spent. The third launch requires
+the operator's recorded answer to `230 G3`.
+
 2026-12-14 — **Security reviews returned 04 and 05 to build.** F-24 through F-27
 passed the focused and named checks on 04. The 05 review reproduced F-26,
 reopened F-18 and raised F-28 and F-29. The gate on `6e741f12` was stopped

@@ -14,14 +14,18 @@ export function readDecisions(text) {
   const entries = [];
   const malformed = [];
   const counts = new Map();
+  const seenFields = new Set();
+  const conflicting = new Set();
   let current = null;
   // Preserve line numbers for diagnostics while ignoring even an unfinished comment.
   const visible = String(text ?? "").replace(/<!--[\s\S]*?(?:-->|$)/gu, comment => comment.replace(/[^\n]/gu, ""));
   for (const [index, line] of visible.split(/\r?\n/u).entries()) {
-    if (/^#{1,2}(?:\s|$)/u.test(line)) {
+    const decisionHeading = /^ {0,3}#{1,6}\s+[Dd]\d/u.test(line);
+    if (decisionHeading || /^#{1,2}(?:\s|$)/u.test(line)) {
       const match = heading.exec(line);
       current = null;
-      if ((!match || !match[2].trim()) && /^##\s+(?:D(?:\d|\b|[-?])|d\d)|^##\s+\S+ · /u.test(line)) malformed.push(index + 1);
+      seenFields.clear();
+      if ((!match || !match[2].trim()) && (decisionHeading || /^##\s+(?:D(?:\b|[-?])|\S+ · )/u.test(line))) malformed.push(index + 1);
       if (match && match[2].trim()) {
         const id = match[1];
         current = { id, line: index + 1, question: match[2].trim(), settles: "", decision: "", evidence: [], why: "", taken: "" };
@@ -32,7 +36,11 @@ export function readDecisions(text) {
       const match = field.exec(line);
       if (match) {
         const key = match[1].toLowerCase();
-        if (key === "stage" && current.stage !== undefined) malformed.push(index + 1);
+        if (seenFields.has(key)) {
+          malformed.push(index + 1);
+          conflicting.add(current);
+        }
+        seenFields.add(key);
         current[key] = key === "evidence" ? evidencePointers(match[2]) : match[2].trim();
       }
     }
@@ -40,7 +48,7 @@ export function readDecisions(text) {
   for (const entry of entries) {
     entry.missing = required.filter(key => entry[key].length === 0);
     if (entry.stage !== undefined && !["refine", "build", "verify"].includes(entry.stage)) entry.missing.push("stage");
-    entry.complete = entry.missing.length === 0;
+    entry.complete = entry.missing.length === 0 && !conflicting.has(entry);
   }
   const duplicates = [...counts.keys()].filter(id => counts.get(id) > 1);
   return { entries, duplicates, ...(malformed.length ? { malformed } : {}) };

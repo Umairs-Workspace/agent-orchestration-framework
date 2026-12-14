@@ -8,7 +8,16 @@ import { extractAdrBlocks } from "./phase-brief.mjs";
 
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const adrHeading = headingCaptureRe("ADR");
-const replaces = new RegExp(String.raw`\b(?:supersedes?|replaces?)\s+(${DECISION_ID})\b`, "iu");
+const replaces = new RegExp(String.raw`\b(?:supersedes?|replaces?)\s+[*_\x60]*(${DECISION_ID})[*_\x60]*(?![\p{L}\p{N}])`, "iu");
+
+function replacement(entry) {
+  const match = replaces.exec(entry.decision) ?? replaces.exec(entry.settles);
+  if (!match) return {};
+  // Changing the replacement itself requires a corresponding refinement.
+  const target = match[1].toUpperCase();
+  const content = [entry.settles, entry.decision].map(value => value.replace(replaces, "Replaces " + target));
+  return { target, content: hash(content) };
+}
 
 export function decisionOwner(item) {
   if (item.type === "milestone") return { ref: item.ref, dir: item.dir };
@@ -33,7 +42,22 @@ function operational(entry, runs, owner) {
 }
 
 function adrContent(block) {
-  return block.replace(/^\s*(?:```|~~~)(?:mermaid|plantuml|dot)\b[^]*?^(?:```|~~~)\s*$/gmu, "\n")
+  // A closing fence may be indented, but must match the opener's marker and length.
+  const lines = block.split("\n");
+  let diagram;
+  for (let i = 0; i < lines.length; i++) {
+    if (!diagram) {
+      const open = /^ {0,3}(`{3,}|~{3,})[ \t]*(?:mermaid|plantuml|dot)\b/u.exec(lines[i]);
+      if (open) diagram = { start: i, fence: open[1] };
+    } else {
+      const close = /^ {0,3}(`{3,}|~{3,})[ \t]*$/u.exec(lines[i]);
+      if (close?.[1].startsWith(diagram.fence)) {
+        lines.fill("", diagram.start, i + 1);
+        diagram = null;
+      }
+    }
+  }
+  return lines.join("\n")
     .replace(/<!--[^]*?-->/gu, "")
     .replace(/^\s*!\[[^\]]*\]\([^)]+\)\s*$/gmu, "\n")
     .replace(/^- \*\*Review disposition:\*\*.*$/gmu, "")
@@ -50,7 +74,9 @@ export function decisionRevision({ owner, architecture = "", decisions = "", run
   };
   const text = architecture.replaceAll("\r\n", "\n");
   const ids = text.split("\n").map(line => adrHeading.exec(line)?.[1]).filter(Boolean);
-  for (const block of extractAdrBlocks(text, ids).blocks) add("adr", block.id, adrContent(block.text));
+  const { blocks, missing } = extractAdrBlocks(text, ids);
+  for (const id of missing) problems.push({ code: "missing-adr-block", id });
+  for (const block of blocks) add("adr", block.id, adrContent(block.text));
 
   const register = readDecisions(decisions);
   for (const line of register.malformed ?? []) problems.push({ code: "malformed-register", line });
@@ -66,19 +92,19 @@ export function decisionRevision({ owner, architecture = "", decisions = "", run
   const included = [], excluded = [];
   for (const entry of register.entries) {
     if (!entry.complete) problems.push({ code: "incomplete", id: entry.id, fields: entry.missing });
-    const target = replaces.exec(entry.settles + " " + entry.decision)?.[1]?.toUpperCase();
-    if (!reviewed.has(entry.id) && operational(entry, runs, owner)) excluded.push({ id: entry.id, target });
+    const change = replacement(entry);
+    if (!reviewed.has(entry.id) && operational(entry, runs, owner)) excluded.push({ id: entry.id, ...change });
     else {
       const { id, question, settles, decision, evidence, why } = entry;
-      included.push({ id, target });
+      included.push({ id, ...change });
       add("decision", id, [question, settles, decision, evidence, why]);
     }
   }
   for (const id of register.duplicates) {
     if (!problems.some(problem => problem.code === "duplicate" && problem.id === id)) problems.push({ code: "duplicate", id });
   }
-  for (const { id, target } of excluded) {
-    if (target && !included.some(entry => entry.target === target || entry.target === id)) {
+  for (const { id, target, content } of excluded) {
+    if (target && !included.some(entry => entry.target === id || (entry.target === target && entry.content === content))) {
       problems.push({ code: "superseding-decision-required", id, target });
     }
   }

@@ -112,6 +112,36 @@ workDecisionsTests.push({
     assert.equal(compareDecisionRevision(revision("")).state, "exempt");
   },
 }, {
+  name: "230/02 F-35 · prose between indented diagram fences affects review",
+  run() {
+    for (const marker of ["```", "~~~~"]) {
+      const block = adr + "  " + marker + "mermaid\nA-->B\n  " + marker + "\nLimit to five loans.\n" + marker + "dot\nC\n" + marker + "\n";
+      const current = revision("", block);
+      assert.equal(revision("", block.replace("A-->B", "B-->A")).revision, current.revision);
+      assert.notEqual(revision("", block.replace("five", "six")).revision, current.revision);
+    }
+  },
+}, {
+  name: "230/02 F-36 F-37 · an operational replacement needs matching reviewed content",
+  run() {
+    for (const target of ["D1", "**D1**", "`D1`", "_D1_"]) {
+      const operational = first + choice("D4", "build", "run four", "Replaces " + target + " with six loans");
+      const register = operational + choice("D5", "refine", "run five", "Supersedes D1 with six loans");
+      assert.equal(revision(operational).revision, null);
+      assert.ok(revision(register).revision);
+      assert.equal(revision(register.replace("six", "seven")).revision, null);
+    }
+  },
+}, {
+  name: "230/02 F-38 F-39 F-40 · malformed headings and repeated fields cannot clear review",
+  run() {
+    for (const value of [revision(first.replace("## D1", "### D1")), revision("", "#" + adr),
+      revision(first.replace("- **Decision:**", "- **Decision:** Allow six loans\n- **Decision:**"))]) {
+      assert.equal(value.revision, null);
+      assert.equal(compareDecisionRevision(value, { evidence: clean(revision()) }).state, "invalid");
+    }
+  },
+}, {
   name: "230/02 task01 E4 E5 E6 · stage, proven origin, late formulation, changing stage and supersession",
   run() {
     const evidence = clean(revision());

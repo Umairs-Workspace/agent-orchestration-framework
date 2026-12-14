@@ -38,6 +38,16 @@ change. Neither supplies an acceptance verdict.
 
 ### Security repair checks on 2026-12-14
 
+- **Passed** · verifies → 230/02 tasks 03–08. Text between diagram fences changed the
+  digest. Diagram content alone did not. The reader required matching replacement
+  content for plain, bold, italic and inline code references. Unaddressable ADRs,
+  malformed decision headings and repeated fields all prevented coverage. The light
+  helper repaired the decision register reader. The owner integrated it, updated the
+  revision reader and ran twelve focused cases and five named suites on `86ff4a1`.
+  All passed. The malformed examples apply the lesson from m05/R4. Validation and
+  doctor found no errors. Inline structural, behavioural, craft and security checks
+  found no further blocker in this change.
+
 - **Passed** · verifies → 230/00 tasks 06–09. A changed test between passes prevented a
   fix from inheriting the prior scope. New work directory source stayed in the review and
   a subsequent edit invalidated the verdict. Both legacy build spellings were gated. A
@@ -334,12 +344,12 @@ a separate security-review step in the real plans.
 | F-31 | The capture omits undeclared source under the work directory. | Defect | Blocker | Unlike m129/F-29, Git already listed the changed file. The directory filter dropped it. | 230/00 task 07 | Repaired, awaiting security review |
 | F-32 | The legacy continue phase is a build at capture time but bypasses the decision check at launch. | Defect | Blocker | F-17 concerns minted decision reviews. Here the phase translation happens too late. | 230/00 task 08 | Repaired, awaiting security review |
 | F-33 | The large diff instruction names both trees without limiting paths. | Defect | Important | The earlier handoff issues concern startup. This instruction can disclose excluded records after launch. | 230/00 task 09 | Repaired, awaiting security review |
-| F-35 | An indented closing fence swallowed decision text up to the next diagram. | Defect | Blocker | The defect is in diagram removal. | 230/02 task 03 | Open |
-| F-36 | A supersession with the same target can clear a different replacement. | Defect | Blocker | Matching only the ID ignores conflicting replacements. | 230/02 task 04 | Open |
-| F-37 | A formatted ID evades the operational replacement check. | Defect | Blocker | The reader assumed unformatted references. | 230/02 task 05 | Open |
-| F-38 | A level-three decision heading made the review exempt. | Defect | Blocker | The register reader skipped the entry before validating it. | 230/02 task 06 | Open |
-| F-39 | A recognised ADR heading can produce no block and an empty review. | Defect | Blocker | The revision reader ignored a missing block reported by the extractor. | 230/02 task 07 | Open |
-| F-40 | A repeated decision field preserved the prior digest despite a conflicting value. | Defect | Blocker | The reader overwrote earlier field values. | 230/02 task 08 | Open |
+| F-35 | An indented closing fence swallowed decision text up to the next diagram. | Defect | Blocker | The defect is in diagram removal. | 230/02 task 03 | Repaired, awaiting security review |
+| F-36 | A supersession with the same target can clear a different replacement. | Defect | Blocker | Matching only the ID ignores conflicting replacements. | 230/02 task 04 | Repaired, awaiting security review |
+| F-37 | A formatted ID evades the operational replacement check. | Defect | Blocker | The reader assumed unformatted references. | 230/02 task 05 | Repaired, awaiting security review |
+| F-38 | A level-three decision heading made the review exempt. | Defect | Blocker | The register reader skipped the entry before validating it. | 230/02 task 06 | Repaired, awaiting security review |
+| F-39 | A recognised ADR heading can produce no block and an empty review. | Defect | Blocker | The revision reader ignored a missing block reported by the extractor. | 230/02 task 07 | Repaired, awaiting security review |
+| F-40 | A repeated decision field preserved the prior digest despite a conflicting value. | Defect | Blocker | The reader overwrote earlier field values. | 230/02 task 08 | Repaired, awaiting security review |
 | F-34 | A task-level review handoff can supply its own captured change and expected identity. | Defect | Important | A task has no story capture recovery. F-06 concerns a different report type. The story review and acceptance checks remain separate. | backlog `story_task-review-uses-local-evidence` | Deferred |
 
 The fourteen stream-wide recalls and their 47 candidate verdicts
