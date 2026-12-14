@@ -1,0 +1,99 @@
+{
+  "runId": "20261214T224905882Z-0011",
+  "itemRef": "230/02",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "230/02",
+      "node": null,
+      "buildRunId": "20261214T224905882Z-0011",
+      "baseline": "4a47ca736eb5afffc6767434a435a5c00a6b0657",
+      "work": "wiki/work",
+      "tasks": "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks",
+      "declared": [
+        {
+          "path": "packages/contracts/src/decision-record.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/decision-review.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/package.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/doctor/decisions.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/work-decisions.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/examples/acd-decision-id-parity.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-decision-review.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/testing/acd-source-directory-budget.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/yarn-installation.test.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "test/bundle/yarn-installation.test.mjs",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/00_resolve-the-review-owner.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/01_classify-decisions.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/02_compare-revisions.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/03_preserve-prose-between-diagrams.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/04_check-the-replacement.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/05_recognise-formatted-targets.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/06_reject-misheaded-decisions.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/07_reject-missing-adr-blocks.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/02_story_identify-the-current-decisions/tasks/08_reject-repeated-fields.feature"
+      ],
+      "blockers": [],
+      "after": "2d2566392ede72c4e0b6726bfc2af6fdcabdb7bf",
+      "paths": [
+        "test/bundle/yarn-installation.test.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-14T22:49:05.882Z",
+  "updatedAt": "2026-12-14T22:49:08.489Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

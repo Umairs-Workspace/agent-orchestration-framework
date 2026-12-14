@@ -1,0 +1,295 @@
+{
+  "runId": "20261214T222128886Z-0019",
+  "itemRef": "230/04",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a276a5-8e88-7832-9057-ace670ab4cb9",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a276a5-8e88-7832-9057-ace670ab4cb9",
+          "turnId": "01a276a5-8fa9-71d2-85f5-26e65bac2e86",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 2529753,
+            "output": 5706,
+            "cacheRead": 2470312,
+            "cacheCreate": 0,
+            "reasoningOutput": 686,
+            "total": 2535459
+          },
+          "tokens": {
+            "input": 2529753,
+            "output": 5706,
+            "cacheRead": 2470312,
+            "cacheCreate": 0,
+            "reasoningOutput": 686,
+            "total": 2535459
+          },
+          "lastActivityAt": "2026-12-14T22:36:28.151Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request",
+          "reviews": [
+            {
+              "reviewId": "35c254ba-1e25-4ec6-a2d2-4d1e8e4ac46a",
+              "targetItemId": "exec-cedc0936-1485-4190-ad02-f1c86f328fbb",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797287236196,
+              "completedAtMs": 1797287240036,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "5aa4a41f-9985-4c3b-84cf-0067537e534d",
+              "targetItemId": "exec-9c4a1e7d-93d3-4912-a5fa-a7e3a9059cf4",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797287243996,
+              "completedAtMs": 1797287245925,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "01720900-ad68-4b17-932f-41bf4c48b85e",
+              "targetItemId": "exec-a34dda1a-9f55-42f3-a52b-1fede0a61563",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797287315661,
+              "completedAtMs": 1797287317521,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "d1411194-7f0d-4925-892d-83565323bcbb",
+              "targetItemId": "exec-e2b1dd9d-cce7-4894-8434-8fd8fcceb09f",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797287323004,
+              "completedAtMs": 1797287327463,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "47b5d633-bc9a-46b2-a4ee-e9805b22866e",
+              "targetItemId": "exec-0381deda-b7fe-4bd4-9cc3-5a9f8bf9919c",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797287330608,
+              "completedAtMs": 1797287334551,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "0d9e6576-ad9d-4f89-94d0-542b8a1244ca",
+              "targetItemId": "exec-f9d15997-1bf0-4187-8ba1-bd32a76fc1a9",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797287346901,
+              "completedAtMs": 1797287350032,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "38560ea9-b30b-4c0f-bbbe-4875b803f4e8",
+              "targetItemId": "exec-73f9e661-92cf-42d4-85e9-24484df295f9",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797287368329,
+              "completedAtMs": 1797287372705,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "6b92ece0-ffcb-49cb-bc49-44227939eb08",
+              "targetItemId": "exec-d59ef222-9a09-4edf-a30f-acd965d04dda",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797287488243,
+              "completedAtMs": 1797287491840,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "7bac90d7-12e7-455a-a5d0-7424ca5e30ae",
+              "targetItemId": "exec-6093025a-7d11-4de5-a022-4e34427f7102",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797287496798,
+              "completedAtMs": 1797287499161,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "8663d03d-b3a9-4280-8c5a-647f21afca22",
+              "targetItemId": "exec-68780d26-f1d1-4465-9f58-60190d5a2681",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797287502488,
+              "completedAtMs": 1797287507949,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "e040f8cf-7219-479e-ab26-c4f715310b75",
+              "targetItemId": "exec-b8463619-03dc-47c0-9fa5-e9955153c25a",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797287519375,
+              "completedAtMs": 1797287521402,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "86ec48e1-fbee-448f-bb75-3368360e2529",
+              "targetItemId": "exec-7f3d4b64-9629-45be-9e4a-244739412bf0",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797287591878,
+              "completedAtMs": 1797287595774,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "6e5ee8f7-9c3c-4128-a8f3-4f7652c5602c",
+              "targetItemId": "exec-fdb4acaa-b20c-4456-86d9-705c0cf93838",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797287605710,
+              "completedAtMs": 1797287607614,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "d4a303bc-1543-4c45-a148-f9dbf219c8a8",
+              "targetItemId": "exec-4c98a1d3-0199-427a-8b81-a338d8efcffb",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797287611629,
+              "completedAtMs": 1797287615992,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "8bda5b04-3a8e-4ab5-9794-9893c793c083",
+              "targetItemId": "exec-9a1d2a7e-eb3f-4b3b-b668-06edc042866b",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797287702900,
+              "completedAtMs": 1797287705535,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "6a5b966c-00e8-44a9-abe2-2e93d4b85094",
+              "targetItemId": "exec-3448db20-ab40-4ddb-b2c2-ccda08076544",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797287709555,
+              "completedAtMs": 1797287713124,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            }
+          ],
+          "activity": null
+        }
+      ],
+      "tokens": {
+        "input": 2529753,
+        "output": 5706,
+        "cacheRead": 2470312,
+        "cacheCreate": 0,
+        "reasoningOutput": 686,
+        "total": 2535459
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-14T22:36:28.151Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "clean",
+      "ref": "230/04",
+      "buildRunId": "20261214T222005840Z-0018",
+      "changeId": "1983c65fc0d27e59e1ffe940cdadb0ea95ad8028..e1a8dc5668589ee1c0330610ee8311bb02dabc97",
+      "reviewRunId": "20261214T222128886Z-0019",
+      "findings": [],
+      "blockers": [],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-14T22:21:28.886Z",
+  "updatedAt": "2026-12-14T22:36:29.701Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-14T22:31:30.932Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "review": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "inherit-build",
+        "effort": "high",
+        "effortSource": "--thinking"
+      }
+    },
+    "roles": {}
+  }
+}

@@ -1,0 +1,160 @@
+{
+  "runId": "20261214T224634747Z-0013",
+  "itemRef": "230/00",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a276bc-8566-7612-ad7e-f12afc7a02ad",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a276bc-8566-7612-ad7e-f12afc7a02ad",
+          "turnId": "01a276bc-85fb-7eb1-a7f6-a8bf94aca95a",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 625061,
+            "output": 3010,
+            "cacheRead": 579732,
+            "cacheCreate": 0,
+            "reasoningOutput": 916,
+            "total": 628071
+          },
+          "tokens": {
+            "input": 625061,
+            "output": 3010,
+            "cacheRead": 579732,
+            "cacheCreate": 0,
+            "reasoningOutput": 916,
+            "total": 628071
+          },
+          "lastActivityAt": "2026-12-14T22:48:39.899Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request",
+          "reviews": [
+            {
+              "reviewId": "bd5b3f67-011c-48bc-9d83-23303e419701",
+              "targetItemId": "exec-ed7ec083-03d2-4ec9-8447-bddd856fe0ff",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797288446253,
+              "completedAtMs": 1797288450541,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "0f6d896d-df8b-42d6-bef5-d2812d5725e7",
+              "targetItemId": "exec-517d3038-cc99-4947-be1d-3f8f796ab3dd",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797288485113,
+              "completedAtMs": 1797288488577,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            }
+          ],
+          "activity": null
+        }
+      ],
+      "tokens": {
+        "input": 625061,
+        "output": 3010,
+        "cacheRead": 579732,
+        "cacheCreate": 0,
+        "reasoningOutput": 916,
+        "total": 628071
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-14T22:48:39.899Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "230/00",
+      "buildRunId": "20261214T221959791Z-0011",
+      "changeId": "44d0296a724cfd21c91ea005bd6aff56a281982d..3f0d37473acf8892c9fe6cb202026569c9505fcc",
+      "reviewRunId": "20261214T224634747Z-0013",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "The checkout failed the required supply-chain check. Review stopped before validation, doctor and the security lens. The failure is unassigned to the build.",
+          "lens": "security",
+          "file": "test/bundle/yarn-installation.test.mjs",
+          "line": 630,
+          "evidence": "aof test test/run/run-store-record.test.mjs test/bundle/yarn-installation.test.mjs --reason \"230/00 security review\" and a repeat with --fresh --verbose both exited 1. In “179/01 the learning package is a workspace member with only lower-level dependencies”, auditSupplyChain(root) raised “Installed package escapes repository” at scripts/dependency-inventory.mjs:38. The failing assertion is unchanged. Both F-33 cases and the updated import check passed. The operator should check the review checkout’s dependency layout before retrying.",
+          "class": "locked-contract-violation"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "aof test test/run/run-store-record.test.mjs test/bundle/yarn-installation.test.mjs --reason \"230/00 security review\" and a repeat with --fresh --verbose both exited 1. In “179/01 the learning package is a workspace member with only lower-level dependencies”, auditSupplyChain(root) raised “Installed package escapes repository” at scripts/dependency-inventory.mjs:38. The failing assertion is unchanged. Both F-33 cases and the updated import check passed. The operator should check the review checkout’s dependency layout before retrying.",
+          "file": "test/bundle/yarn-installation.test.mjs",
+          "lens": "security",
+          "line": 630,
+          "class": "locked-contract-violation",
+          "finding": "The checkout failed the required supply-chain check. Review stopped before validation, doctor and the security lens. The failure is unassigned to the build."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-14T22:46:34.747Z",
+  "updatedAt": "2026-12-14T22:48:41.057Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-14T22:46:35.985Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "review": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "inherit-build",
+        "effort": "high",
+        "effortSource": "--thinking"
+      }
+    },
+    "roles": {}
+  }
+}
