@@ -26,8 +26,8 @@ Stage.**
 ## Notes
 
 **Update on 2026-12-14.** 230/04 task 12 addressed F-17 on the public command and
-admission paths in `3960b5b3`. Keep the original report below for context. F-18 and F-21
-remain deferred. Direct edits to stored records are outside the trust boundary in ADR-009.
+admission paths in `3960b5b3`. Keep the original report below for context. The security review reopened F-18. Story 230/05 task 06 now preserves reviewed
+membership after a stage change. F-21 remains deferred. Direct edits to stored records are outside the trust boundary in ADR-009.
 
 Deferred from [230's verification](../../230_milestone_codex-v2-and-independent-reviews/VERIFICATION.md#findings)
 as two Non-blockers. Both need a session to act against its instructions, which 230's SECURITY.md

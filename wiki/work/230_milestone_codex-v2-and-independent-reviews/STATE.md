@@ -173,6 +173,11 @@ plan format, `build` name and lifecycle commands before writing the affected con
 
 ## Feedback (for retro)
 
+- 2026-12-14 — The 05 repair run on `208e549` reported one pre-existing failure,
+  `130/01 stop-request/02 a real interval never holds a finished process open — a child that starts a source with the real process and the default pollMs exits on its own`
+  in `test/loop/loop-diag.test.mjs`. It failed on the base too. The first
+  `aof test --failed` replay on `20361cf` exited zero without an implementation change.
+
 - 2026-12-14 — **230/04 build blocked** on `test-fix-stopped` during
   `20261214T002124452Z-0002`. The 41-suite named run had 15 failures.
   The 92-suite fix round reported six failures and stopped on new failing

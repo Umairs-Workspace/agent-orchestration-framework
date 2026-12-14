@@ -491,6 +491,54 @@ export const independentReviewDriveTests = [
       } });
     }
   } },
+  { name: "230/05 F-18 · relabelling a challenge cannot restore an earlier clean subset", async run() {
+    let reviews = 0;
+    await decisionLaunch({ output: pass => ++reviews === 1 ? pass
+      : { ...pass, verdict: "findings", findings: [{ ...challenge, decisionId: "D2" }] },
+    async recover({ drive, item, register, entry }) {
+      assert.equal((await drive()).state, "covered");
+      const second = entry.replace("D1", "D2");
+      writeFileSync(register, entry + second);
+      const waiting = await drive();
+      assert.equal(waiting.state, "waiting");
+      for (const stage of ["build", "verify"]) {
+        const label = "- **Stage:** " + stage + "\n";
+        writeFileSync(register, entry + second + label + entry.replace("D1", "D3") + label);
+        const subject = await decisionSubject(item, { readRuns: runStore.readRuns });
+        assert.equal(subject.owed, true);
+        assert.deepEqual(subject.members.map(m => m.id), ["D1", "D2"]);
+        assert.equal((await drive()).decisionToken, waiting.decisionToken);
+      }
+      assert.equal(reviews, 2);
+    } });
+  } },
+  { name: "230/05 F-28 · mixed keep or return leaves the same question open", async run() {
+    await decisionLaunch({ output: challenged, async recover({ drive, answer }) {
+      const first = await drive();
+      for (const text of ["keep until June or return", "keep temporarily AND RETURN"]) {
+        await assert.rejects(answer(first.decisionToken + " " + text), { code: "decision-answer-invalid" });
+        assert.equal((await drive()).decisionToken, first.decisionToken);
+      }
+    } });
+  } },
+  { name: "230/05 F-29 · a delivered return survives a skip before acknowledgement", async run() {
+    await decisionLaunch({ output: challenged, async recover({ ctx, item, drive, history, answer, resume }) {
+      const first = await drive();
+      const second = await answer(first.decisionToken + " keep migration in May");
+      const channel = _aofApplication.loop.askRequest;
+      const dir = channel.loopAsksDir(ctx.globalWorkStoreOptions.env);
+      const ask = await channel.readAsk(dir, second.runId);
+      const text = second.decisionToken + " return";
+      await channel.answerAsk(dir, { workspaceId: ask.workspaceId, ref: item.ref, text });
+      await assert.rejects(drive({ skipDecisionReview: "temporary bridge" }), /delivered/u);
+      assert.equal((await channel.readAsk(dir, second.runId)).answer, text);
+      assert.equal((await resume()).state, "returned");
+      assert.equal((await drive()).state, "returned");
+      const stored = (await history()).find(run => run.runId === second.runId);
+      assert.deepEqual(stored.brief.decisionProgress.answers.map(a => a.action), ["keep", "return"]);
+      assert.equal(stored.asks[1].answer, text);
+    } });
+  } },
   { name: "230/05 E4–E7 · current token, parked delivery, replay and operator retention", async run() {
     await decisionLaunch({ output: challenged, async recover({ drive, answer, invoke, history, calls, item, ctx, resume }) {
       const [a, b] = await Promise.all([drive(), drive()]);

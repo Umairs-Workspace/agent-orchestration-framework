@@ -1,0 +1,291 @@
+{
+  "runId": "20261214T181728171Z-0006",
+  "itemRef": "230/00",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a275c6-2392-7c31-8863-b4389a90c929",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a275c6-2392-7c31-8863-b4389a90c929",
+          "turnId": "01a275c6-2416-7821-adeb-56a47c265cbe",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 12251904,
+            "output": 14190,
+            "cacheRead": 12091211,
+            "cacheCreate": 0,
+            "reasoningOutput": 2934,
+            "total": 12266094
+          },
+          "tokens": {
+            "input": 12251904,
+            "output": 14190,
+            "cacheRead": 12091211,
+            "cacheCreate": 0,
+            "reasoningOutput": 2934,
+            "total": 12266094
+          },
+          "lastActivityAt": "2026-12-14T18:31:43.767Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request",
+          "reviews": [
+            {
+              "reviewId": "953433b9-d023-427c-b6de-cd8b3dccce82",
+              "targetItemId": "exec-8919ffac-0fa3-4fed-b39c-c35dac4991e6",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797272323236,
+              "completedAtMs": 1797272326819,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "d8d0d75d-5385-4f2b-ab01-76a24c657786",
+              "targetItemId": "exec-c0c4f730-ca9f-4d42-b5d2-91391d258b20",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797272382969,
+              "completedAtMs": 1797272389374,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "a8aefd58-3825-4982-b6ac-7a1e5d66de33",
+              "targetItemId": "exec-2f71786b-44e6-4e63-8bd5-9477a65fea1d",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797272470586,
+              "completedAtMs": 1797272476065,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "f933bc60-adf8-4ee1-aa2f-ae81a57c3ae2",
+              "targetItemId": "exec-e3c4cafa-e3e7-4ce1-81d8-fd12092a8b7e",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797272480521,
+              "completedAtMs": 1797272482929,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "2da83da8-8545-4379-acaa-8add3d6976a8",
+              "targetItemId": "exec-1e13d09e-8e06-4c1c-bb61-78113635febd",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797272486168,
+              "completedAtMs": 1797272488649,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "b0294bec-eabf-4eb8-bbf5-ad6c6e95a635",
+              "targetItemId": "exec-1d6817d6-54ed-4785-8272-5b9a83680927",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797272492705,
+              "completedAtMs": 1797272494784,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "998a76fb-5b2a-4edc-be0e-6da8bacf7bc6",
+              "targetItemId": "exec-712f7d8c-c69c-4cf4-87c8-7f8eb7c38a14",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797272500553,
+              "completedAtMs": 1797272503396,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "4be9d732-9390-4b0e-8fa6-05fa32c2f13e",
+              "targetItemId": "exec-0393280e-4b60-4dbc-aadb-2cdc9525ac08",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797272772973,
+              "completedAtMs": 1797272774968,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "205f8616-2e3e-41d6-8763-d9ea0992cd42",
+              "targetItemId": "exec-a617b72e-7d21-434e-b3c5-539098c6c7a4",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797272797149,
+              "completedAtMs": 1797272800348,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "d7bb1d37-aa04-4a41-af09-50791825c736",
+              "targetItemId": "exec-35c88845-bdae-40eb-81cc-be1370d485cd",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797273078068,
+              "completedAtMs": 1797273082027,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            }
+          ],
+          "activity": null
+        }
+      ],
+      "tokens": {
+        "input": 12251904,
+        "output": 14190,
+        "cacheRead": 12091211,
+        "cacheCreate": 0,
+        "reasoningOutput": 2934,
+        "total": 12266094
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-14T18:31:43.767Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "230/00",
+      "buildRunId": "20261214T175111491Z-0005",
+      "changeId": "59b90952bb8886ebe5fcf4b7272b27d2d65bc12d..8a956b202dfaa6ea221424420c15449fc4cc29a3",
+      "reviewRunId": "20261214T181728171Z-0006",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "A fix can silently certify edits made to the previous build’s files between review rounds.",
+          "lens": "security",
+          "file": "packages/work/src/review-capture.mjs",
+          "line": 69,
+          "evidence": "T1, R1 E3 and R3. In a disposable Git repository I captured B2 with price.js and price.test.js, then changed the test before starting a fix for a rounding Blocker. current(B2) returned false. The fix inherited the path names but took a fresh baseline without checking the previous result. B3 changed only price.js. recover(B3) listed only price.js, current(B3) returned true and codeReviewOwed with a matching clean R3 returned owed=false. The intervening test edit never appeared in either review. The new baseline also takes precedence over the prior reviewed tree in engine.mjs:849.",
+          "class": "production-defect"
+        },
+        {
+          "severity": "blocker",
+          "summary": "Undeclared implementation files under the work directory escape review and later integrity checks.",
+          "lens": "security",
+          "file": "packages/work/src/review-capture.mjs",
+          "line": 28,
+          "evidence": "T1, ADR-001 and R1’s undeclared edit case. In a disposable story with work/ as the work directory, a build changed price.js, added work/helper.js and updated its STATE.md. Git listed all three paths. seal() kept only price.js. After a second edit to work/helper.js, current() still returned true. The directory-wide exclusion covers executable source alongside bookkeeping, so the scoped review and acceptance both miss changes to that source.",
+          "class": "locked-contract-violation"
+        },
+        {
+          "severity": "blocker",
+          "summary": "The legacy build phase bypasses the interactive decision-review check.",
+          "lens": "security",
+          "file": "packages/work/src/commands/run-start.mjs",
+          "line": 76,
+          "evidence": "T4. I exercised createRunStartCommand with a rejecting checkDecisions port and an in-memory mint. A brief with phase build stopped with decision-review-missing. Changing only the phase to continue reached the mint, and currentBuildRun selected the resulting B5 as a build. The guard compares the raw phase while review-capture.mjs:8 and :57 use currentRunPhase, which translates continue to build. This allows a captured interactive build to start while the owner still owes decision review.",
+          "class": "production-defect"
+        },
+        {
+          "severity": "important",
+          "summary": "The command printed for a large sealed diff exposes records outside the reviewer’s path list.",
+          "lens": "security",
+          "file": "packages/work-loop/src/review-result.mjs",
+          "line": 143,
+          "evidence": "T3 and R1 E2. I generated a 25,166-character scoped diff in a disposable Git repository. captureReviewChange listed only price.js, but composeReviewInput directed the reviewer to run git diff with just the two tree IDs. Checking that range with --name-only also returned work/07_story_price/STATE.md. The printed command drops the literal path restrictions used to prepare the review, so following it sends excluded bookkeeping into the model session.",
+          "class": "production-defect"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "T1, R1 E3 and R3. In a disposable Git repository I captured B2 with price.js and price.test.js, then changed the test before starting a fix for a rounding Blocker. current(B2) returned false. The fix inherited the path names but took a fresh baseline without checking the previous result. B3 changed only price.js. recover(B3) listed only price.js, current(B3) returned true and codeReviewOwed with a matching clean R3 returned owed=false. The intervening test edit never appeared in either review. The new baseline also takes precedence over the prior reviewed tree in engine.mjs:849.",
+          "file": "packages/work/src/review-capture.mjs",
+          "lens": "security",
+          "line": 69,
+          "class": "production-defect",
+          "finding": "A fix can silently certify edits made to the previous build’s files between review rounds."
+        },
+        {
+          "evidence": "T1, ADR-001 and R1’s undeclared edit case. In a disposable story with work/ as the work directory, a build changed price.js, added work/helper.js and updated its STATE.md. Git listed all three paths. seal() kept only price.js. After a second edit to work/helper.js, current() still returned true. The directory-wide exclusion covers executable source alongside bookkeeping, so the scoped review and acceptance both miss changes to that source.",
+          "file": "packages/work/src/review-capture.mjs",
+          "lens": "security",
+          "line": 28,
+          "class": "locked-contract-violation",
+          "finding": "Undeclared implementation files under the work directory escape review and later integrity checks."
+        },
+        {
+          "evidence": "T4. I exercised createRunStartCommand with a rejecting checkDecisions port and an in-memory mint. A brief with phase build stopped with decision-review-missing. Changing only the phase to continue reached the mint, and currentBuildRun selected the resulting B5 as a build. The guard compares the raw phase while review-capture.mjs:8 and :57 use currentRunPhase, which translates continue to build. This allows a captured interactive build to start while the owner still owes decision review.",
+          "file": "packages/work/src/commands/run-start.mjs",
+          "lens": "security",
+          "line": 76,
+          "class": "production-defect",
+          "finding": "The legacy build phase bypasses the interactive decision-review check."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-14T18:17:28.171Z",
+  "updatedAt": "2026-12-14T18:31:44.807Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-14T18:27:29.101Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "review": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "inherit-build",
+        "effort": "high",
+        "effortSource": "--thinking"
+      }
+    },
+    "roles": {}
+  }
+}

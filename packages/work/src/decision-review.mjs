@@ -54,11 +54,20 @@ export function decisionRevision({ owner, architecture = "", decisions = "", run
 
   const register = readDecisions(decisions);
   for (const line of register.malformed ?? []) problems.push({ code: "malformed-register", line });
+  // A later stage label cannot hide a reviewed choice or revive a clean subset.
+  const reviewed = new Set();
+  for (const run of runs) {
+    const result = run.brief?.decisionReviewResult;
+    if (run.itemRef !== owner || run.retryOf != null || run.state !== "done" || !run.brief?.coordinated
+        || result?.kind !== "decision-review" || result.reviewRunId !== run.runId
+        || result.owner !== owner || result.status !== "complete") continue;
+    for (const member of result.members ?? []) if (member.kind === "decision") reviewed.add(member.id);
+  }
   const included = [], excluded = [];
   for (const entry of register.entries) {
     if (!entry.complete) problems.push({ code: "incomplete", id: entry.id, fields: entry.missing });
     const target = replaces.exec(entry.settles + " " + entry.decision)?.[1]?.toUpperCase();
-    if (operational(entry, runs, owner)) excluded.push({ id: entry.id, target });
+    if (!reviewed.has(entry.id) && operational(entry, runs, owner)) excluded.push({ id: entry.id, target });
     else {
       const { id, question, settles, decision, evidence, why } = entry;
       included.push({ id, target });

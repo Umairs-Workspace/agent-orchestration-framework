@@ -49,7 +49,7 @@ export function decisionAnswer(token, text) {
   const value = text.slice(token.length + 1).trim();
   if (value === "return") return { action: "return" };
   const reason = /^keep\s+(.+)$/u.exec(value)?.[1].trim();
-  return reason && !/\b(?:and\s+return|skip-decision-review)\b/iu.test(reason) ? { action: "keep", reason } : null;
+  return reason && !/\b(?:(?:and|or)\s+return|skip-decision-review)\b/iu.test(reason) ? { action: "keep", reason } : null;
 }
 
 export function createAskRequests({ getRuntimeRoot, reportDegrade, acquireLock = null }) {
@@ -245,6 +245,20 @@ export function createAskRequests({ getRuntimeRoot, reportDegrade, acquireLock =
     return record;
   }
 
+  // Answer delivery takes the same lock. Commit the skip and retire the
+  // unanswered question together, or leave a delivered answer for recovery.
+  async function skipDecisionAsk(dir, runId, { workspaceId, ref, persist }) {
+    return nativeWrite(dir, runId, async () => {
+      const current = await readAsk(dir, runId);
+      if (current && (current.workspaceId !== workspaceId || current.ref !== ref || !current.decisionToken)) {
+        throw askError("Decision question changed before skip", "decision-review-invalid", 409);
+      }
+      if (current?.answer) throw askError("An answer was delivered. Resume " + ref + " before skipping.", "decision-review-invalid", 409);
+      await persist();
+      if (current) await clearAsk(dir, runId);
+    });
+  }
+
   // clearAsk(dir, runId) — the OWNER's, once the answered drive returns. Deletes the file whatever
   // it holds; clearing an absent file is quiet. Answers whether there was a file to delete.
   async function clearAsk(dir, runId) {
@@ -361,5 +375,5 @@ export function createAskRequests({ getRuntimeRoot, reportDegrade, acquireLock =
     return { entries, losers: [] };
   }
 
-  return Object.freeze({ loopAsksDir, askRequestPath, readAsk, readAsks, openAsk, parkAsk, clearAsk, answerAsk, createAskPoll, normalizeNativeQuestion, beginNativeDelivery, acknowledgeNativeDelivery, rekeyWorkspaceRecords });
+  return Object.freeze({ loopAsksDir, askRequestPath, readAsk, readAsks, openAsk, parkAsk, clearAsk, skipDecisionAsk, answerAsk, createAskPoll, normalizeNativeQuestion, beginNativeDelivery, acknowledgeNativeDelivery, rekeyWorkspaceRecords });
 }

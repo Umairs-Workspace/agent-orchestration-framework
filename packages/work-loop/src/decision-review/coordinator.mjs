@@ -185,7 +185,11 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
   const last = () => owner.asks.at(-1);
   let ask = await askRequests.readAsk(dir, runId);
   if (ask && (ask.workspaceId !== workspaceId || ask.ref !== ref)) throw invalid("Question belongs to another workspace or owner.");
-  if (progress.state === "waiting" && skip) await persist({ ...progress, state: "skipped", reason: skip });
+  if (progress.state === "waiting" && skip) {
+    await askRequests.skipDecisionAsk(dir, runId, { workspaceId, ref,
+      persist: () => persist({ ...progress, state: "skipped", reason: skip }) });
+    ask = null;
+  }
   if (progress.state === "waiting" && ask?.answer) {
     const f = nextFinding();
     if (f && ask.decisionToken === token(f)) {

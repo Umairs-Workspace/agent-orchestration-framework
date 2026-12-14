@@ -16,6 +16,7 @@ export function assembleLoopAskRequest({ workspaceServices, degradeServices, mes
     openAsk,
     parkAsk,
     clearAsk,
+    skipDecisionAsk,
     answerAsk,
     createAskPoll, normalizeNativeQuestion, beginNativeDelivery, acknowledgeNativeDelivery,
     rekeyWorkspaceRecords
@@ -25,5 +26,5 @@ export function assembleLoopAskRequest({ workspaceServices, degradeServices, mes
     acquireLock: meshLauncherLockServices?.acquireMeshLauncherLock,
   });
 
-  return { "ASK_STATES": api0.ASK_STATES, loopAsksDir, askRequestPath, readAsk, readAsks, openAsk, parkAsk, clearAsk, answerAsk, createAskPoll, normalizeNativeQuestion, beginNativeDelivery, acknowledgeNativeDelivery, rekeyWorkspaceRecords };
+  return { "ASK_STATES": api0.ASK_STATES, loopAsksDir, askRequestPath, readAsk, readAsks, openAsk, parkAsk, clearAsk, skipDecisionAsk, answerAsk, createAskPoll, normalizeNativeQuestion, beginNativeDelivery, acknowledgeNativeDelivery, rekeyWorkspaceRecords };
 }
