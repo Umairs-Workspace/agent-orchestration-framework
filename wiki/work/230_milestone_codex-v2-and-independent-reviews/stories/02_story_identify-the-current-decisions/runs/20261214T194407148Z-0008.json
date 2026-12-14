@@ -1,0 +1,160 @@
+{
+  "runId": "20261214T194407148Z-0008",
+  "itemRef": "230/02",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a27615-7822-7883-b262-662c5d319517",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a27615-7822-7883-b262-662c5d319517",
+          "turnId": "01a27615-788c-7613-b125-d88d473b2e47",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 1849903,
+            "output": 4460,
+            "cacheRead": 1799207,
+            "cacheCreate": 0,
+            "reasoningOutput": 585,
+            "total": 1854363
+          },
+          "tokens": {
+            "input": 1849903,
+            "output": 4460,
+            "cacheRead": 1799207,
+            "cacheCreate": 0,
+            "reasoningOutput": 585,
+            "total": 1854363
+          },
+          "lastActivityAt": "2026-12-14T19:50:05.476Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request",
+          "reviews": [
+            {
+              "reviewId": "3e3627ac-620b-4f4b-b4eb-26b7c7b112a3",
+              "targetItemId": "exec-de741fc2-53c2-4d36-8a59-a429a586fdc5",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797277586282,
+              "completedAtMs": 1797277590620,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "3bbd1243-f0ba-41d4-aee6-399c452a8bc6",
+              "targetItemId": "exec-a9511302-1a6e-49ea-8fd7-6be5871bd7f5",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797277635658,
+              "completedAtMs": 1797277639626,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            }
+          ],
+          "activity": null
+        }
+      ],
+      "tokens": {
+        "input": 1849903,
+        "output": 4460,
+        "cacheRead": 1799207,
+        "cacheCreate": 0,
+        "reasoningOutput": 585,
+        "total": 1854363
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-14T19:50:05.476Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "230/02",
+      "buildRunId": "20261214T193103617Z-0007",
+      "changeId": "c517763e0410dceaf1d194a783d37b266f73ad8a..c5ebcf91a5b11614202a280438c9154bbc1755ba",
+      "reviewRunId": "20261214T194407148Z-0008",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "An HTML comment marker inside a diagram can hide changes to visible ADR prose from review (T2, T6).",
+          "lens": "security",
+          "file": "packages/work/src/decision-review.mjs",
+          "line": 47,
+          "evidence": "I ran decisionRevision and compareDecisionRevision against both snapshots for ADR-001 with two fenced Mermaid flowcharts. The first ended with a Mermaid comment `%% <!--` before its closing fence. The second contained `C-->D`. Changing only the intervening paragraph from “Limit to five loans.” to “Limit to six loans.” made the baseline report ADR-001 edited and review outstanding. The new code strips everything from the literal marker through the arrow in the second diagram before reading fences. It returned the same revision, state 'covered', owed false and no edits using the old clean evidence. With `%% note` instead, both snapshots required review. This violates ADR-003 and task 03’s requirement to preserve prose between diagrams.",
+          "class": "production-defect"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "I ran decisionRevision and compareDecisionRevision against both snapshots for ADR-001 with two fenced Mermaid flowcharts. The first ended with a Mermaid comment `%% <!--` before its closing fence. The second contained `C-->D`. Changing only the intervening paragraph from “Limit to five loans.” to “Limit to six loans.” made the baseline report ADR-001 edited and review outstanding. The new code strips everything from the literal marker through the arrow in the second diagram before reading fences. It returned the same revision, state 'covered', owed false and no edits using the old clean evidence. With `%% note` instead, both snapshots required review. This violates ADR-003 and task 03’s requirement to preserve prose between diagrams.",
+          "file": "packages/work/src/decision-review.mjs",
+          "lens": "security",
+          "line": 47,
+          "class": "production-defect",
+          "finding": "An HTML comment marker inside a diagram can hide changes to visible ADR prose from review (T2, T6)."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-14T19:44:07.148Z",
+  "updatedAt": "2026-12-14T19:50:06.686Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-14T19:44:08.089Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "review": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "inherit-build",
+        "effort": "high",
+        "effortSource": "--thinking"
+      }
+    },
+    "roles": {}
+  }
+}

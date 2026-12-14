@@ -348,14 +348,18 @@ a separate security-review step in the real plans.
 | F-30 | An intervening test edit can disappear between the prior capture and a fix baseline. | Defect | Blocker | The earlier concurrent edits involved other gates. This gap occurs within the inherited build scope. | 230/00 task 06 | Repaired, awaiting security review |
 | F-31 | The capture omits undeclared source under the work directory. | Defect | Blocker | Unlike m129/F-29, Git already listed the changed file. The directory filter dropped it. | 230/00 task 07 | Repaired, awaiting security review |
 | F-32 | The legacy continue phase is a build at capture time but bypasses the decision check at launch. | Defect | Blocker | F-17 concerns minted decision reviews. Here the phase translation happens too late. | 230/00 task 08 | Repaired, awaiting security review |
-| F-33 | The large diff instruction names both trees without limiting paths. | Defect | Important | The earlier handoff issues concern startup. This instruction can disclose excluded records after launch. | 230/00 task 09 | Reopened on second security review |
-| F-35 | An indented closing fence swallowed decision text up to the next diagram. | Defect | Blocker | The defect is in diagram removal. | 230/02 task 03 | Repaired again, awaiting review |
+| F-33 | The large diff instruction names both trees without limiting paths. | Defect | Blocker | The earlier handoff issues concern startup. This instruction can disclose excluded records after launch. | 230/00 task 09 | Repaired, awaiting security review |
+| F-35 | An indented closing fence swallowed decision text up to the next diagram. | Defect | Blocker | The defect is in diagram removal. | 230/02 task 03 | Repaired, awaiting security review |
 | F-36 | A supersession with the same target can clear a different replacement. | Defect | Blocker | Matching only the ID ignores conflicting replacements. | 230/02 task 04 | Repaired again, awaiting review |
 | F-37 | A formatted ID evades the operational replacement check. | Defect | Blocker | The reader assumed unformatted references. | 230/02 task 05 | Repaired, awaiting security review |
 | F-38 | A level-three decision heading made the review exempt. | Defect | Blocker | The register reader skipped the entry before validating it. | 230/02 task 06 | Repaired, awaiting security review |
 | F-39 | A recognised ADR heading can produce no block and an empty review. | Defect | Blocker | The revision reader ignored a missing block reported by the extractor. | 230/02 task 07 | Repaired, awaiting security review |
 | F-40 | A repeated decision field preserved the prior digest despite a conflicting value. | Defect | Blocker | The reader overwrote earlier field values. | 230/02 task 08 | Repaired, awaiting security review |
 | F-34 | A task-level review handoff can supply its own captured change and expected identity. | Defect | Important | A task has no story capture recovery. F-06 concerns a different report type. The story review and acceptance checks remain separate. | backlog `story_task-review-uses-local-evidence` | Deferred |
+| F-41 | A range drops the one-run decision reviewer after the first owner. | Defect | Blocker | Earlier range failures involved a timeout or a halt. Here the next owner could proceed. | 230/03 task 04 | Repaired, awaiting security review |
+| F-42 | Restoring an older decision set reactivates an expired skip or clean result. | Defect | Blocker | F-29 concerns a delivered answer on the same revision. This failure crosses a revision boundary. | 230/03 task 05 | Repaired, awaiting security review |
+| F-43 | A resume describes changed decisions as covered. | Defect | Important | F-18 changed membership. This admission check was correct but its printed verdict was stale. | 230/03 task 06 | Repaired, awaiting security review |
+| F-44 | A public refine brief can supply the original request as history. | Defect | Blocker | F-20 concerns size. The issue here is who can select documents. | 230/04 task 18 | Repaired, awaiting security review |
 
 The fourteen stream-wide recalls and their 47 candidate verdicts
 are in FEEDBACK.ndjson. The 33 individual comparison failures are listed in STATE.md.
@@ -425,6 +429,21 @@ in Settles and Decision. Tasks 03 and 04 now cover both examples.
 directory replacement could still expose a sibling run via an otherwise literal
 path. A control character in a filename also reached the terminal. Task 09
 covers both parts of the handoff.
+
+**230/02 stopped at the review limit.** Review `20261214T194407148Z-0008`
+reopened F-35. The three rounds found six, two and one blocker respectively.
+At `packages/work/src/decision-review.mjs:47`, an HTML comment opener inside
+a diagram consumed visible text through an arrow in another diagram. Changing
+a loan limit from five to six left the same digest. No fourth review ran.
+
+**230/03 returned to build.** Review `20261214T185703113Z-0005` found
+two blockers and one incorrect resume message. The regressions in tasks 04–06
+reproduced both missing refusals and a stale claim of coverage.
+
+**230/04 returned to build.** Review `20261214T193220091Z-0015` reduced
+four blockers to three. F-25 and F-26 now cover permission changes and a
+verify launch using the active review ID. Task 18 addresses F-44. The six
+finding recalls for these two stories used lexical results after ranking timed out.
 
 ### Earlier decisions
 

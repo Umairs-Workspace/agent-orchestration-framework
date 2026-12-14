@@ -1,0 +1,205 @@
+{
+  "runId": "20261214T193220091Z-0015",
+  "itemRef": "230/04",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a2760a-af24-7cc3-be00-5bae59228383",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a2760a-af24-7cc3-be00-5bae59228383",
+          "turnId": "01a2760a-af9c-7323-80c4-f17162e2034b",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 8136518,
+            "output": 9091,
+            "cacheRead": 7997768,
+            "cacheCreate": 0,
+            "reasoningOutput": 1647,
+            "total": 8145609
+          },
+          "tokens": {
+            "input": 8136518,
+            "output": 9091,
+            "cacheRead": 7997768,
+            "cacheCreate": 0,
+            "reasoningOutput": 1647,
+            "total": 8145609
+          },
+          "lastActivityAt": "2026-12-14T19:46:23.522Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request",
+          "reviews": [
+            {
+              "reviewId": "95e82fba-fffa-4c4a-a842-00684dc6f69d",
+              "targetItemId": "exec-7b001a35-68d3-49d8-8a5e-786b9b0e9fe0",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797276884423,
+              "completedAtMs": 1797276889103,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "9b4c1925-5cd9-470d-b0a3-969a8368d19f",
+              "targetItemId": "exec-16927839-e54a-49e9-909f-4637f981a461",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797277124413,
+              "completedAtMs": 1797277127418,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "aaee2e80-7472-4d5e-8106-0e27ff81de62",
+              "targetItemId": "exec-09d2fb49-63c0-44c1-ae3c-7504db843fff",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797277206184,
+              "completedAtMs": 1797277207917,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            }
+          ],
+          "activity": null
+        }
+      ],
+      "tokens": {
+        "input": 8136518,
+        "output": 9091,
+        "cacheRead": 7997768,
+        "cacheCreate": 0,
+        "reasoningOutput": 1647,
+        "total": 8145609
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-14T19:46:23.522Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "230/04",
+      "buildRunId": "20261214T192455463Z-0014",
+      "changeId": "2997b1900770894dc9a3fc085b76f5ab2006d34f..26adf7cd7c29051df08a695b6c249202f85b73db",
+      "reviewRunId": "20261214T193220091Z-0015",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "An ordinary refine brief can send the originating request to the independent reviewer as history.",
+          "lens": "security",
+          "file": "packages/work-loop/src/decision-review/coordinator.mjs",
+          "line": 104,
+          "evidence": "T3, R2 E5 and ADR-006. In a disposable decisionLaunch fixture I used work:run-start with phase refine and decisionReviewInput.history containing request.md, completed that run, checkpointed and drove the review. The synthetic request marker appeared in input.json and the result was covered. The public brief check in run-start.mjs accepts decisionReviewInput. The coordinator copies it from the last matching refine run and driver.mjs lines 46–53 include the whole Markdown file without checking that it contains approved historical decisions.",
+          "class": "locked-contract-violation"
+        },
+        {
+          "severity": "blocker",
+          "summary": "A public verify drive can launch a second session under the coordinator’s active decision-review run ID.",
+          "lens": "security",
+          "file": "packages/work-loop/src/commands/drive.mjs",
+          "line": 673,
+          "evidence": "T1 and T2, task 16 and ADR-009. In the decisionLaunch fixture I invoked work:drive-verify with the running decision-review ID during the coordinator’s Claude trust callback. A stub that refused the second PTY launch was called once and the original review returned covered. The guard only runs when the requested phase is review. Verify reaches the ordinary launch path, which assigns the borrowed ID to heartbeat and session capture at lines 911–924. This lets another session write activity under the reserved identity while the coordinator holds the lock.",
+          "class": "production-defect"
+        },
+        {
+          "severity": "blocker",
+          "summary": "A reviewer can widen access to ignored local settings and still receive a clean verdict.",
+          "lens": "security",
+          "file": "packages/work-loop/src/decision-review/driver.mjs",
+          "line": 91,
+          "evidence": "T2 and T3, R4 and task 15. In a disposable decisionLaunch fixture I created the ignored .aof/aof.config.local.json with mode 0600 before review. The simulated reviewer changed only its permissions to 0644. The coordinator returned covered and the file remained readable by other local users. protectedFiles hashes only bytes, so the comparison at lines 190–192 sees no change and Git omits the ignored file.",
+          "class": "locked-contract-violation"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "T3, R2 E5 and ADR-006. In a disposable decisionLaunch fixture I used work:run-start with phase refine and decisionReviewInput.history containing request.md, completed that run, checkpointed and drove the review. The synthetic request marker appeared in input.json and the result was covered. The public brief check in run-start.mjs accepts decisionReviewInput. The coordinator copies it from the last matching refine run and driver.mjs lines 46–53 include the whole Markdown file without checking that it contains approved historical decisions.",
+          "file": "packages/work-loop/src/decision-review/coordinator.mjs",
+          "lens": "security",
+          "line": 104,
+          "class": "locked-contract-violation",
+          "finding": "An ordinary refine brief can send the originating request to the independent reviewer as history."
+        },
+        {
+          "evidence": "T1 and T2, task 16 and ADR-009. In the decisionLaunch fixture I invoked work:drive-verify with the running decision-review ID during the coordinator’s Claude trust callback. A stub that refused the second PTY launch was called once and the original review returned covered. The guard only runs when the requested phase is review. Verify reaches the ordinary launch path, which assigns the borrowed ID to heartbeat and session capture at lines 911–924. This lets another session write activity under the reserved identity while the coordinator holds the lock.",
+          "file": "packages/work-loop/src/commands/drive.mjs",
+          "lens": "security",
+          "line": 673,
+          "class": "production-defect",
+          "finding": "A public verify drive can launch a second session under the coordinator’s active decision-review run ID."
+        },
+        {
+          "evidence": "T2 and T3, R4 and task 15. In a disposable decisionLaunch fixture I created the ignored .aof/aof.config.local.json with mode 0600 before review. The simulated reviewer changed only its permissions to 0644. The coordinator returned covered and the file remained readable by other local users. protectedFiles hashes only bytes, so the comparison at lines 190–192 sees no change and Git omits the ignored file.",
+          "file": "packages/work-loop/src/decision-review/driver.mjs",
+          "lens": "security",
+          "line": 91,
+          "class": "locked-contract-violation",
+          "finding": "A reviewer can widen access to ignored local settings and still receive a clean verdict."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-14T19:32:20.091Z",
+  "updatedAt": "2026-12-14T19:46:25.954Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-14T19:42:21.342Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "review": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "inherit-build",
+        "effort": "high",
+        "effortSource": "--thinking"
+      }
+    },
+    "roles": {}
+  }
+}
