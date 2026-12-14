@@ -1,0 +1,220 @@
+{
+  "runId": "20261214T184941691Z-0004",
+  "itemRef": "230/02",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a275e3-a543-7c81-955e-4464f60d19f1",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a275e3-a543-7c81-955e-4464f60d19f1",
+          "turnId": "01a275e3-a5e4-72a1-99e1-00d45abf2de5",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 2981138,
+            "output": 6134,
+            "cacheRead": 2893276,
+            "cacheCreate": 0,
+            "reasoningOutput": 654,
+            "total": 2987272
+          },
+          "tokens": {
+            "input": 2981138,
+            "output": 6134,
+            "cacheRead": 2893276,
+            "cacheCreate": 0,
+            "reasoningOutput": 654,
+            "total": 2987272
+          },
+          "lastActivityAt": "2026-12-14T18:56:55.852Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request"
+        }
+      ],
+      "tokens": {
+        "input": 2981138,
+        "output": 6134,
+        "cacheRead": 2893276,
+        "cacheCreate": 0,
+        "reasoningOutput": 654,
+        "total": 2987272
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-14T18:56:55.852Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "230/02",
+      "buildRunId": "20261214T172658644Z-0003",
+      "changeId": "3873241b4d027ffebc7b397fd6020a3e70f4b3d3..5f6f8554d8de90320aba4bcb098091bafef54fc9",
+      "reviewRunId": "20261214T184941691Z-0004",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "Diagram removal can discard the decision text between two diagrams and preserve stale coverage.",
+          "lens": "security",
+          "file": "packages/work/src/decision-review.mjs",
+          "line": 36,
+          "evidence": "T2, R3. I ran decisionRevision and compareDecisionRevision on ADR-001 with a Mermaid block indented by two spaces, a decision paragraph, then an unindented Mermaid block. The first closing fence is valid Markdown but the replacement requires a closing fence at column zero. It consumed the paragraph through the second closing fence. Changing 'Allow five loans' to 'Allow six loans' produced the same digest, no edited members and state 'covered' with the original clean evidence.",
+          "class": "locked-contract-violation"
+        },
+        {
+          "severity": "blocker",
+          "summary": "An earlier refinement that names the same target can clear a conflicting operational replacement.",
+          "lens": "security",
+          "file": "packages/work/src/decision-review.mjs",
+          "line": 72,
+          "evidence": "T2, R2. I compared clean evidence for D1 allowing five loans, build D4 'Replaces D1 with six loans' and refine D5 'Supersedes D1 with six loans' against a register changing only D4 to seven loans. The matching target D1 still satisfied the check even though D5 covered six. The reader returned no problems and compareDecisionRevision returned 'covered' with owed=false. No in-scope decision covered seven loans.",
+          "class": "locked-contract-violation"
+        },
+        {
+          "severity": "blocker",
+          "summary": "An explicit replacement with a Markdown-formatted decision ID escapes the supersession check.",
+          "lens": "security",
+          "file": "packages/work/src/decision-review.mjs",
+          "line": 60,
+          "evidence": "T2, R2. With clean evidence for D1 allowing five loans, I added a complete build D4 saying 'Replaces **D1** with six loans'. decisionRevision found no target, excluded D4 and kept the digest. compareDecisionRevision returned 'covered'. With the same D4 and plain 'Replaces D1 with six loans', it returned 'invalid' with superseding-decision-required.",
+          "class": "locked-contract-violation"
+        },
+        {
+          "severity": "blocker",
+          "summary": "A malformed decision heading can make a populated register exempt from review.",
+          "lens": "security",
+          "file": "packages/contracts/src/decision-record.mjs",
+          "line": 21,
+          "evidence": "T2, R3 ambiguous input. I ran decisionRevision for owner 7 with a # Decisions title and one otherwise complete D1 entry headed '### D1 · Loan limit?'. The heading never reaches malformed-heading detection. The reader produced zero members and zero problems, and compareDecisionRevision returned 'exempt' with owed=false on the first check.",
+          "class": "locked-contract-violation"
+        },
+        {
+          "severity": "blocker",
+          "summary": "The revision reader silently drops ADRs declared with a level-three heading.",
+          "lens": "security",
+          "file": "packages/work/src/decision-review.mjs",
+          "line": 53,
+          "evidence": "T2, ADR-003 and R3. I passed '### ADR-001 · Lending' followed by 'Allow five loans.' as the sole architecture decision. headingCaptureRe recognises this declared ID, but extractAdrBlocks addresses only level-two headings and the reader ignores missing IDs. compareDecisionRevision returned 'exempt' with no problems. Changing only the heading level to two returned 'outstanding'.",
+          "class": "locked-contract-violation"
+        },
+        {
+          "severity": "blocker",
+          "summary": "Conflicting values for one decision field can retain the original clean verdict.",
+          "lens": "security",
+          "file": "packages/work/src/decision-review.mjs",
+          "line": 65,
+          "evidence": "T2, R3. I compared clean D1 evidence for 'Allow five loans' with the same entry containing an additional '- **Decision:** Allow six loans' immediately before the original Decision line. Only repeated Stage fields are diagnosed. The new revision hashes just the last Decision value, so the ambiguous register produced no problems, the same digest and state 'covered' with owed=false.",
+          "class": "locked-contract-violation"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "T2, R3. I ran decisionRevision and compareDecisionRevision on ADR-001 with a Mermaid block indented by two spaces, a decision paragraph, then an unindented Mermaid block. The first closing fence is valid Markdown but the replacement requires a closing fence at column zero. It consumed the paragraph through the second closing fence. Changing 'Allow five loans' to 'Allow six loans' produced the same digest, no edited members and state 'covered' with the original clean evidence.",
+          "file": "packages/work/src/decision-review.mjs",
+          "lens": "security",
+          "line": 36,
+          "class": "locked-contract-violation",
+          "finding": "Diagram removal can discard the decision text between two diagrams and preserve stale coverage."
+        },
+        {
+          "evidence": "T2, R2. I compared clean evidence for D1 allowing five loans, build D4 'Replaces D1 with six loans' and refine D5 'Supersedes D1 with six loans' against a register changing only D4 to seven loans. The matching target D1 still satisfied the check even though D5 covered six. The reader returned no problems and compareDecisionRevision returned 'covered' with owed=false. No in-scope decision covered seven loans.",
+          "file": "packages/work/src/decision-review.mjs",
+          "lens": "security",
+          "line": 72,
+          "class": "locked-contract-violation",
+          "finding": "An earlier refinement that names the same target can clear a conflicting operational replacement."
+        },
+        {
+          "evidence": "T2, R2. With clean evidence for D1 allowing five loans, I added a complete build D4 saying 'Replaces **D1** with six loans'. decisionRevision found no target, excluded D4 and kept the digest. compareDecisionRevision returned 'covered'. With the same D4 and plain 'Replaces D1 with six loans', it returned 'invalid' with superseding-decision-required.",
+          "file": "packages/work/src/decision-review.mjs",
+          "lens": "security",
+          "line": 60,
+          "class": "locked-contract-violation",
+          "finding": "An explicit replacement with a Markdown-formatted decision ID escapes the supersession check."
+        },
+        {
+          "evidence": "T2, R3 ambiguous input. I ran decisionRevision for owner 7 with a # Decisions title and one otherwise complete D1 entry headed '### D1 · Loan limit?'. The heading never reaches malformed-heading detection. The reader produced zero members and zero problems, and compareDecisionRevision returned 'exempt' with owed=false on the first check.",
+          "file": "packages/contracts/src/decision-record.mjs",
+          "lens": "security",
+          "line": 21,
+          "class": "locked-contract-violation",
+          "finding": "A malformed decision heading can make a populated register exempt from review."
+        },
+        {
+          "evidence": "T2, ADR-003 and R3. I passed '### ADR-001 · Lending' followed by 'Allow five loans.' as the sole architecture decision. headingCaptureRe recognises this declared ID, but extractAdrBlocks addresses only level-two headings and the reader ignores missing IDs. compareDecisionRevision returned 'exempt' with no problems. Changing only the heading level to two returned 'outstanding'.",
+          "file": "packages/work/src/decision-review.mjs",
+          "lens": "security",
+          "line": 53,
+          "class": "locked-contract-violation",
+          "finding": "The revision reader silently drops ADRs declared with a level-three heading."
+        },
+        {
+          "evidence": "T2, R3. I compared clean D1 evidence for 'Allow five loans' with the same entry containing an additional '- **Decision:** Allow six loans' immediately before the original Decision line. Only repeated Stage fields are diagnosed. The new revision hashes just the last Decision value, so the ambiguous register produced no problems, the same digest and state 'covered' with owed=false.",
+          "file": "packages/work/src/decision-review.mjs",
+          "lens": "security",
+          "line": 65,
+          "class": "locked-contract-violation",
+          "finding": "Conflicting values for one decision field can retain the original clean verdict."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-14T18:49:41.691Z",
+  "updatedAt": "2026-12-14T18:56:56.783Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-14T18:49:42.821Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "review": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "inherit-build",
+        "effort": "high",
+        "effortSource": "--thinking"
+      }
+    },
+    "roles": {}
+  }
+}

@@ -24,9 +24,17 @@ const namespace = run => "refs/aof/reviews/" + [run.itemRef, run.node ?? "local"
 const names = text => text.split("\0").filter(Boolean);
 const relative = (root, dir) => path.relative(root, dir).split(path.sep).join("/");
 const inside = (file, dir) => file.startsWith(dir + "/");
-const owned = (file, capture) => inside(file, capture.tasks) && file.endsWith(".feature")
-  || (!inside(file, capture.work) && !inside(file, ".aof/review-results"))
-  || contractSetCovers(capture.declared, file);
+// A work directory can also contain implementation. Exclude records by role,
+// keeping undeclared source visible even beside the run or review files.
+function owned(file, capture) {
+  if (contractSetCovers(capture.declared, file)) return true;
+  if (/^\.aof\/review-results\/[^/]+\.json$/u.test(file)) return false;
+  if (!inside(file, capture.work)) return true;
+  if (file.endsWith(".feature")) return inside(file, capture.tasks);
+  if (/\/(?:AOF|SPEC|STORY|STATE|CHORE|SPIKE|SESSION|PLAN|VERIFICATION|REGRESSION|RETROSPECTIVE|OUTCOME|DECISIONS|ARCHITECTURE|SECURITY|DESIGN|RESEARCH|COMPLIANCE)\.md$/u.test(file)) return false;
+  if (/\/(?:FEEDBACK\.ndjson|execution\/plan\.json|observability\/report\.md)$/u.test(file)) return false;
+  return !/\/runs\/(?:[^/]+\/)?(?:[^/]+\.json|\.heartbeats\.ndjson(?:\.batch)?)$/u.test(file);
+}
 
 export function createReviewCapture({ treeKey, git, reportDegrade }) {
   async function snapshot(root) {
@@ -65,8 +73,15 @@ export function createReviewCapture({ treeKey, git, reportDegrade }) {
       const workDir = item.ref.includes("/") ? path.resolve(storyDir, "../../..") : path.dirname(storyDir);
       const review = run.brief.review;
       const blockers = retry?.blockers ?? review?.admittedBlockerClaims ?? (review?.admittedBlockerClaim ? [review.admittedBlockerClaim] : []);
-      const prior = blockers.length ? currentBuildRun(runs)?.brief?.capture : null;
-      const baseline = await pin(root, run, "before", retry ? retry.baseline : await snapshot(root));
+      const previous = blockers.length && !retry ? currentBuildRun(runs) : null;
+      const baseline = retry ? retry.baseline : await snapshot(root);
+      // Check the exact tree we are about to pin. A second snapshot could
+      // silently absorb an intervening edit that neither review would see.
+      if (blockers.length && !retry && !await currentAt(item, previous, baseline)) {
+        throw new Error("Cannot inherit a stale or unavailable reviewed scope");
+      }
+      const prior = previous?.brief?.capture;
+      await pin(root, run, "before", baseline);
       return { ...identity, baseline, work: relative(root, workDir), tasks: relative(root, path.join(storyDir, "tasks")),
         declared: [...(retry?.declared ?? prior?.declared ?? []), ...(declared.entries ?? [])],
         scope: retry?.scope ?? prior?.scope ?? [], blockers };
@@ -92,7 +107,7 @@ export function createReviewCapture({ treeKey, git, reportDegrade }) {
     }
   }
 
-  async function current(item, build) {
+  async function currentAt(item, build, baseline) {
     const c = build?.brief?.capture;
     if (!c || c.version !== 1 || c.unavailable || build.state !== "done" || c.buildRunId !== build.runId ||
         c.ref !== item.ref || c.node !== build.node || !tree(c.baseline) || !tree(c.after) ||
@@ -103,7 +118,7 @@ export function createReviewCapture({ treeKey, git, reportDegrade }) {
       await git(root, ["cat-file", "-e", c.baseline + "^{tree}"]);
       const paths = (await diffPaths(root, c.baseline, c.after)).filter(file => owned(file, c));
       if (paths.length !== c.paths.length || paths.some((file, i) => c.paths[i] !== file || !c.scope.includes(file))) return false;
-      const changed = await diffPaths(root, c.after, await snapshot(root));
+      const changed = await diffPaths(root, c.after, baseline ?? await snapshot(root));
       const scope = new Set(c.scope);
       return !changed.some(file => scope.has(file) || contractSetCovers(c.declared, file)
         || (inside(file, c.tasks) && file.endsWith(".feature")));
@@ -112,6 +127,8 @@ export function createReviewCapture({ treeKey, git, reportDegrade }) {
       return false;
     }
   }
+
+  const current = (item, build) => currentAt(item, build, null);
 
   async function recover(item, runs, supplied, { explicit = false } = {}) {
     const build = currentBuildRun(runs);

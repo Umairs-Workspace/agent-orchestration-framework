@@ -4,7 +4,7 @@ number: 00
 slug: recover-the-recorded-build
 title: "A direct code review clears the recorded build"
 parent: 230
-status: in-progress
+status: in-review
 owner: product-owner
 created: 2026-12-12
 updated: 2026-12-14
@@ -31,10 +31,10 @@ so that I can finish that story without rebuilding it or certifying someone else
 - [x] `tasks/03_distinguish-review-evidence.feature` — Exercise the real decision and code review boundaries.
 - [x] `tasks/04_bound-cli-startup.feature` — Keep ordinary lookup within its module budget.
 - [x] `tasks/05_retain-build-evidence-on-redrive.feature` — Check capture alongside grade on a repeated build.
-- [ ] `tasks/06_check-the-fix-baseline.feature` — Check the previous scope before accepting a fix baseline.
-- [ ] `tasks/07_capture-work-tree-source.feature` — Capture undeclared source under the work directory.
-- [ ] `tasks/08_gate-legacy-builds.feature` — Check decision admission for the legacy build name.
-- [ ] `tasks/09_scope-the-diff-instructions.feature` — Limit large diff instructions to the captured paths.
+- [x] `tasks/06_check-the-fix-baseline.feature` — Check the previous scope before accepting a fix baseline.
+- [x] `tasks/07_capture-work-tree-source.feature` — Capture undeclared source under the work directory.
+- [x] `tasks/08_gate-legacy-builds.feature` — Check decision admission for the legacy build name.
+- [x] `tasks/09_scope-the-diff-instructions.feature` — Limit large diff instructions to the captured paths.
 
 ## Notes
 

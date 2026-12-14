@@ -29,6 +29,7 @@ Verifies → F-15. The plan gate reads the completed security review for the sto
 
 | Story | Build run | Security review run | Verdict |
 | --- | --- | --- | --- |
+| 230/01 | `20261214T172641671Z-0003` | `20261214T174240662Z-0004` | findings |
 | 230/07 | `20261214T164649805Z-0003` | `20261214T164758390Z-0004` | clean |
 
 The 04 review on run `20261214T170501618Z-0007` was incomplete. The workspace changed
@@ -36,6 +37,17 @@ while it was running. The obsolete gate on `6c98c8d6` was interrupted after the 
 change. Neither supplies an acceptance verdict.
 
 ### Security repair checks on 2026-12-14
+
+- **Passed** · verifies → 230/00 tasks 06–09. A changed test between passes prevented a
+  fix from inheriting the prior scope. New work directory source stayed in the review and
+  a subsequent edit invalidated the verdict. Both legacy build spellings were gated. A
+  large sealed diff used a literal argument array including a filename with spaces,
+  brackets and an asterisk. Running that array excluded the status and run files.
+  A standard helper implemented the capture checks. The build owner integrated the
+  admission and handoff changes and ran 17 focused cases and 14 named suites
+  (`689f505`). All passed. The preflight and baseline checks followed m228/00/R1,
+  m229/02/R2 and m129/04/R1. Validation and doctor reported no errors. Inline
+  structural, behavioural, craft and security checks found no further blocker in this delta.
 
 - **Passed** · verifies → 230/05 tasks 06–08. Three failures reproduced before the
   change. Seven focused cases passed afterwards. Relabelling D2 preserved the pending
@@ -318,10 +330,16 @@ a separate security-review step in the real plans.
 | F-27 | A duplicate JSON field can overwrite a finding with a clean verdict. | Defect | Blocker | The earlier parsing incidents concern process output or composite keys. JSON decoding here loses the first value before the shape check. | 230/04 task 17 | Repaired, awaiting security review |
 | F-28 | A keep reason ending in “or return” is accepted as a definite keep. | Defect | Blocker | The conflict is in parsing the first answer. F-22 concerns preserving a previous answer. | 230/05 task 07 | Repaired, awaiting security review |
 | F-29 | A reasoned skip can discard a return delivered before acknowledgement. | Defect | Blocker | The writer is authorised. Delivery and skip can race before the owner records the answer. | 230/05 task 08 | Repaired, awaiting security review |
-| F-30 | An intervening test edit can disappear between the prior capture and a fix baseline. | Defect | Blocker | The earlier concurrent edits involved other gates. This gap occurs within the inherited build scope. | 230/00 task 06 | Open |
-| F-31 | The capture omits undeclared source under the work directory. | Defect | Blocker | Unlike m129/F-29, Git already listed the changed file. The directory filter dropped it. | 230/00 task 07 | Open |
-| F-32 | The legacy continue phase is a build at capture time but bypasses the decision check at launch. | Defect | Blocker | F-17 concerns minted decision reviews. Here the phase translation happens too late. | 230/00 task 08 | Open |
-| F-33 | The large diff instruction names both trees without limiting paths. | Defect | Important | The earlier handoff issues concern startup. This instruction can disclose excluded records after launch. | 230/00 task 09 | Open |
+| F-30 | An intervening test edit can disappear between the prior capture and a fix baseline. | Defect | Blocker | The earlier concurrent edits involved other gates. This gap occurs within the inherited build scope. | 230/00 task 06 | Repaired, awaiting security review |
+| F-31 | The capture omits undeclared source under the work directory. | Defect | Blocker | Unlike m129/F-29, Git already listed the changed file. The directory filter dropped it. | 230/00 task 07 | Repaired, awaiting security review |
+| F-32 | The legacy continue phase is a build at capture time but bypasses the decision check at launch. | Defect | Blocker | F-17 concerns minted decision reviews. Here the phase translation happens too late. | 230/00 task 08 | Repaired, awaiting security review |
+| F-33 | The large diff instruction names both trees without limiting paths. | Defect | Important | The earlier handoff issues concern startup. This instruction can disclose excluded records after launch. | 230/00 task 09 | Repaired, awaiting security review |
+| F-35 | An indented closing fence swallowed decision text up to the next diagram. | Defect | Blocker | The defect is in diagram removal. | 230/02 task 03 | Open |
+| F-36 | A supersession with the same target can clear a different replacement. | Defect | Blocker | Matching only the ID ignores conflicting replacements. | 230/02 task 04 | Open |
+| F-37 | A formatted ID evades the operational replacement check. | Defect | Blocker | The reader assumed unformatted references. | 230/02 task 05 | Open |
+| F-38 | A level-three decision heading made the review exempt. | Defect | Blocker | The register reader skipped the entry before validating it. | 230/02 task 06 | Open |
+| F-39 | A recognised ADR heading can produce no block and an empty review. | Defect | Blocker | The revision reader ignored a missing block reported by the extractor. | 230/02 task 07 | Open |
+| F-40 | A repeated decision field preserved the prior digest despite a conflicting value. | Defect | Blocker | The reader overwrote earlier field values. | 230/02 task 08 | Open |
 | F-34 | A task-level review handoff can supply its own captured change and expected identity. | Defect | Important | A task has no story capture recovery. F-06 concerns a different report type. The story review and acceptance checks remain separate. | backlog `story_task-review-uses-local-evidence` | Deferred |
 
 The fourteen stream-wide recalls and their 47 candidate verdicts
@@ -364,7 +382,7 @@ On 2026-12-13:
 
 ### Acceptance after the repairs
 
-**Milestone open.** Accepted stories on 2026-12-14 include 230/06, 230/07. Each passed its required security step without a waiver.
+**Milestone open.** Accepted stories on 2026-12-14 include 230/01, 230/06, 230/07. Each passed its required security step without a waiver.
 
 **230/04 declined at security review.** Run `20261214T175442827Z-0012` reviewed build
 `20261214T175053275Z-0011` and returned F-24 through F-27. Tasks 14–17 return to build.
@@ -379,6 +397,10 @@ F-18, F-28 and F-29. Story 04 owns the shared F-26 repair.
 `20261214T175111491Z-0005` found three blockers (F-30 through F-32).
 Task 09 also addresses F-33 in the same review path. Finding recall used the
 lexical results after the ranking helper timed out.
+
+**230/02 declined at security review.** Run `20261214T184941691Z-0004`
+reported six distinct decision parsing and membership issues. F-35 through F-40
+return to build in tasks 03–08.
 
 ### Earlier decisions
 

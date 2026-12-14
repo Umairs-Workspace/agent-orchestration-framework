@@ -1,5 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { commandError } from "@aof/contracts/error";
+import { currentRunPhase } from "@aof/contracts/legacy-run-values";
 import { heartbeatFromConfig, maxAttemptsFromConfig } from "@aof/contracts/loop-bounds";
 
 // Both forms are read by the loop. Check each independently so an ordinary
@@ -73,7 +74,7 @@ const runStartCommand = {
     if (declaresDecisionReview(input.brief) || declaresDecisionReview(input.brief?.loop)) {
       throw commandError("Decision review is reserved for aof work drive decision-review <owner>.", "invalid-brief", 400);
     }
-    if ((input.brief?.loop?.phase ?? input.brief?.phase) === "build") await checkDecisions?.(ctx, item);
+    if (currentRunPhase(input.brief?.loop?.phase ?? input.brief?.phase) === "build") await checkDecisions?.(ctx, item);
 
     // THE DRIVER OWNS ITS RUN (resolveDrivenRun — the run-complete mirror). A session a
     // shell spawned is already running AS a run that shell minted; the bundle's "mint on

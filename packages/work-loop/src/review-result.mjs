@@ -74,7 +74,7 @@ export function createReviewChange({ treeKey, reportDegrade = () => {} } = {}) {
         const range = [baselineTree, after, "--", ...paths];
         const diff = paths.length ? await gitOutput(cwd, [...delta, ...range]) : "";
         const files = paths.length ? await gitOutput(cwd, [...delta, "--name-status", "--no-renames", ...range]) : "";
-        return { changeId: baselineTree + ".." + after, baseline: baselineTree, after, diff: diff.trim(), files: files.trim(), scoped: true };
+        return { changeId: baselineTree + ".." + after, baseline: baselineTree, after, diff: diff.trim(), files: files.trim(), scoped: true, paths };
       }
       const current = await snapshot(cwd);
       if (current?.tree == null) return null;
@@ -140,10 +140,20 @@ export function composeReviewInput(command, { ref, buildRun = null, change = nul
     for (const blocker of priorBlockers) lines.push(`- ${typeable(typeof blocker === "string" ? blocker : JSON.stringify(blocker))}`);
   }
   if (change != null) {
-    lines.push("", delta ? "## FIX DELTA" : "## CHANGE UNDER REVIEW", `Snapshots: ${change.baseline} → ${change.after} (read${change.scoped ? " only the listed paths" : ""} with \`git diff ${change.baseline} ${change.after}\`). Only this change is the build's; anything already in the baseline is not.`);
+    const snapshots = "Snapshots: " + change.baseline + " → " + change.after;
+    lines.push("", delta ? "## FIX DELTA" : "## CHANGE UNDER REVIEW",
+      snapshots + (change.scoped ? " (read only the listed paths)." : " (read with `git diff " + change.baseline + " " + change.after + "`).")
+        + " Only this change belongs to the build.");
     if (named(change.files)) lines.push("", "Paths:", typeable(change.files));
     if (named(change.diff)) {
-      lines.push("", change.diff.length <= REVIEW_DIFF_CHARS ? typeable(change.diff) : `The diff is ${change.diff.length} characters; read it with the git command above.`);
+      if (change.diff.length <= REVIEW_DIFF_CHARS) lines.push("", typeable(change.diff));
+      else if (change.scoped) {
+        if (!change.paths?.length) throw new Error("Missing sealed review paths");
+        // Keep filenames as literal arguments even when they contain shell characters.
+        const argv = ["git", "--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv",
+          change.baseline, change.after, "--", ...change.paths];
+        lines.push("", "Read the full diff using exactly this argument array, without a shell.", "Git arguments: " + JSON.stringify(argv));
+      } else lines.push("", "The diff is " + change.diff.length + " characters. Read it with the git command above.");
     }
   }
   return `${command}\n\n${lines.join("\n")}`;

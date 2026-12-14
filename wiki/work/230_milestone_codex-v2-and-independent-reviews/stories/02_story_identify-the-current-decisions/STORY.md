@@ -4,10 +4,10 @@ number: 02
 slug: identify-the-current-decisions
 title: "A milestone and its stories share one review of the current decisions"
 parent: 230
-status: in-review
+status: in-progress
 owner: product-owner
 created: 2026-12-12
-updated: 2026-12-13
+updated: 2026-12-14
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-003]
@@ -29,6 +29,12 @@ again.
 - [x] `tasks/00_resolve-the-review-owner.feature` — Identify the evidence shared by a milestone and its children.
 - [x] `tasks/01_classify-decisions.feature` — Include refinement choices and distinguish operational entries.
 - [x] `tasks/02_compare-revisions.feature` — Explain stale, missing and invalid decision evidence.
+- [ ] `tasks/03_preserve-prose-between-diagrams.feature` — Preserve text between diagrams.
+- [ ] `tasks/04_check-the-replacement.feature` — Match the replacement as well as its target.
+- [ ] `tasks/05_recognise-formatted-targets.feature` — Recognise formatted replacement targets.
+- [ ] `tasks/06_reject-misheaded-decisions.feature` — Reject a malformed decision heading.
+- [ ] `tasks/07_reject-missing-adr-blocks.feature` — Reject an unaddressable ADR.
+- [ ] `tasks/08_reject-repeated-fields.feature` — Reject conflicting register fields.
 
 ## Notes
 

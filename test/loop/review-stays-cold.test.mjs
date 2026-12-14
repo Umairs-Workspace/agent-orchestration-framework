@@ -1206,6 +1206,78 @@ async function recordedBuild(item, edit, brief = { phase: "build" }) {
 }
 
 independentReviewDriveTests.push({
+  name: "230/00 F-30 · a fix cannot inherit a silently edited test",
+  async run() {
+    const fx = await reviewFixture({ codeReview: {} });
+    const { item, projectRoot: root, workspace } = fx;
+    try {
+      const test = path.join(root, "price.test.js");
+      await recordedBuild(item, () => writeFileSync(test, "original"));
+      const first = reviewSession({ answer: pass => report(pass, [BLOCKER]) });
+      const drive = options => reviewDriverCommand.run({ ref: item.ref }, { workspace, agentSessionDriverOptions: options });
+      const { review } = await drive(first.options);
+      writeFileSync(test, "intervening edit");
+      await recordedBuild(item, () => writeFileSync(path.join(root, "src/app.mjs"), "fixed"),
+        { phase: "build", review: { admittedBlockerClaims: review.blockers } });
+      const next = reviewSession({ answer: pass => report(pass) });
+      await assert.rejects(drive(next.options), { code: "review-capture-unavailable" });
+      assert.equal(next.fake.spawnCalls.length, 0);
+    } finally { await fx.cleanup(); }
+  },
+}, {
+  name: "230/00 F-31 · undeclared work directory source stays covered independently of bookkeeping",
+  async run() {
+    const fx = await reviewFixture({ codeReview: {} });
+    const { item, workspace } = fx;
+    try {
+      const file = path.join(workspace.workDir, "helper.js");
+      const build = await recordedBuild(item, () => {
+        writeFileSync(file, "original");
+        writeFileSync(path.join(item.dir, "STATE.md"), "bookkeeping");
+      });
+      assert.deepEqual(build.brief.capture.paths, ["wiki/work/helper.js"]);
+      writeFileSync(file, "edited");
+      const next = reviewSession({ answer: pass => report(pass) });
+      await assert.rejects(reviewDriverCommand.run({ ref: item.ref }, { workspace, agentSessionDriverOptions: next.options }),
+        { code: "review-capture-unavailable" });
+      assert.equal(next.fake.spawnCalls.length, 0);
+    } finally { await fx.cleanup(); }
+  },
+}, {
+  name: "230/00 F-32 · legacy build aliases must satisfy the same decision check",
+  async run() {
+    await decisionLaunch({ async recover({ invoke, item, history }) {
+      for (const brief of [{ phase: "continue" }, { loop: { phase: "continue" } }]) {
+        await assert.rejects(invoke("run-start", { ref: item.ref, brief }), { code: "decision-review-missing" });
+      }
+      assert.equal((await history()).length, 0);
+    } });
+  },
+}, {
+  name: "230/00 F-33 · a large sealed diff keeps literal path limits in the handoff",
+  async run() {
+    const fx = await reviewFixture({ codeReview: {} });
+    const { item, workspace, projectRoot: root } = fx;
+    try {
+      const filename = "price * [retail].js";
+      const build = await recordedBuild(item, () => {
+        writeFileSync(path.join(root, filename), "change\n".repeat(REVIEW_DIFF_CHARS));
+        writeFileSync(path.join(item.dir, "STATE.md"), "unrelated record");
+      });
+      const session = reviewSession({ answer: pass => report(pass) });
+      await reviewDriverCommand.run({ ref: item.ref }, { workspace, agentSessionDriverOptions: session.options });
+      const text = session.typed[0];
+      assert.doesNotMatch(text, /git diff [0-9a-f]{40}/u);
+      const [bin, ...args] = JSON.parse(/^Git arguments: (.+)$/mu.exec(text)[1]);
+      assert.equal(bin, "git");
+      assert.deepEqual(args.slice(-2), ["--", filename]);
+      const patch = git(root, ...args);
+      assert.match(patch, /change/u);
+      assert.doesNotMatch(patch, /unrelated record|runs\//u);
+      assert.equal(build.brief.capture.paths.length, 1);
+    } finally { await fx.cleanup(); }
+  },
+}, {
   name: "230/00 task00 E1, E3 and task01 E4 · the printed remedy recovers the sealed change and fixes keep the wider scope",
   async run() {
     const fx = await reviewFixture({ codeReview: {} });

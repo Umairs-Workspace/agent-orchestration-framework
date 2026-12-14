@@ -205,7 +205,7 @@ and never counts as a clean verdict. A generic plan skip cannot substitute for i
 ## Stories
 
 - [ ] [00 · A direct code review clears the recorded build](stories/00_story_recover-the-recorded-build/STORY.md)
-- [ ] [01 · Codex launches with the helper settings and assets it validated](stories/01_story_codex-launch-checks/STORY.md)
+- [x] [01 · Codex launches with the helper settings and assets it validated](stories/01_story_codex-launch-checks/STORY.md)
 - [ ] [02 · A milestone and its stories share one review of the current decisions](stories/02_story_identify-the-current-decisions/STORY.md)
 - [ ] [03 · An operator can choose a decision reviewer and resume with the same settings](stories/03_story_plan-the-decision-review/STORY.md)
 - [ ] [04 · A fresh reviewer challenges decisions on Claude or Codex](stories/04_story_independent-decision-verdict/STORY.md)
