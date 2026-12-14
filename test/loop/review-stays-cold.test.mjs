@@ -8,7 +8,7 @@ const verifyDriverCommand = _aofApplication.getCommand("work:drive-verify");
 import { createFakePtySpawn, createFakeWhich } from "../support/mesh-worker-terminal-fixture.mjs";
 import { loopFixture, runCollected, fakeStopSource } from "./loop-command-probe.test.mjs";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -219,7 +219,7 @@ const challenge = { decisionId: "D1", citation: "DECISIONS.md:1", affected: "Pla
   consequence: "A new client requires platform changes", question: "Who should own the key?" };
 
 export async function decisionLaunch({ runtime = "claude", version = "1", lens = "original", output = value => value,
-  edit, exit = 0, oversized = false, cancel = false, verify, recover, selection, catalog, claudeCommand, autoApprove, owner = "08", coordinated = true } = {}) {
+  edit, exit = 0, oversized = false, cancel = false, verify, recover, selection, catalog, claudeCommand, autoApprove, seedQueue, owner = "08", coordinated = true } = {}) {
   const native = runtime === "codex";
   let typed, file, root, evidence;
   const abort = new AbortController();
@@ -270,6 +270,10 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
     if (oversized) {
       writeFileSync(register, entry.replace("Hold key", "x".repeat(22000) + " End of decision") + entry.replace("D1", "D2"));
       writeFileSync(path.join(root, "history.md"), "h".repeat(4000) + " End of history https://private.invalid/OLD_CHAT");
+    }
+    if (seedQueue) {
+      mkdirSync(path.join(item.dir, "runs"), { recursive: true });
+      writeFileSync(path.join(item.dir, "runs/.heartbeats.ndjson"), seedQueue);
     }
     initRepo(root);
     const subject = await readDecisionRevision(item);
@@ -656,6 +660,30 @@ export const independentReviewDriveTests = [
       }
       assert.equal((await drive()).decisionToken, waiting.decisionToken);
     } });
+  } },
+  { name: "230/04 task13 F-23 · the installed hook may append only the active reviewer's heartbeat", async run() {
+    const seed = JSON.stringify({ runId: "old", at: "2026-01-01T00:00:00.000Z" }) + "\n";
+    for (const change of ["create", "append", "other", "replace", "truncate", "future", "extra", "partial", "batch"]) {
+      const { saved } = await decisionLaunch({ seedQueue: change === "create" ? undefined : seed,
+        edit({ item, input }) {
+          const { reviewRunId: runId } = JSON.parse(readFileSync(input));
+          const file = path.join(item.dir, "runs/.heartbeats.ndjson");
+          if (["create", "append"].includes(change)) {
+            execFileSync(process.execPath, [fileURLToPath(new URL("../../packages/core/assets/hooks/run-heartbeat-enqueue.mjs", import.meta.url))],
+              { env: { ...process.env, AOF_RUN_ID: runId, AOF_RUN_ITEM_DIR: item.dir } });
+            assert.ok(readFileSync(file, "utf8").includes(runId));
+            return;
+          }
+          const event = { runId, at: new Date().toISOString() };
+          if (change === "other") event.runId = "other";
+          if (change === "future") event.at = "2999-01-01T00:00:00.000Z";
+          if (change === "extra") event.approved = true;
+          if (change === "replace") writeFileSync(file, seed.replace("old", "new"));
+          if (change === "truncate") writeFileSync(file, "");
+          appendFileSync(file + (change === "batch" ? ".batch" : ""), JSON.stringify(event) + (change === "partial" ? "" : "\n"));
+        } });
+      assert.equal(saved.status, ["create", "append"].includes(change) ? "complete" : "incomplete", change);
+    }
   } },
   { name: "230/04 E7 E8 · only a closed challenge receives an ID and substituted output fails", async run() {
     const { saved } = await decisionLaunch({ output: pass => ({ ...pass, verdict: "findings", findings: [challenge] }) });

@@ -55,9 +55,29 @@ async function material(root, item, choice, inputs, refs) {
   return view;
 }
 
+// The installed PostToolUse hook appends one canonical event per tool call.
+// Compare only the new suffix. Never exempt the queue or the runs directory.
+function ownHeartbeats(before, after, runId, started, ended) {
+  if (!after || after.links !== 1 || (before && (before.dev !== after.dev || before.ino !== after.ino))) return false;
+  const offset = before?.bytes.length ?? 0;
+  if (offset && (!after.bytes.subarray(0, offset).equals(before.bytes) || before.bytes[offset - 1] !== 10)) return false;
+  const tail = after.bytes.subarray(offset).toString("utf8");
+  if (!tail.endsWith("\n")) return false;
+  return tail.slice(0, -1).split("\n").every(line => {
+    try {
+      const { at } = JSON.parse(line);
+      const time = Date.parse(at);
+      return time >= started && time <= ended && new Date(time).toISOString() === at
+        && line === JSON.stringify({ runId, at });
+    } catch { return false; }
+  });
+}
+
 // Git covers tracked and new source files. Also cover ignored work records and managed config.
 async function protectedFiles(item, root, lens) {
   const hashes = new Map();
+  const queue = path.join(item.dir, "runs", ".heartbeats.ndjson");
+  let heartbeats;
   async function visit(file) {
     const stat = await lstat(file).catch(error => { if (error.code !== "ENOENT") throw error; });
     if (!stat) return;
@@ -65,13 +85,15 @@ async function protectedFiles(item, root, lens) {
       for (const child of await readdir(file)) await visit(path.join(file, child));
     } else {
       if (!stat.isFile()) throw refuse("Cannot verify a linked work record");
-      hashes.set(relative(root, file), createHash("sha256").update(await readFile(file)).digest("hex"));
+      const bytes = await readFile(file);
+      if (file === queue) heartbeats = { bytes, dev: stat.dev, ino: stat.ino, links: stat.nlink };
+      hashes.set(relative(root, file), createHash("sha256").update(bytes).digest("hex"));
     }
   }
   await visit(item.dir);
   await visit(path.join(root, ".aof", "aof.config.json"));
   await visit(path.join(root, lens));
-  return hashes;
+  return { hashes, heartbeats, queue: relative(root, queue) };
 }
 
 async function launch(brief, choice, { ctx, recorded, item, sessionDriver, execution, runtimeSession, deadlinePolicy }) {
@@ -144,8 +166,10 @@ export async function driveDecisionReview(services) {
     handle = await open(input, "wx+", 0o400);
     await handle.writeFile(evidence);
     const original = await handle.stat();
+    const started = Date.now();
     session = await launch({ itemRef: item.ref, worktreeCwd: root, task: base.phase, procedure: lens,
       command: prompt(relative(root, folder)) }, choice, services);
+    const ended = Date.now();
     if (!await intact()) throw refuse("Review handoff replaced");
     const actual = await lstat(input);
     const copy = Buffer.alloc(evidence.length);
@@ -159,7 +183,10 @@ export async function driveDecisionReview(services) {
     const paths = await change.changedPaths(root, before.tree, after?.tree);
     const now = await protectedFiles(item, root, lens);
     const edits = new Set(paths?.filter(p => p !== relative(root, file)));
-    for (const key of [...prior.keys(), ...now.keys()]) if (prior.get(key) !== now.get(key)) edits.add(key);
+    for (const key of [...prior.hashes.keys(), ...now.hashes.keys()]) {
+      if (prior.hashes.get(key) !== now.hashes.get(key)) edits.add(key);
+    }
+    if (edits.has(now.queue) && ownHeartbeats(prior.heartbeats, now.heartbeats, runId, started, ended)) edits.delete(now.queue);
     if (!await intact()) throw refuse("Review handoff replaced");
     const contents = await readdir(folder);
     if (paths == null || contents.some(name => name !== "report.json")) review = incomplete("Unverified review workspace");

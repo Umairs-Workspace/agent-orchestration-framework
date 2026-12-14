@@ -6,6 +6,12 @@ updated: 2026-12-14
 
 ## Progress
 
+2026-12-14 — **The interactive v2 check passed.** The installed heartbeat hook exposed
+F-23. Story 04 now accepts only the active run's canonical liveness events appended during
+the review. Both the installed hook regression and the live Claude review passed. The
+earlier gate on `640053aa` was stopped for this repair. The outstanding security reviews
+remain mandatory.
+
 2026-12-14 — **04 and 05 rebuilt and in review.** The five repair tasks are checked.
 ADR-009 replaces the one-turn decision limit and ADR-010 preserves an answer only for a
 unique, unchanged concern. F-16, F-17, F-19, F-20 and F-22 have implementation and test

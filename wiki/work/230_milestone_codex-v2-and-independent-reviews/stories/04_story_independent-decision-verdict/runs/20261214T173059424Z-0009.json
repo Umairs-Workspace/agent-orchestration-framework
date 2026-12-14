@@ -1,0 +1,56 @@
+{
+  "runId": "20261214T173059424Z-0009",
+  "itemRef": "230/04",
+  "state": "failed",
+  "attempt": 1,
+  "outcome": "failed",
+  "sessionId": null,
+  "brief": {
+    "phase": "review",
+    "reviewResult": {
+      "status": "incomplete",
+      "reason": "session-not-done",
+      "detail": "the review session ended failed",
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-14T17:30:59.424Z",
+  "updatedAt": "2026-12-14T17:32:37.219Z",
+  "failureReason": "timeout",
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "claude",
+    "runtimeSource": "default",
+    "transport": "pty",
+    "profile": "claude-pty-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": null,
+        "modelSource": null,
+        "effort": "high",
+        "effortSource": "work.agents.session.effort.refine"
+      },
+      "build": {
+        "model": null,
+        "modelSource": null,
+        "effort": "high",
+        "effortSource": "work.agents.session.effort.build"
+      },
+      "verify": {
+        "model": null,
+        "modelSource": null,
+        "effort": "high",
+        "effortSource": "work.agents.session.effort.verify"
+      }
+    },
+    "roles": {}
+  }
+}

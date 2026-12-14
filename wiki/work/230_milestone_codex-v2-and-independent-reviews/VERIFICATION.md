@@ -37,6 +37,19 @@ change. Neither supplies an acceptance verdict.
 
 ### Repairs after the second decline on 2026-12-14
 
+- **Passed** · verifies → 230/04 task 01, interactive Codex → Claude on v2, and task 13.
+  This interactive Codex session authored a fictional ensemble schedule in a disposable work
+  directory. The project used this repository's installed v2 workflow and existing checkout trust,
+  with a separate AOF home. The rehearsal and both live invocations left configuration unchanged.
+  The first live session wrote five hook events and exposed F-23. The new regression test failed
+  before the repair. Nine focused cases passed after it, including the installed hook with and
+  without prior events and all seven rejected changes in task 13. On run
+  `20261214T174103197Z-0002`, the real Claude launch used Sonnet at high effort, sent the
+  installed lens path and omitted three synthetic private markers from the prompt and input.
+  Claude session `7a52e13e-0d7e-43db-8cdc-adc2c7ef1aa2` returned a complete, clean report
+  bound to owner 978125, revision `95588237` and the review run. AOF reported `covered`.
+  The temporary work directory was removed. The earlier run below used a driven origin.
+
 - **Passed** · verifies → 230/04 tasks 09, 10 and 12, FF-23005 and FF-23006.
   Both runtime fixtures passed the reviewer run and owner directory through the child environment.
   A skip and an answer for another owner were refused without altering that owner's finding.
@@ -50,7 +63,7 @@ change. Neither supplies an acceptance verdict.
   a live Codex session read 33 invented scheduling ADRs (12,597 characters) on revision
   `adda59ac`. Review `20261214T165525651Z-0001` returned a complete finding citing ADR-033
   at line 98. It explained how adding a music school required a service deployment. AOF parked
-  the question. The interactive Codex origin in task 01 remains a separate manual check.
+  the question. This check used the fictional scheduling example.
 - **Passed** · verifies → 230/04 task 00 E2, The scheduling review connects decisions across milestones.
   On 2026-12-14 two fresh Codex sessions used the installed v2 library example and fictional
   scheduling projects. Both received an earlier timetable contract as approved history.
@@ -270,6 +283,7 @@ a separate security-review step in the real plans.
 | F-20 | The driver inlined evidence in an 8,000-character prompt and truncated history at 1,200 characters per file. The decision set in 230 alone exceeded that limit. | Design defect | Blocker | Honours m72/F-72-AS, m126/F-22 and F-23, and m127/F-10 and F-22: the same 8,000-character ceiling meeting real milestone content. Here the driver refuses where the brief compiler condensed. ADR-006 chose "keep the existing one-turn size bound", so refine supersedes that choice first. | ADR-009 and 230/04 task 11 | Fixed at `3960b5b3`, live Codex confirmed |
 | F-21 | When the reviewer omits the completion sentinel, `aof work drive decision-review` waits for the 15-minute idle fallback after its report is valid. Measured: report at 14:31:58Z, return at 14:47:01Z. | Defect | Non-blocker | Departs from m69/F-69-V4, a binding of the idle constant. Here no early check for a valid report exists. | backlog `story_decision-review-evidence-holds-its-ground` | Deferred |
 | F-22 | A kept answer never carried forward in three live revision cycles, two on 2026-12-14 and one on 2026-12-13. Each re-review reworded the finding on the unchanged choice, so ADR-007 and 05 E9 treat it as new and the operator answers the same challenge again. The SPEC's operator check, "the first answer is honoured", cannot be shown with live reviewers. | Design question | Non-blocker | No prior candidate. The code follows ADR-007 and E9. Whether an answer should follow the unchanged decision rather than the finding's wording is the operator's call. | ADR-010 and 230/05 task 05 | Fixed at `6c98c8d6` for uniquely matched concerns |
+| F-23 | A real reviewer appends its own heartbeat queue events and the decision driver invalidates the otherwise unchanged review. | Defect | Blocker | No prior candidate. The installed hook wrote five valid events to the active item's queue. The earlier fixtures did not run the hook. | 230/04 task 13 | Fixed and verified on the live v2 handoff |
 
 The fourteen stream-wide recalls and their 47 candidate verdicts
 are in FEEDBACK.ndjson. The 33 individual comparison failures are listed in STATE.md.
@@ -282,8 +296,8 @@ On the repaired tree, 74 focused cases passed across 24 suite files selected by 
 and fitness function, including FF-23001 through FF-23007. Validation returned `[]`.
 Controls reported 33 warnings, zero errors and zero plan errors. Doctor reported 15
 warnings (eight rubric joins, four file dates, numbering, runner and dependencies),
-zero errors and no unresolved controls. The 46 task files include seven manual scenarios
-and no UAT. All finding tags resolve. The outstanding live checks still prevent a full pass.
+zero errors and no unresolved controls. The original 46 task files include seven manual scenarios
+and no UAT. All finding tags resolve. Task 13 adds one further feature with executable coverage.
 
 On 2026-12-14, after this round's records:
 
