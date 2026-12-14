@@ -42,21 +42,46 @@ function operational(entry, runs, owner) {
 }
 
 function adrContent(block) {
+  // Read in document order, as Markdown does. A fence inside a comment is hidden,
+  // and a comment marker inside a fence is literal, so neither can hide prose.
   // A closing fence may be indented, but must match the opener's marker and length.
-  // A fence inside a comment cannot start a diagram containing visible prose.
-  const lines = block.replace(/<!--[^]*?-->/gu, "").split("\n");
-  let diagram;
-  for (let i = 0; i < lines.length; i++) {
-    if (!diagram) {
-      const open = /^ {0,3}(`{3,}|~{3,})[ \t]*(?:mermaid|plantuml|dot)\b/u.exec(lines[i]);
-      if (open) diagram = { start: i, fence: open[1] };
-    } else {
-      const close = /^ {0,3}(`{3,}|~{3,})[ \t]*$/u.exec(lines[i]);
-      if (close?.[1].startsWith(diagram.fence)) {
-        lines.fill("", diagram.start, i + 1);
-        diagram = null;
+  // Only a closed diagram is left out.
+  const lines = [];
+  let fence = null, comment = false;
+  for (const line of block.split("\n")) {
+    if (fence) {
+      lines.push(line);
+      const close = /^ {0,3}(`{3,}|~{3,})[ \t]*$/u.exec(line);
+      if (close?.[1].startsWith(fence.marker)) {
+        if (fence.diagram) lines.fill("", fence.start);
+        fence = null;
       }
+      continue;
     }
+    const open = !comment && /^ {0,3}(`{3,}|~{3,})(.*)$/u.exec(line);
+    if (open && !(open[1][0] === "`" && open[2].includes("`"))) {
+      fence = { start: lines.length, marker: open[1], diagram: /^[ \t]*(?:mermaid|plantuml|dot)\b/u.test(open[2]) };
+      lines.push(line);
+      continue;
+    }
+    let rest = line, kept = "";
+    while (rest) {
+      if (comment) {
+        const end = rest.indexOf("-->");
+        if (end < 0) break;
+        rest = rest.slice(end + 3);
+        comment = false;
+      }
+      const start = rest.indexOf("<!--");
+      if (start < 0) {
+        kept += rest;
+        break;
+      }
+      kept += rest.slice(0, start);
+      rest = rest.slice(start + 4);
+      comment = true;
+    }
+    lines.push(kept);
   }
   return lines.join("\n")
     .replace(/^\s*!\[[^\]]*\]\([^)]+\)\s*$/gmu, "\n")

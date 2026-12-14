@@ -121,6 +121,17 @@ workDecisionsTests.push({
       assert.notEqual(revision("", block.replace("five", "six")).revision, current.revision);
       const commented = block.replace("Limit", "<!--\n" + marker + " mermaid\n-->\nLimit");
       assert.notEqual(revision("", commented).revision, revision("", commented.replace("five", "six")).revision);
+      // A comment opener inside a diagram is diagram text, not the start of a comment.
+      const literal = block.replace("A-->B", "A-->B\n%% <!--").replace(marker + "dot\nC", marker + "dot\nC-->D");
+      assert.notEqual(revision("", literal).revision, revision("", literal.replace("five", "six")).revision);
+      assert.equal(revision("", literal).revision, revision("", literal.replace("C-->D", "D-->C")).revision);
+      // An unclosed diagram keeps its text in the review.
+      const open = adr + marker + "mermaid\nA-->B\nLimit to five loans.\n";
+      assert.notEqual(revision("", open).revision, revision("", open.replace("five", "six")).revision);
+      // A comment still hides its own text, across lines and beside visible prose.
+      const note = adr + "Limit <!-- draft\nnote --> to five loans.\n";
+      assert.equal(revision("", note).revision, revision("", note.replace("draft", "final")).revision);
+      assert.notEqual(revision("", note).revision, revision("", note.replace("five", "six")).revision);
     }
   },
 }, {

@@ -10,3 +10,13 @@ Feature: Preserve text between diagrams
     Given an ADR with a commented diagram opener between two real diagrams
     When visible decision prose after the comment changes
     Then the revision changes
+
+  Scenario Outline: Diagram text cannot hide visible prose
+    Given an ADR with <shape>
+    When visible decision prose after it changes
+    Then the revision changes
+
+    Examples:
+      | shape                                                         |
+      | a comment opener inside a diagram and an arrow in a later one |
+      | a diagram fence that never closes                             |
