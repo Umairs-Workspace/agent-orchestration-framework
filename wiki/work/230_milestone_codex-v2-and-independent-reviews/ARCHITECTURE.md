@@ -237,6 +237,41 @@ Keep the criteria in the shared guide and check the instructions an operator act
 installs. No new mode, CLI flag, scheduling API or helper permission is needed.
 Version 1 retains its existing behaviour.
 
+## ADR-009 · Separate review evidence from the launch prompt
+
+Supersedes the one-turn input limit in ADR-006 on 2026-12-14 (F-20). A normal
+milestone already exceeds the 8,000-character phase brief. Keep the launch prompt
+short. In the private run directory write one read-only JSON input with the
+sanitised objective, complete current decision set and complete approved history.
+Keep source excerpts bounded. Never truncate a decision or follow a link.
+Give the reviewer the relative input path and the installed lens. Keep the report
+bound and schema unchanged. Check the input identity and contents at settlement,
+refuse edits or replacement, and remove only the driver's own files on every exit.
+The 04 task 01 oversized-input refusal applies to the launch envelope only.
+The ordinary phase brief remains unchanged. A larger inline limit would merely
+move the failure to another milestone or a terminal limit.
+
+Both reviewers inherit the actual run and item identity, including when launched
+directly. Claude uses the same checkout trust policy as code review. A main
+checkout without approval must explain the remedy without granting consent.
+The public run command cannot declare coordinator authority or supply a review
+choice, checkpoint or resolution. Only the coordinator launches decision reviews.
+An unanswered finding cannot be cleared by submitting another clean result.
+Existing operator answers and reasoned exceptions remain the only dispositions.
+These restrictions cover the supported commands, not direct edits to the store.
+
+## ADR-010 · Match a kept concern independently of its question
+
+Supersedes the wording comparison in ADR-007 on 2026-12-14 (F-22). Keep an
+operator's answer across a revision only for one unambiguous match on both
+sides. Require the same owner, decision ID and content hash, citation, affected
+party and consequence. Ignore the question's wording and report ordinal.
+Normalise presentation whitespace only. Preserve the reason and source run.
+Missing evidence, changed impact or duplicate matches require a fresh answer.
+Never infer equivalent impact with fuzzy text or let a model grant consent.
+This keeps E8 and E9 compatible even when a fresh reviewer phrases the question
+differently. Matching the decision alone would accept a new consequence silently.
+
 ## Fitness functions
 
 | id | invariant | enforced by (arch-test) | from |

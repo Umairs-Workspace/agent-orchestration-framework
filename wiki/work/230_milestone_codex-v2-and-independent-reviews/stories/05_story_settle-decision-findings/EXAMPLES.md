@@ -15,6 +15,9 @@
 - E8 · The operator returns D2 and keeps ADR-003. After the last answer refine supersedes only D2 and the fresh review honours the unchanged finding on ADR-003 [proposed]
 - E9 · The question about ADR-003 now cites a different consequence. The operator sees it again [proposed]
 
+- E12 · A reworded question on the same consequence retains the operator's reason [proposed]
+- E13 · Two matches for the same concern require a fresh answer [proposed]
+
 ## R4 · Only the operator can skip one outstanding revision with a reason
 - E10 · The operator skips revision A of 7 for a documented migration. Its parked question closes and the prior answer remains visible [proposed]
 - E11 · Revision B replaces A while the skip is being recorded. Neither revision receives the requested exception [proposed]

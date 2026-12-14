@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "item": "230",
+  "type": "milestone",
+  "assessed": {
+    "at": "2026-12-14T16:15:34.187Z",
+    "stage": "intake",
+    "judgement": "done",
+    "adrs": [
+      "ADR-001",
+      "ADR-002",
+      "ADR-003",
+      "ADR-004",
+      "ADR-005",
+      "ADR-006",
+      "ADR-007",
+      "ADR-008",
+      "ADR-009",
+      "ADR-010"
+    ],
+    "security": true
+  },
+  "range": null,
+  "steps": [
+    {
+      "step": "refine",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "build",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "security-review",
+      "required": true,
+      "source": "signal",
+      "reason": "the milestone 230_milestone_codex-v2-and-independent-reviews holds SECURITY.md",
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "verify",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    }
+  ]
+}

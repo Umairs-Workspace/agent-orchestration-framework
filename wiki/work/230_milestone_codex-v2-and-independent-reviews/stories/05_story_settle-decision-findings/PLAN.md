@@ -14,7 +14,8 @@ identity and the current revision at settlement. Save the answer before acknowle
 delivery so replay can finish acknowledgement without advancing twice.
 
 Keep the checked report and dispositions separate. Match a prior answer on unchanged
-decision content and finding evidence across passes. Hand returned choices to refine
+decision content and finding evidence across passes. Apply ADR-010 before carrying
+a reason forward. Ignore a reworded question and reject ambiguous matches. Hand returned choices to refine
 together after collecting the last response. Recheck the target before recording an
 operator skip. Extend FF-23006 over question creation and skip authority.
 

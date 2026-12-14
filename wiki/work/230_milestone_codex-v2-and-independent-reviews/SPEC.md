@@ -185,7 +185,9 @@ and never counts as a clean verdict. A generic plan skip cannot substitute for i
 - Exercise both prompt versions and both runtimes, including a cross-runtime review. Start with
   no ADR, add one during Decide and confirm the separate review starts before the first task.
   Keep the first choice, stop, resume and return the second for revision. Confirm the new
-  review runs once and the first answer is honoured.
+  review runs once and the first answer is honoured when only the question is reworded.
+  Ask again if the decision, citation, affected party or consequence changes, or the
+  match is ambiguous.
 - Try a direct child build with its parent's review outstanding. Check suppression, a blank
   skip reason, a reasoned skip and a subsequent ADR change. Only the reasoned skip clears
   that revision. With review disabled or no decisions made, confirm no reviewer launches.

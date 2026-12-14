@@ -8,6 +8,9 @@
 ## R2 · Each reviewer starts fresh with the owner's decisions and relevant evidence
 - E4 · Claude refines milestone 7. A fresh Codex thread receives its SPEC, ADR-003 and earlier context before any tasks exist [proposed]
 - E5 · Standalone 8 comes from interactive Codex refinement. Claude receives its STORY and D1 without the deciding brief or chat link [proposed]
+- E11 · Both automated reviewers fail to skip or answer on a different owner [proposed]
+- E13 · A Claude reviewer prepares a lane or opted-in repository and explains a missing trust decision [proposed]
+- E14 · A long decision set and its history remain available in full in a checked input file [proposed]
 
 ## R3 · Only a complete report for the requested review can record a verdict
 - E6 · Run r7 returns one clean report for owner 7 at revision A. The checked result remains on r7 after the handoff is removed [proposed]
@@ -17,5 +20,6 @@
 ## R4 · The reviewed material must remain intact and the verdict must still be current
 - E9 · The reviewer edits ADR-003 under the work directory and reports clean for A. The review is incomplete [proposed]
 - E10 · D2 arrives after a clean review of D1. A later reader cannot apply that result to the new revision [proposed]
+- E12 · A direct brief cannot mint a reviewer or replace an unanswered finding [proposed]
 
 ## Questions

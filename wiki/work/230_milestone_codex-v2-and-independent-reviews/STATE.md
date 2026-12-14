@@ -62,6 +62,12 @@ plan format, `build` name and lifecycle commands before writing the affected con
 
 ## Notes & decisions in flight
 
+- 2026-12-14 — After the second decline the operator chose current builds and
+  security reviews without waivers. ADR-009 replaces the inline limit and
+  addresses reviewer identity, trust and F-17's public minting path. ADR-010
+  keeps answers to unambiguously unchanged concerns. The 222/02 live witness
+  lesson informs the separation of fixture evidence from live results.
+
 - 2026-12-14 — The 04 handoff is resolved. The operator requested that the
   failing cases be investigated and repaired. A shared marker at bundle load
   fixed the divergence between the install planner and manifest renderer.

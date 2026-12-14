@@ -7,6 +7,10 @@ Use 03's selected runtime and 02's decision membership. Compose a bounded view o
 purpose, decisions and relevant history for a fresh session. Strip chat pointers and escape
 terminal output. Keep the deciding session's request, brief, transcript and advisor out.
 
+Use ADR-009's private input file and full history. Bind launch identity to the
+coordinator run and reuse code review's trust preparation. Refuse public review
+minting before a store write. Confirm outstanding findings survive an unrelated clean result.
+
 Bind one temporary report to the expected kind, owner, run and revision. Validate its closed
 shape and findings before assigning identifiers. Compare the before and after state including
 work records and managed files. Limit exceptions to the exact handoff and driver writes.
