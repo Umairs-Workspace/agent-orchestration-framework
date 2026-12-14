@@ -1,0 +1,252 @@
+{
+  "runId": "20261214T185703113Z-0005",
+  "itemRef": "230/03",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a275ea-60d1-7800-ba58-de7744df5f2c",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a275ea-60d1-7800-ba58-de7744df5f2c",
+          "turnId": "01a275ea-616c-73d1-9f2a-dfcd30876362",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 6861178,
+            "output": 9315,
+            "cacheRead": 6738485,
+            "cacheCreate": 0,
+            "reasoningOutput": 1803,
+            "total": 6870493
+          },
+          "tokens": {
+            "input": 6861178,
+            "output": 9315,
+            "cacheRead": 6738485,
+            "cacheCreate": 0,
+            "reasoningOutput": 1803,
+            "total": 6870493
+          },
+          "lastActivityAt": "2026-12-14T19:44:36.171Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request",
+          "reviews": [
+            {
+              "reviewId": "3bf7581d-3b52-4dc0-b969-4758ba1b2d8f",
+              "targetItemId": "exec-60d2c6cf-b458-44e8-93a5-23b5ae448665",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797275335411,
+              "completedAtMs": 1797275338762,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "94e083ba-3f8d-4475-ab18-a5878ea8bd27",
+              "targetItemId": "exec-3f92f25f-bd6e-4071-a84a-77126f39f2a5",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797275390715,
+              "completedAtMs": 1797275393705,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "c54f8312-7ebe-41d7-b6e3-c4f400b19ba1",
+              "targetItemId": "exec-a9c3499f-e1de-441f-9b43-496aba07923a",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797275398331,
+              "completedAtMs": 1797275400327,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "9b35a496-3dca-449a-a6b6-4ab1f15268dd",
+              "targetItemId": "exec-8b51e599-18cb-473c-8349-829ca921715c",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797275494665,
+              "completedAtMs": 1797275497560,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "afc36273-5e7d-4c5c-8c2c-dc5a31b3d34e",
+              "targetItemId": "exec-e6e54130-5f3d-434b-bb1a-7a4e59f986e4",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797275636959,
+              "completedAtMs": 1797275640023,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "550d6f68-4fd2-4f3c-975f-3bafba5e9a9e",
+              "targetItemId": "exec-ec94ff29-aceb-4ef9-abc3-1d235ef79fa5",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797276022350,
+              "completedAtMs": 1797276024360,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "863f52ac-1756-4091-8e19-7f18bb6cb538",
+              "targetItemId": "exec-33bbe295-e6fe-4cfe-a621-29be42a88ca4",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797276201951,
+              "completedAtMs": 1797276205630,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "04677ef5-8e66-408c-877c-df029fd9d180",
+              "targetItemId": "exec-043bccce-5bfd-4fdb-b1c2-02fbb8bc68f5",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797276902203,
+              "completedAtMs": 1797276904558,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            }
+          ],
+          "activity": null
+        }
+      ],
+      "tokens": {
+        "input": 6861178,
+        "output": 9315,
+        "cacheRead": 6738485,
+        "cacheCreate": 0,
+        "reasoningOutput": 1803,
+        "total": 6870493
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-14T19:44:36.171Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "230/03",
+      "buildRunId": "20261214T172708300Z-0004",
+      "changeId": "b2fb2ef12725c6c5ba1265ffc2dca45652dfa159..5d9b1bdff7eb6be519506434b6f851270cbb843f",
+      "reviewRunId": "20261214T185703113Z-0005",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "A one-run review request leaves later owners in a loop range unguarded (T4).",
+          "lens": "security",
+          "file": "packages/work-loop/src/commands/loop.mjs",
+          "line": 585,
+          "evidence": "Reproduced in memory with two milestone owners, 7 and 8, each with an ADR and no plan, setting or history. The engine admits scope 7-8 and includes both. The loop selects only the first owner, resolves --model decision-review=opus for 7, then passes that same choice at lines 1590 and 1845. With this choice, decisionAdmission threw decision-review-missing for 7 but returned null for 8 despite its outstanding revision. plan-store.mjs:78-79 discards the mismatched owner, so the second owner can proceed without the review the operator requested or an explicit exception.",
+          "class": "production-defect"
+        },
+        {
+          "severity": "blocker",
+          "summary": "Removing a newer decision can reactivate an expired operator skip and bypass review (T2, T4).",
+          "lens": "security",
+          "file": "packages/work/src/plan-store.mjs",
+          "line": 53,
+          "evidence": "Reproduced with decisionSubject and decisionAdmission on synthetic owner 7. A completed resolution skipped ADR-001 with a reason. A subsequent coordinated review of ADR-001 plus ADR-002 reported findings and admission refused with decision-review-missing. Removing ADR-002 restored the first content hash. The search across all resolutions selected the original skip, and admission succeeded with state skipped and owed false. The later reviewed membership is available as previous at line 58, but the old resolution overrides the removal at line 60. The operator's exception survives an intervening revision without renewed consent.",
+          "class": "production-defect"
+        },
+        {
+          "severity": "important",
+          "summary": "Resume presents an earlier clean verdict as coverage for changed decisions (T6).",
+          "lens": "security",
+          "file": "packages/execution/src/runtime-selection.mjs",
+          "line": 480,
+          "evidence": "With a coordinated clean result for ADR-001, I recorded the resolved reviewer, added ADR-002 and recomputed decisionSubject. It returned outstanding and owed true. Passing that subject and the recorded declaration to resolveDecisionReview returned the old state unchanged. decisionReviewLine printed “Current evidence covers this revision.” The loop supplies both inputs in runtime-invocation.mjs:176-180 and narrates the result in loop.mjs:1529. Admission independently checks the revision, but the operator sees a false assurance on resume.",
+          "class": "production-defect"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "Reproduced in memory with two milestone owners, 7 and 8, each with an ADR and no plan, setting or history. The engine admits scope 7-8 and includes both. The loop selects only the first owner, resolves --model decision-review=opus for 7, then passes that same choice at lines 1590 and 1845. With this choice, decisionAdmission threw decision-review-missing for 7 but returned null for 8 despite its outstanding revision. plan-store.mjs:78-79 discards the mismatched owner, so the second owner can proceed without the review the operator requested or an explicit exception.",
+          "file": "packages/work-loop/src/commands/loop.mjs",
+          "lens": "security",
+          "line": 585,
+          "class": "production-defect",
+          "finding": "A one-run review request leaves later owners in a loop range unguarded (T4)."
+        },
+        {
+          "evidence": "Reproduced with decisionSubject and decisionAdmission on synthetic owner 7. A completed resolution skipped ADR-001 with a reason. A subsequent coordinated review of ADR-001 plus ADR-002 reported findings and admission refused with decision-review-missing. Removing ADR-002 restored the first content hash. The search across all resolutions selected the original skip, and admission succeeded with state skipped and owed false. The later reviewed membership is available as previous at line 58, but the old resolution overrides the removal at line 60. The operator's exception survives an intervening revision without renewed consent.",
+          "file": "packages/work/src/plan-store.mjs",
+          "lens": "security",
+          "line": 53,
+          "class": "production-defect",
+          "finding": "Removing a newer decision can reactivate an expired operator skip and bypass review (T2, T4)."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-14T18:57:03.113Z",
+  "updatedAt": "2026-12-14T19:44:37.163Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-14T19:37:04.240Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "review": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "inherit-build",
+        "effort": "high",
+        "effortSource": "--thinking"
+      }
+    },
+    "roles": {}
+  }
+}
