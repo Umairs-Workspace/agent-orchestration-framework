@@ -1,0 +1,153 @@
+{
+  "runId": "20261214T164649805Z-0003",
+  "itemRef": "230/07",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "230/07",
+      "node": null,
+      "buildRunId": "20261214T164649805Z-0003",
+      "baseline": "d20db2e2753c778981624ab823b708b6e0fbbf7a",
+      "work": "wiki/work",
+      "tasks": "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/07_story_delegate-within-a-story/tasks",
+      "declared": [
+        {
+          "path": "packages/acd/assets/v2/guides/delegation.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/guides/build-milestone.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/references/workflow-contract-v2.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/variants/codex/workflow.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/test/prompt-version.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/planning/work-prompts-v2/prompt-version-2.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/manifest.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/aof.lock.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/guides/delegation.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/guides/build-milestone.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".codex/aof/workflows/workflow-contract-v2.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-build/procedure.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/aof.apply-journal.json",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        ".agents/skills/aof-build/procedure.md",
+        ".aof/aof.apply-journal.json",
+        ".aof/aof.lock.json",
+        ".aof/guides/build-milestone.md",
+        ".aof/guides/delegation.md",
+        ".claude/commands/aof/build.md",
+        ".codex/aof/workflows/workflow-contract-v2.md",
+        ".opencode/commands/aof/build.md",
+        "packages/acd/assets/manifest.json",
+        "packages/acd/assets/v2/commands/build.md",
+        "packages/acd/assets/v2/guides/build-milestone.md",
+        "packages/acd/assets/v2/guides/delegation.md",
+        "packages/acd/assets/v2/references/workflow-contract-v2.md",
+        "packages/acd/assets/v2/variants/codex/workflow.md",
+        "packages/core/test/prompt-version.suite.mjs",
+        "wiki/planning/work-prompts-v2/prompt-version-2.md",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/07_story_delegate-within-a-story/tasks/00_keep-one-build-owner.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/07_story_delegate-within-a-story/tasks/01_choose-independent-work.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/07_story_delegate-within-a-story/tasks/02_verify-and-report.feature"
+      ],
+      "blockers": [],
+      "after": "0d7ec3d78dfc08f61ca88449f50dbbdfc4ecac88",
+      "paths": [
+        ".agents/skills/aof-build/procedure.md",
+        ".aof/aof.apply-journal.json",
+        ".aof/aof.lock.json",
+        ".aof/guides/build-milestone.md",
+        ".aof/guides/delegation.md",
+        ".claude/commands/aof/build.md",
+        ".codex/aof/workflows/workflow-contract-v2.md",
+        ".opencode/commands/aof/build.md",
+        "packages/acd/assets/manifest.json",
+        "packages/acd/assets/v2/commands/build.md",
+        "packages/acd/assets/v2/guides/build-milestone.md",
+        "packages/acd/assets/v2/guides/delegation.md",
+        "packages/acd/assets/v2/references/workflow-contract-v2.md",
+        "packages/acd/assets/v2/variants/codex/workflow.md",
+        "packages/core/test/prompt-version.suite.mjs",
+        "wiki/planning/work-prompts-v2/prompt-version-2.md"
+      ]
+    }
+  },
+  "createdAt": "2026-12-14T16:46:49.805Z",
+  "updatedAt": "2026-12-14T16:47:00.108Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

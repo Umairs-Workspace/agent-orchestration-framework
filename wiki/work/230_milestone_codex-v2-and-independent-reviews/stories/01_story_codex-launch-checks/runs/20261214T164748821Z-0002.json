@@ -1,0 +1,219 @@
+{
+  "runId": "20261214T164748821Z-0002",
+  "itemRef": "230/01",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "230/01",
+      "node": null,
+      "buildRunId": "20261214T164748821Z-0002",
+      "baseline": "2af24d1565c8677a24e96e2b1dbfb8496755da23",
+      "work": "wiki/work",
+      "tasks": "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/01_story_codex-launch-checks/tasks",
+      "declared": [
+        {
+          "path": "packages/execution/src/runtime-selection.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/work/bundle.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/config-inspect.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/runtime-assets.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/guides/delegation.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/manifest.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/planning/work-prompts-v2/prompt-version-2.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/test/codex-native-assets.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/test/prompt-version.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/test/runtime/phases.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/execution/test/runtime-selection.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/bundle/acd-bundle-membership.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "scripts/workspace-runtime-audit.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/command/config-inspect.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/runtime-invocation.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/wave.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/yarn-installation.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/loop-command-wave.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/guides/delegation.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/aof.lock.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/loop.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/loop/wave.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/plan-steps.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/loop-command-refusals.test.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        ".aof/aof.lock.json",
+        ".aof/guides/delegation.md",
+        "packages/acd/assets/manifest.json",
+        "packages/acd/assets/v2/guides/delegation.md",
+        "packages/core/src/application/bindings/commands/drive.mjs",
+        "packages/core/src/application/bindings/commands/loop.mjs",
+        "packages/core/src/application/bindings/config-inspect.mjs",
+        "packages/core/src/application/bindings/loop/wave.mjs",
+        "packages/core/src/work/bundle.mjs",
+        "packages/core/test/codex-native-assets.suite.mjs",
+        "packages/core/test/prompt-version.suite.mjs",
+        "packages/execution/src/runtime-selection.mjs",
+        "packages/execution/test/runtime-selection.suite.mjs",
+        "packages/work-loop/src/commands/drive.mjs",
+        "packages/work-loop/src/commands/runtime-assets.mjs",
+        "packages/work-loop/src/commands/runtime-invocation.mjs",
+        "packages/work-loop/src/plan-steps.mjs",
+        "packages/work-loop/src/wave.mjs",
+        "packages/work-loop/test/runtime/phases.suite.mjs",
+        "scripts/workspace-runtime-audit.json",
+        "test/arch/bundle/acd-bundle-membership.test.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/loop/loop-command-refusals.test.mjs",
+        "wiki/planning/work-prompts-v2/prompt-version-2.md",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/01_story_codex-launch-checks/tasks/00_resolve-helper-pins.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/01_story_codex-launch-checks/tasks/01_check-installed-assets.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/01_story_codex-launch-checks/tasks/02_describe-launcher-limits.feature"
+      ],
+      "blockers": [],
+      "after": "bd2e617aec268a0f6f2c27fb1d51828db039b68d",
+      "paths": [
+        ".aof/aof.lock.json",
+        ".aof/guides/delegation.md",
+        "packages/acd/assets/manifest.json",
+        "packages/acd/assets/v2/guides/delegation.md",
+        "packages/core/src/application/bindings/commands/drive.mjs",
+        "packages/core/src/application/bindings/commands/loop.mjs",
+        "packages/core/src/application/bindings/config-inspect.mjs",
+        "packages/core/src/application/bindings/loop/wave.mjs",
+        "packages/core/src/work/bundle.mjs",
+        "packages/core/test/codex-native-assets.suite.mjs",
+        "packages/core/test/prompt-version.suite.mjs",
+        "packages/execution/src/runtime-selection.mjs",
+        "packages/execution/test/runtime-selection.suite.mjs",
+        "packages/work-loop/src/commands/drive.mjs",
+        "packages/work-loop/src/commands/runtime-assets.mjs",
+        "packages/work-loop/src/commands/runtime-invocation.mjs",
+        "packages/work-loop/src/plan-steps.mjs",
+        "packages/work-loop/src/wave.mjs",
+        "packages/work-loop/test/runtime/phases.suite.mjs",
+        "scripts/workspace-runtime-audit.json",
+        "test/arch/bundle/acd-bundle-membership.test.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/loop/loop-command-refusals.test.mjs",
+        "wiki/planning/work-prompts-v2/prompt-version-2.md"
+      ]
+    }
+  },
+  "createdAt": "2026-12-14T16:47:48.821Z",
+  "updatedAt": "2026-12-14T16:47:55.526Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}
