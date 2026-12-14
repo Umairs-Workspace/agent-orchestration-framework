@@ -32,7 +32,7 @@ export function assembleCommandsDrive({ checkDecisions, commandsAssess, meshLaun
 
   const { driveInteractiveClaudeSession } = agentSessionDriverServices;
   const { INTERACTIVE_COMMAND_READY_DELAY_MS } = agentSessionDriverServices;
-  const { ensureWorktreeTrusted, ensureRepositoryApproved, repositoryRootOf } = claudeTrustServices;
+  const { ensureWorktreeTrusted, ensureRepositoryApproved, repositoryRootOf, readRepositoryApprovals } = claudeTrustServices;
 
   const { reportDegrade } = degradeServices;
   // 229/06 (ADR-007 §3) — the loop reads every run record through the translation table, so a loop declared
@@ -62,7 +62,7 @@ export function assembleCommandsDrive({ checkDecisions, commandsAssess, meshLaun
     nativeAsks: loopAskServices,
     execution: { managedCodexAssets, resolveExecution, resolveExecutionResume, validateExecutionEnvelope, resolvePhaseRuntimes, nativeAdvisorFor, codeReviewSetting },
     sessionDriver: { driveInteractiveClaudeSession, INTERACTIVE_COMMAND_READY_DELAY_MS },
-    trust: { ensureWorktreeTrusted, ensureRepositoryApproved, repositoryRootOf },
+    trust: { ensureWorktreeTrusted, ensureRepositoryApproved, repositoryRootOf, readRepositoryApprovals },
     briefCompiler: { compileBriefForItem },
     sessions: { normalizeEffort, resolveSessionLaunch, THINKING_UNKNOWN_LEVEL, thinkingUnknownLevelMessage },
     diagnostics: { reportDegrade },
@@ -109,8 +109,8 @@ export function assembleCommandsDrive({ checkDecisions, commandsAssess, meshLaun
     lock: meshLauncherLockServices?.acquireMeshLauncherLock, ceiling: commandsRunRetryServices?.resolveAttemptCeiling,
     async selection() {
       const { resolveDecisionReview } = await import("@aof/execution/runtime-selection");
-      const { decisionSubject, readPlan } = await import("@aof/work/plan-store");
-      return { resolveDecisionReview, decisionSubject, readPlan };
+      const { decisionHistory, decisionSubject, readPlan } = await import("@aof/work/plan-store");
+      return { resolveDecisionReview, decisionHistory, decisionSubject, readPlan };
     },
   });
   return { ...decision, PHASE_MODE_FLAGS, composeFixInput, buildDriverCommand, createPhaseDriverCommand, phaseCommand, refineDriverCommand, repairDriverCommand, resolvePhaseResumeTarget, verifyDriverCommand, reviewDriverCommand: implementation.reviewDriverCommand, assessDriverCommand: implementation.assessDriverCommand, driveNativePhase: implementation.driveNativePhase };

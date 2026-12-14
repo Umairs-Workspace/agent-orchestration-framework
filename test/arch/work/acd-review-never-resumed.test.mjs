@@ -3,6 +3,9 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // Drive the production commands: a helper that merely returns null can stay green
 // while a caller still forwards a supplied build session into the real launch.
 import assert from "node:assert/strict";
+import { realpath } from "node:fs/promises";
+import path from "node:path";
+import { assembleCommandsDrive } from "../../../packages/core/src/application/bindings/commands/drive.mjs";
 const buildDriverCommand = _aofApplication.getCommand("work:drive-build");
 const refineDriverCommand = _aofApplication.getCommand("work:drive-refine");
 const verifyDriverCommand = _aofApplication.getCommand("work:drive-verify");
@@ -12,6 +15,36 @@ import { decisionLaunch } from "../../loop/review-stays-cold.test.mjs";
 
 const BUILD = { runId: "build-run", sessionId: "build-session", node: null };
 
+// Exercise the real command binding with an in-memory trust store. No checkout in
+// these tests should be added to the operator's Claude configuration.
+function reviewWithTrust(events, { lane, trusted = false }) {
+  return item => assembleCommandsDrive({
+    claudeTrustServices: {
+      repositoryRootOf: async cwd => lane ? path.dirname(cwd) : realpath(cwd),
+      ensureWorktreeTrusted: async () => { events.push("worktree"); },
+      ensureRepositoryApproved: async (cwd, approval) => {
+        assert.equal(approval.trust, true);
+        events.push("repository");
+        trusted = true;
+      },
+      readRepositoryApprovals: async () => ({ trusted }),
+    },
+    agentSessionDriverServices: {
+      async driveInteractiveClaudeSession(brief, { ptySpawn, env }) {
+        events.push("launch");
+        const pty = await ptySpawn("claude", [], { cwd: brief.worktreeCwd, env });
+        pty.write(brief.command);
+        return { outcome: "done" };
+      },
+    },
+    commandsResolveServices: { resolveItemExact: async () => item, requireLocalCheckout: () => {} },
+    runStoreServices: _aofApplication.execution.runs,
+    degradeServices: { reportDegrade: assert.fail },
+    loopAskServices: {}, loopAskRequestServices: { ASK_STATES: {} }, runHeartbeatConsumptionServices: {},
+    effectsRunTransitionsServices: {}, runSessionCaptureServices: {}, workObserveServices: {}, runSpendIngestServices: {},
+  }).reviewDriverCommand;
+}
+
 async function productionLaunch(command, { fix = true } = {}) {
   const fx = await loopFixture();
   const fake = createFakePtySpawn({ onWrite: ({ emitExit }) => emitExit(0) });
@@ -19,6 +52,7 @@ async function productionLaunch(command, { fix = true } = {}) {
     workspace: fx.workspace,
     agentSessionDriverOptions: {
       ptySpawn: fake.spawn,
+      trustWorktree: async () => {},
       which: createFakeWhich(["claude"]),
       watchTranscriptSessionId: async () => "fresh-session",
       resumeSessionAvailable: async () => true,
@@ -40,6 +74,23 @@ async function productionLaunch(command, { fix = true } = {}) {
 }
 
 export const archTests = [
+  { name: "230/04 task 10 · Claude decision review honours checkout trust before launch", async run() {
+    for (const scenario of [
+      { lane: true, expected: ["worktree", "launch"] },
+      { autoApprove: { trust: true }, expected: ["worktree", "repository", "launch"] },
+      { trusted: true, expected: ["launch"] },
+      { expected: [] },
+    ]) {
+      const events = [];
+      const drive = () => decisionLaunch({ autoApprove: scenario.autoApprove, claudeCommand: reviewWithTrust(events, scenario) });
+      if (scenario.expected.length) {
+        assert.equal((await drive()).saved.status, "complete");
+      } else {
+        await assert.rejects(drive, { code: "decision-review-trust", message: /trust screen.*aof work auto-approve --trust/u });
+      }
+      assert.deepEqual(events, scenario.expected);
+    }
+  } },
   { name: "230/04 FF-23005 · neither runtime resumes a decision maker or accepts an unrelated verdict", async run() {
     for (const runtime of ["claude", "codex"]) {
       const { args, calls, typed, saved } = await decisionLaunch({ runtime, output: value => ({ ...value, kind: "code-review" }) });

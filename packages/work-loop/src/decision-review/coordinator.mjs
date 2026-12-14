@@ -64,11 +64,13 @@ export async function coordinateDecision(ports, input, ctx, mode) {
 async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }) {
   const { ref } = item;
   const { askRequests, runs, readRuns } = ports;
-  const history = await readRuns(item);
-  const active = history.find(run => ["running", "queued"].includes(run.state));
+  const { decisionHistory, decisionSubject, readPlan, resolveDecisionReview } = await ports.selection();
+  const records = await readRuns(item);
+  const active = records.find(run => ["running", "queued"].includes(run.state));
+  const history = decisionHistory(records);
   let checkpoint = history.findLast(run => run.brief?.decisionCheckpoint)?.brief.decisionCheckpoint;
   if (mode === "resume" && !checkpoint && !history.some(run => [review, resolving].includes(phase(run)))) return null;
-  const { decisionSubject, readPlan, resolveDecisionReview } = await ports.selection();
+  if (active && !history.includes(active)) return { ref, state: "active", message: ref + " already active on run " + active.runId };
   const inspect = () => decisionSubject(item, { readRuns });
   const subject = await inspect();
   const { revision, used } = subject;
@@ -140,7 +142,8 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
     if (mode === "resume" && checkpoint?.loop) return null;
     return done("returned", resolution(previous).returned);
   }
-  let checked = history.filter(run => run.state === "done" && phase(run) === review).map(report)
+  let checked = history.filter(run => run.state === "done" && phase(run) === review && run.itemRef === ref
+    && report(run)?.reviewRunId === run.runId && report(run)?.kind === review).map(report)
     .findLast(r => r?.revision === revision && r.owner === ref && r.status === "complete" && r.verdict === "findings");
   const attempts = choice.attempts ?? ports.ceiling(config);
   const selected = { ...choice, suppressed: false, used, remaining: Math.max(0, attempts - used) };

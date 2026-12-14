@@ -53,7 +53,7 @@ export function createPhaseDrivers({
   loopSession = null
 }) {
   const { driveInteractiveClaudeSession, INTERACTIVE_COMMAND_READY_DELAY_MS } = sessionDriver;
-  const { ensureWorktreeTrusted, ensureRepositoryApproved, repositoryRootOf } = trust;
+  const { ensureWorktreeTrusted, ensureRepositoryApproved, repositoryRootOf, readRepositoryApprovals } = trust;
 
   // 215 — the lane's trust: the worktree's own entry, as since F24 (Q4), then, only when this person's
   // `work.loop.autoApprove` resolves on, the main checkout's trust and the MCP decisions it names. Q4
@@ -73,6 +73,14 @@ export function createPhaseDrivers({
       return;
     }
     if (!(await isMainCheckout(cwd))) await ensureWorktreeTrusted(cwd);
+  };
+  // A decision reviewer cannot answer Claude's interactive trust prompt. Verify the
+  // main checkout after applying the same opt-in policy as the code reviewer.
+  const prepareClaudeReview = (workspace) => async (cwd) => {
+    await laneTrust(workspace)(cwd);
+    if (await isMainCheckout(cwd) && !(await readRepositoryApprovals(cwd)).trusted) {
+      throw commandError("Claude will stop at the trust screen. Open Claude in this checkout to review trust or run aof work auto-approve --trust before retrying.", "decision-review-trust", 409);
+    }
   };
   const { compileBriefForItem } = briefCompiler;
   const { normalizeEffort, resolveSessionLaunch, THINKING_UNKNOWN_LEVEL, thinkingUnknownLevelMessage } = sessions;
@@ -665,6 +673,7 @@ export function createPhaseDrivers({
         if (reviewing && (recorded?.brief?.loop?.phase ?? recorded?.brief?.phase) === "decision-review") {
           const { driveDecisionReview } = await import("../decision-review/driver.mjs");
           return driveDecisionReview({ item, recorded, ctx, dryRun: input.dryRun, decisionInputs,
+            prepareClaudeReview: ctx.agentSessionDriverOptions?.trustWorktree ?? prepareClaudeReview(ctx.workspace),
             snapshots, runs, runtimeSession, execution, sessionDriver, deadlinePolicy: loopBoundsFromConfig(ctx.workspace) });
         }
         // 222/01 — a code review judges one story's or one task's change; a milestone, span, uat,

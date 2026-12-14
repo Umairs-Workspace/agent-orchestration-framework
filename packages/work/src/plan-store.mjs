@@ -18,14 +18,26 @@ export function planDirFor({ itemDir = null, workDir = null, range = null } = {}
 
 export const planPathFor = (itemDir) => path.join(planDirFor({ itemDir }), PLAN_FILE);
 
+// Generic retries can inherit a brief. Only an original coordinator run
+// contributes a decision attempt, checkpoint or resolution. Loop declarations
+// on ordinary phases still carry their own review selection.
+export function decisionHistory(runs) {
+  return runs.filter(({ brief, retryOf }) => {
+    const phase = brief?.loop?.phase ?? brief?.phase;
+    if (phase === "decision-review") return retryOf == null && brief.coordinated === true;
+    if (phase === "decision-checkpoint" || phase === "decision-resolution") return retryOf == null;
+    return true;
+  });
+}
+
 // Review attempts and checked reports live on the owner. A child can also carry a
 // one-run request on its refine declaration before the owner has a review run.
 export async function decisionSubject(item, { readRuns, runs = [] } = {}) {
   const { decisionOwner, readDecisionRevision, compareDecisionRevision } = await import("./decision-review.mjs");
   const owner = decisionOwner(item);
   if (!owner) return null;
-  const history = readRuns ? await readRuns(owner) : [];
-  const all = [...history, ...runs.filter(run => run.itemRef !== owner.ref)];
+  const history = decisionHistory(readRuns ? await readRuns(owner) : []);
+  const all = [...history, ...decisionHistory(runs).filter(run => run.itemRef !== owner.ref)];
   const current = await readDecisionRevision(item, { runs: all });
   const prior = all.map(run => run.brief?.loop?.decisionReview ?? run.brief?.decisionReview).filter(value => value?.owner === owner.ref);
   const reviews = history.filter(run => run.itemRef === owner.ref && (run.brief?.loop?.phase ?? run.brief?.phase) === "decision-review");
@@ -34,15 +46,19 @@ export async function decisionSubject(item, { readRuns, runs = [] } = {}) {
     return value?.kind === "decision-review" && value.owner === owner.ref && value.reviewRunId === run.runId
       ? [{ ...value, settled: run.state === "done" && value.status === "complete" }] : [];
   });
-  const evidence = results.findLast(value => value.settled && value.revision === current.revision && value.verdict === "clean");
+  // A clean pass cannot dispose of an outstanding report, even on a later run.
+  const complete = results.filter(value => value.settled && value.revision === current.revision);
+  const findings = complete.findLast(value => value.verdict === "findings");
+  const evidence = findings ?? complete.findLast(value => value.verdict === "clean");
   const settled = history.filter(run => run.itemRef === owner.ref && run.state === "done"
     && run.brief?.phase === "decision-resolution").map(run => run.brief.decisionProgress)
     .findLast(value => value?.owner === owner.ref && value.revision === current.revision
-      && (value.state === "retained" || (value.state === "skipped" && value.reason?.trim())));
+      && ((value.state === "retained" && findings && value.reviewRunId === findings.reviewRunId)
+        || (value.state === "skipped" && value.reason?.trim())));
   const previous = results.findLast(value => value.members?.length) ?? prior.findLast(value => value.members?.length);
   const { state, owed } = compareDecisionRevision(current, { evidence, previous });
   return { ...current, state: settled?.state ?? (state === "exempt" ? "deferred" : state), owed: !settled && owed,
-    obligation: prior.some(value => value.owed || value.source === "flag"),
+    obligation: !!findings || prior.some(value => value.owed || value.source === "flag"),
     used: reviews.filter(run => (run.brief.decisionReviewResult ?? run.brief.decisionReview ?? run.brief.loop?.decisionReview)?.revision === current.revision).length };
 }
 
@@ -52,8 +68,8 @@ export async function decisionAdmission(item, { readRuns, enabled = false, choic
   const { decisionOwner } = await import("./decision-review.mjs");
   const owner = item?.dir && decisionOwner(item);
   if (!owner) return null;
-  const history = await readRuns(owner);
-  const child = item.ref === owner.ref ? [] : await readRuns(item);
+  const history = decisionHistory(await readRuns(owner));
+  const child = item.ref === owner.ref ? [] : decisionHistory(await readRuns(item));
   const subject = await decisionSubject(item, { readRuns: async () => history, runs: child });
   const { plan } = await readPlan(owner.dir) ?? {};
   const step = plan?.steps?.find(s => s.step === STEP.decisionReview && s.required);

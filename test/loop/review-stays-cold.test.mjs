@@ -8,7 +8,7 @@ const verifyDriverCommand = _aofApplication.getCommand("work:drive-verify");
 import { createFakePtySpawn, createFakeWhich } from "../support/mesh-worker-terminal-fixture.mjs";
 import { loopFixture, runCollected, fakeStopSource } from "./loop-command-probe.test.mjs";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -219,16 +219,19 @@ const challenge = { decisionId: "D1", citation: "DECISIONS.md:1", affected: "Pla
   consequence: "A new client requires platform changes", question: "Who should own the key?" };
 
 export async function decisionLaunch({ runtime = "claude", version = "1", lens = "original", output = value => value,
-  edit, exit = 0, oversized = false, cancel = false, verify, recover, selection, catalog } = {}) {
+  edit, exit = 0, oversized = false, cancel = false, verify, recover, selection, catalog, claudeCommand, autoApprove, owner = "08", coordinated = true } = {}) {
   const native = runtime === "codex";
-  let typed, file, root;
+  let typed, file, root, evidence;
   const abort = new AbortController();
   function respond(text) {
     typed = text;
     file = path.join(root, /report to (\S+) /u.exec(text)[1]);
+    const input = path.join(path.dirname(file), "input.json");
+    evidence = readFileSync(input, "utf8");
+    assert.ok(text.includes(path.relative(root, input).replaceAll("\\", "/")));
     const value = output(JSON.parse(/Clean shape: (.+)/u.exec(text)[1]));
     if (value != null) writeFileSync(file, typeof value === "string" ? value : JSON.stringify(value));
-    edit?.({ root, item, file });
+    edit?.({ root, item, file, input });
     if (cancel) abort.abort();
   }
   const fx = native ? await nativePhaseFixture({ catalog, onStart({ emit, calls }) {
@@ -237,7 +240,7 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
   } }) : await loopFixture({ tasks: false });
   root = native ? fx.root : fx.projectRoot;
   const item = native ? Object.assign(fx.item, { ref: "154", dir: path.resolve(fx.dir, "../.."), type: "milestone" })
-    : { ref: "08", dir: path.join(fx.workspace.workDir, "08_story_platform"), type: "story" };
+    : { ref: owner, dir: path.join(fx.workspace.workDir, owner + "_story_platform"), type: "story" };
   try {
     mkdirSync(item.dir, { recursive: true });
     if (native) rmSync(path.join(item.dir, "stories"), { recursive: true });
@@ -249,6 +252,7 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
     if (native) writeFileSync(path.join(item.dir, "ARCHITECTURE.md"), "## ADR-003 · Client design\nUse a shared platform.\n");
     else writeFileSync(register, entry);
     fx.workspace.config.version = version;
+    if (autoApprove) fx.workspace.config.work.loop.autoApprove = autoApprove;
     const asset = renderBundleOutputsWithConfig(loadBundle({ config: fx.workspace.config }), fx.workspace.config, { runtimes: [runtime] })
       .find(o => o.path.endsWith("decision-review.md"));
     const installed = path.join(root, asset.path);
@@ -263,7 +267,10 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
       mkdirSync(path.join(root, "stories/01_story_ready/runs"), { recursive: true });
       writeFileSync(path.join(root, "stories/01_story_ready/runs/peer.json"), "{}");
     }
-    if (oversized) writeFileSync(register, entry.replace("Hold key", "x".repeat(9000)));
+    if (oversized) {
+      writeFileSync(register, entry.replace("Hold key", "x".repeat(22000) + " End of decision") + entry.replace("D1", "D2"));
+      writeFileSync(path.join(root, "history.md"), "h".repeat(4000) + " End of history https://private.invalid/OLD_CHAT");
+    }
     initRepo(root);
     const subject = await readDecisionRevision(item);
     const decisionReview = { ...subject, owed: true, runtime, model: native ? "native-fixture" : "sonnet", effort: "high" };
@@ -285,7 +292,7 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
       writeFileSync(fx.workspace.configPath, JSON.stringify(fx.workspace.config));
       const fake = createFakePtySpawn({ onWrite({ chunk, emitExit }) { respond(chunk); emitExit(0); } });
       const ctx = { ...fx.ctx, globalWorkStoreOptions: { env: { AOF_GLOBAL_HOME: root + "-home" } },
-        agentSessionDriverOptions: { ptySpawn: fake.spawn, which: createFakeWhich(["claude"]),
+        agentSessionDriverOptions: { trustWorktree: async () => {}, ptySpawn: fake.spawn, which: createFakeWhich(["claude"]),
           watchTranscriptSessionId: async () => "fresh-id", commandDelayMs: 0 } };
       const invoke = (id, args, context = ctx) => _aofApplication.getCommand("work:" + id).run(args, context);
       const drive = (args = {}, context = ctx) => invoke("drive-decision-review", { ref: item.ref, ...args }, context);
@@ -298,26 +305,32 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
       } finally { rmSync(root + "-home", { force: true, recursive: true }); }
       return;
     }
-    const { record } = await transitions.transitionRunStart(item, { brief: { phase: "decision-review", decisionReview,
+    const { record } = await transitions.transitionRunStart(item, { brief: { phase: "decision-review", coordinated, decisionReview,
       decisionReviewInput: { sources: ["src/app.mjs"], history: ["history.md"] }, request: "REQUEST_MARKER", transcript: "TRANSCRIPT_MARKER" } });
     const fake = createFakePtySpawn({ onWrite({ chunk, emitExit }) { respond(chunk); emitExit(exit); } });
-    const command = native ? fx.drivers.reviewDriverCommand : reviewDriverCommand;
+    const command = native ? fx.drivers.reviewDriverCommand : claudeCommand?.(item) ?? reviewDriverCommand;
     const drive = () => command.run({ ref: item.ref, run: record.runId }, { ...fx.ctx, workspace: fx.workspace,
-      agentSessionDriverOptions: { ptySpawn: fake.spawn, which: createFakeWhich(["claude"]), signal: abort.signal,
+      agentSessionDriverOptions: { ...(claudeCommand ? {} : { trustWorktree: async () => {} }),
+        ptySpawn: fake.spawn, which: createFakeWhich(["claude"]), signal: abort.signal,
         watchTranscriptSessionId: async () => "fresh-id", commandDelayMs: 0, resumeSessionId: "SECRET_ID", advisor: { model: "opus" } },
       loopDrive: { fix: { problem: "BRIEF_MARKER" } } });
-    if (lens !== "original" || oversized) {
-      await assert.rejects(drive, oversized ? /input limit/u : /decision-review\.md.*aof work update/u);
+    if (lens !== "original" || !coordinated) {
+      await assert.rejects(drive, !coordinated ? /active owner run/u : /decision-review\.md.*aof work update/u);
       assert.equal(fake.spawnCalls.length + (fx.probes?.length ?? 0), 0);
       return;
     }
     const result = await drive();
     assert.ok(typed, JSON.stringify(result));
     assert.equal(existsSync(file), false);
+    assert.equal(existsSync(path.join(path.dirname(file), "input.json")), false);
     const saved = (await runStore.readRuns(item)).find(r => r.runId === record.runId).brief.decisionReviewResult;
     assert.deepEqual(saved, result.review);
     await verify?.({ item, record, saved, register, entry });
-    return { typed, calls: fx.probes?.at(-1)?.calls, args: fake.spawnCalls[0]?.args, saved, subject };
+    const env = (native ? fx.probes.at(-1).children.at(-1) : fake.spawnCalls[0]).options.env;
+    assert.equal(env.AOF_RUN_ID, record.runId);
+    assert.equal(env.AOF_RUN_ITEM_DIR, item.dir);
+    const identity = { AOF_RUN_ID: env.AOF_RUN_ID, AOF_RUN_ITEM_DIR: env.AOF_RUN_ITEM_DIR };
+    return { typed, evidence, identity, calls: fx.probes?.at(-1)?.calls, args: fake.spawnCalls[0]?.args, saved, subject };
   } finally { await fx.cleanup(); }
 }
 
@@ -354,7 +367,7 @@ export const independentReviewDriveTests = [
           }
           emitExit(0);
         } });
-        const ctx = { ...fx.ctx, stopSource: source, agentSessionDriverOptions: { ptySpawn: fake.spawn, which: createFakeWhich(["claude"]),
+        const ctx = { ...fx.ctx, stopSource: source, agentSessionDriverOptions: { trustWorktree: async () => {}, ptySpawn: fake.spawn, which: createFakeWhich(["claude"]),
           watchTranscriptSessionId: async () => "phase-" + trace.length, commandDelayMs: 0 } };
         const { state } = await runCollected({ scope: owner.ref, refine: "whole-item", autonomous: true, noDecisionReview: suppressed }, ctx);
         assert.deepEqual(trace, suppressed ? ["decide"] : ["decide", "review", "formulate"], JSON.stringify(state.act));
@@ -555,20 +568,57 @@ export const independentReviewDriveTests = [
   } },
   { name: "230/04 E4 E5 E6 · installed guidance precedes fresh bounded reviews and report persistence", async run() {
     for (const runtime of ["claude", "codex"]) for (const version of ["1", "2"]) {
-      const { typed, saved, subject } = await decisionLaunch({ runtime, version });
+      const { typed, evidence, saved, subject } = await decisionLaunch({ runtime, version });
       assert.equal(saved.verdict, "clean", JSON.stringify(saved));
       assert.deepEqual(saved.findings, []);
       assert.ok(typed.includes(subject.revision) && typed.includes(saved.reviewRunId));
-      assert.match(typed, runtime === "codex" ? /SPEC\.md.*Independent clients/u : /STORY\.md.*Standalone registration/u);
-      assert.doesNotMatch(typed, runtime === "codex" ? /Standalone registration/u : /Independent clients/u);
-      assert.match(typed, /Earlier integration/u);
-      assert.match(typed, /export const app/u);
-      assert.match(typed, runtime === "codex" ? /ADR-003/u : /Resume prior session/u);
-      assert.doesNotMatch(typed, /MARKER|SECRET_ID|OLD_CHAT|https:|\x1b/u);
+      assert.match(evidence, runtime === "codex" ? /SPEC\.md.*Independent clients/u : /STORY\.md.*Standalone registration/u);
+      assert.doesNotMatch(evidence, runtime === "codex" ? /Standalone registration/u : /Independent clients/u);
+      assert.match(evidence, /Earlier integration/u);
+      assert.match(evidence, /export const app/u);
+      assert.match(evidence, runtime === "codex" ? /ADR-003/u : /Resume prior session/u);
+      assert.doesNotMatch(typed + evidence, /MARKER|SECRET_ID|OLD_CHAT|https:|\x1b/u);
     }
     await decisionLaunch({ lens: "missing", runtime: "codex", version: "2" });
     await decisionLaunch({ lens: "incompatible" });
-    await decisionLaunch({ oversized: true });
+    await decisionLaunch({ coordinated: false });
+  } },
+  { name: "230/04 F-20 · full decisions and history travel outside the bounded prompt and resist substitution", async run() {
+    for (const runtime of ["codex", "claude"]) {
+      const { typed, evidence, saved } = await decisionLaunch({ runtime, oversized: true,
+        output: pass => ({ ...pass, verdict: "findings", findings: [{ ...challenge, decisionId: "D2" }] }) });
+      assert.ok(typed.length < 8000);
+      assert.doesNotMatch(typed, /End of decision|End of history/u);
+      assert.ok(evidence.includes("x".repeat(22000) + " End of decision"));
+      assert.match(evidence, /End of history/u);
+      assert.doesNotMatch(evidence, /OLD_CHAT|https:|MARKER/u);
+      assert.equal(saved.findings[0].decisionId, "D2");
+    }
+    for (const replace of [false, true]) {
+      const { saved } = await decisionLaunch({ edit({ input }) {
+        const original = readFileSync(input);
+        if (replace) rmSync(input);
+        else chmodSync(input, 0o600);
+        writeFileSync(input, replace ? original : "different");
+      } });
+      assert.equal(saved.status, "incomplete");
+    }
+  } },
+  { name: "230/04 F-16 · neither reviewer can skip or answer a different owner's open finding", async run() {
+    await decisionLaunch({ output: challenged, async recover({ ctx, drive, invoke, history, item }) {
+      const waiting = await drive();
+      assert.equal(waiting.state, "waiting");
+      const before = await history();
+      for (const runtime of ["claude", "codex"]) {
+        const { identity } = await decisionLaunch({ runtime, owner: "09" });
+        const automated = { ...ctx, globalWorkStoreOptions: { env: { ...ctx.globalWorkStoreOptions.env, ...identity } } };
+        await assert.rejects(drive({ skipDecisionReview: "reviewer" }, automated), /Only an operator/u);
+        await assert.rejects(invoke("answer", { ref: item.ref, text: waiting.decisionToken + " keep reviewer" }, automated),
+          { code: "decision-answer-operator" });
+        assert.deepEqual(await history(), before);
+      }
+      assert.equal((await drive()).decisionToken, waiting.decisionToken);
+    } });
   } },
   { name: "230/04 E7 E8 · only a closed challenge receives an ID and substituted output fails", async run() {
     const { saved } = await decisionLaunch({ output: pass => ({ ...pass, verdict: "findings", findings: [challenge] }) });

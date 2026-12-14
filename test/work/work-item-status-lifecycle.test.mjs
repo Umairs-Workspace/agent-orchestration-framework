@@ -32,7 +32,7 @@ import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { appendRegressionRow, regressionRecordPath } from "@aof/work/regression-record";
 import { createItemStatusCommand } from "@aof/work/commands/item-status";
-import { decisionSubject } from "@aof/work/plan-store";
+import { decisionAdmission, decisionSubject } from "@aof/work/plan-store";
 const setItemStatus = _aofWorkspace.work.setItemStatus;
 const rollbackItemStatus = _aofWorkspace.work.rollbackItemStatus;
 const loadWorkspace = _aofWorkspace.work.loadWorkspace;
@@ -1229,11 +1229,67 @@ function withOpenDecisionReview(body) {
     const decisionReview = await subject();
     assert.equal(decisionReview.state, "outstanding");
     assert.equal(decisionReview.owed, true);
-    const { runId } = await runs.startRun(item, { brief: { phase: "decision-review", decisionReview }, now: instant(2) });
+    const { runId } = await runs.startRun(item, { brief: { phase: "decision-review", coordinated: true, decisionReview }, now: instant(2) });
     await assert.rejects(moveDone(ctx, item), { code: "decision-review-missing" });
     await body({ ctx, item, buildRunId, runId, subject, decisionReview });
   });
 }
+
+function withUnansweredFinding(body) {
+  return withOpenDecisionReview(async fixture => {
+    const { item, runId, decisionReview: { owner, revision, members } } = fixture;
+    const finding = { id: "F1", decisionId: members[0].id, citation: "ADR-001", affected: "operators",
+      consequence: "no fallback", question: "How do operators recover?" };
+    const review = { kind: "decision-review", owner, revision, members, reviewRunId: runId,
+      status: "complete", verdict: "findings", findings: [finding] };
+    await runs.recordReviewResult(item, { runId, review });
+    await runs.completeRun(item, { runId, outcome: "done", now: instant(3) });
+    await body({ ...fixture, review });
+  });
+}
+
+workCodeReviewDoorTests.push({
+  name: "230/04 task12 F-17 · neither public brief can mint a decision review or replace the pinned choice",
+  run: () => withUnansweredFinding(async ({ ctx, item, decisionReview }) => {
+    const inspect = () => decisionAdmission(item, { readRuns: runs.readRuns, inspect: true });
+    const before = await inspect();
+    assert.equal(before.subject.owed, true);
+    assert.equal(before.subject.used, 1);
+    assert.deepEqual(before.choice, decisionReview);
+    const original = await runs.readRuns(item);
+    const forged = { ...decisionReview, attempts: 99, runtime: "codex" };
+    for (const input of [
+      { phase: "decision-review" }, { phase: "decision-review", coordinated: true, decisionReview: forged },
+      { phase: "decision-checkpoint" }, { phase: "decision-resolution" }, { coordinated: true },
+      { decisionReview: forged }, { decisionCheckpoint: { choice: forged } },
+      { decisionProgress: { state: "retained" } }, { decisionReviewResult: { verdict: "clean" } },
+    ]) {
+      for (const brief of [input, { phase: "refine", loop: input }, { ...input, loop: { phase: "refine" } }]) {
+        await assert.rejects(invoke("work:run-start", { ref: item.ref, brief }, ctx), { code: "invalid-brief" });
+      }
+    }
+    assert.deepEqual(await runs.readRuns(item), original);
+    assert.deepEqual(await inspect(), before);
+  }),
+}, {
+  name: "230/04 task12 F-17 · a later clean review cannot clear an unanswered finding on the same revision",
+  run: () => withUnansweredFinding(async ({ ctx, item, subject, decisionReview, review }) => {
+    const start = (phase, minute) => runs.startRun(item, { brief: { phase, coordinated: true, decisionReview }, now: instant(minute) });
+    const clean = await start("decision-review", 4);
+    await runs.recordReviewResult(item, { runId: clean.runId,
+      review: { ...review, reviewRunId: clean.runId, verdict: "clean", findings: [] } });
+    await runs.completeRun(item, { runId: clean.runId, outcome: "done", now: instant(5) });
+    assert.equal((await subject()).used, 2);
+    await assert.rejects(invoke("work:run-start", { ref: item.ref, brief: { phase: "build" } }, ctx),
+      { code: "decision-review-missing" });
+    const { runId } = await start("decision-resolution", 6);
+    const { owner, revision, reviewRunId, findings: [{ id, decisionId }] } = review;
+    const progress = { owner, revision, reviewRunId, state: "retained", answers: [{ id, decisionId, action: "keep", reason: "manual fallback" }] };
+    await runs.recordDecisionProgress(item, { runId, progress, currentRevision: async () => (await subject()).revision });
+    await runs.completeRun(item, { runId, outcome: "done", now: instant(7) });
+    assert.equal((await decisionAdmission(item, { readRuns: runs.readRuns })).subject.state, "retained");
+  }),
+});
 
 workCodeReviewDoorTests.push({
   name: "230/00 task03 F-06 · a decision report clears only its own gate",

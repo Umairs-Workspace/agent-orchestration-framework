@@ -2,6 +2,14 @@ import { readdir } from "node:fs/promises";
 import { commandError } from "@aof/contracts/error";
 import { heartbeatFromConfig, maxAttemptsFromConfig } from "@aof/contracts/loop-bounds";
 
+// Both forms are read by the loop. Check each independently so an ordinary
+// phase in one cannot mask coordinator fields in the other.
+function declaresDecisionReview(brief) {
+  return brief != null && (["decision-review", "decision-checkpoint", "decision-resolution"].includes(brief.phase)
+    || ["coordinated", "decisionReview", "decisionCheckpoint", "decisionProgress", "decisionReviewResult"]
+      .some(key => Object.hasOwn(brief, key)));
+}
+
 // Core supplies configured resolution, execution, mesh and transition services.
 export function createRunStartCommand({ checkDecisions, resolveItemExact, requireLocalCheckout, resolveDrivenRun, listStreamCacheFirst, localItemsOnly, reportReachThroughSkips, readRuns, runsDir, shouldRetry, isNodeStale, resolveStalenessSeconds, readPresenceRecord, meshNodeIdOf, transitionRunStart, transitionStaleRunsReclaimed, renderWithPropagationWarnings, threadPropagationWarnings, lockContextFor, resolveSessionIdFromLiveStore, resolveWorkspaceId }) {
 // work:run-start — mint a new run for an item, ALREADY in `running` (19/ADR-001:
@@ -62,6 +70,9 @@ const runStartCommand = {
     // and minting one would create a second authority for an item another node owns — the
     // disease, reintroduced by the cure. Refuse coded, before the reclaim scan or any write.
     requireLocalCheckout(item, ref);
+    if (declaresDecisionReview(input.brief) || declaresDecisionReview(input.brief?.loop)) {
+      throw commandError("Decision review is reserved for aof work drive decision-review <owner>.", "invalid-brief", 400);
+    }
     if ((input.brief?.loop?.phase ?? input.brief?.phase) === "build") await checkDecisions?.(ctx, item);
 
     // THE DRIVER OWNS ITS RUN (resolveDrivenRun — the run-complete mirror). A session a

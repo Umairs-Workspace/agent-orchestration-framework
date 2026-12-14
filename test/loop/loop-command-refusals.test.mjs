@@ -872,9 +872,16 @@ export const loopCommandCodeReviewTests = [
       const review = required.decisionReview;
       const runs = path.join(fx.milestoneDir, "runs");
       await mkdir(runs, { recursive: true });
-      await writeFile(path.join(runs, "r7.json"), JSON.stringify({ itemRef: "03", runId: "r7", state: "done",
-        brief: { phase: "decision-review", decisionReviewResult: { ...review, kind: "decision-review",
-          status: "complete", reviewRunId: "r7", verdict: "clean" } } }));
+      const record = { itemRef: "03", runId: "r7", state: "done",
+        brief: { phase: "decision-review", coordinated: true, decisionReviewResult: { ...review, kind: "decision-review",
+          status: "complete", reviewRunId: "r7", verdict: "clean" } } };
+      for (const invalid of [{ ...record, brief: { ...record.brief, coordinated: undefined } }, { ...record, retryOf: "r6" }]) {
+        await writeFile(path.join(runs, "r7.json"), JSON.stringify(invalid));
+        const outstanding = await probeCodeReview(fx, {});
+        assert.equal(outstanding.decisionReview.owed, true);
+        assert.equal(outstanding.decisionReview.used, review.used);
+      }
+      await writeFile(path.join(runs, "r7.json"), JSON.stringify(record));
       const covered = await probeCodeReview(fx, {});
       assert.equal(covered.decisionReview.owed, false);
       assert.equal(covered.decisionReview.state, "covered");
