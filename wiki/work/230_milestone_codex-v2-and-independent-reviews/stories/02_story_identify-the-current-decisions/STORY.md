@@ -4,7 +4,7 @@ number: 02
 slug: identify-the-current-decisions
 title: "A milestone and its stories share one review of the current decisions"
 parent: 230
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-12
 updated: 2026-12-14

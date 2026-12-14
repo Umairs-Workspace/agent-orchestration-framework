@@ -4,7 +4,7 @@ number: 00
 slug: recover-the-recorded-build
 title: "A direct code review clears the recorded build"
 parent: 230
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-12
 updated: 2026-12-14

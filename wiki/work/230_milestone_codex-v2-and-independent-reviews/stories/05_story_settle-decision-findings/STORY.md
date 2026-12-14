@@ -4,7 +4,7 @@ number: 05
 slug: settle-decision-findings
 title: "The operator can keep or return each decision and recover after a stop"
 parent: 230
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-12
 updated: 2026-12-14

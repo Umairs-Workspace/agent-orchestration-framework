@@ -4,7 +4,7 @@ number: 04
 slug: independent-decision-verdict
 title: "A fresh reviewer challenges decisions on Claude or Codex"
 parent: 230
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-12
 updated: 2026-12-14

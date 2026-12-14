@@ -4,7 +4,7 @@ number: 03
 slug: plan-the-decision-review
 title: "An operator can choose a decision reviewer and resume with the same settings"
 parent: 230
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-12
 updated: 2026-12-14
