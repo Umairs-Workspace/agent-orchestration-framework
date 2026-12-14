@@ -32,6 +32,7 @@ import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { appendRegressionRow, regressionRecordPath } from "@aof/work/regression-record";
 import { createItemStatusCommand } from "@aof/work/commands/item-status";
+import { decisionSubject } from "@aof/work/plan-store";
 const setItemStatus = _aofWorkspace.work.setItemStatus;
 const rollbackItemStatus = _aofWorkspace.work.rollbackItemStatus;
 const loadWorkspace = _aofWorkspace.work.loadWorkspace;
@@ -891,7 +892,7 @@ async function withReviewFixture({ codeReview = false, status = "in-progress", s
 
 // A loop continue build, settled done. `codeReview` is the loop declaration's own `{ on, source }`.
 async function loopBuild(item, minute, codeReview = null) {
-  const loop = { loopRunId: LOOP, scope: "22", phase: "build", ...(codeReview == null ? {} : { codeReview }) };
+  const loop = { loopRunId: LOOP, scope: item.ref.split("/")[0], phase: "build", ...(codeReview == null ? {} : { codeReview }) };
   const run = await runs.startRun(item, { brief: { loop }, now: instant(minute) });
   await runs.completeRun(item, { runId: run.runId, outcome: "done", now: instant(minute) });
   return run.runId;
@@ -1196,20 +1197,72 @@ workCodeReviewDoorTests.push({
 });
 
 workCodeReviewDoorTests.push({
-  name: "230/00 task02 · a different lens, decision pass or truncated tree pair cannot clear code review",
+  name: "230/00 task02 · a different lens or truncated tree pair cannot clear code review",
   run: () => withReviewFixture({ codeReview: true }, async ({ ctx, items }) => {
     const item = items["05"];
     const buildRunId = await loopBuild(item, 1);
     const [{ brief: { capture } }] = await runs.readRuns(item);
     const pair = capture.baseline + ".." + capture.after;
-    for (const [minute, phase, lens, changeId] of [
-      [2, "review", "security", pair], [3, "decision-review", null, pair], [4, "review", null, capture.after],
+    for (const [minute, lens, changeId] of [
+      [2, "security", pair], [4, null, capture.after],
     ]) {
-      const { runId } = await runs.startRun(item, { brief: { phase }, now: instant(minute) });
+      const { runId } = await runs.startRun(item, { brief: { phase: "review" }, now: instant(minute) });
       const review = { status: "complete", verdict: "clean", ref: item.ref, buildRunId, changeId, reviewRunId: runId, lens };
       await runs.recordReviewResult(item, { runId, review });
       await runs.completeRun(item, { runId, outcome: "done", now: instant(minute) });
       assert.equal((await assertRefused(ctx, item)).detail.build, buildRunId);
     }
+  }),
+});
+
+// A standalone story owns both reviews, so both gates read the same run history.
+function withOpenDecisionReview(body) {
+  return withReviewFixture({ codeReview: true }, async ({ ctx }) => {
+    const item = { type: "story", ref: "23", dir: path.join(ctx.workspace.workDir, "23_story_platform") };
+    await mkdir(item.dir);
+    await writeFile(path.join(item.dir, "STORY.md"),
+      "---\ntype: story\nnumber: 23\nslug: platform\ntitle: Platform\nstatus: in-review\n---\n# Platform\n");
+    await writeFile(path.join(item.dir, "ARCHITECTURE.md"), ADR_REGISTER);
+    const buildRunId = await loopBuild(item, 1);
+    assert.equal((await assertRefused(ctx, item)).detail.build, buildRunId);
+    const subject = () => decisionSubject(item, { readRuns: runs.readRuns });
+    const decisionReview = await subject();
+    assert.equal(decisionReview.state, "outstanding");
+    assert.equal(decisionReview.owed, true);
+    const { runId } = await runs.startRun(item, { brief: { phase: "decision-review", decisionReview }, now: instant(2) });
+    await assert.rejects(moveDone(ctx, item), { code: "decision-review-missing" });
+    await body({ ctx, item, buildRunId, runId, subject, decisionReview });
+  });
+}
+
+workCodeReviewDoorTests.push({
+  name: "230/00 task03 F-06 · a decision report clears only its own gate",
+  run: () => withOpenDecisionReview(async ({ ctx, item, buildRunId, runId, subject, decisionReview }) => {
+    const { owner, revision, members } = decisionReview;
+    const review = { kind: "decision-review", owner, revision, members, reviewRunId: runId, status: "complete", verdict: "clean", findings: [] };
+    await runs.recordReviewResult(item, { runId, review });
+    await runs.completeRun(item, { runId, outcome: "done", now: instant(3) });
+    const current = await subject();
+    assert.equal(current.revision, revision);
+    assert.equal(current.state, "covered");
+    assert.equal(current.owed, false);
+    assert.equal((await assertRefused(ctx, item)).detail.build, buildRunId);
+  }),
+}, {
+  name: "230/00 task03 F-06 · reject a code report on a decision run",
+  run: () => withOpenDecisionReview(async ({ ctx, item, buildRunId, runId, subject }) => {
+    const { capture } = (await runs.readRun(item, buildRunId)).brief;
+    const review = { status: "complete", verdict: "clean", ref: item.ref, buildRunId, changeId: capture.baseline + ".." + capture.after,
+      reviewRunId: runId, findings: [], blockers: [] };
+    await assert.rejects(runs.recordReviewResult(item, { runId, review }), { code: "review-result-invalid" });
+    const { brief } = await runs.readRun(item, runId);
+    assert.equal(brief.decisionReviewResult, undefined);
+    assert.equal(brief.reviewResult, undefined);
+    assert.equal((await subject()).owed, true);
+    await assert.rejects(moveDone(ctx, item), { code: "decision-review-missing" });
+    const code = createItemStatusCommand({}).codeReviewOwed({ runs: await runs.readRuns(item), settings: true });
+    assert.equal(code.build, buildRunId);
+    assert.equal(code.owed, true);
+    assert.equal(code.pass, null);
   }),
 });

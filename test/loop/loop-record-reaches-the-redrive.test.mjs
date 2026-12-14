@@ -17,6 +17,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // loop DID — read off the run records it wrote and the input the driver received — never off
 // the source of the code that was supposed to do it.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -61,6 +62,34 @@ function findingsIn(input) {
 
 /** Every run record the loop wrote for the story, oldest first. */
 const runsFor = async (fx, ref = "03/01") => (await invoke("work:run-status", { ref }, fx.ctx)).runs;
+
+// 230/00 task05 (F-10) — give each drive a distinct change, then reopen both
+// records and read the actual file from each recorded Git tree.
+function changingDriver(fx) {
+  execFileSync("git", ["init", "-q"], { cwd: fx.projectRoot });
+  let cycle = 0;
+  const writeCycle = () => writeFileSync(path.join(fx.projectRoot, "result.mjs"), `export default ${cycle};\n`);
+  writeCycle();
+  return completingDriver(fx, { onCommand() { cycle += 1; writeCycle(); } });
+}
+
+function assertBuildEvidence(fx, runs) {
+  assert.deepEqual(runs.map(({ brief }) => [brief.loop.phase, brief.loop.cycle]), [["build", 1], ["build", 2]]);
+  const tasks = path.relative(fx.projectRoot, path.join(fx.storyDir, "tasks")).split(path.sep).join("/");
+  for (const { runId, node, brief: { loop, capture } } of runs) {
+    const { baseline, after } = capture;
+    assert.deepEqual(capture, {
+      version: 1, ref: "03/01", node, buildRunId: runId, baseline, after,
+      work: "wiki/work", tasks, declared: [], blockers: [],
+      paths: ["result.mjs"], scope: ["result.mjs", `${tasks}/00_ready.feature`],
+    });
+    for (const [tree, cycle] of [[baseline, loop.cycle - 1], [after, loop.cycle]]) {
+      assert.match(tree, /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u);
+      const content = execFileSync("git", ["show", `${tree}:result.mjs`], { cwd: fx.projectRoot, encoding: "utf8" });
+      assert.equal(content, `export default ${cycle};\n`);
+    }
+  }
+}
 
 export const loopRecordReachesTheRedriveTests = [
   {
@@ -140,16 +169,20 @@ export const loopRecordReachesTheRedriveTests = [
       const fx = await gradingFixture({ cap: 2, reviewRounds: 9 });
       try {
         const spawn = stubRubric(emitsFailing([["beta", "beta did not close"]], ["alpha"]));
-        await runLoopBody({ scope: "03" }, gradingCtx(fx, { driver: completingDriver(fx), report: capturingReport(), spawn }));
+        await runLoopBody({ scope: "03" }, gradingCtx(fx, { driver: changingDriver(fx), report: capturingReport(), spawn }));
 
         const runs = await runsFor(fx);
+        assertBuildEvidence(fx, runs);
+        assert.equal(spawn.calls.length, 3, "one baseline and one grade per build");
         const redriven = runs.find((run) => run.brief?.loop?.cycle === 2 && run.brief?.loop?.phase === "build");
         assert.ok(redriven, "guard: the loop started a run to re-drive the build");
 
         // THAT RUN'S BRIEF CARRIES THE GRADE BESIDE THE LOOP DECLARATION.
         // The baseline the delta was taken against rides the same brief (2026-09-12), so the
         // record says what a re-drive's grade excluded as inherited — here nothing.
-        assert.deepEqual(Object.keys(redriven.brief), ["loop", "grade", "gradeBaseline"], "the brief carries the grade and the baseline beside the declaration and nothing else");
+        assert.deepEqual(Object.keys(runs[0].brief), ["loop", "gradeBaseline", "capture"]);
+        assert.deepEqual(Object.keys(redriven.brief), ["loop", "grade", "gradeBaseline", "capture"]);
+        assert.deepEqual(redriven.brief.gradeBaseline, runs[0].brief.gradeBaseline, "the re-drive keeps the original grading baseline");
         assert.deepEqual(redriven.brief.gradeBaseline.failures, [], "…a clean baseline: the failure below is the story's own");
         assert.equal(redriven.brief.grade.verdict, "fail");
         assert.deepEqual(redriven.brief.grade.failures.map((failure) => failure.case), ["beta"]);
@@ -319,7 +352,7 @@ export const loopRecordReachesTheRedriveTests = [
       try {
         assert.equal(fx.workspace.config.work.rubric, undefined, "guard: the fixture declares no rubric");
         seedInvalid(fx);
-        const driver = completingDriver(fx);
+        const driver = changingDriver(fx);
         const report = capturingReport();
         const spawn = stubRubric(emitsFailing());
         await runLoopBody({ scope: "03" }, gradingCtx(fx, { driver, report, spawn }));
@@ -334,8 +367,10 @@ export const loopRecordReachesTheRedriveTests = [
         assert.deepEqual(report.gradeLines(), [], "no rung announced itself for a rubric nobody declared");
 
         // AND NO GRADE KEY IS WRITTEN TO THE RUN'S BRIEF.
-        for (const run of await runsFor(fx)) {
-          assert.deepEqual(Object.keys(run.brief), ["loop"], "the brief carries the loop declaration and nothing else");
+        const runs = await runsFor(fx);
+        assertBuildEvidence(fx, runs);
+        for (const run of runs) {
+          assert.deepEqual(Object.keys(run.brief), ["loop", "capture"], "only the loop declaration and build evidence are recorded");
         }
 
         // AND THE THREE SHIPPED LOOP SUITES OBSERVE THE SAME PAYLOAD THEY OBSERVE TODAY.

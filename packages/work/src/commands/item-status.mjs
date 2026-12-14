@@ -7,7 +7,6 @@ import { budgetGroup } from "../doctor/budget.mjs";
 import { parseFeature } from "../feature-parse.mjs";
 import { appendRecordLine, readItemMeta } from "../records.mjs";
 import { admitThroughPlan, checkStepSkip, planCodeReview, rangeGates, readItemPlan, recordStepSkip, waivedSteps } from "../plan-gate.mjs";
-import { SIGN_OFF_FORM, SIGN_OFF_HEADING_TEXT, taskLabel, unsignedTasks } from "../uat-signoff.mjs";
 import { readWorkItemView } from "../store/work-item-store.mjs";
 import { writeText } from "@aof/foundation/fs";
 import {
@@ -477,6 +476,7 @@ const signOffDoc = (item) => (item.parent == null ? path.join(item.dir, VERIFICA
 async function admitThroughSignOff(item, projectRoot) {
   const tasks = await uatTasks(item);
   if (tasks.length === 0) return null;
+  const { SIGN_OFF_FORM, SIGN_OFF_HEADING_TEXT, taskLabel, unsignedTasks } = await import("../uat-signoff.mjs");
   const file = signOffDoc(item);
   // Named as the project names it, so the same move answers the same result wherever the project sits.
   const doc = path.relative(path.resolve(projectRoot), file).split(path.sep).join("/");

@@ -1,7 +1,6 @@
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
-import { decisionOwner, readDecisionRevision, compareDecisionRevision } from "./decision-review.mjs";
 import { STEP, PLAN_DIR, PLAN_FILE, serializePlan, serializeRangePlan, validatePlan, RANGE_RECORD_FILE } from "@aof/contracts/work-plan";
 
 // An item's plan on disk (229/ADR-001 §1): `<item folder>/execution/plan.json`. This module is the
@@ -22,6 +21,7 @@ export const planPathFor = (itemDir) => path.join(planDirFor({ itemDir }), PLAN_
 // Review attempts and checked reports live on the owner. A child can also carry a
 // one-run request on its refine declaration before the owner has a review run.
 export async function decisionSubject(item, { readRuns, runs = [] } = {}) {
+  const { decisionOwner, readDecisionRevision, compareDecisionRevision } = await import("./decision-review.mjs");
   const owner = decisionOwner(item);
   if (!owner) return null;
   const history = readRuns ? await readRuns(owner) : [];
@@ -49,6 +49,7 @@ export async function decisionSubject(item, { readRuns, runs = [] } = {}) {
 // Every writer checks the owner in its own checkout. A read for planning or
 // recovery returns the same evidence without spending an attempt.
 export async function decisionAdmission(item, { readRuns, enabled = false, choice, inspect = false } = {}) {
+  const { decisionOwner } = await import("./decision-review.mjs");
   const owner = item?.dir && decisionOwner(item);
   if (!owner) return null;
   const history = await readRuns(owner);
