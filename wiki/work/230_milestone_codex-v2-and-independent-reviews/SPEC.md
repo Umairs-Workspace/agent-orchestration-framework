@@ -204,12 +204,12 @@ and never counts as a clean verdict. A generic plan skip cannot substitute for i
 
 ## Stories
 
-- [ ] [00 · A direct code review clears the recorded build](stories/00_story_recover-the-recorded-build/STORY.md)
+- [x] [00 · A direct code review clears the recorded build](stories/00_story_recover-the-recorded-build/STORY.md)
 - [x] [01 · Codex launches with the helper settings and assets it validated](stories/01_story_codex-launch-checks/STORY.md)
-- [ ] [02 · A milestone and its stories share one review of the current decisions](stories/02_story_identify-the-current-decisions/STORY.md)
-- [ ] [03 · An operator can choose a decision reviewer and resume with the same settings](stories/03_story_plan-the-decision-review/STORY.md)
-- [ ] [04 · A fresh reviewer challenges decisions on Claude or Codex](stories/04_story_independent-decision-verdict/STORY.md)
-- [ ] [05 · The operator can keep or return each decision and recover after a stop](stories/05_story_settle-decision-findings/STORY.md)
+- [x] [02 · A milestone and its stories share one review of the current decisions](stories/02_story_identify-the-current-decisions/STORY.md)
+- [x] [03 · An operator can choose a decision reviewer and resume with the same settings](stories/03_story_plan-the-decision-review/STORY.md)
+- [x] [04 · A fresh reviewer challenges decisions on Claude or Codex](stories/04_story_independent-decision-verdict/STORY.md)
+- [x] [05 · The operator can keep or return each decision and recover after a stop](stories/05_story_settle-decision-findings/STORY.md)
 - [x] [06 · Refinement pauses before contracts and every build checks the current review](stories/06_story_gate-contracts-and-builds/STORY.md)
 - [x] [07 · An orchestrated build can delegate work within a single story](stories/07_story_delegate-within-a-story/STORY.md)
 
