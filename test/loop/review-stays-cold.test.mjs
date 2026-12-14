@@ -145,6 +145,10 @@ export const reviewStaysColdTests = [
 // ── 222/01 · the independent review drive (ADR-001, ADR-002) ──────────────────────────────────────
 
 const reviewDriverCommand = _aofApplication.getCommand("work:drive-review");
+// Operator cases must not inherit a loop identity when the suite runs inside a loop session.
+const OPERATOR_ENV = { AOF_RUN_ID: undefined, AOF_LOOP_RUN_ID: undefined, AOF_LOOP_RESULT_FILE: undefined };
+const asOperator = ctx => ({ ...ctx, globalWorkStoreOptions: { ...ctx.globalWorkStoreOptions,
+  env: { ...ctx.globalWorkStoreOptions?.env, ...OPERATOR_ENV } } });
 const { runs: runStore, transitions } = _aofApplication.execution;
 const STORY = { ref: "03/01", type: "story" };
 const gitEnv = { ...process.env, GIT_AUTHOR_NAME: "fixture", GIT_AUTHOR_EMAIL: "fixture@example.invalid", GIT_COMMITTER_NAME: "fixture", GIT_COMMITTER_EMAIL: "fixture@example.invalid" };
@@ -301,7 +305,7 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
       fx.workspace.config.work.loop.maxAttempts = 2;
       writeFileSync(fx.workspace.configPath, JSON.stringify(fx.workspace.config));
       const fake = createFakePtySpawn({ onWrite({ chunk, emitExit }) { respond(chunk); emitExit(0); } });
-      const ctx = { ...fx.ctx, globalWorkStoreOptions: { env: { AOF_GLOBAL_HOME: root + "-home" } },
+      const ctx = { ...fx.ctx, globalWorkStoreOptions: { env: { ...OPERATOR_ENV, AOF_GLOBAL_HOME: root + "-home" } },
         agentSessionDriverOptions: { trustWorktree: async () => {}, ptySpawn: fake.spawn, which: createFakeWhich(["claude"]),
           watchTranscriptSessionId: async () => "fresh-id", commandDelayMs: 0 } };
       const invoke = (id, args, context = ctx) => _aofApplication.getCommand("work:" + id).run(args, context);
@@ -459,7 +463,7 @@ export const independentReviewDriveTests = [
       const ref = "03/01";
       const adr = path.join(fx.milestoneDir, "ARCHITECTURE.md");
       writeFileSync(adr, "## ADR-003 · Interface\nShared\n");
-      const invoke = (id, args) => _aofApplication.getCommand("work:" + id).run({ ref, ...args }, fx.ctx);
+      const invoke = (id, args) => _aofApplication.getCommand("work:" + id).run({ ref, ...args }, asOperator(fx.ctx));
       assert.ok((await invoke("drive-build", { dryRun: true })).command);
       fx.workspace.config.work.agents = { decisionReview: { model: "sonnet" } };
       const child = { ref, type: "story", dir: fx.storyDir };
