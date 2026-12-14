@@ -6,6 +6,13 @@ updated: 2026-12-14
 
 ## Progress
 
+2026-12-14 — **04 and 05 rebuilt and in review.** The five repair tasks are checked.
+ADR-009 replaces the one-turn decision limit and ADR-010 preserves an answer only for a
+unique, unchanged concern. F-16, F-17, F-19, F-20 and F-22 have implementation and test
+evidence. F-18 and F-21 remain deferred. The seven AOF rebuild records are at `35e9cebe`.
+F-15 requires actual security verdicts for those records. No waiver was used. The regression
+gate started on `6c98c8d6`. [Verification](VERIFICATION.md) records the outstanding manual checks.
+
 2026-12-14 — **Verification declined again; 230/06 accepted.** F-01 to F-14 are fixed, and a
 618-file sweep passed 4,878 of 4,878 cases. [Eight new findings](VERIFICATION.md#findings):
 - F-16, F-19 and F-20 return 230/04 to development, as tasks 09 to 11.

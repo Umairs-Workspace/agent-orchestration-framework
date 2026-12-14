@@ -23,6 +23,48 @@ The live checks below record which behaviours were observed outside the scripted
 
 ## Verification evidence
 
+### Security reviews on rebuilt changes
+
+Verifies → F-15. The plan gate reads the completed security review for the story’s current build.
+
+| Story | Build run | Security review run | Verdict |
+| --- | --- | --- | --- |
+| 230/07 | `20261214T164649805Z-0003` | `20261214T164758390Z-0004` | clean |
+
+### Repairs after the second decline on 2026-12-14
+
+- **Passed** · verifies → 230/04 tasks 09, 10 and 12, FF-23005 and FF-23006.
+  Both runtime fixtures passed the reviewer run and owner directory through the child environment.
+  A skip and an answer for another owner were refused without altering that owner's finding.
+  The Claude binding used a test trust store for a lane, a main checkout with opt-in, a previously
+  trusted main checkout and a main checkout without consent. Only the last refused. No test granted
+  the operator's consent. Public direct and nested briefs were refused. Admission ignored
+  uncoordinated and retried results and kept the unanswered finding despite a later clean result.
+- **Passed** · verifies → 230/04 task 11 and task 01 input boundary. Both fixture transports
+  supplied the complete 22,000-character decision and 4,000-character history separately from the
+  short launch text. Editing or replacing the input invalidated settlement. In a fresh v2 project,
+  a live Codex session read 33 invented scheduling ADRs (12,597 characters) on revision
+  `adda59ac`. Review `20261214T165525651Z-0001` returned a complete finding citing ADR-033
+  at line 98. It explained how adding a music school required a service deployment. AOF parked
+  the question. This trial used no private project excerpts. The historical replay in task 00 E2
+  and the interactive Codex origin in task 01 remain separate manual checks.
+- **Passed in fixtures** · verifies → 230/05 task 05 and E8–E9. A change of ordinal, question
+  and presentation whitespace preserved the reason and its source run. A changed decision,
+  citation, affected party, consequence or duplicate on either side required a fresh answer.
+  The earlier live E12 observations predate ADR-010. A different account of the impact can
+  still require a new answer.
+- **Build checks** · 43 focused cases passed for the first change, followed by the 26-suite
+  AOF run on `4e4ae7a`. Both answer-retention cases passed, followed by the four-suite
+  AOF run on `b8197b2`. Both named runs exited zero. The inline structural, behavioural,
+  craft and security checks found no further blocker for the repaired cases. The independent
+  security lens is recorded separately.
+- **Build evidence** · verifies → F-15. In a detached checkout for each of 00–05 and 07,
+  replayed the story’s declared engineering changes from the pre-230 tree `8a6b2297`
+  against the final sibling versions. Each replay used AOF build start and completion, syntax
+  checks, validation and doctor. The sealed path sets matched the applied patches exactly
+  (26, 24, 9, 36, 39, 26 and 16 paths respectively). The main checkout accepted each original
+  record in a security review dry run. No plan step was waived. A dry run supplies no verdict.
+
 ### Re-verification on 2026-12-14
 
 The target was `68b72606`, after the repair build for F-01 to F-14. Each live trial used a
@@ -222,14 +264,14 @@ a separate security-review step in the real plans.
 | F-12 | FF-5301 measures 205 reachable modules in the configured worker facade against 202. | Regression | Blocker | This is a new dependency set since 229, distinct from the 191 and 193 closures. Trace the additional imports before admitting any increase. | 230/04 task 07 | Fixed at `68b72606`; green in the 2026-12-14 sweep |
 | F-13 | FF-16801 rejects the duplicate item type to document mapping in decision-review/driver.mjs line 23. | Defect | Blocker | Recurs after m210/F-08. Use the shared record mapping to choose the approved objective and retain the input boundary. | 230/04 task 08 | Fixed at `68b72606`; green in the 2026-12-14 sweep |
 | F-14 | FF-21301 rejects the truthiness check for `--all` in the checkpoint handoff at coordinator.mjs line 78. | Regression | Blocker | No prior candidate. Preserve the strict whole-scope guard and verify that autonomous mode is independent. | 230/06 task 07 | Fixed at `68b72606`; green in the 2026-12-14 sweep |
-| F-15 | All eight story plans require `security-review`, and no story has a passing security-review record. Only 06's build capture is current. 06's review is recorded clean on run `20261214T134248844Z-0003`. The other seven refuse `review-capture-unavailable` because later sibling repairs edited files inside their declared scope. Each move to done is refused `plan-step-missing`. | Gap | Blocker | Same class as m129/F-50: a build driven outside the loop lacks the evidence the loop would have written. This is a distinct incident. Departs from m126/F-36: nothing was fabricated here. The reviews were never run. The stale captures follow ADR-001 as designed. | Operator: `--skip-step security-review --skip-reason` per story, or a new build capture and a security-lens review for each | Open |
-| F-16 | The decision reviewer launches without `AOF_RUN_ID` or `AOF_RUN_ITEM_DIR` (`decision-review/driver.mjs`, `launch`), unlike the code-review drive. The operator-only guards on `--skip-decision-review` (`coordinator.mjs`) and decision answers (`resume.mjs`) test only those variables. So a reviewer launched by a direct drive can skip or answer another owner's review, and the result is recorded as operator consent. | Defect | Blocker | No prior candidate. This breaks T4 and FF-23006's "automated invocations cannot manufacture a skip". Found by the independent security judgement and confirmed in the code. | 230/04 task 09 | Open |
-| F-17 | `aof work run-start` stores a forged `phase: "decision-review"` brief with a self-chosen reviewer. The direct drive runs it without `brief.coordinated`. `decisionSubject` then counts the newest clean result for a revision, even over unanswered findings for that revision. | Defect | Non-blocker | Needs a session with a shell to forge records against its instructions, which SECURITY.md's residual risk accepts. Departs from m57/F-57-M-1, a second ceiling home rather than forged evidence. | backlog `story_decision-review-evidence-holds-its-ground` | Deferred |
+| F-15 | All eight story plans require `security-review`, and no story has a passing security-review record. Only 06's build capture is current. 06's review is recorded clean on run `20261214T134248844Z-0003`. The other seven refuse `review-capture-unavailable` because later sibling repairs edited files inside their declared scope. Each move to done is refused `plan-step-missing`. | Gap | Blocker | Same class as m129/F-50: a build driven outside the loop lacks the evidence the loop would have written. This is a distinct incident. Departs from m126/F-36: nothing was fabricated here. The reviews were never run. The stale captures follow ADR-001 as designed. | Rebuild all seven stale captures, then run the security lens on each | Open, captures rebuilt at `35e9cebe` |
+| F-16 | The decision reviewer launches without `AOF_RUN_ID` or `AOF_RUN_ITEM_DIR` (`decision-review/driver.mjs`, `launch`), unlike the code-review drive. The operator-only guards on `--skip-decision-review` (`coordinator.mjs`) and decision answers (`resume.mjs`) test only those variables. So a reviewer launched by a direct drive can skip or answer another owner's review, and the result is recorded as operator consent. | Defect | Blocker | No prior candidate. This breaks T4 and FF-23006's "automated invocations cannot manufacture a skip". Found by the independent security judgement and confirmed in the code. | 230/04 task 09 | Fixed at `3960b5b3`, both launch fixtures passed |
+| F-17 | `aof work run-start` stores a forged `phase: "decision-review"` brief with a self-chosen reviewer. The direct drive runs it without `brief.coordinated`. `decisionSubject` then counts the newest clean result for a revision, even over unanswered findings for that revision. | Defect | Non-blocker | Needs a session with a shell to forge records against its instructions, which SECURITY.md's residual risk accepts. Departs from m57/F-57-M-1, a second ceiling home rather than forged evidence. | 230/04 task 12 | Fixed at `3960b5b3` for supported commands |
 | F-18 | Relabelling a reviewed entry `Stage: build` or `verify` removes it from membership. The next review sees only the remaining members, nobody is shown the removal, and after one clean review the choice is outside review for good. ADR-003 says relabelling cannot remove a reviewed choice. 02 E6 accepts the weaker "reports its removal". | Gap | Non-blocker | No prior candidate. The edit is visible and forces one fresh review. | backlog `story_decision-review-evidence-holds-its-ground` | Deferred |
-| F-19 | On Claude the decision reviewer stops at the folder-trust screen in any checkout Claude has not trusted. `launch` passes no `trustWorktree`, while the code drive passes `laneTrust`, so `aof work auto-approve --trust` does not help. The CLI says only "Session did not complete", spends an attempt and records no session. This explains 2026-12-13's Claude "Session did not complete" rows. | Defect | Blocker | Departs from m229/F-02, a lane halt that exited 0. Here the launch skips the trust step itself. Reproduced outside any sandbox in three projects. | 230/04 task 10 | Open |
-| F-20 | The reviewer prompt inlines the objective, every ADR block and decision, and history capped at 1,200 characters per file, under the 8,000-character phase-brief bound. 230's own ARCHITECTURE.md is 20,789 bytes. ai-workforce-platform 12, a five-ADR live refine (about 11 KB) and a three-decision milestone (about 8.5 KB) were all refused `decision-review-input`, with no remedy. | Design defect | Blocker | Honours m72/F-72-AS, m126/F-22 and F-23, and m127/F-10 and F-22: the same 8,000-character ceiling meeting real milestone content. Here the driver refuses where the brief compiler condensed. ADR-006 chose "keep the existing one-turn size bound", so refine supersedes that choice first. | refine supersedes ADR-006's bound, then 230/04 task 11 | Open |
+| F-19 | On Claude the decision reviewer stops at the folder-trust screen in any checkout Claude has not trusted. `launch` passes no `trustWorktree`, while the code drive passes `laneTrust`, so `aof work auto-approve --trust` does not help. The CLI says only "Session did not complete", spends an attempt and records no session. This explains 2026-12-13's Claude "Session did not complete" rows. | Defect | Blocker | Departs from m229/F-02, a lane halt that exited 0. Here the launch skips the trust step itself. Reproduced outside any sandbox in three projects. | 230/04 task 10 | Fixed at `3960b5b3`, four trust cases passed |
+| F-20 | The reviewer prompt inlines the objective, every ADR block and decision, and history capped at 1,200 characters per file, under the 8,000-character phase-brief bound. 230's own ARCHITECTURE.md is 20,789 bytes. ai-workforce-platform 12, a five-ADR live refine (about 11 KB) and a three-decision milestone (about 8.5 KB) were all refused `decision-review-input`, with no remedy. | Design defect | Blocker | Honours m72/F-72-AS, m126/F-22 and F-23, and m127/F-10 and F-22: the same 8,000-character ceiling meeting real milestone content. Here the driver refuses where the brief compiler condensed. ADR-006 chose "keep the existing one-turn size bound", so refine supersedes that choice first. | ADR-009 and 230/04 task 11 | Fixed at `3960b5b3`, live Codex confirmed |
 | F-21 | When the reviewer omits the completion sentinel, `aof work drive decision-review` waits for the 15-minute idle fallback after its report is valid. Measured: report at 14:31:58Z, return at 14:47:01Z. | Defect | Non-blocker | Departs from m69/F-69-V4, a binding of the idle constant. Here no early check for a valid report exists. | backlog `story_decision-review-evidence-holds-its-ground` | Deferred |
-| F-22 | A kept answer never carried forward in three live revision cycles, two on 2026-12-14 and one on 2026-12-13. Each re-review reworded the finding on the unchanged choice, so ADR-007 and 05 E9 treat it as new and the operator answers the same challenge again. The SPEC's operator check, "the first answer is honoured", cannot be shown with live reviewers. | Design question | Non-blocker | No prior candidate. The code follows ADR-007 and E9. Whether an answer should follow the unchanged decision rather than the finding's wording is the operator's call. | Operator decision | Open |
+| F-22 | A kept answer never carried forward in three live revision cycles, two on 2026-12-14 and one on 2026-12-13. Each re-review reworded the finding on the unchanged choice, so ADR-007 and 05 E9 treat it as new and the operator answers the same challenge again. The SPEC's operator check, "the first answer is honoured", cannot be shown with live reviewers. | Design question | Non-blocker | No prior candidate. The code follows ADR-007 and E9. Whether an answer should follow the unchanged decision rather than the finding's wording is the operator's call. | ADR-010 and 230/05 task 05 | Fixed at `6c98c8d6` for uniquely matched concerns |
 
 The fourteen stream-wide recalls and their 47 candidate verdicts
 are in FEEDBACK.ndjson. The 33 individual comparison failures are listed in STATE.md.
@@ -237,6 +279,13 @@ They predate story 07. Only the live-stream dependency is known to predate the m
 The eight 2026-12-14 recalls (F-15 to F-22) are recorded on 230 with `aof memory record-recall`.
 
 ## Validation
+
+On the repaired tree, 74 focused cases passed across 24 suite files selected by story
+and fitness function, including FF-23001 through FF-23007. Validation returned `[]`.
+Controls reported 33 warnings, zero errors and zero plan errors. Doctor reported 15
+warnings (eight rubric joins, four file dates, numbering, runner and dependencies),
+zero errors and no unresolved controls. The 46 task files include seven manual scenarios
+and no UAT. All finding tags resolve. The outstanding live checks still prevent a full pass.
 
 On 2026-12-14, after this round's records:
 
@@ -261,6 +310,12 @@ On 2026-12-13:
   dependency edges. There were no unresolved controls.
 
 ## Accept decision
+
+### Acceptance after the repairs
+
+**Milestone open.** Accepted stories on 2026-12-14 include 230/06, 230/07. Each passed its required security step without a waiver.
+
+### Earlier decisions
 
 **Declined again on 2026-12-14.** F-01 to F-14 are fixed and the targeted sweep is green.
 Four blockers remain open:

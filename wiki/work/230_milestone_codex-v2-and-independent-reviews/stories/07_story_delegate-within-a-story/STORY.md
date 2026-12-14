@@ -4,10 +4,10 @@ number: 07
 slug: delegate-within-a-story
 title: "An orchestrated build can delegate work within a single story"
 parent: 230
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-002, ADR-008]
