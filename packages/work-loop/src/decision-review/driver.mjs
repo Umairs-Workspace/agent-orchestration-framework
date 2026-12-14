@@ -20,7 +20,7 @@ async function approved(root, file) {
   return readFile(actual, "utf8");
 }
 
-async function material(root, item, choice, inputs, refs) {
+async function material(root, item, choice, inputs, refs, workDir) {
   if (!["milestone", "story"].includes(item.type)) throw refuse("Invalid decision owner");
   const scope = inputs.recordDocs[item.type];
   const at = name => relative(root, path.join(item.dir, name));
@@ -49,6 +49,11 @@ async function material(root, item, choice, inputs, refs) {
     for (const file of files) {
       if (typeof file !== "string" || !file.match(/\.(?:md|[cm]?[jt]sx?|py|rs|go|java|rb|cs|sql)$/iu)
           || /(?:^|\/)(?:\.|runs?\/|transcripts?\/|chat\/|execution\/)/iu.test(file)) throw refuse("Invalid review source");
+      // History is an earlier decision register in the work stream. A source
+      // excerpt is code. A request, plan or note is neither.
+      const register = ["DECISIONS.md", "ARCHITECTURE.md"].includes(path.basename(file))
+        && path.resolve(root, file).startsWith(path.resolve(workDir) + path.sep);
+      if (kind === "history" ? !register : /\.md$/iu.test(file)) throw refuse("Unapproved review reference");
       const text = clean(await approved(root, file));
       view.push({ path: file, [kind]: kind === "history" ? text : text.slice(0, 1200) });
     }
@@ -82,13 +87,16 @@ async function protectedFiles(item, { projectRoot: root, workDir }, lens) {
   async function visit(file) {
     const stat = await lstat(file).catch(error => { if (error.code !== "ENOENT") throw error; });
     if (!stat) return;
+    // A permission or ownership change can expose a file without changing its bytes.
+    const access = [stat.mode, stat.uid, stat.gid].join(":");
     if (stat.isDirectory()) {
+      hashes.set(relative(root, file) + "/", access);
       for (const child of await readdir(file)) await visit(path.join(file, child));
     } else {
       if (!stat.isFile()) throw refuse("Cannot verify a linked work record");
       const bytes = await readFile(file);
       if (file === queue) heartbeats = { bytes, dev: stat.dev, ino: stat.ino, links: stat.nlink };
-      hashes.set(relative(root, file), createHash("sha256").update(bytes).digest("hex"));
+      hashes.set(relative(root, file), access + ":" + createHash("sha256").update(bytes).digest("hex"));
     }
   }
   // A sibling run can be ignored by Git even in a tracked work stream.
@@ -137,7 +145,7 @@ export async function driveDecisionReview(services) {
   const current = async () => inputs.readDecisionRevision(item, { runs: await runs.readRuns(item) });
   const subject = await current();
   if (subject?.revision !== expected.revision || !subject.members.length) throw refuse("Decision revision changed before review");
-  const view = await material(root, item, subject, inputs, recorded.brief.decisionReviewInput);
+  const view = await material(root, item, subject, inputs, recorded.brief.decisionReviewInput, ctx.workspace.workDir);
   const prompt = dir => [
     "Review these decisions independently. Read the installed lens " + lens + " first.",
     "Write one JSON report to " + dir + "/report.json (at most " + REPORT_BYTES + " bytes). Change nothing else.",

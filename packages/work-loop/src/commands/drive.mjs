@@ -670,7 +670,10 @@ export function createPhaseDrivers({
         const managed = input.run ?? ctx.loopDrive?.runId ?? null;
         const recorded = managed == null ? null : (await readRuns(item)).find(run => run.runId === managed);
         if (phase === "build" && !input.dryRun) await checkDecisions?.(ctx, item, { choice: recorded?.brief?.loop?.decisionReview });
-        if (reviewing && (recorded?.brief?.loop?.phase ?? recorded?.brief?.phase) === "decision-review") {
+        // A decision-review run is launched only by its coordinator, through the review route.
+        // Any other phase would start a second session under the reserved run ID.
+        if ((recorded?.brief?.loop?.phase ?? recorded?.brief?.phase) === "decision-review") {
+          if (!reviewing) throw commandError("Only the decision coordinator may launch run " + managed + ".", "decision-review-input", 409);
           const { driveDecisionReview } = await import("../decision-review/driver.mjs");
           return driveDecisionReview({ item, recorded, ctx, dryRun: input.dryRun, decisionInputs,
             prepareClaudeReview: ctx.agentSessionDriverOptions?.trustWorktree ?? prepareClaudeReview(ctx.workspace),

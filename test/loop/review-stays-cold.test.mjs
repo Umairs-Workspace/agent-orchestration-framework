@@ -219,7 +219,7 @@ const challenge = { decisionId: "D1", citation: "DECISIONS.md:1", affected: "Pla
   consequence: "A new client requires platform changes", question: "Who should own the key?" };
 
 export async function decisionLaunch({ runtime = "claude", version = "1", lens = "original", output = value => value,
-  edit, exit = 0, oversized = false, cancel = false, verify, recover, selection, catalog, claudeCommand, autoApprove, seedQueue, owner = "08", coordinated = true, publicDrive = false } = {}) {
+  edit, exit = 0, oversized = false, cancel = false, verify, recover, selection, catalog, claudeCommand, autoApprove, seedQueue, owner = "08", coordinated = true, publicDrive = false, references, localConfig } = {}) {
   const native = runtime === "codex";
   let typed, file, root, evidence;
   const abort = new AbortController();
@@ -260,7 +260,12 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
     if (lens !== "missing") writeFileSync(installed, lens === "original" ? asset.content : "old");
     mkdirSync(path.join(root, ".aof"), { recursive: true });
     writeFileSync(path.join(root, ".aof/aof.config.json"), "{}");
-    writeFileSync(path.join(root, "history.md"), "Earlier integration https://private.invalid/OLD_CHAT\n" + entry.replace("SECRET_ID", "HISTORY_SECRET"));
+    // Approved history is an earlier register in the work stream.
+    const earlier = path.join(native ? path.dirname(item.dir) : fx.workspace.workDir, "06_milestone_earlier", "DECISIONS.md");
+    mkdirSync(path.dirname(earlier), { recursive: true });
+    writeFileSync(path.join(root, "request.md"), "Original request REQUEST_MARKER\n");
+    if (localConfig != null) writeFileSync(path.join(root, ".aof/aof.config.local.json"), "{}", { mode: localConfig });
+    writeFileSync(earlier, "Earlier integration https://private.invalid/OLD_CHAT\n" + entry.replace("SECRET_ID", "HISTORY_SECRET"));
     writeFileSync(path.join(root, ".gitignore"), "wiki/work/07_story_peer/runs/\n.aof/aof.config.local.json\n");
     if (!native) {
       mkdirSync(path.join(item.dir, "tasks"));
@@ -270,7 +275,7 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
     }
     if (oversized) {
       writeFileSync(register, entry.replace("Hold key", "x".repeat(22000) + " End of decision") + entry.replace("D1", "D2"));
-      writeFileSync(path.join(root, "history.md"), "h".repeat(4000) + " End of history https://private.invalid/OLD_CHAT");
+      writeFileSync(earlier, "h".repeat(4000) + " End of history https://private.invalid/OLD_CHAT");
     }
     if (seedQueue) {
       mkdirSync(path.join(item.dir, "runs"), { recursive: true });
@@ -311,9 +316,10 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
       return;
     }
     const { record } = await transitions.transitionRunStart(item, { brief: { phase: "decision-review", coordinated, decisionReview,
-      decisionReviewInput: { sources: ["src/app.mjs"], history: ["history.md"] }, request: "REQUEST_MARKER", transcript: "TRANSCRIPT_MARKER" } });
+      decisionReviewInput: references ?? { sources: ["src/app.mjs"], history: [path.relative(root, earlier).replaceAll("\\", "/")] }, request: "REQUEST_MARKER", transcript: "TRANSCRIPT_MARKER" } });
     const fake = createFakePtySpawn({ onWrite({ chunk, emitExit }) { respond(chunk); emitExit(exit); } });
-    const command = native ? fx.drivers.reviewDriverCommand : claudeCommand?.(item) ?? reviewDriverCommand;
+    const command = publicDrive === "verify" ? (native ? fx.drivers.createPhaseDriverCommand("verify") : verifyDriverCommand)
+      : native ? fx.drivers.reviewDriverCommand : claudeCommand?.(item) ?? reviewDriverCommand;
     const drive = () => command.run({ ref: item.ref, run: record.runId }, { ...fx.ctx, workspace: fx.workspace,
       ...(publicDrive ? {} : { decisionReviewRunId: record.runId }),
       agentSessionDriverOptions: { ...(claudeCommand ? {} : { trustWorktree: async () => {} }),
@@ -673,6 +679,14 @@ export const independentReviewDriveTests = [
       assert.doesNotMatch(history, /HISTORY_SECRET|OLD_CHAT|CHAT_MARKER/u);
     }
   } },
+  { name: "230/04 F-44 · history must be an earlier decision register and sources must be code", async run() {
+    for (const runtime of ["claude", "codex"]) {
+      for (const references of [{ history: ["request.md"] }, { history: ["wiki/work/08_story_platform/STORY.md"] },
+        { sources: ["request.md"] }]) {
+        await assert.rejects(decisionLaunch({ runtime, references }), /Unapproved review reference/u, JSON.stringify(references));
+      }
+    }
+  } },
   { name: "230/04 F-25 · ignored sibling records and local config are protected", async run() {
     for (const name of ["wiki/work/07_story_peer/runs/r7.json", "wiki/work/07_story_peer/runs/.heartbeats.ndjson.batch",
       ".aof/aof.config.local.json"]) {
@@ -684,9 +698,15 @@ export const independentReviewDriveTests = [
       assert.equal(saved.status, "incomplete", name);
       assert.match(saved.reason, /Reviewer changed/u);
     }
+    // Widening access to an ignored file leaves its bytes unchanged.
+    const { saved } = await decisionLaunch({ localConfig: 0o600, edit({ root }) {
+      chmodSync(path.join(root, ".aof/aof.config.local.json"), 0o644);
+    } });
+    assert.equal(saved.status, "incomplete");
+    assert.match(saved.reason, /aof\.config\.local\.json/u);
   } },
   { name: "230/04 F-26 · a public drive cannot borrow a coordinated decision run", async run() {
-    for (const runtime of ["claude", "codex"]) await decisionLaunch({ runtime, publicDrive: true });
+    for (const runtime of ["claude", "codex"]) for (const publicDrive of [true, "verify"]) await decisionLaunch({ runtime, publicDrive });
     await decisionLaunch({ async recover({ drive, calls }) {
       assert.equal((await drive()).state, "covered");
       assert.equal(calls.length, 1);

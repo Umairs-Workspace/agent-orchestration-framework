@@ -11,3 +11,4 @@ Feature: Protect ignored work records and local settings
       | an ignored sibling run          |
       | a sibling heartbeat batch       |
       | the local configuration override |
+      | the permissions of the local configuration override |

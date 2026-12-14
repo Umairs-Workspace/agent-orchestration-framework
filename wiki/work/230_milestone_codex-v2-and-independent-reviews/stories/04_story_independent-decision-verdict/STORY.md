@@ -44,6 +44,7 @@ so that I can see when a reasonable local choice would make another client depen
 - [x] `tasks/15_protect-ignored-work.feature` — Protect ignored work records and local settings.
 - [x] `tasks/16_require-coordinator-launch.feature` — Reserve the launch for the coordinator holding the lock.
 - [x] `tasks/17_reject-duplicate-fields.feature` — Reject ambiguous decision reports.
+- [x] `tasks/18_admit-only-approved-history.feature` — Admit only earlier decision registers as history and code as sources.
 
 ## Notes
 
