@@ -104,7 +104,7 @@ export function assembleCommandsDrive({ checkDecisions, commandsAssess, meshLaun
   const decision = createDecisionCommand({
     resolveWorkspaceId, resolveItemExact, requireLocalCheckout, readRuns, resolveExecution,
     assess: commandsAssess?.assessCommand.run,
-    transitionRunStart, transitionRunComplete, runs: runStoreServices, asks: loopAskRequestServices,
+    transitionRunStart, transitionRunComplete, runs: runStoreServices, askRequests: loopAskRequestServices,
     askEnvFor: loopAskServices.askEnvFor, driver: implementation.reviewDriverCommand,
     lock: meshLauncherLockServices?.acquireMeshLauncherLock, ceiling: commandsRunRetryServices?.resolveAttemptCeiling,
     async selection() {

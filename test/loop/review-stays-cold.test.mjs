@@ -453,6 +453,9 @@ export const independentReviewDriveTests = [
       assert.ok([a, b].some(r => r.state === "active"));
       const first = await drive();
       assert.match(first.message, /F1.*keep <reason>/u);
+      const persisted = (await history()).find(r => r.runId === first.runId).asks;
+      assert.equal(persisted.length, 1, "concurrent delivery and replay record the first question once");
+      assert.ok(persisted[0].question.includes(first.decisionToken));
       assert.equal((await invoke("questions", {})).length, 1);
       for (const text of ["keep   ", "skip", "keep why and return"]) await assert.rejects(answer(first.decisionToken + " " + text));
       const second = await answer(first.decisionToken + " keep migration in May");
@@ -466,7 +469,10 @@ export const independentReviewDriveTests = [
       assert.equal((await drive()).state, "retained");
       assert.equal((await invoke("questions", {})).length, 0);
       const records = await history();
-      assert.deepEqual(records.at(-1).brief.decisionProgress.answers.map(a => a.reason), ["migration in May", "public"]);
+      const settled = records.find(r => r.runId === first.runId);
+      assert.equal(settled.asks.length, 2);
+      assert.ok(settled.asks[1].question.includes(second.decisionToken));
+      assert.deepEqual(settled.brief.decisionProgress.answers.map(a => a.reason), ["migration in May", "public"]);
       assert.equal(records[0].brief.decisionReviewResult.verdict, "findings");
       assert.equal(calls.length, 1);
     } });

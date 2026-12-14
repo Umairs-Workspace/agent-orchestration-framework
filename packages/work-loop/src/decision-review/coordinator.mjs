@@ -51,7 +51,7 @@ export async function coordinateDecision(ports, input, ctx, mode) {
     throw invalid("Name the owning milestone or standalone story.");
   }
   ports.requireLocalCheckout(item, ref);
-  const dir = ports.asks.loopAsksDir(env);
+  const dir = ports.askRequests.loopAsksDir(env);
   const workspaceId = ports.resolveWorkspaceId(ctx.workspace);
   const key = createHash("sha256").update(workspaceId + "/" + item.ref).digest("hex");
   const lock = await ports.lock({ paths: { meshRoot: dir }, lockName: key + ".decision.lock" });
@@ -63,7 +63,7 @@ export async function coordinateDecision(ports, input, ctx, mode) {
 
 async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }) {
   const { ref } = item;
-  const { asks, runs, readRuns } = ports;
+  const { askRequests, runs, readRuns } = ports;
   const history = await readRuns(item);
   const active = history.find(run => ["running", "queued"].includes(run.state));
   let checkpoint = history.findLast(run => run.brief?.decisionCheckpoint)?.brief.decisionCheckpoint;
@@ -132,7 +132,7 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
   if (owner && selection(owner).revision !== revision) {
     if (skip || mode === "answer") throw invalid("Decisions changed. Check the current revision with " + remedy);
     await close(owner, false);
-    await asks.clearAsk(dir, owner.runId);
+    await askRequests.clearAsk(dir, owner.runId);
     owner = null;
   }
   const previous = history.findLast(run => phase(run) === resolving && run.state === "done" && resolution(run)?.revision === revision);
@@ -172,7 +172,7 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
   const nextFinding = () => checked?.findings.find(f => !progress.answers.some(a => a.id === f.id));
   const token = f => runId + "/" + checked.reviewRunId + "/" + f.id;
   const last = () => owner.asks.at(-1);
-  let ask = await asks.readAsk(dir, runId);
+  let ask = await askRequests.readAsk(dir, runId);
   if (ask && (ask.workspaceId !== workspaceId || ask.ref !== ref)) throw invalid("Question belongs to another workspace or owner.");
   if (progress.state === "waiting" && skip) await persist({ ...progress, state: "skipped", reason: skip });
   if (progress.state === "waiting" && ask?.answer) {
@@ -183,7 +183,7 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
       await persist({ ...progress, answers: [...progress.answers, { ...answer, id: f.id, decisionId: f.decisionId }] });
     }
     if (!last()?.answeredAt) owner = await runs.answerRunAsk(item, runId, { answer: ask.answer, by: ask.by, now: ask.answeredAt });
-    await asks.clearAsk(dir, runId);
+    await askRequests.clearAsk(dir, runId);
     ask = null;
   }
   const finding = nextFinding();
@@ -192,16 +192,16 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
     const decisionToken = token(finding);
     const text = question(ref, finding, decisionToken);
     if (!last() || last().answeredAt) owner = await runs.openRunAsk(item, runId, { phase: review, question: text });
-    if (!ask) await asks.openAsk(dir, { runId, workspaceId, ref, scope, phase: review, decisionToken, revision, question: text });
+    if (!ask) await askRequests.openAsk(dir, { runId, workspaceId, ref, scope, phase: review, decisionToken, revision, question: text });
     if (!last().parkedAt) await runs.parkRunAsk(item, runId);
-    if (!ask?.parkedAt) await asks.parkAsk(dir, runId);
+    if (!ask?.parkedAt) await askRequests.parkAsk(dir, runId);
     return { ref, state: "waiting", runId, decisionToken, message: text + "\naof work questions" };
   }
   if (progress.state === "waiting") {
     const returned = [...new Set(progress.answers.filter(a => a.action === "return").map(a => a.decisionId))];
     await persist({ ...progress, state: returned.length ? "returned" : "retained", returned });
   }
-  if (ask) await asks.clearAsk(dir, runId);
+  if (ask) await askRequests.clearAsk(dir, runId);
   await close(owner, true);
   return mode === "resume" && checkpoint?.loop ? null : done(progress.state, progress.returned);
 }
