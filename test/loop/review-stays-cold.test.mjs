@@ -320,8 +320,8 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
     const fake = createFakePtySpawn({ onWrite({ chunk, emitExit }) { respond(chunk); emitExit(exit); } });
     const command = publicDrive === "verify" ? (native ? fx.drivers.createPhaseDriverCommand("verify") : verifyDriverCommand)
       : native ? fx.drivers.reviewDriverCommand : claudeCommand?.(item) ?? reviewDriverCommand;
-    const drive = () => command.run({ ref: item.ref, run: record.runId }, { ...fx.ctx, workspace: fx.workspace,
-      ...(publicDrive ? {} : { decisionReviewRunId: record.runId }),
+    const drive = (via = command, coordinator = !publicDrive) => via.run({ ref: item.ref, run: record.runId }, { ...fx.ctx, workspace: fx.workspace,
+      ...(coordinator ? { decisionReviewRunId: record.runId } : {}),
       agentSessionDriverOptions: { ...(claudeCommand ? {} : { trustWorktree: async () => {} }),
         ptySpawn: fake.spawn, which: createFakeWhich(["claude"]), signal: abort.signal,
         watchTranscriptSessionId: async () => "fresh-id", commandDelayMs: 0, resumeSessionId: "SECRET_ID", advisor: { model: "opus" } },
@@ -332,6 +332,12 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
       const active = (await runStore.readRuns(item)).find(r => r.runId === record.runId);
       assert.equal(active.state, "running");
       assert.equal(active.brief.decisionReviewResult, undefined);
+      // The refusal leaves the reserved run usable by its coordinator, exactly once.
+      const own = await drive(native ? fx.drivers.reviewDriverCommand : reviewDriverCommand, true);
+      assert.equal(own.review?.verdict, "clean", JSON.stringify(own));
+      assert.equal(own.review.reviewRunId, record.runId);
+      const turns = native ? fx.probes.flatMap(p => p.calls).filter(c => c.method === "turn/start").length : fake.spawnCalls.length;
+      assert.equal(turns, 1);
       return;
     }
     if (lens !== "original" || !coordinated) {
@@ -681,8 +687,12 @@ export const independentReviewDriveTests = [
   } },
   { name: "230/04 F-44 · history must be an earlier decision register and sources must be code", async run() {
     for (const runtime of ["claude", "codex"]) {
-      for (const references of [{ history: ["request.md"] }, { history: ["wiki/work/08_story_platform/STORY.md"] },
-        { sources: ["request.md"] }]) {
+      // The owner's own register is current, and a later item is not earlier work.
+      const owner = runtime === "codex" ? "wiki/work/154_milestone_fixture" : "wiki/work/08_story_platform";
+      const later = runtime === "codex" ? "wiki/work/200_milestone_later" : "wiki/work/09_milestone_later";
+      for (const references of [{ history: ["request.md"] }, { history: [owner + "/STORY.md"] },
+        { history: [owner + "/DECISIONS.md"] }, { history: [owner + "/ARCHITECTURE.md"] }, { history: [later + "/DECISIONS.md"] },
+        { history: ["wiki/work/DECISIONS.md"] }, { sources: ["request.md"] }]) {
         await assert.rejects(decisionLaunch({ runtime, references }), /Unapproved review reference/u, JSON.stringify(references));
       }
     }

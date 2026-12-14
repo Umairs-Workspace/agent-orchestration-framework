@@ -43,17 +43,27 @@ async function material(root, item, choice, inputs, refs, workDir) {
     view.push({ path: file, decisions: entries.map(({ id, question, settles, decision, why, evidence }) =>
       [id, question, settles, decision, why, ...evidence].map(clean)) });
   }
+  const position = dir => {
+    const parts = relative(workDir, dir).split("/");
+    const top = parts[0] === "archive" ? parts[1] : parts[0];
+    return parts[0] === ".." || !top ? null : Number(/^(\d+)_/u.exec(top)?.[1] ?? NaN);
+  };
+  const own = position(item.dir);
+  const earlier = file => {
+    const at = path.resolve(root, file);
+    const number = position(path.dirname(at));
+    return ["DECISIONS.md", "ARCHITECTURE.md"].includes(path.basename(at)) && Number.isInteger(number)
+      && !at.startsWith(path.resolve(item.dir) + path.sep) && (Number.isNaN(own) || number < own);
+  };
   for (const kind of ["sources", "history"]) {
     const files = refs?.[kind] ?? [];
     if (!Array.isArray(files) || files.length > 8) throw refuse("Too many review references");
     for (const file of files) {
       if (typeof file !== "string" || !file.match(/\.(?:md|[cm]?[jt]sx?|py|rs|go|java|rb|cs|sql)$/iu)
           || /(?:^|\/)(?:\.|runs?\/|transcripts?\/|chat\/|execution\/)/iu.test(file)) throw refuse("Invalid review source");
-      // History is an earlier decision register in the work stream. A source
-      // excerpt is code. A request, plan or note is neither.
-      const register = ["DECISIONS.md", "ARCHITECTURE.md"].includes(path.basename(file))
-        && path.resolve(root, file).startsWith(path.resolve(workDir) + path.sep);
-      if (kind === "history" ? !register : /\.md$/iu.test(file)) throw refuse("Unapproved review reference");
+      // History is the decision register of an item earlier in the stream, archived or not.
+      // The owner's own register is current, not history. A source excerpt is code.
+      if (kind === "history" ? !earlier(file) : /\.md$/iu.test(file)) throw refuse("Unapproved review reference");
       const text = clean(await approved(root, file));
       view.push({ path: file, [kind]: kind === "history" ? text : text.slice(0, 1200) });
     }
