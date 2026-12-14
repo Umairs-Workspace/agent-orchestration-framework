@@ -30,8 +30,9 @@ const named = (value) => typeof value === "string" && value.trim().length > 0;
 const plain = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const TREE = /^[0-9a-f]{40,64}$/iu;
 // Repository content is typed into a terminal session: a line ending becomes a newline, and every other
-// control character (an escape that could close the paste, a bare carriage return) is shown, never sent.
-const typeable = (text) => text.replace(/\r\n?/gu, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/gu, "\ufffd");
+// control character (an escape that could close the paste, a bare carriage return, a C1 control or a
+// Unicode line separator) is shown, never sent.
+const typeable = (text) => text.replace(/\r\n?/gu, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2028\u2029]/gu, "\ufffd");
 
 // The handoff a review run writes its report to: inside the project, where both runtimes' sessions
 // may write, and keyed by the review run, so a report can never be read for another pass.

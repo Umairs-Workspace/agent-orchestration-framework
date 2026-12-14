@@ -380,7 +380,8 @@ export const yarnInstallationTests = [
         'commands/prototype.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error', '@aof/foundation/fs', '@aof/foundation/markdown'],
         // 225/04: the role routing resolves the prompt version and the agent mode through the one resolver.
         'commands/audit.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/agent-mode'],
-        'commands/run-start.mjs': ['node:fs/promises', '@aof/contracts/error', '@aof/contracts/loop-bounds'],
+        // 230/00: run-start reads the legacy phase spelling before the decision check.
+        'commands/run-start.mjs': ['node:fs/promises', '@aof/contracts/error', '@aof/contracts/loop-bounds', '@aof/contracts/legacy-run-values'],
         'commands/run-complete.mjs': ['@aof/contracts/error'],
         // 229/07: the attempt ceiling's raw accessor lives in the loop-bounds leaf (FF-6901), so the retry verb reads it from there.
         'commands/run-retry.mjs': ['@aof/contracts/loop-bounds'],

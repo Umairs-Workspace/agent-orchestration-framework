@@ -93,7 +93,8 @@ export const runStoreRecordTests = [
     name: "230/00 F-33 · a large review escapes terminal controls but preserves filenames",
     run() {
       const paths = ["name\u007f\u009b\u2028.js"];
-      const change = { scoped: true, baseline: "a", after: "b", paths, diff: "x".repeat(REVIEW_DIFF_CHARS + 1) };
+      // Git lists a path raw when core.quotePath is false.
+      const change = { scoped: true, baseline: "a", after: "b", paths, files: "M\t" + paths[0], diff: "x".repeat(REVIEW_DIFF_CHARS + 1) };
       const input = composeReviewInput("review", { ref: "19/00", change });
       assert.doesNotMatch(input, /[\u007f-\u009f\u2028\u2029]/u);
       assert.equal(JSON.parse(/^Git arguments: (.+)$/mu.exec(input)[1]).at(-1), paths[0]);
