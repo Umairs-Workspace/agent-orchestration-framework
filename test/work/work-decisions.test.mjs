@@ -119,6 +119,8 @@ workDecisionsTests.push({
       const current = revision("", block);
       assert.equal(revision("", block.replace("A-->B", "B-->A")).revision, current.revision);
       assert.notEqual(revision("", block.replace("five", "six")).revision, current.revision);
+      const commented = block.replace("Limit", "<!--\n" + marker + " mermaid\n-->\nLimit");
+      assert.notEqual(revision("", commented).revision, revision("", commented.replace("five", "six")).revision);
     }
   },
 }, {
@@ -130,6 +132,11 @@ workDecisionsTests.push({
       assert.equal(revision(operational).revision, null);
       assert.ok(revision(register).revision);
       assert.equal(revision(register.replace("six", "seven")).revision, null);
+      const same = register.replaceAll("7/2 Q1", "Replaces D1");
+      assert.ok(revision(same).revision);
+      const changed = same.replace("## D4 · Loan limit?\n- **Settles:** Replaces D1", "## D4 · Loan limit?\n- **Settles:** Replaces D2");
+      assert.notEqual(changed, same);
+      assert.equal(revision(changed).revision, null);
     }
   },
 }, {

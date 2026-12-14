@@ -10,8 +10,9 @@ updated: 2026-12-14
 blocker for 01. F-34 is in the backlog. The repairs to 00, 02, 04 and 05 have
 passed their scoped checks and still require fresh security verdicts. Overlapping
 story scopes mean 04 and 05 need refreshed build evidence. F-21 remains deferred.
-The two recorded whole-tree attempts are spent. The third launch requires
-the operator's recorded answer to `230 G3`.
+The two recorded whole-tree attempts are spent. The operator approved `Run gate 3`
+for `230 G3` after the repairs and reviews. The Codex answer is on run
+`20261214T194226012Z-0005`.
 
 2026-12-14 — **Security reviews returned 04 and 05 to build.** F-24 through F-27
 passed the focused and named checks on 04. The 05 review reproduced F-26,

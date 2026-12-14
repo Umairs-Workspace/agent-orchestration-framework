@@ -15,7 +15,7 @@ function replacement(entry) {
   if (!match) return {};
   // Changing the replacement itself requires a corresponding refinement.
   const target = match[1].toUpperCase();
-  const content = [entry.settles, entry.decision].map(value => value.replace(replaces, "Replaces " + target));
+  const content = [entry.settles, entry.decision].map(value => value.replace(replaces, (_, id) => "Replaces " + id.toUpperCase()));
   return { target, content: hash(content) };
 }
 
@@ -43,7 +43,8 @@ function operational(entry, runs, owner) {
 
 function adrContent(block) {
   // A closing fence may be indented, but must match the opener's marker and length.
-  const lines = block.split("\n");
+  // A fence inside a comment cannot start a diagram containing visible prose.
+  const lines = block.replace(/<!--[^]*?-->/gu, "").split("\n");
   let diagram;
   for (let i = 0; i < lines.length; i++) {
     if (!diagram) {
@@ -58,7 +59,6 @@ function adrContent(block) {
     }
   }
   return lines.join("\n")
-    .replace(/<!--[^]*?-->/gu, "")
     .replace(/^\s*!\[[^\]]*\]\([^)]+\)\s*$/gmu, "\n")
     .replace(/^- \*\*Review disposition:\*\*.*$/gmu, "")
     .replace(/\n{3,}/gu, "\n\n").trim();

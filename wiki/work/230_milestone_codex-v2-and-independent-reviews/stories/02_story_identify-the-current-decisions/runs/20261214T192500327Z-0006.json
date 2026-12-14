@@ -1,0 +1,177 @@
+{
+  "runId": "20261214T192500327Z-0006",
+  "itemRef": "230/02",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a27603-fa0a-75e0-b89d-ac452d3cd12f",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a27603-fa0a-75e0-b89d-ac452d3cd12f",
+          "turnId": "01a27603-fac6-7cd0-ae07-0fe18b3fb5b6",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 1607011,
+            "output": 4626,
+            "cacheRead": 1556549,
+            "cacheCreate": 0,
+            "reasoningOutput": 590,
+            "total": 1611637
+          },
+          "tokens": {
+            "input": 1607011,
+            "output": 4626,
+            "cacheRead": 1556549,
+            "cacheCreate": 0,
+            "reasoningOutput": 590,
+            "total": 1611637
+          },
+          "lastActivityAt": "2026-12-14T19:30:00.538Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request",
+          "reviews": [
+            {
+              "reviewId": "fa35c6c1-9bf4-4d44-886b-64cf9b298d27",
+              "targetItemId": "exec-cb4bec28-3494-4ef5-84fb-216036e497b8",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797276342983,
+              "completedAtMs": 1797276346787,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "4169634b-b4cc-41af-b32b-1ba133c3e4dd",
+              "targetItemId": "exec-a2aa638e-219f-4f37-86ce-9b86a1e32765",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797276402687,
+              "completedAtMs": 1797276406303,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            }
+          ],
+          "activity": null
+        }
+      ],
+      "tokens": {
+        "input": 1607011,
+        "output": 4626,
+        "cacheRead": 1556549,
+        "cacheCreate": 0,
+        "reasoningOutput": 590,
+        "total": 1611637
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-14T19:30:00.538Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "230/02",
+      "buildRunId": "20261214T190146907Z-0005",
+      "changeId": "5696e79dfb36eeb0fd252cb12996cc3140a7039f..22a628e48685f70e33879bd81fdc3033176e696c",
+      "reviewRunId": "20261214T192500327Z-0006",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "A build entry can change its Settles target while keeping clean evidence for a different replacement.",
+          "lens": "security",
+          "file": "packages/work/src/decision-review.mjs",
+          "line": 18,
+          "evidence": "T2, ADR-003, F-36. I ran decisionRevision and compareDecisionRevision on both snapshots with owner 7, refinement decisions D1 and D2, and matching build D4 and refinement D5. Both D4 and D5 had Settles “Replaces D2” and Decision “Replaces D2 with six loans”. After recording clean evidence I changed only D4’s Settles to “Replaces D1”. The new code takes D2 from Decision and substitutes it into both fields before hashing. D5 therefore still matches even though no refinement covers the change to D1. The baseline reported superseding-decision-required for D1. The new snapshot returned the same revision, no problems, state covered and owed false.",
+          "class": "locked-contract-violation"
+        },
+        {
+          "severity": "blocker",
+          "summary": "A diagram opener inside an HTML comment can hide edits to visible ADR text from review.",
+          "lens": "security",
+          "file": "packages/work/src/decision-review.mjs",
+          "line": 50,
+          "evidence": "T2, ADR-003, F-35. I ran decisionRevision and compareDecisionRevision on both snapshots with owner 7 and this ADR, using clean evidence from the five-loan version:\n## ADR-001 · Loans\n~~~mermaid\nA-->B\n~~~\n<!--\n~~~ mermaid\n-->\nLimit to five loans.\n  ~~~dot\nC\n~~~\nChanging only “five” to “six” made the baseline return outstanding. The new scanner accepts the commented line “~~~ mermaid” before removing comments, then blanks everything through the closing fence of the dot diagram. The visible limit disappears from the hash. The new snapshot returned the same revision, state covered and owed false.",
+          "class": "locked-contract-violation"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "T2, ADR-003, F-36. I ran decisionRevision and compareDecisionRevision on both snapshots with owner 7, refinement decisions D1 and D2, and matching build D4 and refinement D5. Both D4 and D5 had Settles “Replaces D2” and Decision “Replaces D2 with six loans”. After recording clean evidence I changed only D4’s Settles to “Replaces D1”. The new code takes D2 from Decision and substitutes it into both fields before hashing. D5 therefore still matches even though no refinement covers the change to D1. The baseline reported superseding-decision-required for D1. The new snapshot returned the same revision, no problems, state covered and owed false.",
+          "file": "packages/work/src/decision-review.mjs",
+          "lens": "security",
+          "line": 18,
+          "class": "locked-contract-violation",
+          "finding": "A build entry can change its Settles target while keeping clean evidence for a different replacement."
+        },
+        {
+          "evidence": "T2, ADR-003, F-35. I ran decisionRevision and compareDecisionRevision on both snapshots with owner 7 and this ADR, using clean evidence from the five-loan version:\n## ADR-001 · Loans\n~~~mermaid\nA-->B\n~~~\n<!--\n~~~ mermaid\n-->\nLimit to five loans.\n  ~~~dot\nC\n~~~\nChanging only “five” to “six” made the baseline return outstanding. The new scanner accepts the commented line “~~~ mermaid” before removing comments, then blanks everything through the closing fence of the dot diagram. The visible limit disappears from the hash. The new snapshot returned the same revision, state covered and owed false.",
+          "file": "packages/work/src/decision-review.mjs",
+          "lens": "security",
+          "line": 50,
+          "class": "locked-contract-violation",
+          "finding": "A diagram opener inside an HTML comment can hide edits to visible ADR text from review."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-14T19:25:00.327Z",
+  "updatedAt": "2026-12-14T19:30:02.305Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-14T19:25:01.691Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "review": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "inherit-build",
+        "effort": "high",
+        "effortSource": "--thinking"
+      }
+    },
+    "roles": {}
+  }
+}

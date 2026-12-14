@@ -1,0 +1,36 @@
+{
+  "runId": "20261214T194226012Z-0005",
+  "itemRef": "230",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "verify",
+    "purpose": "Record the operator’s third regression gate decision from the interactive Codex session."
+  },
+  "createdAt": "2026-12-14T19:42:26.012Z",
+  "updatedAt": "2026-12-14T19:43:14.271Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [
+    {
+      "question": "230 G3 · AOF requires a recorded operator choice for a third whole-tree run on milestone 230. The first timed out, and I stopped the second when the security review found defects. May I record “Run gate 3” and run it once the repairs and security reviews are complete?",
+      "phase": "verify",
+      "askedAt": "2026-12-14T19:42:47.790Z",
+      "parkedAt": null,
+      "answer": "Run gate 3",
+      "answeredAt": "2026-12-14T19:42:47.795Z",
+      "by": {
+        "actor": "operator",
+        "via": "codex",
+        "node": null
+      }
+    }
+  ]
+}

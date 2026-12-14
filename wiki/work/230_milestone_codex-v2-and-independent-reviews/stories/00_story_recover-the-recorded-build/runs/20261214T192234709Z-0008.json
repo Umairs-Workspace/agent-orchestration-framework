@@ -1,0 +1,169 @@
+{
+  "runId": "20261214T192234709Z-0008",
+  "itemRef": "230/00",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a27601-c026-7e62-89f8-3ae0f889582d",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a27601-c026-7e62-89f8-3ae0f889582d",
+          "turnId": "01a27601-c092-7221-9246-57b0155b6d3b",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 3864583,
+            "output": 8299,
+            "cacheRead": 3783653,
+            "cacheCreate": 0,
+            "reasoningOutput": 1868,
+            "total": 3872882
+          },
+          "tokens": {
+            "input": 3864583,
+            "output": 8299,
+            "cacheRead": 3783653,
+            "cacheCreate": 0,
+            "reasoningOutput": 1868,
+            "total": 3872882
+          },
+          "lastActivityAt": "2026-12-14T19:31:23.693Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request",
+          "reviews": [
+            {
+              "reviewId": "8f6e8218-7954-492f-aaaf-056c4635f72c",
+              "targetItemId": "exec-015eb195-4c24-43b9-a84f-1fbcc33ca973",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797276304708,
+              "completedAtMs": 1797276311884,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "b0e2ed90-bb57-4933-8a51-f65dc4d2dbab",
+              "targetItemId": "exec-fcf402e0-285e-42d9-81b4-3bb8367f0007",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797276394889,
+              "completedAtMs": 1797276400144,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            }
+          ],
+          "activity": null
+        }
+      ],
+      "tokens": {
+        "input": 3864583,
+        "output": 8299,
+        "cacheRead": 3783653,
+        "cacheCreate": 0,
+        "reasoningOutput": 1868,
+        "total": 3872882
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-14T19:31:23.693Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "230/00",
+      "buildRunId": "20261214T184657082Z-0007",
+      "changeId": "79792f92a760d66a1f02dc0a0b718790d344899a..0baf6798c6166a9df500733fc65a698379a49a91",
+      "reviewRunId": "20261214T192234709Z-0008",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "Replacing a sibling’s runs directory with a file exposes excluded run records to the reviewer.",
+          "lens": "security",
+          "file": "packages/work-loop/src/review-result.mjs",
+          "line": 153,
+          "evidence": "In a disposable Git repository I replaced wiki/work/07_story_peer/runs/20261214T120000000Z-0001.json and its directory with a large regular file at wiki/work/07_story_peer/runs. The new filter in review-capture.mjs:36 excluded the JSON and admitted the replacement. seal and recover returned only the parent path. I ran the exact argument array from composeReviewInput after captureReviewChange. Its 336482-character diff included the deleted JSON and its SYNTHETIC_RUN_MARKER. Git still recurses into a literal directory path on the old tree. This discloses unrelated bookkeeping across the model boundary (T3, F-33).",
+          "class": "locked-contract-violation"
+        },
+        {
+          "severity": "important",
+          "summary": "Large diffs send a raw DEL control character from a filename into the reviewer’s terminal input.",
+          "lens": "security",
+          "file": "packages/work-loop/src/review-result.mjs",
+          "line": 155,
+          "evidence": "I sealed a large change with U+007F before the .js suffix in a filename and passed the recovered change to composeReviewInput. The Git arguments line began at offset 1097 and contained raw U+007F at offset 1302. JSON.stringify leaves DEL unescaped. This bypasses the terminal control filter at line 34 and fails the no-control-character assertion used in test/loop/review-stays-cold.test.mjs:1005.",
+          "class": "production-defect"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "In a disposable Git repository I replaced wiki/work/07_story_peer/runs/20261214T120000000Z-0001.json and its directory with a large regular file at wiki/work/07_story_peer/runs. The new filter in review-capture.mjs:36 excluded the JSON and admitted the replacement. seal and recover returned only the parent path. I ran the exact argument array from composeReviewInput after captureReviewChange. Its 336482-character diff included the deleted JSON and its SYNTHETIC_RUN_MARKER. Git still recurses into a literal directory path on the old tree. This discloses unrelated bookkeeping across the model boundary (T3, F-33).",
+          "file": "packages/work-loop/src/review-result.mjs",
+          "lens": "security",
+          "line": 153,
+          "class": "locked-contract-violation",
+          "finding": "Replacing a sibling’s runs directory with a file exposes excluded run records to the reviewer."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-14T19:22:34.709Z",
+  "updatedAt": "2026-12-14T19:31:25.416Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-14T19:22:35.808Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "review": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "inherit-build",
+        "effort": "high",
+        "effortSource": "--thinking"
+      }
+    },
+    "roles": {}
+  }
+}

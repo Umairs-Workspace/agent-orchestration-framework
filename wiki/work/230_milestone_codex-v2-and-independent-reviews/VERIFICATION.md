@@ -38,6 +38,11 @@ change. Neither supplies an acceptance verdict.
 
 ### Security repair checks on 2026-12-14
 
+- **Passed** · verifies → 230/02 tasks 03–04 follow-up. The three named suites
+  on `29738a1` passed. Comments are removed before scanning for diagram openers.
+  Normalisation now keeps each field's own replacement target. The tests change
+  only the visible loan limit or the target in Settles.
+
 - **Passed** · verifies → 230/02 tasks 03–08. Text between diagram fences changed the
   digest. Diagram content alone did not. The reader required matching replacement
   content for plain, bold, italic and inline code references. Unaddressable ADRs,
@@ -343,9 +348,9 @@ a separate security-review step in the real plans.
 | F-30 | An intervening test edit can disappear between the prior capture and a fix baseline. | Defect | Blocker | The earlier concurrent edits involved other gates. This gap occurs within the inherited build scope. | 230/00 task 06 | Repaired, awaiting security review |
 | F-31 | The capture omits undeclared source under the work directory. | Defect | Blocker | Unlike m129/F-29, Git already listed the changed file. The directory filter dropped it. | 230/00 task 07 | Repaired, awaiting security review |
 | F-32 | The legacy continue phase is a build at capture time but bypasses the decision check at launch. | Defect | Blocker | F-17 concerns minted decision reviews. Here the phase translation happens too late. | 230/00 task 08 | Repaired, awaiting security review |
-| F-33 | The large diff instruction names both trees without limiting paths. | Defect | Important | The earlier handoff issues concern startup. This instruction can disclose excluded records after launch. | 230/00 task 09 | Repaired, awaiting security review |
-| F-35 | An indented closing fence swallowed decision text up to the next diagram. | Defect | Blocker | The defect is in diagram removal. | 230/02 task 03 | Repaired, awaiting security review |
-| F-36 | A supersession with the same target can clear a different replacement. | Defect | Blocker | Matching only the ID ignores conflicting replacements. | 230/02 task 04 | Repaired, awaiting security review |
+| F-33 | The large diff instruction names both trees without limiting paths. | Defect | Important | The earlier handoff issues concern startup. This instruction can disclose excluded records after launch. | 230/00 task 09 | Reopened on second security review |
+| F-35 | An indented closing fence swallowed decision text up to the next diagram. | Defect | Blocker | The defect is in diagram removal. | 230/02 task 03 | Repaired again, awaiting review |
+| F-36 | A supersession with the same target can clear a different replacement. | Defect | Blocker | Matching only the ID ignores conflicting replacements. | 230/02 task 04 | Repaired again, awaiting review |
 | F-37 | A formatted ID evades the operational replacement check. | Defect | Blocker | The reader assumed unformatted references. | 230/02 task 05 | Repaired, awaiting security review |
 | F-38 | A level-three decision heading made the review exempt. | Defect | Blocker | The register reader skipped the entry before validating it. | 230/02 task 06 | Repaired, awaiting security review |
 | F-39 | A recognised ADR heading can produce no block and an empty review. | Defect | Blocker | The revision reader ignored a missing block reported by the extractor. | 230/02 task 07 | Repaired, awaiting security review |
@@ -411,6 +416,15 @@ lexical results after the ranking helper timed out.
 **230/02 declined at security review.** Run `20261214T184941691Z-0004`
 reported six distinct decision parsing and membership issues. F-35 through F-40
 return to build in tasks 03–08.
+
+**230/02 returned for two more cases.** Review `20261214T192500327Z-0006`
+reopened F-35 for a diagram marker in a comment and F-36 for different targets
+in Settles and Decision. Tasks 03 and 04 now cover both examples.
+
+**230/00 returned on F-33.** Review `20261214T192234709Z-0008` found a
+directory replacement could still expose a sibling run via an otherwise literal
+path. A control character in a filename also reached the terminal. Task 09
+covers both parts of the handoff.
 
 ### Earlier decisions
 
