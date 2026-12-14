@@ -38,9 +38,9 @@ the normal project checks, even with memory disabled.
 - Allow the operator to decline, defer or revert a proposal with a reason. Preserve the
   lesson and history. A disabled or missing check cannot count as protection.
 
-**Demonstration.** Recreate the portal coupling with a fictional client. A platform package
-containing that client's pinned manifest fails. A neutral protocol example and client-owned
-configuration pass. Rename the client and repeat. Show the failure in a fresh checkout and
+**Demonstration.** Use a fictional printing service. Embedding a library logo in the
+shared engine fails. Supplying artwork in a client-owned print job passes. Rename the
+client and repeat. Show the failure in a fresh checkout and
 show that declining the proposal leaves the project unchanged.
 
 **Outside this milestone.** Agent guidance, independent model evaluation, automatic adoption

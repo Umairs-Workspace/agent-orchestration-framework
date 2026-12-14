@@ -7,7 +7,7 @@ doc: retrospective
 
 **Kind:** mistake · **Area:** code · **Stage:** build · **Owner:** developer · **Raised by:** operator · **Promoted to:** none
 
-- **What happened:** the first live extract (ai-workforce) failed twice: `type.families` was written as a list where the type keeps a map (F-02), and tokens were placed by Tailwind's name prefixes alone (F-03).
+- **What happened:** the first extract wrote `type.families` as a list where the type requires a map (F-02), and classified tokens by name prefix alone (F-03).
 - **Why:** the fixtures were written from the ADRs' reading of the type, not from a real `tokens.json` or a real project's CSS.
 - **Lesson:** build a verb's fixtures from a real artifact of the type (its own sample tokens) and from one real project's stylesheet before calling it done.
 - **Refs:** VERIFICATION F-02, F-03.

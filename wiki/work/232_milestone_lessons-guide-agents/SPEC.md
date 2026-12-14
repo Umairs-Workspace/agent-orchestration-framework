@@ -36,14 +36,14 @@ memory query, role or starting directory would have missed it.
   AOF can check that the evidence was supplied. The reviewer judges whether it supports
   the claim. Missing evidence must remain visible on resume and direct execution.
 
-**Demonstration.** Recreate the milestone 12 contract lesson as a `mistake` owned by the
+**Demonstration.** Use a fictional archive download contract as a `mistake` owned by the
 architect. In a new integration story on both runtimes, show that it reaches the architect
 before drafting an ADR and the developer before replacing a connector. A fixture copied
 from our own manifest cannot demonstrate how the peer behaves. A peer implementation or
 observed interaction can. An unrelated documentation change receives no such instruction.
 
 **Outside this milestone.** Reopening a disputed ADR, changing runtime permissions and
-turning workforce-specific MCP choices into universal AOF rules.
+turning a single connector’s implementation choices into universal AOF rules.
 
 ## Stories
 

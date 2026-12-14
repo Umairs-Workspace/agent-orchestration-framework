@@ -1,8 +1,8 @@
 # 230/04 · A fresh reviewer challenges decisions on Claude or Codex — example map
 
 ## R1 · Both prompt versions teach reviewers to distinguish client coupling from sound ownership
-- E1 · A Claude project with only v1 installed runs work update and gets the portal example and reporting bar without needing v2 guides [proposed]
-- E2 · Using only evidence available at milestones 11 and 12, a reviewer links ADR-003 to a later choice that burdens a second client [proposed]
+- E1 · A Claude project with only v1 installed runs work update and gets the library printing example and reporting bar without needing v2 guides [proposed]
+- E2 · Fresh reviewers connect the earlier timetable contract to a publication rule and a later approval policy for a fictional scheduling service [proposed]
 - E3 · On two unseen designs the reviewer challenges a service holding one customer's integration details and accepts the customer-owned alternative [proposed]
 
 ## R2 · Each reviewer starts fresh with the owner's decisions and relevant evidence

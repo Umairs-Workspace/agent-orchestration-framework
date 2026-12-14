@@ -37,9 +37,9 @@ and what would change if it were approved.
   Show no findings, missing evidence and an incomplete evaluation as separate outcomes.
   Disabled evaluation adds no model calls.
 
-**Demonstration.** Give the evaluator the portal and MCP incidents. It should distinguish
-ownership of client details from evidence of interoperability. It should recognise the earlier
-fixture failures and explain why the existing client-name check missed the later MCP defect.
+**Demonstration.** Give the evaluator the library printing and archive download examples.
+It should distinguish client ownership from evidence of interoperability and explain why
+checking for a library logo cannot establish batch download support.
 Use an unfamiliar integration and a sound comparison to check that it can also recommend
 leaving a design alone.
 

@@ -333,7 +333,7 @@ const numberKey = (value) => String(Number(value));
 const PAGE_NAME_MILESTONE = /^\s*(\d{1,4})\b/u;
 
 // The page a milestone already has: `m<ref>`, or one whose name starts with the milestone's number
-// ("05 · Directory"), so a page the operator made by hand is used, never duplicated beside it.
+// ("05 · Exhibits"), so a page the operator made by hand is used, never duplicated beside it.
 export function milestonePageOf(pages, ref) {
   const key = numberKey(ref);
   return pages.find((page) => page.id === pageIdOf(ref) || page.id === pageIdOf(key))

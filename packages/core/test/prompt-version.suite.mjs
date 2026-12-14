@@ -296,7 +296,7 @@ export const promptVersionTests = [
       const outputs = rendered({ version });
       for (const runtime of ["claude", "codex"]) {
         const lens = flat(outputs.get("." + runtime + "/aof/workflows/decision-review.md"));
-        for (const term of ["purpose", "history", "portal", "second client", "special cases", "owns each dependency",
+        for (const term of ["purpose", "history", "library", "second client", "special cases", "owns each dependency",
           "above 80 percent", "decision ID", "consumer or owner", "concrete consequence", "uncertain question", "clean review"]) {
           assert.ok(lens.includes(term), term);
         }

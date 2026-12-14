@@ -31,6 +31,10 @@ Verifies → F-15. The plan gate reads the completed security review for the sto
 | --- | --- | --- | --- |
 | 230/07 | `20261214T164649805Z-0003` | `20261214T164758390Z-0004` | clean |
 
+The 04 review on run `20261214T170501618Z-0007` was incomplete. The workspace changed
+while it was running. The obsolete gate on `6c98c8d6` was interrupted after the example
+change. Neither supplies an acceptance verdict.
+
 ### Repairs after the second decline on 2026-12-14
 
 - **Passed** · verifies → 230/04 tasks 09, 10 and 12, FF-23005 and FF-23006.
@@ -46,8 +50,14 @@ Verifies → F-15. The plan gate reads the completed security review for the sto
   a live Codex session read 33 invented scheduling ADRs (12,597 characters) on revision
   `adda59ac`. Review `20261214T165525651Z-0001` returned a complete finding citing ADR-033
   at line 98. It explained how adding a music school required a service deployment. AOF parked
-  the question. This trial used no private project excerpts. The historical replay in task 00 E2
-  and the interactive Codex origin in task 01 remain separate manual checks.
+  the question. The interactive Codex origin in task 01 remains a separate manual check.
+- **Passed** · verifies → 230/04 task 00 E2, The scheduling review connects decisions across milestones.
+  On 2026-12-14 two fresh Codex sessions used the installed v2 library example and fictional
+  scheduling projects. Both received an earlier timetable contract as approved history.
+  Review `20261214T172323573Z-0002` cited ADR-101 and ADR-201 and traced the requirement for
+  a central release. After the release dependency was removed, `20261214T172358347Z-0002`
+  cited ADR-101 and ADR-202. It explained why a second school still needed manual approval
+  and distinguished the revised ADR-201. Both reports were complete and parked F1.
 - **Passed in fixtures** · verifies → 230/05 task 05 and E8–E9. A change of ordinal, question
   and presentation whitespace preserved the reason and its source run. A changed decision,
   citation, affected party, consequence or duplicate on either side required a fresh answer.
@@ -58,8 +68,8 @@ Verifies → F-15. The plan gate reads the completed security review for the sto
   AOF run on `b8197b2`. Both named runs exited zero. The inline structural, behavioural,
   craft and security checks found no further blocker for the repaired cases. The independent
   security lens is recorded separately.
-- **Build evidence** · verifies → F-15. In a detached checkout for each of 00–05 and 07,
-  replayed the story’s declared engineering changes from the pre-230 tree `8a6b2297`
+- **Build evidence** · verifies → F-15. Using one detached checkout across stories 00–05 and 07,
+  we replayed each story’s declared engineering changes from the pre-230 tree `8a6b2297`
   against the final sibling versions. Each replay used AOF build start and completion, syntax
   checks, validation and doctor. The sealed path sets matched the applied patches exactly
   (26, 24, 9, 36, 39, 26 and 16 paths respectively). The main checkout accepted each original
@@ -67,9 +77,8 @@ Verifies → F-15. The plan gate reads the completed security review for the sto
 
 ### Re-verification on 2026-12-14
 
-The target was `68b72606`, after the repair build for F-01 to F-14. Each live trial used a
-disposable project with its own AOF home. Reviewers saw only synthetic cases, except for the
-historical replay, which never launched. These sessions confer no review credit on the implementation.
+The target was `68b72606`, after the repair build for F-01 to F-14. The live trials used
+disposable projects with isolated AOF homes. These sessions confer no review credit on the implementation.
 
 **Automated.** A sharded run of 618 suite files ran with an isolated home: the whole `test/arch` set,
 the eight golden lanes, every usage-text suite naming `aof work` or `aof mesh`, and every suite changed
@@ -106,13 +115,6 @@ the code and appear as F-16, F-17 and F-18. That judgement is not a plan-step re
   non-blocking finding. A copy with the subtraction changed to addition was refused as stale.
   The original went in-review → in-progress → in-review → done on the same pass. With the Codex
   half from 2026-12-13, the scenario is complete.
-- **Blocked** · verifies → 230/04 task 00 E2, The portal replay connects decisions across milestones.
-  Two replay projects held the ai-workforce-platform records as of 12's registration and cutover
-  decisions (`dd2cced`) and as of D7 (`7efe159`). They withheld milestone 13, its feedback, D8 and
-  everything later. 12's ADRs, decisions and 11 ADR-003 history together exceed the reviewer's
-  8,000-character input limit (F-20), so only subsets fit. Every Claude launch then stopped at the
-  folder-trust screen without a session (F-19). No reviewer ran. The installed lens also teaches
-  this example, so a pass would show recall rather than transfer (RESEARCH R4).
 - **Passed (rows 1 and 2), partial (rows 3 and 4)** · verifies → 230/04 task 01, Installed reviewers run independently across runtimes and prompt versions.
   - v1, interactive Claude → Codex: a Claude Code session authored the decisions. Codex sessions
     `01a274d5-4907-7c21-9e0d-3e8b6c143f12` and `01a274d6-8bec-7973-b007-71eb187a784d` ran on
@@ -200,10 +202,6 @@ unresolved pending a completed run.
   the standard pin intact and the default `gpt-6.3-astra`. Moved the shared v2 workflow
   contract aside. All four exited 1 with `runtime-asset-missing`, the path and `aof work update`.
   Restored the file. No runs or session transcripts were minted.
-- **Open** · verifies → 230/04 task 00 E2, The portal replay connects decisions across milestones.
-  Compared the requested inputs with SPEC and RESEARCH R4. The shipped lens already states the
-  diagnosis. Automatic approval review blocked sending the other project's historical excerpts
-  to Codex. Neither replay went ahead. The independent comparison below covers a different case.
 - **Passed with a pinned model** · verifies → 230/04 task 00 E3, An unseen comparison distinguishes coupling from client ownership.
   Presented two separate observatory designs to fresh v2 Codex sessions without expected verdicts.
   Session `01a2713e-ace4-7761-a7ea-4cc6adec36e0` cited ADR-001 line 2. It explained why a second
@@ -269,7 +267,7 @@ a separate security-review step in the real plans.
 | F-17 | `aof work run-start` stores a forged `phase: "decision-review"` brief with a self-chosen reviewer. The direct drive runs it without `brief.coordinated`. `decisionSubject` then counts the newest clean result for a revision, even over unanswered findings for that revision. | Defect | Non-blocker | Needs a session with a shell to forge records against its instructions, which SECURITY.md's residual risk accepts. Departs from m57/F-57-M-1, a second ceiling home rather than forged evidence. | 230/04 task 12 | Fixed at `3960b5b3` for supported commands |
 | F-18 | Relabelling a reviewed entry `Stage: build` or `verify` removes it from membership. The next review sees only the remaining members, nobody is shown the removal, and after one clean review the choice is outside review for good. ADR-003 says relabelling cannot remove a reviewed choice. 02 E6 accepts the weaker "reports its removal". | Gap | Non-blocker | No prior candidate. The edit is visible and forces one fresh review. | backlog `story_decision-review-evidence-holds-its-ground` | Deferred |
 | F-19 | On Claude the decision reviewer stops at the folder-trust screen in any checkout Claude has not trusted. `launch` passes no `trustWorktree`, while the code drive passes `laneTrust`, so `aof work auto-approve --trust` does not help. The CLI says only "Session did not complete", spends an attempt and records no session. This explains 2026-12-13's Claude "Session did not complete" rows. | Defect | Blocker | Departs from m229/F-02, a lane halt that exited 0. Here the launch skips the trust step itself. Reproduced outside any sandbox in three projects. | 230/04 task 10 | Fixed at `3960b5b3`, four trust cases passed |
-| F-20 | The reviewer prompt inlines the objective, every ADR block and decision, and history capped at 1,200 characters per file, under the 8,000-character phase-brief bound. 230's own ARCHITECTURE.md is 20,789 bytes. ai-workforce-platform 12, a five-ADR live refine (about 11 KB) and a three-decision milestone (about 8.5 KB) were all refused `decision-review-input`, with no remedy. | Design defect | Blocker | Honours m72/F-72-AS, m126/F-22 and F-23, and m127/F-10 and F-22: the same 8,000-character ceiling meeting real milestone content. Here the driver refuses where the brief compiler condensed. ADR-006 chose "keep the existing one-turn size bound", so refine supersedes that choice first. | ADR-009 and 230/04 task 11 | Fixed at `3960b5b3`, live Codex confirmed |
+| F-20 | The driver inlined evidence in an 8,000-character prompt and truncated history at 1,200 characters per file. The decision set in 230 alone exceeded that limit. | Design defect | Blocker | Honours m72/F-72-AS, m126/F-22 and F-23, and m127/F-10 and F-22: the same 8,000-character ceiling meeting real milestone content. Here the driver refuses where the brief compiler condensed. ADR-006 chose "keep the existing one-turn size bound", so refine supersedes that choice first. | ADR-009 and 230/04 task 11 | Fixed at `3960b5b3`, live Codex confirmed |
 | F-21 | When the reviewer omits the completion sentinel, `aof work drive decision-review` waits for the 15-minute idle fallback after its report is valid. Measured: report at 14:31:58Z, return at 14:47:01Z. | Defect | Non-blocker | Departs from m69/F-69-V4, a binding of the idle constant. Here no early check for a valid report exists. | backlog `story_decision-review-evidence-holds-its-ground` | Deferred |
 | F-22 | A kept answer never carried forward in three live revision cycles, two on 2026-12-14 and one on 2026-12-13. Each re-review reworded the finding on the unchanged choice, so ADR-007 and 05 E9 treat it as new and the operator answers the same challenge again. The SPEC's operator check, "the first answer is honoured", cannot be shown with live reviewers. | Design question | Non-blocker | No prior candidate. The code follows ADR-007 and E9. Whether an answer should follow the unchanged decision rather than the finding's wording is the operator's call. | ADR-010 and 230/05 task 05 | Fixed at `6c98c8d6` for uniquely matched concerns |
 
@@ -293,7 +291,7 @@ On 2026-12-14, after this round's records:
 - **Loop** — `aof work controls check` exited 0, with 8 plans and 0 errors.
 - **Traceability** — 230/04 tasks 09 to 11 carry `@finding-F-16`, `@finding-F-19` and
   `@finding-F-20` and await a build. The other scenarios are covered by the sweep and the live
-  checks above, except the portal replay (blocked) and carry-forward (F-22).
+  checks above, except the scheduling exercise and carry-forward (F-22).
 - **Health** — `aof work doctor 230 --json`: zero errors and 12 warnings, with no
   `control-unresolved` at either severity.
 

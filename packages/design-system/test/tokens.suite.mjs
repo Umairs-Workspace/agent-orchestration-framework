@@ -204,7 +204,7 @@ export const tokensTests = [
       assert.match(text, /Not placed \(0\):\n {2}\(none\)$/, "the last section, empty here");
     }),
   },
-  // 198 F-03 — found by the live extract on ai-workforce-platform's dashboard: names outside
+  // 198 F-03 — exercise names outside
   // Tailwind's namespaces, with its light and dark themes as data-theme selectors.
   {
     name: "198 F-03 · a name outside Tailwind's namespaces is placed by its value, and a --text-* colour is a colour",

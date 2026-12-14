@@ -222,7 +222,7 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
           `aof design-system canvas pages <it> --out <file> --item <NN> --json`. It answers the
           milestone's `page` and the boards already on it: the page the canvas already has for the
           milestone (`m<NN>`, or one the operator made whose name starts with its number, such as
-          "05 · Directory"), else a new `m<NN>`. That id is `<page>` below; never assume `m<NN>`.
+          "05 · Exhibits"), else a new `m<NN>`. That id is `<page>` below; never assume `m<NN>`.
           When it reports `changed`,
           publish `<file>` as the canvas's `project/canvas.json`. When its `moved` list is not
           empty, the canvas had no pages and the verb sorted every board onto a page by the

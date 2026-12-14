@@ -59,7 +59,7 @@ function services({ browser = { ok: true, rung: "config", kind: "full", path: "/
   const rows = [
     { ref: "12", type: "milestone", slug: "fleet-filter", parent: null, dir: MILESTONE },
     // As the real enumerator's rows are, no row carries a title: 05's is its SPEC's (212 review close).
-    { ref: "05", type: "milestone", slug: "directory", parent: null, dir: "wiki/work/05_milestone_directory" },
+    { ref: "05", type: "milestone", slug: "exhibits", parent: null, dir: "wiki/work/05_milestone_exhibits" },
     { ref: "12/01", type: "story", parent: "12", dir: `${MILESTONE}/stories/01_story_chips` },
   ];
   const verbs = createDesignSystemCommands({
@@ -90,7 +90,7 @@ const write = async (root, files) => {
 async function withProject({ pulled = pulledFiles(), mocks = {}, collaborators = {} } = {}, body) {
   const root = await mkdtemp(path.join(os.tmpdir(), "aof-ds-mocks-"));
   try {
-    await write(root, { [`${MILESTONE}/SPEC.md`]: "---\ntype: milestone\n---\n", "wiki/work/05_milestone_directory/SPEC.md": '---\ntype: milestone\ntitle: "Directory provider contract and Connect Google"\n---\n' });
+    await write(root, { [`${MILESTONE}/SPEC.md`]: "---\ntype: milestone\n---\n", "wiki/work/05_milestone_exhibits/SPEC.md": '---\ntype: milestone\ntitle: "Exhibits and opening hours"\n---\n' });
     await write(root, Object.fromEntries(Object.entries(mocks).map(([rel, text]) => [`${MOCKS}/${rel}`, text])));
     const pull = async (files, dir = "pulled") => {
       await rm(path.join(root, dir), { recursive: true, force: true });
@@ -538,18 +538,18 @@ export const mocksTests = [
   {
     name: "198/02 01 E28 · a milestone's own page is found by the number its name starts with, and a ref's leading zero is the stream's spelling",
     run: async () => {
-      // The shape of a real canvas: pages the operator made, named for their milestones, with ids of their own.
-      const handMade = { pages: [{ id: "portal-03", name: "03 · Task portal" }, { id: "directory-05", name: "05 · Directory" }], boards: { "d.dc.html": { x: 0, y: 0, w: 10, h: 10, title: "Directory · setup", page: "directory-05" } } };
-      const unpaged = { pages: [], boards: { "e.dc.html": { x: 0, y: 0, w: 10, h: 10, title: "5 · Directory at 390" } } };
+      // An example museum canvas: pages the operator made, named for their milestones, with ids of their own.
+      const handMade = { pages: [{ id: "tickets-03", name: "03 · Tickets" }, { id: "exhibits-05", name: "05 · Exhibits" }], boards: { "d.dc.html": { x: 0, y: 0, w: 10, h: 10, title: "Exhibits · setup", page: "exhibits-05" } } };
+      const unpaged = { pages: [], boards: { "e.dc.html": { x: 0, y: 0, w: 10, h: 10, title: "5 · Exhibits at 390" } } };
       await withProject({}, async ({ root, pagesOf, readJson }) => {
         await write(root, { "pulled/hand.json": JSON.stringify(handMade), "pulled/unpaged.json": JSON.stringify(unpaged) });
         for (const item of ["05", "5"]) {
           const found = await pagesOf({ canvas: "pulled/hand.json", out: `out/hand-${item}.json`, item });
           assert.equal(found.changed, false, `--item ${item}: no page is added beside the operator's own`);
-          assert.equal(found.page, "directory-05", `--item ${item}: the operator's page is the milestone's page`);
+          assert.equal(found.page, "exhibits-05", `--item ${item}: the operator's page is the milestone's page`);
         }
         const sorted = await pagesOf({ canvas: "pulled/unpaged.json", out: "out/unpaged.json", item: "5" });
-        assert.deepEqual(sorted.pages.map((page) => [page.id, page.name, page.boards]), [["m05", "05 Directory provider contract and Connect Google", ["e.dc.html"]]], "the board and the item share one page, spelt as the stream spells the ref");
+        assert.deepEqual(sorted.pages.map((page) => [page.id, page.name, page.boards]), [["m05", "05 Exhibits and opening hours", ["e.dc.html"]]], "the board and the item share one page, spelt as the stream spells the ref");
         assert.equal(sorted.page, "m05");
         assert.equal((await readJson("out/unpaged.json")).boards["e.dc.html"].page, "m05");
       });

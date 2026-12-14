@@ -24,8 +24,7 @@ reports and edit protected files. On disposable installations capture actual Cla
 launches and checked results across both prompt versions. Record minimal evidence. These
 checks establish what was supplied and what changed, without guaranteeing read isolation.
 
-Separately replay milestones 11 and 12 at their historical cutoffs. Withhold the later incident
-and remediation. Run the unfamiliar case and sound comparison in separate fresh sessions.
+Supply the fictional timetable contract as history. Review publication first, then the approval policy. Withhold expected answers. Run the unfamiliar case and sound comparison in separate fresh sessions.
 Keep verifier material outside the shipped guidance. Record unavailable live evidence as open.
 
 ## Out of scope

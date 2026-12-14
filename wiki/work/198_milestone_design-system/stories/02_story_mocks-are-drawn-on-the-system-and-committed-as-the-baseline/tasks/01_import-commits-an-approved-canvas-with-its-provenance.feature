@@ -131,10 +131,10 @@ Feature: "aof design-system mocks import" commits a pulled, approved canvas unde
       Then it reports nothing changed, and the page "m12"
 
     Scenario: E28 · a milestone's own page is found by the number its name starts with
-      Given a pulled "canvas.json" with the pages "portal-03" named "03 · Task portal" and "directory-05" named "05 · Directory", and the stream's milestone "05"
+      Given a pulled "canvas.json" with the pages "tickets-03" named "03 · Tickets" and "exhibits-05" named "05 · Exhibits", and the stream's milestone "05"
       When "aof design-system canvas pages <it> --out <file> --item 05" runs, and again with "--item 5"
-      Then each reports nothing changed, and the page "directory-05"
-      Given a pulled "canvas.json" with no pages and one board titled "5 · Directory at 390"
+      Then each reports nothing changed, and the page "exhibits-05"
+      Given a pulled "canvas.json" with no pages and one board titled "5 · Exhibits at 390"
       When "aof design-system canvas pages <it> --out <file> --item 5" runs
       Then its one page is "m05", named for the milestone's title, holding the board, and the page it reports is "m05"
 

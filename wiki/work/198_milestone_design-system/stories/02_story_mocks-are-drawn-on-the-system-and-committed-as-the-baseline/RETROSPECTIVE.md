@@ -25,7 +25,7 @@ doc: retrospective
 
 **Kind:** mistake · **Area:** code · **Stage:** build · **Owner:** developer · **Raised by:** verifier · **Promoted to:** none
 
-- **What happened:** `canvas pages` recognised only `m<NN>` pages and stripped a ref's leading zero, so ai-workforce's hand-made pages would have been duplicated.
+- **What happened:** `canvas pages` only recognised `m<NN>` pages and stripped leading zeros, so it could duplicate manually named pages.
 - **Why:** it was run on the portal's canvas only.
 - **Lesson:** run a new verb against every configured project's real data before handing it back.
 - **Refs:** VERIFICATION F-05 (amended 2026-11-28).

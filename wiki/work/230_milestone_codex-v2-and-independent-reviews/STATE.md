@@ -10,8 +10,9 @@ updated: 2026-12-14
 ADR-009 replaces the one-turn decision limit and ADR-010 preserves an answer only for a
 unique, unchanged concern. F-16, F-17, F-19, F-20 and F-22 have implementation and test
 evidence. F-18 and F-21 remain deferred. The seven AOF rebuild records are at `35e9cebe`.
-F-15 requires actual security verdicts for those records. No waiver was used. The regression
-gate started on `6c98c8d6`. [Verification](VERIFICATION.md) records the outstanding manual checks.
+F-15 requires actual security verdicts for those records. No waiver was used. The gate on
+`6c98c8d6` was superseded when the fixtures changed. Story 07 passed its security step
+and was accepted. The two live scheduling checks passed on the updated lens. [Verification](VERIFICATION.md) records the outstanding manual checks.
 
 2026-12-14 — **Verification declined again; 230/06 accepted.** F-01 to F-14 are fixed, and a
 618-file sweep passed 4,878 of 4,878 cases. [Eight new findings](VERIFICATION.md#findings):
@@ -30,7 +31,7 @@ cover F-01 through F-14, bringing the total to 41 checked task files.
 `aof work next 230 --through-review --json` returned `done` with no held stories.
 Build run `20261214T011739747Z-0003` closed successfully. Verification remains open.
 Recheck the findings, whole-tree gate, independent security evidence and live
-review exercises in `$aof-verify 230`. The historical portal replay was not run.
+review exercises in `$aof-verify 230`. The cross-milestone example was still open.
 
 2026-12-14 — 230/04 returned to review after the operator requested repairs.
 Milestone run `20261214T011739747Z-0003` resumed the walk with 04.
@@ -128,10 +129,8 @@ plan format, `build` name and lifecycle commands before writing the affected con
   The missing transcript fixture now completes. Validation and doctor passed and
   inline self-review found no blockers. The earlier test handoff is resolved.
 
-- 2026-12-11 — The company-portal coupling in ai-workforce-platform passed every existing
-  AOF gate. The operator chose a configurable, independent review of the decisions themselves.
-  Adding a rule after each mistake would only catch cases already seen. As with code review
-  in 222, the operator can select a stronger model.
+- 2026-12-11 — Review decisions independently against the objective, including the
+  combined effect of earlier choices. The operator can configure the reviewer and model.
 - 2026-12-11 — The operator placed this work after 229 so it uses the new command names
   and adds `decision-review` to the plan vocabulary.
 - 2026-12-11 — Expanded 230 after assessing 227. Direct review returned a clean report
@@ -140,7 +139,7 @@ plan format, `build` name and lifecycle commands before writing the affected con
   installed helper pins from observed launcher support. Milestones 222 and 227 remain closed.
 - 2026-12-11 — Assessment found that 229's reassessment at refine close comes after contract
   authoring. Schedule decision review at the earlier pause. The existing answer command targets
-  the latest question on a ref, so queue findings and present one at a time. The portal example
+  the latest question on a ref, so queue findings and present one at a time. The library example
   teaches the lens. An unfamiliar case and a sound comparison test whether the lesson transfers.
 
 ## Refinement on 2026-12-12
@@ -300,5 +299,5 @@ the checks each story owes. FF-23003 and FF-23007 share a test file still to be 
 All seven controls rejected their negative examples and passed against the unchanged
 implementation. [Verification](VERIFICATION.md) records the mutations and failures.
 The 07 comparison passed in both modes. The Codex catalogue and the two unfamiliar
-designs passed. Live checks still open include Claude sessions, the historical replay
+designs passed. Live checks still open include Claude sessions, the scheduling exercise
 and the complete cross-runtime revision cycle. See [verification evidence](VERIFICATION.md#verification-evidence).

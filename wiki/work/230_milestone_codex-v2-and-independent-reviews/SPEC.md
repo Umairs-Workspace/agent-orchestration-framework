@@ -30,14 +30,10 @@ Even a correctly attributed code review checks implementation against decisions 
 Structural review checks the ADRs, fitness functions check their invariants, QA checks the
 scenarios and doctor checks the records. A poor decision can pass all four.
 
-ai-workforce-platform shows the cost. Over its milestones 11 to 13, a platform meant for any number
-of client platforms was built around one client, the company portal. The platform held the portal's
-manifest, endpoints, issuer and tool response shape. Each step was an ADR or decision record, and
-each was locally sensible. Every gate passed. The session that wrote the decisions was the one
-answering the portal team's questions, and nobody outside that framing ever read them. That
-session's own account is
-`ai-workforce-platform/wiki/work/13_milestone_platform-messaging-channel/feedback/2026-12-10-company-portal-coupling.md`.
-The remediation is a whole story (13/09).
+Consider a shared printing service for libraries. One decision embeds the first library's
+logo in the renderer. Another requires every branch to use that renderer. Each decision
+can pass its own tests while making a new library wait for a service release. An independent
+reviewer should check the combined effect against the promise of self-service onboarding.
 
 With decision review enabled, refine pauses before writing contracts. A fresh Claude or Codex
 session challenges the decisions against the system's purpose. The operator can use a stronger
@@ -140,7 +136,7 @@ for an item that needs review is **Decide → decision review → contracts → 
   owns what, and what a second consumer would have to do if the system names, holds or serves
   one consumer in particular. Look for special cases that survived the introduction of a general
   model and decisions judged only against the decision immediately before them.
-- **Require evidence.** Use the portal case as a worked example. Apply the confidence and
+- **Require evidence.** Use a fictional library printing service as a worked example. Apply the confidence and
   evidence rules of `reporting-bar.md` to decisions. Cite the decision, the affected consumer
   or owner and a concrete consequence grounded in the system's stated purpose. A sound set
   can be clean. The reviewer needs no task files, implementation diff or existing story
@@ -191,11 +187,11 @@ and never counts as a clean verdict. A generic plan skip cannot substitute for i
 - Try a direct child build with its parent's review outstanding. Check suppression, a blank
   skip reason, a reasoned skip and a subsequent ADR change. Only the reasoned skip clears
   that revision. With review disabled or no decisions made, confirm no reviewer launches.
-- Replay ai-workforce-platform milestones 11 and 12 using only material available then.
-  Look for the link between 11 ADR-003 and 12's client registration, cutover or D7. Withhold
-  the later incident report and remediation. Since the lens teaches this example, also test
-  an unfamiliar case of the same failure and a sound design in which a client owns its own
-  integration details. A reviewer that flags both has failed the comparison.
+- Use fictional decisions about an independent scheduling service. Supply the shared contract
+  and a later release rule, then add a third decision. Check that a fresh reviewer connects
+  the earlier constraint to the cost of onboarding another school. Withhold expected answers.
+  Separately compare an unfamiliar failure with a sound client-owned integration. Flagging
+  both fails the comparison.
 
 ### Out of scope
 

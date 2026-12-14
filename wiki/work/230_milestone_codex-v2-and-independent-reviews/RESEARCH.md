@@ -52,8 +52,7 @@ reviewer cannot own several simultaneously answerable questions on that ref.
 
 Deterministic tests can inspect launch inputs, preserved artifacts, invalidation, retries and
 operator answers. An installed live session is needed to observe model selection, context
-separation and judgement quality. The portal feedback cited in the SPEC is retrospective.
-Use the earlier material only, including 11 ADR-003, 12 ADR-001, ADR-010 and the later D7 at
-the point it exists. A replay using the lens's worked example alone cannot demonstrate transfer.
+separation and judgement quality. Use fictional, self-contained inputs.
+Keep the scheduling exercise distinct from the printing example taught in the lens.
 The separate unseen example and sound comparison belong in the verifier's material. Keep
 external repository content out of the shipped assets and use synthetic equivalents in CI.

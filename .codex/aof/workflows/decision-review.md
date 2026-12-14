@@ -9,12 +9,12 @@ the immediately preceding decision. Who depends on whom, who owns each dependenc
 and which special cases survived the introduction of a general model? Ask what a
 second client would have to change, request or deploy.
 
-For example, a platform for many clients keeps one company portal's manifest,
-endpoints, issuer and response shape. Registration and cutover may each look sensible
-in isolation. If onboarding a second client requires the platform team to ship its
-integration details, those choices undermine independent onboarding. Trace that cost
-back to the decisions. When each client owns its integration and the shared interface
-supports both, a portal-specific adapter in the portal can be a sound choice.
+For example, a shared print service promises that any library can join without
+a software release. A layout decision puts the first library's logo in the
+print engine. A later decision requires every receipt to use that layout.
+Ask what happens when a second library needs its own branding. If a service
+release is required, cite both decisions. A library supplying its own artwork
+through the shared layout interface can be a sound choice.
 
 Report a finding only above 80 percent confidence. Cite a decision ID and its exact
 file and line, name the affected consumer or owner, explain a concrete consequence

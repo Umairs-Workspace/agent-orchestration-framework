@@ -15,7 +15,7 @@ doc: retrospective
 
 **Kind:** mistake · **Area:** process · **Stage:** verify · **Owner:** developer · **Raised by:** operator · **Promoted to:** none
 
-- **What happened:** the amended commands were rendered into the portal and ai-workforce only; sijil and four other repositories were left behind until the operator asked.
+- **What happened:** the amended commands reached only part of the installation set. Five other repositories were left behind until the operator asked.
 - **Lesson:** after any bundle change, run `aof work update` in every repository with an aof lock, and commit their aof-managed files.
 - **Refs:** this session, 2026-11-28.
 

@@ -8,7 +8,7 @@
         "id": "decision-review",
         "kind": "workflow"
       },
-      "hash": "sha256:02594b8a46600d1493c94ae4e3dc23d0a8646826ac47fad01706b6e66260bcd3"
+      "hash": "sha256:f7d8488962ae7985e19fc8f550093daed73ae004f1b84568cd82cf87f30192a5"
     },
     {
       "path": ".codex/aof/workflows/workflow-contract.md",
@@ -764,7 +764,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:09b61d7881246808615f310dd94f1607ca8c3b07c50d269ce2dfccbc403d14c9"
+      "hash": "sha256:d16b7573a2637b4a59c3741c8920ecd616524f24a0bf7dbea184f7aad04ff7c2"
     },
     {
       "path": ".agents/skills/aof-refine/agents/openai.yaml",

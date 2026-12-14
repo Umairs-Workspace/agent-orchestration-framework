@@ -21,15 +21,13 @@ Milestone 235 brings both branches together.
 
 ## Two cases to keep distinct
 
-The two December feedback reports from `ai-workforce-platform` milestone 13 supply the examples.
-Use small, fictional counterparts for portable tests.
+Use fictional examples that can be recreated in a fresh checkout.
 
-- **Who owns the data?** The platform kept one customer's manifest in its protocol package.
-  A check should reject that dependency while allowing the customer to own the same manifest.
-- **How do we know the interface exists?** Removing a wrapper exposed a call to a tool that
-  the peer never served. The stand-in had copied the platform's own assumption. Check evidence
-  from the peer before committing to the design. If contrary evidence arrives later, reopen
-  the affected clause even if the reviewed ADR has not changed.
+- **Who owns the data?** A library's receipt artwork belongs in the library's print job.
+  A check should reject a logo embedded in the shared print engine and allow it in a job.
+- **How do we know the interface exists?** An archive reader assumes its supplier supports
+  batch downloads. A test double based on that assumption cannot verify it. Check the
+  supplier's interface independently. Reopen the affected clause if later evidence changes.
 
 The project decides its own MCP policy. AOF can teach the transferable lesson about checking a
 counterpart independently. Guardrail adoption stays project-local and requires operator approval.

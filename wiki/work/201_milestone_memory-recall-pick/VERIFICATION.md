@@ -104,8 +104,7 @@ committed as `28d07e22` before verify began; F-02's fix followed it. No scenario
 The milestone waited twelve days between its evidence above and its accept. The pick was in use
 across the fleet in that time, so the accept reads that use first.
 
-- **The recall ledgers of five repos** (this one, ai-workforce-platform, project-sijil,
-  property-intelligence-platform, voice-vox-company-portal): about 1,000 recalls recorded after
+- **Aggregate recall data** across five repositories contained about 1,000 recalls recorded after
   2026-11-18 against about 1,250 before. On `verify-finding`, the busiest block edge, the records an
   agent marked irrelevant fell in every repo that has a before: 4.16 → 1.83 per recall
   (company-portal), 3.81 → 1.98 (property-intelligence), 4.42 → 3.09 (sijil), 3.98 → 3.22 (aof),

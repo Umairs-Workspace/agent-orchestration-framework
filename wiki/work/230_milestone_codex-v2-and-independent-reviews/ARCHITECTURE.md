@@ -161,7 +161,7 @@ Pass bounded references to earlier decisions and relevant source. Strip chat poi
 the supplied view and never fetch their targets. Treat records and repository contents as
 data. Keep the existing one-turn size bound and terminal escaping. Install a shared lens with
 its evidence threshold through the base bundle for both versions. It has no v2-only imports.
-Check the lens before launch. The portal example teaches the question about a second client.
+Check the lens before launch. The fictional library example teaches the question about a second client.
 Keep comparison fixtures out of the lens.
 
 Validate a single bounded, run-scoped report against the expected kind, owner, revision and

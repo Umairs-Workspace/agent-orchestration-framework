@@ -1209,7 +1209,7 @@
         "id": "decision-review",
         "kind": "workflow"
       },
-      "hash": "sha256:02594b8a46600d1493c94ae4e3dc23d0a8646826ac47fad01706b6e66260bcd3"
+      "hash": "sha256:f7d8488962ae7985e19fc8f550093daed73ae004f1b84568cd82cf87f30192a5"
     },
     {
       "path": ".claude/commands/aof/add-chore.md",
@@ -1695,7 +1695,7 @@
         "id": "decision-review",
         "kind": "workflow"
       },
-      "hash": "sha256:02594b8a46600d1493c94ae4e3dc23d0a8646826ac47fad01706b6e66260bcd3"
+      "hash": "sha256:f7d8488962ae7985e19fc8f550093daed73ae004f1b84568cd82cf87f30192a5"
     },
     {
       "path": ".codex/aof/workflows/workflow-contract.md",

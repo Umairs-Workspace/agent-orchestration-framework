@@ -9,7 +9,7 @@
 The design-system practice's prose reaches Claude's renders only; Codex and OpenCode renders are unchanged with it on (m198/00).
 
 ### Two projects run it
-voice-vox-company-portal (`company-portal`, owned) and ai-workforce-platform (`ai-workforce-platform`, owned) name a system and a canvas; AOF names its existing system in `reference` mode.
+An owned design system names its source and canvas. AOF names its existing system in `reference` mode.
 
 - **Every repository with aof installed carries the bundle** — updated and committed 2026-11-28, except voice-vox-web, whose update refuses on its Codex hooks file.
 

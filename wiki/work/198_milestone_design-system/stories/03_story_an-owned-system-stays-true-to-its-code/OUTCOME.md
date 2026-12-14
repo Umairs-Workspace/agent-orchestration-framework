@@ -12,4 +12,4 @@ With the practice on, the milestone `DESIGN.md` template carries `## Design-syst
 
 ### A live owned re-sync
 **Status:** open
-**Discharge condition:** the first owned milestone accepted in voice-vox-company-portal or ai-workforce-platform, with its re-sync recorded and a clean second check (F-08).
+**Discharge condition:** record a re-sync after acceptance of a milestone with an owned system and a clean second check (F-08).
