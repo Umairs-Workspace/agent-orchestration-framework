@@ -12,18 +12,25 @@ const resolution = run => run.brief?.decisionProgress;
 const review = "decision-review";
 const resolving = "decision-resolution";
 
-// Carry only an exact match from the preceding pass. A reused ordinal is not an identity.
+// ADR-010. Only the underlying concern identifies an answer across revisions.
+// A changed question or ordinal is harmless. Ambiguity requires the operator.
 function retained(history, current) {
   const prior = history.findLast(run => run.state === "done" && phase(run) === resolving && resolution(run)?.reviewRunId);
   const progress = prior && resolution(prior);
-  const old = progress && report(history.find(run => run.runId === progress.reviewRunId) ?? {});
-  if (!old || old.revision === current.revision) return [];
-  const same = (a, b) => ["decisionId", "citation", "affected", "consequence", "question"].every(key => a[key] === b[key]);
-  const hash = (members, id) => members.find(member => member.id === id)?.hash;
+  const source = progress && history.find(run => run.runId === progress.reviewRunId && phase(run) === review && run.state === "done");
+  const old = source && report(source);
+  if (!old || old.status !== "complete" || old.reviewRunId !== source.runId || old.revision !== progress.revision
+      || old.owner !== current.owner || progress.owner !== current.owner || old.revision === current.revision) return [];
+  const normal = text => text?.trim().replace(/\s+/gu, " ");
+  const same = (a, b) => a.decisionId === b.decisionId && ["citation", "affected", "consequence"]
+    .every(key => normal(a[key]) && normal(a[key]) === normal(b[key]));
+  const hash = (pass, id) => pass.members.find(member => member.id === id)?.hash;
   return current.findings.flatMap(f => {
-    if (hash(current.members, f.decisionId) !== hash(old.members, f.decisionId)) return [];
-    const match = old.findings.find(other => same(f, other));
-    const answer = progress.answers.find(a => a.id === match?.id && a.action === "keep");
+    const digest = hash(current, f.decisionId);
+    if (!digest || digest !== hash(old, f.decisionId)) return [];
+    const matches = old.findings.filter(other => same(f, other));
+    if (matches.length !== 1 || current.findings.some(other => other !== f && same(f, other))) return [];
+    const answer = progress.answers.find(a => a.id === matches[0].id && a.decisionId === f.decisionId && a.action === "keep" && a.reason?.trim());
     return answer ? [{ ...answer, id: f.id, from: old.reviewRunId }] : [];
   });
 }

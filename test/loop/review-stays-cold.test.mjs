@@ -523,6 +523,43 @@ export const independentReviewDriveTests = [
       } });
     }
   } },
+  { name: "230/05 task05 F-22 · rewording carries the reason only for one unchanged concern", async run() {
+    for (const change of ["reword", "content", "citation", "affected", "consequence", "duplicate", "prior duplicate"]) {
+      const revised = { ...challenge, question: "Where will the key be held?", affected: " Platform  holds the client key " };
+      if (["citation", "affected", "consequence"].includes(change)) revised[change] += " changed";
+      const before = [challenge, { ...challenge, decisionId: "D2" }];
+      const after = [{ ...challenge, decisionId: "D3" }, revised];
+      if (change === "prior duplicate") before.push({ ...challenge, question: "Why?" });
+      if (change === "duplicate") after.push(challenge);
+      let n = 0;
+      await decisionLaunch({ output: pass => ({ ...pass, verdict: "findings", findings: ++n === 1 ? before : after }),
+        async recover({ drive, answer, register, entry, history }) {
+          writeFileSync(register, entry + entry.replace("D1", "D2"));
+          const first = await drive();
+          const second = await answer(first.decisionToken + " keep public");
+          let result = await answer(second.decisionToken + " return");
+          if (change === "prior duplicate") result = await answer(result.decisionToken + " keep private");
+          assert.deepEqual(result.returned, ["D2"]);
+          const text = change === "content" ? entry.replace("Hold key", "Delegate") : entry;
+          writeFileSync(register, text + entry.replace("D1", "D3"));
+          const third = await drive();
+          const next = await answer(third.decisionToken + " keep agreed");
+          const records = await history();
+          const old = records.find(r => r.runId === first.runId).brief.decisionProgress;
+          const progress = records.find(r => r.runId === third.runId).brief.decisionProgress;
+          assert.notEqual(progress.reviewRunId, old.reviewRunId);
+          assert.equal(old.answers[0].id, "F1");
+          if (change === "reword") {
+            assert.equal(next.state, "retained");
+            assert.deepEqual(progress.answers[0], { ...old.answers[0], id: "F2", from: old.reviewRunId });
+          } else {
+            assert.equal(next.state, "waiting", change);
+            assert.match(next.message, /F2/u);
+            assert.deepEqual(progress.answers.map(a => a.decisionId), ["D3"]);
+          }
+        } });
+    }
+  } },
   { name: "230/05 E10 E11 · reasoned operator exception closes only this revision", async run() {
     await decisionLaunch({ output: challenged, async recover({ drive, answer, invoke, register, entry, ctx, history, calls }) {
       const skip = { skipDecisionReview: "temporary bridge" };
