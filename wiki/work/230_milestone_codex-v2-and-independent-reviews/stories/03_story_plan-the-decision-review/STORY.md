@@ -4,10 +4,10 @@ number: 03
 slug: plan-the-decision-review
 title: "An operator can choose a decision reviewer and resume with the same settings"
 parent: 230
-status: in-review
+status: in-progress
 owner: product-owner
 created: 2026-12-12
-updated: 2026-12-13
+updated: 2026-12-14
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-004, ADR-005]
@@ -29,6 +29,9 @@ so that I can choose an independent reader and predict the cost before committin
 - [x] `tasks/01_preview-and-suppress.feature` — Show the obligation and distinguish suppression from clearance.
 - [x] `tasks/02_select-the-reviewer.feature` — Resolve compatible choices across runtimes.
 - [x] `tasks/03_resume-the-choice.feature` — Keep the recorded reviewer, reason and attempts on resume.
+- [x] `tasks/04_guard-range-owners.feature` — Apply the one-run reviewer to every owner in scope.
+- [x] `tasks/05_expire-old-exceptions.feature` — Expire an exception after a different revision.
+- [x] `tasks/06_refresh-resume-evidence.feature` — Show current coverage on resume.
 
 ## Notes
 

@@ -1,0 +1,274 @@
+{
+  "runId": "20261214T195250594Z-0006",
+  "itemRef": "230/03",
+  "state": "cancelled",
+  "attempt": 1,
+  "outcome": "cancelled",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "230/03",
+      "node": "node-6eb3",
+      "buildRunId": "20261214T195250594Z-0006",
+      "baseline": "09544d81c5ef071fef355eb4268f18568ab94ca1",
+      "work": "wiki/work",
+      "tasks": "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/03_story_plan-the-decision-review/tasks",
+      "declared": [
+        {
+          "path": "packages/contracts/src/work-plan.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/contracts/src/loop-bounds.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/contracts/src/local-config.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/assess.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/plan-store.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/plan-steps.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/start.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/loop.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/execution/test/session-model.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/loop-command-refusals.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/plan/work-stop-resume.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/lifecycle.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/runtime-invocation.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/engine.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/argv.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/execution/src/runtime-selection.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/execution/src/session-model.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/config-inspect.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/loop.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/start.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/assess.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-graph/src/checks.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "schemas/aof.schema.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/execution/test/runtime-selection.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-graph/test/work-loops-checks.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/plan/work-assess.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/plan/loop-runs-the-plan.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/plan/work-start.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/work-loop-declaration.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/session/acd-runtime-choice-owner.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/loop/acd-plan-vocabulary-one-home.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "scripts/workspace-runtime-audit.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/command/config-inspect.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/loop-bounds.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/cli.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/assemble.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/yarn-installation.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/loop/acd-loop-level-l3-gated.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/loop/acd-loop-narrates-in-flight.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/loop-command-probe.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/plan/continue-is-build.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/session/acd-session-driver-mesh-blind.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/run-store.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/runtime-assets.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/loop-command-stops.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/loop/acd-loop-state-rides-the-run-record.test.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [],
+      "blockers": []
+    }
+  },
+  "createdAt": "2026-12-14T19:52:50.594Z",
+  "updatedAt": "2026-12-14T21:09:07.918Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-6eb3",
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

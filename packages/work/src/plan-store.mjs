@@ -49,8 +49,21 @@ export async function decisionSubject(item, { readRuns, runs = [] } = {}) {
   // A clean pass cannot dispose of an outstanding report, even on a later run.
   const complete = results.filter(value => value.settled && value.revision === current.revision);
   const findings = complete.findLast(value => value.verdict === "findings");
-  const evidence = findings ?? complete.findLast(value => value.verdict === "clean");
-  const settled = history.filter(run => run.itemRef === owner.ref && run.state === "done"
+  // A digest can recur after the operator removes a decision. Only approvals
+  // since the last different revision can clear it. Unanswered findings survive.
+  // Only a coordinator attempt, its report or a resolution proves the revision
+  // it names. A loop declaration on another phase carries its start snapshot.
+  const boundary = history.findLastIndex(run => {
+    if (run.itemRef !== owner.ref) return false;
+    const brief = run.brief;
+    const attempt = (brief?.loop?.phase ?? brief?.phase) === "decision-review" ? brief.decisionReview : null;
+    const known = brief?.decisionReviewResult ?? brief?.decisionProgress ?? attempt;
+    return known?.owner === owner.ref && known.revision != null && known.revision !== current.revision;
+  });
+  const recent = history.slice(boundary + 1);
+  const evidence = findings ?? complete.findLast(value => value.verdict === "clean"
+    && recent.some(run => run.runId === value.reviewRunId));
+  const settled = recent.filter(run => run.itemRef === owner.ref && run.state === "done"
     && run.brief?.phase === "decision-resolution").map(run => run.brief.decisionProgress)
     .findLast(value => value?.owner === owner.ref && value.revision === current.revision
       && ((value.state === "retained" && findings && value.reviewRunId === findings.reviewRunId)
@@ -75,7 +88,13 @@ export async function decisionAdmission(item, { readRuns, enabled = false, choic
   const step = plan?.steps?.find(s => s.step === STEP.decisionReview && s.required);
   const prior = [...history, ...child].map(run => run.brief?.loop?.decisionReview ?? run.brief?.decisionReview)
     .findLast(value => value?.owner === owner.ref);
-  const requested = choice?.owner === owner.ref ? choice : prior;
+  // A range carries one reviewer selection. Only the selection travels
+  // between owners. Recompute the local evidence and attempt balance.
+  let requested = choice?.owner === owner.ref ? choice : prior;
+  if (choice?.owner !== owner.ref && (choice?.source === "flag" || choice?.requestedForRun)) {
+    requested = { ...choice, owner: owner.ref, revision: subject.revision, members: subject.members,
+      owed: subject.owed, state: subject.state, used: subject.used, remaining: Math.max(0, choice.attempts - subject.used) };
+  }
   if (!enabled && !step && !requested && !subject.obligation) return null;
   const checkpoint = history.findLast(run => run.state === "done" && run.brief?.decisionCheckpoint)?.brief.decisionCheckpoint;
   const current = history.findLast(run => run.brief?.decisionProgress?.revision === subject.revision && run.state !== "failed");

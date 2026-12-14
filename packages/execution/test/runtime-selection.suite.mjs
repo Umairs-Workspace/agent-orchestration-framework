@@ -45,6 +45,12 @@ export const runtimeSelectionTests = [
       { recorded, step: { required: true, model: "sonnet" }, ...extra });
     assert.deepEqual([recorded.remaining, recorded.revision, recorded.reason], [2, "A", "shared contract"]);
     assert.deepEqual(resume({}), recorded);
+    const covered = { ...recorded, state: "covered", owed: false };
+    const changed = resume({ recorded: covered, subject: { owner: "7", revision: "B", state: "outstanding", owed: true, used: 0 } });
+    assert.deepEqual([changed.revision, changed.owed, changed.state, changed.remaining, changed.model, changed.reason],
+      ["B", true, "outstanding", 3, "opus", "shared contract"]);
+    assert.equal(covered.state, "covered");
+    assert.equal(resume({ subject: { owner: "7", revision: "A", state: "outstanding", owed: true, used: 0 } }).remaining, 2);
     assert.deepEqual(resume({ choice: { model: "opus", effort: "high" } }), recorded);
     assert.equal(resume({ recorded: null }), null);
     for (const change of [{ choice: { model: "sonnet" } }, { choice: { effort: "medium" } }, { runtime: "decision-review=codex" }, { suppress: true }]) {

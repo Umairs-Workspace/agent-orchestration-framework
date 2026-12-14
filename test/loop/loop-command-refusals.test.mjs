@@ -10,6 +10,7 @@ const lifecycleVerb = (id) => _aofApplication.getCommand(id);const runLoopBody =
 const resolveItemExact = _aofApplication.work.commandTools.resolve.resolveItemExact;
 const readRuns = _aofApplication.execution.runs.readRuns;
 import { buildLoopDeclaration, isWholeItemCascade, readLoopDeclaration, resolveLoopResume, sessionLendFor } from "../../packages/work-loop/src/engine.mjs";
+import { decisionAdmission, decisionSubject } from "@aof/work/plan-store";
 import { resolveSessionTable } from "@aof/execution/session-model";
 import { DECLARATION_L1, cancellableDriver, completingDriver, loopFixture, treeFiles, writeDeclarationRun } from "./loop-command-probe.test.mjs";
 import * as execution from "@aof/execution/runtime-selection";
@@ -820,6 +821,55 @@ async function planCodeReview(config, input = {}, { resume } = {}) {
 const planChoice = (resolved, phase) => { const entry = phaseChoiceOf(resolved.execution, phase); return [entry.runtime, entry.model, entry.effort]; };
 
 export const loopCommandCodeReviewTests = [
+  { name: "230/03 F-41 · a range flag protects later owners without transferring evidence", async run() {
+    const fx = await loopFixture();
+    try {
+      const one = { type: "milestone", ref: "03", dir: fx.milestoneDir };
+      const two = { ...one, ref: "04", dir: path.join(fx.workspace.workDir, "04_milestone_next") };
+      await mkdir(two.dir, { recursive: true });
+      for (const item of [one, two]) await writeFile(path.join(item.dir, "ARCHITECTURE.md"), "## ADR-001 · Scope\n" + item.ref);
+      const choice = (await probeCodeReview(fx, { model: ["decision-review=opus"] })).decisionReview;
+      const readRuns = async () => [];
+      for (const item of [one, two]) {
+        await assert.rejects(decisionAdmission(item, { choice, readRuns }), e =>
+          e.code === "decision-review-missing" && e.detail.owner === item.ref);
+      }
+      const gate = await decisionAdmission(two, { readRuns, choice, inspect: true });
+      assert.equal(gate.choice.owner, two.ref);
+      assert.equal(gate.choice.model, "opus");
+      assert.equal(gate.choice.revision, gate.subject.revision);
+      assert.notEqual(gate.choice.revision, choice.revision);
+      assert.equal(await decisionAdmission(two, { readRuns }), null);
+    } finally { await fx.cleanup(); }
+  } },
+  { name: "230/03 F-42 · restoring an old digest does not restore a skip or clean verdict", async run() {
+    const fx = await loopFixture();
+    try {
+      const item = { type: "milestone", ref: "03", dir: fx.milestoneDir };
+      const file = path.join(item.dir, "ARCHITECTURE.md");
+      const first = "## ADR-001 · Times\nStart at nine.\n";
+      const review = (subject, runId, verdict) => ({ itemRef: item.ref, state: "done", runId,
+        brief: { phase: "decision-review", coordinated: true, decisionReview: { ...subject, source: "flag" },
+          decisionReviewResult: { ...subject, kind: "decision-review", status: "complete", reviewRunId: runId, verdict } } });
+      await writeFile(file, first);
+      const a = await decisionSubject(item);
+      await writeFile(file, first + "\n## ADR-002 · Days\nWeekdays only.\n");
+      const b = await decisionSubject(item);
+      await writeFile(file, first);
+      const skip = { itemRef: item.ref, runId: "r1", state: "done", brief: { phase: "decision-resolution",
+        decisionReview: { ...a, source: "flag" }, decisionProgress: { owner: item.ref, revision: a.revision,
+          state: "skipped", reason: "Approved timetable" } } };
+      for (const prior of [skip, review(a, "r1", "clean")]) {
+        const history = [prior];
+        const options = { readRuns: async () => history };
+        assert.equal((await decisionAdmission(item, options)).subject.owed, false);
+        history.push(review(b, "r2", "findings"));
+        await assert.rejects(decisionAdmission(item, options), { code: "decision-review-missing" });
+        history.push(review(a, "r3", "clean"));
+        assert.equal((await decisionAdmission(item, options)).subject.state, "covered");
+      }
+    } finally { await fx.cleanup(); }
+  } },
   { name: "230/03 task01 E4 E5 · dry starts preview deferred review without writing or discovering a live model", async run() {
     const fx = await loopFixture();
     try {

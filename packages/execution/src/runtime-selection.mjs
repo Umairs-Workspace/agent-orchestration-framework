@@ -477,7 +477,10 @@ export function resolveDecisionReview(config, {
       || (choice.effort != null && choice.effort !== recorded?.effort)
       || (flagRuntime != null && flagRuntime !== recorded?.runtime);
     if (change) fail("execution-resume-conflict", key, "flag", "resume keeps the recorded reviewer and suppression. Start a new run to change them.");
-    return recorded;
+    if (!recorded || !subject || recorded.owner !== subject.owner) return recorded;
+    const used = Math.max(subject.used ?? 0, recorded.revision === subject.revision ? recorded.used ?? 0 : 0);
+    return { ...recorded, revision: subject.revision, members: subject.members, state: subject.state,
+      owed: subject.owed === true, used, remaining: Math.max(0, recorded.attempts - used) };
   }
   if (suppress && flagged) fail("decision-review-conflict", "--no-decision-review", "flag", "remove suppression or the decision-review model, effort or runtime flag");
   const setting = decisionReviewSetting(config);
@@ -507,6 +510,7 @@ export function resolveDecisionReview(config, {
   const used = subject?.used ?? 0;
   return { owner: subject?.owner, revision: subject?.revision, members: subject?.members, source, reason,
     runtime: target, model: checked.model, effort: checked.effort, ...(diagnostics.length ? { unproven: true } : {}),
+    ...(required && choice.model != null ? { requestedForRun: true } : {}),
     suppressed: suppress, state: subject?.state ?? "deferred", owed: subject?.owed === true,
     attempts: budget, used, remaining: Math.max(0, budget - used) };
 }
