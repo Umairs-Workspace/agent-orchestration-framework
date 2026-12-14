@@ -4,7 +4,7 @@ number: 05
 slug: settle-decision-findings
 title: "The operator can keep or return each decision and recover after a stop"
 parent: 230
-status: in-progress
+status: in-review
 owner: product-owner
 created: 2026-12-12
 updated: 2026-12-14
@@ -31,7 +31,7 @@ the reviewer.
 - [x] `tasks/02_resolve-the-findings.feature` — Preserve retained choices and revise only those returned.
 - [x] `tasks/03_record-a-scoped-skip.feature` — Record an operator exception for one revision.
 - [x] `tasks/04_keep-question-writes-in-the-run-store.feature` — Keep question writes in the run store.
-- [ ] `tasks/05_retain-the-same-concern.feature` — Retain a reason only for one unambiguous unchanged concern.
+- [x] `tasks/05_retain-the-same-concern.feature` — Retain a reason only for one unambiguous unchanged concern.
 
 ## Notes
 
