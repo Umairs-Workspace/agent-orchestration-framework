@@ -40,6 +40,10 @@ so that I can see when a reasonable local choice would make another client depen
 - [x] `tasks/11_review-a-realistic-decision-set.feature` — Review a decision set larger than one phase brief (after refine supersedes ADR-006's size bound).
 - [x] `tasks/12_reject-uncoordinated-reviews.feature` — Reject uncoordinated review runs and preserve unresolved findings.
 - [x] `tasks/13_allow-review-heartbeats.feature` — Distinguish liveness events for this run from edits to work records.
+- [x] `tasks/14_exclude-session-metadata.feature` — Exclude private context from earlier decisions.
+- [x] `tasks/15_protect-ignored-work.feature` — Protect ignored work records and local settings.
+- [x] `tasks/16_require-coordinator-launch.feature` — Reserve the launch for the coordinator holding the lock.
+- [x] `tasks/17_reject-duplicate-fields.feature` — Reject ambiguous decision reports.
 
 ## Notes
 

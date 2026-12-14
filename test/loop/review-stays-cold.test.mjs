@@ -219,7 +219,7 @@ const challenge = { decisionId: "D1", citation: "DECISIONS.md:1", affected: "Pla
   consequence: "A new client requires platform changes", question: "Who should own the key?" };
 
 export async function decisionLaunch({ runtime = "claude", version = "1", lens = "original", output = value => value,
-  edit, exit = 0, oversized = false, cancel = false, verify, recover, selection, catalog, claudeCommand, autoApprove, seedQueue, owner = "08", coordinated = true } = {}) {
+  edit, exit = 0, oversized = false, cancel = false, verify, recover, selection, catalog, claudeCommand, autoApprove, seedQueue, owner = "08", coordinated = true, publicDrive = false } = {}) {
   const native = runtime === "codex";
   let typed, file, root, evidence;
   const abort = new AbortController();
@@ -260,7 +260,8 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
     if (lens !== "missing") writeFileSync(installed, lens === "original" ? asset.content : "old");
     mkdirSync(path.join(root, ".aof"), { recursive: true });
     writeFileSync(path.join(root, ".aof/aof.config.json"), "{}");
-    writeFileSync(path.join(root, "history.md"), "Earlier integration https://private.invalid/OLD_CHAT");
+    writeFileSync(path.join(root, "history.md"), "Earlier integration https://private.invalid/OLD_CHAT\n" + entry.replace("SECRET_ID", "HISTORY_SECRET"));
+    writeFileSync(path.join(root, ".gitignore"), "wiki/work/07_story_peer/runs/\n.aof/aof.config.local.json\n");
     if (!native) {
       mkdirSync(path.join(item.dir, "tasks"));
       writeFileSync(path.join(item.dir, "tasks/01_existing.feature"), "Feature: Existing");
@@ -314,10 +315,19 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
     const fake = createFakePtySpawn({ onWrite({ chunk, emitExit }) { respond(chunk); emitExit(exit); } });
     const command = native ? fx.drivers.reviewDriverCommand : claudeCommand?.(item) ?? reviewDriverCommand;
     const drive = () => command.run({ ref: item.ref, run: record.runId }, { ...fx.ctx, workspace: fx.workspace,
+      ...(publicDrive ? {} : { decisionReviewRunId: record.runId }),
       agentSessionDriverOptions: { ...(claudeCommand ? {} : { trustWorktree: async () => {} }),
         ptySpawn: fake.spawn, which: createFakeWhich(["claude"]), signal: abort.signal,
         watchTranscriptSessionId: async () => "fresh-id", commandDelayMs: 0, resumeSessionId: "SECRET_ID", advisor: { model: "opus" } },
       loopDrive: { fix: { problem: "BRIEF_MARKER" } } });
+    if (publicDrive) {
+      await assert.rejects(drive, /coordinator/u);
+      assert.equal(fake.spawnCalls.length + (fx.probes?.length ?? 0), 0);
+      const active = (await runStore.readRuns(item)).find(r => r.runId === record.runId);
+      assert.equal(active.state, "running");
+      assert.equal(active.brief.decisionReviewResult, undefined);
+      return;
+    }
     if (lens !== "original" || !coordinated) {
       await assert.rejects(drive, !coordinated ? /active owner run/u : /decision-review\.md.*aof work update/u);
       assert.equal(fake.spawnCalls.length + (fx.probes?.length ?? 0), 0);
@@ -606,6 +616,42 @@ export const independentReviewDriveTests = [
     assert.equal(saved.status, "incomplete");
     assert.equal(current.owed, true);
     assert.equal(calls.some(c => ["thread/start", "thread/resume", "turn/start"].includes(c.method)), false);
+  } },
+  { name: "230/04 F-24 · historical registers exclude session metadata on both transports", async run() {
+    for (const runtime of ["claude", "codex"]) {
+      const { evidence } = await decisionLaunch({ runtime });
+      const history = JSON.parse(evidence).documents.find(d => d.history).history;
+      assert.match(history, /Hold key/u);
+      assert.doesNotMatch(history, /HISTORY_SECRET|OLD_CHAT|CHAT_MARKER/u);
+    }
+  } },
+  { name: "230/04 F-25 · ignored sibling records and local config are protected", async run() {
+    for (const name of ["wiki/work/07_story_peer/runs/r7.json", "wiki/work/07_story_peer/runs/.heartbeats.ndjson.batch",
+      ".aof/aof.config.local.json"]) {
+      const { saved } = await decisionLaunch({ edit({ root }) {
+        const target = path.join(root, name);
+        mkdirSync(path.dirname(target), { recursive: true });
+        writeFileSync(target, "{}");
+      } });
+      assert.equal(saved.status, "incomplete", name);
+      assert.match(saved.reason, /Reviewer changed/u);
+    }
+  } },
+  { name: "230/04 F-26 · a public drive cannot borrow a coordinated decision run", async run() {
+    for (const runtime of ["claude", "codex"]) await decisionLaunch({ runtime, publicDrive: true });
+    await decisionLaunch({ async recover({ drive, calls }) {
+      assert.equal((await drive()).state, "covered");
+      assert.equal(calls.length, 1);
+    } });
+  } },
+  { name: "230/04 F-27 · report fields must be unique even when escaped", async run() {
+    const expected = { kind: "decision-review", owner: "08", revision: "A", reviewRunId: "r8" };
+    const members = [{ id: "D1" }];
+    const report = JSON.stringify({ ...expected, verdict: "findings",
+      findings: [{ ...challenge, question: 'Is "title": "a:b" valid?' }] }, null, 2);
+    assert.equal(checkReport(report, expected, members).verdict, "findings");
+    assert.equal(checkReport(report.slice(0, -1) + ',"verdict":"clean","findings":[]}', expected, members), null);
+    assert.equal(checkReport(report.replace('"question":', '"qu\\u0065stion":"First?", "question":'), expected, members), null);
   } },
   { name: "230/04 E4 E5 E6 · installed guidance precedes fresh bounded reviews and report persistence", async run() {
     for (const runtime of ["claude", "codex"]) for (const version of ["1", "2"]) {

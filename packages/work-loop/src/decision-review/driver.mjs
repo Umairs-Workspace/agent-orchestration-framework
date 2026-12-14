@@ -6,6 +6,7 @@ import { createReviewChange } from "../review-result.mjs";
 import { readReport, REPORT_BYTES } from "./report.mjs";
 
 const clean = text => text.replace(/\r\n?/gu, "\n").replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/gu, "\ufffd")
+  .replace(/^[ \t]*- \*\*Taken:\*\*.*$/gimu, "")
   .replace(/(?:https?|chat|codex|claude):\/\/[^\s)]+/giu, "[link removed]")
   .replace(/\b(?:chat|session|transcript)\s*[:#]\s*\S+/giu, "[private reference]");
 const refuse = message => commandError(message, "decision-review-input", 409);
@@ -74,7 +75,7 @@ function ownHeartbeats(before, after, runId, started, ended) {
 }
 
 // Git covers tracked and new source files. Also cover ignored work records and managed config.
-async function protectedFiles(item, root, lens) {
+async function protectedFiles(item, { projectRoot: root, workDir }, lens) {
   const hashes = new Map();
   const queue = path.join(item.dir, "runs", ".heartbeats.ndjson");
   let heartbeats;
@@ -90,7 +91,9 @@ async function protectedFiles(item, root, lens) {
       hashes.set(relative(root, file), createHash("sha256").update(bytes).digest("hex"));
     }
   }
-  await visit(item.dir);
+  // A sibling run can be ignored by Git even in a tracked work stream.
+  await visit(workDir);
+  await visit(path.join(root, ".aof", "aof.config.local.json"));
   await visit(path.join(root, ".aof", "aof.config.json"));
   await visit(path.join(root, lens));
   return { hashes, heartbeats, queue: relative(root, queue) };
@@ -123,6 +126,7 @@ export async function driveDecisionReview(services) {
       || choice?.owner !== item.ref || !["claude", "codex"].includes(choice.runtime) || choice.suppressed
       || !choice.revision || !choice.owed) throw refuse("An outstanding decision review on its active owner run is required");
   const runId = recorded.runId;
+  if (ctx.decisionReviewRunId !== runId) throw refuse("Only the active decision coordinator can launch this review");
   const expected = { kind: "decision-review", owner: item.ref, reviewRunId: runId, revision: choice.revision };
   const base = { ref: item.ref, phase: expected.kind, runId };
   const inputs = await decisionInputs(ctx.workspace.config, choice.runtime);
@@ -159,7 +163,7 @@ export async function driveDecisionReview(services) {
   let review, session, handle;
   try {
     const before = await change.snapshot(root);
-    const prior = await protectedFiles(item, root, lens);
+    const prior = await protectedFiles(item, ctx.workspace, lens);
     if (!before) throw refuse("Cannot snapshot decision review");
     // Keep the private material out of both Git snapshots. Read back the same open file,
     // and check that the path still names it before accepting any result.
@@ -181,7 +185,7 @@ export async function driveDecisionReview(services) {
     await rm(input);
     const after = await change.snapshot(root);
     const paths = await change.changedPaths(root, before.tree, after?.tree);
-    const now = await protectedFiles(item, root, lens);
+    const now = await protectedFiles(item, ctx.workspace, lens);
     const edits = new Set(paths?.filter(p => p !== relative(root, file)));
     for (const key of [...prior.hashes.keys(), ...now.hashes.keys()]) {
       if (prior.hashes.get(key) !== now.hashes.get(key)) edits.add(key);

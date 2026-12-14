@@ -1,0 +1,354 @@
+{
+  "runId": "20261214T180223801Z-0008",
+  "itemRef": "230/05",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a275b8-5add-7363-888e-b8da9aa39b27",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a275b8-5add-7363-888e-b8da9aa39b27",
+          "turnId": "01a275b8-5be9-7b63-8fef-501102af7ea6",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 13738581,
+            "output": 13253,
+            "cacheRead": 13576257,
+            "cacheCreate": 0,
+            "reasoningOutput": 2284,
+            "total": 13751834
+          },
+          "tokens": {
+            "input": 13738581,
+            "output": 13253,
+            "cacheRead": 13576257,
+            "cacheCreate": 0,
+            "reasoningOutput": 2284,
+            "total": 13751834
+          },
+          "lastActivityAt": "2026-12-14T18:17:20.442Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request",
+          "reviews": [
+            {
+              "reviewId": "2263deeb-faee-4645-9095-2d316b02d5a6",
+              "targetItemId": "exec-2c747dfe-327a-48e3-8ca4-b0d110aea508",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797271417110,
+              "completedAtMs": 1797271420004,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "e90168d8-37e3-48ee-a76c-a26d98d28a25",
+              "targetItemId": "exec-c709e0a5-fe95-4c34-89e1-ab644ca9a2f6",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797271442536,
+              "completedAtMs": 1797271445120,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "9671d73d-bf47-40bf-84e0-73656e8c4f95",
+              "targetItemId": "exec-27136922-9d3d-4ce0-b893-4311233fc088",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797271457853,
+              "completedAtMs": 1797271460099,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "a9b11be0-38db-49e2-8abb-8a94f9bc54f9",
+              "targetItemId": "exec-2162e5a2-7170-42f0-b102-4ff7e524e7e7",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797271510706,
+              "completedAtMs": 1797271512649,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "46e72d6c-a3bd-49ef-bf09-24983dcbfa93",
+              "targetItemId": "exec-ab253b63-17bd-4b92-a5cd-2249e20b3177",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797271549949,
+              "completedAtMs": 1797271554014,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "f363d1c6-a996-4b3a-bb7f-db6f38cf2e78",
+              "targetItemId": "exec-1f062add-3457-4e4f-8455-61bb431d0a75",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797271719412,
+              "completedAtMs": 1797271722086,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "0a5e90a2-e423-4e9c-b068-30838c702ba0",
+              "targetItemId": "exec-4e8ed0eb-8d10-4101-b236-05a7b6146207",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797271840831,
+              "completedAtMs": 1797271842866,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "1ddce74b-4121-4bae-bec9-0f7b8bd7be03",
+              "targetItemId": "exec-c5d9c52e-4df5-4346-af3e-d90d2703746f",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797271948067,
+              "completedAtMs": 1797271951909,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "c44df365-065f-433c-a01d-16cd3a6fc4f0",
+              "targetItemId": "exec-5902eb1e-6fec-47aa-b52e-252554c06f6a",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797272021532,
+              "completedAtMs": 1797272026311,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "3515233a-dd9f-4872-9573-4a3bace1242b",
+              "targetItemId": "exec-0ec3b2b8-250f-4ba8-aa8b-b3cdc6545bce",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797272130559,
+              "completedAtMs": 1797272132814,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "bb1a2127-518a-4a47-b942-243d2b9c9449",
+              "targetItemId": "exec-077ce42d-eb86-46fa-a974-0267f16b37b7",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797272152057,
+              "completedAtMs": 1797272154989,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "c86bd364-5dc5-44f6-ba78-e3b7e61938e1",
+              "targetItemId": "exec-4200a3ef-743d-44d8-b55b-586fd808e856",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797272172846,
+              "completedAtMs": 1797272175737,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "699b15e7-cfc7-4bbe-9261-066d0709b5f9",
+              "targetItemId": "exec-7d9a16e0-a24f-47f1-9a05-89b0e74be29a",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797272191285,
+              "completedAtMs": 1797272194453,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "f43c03a5-3008-42db-b24c-ad4821a29e96",
+              "targetItemId": "exec-0f1b35fa-1e62-4214-bf1f-d658f408997d",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797272219684,
+              "completedAtMs": 1797272222825,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "cf51f7cc-61a8-4aaf-818d-f2aae882b8f5",
+              "targetItemId": "exec-d73cfb78-5b5b-4239-99f7-4839ce2610bc",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797272228320,
+              "completedAtMs": 1797272231668,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            }
+          ],
+          "activity": null
+        }
+      ],
+      "tokens": {
+        "input": 13738581,
+        "output": 13253,
+        "cacheRead": 13576257,
+        "cacheCreate": 0,
+        "reasoningOutput": 2284,
+        "total": 13751834
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-14T18:17:20.442Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "230/05",
+      "buildRunId": "20261214T175121831Z-0007",
+      "changeId": "a2b1172f5f47d8a0d4982d62289c83c6de7b1719..0035cbf39f47a6d930895a506907c5368b6f9570",
+      "reviewRunId": "20261214T180223801Z-0008",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "Relabeling a challenged decision as operational restores an older clean verdict while the challenged choice remains in the register.",
+          "lens": "security",
+          "file": "packages/work/src/decision-review.mjs",
+          "line": 61,
+          "evidence": "T2, ADR-003. I ran decisionSubject with a clean D1 review followed by a D1+D2 review reporting an unresolved finding on D2. Changing only D2’s Stage from refine to build or verify changed the result from outstanding, owed=true to covered, owed=false. The operational filter drops D2 without checking previous membership. plan-store.mjs lines 50–59 then select the old D1 report and the comparison accepts it despite the removed member.",
+          "class": "production-defect"
+        },
+        {
+          "severity": "blocker",
+          "summary": "An ambiguous keep and return answer can clear the review as operator-retained.",
+          "lens": "security",
+          "file": "packages/work-loop/src/ask-request.mjs",
+          "line": 52,
+          "evidence": "T4, R2 invalid delivery. In the decisionLaunch fixture I answered a single finding using the current token followed by “keep until June or return”. The coordinator returned retained and saved a keep for F1 with reason “until June or return”. The parser rejects the literal conjunction “and return” but accepts the conflicting choice as a reason.",
+          "class": "locked-contract-violation"
+        },
+        {
+          "severity": "blocker",
+          "summary": "A skip can erase an operator’s delivered return before the coordinator acknowledges it.",
+          "lens": "security",
+          "file": "packages/work-loop/src/decision-review/coordinator.mjs",
+          "line": 187,
+          "evidence": "T6, E5 and E10. In decisionLaunch I delivered a token-bound return with answerAsk and stopped before acknowledgement. The channel reported answered. A reasoned skip then saved skipped with an empty answers array, left the run’s ask answer null and deleted the channel record. Line 187 changes the state before line 188 can consume the answer, so line 214 removes the only copy of the operator’s choice.",
+          "class": "locked-contract-violation"
+        },
+        {
+          "severity": "blocker",
+          "summary": "The review driver can launch a second reviewer on the active decision run without charging another attempt.",
+          "lens": "security",
+          "file": "packages/work-loop/src/commands/drive.mjs",
+          "line": 673,
+          "evidence": "T5, R1 concurrent recovery. In decisionLaunch I held the coordinator’s fake reviewer open and invoked work:drive-review with the same owner and running ID using a second fake session. Both sessions started and the owner history counted one attempt. This branch calls driveDecisionReview directly, outside the coordinator’s owner lock and budget check. The driver accepts the still-running record until a result is stored.",
+          "class": "production-defect"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "T2, ADR-003. I ran decisionSubject with a clean D1 review followed by a D1+D2 review reporting an unresolved finding on D2. Changing only D2’s Stage from refine to build or verify changed the result from outstanding, owed=true to covered, owed=false. The operational filter drops D2 without checking previous membership. plan-store.mjs lines 50–59 then select the old D1 report and the comparison accepts it despite the removed member.",
+          "file": "packages/work/src/decision-review.mjs",
+          "lens": "security",
+          "line": 61,
+          "class": "production-defect",
+          "finding": "Relabeling a challenged decision as operational restores an older clean verdict while the challenged choice remains in the register."
+        },
+        {
+          "evidence": "T4, R2 invalid delivery. In the decisionLaunch fixture I answered a single finding using the current token followed by “keep until June or return”. The coordinator returned retained and saved a keep for F1 with reason “until June or return”. The parser rejects the literal conjunction “and return” but accepts the conflicting choice as a reason.",
+          "file": "packages/work-loop/src/ask-request.mjs",
+          "lens": "security",
+          "line": 52,
+          "class": "locked-contract-violation",
+          "finding": "An ambiguous keep and return answer can clear the review as operator-retained."
+        },
+        {
+          "evidence": "T6, E5 and E10. In decisionLaunch I delivered a token-bound return with answerAsk and stopped before acknowledgement. The channel reported answered. A reasoned skip then saved skipped with an empty answers array, left the run’s ask answer null and deleted the channel record. Line 187 changes the state before line 188 can consume the answer, so line 214 removes the only copy of the operator’s choice.",
+          "file": "packages/work-loop/src/decision-review/coordinator.mjs",
+          "lens": "security",
+          "line": 187,
+          "class": "locked-contract-violation",
+          "finding": "A skip can erase an operator’s delivered return before the coordinator acknowledges it."
+        },
+        {
+          "evidence": "T5, R1 concurrent recovery. In decisionLaunch I held the coordinator’s fake reviewer open and invoked work:drive-review with the same owner and running ID using a second fake session. Both sessions started and the owner history counted one attempt. This branch calls driveDecisionReview directly, outside the coordinator’s owner lock and budget check. The driver accepts the still-running record until a result is stored.",
+          "file": "packages/work-loop/src/commands/drive.mjs",
+          "lens": "security",
+          "line": 673,
+          "class": "production-defect",
+          "finding": "The review driver can launch a second reviewer on the active decision run without charging another attempt."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-14T18:02:23.801Z",
+  "updatedAt": "2026-12-14T18:17:21.646Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-14T18:12:25.656Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "review": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "inherit-build",
+        "effort": "high",
+        "effortSource": "--thinking"
+      }
+    },
+    "roles": {}
+  }
+}

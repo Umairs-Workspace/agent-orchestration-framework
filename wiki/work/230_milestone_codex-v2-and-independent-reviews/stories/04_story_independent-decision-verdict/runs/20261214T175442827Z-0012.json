@@ -1,0 +1,222 @@
+{
+  "runId": "20261214T175442827Z-0012",
+  "itemRef": "230/04",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a275b1-5419-77f2-93c4-88a86e3fb679",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a275b1-5419-77f2-93c4-88a86e3fb679",
+          "turnId": "01a275b1-5508-7f93-8a3f-fb4739ed6ba4",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 5364668,
+            "output": 8520,
+            "cacheRead": 5239853,
+            "cacheCreate": 0,
+            "reasoningOutput": 1046,
+            "total": 5373188
+          },
+          "tokens": {
+            "input": 5364668,
+            "output": 8520,
+            "cacheRead": 5239853,
+            "cacheCreate": 0,
+            "reasoningOutput": 1046,
+            "total": 5373188
+          },
+          "lastActivityAt": "2026-12-14T18:02:11.498Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request",
+          "reviews": [
+            {
+              "reviewId": "a9c018a6-bc4f-43d0-9643-39cdd5fb0c8c",
+              "targetItemId": "exec-19eb3b2c-796c-462b-94cd-8107e29630ae",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797271004266,
+              "completedAtMs": 1797271008274,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "53f199f1-5719-46bd-9f6f-1a397d508ae7",
+              "targetItemId": "exec-1f6cccba-36a5-490e-8ac1-eb59c3fd9fac",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797271115650,
+              "completedAtMs": 1797271118374,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "905b2f47-1783-4b6b-b337-fba3f1edd9e7",
+              "targetItemId": "exec-f28b8fc2-0e7e-4831-ac83-816227446400",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797271161583,
+              "completedAtMs": 1797271166399,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            }
+          ],
+          "activity": null
+        }
+      ],
+      "tokens": {
+        "input": 5364668,
+        "output": 8520,
+        "cacheRead": 5239853,
+        "cacheCreate": 0,
+        "reasoningOutput": 1046,
+        "total": 5373188
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-14T18:02:11.498Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "230/04",
+      "buildRunId": "20261214T175053275Z-0011",
+      "changeId": "ae8e2057e3b6a0d2b24622dcb34364524bae1399..938f3b4d50c843cf2dc8d0e7263f6cbb48ffd6a4",
+      "reviewRunId": "20261214T175442827Z-0012",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "Historical decision registers disclose prior session identifiers to the reviewer.",
+          "lens": "security",
+          "file": "packages/work-loop/src/decision-review/driver.mjs",
+          "line": 52,
+          "evidence": "T3, R2 and ADR-006. I ran material() from the captured diff with an in-memory history file using the E5 fixture's Taken field. The URL became [link removed], but the returned history still included '- **Taken:** session SECRET_ID'. Lines 40–43 omit Taken for current decisions. Lines 45–52 copy historical Markdown in full, and the filter at line 10 only recognizes a colon or # after session. The driver writes that history to input.json for either runtime.",
+          "class": "locked-contract-violation"
+        },
+        {
+          "severity": "blocker",
+          "summary": "A review can remain clean after a persistent edit to an ignored sibling run or local configuration.",
+          "lens": "security",
+          "file": "packages/work-loop/src/decision-review/driver.mjs",
+          "line": 93,
+          "evidence": "T2, R4 and task 13. git check-ignore --no-index -v confirmed that .aof/work/07_story_test/runs/r7.json, wiki/work/08_story_example/runs/.heartbeats.ndjson.batch and .aof/aof.config.local.json are ignored. For standalone owner 08 under .aof/work, I traced protectedFiles() with an in-memory filesystem. It visited only the owner subtree, aof.config.json and the lens. A change to the other owner's ignored run or the local override is absent from both the Git snapshot and the hash comparison at lines 182–195. The owner revision stays unchanged, so a valid clean report passes.",
+          "class": "locked-contract-violation"
+        },
+        {
+          "severity": "blocker",
+          "summary": "The public review command can launch a second reviewer on an active decision run without acquiring the coordinator lock.",
+          "lens": "security",
+          "file": "packages/work-loop/src/commands/drive.mjs",
+          "line": 673,
+          "evidence": "T5 and ADR-009. I ran the captured dispatch branch and driver admission checks in memory with two concurrent calls for the same running, coordinated r8 with no result. Both admitted r8. The public review route accepts --run at lines 1047–1066 and dispatches directly here. The stored coordinated flag at driver.mjs:122 proves how the run was minted, but neither call checks who holds the lock at coordinator.mjs:64. A second paid session can start against one counted attempt and compete to write its result.",
+          "class": "locked-contract-violation"
+        },
+        {
+          "severity": "blocker",
+          "summary": "Duplicate report fields can silently erase a challenge and record a clean verdict.",
+          "lens": "security",
+          "file": "packages/work-loop/src/decision-review/report.mjs",
+          "line": 10,
+          "evidence": "T1 and R3 prohibit a clean verdict alongside findings. I ran the captured checkReport() in memory with a matching owner, revision and run and one valid D1 challenge. It returned findings. Repeating verdict and findings at the end of the same object with values clean and [] returned status complete, verdict clean and no findings. JSON.parse discards the earlier fields before the closed-shape and consistency checks run, so the contradiction never reaches the operator.",
+          "class": "locked-contract-violation"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "T3, R2 and ADR-006. I ran material() from the captured diff with an in-memory history file using the E5 fixture's Taken field. The URL became [link removed], but the returned history still included '- **Taken:** session SECRET_ID'. Lines 40–43 omit Taken for current decisions. Lines 45–52 copy historical Markdown in full, and the filter at line 10 only recognizes a colon or # after session. The driver writes that history to input.json for either runtime.",
+          "file": "packages/work-loop/src/decision-review/driver.mjs",
+          "lens": "security",
+          "line": 52,
+          "class": "locked-contract-violation",
+          "finding": "Historical decision registers disclose prior session identifiers to the reviewer."
+        },
+        {
+          "evidence": "T2, R4 and task 13. git check-ignore --no-index -v confirmed that .aof/work/07_story_test/runs/r7.json, wiki/work/08_story_example/runs/.heartbeats.ndjson.batch and .aof/aof.config.local.json are ignored. For standalone owner 08 under .aof/work, I traced protectedFiles() with an in-memory filesystem. It visited only the owner subtree, aof.config.json and the lens. A change to the other owner's ignored run or the local override is absent from both the Git snapshot and the hash comparison at lines 182–195. The owner revision stays unchanged, so a valid clean report passes.",
+          "file": "packages/work-loop/src/decision-review/driver.mjs",
+          "lens": "security",
+          "line": 93,
+          "class": "locked-contract-violation",
+          "finding": "A review can remain clean after a persistent edit to an ignored sibling run or local configuration."
+        },
+        {
+          "evidence": "T5 and ADR-009. I ran the captured dispatch branch and driver admission checks in memory with two concurrent calls for the same running, coordinated r8 with no result. Both admitted r8. The public review route accepts --run at lines 1047–1066 and dispatches directly here. The stored coordinated flag at driver.mjs:122 proves how the run was minted, but neither call checks who holds the lock at coordinator.mjs:64. A second paid session can start against one counted attempt and compete to write its result.",
+          "file": "packages/work-loop/src/commands/drive.mjs",
+          "lens": "security",
+          "line": 673,
+          "class": "locked-contract-violation",
+          "finding": "The public review command can launch a second reviewer on an active decision run without acquiring the coordinator lock."
+        },
+        {
+          "evidence": "T1 and R3 prohibit a clean verdict alongside findings. I ran the captured checkReport() in memory with a matching owner, revision and run and one valid D1 challenge. It returned findings. Repeating verdict and findings at the end of the same object with values clean and [] returned status complete, verdict clean and no findings. JSON.parse discards the earlier fields before the closed-shape and consistency checks run, so the contradiction never reaches the operator.",
+          "file": "packages/work-loop/src/decision-review/report.mjs",
+          "lens": "security",
+          "line": 10,
+          "class": "locked-contract-violation",
+          "finding": "Duplicate report fields can silently erase a challenge and record a clean verdict."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-14T17:54:42.827Z",
+  "updatedAt": "2026-12-14T18:02:13.295Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-14T17:54:45.170Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "review": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "inherit-build",
+        "effort": "high",
+        "effortSource": "--thinking"
+      }
+    },
+    "roles": {}
+  }
+}

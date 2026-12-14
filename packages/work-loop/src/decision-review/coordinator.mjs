@@ -163,7 +163,8 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
     const record = await start({ phase: review, coordinated: true, decisionReview: selected,
       decisionReviewInput: checkpoint?.decisionReviewInput });
     let result;
-    try { result = await ports.driver.run({ ref, run: record.runId }, ctx); }
+    // Only this in-process call under the owner lock may launch the recorded run.
+    try { result = await ports.driver.run({ ref, run: record.runId }, { ...ctx, decisionReviewRunId: record.runId }); }
     catch (error) { await close(record, false); throw error; }
     checked = result.review;
     await close(record, result.outcome === "done");

@@ -6,9 +6,22 @@ const exact = (value, keys) => value && typeof value === "object" && !Array.isAr
   && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 const text = value => typeof value === "string" && value.trim() && !/[\x00-\x1f\x7f-\x9f]/u.test(value);
 
+// JSON.parse keeps only the last occurrence of a name. Once the closed shapes
+// pass, every extra member separator in the original JSON proves a duplicate.
+function memberCount(raw) {
+  let count = 0, quoted = false;
+  for (let i = 0; i < raw.length; i++) {
+    if (quoted && raw[i] === "\\") i++;
+    else if (raw[i] === '"') quoted = !quoted;
+    else if (!quoted && raw[i] === ":") count++;
+  }
+  return count;
+}
+
 export function checkReport(raw, expected, members) {
   const report = JSON.parse(raw);
-  if (!exact(report, [...Object.keys(expected), "verdict", "findings"])
+  const keys = [...Object.keys(expected), "verdict", "findings"];
+  if (!exact(report, keys)
       || !Object.entries(expected).every(([key, value]) => report[key] === value)
       || !Array.isArray(report.findings)
       || report.verdict !== (report.findings.length ? "findings" : "clean")) return null;
@@ -16,6 +29,7 @@ export function checkReport(raw, expected, members) {
     if (!exact(finding, fields) || !fields.every(field => text(finding[field]))
         || !members.some(member => member.id === finding.decisionId)) return null;
   }
+  if (memberCount(raw) !== keys.length + fields.length * report.findings.length) return null;
   return { ...report, status: "complete", members,
     findings: report.findings.map((finding, index) => ({ ...finding, id: "F" + (index + 1) })) };
 }

@@ -6,6 +6,11 @@ updated: 2026-12-14
 
 ## Progress
 
+2026-12-14 — **Security reviews returned 04 and 05 to build.** F-24 through F-27
+passed the focused and named checks on 04. The 05 review reproduced F-26,
+reopened F-18 and raised F-28 and F-29. The gate on `6e741f12` was stopped
+for these repairs and has no passing verdict. F-21 remains deferred.
+
 2026-12-14 — **The interactive v2 check passed.** The installed heartbeat hook exposed
 F-23. Story 04 now accepts only the active run's canonical liveness events appended during
 the review. Both the installed hook regression and the live Claude review passed. The

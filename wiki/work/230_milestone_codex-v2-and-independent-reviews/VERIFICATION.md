@@ -35,6 +35,22 @@ The 04 review on run `20261214T170501618Z-0007` was incomplete. The workspace ch
 while it was running. The obsolete gate on `6c98c8d6` was interrupted after the example
 change. Neither supplies an acceptance verdict.
 
+### Security repair checks on 2026-12-14
+
+- **Passed** · verifies → 230/04 tasks 14–17. The historical session field, ignored sibling
+  run and second launch each reproduced before the fix. Both runtime fixtures excluded
+  the historical identifier and denied a public launch on an active run. The coordinator
+  still launched once. An ignored peer run, peer heartbeat batch and local configuration
+  edit each invalidated the result. Reports with duplicate top-level and escaped nested
+  keys failed. A formatted report with quotes and colons inside strings passed.
+- The standard helper owned the duplicate-field check in `report.mjs`. The build owner
+  wrote the regression tests, integrated the other changes and ran all 16 focused
+  cases and four named suites on tree `3517c2d`. All passed. Validation returned no
+  findings. Doctor found no error or unresolved control. Inline structural, behavioural,
+  craft and security checks found no further issue in these four changes.
+  The preflight observation in m222/01/R2 informed the zero-launch check. As in
+  m26/R8, the changes were isolated while other reviews were running.
+
 ### Repairs after the second decline on 2026-12-14
 
 - **Passed** · verifies → 230/04 task 01, interactive Codex → Claude on v2, and task 13.
@@ -278,12 +294,18 @@ a separate security-review step in the real plans.
 | F-15 | All eight story plans require `security-review`, and no story has a passing security-review record. Only 06's build capture is current. 06's review is recorded clean on run `20261214T134248844Z-0003`. The other seven refuse `review-capture-unavailable` because later sibling repairs edited files inside their declared scope. Each move to done is refused `plan-step-missing`. | Gap | Blocker | Same class as m129/F-50: a build driven outside the loop lacks the evidence the loop would have written. This is a distinct incident. Departs from m126/F-36: nothing was fabricated here. The reviews were never run. The stale captures follow ADR-001 as designed. | Rebuild all seven stale captures, then run the security lens on each | Open, captures rebuilt at `35e9cebe` |
 | F-16 | The decision reviewer launches without `AOF_RUN_ID` or `AOF_RUN_ITEM_DIR` (`decision-review/driver.mjs`, `launch`), unlike the code-review drive. The operator-only guards on `--skip-decision-review` (`coordinator.mjs`) and decision answers (`resume.mjs`) test only those variables. So a reviewer launched by a direct drive can skip or answer another owner's review, and the result is recorded as operator consent. | Defect | Blocker | No prior candidate. This breaks T4 and FF-23006's "automated invocations cannot manufacture a skip". Found by the independent security judgement and confirmed in the code. | 230/04 task 09 | Fixed at `3960b5b3`, both launch fixtures passed |
 | F-17 | `aof work run-start` stores a forged `phase: "decision-review"` brief with a self-chosen reviewer. The direct drive runs it without `brief.coordinated`. `decisionSubject` then counts the newest clean result for a revision, even over unanswered findings for that revision. | Defect | Non-blocker | Needs a session with a shell to forge records against its instructions, which SECURITY.md's residual risk accepts. Departs from m57/F-57-M-1, a second ceiling home rather than forged evidence. | 230/04 task 12 | Fixed at `3960b5b3` for supported commands |
-| F-18 | Relabelling a reviewed entry `Stage: build` or `verify` removes it from membership. The next review sees only the remaining members, nobody is shown the removal, and after one clean review the choice is outside review for good. ADR-003 says relabelling cannot remove a reviewed choice. 02 E6 accepts the weaker "reports its removal". | Gap | Non-blocker | No prior candidate. The edit is visible and forces one fresh review. | backlog `story_decision-review-evidence-holds-its-ground` | Deferred |
+| F-18 | Relabelling D2 as operational can restore a prior clean review of D1 alone while the challenge to D2 is unresolved. | Defect | Blocker | Reopened on the same cause. The earlier triage missed reuse of the old subset verdict. | 230/05 task 06 | Open |
 | F-19 | On Claude the decision reviewer stops at the folder-trust screen in any checkout Claude has not trusted. `launch` passes no `trustWorktree`, while the code drive passes `laneTrust`, so `aof work auto-approve --trust` does not help. The CLI says only "Session did not complete", spends an attempt and records no session. This explains 2026-12-13's Claude "Session did not complete" rows. | Defect | Blocker | Departs from m229/F-02, a lane halt that exited 0. Here the launch skips the trust step itself. Reproduced outside any sandbox in three projects. | 230/04 task 10 | Fixed at `3960b5b3`, four trust cases passed |
 | F-20 | The driver inlined evidence in an 8,000-character prompt and truncated history at 1,200 characters per file. The decision set in 230 alone exceeded that limit. | Design defect | Blocker | Honours m72/F-72-AS, m126/F-22 and F-23, and m127/F-10 and F-22: the same 8,000-character ceiling meeting real milestone content. Here the driver refuses where the brief compiler condensed. ADR-006 chose "keep the existing one-turn size bound", so refine supersedes that choice first. | ADR-009 and 230/04 task 11 | Fixed at `3960b5b3`, live Codex confirmed |
 | F-21 | When the reviewer omits the completion sentinel, `aof work drive decision-review` waits for the 15-minute idle fallback after its report is valid. Measured: report at 14:31:58Z, return at 14:47:01Z. | Defect | Non-blocker | Departs from m69/F-69-V4, a binding of the idle constant. Here no early check for a valid report exists. | backlog `story_decision-review-evidence-holds-its-ground` | Deferred |
 | F-22 | A kept answer never carried forward in three live revision cycles, two on 2026-12-14 and one on 2026-12-13. Each re-review reworded the finding on the unchanged choice, so ADR-007 and 05 E9 treat it as new and the operator answers the same challenge again. The SPEC's operator check, "the first answer is honoured", cannot be shown with live reviewers. | Design question | Non-blocker | No prior candidate. The code follows ADR-007 and E9. Whether an answer should follow the unchanged decision rather than the finding's wording is the operator's call. | ADR-010 and 230/05 task 05 | Fixed at `6c98c8d6` for uniquely matched concerns |
 | F-23 | A real reviewer appends its own heartbeat queue events and the decision driver invalidates the otherwise unchanged review. | Defect | Blocker | No prior candidate. The installed hook wrote five valid events to the active item's queue. The earlier fixtures did not run the hook. | 230/04 task 13 | Fixed and verified on the live v2 handoff |
+| F-24 | The history handoff includes the session named in a decision’s Taken field. | Defect | Blocker | No earlier match. Only the current register used the safe field selection. | 230/04 task 14 | Repaired, awaiting security review |
+| F-25 | A clean verdict survives edits to an ignored sibling run or local override. | Defect | Blocker | The earlier scope findings concern revisions and builds. The extra hash comparison here covered only the owner and main config. | 230/04 task 15 | Repaired, awaiting security review |
+| F-26 | The public code review route can relaunch a currently coordinated decision review by run ID. | Defect | Blocker | Unlike F-16 and F-17, the run was created legitimately. Its stored flag cannot prove the caller holds the coordinator lock. | 230/04 task 16 | Repaired, awaiting security review |
+| F-27 | A duplicate JSON field can overwrite a finding with a clean verdict. | Defect | Blocker | The earlier parsing incidents concern process output or composite keys. JSON decoding here loses the first value before the shape check. | 230/04 task 17 | Repaired, awaiting security review |
+| F-28 | A keep reason ending in “or return” is accepted as a definite keep. | Defect | Blocker | The conflict is in parsing the first answer. F-22 concerns preserving a previous answer. | 230/05 task 07 | Open |
+| F-29 | A reasoned skip can discard a return delivered before acknowledgement. | Defect | Blocker | The writer is authorised. Delivery and skip can race before the owner records the answer. | 230/05 task 08 | Open |
 
 The fourteen stream-wide recalls and their 47 candidate verdicts
 are in FEEDBACK.ndjson. The 33 individual comparison failures are listed in STATE.md.
@@ -326,6 +348,15 @@ On 2026-12-13:
 ### Acceptance after the repairs
 
 **Milestone open.** Accepted stories on 2026-12-14 include 230/06, 230/07. Each passed its required security step without a waiver.
+
+**230/04 declined at security review.** Run `20261214T175442827Z-0012` reviewed build
+`20261214T175053275Z-0011` and returned F-24 through F-27. Tasks 14–17 return to build.
+The gate on `6e741f12` was interrupted for these changes after 12.7 minutes. Its red
+row records no verdict and supplies no acceptance evidence.
+
+**230/05 declined at security review.** Run `20261214T180223801Z-0008` on build
+`20261214T175121831Z-0007` reproduced F-26 and reopened F-18. Tasks 06–08 cover
+F-18, F-28 and F-29. Story 04 owns the shared F-26 repair.
 
 ### Earlier decisions
 
