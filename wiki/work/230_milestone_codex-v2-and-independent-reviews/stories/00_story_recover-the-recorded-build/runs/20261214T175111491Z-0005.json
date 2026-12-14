@@ -1,0 +1,281 @@
+{
+  "runId": "20261214T175111491Z-0005",
+  "itemRef": "230/00",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "230/00",
+      "node": null,
+      "buildRunId": "20261214T175111491Z-0005",
+      "baseline": "59b90952bb8886ebe5fcf4b7272b27d2d65bc12d",
+      "work": "wiki/work",
+      "tasks": "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/00_story_recover-the-recorded-build/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/review-capture.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/item-status.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/run-start.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/run-complete.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/package.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/execution/src/runs.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/loop.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/cycle.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/wave.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/engine.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/review-result.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/item-status.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/run-start.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/run-complete.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/loop.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/loop/cycle.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/loop/wave.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/run-store.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/assemble.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/testing/acd-test-record-one-writer.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/work-item-status-lifecycle.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/review-stays-cold.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/run/run-store-record.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/testing/acd-source-directory-budget.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/yarn-installation.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/execution/test/runs.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/run/run-lifecycle-restart.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-acceptance-gates-in-the-status-verb.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "scripts/workspace-runtime-audit.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/loop-command-wave.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/plan/loop-runs-the-new-steps.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/support/loop/code-review-fixture.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/plan-store.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/command/acd-cli-entry-executes.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/loop-record-reaches-the-redrive.test.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/core/src/application/assemble.mjs",
+        "packages/core/src/application/bindings/commands/drive.mjs",
+        "packages/core/src/application/bindings/commands/item-status.mjs",
+        "packages/core/src/application/bindings/commands/loop.mjs",
+        "packages/core/src/application/bindings/commands/run-start.mjs",
+        "packages/core/src/application/bindings/loop/wave.mjs",
+        "packages/core/src/application/bindings/run-store.mjs",
+        "packages/execution/src/runs.mjs",
+        "packages/work-loop/src/commands/drive.mjs",
+        "packages/work-loop/src/commands/loop.mjs",
+        "packages/work-loop/src/engine.mjs",
+        "packages/work-loop/src/review-result.mjs",
+        "packages/work-loop/src/wave.mjs",
+        "packages/work/package.json",
+        "packages/work/src/commands/item-status.mjs",
+        "packages/work/src/commands/run-start.mjs",
+        "packages/work/src/plan-store.mjs",
+        "packages/work/src/review-capture.mjs",
+        "scripts/workspace-runtime-audit.json",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/arch/testing/acd-test-record-one-writer.test.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/loop/loop-record-reaches-the-redrive.test.mjs",
+        "test/loop/review-stays-cold.test.mjs",
+        "test/support/loop/code-review-fixture.mjs",
+        "test/work/work-item-status-lifecycle.test.mjs",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/00_story_recover-the-recorded-build/tasks/00_preserve-the-build-change.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/00_story_recover-the-recorded-build/tasks/01_recover-the-current-build.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/00_story_recover-the-recorded-build/tasks/02_check-the-reviewed-result.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/00_story_recover-the-recorded-build/tasks/03_distinguish-review-evidence.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/00_story_recover-the-recorded-build/tasks/04_bound-cli-startup.feature",
+        "wiki/work/230_milestone_codex-v2-and-independent-reviews/stories/00_story_recover-the-recorded-build/tasks/05_retain-build-evidence-on-redrive.feature"
+      ],
+      "blockers": [],
+      "after": "8a956b202dfaa6ea221424420c15449fc4cc29a3",
+      "paths": [
+        "packages/core/src/application/assemble.mjs",
+        "packages/core/src/application/bindings/commands/drive.mjs",
+        "packages/core/src/application/bindings/commands/item-status.mjs",
+        "packages/core/src/application/bindings/commands/loop.mjs",
+        "packages/core/src/application/bindings/commands/run-start.mjs",
+        "packages/core/src/application/bindings/loop/wave.mjs",
+        "packages/core/src/application/bindings/run-store.mjs",
+        "packages/execution/src/runs.mjs",
+        "packages/work-loop/src/commands/drive.mjs",
+        "packages/work-loop/src/commands/loop.mjs",
+        "packages/work-loop/src/engine.mjs",
+        "packages/work-loop/src/review-result.mjs",
+        "packages/work-loop/src/wave.mjs",
+        "packages/work/package.json",
+        "packages/work/src/commands/item-status.mjs",
+        "packages/work/src/commands/run-start.mjs",
+        "packages/work/src/plan-store.mjs",
+        "packages/work/src/review-capture.mjs",
+        "scripts/workspace-runtime-audit.json",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/arch/testing/acd-test-record-one-writer.test.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/loop/loop-record-reaches-the-redrive.test.mjs",
+        "test/loop/review-stays-cold.test.mjs",
+        "test/support/loop/code-review-fixture.mjs",
+        "test/work/work-item-status-lifecycle.test.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-14T17:51:11.491Z",
+  "updatedAt": "2026-12-14T17:51:18.730Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}
