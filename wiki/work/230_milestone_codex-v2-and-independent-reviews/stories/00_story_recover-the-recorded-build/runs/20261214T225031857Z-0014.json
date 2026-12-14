@@ -1,0 +1,116 @@
+{
+  "runId": "20261214T225031857Z-0014",
+  "itemRef": "230/00",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a276c0-23f7-7952-9491-381521b8c057",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a276c0-23f7-7952-9491-381521b8c057",
+          "turnId": "01a276c0-251c-7712-8821-7ce05f2f4faf",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 477246,
+            "output": 1575,
+            "cacheRead": 433804,
+            "cacheCreate": 0,
+            "reasoningOutput": 64,
+            "total": 478821
+          },
+          "tokens": {
+            "input": 477246,
+            "output": 1575,
+            "cacheRead": 433804,
+            "cacheCreate": 0,
+            "reasoningOutput": 64,
+            "total": 478821
+          },
+          "lastActivityAt": "2026-12-14T22:51:57.935Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request"
+        }
+      ],
+      "tokens": {
+        "input": 477246,
+        "output": 1575,
+        "cacheRead": 433804,
+        "cacheCreate": 0,
+        "reasoningOutput": 64,
+        "total": 478821
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-14T22:51:57.935Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "clean",
+      "ref": "230/00",
+      "buildRunId": "20261214T221959791Z-0011",
+      "changeId": "44d0296a724cfd21c91ea005bd6aff56a281982d..3f0d37473acf8892c9fe6cb202026569c9505fcc",
+      "reviewRunId": "20261214T225031857Z-0014",
+      "findings": [],
+      "blockers": [],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-14T22:50:31.857Z",
+  "updatedAt": "2026-12-14T22:51:58.996Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-14T22:50:33.121Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "review": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "inherit-build",
+        "effort": "high",
+        "effortSource": "--thinking"
+      }
+    },
+    "roles": {}
+  }
+}
