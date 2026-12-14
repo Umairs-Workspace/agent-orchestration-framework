@@ -72,6 +72,14 @@ export function createReviewChange({ treeKey, reportDegrade = () => {} } = {}) {
         const { after, paths } = sealed;
         const delta = ["--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv"];
         const range = [baselineTree, after, "--", ...paths];
+        // A literal path can name a directory on one side and a file on the other.
+        // Check Git's actual expansion before reading or advertising any content.
+        if (paths.length) {
+          const names = await gitOutput(cwd, [...delta, "--no-renames", "--name-only", "-z", ...range]);
+          const expanded = names.split("\0").filter(Boolean);
+          const expected = new Set(paths);
+          if (expanded.length !== expected.size || expanded.some(file => !expected.has(file))) return null;
+        }
         const diff = paths.length ? await gitOutput(cwd, [...delta, ...range]) : "";
         const files = paths.length ? await gitOutput(cwd, [...delta, "--name-status", "--no-renames", ...range]) : "";
         return { changeId: baselineTree + ".." + after, baseline: baselineTree, after, diff: diff.trim(), files: files.trim(), scoped: true, paths };
@@ -152,7 +160,9 @@ export function composeReviewInput(command, { ref, buildRun = null, change = nul
         // Keep filenames as literal arguments even when they contain shell characters.
         const argv = ["git", "--literal-pathspecs", "diff", "--no-ext-diff", "--no-textconv",
           change.baseline, change.after, "--", ...change.paths];
-        lines.push("", "Read the full diff using exactly this argument array, without a shell.", "Git arguments: " + JSON.stringify(argv));
+        const encoded = JSON.stringify(argv).replace(/[\u007f-\u009f\u2028\u2029]/gu,
+          char => "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"));
+        lines.push("", "Read the full diff using exactly this argument array, without a shell.", "Git arguments: " + encoded);
       } else lines.push("", "The diff is " + change.diff.length + " characters. Read it with the git command above.");
     }
   }

@@ -13,6 +13,8 @@ import { readRunsFromFreshApplication } from "../support/workspace/fresh-run-rea
 //     sessionId, opaque brief, createdAt/updatedAt); read returns the item's runs;
 //     a story's runs live under the story folder's own runs/.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { composeReviewInput, createReviewChange, REVIEW_DIFF_CHARS } from "../../packages/work-loop/src/review-result.mjs";
 import { mkdtemp, rm, mkdir, writeFile, readFile, readdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import os from "node:os";
@@ -61,6 +63,42 @@ async function runFiles(item) {
 }
 
 export const runStoreRecordTests = [
+  {
+    name: "230/00 F-33 · sealed paths cannot expand to peer runs across a directory change",
+    async run() {
+      const root = await mkdtemp(path.join(os.tmpdir(), "aof-sealed-"));
+      const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+      try {
+        git("init", "-q");
+        const parent = "work/07_story_peer/runs";
+        const dir = path.join(root, parent);
+        await mkdir(dir, { recursive: true });
+        await writeFile(path.join(dir, "prior.json"), "{}");
+        git("add", "-A");
+        const baseline = git("write-tree");
+        await rm(dir, { recursive: true });
+        await writeFile(dir, "replacement");
+        git("add", "-A");
+        const after = git("write-tree");
+        const { captureReviewChange } = createReviewChange({ treeKey: () => assert.fail("sealed changes use the recorded trees") });
+        for (const [a, b] of [[baseline, after], [after, baseline]]) {
+          assert.equal(await captureReviewChange(root, a, { after: b, paths: [parent] }), null);
+        }
+        const exact = await captureReviewChange(root, baseline, { after, paths: [parent, parent + "/prior.json"] });
+        assert.ok(exact?.diff.includes("replacement"));
+      } finally { await rm(root, { recursive: true, force: true }); }
+    },
+  },
+  {
+    name: "230/00 F-33 · a large review escapes terminal controls but preserves filenames",
+    run() {
+      const paths = ["name\u007f\u009b\u2028.js"];
+      const change = { scoped: true, baseline: "a", after: "b", paths, diff: "x".repeat(REVIEW_DIFF_CHARS + 1) };
+      const input = composeReviewInput("review", { ref: "19/00", change });
+      assert.doesNotMatch(input, /[\u007f-\u009f\u2028\u2029]/u);
+      assert.equal(JSON.parse(/^Git arguments: (.+)$/mu.exec(input)[1]).at(-1), paths[0]);
+    },
+  },
   {
     name: "run-store/00 starting a run persists exactly one JSON file under the item's runs/ directory",
     async run() {
