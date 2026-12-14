@@ -6,6 +6,13 @@ updated: 2026-12-14
 
 ## Progress
 
+2026-12-14 — **Build complete. All eight stories are in review.** The 13 repair tasks
+cover F-01 through F-14, bringing the total to 41 checked task files.
+`aof work next 230 --through-review --json` returned `done` with no held stories.
+Build run `20261214T011739747Z-0003` closed successfully. Verification remains open.
+Recheck the findings, whole-tree gate, independent security evidence and live
+review exercises in `$aof-verify 230`. The historical portal replay was not run.
+
 2026-12-14 — 230/04 returned to review after the operator requested repairs.
 Milestone run `20261214T011739747Z-0003` resumed the walk with 04.
 
@@ -42,6 +49,21 @@ Each has declared context, write ownership and dependencies. None has a task con
 plan format, `build` name and lifecycle commands before writing the affected contracts.
 
 ## Notes & decisions in flight
+
+- 2026-12-14 — The 04 handoff is resolved. The operator requested that the
+  failing cases be investigated and repaired. A shared marker at bundle load
+  fixed the divergence between the install planner and manifest renderer.
+  The remaining failures were addressed in 06. Each resumed wave had one
+  eligible story and no held work. The owner handled 05 inline because the
+  service name and its consumers had to change together. Two standard helpers
+  handled the independent sibling attribution and autonomous fixtures in 06.
+  The owner integrated both, fixed the UI build check and checkpoint flags,
+  reviewed the three golden lanes and ran the suites.
+- 2026-12-14 — The 00:16 UTC graph links the drive binding to application
+  assembly and runtime fixtures. The recovery call loads its coordinator
+  dynamically. The three changed test files in 06 each have a suite index as
+  their direct importer. The graph predates the repairs. CLI fixtures also
+  exercised the dynamically assembled commands.
 
 - 2026-12-14 — AOF selected one story per wave, first 00 and then 04, with no
   held members. Each had one build owner and a concurrency limit of three.
@@ -196,6 +218,26 @@ arch/ADR-005: exactly one stamp form per file (resources never carry the comment
     230/04 depends on 230/03 and its build has not started.
 
 ## Verification
+
+2026-12-14 — 230/05 task 04 passed in eight suites (`071fadd5`). The service
+now uses `askRequests` and the persisted field remains `asks`. Concurrent
+requests and replay stored one question per finding. Injecting a second writer
+in memory made the unchanged ownership check fail on the coordinator.
+
+2026-12-14 — 230/06 tasks 04–07 passed in 21 suites (`79f15119`). The golden
+runner reproduced all eight work-init, two work-update and five project-init
+trees. The only added workflow files in the default tree were the Claude and
+Codex decision references. Both matched the installed files byte for byte.
+Sibling checks reject missing tracked outputs on both prompt versions.
+Both autonomous dry runs reached the policy message in disposable projects.
+229 remains done. The UI compiled and mounted with hoisted tools. Simulated
+missing executable and compile failures both failed the smoke test. All four
+combinations of scope and autonomy restored the requested flags.
+
+Validation returned no findings for 05 or 06 and doctor reported zero errors
+and three warnings each. Structural, behavioural, craft and security inline
+self-review found no blockers. These targeted runs leave the whole-tree
+regression verdict and independent security sign-off to verification.
 
 2026-12-14 — 230/04 tasks 04–08 passed in 12 named suites after the handoff.
 Run `20261214T011750233Z-0003` put the marker on shared bundle inputs, leaving
