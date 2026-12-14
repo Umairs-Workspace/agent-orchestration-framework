@@ -6,6 +6,18 @@ updated: 2026-12-14
 
 ## Progress
 
+2026-12-14 — **Verification declined again; 230/06 accepted.** F-01 to F-14 are fixed, and a
+618-file sweep passed 4,878 of 4,878 cases. [Eight new findings](VERIFICATION.md#findings):
+- F-16, F-19 and F-20 return 230/04 to development, as tasks 09 to 11.
+- F-20 first needs refine to supersede ADR-006's one-turn input bound.
+- F-15 is the operator's. Seven stories cannot clear the plan's security-review step without a
+  `--skip-step` or a new build capture.
+- F-22 awaits the operator's decision on carry-forward.
+- F-17, F-18 and F-21 are in the backlog story `decision-review-evidence-holds-its-ground`.
+
+No whole-tree gate ran; it belongs to the repaired commit. Next: the operator settles F-15 and
+F-22, refine supersedes ADR-006's bound, then `aof:build 230/04`.
+
 2026-12-14 — **Build complete. All eight stories are in review.** The 13 repair tasks
 cover F-01 through F-14, bringing the total to 41 checked task files.
 `aof work next 230 --through-review --json` returned `done` with no held stories.

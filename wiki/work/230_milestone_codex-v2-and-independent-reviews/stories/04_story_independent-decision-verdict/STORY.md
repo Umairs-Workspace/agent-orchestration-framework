@@ -4,7 +4,7 @@ number: 04
 slug: independent-decision-verdict
 title: "A fresh reviewer challenges decisions on Claude or Codex"
 parent: 230
-status: in-review
+status: in-progress
 owner: product-owner
 created: 2026-12-12
 updated: 2026-12-14
@@ -35,6 +35,9 @@ so that I can see when a reasonable local choice would make another client depen
 - [x] `tasks/06_recognise-drive-phases.feature` — Verify the complete list of drive phases.
 - [x] `tasks/07_bound-worker-dependencies.feature` — Check worker dependencies after review integration.
 - [x] `tasks/08_use-owner-record.feature` — Read the decision owner through the shared record mapping.
+- [ ] `tasks/09_mark-the-reviewer-as-automated.feature` — Launch the decision reviewer with its run identity so it cannot pass as the operator.
+- [ ] `tasks/10_trust-the-reviewer-checkout.feature` — Prepare the reviewer's checkout for Claude as the code drive does.
+- [ ] `tasks/11_review-a-realistic-decision-set.feature` — Review a decision set larger than one phase brief (after refine supersedes ADR-006's size bound).
 
 ## Notes
 

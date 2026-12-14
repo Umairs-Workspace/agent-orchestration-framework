@@ -212,7 +212,7 @@ and never counts as a clean verdict. A generic plan skip cannot substitute for i
 - [ ] [03 · An operator can choose a decision reviewer and resume with the same settings](stories/03_story_plan-the-decision-review/STORY.md)
 - [ ] [04 · A fresh reviewer challenges decisions on Claude or Codex](stories/04_story_independent-decision-verdict/STORY.md)
 - [ ] [05 · The operator can keep or return each decision and recover after a stop](stories/05_story_settle-decision-findings/STORY.md)
-- [ ] [06 · Refinement pauses before contracts and every build checks the current review](stories/06_story_gate-contracts-and-builds/STORY.md)
+- [x] [06 · Refinement pauses before contracts and every build checks the current review](stories/06_story_gate-contracts-and-builds/STORY.md)
 - [ ] [07 · An orchestrated build can delegate work within a single story](stories/07_story_delegate-within-a-story/STORY.md)
 
 00 and 01 can proceed together. Decision review reuses the corrected build review machinery
