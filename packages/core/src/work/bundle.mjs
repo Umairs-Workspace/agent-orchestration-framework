@@ -358,7 +358,10 @@ export function loadBundle({ descriptor: baseDescriptor = readDescriptor(), conf
   composeResources(resources, authored, descriptor, { config, readText });
   applyTemplateVariants(templates, descriptor, { config, readText });
   applyFrozenAgentScopes(resources, frozenSet);
-  const workflows = (descriptor.references ?? []).map(reference => ({ ...reference, body: readAssetText("bundle", reference.file) }));
+  // Both the manifest and the install plan render these same managed references.
+  const workflows = (descriptor.references ?? []).map(reference => ({
+    ...reference, body: `${TEMPLATE_STAMP}\n\n${readAssetText("bundle", reference.file)}`,
+  }));
   return { resources, hooks, templates, assets, workflows, descriptor, frozenSet, practices: descriptor.practices ?? [] };
 }
 

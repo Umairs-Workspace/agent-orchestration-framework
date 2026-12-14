@@ -1,6 +1,6 @@
 // Fitness function for milestone 01 / ADR-005:
 // "Every file rendered by init/update carries the aof-generated stamp in its
-//  correct form (frontmatter key for resources, comment marker for templates);
+//  correct form (frontmatter key for resources, comment marker for templates and workflows);
 //  managed-file detection recognises exactly stamped files."
 //
 // Render every bundle member with the REAL renderer; assert each output is
@@ -73,7 +73,7 @@ export const archTests = [
     }
   },
   {
-    name: "arch/ADR-005: resources carry the frontmatter-key form; templates carry the comment-marker form",
+    name: "arch/ADR-005: resources carry the frontmatter-key form; templates and workflows carry the comment-marker form",
     run: async () => {
       const bundle = loadBundle();
       const outputs = renderBundleOutputs(bundle, { runtimes: ["claude"] });
@@ -82,6 +82,9 @@ export const archTests = [
           assert.ok(output.content.startsWith(TEMPLATE_STAMP), `${output.path} begins with the comment-form stamp`);
           // A template carries the comment form, NOT a YAML frontmatter key.
           assert.ok(!hasFrontmatterStamp(output.content), `${output.path} does not use the frontmatter form`);
+        } else if (output.resource.kind === "workflow") {
+          // 230/04 F-02: workflows are plain Markdown without resource frontmatter.
+          assert.ok(output.content.slice(0, 512).includes(TEMPLATE_STAMP), output.path);
         } else if (output.resource.kind === "asset") {
           // m43 — an ASSET ships VERBATIM (the artifact-sync enqueue script is the
           // first): frontmatter would not parse and an HTML comment would not execute,
@@ -118,7 +121,7 @@ export const archTests = [
     }
   },
   {
-    name: "arch/ADR-005: exactly one stamp form per file (resources never carry the comment marker; templates never the frontmatter key)",
+    name: "arch/ADR-005: exactly one stamp form per file (resources never carry the comment marker; templates and workflows never the frontmatter key)",
     run: async () => {
       const bundle = loadBundle();
       const outputs = renderBundleOutputs(bundle, { runtimes: ["claude"] });
@@ -136,6 +139,10 @@ export const archTests = [
             assert.ok(!hasComment && !hasFrontmatter, `${output.path} uses neither of the document forms`);
             assert.ok(/^\s*\/\/\s*aof-generated:/m.test(output.content.slice(0, 512)), `${output.path} has only the line-comment form`);
           }
+        } else if (output.resource.kind === "workflow") {
+          assert.equal(output.content.match(/aof-generated:/gu)?.length, 1, `${output.path} carries one marker`);
+          const unmarked = output.content.replace(TEMPLATE_STAMP, "");
+          assert.equal(isManaged(unmarked), false, `${output.path} without its marker is unmanaged`);
         } else if (isTemplate) {
           assert.ok(hasComment && !hasFrontmatter, `${output.path} has only the comment form`);
         } else {

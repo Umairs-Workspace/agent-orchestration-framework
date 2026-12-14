@@ -1,10 +1,17 @@
 ---
 doc: state
-updated: 2026-12-13
+updated: 2026-12-14
 ---
 # 230 · Codex v2 launch checks and independent review of builds and decisions — State
 
 ## Progress
+
+2026-12-14 — 230/04 returned to review after the operator requested repairs.
+Milestone run `20261214T011739747Z-0003` resumed the walk with 04.
+
+2026-12-14 — **Build paused at 230/04.** Milestone run `20261214T000908585Z-0002`
+returned 00 to review in `7d316113`. The test runner stopped the 04 fix chain.
+See [the handoff](#feedback-for-retro). Stories 05 and 06 await their turn.
 
 2026-12-13 — **Milestone verification declined.** [Fourteen findings](VERIFICATION.md#findings)
 belong to 00, 04, 05 and 06. The original 28 task files stay ticked. Thirteen new bug tasks cover
@@ -35,6 +42,22 @@ Each has declared context, write ownership and dependencies. None has a task con
 plan format, `build` name and lifecycle commands before writing the affected contracts.
 
 ## Notes & decisions in flight
+
+- 2026-12-14 — AOF selected one story per wave, first 00 and then 04, with no
+  held members. Each had one build owner and a concurrency limit of three.
+  On 00 a standard helper tested the review evidence boundary and a light helper
+  tested graded and ungraded captures. The owner deferred reader imports.
+  On 04 a standard helper worked on the workflow marker, a light helper tested
+  the drive phase list and a read-only helper traced worker dependencies.
+  The owner implemented the launch and document lookup, integrated the changes
+  and ran the checks. The helpers did not provide independent review.
+- 2026-12-14 — The local graph built at 00:16 UTC predates these changes.
+  It showed 13 incoming edges for plan-store and eight for item-status.
+  The drive binding reaches the decision driver dynamically. The worker walker
+  measured three additions since `8a6b2297`, the retry binding, its command and
+  the mesh gate. The worker test names each and checks the exact count of 205.
+  The separate session driver remains at 50. The shared bundle loader has 84
+  incoming edges, including the drive and loop bindings.
 
 - 2026-12-13 — 230/07 build `20261213T202109082Z-0002` used `aof-helper-standard`
   for the independent prompt-version tests while the owner changed v2 guidance.
@@ -92,6 +115,25 @@ plan format, `build` name and lifecycle commands before writing the affected con
   was unavailable. The [boundary rationale](ARCHITECTURE.md#story-boundaries) uses the fresh graph.
 
 ## Feedback (for retro)
+
+- 2026-12-14 — **230/04 build blocked** on `test-fix-stopped` during
+  `20261214T002124452Z-0002`. The 41-suite named run had 15 failures.
+  The 92-suite fix round reported six failures and stopped on new failing
+  suites at run two. A new named run requires an operator handoff.
+  No review ran and tasks 04–08 remain unchecked.
+  - 230/04 F-02 and 230/06 E10, 192/00 new project defaults and FF-12405
+    leg 9 show the marker is present in the manifest render but missing from
+    installed workflows. The first attempt also changed ordinary project assets.
+    An isolated comparison of placing the stamp on bundle references in
+    `loadBundle` matched the install plan and manifest for prompt versions 1
+    and 2. Apply that correction at the shared input, regenerate the manifest
+    and managed files, and check actual installs on both runtimes after handoff.
+  - The additional failures were project-init 204/03 task01 E4 and E5
+    (F-03) and the completed 229 milestone fixture in 229/07 task00 E3
+    (F-05). Both repairs are assigned to 230/06.
+  - AOF labelled this case pre-existing on the story base (F-04, 230/06).
+    `arch/71 FF-7106: every OPEN story declaring a bundle member also declares the manifest and every git-tracked render of that member`
+    in `test/arch/bundle/acd-declared-writes-include-generated-siblings.test.mjs`.
 
 2026-12-13 — 230/07 ran 56 suites. The initial test record lacked a baseline because
 the story was uncommitted. After committing its contract, a fresh rerun of the six
@@ -154,6 +196,22 @@ arch/ADR-005: exactly one stamp form per file (resources never carry the comment
     230/04 depends on 230/03 and its build has not started.
 
 ## Verification
+
+2026-12-14 — 230/04 tasks 04–08 passed in 12 named suites after the handoff.
+Run `20261214T011750233Z-0003` put the marker on shared bundle inputs, leaving
+project workflows alone. All four installed hashes matched the lock and the
+second update proposed zero changes. The manifest, install and launch checks
+passed. Validation was clean and doctor returned three warnings and no errors.
+Structural, behavioural, craft and security inline self-review found no blockers.
+The independent live replay remains open. F-03, F-04 and F-05 remain with 06.
+
+2026-12-14 — 230/00 tasks 03–05 passed in 19 suites and 12 native status
+gate checks. CLI lookup measured 773 modules at the existing ceiling.
+Validation returned no findings and doctor reported three warnings and no errors.
+Structural, behavioural, craft and security inline self-review found no blockers.
+230/04 focused probes passed all four Codex choice combinations and refused an
+unsupported model before session start. The owner objective and worker reach
+checks passed. The wider test stop prevents a story verdict.
 
 2026-12-13 — 230/07 inline self-review, round 1. Structural, behavioural, craft and
 security checks found zero blockers. The graph links the changed suite to the core

@@ -219,7 +219,7 @@ const challenge = { decisionId: "D1", citation: "DECISIONS.md:1", affected: "Pla
   consequence: "A new client requires platform changes", question: "Who should own the key?" };
 
 export async function decisionLaunch({ runtime = "claude", version = "1", lens = "original", output = value => value,
-  edit, exit = 0, oversized = false, cancel = false, verify, recover } = {}) {
+  edit, exit = 0, oversized = false, cancel = false, verify, recover, selection, catalog } = {}) {
   const native = runtime === "codex";
   let typed, file, root;
   const abort = new AbortController();
@@ -231,7 +231,7 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
     edit?.({ root, item, file });
     if (cancel) abort.abort();
   }
-  const fx = native ? await nativePhaseFixture({ onStart({ emit, calls }) {
+  const fx = native ? await nativePhaseFixture({ catalog, onStart({ emit, calls }) {
     respond(calls.find(c => c.method === "turn/start").params.input[0].text);
     emit(...finishFrames());
   } }) : await loopFixture({ tasks: false });
@@ -242,7 +242,8 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
     mkdirSync(item.dir, { recursive: true });
     if (native) rmSync(path.join(item.dir, "stories"), { recursive: true });
     writeFileSync(path.join(item.dir, native ? "SPEC.md" : "STORY.md"),
-      "---\ntype: " + item.type + "\nnumber: " + item.ref + "\nslug: platform\ntitle: Platform\nstatus: in-progress\n---\n# Platform\n## Objective\nIndependent clients\u001b[31m\n");
+      "---\ntype: " + item.type + "\nnumber: " + item.ref + "\nslug: platform\ntitle: Platform\nstatus: in-progress\n---\n# Platform\n## "
+      + (native ? "Objective\nIndependent clients" : "User story\nStandalone registration") + "\u001b[31m\n## Notes\nUNRELATED_MARKER\n");
     const register = path.join(item.dir, "DECISIONS.md");
     const entry = "## D1 · Registration\n- **Settles:** Q1\n- **Decision:** Hold key. Resume prior session.\n- **Evidence:** https://private.invalid/CHAT_MARKER\n- **Why:** Compatibility\n- **Taken:** session SECRET_ID\n";
     if (native) writeFileSync(path.join(item.dir, "ARCHITECTURE.md"), "## ADR-003 · Client design\nUse a shared platform.\n");
@@ -266,6 +267,18 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
     initRepo(root);
     const subject = await readDecisionRevision(item);
     const decisionReview = { ...subject, owed: true, runtime, model: native ? "native-fixture" : "sonnet", effort: "high" };
+    if (selection) {
+      const choice = { ...decisionReview, ...selection, attempts: 3 };
+      const { record } = await transitions.transitionRunStart(item, { brief: { phase: "decision-checkpoint",
+        decisionReview: choice, decisionCheckpoint: { scope: item.ref, choice } } });
+      await transitions.transitionRunComplete(item, { runId: record.runId, outcome: "done" });
+      const result = await fx.drivers.decisionReviewCommand.run({ ref: item.ref }, fx.ctx);
+      const attempts = (await runStore.readRuns(item)).filter(r => r.brief?.phase === "decision-review");
+      assert.equal(attempts.length, 1);
+      const current = await decisionSubject(item, { readRuns: runStore.readRuns });
+      assert.equal(current.revision, subject.revision);
+      return { result, current, calls: fx.probes.flatMap(p => p.calls), saved: attempts[0].brief.decisionReviewResult };
+    }
     if (recover) {
       fx.workspace.config.work.agents = { decisionReview: { model: "sonnet", effort: "high" } };
       fx.workspace.config.work.loop.maxAttempts = 2;
@@ -494,13 +507,37 @@ export const independentReviewDriveTests = [
       assert.equal(calls.length, 2);
     } });
   } },
+  { name: "230/04 F-01 · a checkpoint inherits omitted Codex choices and refuses unsupported pins before launch", async run() {
+    const catalog = ["native-default", "native-alt"].map((model, i) => ({
+      ...codexFixture().fixture.models[0], id: model, model, isDefault: i === 0, defaultReasoningEffort: "high",
+    }));
+    for (const model of [null, "native-alt"]) for (const effort of [null, "xhigh"]) {
+      const { result, calls, saved, current } = await decisionLaunch({ runtime: "codex", catalog, selection: { model, effort } });
+      assert.equal(result.state, "covered", result.message);
+      assert.equal(current.owed, false);
+      assert.equal(saved.revision, current.revision);
+      assert.equal(saved.verdict, "clean");
+      assert.equal(calls.filter(c => c.method === "thread/start").length, 1);
+      const turns = calls.filter(c => c.method === "turn/start");
+      assert.equal(turns.length, 1);
+      assert.equal(turns[0].params.model, model ?? "native-default");
+      assert.equal(turns[0].params.effort, effort ?? "high");
+    }
+    const { result, calls, saved, current } = await decisionLaunch({ runtime: "codex", catalog,
+      selection: { model: "absent-model", effort: null } });
+    assert.match(result.message, /Unsupported Codex model absent-model/u);
+    assert.equal(saved.status, "incomplete");
+    assert.equal(current.owed, true);
+    assert.equal(calls.some(c => ["thread/start", "thread/resume", "turn/start"].includes(c.method)), false);
+  } },
   { name: "230/04 E4 E5 E6 · installed guidance precedes fresh bounded reviews and report persistence", async run() {
     for (const runtime of ["claude", "codex"]) for (const version of ["1", "2"]) {
       const { typed, saved, subject } = await decisionLaunch({ runtime, version });
       assert.equal(saved.verdict, "clean", JSON.stringify(saved));
       assert.deepEqual(saved.findings, []);
       assert.ok(typed.includes(subject.revision) && typed.includes(saved.reviewRunId));
-      assert.match(typed, /Independent clients/u);
+      assert.match(typed, runtime === "codex" ? /SPEC\.md.*Independent clients/u : /STORY\.md.*Standalone registration/u);
+      assert.doesNotMatch(typed, runtime === "codex" ? /Standalone registration/u : /Independent clients/u);
       assert.match(typed, /Earlier integration/u);
       assert.match(typed, /export const app/u);
       assert.match(typed, runtime === "codex" ? /ADR-003/u : /Resume prior session/u);

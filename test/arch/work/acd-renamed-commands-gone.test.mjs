@@ -123,9 +123,10 @@ export const archTests = [
         assert.match(door.text, new RegExp(`Unknown work command "${word}"\\.`, "u"), "the ordinary unknown-command answer");
         const drive = run(["work", "drive", word, "229/03"]);
         assert.notEqual(drive.status, 0, `aof work drive ${word} is refused`);
-        const phases = /accepts ([a-z, ]+)\./u.exec(drive.text)?.[1] ?? "";
-        if (became != null) assert.ok(phases.split(/,\s*/u).includes(became), `the refusal names ${became} among the phases it accepts: ${drive.text.split("\n")[0]}`);
-        assert.ok(!phases.split(/,\s*/u).includes(word), "and does not accept the old word");
+        const phases = /accepts ([a-z-]+(?:,\s*[a-z-]+)*)\./u.exec(drive.text)?.[1].split(/,\s*/u) ?? [];
+        assert.ok(phases.includes("decision-review"), `the refusal lists decision-review as one phase: ${drive.text.split("\n")[0]}`);
+        if (became != null) assert.ok(phases.includes(became), `the refusal names ${became} among the phases it accepts: ${drive.text.split("\n")[0]}`);
+        assert.ok(!phases.includes(word), "and does not accept the old word");
       }
     },
   },

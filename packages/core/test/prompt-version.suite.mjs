@@ -233,7 +233,7 @@ export const promptVersionTests = [
     assert.match(delegation, /This session integrates the work and re-runs the tests itself/u);
     assert.match(delegation, /If a check fails, leave the task unchecked and stop before review until it passes/u);
   } },
-  { name: "230/06 E10 · a second update leaves the installed decision handoff unchanged", async run() {
+  { name: "230/04 F-02 and 230/06 E10 · a second update leaves the marked decision workflow and handoff unchanged", async run() {
     for (const runtime of ["claude", "codex"]) {
       const root = await mkdtemp(path.join(os.tmpdir(), "aof-decision-handoff-"));
       const cwd = path.join(root, "project");
@@ -248,6 +248,10 @@ export const promptVersionTests = [
       try {
         await mkdir(cwd);
         run("init", "--runtime", runtime);
+        const workflow = `.${runtime}/aof/workflows/decision-review.md`;
+        const installed = await readFile(path.join(cwd, workflow), "utf8");
+        assert.match(installed, /^<!-- aof-generated: bundle -->$/mu);
+        assert.equal(installed.match(/aof-generated:/gu).length, 1);
         const config = path.join(cwd, ".aof/aof.config.json");
         const initial = JSON.parse(await readFile(config, "utf8").catch(error => {
           if (error.code === "ENOENT") return "{}";
@@ -257,8 +261,10 @@ export const promptVersionTests = [
           await writeFile(config, JSON.stringify({ ...initial, version }));
           run("update");
           const files = rendered({ ...initial, version });
+          assert.equal(await readFile(path.join(cwd, workflow), "utf8"), installed);
           const second = run("update").summary;
           assert.equal(second.created + second.updated + second.deleted + second["drift-warning"], 0);
+          assert.equal(await readFile(path.join(cwd, workflow), "utf8"), installed);
           for (const command of ["build", "refine"]) {
             const file = runtime === "codex" ? ".agents/skills/aof-" + command + "/procedure.md" : ".claude/commands/aof/" + command + ".md";
             assert.equal(await readFile(path.join(cwd, file), "utf8"), files.get(file));

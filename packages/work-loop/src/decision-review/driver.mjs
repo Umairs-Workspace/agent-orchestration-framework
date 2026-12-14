@@ -20,7 +20,8 @@ async function approved(root, file) {
 }
 
 async function material(root, item, choice, inputs, refs) {
-  const scope = item.type === "milestone" ? "SPEC.md" : "STORY.md";
+  if (!["milestone", "story"].includes(item.type)) throw refuse("Invalid decision owner");
+  const scope = inputs.recordDocs[item.type];
   const at = name => relative(root, path.join(item.dir, name));
   const scopeText = await approved(root, at(scope));
   const purpose = scopeText.split(/^## (?:Objective|User story)[ \t]*\r?\n/mu)[1]?.split(/^## /mu)[0]
@@ -81,7 +82,9 @@ async function launch(brief, choice, { ctx, sessionDriver, execution, runtimeSes
   }
   const codex = await runtimeSession.inspectCapabilities(runtime, { cwd: brief.worktreeCwd, signal });
   // Only the native transport uses a review slot. It gets no roles or deciding execution envelope.
-  const choices = Object.fromEntries(["refine", "build", "verify", "review"].map(phase => [phase, { model, effort }]));
+  // A null recorded choice means inherit. Only explicit pins belong in the flag layer.
+  const pins = { ...(model == null ? {} : { model }), ...(effort == null ? {} : { effort }) };
+  const choices = Object.fromEntries(["refine", "build", "verify", "review"].map(phase => [phase, pins]));
   const selected = execution.resolveExecution({}, { runtime, review: true, choices, capabilities: { codex } });
   return runtimeSession.drive({ ...brief, phase: "review" }, { execution: selected, runtime, signal, deadlinePolicy });
 }
@@ -138,8 +141,11 @@ export async function driveDecisionReview(services) {
     else if (session.outcome !== "done" || ctx.agentSessionDriverOptions?.signal?.aborted) review = incomplete("Session did not complete");
     else review = await readReport(file, expected, subject.members) ?? incomplete("Invalid decision report");
     if ((await current())?.revision !== expected.revision) review = incomplete(review.reason ?? "Decision revision changed");
-  } catch {
-    review = incomplete("Review failed or report unavailable");
+  } catch (error) {
+    const part = error?.code === "unsupported-model" ? "model" : error?.code === "unsupported-effort" ? "effort" : null;
+    review = incomplete(choice.runtime === "codex" && part && typeof choice[part] === "string"
+      ? "Unsupported Codex " + part + " " + clean(choice[part]).replaceAll("\n", " ").slice(0, 128)
+      : "Review failed or report unavailable");
   } finally {
     // Remove only the handoff. Unexpected neighbours are evidence and belong to the operator.
     if ((await lstat(folder).catch(() => null))?.isDirectory()) {

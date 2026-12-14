@@ -416,7 +416,14 @@ export const archTests = [
       assert.ok(sinkGraph.seen.has(path.join(root, "packages/contracts/src/work-plan.mjs")), "the plan vocabulary's leaf");
       // 229/06 — the translation table (`@aof/contracts/legacy-run-values`), whose one import is already in the closure (201 -> 202).
       assert.ok(sinkGraph.seen.has(path.join(root, "packages/contracts/src/legacy-run-values.mjs")), "the translation table's leaf");
-      assert.equal(sinkGraph.seen.size, 202, "the configured worker facade includes the lane status transition alongside native phases and questions, the drive's loop-session ports and review snapshot, the integration registry's contributions, the awake clock, the operator profile, the graph path, the local config and the methodology registry");
+      // 230/04 — the decision coordinator shares the attempt ceiling with run-retry (202 -> 205).
+      for (const leaf of ["core/src/application/bindings/commands/run-retry", "work/src/commands/run-retry", "mesh/src/commands/gate"]) {
+        assert.ok(sinkGraph.seen.has(path.join(root, "packages", leaf + ".mjs")), leaf);
+      }
+      for (const leaf of ["work/src/decision-review", "work/src/plan-store", "core/src/work/bundle", "work-loop/src/decision-review/driver"]) {
+        assert.ok(!sinkGraph.seen.has(path.join(root, "packages", leaf + ".mjs")), leaf);
+      }
+      assert.equal(sinkGraph.seen.size, 205, "the configured worker facade includes the lane status transition alongside native phases and questions, the drive's loop-session ports and review snapshot, the integration registry's contributions, the awake clock, the operator profile, the graph path, the local config and the methodology registry");
       assert.ok(sinkGraph.seen.size > graph.seen.size, `the session driver reaches ${graph.seen.size} modules versus the sink's ${sinkGraph.seen.size}`);
     },
   },
