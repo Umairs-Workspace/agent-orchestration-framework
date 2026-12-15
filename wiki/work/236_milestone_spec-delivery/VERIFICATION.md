@@ -136,6 +136,30 @@ The run data and closed findings yielded lessons for 02, 03, 04 and 06.
 The other three stories supplied no distinct new lesson. Their delivery
 records are in their respective OUTCOME files.
 
+### Acceptance record
+
+On 2026-12-15, AOF accepted milestone 236 at `f03ba35e` with 768 passes
+across all 40 suites listed in [SPEC.md](SPEC.md#testing). The gate checked
+the five recorded runs against the same content. The transition to `done`
+rechecked the evidence. The audit reran all four controls with zero errors
+and one warning about runner registration. No override was used.
+[REGRESSION.md](REGRESSION.md) retains both the interrupted whole-tree
+attempt and the successful targeted result.
+
+The first CLI run (`20261215T221141007Z-1724ac58f30b-12719`) failed one
+case because the detached checkout lacked `apps/ui/dist`. Running
+`yarn ui:build` produced the board with a chunk-size warning. Only the
+two CLI suites that shared that record were repeated. The other 38 suites
+kept their passes. No tracked input changed.
+
+| Coverage | Suites | Passes | Test run |
+|---|---:|---:|---|
+| Regression gate and records | 7 | 147 | `20261215T215450265Z-1724ac58f30b-54900` |
+| Delivery and acceptance | 13 | 300 | `20261215T220947954Z-1724ac58f30b-81117` |
+| Board, indexing and memory | 12 | 146 | `20261215T221018193Z-1724ac58f30b-11792` |
+| Installed workflows | 6 | 157 | `20261215T221126253Z-1724ac58f30b-12181` |
+| CLI entry and assembly | 2 | 18 | `20261215T221248878Z-1724ac58f30b-13326` |
+
 ## Validation
 
 Structural validation returned no findings for 236 or its seven stories.

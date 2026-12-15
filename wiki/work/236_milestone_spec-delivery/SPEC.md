@@ -3,7 +3,7 @@ type: milestone
 number: 236
 slug: spec-delivery
 title: "Projects can mix spec and acceptance-criteria delivery by milestone"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-14
 updated: 2026-12-15
