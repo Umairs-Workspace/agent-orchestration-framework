@@ -445,6 +445,13 @@ On 2026-12-13:
 
 ## Accept decision
 
+### Milestone accepted on 2026-12-15
+
+**230 accepted on a gate override.** All eight stories are done, each on a clean security review of its
+current build, with no step skipped. Gate 3 was red only on FF-11902 and FF-12701, both fixed at
+`0f2f9371` and green with the golden work-stream suite in a clean checkout. The override row in
+REGRESSION.md cites that evidence. F-21, F-34, F-48 and F-49 are in the backlog.
+
 ### Acceptance on 2026-12-14
 
 **230/00, 02, 03, 04 and 05 accepted.** Each passed its plan's security-review step on a clean

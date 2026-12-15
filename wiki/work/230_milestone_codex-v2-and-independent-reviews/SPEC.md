@@ -3,10 +3,10 @@ type: milestone
 number: 230
 slug: codex-v2-and-independent-reviews
 title: "Codex v2 launch checks and independent review of builds and decisions"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-11
-updated: 2026-12-14
+updated: 2026-12-15
 schema: 1
 aofVersion: 0.1.0
 depends: [222, 227, 229]
