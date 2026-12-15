@@ -14,11 +14,11 @@ before changing status. The board displays the result.
 
 | # | Threat | Risk | Defended by | Surface | Status |
 | --- | --- | --- | --- | --- | --- |
-| T1 | Spoofing | An agent observation is presented as a human answer | ADR-003 | @executable | pending |
-| T2 | Tampering | A changed contract inherits an earlier pass | ADR-003 | @executable | pending |
-| T3 | Elevation of privilege | A method change removes an outstanding obligation | ADR-002 | @executable | pending |
-| T4 | Repudiation | A later assumption silently replaces a reviewed choice | ADR-002 | @executable | pending |
-| T5 | Information disclosure | A board summary displays raw operator feedback | ADR-001 | @executable | pending |
+| T1 | Spoofing | An agent observation is presented as a human answer | ADR-003 | @executable | Passed in 236/04 E3 |
+| T2 | Tampering | A changed contract inherits an earlier pass | ADR-003 | @executable | Passed in 236/04 E4–E6 |
+| T3 | Elevation of privilege | A method change removes an outstanding obligation | ADR-002 | @executable | Passed in 236/03 E4–E6 |
+| T4 | Repudiation | A later assumption silently replaces a reviewed choice | ADR-002 | @executable | Passed in 236/01 E4–E6 |
+| T5 | Information disclosure | A board summary displays raw operator feedback | ADR-001 | @executable | Passed in 236/02 E4 and E6 |
 
 ## Residual risk
 

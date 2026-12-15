@@ -3,10 +3,39 @@
 
 <!-- aof-prompt-version: 2 -->
 
+For `delivery: spec` follow the direct milestone route in the procedure. Story and scenario instructions apply to `acceptance-criteria` only.
+
 Build the requested scope and review each story. Use the arguments supplied to `$aof-build`. Read {{files.procedure.md}} and {{references.workflow-contract-v2}} before starting.
 
 <!-- variant:procedure-build -->
 <!-- aof-prompt-version: 2 -->
+
+Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
+delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
+
+Build directly against SPEC.md and its `## Acceptance` results. Read STATE.md, existing
+decisions and original feedback. Require a current `aof work assess <ref>` plan before code.
+Use the assigned loop build run for the assessed revision. Without one, hand off to
+`aof work start <ref>` or resume a paused loop with `aof work resume <milestone>`.
+Let the loop dispatch the build. Never nest a driver or mint a substitute run.
+Skip story breakdown, .feature files, PLAN.md, VERIFICATION.md and RETROSPECTIVE.md.
+
+Keep the checkpoint and open questions in STATE.md. Create DECISIONS.md from its template
+only on the first material choice or assumption, including autonomous work. Record stage,
+evidence, reasoning and actual actor. Give assumptions a check and supersede corrected
+choices without erasing history. Pause affected work for unresolved material questions.
+Preserve FEEDBACK.ndjson and machine records. Reassess changes to results or decisions.
+Read `work.test.instructions`, recall near-misses and implement the agreed change with
+focused tests. Run `aof test <suite> --item <ref> --reason "<why>"`, then validate and
+doctor the same ref. Keep required reviews, controls and bounded rechecks. Never claim
+independence for inline review. After review use `aof work status <ref> in-review` unless
+`AOF_LOOP_CODE_REVIEW=1` leaves that move to the loop.
+If human checks are due, the governing session prepares the final checkpoint and draft
+OUTCOME.md from the shared template before the loop asks for approval. Those files are
+part of the approved tree. Leave acceptance and publication to verify.
+
+**Other work, including `acceptance-criteria` (alias `acd`) and legacy milestones**
 
 <objective>
 Build a work item's tasks until every `@executable` scenario is green, then review — keeping status
@@ -491,12 +520,36 @@ which outcome this was, and the command that follows it. Never print the accept 
 
 <!-- aof-prompt-version: 2 -->
 
+For `delivery: spec` follow the direct milestone route in the procedure. Story and scenario instructions apply to `acceptance-criteria` only.
+
 Frame the item and write its story contracts. Use the arguments supplied to `$aof-refine`. Read {{files.procedure.md}} and {{references.workflow-contract-v2}} before starting.
 
 <!-- slot:entry.rules -->
 
 <!-- variant:procedure-refine -->
 <!-- aof-prompt-version: 2 -->
+
+Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
+delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
+
+Refine SPEC.md directly, even with `--all`. Settle objective, scope and dependencies.
+Replace the placeholder under one `## Acceptance` with one line per observable promise.
+Keep IDs unique and stable. Select the required verifier and use exact test case names.
+
+- [order] agent | CSV rows follow the visible sort order.
+- [headers] test export/empty | An empty table yields only column headers.
+- [display] human | The operator confirms the preview is readable.
+
+Keep the checkpoint and open questions in STATE.md. Create DECISIONS.md from its template
+only on the first material choice or assumption, including autonomous work. Record stage,
+evidence, reasoning and actual actor. Give assumptions a check and supersede corrected
+choices without erasing history. Pause affected work for unresolved material questions.
+Run `aof work assess <ref>` after edits. Stop before build. Skip breakdown, task features,
+separate plan prose and sign-off. If scenarios or dedicated control documents become
+mandatory, checkpoint and escalate on this ref with `aof work assess <ref> --delivery acd`.
+
+**Other work, including `acceptance-criteria` (alias `acd`) and legacy milestones**
 
 <objective>
 Deepen a work item: break a milestone into **independent** stories (the doc-producing stage), or
@@ -930,10 +983,56 @@ left dangling.
 
 <!-- aof-prompt-version: 2 -->
 
+For `delivery: spec` follow the direct milestone route in the procedure. Story and scenario instructions apply to `acceptance-criteria` only.
+
 Verify the evidence and record the acceptance decision. Use the arguments supplied to `$aof-verify`. Read {{files.procedure.md}} and {{references.workflow-contract-v2}} before starting.
 
 <!-- variant:procedure-verify -->
 <!-- aof-prompt-version: 2 -->
+
+Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
+delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
+
+Verify the milestone directly against every ID in SPEC.md `## Acceptance`. Use the current
+assessed loop verify run. Without one, check `aof work assess <ref>` first and use
+`aof work start <ref>` for new work or `aof work resume <milestone>` for a paused loop.
+Let that loop dispatch verification. Never nest a driver or substitute a hand-written run. Keep required
+reviews and controls. No story walk, .feature, PLAN.md, VERIFICATION.md or RETROSPECTIVE.md.
+
+1. Before collecting proof, checkpoint STATE.md, preserve feedback and machine records,
+   and record material choices or assumptions in DECISIONS.md only when needed. Reassess
+   any changed contract or decisions. The governing session drafts or checks OUTCOME.md
+   against the shared template with `## Delivered`, a `###` per capability and one line of product
+   state. Include actual assumptions and gaps. Only for a real lesson add `## Lessons`
+   with a stable `### R1 · Check descending exports`, Kind, Area, Stage, Owner, promotion
+   status, Lesson and Refs to the original evidence. Follow this format for real entries.
+
+   `**Kind:** mistake · **Area:** code · **Stage:** build · **Owner:** developer · **Promoted to:** none`
+   `**Lesson:** Compare exported rows against the visible sort.`
+   `**Refs:** FEEDBACK.ndjson:1 (f-12)`
+
+   Omit empty sections and skip a separate retrospective. A changed revision or
+   tested tree requires fresh proof.
+2. For `human` results the loop asks before verify, even in autonomous mode. Show the
+   actual question via `aof work questions`. Only the operator may issue
+   `aof work answer <ref> "Approve"` or `"Reject"`. Wait for the recorded answer.
+   Keep approved drafts unchanged. If the tested tree changes, have the loop seek
+   fresh approval. Missing, withdrawn or rejected approval blocks acceptance.
+3. Read `work.test.instructions`. For `test` results run the suite containing the exact
+   named case with `aof test <suite> --item <ref> --reason "<why>"`. For `agent` results
+   perform each check on the actual change. Save a JSON array outside the tested tree,
+   using the real procedure, observation and `pass` or `fail` for each ID, for example
+   `[{"id":"order","procedure":"Compare CSV to descending view","observed":"19, 7","verdict":"pass"}]`.
+   Submit it via `aof work status <ref> --run <verify-id> --observe <file>`.
+4. Run `aof work regression-gate <ref>` on a clean tree and inspect
+   `aof work status <ref> --evidence --json`. Report gaps and repeat stale or failed
+   checks after fixes. No skip or prose verdict can supply proof. Once all pass,
+   `aof work status <ref> done` writes Sign-off in SPEC.md and publishes OUTCOME.md.
+   Check matching receipts. Retry the same close after interruption. Never sign by hand.
+   Run `aof memory ingest` after acceptance when lessons exist.
+
+**Other work, including `acceptance-criteria` (alias `acd`) and legacy milestones**
 
 <objective>
 Confirm a work item is truly done, then accept it. Run the automated suite and the agent-runnable

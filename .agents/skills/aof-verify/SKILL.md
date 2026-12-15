@@ -1,6 +1,6 @@
 ---
 name: "aof-verify"
-description: "Verify and accept a work item — run the automated + agent-run checks, bring a human in only for genuine @uat acceptance, log/triage findings, capture process lessons in RETROSPECTIVE, sign off, mark done. A milestone is accepted once its stories are."
+description: "Verify and accept a work item. For spec milestones publish evidence-based sign-off and OUTCOME. For acceptance-criteria run scenario checks, record findings, sign off and capture lessons."
 ---
 
 <!-- aof-generated: true; aof-runtime: codex -->
@@ -10,5 +10,7 @@ Arguments: <item ref> [--url <baseUrl>] [--autonomous] [--skip-code-review <reas
 # verify
 
 <!-- aof-prompt-version: 2 -->
+
+For `delivery: spec` follow the direct milestone route in the procedure. Story and scenario instructions apply to `acceptance-criteria` only.
 
 Verify the evidence and record the acceptance decision. Use the arguments supplied to `$aof-verify`. Read procedure.md and .codex/aof/workflows/workflow-contract-v2.md before starting.

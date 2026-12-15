@@ -1,6 +1,6 @@
 ---
 name: "aof-refine"
-description: "Refine a work item — break a milestone into independent stories, or author a story's task features (Three Amigos), producing ARCHITECTURE/DESIGN/RESEARCH as needed. With --all, cascade the whole item (break down + author every contract) and stop once for a single review at the end. With --autonomous, decide from evidence and ask only when blocked."
+description: "Refine a spec milestone in SPEC.md or break an acceptance-criteria milestone into stories and write task features. With --all, cover the full scope. With --autonomous, decide from evidence and ask only when blocked."
 ---
 
 <!-- aof-generated: true; aof-runtime: codex -->
@@ -10,6 +10,8 @@ Arguments: <item ref - NN or slug> [--all] [--autonomous] [--solo | --orchestrat
 # refine
 
 Use the native skill $aof-refine; $ARGUMENTS is the operator text after its name.
+
+For `delivery: spec` follow the direct milestone route in the procedure. Story and scenario instructions apply to `acceptance-criteria` only.
 
 Mint before authoring. Use the SPEC, ADRs and research to settle engineering decisions. Preserve the stated acceptance criteria. Finish the ADRs before authoring contracts. Respect declared reads/writes and delivered features.
 With `--all`, record supported technical defaults and write every unblocked story contract. Present one final review in interactive mode. With `--autonomous`, record decisions under the autonomous procedure and report remaining blockers together. If a decision needs a person, identify the affected story and finish the independent work. Keep a locally owned run open while awaiting an answer. Retain executable/manual/UAT lanes, registered controls and negative probes. Stop before build.

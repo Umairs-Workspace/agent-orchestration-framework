@@ -1,6 +1,50 @@
 ---
-description: Verify and accept a work item — run the automated + agent-run checks, bring a human in only for genuine @uat acceptance, log/triage findings, capture process lessons in RETROSPECTIVE, sign off, mark done. A milestone is accepted once its stories are.
+description: Verify and accept a work item. For spec milestones publish evidence-based sign-off and OUTCOME. For acceptance-criteria run scenario checks, record findings, sign off and capture lessons.
 ---
+
+Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
+delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
+
+Verify the milestone directly against every ID in SPEC.md `## Acceptance`. Use the current
+assessed loop verify run. Without one, check `aof work assess <ref>` first and use
+`aof work start <ref>` for new work or `aof work resume <milestone>` for a paused loop.
+Let that loop dispatch verification. Never nest a driver or substitute a hand-written run. Keep required
+reviews and controls. No story walk, .feature, PLAN.md, VERIFICATION.md or RETROSPECTIVE.md.
+
+1. Before collecting proof, checkpoint STATE.md, preserve feedback and machine records,
+   and record material choices or assumptions in DECISIONS.md only when needed. Reassess
+   any changed contract or decisions. The governing session drafts or checks OUTCOME.md
+   against the shared template with `## Delivered`, a `###` per capability and one line of product
+   state. Include actual assumptions and gaps. Only for a real lesson add `## Lessons`
+   with a stable `### R1 · Check descending exports`, Kind, Area, Stage, Owner, promotion
+   status, Lesson and Refs to the original evidence. Follow this format for real entries.
+
+   `**Kind:** mistake · **Area:** code · **Stage:** build · **Owner:** developer · **Promoted to:** none`
+   `**Lesson:** Compare exported rows against the visible sort.`
+   `**Refs:** FEEDBACK.ndjson:1 (f-12)`
+
+   Omit empty sections and skip a separate retrospective. A changed revision or
+   tested tree requires fresh proof.
+2. For `human` results the loop asks before verify, even in autonomous mode. Show the
+   actual question via `aof work questions`. Only the operator may issue
+   `aof work answer <ref> "Approve"` or `"Reject"`. Wait for the recorded answer.
+   Keep approved drafts unchanged. If the tested tree changes, have the loop seek
+   fresh approval. Missing, withdrawn or rejected approval blocks acceptance.
+3. Read `work.test.instructions`. For `test` results run the suite containing the exact
+   named case with `aof test <suite> --item <ref> --reason "<why>"`. For `agent` results
+   perform each check on the actual change. Save a JSON array outside the tested tree,
+   using the real procedure, observation and `pass` or `fail` for each ID, for example
+   `[{"id":"order","procedure":"Compare CSV to descending view","observed":"19, 7","verdict":"pass"}]`.
+   Submit it via `aof work status <ref> --run <verify-id> --observe <file>`.
+4. Run `aof work regression-gate <ref>` on a clean tree and inspect
+   `aof work status <ref> --evidence --json`. Report gaps and repeat stale or failed
+   checks after fixes. No skip or prose verdict can supply proof. Once all pass,
+   `aof work status <ref> done` writes Sign-off in SPEC.md and publishes OUTCOME.md.
+   Check matching receipts. Retry the same close after interruption. Never sign by hand.
+   Run `aof memory ingest` after acceptance when lessons exist.
+
+**Other work, including `acceptance-criteria` (alias `acd`) and legacy milestones**
 
 <objective>
 Confirm a work item is truly done, then accept it. Run the automated suite and the agent-runnable

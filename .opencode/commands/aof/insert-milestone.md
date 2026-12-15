@@ -35,6 +35,12 @@ For: "$ARGUMENTS"
 4. **Frame the prose into the scaffolded SPEC.** Keep the recorded `delivery`. Author
    `## Objective` and `## Scope` (in/out). For spec, fill `## Acceptance` with observable
    results and how to check each one. For acceptance-criteria, leave `## Stories` empty.
+   Write each spec promise on one line with a stable unique ID. Pick the required
+   verifier and name the exact test case when automated. Replace examples with actual results.
+   `- [order] agent | CSV rows follow the visible sort order.`
+   `- [headers] test export/empty | Empty tables yield only the headers.`
+   `- [display] human | The operator confirms the preview is readable.`
+   Leave Sign-off to the CLI.
    Ask only the framing questions you cannot infer. If `work.agents.productOwner == "agent"`,
    spawn `aof-product-owner` to author SPEC. Otherwise write it inline.
 5. Frame ONLY — no stories, no conditional docs, no code (absence is information).

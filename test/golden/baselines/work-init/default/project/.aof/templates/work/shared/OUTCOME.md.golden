@@ -8,9 +8,13 @@
   item (ADR-004, reconciled at 85: aof:verify, or aof:assimilate-code, which reaches done in
   its own step) — never at insert, and never by a developer/evidence subagent, which is the threat
   the rule names (they have Write and have been observed to clobber records and fabricate decisions).
-  States product STATE ("the system now IS X"), never motive ("we built X because Y" — that reasoning
-  belongs in RETROSPECTIVE.md). This is an ADDITIONAL artifact: it carries no identity frontmatter and
-  is never this item's record doc.
+  State what the product now does. Keep the reasoning in the decision register or retrospective.
+  For spec delivery, draft before gathering evidence. If human approval is required, finish this draft
+  and STATE before the approval question. Edits invalidate approval. Include assumptions
+  and gaps only where relevant. If there are reusable lessons, append a Lessons section at the end
+  with numbered R entries and references to the original feedback. Otherwise omit that section.
+  AOF publishes the draft with the SPEC sign-off receipt. This is an ADDITIONAL artifact.
+  It carries no identity frontmatter and is never this item's record doc.
 -->
 
 ## Delivered

@@ -1048,8 +1048,15 @@ For: "$ARGUMENTS"
      `owner: product-owner`, and today's dates. Write `# <Title>` without a number prefix,
      `## Objective`, `## Scope`, the section for that method only, and `## Dependencies`.
      For spec use `## Acceptance` with observable results and how to check each one.
+     Write each spec promise on one line with a stable unique ID. Pick the required
+     verifier and name the exact test case when automated. Replace examples with actual results.
+     `- [order] agent | CSV rows follow the visible sort order.`
+     `- [headers] test export/empty | Empty tables yield only the headers.`
+     `- [display] human | The operator confirms the preview is readable.`
+     Leave Sign-off to the CLI.
      For acceptance-criteria keep an empty `## Stories` for refinement.
    - `STATE.md` — frontmatter `doc: state`; `## Progress`; `## Notes & decisions`; `## Verification`.
+     For spec keep the checkpoint, open questions and a link to SPEC.md evidence.
 3. **Then the intake decides whether it stays there — unless `--in-stream` was given.** With
    `--in-stream`, run `aof work promote <slug> --json` straight after the scaffold, whatever
    `work.intake` says, and report the minted ref. That promote names no position, so the item lands
@@ -1539,6 +1546,8 @@ Next: `$aof-verify <ref>` when a blocking finding left the story `in-review`, or
 
 Use the native skill $aof-build; $ARGUMENTS is the operator text after its name.
 
+For `delivery: spec` follow the direct milestone route in the procedure. Story and scenario instructions apply to `acceptance-criteria` only.
+
 With `--autonomous`, record judgement calls and set aside each blocked story with its reason. Build and review every member of the exact declared scope; never widen a span or accept a story/milestone. Resolve resume/next first, mint each story before code and recall near-misses. Solo means inline, no dispatch or subagent. Read work.test.instructions, choose suites with recorded reasons, check fixes with aof test --failed, and leave the whole tree to the gate. Retain the two-consecutive-no-progress bound. Validate then doctor the same ref before any review. Perform structural, behavioural and craft lenses, plus design when required. Independent review requires a separate supported native role; inline lenses are self-review. Review defaults to one round and caps at three; only reproduced Blockers earn a bounded delta rereview. Tick green tasks, move to in-review with the CLI (with AOF_LOOP_CODE_REVIEW=1 leave it in-progress: the loop's independent review moves it), settle the owned run, then continue the remaining scoped members.
 
 ## Codex execution contract
@@ -1560,6 +1569,33 @@ never a fabricated native capability.
 Read {{files.procedure.md}} for this procedure and {{references.workflow-contract}} for shared ownership, evidence and bounds. Load no unrelated procedure to interpret these gates.
 
 <!-- variant:procedure-build -->
+Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
+delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
+
+Build directly against SPEC.md and its `## Acceptance` results. Read STATE.md, existing
+decisions and original feedback. Require a current `aof work assess <ref>` plan before code.
+Use the assigned loop build run for the assessed revision. Without one, hand off to
+`aof work start <ref>` or resume a paused loop with `aof work resume <milestone>`.
+Let the loop dispatch the build. Never nest a driver or mint a substitute run.
+Skip story breakdown, .feature files, PLAN.md, VERIFICATION.md and RETROSPECTIVE.md.
+
+Keep the checkpoint and open questions in STATE.md. Create DECISIONS.md from its template
+only on the first material choice or assumption, including autonomous work. Record stage,
+evidence, reasoning and actual actor. Give assumptions a check and supersede corrected
+choices without erasing history. Pause affected work for unresolved material questions.
+Preserve FEEDBACK.ndjson and machine records. Reassess changes to results or decisions.
+Read `work.test.instructions`, recall near-misses and implement the agreed change with
+focused tests. Run `aof test <suite> --item <ref> --reason "<why>"`, then validate and
+doctor the same ref. Keep required reviews, controls and bounded rechecks. Never claim
+independence for inline review. After review use `aof work status <ref> in-review` unless
+`AOF_LOOP_CODE_REVIEW=1` leaves that move to the loop.
+If human checks are due, the governing session prepares the final checkpoint and draft
+OUTCOME.md from the shared template before the loop asks for approval. Those files are
+part of the approved tree. Leave acceptance and publication to verify.
+
+**Other work, including `acceptance-criteria` (alias `acd`) and legacy milestones**
+
 <objective>
 Build a work item's tasks until every `@executable` scenario is green, then review — keeping status
 current as you go. Continuing a MILESTONE means continuing the whole milestone: every story, driven
@@ -2652,6 +2688,12 @@ For: "$ARGUMENTS"
 4. **Frame the prose into the scaffolded SPEC.** Keep the recorded `delivery`. Author
    `## Objective` and `## Scope` (in/out). For spec, fill `## Acceptance` with observable
    results and how to check each one. For acceptance-criteria, leave `## Stories` empty.
+   Write each spec promise on one line with a stable unique ID. Pick the required
+   verifier and name the exact test case when automated. Replace examples with actual results.
+   `- [order] agent | CSV rows follow the visible sort order.`
+   `- [headers] test export/empty | Empty tables yield only the headers.`
+   `- [display] human | The operator confirms the preview is readable.`
+   Leave Sign-off to the CLI.
    Ask only the framing questions you cannot infer. If `work.agents.productOwner == "agent"`,
    spawn `aof-product-owner` to author SPEC. Otherwise write it inline.
 5. Frame ONLY — no stories, no conditional docs, no code (absence is information).
@@ -2813,6 +2855,21 @@ that tool is unavailable. Required answers remain pending until received. A driv
 retains its map token and one-question-per-ask form. Permission approval uses the host approval flow,
 not a question tool or elapsed time. AOF_NEEDS_INPUT is for an actually unanswered blocked turn,
 never a fabricated native capability.
+
+Resolve each selected owner with `aof work find <ref> --json`. Use the milestone's recorded
+delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
+
+Assess each spec owner directly with `aof work assess <ref>`. Read SPEC.md, STATE.md
+and any DECISIONS.md. Preserve the assessed build and verify steps, dependencies,
+reviews, controls and justified additions. Use the CLI plan in execution/ without
+creating PLAN.md or requiring story contracts. Reassess after contract or decision edits.
+A review alone keeps spec delivery. Clarify uncertain requirements. When scenarios or a
+dedicated SECURITY.md or COMPLIANCE.md are mandatory, checkpoint work and run
+`aof work assess <ref> --delivery acd` on the same owner. Preserve history and outstanding
+checks. Follow the returned method before resuming. Never downgrade active work.
+
+**Other work, including `acceptance-criteria` (alias `acd`) and legacy milestones**
 
 <objective>
 An item's plan names the steps it will run: `refine`, `build`, `verify`, and any step a signal or a
@@ -3778,6 +3835,8 @@ A compact table. Modify nothing.
 
 Use the native skill $aof-refine; $ARGUMENTS is the operator text after its name.
 
+For `delivery: spec` follow the direct milestone route in the procedure. Story and scenario instructions apply to `acceptance-criteria` only.
+
 Mint before authoring. Use the SPEC, ADRs and research to settle engineering decisions. Preserve the stated acceptance criteria. Finish the ADRs before authoring contracts. Respect declared reads/writes and delivered features.
 <!-- slot:entry.rules -->
 With `--all`, record supported technical defaults and write every unblocked story contract. Present one final review in interactive mode. With `--autonomous`, record decisions under the autonomous procedure and report remaining blockers together. If a decision needs a person, identify the affected story and finish the independent work. Keep a locally owned run open while awaiting an answer. Retain executable/manual/UAT lanes, registered controls and negative probes. Stop before build.
@@ -3801,6 +3860,28 @@ never a fabricated native capability.
 Read {{files.procedure.md}} for this procedure and {{references.workflow-contract}} for shared ownership, evidence and bounds. Load no unrelated procedure to interpret these gates.
 
 <!-- variant:procedure-refine -->
+Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
+delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
+
+Refine SPEC.md directly, even with `--all`. Settle objective, scope and dependencies.
+Replace the placeholder under one `## Acceptance` with one line per observable promise.
+Keep IDs unique and stable. Select the required verifier and use exact test case names.
+
+- [order] agent | CSV rows follow the visible sort order.
+- [headers] test export/empty | An empty table yields only column headers.
+- [display] human | The operator confirms the preview is readable.
+
+Keep the checkpoint and open questions in STATE.md. Create DECISIONS.md from its template
+only on the first material choice or assumption, including autonomous work. Record stage,
+evidence, reasoning and actual actor. Give assumptions a check and supersede corrected
+choices without erasing history. Pause affected work for unresolved material questions.
+Run `aof work assess <ref>` after edits. Stop before build. Skip breakdown, task features,
+separate plan prose and sign-off. If scenarios or dedicated control documents become
+mandatory, checkpoint and escalate on this ref with `aof work assess <ref> --delivery acd`.
+
+**Other work, including `acceptance-criteria` (alias `acd`) and legacy milestones**
+
 <objective>
 Deepen a work item: break a milestone into **independent** stories (the doc-producing stage), or
 author a story's task `.feature` files via Three Amigos.
@@ -4429,6 +4510,8 @@ exactly what stands in the way and whose it is. Then end the session. The loop r
 
 Use the native skill $aof-retrospective; $ARGUMENTS is the operator text after its name.
 
+For `delivery: spec` follow the direct milestone route in the procedure. Story and scenario instructions apply to `acceptance-criteria` only.
+
 Read the target story or milestone evidence, recall shared memory before triage, record both recalls on the item's ledger once the lessons are written, and ingest after authoring. Keep stable R<n> ids and deduplicate lessons. Kind is mistake/blocker/near-miss/misunderstanding; Area is code/architecture/contract/security/process; Stage is refine/build/verify; Owner is required. No invented lesson or product evidence. Each story owns its own retrospective. Observability is written only by the CLI; a clean run need not produce a lesson doc.
 
 ## Codex execution contract
@@ -4450,6 +4533,18 @@ never a fabricated native capability.
 Read {{files.procedure.md}} for this procedure and {{references.workflow-contract}} for shared ownership, evidence and bounds. Load no unrelated procedure to interpret these gates.
 
 <!-- variant:procedure-retrospective -->
+Resolve each selected owner with `aof work find <ref> --json`. Use the milestone's recorded
+delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
+
+Exclude spec owners from retrospective backfill. For a direct request, read the
+delivery, run evidence and original feedback. A clean run needs no session or lesson section. Capture a real lesson once in OUTCOME.md under
+`## Lessons` before verification, following the existing lesson vocabulary and stable
+`### R1` numbering. Preserve evidence references. Skip RETROSPECTIVE.md and never
+rewrite an accepted receipt. Ingest accepted lessons with `aof memory ingest`.
+
+**Other work, including `acceptance-criteria` (alias `acd`) and legacy milestones**
+
 <objective>
 Produce (or refresh) a milestone's `RETROSPECTIVE.md` — the distilled lessons from how execution
 actually went. The same session the close runs, made standalone so you can **backfill** milestones
@@ -4928,6 +5023,19 @@ retains its map token and one-question-per-ask form. Permission approval uses th
 not a question tool or elapsed time. AOF_NEEDS_INPUT is for an actually unanswered blocked turn,
 never a fabricated native capability.
 
+Resolve each selected owner with `aof work find <ref> --json`. Use the milestone's recorded
+delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
+
+For each spec owner run the same read-only CLI structural and registry checks. Check
+SPEC.md for observable results with distinct IDs and required verifiers. For an open
+owner inspect `aof work status <ref> --evidence --json` and distinguish outstanding
+checks from malformed records. For accepted work check Sign-off and matching OUTCOME.md
+receipts. Keep decisions conditional and lessons optional. Skip scenario traceability
+and story, task, PLAN.md, VERIFICATION.md and RETROSPECTIVE.md requirements.
+
+**Other work, including `acceptance-criteria` (alias `acd`) and legacy milestones**
+
 <objective>
 The ACD lint keystone: prove the stream is well-formed and the contract is enforced. Read-only.
 </objective>
@@ -5004,6 +5112,8 @@ validate** — never substituted for the keystone or the agent-only layer. Modif
 
 Use the native skill $aof-verify; $ARGUMENTS is the operator text after its name.
 
+For `delivery: spec` follow the direct milestone route in the procedure. Story and scenario instructions apply to `acceptance-criteria` only.
+
 With `--autonomous`, accept passing siblings and report the stories awaiting human sign-off together. Never pass `--skip-code-review` yourself: a story refused `code-review-missing` is set aside and reported with its exact skip command. Acceptance requires evidence for every selected executable/manual/UAT lane and no open Blocker. Distinguish observed live behavior from fixtures or inference. A missing native capability or unanswered genuine human UAT remains unverified. The main governing session owns finding ids, retrospective/outcome prose and the acceptance verdict. Require real controls and negative probes, scoped validation/doctor, and a recorded clean regression gate before milestone acceptance. Accept a milestone only when all its stories are accepted. Continue evidence alone is not acceptance.
 
 Before a human handoff, check observable outcomes and route known defects. Read the operator profile from `aof project show --json`. Use the role to identify product decisions the operator owns. For a domain marked `new`, research the relevant facts, cite the source, explain what you observed and recommend a choice in plain language before asking for sign-off. Reserve a separate specialist sign-off for a requirement that calls for one.
@@ -5027,6 +5137,50 @@ never a fabricated native capability.
 Read {{files.procedure.md}} for this procedure and {{references.workflow-contract}} for shared ownership, evidence and bounds. Load no unrelated procedure to interpret these gates.
 
 <!-- variant:procedure-verify -->
+Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
+delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
+
+Verify the milestone directly against every ID in SPEC.md `## Acceptance`. Use the current
+assessed loop verify run. Without one, check `aof work assess <ref>` first and use
+`aof work start <ref>` for new work or `aof work resume <milestone>` for a paused loop.
+Let that loop dispatch verification. Never nest a driver or substitute a hand-written run. Keep required
+reviews and controls. No story walk, .feature, PLAN.md, VERIFICATION.md or RETROSPECTIVE.md.
+
+1. Before collecting proof, checkpoint STATE.md, preserve feedback and machine records,
+   and record material choices or assumptions in DECISIONS.md only when needed. Reassess
+   any changed contract or decisions. The governing session drafts or checks OUTCOME.md
+   against the shared template with `## Delivered`, a `###` per capability and one line of product
+   state. Include actual assumptions and gaps. Only for a real lesson add `## Lessons`
+   with a stable `### R1 · Check descending exports`, Kind, Area, Stage, Owner, promotion
+   status, Lesson and Refs to the original evidence. Follow this format for real entries.
+
+   `**Kind:** mistake · **Area:** code · **Stage:** build · **Owner:** developer · **Promoted to:** none`
+   `**Lesson:** Compare exported rows against the visible sort.`
+   `**Refs:** FEEDBACK.ndjson:1 (f-12)`
+
+   Omit empty sections and skip a separate retrospective. A changed revision or
+   tested tree requires fresh proof.
+2. For `human` results the loop asks before verify, even in autonomous mode. Show the
+   actual question via `aof work questions`. Only the operator may issue
+   `aof work answer <ref> "Approve"` or `"Reject"`. Wait for the recorded answer.
+   Keep approved drafts unchanged. If the tested tree changes, have the loop seek
+   fresh approval. Missing, withdrawn or rejected approval blocks acceptance.
+3. Read `work.test.instructions`. For `test` results run the suite containing the exact
+   named case with `aof test <suite> --item <ref> --reason "<why>"`. For `agent` results
+   perform each check on the actual change. Save a JSON array outside the tested tree,
+   using the real procedure, observation and `pass` or `fail` for each ID, for example
+   `[{"id":"order","procedure":"Compare CSV to descending view","observed":"19, 7","verdict":"pass"}]`.
+   Submit it via `aof work status <ref> --run <verify-id> --observe <file>`.
+4. Run `aof work regression-gate <ref>` on a clean tree and inspect
+   `aof work status <ref> --evidence --json`. Report gaps and repeat stale or failed
+   checks after fixes. No skip or prose verdict can supply proof. Once all pass,
+   `aof work status <ref> done` writes Sign-off in SPEC.md and publishes OUTCOME.md.
+   Check matching receipts. Retry the same close after interruption. Never sign by hand.
+   Run `aof memory ingest` after acceptance when lessons exist.
+
+**Other work, including `acceptance-criteria` (alias `acd`) and legacy milestones**
+
 <objective>
 Confirm a work item is truly done, then accept it. Run the automated suite and the agent-runnable
 checks; pull the human in ONLY when a scenario genuinely needs one (`@uat`).

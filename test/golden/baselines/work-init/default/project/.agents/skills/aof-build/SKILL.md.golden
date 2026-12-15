@@ -1,6 +1,6 @@
 ---
 name: "aof-build"
-description: "Execute/resume a work item — build its tasks to green, then structural + behavioural review. For a milestone, walks every story to built-and-reviewed; refining stays with `aof:refine`, accepting with `aof:verify`."
+description: "Build and review a spec milestone directly, or build the requested stories and scenarios to green. Refinement stays with `aof:refine` and acceptance with `aof:verify`."
 ---
 
 <!-- aof-generated: true; aof-runtime: codex -->
@@ -10,6 +10,8 @@ Arguments: <item ref, or a NN/MM-PP story span> [--solo | --orchestrated] [--aut
 # build
 
 Use the native skill $aof-build; $ARGUMENTS is the operator text after its name.
+
+For `delivery: spec` follow the direct milestone route in the procedure. Story and scenario instructions apply to `acceptance-criteria` only.
 
 With `--autonomous`, record judgement calls and set aside each blocked story with its reason. Build and review every member of the exact declared scope; never widen a span or accept a story/milestone. Resolve resume/next first, mint each story before code and recall near-misses. Solo means inline, no dispatch or subagent. Read work.test.instructions, choose suites with recorded reasons, check fixes with aof test --failed, and leave the whole tree to the gate. Retain the two-consecutive-no-progress bound. Validate then doctor the same ref before any review. Perform structural, behavioural and craft lenses, plus design when required. Independent review requires a separate supported native role; inline lenses are self-review. Review defaults to one round and caps at three; only reproduced Blockers earn a bounded delta rereview. Tick green tasks, move to in-review with the CLI (with AOF_LOOP_CODE_REVIEW=1 leave it in-progress: the loop's independent review moves it), settle the owned run, then continue the remaining scoped members.
 

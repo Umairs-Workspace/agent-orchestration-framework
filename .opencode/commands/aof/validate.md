@@ -2,6 +2,19 @@
 description: Validate the work stream — runs the structural and loop-registry gates, then layers the agent-only checks (test-traceability, litmus) and advisory health.
 ---
 
+Resolve each selected owner with `aof work find <ref> --json`. Use the milestone's recorded
+delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
+
+For each spec owner run the same read-only CLI structural and registry checks. Check
+SPEC.md for observable results with distinct IDs and required verifiers. For an open
+owner inspect `aof work status <ref> --evidence --json` and distinguish outstanding
+checks from malformed records. For accepted work check Sign-off and matching OUTCOME.md
+receipts. Keep decisions conditional and lessons optional. Skip scenario traceability
+and story, task, PLAN.md, VERIFICATION.md and RETROSPECTIVE.md requirements.
+
+**Other work, including `acceptance-criteria` (alias `acd`) and legacy milestones**
+
 <objective>
 The ACD lint keystone: prove the stream is well-formed and the contract is enforced. Read-only.
 </objective>

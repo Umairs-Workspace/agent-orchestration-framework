@@ -1,6 +1,6 @@
 ---
 name: "aof-verify"
-description: "Verify and accept a work item — run the automated + agent-run checks, bring a human in only for genuine @uat acceptance, log/triage findings, capture process lessons in RETROSPECTIVE, sign off, mark done. A milestone is accepted once its stories are."
+description: "Verify and accept a work item. For spec milestones publish evidence-based sign-off and OUTCOME. For acceptance-criteria run scenario checks, record findings, sign off and capture lessons."
 ---
 
 <!-- aof-generated: true; aof-runtime: codex -->
@@ -10,6 +10,8 @@ Arguments: <item ref> [--url <baseUrl>] [--autonomous] [--skip-code-review <reas
 # verify
 
 Use the native skill $aof-verify; $ARGUMENTS is the operator text after its name.
+
+For `delivery: spec` follow the direct milestone route in the procedure. Story and scenario instructions apply to `acceptance-criteria` only.
 
 With `--autonomous`, accept passing siblings and report the stories awaiting human sign-off together. Never pass `--skip-code-review` yourself: a story refused `code-review-missing` is set aside and reported with its exact skip command. Acceptance requires evidence for every selected executable/manual/UAT lane and no open Blocker. Distinguish observed live behavior from fixtures or inference. A missing native capability or unanswered genuine human UAT remains unverified. The main governing session owns finding ids, retrospective/outcome prose and the acceptance verdict. Require real controls and negative probes, scoped validation/doctor, and a recorded clean regression gate before milestone acceptance. Accept a milestone only when all its stories are accepted. Continue evidence alone is not acceptance.
 

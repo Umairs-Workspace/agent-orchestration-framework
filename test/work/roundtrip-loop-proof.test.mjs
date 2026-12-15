@@ -425,4 +425,13 @@ const nextOrdersTests = [
 
 // --------------------------------------------------------------- exports ----
 
-export const loopProofTests = [...validateGatesTests, ...nextOrdersTests];
+export const loopProofTests = [
+  ...[["codex", true, "E1 E3"], ["claude", false, "E2 E3"]].map(([runtime, mistake, cases]) => ({
+    name: `236/06 ${cases} · ${runtime} delivers a filtered export and can follow it with ACD`,
+    async run() {
+      const { walkExport } = await import("../support/work/spec-delivery.mjs");
+      await walkExport(runtime, { mistake });
+    },
+  })),
+  ...validateGatesTests, ...nextOrdersTests,
+];

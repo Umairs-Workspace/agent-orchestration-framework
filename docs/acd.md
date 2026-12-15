@@ -10,12 +10,83 @@ permalink: /acd/
 
 # ACD – Agent-Centric Delivery
 
-ACD is the delivery model `aof work` implements: work is broken into items that an agent team can
-take from an idea to an accepted, verified change without a human in every loop, and every claim
-the process makes is written down where a check can read it. It runs entirely in the repository –
-Markdown records under `wiki/work/`, `.feature` files as the contract, no service, no database.
+`aof work` keeps each milestone's contract and evidence in the repository. Choose **spec**
+for a change you can verify against a short list of observable results. Choose
+**acceptance-criteria** for stories with Gherkin scenarios or dedicated security or
+compliance documents. Both methods can share a stream and run autonomously.
 
-## The model
+New projects set `work.delivery` to `"spec"` in `.aof/aof.config.json`. An existing project
+without that key keeps acceptance criteria. An explicit `--delivery` overrides the default
+where policy allows. AOF records the resolved method in `SPEC.md` frontmatter at creation,
+even in the backlog. Promotion, resume and changes to the default preserve that choice.
+Older milestones without a `delivery` field keep acceptance criteria.
+
+## Spec walkthrough
+
+In Claude Code, enter `/aof:add-milestone Export visible rows --delivery spec --in-stream`.
+In Codex, use `$aof-add-milestone Export visible rows --delivery spec --in-stream`.
+Use the returned number for `<ref>`. Agree on objective and scope in `SPEC.md`, then give
+each result a stable ID and a way to check it. Use the exact case name for a test.
+
+```markdown
+## Acceptance
+
+- [order] agent | CSV rows follow the visible sort order.
+- [headers] test export/empty | An empty table yields only the column headers.
+- [display] human | The operator confirms the preview is readable.
+```
+
+Run `aof work assess <ref>` and then `aof work start <ref>`. The plan in
+`execution/plan.json` takes the milestone directly through build and verification.
+Follow the latest checkpoint and any blockers in `STATE.md`. The session records
+material choices and assumptions in `DECISIONS.md` from the first such choice.
+You can inspect the method and decision summary with `aof work find <ref> --json`.
+
+Draft `OUTCOME.md` and checkpoint `STATE.md` before gathering evidence. When a human
+check is required, finish both before the approval question and keep them unchanged
+through verification. Edits require fresh approval. The outcome states what
+the product now does and includes any remaining assumptions, gaps and reusable lessons.
+Keep scratch files outside the checkout. Edits to the tested revision can invalidate checks.
+
+| Check | How AOF gets the evidence |
+|---|---|
+| Test | Run `aof test <suite> --item <ref> --reason "check empty export"` with the suite containing `export/empty`. AOF saves case results in `execution/evidence/tests/`. |
+| Agent | Compare the exported rows to a descending table. In the active verification run, submit the actual observation with `aof work status <ref> --run <verify-id> --observe <file>`. |
+| Human | The loop pauses before verification, even in autonomous mode. Inspect the preview, answer the pending question with `aof work answer <ref> "Approve"` or `"Reject"` and resume. |
+
+For a table showing 19 then 7 and a matching export, the observation file would contain
+this JSON array.
+
+```json
+[{"id":"order","procedure":"Compare CSV to visible rows sorted descending","observed":"19, 7","verdict":"pass"}]
+```
+
+Inspect `aof work status <ref> --evidence --json` while the milestone is open. A CSV
+showing 7 then 19 fails the order check. Record the failure, correct the export and
+collect fresh evidence. A written claim cannot replace a missing check or approval.
+
+Once all checks, required reviews and the separate regression gate pass,
+`aof work status <ref> done` writes sign-off in `SPEC.md` and publishes `OUTCOME.md`
+with a matching receipt. Retry the command if publication was interrupted. The receipt
+keeps an unfinished draft out of memory. Spec needs no story tree, task features,
+separate `PLAN.md`, `VERIFICATION.md` or `RETROSPECTIVE.md`. Run records and original
+feedback remain available.
+
+## When the requirements change
+
+For a new milestone, use `--delivery acd` in the creation command to select
+`acceptance-criteria`. Before execution you can reselect either method with
+`aof work assess <ref> --delivery spec` or `--delivery acd` where policy permits.
+After execution starts you can still escalate a spec. Run `aof work assess <ref> --delivery acd`
+to record a checkpoint in `STATE.md` and a reason in `DECISIONS.md`. Refine the same milestone into stories.
+Preserve work, decisions, feedback, evidence and outstanding checks. Verify the new
+scenarios before acceptance. Completed milestones stay unchanged.
+
+A confirmed requirement for scenarios, `SECURITY.md` or `COMPLIANCE.md` takes
+precedence over a preference for spec. A review alone can stay on the spec plan.
+If the requirement is unclear, pause the affected work for clarification.
+
+## Acceptance-criteria delivery
 
 **A milestone groups stories; a story groups tasks.** Each is a self-contained folder with a record
 document and a frontmatter `status`. Three lighter item types sit beside them: a **chore**
@@ -51,7 +122,7 @@ A `Then` that reads like a design assertion is flagged; design is judged from a 
 screenshot against `DESIGN.md`, not asserted in a feature. A delivered `.feature` is never edited
 – a new rule lands in a new item's contract.
 
-## The lifecycle
+## The acceptance-criteria lifecycle
 
 Three commands carry an item through, and each is a slash command in Claude Code
 (`/aof:refine`, `/aof:build`, `/aof:verify`) or a Codex skill:
@@ -154,5 +225,6 @@ aof work validate                # the stream is well-formed
 aof work next                    # the next item the depends graph allows
 ```
 
-Then `/aof:add-milestone`, `/aof:refine`, `/aof:build`, `/aof:verify` – or `aof work loop` for
-the whole run.
+Use `/aof:add-milestone` to frame the work. For an agreed spec, go straight to
+`/aof:build` and `/aof:verify`. For acceptance criteria, run `/aof:refine` first.
+`aof work start <ref>` runs the assessed plan for either method.

@@ -2,15 +2,40 @@
 
 > **The question this document answers:** *What is the sequence from idea to accepted delivery?*
 
-This is the lifecycle that ties the [documents](documents.md) and the [agents](agents.md) together:
-the order artifacts are produced, the gate at each handoff, and how the pipeline collapses for small
-work. It spans the hierarchy — a **milestone** is framed and broken into **stories**, each story's
-**tasks** are contracted and built.
+The milestone's `SPEC.md` records which workflow the [agents](agents.md) follow and which
+[documents](documents.md) they produce. A single stream can contain both methods.
 
 > **Where milestones come from.** This lifecycle starts at a framed milestone. For multi-milestone
 > initiatives, the milestone itself is derived upstream from a PRD — see [planning.md](planning.md).
 
-## The pipeline
+## Spec delivery
+
+New projects use `work.delivery: "spec"`. Existing projects without a setting keep
+`acceptance-criteria`. Choose either method on an individual milestone with
+`--delivery spec` or `--delivery acd` at creation. Check the recorded choice with
+`aof work find <ref> --json`. The choice is independent of runtime and autonomy.
+
+1. Agree on objective, scope and observable results under `## Acceptance` in `SPEC.md`.
+   Assign each result a test case, an agent observation or a human check.
+2. Assess and start the milestone. Build directly against the results. Keep the next
+   checkpoint and blockers in `STATE.md`, and record material decisions as they arise.
+3. Verify each result on the current revision. Even an autonomous run waits for any
+   human approval. Inspect `aof work status <ref> --evidence --json`, fix failures
+   and repeat invalidated checks. Acceptance signs `SPEC.md` and publishes `OUTCOME.md`.
+   See the [worked example](../docs/acd.md#spec-walkthrough).
+
+Reassess material changes. Set `deliveryRequirement` in SPEC frontmatter for one
+milestone or `work.deliveryRequirement` in project config for a project rule.
+`scenarios`, `security-document` and `compliance-document` require acceptance criteria.
+`clarification` pauses work until the requirement is resolved. A required review
+can remain on a spec plan.
+
+To escalate explicitly, run `aof work assess <ref> --delivery acd`. Refine the same
+milestone using the stages below. Carry forward decisions, evidence and required
+checks, and verify the new scenarios. Switching back to spec is possible only before
+execution starts and where policy permits.
+
+## Acceptance-criteria delivery
 
 A substantial milestone runs through nine stages. Each produces or consumes a durable artifact — the
 handoff is always a file ([philosophy.md → principle 6](philosophy.md)).
@@ -50,7 +75,7 @@ already enforce, so passing a gate is mechanical, not a meeting:
 - **Verify → Accept:** every `@manual` item is signed off in `UAT.md`.
 - **Accept:** the PO confirms the SPEC's intent is delivered and compacts `STATE.md`.
 
-## Conditional collapse — the item type selects the pipeline
+## How item type affects the pipeline
 
 The nine-stage pipeline is the *maximum*, for a full milestone. The **item type you create** picks
 how much of it runs — depth scales with planning ([conditional activation](agents.md#conditional-activation--the-anti-ceremony-guardrail)):
@@ -59,16 +84,17 @@ how much of it runs — depth scales with planning ([conditional activation](age
 |---|---|
 | **A `task`** (adhoc fix) | Contract (write the `.feature`) → Build → Review → Accept. No milestone, no story, no SPEC. |
 | **A `story`** (group of adhoc work) | + `STORY.md` (the user story) and its tasks; Frame/Decide only if it needs them. |
-| **A `milestone`** | The full pipeline — Frame → … → Break down into stories → … → Accept. |
+| **A spec milestone** | Frame → Build → Required reviews → Verify → Accept. |
+| **An acceptance-criteria milestone** | The full pipeline — Frame → … → Break down into stories → … → Accept. |
 
 Within a milestone, the *stage* selector is still content: Research/Decide/Design run only when the
 work has unknowns / decisions / UI, and the architect fans out the **security** specialist only when
 there's an attack surface and the **compliance** specialist only when the work touches regulated or
-personal data. Absence of content *is* the lightweight mode — there is no toggle.
+personal data.
 
 ## Where verification lives across the pipeline
 
-ACD has three verification surfaces; they activate at different stages and route by tag:
+For acceptance-criteria delivery, three kinds of checks apply at different stages.
 
 1. **Fitness functions** (arch-tests) — written at **Decide**, run forever in CI. Enforce
    structural invariants.

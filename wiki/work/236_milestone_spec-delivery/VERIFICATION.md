@@ -17,3 +17,98 @@ in memory and checks that the assertion rejects it.
 | FF-23602 | `test/arch/loop/acd-delivery-unit.test.mjs` | passed | Substituted a story-only scope selector in the scheduler. The missing shared scope call failed the assertion for `work-loop/src/plan-steps`. |
 | FF-23604 | `test/arch/memory/acd-lesson-source.test.mjs` | passed | Substituting a direct RETROSPECTIVE read for the owner lookup triggered “index must use the owning lesson source”. |
 | FF-23603 | `test/arch/work/acd-spec-acceptance.test.mjs` | passed | Replaced the proof request with an early transition. The control reported “missing or out-of-order acceptance step await spec.requireProof(”. |
+
+## Verification evidence
+
+### Board
+
+**Passed** · verifies → 236/02 tasks/01_detail.feature, “A reviewer can navigate the mixed board at each supported width”.
+
+Chromium loaded the production UI with populated and degraded responses supplied
+by Playwright at /board. With archived work visible, focus the long export card
+and press Enter. Open D1 by keyboard and follow its check. Sync the same open
+milestone after changing its method, return to Work items, reopen the card and
+retry the failed decision request. At 390, 768 and 1280px, ref 12 stayed selected
+through escalation, D1 showed the descending-row check and retry showed zero
+decisions. The return link fit above the lanes. The title wrapped without clipping
+the method. Document width matched viewport width at each size.
+
+This checks the binding DESIGN checklist with synthetic data. No project server
+or approved mock was supplied. The screenshot review was inline. The drawing
+is still a proposal. No independent design or human acceptance is claimed.
+
+### Filtered CSV
+
+**Passed** · verifies → 236/06 tasks/01_matched-walkthrough.feature E4 and E5.
+
+Invoke `walkExport(runtime, { spec })` in `test/support/work/spec-delivery.mjs` for
+Claude Code then Codex, spec then scenarios, against the same project fixture.
+Each disposable Git repository ran the same JavaScript test with visible IDs 19
+and 7 and hidden ID 12. Each first export yielded 7 then 19. The whole-project
+test failed. Spec reported missing proof on direct close. Scenario delivery held
+the open story. Record the correction, read D1, reassess, remove the second sort
+and repeat. Each export then yielded 19 then 7, with a green gate and successful
+acceptance. A new Node process queried only the saved index and found R1 once
+from the expected document. Spec also exercised a subsequent scenario milestone
+and checked its predecessor's human documents byte for byte.
+
+| Installed runtime | Method | Total ms | Failed gate ms | Passing gate ms | Outside gates ms | Corrections | Missed defects | Tokens |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Claude Code | spec | 6316 | 2054 | 2454 | 1808 | 1 | 0 of 1 | unavailable, scripted |
+| Claude Code | acceptance-criteria | 4704 | 837 | 2716 | 1151 | 1 | 0 of 1 | unavailable, scripted |
+| Codex | spec | 8016 | 2636 | 2620 | 2760 | 1 | 0 of 1 | unavailable, scripted |
+| Codex | acceptance-criteria | 5537 | 931 | 3260 | 1346 | 1 | 0 of 1 | unavailable, scripted |
+
+Each replay used two recorded build and two recorded verify runs, one simulated
+operator correction and one rework cycle. There were zero live provider sessions.
+Model, reasoning effort, human time and attributable tokens are unavailable
+because the harness supplied provider results. Timing starts before project
+initialisation and ends at acceptance, excluding recall and follow-up creation.
+It includes both serial gates. These are single local measurements under variable
+load. The spec route generated per-result evidence while the scenario route
+exercised a nested story. Neither provider cost nor savings can be inferred.
+
+## Findings
+
+| id | Observed | Type | Resolution |
+| --- | --- | --- | --- |
+| F-01 | At phone width the board return link wrapped alongside a long title. | Usability | Closed in 236/04. All three widths were rechecked with keyboard navigation. |
+| F-02 | A standalone phase label would not bind a build to the assessed revision. | Workflow | Closed in 236/06. Both installed prompt versions now direct unassigned sessions to start or resume the loop. |
+| F-03 | The first SPEC scaffold example used prose that the result parser rejects. | Workflow | Closed in 236/06. Creation commands and the installed template now use stable IDs and explicit verifier rows. |
+
+## Scenario traceability
+
+Each row covers both tasks, including their example rows. The board and CSV
+manual checks are recorded above. No scenario requests human UAT.
+
+| Story | Executable checks |
+| --- | --- |
+| 00 | `work-init-config`, `work-insert-top-level-places`, `work-promote-mints-the-number`, native validation and FF-23601 cover defaults, alias, overrides, invalid values, unchanged legacy records and promotion. |
+| 01 | `work-decisions` and native doctor and validation cover incomplete decisions, supersession, attribution and changed revisions. |
+| 02 | Native `read` and `board-delivery`, `board-api` and `work-archive-is-a-move` cover legacy, live, archived and unavailable records, retry and same-reference updates. |
+| 03 | Native readiness, `work-assess`, `work-start`, `work-stop-resume`, `loop-runs-the-plan`, `loop-runs-the-new-steps` and FF-23602 cover direct scheduling, holds, escalation, review and preserved obligations. |
+| 04 | `accept-plan-gate`, native `spec-evidence`, `spec-tests`, `spec-close` and FF-23603 cover identity, approval, stale evidence, publication and recovery. |
+| 05 | `outcome-index-any-item`, memory vocabulary and accounting, native doctor and FF-23604 cover source selection, citations, duplicate ingestion, quality and recurrence. |
+| 06 | `roundtrip-loop-proof` exercises E1–E3 and `bundle-runtime-variants` updates both runtimes from version 1 to 2 and back with both delivery methods present. The work-init golden comparison covers their installed files. |
+
+## Review
+
+Inline structural, behavioural, craft and security review covered the shared
+resolution and scope helpers, human-answer authority, proof freshness, receipt
+recovery, privacy of decision summaries, conditional lessons and preservation
+of scenario delivery. Review of the rendered instructions caught F-02 and F-03.
+The project has no separate decision-review requirement for this milestone.
+No independent reviewer verdict or operator waiver is claimed.
+
+## Verification results
+
+On 2026-12-15 run `20261215T192021365Z-7859b9b8dc17-50933` passed 573 registered
+cases across 27 suites including all four milestone fitness functions. The
+additional insertion, promotion and archive run passed 276 cases. Native
+`node --test` passed 70 across the seven work suites and board delivery.
+The production UI build passed with a chunk-size warning. These results are
+scoped checks. The full project gate has its own record in REGRESSION.md.
+
+The run data and closed findings yielded lessons for 02, 03, 04 and 06.
+The other three stories supplied no distinct new lesson. Their delivery
+records are in their respective OUTCOME files.

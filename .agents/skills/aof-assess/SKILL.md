@@ -25,6 +25,21 @@ retains its map token and one-question-per-ask form. Permission approval uses th
 not a question tool or elapsed time. AOF_NEEDS_INPUT is for an actually unanswered blocked turn,
 never a fabricated native capability.
 
+Resolve each selected owner with `aof work find <ref> --json`. Use the milestone's recorded
+delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
+
+Assess each spec owner directly with `aof work assess <ref>`. Read SPEC.md, STATE.md
+and any DECISIONS.md. Preserve the assessed build and verify steps, dependencies,
+reviews, controls and justified additions. Use the CLI plan in execution/ without
+creating PLAN.md or requiring story contracts. Reassess after contract or decision edits.
+A review alone keeps spec delivery. Clarify uncertain requirements. When scenarios or a
+dedicated SECURITY.md or COMPLIANCE.md are mandatory, checkpoint work and run
+`aof work assess <ref> --delivery acd` on the same owner. Preserve history and outstanding
+checks. Follow the returned method before resuming. Never downgrade active work.
+
+**Other work, including `acceptance-criteria` (alias `acd`) and legacy milestones**
+
 <objective>
 An item's plan names the steps it will run: `refine`, `build`, `verify`, and any step a signal or a
 decision calls for, such as a security review or a benchmark. aof writes the mechanical half from

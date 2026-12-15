@@ -39,8 +39,15 @@ For: "$ARGUMENTS"
      `owner: product-owner`, and today's dates. Write `# <Title>` without a number prefix,
      `## Objective`, `## Scope`, the section for that method only, and `## Dependencies`.
      For spec use `## Acceptance` with observable results and how to check each one.
+     Write each spec promise on one line with a stable unique ID. Pick the required
+     verifier and name the exact test case when automated. Replace examples with actual results.
+     `- [order] agent | CSV rows follow the visible sort order.`
+     `- [headers] test export/empty | Empty tables yield only the headers.`
+     `- [display] human | The operator confirms the preview is readable.`
+     Leave Sign-off to the CLI.
      For acceptance-criteria keep an empty `## Stories` for refinement.
    - `STATE.md` — frontmatter `doc: state`; `## Progress`; `## Notes & decisions`; `## Verification`.
+     For spec keep the checkpoint, open questions and a link to SPEC.md evidence.
 3. **Then the intake decides whether it stays there — unless `--in-stream` was given.** With
    `--in-stream`, run `aof work promote <slug> --json` straight after the scaffold, whatever
    `work.intake` says, and report the minted ref. That promote names no position, so the item lands

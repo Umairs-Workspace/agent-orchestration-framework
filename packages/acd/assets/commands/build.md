@@ -1,8 +1,35 @@
 ---
-description: Execute/resume a work item — build its tasks to green, then structural + behavioural review. For a milestone, walks every story to built-and-reviewed; refining stays with `aof:refine`, accepting with `aof:verify`.
+description: Build and review a spec milestone directly, or build the requested stories and scenarios to green. Refinement stays with `aof:refine` and acceptance with `aof:verify`.
 argument-hint: "<item ref, or a NN/MM-PP story span> [--solo | --orchestrated] [--autonomous] [--thinking <level>]"
 allowed-tools: [Read, Grep, Glob, Bash, Edit, Write, Task]
 ---
+Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
+delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
+
+Build directly against SPEC.md and its `## Acceptance` results. Read STATE.md, existing
+decisions and original feedback. Require a current `aof work assess <ref>` plan before code.
+Use the assigned loop build run for the assessed revision. Without one, hand off to
+`aof work start <ref>` or resume a paused loop with `aof work resume <milestone>`.
+Let the loop dispatch the build. Never nest a driver or mint a substitute run.
+Skip story breakdown, .feature files, PLAN.md, VERIFICATION.md and RETROSPECTIVE.md.
+
+Keep the checkpoint and open questions in STATE.md. Create DECISIONS.md from its template
+only on the first material choice or assumption, including autonomous work. Record stage,
+evidence, reasoning and actual actor. Give assumptions a check and supersede corrected
+choices without erasing history. Pause affected work for unresolved material questions.
+Preserve FEEDBACK.ndjson and machine records. Reassess changes to results or decisions.
+Read `work.test.instructions`, recall near-misses and implement the agreed change with
+focused tests. Run `aof test <suite> --item <ref> --reason "<why>"`, then validate and
+doctor the same ref. Keep required reviews, controls and bounded rechecks. Never claim
+independence for inline review. After review use `aof work status <ref> in-review` unless
+`AOF_LOOP_CODE_REVIEW=1` leaves that move to the loop.
+If human checks are due, the governing session prepares the final checkpoint and draft
+OUTCOME.md from the shared template before the loop asks for approval. Those files are
+part of the approved tree. Leave acceptance and publication to verify.
+
+**Other work, including `acceptance-criteria` (alias `acd`) and legacy milestones**
+
 <objective>
 Build a work item's tasks until every `@executable` scenario is green, then review — keeping status
 current as you go. Continuing a MILESTONE means continuing the whole milestone: every story, driven

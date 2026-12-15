@@ -12,7 +12,12 @@ at frontmatter depth. Repair a genuinely required missing declaration before edi
 existing changes and recorded ownership. Never force-adopt a collision, reset/stash another
 actor's changes, write credentials or grant trust as part of workflow installation.
 
-Tasks and ADRs are the locked contract. Delivered features are immutable; an amendment lands
+For `delivery: spec`, SPEC.md holds the contract and CLI sign-off. Build and verify the
+milestone directly. STATE.md holds the checkpoint. Create DECISIONS.md only for material
+choices or assumptions. Draft OUTCOME.md before proof and keep lessons there when needed.
+Preserve execution records, feedback and mandatory checks across changes of delivery.
+
+For `acceptance-criteria`, tasks and ADRs are the locked contract. Delivered features are immutable; an amendment lands
 in the accepting item's own contract or a superseding ADR. The main governing session owns
 record prose, acceptance, outcomes and finding ids. Developers/reviewers return evidence and
 unnumbered findings. No build/review close creates a work item or accepts a milestone.

@@ -1,6 +1,6 @@
 ---
 name: "aof-refine"
-description: "Refine a work item — break a milestone into independent stories, or author a story's task features (Three Amigos), producing ARCHITECTURE/DESIGN/RESEARCH as needed. With --all, cascade the whole item (break down + author every contract) and stop once for a single review at the end. With --autonomous, decide from evidence and ask only when blocked."
+description: "Refine a spec milestone in SPEC.md or break an acceptance-criteria milestone into stories and write task features. With --all, cover the full scope. With --autonomous, decide from evidence and ask only when blocked."
 ---
 
 <!-- aof-generated: true; aof-runtime: codex -->
@@ -10,6 +10,8 @@ Arguments: <item ref - NN or slug> [--all] [--autonomous] [--solo | --orchestrat
 # refine
 
 <!-- aof-prompt-version: 2 -->
+
+For `delivery: spec` follow the direct milestone route in the procedure. Story and scenario instructions apply to `acceptance-criteria` only.
 
 Frame the item and write its story contracts. Use the arguments supplied to `$aof-refine`. Read procedure.md and .codex/aof/workflows/workflow-contract-v2.md before starting.
 

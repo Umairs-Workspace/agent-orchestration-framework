@@ -21,6 +21,41 @@ const fixture = async fn => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'aof-variants-'));
   try { return await fn(root); } finally { await rm(root, { recursive: true, force: true }); }
 };
+const workCli = (root, repo) => {
+  const cli = path.resolve('packages/core/bin/aof.mjs');
+  return (...args) => JSON.parse(execFileSync(process.execPath, [cli, 'work', ...args, '--json'], {
+    cwd: repo, encoding: 'utf8', env: { ...process.env, AOF_GLOBAL_HOME: path.join(root, 'home') },
+  }));
+};
+
+async function checkInstalledDelivery(repo, runtime, version) {
+  const read = file => readFile(path.join(repo, file), 'utf8');
+  const label = `${runtime} v${version}`;
+  // Choose delivery before the scenario workflow asks for any stories or task files.
+  const procedure = async (id, required) => {
+    let text = await read(procedurePath(runtime, id));
+    if (runtime === 'codex') {
+      assert.match(text, /delivery: spec/u, label);
+      assert.match(text, /procedure\.md/u, label);
+      text = await read(`.agents/skills/aof-${id}/procedure.md`);
+    }
+    const boundary = text.indexOf('<objective>');
+    assert.ok(boundary > 0, `${label} ${id} missing scenario workflow`);
+    const route = text.slice(0, boundary).replace(/\s+/gu, ' ');
+    for (const rule of ['delivery: spec', 'acceptance-criteria', '## Acceptance', ...required]) {
+      assert.ok(route.includes(rule), `${label} ${id} delivery instructions missing ${rule}`);
+    }
+    return text.slice(boundary);
+  };
+  const refine = await procedure('refine', ['SPEC.md']);
+  const build = await procedure('build', ['Build directly against SPEC.md', 'aof work start <ref>', 'Skip story breakdown', 'STATE.md', 'DECISIONS.md']);
+  const verify = await procedure('verify', ['--item', '--observe', 'aof work answer', '--evidence', 'aof work status <ref> done', 'OUTCOME.md', '## Lessons']);
+  assert.equal(build.includes('build-milestone.md'), version === '2', label);
+  assert.match(refine, /author the task `\.feature` files/u, label);
+  assert.match(build, /every `@executable` scenario is green/u, label);
+  assert.match(verify, /`@manual`[\s\S]*`@uat`[\s\S]*## User sign-off[\s\S]*VERIFICATION\.md/u, label);
+}
+
 const caseOf = (name, run) => ({ name: `154/05 ${name}`, run });
 const highRisk = {
   refine: [/decisions/i, /examples/i, /contracts/i, /final review|single review|consolidated review/i],
@@ -56,6 +91,29 @@ export const bundleRuntimeVariantTests = [
       }
     },
   })),
+  {
+    name: '236/06 updating Claude Code and Codex keeps both milestone contracts at prompt versions 1 and 2',
+    run: () => fixture(async root => {
+      const repo = path.join(root, 'repo');
+      await mkdir(repo);
+      const run = workCli(root, repo);
+      run('init', '--runtime', runtimes.join(','));
+      run('init-config');
+      const spec = run('insert-milestone', 'export', '--at', '0').created;
+      const acd = run('insert-milestone', 'access-policy', '--at', '1', '--delivery', 'acd').created;
+      const configPath = path.join(repo, '.aof/aof.config.json');
+      const config = JSON.parse(await readFile(configPath, 'utf8'));
+      // Switch in both directions so each check exercises a real rewrite.
+      for (const version of ['2', '1']) {
+        await writeFile(configPath, JSON.stringify({ ...config, version }));
+        run('update');
+        for (const runtime of runtimes) await checkInstalledDelivery(repo, runtime, version);
+        const record = item => readFile(path.resolve(repo, item.dir, 'SPEC.md'), 'utf8');
+        assert.match(await record(spec), /^delivery: spec$/mu);
+        assert.match(await record(acd), /^delivery: acceptance-criteria$/mu);
+      }
+    }),
+  },
   caseOf('221 the Claude and Codex refine and build procedures consult once at named points and the parent verifies the answer', () => {
     const outputs = renderBundleOutputs(loadBundle(), { runtimes: ['codex', 'claude', 'opencode'] });
     const hits = outputs.filter(item => item.content?.includes('aof work advise'));
@@ -336,8 +394,7 @@ export const bundleRuntimeVariantTests = [
     config.resources[0].overrides.claude = 'claude-refine-override.json';
     await writeFile(path.join(repo, '.aof/claude-refine-override.json'), JSON.stringify({ body: 'operator final refine' }));
     await writeFile(path.join(repo, '.aof/aof.config.json'), JSON.stringify(config));
-    const cli = path.resolve('packages/core/bin/aof.mjs');
-    const run = (...args) => JSON.parse(execFileSync(process.execPath, [cli, 'work', ...args, '--json'], { cwd: repo, encoding: 'utf8', env: { ...process.env, AOF_GLOBAL_HOME: path.join(root, 'home') } }));
+    const run = workCli(root, repo);
     run('init', '--runtime', 'claude,codex');
     assert.match(await readFile(path.join(repo, '.claude/commands/aof/refine.md'), 'utf8'), /operator final refine/u);
     const skill = await readFile(path.join(repo, '.agents/skills/aof-refine/SKILL.md'), 'utf8');

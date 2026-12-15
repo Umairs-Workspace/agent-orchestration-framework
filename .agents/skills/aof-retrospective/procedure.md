@@ -1,3 +1,15 @@
+Resolve each selected owner with `aof work find <ref> --json`. Use the milestone's recorded
+delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
+
+Exclude spec owners from retrospective backfill. For a direct request, read the
+delivery, run evidence and original feedback. A clean run needs no session or lesson section. Capture a real lesson once in OUTCOME.md under
+`## Lessons` before verification, following the existing lesson vocabulary and stable
+`### R1` numbering. Preserve evidence references. Skip RETROSPECTIVE.md and never
+rewrite an accepted receipt. Ingest accepted lessons with `aof memory ingest`.
+
+**Other work, including `acceptance-criteria` (alias `acd`) and legacy milestones**
+
 <objective>
 Produce (or refresh) a milestone's `RETROSPECTIVE.md` — the distilled lessons from how execution
 actually went. The same session the close runs, made standalone so you can **backfill** milestones

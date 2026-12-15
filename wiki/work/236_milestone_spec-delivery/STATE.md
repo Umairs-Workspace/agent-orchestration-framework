@@ -35,6 +35,13 @@ lives with accounting so session startup imports no lesson grammar. Only
 quality checks see drafts. The published owner supplies the source location
 for index records, promotion metadata, audit citations and recurrence advice.
 
+The 06 workflow installs passed the version and runtime matrix. Recorded CSV
+runs held acceptance for the wrong order in both methods. A fresh reader
+recovered the correction from each published source. Review aligned the
+interactive build handoff with the plan and kept human-approved drafts stable.
+The expanded registered run passed 573 checks. Native verification passed 70.
+The final detached regression gate is outstanding.
+
 ## Feedback (for retro)
 
 - **236/04 archive handover, 2026-12-15.** Run `20261215T124615786Z-0001`
@@ -212,7 +219,7 @@ with the result through verification. An automated check names its exact case.
 
 ### Delivery checks
 
-- [ ] Both runtimes demonstrate mixed delivery and compatibility with existing work.
-- [ ] Sign-off refuses unsupported evidence and preserves human approval requirements.
-- [ ] Escalation preserves history and outstanding controls across resume.
-- [ ] A fresh session can recall a spec lesson exactly once without a separate retrospective.
+- [x] Both runtimes demonstrate mixed delivery and compatibility with existing work.
+- [x] Sign-off refuses unsupported evidence and preserves human approval requirements.
+- [x] Escalation preserves history and outstanding controls across resume.
+- [x] A fresh session can recall a spec lesson exactly once without a separate retrospective.

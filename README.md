@@ -1,6 +1,6 @@
 # AOF — Agent Orchestration Framework
 
-AOF is a local CLI for **agent-driven delivery**. Its heart is **`aof work`**: an opinionated workflow (ACD — Agent-Centric Delivery) where a milestone is broken into independent stories and tasks under `wiki/work/`, and a bundled team of subagents plus `/aof:*` slash-commands refine, build, review, and verify each one. Around that core it grows a code knowledge graph, a recall memory, a board UI, and an asset renderer.
+AOF is a local CLI for **agent-driven delivery**. With `aof work`, agents build and verify a milestone directly from a spec or break it into stories with executable scenarios. Both methods keep the work and its evidence under `wiki/work/`. AOF also includes a code knowledge graph, recall memory, a board UI and an asset renderer.
 
 Everything is local Markdown + JSON — no service, no database.
 
@@ -73,7 +73,26 @@ unmodified Node runtime used for audit children. It travels with the matching ex
 
 ## `aof work` — the ACD work stream
 
-### The model
+### Choose delivery per milestone
+
+New projects set `work.delivery` to `"spec"` in `.aof/aof.config.json`. Existing projects with
+no setting keep `"acceptance-criteria"`. Run `aof work update` to refresh installed commands
+and skills. Changing the default affects future milestones only.
+
+| Method | Claude Code | Codex |
+|---|---|---|
+| Spec | `/aof:add-milestone Export visible rows --delivery spec --in-stream` | `$aof-add-milestone Export visible rows --delivery spec --in-stream` |
+| Acceptance criteria | `/aof:add-milestone Access policy --delivery acd --in-stream` | `$aof-add-milestone Access policy --delivery acd --in-stream` |
+
+Omit `--delivery` to use the default. AOF records the choice in `SPEC.md` at creation,
+expanding `acd` to `acceptance-criteria`. Check it with `aof work find <ref> --json`.
+
+For **spec**, agree on observable results in `SPEC.md` and run `aof work start <ref>`.
+AOF builds and verifies the milestone directly. Follow progress in `STATE.md`, review
+material choices in `DECISIONS.md` when present, and read the signed results in `SPEC.md`
+and the delivery and any lessons in `OUTCOME.md`. See the [spec walkthrough](docs/acd.md#spec-walkthrough).
+
+### Acceptance-criteria delivery
 
 A **milestone** groups **stories**; each story groups **tasks** (one `.feature` each). They live as self-contained folders under `wiki/work/` with Markdown record docs and frontmatter status:
 
@@ -98,15 +117,15 @@ The unit of independence is the **story** — boundaries follow real coupling so
 | Claude command / Codex skill | What it does |
 |---|---|
 | `/aof:shatter` / `$aof-shatter` | a planning PRD → a series of framed milestone SPECs, with cross-milestone `depends` edges (the roadmap) |
-| `/aof:refine` / `$aof-refine` | break a milestone into independent stories, or author a story's task contracts via Three Amigos (PO scenarios + QA examples + developer feasibility); produces ARCHITECTURE / DESIGN / RESEARCH as needed |
+| `/aof:refine` / `$aof-refine` | clarify a spec's results if needed, or break an acceptance-criteria milestone into independent stories and author task contracts via Three Amigos (PO scenarios + QA examples + developer feasibility) |
 | `/aof:assess` / `$aof-assess` | assess a work item — `aof work assess` writes its plan (`execution/plan.json`) from facts it reads without a model, then the session adds the steps only the item's decisions reveal (a security review, a benchmark, an approval), each with its reason, through `aof work assess <ref> --add`, and draws the plan with `aof diagram plan <ref> plan`; replaces `/aof:loop-diagram`. `/aof:refine` re-assesses at its close. `aof work start <ref\|range>` assesses when there is no plan and runs it, a range in parallel where the work splits |
-| `/aof:build` / `$aof-build` | execute/resume a work item — build its tasks to green, then structural + behavioural review; owns the milestone walk (every story, fanned out across the ready set), while refining stays with `/aof:refine` and accepting with `/aof:verify` |
+| `/aof:build` / `$aof-build` | build or resume against the spec directly or walk the ready stories and build their tasks to green, with required reviews |
 | `/aof:manual` / `$aof-manual` | hand you a guide to build one story or task yourself — enters through the build door, starts the story, runs its tests once and prints the scenarios still red, the contract, the files that matter and why, and an order to take the tasks in; builds nothing, and a hand-off to an agent is written to the item's `STATE.md` for `/aof:build` to read |
 | `/aof:teach` | teach you to build one story or task yourself — enters through the build door, says what you own and what AOF will write, then helps one question at a time and never writes your code on any turn; a request to write it is answered with `/aof:build` or `/aof:manual`. Supported and tested on Claude Code only: Codex and OpenCode render no teach command, and `aof work build <ref> --teach` still answers `/aof:teach <ref>` there |
 | `/aof:review` / `$aof-review` | review the operator's own build — after `/aof:manual <ref>` hands you a guide and you write the code, run its tests, the gate ladder and the review lanes over your change, and hand every finding back; fixes nothing, and a clean review leaves the story `in-review` for `/aof:verify` |
-| `/aof:verify` / `$aof-verify` | verify + accept — run the automated + agent-run checks, bring a human in only for `@uat`, log/triage findings, capture lessons in RETROSPECTIVE, sign off |
+| `/aof:verify` / `$aof-verify` | run the checks, obtain required human approvals, triage findings and sign off against the recorded method |
 | `/aof:validate` / `$aof-validate` | validate the stream — `aof work validate` + the agent-only checks (test-traceability, litmus) |
-| `/aof:retrospective` / `$aof-retrospective` | triage a milestone's mistakes/blockers into RETROSPECTIVE.md as carryable lessons |
+| `/aof:retrospective` / `$aof-retrospective` | triage mistakes and blockers into RETROSPECTIVE.md for acceptance criteria. Spec captures any lessons in OUTCOME.md during verification |
 | `/aof:add-milestone` · `/aof:add-story` · `/aof:add-task` · `/aof:add-uat` / `$aof-add-milestone` · `$aof-add-story` · `$aof-add-task` · `$aof-add-uat` | scaffold a milestone / story / task / cross-milestone UAT gate |
 | `/aof:feedback` / `$aof-feedback` | capture a mistake, blocker, or UAT observation the instant it's noticed (any actor) |
 | `/aof:recent` / `$aof-recent` | scan the work stream chronologically (catch up / filter by type, status, milestone) |

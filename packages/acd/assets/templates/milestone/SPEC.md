@@ -31,9 +31,13 @@ Out of scope:
 
 ## Acceptance
 
-<!-- One check per independently verifiable result. AOF writes Sign-off from evidence at acceptance. -->
+<!-- Give each result a stable ID. Keep one row per result, choosing the verifier
+     it needs. Use the exact registered test case for a test. A human check needs
+     the operator's answer. AOF writes Sign-off from evidence at acceptance. -->
 
-- <observable result> — <how to demonstrate it and who must verify it>
+- [<id>] agent | <observable result>
+- [<id>] test <case> | <observable result>
+- [<id>] human | <observable result>
 
 ## Stories
 

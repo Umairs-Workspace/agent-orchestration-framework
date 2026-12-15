@@ -1,0 +1,624 @@
+{
+  "runId": "20261215T190157864Z-0000",
+  "itemRef": "236/06",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "236/06",
+      "node": null,
+      "buildRunId": "20261215T190157864Z-0000",
+      "baseline": "33a395f01eb3ecb6641bedee3bdeb54a33c4b084",
+      "work": "wiki/work",
+      "tasks": "wiki/work/236_milestone_spec-delivery/stories/06_story_four-document-workflow/tasks",
+      "declared": [
+        {
+          "path": "packages/acd/assets/commands/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/verify.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/retrospective.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/assess.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/validate.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/references/workflow-contract.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/variants/codex/workflow.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/verify.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/references/workflow-contract-v2.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/variants/codex/workflow.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/templates/milestone/STATE.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/templates/shared/OUTCOME.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/bundle.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/bundle.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/manifest.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/work/bundle.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/continue.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/test/bundle-runtime-variants.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/verify-outcome-per-type.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/roundtrip-loop-proof.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/run/outcome-template.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/verify-authors-outcome.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/work-init.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "README.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "docs/acd.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/workflow.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/documents.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/prompt-audit.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/templates/milestone/DECISIONS.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/references/decision-review.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-assess/SKILL.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-assess/agents/openai.yaml",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-build/SKILL.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-build/agents/openai.yaml",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-build/procedure.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-refine/SKILL.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-refine/agents/openai.yaml",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-refine/procedure.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-retrospective/SKILL.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-retrospective/agents/openai.yaml",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-retrospective/procedure.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-validate/SKILL.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-validate/agents/openai.yaml",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-verify/SKILL.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-verify/agents/openai.yaml",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-verify/procedure.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/AOF.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/ARCHITECTURE.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/COMPLIANCE.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/DECISIONS.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/DESIGN.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/RESEARCH.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/SECURITY.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/SPEC.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/STATE.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/UAT.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/milestone/VERIFICATION.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/templates/work/shared/OUTCOME.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/aof/workflows/decision-review.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/assess.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/retrospective.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/validate.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/verify.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".codex/aof/workflows/decision-review.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".codex/aof/workflows/workflow-contract-v2.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".codex/aof/workflows/workflow-contract.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/assess.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/retrospective.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/validate.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/verify.md",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        ".agents/skills/aof-add-milestone/SKILL.md",
+        ".agents/skills/aof-assess/SKILL.md",
+        ".agents/skills/aof-build/SKILL.md",
+        ".agents/skills/aof-build/procedure.md",
+        ".agents/skills/aof-insert-milestone/SKILL.md",
+        ".agents/skills/aof-refine/SKILL.md",
+        ".agents/skills/aof-refine/procedure.md",
+        ".agents/skills/aof-retrospective/SKILL.md",
+        ".agents/skills/aof-retrospective/procedure.md",
+        ".agents/skills/aof-validate/SKILL.md",
+        ".agents/skills/aof-verify/SKILL.md",
+        ".agents/skills/aof-verify/procedure.md",
+        ".aof/templates/work/milestone/SPEC.md",
+        ".aof/templates/work/milestone/STATE.md",
+        ".aof/templates/work/shared/OUTCOME.md",
+        ".claude/commands/aof/add-milestone.md",
+        ".claude/commands/aof/assess.md",
+        ".claude/commands/aof/build.md",
+        ".claude/commands/aof/insert-milestone.md",
+        ".claude/commands/aof/refine.md",
+        ".claude/commands/aof/retrospective.md",
+        ".claude/commands/aof/validate.md",
+        ".claude/commands/aof/verify.md",
+        ".codex/aof/workflows/workflow-contract-v2.md",
+        ".codex/aof/workflows/workflow-contract.md",
+        ".opencode/commands/aof/add-milestone.md",
+        ".opencode/commands/aof/assess.md",
+        ".opencode/commands/aof/build.md",
+        ".opencode/commands/aof/insert-milestone.md",
+        ".opencode/commands/aof/refine.md",
+        ".opencode/commands/aof/retrospective.md",
+        ".opencode/commands/aof/validate.md",
+        ".opencode/commands/aof/verify.md",
+        "README.md",
+        "docs/acd.md",
+        "packages/acd/assets/commands/add-milestone.md",
+        "packages/acd/assets/commands/assess.md",
+        "packages/acd/assets/commands/build.md",
+        "packages/acd/assets/commands/insert-milestone.md",
+        "packages/acd/assets/commands/refine.md",
+        "packages/acd/assets/commands/retrospective.md",
+        "packages/acd/assets/commands/validate.md",
+        "packages/acd/assets/commands/verify.md",
+        "packages/acd/assets/manifest.json",
+        "packages/acd/assets/references/workflow-contract.md",
+        "packages/acd/assets/templates/milestone/SPEC.md",
+        "packages/acd/assets/templates/milestone/STATE.md",
+        "packages/acd/assets/templates/shared/OUTCOME.md",
+        "packages/acd/assets/v2/commands/build.md",
+        "packages/acd/assets/v2/commands/refine.md",
+        "packages/acd/assets/v2/commands/verify.md",
+        "packages/acd/assets/v2/references/workflow-contract-v2.md",
+        "packages/acd/assets/v2/variants/codex/workflow.md",
+        "packages/acd/assets/variants/codex/workflow.md",
+        "packages/core/test/bundle-runtime-variants.suite.mjs",
+        "test/golden/baselines/work-init/all-practices/project/.agents/skills/aof-refine/SKILL.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.agents/skills/aof-refine/procedure.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.opencode/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-add-milestone/SKILL.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-assess/SKILL.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-build/SKILL.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-build/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-insert-milestone/SKILL.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-refine/SKILL.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-refine/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-retrospective/SKILL.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-retrospective/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-validate/SKILL.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-verify/SKILL.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-verify/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.aof/templates/work/milestone/SPEC.md.golden",
+        "test/golden/baselines/work-init/default/project/.aof/templates/work/milestone/STATE.md.golden",
+        "test/golden/baselines/work-init/default/project/.aof/templates/work/shared/OUTCOME.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/add-milestone.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/assess.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/build.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/insert-milestone.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/retrospective.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/validate.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-init/default/project/.codex/aof/workflows/workflow-contract.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/add-milestone.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/assess.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/build.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/insert-milestone.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/retrospective.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/validate.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-update/customised-update/project/.claude/commands/aof/refine.md.golden",
+        "test/support/work/spec-delivery.mjs",
+        "test/work/roundtrip-loop-proof.test.mjs",
+        "wiki/documents.md",
+        "wiki/workflow.md",
+        "wiki/work/236_milestone_spec-delivery/stories/06_story_four-document-workflow/tasks/00_runtime-workflow.feature",
+        "wiki/work/236_milestone_spec-delivery/stories/06_story_four-document-workflow/tasks/01_matched-walkthrough.feature"
+      ],
+      "blockers": [],
+      "after": "bc73d360346d7a30fa46cff4196b3a79eaa5c479",
+      "paths": [
+        ".agents/skills/aof-add-milestone/SKILL.md",
+        ".agents/skills/aof-assess/SKILL.md",
+        ".agents/skills/aof-build/SKILL.md",
+        ".agents/skills/aof-build/procedure.md",
+        ".agents/skills/aof-insert-milestone/SKILL.md",
+        ".agents/skills/aof-refine/SKILL.md",
+        ".agents/skills/aof-refine/procedure.md",
+        ".agents/skills/aof-retrospective/SKILL.md",
+        ".agents/skills/aof-retrospective/procedure.md",
+        ".agents/skills/aof-validate/SKILL.md",
+        ".agents/skills/aof-verify/SKILL.md",
+        ".agents/skills/aof-verify/procedure.md",
+        ".aof/templates/work/milestone/SPEC.md",
+        ".aof/templates/work/milestone/STATE.md",
+        ".aof/templates/work/shared/OUTCOME.md",
+        ".claude/commands/aof/add-milestone.md",
+        ".claude/commands/aof/assess.md",
+        ".claude/commands/aof/build.md",
+        ".claude/commands/aof/insert-milestone.md",
+        ".claude/commands/aof/refine.md",
+        ".claude/commands/aof/retrospective.md",
+        ".claude/commands/aof/validate.md",
+        ".claude/commands/aof/verify.md",
+        ".codex/aof/workflows/workflow-contract-v2.md",
+        ".codex/aof/workflows/workflow-contract.md",
+        ".opencode/commands/aof/add-milestone.md",
+        ".opencode/commands/aof/assess.md",
+        ".opencode/commands/aof/build.md",
+        ".opencode/commands/aof/insert-milestone.md",
+        ".opencode/commands/aof/refine.md",
+        ".opencode/commands/aof/retrospective.md",
+        ".opencode/commands/aof/validate.md",
+        ".opencode/commands/aof/verify.md",
+        "README.md",
+        "docs/acd.md",
+        "packages/acd/assets/commands/add-milestone.md",
+        "packages/acd/assets/commands/assess.md",
+        "packages/acd/assets/commands/build.md",
+        "packages/acd/assets/commands/insert-milestone.md",
+        "packages/acd/assets/commands/refine.md",
+        "packages/acd/assets/commands/retrospective.md",
+        "packages/acd/assets/commands/validate.md",
+        "packages/acd/assets/commands/verify.md",
+        "packages/acd/assets/manifest.json",
+        "packages/acd/assets/references/workflow-contract.md",
+        "packages/acd/assets/templates/milestone/SPEC.md",
+        "packages/acd/assets/templates/milestone/STATE.md",
+        "packages/acd/assets/templates/shared/OUTCOME.md",
+        "packages/acd/assets/v2/commands/build.md",
+        "packages/acd/assets/v2/commands/refine.md",
+        "packages/acd/assets/v2/commands/verify.md",
+        "packages/acd/assets/v2/references/workflow-contract-v2.md",
+        "packages/acd/assets/v2/variants/codex/workflow.md",
+        "packages/acd/assets/variants/codex/workflow.md",
+        "packages/core/test/bundle-runtime-variants.suite.mjs",
+        "test/golden/baselines/work-init/all-practices/project/.agents/skills/aof-refine/SKILL.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.agents/skills/aof-refine/procedure.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.opencode/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-add-milestone/SKILL.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-assess/SKILL.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-build/SKILL.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-build/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-insert-milestone/SKILL.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-refine/SKILL.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-refine/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-retrospective/SKILL.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-retrospective/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-validate/SKILL.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-verify/SKILL.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-verify/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.aof/templates/work/milestone/SPEC.md.golden",
+        "test/golden/baselines/work-init/default/project/.aof/templates/work/milestone/STATE.md.golden",
+        "test/golden/baselines/work-init/default/project/.aof/templates/work/shared/OUTCOME.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/add-milestone.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/assess.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/build.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/insert-milestone.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/retrospective.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/validate.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-init/default/project/.codex/aof/workflows/workflow-contract.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/add-milestone.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/assess.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/build.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/insert-milestone.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/retrospective.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/validate.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-update/customised-update/project/.claude/commands/aof/refine.md.golden",
+        "test/support/work/spec-delivery.mjs",
+        "test/work/roundtrip-loop-proof.test.mjs",
+        "wiki/documents.md",
+        "wiki/workflow.md"
+      ]
+    }
+  },
+  "createdAt": "2026-12-15T19:01:57.864Z",
+  "updatedAt": "2026-12-15T19:20:51.581Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

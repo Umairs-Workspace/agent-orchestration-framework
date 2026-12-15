@@ -8,18 +8,18 @@ document** ([philosophy.md → principle 2](philosophy.md)): each file answers e
 
 ## The item types
 
-Work is a hierarchy of three delivery types — but the hierarchy is expressed by **reference**, not
-by folder nesting:
+Each milestone's `SPEC.md` records `delivery: spec` or `delivery: acceptance-criteria`.
+The first makes the milestone itself the unit of delivery. The second groups stories
+and their tasks. The two methods can appear side by side.
 
 | Type | Is | Holds | Groups |
 |---|---|---|---|
 | **task** | the atomic unit of work | a `.feature` file (its scenarios *are* the acceptance criteria) | — |
 | **story** | a user-facing deliverable | `STORY.md` (the user story + status) + its tasks | tasks |
-| **milestone** | a delivery container | the shared `SPEC` / `STATE` / `ADR` / `DESIGN` / `RESEARCH` / `UAT` / `SECURITY` / `COMPLIANCE` | stories |
+| **milestone** | a spec or a delivery container | `SPEC.md`, `STATE.md` and the records for its method | stories for acceptance criteria |
 
-Read top-down: a **milestone** groups **stories**, a **story** groups **tasks**, a **task** is the
-acceptance criteria. Read for *value*: the **story** is the unit of user-facing delivery and of
-**parallelism**; the **task** is the unit of work and of testing.
+With acceptance criteria, independent stories can build in parallel. Each task holds
+the scenarios that define how to test its part of the story.
 
 A fourth type sits *beside* this hierarchy rather than inside it — an acceptance **gate**:
 
@@ -98,7 +98,43 @@ updated: 2026-06-13
 
 ## Documents by level
 
-### Milestone documents (the shared, heavy context)
+### Spec milestone documents
+
+| Document | What to look for |
+|---|---|
+| `SPEC.md` | Objective, scope, acceptance results and their verifiers. AOF adds evidence-based sign-off on acceptance. |
+| `STATE.md` | Latest checkpoint, open questions, blockers and next action. |
+| `DECISIONS.md` | The first material choice or assumption starts this register. A clean run can omit it. |
+| `OUTCOME.md` | Delivered behaviour, relevant assumptions and gaps, and any lessons. Its publication receipt matches the signed spec. |
+
+For an autonomous decision, record the stage, question settled, choice, evidence,
+reason and run or session in a numbered entry. Include `Assumption` and `Check` for
+an inference and add `Resolution` with evidence once checked. Preserve a corrected
+entry by writing a new one whose Decision says `Supersedes D1` with the original ID.
+If a material question is unresolved, pause the affected work and put it in `STATE.md`.
+
+Keep the original `FEEDBACK.ndjson`, execution plan, evidence and run records.
+When there's a reusable lesson, append it to `OUTCOME.md` with a pointer to its
+source. For example, if line 1 contains correction `f-12`, the entry could read
+
+```markdown
+## Lessons
+
+### R1 · Exercise a non-default sort
+
+**Kind:** mistake · **Area:** code · **Stage:** build · **Owner:** developer · **Promoted to:** none
+
+**What happened:** The original check passed because display and storage order matched.
+**Lesson:** Compare the exported CSV with a table sorted in the opposite direction.
+**Refs:** FEEDBACK.ndjson:1 (f-12)
+```
+
+Omit the section on a clean run. Memory reads spec lessons from the published
+outcome. Acceptance-criteria work keeps its separate `RETROSPECTIVE.md`.
+After publication, run `aof memory ingest` and check the example in a fresh session
+with `aof memory recall "non-default sort"`.
+
+### Acceptance-criteria milestone documents
 
 | Document | The one question it answers | Owner |
 |---|---|---|

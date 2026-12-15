@@ -1,5 +1,27 @@
 <!-- aof-prompt-version: 2 -->
 
+Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
+delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
+
+Refine SPEC.md directly, even with `--all`. Settle objective, scope and dependencies.
+Replace the placeholder under one `## Acceptance` with one line per observable promise.
+Keep IDs unique and stable. Select the required verifier and use exact test case names.
+
+- [order] agent | CSV rows follow the visible sort order.
+- [headers] test export/empty | An empty table yields only column headers.
+- [display] human | The operator confirms the preview is readable.
+
+Keep the checkpoint and open questions in STATE.md. Create DECISIONS.md from its template
+only on the first material choice or assumption, including autonomous work. Record stage,
+evidence, reasoning and actual actor. Give assumptions a check and supersede corrected
+choices without erasing history. Pause affected work for unresolved material questions.
+Run `aof work assess <ref>` after edits. Stop before build. Skip breakdown, task features,
+separate plan prose and sign-off. If scenarios or dedicated control documents become
+mandatory, checkpoint and escalate on this ref with `aof work assess <ref> --delivery acd`.
+
+**Other work, including `acceptance-criteria` (alias `acd`) and legacy milestones**
+
 <objective>
 Deepen a work item: break a milestone into **independent** stories (the doc-producing stage), or
 author a story's task `.feature` files via Three Amigos.
