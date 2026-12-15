@@ -65,7 +65,8 @@ export const archTests = [
   {
     name: "arch/228 FF-22804 leg 1: every id in the phase-to-loop table is declared, as a loop, by exactly one shipped record",
     run: async () => {
-      assert.deepEqual(Object.keys(PHASE_LOOPS).sort(), ["build", "refine", "repair", "review", "verify"], "the table maps the five phases the shell runs");
+      assert.deepEqual(Object.keys(PHASE_LOOPS).sort(), ["build", "loop-start", "refine", "repair", "review", "verify"], "the table maps every phase the shell declares");
+      assert.equal(PHASE_LOOPS["loop-start"], SHELL_LOOP_ID, "the shell records its own start");
       assert.equal(PHASE_LOOPS.refine, SHELL_LOOP_ID, "refine is the shell's own work");
       assert.equal(PHASE_LOOPS.repair, SHELL_LOOP_ID, "repair is the shell's own work");
       await withShippedRegistry(null, async (fixture) => {

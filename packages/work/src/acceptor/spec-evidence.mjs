@@ -1,11 +1,14 @@
 // 236/ADR-003. The caller resolves the owner's records and supplies them oldest
 // first. The SPEC describes obligations only. No prose in it can discharge one.
+import { SPEC_SIGN_OFF } from "../records.mjs";
+import { completedStepRun } from "../plan-gate.mjs";
+
 const nonblank = value => typeof value === "string" && value.trim() !== "";
 const timestamp = value => nonblank(value) && Number.isFinite(Date.parse(value));
 const rows = value => Array.isArray(value) ? value : [];
 const sameBasis = (record, basis) => record?.owner === basis.owner &&
   record.revision === basis.revision && record.content === basis.content;
-const usableRun = run => run.state === "running" || run.state === "done";
+const usableRun = run => run.state === "running" || completedStepRun(run);
 
 function invalid(message) {
   throw Object.assign(new Error("SPEC.md ## Acceptance — " + message), { code: "spec-results-invalid", status: 400 });
@@ -155,9 +158,9 @@ function evidence(check) {
 
 export function renderSignOff({ checks, verifyRun, owner, revision, content, actor, at }) {
   if (!checks?.length || !verifyRun || ![actor, owner, revision, content].every(nonblank) || !timestamp(at)) {
-    throw new Error("Sign-off requires successful checks, verify run, owner, revision, content, actor and time");
+    throw new Error("Spec acceptance requires successful checks, verify run, owner, revision, content, actor and time");
   }
-  const lines = ["## Sign-off", "", "| Result | Observed | Evidence |", "| --- | --- | --- |"];
+  const lines = [SPEC_SIGN_OFF, "", "| Result | Observed | Evidence |", "| --- | --- | --- |"];
   for (const check of checks) {
     const procedure = check.verifier === "agent" ? cell(check.procedure) + " → " : "";
     lines.push(`| ${cell(check.id)} · ${cell(check.description)} | PASS · ${procedure}${cell(check.observed)} | ${evidence(check)} |`);

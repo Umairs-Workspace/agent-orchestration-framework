@@ -369,7 +369,9 @@ const withoutHandoff = (rel, text) => {
     ? text.replace(" (with AOF_LOOP_CODE_REVIEW=1 leave it in-progress: the loop's independent review moves it)", "")
     : rel.endsWith("review-fix-rereview.md")
       ? text.replace(/\*\*With code review on for a loop run[\s\S]*?`settleCodeReview`\)\.\n\n/u, "")
-      : text.replace(/ {5}\*\*Under a loop with code review on\*\*[\s\S]*?only the status move is the loop's\.\n/u, "");
+      : text
+        .replace(" unless\n`AOF_LOOP_CODE_REVIEW=1` leaves that move to the loop.", ".")
+        .replace(/ {5}\*\*Under a loop with code review on\*\*[\s\S]*?only the status move is the loop's\.\n/u, "");
   assert.notEqual(older, text, `the previous release's ${rel} lacks the handoff`);
   assert.doesNotMatch(older, handoffOf(rel), `${rel}: no handoff left`);
   return older;

@@ -9,6 +9,9 @@
         },
         "all": {
           "type": "boolean"
+        },
+        "includeDelivery": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false
@@ -222,6 +225,9 @@
         },
         "member": {
           "type": "string"
+        },
+        "includeDelivery": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -918,6 +924,9 @@
             "type": "string"
           }
         },
+        "item": {
+          "type": "string"
+        },
         "reason": {
           "type": [
             "string",
@@ -947,8 +956,12 @@
         "test"
       ],
       "spec": {
-        "usage": "aof test <suite>… --reason \"<why>\" | --suggest | --failed | --all [--fresh] [--verbose] [--json]",
+        "usage": "aof test <suite>… --reason \"<why>\" [--item <ref>] | --suggest | --failed | --all [--fresh] [--verbose] [--json]",
         "flags": {
+          "item": {
+            "type": "string",
+            "description": "record fresh case verdicts for an assessed spec milestone"
+          },
           "reason": {
             "type": "string",
             "description": "why these suites — required by a named run, and recorded beside its result"
@@ -2193,6 +2206,15 @@
         "status": {
           "type": "string"
         },
+        "evidence": {
+          "type": "boolean"
+        },
+        "observe": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
         "ifApplicable": {
           "type": "boolean"
         },
@@ -2235,8 +2257,20 @@
         "status"
       ],
       "spec": {
-        "usage": "aof work status <ref> [<status> [--if-applicable] [--gate-override \"<reason>\"] [--skip-code-review \"<reason>\"] [--skip-step <step>... --skip-reason \"<why>\"] [--reviewed clean|findings] [--base <commit> [--base-reason \"<why>\"]]] [--json]",
+        "usage": "aof work status <ref> [--evidence | --observe <file> --run <verify-id>] [<status> [--if-applicable] [--gate-override \"<reason>\"] [--skip-code-review \"<reason>\"] [--skip-step <step>... --skip-reason \"<why>\"] [--reviewed clean|findings] [--base <commit> [--base-reason \"<why>\"]]] [--json]",
         "flags": {
+          "evidence": {
+            "type": "boolean",
+            "description": "show the current spec checks and unmet obligations"
+          },
+          "observe": {
+            "type": "string",
+            "description": "JSON array of agent checks with id, procedure, observed and pass or fail verdict"
+          },
+          "run": {
+            "type": "string",
+            "description": "active verify run recording these observations"
+          },
           "ifApplicable": {
             "type": "boolean",
             "description": "on the move form: report an inapplicable move as data (exit 0) instead of failing"
@@ -2458,6 +2492,9 @@
         "ref": {
           "type": "string"
         },
+        "delivery": {
+          "type": "string"
+        },
         "dryRun": {
           "type": "boolean"
         },
@@ -2485,8 +2522,12 @@
         "assess"
       ],
       "spec": {
-        "usage": "aof work assess <ref|range> [--dry-run] [--json]\n       aof work assess <ref> --add <file> [--json]\n       aof work assess <range> [--joint-gate] [--add <file>] [--dry-run] [--json]",
+        "usage": "aof work assess <ref|range> [--delivery spec|acceptance-criteria] [--dry-run] [--json]\n       aof work assess <ref> --add <file> [--json]\n       aof work assess <range> [--joint-gate] [--add <file>] [--dry-run] [--json]",
         "flags": {
+          "delivery": {
+            "type": "string",
+            "description": "choose spec or acceptance-criteria (acd) before work starts, or escalate a spec"
+          },
           "dryRun": {
             "type": "boolean",
             "description": "answer the plan and write nothing"
@@ -4817,6 +4858,12 @@
             "string"
           ]
         },
+        "delivery": {
+          "type": "string"
+        },
+        "resolveDelivery": {
+          "type": "boolean"
+        },
         "yes": {
           "type": "boolean"
         },
@@ -4825,8 +4872,7 @@
         }
       },
       "required": [
-        "slug",
-        "at"
+        "slug"
       ],
       "additionalProperties": false
     },
@@ -4836,7 +4882,7 @@
         "insert-milestone"
       ],
       "spec": {
-        "usage": "aof work insert-milestone <slug> --at <P> [--yes] [--json]",
+        "usage": "aof work insert-milestone <slug> (--at <P> [--yes] | --resolve-delivery) [--delivery <method>] [--json]",
         "flags": {
           "at": {
             "type": "string",
@@ -4849,6 +4895,15 @@
           "force": {
             "type": "boolean",
             "description": "alias of --yes"
+          },
+          "delivery": {
+            "type": "string",
+            "repeatable": true,
+            "description": "one method: spec or acceptance-criteria (alias acd)"
+          },
+          "resolveDelivery": {
+            "type": "boolean",
+            "description": "show the delivery method for a new milestone without writing anything"
           }
         }
       }
@@ -6571,6 +6626,9 @@
         "ref": {
           "type": "string"
         },
+        "dryRun": {
+          "type": "boolean"
+        },
         "reclaim": {
           "type": "boolean"
         },
@@ -6598,8 +6656,12 @@
         "resume"
       ],
       "spec": {
-        "usage": "aof work resume [<ref>] [--reclaim] [--hand-off] [--cap N] [--json]",
+        "usage": "aof work resume [<ref>] [--dry-run] [--reclaim] [--hand-off] [--cap N] [--json]",
         "flags": {
+          "dryRun": {
+            "type": "boolean",
+            "description": "preview the current plan without resuming or writing"
+          },
           "reclaim": {
             "type": "boolean",
             "description": "the start's loop is gone: settle every run it left running on this node at once, without waiting out the heartbeat window"

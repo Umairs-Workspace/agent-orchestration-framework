@@ -7,6 +7,12 @@
     "title": "orchard",
     "parent": null,
     "dir": "wiki/work/22_milestone_orchard",
-    "answeredFrom": "disk"
+    "answeredFrom": "disk",
+    "delivery": "acceptance-criteria",
+    "decisionSummary": {
+      "count": 0,
+      "activeIds": [],
+      "assumptionIds": []
+    }
   }
 ]

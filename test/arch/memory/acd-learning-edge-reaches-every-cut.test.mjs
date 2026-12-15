@@ -634,7 +634,8 @@ export const archTests = [
       // four captures (one per declared decision-recall edge) and retrospective's recurrence match.
       // 157/ADR-004 adds eight: continue's and verify's ingest, recall and capture, and retrospective's
       // evidence ingest and recall. 201/ADR-006 adds two: the retrospective's two captures.
-      assert.equal(found.length, 24, `the bundle carries twenty-four memory invocations (found ${found.length}: ${found.map((f) => f.rel).join(", ")})`);
+      // 236/06 adds the direct verify path, which ingests published spec lessons.
+      assert.equal(found.length, 25, `the bundle carries twenty-five memory invocations (found ${found.length}: ${found.map((f) => f.rel).join(", ")})`);
       assert.ok(found.length > 1, "the count it examined is reported and is greater than one");
 
       // THE TWO THAT MARKDOWN WRAPPED MID-COMMAND are each read as ONE invocation with a real verb

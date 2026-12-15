@@ -313,8 +313,9 @@ function assertUiFrozen(pairs) {
   // (`board/api.ts`, `Board.tsx`, `DetailPanel.tsx`), the fleet's phase picker and the runtime form name the phase
   // `build` (`fleet/Fleet.tsx`, `fleet/api.ts`, `fleet/assign-affordance.d.mts`, `config/RuntimeSettings.tsx`). Only
   // the word moved: no route, run key, cycle, level or loop state is read that was not read before.
-  // 236/02 adds the delivery label and navigable decision summary. No new loop state.
-  assert.equal(hash.digest("hex"), "d1377d57be3868328a276232707b8e151ae5d176a151a477d47a24010898992a", "ui/ changed despite the zero-board-change contract");
+  // 236/02–04 add the delivery label, decision summary and responsive breadcrumb.
+  // Detail refresh follows the selected record. The freshness reader stays the sole owner of syncedAt.
+  assert.equal(hash.digest("hex"), "d636853a79f199fc82925c8e1f64f99a328fa2635865153ce89fb47a25a6a5f6", "ui/ changed despite the zero-board-change contract");
 }
 
 export const archTests = [

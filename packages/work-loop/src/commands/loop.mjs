@@ -45,8 +45,6 @@ import {
   declaredCodeReview,
 } from "../engine.mjs";
 import { PHASE_LOOPS, SHELL_LOOP_ID, phaseLoop } from "../phase-loops.mjs";
-import { recordLoopStart } from "../loop-start.mjs";
-import { boundaryProceeds, revisingBefore } from "../decision-review/boundary.mjs";
 import { MEMBER_RESULT_ENV, writeMemberResult } from "../child-drive.mjs";
 import { PLAN_STEP_NAMES, decisionReviewLine, benchmarkRefusal, createPlanFacts, buildLenses, checkDirectPlan } from "../plan-steps.mjs";
 import {
@@ -1087,6 +1085,8 @@ export function createLoopShell({
   // loop's `startedAt`, its level, the workspace, and whether it was a `Nothing to resume`. A body
   // that throws calls no sink: its death is the next `--resume`'s to report.
   async function runLoopBody(input, suppliedCtx = {}) {
+    const { boundaryProceeds, revisingBefore } = await import("../decision-review/boundary.mjs");
+    const { recordLoopStart } = await import("../loop-start.mjs");
     const end = { act: null, startedAt: null, level: null, workspace: null, nothingToResume: false };
     // `let`, for exactly one reassignment below: once the stop source is composed, every drive's
     // ctx carries its signal (130/02, ADR-003 §1), and the ctx the body drives with IS that one.

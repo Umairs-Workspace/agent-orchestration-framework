@@ -1,9 +1,10 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { writeText } from "@aof/foundation/fs";
+import { specPaths } from "../plan-store.mjs";
 import { withSpecClose } from "./spec-close.mjs";
 
-const directory = item => path.join(item.dir, "execution", "evidence", "tests");
+const directory = item => path.join(item.dir, specPaths.tests);
 export const isCaseFile = name => /^\d{8}T\d{9}Z-[0-9a-f]{12}-\d+(?:-\d+)?\.json$/u.test(name);
 
 // Publish only named cases from an explicit owner-bound invocation. The

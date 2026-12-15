@@ -14,7 +14,7 @@ Exclude spec owners from retrospective backfill. For a direct request, read the
 delivery, run evidence and original feedback. A clean run needs no session or lesson section. Capture a real lesson once in OUTCOME.md under
 `## Lessons` before verification, following the existing lesson vocabulary and stable
 `### R1` numbering. Preserve evidence references. Skip RETROSPECTIVE.md and never
-rewrite an accepted receipt. Ingest accepted lessons with `aof memory ingest`.
+rewrite an accepted receipt. Verification ingests lessons after acceptance.
 
 **Other work, including `acceptance-criteria` (alias `acd`) and legacy milestones**
 

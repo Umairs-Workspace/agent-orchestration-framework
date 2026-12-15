@@ -6,6 +6,9 @@ import { writeText } from "@aof/foundation/fs";
 import { isStatusWord, itemStatusEdges, statusVocabularyFor } from "./lifecycle.mjs";
 import { RECORD_DOC_BY_TYPE } from "./identity.mjs";
 
+// SPEC and its publication reader share one heading. This is independent of a loop record.
+export const SPEC_SIGN_OFF = "## Sign-off";
+export const isSpecSignOff = line => line.trimEnd() === SPEC_SIGN_OFF;
 export const specReceipt = receipt => "<!-- aof-spec-close: " + receipt + " -->";
 
 // A spec draft can already contain a Delivered section. Only the receipt
@@ -15,7 +18,7 @@ export function hasSpecReceipt(meta, source, outcome) {
   return meta.status === "done" && Boolean(receipt) && outcome.includes(specReceipt(receipt[1]));
 }
 
-async function readOptional(item, file) {
+export async function readOptionalRecord(item, file) {
   try { return await readFile(path.join(item.dir, file), "utf8"); }
   catch (error) {
     if (error.code === "ENOENT") return null;
@@ -25,12 +28,17 @@ async function readOptional(item, file) {
 
 export async function readSpecRecord(item) {
   if (item.type !== "milestone" || recordDoc(item) !== "SPEC.md") return "";
-  return await readOptional(item, "SPEC.md") ?? "";
+  return await readOptionalRecord(item, "SPEC.md") ?? "";
+}
+
+// Publication is bound to the signed document on disk, even for a cached item.
+export async function readSpecPublication(item) {
+  const source = await readSpecRecord(item);
+  return { source, meta: parseFrontmatter(source) };
 }
 
 export async function publishedOutcome(item, outcome) {
-  const source = await readSpecRecord(item);
-  const meta = parseFrontmatter(source);
+  const { source, meta } = await readSpecPublication(item);
   return meta.delivery !== "spec" || hasSpecReceipt(meta, source, outcome);
 }
 

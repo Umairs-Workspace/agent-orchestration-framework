@@ -115,21 +115,23 @@ async function treeKey({ projectRoot, launch = runBounded, env = process.env, it
 // testing and publication. SPEC, the plan, decisions and OUTCOME stay in scope.
 async function testedTree(keyed, item, key) {
   // The ordinary review snapshot has no dependency on spec publication.
+  const { specPaths } = await import("../plan-store.mjs");
   const { isCaseFile } = await import("../acceptor/spec-tests.mjs");
   const relative = posix(path.relative(keyed.cwd, item.dir));
   if (relative === ".." || relative.startsWith("../") || path.isAbsolute(relative)) {
     throw new Error("The tested milestone must be inside the project.");
   }
   const prefix = relative ? relative + "/" : "";
-  const names = ["runs", "execution/evidence", "execution/spec-close.json", "REGRESSION.md"];
+  const names = ["runs", specPaths.evidence, specPaths.pending, "REGRESSION.md"];
   const listed = await git(["--literal-pathspecs", "ls-files", "-z", "--", ...names.map(name => prefix + name)], keyed);
   if (!answered(listed)) throw new Error("Could not inspect the tested milestone.");
   const generated = listed.stdout.split("\0").filter(file => {
     if (!file.startsWith(prefix)) return false;
     const name = file.slice(prefix.length);
-    return name === "REGRESSION.md" || name === "execution/spec-close.json"
-      || (name.startsWith("execution/evidence/tests/") && isCaseFile(name.slice("execution/evidence/tests/".length)))
-      || /^(?:runs\/(?:[^/]+\/)?|execution\/evidence\/)(?:\d+|\d{8}T\d{9}Z-\d{4,})\.json$/u.test(name);
+    return name === "REGRESSION.md" || name === specPaths.pending
+      || (path.posix.dirname(name) === specPaths.tests && isCaseFile(path.posix.basename(name)))
+      || ((/^runs\/(?:[^/]+\/)?[^/]+$/u.test(name) || path.posix.dirname(name) === specPaths.evidence)
+        && /^(?:\d+|\d{8}T\d{9}Z-\d{4,})\.json$/u.test(path.posix.basename(name)));
   });
   if (generated.length === 0) return key;
   for (let start = 0; start < generated.length; start += 200) {

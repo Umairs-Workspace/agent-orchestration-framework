@@ -4,7 +4,6 @@ import { currentRunPhase } from "@aof/contracts/legacy-run-values";
 import { PLAN_STEPS, PLAN_STEP_SCOPES, RANGE_ANSWERS, STEP, executionScopes, requiredSteps, validatePlan } from "@aof/contracts/work-plan";
 import { listRangePlans, readPlan, readRangeRecord } from "./plan-store.mjs";
 import { isLiveStreamRow } from "./discovery.mjs";
-import { planDelivery } from "./delivery-transition.mjs";
 import { readWorkItemView } from "./store/work-item-store.mjs";
 import { appendRecordLine } from "./records.mjs";
 
@@ -92,6 +91,9 @@ const NEVER_SKIPPED = Object.freeze({
   verify: "it is the move to done itself",
 });
 
+// A plan step's successful run is distinct from the work item's lifecycle.
+export const completedStepRun = run => run?.state === "done";
+
 // A run of a step this gate checks. Such a run is neither a build nor a code review, so 222's gate asks
 // here before it counts a run as either.
 export const isPlanStepRun = (run) => Object.values(EVIDENCE).some((rule) => rule.isRun(run));
@@ -100,6 +102,7 @@ export const isPlanStepRun = (run) => Object.values(EVIDENCE).some((rule) => rul
 // and both for a type that has no stories to run the story steps on.
 // Reassessment never turns the old direct run into evidence for new stories.
 export async function checkDeliveryPlan(item, plan, workspace, readRuns) {
+  const { planDelivery } = await import("./delivery-transition.mjs");
   const expected = await planDelivery(item, plan, { config: workspace.config, readRuns, accepting: true });
   if (!expected) return;
   const held = plan?.assessed;
@@ -233,7 +236,7 @@ export function admitThroughPlan(item, { decision = null, plan = null, runs = []
   }
   if (plan.plan.assessed?.delivery === "spec") {
     const run = runs.find(entry => entry.runId === build);
-    if (run?.state !== "done" || !plan.plan.assessed.revision || run.brief?.deliveryRevision !== plan.plan.assessed.revision) {
+    if (!completedStepRun(run) || !plan.plan.assessed.revision || run.brief?.deliveryRevision !== plan.plan.assessed.revision) {
       throw commandError("Build " + item.ref + " against its current spec before acceptance.", PLAN_STEP_MISSING, 409);
     }
   }

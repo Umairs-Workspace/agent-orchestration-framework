@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { readSpecRecord, parseFrontmatter, hasSpecReceipt } from "./records.mjs";
+import { readSpecPublication, readOptionalRecord, hasSpecReceipt } from "./records.mjs";
 import { readWorkItemView } from "./store/work-item-store.mjs";
 import { FEEDBACK_RECORD_FILE, FEEDBACK_RECORD_KINDS, RECALL_VERDICTS, compileRecallObservation } from "./feedback-records.mjs";
 import { canonicalRecurrence, outcomeLessons, lessonSections, readLessonMeta, readPromotion } from "./memory-vocabulary.mjs";
@@ -48,13 +48,10 @@ export function lessonSource(item, { includeDraft = false } = {}) {
 }
 
 export async function readLessonSource(item, options) {
-  const spec = await readSpecRecord(item);
-  const owner = { type: item.type, meta: parseFrontmatter(spec) };
+  const { source: spec, meta } = await readSpecPublication(item);
+  const owner = { type: item.type, meta };
   const file = lessonDocument(owner);
-  const raw = await readFile(path.join(item.dir, file), "utf8").catch(error => {
-    if (error.code === "ENOENT") return null;
-    throw error;
-  });
+  const raw = await readOptionalRecord(item, file);
   return lessonSource({ ...owner, docTexts: { "SPEC.md": spec, [file]: raw } }, options);
 }
 

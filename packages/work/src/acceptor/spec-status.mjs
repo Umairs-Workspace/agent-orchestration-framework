@@ -6,6 +6,7 @@ import { commandError } from "@aof/contracts/error";
 import { writeText } from "@aof/foundation/fs";
 import { checkDeliveryPlan, readItemPlan } from "../plan-gate.mjs";
 import { specResults, evaluateSpec, renderSignOff } from "./spec-evidence.mjs";
+import { specPaths } from "../plan-store.mjs";
 import { specTests } from "./spec-tests.mjs";
 import { prepareSpecClose } from "./spec-close.mjs";
 
@@ -74,7 +75,7 @@ export function createSpecStatus({ readRuns, specContent, runRecordPath, runNode
       refuse("Supply --run with the current verify run id for " + item.ref + ".");
     }
     for (const run of verifies) {
-      const href = "execution/evidence/" + idPart(run.runId) + ".json";
+      const href = path.posix.join(specPaths.evidence, idPart(run.runId) + ".json");
       const file = path.join(item.dir, href);
       if (input.observe !== undefined && run.runId === input.run) {
         await appendObservation(file, run, basis, results, input);
@@ -85,7 +86,7 @@ export function createSpecStatus({ readRuns, specContent, runRecordPath, runNode
       }
     }
     const tests = results.some(r => r.verifier === "test")
-      ? (await specTests(item)).map(t => ({ ...t, href: "execution/evidence/tests/" + idPart(t.id) + ".json" }))
+      ? (await specTests(item)).map(t => ({ ...t, href: path.posix.join(specPaths.tests, idPart(t.id) + ".json") }))
       : [];
     const { checks, missing, verifyRun } = evaluateSpec({ ...basis, results, runs, tests, observations });
     const human = results.filter(r => r.verifier === "human");

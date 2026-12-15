@@ -1,5 +1,5 @@
 import path from "node:path";
-import { lessonSource, retrospectiveLessons } from "../memory-accounting.mjs";
+import { lessonSource, retrospectiveLessons, RETROSPECTIVE_FILE } from "../memory-accounting.mjs";
 
 // work:doctor — milestone 153 / story 03 (ADR-003): THE MEMORY-EFFECTIVENESS LANE, one pure
 // `(snapshot, ctx) => Finding[]` group appended to the engine's registry in the shape the lesson-meta,
@@ -101,11 +101,13 @@ export function memoryEffectivenessLane(snapshot, ctx = {}) {
           seenRecurrences.add(pair);
           const predecessor = age.byRef.get(lesson.recurs.slice(0, lesson.recurs.lastIndexOf("/")));
           const prior = lessonSource(predecessor);
+          const sources = document.file === RETROSPECTIVE_FILE && prior?.file === RETROSPECTIVE_FILE
+            ? "retrospectives" : "lesson sources";
           findings.push({
             code: RECURS_CODE,
             severity: ADVISORY_SEVERITY,
             path: prior ? path.join(predecessor.dir, prior.file) : retrospective,
-            message: `lesson ${lesson.recurs} recurred: ${lesson.identity} names it in Recurs — advisory, the lesson sources are never edited`,
+            message: `lesson ${lesson.recurs} recurred: ${lesson.identity} names it in Recurs — advisory, the ${sources} are never edited`,
           });
         }
       }

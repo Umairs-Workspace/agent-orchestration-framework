@@ -10,13 +10,14 @@
 // (it reads no registry), the arch test does.
 //
 // `verify` is in the table because it is the same defect in the same table (ADR-004 §1, 228/03
-// EXAMPLES Q1). `refine` and `repair` are the shell's own work, so they declare the shell itself.
+// EXAMPLES Q1). `loop-start`, `refine` and `repair` are the shell's own work, so they declare the shell itself.
 
 // The loop the shell itself IS — its own constant, so remapping a phase row can never move it (the
 // application binding and every suite that imports `SHELL_LOOP_ID` keep resolving, ADR-004 §1, Q4).
 export const SHELL_LOOP_ID = "loop:plan-cascade";
 
 export const PHASE_LOOPS = Object.freeze({
+  "loop-start": SHELL_LOOP_ID,
   refine: SHELL_LOOP_ID,
   build: "loop:build-to-green",
   review: "loop:review-fix-rereview",

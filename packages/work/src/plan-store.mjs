@@ -17,6 +17,14 @@ export function planDirFor({ itemDir = null, workDir = null, range = null } = {}
   throw new TypeError("planDirFor needs an item folder, or a work folder and a range.");
 }
 
+// Repository-relative links always use forward slashes, including on Windows.
+const evidence = path.posix.join(PLAN_DIR, "evidence");
+export const specPaths = Object.freeze({
+  evidence,
+  tests: path.posix.join(evidence, "tests"),
+  pending: path.posix.join(PLAN_DIR, "spec-close.json"),
+});
+
 export const planPathFor = (itemDir) => path.join(planDirFor({ itemDir }), PLAN_FILE);
 
 // A run's phase, from its loop declaration or its own brief.

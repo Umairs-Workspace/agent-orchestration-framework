@@ -7,10 +7,7 @@ import { asList } from "../dependencies.mjs";
 import { headingCaptureRe } from "../declared-id.mjs";
 import { parseFeature } from "../feature-parse.mjs";
 import { decisionSubject, planPathFor, rangePlanPathFor, readPlan, readRangePlan, writePlan, writeRangePlan } from "../plan-store.mjs";
-import { parseRangeRef, buildRangeNodes, pairsNeedingGraph } from "../range-assess.mjs";
 import { readItemMeta } from "../records.mjs";
-import { specResults } from "../acceptor/spec-evidence.mjs";
-import { planDelivery } from "../delivery-transition.mjs";
 import { readWorkItemView } from "../store/work-item-store.mjs";
 
 // work:assess — the mechanical half of an item's assessment (229/ADR-002 §1). It computes the item's
@@ -183,6 +180,8 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
   // whether a model's judgement is still needed. `range`, when the item is assessed as a member of one,
   // is set on the plan; an existing plan keeps its steps and gains it.
   async function mechanicalPlan(ctx, item, prior, { at, attempts, range = null, requested }) {
+    const { specResults } = await import("../acceptor/spec-evidence.mjs");
+    const { planDelivery } = await import("../delivery-transition.mjs");
     const transition = await planDelivery(item, prior?.plan, { config: ctx.workspace.config, requested, readRuns, at });
     const delivery = transition?.record.delivery;
     const seen = await decisions(ctx, item);
@@ -241,7 +240,7 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
 
   // What graph impact answers for the files the unordered pairs declare: `{ files: Map }`, or
   // `{ unavailable: "<why>" }` when the port is absent, throws or says it cannot answer.
-  async function impactFor(ctx, members) {
+  async function impactFor(ctx, members, pairsNeedingGraph) {
     const pairs = pairsNeedingGraph(members);
     if (pairs.length === 0) return null;
     if (typeof graphImpact !== "function") return { unavailable: "no graph port" };
@@ -287,7 +286,7 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
     });
   }
 
-  async function assessRange(input, ctx, ref, { lo, hi }) {
+  async function assessRange(input, ctx, ref, { lo, hi }, { buildRangeNodes, pairsNeedingGraph }) {
     const workDir = ctx.workspace.workDir;
     // Listed through the selected work-item store (FF-20801), the view each member is then read through too.
     const view = await readWorkItemView(ctx.workspace);
@@ -331,7 +330,7 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
       planned.push({ item, ...await mechanicalPlan(ctx, item, prior, { at, attempts, range: ref }) });
     }
 
-    const nodes = buildRangeNodes({ members, impact: await impactFor(ctx, members), gates });
+    const nodes = buildRangeNodes({ members, impact: await impactFor(ctx, members, pairsNeedingGraph), gates });
     let plan = { schema: PLAN_SCHEMA, item: ref, type: RANGE_PLAN_TYPE, assessed: { at, stage: INITIAL_PLAN_STAGE }, members: refs, nodes };
     // Assessed again from the same facts, the plan is the one already written, byte for byte.
     if (priorRange?.plan != null && JSON.stringify({ members: priorRange.plan.members, nodes: priorRange.plan.nodes }) === JSON.stringify({ members: refs, nodes })) plan = priorRange.plan;
@@ -375,9 +374,10 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
     async run(input, ctx) {
       if (input.decisionReviewRequested) ctx = { ...ctx, decisionReviewRequested: true };
       const ref = typeof input.ref === "string" ? input.ref.trim() : "";
-      const bounds = parseRangeRef(ref);
+      const range = await import("../range-assess.mjs");
+      const bounds = range.parseRangeRef(ref);
       if (input.delivery !== undefined && (bounds || input.add)) refuse("Choose delivery on one milestone before applying additions.", "delivery-conflict");
-      if (bounds !== null) return assessRange(input, ctx, ref, bounds);
+      if (bounds !== null) return assessRange(input, ctx, ref, bounds, range);
       if (input.jointGate === true) {
         throw commandError(`--joint-gate is a joint gate over a range's members; \`${ref}\` is not a range such as 228-230.`, "joint-gate-needs-range", 422);
       }

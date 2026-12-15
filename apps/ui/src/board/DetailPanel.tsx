@@ -175,7 +175,7 @@ export function DetailPanel({
       if (!cancelled) setSpec(docError(error));
     });
     return () => { cancelled = true; };
-  }, [item?.ref, milestone, item?.delivery, item?.syncedAt, refresh, retry]);
+  }, [item, milestone, refresh, retry]);
 
   // A removed register or a method change can retire the selected tab.
   const validTab = tabs.includes(tab);

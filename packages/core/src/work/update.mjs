@@ -272,9 +272,7 @@ async function moveControls({ targetDir, actions, config, dryRun, force = false,
     .filter((item) => item.action === "delete" && String(item.path).replaceAll("\\", "/").startsWith(`${LEGACY_CONTROLS_DIR}/`))
     .map((item) => String(item.path).replaceAll("\\", "/")));
   // 238 — --force removes the retired folder whatever it holds; without it, unrecorded files are kept and named.
-  const remaining = present === null || force
-    ? []
-    : present.map((file) => `${LEGACY_CONTROLS_DIR}/${file}`).filter((file) => !removing.has(file));
+  const remaining = force ? [] : (present ?? []).map((file) => `${LEGACY_CONTROLS_DIR}/${file}`).filter((file) => !removing.has(file));
 
   let folderRemoved = false;
   if (present !== null && remaining.length === 0) {

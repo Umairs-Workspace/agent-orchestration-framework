@@ -1,7 +1,5 @@
-import { publishSpecCases } from "../acceptor/spec-tests.mjs";
 import { normaliseReport } from "../grade.mjs";
 import { isExcludedTest, isSuiteFile } from "../testing/suites.mjs";
-import { deliveryStatus } from "../delivery-transition.mjs";
 import { readPlan } from "../plan-store.mjs";
 
 // Application composition supplies execution, the importer scan and shared work services.
@@ -335,6 +333,7 @@ async function runTest(input, deps = {}) {
     const matches = (await items?.() ?? []).filter(item => item.ref === input.item && item.type === "milestone" && item.dir);
     if (matches.length !== 1) return refused(form, "test-item-invalid", "Name the exact ref of one local spec milestone.", { verbose });
     [owner] = matches;
+    const { deliveryStatus } = await import("../delivery-transition.mjs");
     const { plan } = await readPlan(owner.dir) ?? {};
     revision = plan?.assessed?.revision;
     if ((await deliveryStatus(owner)).delivery !== "spec" || plan?.item !== owner.ref || plan.type !== "milestone"
@@ -495,7 +494,10 @@ async function runTest(input, deps = {}) {
           exit,
           wallMs,
         });
-        if (owner) await publishSpecCases(owner, written);
+        if (owner) {
+          const { publishSpecCases } = await import("../acceptor/spec-tests.mjs");
+          await publishSpecCases(owner, written);
+        }
         recorded = Object.freeze({ id: written.id, instant: written.instant, key: written.key, result: written.result,
           ...(owner ? { item: owner.ref, spec: written.spec } : {}) });
       } catch (error) {

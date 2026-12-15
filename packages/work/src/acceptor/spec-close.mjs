@@ -5,10 +5,12 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { commandError } from "@aof/contracts/error";
 import { writeText } from "@aof/foundation/fs";
-import { parseFrontmatter, recordDoc, specReceipt as marker } from "../records.mjs";
+import { closesEpoch } from "../lifecycle.mjs";
+import { specPaths } from "../plan-store.mjs";
+import { isSpecSignOff, parseFrontmatter, recordDoc, specReceipt as marker } from "../records.mjs";
 
 const hash = value => createHash("sha256").update(value).digest("hex");
-const pendingFile = item => path.join(item.dir, "execution", "spec-close.json");
+const pendingFile = item => path.join(item.dir, specPaths.pending);
 const outcomeFile = item => path.join(item.dir, "OUTCOME.md");
 const specFile = item => path.join(item.dir, "SPEC.md");
 const optional = file => readFile(file, "utf8").catch(error => {
@@ -25,7 +27,7 @@ async function reclaim(lock) {
   try {
     const [owner] = await readdir(lock);
     if (owner) {
-      const pid = /^(\d+)-/.exec(owner)?.[1];
+      const pid = /^(?<pid>[1-9]\d*)-[a-f0-9-]{36}$/u.exec(owner)?.groups.pid;
       if (!pid) return;
       try { process.kill(Number(pid), 0); return; }
       catch (error) { if (error.code !== "ESRCH") return; }
@@ -89,12 +91,13 @@ function renderOutcome(snapshot, receipt) {
 // and the staged outcome to the same receipt, without hashing the generated receipt itself.
 export async function prepareSpecClose({ item, source, revision, content, signOff, checks = [], at, runId, recheck }) {
   const meta = parseFrontmatter(source);
-  if (item.type !== "milestone" || recordDoc(item) !== "SPEC.md" || meta.delivery !== "spec" || meta.status === "done"
+  if (item.type !== "milestone" || recordDoc(item) !== "SPEC.md" || meta.delivery !== "spec" || closesEpoch(meta.status)
       || ![revision, content, at, runId].every(value => typeof value === "string" && value.trim())
-      || typeof recheck !== "function" || !/^## Sign-off[ \t]*\r?\n/u.test(signOff)) {
+      || typeof recheck !== "function" || typeof signOff !== "string"
+      || !signOff.includes("\n") || !isSpecSignOff(signOff.split("\n", 1)[0])) {
     refuse("A spec close requires an open owner, verified revision and generated sign-off.");
   }
-  if (/^## Sign-off[ \t]*\r?$/mu.test(source)) refuse("Remove the existing sign-off from the open SPEC before retrying.");
+  if (source.split("\n").some(isSpecSignOff)) refuse("Remove the existing sign-off from the open SPEC before retrying.");
   if (await optional(specFile(item)) !== source) refuse("The spec changed before staging " + item.ref + ".");
   const draft = await optional(outcomeFile(item));
   const title = meta.title || item.title || item.slug || item.ref;
@@ -133,7 +136,7 @@ export async function recoverSpecClose(item) {
   if (staged === null) return null;
   const spec = await readFile(specFile(item), "utf8");
   const meta = parseFrontmatter(spec);
-  if (meta.status !== "done") return null;
+  if (!closesEpoch(meta.status)) return null;
   let proposal;
   try { proposal = JSON.parse(staged); }
   catch { refuse("The pending spec close for " + item.ref + " is unreadable."); }

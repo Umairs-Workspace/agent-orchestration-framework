@@ -2,9 +2,6 @@ import { readFile, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
 import { currentBuildRun, isReviewRun } from "../review-capture.mjs";
-import { createSpecStatus } from "../acceptor/spec-status.mjs";
-import { withSpecClose, recoverSpecClose } from "../acceptor/spec-close.mjs";
-import { deliveryStatus } from "../delivery-transition.mjs";
 import { itemStatusEdges } from "../lifecycle.mjs";
 import { budgetGroup } from "../doctor/budget.mjs";
 import { parseFeature } from "../feature-parse.mjs";
@@ -605,8 +602,6 @@ async function admitThroughRatchet(item, input, ctx, toStatus) {
   };
 }
 
-const spec = createSpecStatus({ readRuns, specContent, runRecordPath, runNodeRecordPath });
-
 const itemStatusCommand = {
   id: "work:status",
   input: {
@@ -653,6 +648,11 @@ const itemStatusCommand = {
   },
 
   async run(input, ctx) {
+    // Registry construction also runs for read-only lookup. Only status needs publication.
+    const { withSpecClose, recoverSpecClose } = await import("../acceptor/spec-close.mjs");
+    const { createSpecStatus } = await import("../acceptor/spec-status.mjs");
+    const { deliveryStatus } = await import("../delivery-transition.mjs");
+    const spec = createSpecStatus({ readRuns, specContent, runRecordPath, runNodeRecordPath });
     const ref = typeof input.ref === "string" ? input.ref.trim() : "";
     if (ref === "") throw commandError("A work ref is required.", "missing-ref", 400);
     const toStatus = typeof input.status === "string" ? input.status.trim() : "";
