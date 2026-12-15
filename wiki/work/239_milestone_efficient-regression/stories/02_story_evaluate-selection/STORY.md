@@ -10,8 +10,10 @@ created: 2026-12-15
 updated: 2026-12-15
 schema: 1
 aofVersion: 0.1.0
-reads: []
-files: []
+adrs: [ADR-001]
+depends: [239/01]
+reads: [wiki/work/239_milestone_efficient-regression/SPEC.md, wiki/work/239_milestone_efficient-regression/SECURITY.md, wiki/work/239_milestone_efficient-regression/ARCHITECTURE.md#adr-001-explain-the-complete-change-before-narrowing, wiki/planning/research/RESEARCH-test-selection-and-regression.md]
+files: [scripts/test-selection-replay.mjs, test/fixtures/selection/incidents.json, test/testing/test-selection-replay.test.mjs, test/testing/index.mjs, .github/workflows/test.yml]
 ---
 # 239/02 · Catch missed regressions before trusting automatic selection
 
@@ -20,6 +22,8 @@ files: []
 As a maintainer, I want to compare proposed checks with known failures so that faster acceptance cannot silently hide a regression.
 
 ## Tasks
+
+- [ ] `tasks/00_compare.feature` — Check selection against independent observations
 
 ## Notes
 

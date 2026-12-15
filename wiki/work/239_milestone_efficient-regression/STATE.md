@@ -33,3 +33,14 @@ Neither result signs off this milestone.
 - [ ] Demonstrate a narrow fix, an affected shared fixture and an unknown consumer in both modes.
 - [ ] Interrupt a run, recover the missing work and show the operator’s decline survives a runtime switch.
 - [ ] Compare coverage and elapsed time against the same inventory, including failures and interruptions.
+
+## Refinement
+
+Security applies because the gate consumes external results and approval records.
+Compliance does not apply. No additional personal or regulated data is required.
+Graphify was unavailable (graphify-missing). Source inspection identified the
+shared importer scan, ledger writer, command boundary and sharded report reader.
+The debt lookup returned no matches for the gate, test command or sharded runner.
+Decision review and the configured advisor are off. Memory recall used the lexical
+fallback and surfaced the existing resume and single-selector contracts.
+ADR-003 diagram not drawn: diagram-generator-missing. The brief is in ARCHITECTURE.md.

@@ -10,8 +10,10 @@ created: 2026-12-15
 updated: 2026-12-15
 schema: 1
 aofVersion: 0.1.0
-reads: []
-files: []
+adrs: [ADR-003]
+depends: []
+reads: [wiki/work/239_milestone_efficient-regression/SPEC.md, wiki/work/239_milestone_efficient-regression/SECURITY.md, wiki/work/239_milestone_efficient-regression/ARCHITECTURE.md#adr-003-count-completed-work-once-across-interruptions, scripts/test-sharded.mjs, scripts/test-shard.mjs]
+files: [scripts/test-workspace.mjs, scripts/test-harness.mjs, scripts/test.mjs, test/command/command-core-contract.test.mjs, test/golden/work-stream.test.mjs, test/golden/work-stream.lane.mjs, test/golden/fixtures/work-stream/run-case.mjs, test/support/golden/harness.mjs, test/support/golden/work-stream.mjs, test/command/native-units.test.mjs, test/command/index.mjs]
 ---
 # 239/07 · Reduce AOF test startup costs while preserving coverage
 
@@ -20,6 +22,8 @@ files: []
 As an AOF contributor, I want independently runnable checks and fewer redundant processes so that fast checks reach me promptly and a failure names the responsible suite.
 
 ## Tasks
+
+- [ ] `tasks/00_inventory.feature` — Preserve the case inventory with fewer process starts
 
 ## Notes
 

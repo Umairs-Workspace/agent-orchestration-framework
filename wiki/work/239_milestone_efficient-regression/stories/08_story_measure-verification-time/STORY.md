@@ -10,8 +10,10 @@ created: 2026-12-15
 updated: 2026-12-15
 schema: 1
 aofVersion: 0.1.0
-reads: []
-files: []
+adrs: [ADR-003]
+depends: []
+reads: [wiki/work/239_milestone_efficient-regression/SPEC.md, wiki/work/239_milestone_efficient-regression/SECURITY.md, wiki/work/239_milestone_efficient-regression/ARCHITECTURE.md#adr-003-count-completed-work-once-across-interruptions, scripts/test-sharded-report.mjs, packages/work/src/regression-record.mjs]
+files: [scripts/test-sharded.mjs, scripts/test-sharded-pool.mjs, scripts/test-harness.mjs, scripts/test-timings.mjs, scripts/benchmark-verification.mjs, packages/work/src/commands/regression-gate.mjs, packages/work/src/testing/verification-time.mjs, test/testing/test-sharded-report.test.mjs, wiki/work/TESTING.md]
 ---
 # 239/08 · Make the 30-minute verification target measurable
 
@@ -20,6 +22,8 @@ files: []
 As an operator, I want realistic estimates and an elapsed-time breakdown so that I can tell whether a verification decision will fit the available time and what to fix when it does not.
 
 ## Tasks
+
+- [ ] `tasks/00_budget.feature` — Account for elapsed verification time
 
 ## Notes
 

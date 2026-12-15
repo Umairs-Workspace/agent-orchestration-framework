@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "item": "239",
+  "type": "milestone",
+  "assessed": {
+    "at": "2026-12-15T23:51:06.318Z",
+    "stage": "intake",
+    "judgement": "done",
+    "adrs": [
+      "ADR-001",
+      "ADR-002",
+      "ADR-003"
+    ],
+    "security": true,
+    "delivery": "acceptance-criteria",
+    "deliveryReason": null,
+    "revision": "e4cb58cb485f5d873a27f6be3dcf9d75cfa7da440374d16deece8f19d00087aa"
+  },
+  "range": null,
+  "steps": [
+    {
+      "step": "refine",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "build",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "security-review",
+      "required": true,
+      "source": "signal",
+      "reason": "the milestone 239_milestone_efficient-regression holds SECURITY.md",
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "benchmark",
+      "required": true,
+      "source": "model",
+      "reason": "ADR-003 requires measured verification time, interruption and parity on a representative case mix.",
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "verify",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    }
+  ]
+}

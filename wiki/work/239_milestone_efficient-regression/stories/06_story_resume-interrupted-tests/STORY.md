@@ -10,8 +10,10 @@ created: 2026-12-15
 updated: 2026-12-15
 schema: 1
 aofVersion: 0.1.0
-reads: []
-files: []
+adrs: [ADR-003]
+depends: []
+reads: [wiki/work/239_milestone_efficient-regression/SPEC.md, wiki/work/239_milestone_efficient-regression/SECURITY.md, wiki/work/239_milestone_efficient-regression/ARCHITECTURE.md#adr-003-count-completed-work-once-across-interruptions, packages/work/src/testing/record.mjs, scripts/test-shard.mjs]
+files: [scripts/test-sharded.mjs, scripts/test-sharded-pool.mjs, scripts/test-sharded-report.mjs, scripts/test-checkpoint.mjs, packages/work/src/commands/regression-gate.mjs, packages/work/src/testing/checkpoint.mjs, test/testing/test-sharded-report.test.mjs]
 ---
 # 239/06 · Recover verified progress after an interruption
 
@@ -20,6 +22,8 @@ files: []
 As a verifier, I want a stopped run to tell me exactly what completed so that I can safely finish the missing work without starting over.
 
 ## Tasks
+
+- [ ] `tasks/00_recover.feature` — Recover evidence after a runner interruption
 
 ## Notes
 

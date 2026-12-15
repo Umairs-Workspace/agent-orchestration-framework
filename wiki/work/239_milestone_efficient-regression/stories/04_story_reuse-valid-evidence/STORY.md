@@ -10,8 +10,10 @@ created: 2026-12-15
 updated: 2026-12-15
 schema: 1
 aofVersion: 0.1.0
-reads: []
-files: []
+adrs: [ADR-002]
+depends: []
+reads: [wiki/work/239_milestone_efficient-regression/SPEC.md, wiki/work/239_milestone_efficient-regression/SECURITY.md, wiki/work/239_milestone_efficient-regression/ARCHITECTURE.md#adr-002-account-for-obligations-at-the-existing-acceptance-boundary, packages/work/src/commands/item-status.mjs, packages/work/src/testing/toolchain.mjs]
+files: [packages/work/src/testing/targeted.mjs, packages/work/src/testing/evidence.mjs, packages/work/src/testing/record.mjs, packages/work/src/commands/test.mjs, packages/work/src/commands/regression-gate.mjs, test/testing/test-run-record.test.mjs, test/run/regression-gate.test.mjs, test/fixtures/application/command-inventory.json]
 ---
 # 239/04 · Run only the checks still needed for sign-off
 
@@ -20,6 +22,8 @@ files: []
 As a verifier, I want to see which earlier passes are still valid after an edit so that I can sign off the complete plan without repeating unaffected tests.
 
 ## Tasks
+
+- [ ] `tasks/00_reconcile.feature` — Reconcile prior local and CI passes
 
 ## Notes
 

@@ -10,8 +10,10 @@ created: 2026-12-15
 updated: 2026-12-15
 schema: 1
 aofVersion: 0.1.0
-reads: []
-files: []
+adrs: [ADR-002]
+depends: []
+reads: [wiki/work/239_milestone_efficient-regression/SPEC.md, wiki/work/239_milestone_efficient-regression/SECURITY.md, wiki/work/239_milestone_efficient-regression/ARCHITECTURE.md#adr-002-account-for-obligations-at-the-existing-acceptance-boundary, packages/work/src/testing/baseline.mjs, packages/work/src/testing/importers.mjs]
+files: [packages/work/src/commands/test.mjs, packages/work/src/testing/diagnostics.mjs, packages/work/src/testing/record.mjs, test/testing/test-fix-rounds.test.mjs]
 ---
 # 239/03 · Check a fix with the smallest reliable test run
 
@@ -20,6 +22,8 @@ files: []
 As a developer, I want build to identify the failing behaviour and its affected consumers so that I can confirm a correction without waiting for an entire regression run.
 
 ## Tasks
+
+- [ ] `tasks/00_diagnose.feature` — Check the correction without an exploratory full run
 
 ## Notes
 

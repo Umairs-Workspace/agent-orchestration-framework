@@ -4,7 +4,7 @@ delivery: acceptance-criteria
 number: 239
 slug: efficient-regression
 title: "Verify changes without repeating unnecessary tests"
-status: not-started
+status: in-progress
 owner: product-owner
 created: 2026-12-15
 updated: 2026-12-15
