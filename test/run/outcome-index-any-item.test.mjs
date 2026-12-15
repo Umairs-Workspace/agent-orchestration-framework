@@ -79,6 +79,26 @@ const deliveryOf = (records) => records.filter((r) => DELIVERY.has(r.recordType)
 const capabilitiesOf = (records) => records.filter((r) => r.recordType === "capability");
 
 export const outcomeIndexAnyItemTests = [
+  {
+    name: "236/04 E6 · fresh indexing ignores a draft and an interrupted publication until both receipts agree",
+    async run() {
+      const { projectRoot, workDir } = await makeStream();
+      try {
+        const dir = await item(workDir, { number: "12", type: "milestone", slug: "export", outcome: "CSV" });
+        const receipt = "<!-- aof-spec-close: " + "a".repeat(64) + " -->\n";
+        const spec = status => "---\ntype: milestone\ndelivery: spec\nstatus: " + status + "\n---\n";
+        const read = async () => capabilitiesOf(await buildRecords(null, { workDir, projectRoot }));
+        await writeFile(path.join(dir, "SPEC.md"), spec("in-review"));
+        assert.deepEqual(await read(), []);
+        await writeFile(path.join(dir, "SPEC.md"), spec("done") + receipt);
+        assert.deepEqual(await read(), []);
+        await writeFile(path.join(dir, "OUTCOME.md"), receipt + outcomeDoc("CSV"));
+        assert.equal((await read()).length, 1);
+      } finally {
+        await rm(projectRoot, { recursive: true, force: true });
+      }
+    },
+  },
   // ==================================================================
   // Scenario Outline: an OUTCOME.md is read from any item that carries one.
   // The read is PATH-DRIVEN and consults no type — which is why the spike row

@@ -3,6 +3,7 @@ import { commandError } from "@aof/contracts/error";
 import { currentRunPhase } from "@aof/contracts/legacy-run-values";
 import { PLAN_STEPS, PLAN_STEP_SCOPES, RANGE_ANSWERS, STEP, executionScopes, requiredSteps, validatePlan } from "@aof/contracts/work-plan";
 import { listRangePlans, readPlan, readRangeRecord } from "./plan-store.mjs";
+import { isLiveStreamRow } from "./discovery.mjs";
 import { planDelivery } from "./delivery-transition.mjs";
 import { readWorkItemView } from "./store/work-item-store.mjs";
 import { appendRecordLine } from "./records.mjs";
@@ -107,7 +108,7 @@ export async function checkDeliveryPlan(item, plan, workspace, readRuns) {
   }
   if (held.delivery === "acceptance-criteria") {
     const view = await readWorkItemView(workspace);
-    const stories = view.items.filter(row => row.type === "story" && row.parent === item.ref && !row.archived);
+    const stories = view.items.filter(row => row.type === "story" && row.parent === item.ref && isLiveStreamRow(row));
     const statuses = await Promise.all(stories.map(row => view.frontmatter(row)));
     if (!stories.length || statuses.some(meta => meta?.status !== "done")) {
       throw commandError("Refine and accept the stories of " + item.ref + " before accepting the milestone.", PLAN_STEP_MISSING, 409);

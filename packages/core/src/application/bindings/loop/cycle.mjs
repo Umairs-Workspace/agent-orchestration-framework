@@ -101,9 +101,10 @@ export function assembleLoopCycle({ commandsResolveServices, loopChildDriveServi
   const settleCodeReview = implementation.settleCodeReview;
   // 229/08 — the lenses a built story owes, and the item steps a plan places before a drive.
   const settleReviews = implementation.settleReviews;
+  const settleResumedReview = implementation.settleResumedReview;
   const settleItemSteps = implementation.settleItemSteps;
   const settleApproval = implementation.settleApproval;
   const transitionOptionsFor = implementation.transitionOptionsFor;
 
-  return { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, reenterPrimaryAsks, repairLaneHalt, retryUntilTerminal, runBrief, settleCodeReview, settleApproval, settleDriven, settleItemSteps, settleReviews, settleStoryCycle, transitionOptionsFor };
+  return { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, reenterPrimaryAsks, repairLaneHalt, retryUntilTerminal, runBrief, settleCodeReview, settleApproval, settleDriven, settleItemSteps, settleReviews, settleResumedReview, settleStoryCycle, transitionOptionsFor };
 }

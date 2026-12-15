@@ -62,7 +62,7 @@ async function milestone(fx, ref, delivery, steps) {
   const dir = path.join(fx.workDir, `${ref}_milestone_export`);
   await mkdir(dir, { recursive: true });
   const spec = path.join(dir, "SPEC.md");
-  const text = `---\ntype: milestone\nnumber: ${ref}\nslug: export\ntitle: Export\nstatus: in-progress\ncreated: 2026-12-12\nupdated: 2026-12-12\nschema: 1\ndelivery: ${delivery}\n---\n# Export\n\n## Acceptance\nExport the current page.\n`;
+  const text = `---\ntype: milestone\nnumber: ${ref}\nslug: export\ntitle: Export\nstatus: in-progress\ncreated: 2026-12-12\nupdated: 2026-12-12\nschema: 1\ndelivery: ${delivery}\n---\n# Export\n\n## Acceptance\n- [page] agent | Export the current page.\n`;
   await writeFile(spec, text);
   if (!steps) return;
   await writePlan(dir, ref, "milestone", steps, { delivery });

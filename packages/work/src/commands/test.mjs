@@ -1,5 +1,8 @@
+import { publishSpecCases } from "../acceptor/spec-tests.mjs";
 import { normaliseReport } from "../grade.mjs";
 import { isExcludedTest, isSuiteFile } from "../testing/suites.mjs";
+import { deliveryStatus } from "../delivery-transition.mjs";
+import { readPlan } from "../plan-store.mjs";
 
 // Application composition supplies execution, the importer scan and shared work services.
 export function createTestCommand({ walkSuiteFiles, changedFiles, changedBetween = null, scanImporters, workspaceExportMap, launchRunner, resolveTestToolchain, testRecord = null, storyWorkItems = null, readRuns = null, isRunning = null, baselineServices = null, noProgressBound = null }) {
@@ -130,9 +133,10 @@ const refused = (form, code, message, extra = {}) =>
 
 // BOTH STREAMS, AND THE EXIT CODE. A GREEN-READING REPORT BESIDE A NON-ZERO EXIT IS A
 // CONTRADICTION, never a pass: it is the exact shape a stdout-only capture produces.
-function readReport(observed, format) {
+function readReport(observed, format, forSpec = false) {
   const text = `${observed.stdout ?? ""}\n${observed.stderr ?? ""}`;
-  const normalised = normaliseReport(text, format);
+  // An expected failure is not proof, even when a TAP producer emits "ok".
+  const normalised = normaliseReport(forSpec && format === "tap" ? text.replace(/(\s#\s*)todo\b/giu, "$1skip") : text, format);
   const failures = normalised.ok ? normalised.failures : [];
   const cases = normalised.ok ? normalised.cases : [];
   const contradiction = observed.outcome === "exited"
@@ -145,6 +149,20 @@ function readReport(observed, format) {
     failures: Object.freeze(failures.map((entry) => Object.freeze({ ...entry }))),
     contradiction,
   });
+}
+
+// Only a finished, readable report can supply verdicts. A repeated name
+// cannot unambiguously prove a pass. Preserve failures even in a mixed run.
+function specCases(runner, report, exit) {
+  if (runner.outcome !== "exited" || !report.ok || report.contradiction) return [];
+  const cases = new Map();
+  for (const { name, status } of report.cases) {
+    if (!name || cases.get(name) === "failed") continue;
+    if (status === "failed") cases.set(name, status);
+    else cases.set(name, cases.has(name) || exit !== 0 ? null : status);
+  }
+  return [...cases].filter(([, status]) => status === "passed" || status === "failed")
+    .map(([name, status]) => ({ name, status }));
 }
 
 // ── STORY WORK (210/ADR-007) ─────────────────────────────────────────────────────────────────
@@ -271,7 +289,9 @@ async function runTest(input, deps = {}) {
   } = deps;
 
   const verbose = input?.verbose === true;
-  const fresh = input?.fresh === true;
+  // Evidence belongs to this explicit owner. An unrelated ledger hit, even
+  // one covering every requested suite, cannot answer an evidence request.
+  const fresh = input?.fresh === true || input?.item !== undefined;
   const named = [...new Set((Array.isArray(input?.files) ? input.files : []).map(posix).filter((file) => file.length > 0))];
   const reason = typeof input?.reason === "string" && input.reason.trim() !== "" ? input.reason : null;
 
@@ -305,6 +325,21 @@ async function runTest(input, deps = {}) {
         `the whole tree is refused inside story work — story ${story.ref} has a running run in this checkout. The whole tree is the regression gate's. Use \`aof test --failed\` for a fix round, or \`aof test <suite>… --reason "<why>"\` for the suites your change reaches; \`aof test --suggest\` lists them.`,
         { verbose, storyWork: Object.freeze({ ref: story.ref }) },
       );
+    }
+  }
+
+  let owner = null;
+  let revision = null;
+  if (input.item !== undefined) {
+    if (form !== "named") return refused(form, "test-item-form", "--item requires named suites and --reason.", { verbose });
+    const matches = (await items?.() ?? []).filter(item => item.ref === input.item && item.type === "milestone" && item.dir);
+    if (matches.length !== 1) return refused(form, "test-item-invalid", "Name the exact ref of one local spec milestone.", { verbose });
+    [owner] = matches;
+    const { plan } = await readPlan(owner.dir) ?? {};
+    revision = plan?.assessed?.revision;
+    if ((await deliveryStatus(owner)).delivery !== "spec" || plan?.item !== owner.ref || plan.type !== "milestone"
+        || plan.assessed?.delivery !== "spec" || typeof revision !== "string" || !revision.trim()) {
+      return refused(form, "test-item-invalid", "Assess the spec milestone before recording test evidence.", { verbose });
     }
   }
 
@@ -375,7 +410,7 @@ async function runTest(input, deps = {}) {
   let flight = null;
   if (record != null) {
     try {
-      ledger ??= await record.openLedger({ projectRoot });
+      ledger ??= await record.openLedger({ projectRoot, ...(owner ? { item: owner } : {}) });
       if (ledger.ok === true) {
         flight = fresh
           ? { lock: await record.tryLock(ledger, asked), reclaimed: false }
@@ -388,13 +423,16 @@ async function runTest(input, deps = {}) {
   }
 
   try {
+    if (owner && !ledger?.content) {
+      return refused(form, "test-item-content", ledger?.reason ?? "Cannot identify the tested content for this milestone.", { verbose });
+    }
     // THE WHOLE TREE IS LAUNCHED WITH AN EMPTY SELECTION, and only from here (FF-21003): the runner
     // runs everything by its own declared arguments. A named run hands it exactly its names.
     const selectionFiles = form === "all" ? [] : selected;
     const started = clock();
     const observed = await run(toolchain, selectionFiles, { cwd: projectRoot });
     const wallMs = clock() - started;
-    const report = readReport(observed, toolchain.report.format);
+    const report = readReport(observed, toolchain.report.format, owner != null);
 
     const failed = report.failures.length > 0 || report.contradiction || !report.ok;
     const runner = Object.freeze({
@@ -442,6 +480,7 @@ async function runTest(input, deps = {}) {
       try {
         const written = await record.writeRecord(ledger, {
           ...selection,
+          ...(owner ? { item: owner.ref, spec: { revision, content: ledger.content, cases: specCases(runner, report, exit) } } : {}),
           scope: form === "all" ? "all" : form,
           askedScope: form,
           mode: form,
@@ -456,7 +495,9 @@ async function runTest(input, deps = {}) {
           exit,
           wallMs,
         });
-        recorded = Object.freeze({ id: written.id, instant: written.instant, key: written.key, result: written.result });
+        if (owner) await publishSpecCases(owner, written);
+        recorded = Object.freeze({ id: written.id, instant: written.instant, key: written.key, result: written.result,
+          ...(owner ? { item: owner.ref, spec: written.spec } : {}) });
       } catch (error) {
         notRecorded = `the record could not be written (${error?.code ?? error?.message ?? error})`;
       }
@@ -530,6 +571,7 @@ function recordClauses(out) {
   if (out.reused != null) clauses.push(`answered from the run of ${out.reused.instant} (tree ${out.reused.key.slice(0, 7)})`);
   else if (out.recorded != null) clauses.push(`recorded (tree ${out.recorded.key.slice(0, 7)})`);
   else if (out.notRecorded != null) clauses.push(`not recorded: ${out.notRecorded}`);
+  if (out.recorded?.spec) clauses.push(`item ${out.recorded.item} · test ${out.recorded.id} · ${out.recorded.spec.cases.length} case verdicts`);
   if (out.fresh && out.launched) clauses.push("fresh run");
   if (out.reclaimed) clauses.push("reclaimed a stale lock");
   return clauses;
@@ -606,6 +648,7 @@ const testCommand = {
     type: "object",
     properties: {
       files: { type: "array", items: { type: "string" } },
+      item: { type: "string" },
       reason: { type: ["string", "null"] },
       suggest: { type: "boolean" },
       failed: { type: "boolean" },
@@ -635,8 +678,9 @@ const testCommand = {
   cli: {
     route: ["test"],
     spec: {
-      usage: 'aof test <suite>… --reason "<why>" | --suggest | --failed | --all [--fresh] [--verbose] [--json]',
+      usage: 'aof test <suite>… --reason "<why>" [--item <ref>] | --suggest | --failed | --all [--fresh] [--verbose] [--json]',
       flags: {
+        item: { type: "string", description: "record fresh case verdicts for an assessed spec milestone" },
         reason: { type: "string", description: "why these suites — required by a named run, and recorded beside its result" },
         suggest: { type: "boolean", description: "list the suites a working-tree change reaches (imports, via a helper, or names it) — runs nothing" },
         failed: { type: "boolean", description: "a fix round: the last red's failures plus the suites the fix reaches" },
@@ -648,6 +692,7 @@ const testCommand = {
 
     argv: (positionals, options) => ({
       files: positionals,
+      ...(options.item === undefined ? {} : { item: options.item }),
       reason: options.reason ?? null,
       suggest: options.suggest === true,
       failed: options.failed === true,

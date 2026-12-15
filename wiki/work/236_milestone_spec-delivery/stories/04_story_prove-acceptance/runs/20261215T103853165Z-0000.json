@@ -1,0 +1,124 @@
+{
+  "runId": "20261215T103853165Z-0000",
+  "itemRef": "236/04",
+  "state": "failed",
+  "attempt": 1,
+  "outcome": "failed",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "236/04",
+      "node": null,
+      "buildRunId": "20261215T103853165Z-0000",
+      "baseline": "eb892429789e4068bbe5a5abcd778fd246c35428",
+      "work": "wiki/work",
+      "tasks": "wiki/work/236_milestone_spec-delivery/stories/04_story_prove-acceptance/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/commands/item-status.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/plan-gate.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/testing/record.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/records.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/item-transitions.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/run-complete.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/questions.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/regression-gate.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/acceptor/spec-evidence.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/acceptor/spec-close.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/audit/controls.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/item-status.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/status-gate.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/records.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/transitions.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/plan/accept-plan-gate.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-spec-acceptance.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/index.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [],
+      "blockers": []
+    }
+  },
+  "createdAt": "2026-12-15T10:38:53.165Z",
+  "updatedAt": "2026-12-15T12:01:40.840Z",
+  "failureReason": "test-fix-stopped",
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

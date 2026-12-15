@@ -423,7 +423,13 @@ export const archTests = [
       for (const leaf of ["work/src/decision-review", "work/src/plan-store", "core/src/work/bundle", "work-loop/src/decision-review/driver"]) {
         assert.ok(!sinkGraph.seen.has(path.join(root, "packages", leaf + ".mjs")), leaf);
       }
-      assert.equal(sinkGraph.seen.size, 205, "the configured worker facade includes the lane status transition alongside native phases and questions, the drive's loop-session ports and review snapshot, the integration registry's contributions, the awake clock, the operator profile, the graph path, the local config and the methodology registry");
+      // 236/00–04 — worker configuration reads the delivery vocabulary (205 -> 206).
+      // The review snapshot still loads no spec verifier or publication module.
+      assert.ok(sinkGraph.seen.has(path.join(root, "packages/contracts/src/delivery.mjs")), "the shared delivery vocabulary");
+      for (const file of ["spec-tests", "spec-status", "spec-close", "spec-evidence"]) {
+        assert.ok(!sinkGraph.seen.has(path.join(root, "packages/work/src/acceptor", file + ".mjs")), file);
+      }
+      assert.equal(sinkGraph.seen.size, 206, "the configured worker facade includes delivery and the lane status transition alongside native phases and questions, the drive's loop-session ports and review snapshot, the integration registry's contributions, the awake clock, the operator profile, the graph path, the local config and the methodology registry");
       assert.ok(sinkGraph.seen.size > graph.seen.size, `the session driver reaches ${graph.seen.size} modules versus the sink's ${sinkGraph.seen.size}`);
     },
   },

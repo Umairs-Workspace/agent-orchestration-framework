@@ -471,6 +471,35 @@ export const loopRunsTheNewStepsTests = [
     }),
   },
 
+  {
+    name: "236/04 E3 · a direct autonomous verify waits for the named human result and records the operator answer",
+    run: () => withFixture({ codeReview: null }, async fx => {
+      const ref = "12";
+      const dir = path.join(fx.workDir, "12_milestone_export");
+      await mkdir(dir);
+      await writeFile(path.join(dir, "SPEC.md"), [
+        "---", "type: milestone", "number: 12", "slug: export", "title: Export", "delivery: spec",
+        "status: in-progress", "created: 2026-12-12", "updated: 2026-12-12", "schema: 1", "---",
+        "# Export", "", "## Acceptance", "- [display] human | Check descending order.", "",
+      ].join("\n"));
+      await aof.invoke("work:assess", { ref }, fx.ctx);
+      fx.ctx.askWait = askWait(fx);
+      const registry = codeReviewRegistry(fx, { overrides: {
+        "work:drive-verify": async () => ({ outcome: "needs-input", sessionId: "verifier" }),
+      } });
+      const first = await runLoop(fx, registry, { scope: ref, autonomous: true });
+      assert.equal(first.state.act.stop, "session-needs-input", JSON.stringify(first.state.act));
+      assert.deepEqual(registry.of("work:drive-verify"), []);
+      const [run] = await approveRuns(fx, ref);
+      assert.deepEqual(run.brief.approve.spec.ids, ["display"]);
+      assert.match((await readAsk(fx.asksDir, run.runId)).question, /\[display\] Check descending order/);
+      await answer(fx, ref, "Approve");
+      await runLoop(fx, registry, { scope: ref, resume: true }).catch(error => assert.fail(error.message + " " + JSON.stringify(error.lines)));
+      const current = await aof.invoke("work:status", { ref, evidence: true }, fx.ctx);
+      assert.equal(current.specEvidence.checks[0]?.id, "display", JSON.stringify(current.specEvidence));
+      assert.equal(current.specEvidence.checks[0].actor, (await approveRuns(fx, ref))[0].asks[0].by);
+    }),
+  },
   // ---- task 02 · an approval waits for a person ------------------------------------------------------------
   {
     name: `${T02} E6 — the loop asks "Approve verify for 229?" with the plan's reason and its two options, and parks`,

@@ -1,9 +1,9 @@
 {
   "runId": "20261215T013152701Z-0000",
   "itemRef": "236/03",
-  "state": "running",
+  "state": "failed",
   "attempt": 1,
-  "outcome": null,
+  "outcome": "failed",
   "sessionId": null,
   "brief": {
     "phase": "build",
@@ -16,11 +16,11 @@
     }
   },
   "createdAt": "2026-12-15T01:31:52.701Z",
-  "updatedAt": "2026-12-15T01:31:52.701Z",
-  "failureReason": null,
+  "updatedAt": "2026-12-15T10:37:29.469Z",
+  "failureReason": "runtime_offline",
   "heartbeatAt": null,
   "retryOf": null,
-  "reclaimedAt": null,
+  "reclaimedAt": "2026-12-15T10:37:29.469Z",
   "node": null,
   "resumeAfter": null,
   "spend": null,

@@ -145,6 +145,7 @@ import { workStreamBoundaryTests } from "./acd-work-stream-golden-boundary.test.
 import { archTests as acdInReviewRunsTheRatchetTests } from "./acd-in-review-runs-the-ratchet.test.mjs";
 import { archTests as acdAcceptanceGatesInTheStatusVerbTests } from "./acd-acceptance-gates-in-the-status-verb.test.mjs";
 // 229/03 FF-22904 — every move to done reaches the plan gate, whose evidence rules have one home.
+import { archTests as acdSpecAcceptanceTests } from "./acd-spec-acceptance.test.mjs";
 import { archTests as acdAcceptRunsThePlanGateTests } from "./acd-accept-runs-the-plan-gate.test.mjs";
 // milestone 228 / story 05 — FF-22805 (see the import note): the control family is `aof work controls`, with no alias.
 import { archTests as acdControlsFamilyRenamedTests } from "./acd-controls-family-renamed.test.mjs";
@@ -229,6 +230,7 @@ export const tests = [
   // milestone 228 / story 00 — FF-22801 (see the import note).
   ...acdInReviewRunsTheRatchetTests,
   ...acdAcceptanceGatesInTheStatusVerbTests,
+  ...acdSpecAcceptanceTests,
   ...acdAcceptRunsThePlanGateTests,
   // milestone 228 / story 05 — FF-22805 (see the import note).
   ...acdControlsFamilyRenamedTests,

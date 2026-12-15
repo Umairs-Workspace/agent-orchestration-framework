@@ -73,7 +73,7 @@ const answered = (observed) => observed.outcome === "exited" && observed.exitCod
 
 // The content key for `projectRoot`, and the store it is filed under. `{ ok: false, reason }`
 // outside a git repository: the run then happens exactly as it always did, and is not recorded.
-async function treeKey({ projectRoot, launch = runBounded, env = process.env } = {}) {
+async function treeKey({ projectRoot, launch = runBounded, env = process.env, item = null } = {}) {
   const located = await git(["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"], { cwd: projectRoot, launch, env });
   if (!answered(located)) return Object.freeze({ ok: false, reason: "no git" });
   const [gitDir, commonDir] = String(located.stdout).split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
@@ -102,10 +102,51 @@ async function treeKey({ projectRoot, launch = runBounded, env = process.env } =
     if (!answered(written) || !/^[0-9a-f]{40,64}$/u.test(key)) {
       return Object.freeze({ ok: false, reason: "the working tree could not be read" });
     }
-    return Object.freeze({ ok: true, key, worktree: gitDir, store: path.join(commonDir, ...RECORD_DIR) });
+    const ledger = { ok: true, key, worktree: gitDir, store: path.join(commonDir, ...RECORD_DIR) };
+    if (item != null) ledger.content = await testedTree(keyed, item, key);
+    return Object.freeze(ledger);
   } finally {
     await rm(scratch, { recursive: true, force: true });
   }
+}
+
+// Compute the evidence key from the very same private index as the ordinary
+// ledger key. Only this owner's generated bookkeeping can change between
+// testing and publication. SPEC, the plan, decisions and OUTCOME stay in scope.
+async function testedTree(keyed, item, key) {
+  // The ordinary review snapshot has no dependency on spec publication.
+  const { isCaseFile } = await import("../acceptor/spec-tests.mjs");
+  const relative = posix(path.relative(keyed.cwd, item.dir));
+  if (relative === ".." || relative.startsWith("../") || path.isAbsolute(relative)) {
+    throw new Error("The tested milestone must be inside the project.");
+  }
+  const prefix = relative ? relative + "/" : "";
+  const names = ["runs", "execution/evidence", "execution/spec-close.json", "REGRESSION.md"];
+  const listed = await git(["--literal-pathspecs", "ls-files", "-z", "--", ...names.map(name => prefix + name)], keyed);
+  if (!answered(listed)) throw new Error("Could not inspect the tested milestone.");
+  const generated = listed.stdout.split("\0").filter(file => {
+    if (!file.startsWith(prefix)) return false;
+    const name = file.slice(prefix.length);
+    return name === "REGRESSION.md" || name === "execution/spec-close.json"
+      || (name.startsWith("execution/evidence/tests/") && isCaseFile(name.slice("execution/evidence/tests/".length)))
+      || /^(?:runs\/(?:[^/]+\/)?|execution\/evidence\/)(?:\d+|\d{8}T\d{9}Z-\d{4,})\.json$/u.test(name);
+  });
+  if (generated.length === 0) return key;
+  for (let start = 0; start < generated.length; start += 200) {
+    const removed = await git(["update-index", "--force-remove", "--", ...generated.slice(start, start + 200)], keyed);
+    if (!answered(removed)) throw new Error("Could not isolate the tested content.");
+  }
+  const written = await git(["write-tree"], keyed);
+  const content = written.stdout?.trim();
+  if (!answered(written) || !/^[0-9a-f]{40,64}$/u.test(content)) throw new Error("Could not identify the tested content.");
+  return content;
+}
+
+async function specContent({ projectRoot, item }) {
+  if (!item?.dir) throw new Error("The tested milestone needs a local checkout.");
+  const tree = await treeKey({ projectRoot, item });
+  if (!tree.ok) throw new Error(tree.reason);
+  return tree.content;
 }
 
 // ── THE ENVIRONMENT IS PART OF THE MATCH, NOT THE KEY (ADR-001 §3) ───────────────────────────
@@ -270,6 +311,7 @@ async function writeRecord({ key, store, environment, worktree }, fields, { now 
       // 210/ADR-006, ADR-005 — the item a gate record was run for, the base a red was measured
       // against, and the latch a fix chain stopped on. Null when they did not apply.
       item: fields.item ?? null,
+      ...(fields.spec ? { spec: fields.spec } : {}),
       baseline: fields.baseline ?? null,
       stopped: fields.stopped ?? null,
       scope: fields.scope,
@@ -473,11 +515,11 @@ async function acquire(ledger, selection, {
 }
 
 // The one entry `runTest` needs: the key, the store and the environment, bundled.
-async function openLedger({ projectRoot, launch, env, host } = {}) {
-  const keyed = await treeKey({ projectRoot, launch, env });
+async function openLedger({ projectRoot, launch, env, host, item } = {}) {
+  const keyed = await treeKey({ projectRoot, launch, env, item });
   if (!keyed.ok) return keyed;
-  return Object.freeze({ ok: true, key: keyed.key, store: keyed.store, worktree: keyed.worktree, environment: currentEnvironment(host) });
+  return Object.freeze({ ...keyed, environment: currentEnvironment(host) });
 }
 
-return { ALL, KEY_DEADLINE_MS, RECORD_DIR, RECORD_LIMIT, WAIT_POLL_MS, acquire, currentEnvironment, findAnswer, findGateRun, findNewestRed, openLedger, readRecordById, readAttachment, recordAnswers, recordsFor, releaseLock, resultOf, treeKey, tryLock, writeAttachment, writeRecord };
+return { ALL, KEY_DEADLINE_MS, RECORD_DIR, RECORD_LIMIT, WAIT_POLL_MS, acquire, currentEnvironment, findAnswer, findGateRun, findNewestRed, openLedger, readRecordById, readAttachment, recordAnswers, recordsFor, releaseLock, resultOf, specContent, treeKey, tryLock, writeAttachment, writeRecord };
 }

@@ -10,10 +10,80 @@ and build plans. Dependencies 229 and 230 are now done. The operator authorised
 the isolated build while 230 awaited its final run. The branch includes 230
 through `0e40e4af`. The 236/00–03 span leaves the parent lifecycle unchanged.
 
-On 2026-12-15 stories 00–02 reached in-review. Story 03 remains in progress
-pending the test handover below. No milestone acceptance was attempted.
+On 2026-12-15 stories 00–03 reached in-review. Story 04 stopped at the test handover. AOF rolled the failed run back to
+`not-started` and kept the implementation and run history. The next eligible
+member is 236/04.
+The full milestone resumed on 2026-12-15. Story 04 cleared its two wave
+failures and reached a second test handover in the archive suite. Story 05
+is held for shared files. Story 06 depends on 04 and 05.
+The failure reactor reset both 04 and 236 to `not-started`. The next
+walk still selects 04. All edits and the earlier reviews are preserved.
+The final verification and regression gate remain outstanding.
+
+Run `20261215T185329429Z-cc8c250dcc2f-55277` cleared the archive handover
+with 340 of 340 checks passing. All 54 native tests and 45 focused checks
+passed. The scoped ladder passed with the same three warnings. Inline
+self-review covered structure, behaviour, craft, security and the board
+correction. Checks included the two application bindings on resume, the
+operator-only answer, stale evidence, draft exclusion and close recovery.
+No blocker remains for 04.
 
 ## Feedback (for retro)
+
+- **236/04 archive handover, 2026-12-15.** Run `20261215T124615786Z-0001`
+  passed 49 native checks and seven loop service checks. Both wave probes
+  passed. AOF's 280-case selection identified ten failures. I wired the
+  resumed review through both application bindings and accounted for the
+  new loop-start module in the directory inventory. All 43 targeted checks
+  then passed, including the operator answer on resume.
+- Fix round `20261215T131635165Z-a625fa2dfdab-22993` passed 382 of 383,
+  clearing all ten failures. The new-suite rule stopped this chain at run 2.
+  The remaining case is `work/archive-is-a-move: 00 every reader that resolves by ref still answers for the archived item, and every walker that answers what-is-next does not`.
+  At `test/work/stream/work-archive-is-a-move.test.mjs:470` the exact row
+  for archived milestone 12 omits 236/02's delivery and decision summary.
+  Actual output reports acceptance-criteria delivery and zero decisions.
+  Update the exact legacy row check while retaining the archive assertions.
+- The production UI build passed with a chunk-size warning. On a static
+  fixture at /board, Chromium opened D1, retained the selected owner after
+  escalation and retried unavailable decisions at 390, 768 and 1280px.
+  The back button wraps into the lane header at the two smaller widths.
+  Recheck the breadcrumb at those widths before final acceptance.
+
+- **236/04 test handover, 2026-12-15.** Run `20261215T103853165Z-0000`
+  ended with `test-fix-stopped`. Both evidence tasks have implementation and
+  passing focused cases. Review is still pending. The 49 package tests passed.
+  Scoped validation returned no findings. Doctor reported zero errors and
+  warnings for the gap at 122, the missing rubric report and unchecked edges.
+- The first registered selection passed 556 of 557 tests. The failure was
+  `210/04 the refusal has no override of any kind`. Moving the story-work
+  check ahead of the new item option fixed it. The isolated case and the
+  fix round both passed that assertion.
+- AOF's first fix request waited for a concurrent 156-suite run. I deliberately
+  used `--failed --fresh` for a separate result and stopped my duplicate
+  waiter after the result came back. The 36-suite round
+  `20261215T120031092Z-98a68b0dabb8-68188` passed 525 of 532 cases.
+  Four failures across three newly failing suites stopped the chain at
+  round 2 under the new-suite rule. No automatic retry is authorised.
+- FF-12706 reported the duplicate archived filter in the plan gate. FF-5301
+  reported the worker import count. Changes since that run use the shared
+  live-row predicate, load the spec case matcher only when needed, and
+  explicitly count the delivery vocabulary while excluding publication code.
+  The isolated recheck passed all eight cases across FF-5301, FF-12706 and
+  FF-23603. All 29 cases in the acceptance plan suite also passed on the
+  shared live-row predicate. These results leave the stop in force.
+- The other two failures are in `test/loop/loop-command-wave.test.mjs`.
+  `129/04 task00 the shell is measured smaller` saw 2,401 lines against a
+  2,387 limit. `129/04 task04 the wave run is minted before the first dispatch
+  and carries the wave; every lane run is its child` saw two milestone runs
+  before dispatch instead of one. Concurrent story 237 edits the same loop
+  and suite. Reconcile both checks on the combined tree before restarting
+  236/04. I left the concurrent changes untouched.
+- AOF classified the following `test/session/agent-session-driver-door.test.mjs`
+  failures as pre-existing on the baseline. They were excluded from its
+  progress count.
+  - 53/00 task00 — all seventeen frozen names are importable by name from src/agent-session-driver.mjs (a LINK-time observable, checked in a fresh process, with a bogus eighteenth as the control)
+  - 53/00 task01 — all 53 import-safe census members still link in one fresh process, and no named binding any of the 54 dependents takes from the sink is undefined
+  - 53/00 task01 — scripts/pin-checkout-id.mjs is parsed but never executed: every sink binding in its static import links in a fresh consumer process
 
 - **236/03 test handover, 2026-12-15.** The first run had three failures in
   570 cases. The rerun cleared all three and passed 261 of 262 cases. AOF
@@ -21,10 +91,30 @@ pending the test handover below. No milestone acceptance was attempted.
   `arch/FF-12702 (acd-number-null-safe): the inventory matches the source files that parse .number`
   in `test/arch/work/acd-number-null-safe.test.mjs`. Commit `0f2f9371` added
   a guarded conversion in `packages/work-loop/src/decision-review/driver.mjs`
-  after the test baseline `c0b0d0bf`. The inventory omits that file. Neither
-  file changed in this span. Operator direction is needed before a new run.
+  after the test baseline `c0b0d0bf`. The operator resumed 03–04. The
+  inventory now includes the driver and the guard itself is unchanged.
+  All 72 focused checks passed on re-entry, including FF-12702 and FF-23602.
 
 ## Notes & decisions in flight
+
+- On the operator's re-entry at 18:34 UTC, run `20261215T183458842Z-0002`
+  resumed 04 after the archive handover. The archive expectation now checks
+  the method and zero decisions on the moved legacy milestone. The board
+  keeps its return link on one line. In Chromium, both 390 and 768px
+  screenshots now show the entire link above the lanes. The same keyboard
+  workflow also passed at 1280px, including escalation and a failed fetch.
+  The fixture serves the production build through Playwright request routing.
+  The UI build reported the existing chunk size warning.
+
+- The operator restarted the full milestone. Build run `20261215T124615786Z-0001`
+  starts a new chain for 04. Delivery recall found the prior run
+  `20261215T103853165Z-0000` with `test-fix-stopped` and no findings.
+  The wave check needs to distinguish the new terminal start from a wave.
+  Keep resumed builds under the cycle's existing review and grade checks.
+
+- 236/03 attempt 2 resumed run `20261215T013152701Z-0000`, reclaimed as
+  `runtime_offline`. Delivery recall returned that run and no findings.
+  The earlier test handover is recorded above.
 
 Keep one milestone identity through escalation. New projects default to spec delivery.
 Use the four-document model described in the [proposal](../../planning/spec-delivery.md).
@@ -38,7 +128,7 @@ Retrospective analysis in spec delivery contributes lessons directly to OUTCOME.
 - Mock review is pending on page m236 at version `1797287442-e937`. The design workflow saved the shared canvas in project config. See DESIGN.md for the page and four system gaps. Resume drawing session `e99a4876-67d7-4124-811e-07d47a638e01` at the approval step. Confirm the version again before import.
 - Use exact CLI lookup for the method and decision summary. Keep the default list shape stable. On the board, reuse the detail view and display the method as read-only text.
 - Keep the existing review gates. Escalate for a confirmed requirement for scenarios. A mandatory review on its own stays in the current method.
-- The four architecture tests are planned. Their verification register and observed failures are due when the controls land. Do not count a planned probe as evidence.
+- The first three architecture controls passed their negative probes. See VERIFICATION.md. Story 05 owns FF-23604.
 - The existing milestone follows ACD. Its proposed spec mode is what the stories deliver. The decision register and intake can proceed independently. The final walkthrough consumes the integrated result.
 - Bundle ownership follows the tracked outputs check. Story 01 owns decision semantics. Story 06 owns their template and runtime guidance. The manifest and generated siblings are declared in 00 and 06, which run in sequence through the dependency graph.
 - Refine restarted after a read-only database interrupted the first status transition. The replacement run has no session attribution.
@@ -84,6 +174,34 @@ pending for the new ADRs and security record. Next run `$aof-assess 236`.
   Scripted sessions exercised direct builds, a joint approval, resume, a stale
   revision and interruption during escalation. A negative probe detected an
   omitted approval. The nine native readiness checks passed.
+
+### Story 04 evidence
+
+List one promise per line under `## Acceptance` in SPEC.md. The ID stays
+with the result through verification. An automated check names its exact case.
+
+```md
+- [order] agent | CSV rows follow the visible sort order.
+- [headers] test export/empty | An empty table yields only the column headers.
+- [display] human | The operator confirms the preview is readable.
+```
+
+- Assess before building. The loop asks the operator about the named human
+  checks before verification, including in autonomous mode. Answer through
+  `aof work answer <ref> "Approve"` or `"Reject"` and resume the run.
+- Use `aof test <suite> --item <ref> --reason "check empty export"` to collect
+  case evidence. AOF saves the named results under `execution/evidence/tests/`.
+  The regression gate remains separate.
+- During verification, use `aof work status <ref> --run <verify-id> --observe <file>`.
+  The JSON file contains an array such as
+  `[{"id":"order","procedure":"Compare descending CSV with visible rows","observed":"19, 7","verdict":"pass"}]`.
+  Keep scratch inputs outside the tested tree. A changed file can invalidate evidence.
+- Inspect `aof work status <ref> --evidence --json`. After all checks pass,
+  `aof work status <ref> done` signs SPEC and publishes OUTCOME. A retry finishes
+  an interrupted publication. The receipt on both documents keeps an unfinished
+  draft out of the capability index.
+- The owner lock coordinates AOF writers. An external edit can still race the
+  final file rename. Linked board updates and filesystem writes remain separate.
 
 ### Delivery checks
 

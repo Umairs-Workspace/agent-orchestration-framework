@@ -76,7 +76,7 @@ export function BoardLanes({
         <button
           type="button"
           onClick={onBackToOverview}
-          className="text-sm text-muted-foreground transition hover:text-foreground"
+          className="shrink-0 whitespace-nowrap text-sm text-muted-foreground transition hover:text-foreground"
         >
           ‹ Work items
         </button>

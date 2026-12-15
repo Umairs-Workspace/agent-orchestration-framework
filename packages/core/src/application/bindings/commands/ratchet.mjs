@@ -17,7 +17,8 @@ export function assembleCommandsRatchet({ commandsResolveServices }) {
 
   // 228/ADR-001 — the contract snapshot rides the same git port, so the status verb reads and drops the
   // refs the run.started reactor writes through one recipe. Its tree is the one content key (FF-19004).
-  const contractSnapshot = createContractSnapshot({ execFileAsync, treeKey: createTestRecord({ runBounded }).treeKey, env: process.env });
+  const { treeKey, specContent } = createTestRecord({ runBounded });
+  const contractSnapshot = createContractSnapshot({ execFileAsync, treeKey, env: process.env });
 
-  return { observeRatchet, ratchetCommand, resolveRatchetBase, contractSnapshot };
+  return { observeRatchet, ratchetCommand, resolveRatchetBase, contractSnapshot, specContent };
 }

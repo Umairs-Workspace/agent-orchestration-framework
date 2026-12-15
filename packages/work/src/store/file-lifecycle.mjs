@@ -18,5 +18,5 @@ export async function applyFileLifecycle(store, workDir, request) {
   const item = { ...identity, dir: path.resolve(workDir, identity.documentHome) };
   return operation === "rollback"
     ? rollbackItemStatus(item, toStatus, { now })
-    : setItemStatus(item, toStatus, { expectFrom, now });
+    : setItemStatus(item, toStatus, { expectFrom, now, specClose: request.specClose });
 }

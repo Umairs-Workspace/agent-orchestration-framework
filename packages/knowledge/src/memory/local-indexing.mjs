@@ -5,7 +5,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { headingSplitRe, headingCaptureRe } from "@aof/work/declared-id";
 import { lessonSections, readLessonMeta, normaliseLessonMeta, forwardLessonMeta, normaliseGapStatus, collectTags } from "@aof/work/memory-vocabulary";
 import { refInScope } from "@aof/work/ref-scope";
-import { parseFrontmatter } from "@aof/work/records";
+import { parseFrontmatter, publishedOutcome } from "@aof/work/records";
 import { RECORD_DOC_BY_TYPE, ARCHIVE_ROOT } from "@aof/work/identity";
 import { indexVersionReport, originStatus } from "./local-retrieval.mjs";
 import { readJson, writeText } from "@aof/foundation/fs";
@@ -915,11 +915,8 @@ async function buildRecords(only, ctx) {
     // OUTCOME.md → capability/gap records (39/ADR-001/ADR-002 localised additive source),
     // authored at Accept.
     //
-    // THE READ IS PATH-DRIVEN AND CONSULTS NO TYPE. Which types are ENTITLED to an
-    // outcome is decided at AUTHORING (the verify prompt, task 01) and nowhere else — a
-    // second list of delivering types here would be a copy free to drift from the first.
-    // So a spike that carries one is indexed, and a uat that carries none yields nothing,
-    // by the same rule: whatever is on disk is read.
+    // Discovery stays path-driven. The record reader checks publication for
+    // a staged spec outcome before any of its capabilities enter the index.
     //
     // An item without one indexes exactly as before — the scan is conditional — and this
     // stays a work-stream-only discovery (imports never carry an OUTCOME.md).
@@ -927,7 +924,9 @@ async function buildRecords(only, ctx) {
       const outcomePath = path.join(item.dir, "OUTCOME.md");
       if (existsSync(outcomePath)) {
         const text = await readFile(outcomePath, "utf8");
-        records.push(...parseOutcome(text, { ...meta, workRelPath: toWorkRel(workDir, outcomePath) }));
+        if (await publishedOutcome(item, text)) {
+          records.push(...parseOutcome(text, { ...meta, workRelPath: toWorkRel(workDir, outcomePath) }));
+        }
       }
     }
 

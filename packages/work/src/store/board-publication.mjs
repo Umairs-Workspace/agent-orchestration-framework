@@ -7,7 +7,7 @@ import { asList } from "../dependencies.mjs";
 import { isLiveStreamRow } from "../discovery.mjs";
 import { RECORD_DOC_BY_TYPE } from "../identity.mjs";
 import { parseFeature } from "../feature-parse.mjs";
-import { statusMoveRefusal } from "../records.mjs";
+import { guardSpecClose, statusMoveRefusal } from "../records.mjs";
 import { inside, itemBoardKey, localBoardItems } from "./board-links.mjs";
 import { classifyObserved, conflictError, recordWriteWindow } from "./board-conflicts.mjs";
 
@@ -354,6 +354,7 @@ export async function mutateBoardLifecycle({ workspace, board, file, links }, re
     // The file store's own refusal, so a refused move reads the same in either store (209/05).
     const refusal = statusMoveRefusal(item, from, toStatus, { operation: request.operation, expectFrom });
     if (refusal != null) throw refusal;
+    await guardSpecClose(item, toStatus, record.metadata, request.specClose);
     const desired = { ...entry.acknowledged, status: toStatus };
     const outcome = await reconcileBoardItem(board, entry, desired, save);
     if (outcome.code === "work-board-conflict") throw conflictError(entry);

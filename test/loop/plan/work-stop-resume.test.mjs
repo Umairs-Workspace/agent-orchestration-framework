@@ -72,7 +72,7 @@ export const workStopResumeTests = [
       const { dir } = await addDriver(fx, { number: "12" });
       const spec = path.join(dir, "SPEC.md");
       const text = (await readFile(spec, "utf8")).replace("schema: 1", "schema: 1\ndelivery: spec");
-      await writeFile(spec, text + "\n## Acceptance\nExport the page.\n");
+      await writeFile(spec, text + "\n## Acceptance\n- [page] agent | Export the page.\n");
       const registry = codeReviewRegistry(fx, {
         onContinue: async ctx => { await stop.run({ ref: "12" }, { ...ctx, invokeRegistered: undefined }); },
       });

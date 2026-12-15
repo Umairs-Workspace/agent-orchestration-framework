@@ -1364,9 +1364,16 @@ export function createStoryCycle({
   // The approval of `before`: settled by an Approve on record, refused by this loop run's Reject, re-entered
   // when its ask still stands, and otherwise asked on a fresh `approve` run. An answer that is neither Approve
   // nor Reject is no decision, and the question is put again on the same run.
-  async function settleApproval(item, { before, reason }, ctx, options) {
+  async function settleApproval(item, { before, reason, direct }, ctx, options) {
     const { narrate = NO_PRINT, now, loopRunId, haltDecision, ask, worktreePath = ctx.workspace.projectRoot } = options;
+    const evidence = direct && before === "verify"
+      ? (await invokeRegistered("work:status", { ref: item.ref, evidence: true }, ctx)).specEvidence
+      : null;
+    const spec = evidence?.approval;
+    if (spec) reason = [reason, ...evidence.questions].filter(Boolean).join("\n");
     const prior = (await readRuns(item))
+      .filter(run => !spec || (run.brief?.approve?.spec?.owner === spec.owner &&
+        run.brief.approve.spec.revision === spec.revision && run.brief.approve.spec.content === spec.content))
       .filter((run) => run?.brief?.loop?.phase === APPROVE_PHASE && (run.brief?.approve?.before ?? "verify") === before)
       .sort((left, right) => (left.runId < right.runId ? -1 : left.runId > right.runId ? 1 : 0))
       .at(-1) ?? null;
@@ -1381,7 +1388,7 @@ export function createStoryCycle({
     }
     let record = prior?.state === "running" ? prior : null;
     let reenter = record != null && standingAsk(record) != null;
-    if (record == null) record = await mintStepRun(item, APPROVE_PHASE, { approve: { before, reason } }, ctx, options);
+    if (record == null) record = await mintStepRun(item, APPROVE_PHASE, { approve: { before, reason, ...(spec ? { spec } : {}) } }, ctx, options);
     let question = approvalQuestion(before, item.ref, reason);
     for (;;) {
       if (!reenter) await narrate(`Asking ${item.ref} — approve ${before}${reason == null ? "" : ` (${reason})`}: answer with \`aof work answer ${item.ref} "Approve"\` or "Reject".`);
@@ -1408,6 +1415,22 @@ export function createStoryCycle({
       await narrate(`Approval ${item.ref} — ${before} ${word === "approve" ? "approved" : "rejected"} on run ${record.runId}.`);
       return word === "approve" ? null : refused(settled);
     }
+  }
+
+  // A direct build interrupted before grading still owes the whole ladder.
+  // Resume on its original baseline only while the owner is ready.
+  async function settleResumedReview(review, bookkeeping, ctx, options) {
+    const { item, ref, plan, buildRun } = review;
+    const next = plan?.direct ? await invokeRegistered("work:next", { scope: ref }, ctx) : null;
+    if (plan?.direct && next?.state !== "ready") return { next: "continue" };
+    if (!buildRun) return settleReviews(review, bookkeeping, ctx, options);
+    return settleStoryCycle({
+      item, record: buildRun, phase: "build", cycle: buildRun.brief.loop.cycle,
+      changeBaseline: buildRun.brief.codeReview?.changeBaseline ?? null,
+    }, bookkeeping, ctx, {
+      ...options, next, facts: { plan }, crossToVerify: false,
+      gradeBaseline: readGradeBaseline(options.resolved.resume.runs, ref),
+    });
   }
 
   // ===================== THE LADDER: settleStoryCycle =====================
@@ -1842,6 +1865,7 @@ export function createStoryCycle({
     runBrief,
     settleCodeReview,
     settleReviews,
+    settleResumedReview,
     settleItemSteps,
     settleApproval,
     settleDriven,

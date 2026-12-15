@@ -388,6 +388,10 @@ export const yarnInstallationTests = [
         // 229/00: the assessment reads the item's documents and task features and writes its plan through the
         // plan store, the plan's one writer; the vocabulary and validatePlan come from their one home.
         'commands/assess.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/contracts/work-plan'],
+        'acceptor/spec-tests.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs'],
+        'acceptor/spec-evidence.mjs': [],
+        'acceptor/spec-close.mjs': ['node:crypto', 'node:fs/promises', 'node:os', 'node:path', 'node:timers/promises', '@aof/contracts/error', '@aof/foundation/fs'],
+        'acceptor/spec-status.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/foundation/fs'],
         'readiness.mjs': ['@aof/contracts/delivery'],
         'delivery-transition.mjs': ['node:crypto', 'node:fs/promises', 'node:path', '@aof/contracts/decision-record', '@aof/contracts/delivery', '@aof/contracts/error', '@aof/foundation/fs'],
         'commands/insert-milestone.mjs': ['@aof/contracts/error'],

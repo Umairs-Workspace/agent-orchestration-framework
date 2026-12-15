@@ -2,6 +2,8 @@ import { readFile, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
 import { currentBuildRun, isReviewRun } from "../review-capture.mjs";
+import { createSpecStatus } from "../acceptor/spec-status.mjs";
+import { withSpecClose, recoverSpecClose } from "../acceptor/spec-close.mjs";
 import { deliveryStatus } from "../delivery-transition.mjs";
 import { itemStatusEdges } from "../lifecycle.mjs";
 import { budgetGroup } from "../doctor/budget.mjs";
@@ -111,7 +113,7 @@ async function recordCodeReviewSkip(item, reason, now) {
 }
 
 // Core supplies configured resolution, execution, notification and transition services.
-export function createItemStatusCommand({ checkDecisions, reviewCapture, resolveItem, resolveItemExact, requireLocalCheckout, transitionItemStatus, renderWithPropagationWarnings, threadPropagationWarnings, doctorWork, headCommit, buildNotifyEnvelope, notify, readRuns = async () => [], recordReviewResult = null, codeReviewConfigured = () => false, ratchetCommand = null, contractSnapshot = null, auditItem = null }) {
+export function createItemStatusCommand({ specContent, runRecordPath, runNodeRecordPath, checkDecisions, reviewCapture, resolveItem, resolveItemExact, requireLocalCheckout, transitionItemStatus, renderWithPropagationWarnings, threadPropagationWarnings, doctorWork, headCommit, buildNotifyEnvelope, notify, readRuns = async () => [], recordReviewResult = null, codeReviewConfigured = () => false, ratchetCommand = null, contractSnapshot = null, auditItem = null }) {
 // work:status — read or MOVE an item's lifecycle status, through the one guarded door.
 //
 // THE DEFECT THIS CLOSES (operator, 2026-08-16: "when it starts a story it doesn't mark it
@@ -603,6 +605,8 @@ async function admitThroughRatchet(item, input, ctx, toStatus) {
   };
 }
 
+const spec = createSpecStatus({ readRuns, specContent, runRecordPath, runNodeRecordPath });
+
 const itemStatusCommand = {
   id: "work:status",
   input: {
@@ -612,6 +616,9 @@ const itemStatusCommand = {
       // Absent ⇒ the READ face. Present ⇒ the move's target; validated against the
       // lifecycle table by work.mjs (never by a second copy of the vocabulary here).
       status: { type: "string" },
+      evidence: { type: "boolean" },
+      observe: { type: "string" },
+      run: { type: "string" },
       // The SCRIPTED caller's declaration that it knows the item may already be where it
       // is asking to put it (74/00). Under it, `status-edge-not-applicable` — and ONLY
       // that code — is answered as DATA rather than thrown. See the run() body.
@@ -653,14 +660,34 @@ const itemStatusCommand = {
     // THE READ tolerates the slug-fallback resolver (like work:doc / work:run-status) and
     // answers from the cache for a ref this checkout does not hold — reporting whose view
     // it returned rather than pretending the item is absent.
+    const observing = input.observe !== undefined || input.run !== undefined;
+    if (observing && (toStatus || !input.observe || !input.run)) {
+      throw commandError("Record checks with work status <ref> --observe <file> --run <verify-id>.", "spec-observe-scope", 400);
+    }
     if (toStatus === "") {
-      const item = await resolveItem(ctx, ref);
+      const item = observing ? await resolveItemExact(ctx, ref) : await resolveItem(ctx, ref);
       if (!item) throw commandError(`No item resolves to ref "${ref}".`, "ref-not-found", 404);
+      const method = await deliveryStatus(item);
+      let specEvidence;
+      if (observing || input.evidence || (method.delivery === "spec" && item.status === "in-review")) {
+        requireLocalCheckout(item, ref);
+        if (method.delivery !== "spec" || item.status === "done") {
+          throw commandError("Live evidence requires an open spec milestone.", "spec-observe-scope", 400);
+        }
+        try {
+          const read = () => spec.inspect(item, ctx, input);
+          specEvidence = (await (observing ? withSpecClose(item, read) : read())).report;
+        } catch (error) {
+          if (observing || input.evidence) throw error;
+          specEvidence = { missing: [error.message] };
+        }
+      }
       return {
         ref: item.ref,
         status: item.status ?? null,
         edges: itemStatusEdges(item.status, item.type),
-        ...await deliveryStatus(item),
+        ...method,
+        ...(specEvidence ? { specEvidence } : {}),
         answeredFrom: item.answeredFrom ?? "disk",
         ...(item.reportedBy ? { reportedBy: item.reportedBy } : {}),
       };
@@ -676,196 +703,227 @@ const itemStatusCommand = {
 
     // 222/03 — the skip and the review record are checked before anything is read or written, so a
     // refused flag accepts nothing.
-    const skipAsked = Object.hasOwn(input, "skipCodeReview");
-    const skipReason = typeof input.skipCodeReview === "string" ? input.skipCodeReview.trim() : "";
-    if (skipAsked) await refuseMisplacedSkip(item, toStatus, skipReason, ctx);
-    // 229/ADR-004 — the item's plan, read from the working tree on a move to done, and the operator's step skip,
-    // checked against it before anything is written.
-    // Read only on a legal move to done (or to check a skip), so an illegal one is the lifecycle's refusal, not the plan's.
-    const legalDone = toStatus === "done" && itemStatusEdges(item.status, item.type).includes("done");
-    const itemPlan = legalDone || (toStatus === "done" && (Object.hasOwn(input, "skipStep") || Object.hasOwn(input, "skipReason"))) ? await readItemPlan(item) : null;
-    if (legalDone && item.type === "milestone") await checkDeliveryPlan(item, itemPlan?.plan, ctx.workspace, readRuns);
-    const stepSkip = checkStepSkip(item, { toStatus, plan: itemPlan?.plan ?? null, input });
-    // 228/ADR-001 §3 — THE RATCHET'S DOOR: a story's `in-progress → in-review` or `in-progress → done`, checked before anything is
-    // written (the hand review's record included), so a refusal leaves the story where it stood. It is decided
-    // from the record doc on disk, which is what the writer moves — never from the resolver row, which can be a
-    // cache or peer answer and would let the ratchet be skipped while the move is still applied.
-    let ratchetAdmission = (toStatus === "in-review" || toStatus === "done") && item.type === "story" && await recordedStatus(item, ctx.workspace) === "in-progress"
-      ? await admitThroughRatchet(item, input, ctx, toStatus)
-      : null;
-    if ((!(toStatus === "in-review" || toStatus === "done") || item.type !== "story") && (Object.hasOwn(input, "base") || Object.hasOwn(input, "baseReason"))) {
-      throw commandError(`--base and --base-reason apply to a story's move to in-review or done, and ${item.ref} was asked to move to ${toStatus}.`, "ratchet-base-scope", 400);
-    }
-    if (Object.hasOwn(input, "reviewed")) await recordHandReview(item, toStatus, input.reviewed, ctx);
-
-    // ADR-007 — acceptance is the ONE place an artifact budget binds. The ordinary
-    // doctor surface remains advisory; this exact-item preflight runs the SAME group,
-    // over the SAME snapshot measurement and resolved config budgets, with only the
-    // accepting ref injected. No other status edge pays or applies this gate.
-    // A prototype's `done` is the operator's "good enough", not an acceptance (168/ADR-003), so
-    // no budget binds it.
-    if (toStatus === "done" && item.type !== "prototype" && itemStatusEdges(item.status, item.type).includes("done")) {
-      const findings = await doctorWork(ctx.workspace.workDir, ctx.workspace.config, item.ref, {
-        groups: [budgetGroup],
-        acceptingRef: item.ref,
-        projectRoot: ctx.workspace.projectRoot,
-        workspace: ctx.workspace,
-      });
-      const refused = findings.filter((finding) => finding.code === "doc-over-budget" && finding.severity === "error");
-      if (refused.length > 0) {
-        const error = commandError(
-          `Acceptance refused for ${item.ref}: ${refused.map((finding) => finding.message).join("; ")}`,
-          "artifact-budget-exceeded",
-          409,
-        );
-        error.detail = { ref: item.ref, findings: refused };
-        throw error;
+    const direct = (await deliveryStatus(item)).delivery === "spec";
+    const closing = direct && toStatus === "done";
+    if (!direct) return move();
+    return withSpecClose(item, async () => {
+      if (!closing) return move();
+      const recovered = await recoverSpecClose(item);
+      if (recovered || (await recordedStatus(item, ctx.workspace)) === "done") {
+        return { ref: item.ref, status: "done", moved: false, asked: toStatus, edges: [], recovered };
       }
-    }
+      if (["gateOverride", "skipStep", "skipCodeReview"].some(key => Object.hasOwn(input, key))) {
+        throw commandError("Complete the required checks for " + item.ref + " before spec sign-off.", "spec-check-required", 409);
+      }
+      return move();
+    });
 
-    // ADR-008 §3, §5 — THE REGRESSION GATE. Scoped to MILESTONES and to the one edge, guarded by
-    // the same legal-edge test the budget preflight uses so an unacceptable item is refused by the
-    // lifecycle rather than by a gate it was never going to reach. Nothing else in this verb is
-    // touched: the read face, every other edge and a story's `done` all behave exactly as before.
-    let gateAdmission = null;
-    if (toStatus === "done" && item.type === "milestone" && itemStatusEdges(item.status, item.type).includes("done")) {
-      gateAdmission = await admitThroughRegressionGate(item, input, ctx);
-    }
-
-    // 228/ADR-002 §2 — the milestone's own scoped audit, after the cheaper refusals and before the write.
-    let auditAdmission = null;
-    if (toStatus === "done" && item.type === "milestone" && itemStatusEdges(item.status, item.type).includes("done")) {
-      auditAdmission = await admitThroughAudit(item, ctx, auditItem);
-    }
-
-    // 228/ADR-002 §1 — a story's @uat work is accepted only over a recorded PASS sign-off. It only reads, so it runs
-    // before the code-review door, whose skip writes a line into the story's record.
-    let signOffAdmission = null;
-    if (toStatus === "done" && item.type === "story" && itemStatusEdges(item.status, item.type).includes("done")) {
-      signOffAdmission = await admitThroughSignOff(item, ctx.workspace.projectRoot);
-    }
-
-    // A spec owner owes the build review itself. ACD discharges each review on its story.
-    // The plan is its third source (229/ADR-004 §2), and `--skip-step code-review` waives it as `--skip-code-review` does.
-    const accepting = legalDone;
-    const decision = accepting ? await checkDecisions?.(ctx, item) : null;
-    const acceptRuns = accepting ? await readRuns(item) : [];
-    let codeReviewAdmission = null;
-    if (accepting && (item.type === "story" || itemPlan?.plan.assessed?.delivery === "spec")) {
-      const answer = await checkedReview(item, acceptRuns, codeReviewConfigured(ctx.workspace.config) === true, planCodeReview(itemPlan?.plan), reviewCapture);
-      if (answer.owed && !skipAsked && stepSkip?.steps.includes("code-review") !== true) codeReviewRefusal(item, answer);
-      codeReviewAdmission = answer.owed || answer.source != null ? answer : null;
-    }
-
-    // 229/ADR-004 — THE PLAN GATE: each step the item's plan requires has a passing record, or the operator skipped it.
-    // It reads only, and its evidence rules live in plan-gate.mjs (FF-22904).
-    let planAdmission = null;
-    if (accepting) {
-      planAdmission = admitThroughPlan(item, { decision, plan: itemPlan, runs: acceptRuns, build: currentBuildRun(acceptRuns)?.runId ?? null, skip: stepSkip, projectRoot: ctx.workspace.projectRoot, gates: await rangeGates(item, itemPlan, ctx.workspace.workDir) });
-    }
-
-    // The supplied base's line goes into the story's record only now, with every refusal before the move behind
-    // us, so a refused move leaves no line and a retry does not repeat it. A milestone's override row likewise, and
-    // each skip's reason.
-    if (gateAdmission?.override != null) await writeGateOverride(item, gateAdmission.override);
-    if (codeReviewAdmission?.owed && skipAsked) codeReviewAdmission = { ...codeReviewAdmission, skipped: await recordCodeReviewSkip(item, skipReason, input.now) };
-    // Only on an accept, and only the steps it really waived.
-    const waived = accepting ? waivedSteps(stepSkip, { planAdmission, codeReviewOwed: codeReviewAdmission?.owed === true && !skipAsked }) : [];
-    if (waived.length > 0) {
-      const recorded = await recordStepSkip(item, { steps: waived, reason: stepSkip.reason }, input.now);
-      planAdmission = { ...(planAdmission ?? {}), skipped: recorded };
-      if (waived.includes("code-review")) codeReviewAdmission = { ...codeReviewAdmission, skipped: { reason: recorded.reason, day: recorded.day, step: "code-review" } };
-    }
-    if (ratchetAdmission?.pendingRecord != null) {
-      const { pendingRecord, ...admitted } = ratchetAdmission;
-      ratchetAdmission = { ...admitted, supplied: await recordSuppliedBase(item, pendingRecord.base, pendingRecord.reason, input.now) };
-    }
-    try {
-      // The writer is bound to what the gate saw (`expectFrom`): from in-progress when the ratchet ran, from
-      // in-review for an acceptance the ratchet did not run on, and unconstrained otherwise.
-      const sawFrom = item.type !== "story" ? null : ratchetAdmission != null ? ["in-progress"] : toStatus === "done" ? ["in-review"] : null;
-      const { record, effects } = await transitionItemStatus(
-        item,
-        { toStatus, now: input.now, ...(sawFrom == null ? {} : { expectFrom: sawFrom }) },
-        {
-          workspace: ctx.workspace,
-          publisherOptions: ctx,
-          journalOptions: ctx.effectsJournalOptions ?? {},
-        },
-      );
-      // 228/ADR-001 — the contract snapshot is dropped once the story is accepted, after the move is written.
-      const snapshotDrop = item.type === "story" && record.status === "done" && typeof contractSnapshot?.drop === "function"
-        ? await contractSnapshot.drop(ctx.workspace.projectRoot, item.ref)
+    async function move() {
+      const skipAsked = Object.hasOwn(input, "skipCodeReview");
+      const skipReason = typeof input.skipCodeReview === "string" ? input.skipCodeReview.trim() : "";
+      if (skipAsked) await refuseMisplacedSkip(item, toStatus, skipReason, ctx);
+      // 229/ADR-004 — the item's plan, read from the working tree on a move to done, and the operator's step skip,
+      // checked against it before anything is written.
+      // Read only on a legal move to done (or to check a skip), so an illegal one is the lifecycle's refusal, not the plan's.
+      const legalDone = toStatus === "done" && itemStatusEdges(item.status, item.type).includes("done");
+      const itemPlan = legalDone || (toStatus === "done" && (Object.hasOwn(input, "skipStep") || Object.hasOwn(input, "skipReason"))) ? await readItemPlan(item) : null;
+      if (legalDone && item.type === "milestone") await checkDeliveryPlan(item, itemPlan?.plan, ctx.workspace, readRuns);
+      const proof = closing && legalDone ? await spec.requireProof(item, ctx) : null;
+      const stepSkip = checkStepSkip(item, { toStatus, plan: itemPlan?.plan ?? null, input });
+      // 228/ADR-001 §3 — THE RATCHET'S DOOR: a story's `in-progress → in-review` or `in-progress → done`, checked before anything is
+      // written (the hand review's record included), so a refusal leaves the story where it stood. It is decided
+      // from the record doc on disk, which is what the writer moves — never from the resolver row, which can be a
+      // cache or peer answer and would let the ratchet be skipped while the move is still applied.
+      let ratchetAdmission = (toStatus === "in-review" || toStatus === "done") && item.type === "story" && await recordedStatus(item, ctx.workspace) === "in-progress"
+        ? await admitThroughRatchet(item, input, ctx, toStatus)
         : null;
-      // 131/ADR-005 §4 — AN ACCEPTED MILESTONE IS ANNOUNCED, once, from this door and no other, after
-      // the move has been written. A direct awaited call, not an effects reactor: a notification
-      // mutates no store, and an at-least-once redelivered post is the volume problem. Awaited
-      // because an un-awaited promise in an exiting CLI is dropped. `notify` never throws, so a
-      // failing webhook never fails the accept, and the result below carries nothing about it.
-      if (item.type === "milestone" && record.status === "done") {
-        const envelope = buildNotifyEnvelope("milestone-accepted", { ref: item.ref, outcome: { title: item.title ?? null } }, { config: ctx.workspace.config });
-        await notify(ctx.workspace, envelope, { ...(ctx.notifyOptions ?? {}) });
+      if ((!(toStatus === "in-review" || toStatus === "done") || item.type !== "story") && (Object.hasOwn(input, "base") || Object.hasOwn(input, "baseReason"))) {
+        throw commandError(`--base and --base-reason apply to a story's move to in-review or done, and ${item.ref} was asked to move to ${toStatus}.`, "ratchet-base-scope", 400);
       }
-      return threadPropagationWarnings(
-        {
-          ...record,
-          moved: true,
-          edges: itemStatusEdges(record.status, item.type),
-          // The gate's own answer, reported on the RESULT so `--json` carries the claim the
-          // operator reads: an accept that went through the gate names the row that let it, and one
-          // that went through the override names the reason it recorded. Absent on every other
-          // move, which is exactly the set of moves the gate does not govern.
-          ...(gateAdmission?.gate ? { regressionGate: gateAdmission.gate } : {}),
-          ...(gateAdmission?.override ? { gateOverride: gateAdmission.override } : {}),
-          // 222/03 — present only when a code review was required: the pass that admitted it, or the
-          // skip and its recorded reason.
-          ...(codeReviewAdmission == null ? {} : { codeReview: codeReviewAdmission }),
-          // 229/ADR-004 — present only when the item's plan requires a step the plan gate checks, or a step was
-          // skipped: each step's passing run, and the skip with its recorded reason.
-          ...(planAdmission == null ? {} : { planGate: planAdmission }),
-          // 228/ADR-001 §3 — the ratchet's answer on the move to review: its base, each leg's disposition,
-          // and the base and reason a supplied `--base` recorded.
-          ...(ratchetAdmission == null ? {} : { ratchet: ratchetAdmission }),
-          ...(snapshotDrop?.dropped === true ? { contractSnapshotDropped: snapshotDrop.ref } : {}),
-          // 228/ADR-002 — present only on the moves the acceptance gates govern: the tasks a sign-off admitted, and
-          // the scoped audit's warnings (an error never reaches here, it refused).
-          ...(signOffAdmission == null ? {} : { uatSignOff: signOffAdmission }),
-          ...(auditAdmission == null ? {} : { audit: auditAdmission }),
-        },
-        effects,
-      );
-    } catch (error) {
-      // `--if-applicable` — THE EXPECTED REFUSAL AS DATA (74/00). The phase door already
-      // works this way (`startedHere`, commands/continue.mjs: `{ statusMoved: false,
-      // statusCode }`, and the act still succeeds); this is the same reading on the write
-      // face, taken only when the caller asks for it.
-      //
-      // ONE CODE, AND NO MORE. `ref-not-found`, `invalid-status`, the no-local-checkout
-      // refusal and `record-doc-unusable` all mean "stop and look", and they reach an agent
-      // through this same channel — narrowing any of them would put the interesting
-      // failures back into the bucket the flag exists to empty. The bare verb is unchanged:
-      // a refusal an operator TYPED is worth surfacing loudly.
-      if (input.ifApplicable !== true || error?.code !== "status-edge-not-applicable") throw error;
-      const actualStatus = Object.hasOwn(error?.detail ?? {}, "status") ? error.detail.status : item.status ?? null;
-      return {
-        ref: item.ref,
-        // The writer re-read the record doc at the transition door. Prefer that observed
-        // state over a cache-first resolver row that may be older than the checkout.
-        status: actualStatus,
-        moved: false,
-        code: error.code,
-        reason: error.message,
-        asked: toStatus,
-        edges: itemStatusEdges(actualStatus, item.type),
-      };
+      if (Object.hasOwn(input, "reviewed")) await recordHandReview(item, toStatus, input.reviewed, ctx);
+
+      // ADR-007 — acceptance is the ONE place an artifact budget binds. The ordinary
+      // doctor surface remains advisory; this exact-item preflight runs the SAME group,
+      // over the SAME snapshot measurement and resolved config budgets, with only the
+      // accepting ref injected. No other status edge pays or applies this gate.
+      // A prototype's `done` is the operator's "good enough", not an acceptance (168/ADR-003), so
+      // no budget binds it.
+      if (toStatus === "done" && item.type !== "prototype" && itemStatusEdges(item.status, item.type).includes("done")) {
+        const findings = await doctorWork(ctx.workspace.workDir, ctx.workspace.config, item.ref, {
+          groups: [budgetGroup],
+          acceptingRef: item.ref,
+          projectRoot: ctx.workspace.projectRoot,
+          workspace: ctx.workspace,
+        });
+        const refused = findings.filter((finding) => finding.code === "doc-over-budget" && finding.severity === "error");
+        if (refused.length > 0) {
+          const error = commandError(
+            `Acceptance refused for ${item.ref}: ${refused.map((finding) => finding.message).join("; ")}`,
+            "artifact-budget-exceeded",
+            409,
+          );
+          error.detail = { ref: item.ref, findings: refused };
+          throw error;
+        }
+      }
+
+      // ADR-008 §3, §5 — THE REGRESSION GATE. Scoped to MILESTONES and to the one edge, guarded by
+      // the same legal-edge test the budget preflight uses so an unacceptable item is refused by the
+      // lifecycle rather than by a gate it was never going to reach. Nothing else in this verb is
+      // touched: the read face, every other edge and a story's `done` all behave exactly as before.
+      let gateAdmission = null;
+      if (toStatus === "done" && item.type === "milestone" && itemStatusEdges(item.status, item.type).includes("done")) {
+        gateAdmission = await admitThroughRegressionGate(item, input, ctx);
+      }
+
+      // 228/ADR-002 §2 — the milestone's own scoped audit, after the cheaper refusals and before the write.
+      let auditAdmission = null;
+      if (toStatus === "done" && item.type === "milestone" && itemStatusEdges(item.status, item.type).includes("done")) {
+        auditAdmission = await admitThroughAudit(item, ctx, auditItem);
+      }
+
+      // 228/ADR-002 §1 — a story's @uat work is accepted only over a recorded PASS sign-off. It only reads, so it runs
+      // before the code-review door, whose skip writes a line into the story's record.
+      let signOffAdmission = null;
+      if (toStatus === "done" && item.type === "story" && itemStatusEdges(item.status, item.type).includes("done")) {
+        signOffAdmission = await admitThroughSignOff(item, ctx.workspace.projectRoot);
+      }
+
+      // A spec owner owes the build review itself. ACD discharges each review on its story.
+      // The plan is its third source (229/ADR-004 §2), and `--skip-step code-review` waives it as `--skip-code-review` does.
+      const accepting = legalDone;
+      const decision = accepting ? await checkDecisions?.(ctx, item) : null;
+      const acceptRuns = proof?.runs ?? (accepting ? await readRuns(item) : []);
+      let codeReviewAdmission = null;
+      if (accepting && (item.type === "story" || itemPlan?.plan.assessed?.delivery === "spec")) {
+        const answer = await checkedReview(item, acceptRuns, codeReviewConfigured(ctx.workspace.config) === true, planCodeReview(itemPlan?.plan), reviewCapture);
+        if (answer.owed && !skipAsked && stepSkip?.steps.includes("code-review") !== true) codeReviewRefusal(item, answer);
+        codeReviewAdmission = answer.owed || answer.source != null ? answer : null;
+      }
+
+      // 229/ADR-004 — THE PLAN GATE: each step the item's plan requires has a passing record, or the operator skipped it.
+      // It reads only, and its evidence rules live in plan-gate.mjs (FF-22904).
+      let planAdmission = null;
+      if (accepting) {
+        planAdmission = admitThroughPlan(item, { decision, plan: itemPlan, runs: acceptRuns, build: currentBuildRun(acceptRuns)?.runId ?? null, skip: stepSkip, projectRoot: ctx.workspace.projectRoot, gates: await rangeGates(item, itemPlan, ctx.workspace.workDir) });
+      }
+
+      // The supplied base's line goes into the story's record only now, with every refusal before the move behind
+      // us, so a refused move leaves no line and a retry does not repeat it. A milestone's override row likewise, and
+      // each skip's reason.
+      if (gateAdmission?.override != null) await writeGateOverride(item, gateAdmission.override);
+      if (codeReviewAdmission?.owed && skipAsked) codeReviewAdmission = { ...codeReviewAdmission, skipped: await recordCodeReviewSkip(item, skipReason, input.now) };
+      // Only on an accept, and only the steps it really waived.
+      const waived = accepting ? waivedSteps(stepSkip, { planAdmission, codeReviewOwed: codeReviewAdmission?.owed === true && !skipAsked }) : [];
+      if (waived.length > 0) {
+        const recorded = await recordStepSkip(item, { steps: waived, reason: stepSkip.reason }, input.now);
+        planAdmission = { ...(planAdmission ?? {}), skipped: recorded };
+        if (waived.includes("code-review")) codeReviewAdmission = { ...codeReviewAdmission, skipped: { reason: recorded.reason, day: recorded.day, step: "code-review" } };
+      }
+      if (ratchetAdmission?.pendingRecord != null) {
+        const { pendingRecord, ...admitted } = ratchetAdmission;
+        ratchetAdmission = { ...admitted, supplied: await recordSuppliedBase(item, pendingRecord.base, pendingRecord.reason, input.now) };
+      }
+      try {
+        // The writer is bound to what the gate saw (`expectFrom`): from in-progress when the ratchet ran, from
+        // in-review for an acceptance the ratchet did not run on, and unconstrained otherwise.
+        const sawFrom = item.type !== "story" ? null : ratchetAdmission != null ? ["in-progress"] : toStatus === "done" ? ["in-review"] : null;
+        const specClose = proof && await spec.prepare(item, ctx, proof, async () => {
+          const current = await admitThroughRegressionGate(item, input, ctx);
+          if (JSON.stringify(gateAdmission) !== JSON.stringify(current)) {
+            throw commandError("Regression evidence changed during acceptance.", "spec-check-required", 409);
+          }
+          await admitThroughAudit(item, ctx, auditItem);
+          admitThroughPlan(item, { decision: await checkDecisions?.(ctx, item), plan: itemPlan, runs: acceptRuns,
+            build: currentBuildRun(acceptRuns)?.runId ?? null, skip: null, projectRoot: ctx.workspace.projectRoot,
+            gates: await rangeGates(item, itemPlan, ctx.workspace.workDir) });
+        });
+        const { record, effects } = await transitionItemStatus(
+          item,
+          { toStatus, now: input.now, ...(specClose ? { specClose } : {}), ...(sawFrom == null ? {} : { expectFrom: sawFrom }) },
+          {
+            workspace: ctx.workspace,
+            publisherOptions: ctx,
+            journalOptions: ctx.effectsJournalOptions ?? {},
+          },
+        );
+        // 228/ADR-001 — the contract snapshot is dropped once the story is accepted, after the move is written.
+        const snapshotDrop = item.type === "story" && record.status === "done" && typeof contractSnapshot?.drop === "function"
+          ? await contractSnapshot.drop(ctx.workspace.projectRoot, item.ref)
+          : null;
+        // 131/ADR-005 §4 — AN ACCEPTED MILESTONE IS ANNOUNCED, once, from this door and no other, after
+        // the move has been written. A direct awaited call, not an effects reactor: a notification
+        // mutates no store, and an at-least-once redelivered post is the volume problem. Awaited
+        // because an un-awaited promise in an exiting CLI is dropped. `notify` never throws, so a
+        // failing webhook never fails the accept, and the result below carries nothing about it.
+        if (item.type === "milestone" && record.status === "done") {
+          const envelope = buildNotifyEnvelope("milestone-accepted", { ref: item.ref, outcome: { title: item.title ?? null } }, { config: ctx.workspace.config });
+          await notify(ctx.workspace, envelope, { ...(ctx.notifyOptions ?? {}) });
+        }
+        return threadPropagationWarnings(
+          {
+            ...record,
+            moved: true,
+            edges: itemStatusEdges(record.status, item.type),
+            // The gate's own answer, reported on the RESULT so `--json` carries the claim the
+            // operator reads: an accept that went through the gate names the row that let it, and one
+            // that went through the override names the reason it recorded. Absent on every other
+            // move, which is exactly the set of moves the gate does not govern.
+            ...(gateAdmission?.gate ? { regressionGate: gateAdmission.gate } : {}),
+            ...(gateAdmission?.override ? { gateOverride: gateAdmission.override } : {}),
+            // 222/03 — present only when a code review was required: the pass that admitted it, or the
+            // skip and its recorded reason.
+            ...(codeReviewAdmission == null ? {} : { codeReview: codeReviewAdmission }),
+            // 229/ADR-004 — present only when the item's plan requires a step the plan gate checks, or a step was
+            // skipped: each step's passing run, and the skip with its recorded reason.
+            ...(planAdmission == null ? {} : { planGate: planAdmission }),
+            // 228/ADR-001 §3 — the ratchet's answer on the move to review: its base, each leg's disposition,
+            // and the base and reason a supplied `--base` recorded.
+            ...(ratchetAdmission == null ? {} : { ratchet: ratchetAdmission }),
+            ...(snapshotDrop?.dropped === true ? { contractSnapshotDropped: snapshotDrop.ref } : {}),
+            // 228/ADR-002 — present only on the moves the acceptance gates govern: the tasks a sign-off admitted, and
+            // the scoped audit's warnings (an error never reaches here, it refused).
+            ...(signOffAdmission == null ? {} : { uatSignOff: signOffAdmission }),
+            ...(auditAdmission == null ? {} : { audit: auditAdmission }),
+          },
+          effects,
+        );
+      } catch (error) {
+        // `--if-applicable` — THE EXPECTED REFUSAL AS DATA (74/00). The phase door already
+        // works this way (`startedHere`, commands/continue.mjs: `{ statusMoved: false,
+        // statusCode }`, and the act still succeeds); this is the same reading on the write
+        // face, taken only when the caller asks for it.
+        //
+        // ONE CODE, AND NO MORE. `ref-not-found`, `invalid-status`, the no-local-checkout
+        // refusal and `record-doc-unusable` all mean "stop and look", and they reach an agent
+        // through this same channel — narrowing any of them would put the interesting
+        // failures back into the bucket the flag exists to empty. The bare verb is unchanged:
+        // a refusal an operator TYPED is worth surfacing loudly.
+        if (input.ifApplicable !== true || error?.code !== "status-edge-not-applicable") throw error;
+        const actualStatus = Object.hasOwn(error?.detail ?? {}, "status") ? error.detail.status : item.status ?? null;
+        return {
+          ref: item.ref,
+          // The writer re-read the record doc at the transition door. Prefer that observed
+          // state over a cache-first resolver row that may be older than the checkout.
+          status: actualStatus,
+          moved: false,
+          code: error.code,
+          reason: error.message,
+          asked: toStatus,
+          edges: itemStatusEdges(actualStatus, item.type),
+        };
+      }
     }
   },
 
   cli: {
     route: ["work", "status"],
     spec: {
-      usage: "aof work status <ref> [<status> [--if-applicable] [--gate-override \"<reason>\"] [--skip-code-review \"<reason>\"] [--skip-step <step>... --skip-reason \"<why>\"] [--reviewed clean|findings] [--base <commit> [--base-reason \"<why>\"]]] [--json]",
+      usage: "aof work status <ref> [--evidence | --observe <file> --run <verify-id>] [<status> [--if-applicable] [--gate-override \"<reason>\"] [--skip-code-review \"<reason>\"] [--skip-step <step>... --skip-reason \"<why>\"] [--reviewed clean|findings] [--base <commit> [--base-reason \"<why>\"]]] [--json]",
       flags: {
+        evidence: { type: "boolean", description: "show the current spec checks and unmet obligations" },
+        observe: { type: "string", description: "JSON array of agent checks with id, procedure, observed and pass or fail verdict" },
+        run: { type: "string", description: "active verify run recording these observations" },
         ifApplicable: {
           type: "boolean",
           description: "on the move form: report an inapplicable move as data (exit 0) instead of failing",
@@ -915,6 +973,9 @@ const itemStatusCommand = {
     // values named, so no vocabulary is duplicated in this adapter.
     argv: (positionals, options = {}) => ({
       ref: positionals[0],
+      ...(options.evidence ? { evidence: true } : {}),
+      ...(options.observe !== undefined ? { observe: options.observe } : {}),
+      ...(options.run !== undefined ? { run: options.run } : {}),
       ...(typeof positionals[1] === "string" && positionals[1] !== "" ? { status: positionals[1] } : {}),
       ...(options.ifApplicable === true ? { ifApplicable: true } : {}),
       // Passed through VERBATIM, whitespace included — the emptiness test is the command's, so
@@ -945,7 +1006,11 @@ const itemStatusCommand = {
         return `${result.ref} — already ${result.status ?? "no status"}; nothing moved (asked for ${result.asked}). Legal moves: ${edges}.`;
       }
       const method = result.delivery ? " · " + [result.delivery, result.deliveryReason].filter(Boolean).join(" — ") : "";
-      return `${result.ref} — ${result.status ?? "no status"}${method}. Legal moves: ${edges}.`;
+      const evidence = result.specEvidence ? [
+        ...result.specEvidence.missing,
+        ...(result.specEvidence.checks ?? []).map(check => "[" + check.id + "] " + check.observed + " · " + check.href),
+      ].map(message => "\n  " + message).join("") : "";
+      return `${result.ref} — ${result.status ?? "no status"}${method}. Legal moves: ${edges}.${evidence}`;
     },
 
     // No path in the result (the record carries its ref) — passes through unchanged.

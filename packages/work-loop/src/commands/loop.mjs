@@ -130,7 +130,7 @@ export function createLoopShell({
   const { loadWorkspace } = work;
   const { decideBuildProgress, evaluateProgressPolicy, readProgressSamples } = progress;
   const { CONTROL_FINDING_CODES } = doctor;
-  const { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, retryUntilTerminal, runBrief, settleDriven, settleItemSteps, settleReviews, settleStoryCycle, transitionOptionsFor, reenterPrimaryAsks, repairLaneHalt } = cycle;
+  const { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, retryUntilTerminal, runBrief, settleDriven, settleItemSteps, settleResumedReview, settleStoryCycle, transitionOptionsFor, reenterPrimaryAsks, repairLaneHalt } = cycle;
   const { resolveSessionTable, SESSION_PHASES, sessionTableLine, codeReviewLine } = sessions;
   const planFacts = createPlanFacts({ readPlan: plans?.readPlan ?? null });
   const { requestedSessions, requestedRuntimeSessions, resolveRuntimeInvocation } = createRuntimeInvocation(sessions);
@@ -1667,16 +1667,7 @@ export function createLoopShell({
       // a clean verdict not yet promoted, a fix already admitted) before its first act: nothing is rebuilt.
       for (const [ref, review] of preWalkHalt == null ? owedReviews : []) {
         await narrateSessions();
-        const { item, plan, buildRun } = review;
-        const next = plan?.direct ? await invokeRegistered("work:next", { scope: ref }, ctx) : null;
-        if (plan?.direct && next?.state !== "ready") continue;
-        const options = { ...ladderOptions, now: input.now };
-        const reviewed = buildRun
-          ? await settleStoryCycle({ item, record: buildRun, phase: "build", cycle: buildRun.brief.loop.cycle,
-            changeBaseline: buildRun.brief.codeReview?.changeBaseline ?? null }, bookkeeping, ctx, {
-            ...options, next, facts: { plan }, crossToVerify: false, gradeBaseline: readGradeBaseline(resolved.resume.runs, ref),
-          })
-          : await settleReviews({ ref, ...review }, bookkeeping, ctx, options);
+        const reviewed = await settleResumedReview({ ref, ...review }, bookkeeping, ctx, { ...ladderOptions, now: input.now });
         if (reviewed.next === "halt") { preWalkHalt = reviewed.halt; break; }
       }
       if (preWalkHalt != null) {

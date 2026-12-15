@@ -6,6 +6,22 @@ import { writeText } from "@aof/foundation/fs";
 import { isStatusWord, itemStatusEdges, statusVocabularyFor } from "./lifecycle.mjs";
 import { RECORD_DOC_BY_TYPE } from "./identity.mjs";
 
+export const specReceipt = receipt => "<!-- aof-spec-close: " + receipt + " -->";
+
+// A spec draft can already contain a Delivered section. Only the receipt
+// shared by the accepted contract and published outcome makes it recallable.
+export async function publishedOutcome(item, outcome) {
+  if (item.type !== "milestone" || recordDoc(item) !== "SPEC.md") return true;
+  const source = await readFile(path.join(item.dir, "SPEC.md"), "utf8").catch(error => {
+    if (error.code !== "ENOENT") throw error;
+    return "";
+  });
+  const meta = parseFrontmatter(source);
+  if (meta.delivery !== "spec") return true;
+  const receipt = /<!-- aof-spec-close: ([a-f0-9]{64}) -->\s*$/u.exec(source);
+  return meta.status === "done" && Boolean(receipt) && outcome.includes(specReceipt(receipt[1]));
+}
+
 function workError(message, code, status = 400) {
   const error = new Error(message);
   error.code = code;
@@ -266,8 +282,8 @@ export async function rollbackItemStatus(item, toStatus, { now, workspace } = {}
 // Unlike the rollback face this DOES bump `updated:` (when the key exists), because a
 // lifecycle move is a real event in the item's history and `work doctor`'s stale-updated
 // check reads that field.
-export async function setItemStatus(item, toStatus, { expectFrom = null, now, workspace } = {}) {
-  if (workspace != null) return mutateSelected(workspace, item, { operation: "status", toStatus, expectFrom, now });
+export async function setItemStatus(item, toStatus, { expectFrom = null, now, workspace, specClose } = {}) {
+  if (workspace != null) return mutateSelected(workspace, item, { operation: "status", toStatus, expectFrom, now, ...(specClose ? { specClose } : {}) });
   // The edges are the item's own type's (168/ADR-003): a prototype's four words and moves, every
   // other type's frozen five. A word another type owns reaches the edge check and is refused there
   // with the legal moves named; only a word no type owns is `invalid-status`.
@@ -281,6 +297,7 @@ export async function setItemStatus(item, toStatus, { expectFrom = null, now, wo
     from: (status) => itemStatusEdges(status, item.type).includes(toStatus) && (allowed == null || allowed.includes(status)),
     notApplicable: (status) => forwardRefusal(item, status, toStatus, allowed),
     bumpUpdated: true,
+    specClose,
     now,
   });
 }
@@ -303,7 +320,7 @@ export async function setItemStatus(item, toStatus, { expectFrom = null, now, wo
 // `{ skipped: true }` and moved nothing, forever. They raise `record-doc-unusable` instead
 // — one code, from the one place that detects the fault, which fixes both faces at once and
 // leaves each caller's own refusal vocabulary untouched.
-async function writeItemStatusLine(item, toStatus, { from, code, notApplicable, bumpUpdated, now }) {
+async function writeItemStatusLine(item, toStatus, { from, code, notApplicable, bumpUpdated, now, specClose }) {
   const doc = recordDoc(item);
   if (!doc) {
     throw workError(`item ${item.ref} carries no record doc, so it has no status line to move`, RECORD_DOC_UNUSABLE, 422);
@@ -334,7 +351,8 @@ async function writeItemStatusLine(item, toStatus, { from, code, notApplicable, 
       422,
     );
   }
-  const status = parseFrontmatter(text).status;
+  const meta = parseFrontmatter(text);
+  const status = meta.status;
   const permitted = typeof from === "function" ? from(status) : from.includes(status);
   if (!permitted) {
     const error = workError(notApplicable(status), code, 409);
@@ -349,9 +367,21 @@ async function writeItemStatusLine(item, toStatus, { from, code, notApplicable, 
   // of many tabs (CodeQL js/polynomial-redos).
   let rewritten = block[2].replace(/^(status:(?=([ \t]*))\2).*$/m, `$1${toStatus}`);
   if (bumpUpdated) rewritten = rewritten.replace(/^(updated:(?=([ \t]*))\2).*$/m, `$1${today(now)}`);
-  const updated = block[1] + rewritten + block[3] + text.slice(block[0].length);
+  const updated = block[1] + rewritten + block[3] + text.slice(block[0].length) + (specClose?.suffix ?? "");
+  await guardSpecClose(item, toStatus, meta, specClose, text);
   await writeText(docPath, updated);
   return { ref: item.ref, status: toStatus, from: status ?? null };
+}
+
+// A linked board must refuse the same missing close before changing its remote status.
+// The file writer checks again after any remote round trip.
+export async function guardSpecClose(item, toStatus, metadata, specClose, observed) {
+  const accepting = item.type === "milestone" && toStatus === "done" && metadata?.delivery === "spec";
+  if (!accepting && !specClose) return;
+  if (!accepting || typeof specClose?.check !== "function" || !specClose.suffix) {
+    throw workError("Accept " + item.ref + " with a verified spec sign-off through aof work status.", "spec-close-required", 409);
+  }
+  await specClose.check(item, observed);
 }
 
 async function mutateSelected(workspace, item, request) {

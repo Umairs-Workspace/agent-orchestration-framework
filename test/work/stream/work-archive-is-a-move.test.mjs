@@ -467,7 +467,10 @@ export const workArchiveIsAMoveTests = [
         const find12 = parse(runCli(root, ["work", "find", "12", "--json"], { home }));
         assert.equal(find12.length, 1);
         const { dir, answeredFrom, ...row } = find12[0];
-        assert.deepEqual(row, { ref: "12", type: "milestone", slug: "theta", status: "done", title: "Theta", parent: null, archived: true });
+        assert.deepEqual(row, {
+          ref: "12", type: "milestone", slug: "theta", status: "done", title: "Theta", parent: null, archived: true,
+          delivery: "acceptance-criteria", decisionSummary: { count: 0, activeIds: [], assumptionIds: [] },
+        });
         assert.ok(slash(dir).endsWith("archive/12_milestone_theta"), `dir ends in archive/12_milestone_theta (${dir})`);
         const find1200 = parse(runCli(root, ["work", "find", "12/00", "--json"], { home }));
         assert.equal(find1200.length, 1);

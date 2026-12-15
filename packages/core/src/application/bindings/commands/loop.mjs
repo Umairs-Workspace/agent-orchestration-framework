@@ -54,7 +54,7 @@ export function assembleCommandsLoop({ checkDecisions, coordinateDecision, claud
   const { settleDriven } = loopCycleServices;
   const { settleStoryCycle } = loopCycleServices;
   const { settleCodeReview } = loopCycleServices;
-  const { settleItemSteps, settleReviews } = loopCycleServices;
+  const { settleItemSteps, settleResumedReview } = loopCycleServices;
   const { transitionOptionsFor } = loopCycleServices;
   const { reenterPrimaryAsks } = loopCycleServices;
   // 147 — the repair of a lane halt, the launch's.
@@ -110,7 +110,7 @@ export function assembleCommandsLoop({ checkDecisions, coordinateDecision, claud
     work: { loadWorkspace },
     progress: { decideBuildProgress, evaluateProgressPolicy, readProgressSamples },
     doctor: { CONTROL_FINDING_CODES },
-    cycle: { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, retryUntilTerminal, runBrief, settleCodeReview, settleDriven, settleItemSteps, settleReviews, settleStoryCycle, transitionOptionsFor, reenterPrimaryAsks, repairLaneHalt },
+    cycle: { LOOP_FIX_TRANSPORT_KEYS, accumulatedRecord, admitResumeBuildRun, applyGradeBaseline, boardConflictHalt, budgetElapsedMs, drivePhase, drivenRow, failingCountFromGrade, fixTransport, gradeFindings, gradeRoute, gradeStopCode, gradeStopProducer, gradeSummary, measureGradeBaseline, mergeGateFindings, progressReportFacts, readGradeBaseline, recordBuildProgress, retryUntilTerminal, runBrief, settleCodeReview, settleDriven, settleItemSteps, settleResumedReview, settleStoryCycle, transitionOptionsFor, reenterPrimaryAsks, repairLaneHalt },
     sessions: { resolveDecisionReview, managedCodexAssets, claudeModelFamily, codeReviewLine, configuredCodeReview, configuredSessionModels, normalizeEffort, parseSessionChoices, resolveSessionTable, SESSION_PHASES, sessionTableLine, resolveCodeReview, resolveExecution, resolveExecutionResume, withPlannedChoices, runtimeSession: runtimeSessionServices },
     // 229/ADR-001 §6 — the loop reads an item's plan through the plan's one store.
     plans: { readPlan, decisionSubject },

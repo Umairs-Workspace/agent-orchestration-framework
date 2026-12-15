@@ -16,6 +16,9 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { addPlanStep, defaultPlan, planStep } from "@aof/contracts/work-plan";
+import { createTestRecord } from "@aof/work/testing/record";
+import { createTestCommand } from "@aof/work/commands/test";
+import { runBounded } from "@aof/execution/bounded-process";
 import { writePlan } from "@aof/work/plan-store";
 import { appendRegressionRow, regressionRecordPath } from "@aof/work/regression-record";
 import { plantAuditorRecord } from "../../support/work/auditor-record-fixture.mjs";
@@ -134,7 +137,142 @@ async function assertRefused(ctx, item, code, extra = {}) {
 
 const SECURITY = ["security-review", "SECURITY.md exists"];
 
+// 236/04 — exercise the registered application and its real filesystem, plan,
+// Git content key, ask, review and transition stores together.
+async function directExport(fx, extra = "", security = false) {
+  const { ctx, items, mDir } = fx;
+  const item = items["22"];
+  const source = specDoc("in-review").replace("type: milestone", "type: milestone\ndelivery: spec")
+    + "\n## Acceptance\n- [order] agent | Export in displayed order.\n" + extra;
+  await writeFile(path.join(mDir, "SPEC.md"), source);
+  if (security) await writeFile(path.join(mDir, "SECURITY.md"), "# Security\n");
+  const { plan } = await invoke("work:assess", { ref: "22" }, ctx);
+  const start = (phase, minute, fields = {}) => runs.startRun(item, {
+    brief: { loop: { phase, scope: "22", loopRunId: LOOP }, deliveryRevision: plan.assessed.revision, ...fields },
+    now: instant(minute),
+  });
+  const finish = run => runs.completeRun(item, { runId: run.runId, outcome: "done", now: instant(44) });
+  const build = await start("build", 1);
+  await finish(build);
+  const status = (options = {}) => invoke("work:status", { ref: "22", evidence: true, ...options }, ctx);
+  const observe = async (run, verdict = "pass", id = "order", procedure = "Compare descending CSV") => {
+    const file = path.join(fx.root, "..", "checks.json");
+    await writeFile(file, JSON.stringify([{ id, procedure, observed: verdict === "pass" ? "19, 7" : "7, 19", verdict }]));
+    return (await status({ observe: file, run: run.runId })).specEvidence;
+  };
+  return { item, start, finish, build, status, observe, plan };
+}
+
 export const acceptPlanGateTests = [
+  {
+    name: "236/04 E1 E2 E5 · only fresh owner-bound case results count, including the newest failure",
+    run: () => withStream({ stories: {} }, async fx => {
+      const { ctx, mDir } = fx;
+      const { item, start, observe } = await directExport(fx, "- [empty] test export/empty | Header only.\n");
+      await greenGate(mDir);
+      const suite = "test/export.test.mjs";
+      let pass = true;
+      const { testCommand } = createTestCommand({
+        testRecord: createTestRecord({ runBounded }), storyWorkItems: async () => [item],
+        walkSuiteFiles: async () => [suite],
+        resolveTestToolchain: () => ({ ok: true, toolchain: { roots: ["test"], report: { format: "tap" } } }),
+        launchRunner: async () => ({ outcome: "exited", exitCode: pass ? 0 : 1, status: pass ? 0 : 1,
+          stdout: pass ? "ok - export/empty\n" : "not ok - export/empty\n" }),
+      });
+      const headers = () => testCommand.run({ files: [suite], reason: "export headers", item: item.ref }, ctx);
+      const verify = await start("verify", 3);
+      await headers();
+      await observe(verify, "fail");
+      const mismatch = await assertRefused(ctx, item, "spec-evidence-missing");
+      assert.match(mismatch.message, /order/);
+      assert.doesNotMatch(mismatch.message, /empty/);
+      await observe(verify);
+      pass = false;
+      const failed = await headers();
+      const red = await assertRefused(ctx, item, "spec-evidence-missing");
+      assert.ok(red.message.includes(failed.recorded.id));
+      pass = true;
+      const green = await headers();
+      await moveDone(ctx, item);
+      const signed = await recordOf(item);
+      assert.match(signed, /export\/empty/u);
+      const href = "execution/evidence/tests/" + green.recorded.id + ".json";
+      assert.ok(signed.includes(href));
+      assert.equal(JSON.parse(await readFile(path.join(mDir, href), "utf8")).cases[0].status, "passed");
+    }),
+  },
+  {
+    name: "236/04 E1 E2 E4 E6 · status checks agent evidence and a green gate on the same tree, then signs once",
+    run: () => withStream({ stories: {} }, async fx => {
+      const { ctx, mDir, root } = fx;
+      const { item, start, status, observe } = await directExport(fx);
+      const verify = await start("verify", 3);
+      await assertRefused(ctx, item, "spec-evidence-missing");
+      await assert.rejects(observe(verify, "pass", "order", ""), /procedure/);
+      const failed = await observe(verify, "fail");
+      assert.match(failed.missing.join(), /order.*failed/);
+      assert.equal(failed.failures[0].observed, "7, 19");
+      await assertRefused(ctx, item, "spec-evidence-missing");
+      assert.doesNotMatch(await recordOf(item), /## Sign-off/);
+      await assert.rejects(readFile(path.join(mDir, "OUTCOME.md")), { code: "ENOENT" });
+      await observe(verify);
+      await writeFile(path.join(root, "export.js"), "export default 1;");
+      assert.match((await status()).specEvidence.missing.join(), /stale/);
+      await observe(verify);
+      await writeFile(regressionRecordPath(mDir), appendRegressionRow(null, { commit: COMMIT, instant: instant(5), scope: "all", result: "red", detail: "failure" }));
+      await assertRefused(ctx, item, "regression-gate-red");
+      await assertRefused(ctx, item, "spec-check-required", { gateOverride: "reason" });
+      await greenGate(mDir);
+      assert.equal((await moveDone(ctx, item)).status, "done");
+      assert.equal((await moveDone(ctx, item)).moved, false);
+      const signed = await recordOf(item);
+      assert.equal(signed.split("## Sign-off").length, 2);
+      assert.match(signed, /19, 7/);
+      for (const [, href] of signed.matchAll(/\]\(([^)]+\.json)\)/gu)) await readFile(path.join(mDir, href));
+      assert.match(await readFile(path.join(mDir, "OUTCOME.md"), "utf8"), /SPEC.md#sign-off/);
+    }),
+  },
+  {
+    name: "236/04 E3 · operator evidence comes from the ask, withdrawal wins, changes invalidate the agreement",
+    run: () => withStream({ stories: {} }, async fx => {
+      const { ctx, mDir } = fx;
+      const { item, start, finish, status, observe, plan } = await directExport(fx, "- [ui] human | Owner checks display.\n\n## Notes\nPASS\n");
+      assert.ok(plan.steps.some(s => s.step === "approve" && s.before === "verify"));
+      await greenGate(mDir);
+      const answer = async (word, minute) => {
+        const spec = (await status()).specEvidence.approval;
+        const run = await start("approve", minute, { approve: { before: "verify", spec } });
+        await runs.openRunAsk(item, run.runId, { question: "Approve [ui]?", phase: "approve", now: instant(minute) });
+        await runs.answerRunAsk(item, run.runId, { answer: word, by: "owner", now: instant(minute) });
+        await finish(run);
+      };
+      const verify = await start("verify", 3);
+      await assert.rejects(observe(verify, "pass", "ui"), /agent result/);
+      await observe(verify);
+      await finish(verify);
+      assert.match((await assertRefused(ctx, item, "spec-evidence-missing")).message, /operator/);
+      await answer("Approve", 5);
+      assert.deepEqual((await status()).specEvidence.missing, []);
+      await answer("Reject", 7);
+      await assertRefused(ctx, item, "spec-evidence-missing");
+      await answer("Approve", 8);
+      await writeFile(path.join(mDir, "DECISIONS.md"), "# Decisions\nMaterial change\n");
+      await assertRefused(ctx, item, "delivery-conflict");
+      await rm(path.join(mDir, "DECISIONS.md"));
+      await moveDone(ctx, item);
+      assert.match(await recordOf(item), /Operator approval · owner/);
+    }),
+  },
+  {
+    name: "236/04 R1 · observations cannot replace a mandatory reviewer",
+    run: () => withStream({ stories: {} }, async fx => {
+      const { item, start, observe } = await directExport(fx, "", true);
+      await greenGate(fx.mDir);
+      await observe(await start("verify", 3));
+      const error = await assertRefused(fx.ctx, item, "plan-step-missing");
+      assert.match(error.message, /security-review/);
+    }),
+  },
   // ── task 00 · R1 ──────────────────────────────────────────────────────────────────────────────
   {
     name: "229/03 00 E1 · a missing security review refuses the story and names the way to run it",

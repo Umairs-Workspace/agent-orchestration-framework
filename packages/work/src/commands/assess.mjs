@@ -9,6 +9,7 @@ import { parseFeature } from "../feature-parse.mjs";
 import { decisionSubject, planPathFor, rangePlanPathFor, readPlan, readRangePlan, writePlan, writeRangePlan } from "../plan-store.mjs";
 import { parseRangeRef, buildRangeNodes, pairsNeedingGraph } from "../range-assess.mjs";
 import { readItemMeta } from "../records.mjs";
+import { specResults } from "../acceptor/spec-evidence.mjs";
 import { planDelivery } from "../delivery-transition.mjs";
 import { readWorkItemView } from "../store/work-item-store.mjs";
 
@@ -189,6 +190,11 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
     let assessed = defaultPlan({ item: item.ref, type: item.type, at, attempts, delivery });
     for (const { step, reason } of await signals(ctx, item, seen)) {
       assessed = addPlanStep(assessed, planStep(step, { source: "signal", reason, attempts }));
+    }
+    if (delivery === "spec" && specResults(transition.source).some(result => result.verifier === "human")) {
+      assessed = addPlanStep(assessed, { ...planStep("approve", {
+        source: "signal", reason: "Operator confirmation of the human checks in SPEC.md", attempts,
+      }), before: "verify" });
     }
     const marker = delivery === "spec" ? "not-needed" : judgement === "needed" ? "pending" : planNeedsJudgement(item.type) ? (prior?.plan.assessed?.judgement ?? "pending") : "not-needed";
     const record = { adrs: seen.adrs, security: seen.security, ...transition?.record };

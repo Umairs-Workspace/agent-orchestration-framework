@@ -1,0 +1,21 @@
+{
+  "runId": "20261215T124602938Z-0002",
+  "itemRef": "236",
+  "state": "failed",
+  "attempt": 1,
+  "outcome": "failed",
+  "sessionId": null,
+  "brief": {
+    "phase": "build"
+  },
+  "createdAt": "2026-12-15T12:46:02.938Z",
+  "updatedAt": "2026-12-15T13:19:50.803Z",
+  "failureReason": "test-fix-stopped",
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

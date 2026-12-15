@@ -89,7 +89,7 @@ export const workStartTests = [
     run: () => withFixture({}, async fx => {
       const dirs = {};
       for (const number of ["12", "13"]) {
-        const dir = await addDriver(fx, { number, type: "milestone", status: "in-progress", body: "## Acceptance\nExport the current page." });
+        const dir = await addDriver(fx, { number, type: "milestone", status: "in-progress", body: "## Acceptance\n- [page] agent | Export the current page." });
         const spec = path.join(dir, "SPEC.md");
         await writeFile(spec, (await readFile(spec, "utf8")).replace("schema: 1", "schema: 1\ncreated: 2026-12-12\nupdated: 2026-12-12\ndelivery: spec"));
         dirs[number] = dir;
@@ -116,7 +116,7 @@ export const workStartTests = [
   ...[false, true].map(autonomous => ({
     name: "236/03 E1-E2 · start builds a direct owner in a mixed stream, autonomous=" + autonomous,
     run: () => withFixture({}, async fx => {
-      const dir = await addDriver(fx, { number: "12", type: "milestone", body: "## Acceptance\nExport the page." });
+      const dir = await addDriver(fx, { number: "12", type: "milestone", body: "## Acceptance\n- [page] agent | Export the page." });
       await addDriver(fx, { number: "13", type: "milestone" });
       const file = path.join(dir, "SPEC.md");
       await writeFile(file, (await readFile(file, "utf8")).replace("schema: 1", "schema: 1\ndelivery: spec"));

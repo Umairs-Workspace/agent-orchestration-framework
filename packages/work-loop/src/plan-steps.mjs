@@ -35,7 +35,7 @@ export function planSteps({ type, plan = null, noCodeReview = false } = {}) {
     caps: Object.freeze(caps),
     planned: written && entries.some((entry) => entry.step === "code-review"),
     fromPlan: written,
-    approvals: Object.freeze(kept.filter((entry) => entry.step === "approve").map((entry) => Object.freeze({ before: entry.before ?? "verify", reason: entry.reason ?? null }))),
+    approvals: Object.freeze(kept.filter((entry) => entry.step === "approve").map((entry) => Object.freeze({ before: entry.before ?? "verify", reason: entry.reason ?? null, ...(isSpecMilestone(type, plan?.assessed?.delivery) ? { direct: true } : {}) }))),
   });
 }
 

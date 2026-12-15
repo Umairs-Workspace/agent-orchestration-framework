@@ -99,6 +99,7 @@ export async function planDelivery(item, prior, { config, requested, readRuns, a
   const contract = updated.replace(/^---\r?\n[\s\S]*?\r?\n---/u, header => header.replace(/^(?:status|updated):.*\r?\n/gmu, ""));
   const revision = digest([item.ref, contract, decisions, await optional(file("ARCHITECTURE.md")), await optional(file("SECURITY.md")), policy]);
   return {
+    source: updated,
     record: { delivery, deliveryReason: reason ?? null, revision },
     async commit() {
       for (const [name, before, after] of changes) {

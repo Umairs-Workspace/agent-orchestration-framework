@@ -35,11 +35,11 @@ export function createItemTransitions({ setItemStatus, applicableReactors, openE
 // Returns { record, eventId, effects } where `record` is { ref, status, from } — the
 // caller keeps its own result shape and threads the publish reactor's warning back with
 // threadPropagationWarnings.
-async function transitionItemStatus(item, { toStatus, expectFrom = null, now } = {}, opts = {}) {
+async function transitionItemStatus(item, { toStatus, expectFrom = null, now, specClose } = {}, opts = {}) {
   const { workspace = null, publisherOptions = null, journalOptions = {}, drain = true } = opts;
 
   // (1) The FACT — work.mjs's lifecycle-guarded write. A refusal here means no event.
-  const record = await setItemStatus(item, toStatus, { expectFrom, now, ...(workspace ? { workspace } : {}) });
+  const record = await setItemStatus(item, toStatus, { expectFrom, now, ...(workspace ? { workspace } : {}), ...(specClose ? { specClose } : {}) });
 
   // (2) The EVENT — past tense, carrying its own evidence (the from-state included, so a
   // reactor never has to re-read a doc that has already moved on).
@@ -69,12 +69,14 @@ async function transitionItemStatus(item, { toStatus, expectFrom = null, now } =
 
   if (!journal) {
     const effects = drain ? await runEffectsEphemeral(name, payload, { reactors, loci, ctx: reactorCtx }) : [];
+    await specClose?.publish();
     return { record, eventId: null, effects };
   }
 
   try {
     const { eventId } = appendEvent(journal, { name, payload, source: "item-transition", now }, reactors);
     const effects = drain ? await drainEffects({ journal, eventId, loci, now, ctx: reactorCtx }) : [];
+    await specClose?.publish();
     return { record, eventId, effects };
   } finally {
     journal.close();

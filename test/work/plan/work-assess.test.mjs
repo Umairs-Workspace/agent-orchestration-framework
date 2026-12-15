@@ -139,7 +139,7 @@ export const workAssessTests = [
       const dir = path.join(fx.workDir, MILESTONE);
       const file = name => path.join(dir, name);
       const get = name => readFile(file(name), "utf8");
-      const initial = record("milestone", 11, "m11", { delivery: "spec", depends: "[10]", status: "in-progress" });
+      const initial = record("milestone", 11, "m11", { delivery: "spec", depends: "[10]", status: "in-progress" }) + "\n## Acceptance\n- [page] agent | Export the page\n";
       const d1 = "# Decisions\n\n## D1 · Output?\n\n- **Settles:** export\n- **Decision:** CSV\n- **Why:** portable\n- **Evidence:** SPEC.md\n- **Taken:** operator\n";
       await writeFile(file("SPEC.md"), initial);
       await writeFile(file("DECISIONS.md"), d1);
@@ -183,7 +183,7 @@ export const workAssessTests = [
     run: () => withStream(async fx => {
       const dir = path.join(fx.workDir, MILESTONE);
       const file = path.join(dir, "SPEC.md");
-      await writeFile(file, record("milestone", 11, "m11", { delivery: "spec" }) + "Mention security review.\n");
+      await writeFile(file, record("milestone", 11, "m11", { delivery: "spec" }) + "Mention security review.\n\n## Acceptance\n- [page] agent | Export the page\n");
       const first = await run(fx, "11");
       assert.deepEqual(stepsOf(first), ["build", "code-review", "security-review", "verify"]);
       assert.equal((await dry(fx, "11")).current, true);
@@ -214,7 +214,7 @@ export const workAssessTests = [
       const dir = path.join(fx.workDir, MILESTONE);
       const file = path.join(dir, "SPEC.md");
       const fields = { delivery: "acceptance-criteria", ...(requirement ? { deliveryRequirement: requirement } : {}) };
-      await writeFile(file, record("milestone", 11, "m11", fields));
+      await writeFile(file, record("milestone", 11, "m11", fields) + "\n## Acceptance\n- [page] agent | Export the page\n");
       await writeFile(path.join(dir, "COMPLIANCE.md"), "Owner remains assigned.");
       if (requirement === "clarification") {
         assert.equal(await refusal(run(fx, "11", { delivery: "spec" })), "delivery-clarification");
