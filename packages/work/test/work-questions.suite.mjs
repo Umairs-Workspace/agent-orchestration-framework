@@ -86,4 +86,16 @@ export const workQuestionsTests = [
       assert.ok(text.endsWith('  answer: aof work answer 011 "…"'), text);
     },
   },
+  {
+    // 237 task03 outline — a parked decision finding reads the same through `aof work questions` as at the halt.
+    name: "237 task03 outline · aof work questions shows a decision finding's labelled lines and both answer commands",
+    run: async () => {
+      const labelled = ["Finding: F1", "Decision: D3", "Citation: DECISIONS.md:3", "Affected: Platform holds the client key",
+        "Consequence: A new client needs platform changes", "Question: Who should own the key?",
+        'Keep: aof work answer 406 "R1/V1/F1 keep <reason>"', 'Return: aof work answer 406 "R1/V1/F1 return"'];
+      const command = commandOver({ asks: [ask({ ref: "406", phase: "decision-review", question: labelled.join("\n") })], running: new Set(["R1"]) });
+      const text = command.cli.render(await command.run({ now: NOW }, ctx));
+      assert.ok(text.includes(labelled.map((line) => "  " + line).join("\n")), text);
+    },
+  },
 ];

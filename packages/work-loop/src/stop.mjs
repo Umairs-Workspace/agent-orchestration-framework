@@ -371,7 +371,11 @@ export function createLoopStops({
       const runNode = typeof latest?.node === "string" && latest.node.length > 0 ? latest.node : null;
       if (localNode != null && runNode != null && runNode !== localNode) continue;
       const beat = Date.parse(latest?.heartbeatAt ?? latest?.updatedAt ?? "");
-      const live = latest != null && isRunning(latest) && !isStale(latest, nowMs, heartbeatFromConfig(workspace)) && !(Number.isFinite(beat) && beat < bootedAt);
+      // 237 — a run whose last ask is parked was handed to the operator by a loop that halted on it.
+      // Answering keeps `parkedAt`, so only a beat after the park shows a resumed loop driving it again.
+      const parkedAt = Date.parse(latest?.asks?.at(-1)?.parkedAt ?? "");
+      const parked = Number.isFinite(parkedAt) && !(beat > parkedAt);
+      const live = latest != null && isRunning(latest) && !parked && !isStale(latest, nowMs, heartbeatFromConfig(workspace)) && !(Number.isFinite(beat) && beat < bootedAt);
       starts.push({ scope: typeof declaration.scope === "string" && declaration.scope.length > 0 ? declaration.scope : head.ref, top: head.ref, loopRunId: declaration.loopRunId, live, status: head.status ?? null });
     }
     return starts;

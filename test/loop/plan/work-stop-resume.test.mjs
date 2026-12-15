@@ -12,7 +12,8 @@ import { defaultApplication as aof } from "aof/default-application";
 // started, and `aof work run-retry` re-creates a run's lineage. Driven through the real verbs, the real loop body
 // and the real run store; the sessions are 222/02's scripted registry.
 import assert from "node:assert/strict";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnCliSync } from "../../support/cli-spawn.mjs";
@@ -279,6 +280,67 @@ export const workStopResumeTests = [
       const run = await runs.startRun(item, { brief: {} });
       await runs.completeRun(item, { runId: run.runId, outcome: "failed", failureReason: "timeout" });
       await assert.rejects(resume.run({ ref: "19" }, fx.ctx), (error) => error.code === "resume-not-started" && /aof work run-retry 19/u.test(error.message));
+    }),
+  },
+
+  {
+    // 237 task02 E12 — a halt recorded before the loop recorded its start left no declaration on the item.
+    name: "237 task02 E12 · a halt recorded before this change still names the start line",
+    run: () => withFixture(async (fx) => {
+      const milestone = { ref: "03", type: "milestone", dir: fx.milestoneDir };
+      const run = await runs.startRun(milestone, { brief: { phase: "decision-checkpoint" } });
+      await runs.completeRun(milestone, { runId: run.runId, outcome: "done" });
+      await assert.rejects(resume.run({ ref: "03" }, fx.ctx), (error) => error.code === "resume-not-started" && /`aof work start 03`/u.test(error.message));
+    }),
+  },
+  {
+    // 237 D7 — a run parked on the operator is no live start; once a resumed loop beats on it again, it is.
+    name: "237 D7 · a start parked on the operator is not live, and a beat after the park makes it live again",
+    run: () => withFixture(async (fx) => {
+      await haltedStart(fx);
+      const other = await addDriver(fx, { number: "04" });
+      const run = await liveStartOn(fx, other);
+      const parkedAt = new Date(Date.now() - 1000).toISOString();
+      await runs.openRunAsk(other, run.runId, { question: "Approve build for 04?", now: parkedAt });
+      await runs.parkRunAsk(other, run.runId, { now: parkedAt });
+      await runs.heartbeat(other, run.runId, { now: parkedAt });
+      assert.equal((await stop.run({}, fx.ctx)).nothing, true, "nothing is running while 04 waits on the operator");
+      await runs.answerRunAsk(other, run.runId, { answer: "Approve", by: "operator", now: new Date().toISOString() });
+      await runs.heartbeat(other, run.runId, { now: new Date().toISOString() });
+      const live = await stop.run({}, fx.ctx);
+      assert.equal(live.scope, "04", `a resumed loop driving 04 again is live: ${JSON.stringify(live)}`);
+    }),
+  },
+  {
+    // 237 task02 E11 — the start record names the loop before its first phase run, so the approval's resume keeps it.
+    name: "237 task02 E11 · a halt on a parked plan approval before the first phase run resumes under its loop run id",
+    run: () => withFixture(async (fx) => {
+      const plan = { schema: 1, item: "03/01", type: "story", assessed: { at: "2026-12-12T00:00:00.000Z", stage: "refined", judgement: "done" }, range: null,
+        steps: ["refine", "approve", "build", "verify"].map((step) => ({ step, required: true, source: step === "approve" ? "model" : "default", reason: step === "approve" ? "the build rewrites the shared schema" : null, budget: { attempts: 3 }, ...(step === "approve" ? { before: "build" } : {}) })) };
+      await mkdir(path.join(fx.storyDir, "execution"), { recursive: true });
+      await writeFile(path.join(fx.storyDir, "execution", "plan.json"), `${JSON.stringify(plan, null, 2)}\n`, "utf8");
+      const home = await mkdtemp(path.join(tmpdir(), "aof-237-approve-"));
+      fx.ctx.globalWorkStoreOptions = { env: { AOF_GLOBAL_HOME: home } };
+      const { loopAsksDir, readAsk } = aof.loop.askRequest;
+      fx.ctx.askWait = { read: (runId) => readAsk(loopAsksDir({ AOF_GLOBAL_HOME: home }), runId), now: () => new Date(), expired: () => true, next: async () => {} };
+      try {
+        const registry = codeReviewRegistry(fx);
+        const { state: halted } = await runLoop(fx, registry);
+        assert.equal(halted.act.stop, "session-needs-input", JSON.stringify(halted.act));
+        assert.deepEqual(registry.of("work:drive-build"), [], "no phase session ran before the halt");
+        const story = { ref: "03/01", type: "story", dir: fx.storyDir };
+        const approval = (await runs.readRuns(story)).find((run) => run.brief?.loop?.phase === "approve");
+        await aof.getCommand("work:answer").run({ ref: "03/01", text: "Approve" }, fx.ctx);
+        const resumed = await resume.run({ ref: "03" }, withCtx(fx, registry));
+        assert.equal(resumed.loopRunId, halted.loopRunId, JSON.stringify(resumed.act));
+        assert.equal(approval.brief.loop.loopRunId, halted.loopRunId);
+        assert.equal(registry.of("work:drive-build").length, 1, "the loop continued to the build");
+        const milestone = { ref: "03", type: "milestone", dir: fx.milestoneDir };
+        const [start] = (await runs.readRuns(milestone)).filter((run) => run.brief?.phase === "loop-start");
+        assert.equal(start?.brief.loop.loopRunId, halted.loopRunId, "the start recorded the loop before its first phase run");
+      } finally {
+        await rm(home, { recursive: true, force: true });
+      }
     }),
   },
 

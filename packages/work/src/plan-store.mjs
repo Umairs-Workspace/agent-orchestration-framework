@@ -19,12 +19,16 @@ export function planDirFor({ itemDir = null, workDir = null, range = null } = {}
 
 export const planPathFor = (itemDir) => path.join(planDirFor({ itemDir }), PLAN_FILE);
 
+// A run's phase, from its loop declaration or its own brief.
+const phaseOf = run => run?.brief?.loop?.phase ?? run?.brief?.phase;
+
 // Generic retries can inherit a brief. Only an original coordinator run
 // contributes a decision attempt, checkpoint or resolution. Loop declarations
 // on ordinary phases still carry their own review selection.
 export function decisionHistory(runs) {
-  return runs.filter(({ brief, retryOf }) => {
-    const phase = brief?.loop?.phase ?? brief?.phase;
+  return runs.filter(run => {
+    const { brief, retryOf } = run;
+    const phase = phaseOf(run);
     if (phase === "decision-review") return retryOf == null && brief.coordinated === true;
     if (phase === "decision-checkpoint" || phase === "decision-resolution") return retryOf == null;
     return true;
@@ -41,7 +45,7 @@ export async function decisionSubject(item, { readRuns, runs = [] } = {}) {
   const all = [...history, ...decisionHistory(runs).filter(run => run.itemRef !== owner.ref)];
   const current = await readDecisionRevision(item, { runs: all });
   const prior = all.map(run => run.brief?.loop?.decisionReview ?? run.brief?.decisionReview).filter(value => value?.owner === owner.ref);
-  const reviews = history.filter(run => run.itemRef === owner.ref && (run.brief?.loop?.phase ?? run.brief?.phase) === "decision-review");
+  const reviews = history.filter(run => run.itemRef === owner.ref && phaseOf(run) === "decision-review");
   const results = reviews.flatMap(run => {
     const value = run.brief.decisionReviewResult;
     return value?.kind === "decision-review" && value.owner === owner.ref && value.reviewRunId === run.runId
@@ -57,7 +61,7 @@ export async function decisionSubject(item, { readRuns, runs = [] } = {}) {
   const boundary = history.findLastIndex(run => {
     if (run.itemRef !== owner.ref) return false;
     const brief = run.brief;
-    const attempt = (brief?.loop?.phase ?? brief?.phase) === "decision-review" ? brief.decisionReview : null;
+    const attempt = phaseOf(run) === "decision-review" ? brief.decisionReview : null;
     const known = brief?.decisionReviewResult ?? brief?.decisionProgress ?? attempt;
     return known?.owner === owner.ref && known.revision != null && known.revision !== current.revision;
   });
@@ -73,7 +77,38 @@ export async function decisionSubject(item, { readRuns, runs = [] } = {}) {
   const { state, owed } = compareDecisionRevision(current, { evidence, previous });
   return { ...current, state: settled?.state ?? (state === "exempt" ? "deferred" : state), owed: !settled && owed,
     obligation: !!findings || prior.some(value => value.owed || value.source === "flag"),
-    used: reviews.filter(run => (run.brief.decisionReviewResult ?? run.brief.decisionReview ?? run.brief.loop?.decisionReview)?.revision === current.revision).length };
+    used: attemptsUsed(history.filter(run => run.itemRef === owner.ref), owner.ref, current.revision) };
+}
+
+// 237 D2. Reviews of the current revision, plus every review back through a chain of revisions an
+// autonomous run returned. An operator's answer, or a revision with no autonomous return behind
+// it, starts a new count.
+function attemptsUsed(history, owner, current) {
+  // Consecutive reviews of one revision, each marked when an autonomous return led into it.
+  const segments = [];
+  let carried = false;
+  for (const run of history) {
+    if (phaseOf(run) === "decision-review") {
+      const reviewed = (run.brief.decisionReviewResult ?? run.brief.decisionReview ?? run.brief.loop?.decisionReview)?.revision;
+      if (segments.at(-1)?.revision !== reviewed) segments.push({ revision: reviewed, count: 0, chained: carried });
+      segments.at(-1).count += 1;
+      carried = false;
+    } else if (phaseOf(run) === "decision-resolution" && run.state === "done") {
+      const progress = run.brief.decisionProgress;
+      const returns = progress?.answers?.filter(answer => answer.action === "return") ?? [];
+      carried = progress?.owner === owner && progress.state === "returned" && progress.revision === segments.at(-1)?.revision
+        && returns.length > 0 && returns.every(answer => answer.by === "run");
+    }
+  }
+  const base = segments.filter(segment => segment.revision === current).reduce((sum, segment) => sum + segment.count, 0);
+  const latest = segments.at(-1)?.revision === current;
+  let link = latest ? segments.at(-1).chained : carried;
+  let chain = 0;
+  for (let at = segments.length - (latest ? 2 : 1); link && at >= 0; at -= 1) {
+    if (segments[at].revision !== current) chain += segments[at].count;
+    link = segments[at].chained;
+  }
+  return base + chain;
 }
 
 // Every writer checks the owner in its own checkout. A read for planning or
@@ -101,13 +136,16 @@ export async function decisionAdmission(item, { readRuns, enabled = false, choic
   const current = history.findLast(run => run.brief?.decisionProgress?.revision === subject.revision && run.state !== "failed");
   const progress = current?.brief.decisionProgress;
   const returned = progress?.state === "returned" ? progress.returned : [];
+  // 237 D1 — the returned findings travel to the revising refine with their decision ids.
+  const report = returned.length ? history.find(run => run.runId === progress.reviewRunId)?.brief?.decisionReviewResult : null;
+  const returnedFindings = report?.findings?.filter(f => progress.answers.some(a => a.action === "return" && a.id === f.id)) ?? [];
   const pending = current?.state === "running" ? current.asks.at(-1) : null;
   const remedy = "aof work drive decision-review " + owner.ref;
   const reason = step?.reason ?? requested?.reason ?? "work.agents.decisionReview";
   const action = pending && !pending.answeredAt ? "aof work questions\n" + pending.question
     : returned.length ? "Refine only " + returned.join(", ") + " and run " + remedy : remedy;
   const message = "Decision review required for " + owner.ref + " (" + reason + "). " + action;
-  const gate = { subject, step, choice: requested, checkpoint, returned, message };
+  const gate = { subject, step, choice: requested, checkpoint, returned, returnedFindings, message };
   if (subject.owed && !inspect) {
     const error = commandError(message, "decision-review-missing", 409);
     error.detail = { owner: owner.ref, revision: subject.revision, remedy, reason };

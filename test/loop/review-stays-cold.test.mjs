@@ -366,6 +366,340 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
 
 const challenged = pass => ({ ...pass, verdict: "findings", findings: [challenge, { ...challenge, question: "When?" }] });
 
+// 237. A milestone loop whose decide turn writes D3 and ADR-002, whose reviewer answers `reviews` in
+// turn (an array of findings, or "clean"), whose revising turn edits both, and whose formulate turn
+// restores a refined story so the next act is that story's build. The build stops the loop.
+const D3 = "## D3 · Registration\n- **Settles:** Q3\n- **Decision:** Hold the client key.\n- **Evidence:** SPEC.md\n- **Why:** Compatibility\n- **Taken:** session S\n";
+const ADR = "## ADR-002 · Interface\nShared platform.\n";
+const onD3 = { decisionId: "D3", citation: "DECISIONS.md:3", affected: "Platform holds the client key", consequence: "A new client needs platform changes", question: "Who should own the key?" };
+const onAdr = { decisionId: "ADR-002", citation: "ARCHITECTURE.md:1", affected: "Every client", consequence: "One outage stops every client", question: "Should clients share one platform?" };
+async function autonomousLoop({ reviews, autonomous = true, ceiling = 3, stepBudget = null, decided = false, revises = true, extra = {} }) {
+  const fx = await loopFixture({ tasks: true, cap: ceiling });
+  const root = fx.projectRoot;
+  const owner = { ref: "03", dir: fx.milestoneDir, type: "milestone" };
+  const story = Object.fromEntries(["STORY.md", "tasks/00_ready.feature"].map(file => [file, readFileSync(path.join(fx.storyDir, file), "utf8")]));
+  rmSync(path.join(owner.dir, "stories"), { recursive: true });
+  fx.workspace.config.work.agents = { decisionReview: { model: "sonnet", effort: "high" } };
+  const asset = renderBundleOutputsWithConfig(loadBundle({ config: fx.workspace.config }), fx.workspace.config, { runtimes: ["claude"] })
+    .find(o => o.path.endsWith("decision-review.md"));
+  mkdirSync(path.dirname(path.join(root, asset.path)), { recursive: true });
+  writeFileSync(path.join(root, asset.path), asset.content);
+  const home = mkdtempSync(path.join(tmpdir(), "aof-237-home-"));
+  const writeConfig = () => {
+    mkdirSync(path.dirname(fx.workspace.configPath), { recursive: true });
+    writeFileSync(fx.workspace.configPath, JSON.stringify(fx.workspace.config));
+  };
+  const decide = () => {
+    writeFileSync(path.join(owner.dir, "ARCHITECTURE.md"), ADR);
+    writeFileSync(path.join(owner.dir, "DECISIONS.md"), D3);
+  };
+  writeConfig();
+  initRepo(root);
+  const source = fakeStopSource();
+  const trace = [], revised = [];
+  let reviewed = 0;
+  const fake = createFakePtySpawn({ onWrite({ chunk, emitExit }) {
+    if (chunk.includes("--decide-only")) {
+      trace.push("decide");
+      decide();
+    } else if (chunk.includes("Clean shape:")) {
+      trace.push("review");
+      const pass = JSON.parse(/Clean shape: (.+)/u.exec(chunk)[1]);
+      const verdict = reviews[reviewed++] ?? "clean";
+      if (verdict !== "none") writeFileSync(path.join(root, /report to (\S+) /u.exec(chunk)[1]),
+        JSON.stringify(verdict === "clean" ? pass : { ...pass, verdict: "findings", findings: verdict }));
+    } else if (chunk.includes("--revise-decisions")) {
+      trace.push("revise");
+      revised.push(chunk.split("\n\n")[0]);
+      const n = revised.length;
+      if (revises) writeFileSync(path.join(owner.dir, "ARCHITECTURE.md"), ADR.replace("Shared platform.", "Shared platform, revision " + n + "."));
+      if (revises) writeFileSync(path.join(owner.dir, "DECISIONS.md"), D3.replace("Hold the client key.", "Hold the client key, revision " + n + "."));
+    } else if (chunk.includes("--after-decide")) {
+      trace.push("formulate");
+      for (const [file, text] of Object.entries(story)) {
+        mkdirSync(path.dirname(path.join(fx.storyDir, file)), { recursive: true });
+        writeFileSync(path.join(fx.storyDir, file), text);
+      }
+    } else {
+      trace.push(/aof[:-]build 03\/01/u.test(chunk) ? "build" : chunk.slice(0, 80));
+      source.raise(1, "SIGINT");
+    }
+    emitExit(0);
+  } });
+  const ctx = { ...fx.ctx, stopSource: source, globalWorkStoreOptions: { env: { ...OPERATOR_ENV, AOF_GLOBAL_HOME: home } },
+    agentSessionDriverOptions: { trustWorktree: async () => {}, ptySpawn: fake.spawn, which: createFakeWhich(["claude"]),
+      watchTranscriptSessionId: async () => "phase-" + trace.length, commandDelayMs: 0 } };
+  if (decided) decide();
+  if (stepBudget != null) {
+    decide();
+    fx.workspace.config.work.loop.maxAttempts = stepBudget;
+    writeConfig();
+    await _aofApplication.getCommand("work:assess").run({ ref: owner.ref, decisionReviewRequested: true }, ctx);
+    fx.workspace.config.work.loop.maxAttempts = ceiling;
+    writeConfig();
+  }
+  const invoke = (id, args, context = ctx) => _aofApplication.getCommand("work:" + id).run(args, context);
+  const run = (input = {}) => runCollected({ scope: owner.ref, refine: "whole-item", ...(autonomous ? { autonomous: true } : {}), ...extra, ...input }, ctx);
+  const resume = async () => {
+    const lines = [];
+    const state = await invoke("resume", { ref: owner.ref }, { ...ctx, report: line => lines.push(line) });
+    return { state, lines };
+  };
+  const cleanup = async () => { await fx.cleanup(); rmSync(home, { recursive: true, force: true }); };
+  return { fx, owner, ctx, trace, revised, run, resume, invoke, cleanup, history: () => runStore.readRuns(owner),
+    reviews: async () => (await runStore.readRuns(owner)).filter(r => r.brief.phase === "decision-review"),
+    resolutions: async () => (await runStore.readRuns(owner)).filter(r => r.brief.phase === "decision-resolution") };
+}
+
+export const autonomousDecisionTests = [
+  { name: "237 task00 E1 · two findings are returned, revised and re-reviewed without the operator", async run() {
+    const loop = await autonomousLoop({ reviews: [[onD3, onAdr], "clean"] });
+    try {
+      const { state } = await loop.run();
+      assert.deepEqual(loop.trace, ["decide", "review", "revise", "review", "formulate", "build"], JSON.stringify(state.act));
+      const [returned] = await loop.resolutions();
+      assert.equal(returned.brief.decisionProgress.state, "returned");
+      assert.deepEqual(returned.brief.decisionProgress.answers.map(a => [a.id, a.decisionId, a.action, a.by, a.runId]),
+        [["F1", "D3", "return", "run", state.loopRunId], ["F2", "ADR-002", "return", "run", state.loopRunId]]);
+      assert.deepEqual([...returned.brief.decisionProgress.returned].sort(), ["ADR-002", "D3"]);
+      assert.deepEqual(returned.asks, [], "no question was parked");
+      assert.deepEqual(await loop.invoke("questions", {}), []);
+      const [revise] = loop.revised;
+      assert.match(revise, /--revise-decisions (ADR-002,D3|D3,ADR-002)\b/u);
+      assert.match(revise, /F1 on D3 \(DECISIONS\.md:3\): Who should own the key\?/u);
+      assert.match(revise, /F2 on ADR-002 \(ARCHITECTURE\.md:1\): Should clients share one platform\?/u);
+      assert.equal((await loop.reviews()).length, 2);
+    } finally { await loop.cleanup(); }
+  } },
+  { name: "237 task00 E4 · a loop session cannot keep or skip a finding", async run() {
+    const rows = [["AOF_LOOP_RUN_ID", "keep", "decision-answer-operator"], ["AOF_RUN_ID", "keep", "decision-answer-operator"],
+      ["AOF_LOOP_RESULT_FILE", "skip", "decision-review-invalid"], ["AOF_RUN_ID", "skip", "decision-review-invalid"]];
+    const loop = await autonomousLoop({ reviews: [[onD3]], autonomous: false });
+    try {
+      const { state } = await loop.run();
+      assert.equal(state.act.stop, "decision-review-missing");
+      const [open] = await loop.invoke("questions", {});
+      const token = /"(\S+) return"/u.exec(open.question)[1];
+      for (const [variable, command, code] of rows) {
+        const env = { ...loop.ctx.globalWorkStoreOptions.env, [variable]: "loop-session" };
+        const session = { ...loop.ctx, globalWorkStoreOptions: { env } };
+        const attempt = command === "keep"
+          ? loop.invoke("answer", { ref: "03", text: token + " keep migration in May" }, session)
+          : loop.invoke("drive-decision-review", { ref: "03", skipDecisionReview: "agreed" }, session);
+        await assert.rejects(attempt, { code }, variable + " " + command);
+        assert.equal((await loop.invoke("questions", {})).length, 1, "F1 stays parked");
+        const [resolution] = await loop.resolutions();
+        assert.equal(resolution.brief.decisionProgress.state, "waiting");
+        assert.deepEqual(resolution.brief.decisionProgress.answers, []);
+      }
+    } finally { await loop.cleanup(); }
+  } },
+  { name: "237 task00 E5 · a question already parked stays the operator's when an autonomous loop resumes", async run() {
+    const loop = await autonomousLoop({ reviews: [[onD3], [{ ...onD3, question: "Who owns D4's key?" }]], ceiling: 2 });
+    try {
+      const { state } = await loop.run();
+      assert.equal(state.act.stop, "decision-review-missing");
+      const before = await loop.resolutions();
+      const resumed = await loop.invoke("resume", { ref: "03" });
+      assert.equal(resumed.state, "waiting");
+      assert.match(resumed.message, /Question: Who owns D4's key\?\nKeep: aof work answer 03 ".+ keep <reason>"\nReturn: aof work answer 03 ".+ return"\naof work questions/u);
+      const after = await loop.resolutions();
+      assert.deepEqual(after.at(-1).brief.decisionProgress, before.at(-1).brief.decisionProgress, "the run answered nothing");
+      assert.equal((await loop.reviews()).length, 2);
+    } finally { await loop.cleanup(); }
+  } },
+  { name: "237 task00 E7 · a loop without the flag parks the finding and halts", async run() {
+    const loop = await autonomousLoop({ reviews: [[onD3]], autonomous: false });
+    try {
+      const { state } = await loop.run();
+      assert.equal(state.act.stop, "decision-review-missing");
+      assert.deepEqual(loop.trace, ["decide", "review"]);
+      const [resolution] = await loop.resolutions();
+      assert.equal(resolution.brief.decisionProgress.state, "waiting");
+      assert.deepEqual(resolution.brief.decisionProgress.answers, []);
+      assert.equal((await loop.invoke("questions", {})).length, 1);
+    } finally { await loop.cleanup(); }
+  } },
+  { name: "237 task00 E8 · an interactive autonomous refine still stops at an outstanding review", async run() {
+    const loop = await autonomousLoop({ reviews: [[onD3]], autonomous: false });
+    try {
+      await loop.run();
+      const answer = await loop.invoke("drive-decision-review", { ref: "03", checkpoint: "03", autonomous: true });
+      assert.equal(answer.state, "waiting");
+      assert.match(answer.message, /Keep: aof work answer 03 ".+ keep <reason>"\nReturn: aof work answer 03 ".+ return"/u);
+      const [resolution] = await loop.resolutions();
+      assert.deepEqual(resolution.brief.decisionProgress.answers, []);
+      assert.equal((await loop.reviews()).length, 1);
+    } finally { await loop.cleanup(); }
+  } },
+  { name: "237 task01 E2 · a clean third review admits build and no fourth review starts", async run() {
+    const loop = await autonomousLoop({ reviews: [[onD3], [onAdr], "clean"], ceiling: 3 });
+    try {
+      const { state } = await loop.run();
+      assert.deepEqual(loop.trace, ["decide", "review", "revise", "review", "revise", "review", "formulate", "build"], JSON.stringify(state.act));
+      assert.equal((await loop.reviews()).length, 3);
+    } finally { await loop.cleanup(); }
+  } },
+  { name: "237 task01 E3 · the review that spends the last attempt parks its finding for the operator", async run() {
+    const f4 = { ...onD3, question: "Who owns D4's key?" };
+    const loop = await autonomousLoop({ reviews: [[onD3], [f4]], ceiling: 2 });
+    try {
+      const { state, lines } = await loop.run();
+      assert.equal(state.act.stop, "decision-review-missing");
+      assert.deepEqual(loop.trace, ["decide", "review", "revise", "review"]);
+      const resolutions = await loop.resolutions();
+      assert.equal(resolutions.length, 2);
+      assert.equal(resolutions[1].brief.decisionProgress.state, "waiting");
+      assert.deepEqual(resolutions[1].brief.decisionProgress.answers, [], "F4 is not returned");
+      const output = lines.join("\n");
+      assert.match(output, /2 of 2 attempts spent\. aof work drive decision-review 03 --skip-decision-review "<reason>"/u);
+      assert.match(output, /Keep: aof work answer 03 ".+ keep <reason>"\nReturn: aof work answer 03 ".+ return"\naof work questions/u);
+      assert.match(output, /Question: Who owns D4's key\?/u);
+    } finally { await loop.cleanup(); }
+  } },
+  { name: "237 task01 E6 · a revision the operator returned starts its own count", async run() {
+    const f4 = { ...onD3, question: "Who owns D4's key?" };
+    const loop = await autonomousLoop({ reviews: [[onD3], [f4], "clean"], ceiling: 2 });
+    try {
+      await loop.run();
+      const [open] = await loop.invoke("questions", {});
+      const token = /"(\S+) return"/u.exec(open.question)[1];
+      await loop.invoke("answer", { ref: "03", text: token + " return" });
+      // Refine supersedes D4's decision as revision C, by the operator's answer.
+      writeFileSync(path.join(loop.owner.dir, "DECISIONS.md"), D3.replace("Hold the client key.", "Delegate the client key."));
+      const subject = await decisionSubject(loop.owner, { readRuns: runStore.readRuns });
+      assert.equal(subject.used, 0, "revision C has spent no attempt");
+      await loop.resume();
+      const after = await decisionSubject(loop.owner, { readRuns: runStore.readRuns });
+      assert.equal((await loop.reviews()).length, 3);
+      assert.equal(after.used, 1, "revision C's review counts 1 of 2");
+    } finally { await loop.cleanup(); }
+  } },
+  ...[["the decision-review step's budget", { ceiling: 3, stepBudget: 2 }, 2], ["the configured ceiling with no step", { ceiling: 3 }, 3]].map(([source, options, attempts]) => ({
+    name: "237 task01 outline · the budget is " + source,
+    async run() {
+      const loop = await autonomousLoop({ reviews: Array.from({ length: 5 }, (_, i) => [{ ...onD3, question: "Round " + (i + 1) + "?" }]), decided: true, ...options });
+      try {
+        const { state, lines } = await loop.run();
+        assert.equal(state.act.stop, "decision-review-missing", JSON.stringify(state.act));
+        assert.equal((await loop.reviews()).length, attempts);
+        assert.match(lines.join("\n"), new RegExp("Question: Round " + attempts + "\\?[\\s\\S]*" + attempts + " of " + attempts + " attempts spent"));
+      } finally { await loop.cleanup(); }
+    },
+  })),
+  { name: "237 D6 · an autonomous revise that leaves the decisions unchanged halts instead of driving refine again", async run() {
+    const loop = await autonomousLoop({ reviews: [[onD3]], revises: false });
+    try {
+      const { state } = await loop.run();
+      assert.equal(state.act.stop, "decision-review-missing", JSON.stringify(state.act));
+      assert.deepEqual(loop.trace, ["decide", "review", "revise"]);
+      assert.equal((await loop.reviews()).length, 1);
+    } finally { await loop.cleanup(); }
+  } },
+  { name: "237 task02 E9 · a halt at the decision gate before refine resumes with the original flags", async run() {
+    const loop = await autonomousLoop({ reviews: ["none", "clean"], decided: true, extra: { level: "L2" } });
+    try {
+      const { state: halted } = await loop.run();
+      assert.equal(halted.act.stop, "decision-review-missing", JSON.stringify(halted.act));
+      assert.deepEqual(loop.trace, ["review"], "no refine ran before the halt");
+      const { state } = await loop.resume();
+      assert.equal(state.loopRunId, halted.loopRunId, "the same loop run id");
+      assert.equal(state.level, "L2");
+      assert.equal(state.autonomous, true);
+      assert.deepEqual(loop.trace, ["review", "review", "formulate", "build"]);
+      const refine = (await loop.history()).find(r => r.brief.loop?.phase === "refine");
+      assert.equal(refine.brief.loop.loopRunId, halted.loopRunId);
+      assert.equal(refine.brief.loop.autonomous, true);
+    } finally { await loop.cleanup(); }
+  } },
+  { name: "237 task00 D1 · an autonomous loop resumed after an incomplete review returns the new review's findings", async run() {
+    const loop = await autonomousLoop({ reviews: ["none", [onD3], "clean"], decided: true });
+    try {
+      const { state: halted } = await loop.run();
+      assert.equal(halted.act.stop, "decision-review-missing");
+      const { state } = await loop.resume();
+      assert.deepEqual(loop.trace, ["review", "review", "revise", "review", "formulate", "build"], JSON.stringify(state.act));
+      const [returned] = await loop.resolutions();
+      assert.deepEqual(returned.brief.decisionProgress.answers.map(a => [a.action, a.by, a.runId]), [["return", "run", halted.loopRunId]]);
+      assert.deepEqual(await loop.invoke("questions", {}), []);
+    } finally { await loop.cleanup(); }
+  } },
+  { name: "237 task02 E10 · the resume line printed by a decision answer continues the loop", async run() {
+    const loop = await autonomousLoop({ reviews: [[onD3]], decided: true, autonomous: false });
+    try {
+      const { state: halted } = await loop.run();
+      assert.equal(halted.act.stop, "decision-review-missing");
+      const [open] = await loop.invoke("questions", {});
+      const token = /"(\S+) return"/u.exec(open.question)[1];
+      const answered = await loop.invoke("answer", { ref: "03", text: token + " keep migration in May" });
+      assert.match(answered.decision.message, /aof work resume 03$/u);
+      const { state } = await loop.resume();
+      assert.equal(state.loopRunId, halted.loopRunId);
+      assert.deepEqual(loop.trace, ["review", "formulate", "build"]);
+    } finally { await loop.cleanup(); }
+  } },
+  { name: "237 task02 · a resume records no second start", async run() {
+    const loop = await autonomousLoop({ reviews: [[onD3]], decided: true, autonomous: false });
+    try {
+      const { state: halted } = await loop.run();
+      const [open] = await loop.invoke("questions", {});
+      await loop.invoke("answer", { ref: "03", text: /"(\S+) return"/u.exec(open.question)[1] + " keep migration in May" });
+      const { state } = await loop.resume();
+      assert.equal(state.act.act, "halt", "the resumed loop halts again");
+      const starts = (await loop.history()).filter(r => r.brief.phase === "loop-start");
+      assert.deepEqual(starts.map(r => [r.brief.loop.loopRunId, r.state]), [[halted.loopRunId, "done"]]);
+    } finally { await loop.cleanup(); }
+  } },
+  ...[
+    ["--autonomous", { autonomous: true }, d => assert.equal(d.autonomous, true)],
+    ["--refine whole_item", { refine: "whole_item" }, d => assert.equal(d.refine, "whole-item")],
+    ["--supervised", { supervised: true }, d => assert.equal(d.supervised, true)],
+    ["--thinking refine=high", { thinking: ["refine=high"] }, d => assert.match(JSON.stringify(d.sessions), /"refine":\{[^}]*"high"/u)],
+    ["(none)", {}, d => { assert.equal(d.level, "L2"); assert.equal(d.cap, 3); }],
+  ].map(([flags, input, restored]) => ({
+    name: "237 task02 outline · the start record carries " + flags,
+    async run() {
+      const loop = await autonomousLoop({ reviews: ["none", "clean"], decided: true, autonomous: false, extra: input });
+      try {
+        const { state: halted } = await loop.run();
+        assert.equal(halted.act.stop, "decision-review-missing");
+        const [start] = (await loop.history()).filter(r => r.brief.phase === "loop-start");
+        assert.equal(start.brief.loop.loopRunId, halted.loopRunId);
+        restored(start.brief.loop);
+        const { state } = await loop.resume();
+        assert.equal(state.loopRunId, halted.loopRunId, JSON.stringify(state.act));
+        const refine = (await loop.history()).find(r => r.brief.loop?.phase === "refine");
+        assert.ok(refine, "the resumed loop drove refine");
+        // The flags are the start's; the review's progress (`owed`, `state`) is read live, per drive.
+        const flagsOf = ({ phase, cycle, id, parent, decisionReview, ...flags }) => ({ ...flags,
+          reviewer: decisionReview && { model: decisionReview.model, effort: decisionReview.effort, attempts: decisionReview.attempts } });
+        assert.deepEqual(flagsOf(refine.brief.loop), flagsOf(start.brief.loop));
+        restored(refine.brief.loop);
+      } finally { await loop.cleanup(); }
+    },
+  })),
+  { name: "237 task03 E13 · the halt prints the finding once, labelled, with its answer commands", async run() {
+    const loop = await autonomousLoop({ reviews: [[onD3]], autonomous: false });
+    try {
+      const { state, lines } = await loop.run();
+      assert.equal(state.act.stop, "decision-review-missing");
+      const output = lines.join("\n");
+      assert.equal(output.split("Who should own the key?").length - 1, 1, output);
+      const halt = lines.find(line => line.includes("halted on decision-review-missing"));
+      assert.ok(halt, output);
+      assert.match(halt, /Resume with: aof work resume 03/u);
+      assert.doesNotMatch(halt, /Who should own the key|Finding:/u);
+      const block = output.slice(output.indexOf("Finding: F1"));
+      assert.match(block, /^Finding: F1\nDecision: D3\nCitation: DECISIONS\.md:3\nAffected: Platform holds the client key\nConsequence: A new client needs platform changes\nQuestion: Who should own the key\?\nKeep: aof work answer 03 "\S+ keep <reason>"\nReturn: aof work answer 03 "\S+ return"\naof work questions/u);
+      const [open] = await loop.invoke("questions", {});
+      const reader = await loop.invoke("drive-decision-review", { ref: "03" });
+      for (const text of [open.question, reader.message]) {
+        assert.ok(text.includes(block.split("\naof work questions")[0]), text);
+      }
+    } finally { await loop.cleanup(); }
+  } },
+];
+
 export const independentReviewDriveTests = [
   { name: "230/06 driven E1 E3 E4 · the decision turn yields, suppression persists and the first writer follows clearance", async run() {
     for (const suppressed of [false, true]) {

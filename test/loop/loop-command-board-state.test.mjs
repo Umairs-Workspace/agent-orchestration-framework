@@ -48,6 +48,8 @@ const ADR_004 = {
   review: { id: "loop:review-fix-rereview", parent: "loop:plan-cascade" },
   verify: { id: "loop:verify-triage-accept", parent: "loop:plan-cascade" },
   repair: { id: "loop:plan-cascade", parent: null },
+  // 237 D4 — the start record is the shell's own run, minted before its first act.
+  "loop-start": { id: "loop:plan-cascade", parent: null },
 };
 const declaresItsPhaseLoop = (run) => {
   const expected = ADR_004[run.brief.loop.phase];

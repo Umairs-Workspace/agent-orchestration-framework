@@ -231,7 +231,12 @@ export function createPhaseDrivers({
     if (phase !== "refine") return "";
     const gate = await checkDecisions?.(ctx, item, { inspect: true, choice: recorded?.brief?.loop?.decisionReview });
     if (!gate) return "";
-    if (gate.returned.length) return " --revise-decisions " + gate.returned.join(",");
+    if (gate.returned.length) {
+      const sentence = text => String(text).trim().replace(/\.$/u, "") + ".";
+      const findings = (gate.returnedFindings ?? []).map(f => "\n- " + f.id + " on " + f.decisionId + " (" + f.citation + "): " + f.question
+        + " Affected: " + sentence(f.affected) + " Consequence: " + sentence(f.consequence));
+      return " --revise-decisions " + gate.returned.join(",") + (findings.length ? "\nReturned findings:" + findings.join("") : "");
+    }
     if (gate.subject.owed) throw commandError(gate.message, "decision-review-missing", 409);
     if (item.type !== "milestone") return "";
     return gate.checkpoint || gate.subject.state !== "deferred" ? " --after-decide" : " --decide-only";

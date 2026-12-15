@@ -447,7 +447,10 @@ export const loopCommandWaveTests = [
       // the call sites only the shell can make. 2383 -> 2387 is 229/02's review close: one plan-facts reader
       // the walk and the wave share, and a step's budget at the walk's own ceiling. The per-item review rule
       // is the engine's (`codeReviewFor`); the shell only passes each item's steps to it.
-      assert.ok(lines <= 2387, `packages/work-loop/src/commands/loop.mjs is ${lines} lines, above the 2387 at 229/02's plan steps — extract, or raise this bound with a reason`);
+      // 2387 -> 2392 is 237: the loop's start record (`loop-start.mjs`) and the decision boundary's rule
+      // (`decision-review/boundary.mjs`) were extracted; what stays is their two imports, the one call that
+      // records the start, the `revising` the boundary sets and the cycle reads, and the halt's one print.
+      assert.ok(lines <= 2392, `packages/work-loop/src/commands/loop.mjs is ${lines} lines, above the 2392 at 237's start record — extract, or raise this bound with a reason`);
     },
   },
 
@@ -1272,8 +1275,12 @@ export const loopCommandWaveTests = [
         } });
         const { state } = await runWave(fx, { child: fakeLaneChild(fx), rubric: stubRubric(emits(passingTap())), registry });
         assert.equal(state.state, "done");
-        assert.equal(mintedBeforeDispatch.length, 1, "one milestone run minted before work:dispatch was first asked");
-        const wave = mintedBeforeDispatch[0];
+        assert.equal(mintedBeforeDispatch.length, 2, "one completed loop start and one live wave before dispatch");
+        const [start, wave] = mintedBeforeDispatch;
+        assert.equal(start.brief.phase, "loop-start");
+        assert.equal(start.state, "done");
+        assert.equal(start.brief.loop.loopRunId, wave.brief.loop.loopRunId);
+        assert.equal(wave.state, "running");
         assert.equal(wave.brief.loop.phase, "build");
         assert.deepEqual(Object.keys(wave.brief.loop), [...LOOP_KEYS]);
         assert.deepEqual(Object.keys(wave.brief.wave), ["members", "baseCommit", "bound"]);

@@ -68,6 +68,7 @@ export function assembleCommandsLoop({ checkDecisions, coordinateDecision, claud
   const readRuns = async (item) => currentRunRecords(await runStoreServices.readRuns(item));
   const { staleRunningRuns } = runStoreServices;
   const { transitionRunStart } = effectsRunTransitionsServices;
+  const { transitionRunComplete } = effectsRunTransitionsServices;
   const { transitionStaleRunsReclaimed } = effectsRunTransitionsServices;
   const { reportDegrade } = degradeServices;
   const { commitWorktreeChanges } = meshWorktreeServices;
@@ -117,7 +118,7 @@ export function assembleCommandsLoop({ checkDecisions, coordinateDecision, claud
     gradeCommand: { declaredRubric, usableCommand },
     placement: { meshNodeIdOf, resolveWorkspaceId },
     runs: { readRuns, staleRunningRuns },
-    transitions: { transitionRunStart, transitionStaleRunsReclaimed },
+    transitions: { transitionRunComplete, transitionRunStart, transitionStaleRunsReclaimed },
     diagnostics: { reportDegrade },
     worktrees: { commitWorktreeChanges, recordCommitTip, resolveExec },
     wave: { reconcileLanes, runWaveBuild },

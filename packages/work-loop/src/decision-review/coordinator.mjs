@@ -35,9 +35,11 @@ function retained(history, current) {
   });
 }
 
+// 237 D5. The one renderer of a parked finding: the ask stores it, every reader prints it.
 function question(ref, finding, token) {
-  return [finding.id, finding.decisionId, finding.citation, finding.affected, finding.consequence, finding.question,
-    'aof work answer ' + ref + ' "' + token + ' keep <reason>" or aof work answer ' + ref + ' "' + token + ' return"'].join("\n");
+  return ["Finding: " + finding.id, "Decision: " + finding.decisionId, "Citation: " + finding.citation,
+    "Affected: " + finding.affected, "Consequence: " + finding.consequence, "Question: " + finding.question,
+    "Keep: aof work answer " + ref + ' "' + token + ' keep <reason>"', "Return: aof work answer " + ref + ' "' + token + ' return"'].join("\n");
 }
 
 export async function coordinateDecision(ports, input, ctx, mode) {
@@ -154,12 +156,18 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
     .findLast(r => r?.revision === revision && r.owner === ref && r.status === "complete" && r.verdict === "findings");
   const attempts = choice.attempts ?? ports.ceiling(config);
   const selected = { ...choice, suppressed: false, used, remaining: Math.max(0, attempts - used) };
+  let spent = used;
+  const attemptsLine = count => count + " of " + attempts + " attempts spent. " + remedy + (count >= attempts ? ' --skip-decision-review "<reason>"' : "");
+  // 237 D1 D3. An autonomous loop returns the findings of a review it launched itself, while
+  // attempts remain. A question already parked stays the operator's.
+  let autonomousReturn = false;
   if (!checked && !skip) {
     if (mode === "answer") throw invalid("No current finding. Check " + remedy);
-    const incomplete = (spent, reason) => ({ ref, state: "incomplete", spent, attempts,
-      message: reason + ". " + spent + " of " + attempts + " attempts spent. " + remedy
-        + (spent >= attempts ? ' --skip-decision-review "<reason>"' : "") });
+    const incomplete = (count, reason) => ({ ref, state: "incomplete", spent: count, attempts,
+      message: reason + ". " + attemptsLine(count) });
     if (used >= attempts) return incomplete(used, report(history.findLast(run => phase(run) === review) ?? {})?.reason ?? "Decision review outstanding");
+    // 237 — a resumed loop launches the review itself, in loop mode, so its own --autonomous applies.
+    if (mode === "resume" && checkpoint?.loop) return null;
     const record = await start({ phase: review, coordinated: true, decisionReview: selected,
       decisionReviewInput: checkpoint?.decisionReviewInput });
     let result;
@@ -171,11 +179,18 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
     if (result.outcome !== "done") return incomplete(used + 1, checked?.reason ?? "Review interrupted");
     if (await currentRevision() !== revision) throw invalid("Decisions changed. Run " + remedy);
     if (checked.verdict === "clean") return mode === "resume" && checkpoint?.loop ? null : done("covered");
+    spent = used + 1;
+    autonomousReturn = mode === "loop" && input.autonomous === true && typeof input.loopRunId === "string" && spent < attempts;
   }
   owner ??= await start({ phase: resolving, decisionReview: selected });
   const { runId } = owner;
-  let progress = resolution(owner) ?? { owner: ref, revision, reviewRunId: checked?.reviewRunId ?? null,
-    state: "waiting", answers: checked ? retained(history, checked) : [] };
+  let progress = resolution(owner);
+  if (!progress) {
+    const answers = checked ? retained(history, checked) : [];
+    const returns = autonomousReturn ? checked.findings.filter(f => !answers.some(a => a.id === f.id))
+      .map(f => ({ action: "return", id: f.id, decisionId: f.decisionId, by: "run", runId: input.loopRunId })) : [];
+    progress = { owner: ref, revision, reviewRunId: checked?.reviewRunId ?? null, state: "waiting", answers: [...answers, ...returns] };
+  }
   const persist = async next => {
     owner = await runs.recordDecisionProgress(item, { runId, progress: next, currentRevision });
     progress = next;
@@ -210,7 +225,8 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
     if (!ask) await askRequests.openAsk(dir, { runId, workspaceId, ref, scope, phase: review, decisionToken, revision, question: text });
     if (!last().parkedAt) await runs.parkRunAsk(item, runId);
     if (!ask?.parkedAt) await askRequests.parkAsk(dir, runId);
-    return { ref, state: "waiting", runId, decisionToken, message: text + "\naof work questions" };
+    const exhausted = spent >= attempts ? "\n" + attemptsLine(spent) : "";
+    return { ref, state: "waiting", runId, decisionToken, message: text + "\naof work questions" + exhausted };
   }
   if (progress.state === "waiting") {
     const returned = [...new Set(progress.answers.filter(a => a.action === "return").map(a => a.decisionId))];

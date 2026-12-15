@@ -45,6 +45,8 @@ import {
   declaredCodeReview,
 } from "../engine.mjs";
 import { PHASE_LOOPS, SHELL_LOOP_ID, phaseLoop } from "../phase-loops.mjs";
+import { recordLoopStart } from "../loop-start.mjs";
+import { boundaryProceeds, revisingBefore } from "../decision-review/boundary.mjs";
 import { MEMBER_RESULT_ENV, writeMemberResult } from "../child-drive.mjs";
 import { PLAN_STEP_NAMES, decisionReviewLine, benchmarkRefusal, createPlanFacts, buildLenses, checkDirectPlan } from "../plan-steps.mjs";
 import {
@@ -136,7 +138,7 @@ export function createLoopShell({
   const { declaredRubric, usableCommand } = gradeCommand;
   const { meshNodeIdOf, resolveWorkspaceId } = placement;
   const { readRuns, staleRunningRuns } = runs;
-  const { transitionRunStart, transitionStaleRunsReclaimed } = transitions;
+  const { transitionRunComplete, transitionRunStart, transitionStaleRunsReclaimed } = transitions;
   const { reportDegrade } = diagnostics;
   const { commitWorktreeChanges, recordCommitTip, resolveExec } = worktrees;
   const { reconcileLanes, runWaveBuild } = wave;
@@ -1525,6 +1527,7 @@ export function createLoopShell({
       if (resolved.level === "L1") {
         return await runL1({ ...resolved, loopRunId, startedAt }, ctx, report);
       }
+      if (input.resume !== true) await recordLoopStart(await resolveItemExact(ctx, resolved.scope), declarationFor({ ...resolved, loopRunId, phase: "loop-start", cycle: 1, startedAt }), { transitionRunStart, transitionRunComplete, node: meshNodeIdOf(ctx.workspace.config), now: input.now, options: transitionOptionsFor(ctx) });
       // 141, 143/03 — THE SESSIONS LINE, narrated ONCE, just before this invocation's first drive (the wave's
       // or the sequential walk's). A walk that stops before driving anything prints none, so its
       // loud and quiet output stay byte-identical.
@@ -1592,22 +1595,24 @@ export function createLoopShell({
       // A plan hand-off a lane returned (124/ADR-005 §5, at the wave grain): the act the next tick
       // performs INSTEAD of asking `work:next` — the plan's refine, in the primary.
       let pendingAct = null;
+      let revising = null; // 237 D6 — set by every refine act's boundary: `revisingBefore` in decision-review/boundary.mjs
       // The first turn of a cascade ends at Decide. Re-read the register after
       // each authoring turn, before handing any unfinished contract to a writer.
       const reviewBoundary = async (act, after) => {
         if (act.phase !== "refine" || !checkDecisions || !coordinateDecision) return null;
         const gate = await checkDecisions(ctx, act.ref, { inspect: true, choice: resolved.decisionReview });
+        if (!after) revising = revisingBefore({ autonomous: resolved.autonomous, gate });
         if (!gate || (!after && (!gate.subject.owed || gate.returned.length))) return null;
         const unfinished = await unrefinedStories(resolved.scope, ctx);
         const answer = await coordinateDecision({ ref: gate.subject.owner, choice: gate.choice, checkpoint: resolved.scope,
-          unfinished, autonomous: resolved.autonomous, all: act.all === true || gate.checkpoint?.all === true }, ctx, "loop");
-        await narrate(answer.message);
-        if (["covered", "retained", "skipped", "deferred", "off"].includes(answer.state)) return null;
-        if (answer.state === "returned" && !after) return null;
+          unfinished, autonomous: resolved.autonomous, loopRunId, all: act.all === true || gate.checkpoint?.all === true }, ctx, "loop");
+        if (!after) revising = revisingBefore({ autonomous: resolved.autonomous, answer });
+        if (boundaryProceeds({ answer, after, autonomous: resolved.autonomous, revising })) { await narrate(answer.message); return null; }
         const halt = haltDecision("decision-review-missing", gate.subject.owner, "refine:decision-review");
         const state = endState({ ...resolved, loopRunId, next: null, act: halt,
           resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
-        await reportLine(report, state, { message: answer.message }, parked);
+        await reportLine(report, state, {}, parked);
+        await report(answer.message);
         return state;
       };
       const waveBounds = {
@@ -1895,7 +1900,7 @@ export function createLoopShell({
           : null;
         let key = `${act.ref}\0${act.phase}`;
         const priorCycle = cycles.get(key) ?? 0;
-        let cycle = fix?.progressContinuation === true ? Math.max(1, priorCycle) : priorCycle + 1;
+        let cycle = fix?.progressContinuation === true || (act.phase === "refine" && revising != null) ? Math.max(1, priorCycle) : priorCycle + 1;
         const stepCap = facts?.plan?.caps?.[act.phase] ?? resolved.cap; // 229/ADR-003 §5 — the step's own budget
         if (cycle > stepCap) {
           // milestone 124 / story 01 (ADR-005 §2) — THE SHELL ASKS INSTEAD OF DECIDING. This site

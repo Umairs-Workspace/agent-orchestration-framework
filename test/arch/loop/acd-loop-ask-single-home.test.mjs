@@ -228,6 +228,25 @@ export const archTests = [
     assert.match(code, /openAsk\([^)]*decisionToken/u);
     assert.doesNotMatch(unitOf(units, "packages/work-loop/src/decision-review/report.mjs").code, /skipDecisionReview|recordDecisionProgress|openAsk/u);
   } },
+  { name: "arch/237 FF-23701 · a run disposes of a decision finding only by return, in the coordinator", async run() {
+    const units = await srcUnits();
+    const coordinator = "packages/work-loop/src/decision-review/coordinator.mjs";
+    // The run's own answer is the only disposition marked `by: "run"`; every keep comes from an operator's text.
+    const ownAnswer = /\{[^{}]*by:\s*"run"[^{}]*\}/gu;
+    const writers = units.filter(u => u.code.match(ownAnswer) != null);
+    assert.deepEqual(writers.map(u => u.rel), [coordinator], "only the coordinator writes a run's own decision answer");
+    const code = unitOf(units, coordinator).code;
+    const answers = code.match(ownAnswer);
+    assert.equal(answers.length, 1, "one autonomous answer site");
+    assert.match(answers[0], /action:\s*"return"/u);
+    assert.doesNotMatch(answers[0], /"keep"|reason/u);
+    assert.doesNotMatch(code, /action:\s*"keep"/u, "a keep is never spelled by the coordinator: it is the operator's parsed answer");
+    assert.match(code, /autonomousReturn = mode === "loop" && input\.autonomous === true/u, "the autonomous path runs only in an autonomous loop");
+    // m230/FF-23006 still pins the operator guard on the skip, which this control leaves untouched.
+    assert.match(code, /mode !== "direct" \|\| ctx.loopDrive \|\| env.AOF_RUN_ID/u);
+    // Self-check: the red probe's spelling is seen.
+    assert.equal('{ action: "keep", by: "run", reason: "x" }'.match(ownAnswer).length, 1);
+  } },
   {
     name: "arch/131 FF-13101 (acd-loop-ask-single-home): the ask has ONE home — loop-asks is spelled in src/loop/ask-request.mjs alone, no module joins meshRoot with an ask literal, and the three readers import the home by RESOLVED specifier",
     run: async () => {

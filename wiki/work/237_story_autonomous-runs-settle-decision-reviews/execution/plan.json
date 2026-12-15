@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "item": "237",
+  "type": "story",
+  "assessed": {
+    "at": "2026-12-15T01:41:05.562Z",
+    "stage": "intake",
+    "judgement": "pending",
+    "adrs": [],
+    "security": false
+  },
+  "range": null,
+  "steps": [
+    {
+      "step": "refine",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "build",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "verify",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    }
+  ]
+}
