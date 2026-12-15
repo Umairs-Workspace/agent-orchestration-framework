@@ -8,7 +8,8 @@ import { headingCaptureRe } from "../declared-id.mjs";
 import { parseFeature } from "../feature-parse.mjs";
 import { decisionSubject, planPathFor, rangePlanPathFor, readPlan, readRangePlan, writePlan, writeRangePlan } from "../plan-store.mjs";
 import { parseRangeRef, buildRangeNodes, pairsNeedingGraph } from "../range-assess.mjs";
-import { readItemMeta } from "../records.mjs";
+import { readItemMeta, parseFrontmatter, recordDoc } from "../records.mjs";
+import { recordedDelivery } from "@aof/contracts/delivery";
 import { readWorkItemView } from "../store/work-item-store.mjs";
 
 // work:assess — the mechanical half of an item's assessment (229/ADR-002 §1). It computes the item's
@@ -181,6 +182,10 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
   // whether a model's judgement is still needed. `range`, when the item is assessed as a member of one,
   // is set on the plan; an existing plan keeps its steps and gains it.
   async function mechanicalPlan(ctx, item, prior, { at, attempts, range = null }) {
+    if (item.type === "milestone") {
+      const text = await readFile(path.join(item.dir, recordDoc(item)), "utf8");
+      recordedDelivery(parseFrontmatter(text), text);
+    }
     const seen = await decisions(ctx, item);
     const judgement = judgementFor(item, prior?.plan, seen);
     let assessed = defaultPlan({ item: item.ref, type: item.type, at, attempts });

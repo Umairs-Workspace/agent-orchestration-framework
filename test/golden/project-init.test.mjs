@@ -62,6 +62,7 @@ const task00 = [
       const config = json("empty", ".aof/aof.config.json");
       assert.deepEqual(config.runtimes, ["claude", "codex", "opencode"]);
       assert.deepEqual(config.resources, []);
+      assert.equal(config.work.delivery, "spec");
       const lock = json("empty", ".aof/aof.lock.json");
       assert.deepEqual(lock.items, []);
       assert.deepEqual(lock.runtimes, ["claude", "codex", "opencode"]);

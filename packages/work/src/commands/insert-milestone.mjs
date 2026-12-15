@@ -1,3 +1,5 @@
+import { commandError } from "@aof/contracts/error";
+import { resolveMilestoneDelivery } from "../insertion/scaffold.mjs";
 
 // Core supplies stream transitions, installed-version policy and composed insertion services.
 export function createInsertMilestoneCommand({ INSERT_FLAGS, runInsertTopLevel }) {
@@ -31,18 +33,29 @@ const insertMilestoneCommand = {
     properties: {
       slug: { type: "string" },
       at: { type: ["number", "string"] },
+      delivery: { type: "string" },
+      resolveDelivery: { type: "boolean" },
       yes: { type: "boolean" },
       today: { type: "string" },
     },
-    required: ["slug", "at"],
+    required: ["slug"],
     additionalProperties: false,
   },
 
   async run(input, ctx) {
+    // The add prompts frame a grouped backlog leaf themselves. Resolve their choice
+    // here, before the first write, through the same policy as a positioned insert.
+    if (input.resolveDelivery) {
+      if (input.at != null || input.yes) {
+        throw commandError("--resolve-delivery cannot be combined with --at, --yes or --force.", "insert-flag-conflict", 400);
+      }
+      return { delivery: resolveMilestoneDelivery(ctx.workspace, input.delivery) };
+    }
     return await runInsertTopLevel(ctx, {
       type: "milestone",
       slug: input.slug,
       at: input.at,
+      delivery: input.delivery,
       yes: Boolean(input.yes),
       today: input.today,
     });
@@ -54,18 +67,29 @@ const insertMilestoneCommand = {
     // refusal's `shifted` count); the cli.mjs workInsertCli branch is deleted.
     route: ["work", "insert-milestone"],
     spec: {
-      usage: "aof work insert-milestone <slug> --at <P> [--yes] [--json]",
-      flags: INSERT_FLAGS,
+      usage: "aof work insert-milestone <slug> (--at <P> [--yes] | --resolve-delivery) [--delivery <method>] [--json]",
+      flags: {
+        ...INSERT_FLAGS,
+        delivery: { type: "string", repeatable: true, description: "one method: spec or acceptance-criteria (alias acd)" },
+        resolveDelivery: { type: "boolean", description: "show the delivery method for a new milestone without writing anything" },
+      },
     },
 
-    // `aof work insert-milestone <slug> --at <P> [--yes|--force] [--json]`.
-    argv: (positionals, options) => ({
-      slug: positionals[0],
-      at: options.at,
-      yes: Boolean(options.yes || options.force),
-    }),
+    argv(positionals, options) {
+      if (options.delivery?.length > 1) {
+        throw commandError("Specify --delivery only once.", "invalid-delivery", 400);
+      }
+      return {
+        slug: positionals[0],
+        ...(options.at != null ? { at: options.at } : {}),
+        ...(options.delivery != null ? { delivery: options.delivery[0] } : {}),
+        ...(options.resolveDelivery ? { resolveDelivery: true } : {}),
+        yes: Boolean(options.yes || options.force),
+      };
+    },
 
     render(result) {
+      if (result.delivery != null) return result.delivery;
       return `Inserted milestone "${result.created.slug}" at ${result.created.ref} (shifted ${result.shifted} item(s)).`;
     },
 

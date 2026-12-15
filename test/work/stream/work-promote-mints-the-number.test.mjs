@@ -210,6 +210,32 @@ function runCli(root, args) {
 }
 
 export const workPromoteMintsTheNumberTests = [
+  {
+    name: "work/236-00 01 conflicting delivery fields refuse promotion before any reindex or rename",
+    run: () => withStream(["00_milestone_alpha", "backlog/ideas/milestone_export"], async ({ work, workspace }) => {
+      const file = docPathOf(work, "backlog/ideas/milestone_export", "milestone");
+      await setFrontmatterLine(file, "delivery", "spec\ndelivery: acceptance-criteria");
+      const before = await snapshot(work);
+      await assert.rejects(invoke("work:promote", { slug: "export", at: 0 }, { workspace }), { code: "invalid-delivery" });
+      assert.deepEqual(sorted(await snapshot(work)), sorted(before));
+    }),
+  },
+  {
+    name: "work/236-00 legacy promotion preserves an absent method in a project now using spec",
+    run: () => withStream(["backlog/ideas/milestone_export"], async ({ workspace }) => {
+      const result = await invoke("work:promote", { slug: "export" }, { workspace });
+      assert.doesNotMatch(await readFile(path.join(result.created.dir, "SPEC.md"), "utf8"), /^delivery:/m);
+    }, { config: { work: { dir: "./wiki/work", delivery: "spec" } } }),
+  },
+  {
+    name: "work/236-00 01 real CLI resolves a backlog choice without creating a folder",
+    run: () => withStream([], async ({ root, work }) => {
+      const result = runCli(root, ["work", "insert-milestone", "policy", "--resolve-delivery", "--delivery", "acd", "--json"]);
+      assert.equal(result.status, 0, result.stderr);
+      assert.deepEqual(JSON.parse(result.stdout), { delivery: "acceptance-criteria" });
+      assert.deepEqual(await readdir(work), []);
+    }, { config: { work: { dir: "./wiki/work", delivery: "spec" } } }),
+  },
   // ============================================================================
   // 00_promote-mints-the-number.feature
   // ============================================================================

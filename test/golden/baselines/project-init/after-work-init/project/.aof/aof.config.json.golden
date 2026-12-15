@@ -3,6 +3,9 @@
   "name": "project",
   "resources": [],
   "packages": [],
+  "work": {
+    "delivery": "spec"
+  },
   "runtimes": [
     "claude"
   ]

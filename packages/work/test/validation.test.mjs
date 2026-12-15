@@ -26,6 +26,20 @@ aofVersion: <aof-version>
 ## Decisions
 `;
 const contract = parseDigestTemplate(template);
+
+test('236/00 invalid and duplicate delivery fields are reported against the record', () => fixture(async root => {
+  const dir = path.join(root, '07_milestone_sample');
+  await mkdir(dir);
+  const spec = path.join(dir, 'SPEC.md');
+  for (const [entry, invalid] of [
+    ['delivery: fast', true], ['delivery: spec\ndelivery: acd', true], ['delivery: "spec', true],
+    ['delivery: spec', false], ['delivery: "acceptance-criteria"', false], ['', false],
+  ]) {
+    await writeFile(spec, `---\ntype: milestone\nnumber: 07\nslug: sample\nstatus: not-started\n${entry}\n---\ndelivery: body\n`);
+    const findings = await validateWork(root, {});
+    assert.equal(findings.some(f => f.path === spec && /delivery/.test(f.problem)), invalid, entry);
+  }
+}));
 async function fixture(run) {
   const parent = await realpath(os.tmpdir());
   const root = await mkdtemp(path.join(parent, 'aof-validation-package-'));

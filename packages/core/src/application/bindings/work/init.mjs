@@ -14,6 +14,7 @@ import { applyClaudeSettingsMerge } from "../../../claude-settings.mjs";
 import { codexOwnershipBaseline } from "../../../codex-settings.mjs";
 import { readJson } from "@aof/foundation/fs";
 import { commandError } from "@aof/contracts/error";
+import { NEW_PROJECT_DELIVERY } from "@aof/contracts/delivery";
 import { correctOperatorProfile, operatorProfileDiagnostics } from "@aof/contracts/operator-profile";
 import { LOCAL_CONFIG_FILE } from "@aof/contracts/local-config";
 
@@ -233,6 +234,7 @@ export function assembleWorkInit({ workspaceServices, workMemoryServices, config
     const { configPath, config } = await readConfig(targetDir);
     config.runtimes = runtimes;
     setHeadroomEnabled(config);
+    if (!existsSync(configPath)) config.work.delivery = NEW_PROJECT_DELIVERY;
     await writeConfig(configPath, config);
   }
 
@@ -252,13 +254,14 @@ export function assembleWorkInit({ workspaceServices, workMemoryServices, config
   // (work-headroom.mjs's readConfig/writeConfig), never a second divergent config
   // writer.
   //
-  // Merge rules — all three are "fill the hole, never clobber":
+  // Merge rules:
   //   · memory.backend  set to "graphify" (active by default) ONLY when no backend is
   //                     already selected; an existing choice is KEPT.
   //   · work.tags       written ONLY when the config carries no vocabulary yet; an
   //                     existing vocabulary is KEPT (this verb fills, never re-authors).
-  //   · work.intake     "backlog" written ONLY into a config this call CREATES — the one
-  //                     merge rule that is narrower than "fill the hole", and deliberately
+  //   · work.delivery   "spec" only on creation. An absent key in an existing project
+  //                     preserves its acceptance-criteria workflow.
+  //   · work.intake     "backlog" written ONLY into a config this call CREATES, deliberately
   //                     so (127/ADR-005 §1): filling it into an EXISTING config's hole would
   //                     silently change where that project's next item lands, which is
   //                     exactly what "absent ⇒ stream" exists to prevent. An existing
@@ -449,6 +452,7 @@ export function assembleWorkInit({ workspaceServices, workMemoryServices, config
       config.$schema = config.$schema ?? "https://aof.local/schemas/aof.schema.json";
       config.name = config.name ?? path.basename(targetDir);
       config.resources = config.resources ?? [];
+      config.work = { delivery: NEW_PROJECT_DELIVERY };
     }
 
     // The backend selection is active by default and never overrides an existing one —

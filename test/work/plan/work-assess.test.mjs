@@ -134,6 +134,32 @@ const T02 = "229/00 task02";
 
 export const workAssessTests = [
   {
+    name: "236/00 the CLI resolves exactly one method and refuses repeated flags",
+    run: () => withStream(({ cli }) => {
+      const resolve = (...args) => cli("work", "insert-milestone", "example", "--resolve-delivery", ...args, "--json");
+      const result = resolve("--delivery", "acd");
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(JSON.parse(result.stdout).delivery, "acceptance-criteria");
+      const repeated = resolve("--delivery", "spec", "--delivery=acd");
+      assert.notEqual(repeated.status, 0);
+      assert.match(repeated.stderr + repeated.stdout, /only once/);
+    }),
+  },
+  {
+    name: "236/00 invalid delivery stops start before any plan or session is written",
+    run: () => withStream(async ({ workDir, cli }) => {
+      const dir = path.join(workDir, MILESTONE);
+      const spec = path.join(dir, "SPEC.md");
+      const original = record("milestone", 11, "m11", { delivery: "fast" });
+      await writeFile(spec, original);
+      const result = cli("work", "start", "11", "--dry-run", "--json");
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr + result.stdout, /invalid.delivery/i);
+      assert.equal(await readFile(spec, "utf8"), original);
+      await assert.rejects(readFile(path.join(dir, "execution", "plan.json")), { code: "ENOENT" });
+    }),
+  },
+  {
     name: "230/03 task00 E1 E2 · assessment follows the owner's first decisions and shares a single budget",
     run: () => withStream(async fx => {
       fx.ctx.workspace.config.work.agents = { decisionReview: {} };

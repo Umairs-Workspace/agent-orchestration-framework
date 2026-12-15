@@ -92,6 +92,7 @@ async function seedStream(repo, featureTags) {
 }
 
 export const workInitConfigTests = [
+  ...deliveryInitTests(),
   // ==========================================================================
   // milestone 127 / story 02 / task 04 — `work.intake` is written HERE, into a
   // config this verb CREATES, and nowhere else (ADR-005 §1).
@@ -345,6 +346,75 @@ export const workInitConfigTests = [
   // 180/02 task 01 — see `newShapeInitTests`.
   ...newShapeInitTests(),
 ];
+
+// 236/00 task 00. Read the resulting milestone back from disk so a default
+// written by init but ignored by the creation command cannot pass.
+function deliveryInitTests() {
+  const test = (name, body) => ({
+    name: `236/00 project default · ${name}`,
+    run: async () => {
+      const repo = await repoFixture();
+      try { await body(repo); } finally { await rm(repo, { recursive: true, force: true }); }
+    },
+  });
+  const initWork = _aofApplication.assets.work.init.initWork;
+  const project = (work) => ({ name: "shop", resources: [], work });
+
+  return [
+    ...[
+      ["E1", "claude", undefined, "spec"],
+      ["E1", "codex", undefined, "spec"],
+      ["E2", "claude", {}, "acceptance-criteria"],
+      ["E2", "codex", {}, "acceptance-criteria"],
+    ].map(([id, runtime, before, expected]) => test(`${id} · ${runtime} creates an export with ${expected}`, async (repo) => {
+      if (before) await seedConfig(repo, project(before));
+      await initWork({ targetDir: repo, runtimes: [runtime] });
+      await initConfig({ targetDir: repo });
+      const { work } = await readWrittenConfig(repo);
+      if (before) assert.equal(Object.hasOwn(work ?? {}, "delivery"), false);
+      else assert.equal(work.delivery, "spec");
+
+      const workspace = await _aofWorkspace.work.loadWorkspace(repo);
+      await _aofApplication.invoke("work:insert-milestone", { slug: "export", at: 0 }, { workspace });
+      const [item] = await _aofWorkspace.work.findWork(workspace.workDir, "export");
+      const spec = await readFile(path.join(item.dir, "SPEC.md"), "utf8");
+      assert.equal(_aofWorkspace.work.parseFrontmatter(spec).delivery, expected);
+    })),
+    test("E3 · updating installed workflows keeps the chosen method and accepted work", async (repo) => {
+      await seedConfig(repo, project({ delivery: "acceptance-criteria" }));
+      await initWork({ targetDir: repo, runtimes: ["claude", "codex"] });
+      const owner = path.join(repo, "wiki", "work", "00_milestone_orders");
+      const accepted = "---\ntype: milestone\nnumber: 00\nslug: orders\nstatus: done\n---\n# Orders\n";
+      await mkdir(owner, { recursive: true });
+      await writeFile(path.join(owner, "SPEC.md"), accepted);
+      const updated = await _aofApplication.invoke("work:update", { targetDir: repo });
+      assert.equal(updated.manifestWritten, true);
+      assert.equal((await readWrittenConfig(repo)).work.delivery, "acceptance-criteria");
+      assert.equal(await readFile(path.join(owner, "SPEC.md"), "utf8"), accepted);
+    }),
+    test("a new config created by --with-headroom keeps its spec default through init-config", async (repo) => {
+      await initWork({ targetDir: repo, runtimes: ["claude"], withHeadroom: true });
+      await initConfig({ targetDir: repo });
+      assert.equal((await readWrittenConfig(repo)).work.delivery, "spec");
+    }),
+    test("forced project init preserves an existing choice or missing key", async (repo) => {
+      for (const work of [{}, { delivery: "acd" }, { delivery: "spec" }]) {
+        await seedConfig(repo, project(work));
+        await _aofApplication.invoke("project:init", { targetDir: repo, runtimes: ["codex"], force: true });
+        assert.deepEqual((await readWrittenConfig(repo)).work ?? {}, work);
+      }
+    }),
+    test("project validation reports invalid delivery values and allows both names and the alias", async (repo) => {
+      for (const delivery of ["spec", "acd", "acceptance-criteria", "fast", null, ["spec"]]) {
+        await seedConfig(repo, project({ delivery }));
+        const diagnostics = await _aofApplication.assets.configInspect.validateConfig(repo);
+        const errors = diagnostics.filter((entry) => entry.severity === "error" && entry.path === "work.delivery");
+        const valid = ["spec", "acd", "acceptance-criteria"].includes(delivery);
+        assert.deepEqual(errors.map((entry) => entry.code), valid ? [] : ["invalid-delivery"]);
+      }
+    }),
+  ];
+}
 
 // 180/02 task 01 — `aof work init` writes only the new memory shape, and a new project's backend is
 // `local` (180/02 Q1, 180/ADR-005, ADR-006). THE FIXTURE is the feature's: a temp directory under an

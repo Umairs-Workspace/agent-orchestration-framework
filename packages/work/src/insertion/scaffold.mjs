@@ -8,6 +8,28 @@ import { recordDoc, WORK_ITEM_SCHEMA_VERSION } from "../records.mjs";
 import { countShiftedByInsert } from "../reindex.mjs";
 import { writeText } from "@aof/foundation/fs";
 import { commandError } from "@aof/contracts/error";
+import { resolveDelivery } from "@aof/contracts/delivery";
+
+export function resolveMilestoneDelivery(workspace, delivery) {
+  return resolveDelivery({ delivery, projectDefault: workspace.config?.work?.delivery });
+}
+
+// Remove the other method's empty section only on a dual-purpose template.
+// Older installations may have neither the field nor an Acceptance section.
+function renderMilestoneTemplate(text, method) {
+  const newline = text.includes("\r\n") ? "\r\n" : "\n";
+  const lines = text.split(newline);
+  const fence = lines.indexOf("---", 1);
+  const field = lines.findIndex((line, i) => i < fence && line.startsWith("delivery:"));
+  if (field >= 0) lines[field] = `delivery: ${method}`;
+  else if (fence > 0) lines.splice(fence, 0, `delivery: ${method}`);
+
+  const excluded = method === "spec" ? /^## Stories$/ : /^## Acceptance$/;
+  const section = findHeadingSection(lines, excluded);
+  if (section) lines.splice(section.headingIdx, section.end - section.headingIdx);
+  if (method === "spec" && !lines.includes("## Acceptance")) lines.push("## Acceptance", "");
+  return lines.join(newline);
+}
 
 // Pure, so it lives at module scope and is shared (142 Plan 09: one home for a duplicated helper).
 export function findHeadingSection(lines, headingRe) {
@@ -253,12 +275,13 @@ async function guardSlotOpenCount(workDir, config, { at, space, parent, yes, mes
 // missing/misconfigured template is `insert-template-missing` with nothing on disk — never half a
 // leaf. `insert-backlog-exists` refuses a leaf that is already there rather than overwriting it,
 // which is also what keeps the alias from ever promoting a leaf it did not scaffold.
-async function scaffoldBacklogDriver(workspace, { type, slug, today, depends } = {}) {
+async function scaffoldBacklogDriver(workspace, { type, slug, today, delivery, depends } = {}) {
   const docs = DOCS_BY_TYPE[type];
   if (!Array.isArray(docs)) {
     throw commandError(`"${type}" is not a top-level driver type the scaffold knows.`, "insert-invalid-type", 400);
   }
 
+  const method = type === "milestone" ? resolveMilestoneDelivery(workspace, delivery) : undefined;
   const templates = [];
   for (const docName of docs) {
     const templatePath = path.join(workspace.aofDir, "templates", "work", type, docName);
@@ -282,7 +305,8 @@ async function scaffoldBacklogDriver(workspace, { type, slug, today, depends } =
 
   const title = deriveTitle(slug);
   for (const { docName, raw } of templates) {
-    await writeText(path.join(dir, docName), renderBlankTemplate(raw, { slug, title, today, depends }));
+    const rendered = renderBlankTemplate(raw, { slug, title, today, depends });
+    await writeText(path.join(dir, docName), docName === "SPEC.md" ? renderMilestoneTemplate(rendered, method) : rendered);
   }
 
   // The same identity echo shape the insert family reports (41/ADR-006), with a backlog row's own

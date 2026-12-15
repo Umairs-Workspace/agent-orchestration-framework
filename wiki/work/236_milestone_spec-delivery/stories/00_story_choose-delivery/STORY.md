@@ -4,7 +4,7 @@ number: 00
 slug: choose-delivery
 title: "Pin a delivery method when creating a milestone"
 parent: 236
-status: in-progress
+status: in-review
 owner: product-owner
 created: 2026-12-14
 updated: 2026-12-15
@@ -23,8 +23,8 @@ As a project owner, I want a default and an explicit override so that scheduling
 
 ## Tasks
 
-- [ ] `tasks/00_project-default.feature` — Initialise safely across fresh and existing projects.
-- [ ] `tasks/01_recorded-method.feature` — Preserve explicit choices through intake and promotion.
+- [x] `tasks/00_project-default.feature` — Initialise safely across fresh and existing projects.
+- [x] `tasks/01_recorded-method.feature` — Preserve explicit choices through intake and promotion.
 
 ## Notes
 
