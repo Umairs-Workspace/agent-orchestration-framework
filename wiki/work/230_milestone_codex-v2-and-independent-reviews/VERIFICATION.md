@@ -404,6 +404,14 @@ The eight 2026-12-14 recalls (F-15 to F-22) are recorded on 230 with `aof memory
 
 ## Validation
 
+On 2026-12-14, after the third round:
+
+- **Validity** — `aof work validate 230 --json` returned `[]`.
+- **Health** — `aof work doctor 230 --json`: zero errors and 12 warnings. One warning notes that 230/01
+  has no RETROSPECTIVE.md. Its retrospective ran, recorded both recalls and found no lesson.
+- **Pre-gate sweep** — 595 architecture and usage-text suites. Three reds and four units that ran out of
+  time under load. F-47 was real. The rest passed on a clean checkout with cloned modules and the UI build.
+
 On the repaired tree, 74 focused cases passed across 24 suite files selected by story
 and fitness function, including FF-23001 through FF-23007. Validation returned `[]`.
 Controls reported 33 warnings, zero errors and zero plan errors. Doctor reported 15
@@ -434,6 +442,27 @@ On 2026-12-13:
   dependency edges. There were no unresolved controls.
 
 ## Accept decision
+
+### Acceptance on 2026-12-14
+
+**230/00, 02, 03, 04 and 05 accepted.** Each passed its plan's security-review step on a clean
+review of its current build. No step was skipped or waived:
+
+| Story | Build run | Security review run |
+| --- | --- | --- |
+| 230/00 | `20261214T221959791Z-0011` | `20261214T225031857Z-0014` |
+| 230/02 | `20261214T224905882Z-0011` | `20261214T225031804Z-0012` |
+| 230/03 | `20261214T224911881Z-0009` | `20261214T225031854Z-0010` |
+| 230/04 | `20261214T222005840Z-0018` | `20261214T222128886Z-0019` |
+| 230/05 | `20261214T222012280Z-0013` | `20261214T222127728Z-0014` |
+
+The 02 and 03 builds hold only the F-47 allowlist line, which both stories declare. Their repairs
+were reviewed clean before it, on `20261214T211329126Z-0010` and `20261214T211328038Z-0008`.
+230/00's first review returned a malformed report, and its second a blocker from the review
+checkout's linked modules. Both runs are kept. F-21 and F-34 stay in the backlog.
+
+**Milestone open until gate 3 reports.** The operator approved a third whole-tree gate on run
+`20261214T194226012Z-0005`. It runs on `6e37af37` in a clean checkout with cloned modules.
 
 ### Acceptance after the repairs
 

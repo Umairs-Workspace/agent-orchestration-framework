@@ -6,6 +6,13 @@ updated: 2026-12-14
 
 ## Progress
 
+2026-12-14 — **All eight stories accepted on clean security reviews.** The second round's
+session stopped at 19:54Z. Its open 03 build was cancelled and its work integrated. The
+third round repaired F-33, F-35, F-41 to F-44, and then F-45 to F-47 from the new reviews.
+Each of 00, 02, 03, 04 and 05 now holds a clean security review of its current build, so
+F-15 closed with no waiver. F-21 and F-34 stay in the backlog. Gate 3, the run the operator
+approved on `20261214T194226012Z-0005`, runs on `6e37af37`.
+
 2026-12-14 — **01 accepted with one follow-up.** The security lens returned no
 blocker for 01. F-34 is in the backlog. The repairs to 00, 02, 04 and 05 have
 passed their scoped checks and still require fresh security verdicts. Overlapping
