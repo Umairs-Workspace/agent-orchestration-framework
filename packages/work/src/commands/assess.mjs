@@ -8,8 +8,8 @@ import { headingCaptureRe } from "../declared-id.mjs";
 import { parseFeature } from "../feature-parse.mjs";
 import { decisionSubject, planPathFor, rangePlanPathFor, readPlan, readRangePlan, writePlan, writeRangePlan } from "../plan-store.mjs";
 import { parseRangeRef, buildRangeNodes, pairsNeedingGraph } from "../range-assess.mjs";
-import { readItemMeta, parseFrontmatter, recordDoc } from "../records.mjs";
-import { recordedDelivery } from "@aof/contracts/delivery";
+import { readItemMeta } from "../records.mjs";
+import { planDelivery } from "../delivery-transition.mjs";
 import { readWorkItemView } from "../store/work-item-store.mjs";
 
 // work:assess — the mechanical half of an item's assessment (229/ADR-002 §1). It computes the item's
@@ -181,33 +181,38 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
   // An item's mechanical assessment (ADR-002 §1-§2, §6): its plan from its type and the signal table, and
   // whether a model's judgement is still needed. `range`, when the item is assessed as a member of one,
   // is set on the plan; an existing plan keeps its steps and gains it.
-  async function mechanicalPlan(ctx, item, prior, { at, attempts, range = null }) {
-    if (item.type === "milestone") {
-      const text = await readFile(path.join(item.dir, recordDoc(item)), "utf8");
-      recordedDelivery(parseFrontmatter(text), text);
-    }
+  async function mechanicalPlan(ctx, item, prior, { at, attempts, range = null, requested }) {
+    const transition = await planDelivery(item, prior?.plan, { config: ctx.workspace.config, requested, readRuns, at });
+    const delivery = transition?.record.delivery;
     const seen = await decisions(ctx, item);
-    const judgement = judgementFor(item, prior?.plan, seen);
-    let assessed = defaultPlan({ item: item.ref, type: item.type, at, attempts });
+    const judgement = delivery === "spec" ? "not-needed" : judgementFor(item, prior?.plan, seen);
+    let assessed = defaultPlan({ item: item.ref, type: item.type, at, attempts, delivery });
     for (const { step, reason } of await signals(ctx, item, seen)) {
       assessed = addPlanStep(assessed, planStep(step, { source: "signal", reason, attempts }));
     }
-    const marker = judgement === "needed" ? "pending" : planNeedsJudgement(item.type) ? (prior?.plan.assessed?.judgement ?? "pending") : "not-needed";
-    const record = { adrs: seen.adrs, security: seen.security };
+    const marker = delivery === "spec" ? "not-needed" : judgement === "needed" ? "pending" : planNeedsJudgement(item.type) ? (prior?.plan.assessed?.judgement ?? "pending") : "not-needed";
+    const record = { adrs: seen.adrs, security: seen.security, ...transition?.record };
 
     // A re-assessment never drops a step already in the plan (ADR-002 §6): it adds what is new, at
     // `stage: refined`. One that adds nothing and meets the same decisions keeps the written plan as
     // it is, byte for byte.
     let plan = { ...assessed, assessed: { ...assessed.assessed, judgement: marker, ...record } };
     if (prior != null) {
-      const merged = assessed.steps.reduce((current, step) => addPlanStep(current, step), prior.plan);
+      // Before execution only the implicit breakdown can disappear. A model
+      // addition, approval, or independent review survives every reselection.
+      const base = delivery === "spec" && prior.plan.assessed?.delivery !== "spec"
+        ? { ...prior.plan, steps: prior.plan.steps.filter(step => step.step !== "refine" || step.source !== "default") }
+        : prior.plan;
+      const merged = assessed.steps.reduce((current, step) => addPlanStep(current, step), base);
       const before = prior.plan.assessed ?? {};
-      const unchanged = merged.steps.length === prior.plan.steps.length
+      const unchanged = before.revision === record.revision && before.delivery === delivery
+        && (before.deliveryReason ?? null) === (record.deliveryReason ?? null) && merged.steps.length === prior.plan.steps.length
         && JSON.stringify(before.adrs ?? []) === JSON.stringify(seen.adrs) && (before.security === true) === seen.security;
       plan = unchanged ? prior.plan : { ...merged, assessed: { ...before, at, stage: "refined", judgement: marker, ...record } };
     }
     if (range !== null && plan.range !== range) plan = { ...plan, range };
-    return { plan, judgement };
+    if (transition && validatePlan(plan).length > 0) refuse("The revised delivery plan is invalid. Review its controls.", "plan-invalid");
+    return { plan, judgement, transition, current: plan === prior?.plan };
   }
 
   // ---- a range (229/04) ------------------------------------------------------------------------
@@ -327,10 +332,16 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
     const [finding] = validatePlan(plan, { path: rangePlanPathFor(target) });
     if (finding) refuse(`The plan for range ${ref} is refused: ${finding.message}`, "plan-invalid");
 
-    const answers = planned.map(({ item, judgement }) => ({ ref: item.ref, judgement, path: relativeTo(ctx, planPathFor(item.dir)) }));
+    const showMethods = planned.some(member => member.transition);
+    const answers = planned.map(({ item, judgement, transition, plan, current }) => ({ ref: item.ref, judgement,
+      ...(transition ? { ...transition.record, current } : {}),
+      ...(showMethods && item.type === "milestone" ? { delivery: transition?.record.delivery ?? "acceptance-criteria", steps: plan.steps.map(step => step.step) } : {}), path: relativeTo(ctx, planPathFor(item.dir)) }));
     const answer = (written) => ({ item: ref, type: RANGE_PLAN_TYPE, dryRun: input.dryRun === true, written, path: relativeTo(ctx, rangePlanPathFor(target)), plan, members: answers });
     if (input.dryRun === true) return answer(false);
-    for (const { item, plan: memberPlan } of planned) await writePlan(item.dir, memberPlan);
+    for (const { item, plan: memberPlan, transition } of planned) {
+      await transition?.commit();
+      await writePlan(item.dir, memberPlan);
+    }
     return answer((await writeRangePlan(target, plan)).written);
   }
 
@@ -340,6 +351,7 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
       type: "object",
       properties: {
         ref: { type: "string" },
+        delivery: { type: "string" },
         dryRun: { type: "boolean" },
         decisionReviewRequested: { type: "boolean" },
         // `--add <file>` — the judgement half's additions (ADR-002 §4).
@@ -358,6 +370,7 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
       if (input.decisionReviewRequested) ctx = { ...ctx, decisionReviewRequested: true };
       const ref = typeof input.ref === "string" ? input.ref.trim() : "";
       const bounds = parseRangeRef(ref);
+      if (input.delivery !== undefined && (bounds || input.add)) refuse("Choose delivery on one milestone before applying additions.", "delivery-conflict");
       if (bounds !== null) return assessRange(input, ctx, ref, bounds);
       if (input.jointGate === true) {
         throw commandError(`--joint-gate is a joint gate over a range's members; \`${ref}\` is not a range such as 228-230.`, "joint-gate-needs-range", 422);
@@ -383,28 +396,32 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
       // The judgement half: a model's additions merge into the written plan and clear its marker.
       if (typeof input.add === "string") {
         if (prior == null) throw commandError(`${item.ref} has no plan yet; run \`aof work assess ${item.ref}\` first.`, "plan-not-assessed", 409);
+        const candidate = await mechanicalPlan(ctx, item, prior, { at, attempts });
+        if (candidate.transition && !candidate.current) refuse("Reassess changed delivery before applying additions.", "delivery-conflict", 409);
         const merged = await applyAdditions(input.add, prior.plan, attempts);
         const plan = { ...merged, assessed: { ...prior.plan.assessed, at, judgement: "done" } };
         if (input.dryRun === true) return answer(plan, "not-needed", false);
         return answer(plan, "not-needed", (await writePlan(item.dir, plan)).written);
       }
 
-      const { plan, judgement } = await mechanicalPlan(ctx, item, prior, { at, attempts });
-      if (input.dryRun === true) return answer(plan, judgement, false);
-      return answer(plan, judgement, (await writePlan(item.dir, plan)).written);
+      const { plan, judgement, transition, current } = await mechanicalPlan(ctx, item, prior, { at, attempts, requested: input.delivery });
+      if (input.dryRun !== true) await transition?.commit();
+      const written = input.dryRun === true ? false : (await writePlan(item.dir, plan)).written;
+      return { ...answer(plan, judgement, written), ...(transition ? { current } : {}) };
     },
 
     cli: {
       route: ["work", "assess"],
       spec: {
-        usage: "aof work assess <ref|range> [--dry-run] [--json]\n       aof work assess <ref> --add <file> [--json]\n       aof work assess <range> [--joint-gate] [--add <file>] [--dry-run] [--json]",
+        usage: "aof work assess <ref|range> [--delivery spec|acceptance-criteria] [--dry-run] [--json]\n       aof work assess <ref> --add <file> [--json]\n       aof work assess <range> [--joint-gate] [--add <file>] [--dry-run] [--json]",
         flags: {
+          delivery: { type: "string", description: "choose spec or acceptance-criteria (acd) before work starts, or escalate a spec" },
           dryRun: { type: "boolean", description: "answer the plan and write nothing" },
           add: { type: "string", description: "a model's additions to the plan, each with its reason" },
           jointGate: { type: "boolean", description: "a range: add a joint gate over every member, the operator's one approval of the set" },
         },
       },
-      argv: (positionals, options) => ({ ref: positionals[0], ...(options.dryRun ? { dryRun: true } : {}), ...(typeof options.add === "string" ? { add: options.add } : {}), ...(options.jointGate ? { jointGate: true } : {}) }),
+      argv: (positionals, options) => ({ ref: positionals[0], ...(options.delivery !== undefined ? { delivery: options.delivery } : {}), ...(options.dryRun ? { dryRun: true } : {}), ...(typeof options.add === "string" ? { add: options.add } : {}), ...(options.jointGate ? { jointGate: true } : {}) }),
       render(result) {
         const lines = result.type === RANGE_PLAN_TYPE
           ? [`${result.item} (range) — ${result.members.length} member(s): ${result.plan.members.join(", ")}.`]
@@ -412,6 +429,8 @@ export function createAssessCommand({ resolveItemExact, requireLocalCheckout, re
         if (result.type === RANGE_PLAN_TYPE) {
           for (const node of result.plan.nodes) lines.push(`  ${node.id} (${node.kind})${node.after.length > 0 ? ` after ${node.after.join(", ")}` : ""}${node.reason ? ` — ${node.reason}` : ""}`);
         } else {
+          const { delivery, deliveryReason } = result.plan.assessed;
+          if (delivery) lines.push([delivery, deliveryReason].filter(Boolean).join(" — "));
           for (const step of result.plan.steps) lines.push(`  ${step.step}${step.reason ? ` — ${step.reason}` : ""}`);
         }
         lines.push(result.dryRun ? `Dry run: nothing written (${result.path}).` : result.written ? `Wrote ${result.path}.` : `${result.path} is unchanged.`);

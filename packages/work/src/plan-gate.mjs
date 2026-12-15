@@ -1,8 +1,10 @@
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
 import { currentRunPhase } from "@aof/contracts/legacy-run-values";
-import { PLAN_STEPS, PLAN_STEP_SCOPES, RANGE_ANSWERS, STEP, requiredSteps, validatePlan } from "@aof/contracts/work-plan";
+import { PLAN_STEPS, PLAN_STEP_SCOPES, RANGE_ANSWERS, STEP, executionScopes, requiredSteps, validatePlan } from "@aof/contracts/work-plan";
 import { listRangePlans, readPlan, readRangeRecord } from "./plan-store.mjs";
+import { planDelivery } from "./delivery-transition.mjs";
+import { readWorkItemView } from "./store/work-item-store.mjs";
 import { appendRecordLine } from "./records.mjs";
 
 // THE PLAN GATE (229/ADR-004) — an item's move to `done` is refused until each step its plan requires
@@ -95,7 +97,25 @@ export const isPlanStepRun = (run) => Object.values(EVIDENCE).some((rule) => rul
 
 // The scopes whose steps an item's acceptance checks (ADR-004 §3): a story's own, a milestone's item steps,
 // and both for a type that has no stories to run the story steps on.
-const scopesOf = (item) => (item.type === "story" ? ["story"] : item.type === "milestone" ? ["item"] : ["story", "item"]);
+// Reassessment never turns the old direct run into evidence for new stories.
+export async function checkDeliveryPlan(item, plan, workspace, readRuns) {
+  const expected = await planDelivery(item, plan, { config: workspace.config, readRuns, accepting: true });
+  if (!expected) return;
+  const held = plan?.assessed;
+  if (!held || held.delivery !== expected.record.delivery || held.revision !== expected.record.revision) {
+    throw commandError("Reassess " + item.ref + " against the current delivery contract before acceptance.", "delivery-conflict", 409);
+  }
+  if (held.delivery === "acceptance-criteria") {
+    const view = await readWorkItemView(workspace);
+    const stories = view.items.filter(row => row.type === "story" && row.parent === item.ref && !row.archived);
+    const statuses = await Promise.all(stories.map(row => view.frontmatter(row)));
+    if (!stories.length || statuses.some(meta => meta?.status !== "done")) {
+      throw commandError("Refine and accept the stories of " + item.ref + " before accepting the milestone.", PLAN_STEP_MISSING, 409);
+    }
+  }
+}
+
+const scopesOf = (item, plan) => executionScopes(item.type, plan?.assessed?.delivery);
 // A step as the operator reads it: an approval names the step it stands before.
 const stepLabel = (step) => (step.step === "approve" ? `approve (before ${step.before ?? "verify"})` : step.step);
 
@@ -156,7 +176,7 @@ export function checkStepSkip(item, { toStatus, plan, input }) {
     if (Object.hasOwn(NEVER_SKIPPED, step)) {
       skipRefusal(item, STEP_NOT_SKIPPABLE, `--skip-step ${step} is refused on ${item.ref}: ${step} is never skipped, because ${NEVER_SKIPPED[step]}.`, { step });
     }
-    if (!scopesOf(item).includes(PLAN_STEP_SCOPES[step])) {
+    if (!scopesOf(item, plan).includes(PLAN_STEP_SCOPES[step])) {
       const where = PLAN_STEP_SCOPES[step] === "story" ? "on each story, so skip it on the story" : "on the item, not on one of its stories, so skip it on the item";
       skipRefusal(item, STEP_SKIP_MISPLACED, `--skip-step ${step} is refused on ${item.ref}: ${step} runs ${where}.`, { step, scope: PLAN_STEP_SCOPES[step] });
     }
@@ -210,7 +230,13 @@ export function admitThroughPlan(item, { decision = null, plan = null, runs = []
     error.detail = { ref: item.ref, missing: unapproved.map((gate) => ({ step: "joint-gate", range: gate.range, id: gate.id, members: gate.members, found: gate.answer == null ? "unanswered" : `answered ${gate.answer}` })) };
     throw error;
   }
-  const scopes = scopesOf(item);
+  if (plan.plan.assessed?.delivery === "spec") {
+    const run = runs.find(entry => entry.runId === build);
+    if (run?.state !== "done" || !plan.plan.assessed.revision || run.brief?.deliveryRevision !== plan.plan.assessed.revision) {
+      throw commandError("Build " + item.ref + " against its current spec before acceptance.", PLAN_STEP_MISSING, 409);
+    }
+  }
+  const scopes = scopesOf(item, plan.plan);
   const names = [...new Set(requiredSteps(plan.plan))].filter((name) => Object.hasOwn(EVIDENCE, name) && scopes.includes(PLAN_STEP_SCOPES[name]));
   const steps = names.flatMap((name) => plan.plan.steps.filter((step) => step.step === name && step.required === true));
   if (steps.length === 0 && skip == null) return null;

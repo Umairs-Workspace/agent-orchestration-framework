@@ -12,7 +12,7 @@ import { defaultApplication as aof } from "aof/default-application";
 // started, and `aof work run-retry` re-creates a run's lineage. Driven through the real verbs, the real loop body
 // and the real run store; the sessions are 222/02's scripted registry.
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnCliSync } from "../../support/cli-spawn.mjs";
@@ -65,6 +65,31 @@ async function liveStartOn(fx, item, from = "03") {
 }
 
 export const workStopResumeTests = [
+  {
+    name: "236/03 E4 E6 · resume previews policy, refines the same stopped owner and refuses an active downgrade",
+    run: () => withFixture(async fx => {
+      const { dir } = await addDriver(fx, { number: "12" });
+      const spec = path.join(dir, "SPEC.md");
+      const text = (await readFile(spec, "utf8")).replace("schema: 1", "schema: 1\ndelivery: spec");
+      await writeFile(spec, text + "\n## Acceptance\nExport the page.\n");
+      const registry = codeReviewRegistry(fx, {
+        onContinue: async ctx => { await stop.run({ ref: "12" }, { ...ctx, invokeRegistered: undefined }); },
+      });
+      const ctx = withCtx(fx, registry);
+      await aof.invoke("work:start", { ref: "12", autonomous: true }, ctx);
+      assert.equal(registry.calls[0].id, "work:drive-build");
+      fx.workspace.config.work.deliveryRequirement = "scenarios";
+      const preview = await resume.run({ ref: "12", dryRun: true }, ctx);
+      assert.match(resume.cli.render(preview), /acceptance-criteria.*Scenario.*refine/);
+      assert.match(await readFile(spec, "utf8"), /delivery: spec/);
+      assert.equal(registry.calls.length, 1);
+      await resume.run({ ref: "12" }, ctx);
+      assert.equal(registry.calls[1]?.id, "work:drive-refine");
+      assert.equal(registry.calls[1]?.ref, "12");
+      await writeFile(spec, text);
+      await assert.rejects(resume.run({ ref: "12" }, ctx), { code: "delivery-conflict" });
+    }),
+  },
   // ---- task 00 · aof work stop drains, then cancels -----------------------------------------------------
   {
     name: `${T00} E1 · a first stop drains: the session in flight runs to its end and the start halts as stopped`,

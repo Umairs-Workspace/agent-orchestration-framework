@@ -6,9 +6,23 @@ doc: state
 ## Progress
 
 On 2026-12-14 all seven stories reached Contract with example maps, task features
-and build plans. No business questions remain open. Build is blocked on 230,
-which supplies the decision review this work extends. Dependency 229 is done.
-Recheck 230 and release the block through the work status command before building.
+and build plans. Dependencies 229 and 230 are now done. The operator authorised
+the isolated build while 230 awaited its final run. The branch includes 230
+through `0e40e4af`. The 236/00–03 span leaves the parent lifecycle unchanged.
+
+On 2026-12-15 stories 00–02 reached in-review. Story 03 remains in progress
+pending the test handover below. No milestone acceptance was attempted.
+
+## Feedback (for retro)
+
+- **236/03 test handover, 2026-12-15.** The first run had three failures in
+  570 cases. The rerun cleared all three and passed 261 of 262 cases. AOF
+  stopped the chain under its “new suite failing” rule. The remaining case is
+  `arch/FF-12702 (acd-number-null-safe): the inventory matches the source files that parse .number`
+  in `test/arch/work/acd-number-null-safe.test.mjs`. Commit `0f2f9371` added
+  a guarded conversion in `packages/work-loop/src/decision-review/driver.mjs`
+  after the test baseline `c0b0d0bf`. The inventory omits that file. Neither
+  file changed in this span. Operator direction is needed before a new run.
 
 ## Notes & decisions in flight
 
@@ -44,6 +58,32 @@ planned controls. The per-story checks and validation do not discharge them.
 Board publication skipped in local file mode. The first mechanical assessment
 created the plan at `intake` with a required security review and judgement
 pending for the new ADRs and security record. Next run `$aof-assess 236`.
+
+### Build checks for 236/00–03
+
+- Story 00 passed 1,327 registered checks and 9 native checks. Story 01
+  passed 109 registered and 19 native checks.
+- Story 02 passed 643 of 652 checks initially. All 301 checks in the rerun
+  passed after updating the board contract expectations. The 22 native
+  checks passed and the UI production build succeeded with a chunk size warning.
+  Design conformance is INCONCLUSIVE for both surfaces at 390, 768 and 1280px.
+  No base URL was supplied or configured through `work.ui.baseUrl`. Browser
+  layout and keyboard focus still need a rendered check.
+- Inline self-review for 00–02 covered structure, behaviour, craft and security.
+  Round one closed with zero blockers and no remaining findings to route.
+  Graphify was unavailable, so the review used source references. The contract
+  ratchet left some generated prompt and board expectation changes unclassified.
+  Scope validation and doctor passed with the existing gap at 122, no rubric
+  report and some dependency edges unchecked. These checks supply no independent
+  sign-off.
+- Story 03 uses `deliveryRequirement` in SPEC or project `work` settings.
+  Values are `scenarios`, `security-document`, `compliance-document` and
+  `clarification`. The last holds work. Review alone leaves spec delivery in
+  place. Use `aof work assess <ref> --delivery spec|acd` to choose before
+  execution or escalate to scenarios. Start and resume support read-only previews.
+  Scripted sessions exercised direct builds, a joint approval, resume, a stale
+  revision and interruption during escalation. A negative probe detected an
+  omitted approval. The nine native readiness checks passed.
 
 ### Delivery checks
 

@@ -22,8 +22,6 @@ import {
   decideLoopProgress,
   decideScheduleToClose,
   decideReviewGate,
-  // 222/02, 229/ADR-003 §3 — whether an item is code-reviewed (the ladder owns the review itself).
-  codeReviewFor,
   // milestone 124 / story 01 (ADR-005 §2) — the cycle-cap decision, and the walk's own
   // "nothing left to offer". Both live in the engine, which is why this module no longer
   // spells `cap-exhausted` anywhere: the shell consults, it does not decide.
@@ -48,7 +46,7 @@ import {
 } from "../engine.mjs";
 import { PHASE_LOOPS, SHELL_LOOP_ID, phaseLoop } from "../phase-loops.mjs";
 import { MEMBER_RESULT_ENV, writeMemberResult } from "../child-drive.mjs";
-import { PLAN_STEP_NAMES, decisionReviewLine, benchmarkRefusal, createPlanFacts, reviewLenses } from "../plan-steps.mjs";
+import { PLAN_STEP_NAMES, decisionReviewLine, benchmarkRefusal, createPlanFacts, buildLenses, checkDirectPlan } from "../plan-steps.mjs";
 import {
   MAX_REVIEW_ROUNDS,
   benchmarkFromConfig,
@@ -367,12 +365,6 @@ export function createLoopShell({
   }
 
   const planFactsOf = (next, ctx) => planFacts.forItem(next, { projectRoot: ctx.workspace.projectRoot, runStatus: (ref) => invokeRegistered("work:run-status", { ref }, ctx) });
-  // 229/08 — the review lenses a built story owes: code review, then its plan's security review.
-  const lensesOf = async (item, ctx, resolved) => {
-    if (item.type !== "story") return [];
-    const steps = (await planFactsOf({ ...item, path: item.dir }, ctx)).plan?.steps;
-    return reviewLenses({ codeReview: codeReviewFor(resolved, { type: item.type, steps }), steps });
-  };
   async function factsFor(next, ctx, rows = null) {
     if (next?.state !== "ready") return { rows, tasks: undefined, stories: undefined };
     const planned = await planFactsOf(next, ctx);
@@ -582,6 +574,7 @@ export function createLoopShell({
     }
 
     const planned = await planFacts.forRun(resume.items, input);
+    if (planned.direct) resolved.direct = true;
     const owner = resume.items.find(item => !item.ref.includes("/"));
     if (owner && plans?.decisionSubject) planned.subject = await plans.decisionSubject(owner, { readRuns, runs: resume.runs });
     await resolveRuntimeInvocation({ input, ctx, resume, resolved, sessionRequest, planned });
@@ -625,7 +618,8 @@ export function createLoopShell({
     if (!(setAside instanceof Set) || setAside.size === 0) return answer;
     if (answer?.state !== "ready" || !setAside.has(answer.ref)) return answer;
     const member = (Array.isArray(answer.readySet) ? answer.readySet : []).find((row) => !setAside.has(row?.ref));
-    return member === undefined ? null : { ...answer, ...member };
+    const { delivery, ...rest } = answer;
+    return member === undefined ? null : { ...rest, ...member };
   }
 
   async function nextDecision(scope, level, cap, ctx, extra = {}) {
@@ -638,13 +632,14 @@ export function createLoopShell({
     // `work:next --through-review`, so a story in review satisfies what depends on it and the next is built, and the
     // walk is done once every story is in review; a decision the engine still makes to drive verify is answered as
     // done, held, and the range drives that verify once its gate is approved.
-    const { setAside = null, throughReview = false, holdVerify = false, ...engineExtra } = extra;
+    const { setAside = null, throughReview = false, holdVerify = false, completedBuilds, pendingFixes, ...engineExtra } = extra;
     const answer = await invokeRegistered("work:next", { scope, ...(throughReview === true || holdVerify === true ? { throughReview: true } : {}) }, ctx);
     const next = offerFrom(answer, setAside);
     if (next === null) {
       return { next: answer, facts: { rows: engineExtra.rows ?? null, tasks: undefined, stories: undefined }, decision: null, exhausted: true };
     }
     const facts = await factsFor(next, ctx, engineExtra.rows ?? null);
+    if (facts.plan?.direct) facts.built = completedBuilds?.has(next.ref) && !pendingFixes?.has(next.ref);
     const decided = requireDecision(decideLoop({
       scope,
       level,
@@ -956,7 +951,7 @@ export function createLoopShell({
     const reports = [];
     for (const row of rows) {
       if (!loopScopeIncludes(scope, row.ref) || row.status === "done") continue;
-      const next = { ...row, state: "ready" };
+      const next = { ...row, state: "ready", path: row.dir };
       const facts = await factsFor(next, ctx, rows);
       const decision = requireDecision(decideLoop({
         scope,
@@ -969,7 +964,7 @@ export function createLoopShell({
         ...planFacts.engineInputs(facts),
       }));
       reports.push({ ref: row.ref, ...actShape(decision.act) });
-      if (row.type === "story") await invokeRegistered("work:validate", { scope: row.ref }, ctx);
+      if (row.type === "story" || facts.plan?.direct) await invokeRegistered("work:validate", { scope: row.ref }, ctx);
     }
     const state = loopState({
       scope,
@@ -1167,6 +1162,8 @@ export function createLoopShell({
     const ownerHorizon = resolved.resume.ownerHorizon ?? null;
     const resumeRetries = new Map();
     const pendingFixes = new Map();
+    // Only this loop lineage's clean builds can resume at verification.
+    const completedBuilds = new Set();
     // 81/03 — THE GRADE RIDES ITS OWN MAP, KEYED BY REF, and is read at exactly the one place
     // that needs it: the seam that writes `brief.grade` on the run being started
     // (`54/ADR-008 §3`). `pendingFixes` returns to the shape `70/04` declared, and
@@ -1394,11 +1391,19 @@ export function createLoopShell({
             && record.brief?.loop?.loopRunId === resolved.resume.lastDeclaration?.loopRunId
             && record.brief?.loop?.phase === "build");
           if (buildRun) {
+            const { plan } = await planFactsOf({ ...item, path: item.dir }, ctx);
+            if (buildRun.brief.deliveryRevision !== plan?.revision) continue;
             const priorProgress = progressStates.get(item.ref) ?? { resets: 0, attemptRun: buildRun, summary: null };
             const attemptRun = priorProgress.attemptRun ?? buildRun;
             const samples = await readProgressSamples(item, attemptRun, {
               ...(typeof ctx.onProgressFault === "function" ? { onFault: ctx.onProgressFault } : {}),
             });
+            // A stop can land after the build settled but before its grade. Finish the same
+            // ladder on resume, retaining the original build identity and outstanding checks.
+            if (plan?.direct && !samples.length) {
+              owedReviews.set(item.ref, { item, plan, buildRun });
+              continue;
+            }
             if (samples.length > 0 && samples.at(-1).failingScenarios > 0) {
               const progressDecision = decideLoopProgress({
                 samples,
@@ -1492,7 +1497,11 @@ export function createLoopShell({
               }));
               // 81/02 — reconstructed by the resume path, so no grade was taken for it either.
               reconstructedFixes.add(item.ref);
-            } else if ((await lensesOf(item, ctx, resolved)).length > 0) owedReviews.set(item.ref, item);
+            } else {
+              completedBuilds.add(item.ref);
+              const lenses = buildLenses(item.type, plan, resolved);
+              if (lenses.length > 0) owedReviews.set(item.ref, { item, lenses, plan, approvals: plan?.approvals });
+            }
           }
         }
         if (resumedProgressHalt != null) {
@@ -1543,7 +1552,7 @@ export function createLoopShell({
       // OPTIONS every ladder call shares — the rungs that STAY here (`invokeReviewGate`,
       // `haltDecision`, `readChangeUnderReview`, `requireDecision`) reach it as parameters, never
       // as a second spelling in `src/loop/`.
-      const bookkeeping = { pendingFixes, pendingGrades, progressStates, reviewRounds, reviewBlockerCounts, cycles, driven };
+      const bookkeeping = { pendingFixes, pendingGrades, progressStates, reviewRounds, reviewBlockerCounts, cycles, driven, completedBuilds };
       const ladderOptions = {
         ctx,
         // 130/02 (ADR-003 §7) — the retry ladder reads the source after every attempt it settles, so
@@ -1577,7 +1586,7 @@ export function createLoopShell({
       // primary, then the loop's own writes committed), BUILD (the wave, in lanes — `src/loop/wave.mjs`)
       // and VERIFY (today's ladder over the in-review stories, in the primary).
       const concurrency = loopConcurrencyFromConfig(ctx.workspace);
-      const refineFirst = concurrency === REFINE_FIRST_CONCURRENCY;
+      const refineFirst = concurrency === REFINE_FIRST_CONCURRENCY && !resolved.direct;
       let phase = refineFirst ? "refine" : null;
       let refined = 0;
       // A plan hand-off a lane returned (124/ADR-005 §5, at the wave grain): the act the next tick
@@ -1651,9 +1660,18 @@ export function createLoopShell({
       }
       // 222/02 (ADR-003) — a resume settles the code review its records still owe (a pass not yet run,
       // a clean verdict not yet promoted, a fix already admitted) before its first act: nothing is rebuilt.
-      for (const [ref, item] of preWalkHalt == null ? owedReviews : []) {
+      for (const [ref, review] of preWalkHalt == null ? owedReviews : []) {
         await narrateSessions();
-        const reviewed = await settleReviews({ item, ref, lenses: await lensesOf(item, ctx, resolved) }, bookkeeping, ctx, { ...ladderOptions, now: input.now });
+        const { item, plan, buildRun } = review;
+        const next = plan?.direct ? await invokeRegistered("work:next", { scope: ref }, ctx) : null;
+        if (plan?.direct && next?.state !== "ready") continue;
+        const options = { ...ladderOptions, now: input.now };
+        const reviewed = buildRun
+          ? await settleStoryCycle({ item, record: buildRun, phase: "build", cycle: buildRun.brief.loop.cycle,
+            changeBaseline: buildRun.brief.codeReview?.changeBaseline ?? null }, bookkeeping, ctx, {
+            ...options, next, facts: { plan }, crossToVerify: false, gradeBaseline: readGradeBaseline(resolved.resume.runs, ref),
+          })
+          : await settleReviews({ ref, ...review }, bookkeeping, ctx, options);
         if (reviewed.next === "halt") { preWalkHalt = reviewed.halt; break; }
       }
       if (preWalkHalt != null) {
@@ -1728,6 +1746,7 @@ export function createLoopShell({
           : await nextDecision(resolved.scope, resolved.level, resolved.cap, ctx, {
             l3Gate: resolved.l3Gate,
             setAside,
+            completedBuilds, pendingFixes,
             refine: resolved.refine,
             holdVerify: resolved.holdVerify,
             ...(refineFirst ? { concurrency, ...(unrefined === undefined ? {} : { unrefined }) } : {}),
@@ -1840,6 +1859,7 @@ export function createLoopShell({
         }
         // 229/08 (ADR-003 §2) — THE STEPS THE PLAN PLACES BEFORE THIS DRIVE settle first: a benchmark before
         // verify, then each approval of the step. A parked approval waits as a session's question does.
+        await checkDirectPlan(act.ref, facts.plan, invokeRegistered, ctx);
         const boundary = await reviewBoundary(act, false);
         if (boundary) return boundary;
         if (act.phase === "build") await checkDecisions?.(ctx, act.ref, { choice: resolved.decisionReview });
@@ -1930,6 +1950,7 @@ export function createLoopShell({
         inFlightRef = act.ref;
         const declaration = declarationFor({ ...resolved, loopRunId, phase: act.phase, cycle, startedAt });
         if (act.phase === "build") {
+          completedBuilds.delete(act.ref);
           pendingFixes.delete(act.ref);
           // The grade and the reconstruction marker are consumed with the fix they belong to —
           // one drive spends one pending re-drive, whichever map the fact rode in.
@@ -1982,6 +2003,7 @@ export function createLoopShell({
           grade: pendingGrade,
           gradeBaseline,
         });
+        if (facts.plan?.direct) brief.deliveryRevision = facts.plan.revision;
         const roundBaseline = act.phase !== "build"
           ? null
           : typeof ctx.readChangeBaseline === "function"
@@ -1993,7 +2015,7 @@ export function createLoopShell({
         const progressBaseCommit = typeof roundBaseline === "object" ? roundBaseline?.commit ?? null : null;
         // 222/02 — a build's review is judged from this baseline, so it rides the build's own record.
         // 229/08 — `lenses` tells the build's session the loop moves it to in-review once every lens is clean.
-        const lenses = act.phase === "build" && next?.type === "story" ? reviewLenses({ codeReview: codeReviewFor(resolved, { type: next?.type, steps: facts?.plan?.steps }), steps: facts?.plan?.steps }) : [];
+        const lenses = act.phase === "build" ? buildLenses(next?.type, facts.plan, resolved) : [];
         if (lenses.length > 0) brief.codeReview = { ...(changeBaseline != null ? { changeBaseline } : {}), lenses };
 
         let retryRecord = null;

@@ -34,6 +34,26 @@ test('readiness offers an ordered independent set and accepts archived or parent
   assert.ok(result.readySet.every(row => row.path === null));
 });
 
+test('236/03 E2-E3 • direct and ACD owners retain their method, dependencies and leases', async () => {
+  const state = view([
+    ['12', 'milestone', 'in-progress'], ['13', 'milestone', 'not-started'],
+    ['14', 'milestone', 'not-started', ['12']],
+  ]);
+  for (const [ref, meta] of state.meta) meta.delivery = ref === '13' ? 'acd' : 'spec';
+  const next = await nextWork(null, undefined, { view: state });
+  assert.deepEqual(next.readySet.map(row => [row.ref, row.delivery]), [['12', 'spec'], ['13', 'acceptance-criteria']]);
+  const blocked = await nextWork(null, '14', { view: state });
+  assert.equal(blocked.state, 'blocked');
+  assert.deepEqual(blocked.waitingOn, ['12']);
+  assert.deepEqual(await nextWork(null, '12/00', { view: state }), { state: 'done' });
+  state.meta.get('12').status = 'done';
+  const candidacyView = new Map([['14', { state: 'leased-live', holder: 'peer' }]]);
+  assert.deepEqual(await nextWork(null, '14', { view: state, candidacyView }), { state: 'done' });
+  candidacyView.set('14', { state: 'leased-stale', holder: 'peer' });
+  const resumed = await nextWork(null, '14', { view: state, candidacyView });
+  assert.deepEqual([resumed.ref, resumed.delivery, resumed.reclaimable, resumed.leasedBy], ['14', 'spec', true, 'peer']);
+});
+
 test('candidacy skips routed/live work, annotates stale work and does not mutate supplied data', async () => {
   const state = view([['01', 'chore', 'not-started'], ['02', 'spike', 'not-started'], ['03', 'uat', 'not-started']]);
   const candidacyView = new Map([

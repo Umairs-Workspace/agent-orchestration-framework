@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { STORY, addStory, codeReviewFixture, codeReviewRegistry, runLoop } from "../../support/loop/code-review-fixture.mjs";
+import { fakeStopSource } from "../loop-command-probe.test.mjs";
 import { createPlanFacts } from "../../../packages/work-loop/src/plan-steps.mjs";
 import { codeReviewFor } from "../../../packages/work-loop/src/engine.mjs";
 
@@ -18,9 +19,9 @@ const loopCommand = aof.getCommand("work:loop");
 const step = (name, extra = {}) => ({ step: name, required: true, source: "default", reason: null, budget: { attempts: 3 }, ...extra });
 const signal = (name, extra = {}) => step(name, { source: "signal", reason: "work.agents.codeReview is set", ...extra });
 
-async function writePlan(dir, item, type, steps) {
+async function writePlan(dir, item, type, steps, assessed = {}) {
   await mkdir(path.join(dir, "execution"), { recursive: true });
-  const plan = { schema: 1, item, type, assessed: { at: "2026-12-12T00:00:00.000Z", stage: "refined", judgement: "done" }, range: null, steps };
+  const plan = { schema: 1, item, type, assessed: { at: "2026-12-12T00:00:00.000Z", stage: "refined", judgement: "done", ...assessed }, range: null, steps };
   await writeFile(path.join(dir, "execution", "plan.json"), `${JSON.stringify(plan, null, 2)}\n`, "utf8");
 }
 const storyPlan = (fx, steps) => writePlan(fx.storyDir, STORY, "story", steps);
@@ -57,7 +58,94 @@ const nextStep = (state) => (state.act?.act === "drive" ? STEP_OF[state.act.phas
 const T00 = "229/02 task00";
 const T01 = "229/02 task01";
 
+async function milestone(fx, ref, delivery, steps) {
+  const dir = path.join(fx.workDir, `${ref}_milestone_export`);
+  await mkdir(dir, { recursive: true });
+  const spec = path.join(dir, "SPEC.md");
+  const text = `---\ntype: milestone\nnumber: ${ref}\nslug: export\ntitle: Export\nstatus: in-progress\ncreated: 2026-12-12\nupdated: 2026-12-12\nschema: 1\ndelivery: ${delivery}\n---\n# Export\n\n## Acceptance\nExport the current page.\n`;
+  await writeFile(spec, text);
+  if (!steps) return;
+  await writePlan(dir, ref, "milestone", steps, { delivery });
+  await aof.invoke("work:assess", { ref }, fx.ctx);
+  return {
+    "work:drive-verify": async input => {
+      assert.equal(input.ref, ref);
+      await writeFile(spec, text.replace("status: in-progress", "status: done"));
+      return { outcome: "done", sessionId: "verifier" };
+    },
+  };
+}
+
 export const loopRunsThePlanTests = [
+  {
+    name: "236/03 E1-E2 • preview offers an unplanned spec for build and an empty ACD owner for refine",
+    run: () => withFixture({ codeReview: null }, async fx => {
+      await milestone(fx, "12", "spec");
+      await milestone(fx, "13", "acceptance-criteria");
+      assert.deepEqual((await probe(fx, "12-13")).act, { act: "drive", ref: "12", phase: "build" });
+      assert.equal(nextStep(await probe(fx, "13")), "refine");
+    }),
+  },
+  ...[false, true].map(autonomous => ({
+    name: `236/03 E1 • build and verify the same spec owner (autonomous=${autonomous})`,
+    run: () => withFixture({ codeReview: null }, async fx => {
+      if (autonomous) fx.workspace.config.work.loop.concurrency = "refine_first";
+      const overrides = await milestone(fx, "12", "spec", [step("build"), step("verify")]);
+      const visits = [];
+      const registry = codeReviewRegistry(fx, { overrides, onInvoke: id => visits.push(id) });
+      const { state } = await runLoop(fx, registry, { scope: "12", autonomous });
+      assert.deepEqual(state.driven.map(row => [row.ref, row.phase]), [["12", "build"], ["12", "verify"]], JSON.stringify(state.act));
+      assert.ok(visits.includes("work:validate") && visits.includes("work:doctor"));
+      assert.deepEqual(registry.statuses, []);
+    }),
+  })),
+  {
+    name: "236/03 E3 • a reviewed spec held at the checkpoint resumes with verification on its owner",
+    run: () => withFixture({ codeReview: null }, async fx => {
+      const overrides = await milestone(fx, "14", "spec", [step("build"), signal("code-review"), signal("security-review"), step("verify")]);
+      const registry = codeReviewRegistry(fx, { overrides });
+      const first = await runLoop(fx, registry, { scope: "14", holdVerify: true });
+      assert.deepEqual(first.state.act, { act: "done", ref: "14" });
+      assert.equal(first.state.driven.some(row => row.phase === "verify"), false);
+      assert.deepEqual(registry.of("work:drive-review").map(call => [call.ref, call.review.lens ?? "code"]), [["14", "code"], ["14", "security"]]);
+      assert.deepEqual(registry.statuses, [], "a direct owner never moves a child into review");
+      const resumed = await runLoop(fx, registry, { scope: "14", resume: true });
+      assert.deepEqual(resumed.state.driven.map(row => [row.ref, row.phase]), [["14", "verify"]]);
+    }),
+  },
+  {
+    name: "236/03 E3 • stopping after the build keeps the outstanding review on resume",
+    run: () => withFixture({ codeReview: null }, async fx => {
+      const overrides = await milestone(fx, "14", "spec", [step("build"), signal("code-review"), step("verify")]);
+      const source = fakeStopSource();
+      fx.ctx.stopSource = source;
+      const stopped = await runLoop(fx, codeReviewRegistry(fx, {
+        overrides, onContinue: () => source.raise(1, "SIGINT"),
+      }), { scope: "14", autonomous: true });
+      assert.equal(stopped.state.act.stop, "operator-interrupt");
+      assert.deepEqual(stopped.state.driven.map(row => row.phase), ["build"]);
+      fx.ctx.stopSource = fakeStopSource();
+      const checks = [];
+      const registry = codeReviewRegistry(fx, { overrides, onInvoke: (id, args) => {
+        if (id === "work:grade" && args.run) checks.push(args.ref);
+      } });
+      const resumed = await runLoop(fx, registry, { scope: "14", resume: true });
+      assert.deepEqual(resumed.state.driven.map(row => [row.ref, row.phase]), [["14", "review"], ["14", "verify"]]);
+      assert.deepEqual(checks, ["14"]);
+    }),
+  },
+  {
+    name: "236/03 • a changed contract stops a direct build before verify",
+    run: () => withFixture({ codeReview: null }, async fx => {
+      const overrides = await milestone(fx, "12", "spec", [step("build"), step("verify")]);
+      const spec = path.join(fx.workDir, "12_milestone_export", "SPEC.md");
+      const registry = codeReviewRegistry(fx, { overrides, onContinue: async () => {
+        await writeFile(spec, (await readFile(spec, "utf8")).replace("the current page", "all pages"));
+      } });
+      await assert.rejects(runLoop(fx, registry, { scope: "12" }), { code: "plan-changed" });
+      assert.equal(registry.of("work:drive-build").length, 1);
+    }),
+  },
   // ---- task 00 · the loop takes its steps from the plan -------------------------------------
   {
     name: `${T00} E1 — an item with no plan runs exactly today's loop`,

@@ -8,10 +8,11 @@ import { recordDoc, WORK_ITEM_SCHEMA_VERSION } from "../records.mjs";
 import { countShiftedByInsert } from "../reindex.mjs";
 import { writeText } from "@aof/foundation/fs";
 import { commandError } from "@aof/contracts/error";
-import { resolveDelivery } from "@aof/contracts/delivery";
+import { deliveryRequirement, resolveDelivery } from "@aof/contracts/delivery";
 
 export function resolveMilestoneDelivery(workspace, delivery) {
-  return resolveDelivery({ delivery, projectDefault: workspace.config?.work?.delivery });
+  const work = workspace.config?.work;
+  return resolveDelivery({ delivery, projectDefault: work?.delivery, requiresScenarios: deliveryRequirement(work?.deliveryRequirement) != null });
 }
 
 // Remove the other method's empty section only on a dual-purpose template.

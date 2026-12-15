@@ -134,6 +134,102 @@ const T02 = "229/00 task02";
 
 export const workAssessTests = [
   {
+    name: "236/03 E4 · interrupted escalation retains the owner, approval, edits and register exactly once",
+    run: () => withStream(async fx => {
+      const dir = path.join(fx.workDir, MILESTONE);
+      const file = name => path.join(dir, name);
+      const get = name => readFile(file(name), "utf8");
+      const initial = record("milestone", 11, "m11", { delivery: "spec", depends: "[10]", status: "in-progress" });
+      const d1 = "# Decisions\n\n## D1 · Output?\n\n- **Settles:** export\n- **Decision:** CSV\n- **Why:** portable\n- **Evidence:** SPEC.md\n- **Taken:** operator\n";
+      await writeFile(file("SPEC.md"), initial);
+      await writeFile(file("DECISIONS.md"), d1);
+      await writeFile(file("STATE.md"), "# State\nEdits ready\n");
+      await writeFile(file("FEEDBACK.ndjson"), "operator feedback\n");
+      const first = await run(fx, "11");
+      const add = path.join(fx.root, "add.json");
+      await writeFile(add, JSON.stringify({ add: [{ step: "approve", reason: "Owner consent" }] }));
+      await run(fx, "11", { add });
+      const before = await get("execution/plan.json");
+      fx.ctx.workspace.config.work.deliveryRequirement = "scenarios";
+      const preview = await dry(fx, "11");
+      assert.equal(preview.plan.assessed.delivery, "acceptance-criteria");
+      assert.match(preview.plan.assessed.deliveryReason, /Scenario/);
+      assert.notEqual(preview.plan.assessed.revision, first.plan.assessed.revision);
+      assert.equal(await get("SPEC.md"), initial);
+      assert.equal(await get("DECISIONS.md"), d1);
+      await run(fx, "11");
+      // Interruption after checkpoint and method writes, before plan replacement.
+      await writeFile(file("execution/plan.json"), before);
+      const resumed = await run(fx, "11");
+      assert.deepEqual(stepsOf(resumed), ["refine", "build", "approve", "verify"]);
+      assert.equal(stepNamed(resumed, "approve").reason, "Owner consent");
+      assert.equal((await run(fx, "11")).written, false);
+      assert.equal((await get("STATE.md")).match(/Delivery checkpoint/g).length, 1);
+      assert.match(await get("STATE.md"), /Edits ready/);
+      assert.equal((await get("DECISIONS.md")).slice(0, d1.length), d1);
+      assert.equal((await get("DECISIONS.md")).match(/Delivery checkpoint/g).length, 1);
+      assert.match(await get("SPEC.md"), /depends: \[10\]/);
+      assert.equal(await get("FEEDBACK.ndjson"), "operator feedback\n");
+      const status = await _aofApplication.invoke("work:status", { ref: "11" }, fx.ctx);
+      assert.equal(status.delivery, "acceptance-criteria");
+      assert.match(status.deliveryReason, /Scenario/);
+      await assert.rejects(_aofApplication.invoke("work:status", { ref: "11", status: "done" }, fx.ctx), {
+        code: "plan-step-missing", message: /Refine and accept the stories/,
+      });
+    }),
+  },
+  {
+    name: "236/03 E5 · review alone keeps spec, while evidence and decision edits invalidate the revision",
+    run: () => withStream(async fx => {
+      const dir = path.join(fx.workDir, MILESTONE);
+      const file = path.join(dir, "SPEC.md");
+      await writeFile(file, record("milestone", 11, "m11", { delivery: "spec" }) + "Mention security review.\n");
+      const first = await run(fx, "11");
+      assert.deepEqual(stepsOf(first), ["build", "code-review", "security-review", "verify"]);
+      assert.equal((await dry(fx, "11")).current, true);
+      await writeFile(path.join(dir, "DECISIONS.md"), "# Decisions\n## D1 · Retention?\n- **Assumption:** 10 days\n");
+      assert.equal((await dry(fx, "11")).current, false);
+    }, { security: true, codeReview: true }),
+  },
+  {
+    name: "236/03 E6 · active downgrade refuses reassessment and direct acceptance, retaining approval",
+    run: () => withStream(async fx => {
+      const file = path.join(fx.workDir, MILESTONE, "SPEC.md");
+      const text = record("milestone", 11, "m11", { delivery: "acceptance-criteria", status: "in-progress" });
+      await writeFile(file, text);
+      await run(fx, "11");
+      const add = path.join(fx.root, "approval.json");
+      await writeFile(add, JSON.stringify({ add: [{ step: "approve", reason: "Owner consent" }] }));
+      await run(fx, "11", { add });
+      const before = await readFile(planFile(fx, MILESTONE), "utf8");
+      await writeFile(file, text.replace("acceptance-criteria", "spec"));
+      assert.equal(await refusal(run(fx, "11")), "delivery-conflict");
+      assert.equal(await refusal(_aofApplication.invoke("work:status", { ref: "11", status: "done" }, fx.ctx)), "delivery-conflict");
+      assert.equal(await readFile(planFile(fx, MILESTONE), "utf8"), before);
+    }),
+  },
+  ...["scenarios", "security-document", "compliance-document", "clarification", undefined].map(requirement => ({
+    name: "236/03 · policy controls pre-start reselection and preserves specialist records · " + requirement,
+    run: () => withStream(async fx => {
+      const dir = path.join(fx.workDir, MILESTONE);
+      const file = path.join(dir, "SPEC.md");
+      const fields = { delivery: "acceptance-criteria", ...(requirement ? { deliveryRequirement: requirement } : {}) };
+      await writeFile(file, record("milestone", 11, "m11", fields));
+      await writeFile(path.join(dir, "COMPLIANCE.md"), "Owner remains assigned.");
+      if (requirement === "clarification") {
+        assert.equal(await refusal(run(fx, "11", { delivery: "spec" })), "delivery-clarification");
+        return;
+      }
+      await run(fx, "11");
+      const result = await run(fx, "11", { delivery: "spec" });
+      assert.equal(result.plan.assessed.delivery, requirement ? "acceptance-criteria" : "spec");
+      assert.equal(stepsOf(result).includes("refine"), Boolean(requirement));
+      assert.equal(await readFile(path.join(dir, "COMPLIANCE.md"), "utf8"), "Owner remains assigned.");
+      await writeFile(file, record("milestone", 11, "m11", { delivery: "acceptance-criteria", status: "done" }));
+      assert.equal(await refusal(run(fx, "11", { delivery: "spec" })), "delivery-conflict");
+    }),
+  })),
+  {
     name: "236/00 the CLI resolves exactly one method and refuses repeated flags",
     run: () => withStream(({ cli }) => {
       const resolve = (...args) => cli("work", "insert-milestone", "example", "--resolve-delivery", ...args, "--json");

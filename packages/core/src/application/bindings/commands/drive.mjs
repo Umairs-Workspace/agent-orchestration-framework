@@ -56,7 +56,7 @@ export function assembleCommandsDrive({ checkDecisions, commandsAssess, meshLaun
   // 222/01 — a review's change is snapshot with the ONE worktree content-key producer (FF-19004).
   const { treeKey } = createTestRecord({ runBounded, reportDegrade });
 
-  const implementation = createPhaseDrivers({ checkDecisions,
+  const implementation = createPhaseDrivers({ checkDecisions, assess: commandsAssess?.assessCommand.run,
     decisionInputs,
     snapshots: { treeKey, reviewCapture: runStoreServices.reviewCapture },
     runtimeSession: runtimeSessionServices,

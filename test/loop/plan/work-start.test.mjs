@@ -85,6 +85,58 @@ const run = (fx, registry, input) => start.run(input, { ...fx.ctx, invokeRegiste
 
 export const workStartTests = [
   {
+    name: "236/03 E3 · direct range owners wait for joint approval, then resume without another build",
+    run: () => withFixture({}, async fx => {
+      const dirs = {};
+      for (const number of ["12", "13"]) {
+        const dir = await addDriver(fx, { number, type: "milestone", status: "in-progress", body: "## Acceptance\nExport the current page." });
+        const spec = path.join(dir, "SPEC.md");
+        await writeFile(spec, (await readFile(spec, "utf8")).replace("schema: 1", "schema: 1\ncreated: 2026-12-12\nupdated: 2026-12-12\ndelivery: spec"));
+        dirs[number] = dir;
+      }
+      const verified = [];
+      const registry = codeReviewRegistry(fx, { overrides: {
+        "work:drive-verify": async ({ ref }) => {
+          verified.push(ref);
+          await setStatus(dirs[ref], "milestone", "done");
+          return { outcome: "done", sessionId: "verifier" };
+        },
+      } });
+      const first = await run(fx, registry, { ref: "12-13", jointGate: true, autonomous: true });
+      assert.equal(first.range.state, "waiting", JSON.stringify(first.act));
+      assert.deepEqual(verified, []);
+      assert.equal(await statusAt(dirs["12"], "milestone"), "in-progress");
+      await answer(fx, "12", "Approve");
+      const second = await run(fx, registry, { ref: "12-13" });
+      assert.equal(second.range.state, "done", JSON.stringify(second.act));
+      assert.deepEqual(verified, ["12", "13"]);
+      assert.deepEqual(registry.of("work:drive-build").map(call => call.ref).sort(), ["12", "13"]);
+    }),
+  },
+  ...[false, true].map(autonomous => ({
+    name: "236/03 E1-E2 · start builds a direct owner in a mixed stream, autonomous=" + autonomous,
+    run: () => withFixture({}, async fx => {
+      const dir = await addDriver(fx, { number: "12", type: "milestone", body: "## Acceptance\nExport the page." });
+      await addDriver(fx, { number: "13", type: "milestone" });
+      const file = path.join(dir, "SPEC.md");
+      await writeFile(file, (await readFile(file, "utf8")).replace("schema: 1", "schema: 1\ndelivery: spec"));
+      const registry = codeReviewRegistry(fx);
+      const preview = await run(fx, registry, { ref: "12", dryRun: true, autonomous });
+      assert.deepEqual(preview.plan.steps.map(step => step.step), ["build", "verify"]);
+      const range = await run(fx, registry, { ref: "12-13", dryRun: true });
+      assert.equal(range.members[0].steps[0], "build");
+      assert.equal(range.members[1].delivery, "acceptance-criteria");
+      assert.equal(range.members[1].steps[0], "refine");
+      assert.deepEqual(range.judgementPending, ["13"]);
+      assert.equal(existsSync(planOf(dir)), false);
+      assert.deepEqual(registry.calls, []);
+      await run(fx, registry, { ref: "12", autonomous });
+      assert.equal(registry.calls[0]?.id, "work:drive-build");
+      assert.equal(registry.calls[0].ref, "12");
+      assert.equal(existsSync(path.join(dir, "stories")), false);
+    }),
+  })),
+  {
     name: `${T00} E1 · a chore's dry run answers the default plan without a model`,
     run: () => withFixture({}, async (fx) => {
       const dir = await addDriver(fx, { number: "04", type: "chore" });

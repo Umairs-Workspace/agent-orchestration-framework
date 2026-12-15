@@ -8,7 +8,9 @@
 // For a chore and a spike the default plan is what replaces the `unmapped-item-type` halt.
 import path from "node:path";
 import { currentRunPhase } from "@aof/contracts/legacy-run-values";
-import { DEFAULT_PLAN_STEPS, PLAN_STEP_PHASES, STEP, validatePlan } from "@aof/contracts/work-plan";
+import { DEFAULT_PLAN_STEPS, PLAN_STEP_PHASES, STEP, defaultPlan, executionScopes, isSpecMilestone, validatePlan } from "@aof/contracts/work-plan";
+import { commandError } from "@aof/contracts/error";
+import { codeReviewFor } from "./engine.mjs";
 
 // planSteps({ type, plan, noCodeReview }) → {
 //   steps:   the item's ordered step names (the plan's, else its type's default plan);
@@ -28,6 +30,7 @@ export function planSteps({ type, plan = null, noCodeReview = false } = {}) {
     if (phase !== undefined && Number.isSafeInteger(entry.budget?.attempts) && entry.budget.attempts > 0) caps[phase] = entry.budget.attempts;
   }
   return Object.freeze({
+    ...(isSpecMilestone(type, plan?.assessed?.delivery) ? { direct: true, revision: plan.assessed.revision } : {}),
     steps: Object.freeze(kept.map((entry) => entry.step)),
     caps: Object.freeze(caps),
     planned: written && entries.some((entry) => entry.step === "code-review"),
@@ -54,6 +57,25 @@ export function reviewLenses({ codeReview = false, steps } = {}) {
     ...(codeReview === true ? [CODE_LENS] : []),
     ...(Array.isArray(steps) && steps.includes(STEP.securityReview) ? [SECURITY_LENS] : []),
   ];
+}
+
+// A direct milestone owns its build-level reviews. An ACD parent delegates them to its stories.
+export function buildLenses(type, plan, declaration) {
+  if (type !== "story" && !plan?.direct) return [];
+  return reviewLenses({ codeReview: codeReviewFor(declaration, { type, ...plan }), steps: plan?.steps });
+}
+
+// Only assessment can write a changed plan. Never continue a session under the old obligations.
+export async function checkDirectPlan(ref, plan, invokeRegistered, ctx) {
+  if (!plan?.direct) return;
+  const answer = await invokeRegistered("work:assess", { ref, dryRun: true }, ctx);
+  const current = answer.plan;
+  const assessed = current?.assessed;
+  if (answer.current === false || !plan.revision || !isSpecMilestone(current?.type, assessed?.delivery) || assessed.revision !== plan.revision
+      || JSON.stringify(current.steps.map(entry => entry.step)) !== JSON.stringify(plan.steps)) {
+    if (answer.current === false) await invokeRegistered("work:assess", { ref }, ctx);
+    throw commandError(`The plan for ${ref} changed. Review the reassessment and restart ${ref} before continuing.`, "plan-changed", 409);
+  }
 }
 
 const lensOf = (run) => (run?.brief?.codeReview?.lens ?? run?.brief?.reviewResult?.lens) === SECURITY_LENS ? SECURITY_LENS : CODE_LENS;
@@ -120,11 +142,18 @@ export function createPlanFacts({ readPlan = null } = {}) {
   // decides exactly as before. A chore's or spike's `built` is a done build run on record.
   async function forItem(next, { projectRoot, runStatus }) {
     if (!["milestone", "story", "chore", "spike"].includes(next.type)) return {};
-    const plan = await writtenPlan(typeof next.path === "string" ? path.resolve(projectRoot, next.path) : null);
-    const own = next.type === "chore" || next.type === "spike";
+    let plan = await writtenPlan(typeof next.path === "string" ? path.resolve(projectRoot, next.path) : null);
+    const direct = isSpecMilestone(next.type, next.delivery);
+    if (next.delivery && plan && direct !== isSpecMilestone(plan.type, plan.assessed?.delivery)) {
+      throw commandError(`Reassess ${next.ref} before running its changed delivery method.`, "plan-changed", 409);
+    }
+    // The preview can precede the first write. Dispatch also checks the revision with assessment.
+    if (direct && !plan) plan = defaultPlan({ item: next.ref, type: next.type, delivery: next.delivery });
+    const scopes = executionScopes(next.type, plan?.assessed?.delivery);
+    const own = scopes.includes("story") && scopes.includes("item");
     if (plan == null && !own) return {};
     const facts = { plan: planSteps({ type: next.type, plan }) };
-    if (own) {
+    if (own && !facts.plan.direct) {
       const status = await runStatus(next.ref).catch(() => null);
       facts.built = (status?.runs ?? []).some((run) => run?.state === "done" && currentRunPhase(run?.brief?.loop?.phase) === "build");
     }
@@ -133,6 +162,7 @@ export function createPlanFacts({ readPlan = null } = {}) {
 
   // The plan facts as engine inputs: absent unless `forItem` found some.
   const engineInputs = (facts) => ({
+    ...(facts?.plan?.direct ? { direct: true } : {}),
     ...(facts?.plan !== undefined ? { steps: [...facts.plan.steps], caps: { ...facts.plan.caps } } : {}),
     ...(facts?.built !== undefined ? { built: facts.built } : {}),
   });
@@ -161,6 +191,7 @@ export function createPlanFacts({ readPlan = null } = {}) {
     const benchmark = written.some((plan) => plan.steps.some((step) => step.step === STEP.benchmark));
     const securityReview = written.some(plan => planSteps({ plan }).steps.includes(STEP.securityReview));
     return { codeReview: !off && written.some((plan) => planSteps({ plan }).planned), steps: [...chosen.values()], benchmark,
+      ...(written.some(plan => isSpecMilestone(plan.type, plan.assessed?.delivery)) ? { direct: true } : {}),
       ...(decisionStep ? { decisionStep } : {}),
       ...(securityReview ? { securityReview } : {}) };
   }

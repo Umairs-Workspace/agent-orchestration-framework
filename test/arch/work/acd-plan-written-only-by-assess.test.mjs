@@ -36,7 +36,7 @@ export const acdPlanWrittenOnlyByAssessTests = [
         if (file.rel === STORE) continue;
         const text = await readFile(file.path, "utf8");
         const namesPlan = /["'`]plan\.json["'`]|\bPLAN_FILE\b/u.test(text);
-        const writes = /\b(?:writeFile|writeFileSync|appendFile|rename|renameSync)\s*\(/u.test(text);
+        const writes = /\b(?:writeFile|writeText|writeFileSync|appendFile|rename|renameSync)\s*\(/u.test(text);
         if (namesPlan && writes) offenders.push(file.rel);
       }
       assert.ok(scanned > 100, `non-vacuous: ${scanned} runtime modules scanned`);
@@ -61,8 +61,8 @@ export const acdPlanWrittenOnlyByAssessTests = [
       const source = await readFile(path.join(repoRoot, STORE), "utf8");
       const body = source.slice(source.indexOf("export async function writePlan"));
       const validated = body.indexOf("validatePlan(");
-      const written = body.indexOf("writeFile(");
-      assert.ok(validated !== -1 && written !== -1 && validated < written, "validatePlan is called before writeFile");
+      const written = body.indexOf("writeText(");
+      assert.ok(validated !== -1 && written !== -1 && validated < written, "validatePlan is called before atomic writeText");
 
       const dir = await mkdtemp(path.join(os.tmpdir(), "aof-plan-writer-"));
       try {

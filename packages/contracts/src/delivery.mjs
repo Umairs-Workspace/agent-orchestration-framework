@@ -3,6 +3,16 @@ import { commandError } from "./error.mjs";
 export const NEW_PROJECT_DELIVERY = "spec";
 const LEGACY_DELIVERY = "acceptance-criteria";
 
+// A confirmed obligation is distinct from a preference or a request for review.
+export function deliveryRequirement(value) {
+  if (value === undefined) return null;
+  if (value === "clarification") throw commandError("Clarify the material delivery requirement before continuing.", "delivery-clarification", 409);
+  if (value === "scenarios") return "Scenario evidence is mandatory";
+  if (value === "security-document") return "A dedicated SECURITY.md is mandatory";
+  if (value === "compliance-document") return "A dedicated COMPLIANCE.md is mandatory";
+  throw commandError("Use scenarios, security-document, compliance-document or clarification for deliveryRequirement.", "invalid-delivery-requirement", 400);
+}
+
 export function normalizeDelivery(value) {
   if (value === "acd") return LEGACY_DELIVERY;
   if (value === "spec" || value === LEGACY_DELIVERY) return value;

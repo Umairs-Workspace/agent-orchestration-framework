@@ -268,7 +268,7 @@ export const yarnInstallationTests = [
         // this exact file gains no platform, provider or assembled-core permission.
         'commands/runtime-invocation.mjs': ['@aof/contracts/error', '@aof/contracts/loop-bounds'],
         // 229/02: the loop's step resolver takes an item's default plan from the vocabulary's one home.
-        'plan-steps.mjs': ['node:path', '@aof/contracts/legacy-run-values', '@aof/contracts/work-plan'],
+        'plan-steps.mjs': ['node:path', '@aof/contracts/error', '@aof/contracts/legacy-run-values', '@aof/contracts/work-plan'],
         // 229/04: the range runner keeps the range's record beside its plan; the start verb checks a plan is held.
         'range-plan.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/work-plan'],
         // 229 verify (F-01): a range member's fuse reads the loop's bounds and its plan's steps, and its result file lives in the OS temp folder.
@@ -387,9 +387,11 @@ export const yarnInstallationTests = [
         'commands/run-retry.mjs': ['@aof/contracts/loop-bounds'],
         // 229/00: the assessment reads the item's documents and task features and writes its plan through the
         // plan store, the plan's one writer; the vocabulary and validatePlan come from their one home.
-        'commands/assess.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/contracts/work-plan', '@aof/contracts/delivery'],
+        'commands/assess.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/contracts/work-plan'],
+        'readiness.mjs': ['@aof/contracts/delivery'],
+        'delivery-transition.mjs': ['node:crypto', 'node:fs/promises', 'node:path', '@aof/contracts/decision-record', '@aof/contracts/delivery', '@aof/contracts/error', '@aof/foundation/fs'],
         'commands/insert-milestone.mjs': ['@aof/contracts/error'],
-        'plan-store.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/contracts/work-plan'],
+        'plan-store.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs', '@aof/contracts/error', '@aof/contracts/work-plan'],
         // 229/04: the range plan's nodes are built by value from the members, their depends and a graph answer; it imports nothing.
         'range-assess.mjs': [],
         // 229/03: the plan gate reads the item's plan through the plan store and records a skip through records.mjs.
