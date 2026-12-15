@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "item": "236",
+  "type": "milestone",
+  "assessed": {
+    "at": "2026-12-14T22:29:59.401Z",
+    "stage": "intake",
+    "judgement": "pending",
+    "adrs": [
+      "ADR-001",
+      "ADR-002",
+      "ADR-003",
+      "ADR-004"
+    ],
+    "security": true
+  },
+  "range": null,
+  "steps": [
+    {
+      "step": "refine",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "build",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "security-review",
+      "required": true,
+      "source": "signal",
+      "reason": "the milestone 236_milestone_spec-delivery holds SECURITY.md",
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "verify",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    }
+  ]
+}

@@ -170,7 +170,8 @@
       "designSystem": {
         "enabled": true,
         "artifact": "https://claude.ai/artifact/26W8xGGCgcAmQ7gP3ndhn5",
-        "mode": "reference"
+        "mode": "reference",
+        "canvas": "https://claude.ai/artifact/Gne8tU94eVLKSZiLXKWRfm"
       }
     }
   },
