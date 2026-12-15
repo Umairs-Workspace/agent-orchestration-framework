@@ -70,10 +70,41 @@ executed count. A successful process with no trustworthy test summary is not evi
 Golden changes are authored through `node scripts/golden.mjs --lane <lane> --update`, never by
 editing baselines. Review the generated delta, then rerun the same lane without `--update`.
 
+## Regression strategy for both delivery methods
+
+Put the strategy in the milestone SPEC.md. Stories inherit it and may narrow their
+checks in STORY.md. Keep sign-off in SPEC.md or VERIFICATION.md. Full regression
+is the default. With `work.test.gate.allowTargeted` enabled, a bounded change
+can use a named set. For example,
+
+```markdown
+## Testing
+Regression: targeted
+Rationale: The change affects the test command and the records it writes.
+- Suite: test/testing/test-command-contract.test.mjs
+- Suite: test/testing/test-run-record.test.mjs
+```
+
+Review the entire change, consumers, controls and earlier failures. Record
+native, manual and browser evidence separately. Keep the full gate for unknown
+impact or required full coverage. Never drop a suite to escape a failure.
+AOF checks the named results. The reviewer judges whether the list is sufficient.
+
+Use `aof test <suite>… --item <ref> --reason "<why>"` on the final content.
+Runners without per-file counts need one suite per invocation. Commit generated
+spec evidence before the clean checkout check. For a targeted plan,
+`aof work regression-gate <ref>` verifies the current results without launching
+the whole tree. Acceptance rechecks them in the same repository and environment.
+
+Use small probes for environmental faults. Check for a valid resume before
+editing an interrupted checkout. Check host readiness and budget margin before
+a full launch. Never repeat a pending or declined request or run a manual
+whole-tree trial to check a fix.
+
 ## The whole tree belongs to the gate
 
 Never run `aof test --all` in story work. The whole tree is the regression gate's: use the milestone's
-`aof work regression-gate <ref>` at acceptance. A UAT session takes one `aof test --all` sweep.
+`aof work regression-gate <ref>` at acceptance. Follow the recorded strategy during UAT.
 For this repo's sharded regression, run from a clean detached worktree with `AOF_GLOBAL_HOME`
 isolated. Do not run the whole tree again after every fix. A story's chosen suites are evidence for
 that story; the gate supplies whole-tree evidence at its own phase.

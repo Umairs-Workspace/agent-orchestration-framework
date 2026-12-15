@@ -460,7 +460,7 @@
     "kind": "child-process",
     "expression": "execFile(\"git\", args, { cwd, timeout: timeoutMs, windowsHide: true }, (error, stdout, stderr) =>\n      resolve({\n        stdout: String(stdout ?? \"\"),\n        stderr: String(stderr ?? \"\"),\n        status: error ? (typeof error.code === \"number\" ? error.code : 1) : 0,\n      }))",
     "digest": "e45b0aba4f94bfe7a064715e6b6a3ce6e2779a4e682737861598b04cead9420b",
-    "sourceDigest": "e9e0da52756e23894443ea8a0c1aba0dc887b6300bae0f72ca9b4ada222d89b4",
+    "sourceDigest": "3d65872bc4f7eb2a14c4096c249d846b0f812f55207430e3cda8ebb0b69b797b",
     "reason": "Git-only bounded comparison reader; no application module entry."
   },
   {

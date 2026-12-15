@@ -50,6 +50,8 @@ export const memoryAccountingTests = [
       const specPath = path.join(dir, "SPEC.md");
       const spec = await readFile(specPath, "utf8") + marker + "\n";
       assert.deepEqual((await readAccountingSources(workDir)).retrospectives, [], "unpublished");
+      await writeFile(specPath, spec.replace(marker, specReceipt("b".repeat(64))));
+      assert.deepEqual((await readAccountingSources(workDir)).retrospectives, [], "different publication");
       await writeFile(specPath, spec);
       const later = path.join(workDir, "16_milestone_repeat");
       const text = retro(["## R1 · Later", META, "**Recurs:** 12/R1"]);

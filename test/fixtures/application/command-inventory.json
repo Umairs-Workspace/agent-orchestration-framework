@@ -960,7 +960,7 @@
         "flags": {
           "item": {
             "type": "string",
-            "description": "record fresh case verdicts for an assessed spec milestone"
+            "description": "record evidence for a targeted or assessed spec milestone"
           },
           "reason": {
             "type": "string",

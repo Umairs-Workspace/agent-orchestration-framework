@@ -38,3 +38,9 @@ Feature: Finish a small change from the installed workflow
         | Claude Code | 2       |
         | Codex       | 1       |
         | Codex       | 2       |
+
+    @bug @finding-F-07 @executable
+    Scenario: Runtime receipts match the installed delivery workflow
+      Given a fresh install of the current workflow
+      When I compare the managed prompts and registered command descriptions with their recorded versions
+      Then each installed hash and command description matches

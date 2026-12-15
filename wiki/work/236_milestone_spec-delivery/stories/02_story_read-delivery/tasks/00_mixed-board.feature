@@ -33,3 +33,15 @@ Feature: Tell a running spec from an empty scenario milestone
         | backlog  |
         | stream   |
         | archive  |
+
+    @bug @finding-F-05 @executable
+    Scenario: A renumbered legacy milestone retains its delivery summary
+      Given a legacy milestone with no decisions
+      When I look it up by its new number after renumbering
+      Then the exact result shows acceptance-criteria delivery and zero decisions
+
+    @bug @finding-F-08 @executable
+    Scenario: A refresh keeps the open detail current
+      Given an open spec milestone with a visible decision
+      When the board synchronises after escalation
+      Then the same milestone shows the new delivery method without a second freshness rule

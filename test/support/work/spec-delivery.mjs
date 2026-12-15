@@ -24,7 +24,7 @@ console.log((correct ? "ok" : "not ok") + " - export/order");
 process.exitCode = correct ? 0 : 1;
 `;
 
-async function setup(root, env, runtime) {
+async function setup(root, env, runtime, targeted) {
   await mkdir(path.join(root, ".aof"), { recursive: true });
   await aof.assets.work.init.initWork({ targetDir: root, runtimes: [runtime] });
   await aof.assets.work.init.initConfig({ targetDir: root });
@@ -32,13 +32,14 @@ async function setup(root, env, runtime) {
   const data = JSON.parse(await readFile(config, "utf8"));
   data.work.test = { command: "node", deadlineMs: 60000, args: ["test/export.test.mjs"], selectArgs: ["{file}"],
     roots: ["test"], suiteSuffixes: [".test.mjs"], report: { format: "tap" } };
+  if (targeted) data.work.test.gate = { allowTargeted: true, args: ["full-run-must-not-start.mjs"] };
   await writeFile(config, JSON.stringify(data));
   await mkdir(path.join(root, "test"));
   await writeFile(path.join(root, "test/export.test.mjs"), check);
   const workspace = await services.work.loadWorkspace(root, undefined, { env });
   const ctx = { workspace, globalWorkStoreOptions: { env }, effectsJournalOptions: { env } };
   const call = (id, input) => aof.invoke("work:" + id, input, ctx);
-  return { workspace, call };
+  return { workspace, call, test: input => aof.invoke("test", input, ctx) };
 }
 
 async function correction(call, item, runId, spec) {
@@ -83,14 +84,14 @@ async function recoverLesson(workspace, ref, spec) {
   assert.ok(JSON.stringify(lessons[0]).includes(spec ? "OUTCOME.md" : "RETROSPECTIVE.md"));
 }
 
-export async function walkExport(runtime, { spec = true, mistake = true } = {}) {
+export async function walkExport(runtime, { spec = true, mistake = true, targeted = false } = {}) {
   const begin = performance.now();
   const tmp = await realpath(await mkdtemp(path.join(os.tmpdir(), "aof-export-")));
   const root = path.join(tmp, "repo");
   const git = (...args) => execFileSync("git", ["-c", "user.name=fixture", "-c", "user.email=fixture@aof.local",
     "-c", "commit.gpgsign=false", ...args], { cwd: root });
   try {
-    const { call, workspace } = await setup(root, { AOF_GLOBAL_HOME: path.join(tmp, "home") }, runtime);
+    const { call, workspace, test } = await setup(root, { AOF_GLOBAL_HOME: path.join(tmp, "home") }, runtime, targeted);
     git("init", "-q", "-b", "main");
     const commit = () => { git("add", "."); git("commit", "-qm", "CSV export"); };
     commit();
@@ -103,7 +104,8 @@ export async function walkExport(runtime, { spec = true, mistake = true } = {}) 
     assert.ok(source.includes(spec ? "## Acceptance" : "## Stories"));
     const objective = "Export visible IDs in displayed order.";
     await put("SPEC.md", source.split("## Objective")[0] + "## Objective\n" + objective
-      + (spec ? "\n## Acceptance\n- [order] agent | " + objective : "\n## Stories") + "\n");
+      + (spec ? "\n## Acceptance\n- [order] agent | " + objective : "\n## Stories") + "\n"
+      + (targeted ? "\n## Testing\nRegression: targeted\nRationale: Check the export in display order.\n- Suite: test/export.test.mjs\n" : ""));
     const status = (status, owner = ref) => call("status", { ref: owner, status });
     await status("in-progress");
     if (!spec) {
@@ -116,6 +118,7 @@ export async function walkExport(runtime, { spec = true, mistake = true } = {}) 
         "      When I export the table", "      Then the IDs are 19 and 7 in that order", "",
       ].join("\n"));
       await status("in-progress", ref + "/00");
+      if (targeted) commit();
     }
     const runs = aof.execution.runs;
     const loopRunId = randomUUID();
@@ -153,7 +156,21 @@ export async function walkExport(runtime, { spec = true, mistake = true } = {}) 
       await finish(verify, incorrect ? "failed" : "done");
       commit();
       const before = performance.now();
-      const gate = await call("regression-gate", { ref, serial: true });
+      if (targeted) {
+        await assert.rejects(call("regression-gate", { ref }), e => e.code === "targeted-evidence-required");
+        const result = await test({ files: ["test/export.test.mjs"], reason: "Verify order", item: ref });
+        assert.equal(result.recorded?.verifiedCount, 1, JSON.stringify(result));
+        if (spec) commit(); // publish the generated case evidence before the clean-tree check
+      }
+      const gate = await call("regression-gate", targeted ? { ref } : { ref, serial: true });
+      if (targeted) {
+        assert.equal(gate.scope, "targeted");
+        assert.equal(gate.run, null);
+        assert.equal(gate.satisfiesDoor, true);
+        await writeFile(path.join(root, "export.mjs"), csv(true));
+        await assert.rejects(status("done"), e => ["targeted-evidence-required", "spec-evidence-missing"].includes(e.code));
+        await writeFile(path.join(root, "export.mjs"), csv(false));
+      }
       gates.push([gate.result, Math.round(performance.now() - before)]);
       assert.doesNotMatch(gate.detail ?? "", /not launched/);
       assert.equal(gate.result, incorrect ? "red" : "green", gate.detail);

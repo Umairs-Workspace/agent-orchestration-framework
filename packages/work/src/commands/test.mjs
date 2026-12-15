@@ -328,17 +328,24 @@ async function runTest(input, deps = {}) {
 
   let owner = null;
   let revision = null;
+  let targeted = null;
   if (input.item !== undefined) {
     if (form !== "named") return refused(form, "test-item-form", "--item requires named suites and --reason.", { verbose });
     const matches = (await items?.() ?? []).filter(item => item.ref === input.item && item.type === "milestone" && item.dir);
-    if (matches.length !== 1) return refused(form, "test-item-invalid", "Name the exact ref of one local spec milestone.", { verbose });
+    if (matches.length !== 1) return refused(form, "test-item-invalid", "Name the exact ref of one local milestone.", { verbose });
     [owner] = matches;
     const { deliveryStatus } = await import("../delivery-transition.mjs");
-    const { plan } = await readPlan(owner.dir) ?? {};
-    revision = plan?.assessed?.revision;
-    if ((await deliveryStatus(owner)).delivery !== "spec" || plan?.item !== owner.ref || plan.type !== "milestone"
-        || plan.assessed?.delivery !== "spec" || typeof revision !== "string" || !revision.trim()) {
-      return refused(form, "test-item-invalid", "Assess the spec milestone before recording test evidence.", { verbose });
+    const checks = await import("../testing/targeted.mjs");
+    if (await checks.readTestingPlan(owner)) targeted = checks;
+    if ((await deliveryStatus(owner)).delivery === "spec") {
+      const { plan } = await readPlan(owner.dir) ?? {};
+      revision = plan?.assessed?.revision;
+      if (plan?.item !== owner.ref || plan.type !== "milestone" || plan.assessed?.delivery !== "spec"
+          || typeof revision !== "string" || !revision.trim()) {
+        return refused(form, "test-item-invalid", "Assess the spec milestone before recording test evidence.", { verbose });
+      }
+    } else if (!targeted) {
+      return refused(form, "test-item-invalid", "Declare targeted regression under ## Testing in the milestone SPEC.md first.", { verbose });
     }
   }
 
@@ -479,7 +486,10 @@ async function runTest(input, deps = {}) {
       try {
         const written = await record.writeRecord(ledger, {
           ...selection,
-          ...(owner ? { item: owner.ref, spec: { revision, content: ledger.content, cases: specCases(runner, report, exit) } } : {}),
+          ...(owner ? { item: owner.ref } : {}),
+          ...(targeted ? { testedContent: ledger.content,
+            verifiedCount: targeted.verifiedCount({ selected, report, observed, projectRoot }) } : {}),
+          ...(revision ? { spec: { revision, content: ledger.content, cases: specCases(runner, report, exit) } } : {}),
           scope: form === "all" ? "all" : form,
           askedScope: form,
           mode: form,
@@ -494,12 +504,13 @@ async function runTest(input, deps = {}) {
           exit,
           wallMs,
         });
-        if (owner) {
+        if (revision) {
           const { publishSpecCases } = await import("../acceptor/spec-tests.mjs");
           await publishSpecCases(owner, written);
         }
         recorded = Object.freeze({ id: written.id, instant: written.instant, key: written.key, result: written.result,
-          ...(owner ? { item: owner.ref, spec: written.spec } : {}) });
+          ...(owner ? { item: owner.ref, ...(revision ? { spec: written.spec } : {}),
+            ...(targeted ? { verifiedCount: written.verifiedCount } : {}) } : {}) });
       } catch (error) {
         notRecorded = `the record could not be written (${error?.code ?? error?.message ?? error})`;
       }
@@ -682,7 +693,7 @@ const testCommand = {
     spec: {
       usage: 'aof test <suite>… --reason "<why>" [--item <ref>] | --suggest | --failed | --all [--fresh] [--verbose] [--json]',
       flags: {
-        item: { type: "string", description: "record fresh case verdicts for an assessed spec milestone" },
+        item: { type: "string", description: "record evidence for a targeted or assessed spec milestone" },
         reason: { type: "string", description: "why these suites — required by a named run, and recorded beside its result" },
         suggest: { type: "boolean", description: "list the suites a working-tree change reaches (imports, via a helper, or names it) — runs nothing" },
         failed: { type: "boolean", description: "a fix round: the last red's failures plus the suites the fix reaches" },

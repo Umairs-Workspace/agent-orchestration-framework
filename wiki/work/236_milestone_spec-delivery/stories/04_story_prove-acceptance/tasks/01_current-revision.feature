@@ -35,3 +35,15 @@ Feature: Close only the revision that passed
         | a material assumption is superseded         |
         | the operator withdraws approval             |
         | the source changes during publication      |
+
+    @bug @finding-F-04 @executable
+    Scenario: Looking up a milestone stays within the CLI startup budget
+      Given the CLI startup budget measured by FF-16004
+      When I run work find 160
+      Then the lookup evaluates at most 773 modules
+
+    @bug @finding-F-06 @executable
+    Scenario: Closing a spec uses the shared lifecycle and evidence layout
+      Given a completed build and current verification evidence
+      When the acceptor publishes the signed result
+      Then the record owner defines the sign-off and the plan store supplies the evidence paths

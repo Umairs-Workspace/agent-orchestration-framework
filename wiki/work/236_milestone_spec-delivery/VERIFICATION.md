@@ -75,6 +75,12 @@ exercised a nested story. Neither provider cost nor savings can be inferred.
 | F-01 | At phone width the board return link wrapped alongside a long title. | Usability | Closed in 236/04. All three widths were rechecked with keyboard navigation. |
 | F-02 | A standalone phase label would not bind a build to the assessed revision. | Workflow | Closed in 236/06. Both installed prompt versions now direct unassigned sessions to start or resume the loop. |
 | F-03 | The first SPEC scaffold example used prose that the result parser rejects. | Workflow | Closed in 236/06. Creation commands and the installed template now use stable IDs and explicit verifier rows. |
+| F-04 | FF-16004 measured 781 modules for work find 160 against 773. The registry reaches verification and loop machinery during read-only lookup. | Blocker | Closed in 236/04. Deferred imports restored the 773-module ceiling. Related to 230/F-07 with different imports. |
+| F-05 | Exact lookup after renumbering included the recorded method and decision summary, absent from the old snapshot. | Blocker | Closed in 236/02. Regenerated the baselines and passed 20 affected comparisons. No matching earlier finding. |
+| F-06 | Spec publication repeated lifecycle checks, headings and evidence paths. | Blocker | Closed in 236/04. Shared lifecycle, record and plan helpers passed the acceptance checks. No duplicate found. |
+| F-07 | Prompt hashes and command inventory lagged the delivered workflow. | Blocker | Closed in 236/06. Regenerated the manifest, installed hashes and descriptors. Reapplied checks from 57/F-57-M-3, 172/F-172-05 and 222/F-07. |
+| F-08 | Board detail read freshness directly and changed the pinned UI inventory. | Blocker | Closed in 236/02. The component follows item changes. Rechecked the pin as in 127/F-14 and repeated the board walkthrough. |
+| F-09 | The lesson reader repeated publication parsing and the lock PID pattern resembled a work item. | Blocker | Closed in 236/05 and 04. The shared reader rejects mismatched receipts. The lock recognises its own tokens. Applied 127/F-04 on enumeration. |
 
 ## Scenario traceability
 
@@ -107,7 +113,24 @@ cases across 27 suites including all four milestone fitness functions. The
 additional insertion, promotion and archive run passed 276 cases. Native
 `node --test` passed 70 across the seven work suites and board delivery.
 The production UI build passed with a chunk-size warning. These results are
-scoped checks. The full project gate has its own record in REGRESSION.md.
+scoped checks. The original full run expired at 120 minutes on bd6d8f5a.
+It left no complete runner report. That run is not a pass.
+
+### Targeted regression
+
+The operator requested scoped acceptance after review of the interrupted
+run. Both delivery methods were exercised in disposable Git projects. Each
+refused missing results, accepted a verified suite, rejected changed source
+and closed after restoration. No full suite was invoked by either
+targeted gate. The native acceptance, record, doctor and board checks
+passed 74 cases. The workspace boundary scan reported zero findings.
+
+The executable obligations are listed in SPEC.md. The targeted gate records
+the content and contributing run identifiers in REGRESSION.md. Supplemental
+evidence includes the board walkthrough, CSV replay, earlier stream cases,
+20 affected golden comparisons and 11 copied-package checks. The selection
+excludes unrelated integration and platform lanes. It gives no verdict on
+the entire repository.
 
 The run data and closed findings yielded lessons for 02, 03, 04 and 06.
 The other three stories supplied no distinct new lesson. Their delivery

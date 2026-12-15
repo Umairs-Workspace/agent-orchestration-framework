@@ -24,7 +24,7 @@ export function assembleCommandsRegressionGate({ provideWorkExamplesAnswers, mes
   const { isRunning, readRuns } = runStoreServices;
   const { gateToolchain, launchRunner, resolveTestGate, resolveTestToolchain } = workToolchainServices;
 
-  const { DIRTY_TREE, JOBS_INVALID, JOBS_UNDECLARED, NOTHING_TO_RESUME, RESUME_REPORT_MISSING, RESUME_TREE_CHANGED, RESUME_UNDECLARED, SETTINGS_CONFLICT, STOPPED, cleanLaunchEnv, regressionGateCommand, runRegressionGate } = createRegressionGateCommand({ collectAnswers: async (...args) => (await provideWorkExamplesAnswers()).collectAnswers(...args), execFile, gateToolchain, headCommit, isRunning, launchRunner, readRuns, reportDegrade, requireLocalCheckout, resolveItemExact, resolveTestGate, resolveTestToolchain, runBounded, runTest, testRecord, gateScratch });
+  const { checkTargeted, DIRTY_TREE, JOBS_INVALID, JOBS_UNDECLARED, NOTHING_TO_RESUME, RESUME_REPORT_MISSING, RESUME_TREE_CHANGED, RESUME_UNDECLARED, SETTINGS_CONFLICT, STOPPED, cleanLaunchEnv, regressionGateCommand, runRegressionGate } = createRegressionGateCommand({ collectAnswers: async (...args) => (await provideWorkExamplesAnswers()).collectAnswers(...args), execFile, gateToolchain, headCommit, isRunning, launchRunner, readRuns, reportDegrade, requireLocalCheckout, resolveItemExact, resolveTestGate, resolveTestToolchain, runBounded, runTest, testRecord, gateScratch });
 
-  return { DIRTY_TREE, JOBS_INVALID, JOBS_UNDECLARED, NOTHING_TO_RESUME, RESUME_REPORT_MISSING, RESUME_TREE_CHANGED, RESUME_UNDECLARED, SETTINGS_CONFLICT, STOPPED, cleanLaunchEnv, regressionGateCommand, runRegressionGate };
+  return { checkTargeted, DIRTY_TREE, JOBS_INVALID, JOBS_UNDECLARED, NOTHING_TO_RESUME, RESUME_REPORT_MISSING, RESUME_TREE_CHANGED, RESUME_UNDECLARED, SETTINGS_CONFLICT, STOPPED, cleanLaunchEnv, regressionGateCommand, runRegressionGate };
 }

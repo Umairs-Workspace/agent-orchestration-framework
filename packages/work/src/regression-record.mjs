@@ -103,6 +103,7 @@ export function isRedRow(row) {
 // suffix below rather than by a sixth column — so "this run was not a whole-tree run" is visible in
 // the document a human reads, not only in a predicate.
 export const GATE_SCOPE = "all";
+export const TARGETED_SCOPE = "targeted";
 export const WIDENED_SUFFIX = "+widened";
 
 const HEADING_PROSE = Object.freeze([
@@ -243,7 +244,7 @@ export const NO_LAUNCH_DETAIL = "not launched";
 
 // A resumed row completes its original launch. Override and refused rows launch nothing.
 export function regressionLaunchRows(rows) {
-  return rows.filter((row) => row.result !== OVERRIDE
+  return rows.filter((row) => row.scope !== TARGETED_SCOPE && row.result !== OVERRIDE
     && !row.detail?.startsWith("resumed from ")
     && row.detail !== NO_LAUNCH_DETAIL && !row.detail?.startsWith(`${NO_LAUNCH_DETAIL} · `));
 }
@@ -262,8 +263,10 @@ export function newestRegressionRow(rows) {
 // `all`, or whose selection widened, is RECORDED (so the history is honest) and does not satisfy
 // the door (so a partial run cannot wear a gate's name). An `override` row is a recorded reason,
 // never a run, so it satisfies nothing.
-export function satisfiesDoor(row) {
-  return row != null && row.result === GREEN && row.scope === GATE_SCOPE;
+export function satisfiesDoor(row, evidence = null) {
+  if (row?.result !== GREEN) return false;
+  if (row.scope === TARGETED_SCOPE) return Boolean(evidence) && row.detail === evidence;
+  return row.scope === GATE_SCOPE && evidence == null;
 }
 
 // ── THE COMPOSE ──────────────────────────────────────────────────────────────────────────────

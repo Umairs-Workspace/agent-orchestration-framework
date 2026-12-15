@@ -426,6 +426,13 @@ const nextOrdersTests = [
 // --------------------------------------------------------------- exports ----
 
 export const loopProofTests = [
+  ...[true, false].map(spec => ({
+    name: "Targeted regression proves current export evidence without a full launch in " + (spec ? "spec" : "acceptance-criteria"),
+    async run() {
+      const { walkExport } = await import("../support/work/spec-delivery.mjs");
+      await walkExport("codex", { spec, mistake: false, targeted: true });
+    },
+  })),
   ...[["codex", true, "E1 E3"], ["claude", false, "E2 E3"]].map(([runtime, mistake, cases]) => ({
     name: `236/06 ${cases} · ${runtime} delivers a filtered export and can follow it with ACD`,
     async run() {

@@ -6,6 +6,19 @@ aof-invocation: /aof:build
 aof-runtime: claude
 ---
 
+Read the project testing guide at `work.test.instructions`. Keep the testing strategy in
+the milestone SPEC.md under `## Testing`. Stories inherit it and may narrow their own checks
+in STORY.md. Keep spec sign-off in SPEC.md and scenario evidence in VERIFICATION.md.
+Do not add a per-item TESTING.md. Use focused checks to diagnose a fix, including runner
+or host problems. Never launch a whole-tree trial to test a fix. Check for a resumable
+checkpoint before editing a stopped run's checkout. Honour a declined gate across sessions.
+
+Full regression is the default. Where `work.test.gate.allowTargeted` is enabled and
+coverage is bounded, record `Regression: targeted`, a `Rationale: ...` line and one
+`- Suite: relative/path` per required suite. Include changed behaviour, its consumers,
+applicable controls and previous failures. Keep full regression for unknown impact.
+Agree the plan before collecting evidence. Do not shrink it to escape a failure.
+
 Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
 delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
 For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.

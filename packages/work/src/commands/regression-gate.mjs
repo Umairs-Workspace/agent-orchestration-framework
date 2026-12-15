@@ -5,6 +5,7 @@ import { writeText } from "@aof/foundation/fs";
 import {
   COMMIT_UNKNOWN,
   GATE_SCOPE,
+  TARGETED_SCOPE,
   NO_LAUNCH_DETAIL,
   appendRegressionRow,
   detailCell,
@@ -294,6 +295,17 @@ function rowDetail({ red, outcome, failures, unfinished, notIsolated, run, resum
  * is resolved and the commit BEFORE the suite runs, so the hash the row names and the state the
  * suite saw are one fact, and a refusal costs nothing rather than a whole suite.
  */
+async function checkTargeted(item, { projectRoot, config }, record = testRecord) {
+  if (item.type !== "milestone" || !item.dir) return null;
+  const { readTestingPlan, targetedEvidence } = await import("../testing/targeted.mjs");
+  const plan = await readTestingPlan(item);
+  if (!plan) return null;
+  if (resolveTestGate(config).gate?.allowTargeted !== true) {
+    throw commandError("The project has not enabled targeted regression. Resolve the Testing strategy before launching a gate.", "targeted-gate-disabled", 409);
+  }
+  return targetedEvidence({ item, projectRoot, plan, record });
+}
+
 async function runRegressionGate(input, deps = {}) {
   const {
     projectRoot,
@@ -384,6 +396,24 @@ async function runRegressionGate(input, deps = {}) {
     );
   }
 
+  // This path verifies recorded checks. It never launches the full program,
+  // consumes a launch allowance, or turns a partial run into a whole-tree pass.
+  const evidence = await checkTargeted(item, { projectRoot, config }, record);
+  if (evidence != null) {
+    if (input.resume || input.again || settings.jobs != null || settings.serial) {
+      throw commandError("A targeted plan checks recorded suites. Omit whole-tree launch options.", "targeted-gate-options", 409);
+    }
+    const existing = await read(target, "utf8").catch(error => {
+      if (error.code === "ENOENT") return null;
+      throw error;
+    });
+    const row = { commit, instant: gateInstant(input.now), scope: TARGETED_SCOPE,
+      result: gateResult({ passed: true }), detail: evidence };
+    await write(target, appendRegressionRow(existing, row, displayPath(target)));
+    return Object.freeze({ ref: item.ref, path: target, ...row, satisfiesDoor: satisfiesDoor(row, evidence),
+      appended: true, run: null, notIsolated: [], notFinished: [], slowest: [], logs: null, exit: 0 });
+  }
+
   // (3b) A RESUME (190/ADR-005 §1) — checked after the tree is clean and before anything runs, so each
   // refusal launches nothing and appends nothing.
   const resumed = input?.resume === true
@@ -409,6 +439,9 @@ async function runRegressionGate(input, deps = {}) {
       }
       const recorded = await answers(item, { workspace: { projectRoot, config }, env });
       const answer = recorded.filter((entry) => entry.token === token).at(-1);
+      if (answer && answer.answer !== affirmative) {
+        throw commandError("The operator declined " + token + ". Do not repeat the request or run an equivalent trial. Use focused checks.", "regression-gate-declined", 409);
+      }
       if (answer?.answer !== affirmative) {
         const error = commandError(`${question} Affirmative option: "${affirmative}". Ask the operator; --again alone confirms nothing.`,
           "regression-gate-confirmation-missing", 409);
@@ -750,5 +783,5 @@ function displayPath(value) {
   return path.relative(process.cwd(), value) || ".";
 }
 
-return { DIRTY_TREE, JOBS_INVALID, JOBS_UNDECLARED, NOTHING_TO_RESUME, RESUME_REPORT_MISSING, RESUME_TREE_CHANGED, RESUME_UNDECLARED, SETTINGS_CONFLICT, STOPPED, cleanLaunchEnv, regressionGateCommand, runRegressionGate };
+return { checkTargeted, DIRTY_TREE, JOBS_INVALID, JOBS_UNDECLARED, NOTHING_TO_RESUME, RESUME_REPORT_MISSING, RESUME_TREE_CHANGED, RESUME_UNDECLARED, SETTINGS_CONFLICT, STOPPED, cleanLaunchEnv, regressionGateCommand, runRegressionGate };
 }

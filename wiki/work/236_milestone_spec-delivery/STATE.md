@@ -40,7 +40,10 @@ runs held acceptance for the wrong order in both methods. A fresh reader
 recovered the correction from each published source. Review aligned the
 interactive build handoff with the plan and kept human-approved drafts stable.
 The expanded registered run passed 573 checks. Native verification passed 70.
-The final detached regression gate is outstanding.
+All seven stories were accepted. The detached run on bd6d8f5a expired
+after 120 minutes. Its incomplete result remains in REGRESSION.md.
+Use the operator's targeted strategy under Testing in SPEC.md and recheck
+the scoped audit before accepting. Do not resume the old tree.
 
 ## Feedback (for retro)
 

@@ -259,6 +259,18 @@ async function findAnswer({ key, store, environment }, selection) {
   return null;
 }
 
+// Owner evidence survives publication bookkeeping only. The complete tested
+// input, including the suite list, plan, config and decisions, must still match.
+async function itemTests({ store, content, environment }, ref) {
+  const matches = [];
+  for (const name of (await recordNames(store)).reverse()) {
+    const row = await readRecord(path.join(store, name));
+    if (row?.source === "test" && row.item === ref && row.testedContent === content &&
+        Array.isArray(row.selected) && sameEnvironment(row.environment, environment)) matches.push(row);
+  }
+  return matches;
+}
+
 // One record by its id, or null: how a fix chain walks its `parent` links back (210/ADR-005).
 async function readRecordById({ store }, id) {
   if (typeof id !== "string" || !/^[\w.-]+$/u.test(id)) return null;
@@ -313,6 +325,7 @@ async function writeRecord({ key, store, environment, worktree }, fields, { now 
       // 210/ADR-006, ADR-005 — the item a gate record was run for, the base a red was measured
       // against, and the latch a fix chain stopped on. Null when they did not apply.
       item: fields.item ?? null,
+      ...(fields.testedContent ? { testedContent: fields.testedContent, verifiedCount: fields.verifiedCount } : {}),
       ...(fields.spec ? { spec: fields.spec } : {}),
       baseline: fields.baseline ?? null,
       stopped: fields.stopped ?? null,
@@ -523,5 +536,5 @@ async function openLedger({ projectRoot, launch, env, host, item } = {}) {
   return Object.freeze({ ...keyed, environment: currentEnvironment(host) });
 }
 
-return { ALL, KEY_DEADLINE_MS, RECORD_DIR, RECORD_LIMIT, WAIT_POLL_MS, acquire, currentEnvironment, findAnswer, findGateRun, findNewestRed, openLedger, readRecordById, readAttachment, recordAnswers, recordsFor, releaseLock, resultOf, specContent, treeKey, tryLock, writeAttachment, writeRecord };
+return { ALL, KEY_DEADLINE_MS, RECORD_DIR, RECORD_LIMIT, WAIT_POLL_MS, acquire, currentEnvironment, findAnswer, findGateRun, findNewestRed, itemTests, openLedger, readRecordById, readAttachment, recordAnswers, recordsFor, releaseLock, resultOf, specContent, treeKey, tryLock, writeAttachment, writeRecord };
 }

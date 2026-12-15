@@ -12,6 +12,7 @@ import { writeText } from "@aof/foundation/fs";
 import {
   COMMIT_UNKNOWN,
   GATE_COMMAND,
+  TARGETED_SCOPE,
   OVERRIDE_RESULT,
   REGRESSION_RECORD_BASENAME,
   appendRegressionRow,
@@ -110,7 +111,7 @@ async function recordCodeReviewSkip(item, reason, now) {
 }
 
 // Core supplies configured resolution, execution, notification and transition services.
-export function createItemStatusCommand({ specContent, runRecordPath, runNodeRecordPath, checkDecisions, reviewCapture, resolveItem, resolveItemExact, requireLocalCheckout, transitionItemStatus, renderWithPropagationWarnings, threadPropagationWarnings, doctorWork, headCommit, buildNotifyEnvelope, notify, readRuns = async () => [], recordReviewResult = null, codeReviewConfigured = () => false, ratchetCommand = null, contractSnapshot = null, auditItem = null }) {
+export function createItemStatusCommand({ checkTargeted, specContent, runRecordPath, runNodeRecordPath, checkDecisions, reviewCapture, resolveItem, resolveItemExact, requireLocalCheckout, transitionItemStatus, renderWithPropagationWarnings, threadPropagationWarnings, doctorWork, headCommit, buildNotifyEnvelope, notify, readRuns = async () => [], recordReviewResult = null, codeReviewConfigured = () => false, ratchetCommand = null, contractSnapshot = null, auditItem = null }) {
 // work:status — read or MOVE an item's lifecycle status, through the one guarded door.
 //
 // THE DEFECT THIS CLOSES (operator, 2026-08-16: "when it starts a story it doesn't mark it
@@ -256,7 +257,11 @@ async function admitThroughRegressionGate(item, input, ctx) {
         { record: newest },
       );
     }
-    if (!satisfiesDoor(newest)) {
+    const evidence = await checkTargeted?.(item, ctx.workspace);
+    if (!satisfiesDoor(newest, evidence)) {
+      if (evidence != null || newest.scope === TARGETED_SCOPE) {
+        gateRefusal(item.ref, GATE_MISSING, "The targeted record no longer matches this milestone. Check the Testing plan and run " + GATE_COMMAND + ".", { record: newest });
+      }
       gateRefusal(
         item.ref,
         GATE_MISSING,
@@ -838,6 +843,12 @@ const itemStatusCommand = {
             build: currentBuildRun(acceptRuns)?.runId ?? null, skip: null, projectRoot: ctx.workspace.projectRoot,
             gates: await rangeGates(item, itemPlan, ctx.workspace.workDir) });
         });
+        if (!proof && gateAdmission?.gate?.scope === TARGETED_SCOPE) {
+          const current = await admitThroughRegressionGate(item, input, ctx);
+          if (current.gate.line !== gateAdmission.gate.line) {
+            throw commandError("Targeted evidence changed during acceptance.", GATE_MISSING, 409);
+          }
+        }
         const { record, effects } = await transitionItemStatus(
           item,
           { toStatus, now: input.now, ...(specClose ? { specClose } : {}), ...(sawFrom == null ? {} : { expectFrom: sawFrom }) },

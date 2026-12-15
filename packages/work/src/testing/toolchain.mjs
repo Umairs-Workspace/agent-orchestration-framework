@@ -497,6 +497,9 @@ function resolveTestGate(config) {
     );
   }
 
+  if (declared.allowTargeted !== undefined && typeof declared.allowTargeted !== "boolean") {
+    return fault("allowTargeted", "must be a boolean");
+  }
   if (declared.args === undefined) return fault("args", "is required — it is the argument vector the gate runs in place of work.test.args, and a gate declaration without one names no program");
   const argsProblem = stringArrayProblem(declared.args);
   if (argsProblem === -1) return fault("args", "must be an array — one element per argument, never one string a shell would re-split");
@@ -537,6 +540,7 @@ function resolveTestGate(config) {
     ok: true,
     gate: Object.freeze({
       args: Object.freeze([...declared.args]),
+      ...(declared.allowTargeted === true ? { allowTargeted: true } : {}),
       jobsArgs: declared.jobsArgs === undefined ? null : Object.freeze([...declared.jobsArgs]),
       budgetArgs: declared.budgetArgs === undefined ? null : Object.freeze([...declared.budgetArgs]),
       budgetMinutes: declared.budgetMinutes ?? null,

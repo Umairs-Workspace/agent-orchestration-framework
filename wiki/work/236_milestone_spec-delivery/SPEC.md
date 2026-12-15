@@ -71,6 +71,57 @@ and evaluator milestones.
 - [x] `05_story_recall-outcome-lessons` — Recover lessons once from the correct source.
 - [x] `06_story_four-document-workflow` — Complete the same workflow in Claude Code and Codex and measure its cost.
 
+## Testing
+
+Regression: targeted
+Rationale: Exercise both methods, all four controls, the new gate and affected readers on the final tree. Recheck the CLI budget, installed workflows, board and lesson publication after the interrupted run. The operator requested targeted sign-off on 15 December.
+
+- Suite: test/run/regression-gate.test.mjs
+- Suite: test/testing/test-run-record.test.mjs
+- Suite: test/arch/grade/acd-gate-result-is-evidence.test.mjs
+- Suite: test/arch/grade/acd-gate-door-lives-in-the-command-layer.test.mjs
+- Suite: test/arch/testing/acd-test-record-one-writer.test.mjs
+- Suite: test/arch/testing/acd-test-command-reports-not-decides.test.mjs
+- Suite: test/arch/testing/acd-test-selection-reads-no-graph.test.mjs
+- Suite: test/work/roundtrip-loop-proof.test.mjs
+- Suite: test/arch/work/acd-spec-acceptance.test.mjs
+- Suite: test/arch/work/acd-delivery-resolution.test.mjs
+- Suite: test/arch/loop/acd-delivery-unit.test.mjs
+- Suite: test/arch/memory/acd-lesson-source.test.mjs
+- Suite: test/work/plan/accept-plan-gate.test.mjs
+- Suite: test/work/plan/work-assess.test.mjs
+- Suite: test/work/work-decisions.test.mjs
+- Suite: test/work/work-init-config.test.mjs
+- Suite: test/loop/plan/loop-runs-the-new-steps.test.mjs
+- Suite: test/loop/plan/loop-runs-the-plan.test.mjs
+- Suite: test/loop/plan/work-start.test.mjs
+- Suite: test/loop/plan/work-stop-resume.test.mjs
+- Suite: packages/work/test/memory-accounting.suite.mjs
+- Suite: packages/work/test/memory-vocabulary.suite.mjs
+- Suite: test/run/outcome-index-any-item.test.mjs
+- Suite: test/surfaces/board-api.test.mjs
+- Suite: test/arch/loop/acd-loop-state-rides-the-run-record.test.mjs
+- Suite: test/arch/store/acd-cache-staleness-single-predicate.test.mjs
+- Suite: test/arch/loop/acd-phase-loop-ids-one-home.test.mjs
+- Suite: test/arch/work/acd-work-item-store-boundary.test.mjs
+- Suite: test/arch/work/acd-work-root-one-enumerator.test.mjs
+- Suite: test/arch/grade/acd-acceptance-horizon-single-predicate.test.mjs
+- Suite: test/arch/diagrams/acd-diagram-layout-single-home.test.mjs
+- Suite: test/arch/loop/acd-loop-record-never-gates.test.mjs
+- Suite: packages/core/test/bundle-runtime-variants.suite.mjs
+- Suite: packages/core/test/prompt-version.suite.mjs
+- Suite: test/arch/command/acd-prompt-gate-ladder-parity.test.mjs
+- Suite: test/golden/work-init.test.mjs
+- Suite: test/golden/work-update.test.mjs
+- Suite: test/arch/memory/acd-learning-edge-reaches-every-cut.test.mjs
+- Suite: test/command/application-assembly.test.mjs
+- Suite: test/arch/command/acd-cli-entry-executes.test.mjs
+
+Stories inherit these checks. VERIFICATION.md records native tests, the board
+walkthrough, CSV examples and stream checks. The earlier incomplete run remains
+in REGRESSION.md. Unrelated desktop, daemon and provider suites are outside
+this sign-off.
+
 ## Dependencies
 
 - 229 provides assessment, execution plans and the start, stop and resume commands.

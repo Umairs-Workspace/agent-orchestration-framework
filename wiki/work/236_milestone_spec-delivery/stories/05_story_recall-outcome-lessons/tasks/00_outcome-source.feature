@@ -21,3 +21,9 @@ Feature: Learn from accepted spec work
       Given unfinished spec 14 has a draft outcome containing a capability and a lesson
       When I rebuild memory
       Then neither record is returned as accepted work
+
+    @bug @finding-F-09 @executable
+    Scenario: Only published evidence supplies the lesson
+      Given a signed spec and an outcome with a different receipt
+      When I read the lesson from the selected work item
+      Then the shared publication reader withholds the lesson

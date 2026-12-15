@@ -1569,6 +1569,19 @@ never a fabricated native capability.
 Read {{files.procedure.md}} for this procedure and {{references.workflow-contract}} for shared ownership, evidence and bounds. Load no unrelated procedure to interpret these gates.
 
 <!-- variant:procedure-build -->
+Read the project testing guide at `work.test.instructions`. Keep the testing strategy in
+the milestone SPEC.md under `## Testing`. Stories inherit it and may narrow their own checks
+in STORY.md. Keep spec sign-off in SPEC.md and scenario evidence in VERIFICATION.md.
+Do not add a per-item TESTING.md. Use focused checks to diagnose a fix, including runner
+or host problems. Never launch a whole-tree trial to test a fix. Check for a resumable
+checkpoint before editing a stopped run's checkout. Honour a declined gate across sessions.
+
+Full regression is the default. Where `work.test.gate.allowTargeted` is enabled and
+coverage is bounded, record `Regression: targeted`, a `Rationale: ...` line and one
+`- Suite: relative/path` per required suite. Include changed behaviour, its consumers,
+applicable controls and previous failures. Keep full regression for unknown impact.
+Agree the plan before collecting evidence. Do not shrink it to escape a failure.
+
 Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
 delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
 For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
@@ -5137,6 +5150,20 @@ never a fabricated native capability.
 Read {{files.procedure.md}} for this procedure and {{references.workflow-contract}} for shared ownership, evidence and bounds. Load no unrelated procedure to interpret these gates.
 
 <!-- variant:procedure-verify -->
+Read the project testing guide at `work.test.instructions`. Keep the testing strategy in
+the milestone SPEC.md under `## Testing`. Stories inherit it and may narrow their own checks
+in STORY.md. Keep spec sign-off in SPEC.md and scenario evidence in VERIFICATION.md.
+Do not add a per-item TESTING.md. Use focused checks to diagnose a fix, including runner
+or host problems. Never launch a whole-tree trial to test a fix. Check for a resumable
+checkpoint before editing a stopped run's checkout. Honour a declined gate across sessions.
+
+Both delivery methods use the recorded strategy. Only if the project permits targeted
+regression and SPEC.md declares `Regression: targeted`, run the listed suites with
+`aof test <suite> --item <ref> --reason "<why>"` on the final content. The gate then
+checks these records without launching the whole tree. Recheck missing or stale evidence.
+Keep all required controls, reviews and approvals. For a full gate, check host readiness,
+expected duration and margin first. Never repeat a pending or refused launch request.
+
 Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
 delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
 For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
@@ -5323,7 +5350,7 @@ that have content** — no empty "None" placeholders (absence of a section is in
    `verifies →` pointer under **## Verification evidence**. Never restate the outcome.
 
    **Scope the suite to the item.** Verifying a **story** runs that story's own scenarios + the fitness
-   functions — NOT the whole repo's suite. The full suite runs **once**, at the **milestone** gate,
+   functions. Under full regression, the full suite runs **once**, at the **milestone** gate,
    where the per-story commits make bisecting a cross-story poisoner mechanical. Re-running a long lane
    per story multiplies its cost by the story count to catch a class of defect that only has to be
    caught before the branch merges. If a story's own scenarios can't be selected from the suite, say so
@@ -5545,10 +5572,10 @@ a story you are accepting should already read `in-review`.
 
   **The regression gate is a REFUSAL at this door, and it is not something you report (96/ADR-008).**
   A milestone's `done` is refused — `regression-gate-missing` / `regression-gate-red` — unless the
-  whole-tree suite has actually run and its row is recorded. Story-scoped lanes are what make it
+  selected regression strategy has passed and its row is recorded. Story-scoped lanes are what make it
   load-bearing: 63/R7 records a story lane green while the failure appeared only at the full-suite
   gate, so **never accept a milestone on story-scoped greens alone.**
-  - **The ordinary path is `aof work regression-gate <NN>`.** It runs the whole tree on a CLEAN
+  - **The ordinary path is `aof work regression-gate <NN>`.** For full regression it runs the whole tree on a CLEAN
     checkout (a dirty one is refused, naming what is dirty), and appends a row to the milestone's own
     `REGRESSION.md` carrying the commit, the instant, the scope and the result. Run it, then accept.
   - **A `not-finished` row is no verdict on the code (160/ADR-006).** The run was held to its budget

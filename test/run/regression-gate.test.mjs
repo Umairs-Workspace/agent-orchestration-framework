@@ -65,6 +65,7 @@ import {
   REGRESSION_HEADING,
   REGRESSION_RECORD_BASENAME,
   parseRegressionRows,
+  satisfiesDoor,
 } from "@aof/work/regression-record";
 const DIRTY_TREE = _aofApplication.work.commandTools.regressionGate.DIRTY_TREE;
 const runRegressionGate = _aofApplication.work.commandTools.regressionGate.runRegressionGate;
@@ -275,6 +276,39 @@ async function refusalOf(fn) {
 }
 
 export const regressionGateTests = [
+  {
+    name: "targeted regression requires project permission, complete suite results and the newest passing record",
+    run: () => withGateFixture(async ({ itemDir, run, recordPath }) => {
+      const spec = path.join(itemDir, "SPEC.md");
+      const header = "# 70\n\n## Testing\nRegression: targeted\nRationale: Check both contract readers.\n";
+      await writeFile(spec, header + "- Suite: a.test.mjs\n- Suite: b.test.mjs\n");
+      const rows = [];
+      const record = { openLedger: async () => ({ content: "abc" }), itemTests: async () => rows };
+      const config = { work: { test: { gate: { args: ["full"], allowTargeted: true } } } };
+      const check = () => run({ runSuite: assert.fail, deps: { config, record } });
+      const missing = e => e.code === "targeted-evidence-required";
+      await assert.rejects(run({ runSuite: assert.fail }), e => e.code === "targeted-gate-disabled");
+      const a = { id: "one", selected: ["a.test.mjs"], verifiedCount: 1, result: "green", exit: 0,
+        failures: [], runner: { outcome: "exited", exitCode: 0 }, report: { ok: true } };
+      rows.push(a);
+      await assert.rejects(check(), missing);
+      const b = { ...a, id: "two", selected: ["b.test.mjs"] };
+      rows.push(b);
+      rows.unshift({ ...b, result: "red" });
+      await assert.rejects(check(), missing);
+      rows[0] = { ...b, verifiedCount: 0 };
+      await assert.rejects(check(), missing);
+      assert.equal(existsSync(recordPath), false);
+      rows.shift();
+      const answer = await check();
+      assert.equal(answer.scope, "targeted");
+      assert.match(answer.detail, /one .*two /);
+      assert.equal(answer.satisfiesDoor, true);
+      assert.equal(satisfiesDoor(parseRegressionRows(await readRecord(recordPath))[0]), false);
+      await writeFile(spec, header + "- Suite: ../a.test.mjs\n");
+      await assert.rejects(check(), missing);
+    }),
+  },
   // ═══ 160/04 — the gate launches clean and dies with its session (ADR-005) ══════════════
   // task 00 · R1: the launch environment. The suite is launched through the gate's own `run` callback,
   // so `options.env` is exactly what the program would receive.
@@ -1347,6 +1381,11 @@ export const regressionGateTests = [
         const out = await call();
         assert.ok(out.detail.includes(row.token)); assert.ok(out.detail.includes("fixed F-03"));
       } else await assert.rejects(call, (error) => {
+        if (row.token === "17 G3" && row.answer === "Don't run it") {
+          assert.equal(error.code, "regression-gate-declined");
+          assert.equal(error.detail?.question, undefined);
+          return true;
+        }
         assert.equal(error.code, "regression-gate-confirmation-missing");
         const n = row.third ? 4 : 3;
         assert.equal(error.detail.question, `17 G${n} · Run a ${row.third ? "fourth" : "third"} whole-tree gate for milestone 17?`);

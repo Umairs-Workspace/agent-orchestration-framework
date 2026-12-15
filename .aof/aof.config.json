@@ -91,6 +91,7 @@
         "format": "tap"
       },
       "gate": {
+        "allowTargeted": true,
         "args": [
           "scripts/test-sharded.mjs",
           "--unit-timeout-min",
