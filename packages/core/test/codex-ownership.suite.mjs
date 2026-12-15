@@ -110,7 +110,7 @@ export const codexOwnershipTests = [
       assert.match(hook.reason, /inactive hook events/);
       assert.ok(!JSON.parse(await read(root, ".codex/hooks.json")).hooks.Notification);
     }) },
-  { name: "154/04 ownership: CLI apply preserves shared files and lock on repeats, and dry-run/refusal preserve collisions",
+  { name: "154/04 ownership: CLI apply preserves shared files and lock on repeats; a collision refuses without --force and is overwritten with it",
     run: () => fixture(async root => {
       await put(root, ".aof/aof.config.json", JSON.stringify({ name: "ownership-fixture", runtimes: ["codex"], ...config() }));
       await put(root, "AGENTS.md", "Operator prose.\n");
@@ -127,15 +127,19 @@ export const codexOwnershipTests = [
       assert.equal(result.status, 0, result.stderr || result.stdout);
       assert.equal(await read(root, ".aof/aof.lock.json"), lock);
       await put(root, ".codex/agents/reviewer.toml", "Operator edited native agent.\n");
-      result = invoke(["--dry-run", "--force"]);
+      result = invoke(["--dry-run"]);
       assert.equal(result.status, 0, result.stderr || result.stdout);
       assert.match(result.stdout, /refusal.*reviewer\.toml/);
-      result = invoke(["--force"]);
+      result = invoke([]);
       assert.notEqual(result.status, 0);
       assert.match(result.stderr + result.stdout, /conflict.*reviewer\.toml/);
       assert.equal(await read(root, ".aof/aof.lock.json"), lock);
-      assert.equal(await read(root, "AGENTS.md"), guidance);
       assert.equal(await read(root, ".codex/agents/reviewer.toml"), "Operator edited native agent.\n");
+      // The operator's word: --force overwrites a managed file that was edited (2026-12-15).
+      result = invoke(["--force"]);
+      assert.equal(result.status, 0, result.stderr || result.stdout);
+      assert.notEqual(await read(root, ".codex/agents/reviewer.toml"), "Operator edited native agent.\n");
+      assert.equal(await read(root, "AGENTS.md"), guidance);
     }) },
   { name: "154/04 ownership: atomic outputs and locks support legal long filenames and reclaim failed rename temps",
     run: () => fixture(async root => {
@@ -149,12 +153,14 @@ export const codexOwnershipTests = [
       await assert.rejects(writeLock(directory, { owned: true }));
       assert.ok(!(await readdir(root)).some(file => file.startsWith(".tmp-")));
     }) },
-  { name: "154/04 ownership: the public applyConfig door refuses an unowned Codex target",
+  { name: "154/04 ownership: the public applyConfig door refuses an unowned Codex target without --force and overwrites it with it",
     run: () => fixture(async root => {
       await put(root, ".agents/skills/aof-refine/SKILL.md", "operator-owned\n");
-      await assert.rejects(applyConfig(config(), { targetDir: root, runtimes: ["codex"], force: true }), /unowned target/);
+      await assert.rejects(applyConfig(config(), { targetDir: root, runtimes: ["codex"] }), /unowned target/);
       assert.equal(await read(root, ".agents/skills/aof-refine/SKILL.md"), "operator-owned\n");
       assert.ok(!existsSync(path.join(root, ".codex/agents/reviewer.toml")));
+      await applyConfig(config(), { targetDir: root, runtimes: ["codex"], force: true });
+      assert.notEqual(await read(root, ".agents/skills/aof-refine/SKILL.md"), "operator-owned\n");
     }) },
   { name: "154/04 coauthored config: Shared Codex files retain operator content and repeated apply skips",
     run: () => fixture(async root => {
@@ -243,7 +249,8 @@ export const codexOwnershipTests = [
       const userBefore = target.startsWith("../") ? null : await read(root, target);
       const desired = await createRenderPlan(config(), { targetDir: root, runtimes: ["codex"] });
       if (target.startsWith("../")) desired[0] = { ...desired[0], path: target, absolutePath: path.resolve(root, target) };
-      const actions = await planApplyActions(desired, prior, { targetDir: root, force: true });
+      // 238 — without --force: an unowned native file is overwritten under --force, a shared-file merge never is.
+      const actions = await planApplyActions(desired, prior, { targetDir: root });
       const refused = actions.find(action => action.action === "conflict");
       assert.ok(refused);
       assert.ok(refused.reason.length > 0);
@@ -286,7 +293,7 @@ export const codexOwnershipTests = [
       const { old, previous } = await legacy(root, true);
       const before = await read(root, old);
       const desired = await createRenderPlan(config(), { targetDir: root, runtimes: ["codex"] });
-      const actions = await planApplyActions(desired, previous, { targetDir: root, force: true });
+      const actions = await planApplyActions(desired, previous, { targetDir: root });
       assert.ok(actions.some(action => action.code === "codex-migration-drift" && action.reason.includes(old) && action.reason.includes(".agents/skills/")));
       await assert.rejects(executeApplyActions(actions), /native target|duplicate discovery/);
       assert.equal(await read(root, old), before);
@@ -383,12 +390,14 @@ export const codexOwnershipTests = [
       assert.deepEqual(hooks.hooks.SessionStart[0], user);
       assert.equal(hooks.operator, true);
     }) },
-  { name: "154/04 ownership: init collision refuses before writing either runtime or its lock",
+  { name: "154/04 ownership: init collision refuses before writing either runtime or its lock, and init --force overwrites it",
     run: () => fixture(async root => {
       await put(root, ".codex/agents/aof-architect.toml", "operator agent\n");
-      await assert.rejects(assets.work.init.initWork({ targetDir: root, runtimes: ["claude", "codex"], force: true }), /unowned target/);
+      await assert.rejects(assets.work.init.initWork({ targetDir: root, runtimes: ["claude", "codex"] }), /unowned target/);
       assert.ok(!existsSync(path.join(root, ".claude/agents/aof-architect.md")));
       assert.ok(!existsSync(path.join(root, ".aof/aof.lock.json")));
+      await assets.work.init.initWork({ targetDir: root, runtimes: ["claude", "codex"], force: true });
+      assert.notEqual(await read(root, ".codex/agents/aof-architect.toml"), "operator agent\n");
     }) },
   { name: "work init --force: the runtime order does not decide who owns the rendered templates",
     run: () => fixture(async root => {

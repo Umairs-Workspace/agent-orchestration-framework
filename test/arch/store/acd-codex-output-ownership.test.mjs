@@ -115,7 +115,7 @@ export const archTests = [
       const planted = { action: "update", runtime: "claude", path: "CLAUDE.md", reason: "existing file will be overwritten", content: "aof only\n" };
       assert.deepEqual(coAuthoredProblems([planted]), ["claude CLAUDE.md is written whole", "claude CLAUDE.md records no ownership", "claude CLAUDE.md drops the user's content"]);
     } },
-  { name: "FF-15404 Codex output ownership: shared guidance merges and native collisions refuse before mutation",
+  { name: "FF-15404 Codex output ownership: shared guidance merges and native collisions refuse before mutation without --force",
     run: async () => {
       const root = await mkdtemp(path.join(os.tmpdir(), "aof-ff15404-"));
       try {
@@ -126,7 +126,8 @@ export const archTests = [
           { id: "review", kind: "agent", runtimes: ["codex"], body: "Review." },
           { id: "guidance", kind: "rule", runtimes: ["codex"], body: "Owned guidance." }
         ], workflows: [], packages: [] }, { targetDir: root, runtimes: ["codex"] });
-        const actions = await planApplyActions(outputs, null, { targetDir: root, force: true });
+        // 238 — --force overwrites a native collision (the operator's call); without it the refusal stands.
+        const actions = await planApplyActions(outputs, null, { targetDir: root });
         assert.equal(actions.find(action => action.resource.kind === "agent").action, "conflict");
         assert.match(actions.find(action => action.resource.kind === "rule").content, /^operator guidance\n/);
         assert.deepEqual(ownershipProblems(actions), []);

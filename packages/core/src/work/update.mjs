@@ -142,7 +142,7 @@ export async function updateWork(options = {}) {
       manifestWritten: false,
       ...(memoryConfig ? { memoryConfig } : {}),
       ...(renamedKeys ? { renamedKeys } : {}),
-      controls: await moveControls({ targetDir, actions, config: project.config, dryRun: true }),
+      controls: await moveControls({ targetDir, actions, config: project.config, dryRun: true, force }),
       practices,
       summary: summarizeActions(actions)
     };
@@ -172,7 +172,7 @@ export async function updateWork(options = {}) {
   // already removed each record aof installed there and left each one a person changed; this step
   // names what stayed, removes the folder when it is empty, and regenerates a generated
   // `loops.md` as `controls.md`. It runs after the render so the new registry is on disk to read.
-  const controls = await moveControls({ targetDir, actions, config, dryRun, renderControlsDocument: options.renderControlsDocument });
+  const controls = await moveControls({ targetDir, actions, config, dryRun, force, renderControlsDocument: options.renderControlsDocument });
 
   const claudeSettings = await applyClaudeSettingsMerge(targetDir, config);
 
@@ -265,13 +265,14 @@ async function filesUnder(root, base = root) {
   return files;
 }
 
-async function moveControls({ targetDir, actions, config, dryRun, renderControlsDocument = null }) {
+async function moveControls({ targetDir, actions, config, dryRun, force = false, renderControlsDocument = null }) {
   const legacyDir = path.join(targetDir, ...LEGACY_CONTROLS_DIR.split("/"));
   const present = await filesUnder(legacyDir);
   const removing = new Set(actions
     .filter((item) => item.action === "delete" && String(item.path).replaceAll("\\", "/").startsWith(`${LEGACY_CONTROLS_DIR}/`))
     .map((item) => String(item.path).replaceAll("\\", "/")));
-  const remaining = present === null
+  // 238 — --force removes the retired folder whatever it holds; without it, unrecorded files are kept and named.
+  const remaining = present === null || force
     ? []
     : present.map((file) => `${LEGACY_CONTROLS_DIR}/${file}`).filter((file) => !removing.has(file));
 

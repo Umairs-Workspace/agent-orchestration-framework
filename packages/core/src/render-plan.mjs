@@ -38,10 +38,10 @@ export async function planApplyActions(desiredOutputs, previousLock, options = {
         if (recovery?.hash === currentHash) prior = recovery;
         let prepared = output;
         if (coAuthoredOutput(output)) prepared = await mergeCoAuthoredOutput(output, prior);
-        else if (currentHash && !prior) {
-          throw new Error(`unowned target collides with ${output.path}; --force cannot adopt it`);
-        } else if (currentHash && prior && currentHash !== prior.hash) {
-          throw new Error(`AOF-owned target ${output.path} was modified; it cannot be replaced`);
+        else if (currentHash && !prior && !options.force) {
+          throw new Error(`unowned target collides with ${output.path}; run with --force to overwrite it`);
+        } else if (currentHash && prior && currentHash !== prior.hash && !options.force) {
+          throw new Error(`AOF-owned target ${output.path} differs from the recorded render; run with --force to overwrite it`);
         }
         const planned = action(!currentHash ? "create" : currentHash === prepared.hash ? "skip" : "update", prepared,
           coAuthoredOutput(output) ? "merge only recorded AOF ownership; preserve the user's content" : !currentHash ? "file does not exist" : currentHash === prepared.hash ? "content already matches desired output" : "generated content changed");
@@ -126,7 +126,8 @@ export async function planApplyActions(desiredOutputs, previousLock, options = {
       continue;
     }
 
-    if (currentHash === prior.hash) {
+    // 238 — --force removes a retired render even when it was edited: managed files come from source control.
+    if (currentHash === prior.hash || options.force) {
       actions.push({ ...action("delete", staleOutput, "previously generated file is no longer desired"),
         ...(owned(prior) ? { expectedCurrentHash: currentHash, targetDir: options.targetDir ?? process.cwd(), global: Boolean(options.global) } : {}) });
       continue;

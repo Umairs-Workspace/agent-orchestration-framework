@@ -410,6 +410,33 @@ export const controlsUpdateTests = [
     },
   },
   {
+    // 238 — managed files come from source control: --force removes the retired folder whatever it holds.
+    name: "238 — update --force removes .aof/loops outright, an edited record and one aof never installed included",
+    async run() {
+      await withConsumer({}, async (repo) => {
+        const edited = path.join(repo, ".aof", "loops", "run-resilience.md");
+        await writeFile(edited, `${await readFile(edited, "utf8")}\nA person's own note.\n`, "utf8");
+        await writeFile(path.join(repo, ".aof", "loops", "team-review.md"), "---\nid: loop:team-review\nkind: loop\n---\nMine.\n", "utf8");
+        await runUpdate(repo, { force: true });
+        holdsRecords(await mdIn(path.join(repo, ".aof", "controls")), ".aof/controls");
+        assert.ok(!exists(repo, ".aof", "loops"), ".aof/loops/ is gone");
+      });
+    },
+  },
+  {
+    name: "238 — init --force removes .aof/loops, though the lock it replaces no longer records the folder's files",
+    async run() {
+      await withConsumer({}, async (repo) => {
+        const lockPath = path.join(repo, ".aof", "aof.lock.json");
+        const lock = JSON.parse(await readFile(lockPath, "utf8"));
+        lock.work.files = lock.work.files.filter((entry) => !entry.path.startsWith(`${OLD}/`));
+        await writeFile(lockPath, `${JSON.stringify(lock, null, 2)}\n`, "utf8");
+        await initCommand.run({ targetDir: repo, runtimes: ["claude"], force: true });
+        assert.ok(!exists(repo, ".aof", "loops"), ".aof/loops/ is gone");
+      });
+    },
+  },
+  {
     name: "228/05 task02 E10 — a record aof never installed stays and is named",
     async run() {
       await withConsumer({}, async (repo) => {

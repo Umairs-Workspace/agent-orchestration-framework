@@ -1,6 +1,7 @@
 // Core assembly: construct once per application; collaborators are supplied explicitly.
 import path from "node:path";
 import { existsSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { readLock, writeLock } from "../../../lock.mjs";
 import { createLockManifest, executeApplyActions, planApplyActions } from "../../../render-plan.mjs";
 import { RUNTIMES } from "../../../model.mjs";
@@ -137,6 +138,8 @@ export function assembleWorkInit({ workspaceServices, workMemoryServices, config
     }
 
     await executeApplyActions(actions);
+    // 238 — a re-render leaves no retired AOF folder behind; init compares only Codex entries, so it removes it here.
+    if (force) await rm(path.join(targetDir, ".aof", "loops"), { recursive: true, force: true });
 
     const { config } = await readConfig(targetDir);
     const claudeSettings = await applyClaudeSettingsMerge(targetDir, config);

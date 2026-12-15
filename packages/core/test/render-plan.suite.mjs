@@ -29,7 +29,7 @@ export const renderPlanTests = [
     run: preservesDriftedLockEntries
   },
   {
-    name: "154/04 Codex force cannot overwrite a drifted generated file",
+    name: "238 — a drifted Codex file refuses without --force and is overwritten with it",
     run: forceOverwritesDrift
   },
   {
@@ -232,10 +232,14 @@ async function forceOverwritesDrift() {
     await executeApplyActions(actions);
     const prior = createLockManifest({ actions, desiredOutputs: desired, config, runtimes: ["codex"] });
     await writeFile(desired[0].absolutePath, "Manual edit.\n", "utf8");
-    actions = await planApplyActions(desired, prior, { targetDir, force: true });
+    actions = await planApplyActions(desired, prior, { targetDir });
     assert.equal(actions[0].action, "conflict");
-    assert.match(actions[0].reason, /modified/);
-    await assert.rejects(executeApplyActions(actions), /modified/);
+    assert.match(actions[0].reason, /differs from the recorded render; run with --force/);
+    await assert.rejects(executeApplyActions(actions), /differs from the recorded render/);
+    actions = await planApplyActions(desired, prior, { targetDir, force: true });
+    assert.equal(actions[0].action, "update");
+    await executeApplyActions(actions);
+    assert.equal(await readFile(desired[0].absolutePath, "utf8"), desired[0].content);
   } finally {
     await rm(targetDir, { recursive: true, force: true });
   }
