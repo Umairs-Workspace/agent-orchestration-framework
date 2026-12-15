@@ -86,7 +86,8 @@ export function createLoopStops({
   // greatest `createdAt`, then greatest `runId` — over every run in scope.
   function latestRunCarrying(runs, loopRunId) {
     return runs
-      .filter((run) => run?.brief?.loop?.loopRunId === loopRunId)
+      // 237 — a loop's decision runs carry its id beside the brief, not a declaration.
+      .filter((run) => run?.brief?.loop?.loopRunId === loopRunId || run?.brief?.loopRunId === loopRunId)
       .sort((left, right) => {
         const leftTime = String(left.createdAt ?? "");
         const rightTime = String(right.createdAt ?? "");

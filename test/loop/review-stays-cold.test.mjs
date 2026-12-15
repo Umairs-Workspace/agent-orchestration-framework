@@ -469,6 +469,8 @@ export const autonomousDecisionTests = [
       assert.match(revise, /F1 on D3 \(DECISIONS\.md:3\): Who should own the key\?/u);
       assert.match(revise, /F2 on ADR-002 \(ARCHITECTURE\.md:1\): Should clients share one platform\?/u);
       assert.equal((await loop.reviews()).length, 2);
+      // A stop or resume reads the loop as live while its decision runs are open.
+      for (const run of [...await loop.reviews(), ...await loop.resolutions()]) assert.equal(run.brief.loopRunId, state.loopRunId, run.runId);
     } finally { await loop.cleanup(); }
   } },
   { name: "237 task00 E4 · a loop session cannot keep or skip a finding", async run() {

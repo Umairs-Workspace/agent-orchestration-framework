@@ -129,7 +129,9 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
   }
   if (!revision || !subject.members.length) throw invalid("Repair DECISIONS.md or ARCHITECTURE.md on " + ref + " before review.");
   const opts = { trackingWorkspace: ctx.workspace };
-  const start = async brief => (await ports.transitionRunStart(item, { brief }, opts)).record;
+  // A loop's decision runs name its run id, so a stop or resume reads the loop as live while they run.
+  const owning = mode === "loop" && typeof input.loopRunId === "string" ? { loopRunId: input.loopRunId } : {};
+  const start = async brief => (await ports.transitionRunStart(item, { brief: { ...brief, ...owning } }, opts)).record;
   const close = (record, success) => ports.transitionRunComplete(item, { runId: record.runId,
     outcome: success ? "done" : "failed", failureReason: success ? null : "agent_error" }, opts);
   const currentRevision = async () => (await inspect()).revision;

@@ -312,6 +312,27 @@ export const workStopResumeTests = [
     }),
   },
   {
+    // 237 — a loop is in its decision review: the coordinator's run carries the loop's id, so the start is live.
+    name: "237 · a start whose decision review is running is live: stop names it and a second resume is refused",
+    run: () => withFixture(async (fx) => {
+      const halted = await haltedStart(fx);
+      const milestone = { ref: "03", type: "milestone", dir: fx.milestoneDir };
+      await runs.startRun(milestone, { brief: { phase: "decision-review", coordinated: true, loopRunId: halted.loopRunId } });
+      await assert.rejects(resume.run({ ref: "03", dryRun: true }, fx.ctx), (error) => error.code === "resume-running");
+      const stopped = await stop.run({}, fx.ctx);
+      assert.equal(stopped.scope, "03");
+      assert.equal(stopped.live, true, JSON.stringify(stopped));
+    }),
+  },
+  {
+    // 237 — `aof work resume` runs the loop in the foreground, so the account (and any question it halts on) is printed.
+    name: "237 · aof work resume launches in the foreground",
+    run: async () => {
+      assert.equal(typeof resume.cli.launch({}), "function");
+      assert.equal(resume.cli.launch({ dryRun: true }), null);
+    },
+  },
+  {
     // 237 task02 E11 — the start record names the loop before its first phase run, so the approval's resume keeps it.
     name: "237 task02 E11 · a halt on a parked plan approval before the first phase run resumes under its loop run id",
     run: () => withFixture(async (fx) => {

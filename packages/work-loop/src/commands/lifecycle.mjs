@@ -186,7 +186,7 @@ export function createLifecycleCommands({ resumeDecision, stops, runLoopBody, ra
         ...Object.fromEntries(Object.keys(RESUME_FLAGS).filter((key) => options[key] === true).map((key) => [key, true])),
       }),
       // The foreground resume: the loop (or the range's start) in this terminal, every session a child.
-      launch: (options) => (options.dryRun === true || options.handOff === true || typeof launch !== "function"
+      launch: (options) => (options.dryRun === true || options.handOff === true || typeof launch?.loop !== "function"
         ? null
         : async (input, faceCtx) => {
           const { ctx, report } = await launch.context(faceCtx);
