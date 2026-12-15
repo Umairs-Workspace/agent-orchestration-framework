@@ -396,6 +396,8 @@ a separate security-review step in the real plans.
 | F-45 | Run inside a loop session, the operator cases of `review-stays-cold.test.mjs` inherit `AOF_RUN_ID` and the operator guard refuses their answers, so F-29's delivery and skip steps never run. | Test defect | Blocker | Honours m230/F-16: the guard is correct, and the fixture must state that it acts as the operator. No other candidate applied. | 230/05 task 08 | Closed: clean on review `20261214T222127728Z-0014` |
 | F-46 | The F-26 verify case counts the coordinator's launch on a fresh fixture, not on the run the public caller named. | Test defect | Important | No prior candidate. Task 16 requires the same reserved run to stay usable once. | 230/04 task 16 | Closed: clean on review `20261214T222128886Z-0019` |
 | F-47 | `yarn-installation/extracted kernels cannot import core…` is red: `work/src/commands/run-start.mjs` imports `@aof/contracts/legacy-run-values` (added at `c0477894`) outside its declared ports. | Regression | Blocker | Recurs after m178/F-01, m161/F-01, m175/F-01, m145/F-145-01 and m172/F-172-03: a kernel import added without its allowlist entry. The leaf is already allowed for a dozen sibling modules. | 230/00 | Closed: clean on review `20261214T225031857Z-0014` |
+| F-48 | A loop that halts before its first phase run, such as 406's halt at the decision gate, prints `aof work resume <ref>`, and resume refuses `resume-not-started` because no run carries the loop declaration. The answer to a decision finding prints the same command. | Defect | Important | No recall run yet. 230 makes the halt common by gating refine before any phase run. | Awaiting operator routing | Open |
+| F-49 | Under `--autonomous`, a decision finding halts the loop until the operator answers, so an autonomous run cannot continue past a decision review. ADR-007 and ADR-009 keep every disposition with the operator. | Design question | Important | No recall run yet. Proposed: an autonomous run returns the finding to refine and re-reviews within its attempts, while keep and skip stay with the operator. | Awaiting operator routing | Open |
 
 The fourteen stream-wide recalls and their 47 candidate verdicts
 are in FEEDBACK.ndjson. The 33 individual comparison failures are listed in STATE.md.
@@ -461,8 +463,15 @@ were reviewed clean before it, on `20261214T211329126Z-0010` and `20261214T21132
 230/00's first review returned a malformed report, and its second a blocker from the review
 checkout's linked modules. Both runs are kept. F-21 and F-34 stay in the backlog.
 
-**Milestone open until gate 3 reports.** The operator approved a third whole-tree gate on run
-`20261214T194226012Z-0005`. It runs on `6e37af37` in a clean checkout with cloned modules.
+**Gate 3 red, reds fixed.** The row of 2026-12-15T00:48:52Z on `6e37af37` is red on two controls. FF-12701
+found the decision driver parsing item folder names beside a `readdir`. The F-44 history check now places
+items through `listItems`. FF-11902 read the F-33 fixture's temporary repository, named `root`, as the
+tree. At `0f2f9371`, both controls, the affected suites and `test/golden/work-stream.test.mjs` alone passed
+1,111 of 1,111 cases in 17 minutes in the clean checkout. Five work-stream chunks did not finish in the
+gate, which ran 12 workers on six cores.
+
+**Milestone open on F-48 and F-49.** They come from the first live use of the delivery on another
+project and await the operator's routing.
 
 ### Acceptance after the repairs
 
