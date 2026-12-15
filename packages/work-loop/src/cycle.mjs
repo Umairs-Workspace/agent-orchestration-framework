@@ -1784,7 +1784,9 @@ export function createStoryCycle({
     for (const item of items) {
       for (const run of await readRuns(item)) {
         // 229/08 — an approval has no session to re-drive: its own step re-enters its wait when the walk reaches it.
-        if (run.state !== "running" || run.brief?.wave != null || standingAsk(run) == null || run.brief?.loop?.phase === APPROVE_PHASE) continue;
+        // 237 — nor has a decision finding: the decision coordinator answers it at the walk's refine boundary.
+        if (run.state !== "running" || run.brief?.wave != null || standingAsk(run) == null || run.brief?.loop?.phase === APPROVE_PHASE
+          || run.brief?.phase === "decision-resolution") continue;
         if (liveOwnerHolds(run, { stalenessMs, nowMs, ownerHorizon })) continue;
         pairs.push({ item, run, file: await readAsk(dir, run.runId) });
       }

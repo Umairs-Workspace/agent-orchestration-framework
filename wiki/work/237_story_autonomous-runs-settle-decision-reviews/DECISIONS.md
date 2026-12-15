@@ -78,3 +78,12 @@ records that direction against the code it changes.
 - **Evidence:** packages/work-loop/src/commands/drive.mjs (`phaseInstruction` already carries `--revise-decisions` on both transports); packages/work/src/plan-store.mjs (`decisionAdmission`); packages/work/src/phase-brief.mjs (the brief is a bounded compiler of the item's documents, not of run records)
 - **Why:** The instruction is the one place both the Claude and the Codex drive already carry the returned ids. Putting the findings there gives refine the reviewer's reasons without adding a run-record section to the bounded brief.
 - **Taken:** session 06bb2662-6bc9-4730-9ecf-92094cf42397 2026-12-15T11:11Z
+
+## D9 · Does an autonomous loop ever stop for a decision finding?
+
+- **Stage:** refine
+- **Settles:** 237 Q1, Q3
+- **Decision:** Supersedes D1 and D3 for `--autonomous` loops. An autonomous loop never parks a decision finding. While attempts remain it returns each finding to refine, as in D1. Once the attempts are spent, it keeps every remaining finding with the reason "kept by the autonomous run: N of N decision-review attempts spent; review it later", and goes on. A finding parked earlier, by an earlier run or while the loop was halted, is taken over the same way when an autonomous loop starts or resumes. The operator's `aof work answer` and the reasoned skip keep m230/F-16's guard, and a loop without the flag parks as before.
+- **Evidence:** session 06bb2662-6bc9-4730-9ecf-92094cf42397 2026-12-15T22:00Z ("If it's going to stop every milestone because it can't figure out what to do, then that's not really autonomous"); voice-vox-web 406, where six reviews in a row each found a different decision (D5 to D12) and the budget ran out every time
+- **Why:** The operator starts an autonomous run so that it does not stop for them. A reviewer that finds something new in every revision exhausts any fixed budget, so stopping at exhaustion makes every such milestone halt. Keeping with the budget named records the risk the run accepted, for the operator to review later.
+- **Taken:** session 06bb2662-6bc9-4730-9ecf-92094cf42397 2026-12-15T22:05Z

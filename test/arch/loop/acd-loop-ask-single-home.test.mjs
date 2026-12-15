@@ -228,7 +228,7 @@ export const archTests = [
     assert.match(code, /openAsk\([^)]*decisionToken/u);
     assert.doesNotMatch(unitOf(units, "packages/work-loop/src/decision-review/report.mjs").code, /skipDecisionReview|recordDecisionProgress|openAsk/u);
   } },
-  { name: "arch/237 FF-23701 · a run disposes of a decision finding only by return, in the coordinator", async run() {
+  { name: "arch/237 FF-23701 · a run disposes of a decision finding only in the coordinator: return, or keep once the budget is spent", async run() {
     const units = await srcUnits();
     const coordinator = "packages/work-loop/src/decision-review/coordinator.mjs";
     // The run's own answer is the only disposition marked `by: "run"`; every keep comes from an operator's text.
@@ -236,12 +236,13 @@ export const archTests = [
     const writers = units.filter(u => u.code.match(ownAnswer) != null);
     assert.deepEqual(writers.map(u => u.rel), [coordinator], "only the coordinator writes a run's own decision answer");
     const code = unitOf(units, coordinator).code;
+    // 237 D9 — the run returns while attempts remain and, once they are spent, keeps with the budget named.
     const answers = code.match(ownAnswer);
-    assert.equal(answers.length, 1, "one autonomous answer site");
+    assert.equal(answers.length, 2, "two autonomous answer sites");
     assert.match(answers[0], /action:\s*"return"/u);
-    assert.doesNotMatch(answers[0], /"keep"|reason/u);
-    assert.doesNotMatch(code, /action:\s*"keep"/u, "a keep is never spelled by the coordinator: it is the operator's parsed answer");
-    assert.match(code, /autonomousReturn = mode === "loop" && input\.autonomous === true/u, "the autonomous path runs only in an autonomous loop");
+    assert.match(answers[1], /action:\s*"keep", reason, /u);
+    assert.match(code, /const reason = "kept by the autonomous run: " \+ spent \+ " of " \+ attempts/u);
+    assert.match(code, /mode === "loop" && input\.autonomous === true && typeof input\.loopRunId === "string"/u, "the autonomous path runs only in an autonomous loop");
     // m230/FF-23006 still pins the operator guard on the skip, which this control leaves untouched.
     assert.match(code, /mode !== "direct" \|\| ctx.loopDrive \|\| env.AOF_RUN_ID/u);
     // Self-check: the red probe's spelling is seen.

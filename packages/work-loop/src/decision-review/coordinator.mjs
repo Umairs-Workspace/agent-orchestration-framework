@@ -160,9 +160,6 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
   const selected = { ...choice, suppressed: false, used, remaining: Math.max(0, attempts - used) };
   let spent = used;
   const attemptsLine = count => count + " of " + attempts + " attempts spent. " + remedy + (count >= attempts ? ' --skip-decision-review "<reason>"' : "");
-  // 237 D1 D3. An autonomous loop returns the findings of a review it launched itself, while
-  // attempts remain. A question already parked stays the operator's.
-  let autonomousReturn = false;
   if (!checked && !skip) {
     if (mode === "answer") throw invalid("No current finding. Check " + remedy);
     const incomplete = (count, reason) => ({ ref, state: "incomplete", spent: count, attempts,
@@ -182,17 +179,11 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
     if (await currentRevision() !== revision) throw invalid("Decisions changed. Run " + remedy);
     if (checked.verdict === "clean") return mode === "resume" && checkpoint?.loop ? null : done("covered");
     spent = used + 1;
-    autonomousReturn = mode === "loop" && input.autonomous === true && typeof input.loopRunId === "string" && spent < attempts;
   }
   owner ??= await start({ phase: resolving, decisionReview: selected });
   const { runId } = owner;
-  let progress = resolution(owner);
-  if (!progress) {
-    const answers = checked ? retained(history, checked) : [];
-    const returns = autonomousReturn ? checked.findings.filter(f => !answers.some(a => a.id === f.id))
-      .map(f => ({ action: "return", id: f.id, decisionId: f.decisionId, by: "run", runId: input.loopRunId })) : [];
-    progress = { owner: ref, revision, reviewRunId: checked?.reviewRunId ?? null, state: "waiting", answers: [...answers, ...returns] };
-  }
+  let progress = resolution(owner) ?? { owner: ref, revision, reviewRunId: checked?.reviewRunId ?? null,
+    state: "waiting", answers: checked ? retained(history, checked) : [] };
   const persist = async next => {
     owner = await runs.recordDecisionProgress(item, { runId, progress: next, currentRevision });
     progress = next;
@@ -217,6 +208,18 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
     if (!last()?.answeredAt) owner = await runs.answerRunAsk(item, runId, { answer: ask.answer, by: ask.by, now: ask.answeredAt });
     await askRequests.clearAsk(dir, runId);
     ask = null;
+  }
+  // 237 D9 (operator, 2026-12-15) — an autonomous loop never parks a finding, parked earlier or new. While
+  // attempts remain it returns each to refine; once they are spent it keeps the rest, named for later review.
+  if (mode === "resume" && checkpoint?.loop && checkpoint.autonomous === true && progress.state === "waiting") return null;
+  if (mode === "loop" && input.autonomous === true && typeof input.loopRunId === "string" && progress.state === "waiting" && nextFinding()) {
+    const reason = "kept by the autonomous run: " + spent + " of " + attempts + " decision-review attempts spent; review it later";
+    const own = checked.findings.filter(f => !progress.answers.some(a => a.id === f.id)).map(f => spent < attempts
+      ? { action: "return", id: f.id, decisionId: f.decisionId, by: "run", runId: input.loopRunId }
+      : { action: "keep", reason, id: f.id, decisionId: f.decisionId, by: "run", runId: input.loopRunId });
+    await persist({ ...progress, answers: [...progress.answers, ...own] });
+    if (last() && !last().answeredAt) owner = await runs.answerRunAsk(item, runId, { answer: "taken by the autonomous run", by: "autonomous run" });
+    if (ask) { await askRequests.clearAsk(dir, runId); ask = null; }
   }
   const finding = nextFinding();
   if (progress.state === "waiting" && finding) {

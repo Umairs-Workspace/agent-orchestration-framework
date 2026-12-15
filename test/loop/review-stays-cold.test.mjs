@@ -496,18 +496,30 @@ export const autonomousDecisionTests = [
       }
     } finally { await loop.cleanup(); }
   } },
-  { name: "237 task00 E5 · a question already parked stays the operator's when an autonomous loop resumes", async run() {
-    const loop = await autonomousLoop({ reviews: [[onD3], [{ ...onD3, question: "Who owns D4's key?" }]], ceiling: 2 });
+  { name: "237 D9 · a finding parked by an earlier run is taken over when an autonomous loop starts", async run() {
+    const loop = await autonomousLoop({ reviews: [[onD3], "clean"], autonomous: false });
     try {
-      const { state } = await loop.run();
-      assert.equal(state.act.stop, "decision-review-missing");
-      const before = await loop.resolutions();
-      const resumed = await loop.invoke("resume", { ref: "03" });
-      assert.equal(resumed.state, "waiting");
-      assert.match(resumed.message, /Question: Who owns D4's key\?\nKeep: aof work answer 03 ".+ keep <reason>"\nReturn: aof work answer 03 ".+ return"\naof work questions/u);
-      const after = await loop.resolutions();
-      assert.deepEqual(after.at(-1).brief.decisionProgress, before.at(-1).brief.decisionProgress, "the run answered nothing");
-      assert.equal((await loop.reviews()).length, 2);
+      const { state: parked } = await loop.run();
+      assert.equal(parked.act.stop, "decision-review-missing");
+      assert.equal((await loop.invoke("questions", {})).length, 1);
+      const { state } = await loop.run({ autonomous: true });
+      assert.deepEqual(loop.trace, ["decide", "review", "revise", "review", "formulate", "build"], JSON.stringify(state.act));
+      const [taken] = await loop.resolutions();
+      assert.deepEqual(taken.brief.decisionProgress.answers.map(a => [a.action, a.by]), [["return", "run"]]);
+      assert.deepEqual(await loop.invoke("questions", {}), []);
+    } finally { await loop.cleanup(); }
+  } },
+  { name: "237 D9 · aof work resume of an autonomous loop takes over a finding parked while it was halted", async run() {
+    const loop = await autonomousLoop({ reviews: ["none", [onD3], "clean"], decided: true });
+    try {
+      const { state: halted } = await loop.run();
+      assert.equal(halted.act.stop, "decision-review-missing");
+      const parked = await loop.invoke("drive-decision-review", { ref: "03" });
+      assert.equal(parked.state, "waiting");
+      const { state } = await loop.resume();
+      assert.equal(state.loopRunId, halted.loopRunId);
+      assert.deepEqual(loop.trace, ["review", "review", "revise", "review", "formulate", "build"], JSON.stringify(state.act));
+      assert.deepEqual(await loop.invoke("questions", {}), []);
     } finally { await loop.cleanup(); }
   } },
   { name: "237 task00 E7 · a loop without the flag parks the finding and halts", async run() {
@@ -542,26 +554,24 @@ export const autonomousDecisionTests = [
       assert.equal((await loop.reviews()).length, 3);
     } finally { await loop.cleanup(); }
   } },
-  { name: "237 task01 E3 · the review that spends the last attempt parks its finding for the operator", async run() {
+  { name: "237 task01 E3 · D9 · the review that spends the last attempt keeps its finding, named, and the loop goes on to build", async run() {
     const f4 = { ...onD3, question: "Who owns D4's key?" };
     const loop = await autonomousLoop({ reviews: [[onD3], [f4]], ceiling: 2 });
     try {
-      const { state, lines } = await loop.run();
-      assert.equal(state.act.stop, "decision-review-missing");
-      assert.deepEqual(loop.trace, ["decide", "review", "revise", "review"]);
+      const { state } = await loop.run();
+      assert.deepEqual(loop.trace, ["decide", "review", "revise", "review", "formulate", "build"], JSON.stringify(state.act));
       const resolutions = await loop.resolutions();
       assert.equal(resolutions.length, 2);
-      assert.equal(resolutions[1].brief.decisionProgress.state, "waiting");
-      assert.deepEqual(resolutions[1].brief.decisionProgress.answers, [], "F4 is not returned");
-      const output = lines.join("\n");
-      assert.match(output, /2 of 2 attempts spent\. aof work drive decision-review 03 --skip-decision-review "<reason>"/u);
-      assert.match(output, /Keep: aof work answer 03 ".+ keep <reason>"\nReturn: aof work answer 03 ".+ return"\naof work questions/u);
-      assert.match(output, /Question: Who owns D4's key\?/u);
+      const progress = resolutions[1].brief.decisionProgress;
+      assert.equal(progress.state, "retained");
+      assert.deepEqual(progress.answers.map(a => [a.action, a.by, a.runId]), [["keep", "run", state.loopRunId]]);
+      assert.match(progress.answers[0].reason, /autonomous run: 2 of 2 decision-review attempts spent; review it later/u);
+      assert.deepEqual(await loop.invoke("questions", {}), []);
     } finally { await loop.cleanup(); }
   } },
   { name: "237 task01 E6 · a revision the operator returned starts its own count", async run() {
     const f4 = { ...onD3, question: "Who owns D4's key?" };
-    const loop = await autonomousLoop({ reviews: [[onD3], [f4], "clean"], ceiling: 2 });
+    const loop = await autonomousLoop({ reviews: [[f4], "clean"], ceiling: 2, autonomous: false });
     try {
       await loop.run();
       const [open] = await loop.invoke("questions", {});
@@ -573,7 +583,7 @@ export const autonomousDecisionTests = [
       assert.equal(subject.used, 0, "revision C has spent no attempt");
       await loop.resume();
       const after = await decisionSubject(loop.owner, { readRuns: runStore.readRuns });
-      assert.equal((await loop.reviews()).length, 3);
+      assert.equal((await loop.reviews()).length, 2);
       assert.equal(after.used, 1, "revision C's review counts 1 of 2");
     } finally { await loop.cleanup(); }
   } },
@@ -582,10 +592,11 @@ export const autonomousDecisionTests = [
     async run() {
       const loop = await autonomousLoop({ reviews: Array.from({ length: 5 }, (_, i) => [{ ...onD3, question: "Round " + (i + 1) + "?" }]), decided: true, ...options });
       try {
-        const { state, lines } = await loop.run();
-        assert.equal(state.act.stop, "decision-review-missing", JSON.stringify(state.act));
+        const { state } = await loop.run();
+        assert.equal(loop.trace.at(-1), "build", JSON.stringify(state.act));
         assert.equal((await loop.reviews()).length, attempts);
-        assert.match(lines.join("\n"), new RegExp("Question: Round " + attempts + "\\?[\\s\\S]*" + attempts + " of " + attempts + " attempts spent"));
+        const last = (await loop.resolutions()).at(-1).brief.decisionProgress;
+        assert.match(last.answers.at(-1).reason, new RegExp(attempts + " of " + attempts + " decision-review attempts spent"));
       } finally { await loop.cleanup(); }
     },
   })),
