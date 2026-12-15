@@ -966,7 +966,7 @@
         "id": "milestone",
         "kind": "template"
       },
-      "hash": "sha256:49832b10032b02148cb0a14e34cc8fe42a274499bdb562526deb59ed79f19ad2"
+      "hash": "sha256:5850696f409674307797b33a012112d31e3182dfd421efcf1c4e4b2f6d0b929c"
     },
     {
       "path": ".aof/templates/work/milestone/DESIGN.md",

@@ -17,7 +17,13 @@ Use a record path with its anchor, a finding (RESEARCH.md F3), the operator prof
 (operator profile: lending expert), or the chat (session $CLAUDE_CODE_SESSION_ID <instant>).
 Why explains how that evidence supports the choice. Taken names a real session: run $AOF_RUN_ID in
 a driven session, or session $CLAUDE_CODE_SESSION_ID <instant> in an interactive Claude Code session.
-When nothing bears on the question, it blocks its story. Leave it open and omit it here.
+Create this register on the first material choice. For an assumption, include
+- **Assumption:** the inference still in force
+- **Check:** how to test it
+Add a Resolution field with evidence pointers only once checked. A correction goes in
+a new entry whose Decision says "Supersedes D1" with the actual earlier id.
+For an unresolved material question, record the question in STATE.md, pause the
+affected work and omit it here. An assumption never supplies a human approval.
 -->
 
 ## D1 · Does a swap at the desk count as one visit?

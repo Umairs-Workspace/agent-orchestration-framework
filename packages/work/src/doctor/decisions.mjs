@@ -15,12 +15,13 @@ export function decisionsLane(snapshot) {
       if (entry.missing.includes("stage")) findings.push({ code: "decision-invalid-stage", severity: "error", path: file,
         message: `${item.ref} ${entry.id} (line ${entry.line}) Stage must be refine, build or verify` });
       const missing = entry.missing.filter(key => key !== "stage");
+      const labels = missing.map(key => key === "taken" ? "taken (attribution)" : key);
       if (missing.length) findings.push({ code: "decision-incomplete", severity: "error", path: file,
-        message: `${item.ref} ${entry.id} (line ${entry.line}) is missing ${missing.join(", ")}` });
+        message: `${item.ref} ${entry.id} (line ${entry.line}) is missing ${labels.join(", ")}` });
     }
     for (const id of register.duplicates) {
       findings.push({ code: "decision-duplicate", severity: "error", path: file,
-        message: `${item.ref} uses decision id ${id} more than once` });
+        message: `${item.ref} uses decision id ${id} more than once, so it has no unique anchor` });
     }
   }
   return findings;

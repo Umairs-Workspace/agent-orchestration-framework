@@ -1,22 +1,23 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { DECISIONS_DOC, DECISION_ID, readDecisions } from "@aof/contracts/decision-record";
+import { DECISIONS_DOC, decisionReplacement, readDecisions } from "@aof/contracts/decision-record";
 import { currentRunPhase } from "@aof/contracts/legacy-run-values";
 import { headingCaptureRe } from "./declared-id.mjs";
 import { extractAdrBlocks } from "./phase-brief.mjs";
 
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const adrHeading = headingCaptureRe("ADR");
-const replaces = new RegExp(String.raw`\b(?:supersedes?|replaces?)\s+[*_\x60]*(${DECISION_ID})[*_\x60]*(?![\p{L}\p{N}])`, "iu");
+
+// The five original fields must keep their byte-for-byte review identity.
+function withAssumption(content, { assumption, check, resolution }) {
+  return assumption === undefined ? content : [...content, { assumption, check, resolution }];
+}
 
 function replacement(entry) {
-  const match = replaces.exec(entry.decision) ?? replaces.exec(entry.settles);
-  if (!match) return {};
-  // Changing the replacement itself requires a corresponding refinement.
-  const target = match[1].toUpperCase();
-  const content = [entry.settles, entry.decision].map(value => value.replace(replaces, (_, id) => "Replaces " + id.toUpperCase()));
-  return { target, content: hash(content) };
+  const change = decisionReplacement(entry);
+  if (!change) return {};
+  return { target: change.target, content: hash(withAssumption(change.content, entry)) };
 }
 
 export function decisionOwner(item) {
@@ -122,7 +123,7 @@ export function decisionRevision({ owner, architecture = "", decisions = "", run
     else {
       const { id, question, settles, decision, evidence, why } = entry;
       included.push({ id, ...change });
-      add("decision", id, [question, settles, decision, evidence, why]);
+      add("decision", id, withAssumption([question, settles, decision, evidence, why], entry));
     }
   }
   for (const id of register.duplicates) {
