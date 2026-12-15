@@ -485,7 +485,7 @@ const BUDGET_GRACE_MS = 2 * 60 * 1000;
 
 function resolveTestGate(config) {
   const declared = config?.work?.test?.gate;
-  if (declared == null) return Object.freeze({ ok: true, gate: null });
+  if (declared == null) return Object.freeze({ ok: true, gate: null, allowTargeted: true });
   const fault = (field, message) =>
     refusal(TEST_RUNNER_DECLARATION_INVALID, `${TEST_GATE_KEY}.${field}`, `${TEST_GATE_KEY}.${field} ${message}`);
 
@@ -499,6 +499,12 @@ function resolveTestGate(config) {
 
   if (declared.allowTargeted !== undefined && typeof declared.allowTargeted !== "boolean") {
     return fault("allowTargeted", "must be a boolean");
+  }
+  // Policy is independent of a replacement full-suite runner. A project can
+  // opt out while keeping the ordinary work.test command for full regression.
+  const allowTargeted = declared.allowTargeted ?? true;
+  if (declared.allowTargeted !== undefined && Object.keys(declared).length === 1) {
+    return Object.freeze({ ok: true, gate: null, allowTargeted });
   }
   if (declared.args === undefined) return fault("args", "is required — it is the argument vector the gate runs in place of work.test.args, and a gate declaration without one names no program");
   const argsProblem = stringArrayProblem(declared.args);
@@ -538,9 +544,9 @@ function resolveTestGate(config) {
 
   return Object.freeze({
     ok: true,
+    allowTargeted,
     gate: Object.freeze({
       args: Object.freeze([...declared.args]),
-      ...(declared.allowTargeted === true ? { allowTargeted: true } : {}),
       jobsArgs: declared.jobsArgs === undefined ? null : Object.freeze([...declared.jobsArgs]),
       budgetArgs: declared.budgetArgs === undefined ? null : Object.freeze([...declared.budgetArgs]),
       budgetMinutes: declared.budgetMinutes ?? null,

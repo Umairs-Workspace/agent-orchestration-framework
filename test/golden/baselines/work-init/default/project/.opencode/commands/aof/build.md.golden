@@ -9,8 +9,9 @@ Do not add a per-item TESTING.md. Use focused checks to diagnose a fix, includin
 or host problems. Never launch a whole-tree trial to test a fix. Check for a resumable
 checkpoint before editing a stopped run's checkout. Honour a declined gate across sessions.
 
-Full regression is the default. Where `work.test.gate.allowTargeted` is enabled and
-coverage is bounded, record `Regression: targeted`, a `Rationale: ...` line and one
+Targeted plans are allowed by default. Use full regression when the project sets
+`work.test.gate.allowTargeted` to `false` or the milestone has no targeted plan.
+For bounded changes, record `Regression: targeted`, a `Rationale: ...` line and one
 `- Suite: relative/path` per required suite. Include changed behaviour, its consumers,
 applicable controls and previous failures. Keep full regression for unknown impact.
 Agree the plan before collecting evidence. Do not shrink it to escape a failure.

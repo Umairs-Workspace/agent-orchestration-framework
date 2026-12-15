@@ -11,7 +11,7 @@
   "frameworks": [],
   "frameworkInstallAttempts": [],
   "work": {
-    "generatedAt": "2026-12-15T21:49:13.239Z",
+    "generatedAt": "2026-12-15T23:27:27.249Z",
     "bundle": {
       "version": "0.1.0"
     },
@@ -208,8 +208,8 @@
           "id": "build",
           "kind": "command"
         },
-        "hash": "sha256:760986ccb1217ff5e1a5478ce1beb1048639893110224737c8bf87b317873246",
-        "generatedAt": "2026-12-15T21:49:13.239Z"
+        "hash": "sha256:c424e876543f1152688a8334634730e696174118e5d16ba7d024ab8f72769fb2",
+        "generatedAt": "2026-12-15T23:27:27.249Z"
       },
       {
         "path": ".claude/commands/aof/delegate.md",
@@ -468,8 +468,8 @@
           "id": "verify",
           "kind": "command"
         },
-        "hash": "sha256:e10c13bade548f7732cc1dc3cc64f5b6b61cb89c375cf5c2c14861066181a700",
-        "generatedAt": "2026-12-15T21:49:13.239Z"
+        "hash": "sha256:4c41ccaa38cf98aba7d72e513eb41e5553445a58b321f7f8453c6df592d1960c",
+        "generatedAt": "2026-12-15T23:27:27.249Z"
       },
       {
         "path": ".claude/skills/codex-implementation/SKILL.md",
@@ -898,8 +898,8 @@
           "file": "procedure.md",
           "sourceFile": "procedure.md"
         },
-        "hash": "sha256:744fbef68254a9a92754eb5dceab963b33e9f40bd42d436d1592941bc54902eb",
-        "generatedAt": "2026-12-15T21:49:13.239Z"
+        "hash": "sha256:3f907acf608f386a48bdaa4acab642d196442142ade0ec5991779f275ad21d60",
+        "generatedAt": "2026-12-15T23:27:27.249Z"
       },
       {
         "path": ".agents/skills/aof-build/agents/openai.yaml",
@@ -1587,8 +1587,8 @@
           "file": "procedure.md",
           "sourceFile": "procedure.md"
         },
-        "hash": "sha256:00ad6e4962785f07727710ae1ff4c1ed9b5c8ae0b075d072c2556bcfaf0ed08c",
-        "generatedAt": "2026-12-15T21:49:13.239Z"
+        "hash": "sha256:f76fd1c6cf62c6d81a96a81db1ed8cdd1e954826128e8162f4d1c6dc69d01864",
+        "generatedAt": "2026-12-15T23:27:27.249Z"
       },
       {
         "path": ".agents/skills/aof-verify/agents/openai.yaml",
@@ -1846,8 +1846,8 @@
           "id": "build",
           "kind": "command"
         },
-        "hash": "sha256:81b426e0f5250d2d55f2d2fedb6f6739e1b11eeb991ee774e977fff34cf60cfb",
-        "generatedAt": "2026-12-15T21:49:13.239Z"
+        "hash": "sha256:e6f75b1dc54d8adad8a3fd7172d3ad54f867187e1c2d850013e2d2799dcb0e4d",
+        "generatedAt": "2026-12-15T23:27:27.249Z"
       },
       {
         "path": ".opencode/commands/aof/delegate.md",
@@ -2106,8 +2106,8 @@
           "id": "verify",
           "kind": "command"
         },
-        "hash": "sha256:9217c6eff2454d84bd418b6c1869cbdcb4f20b152405fac6215283ec3a5bafcb",
-        "generatedAt": "2026-12-15T21:49:13.239Z"
+        "hash": "sha256:569a9c36a5f42fcc57904a28730021d250311dc9c9355c9bf9dc669253865fe1",
+        "generatedAt": "2026-12-15T23:27:27.249Z"
       },
       {
         "path": ".opencode/commands/aof/hyperplan.md",

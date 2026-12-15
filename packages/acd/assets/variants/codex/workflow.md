@@ -1576,8 +1576,9 @@ Do not add a per-item TESTING.md. Use focused checks to diagnose a fix, includin
 or host problems. Never launch a whole-tree trial to test a fix. Check for a resumable
 checkpoint before editing a stopped run's checkout. Honour a declined gate across sessions.
 
-Full regression is the default. Where `work.test.gate.allowTargeted` is enabled and
-coverage is bounded, record `Regression: targeted`, a `Rationale: ...` line and one
+Targeted plans are allowed by default. Use full regression when the project sets
+`work.test.gate.allowTargeted` to `false` or the milestone has no targeted plan.
+For bounded changes, record `Regression: targeted`, a `Rationale: ...` line and one
 `- Suite: relative/path` per required suite. Include changed behaviour, its consumers,
 applicable controls and previous failures. Keep full regression for unknown impact.
 Agree the plan before collecting evidence. Do not shrink it to escape a failure.
@@ -5157,8 +5158,9 @@ Do not add a per-item TESTING.md. Use focused checks to diagnose a fix, includin
 or host problems. Never launch a whole-tree trial to test a fix. Check for a resumable
 checkpoint before editing a stopped run's checkout. Honour a declined gate across sessions.
 
-Both delivery methods use the recorded strategy. Only if the project permits targeted
-regression and SPEC.md declares `Regression: targeted`, run the listed suites with
+Both delivery methods allow targeted regression by default. If the project sets
+`work.test.gate.allowTargeted` to `false`, resolve any conflicting plan before running
+tests. When SPEC.md declares `Regression: targeted`, run the listed suites with
 `aof test <suite> --item <ref> --reason "<why>"` on the final content. The gate then
 checks these records without launching the whole tree. Recheck missing or stale evidence.
 Keep all required controls, reviews and approvals. For a full gate, check host readiness,

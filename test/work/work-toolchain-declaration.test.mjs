@@ -535,10 +535,14 @@ export const workToolchainDeclarationTests = [
       const gateToolchain = _aofApplication.work.toolchain.gateToolchain;
       assert.ok(TOOLCHAIN_CONFIG_KEYS.includes("work.test.gate"), "the module owns the gate key");
 
-      assert.deepEqual(resolveTestGate({ work: { test: {} } }), { ok: true, gate: null }, "absent is an answer, not a refusal");
+      assert.deepEqual(resolveTestGate({ work: { test: {} } }), { ok: true, gate: null, allowTargeted: true }, "targeted plans need no custom runner");
 
       const declared = resolveTestGate({ work: { test: { gate: { args: ["scripts/test-sharded.mjs"], jobsArgs: ["--jobs", "{jobs}"], budgetMinutes: 15 } } } });
       assert.equal(declared.ok, true);
+      assert.equal(declared.allowTargeted, true);
+      for (const allowTargeted of [false, true]) {
+        assert.deepEqual(resolveTestGate({ work: { test: { gate: { allowTargeted } } } }), { ok: true, gate: null, allowTargeted });
+      }
       assert.deepEqual(declared.gate, { args: ["scripts/test-sharded.mjs"], jobsArgs: ["--jobs", "{jobs}"], budgetArgs: null, budgetMinutes: 15, reportArgs: null, filesArgs: null, noLanesArgs: null });
 
       const base = Object.freeze({ command: "node", program: "/usr/bin/node", args: Object.freeze(["scripts/test.mjs"]), selectArgs: Object.freeze([]), roots: Object.freeze(["test"]), deadlineMs: 1000, report: Object.freeze({ format: "tap" }) });
@@ -554,6 +558,7 @@ export const workToolchainDeclarationTests = [
     run: () => {
       const resolveTestGate = _aofApplication.work.toolchain.resolveTestGate;
       for (const [label, gate, key] of [
+        ["non-boolean policy", { allowTargeted: "false" }, "work.test.gate.allowTargeted"],
         ["args as one string", { args: "scripts/test-sharded.mjs" }, "work.test.gate.args"],
         ["args absent", { jobsArgs: ["--jobs", "{jobs}"] }, "work.test.gate.args"],
         ["a non-string arg", { args: ["a", 3] }, "work.test.gate.args"],

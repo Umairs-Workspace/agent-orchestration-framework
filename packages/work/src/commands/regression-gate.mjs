@@ -300,8 +300,10 @@ async function checkTargeted(item, { projectRoot, config }, record = testRecord)
   const { readTestingPlan, targetedEvidence } = await import("../testing/targeted.mjs");
   const plan = await readTestingPlan(item);
   if (!plan) return null;
-  if (resolveTestGate(config).gate?.allowTargeted !== true) {
-    throw commandError("The project has not enabled targeted regression. Resolve the Testing strategy before launching a gate.", "targeted-gate-disabled", 409);
+  const policy = resolveTestGate(config);
+  if (!policy.ok) throw commandError(policy.message, policy.code, 409);
+  if (!policy.allowTargeted) {
+    throw commandError("The project disables targeted regression with work.test.gate.allowTargeted. Resolve the Testing strategy before launching a gate.", "targeted-gate-disabled", 409);
   }
   return targetedEvidence({ item, projectRoot, plan, record });
 }

@@ -210,7 +210,7 @@
         "id": "aof-build",
         "kind": "skill"
       },
-      "hash": "sha256:736f134a4e9953b648f5648876ab1a478552aca48ef2ce57e2adca5dec5c93c8"
+      "hash": "sha256:b344b61fc44835f203760a3f7722107f51a2f237e5f5d864a4a411f9d722fc4b"
     },
     {
       "path": ".agents/skills/aof-delegate/SKILL.md",
@@ -759,7 +759,7 @@
         "id": "aof-verify",
         "kind": "skill"
       },
-      "hash": "sha256:3daa5ce13078cfec0cd3d03ed83e63f569910ed2a9762b98ccc3cc6bf54fef3f"
+      "hash": "sha256:f5a561237ded3d55ed73c18f57640d1a2c7e7bb31e5c454a4d1db25d4052f5f9"
     },
     {
       "path": ".aof/controls/build-to-green-watcher.md",
@@ -1308,7 +1308,7 @@
         "id": "build",
         "kind": "command"
       },
-      "hash": "sha256:45a49c4bff862f568fc00384e367e656c747c078db6021acef52c9731add117c"
+      "hash": "sha256:f254f9a0bef3d23478db74d5a9f7eb69cafd4f5b95bd7a335d18963cb9170be6"
     },
     {
       "path": ".claude/commands/aof/delegate.md",
@@ -1560,7 +1560,7 @@
         "id": "verify",
         "kind": "command"
       },
-      "hash": "sha256:9c88337a6620d362f38658c1e31342764eb90fd8b11a1cf6cead52a9387674d0"
+      "hash": "sha256:1281b520df9c8b2594a71746c9598b557f22a42838802cd489eced53b87331fe"
     },
     {
       "path": ".claude/hooks/aof/artifact-sync-enqueue.mjs",

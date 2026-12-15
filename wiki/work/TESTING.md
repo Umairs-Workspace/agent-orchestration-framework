@@ -73,9 +73,10 @@ editing baselines. Review the generated delta, then rerun the same lane without 
 ## Regression strategy for both delivery methods
 
 Put the strategy in the milestone SPEC.md. Stories inherit it and may narrow their
-checks in STORY.md. Keep sign-off in SPEC.md or VERIFICATION.md. Full regression
-is the default. With `work.test.gate.allowTargeted` enabled, a bounded change
-can use a named set. For example,
+checks in STORY.md. Keep sign-off in SPEC.md or VERIFICATION.md. Both delivery methods
+allow targeted plans by default. Set `work.test.gate.allowTargeted` to `false`
+to require full regression. A milestone without a targeted plan still runs
+full regression. For a bounded change, list the required suites in SPEC.md.
 
 ```markdown
 ## Testing

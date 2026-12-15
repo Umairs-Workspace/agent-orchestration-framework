@@ -32,7 +32,7 @@ async function setup(root, env, runtime, targeted) {
   const data = JSON.parse(await readFile(config, "utf8"));
   data.work.test = { command: "node", deadlineMs: 60000, args: ["test/export.test.mjs"], selectArgs: ["{file}"],
     roots: ["test"], suiteSuffixes: [".test.mjs"], report: { format: "tap" } };
-  if (targeted) data.work.test.gate = { allowTargeted: true, args: ["full-run-must-not-start.mjs"] };
+  if (targeted) data.work.test.gate = { args: ["full-run-must-not-start.mjs"] };
   await writeFile(config, JSON.stringify(data));
   await mkdir(path.join(root, "test"));
   await writeFile(path.join(root, "test/export.test.mjs"), check);

@@ -277,17 +277,16 @@ async function refusalOf(fn) {
 
 export const regressionGateTests = [
   {
-    name: "targeted regression requires project permission, complete suite results and the newest passing record",
+    name: "targeted regression defaults on and requires complete, current passes unless the project disables it",
     run: () => withGateFixture(async ({ itemDir, run, recordPath }) => {
       const spec = path.join(itemDir, "SPEC.md");
       const header = "# 70\n\n## Testing\nRegression: targeted\nRationale: Check both contract readers.\n";
       await writeFile(spec, header + "- Suite: a.test.mjs\n- Suite: b.test.mjs\n");
       const rows = [];
       const record = { openLedger: async () => ({ content: "abc" }), itemTests: async () => rows };
-      const config = { work: { test: { gate: { args: ["full"], allowTargeted: true } } } };
-      const check = () => run({ runSuite: assert.fail, deps: { config, record } });
+      const check = gate => run({ runSuite: assert.fail, deps: { config: { work: { test: { gate } } }, record } });
       const missing = e => e.code === "targeted-evidence-required";
-      await assert.rejects(run({ runSuite: assert.fail }), e => e.code === "targeted-gate-disabled");
+      await assert.rejects(check({ allowTargeted: "true" }), e => e.message.includes("work.test.gate.allowTargeted"));
       const a = { id: "one", selected: ["a.test.mjs"], verifiedCount: 1, result: "green", exit: 0,
         failures: [], runner: { outcome: "exited", exitCode: 0 }, report: { ok: true } };
       rows.push(a);
@@ -300,6 +299,10 @@ export const regressionGateTests = [
       await assert.rejects(check(), missing);
       assert.equal(existsSync(recordPath), false);
       rows.shift();
+      for (const gate of [{ allowTargeted: false }, { args: ["full"], allowTargeted: false }]) {
+        await assert.rejects(check(gate), e => e.code === "targeted-gate-disabled");
+      }
+      assert.equal(existsSync(recordPath), false);
       const answer = await check();
       assert.equal(answer.scope, "targeted");
       assert.match(answer.detail, /one .*two /);

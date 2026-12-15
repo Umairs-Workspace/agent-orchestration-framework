@@ -7,8 +7,9 @@ Do not add a per-item TESTING.md. Use focused checks to diagnose a fix, includin
 or host problems. Never launch a whole-tree trial to test a fix. Check for a resumable
 checkpoint before editing a stopped run's checkout. Honour a declined gate across sessions.
 
-Both delivery methods use the recorded strategy. Only if the project permits targeted
-regression and SPEC.md declares `Regression: targeted`, run the listed suites with
+Both delivery methods allow targeted regression by default. If the project sets
+`work.test.gate.allowTargeted` to `false`, resolve any conflicting plan before running
+tests. When SPEC.md declares `Regression: targeted`, run the listed suites with
 `aof test <suite> --item <ref> --reason "<why>"` on the final content. The gate then
 checks these records without launching the whole tree. Recheck missing or stale evidence.
 Keep all required controls, reviews and approvals. For a full gate, check host readiness,
