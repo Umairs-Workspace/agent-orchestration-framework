@@ -1,0 +1,168 @@
+{
+  "runId": "20261215T185427151Z-0000",
+  "itemRef": "236/05",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "236/05",
+      "node": null,
+      "buildRunId": "20261215T185427151Z-0000",
+      "baseline": "64209a194f5e1a5fb3c990cf7d4eff3d89ff0659",
+      "work": "wiki/work",
+      "tasks": "wiki/work/236_milestone_spec-delivery/stories/05_story_recall-outcome-lessons/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/memory-vocabulary.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/memory-accounting.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/doctor/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/doctor/coherence.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/doctor/lesson-meta.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/doctor/memory-effectiveness.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/validate.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/knowledge/src/memory/local-indexing.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/knowledge/src/memory/recurrence.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/memory-accounting.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/memory-vocabulary.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/memory-effectiveness.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/knowledge/test/memory-recurrence.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/knowledge/test/story-retrospectives-indexed.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/run/outcome-index-any-item.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/run/outcome-parse-records.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/memory/acd-lesson-source.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/memory/index.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/knowledge/src/memory/local-indexing.mjs",
+        "packages/work/src/audit/controls.mjs",
+        "packages/work/src/commands/validate.mjs",
+        "packages/work/src/doctor/coherence.mjs",
+        "packages/work/src/doctor/index.mjs",
+        "packages/work/src/doctor/lesson-meta.mjs",
+        "packages/work/src/doctor/memory-effectiveness.mjs",
+        "packages/work/src/memory-accounting.mjs",
+        "packages/work/src/memory-vocabulary.mjs",
+        "packages/work/src/records.mjs",
+        "packages/work/test/doctor.test.mjs",
+        "packages/work/test/memory-accounting.suite.mjs",
+        "packages/work/test/memory-vocabulary.suite.mjs",
+        "packages/work/test/validation.test.mjs",
+        "test/arch/memory/acd-lesson-source.test.mjs",
+        "test/arch/memory/index.mjs",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/run/outcome-index-any-item.test.mjs",
+        "wiki/work/236_milestone_spec-delivery/stories/05_story_recall-outcome-lessons/tasks/00_outcome-source.feature",
+        "wiki/work/236_milestone_spec-delivery/stories/05_story_recall-outcome-lessons/tasks/01_lesson-identity.feature"
+      ],
+      "blockers": [],
+      "after": "a45f0797e04c1b4457269c09ddf3d284b429e6d9",
+      "paths": [
+        "packages/knowledge/src/memory/local-indexing.mjs",
+        "packages/work/src/audit/controls.mjs",
+        "packages/work/src/commands/validate.mjs",
+        "packages/work/src/doctor/coherence.mjs",
+        "packages/work/src/doctor/index.mjs",
+        "packages/work/src/doctor/lesson-meta.mjs",
+        "packages/work/src/doctor/memory-effectiveness.mjs",
+        "packages/work/src/memory-accounting.mjs",
+        "packages/work/src/memory-vocabulary.mjs",
+        "packages/work/src/records.mjs",
+        "packages/work/test/doctor.test.mjs",
+        "packages/work/test/memory-accounting.suite.mjs",
+        "packages/work/test/memory-vocabulary.suite.mjs",
+        "packages/work/test/validation.test.mjs",
+        "test/arch/memory/acd-lesson-source.test.mjs",
+        "test/arch/memory/index.mjs",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/run/outcome-index-any-item.test.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-15T18:54:27.151Z",
+  "updatedAt": "2026-12-15T19:01:35.687Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

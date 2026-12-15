@@ -1,4 +1,5 @@
 import path from "node:path";
+import { isSpecMilestone } from "@aof/contracts/work-plan";
 import { isDependTarget } from "../dependencies.mjs";
 import { RECORD_DOC_BY_TYPE } from "../identity.mjs";
 
@@ -124,7 +125,7 @@ export function cacheAuthorityGroup(snapshot) {
     // disagreement with this node's scaffold is the mesh working as designed.
 
     // cache-incomplete (warn): the ONE honest finding that replaces up to three false ones.
-    if (item.type !== "milestone") continue;
+    if (item.type !== "milestone" || isSpecMilestone(item.type, item.meta?.delivery)) continue;
     const missing = ["VERIFICATION.md", "RETROSPECTIVE.md", "children"].filter((fact) => cacheDegraded(snapshot, item, fact));
     // Only report where a lifecycle finding would ACTUALLY have fired: an item whose status
     // implies no deliverable yet (a not-started remote milestone) has nothing incomplete
@@ -281,12 +282,14 @@ export function lifecycleCompletenessGroup(snapshot) {
     const degraded = (fact) => cacheDegraded(snapshot, item, fact);
 
     if (item.type === "milestone") {
+      // Spec owners sign in SPEC and keep optional lessons in OUTCOME, with no story tree.
+      const needsStories = !isSpecMilestone(item.type, item.meta?.delivery);
       const children = item.childrenFrom === "cache"
         ? (item.cachedChildRefs ?? [])
         : (childrenByDir.get(ownerKey(item)) ?? []);
 
       // missing-verification (warn): in-review OR done with no NON-EMPTY VERIFICATION.md.
-      if (!degraded("VERIFICATION.md") && (status === "in-review" || status === "done") && !item.docs?.["VERIFICATION.md"]?.nonEmpty) {
+      if (needsStories && !degraded("VERIFICATION.md") && (status === "in-review" || status === "done") && !item.docs?.["VERIFICATION.md"]?.nonEmpty) {
         findings.push({
           code: "missing-verification",
           severity: "warn",
@@ -296,7 +299,7 @@ export function lifecycleCompletenessGroup(snapshot) {
       }
 
       // missing-retrospective (warn): done with no RETROSPECTIVE.md.
-      if (!degraded("RETROSPECTIVE.md") && status === "done" && !item.docs?.["RETROSPECTIVE.md"]?.present) {
+      if (needsStories && !degraded("RETROSPECTIVE.md") && status === "done" && !item.docs?.["RETROSPECTIVE.md"]?.present) {
         findings.push({
           code: "missing-retrospective",
           severity: "warn",
@@ -308,7 +311,7 @@ export function lifecycleCompletenessGroup(snapshot) {
       // milestone-no-stories (warn): a STARTED milestone (in-progress/done — past
       // not-started) with zero stories. A not-started milestone is silent (it has
       // reached no status requiring a break-down).
-      if (!degraded("children") && isStarted(status) && children.length === 0) {
+      if (needsStories && !degraded("children") && isStarted(status) && children.length === 0) {
         findings.push({
           code: "milestone-no-stories",
           severity: "warn",

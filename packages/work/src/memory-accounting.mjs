@@ -1,8 +1,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { readSpecRecord, parseFrontmatter, hasSpecReceipt } from "./records.mjs";
 import { readWorkItemView } from "./store/work-item-store.mjs";
 import { FEEDBACK_RECORD_FILE, FEEDBACK_RECORD_KINDS, RECALL_VERDICTS, compileRecallObservation } from "./feedback-records.mjs";
-import { canonicalRecurrence, lessonSections, readLessonMeta, readPromotion } from "./memory-vocabulary.mjs";
+import { canonicalRecurrence, outcomeLessons, lessonSections, readLessonMeta, readPromotion } from "./memory-vocabulary.mjs";
 
 // THE MEMORY ACCOUNTING READ MODEL — milestone 153 / story 03 / ADR-003.
 //
@@ -30,6 +31,32 @@ import { canonicalRecurrence, lessonSections, readLessonMeta, readPromotion } fr
 export const ACCOUNTING_COUNTERS = Object.freeze(["surfaced", ...RECALL_VERDICTS, "recurred"]);
 export const ACCOUNTING_BASIS = "observed decisions and repeats; a verdict is not proof that a lesson prevented a mistake";
 export const RETROSPECTIVE_FILE = "RETROSPECTIVE.md";
+
+const lessonDocument = item => item.type === "milestone" && item.meta?.delivery === "spec"
+  ? "OUTCOME.md" : RETROSPECTIVE_FILE;
+
+// The doctor already holds these exact documents. Only quality checks may
+// inspect a draft. Indexing and recurrence require the same proof as delivery.
+export function lessonSource(item, { includeDraft = false } = {}) {
+  if (!item) return null;
+  const file = lessonDocument(item);
+  const raw = item.docTexts?.[file];
+  if (typeof raw !== "string") return null;
+  if (file === RETROSPECTIVE_FILE) return { file, raw, text: raw };
+  if (!includeDraft && !hasSpecReceipt(item.meta, item.docTexts["SPEC.md"] ?? "", raw)) return null;
+  return { file, raw, text: outcomeLessons(raw) };
+}
+
+export async function readLessonSource(item, options) {
+  const spec = await readSpecRecord(item);
+  const owner = { type: item.type, meta: parseFrontmatter(spec) };
+  const file = lessonDocument(owner);
+  const raw = await readFile(path.join(item.dir, file), "utf8").catch(error => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  return lessonSource({ ...owner, docTexts: { "SPEC.md": spec, [file]: raw } }, options);
+}
 
 const LEDGER_KINDS = new Set(FEEDBACK_RECORD_KINDS);
 
@@ -207,8 +234,16 @@ export async function readAccountingSources(workDir, { workspace } = {}) {
     seen.add(item.dir);
     const ledger = await readSource(path.join(item.dir, FEEDBACK_RECORD_FILE), item.ref, workDir);
     if (ledger != null) ledgers.push(ledger);
-    const retrospective = await readSource(path.join(item.dir, RETROSPECTIVE_FILE), item.ref, workDir);
-    if (retrospective != null) retrospectives.push(retrospective);
+    try {
+      const lesson = await readLessonSource(item);
+      if (lesson) {
+        const source = path.relative(workDir, path.join(item.dir, lesson.file)).split(path.sep).join("/");
+        retrospectives.push({ owner: item.ref, source, text: lesson.text });
+      }
+    } catch (error) {
+      const source = path.relative(workDir, error.path ?? item.dir).split(path.sep).join("/");
+      retrospectives.push({ owner: item.ref, source, error });
+    }
   }
   return { ledgers, retrospectives };
 }

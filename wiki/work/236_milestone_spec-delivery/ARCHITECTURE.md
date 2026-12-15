@@ -126,7 +126,7 @@ An uneventful delivery has no lesson and incurs no additional evaluation session
 | FF-23601 | Only the creation resolver consults the project delivery default. Execution and display consume recorded identity. | `test/arch/work/acd-delivery-resolution.test.mjs` | ADR-001 |
 | FF-23602 | Assessment owns plan writes. The scheduler and the acceptance path share the execution unit and required step scope. | `test/arch/loop/acd-delivery-unit.test.mjs` | ADR-002 |
 | FF-23603 | The status transition checks current evidence before publishing a spec acceptance. No prompt or board writer issues a verdict. | `test/arch/work/acd-spec-acceptance.test.mjs` | ADR-003 |
-| FF-23604 | Indexing, validation, recurrence and promotion share the lesson source and canonical vocabulary. | `test/arch/memory/acd-lesson-source.test.mjs` pending | ADR-004 |
+| FF-23604 | Indexing, validation, recurrence and promotion share the lesson source and canonical vocabulary. | `test/arch/memory/acd-lesson-source.test.mjs` | ADR-004 |
 
 Register each suite in its directory index. At build, record a red probe for each
 control in this milestone's verification register. Retain existing controls on the

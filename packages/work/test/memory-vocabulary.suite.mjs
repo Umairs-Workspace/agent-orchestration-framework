@@ -17,6 +17,7 @@ import {
   normaliseGapStatus,
   normaliseLessonMeta,
   normaliseValue,
+  outcomeLessons,
   promotionBoundary,
   promotionPointers,
   readLessonMeta,
@@ -24,6 +25,18 @@ import {
 } from "@aof/work/memory-vocabulary";
 
 export const memoryVocabularyTests = [
+  {
+    name: "236/05 E6 · preserve the watermark and lines without interpreting examples or product headings as lessons",
+    run() {
+      const raw = ["---", "promotionFrom: 1", "---", "## Delivered", "### R2 · Export",
+        "~~~md", "## Lessons", "### R9 · Example", "~~~", "## Lessons",
+        "### R1 · Display order", "**Kind:** mistake · **Area:** code · **Stage:** build · **Owner:** developer",
+        "## Gaps", "### R3 · Gap"].join("\r\n");
+      const text = outcomeLessons(raw);
+      assert.deepEqual(lessonSections(text).map(s => [s.id, s.line]), [["R1", 11]]);
+      assert.deepEqual(lessonMetaProblems(text).map(p => [p.id, p.field]), [["R1", "promotion"]]);
+    },
+  },
   {
     name: "148/02 vocabulary: the enums are the ones the retrospective prompt prescribes",
     run: () => {

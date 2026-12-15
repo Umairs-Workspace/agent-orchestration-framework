@@ -111,7 +111,7 @@ export const yarnInstallationTests = [
         // 148/ADR-001: the lesson grammar and its vocabulary have one home, in @aof/work.
         // 178/ADR-002 (178/F-01): `origin:` is read from the item's record doc through work's one frontmatter
         // parser, and the record doc and the archive root are named by work's identity home.
-        'memory/local-indexing.mjs': ['node:path', 'node:fs', 'node:fs/promises', '@aof/work/declared-id', '@aof/work/memory-vocabulary', '@aof/work/ref-scope', '@aof/work/records', '@aof/work/identity', '@aof/foundation/fs', '@aof/foundation/markdown', '@aof/foundation/text'],
+        'memory/local-indexing.mjs': ['node:path', 'node:fs', 'node:fs/promises', '@aof/work/declared-id', '@aof/work/memory-vocabulary', '@aof/work/ref-scope', '@aof/work/records', '@aof/work/memory-accounting', '@aof/work/identity', '@aof/foundation/fs', '@aof/foundation/markdown', '@aof/foundation/text'],
         // 157/ADR-001: the episodic leaf reads its register through the declared-id home; its
         // run, snapshot and feedback readers are injected, never imported.
         'memory/episodic-indexing.mjs': ['node:path', 'node:fs/promises', '@aof/work/declared-id', '@aof/contracts/legacy-run-values'],
@@ -429,7 +429,7 @@ export const yarnInstallationTests = [
         'observe.mjs': ['node:fs', 'node:fs/promises', 'node:os', 'node:path', '@aof/contracts/error', '@aof/contracts/legacy-run-values'],
         'debt.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs'],
         'artifacts.mjs': ['node:crypto', '@aof/contracts/decision-record'],
-        'doctor/index.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/decision-record', '@aof/contracts/legacy-run-values'],
+        'doctor/index.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/decision-record', '@aof/contracts/legacy-run-values', '@aof/contracts/work-plan'],
         'doctor/decisions.mjs': ['node:path', '@aof/contracts/decision-record'],
         // 229/07: the `cap-declared` inspector reads the declaration through the loop-bounds leaf's raw accessor (FF-6901).
         'doctor/loop-ready.mjs': ['@aof/contracts/loop-bounds'],
@@ -458,7 +458,7 @@ export const yarnInstallationTests = [
         'story-contract.mjs': ['node:path'],
         'grade.mjs': ['@aof/contracts/claim-provenance'],
         'index.mjs': ['node:path', 'node:fs/promises'],
-        'coherence.mjs': ['node:path'],
+        'coherence.mjs': ['node:path', '@aof/contracts/work-plan'],
         'freshness.mjs': ['node:path'],
         'budget.mjs': ['node:path'],
         'rubric.mjs': ['node:path'],

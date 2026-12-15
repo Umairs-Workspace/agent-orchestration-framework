@@ -46,6 +46,30 @@ const META_SEGMENT_RE = /\*\*([^:*]+):\*\*\s*(.+)/;
 const RETRO_HEADER_RE = headingSplitRe("R");
 const RETRO_HEAD_CAPTURE_RE = headingCaptureRe("R");
 
+// Blank excluded lines so a lesson still points to the heading in the author's
+// file. Preserve the optional promotion watermark. Examples inside fences are
+// never declarations, even if they contain a sample Lessons heading.
+export function outcomeLessons(raw) {
+  const header = raw.match(FRONTMATTER_RE)?.[0] ?? "";
+  const lines = raw.slice(header.length).split(/\r?\n/u);
+  let inside = false;
+  let fence;
+  const selected = lines.map(line => {
+    if (fence) {
+      if (line.trim().startsWith(fence) && [...line.trim()].every(c => c === fence[0])) fence = null;
+      return "";
+    }
+    fence = /^ {0,3}(`{3,}|~{3,})/u.exec(line)?.[1];
+    if (fence) return "";
+    if (/^#{1,2}(?:\s|$)/u.test(line) && !RETRO_HEADER_RE.test(line)) {
+      inside = /^##\s+Lessons\s*$/iu.test(line);
+      return "";
+    }
+    return inside ? line : "";
+  });
+  return header + selected.join("\n");
+}
+
 // Split a RETROSPECTIVE body into its `R<n>` sections: `{ id, rawTitle, line, body }`, where `line`
 // is the 1-based line of the heading (so a record's `source` resolves back to live text) and `body`
 // runs to the next `R<n>` heading. The title is returned raw; de-emphasising it is the caller's.

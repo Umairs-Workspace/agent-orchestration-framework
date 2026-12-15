@@ -6,6 +6,7 @@ import path from 'node:path';
 import { parseFeature } from '@aof/work/feature-parse';
 import { parseDigestTemplate, renderDigestDocument, digestFindings } from '@aof/work/digest';
 import { validateWork } from '@aof/work/validation';
+import { createValidateCommand } from '../src/commands/validate.mjs';
 import { WORK_ITEM_SCHEMA_VERSION } from '@aof/work/records';
 
 const template = `---
@@ -26,6 +27,35 @@ aofVersion: <aof-version>
 ## Decisions
 `;
 const contract = parseDigestTemplate(template);
+
+const validateLessons = createValidateCommand({ validateCoreWork: validateWork, readRenameMap: async () => null }).validateWork;
+const exportRecord = (method, status) => [
+  '---', 'type: milestone', 'number: 13', 'slug: export', `delivery: ${method}`, `status: ${status}`,
+  'created: 2026-12-15', 'updated: 2026-12-15', `schema: ${WORK_ITEM_SCHEMA_VERSION}`, '---', '',
+].join('\n');
+
+test('236/05 E2 · a delivered spec without lessons validates cleanly', () => fixture(async root => {
+  const dir = path.join(root, '13_milestone_export');
+  await mkdir(dir);
+  await writeFile(path.join(dir, 'SPEC.md'), exportRecord('spec', 'done'));
+  await writeFile(path.join(dir, 'OUTCOME.md'), '## Delivered\n### R2 · Export\nCSV rows follow the visible sort.\n');
+  assert.deepEqual(await validateLessons(root, {}, '13'), []);
+}));
+
+for (const [method, doc, id] of [['spec', 'OUTCOME.md', 'R1'], ['acceptance-criteria', 'RETROSPECTIVE.md', 'R3']]) {
+  test(`236/05 R2 · validate cites only ${doc} for an open ${method} lesson`, () => fixture(async root => {
+    const dir = path.join(root, '13_milestone_export');
+    await mkdir(dir);
+    await writeFile(path.join(dir, 'SPEC.md'), exportRecord(method, 'in-progress'));
+    const invalid = '- **Kind:** unknown · **Area:** code · **Stage:** build · **Owner:** developer\n';
+    await writeFile(path.join(dir, 'OUTCOME.md'), '## Delivered\n### R2 · Export\n## Lessons\n### R1 · Order\n' + invalid);
+    await writeFile(path.join(dir, 'RETROSPECTIVE.md'), '## R3 · Ordering\n' + invalid);
+    const findings = await validateLessons(root, {}, '13');
+    assert.equal(findings.length, 1, JSON.stringify(findings));
+    assert.equal(findings[0].path, path.join(dir, doc));
+    assert.match(findings[0].problem, new RegExp(`lesson ${id} Kind "unknown"`));
+  }));
+}
 
 test('236/00 invalid and duplicate delivery fields are reported against the record', () => fixture(async root => {
   const dir = path.join(root, '07_milestone_sample');

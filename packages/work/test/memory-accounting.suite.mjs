@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { ACCOUNTING_COUNTERS, accountMemory, buildAccounting, readLedgerText } from "../src/memory-accounting.mjs";
+import { memoryEffectivenessLane } from "../src/doctor/memory-effectiveness.mjs";
+import { specReceipt } from "../src/records.mjs";
+import { ACCOUNTING_COUNTERS, retrospectiveLessons, readAccountingSources, accountMemory, buildAccounting, readLedgerText } from "../src/memory-accounting.mjs";
 
 const observation = (id, records) => ({ kind: "recall", id, at: "2026-10-10T10:00:00.000Z", edge: "refine.architect", actor: "architect", query: "junction", scope: {}, records });
 const returned = (item, id, verdict, recordType = "lesson") => ({ item, id, recordType, verdict });
@@ -35,6 +37,41 @@ const writeItem = async (dir, doc, fields, extra = {}) => {
 };
 
 export const memoryAccountingTests = [
+  {
+    name: "236/05 E5 · one later recurrence credits a promoted spec lesson across repeated reads",
+    run: () => scratch(async root => {
+      const workDir = path.join(root, "wiki", "work");
+      const dir = path.join(workDir, "12_milestone_export");
+      const meta = { type: "milestone", number: "12", slug: "export", delivery: "spec", status: "done" };
+      const marker = specReceipt("a".repeat(64));
+      const outcome = [marker, "## Delivered", "### R2 · CSV", "Displayed rows.", "## Lessons",
+        "### R1 · Sort", META, "**Promoted to:** rule:docs/export.md"].join("\n");
+      await writeItem(dir, "SPEC.md", meta, { "OUTCOME.md": outcome });
+      const specPath = path.join(dir, "SPEC.md");
+      const spec = await readFile(specPath, "utf8") + marker + "\n";
+      assert.deepEqual((await readAccountingSources(workDir)).retrospectives, [], "unpublished");
+      await writeFile(specPath, spec);
+      const later = path.join(workDir, "16_milestone_repeat");
+      const text = retro(["## R1 · Later", META, "**Recurs:** 12/R1"]);
+      await writeItem(later, "SPEC.md", { ...meta, number: "16", slug: "repeat", delivery: "acd" }, { "RETROSPECTIVE.md": text });
+      for (let pass = 0; pass < 2; pass++) {
+        const { retrospectives } = await readAccountingSources(workDir);
+        const original = retrospectives.find(row => row.owner === "12");
+        assert.equal(original.source, "12_milestone_export/OUTCOME.md");
+        const lessons = retrospectiveLessons(original.owner, original.text);
+        assert.deepEqual(lessons.map(row => [row.identity, row.line, row.promotion.value]), [["12/R1", 6, "rule:docs/export.md"]]);
+        const report = await accountMemory(workDir, { lessons: true });
+        assert.equal(report.lessons["12/R1"].recurred, 1);
+      }
+      const items = [
+        { dir, type: "milestone", ref: "12", number: "12", meta, docTexts: { "SPEC.md": spec, "OUTCOME.md": outcome } },
+        { dir: later, type: "milestone", ref: "16", number: "16", docTexts: { "RETROSPECTIVE.md": text } },
+      ];
+      const recurs = memoryEffectivenessLane({ items }).filter(f => f.code === "memory-lesson-recurs");
+      assert.deepEqual(recurs.map(f => f.path), [path.join(dir, "OUTCOME.md")]);
+      assert.equal(await readFile(path.join(dir, "OUTCOME.md"), "utf8"), outcome);
+    }),
+  },
   {
     name: "153/03 E1: surfacing, verdicts and recurrence are counted from their separate evidence",
     run: () => {

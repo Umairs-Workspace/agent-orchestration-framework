@@ -427,7 +427,8 @@ function resolutionUniverse(snapshot) {
       for (const entry of registerDeclarations(text, name)) add(key, entry.id);
     }
     for (const name of MEMORY_SOURCE_FILES) {
-      const text = texts[name];
+      // The snapshot supplies only the published Lessons section for spec owners.
+      const text = name === "RETROSPECTIVE.md" ? item.lessonText ?? texts[name] : texts[name];
       if (typeof text !== "string") continue;
       for (const line of text.split(/\r?\n/)) {
         for (const form of DOCUMENT_FORMS) {

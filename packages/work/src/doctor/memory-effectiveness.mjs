@@ -1,5 +1,5 @@
 import path from "node:path";
-import { retrospectiveLessons, RETROSPECTIVE_FILE } from "../memory-accounting.mjs";
+import { lessonSource, retrospectiveLessons } from "../memory-accounting.mjs";
 
 // work:doctor — milestone 153 / story 03 (ADR-003): THE MEMORY-EFFECTIVENESS LANE, one pure
 // `(snapshot, ctx) => Finding[]` group appended to the engine's registry in the shape the lesson-meta,
@@ -89,10 +89,10 @@ export function memoryEffectivenessLane(snapshot, ctx = {}) {
   const seenRecurrences = new Set();
 
   for (const item of age.items) {
-    const text = item.docTexts?.[RETROSPECTIVE_FILE];
-    if (typeof text !== "string") continue;
-    const retrospective = path.join(item.dir, RETROSPECTIVE_FILE);
-    const lessons = retrospectiveLessons(item.ref, text);
+    const document = lessonSource(item);
+    if (!document) continue;
+    const retrospective = path.join(item.dir, document.file);
+    const lessons = retrospectiveLessons(item.ref, document.text);
 
     for (const lesson of lessons) {
       if (lesson.recurs != null && lesson.recurs !== lesson.identity) {
@@ -100,12 +100,12 @@ export function memoryEffectivenessLane(snapshot, ctx = {}) {
         if (!seenRecurrences.has(pair)) {
           seenRecurrences.add(pair);
           const predecessor = age.byRef.get(lesson.recurs.slice(0, lesson.recurs.lastIndexOf("/")));
-          const predecessorText = predecessor?.docTexts?.[RETROSPECTIVE_FILE];
+          const prior = lessonSource(predecessor);
           findings.push({
             code: RECURS_CODE,
             severity: ADVISORY_SEVERITY,
-            path: typeof predecessorText === "string" ? path.join(predecessor.dir, RETROSPECTIVE_FILE) : retrospective,
-            message: `lesson ${lesson.recurs} recurred: ${lesson.identity} names it in Recurs — advisory, the retrospectives are never edited`,
+            path: prior ? path.join(predecessor.dir, prior.file) : retrospective,
+            message: `lesson ${lesson.recurs} recurred: ${lesson.identity} names it in Recurs — advisory, the lesson sources are never edited`,
           });
         }
       }

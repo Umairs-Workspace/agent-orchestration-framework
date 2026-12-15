@@ -10,16 +10,28 @@ export const specReceipt = receipt => "<!-- aof-spec-close: " + receipt + " -->"
 
 // A spec draft can already contain a Delivered section. Only the receipt
 // shared by the accepted contract and published outcome makes it recallable.
-export async function publishedOutcome(item, outcome) {
-  if (item.type !== "milestone" || recordDoc(item) !== "SPEC.md") return true;
-  const source = await readFile(path.join(item.dir, "SPEC.md"), "utf8").catch(error => {
-    if (error.code !== "ENOENT") throw error;
-    return "";
-  });
-  const meta = parseFrontmatter(source);
-  if (meta.delivery !== "spec") return true;
+export function hasSpecReceipt(meta, source, outcome) {
   const receipt = /<!-- aof-spec-close: ([a-f0-9]{64}) -->\s*$/u.exec(source);
   return meta.status === "done" && Boolean(receipt) && outcome.includes(specReceipt(receipt[1]));
+}
+
+async function readOptional(item, file) {
+  try { return await readFile(path.join(item.dir, file), "utf8"); }
+  catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+export async function readSpecRecord(item) {
+  if (item.type !== "milestone" || recordDoc(item) !== "SPEC.md") return "";
+  return await readOptional(item, "SPEC.md") ?? "";
+}
+
+export async function publishedOutcome(item, outcome) {
+  const source = await readSpecRecord(item);
+  const meta = parseFrontmatter(source);
+  return meta.delivery !== "spec" || hasSpecReceipt(meta, source, outcome);
 }
 
 function workError(message, code, status = 400) {

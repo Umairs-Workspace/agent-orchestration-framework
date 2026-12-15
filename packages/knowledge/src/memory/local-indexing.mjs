@@ -6,6 +6,7 @@ import { headingSplitRe, headingCaptureRe } from "@aof/work/declared-id";
 import { lessonSections, readLessonMeta, normaliseLessonMeta, forwardLessonMeta, normaliseGapStatus, collectTags } from "@aof/work/memory-vocabulary";
 import { refInScope } from "@aof/work/ref-scope";
 import { parseFrontmatter, publishedOutcome } from "@aof/work/records";
+import { readLessonSource } from "@aof/work/memory-accounting";
 import { RECORD_DOC_BY_TYPE, ARCHIVE_ROOT } from "@aof/work/identity";
 import { indexVersionReport, originStatus } from "./local-retrieval.mjs";
 import { readJson, writeText } from "@aof/foundation/fs";
@@ -164,7 +165,7 @@ const ADR_HEAD_CAPTURE_RE = headingCaptureRe("ADR");
 // written value into an indexed one: `near-miss (recurring)` is indexed as kind `near-miss` with
 // the tag `recurring`, a value outside the vocabulary is kept as written, and a blank stays blank.
 // Only kind, area, stage and tags are touched; title, summary, text, owner and source are as read.
-function parseRetrospective(text, { item, itemSlug, workRelPath }) {
+function parseRetrospective(text, { item, itemSlug, workRelPath, includeRefs = false }) {
   return lessonSections(text).map((section) => {
     const title = cleanTitle(section.rawTitle);
     const meta = readLessonMeta(section.body);
@@ -178,6 +179,9 @@ function parseRetrospective(text, { item, itemSlug, workRelPath }) {
     const what = inlineField(section.body, "What happened");
     const why = inlineField(section.body, "Why");
     const lesson = inlineField(section.body, "Lesson");
+    // Keep the original feedback pointer searchable without copying feedback prose
+    // into the product facts or changing how historical retrospectives rank.
+    const refs = includeRefs ? inlineField(section.body, "Refs") : "";
 
     return {
       recordType: "lesson",
@@ -193,7 +197,7 @@ function parseRetrospective(text, { item, itemSlug, workRelPath }) {
       tags, // 148/ADR-003: the qualifiers the vocabulary split off, in field order, then `recurs:<ref>`
       origin: [], // 178/ADR-002: the item's, stamped by the walk in `buildRecords`
       summary: lesson, // the one-line lesson gist — the short display line
-      text: [title, what, why, lesson].filter(Boolean).join(" \n "), // searchable blob
+      text: [title, what, why, lesson, refs].filter(Boolean).join(" \n "), // searchable blob
       source: `${workRelPath}:${section.line}`,
     };
   });
@@ -884,16 +888,14 @@ async function buildRecords(only, ctx) {
     const meta = { item: item.ref, itemSlug: item.slug };
     const firstOfItem = records.length;
 
-    // RETROSPECTIVE.md → lesson records, for ANY item (148/ADR-006). Read first, so a milestone's
-    // records keep today's order (lessons, then ADRs and the digest, then deliveries) and a story's
-    // lessons sit at the story's place in the walk. Path-driven like the OUTCOME read below: what
-    // is on disk is read, and no list of entitled types is kept here.
-    if (isItemSource(item)) {
-      const retroPath = path.join(item.dir, "RETROSPECTIVE.md");
-      if (existsSync(retroPath)) {
-        const text = await readFile(retroPath, "utf8");
-        records.push(...parseRetrospective(text, { ...meta, workRelPath: toWorkRel(workDir, retroPath) }));
-      }
+    // Preserve lesson-first ordering for recall ties. The work reader selects
+    // one owner document and retains original line numbers in its lesson slice.
+    const lessons = isItemSource(item) ? await readLessonSource(item) : null;
+    if (lessons) {
+      records.push(...parseRetrospective(lessons.text, {
+        ...meta, workRelPath: toWorkRel(workDir, path.join(item.dir, lessons.file)),
+        includeRefs: lessons.file === "OUTCOME.md",
+      }));
     }
 
     if (isMilestoneSource(item)) {
@@ -923,7 +925,7 @@ async function buildRecords(only, ctx) {
     if (isItemSource(item)) {
       const outcomePath = path.join(item.dir, "OUTCOME.md");
       if (existsSync(outcomePath)) {
-        const text = await readFile(outcomePath, "utf8");
+        const text = lessons?.file === "OUTCOME.md" ? lessons.raw : await readFile(outcomePath, "utf8");
         if (await publishedOutcome(item, text)) {
           records.push(...parseOutcome(text, { ...meta, workRelPath: toWorkRel(workDir, outcomePath) }));
         }

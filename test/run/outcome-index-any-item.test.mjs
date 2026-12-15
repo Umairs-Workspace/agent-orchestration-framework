@@ -25,6 +25,7 @@ const buildRecords = _aofApplication.knowledge.memory.localIndexing.buildRecords
 const INDEX_VERSION = _aofApplication.knowledge.memory.localIndexing.INDEX_VERSION;
 import { dependencySpecifiers } from "../support/workspace/configured-source.mjs";
 import { applyScope, MEMORY_RECORD_FIELDS, recall } from "@aof/knowledge/memory/local-retrieval";
+import { compileRawFeedback } from "@aof/work/feedback-records";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const DELIVERY = new Set(["capability", "gap"]);
@@ -78,7 +79,84 @@ async function story(workDir, { milestone, number, slug, outcome = null }) {
 const deliveryOf = (records) => records.filter((r) => DELIVERY.has(r.recordType));
 const capabilitiesOf = (records) => records.filter((r) => r.recordType === "capability");
 
+async function specExport(workDir, number, outcome, status = "done") {
+  const receipt = "<!-- aof-spec-close: " + "b".repeat(64) + " -->\n";
+  return item(workDir, { number, type: "milestone", slug: "export", files: {
+    "SPEC.md": `---\ntype: milestone\ndelivery: spec\nstatus: ${status}\n---\n` + receipt,
+    "OUTCOME.md": receipt + outcome,
+  } });
+}
+
 export const outcomeIndexAnyItemTests = [
+  {
+    name: "236/05 E1 E4 E5 E6 · repeated ingest keeps lesson ownership, feedback and source lines separate from delivered facts",
+    async run() {
+      const ctx = await makeStream();
+      const { reindex, readRecordSourceValue } = _aofApplication.knowledge.memory.localIndexing;
+      try {
+        const dir = await specExport(ctx.workDir, "12", [
+          "## Delivered", "### R2 · Export", "CSV export follows the displayed rows.",
+          "## Gaps", "### Bulk export", "- **Status:** open",
+          "## Lessons", "### R1 · Exercise a non-default sort",
+          "**Kind:** mistake · **Area:** code · **Stage:** build · **Owner:** developer",
+          "**Promoted to:** rule:docs/export.md",
+          "**Lesson:** Compare descending rows.", "**Refs:** FEEDBACK.ndjson:1 (f-12)",
+        ].join("\r\n"));
+        const feedback = compileRawFeedback({
+          id: "f-12", actor: "operator", at: "2026-12-15T12:00:00.000Z", text: "The sort order is reversed.",
+        });
+        await writeFile(path.join(dir, "FEEDBACK.ndjson"), JSON.stringify(feedback) + "\n");
+        const retro = "## R1 · Capture the request\n**Kind:** near-miss · **Area:** process · **Stage:** refine · **Owner:** operator\n";
+        await writeFile(path.join(dir, "RETROSPECTIVE.md"), retro);
+        await item(ctx.workDir, { number: "15", type: "milestone", slug: "access", files: {
+          "SPEC.md": "---\ndelivery: acceptance-criteria\n---\n",
+          "RETROSPECTIVE.md": retro,
+        } });
+        await item(ctx.workDir, { number: "16", type: "milestone", slug: "loans", files: {
+          "RETROSPECTIVE.md": retro + "**Recurs:** 12/R1\n",
+        } });
+
+        const first = await reindex(null, ctx);
+        const second = await reindex(null, ctx);
+        const loadIndex = async () => JSON.parse(await readFile(second.store, "utf8"));
+        const { records } = await recall("descending", {}, { all: true }, { loadIndex });
+        assert.deepEqual((await loadIndex()).records, first.records);
+        const lessons = records.filter(r => r.recordType === "lesson");
+        assert.deepEqual(lessons.map(r => r.item + "/" + r.id).sort(), ["12/R1", "15/R1", "16/R1"]);
+        const spec = lessons.find(r => r.item === "12");
+        assert.equal(spec.kind, "mistake");
+        assert.equal(spec.source, "12_milestone_export/OUTCOME.md:9");
+        assert.equal(await readRecordSourceValue(spec, ctx), "### R1 · Exercise a non-default sort");
+        assert.match(spec.text, /FEEDBACK\.ndjson:1 \(f-12\)/);
+        assert.doesNotMatch(spec.text, /sort order is reversed/);
+        assert.equal(spec.status, "rule:docs/export.md");
+        const legacy = lessons.find(r => r.item === "15");
+        assert.equal(legacy.source, "15_milestone_access/RETROSPECTIVE.md:1");
+        assert.equal(legacy.kind, "near-miss");
+        assert.deepEqual(lessons.filter(r => r.tags.includes("recurs:12/R1")).map(r => r.item), ["16"]);
+        assert.deepEqual(capabilitiesOf(records).map(r => r.title), ["R2 · Export"]);
+        assert.equal(deliveryOf(records).length, 2);
+        for (const fact of deliveryOf(records)) assert.doesNotMatch(fact.text, /descending|FEEDBACK|non-default/);
+      } finally {
+        await rm(ctx.projectRoot, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: "236/05 E2 E3 · a clean spec contributes only its capability and an unfinished spec contributes nothing",
+    async run() {
+      const ctx = await makeStream();
+      try {
+        const delivered = "## Delivered\n### CSV export\nA filtered page is exported.\n";
+        await specExport(ctx.workDir, "13", delivered);
+        await specExport(ctx.workDir, "14", delivered + "## Lessons\n### R1 · Draft\n**Lesson:** Test descending rows.\n", "in-review");
+        const records = await buildRecords(null, ctx);
+        assert.deepEqual(records.map(r => [r.item, r.recordType, r.title]), [["13", "capability", "CSV export"]]);
+      } finally {
+        await rm(ctx.projectRoot, { recursive: true, force: true });
+      }
+    },
+  },
   {
     name: "236/04 E6 · fresh indexing ignores a draft and an interrupted publication until both receipts agree",
     async run() {

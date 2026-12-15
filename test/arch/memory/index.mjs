@@ -89,7 +89,10 @@ import { archTests as acdRecallPickIsInjectedTests } from "./acd-recall-pick-is-
 // permission bypass, in a temp directory with the environment scrubbed (ADR-004 §2–§4).
 import { archTests as acdRecallPickLaunchTests } from "./acd-recall-pick-launch.test.mjs";
 
+import { archTests as lessonSourceTests } from "./acd-lesson-source.test.mjs";
+
 export const tests = [
+  ...lessonSourceTests,
   ...acdAnchorTaxonomyAdditiveTests,
   ...acdAnchorGroundingSeedTests,
   ...acdAnchorFreshnessDeclaredTests,

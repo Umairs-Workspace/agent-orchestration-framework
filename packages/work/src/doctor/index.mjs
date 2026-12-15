@@ -1,6 +1,7 @@
 import path from "node:path";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { readWorkItemView } from "../store/work-item-store.mjs";
+import { lessonSource } from "../memory-accounting.mjs";
 import { isDriver, isDependTarget, siblingDependencyNumber } from "../dependencies.mjs";
 import { ITEM_RE, BACKLOG_ITEM_RE, BACKLOG_ROOT, ARCHIVE_ROOT, BOARD_KEY_FILE, RECORD_DOC_BY_TYPE } from "../identity.mjs";
 import { statusCoherenceGroup, lifecycleCompletenessGroup, cacheAuthorityGroup } from "./coherence.mjs";
@@ -17,6 +18,7 @@ import { rubricTraceabilityGroup, declaredReportFrom } from "./rubric.mjs";
 import { loopRecordLane, EXECUTION_RECORD_BASENAME } from "./loop-record.mjs";
 import { runOpenOnDoneItemLane } from "./run-open.mjs";
 import { DECISIONS_DOC } from "@aof/contracts/decision-record";
+import { isSpecMilestone } from "@aof/contracts/work-plan";
 import { renamedConfigKeys } from "@aof/contracts/legacy-run-values";
 import { decisionsLane } from "./decisions.mjs";
 import { dependsLane } from "./depends.mjs";
@@ -458,7 +460,7 @@ async function buildSnapshot(workDir, { cache = null, selfNode = null, projectRo
     // THE BOUNDARY, NAMED RATHER THAN DISCOVERED: this is exactly the set doctor
     // already reads — the CONVENTION_DOCS plus the record doc — and NOT a
     // document more. Story 85 added `OUTCOME.md` to that set for its PRESENCE, so its
-    // text arrives here too; no lane parses it, and none may start to without saying so,
+    // text arrives here too. Only the selected lesson section feeds lesson controls,
     // because every consumer names the files it reads (`REGISTER_FILES` /
     // `MEMORY_SOURCE_FILES` in the controls lane) rather than walking this map. `STATE.md` is therefore outside the controls lane's reach, which
     // is what `00_one-lane-that-reads-and-never-runs.feature`'s last scenario buys
@@ -597,6 +599,10 @@ async function buildSnapshot(workDir, { cache = null, selfNode = null, projectRo
       docs: overlaid.docs,
       docSizes,
       docTexts,
+      // The controls lane may cite published lessons, never arbitrary OUTCOME headings.
+      ...(isSpecMilestone(item.type, meta.delivery)
+        ? { lessonText: lessonSource({ ...item, meta, docTexts })?.text ?? "" }
+        : {}),
       hasTasks: taskFiles.hasTasks,
       // milestone 135 / ADR-001 §3 — what the story probe answered, keyed by practice, or null when
       // no probe ran or it answered nothing (see the probe above).

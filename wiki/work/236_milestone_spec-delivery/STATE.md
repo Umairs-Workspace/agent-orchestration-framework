@@ -28,6 +28,13 @@ correction. Checks included the two application bindings on resume, the
 operator-only answer, stale evidence, draft exclusion and close recovery.
 No blocker remains for 04.
 
+Story 05 passed 151 registered checks and 28 native doctor and validation
+checks. The scoped gates passed with three warnings. Inline structural,
+behavioural, craft and security review found no blocker. The lesson reader
+lives with accounting so session startup imports no lesson grammar. Only
+quality checks see drafts. The published owner supplies the source location
+for index records, promotion metadata, audit citations and recurrence advice.
+
 ## Feedback (for retro)
 
 - **236/04 archive handover, 2026-12-15.** Run `20261215T124615786Z-0001`

@@ -7,7 +7,9 @@ import { createWorkDoctor } from '../src/doctor/index.mjs';
 import { isDriver } from '../src/dependencies.mjs';
 import { syncGroup, syncLine, syncSummary, durationLabel } from '../src/doctor/sync.mjs';
 import { daemonCostGroup, ageLabel } from '../src/doctor/daemon-cost.mjs';
-import { statusCoherenceGroup, lifecycleCompletenessGroup } from '../src/doctor/coherence.mjs';
+import { statusCoherenceGroup, lifecycleCompletenessGroup, cacheAuthorityGroup } from '../src/doctor/coherence.mjs';
+import { lessonMetaLane } from '../src/doctor/lesson-meta.mjs';
+import { specReceipt } from '../src/records.mjs';
 
 async function scratch(run) {
   const parent = await realpath(os.tmpdir());
@@ -15,6 +17,46 @@ async function scratch(run) {
   try { await run(root); }
   finally { assert.equal(path.dirname(await realpath(root)), parent); await rm(root, { recursive: true, force: true }); }
 }
+
+test('236/05 E2 · only a scenario milestone needs stories and separate verification and retrospective records', () => scratch(async root => {
+  const doctor = createWorkDoctor({ diagramsGroup: () => [] });
+  const dir = path.join(root, '13_milestone_export');
+  await mkdir(dir);
+  const receipt = specReceipt('a'.repeat(64));
+  const delivered = '## Delivered\n### Export\nCSV rows follow display order.\n';
+  await writeFile(path.join(dir, 'OUTCOME.md'), delivered + receipt + '\n');
+  const expected = ['milestone-no-stories', 'missing-retrospective', 'missing-verification'];
+  for (const delivery of ['spec', 'acceptance-criteria', undefined]) {
+    const field = delivery ? `delivery: ${delivery}\n` : '';
+    await writeFile(path.join(dir, 'SPEC.md'), `---\ntype: milestone\nstatus: done\n${field}---\n${receipt}\n`);
+    const findings = await doctor.doctorWork(root, {}, '13');
+    assert.deepEqual(findings.map(f => f.code).filter(code => expected.includes(code)).sort(), delivery === 'spec' ? [] : expected);
+    const remote = { ref: '13', type: 'milestone', statusFrom: 'cache', reportedBy: 'other', meta: { delivery, status: 'done' } };
+    assert.deepEqual(cacheAuthorityGroup({ items: [remote] }).map(f => f.code), delivery === 'spec' ? [] : ['cache-incomplete']);
+  }
+}));
+
+test('236/05 R2 · archived spec advice cites OUTCOME and controls see only published lesson headings', () => scratch(async root => {
+  const doctor = createWorkDoctor({ diagramsGroup: () => [] });
+  const dir = path.join(root, 'archive', '12_milestone_export');
+  await mkdir(dir, { recursive: true });
+  const receipt = specReceipt('b'.repeat(64));
+  await writeFile(path.join(dir, 'SPEC.md'), `---\ntype: milestone\ndelivery: spec\nstatus: done\n---\n${receipt}\n`);
+  const outcome = path.join(dir, 'OUTCOME.md');
+  const body = '## Delivered\n### R2 · Export\n## Lessons\n### R1 · Order\n- **Kind:** unknown\n';
+  await writeFile(outcome, body);
+  await writeFile(path.join(dir, 'RETROSPECTIVE.md'), '## R3 · Wrong document\n');
+  assert.equal((await doctor.buildSnapshot(root)).items[0].lessonText, '');
+  await writeFile(outcome, body + receipt + '\n');
+  const snapshot = await doctor.buildSnapshot(root);
+  assert.match(snapshot.items[0].lessonText, /R1 · Order/);
+  assert.doesNotMatch(snapshot.items[0].lessonText, /R2|R3/);
+  const findings = lessonMetaLane(snapshot);
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].severity, 'warn');
+  assert.equal(findings[0].path, outcome);
+  assert.match(findings[0].message, /1 lesson.*R1/);
+}));
 
 test('doctor reads execution only when a record exists and uses supplied projection', () => scratch(async root => {
   const calls = [];
