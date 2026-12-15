@@ -1,0 +1,28 @@
+{
+  "runId": "20261215T012333483Z-0000",
+  "itemRef": "236/01",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "236/01",
+      "node": null,
+      "buildRunId": "20261215T012333483Z-0000",
+      "unavailable": true
+    }
+  },
+  "createdAt": "2026-12-15T01:23:33.483Z",
+  "updatedAt": "2026-12-15T01:30:25.184Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

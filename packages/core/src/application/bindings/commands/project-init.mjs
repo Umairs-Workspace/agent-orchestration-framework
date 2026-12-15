@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { selectRuntimes } from "../../../prompt.mjs";
 import { RUNTIME_FLAGS, hasRuntimeOptions, parseRuntimes } from "../../../spine/flags.mjs";
 import { commandError } from "@aof/contracts/error";
+import { NEW_PROJECT_DELIVERY } from "@aof/contracts/delivery";
 import { mergeLock } from "../../../lock.mjs";
 
 export function assembleCommandsProjectInit({ fsServices, workspaceWriterServices, workspaceServices }) {
@@ -23,7 +24,7 @@ export function assembleCommandsProjectInit({ fsServices, workspaceWriterService
   // (d4, PAID): init writes the lock READ-MERGED (writeInstallLock -> mergeLock) — the
   // writeLock read-merge adoption is the d4 item, deliberately untouched here.
 
-  const { writeText } = fsServices;
+  const { readJson } = fsServices;
   const { writeWorkspaceConfig } = workspaceWriterServices;
 
   const { isLegacyConfigOnlyProject } = workspaceServices;
@@ -68,10 +69,12 @@ export function assembleCommandsProjectInit({ fsServices, workspaceWriterService
       const targetDir = input.targetDir;
       const paths = workspacePaths(targetDir);
 
-      if (!input.force && existsSync(paths.configPath)) {
+      const existing = existsSync(paths.configPath);
+      if (!input.force && existing) {
         throw commandError(`Config already exists at ${paths.configPath}. Re-run with --force to replace it.`, "config-exists", 400);
       }
-      if (!input.force && await isLegacyConfigOnlyProject(targetDir)) {
+      const legacy = !existing && await isLegacyConfigOnlyProject(targetDir);
+      if (!input.force && legacy) {
         throw commandError(`Legacy config already exists at ${legacyConfigPath(targetDir)}. Run aof project migrate to create .aof/ explicitly.`, "legacy-config", 400);
       }
 
@@ -79,6 +82,11 @@ export function assembleCommandsProjectInit({ fsServices, workspaceWriterService
         return { dryRun: true, configPath: paths.configPath, lockPath: paths.lockPath, runtimes: input.runtimes };
       }
 
+      // A forced scaffold replaces assets. Keep the project's delivery choice,
+      // including an absent key in a project that predates delivery selection.
+      const delivery = existing || legacy
+        ? (await readJson(existing ? paths.configPath : legacyConfigPath(targetDir)))?.work?.delivery
+        : NEW_PROJECT_DELIVERY;
       await writeWorkspaceConfig(targetDir, {
         name: path.basename(targetDir),
         resources: [],
@@ -86,6 +94,7 @@ export function assembleCommandsProjectInit({ fsServices, workspaceWriterService
         packages: [],
         $schema: "https://aof.local/schemas/aof.schema.json",
         runtimes: input.runtimes,
+        ...(delivery !== undefined ? { work: { delivery } } : {}),
       });
       await writeInstallLock(targetDir, input.runtimes);
       return { dryRun: false, configPath: paths.configPath, lockPath: paths.lockPath, runtimes: input.runtimes };

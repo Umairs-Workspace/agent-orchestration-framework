@@ -2,7 +2,8 @@
 export const DECISIONS_DOC = "DECISIONS.md";
 export const DECISION_ID = String.raw`D[1-9]\d*`;
 const heading = new RegExp(`^## (${DECISION_ID}) · (.+)$`);
-const field = /^- \*\*(Settles|Decision|Evidence|Why|Taken|Stage):\*\*(.*)$/u;
+const field = /^- \*\*(Settles|Decision|Evidence|Why|Taken|Stage|Assumption|Check|Resolution):\*\*(.*)$/u;
+const replaces = new RegExp(String.raw`\b(?:supersedes?|replaces?)\s+[*_\x60]*(${DECISION_ID})[*_\x60]*(?![\p{L}\p{N}])`, "iu");
 const required = ["settles", "decision", "evidence", "why", "taken"];
 
 function evidencePointers(value) {
@@ -41,12 +42,17 @@ export function readDecisions(text) {
           conflicting.add(current);
         }
         seenFields.add(key);
-        current[key] = key === "evidence" ? evidencePointers(match[2]) : match[2].trim();
+        current[key] = key === "evidence" || key === "resolution" ? evidencePointers(match[2]) : match[2].trim();
       }
     }
   }
   for (const entry of entries) {
     entry.missing = required.filter(key => entry[key].length === 0);
+    if (entry.assumption !== undefined || entry.check !== undefined || entry.resolution !== undefined) {
+      if (!entry.assumption) entry.missing.push("assumption");
+      if (entry.check === "") entry.missing.push("check");
+      if (entry.resolution?.length === 0) entry.missing.push("resolution");
+    }
     if (entry.stage !== undefined && !["refine", "build", "verify"].includes(entry.stage)) entry.missing.push("stage");
     entry.complete = entry.missing.length === 0 && !conflicting.has(entry);
   }
@@ -58,4 +64,34 @@ export function readDecisions(text) {
 export function decisionNamed(register, id) {
   if (!register || register.duplicates.includes(id)) return null;
   return register.entries.find(entry => entry.id === id) ?? null;
+}
+
+// Keep replacement semantics identical in summaries and independent review.
+export function decisionReplacement(entry) {
+  const match = replaces.exec(entry.decision) ?? replaces.exec(entry.settles);
+  if (!match) return null;
+  const content = [entry.settles, entry.decision].map(value => value.replace(replaces, (_, id) => "Replaces " + id.toUpperCase()));
+  return { target: match[1].toUpperCase(), content };
+}
+
+// Only ids and counts cross the board boundary. A bad register must never look empty.
+export function decisionSummary(register) {
+  if (!register || register.malformed?.length || register.duplicates.length) return null;
+  const active = new Map();
+  const seen = new Set();
+  for (const entry of register.entries) {
+    if (!entry.complete) return null;
+    const change = decisionReplacement(entry);
+    if (change) {
+      if (!seen.has(change.target)) return null;
+      active.delete(change.target);
+    }
+    seen.add(entry.id);
+    active.set(entry.id, entry);
+  }
+  return {
+    count: register.entries.length,
+    activeIds: [...active.keys()],
+    assumptionIds: [...active.values()].filter(entry => entry.assumption && !entry.resolution).map(entry => entry.id),
+  };
 }

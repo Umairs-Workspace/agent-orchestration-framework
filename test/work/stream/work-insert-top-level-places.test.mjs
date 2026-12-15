@@ -48,6 +48,74 @@ import { importSpecifiers } from "../../support/module-family.mjs";
 import { buildThreeRootFixture } from "./work-backlog-archive-enumerate.test.mjs";
 
 export const workInsertTopLevelPlacesTests = [
+  ...[
+    ["E4 Claude Code backlog", "spec", "acd", "acceptance-criteria", false],
+    ["E5 Codex immediate", "acceptance-criteria", "spec", "spec", true],
+    ["immediate alias", "spec", "acd", "acceptance-criteria", true],
+    ["backlog override", "acceptance-criteria", "spec", "spec", false],
+    ["project default", "spec", undefined, "spec", false],
+    ["legacy fallback", undefined, undefined, "acceptance-criteria", false],
+  ].map(([label, projectDefault, delivery, expected, immediate]) => ({
+    name: `work/236-00 01 ${label} persists the resolved method through promotion`,
+    run: () => withInsertFixture(async ({ workspace, workDir }) => {
+      const slug = "access-policy";
+      const choice = delivery === undefined ? {} : { delivery };
+      const result = await invoke("work:insert-milestone", { slug, resolveDelivery: true, ...choice }, { workspace });
+      assert.deepEqual(result, { delivery: expected });
+      assert.deepEqual(await readdir(workDir), []);
+
+      const leaf = await scaffoldBacklogDriver(workspace, { type: "milestone", slug, today: TODAY, ...choice });
+      const spec = await readFile(path.join(leaf.dir, "SPEC.md"), "utf8");
+      assert.equal(frontmatterLine(spec, "number"), "number:");
+      assert.equal(frontmatterLine(spec, "delivery"), `delivery: ${expected}`);
+      assert.equal(spec.includes("## Acceptance"), expected === "spec");
+      assert.equal(spec.includes("## Stories"), expected !== "spec");
+      assert.equal(workspace.config.work.delivery, projectDefault);
+
+      if (!immediate) workspace.config.work.delivery = expected === "spec" ? "acceptance-criteria" : "spec";
+      const promoted = await invoke("work:promote", { slug }, { workspace });
+      assert.equal(promoted.created.ref, "00");
+      const promotedPath = path.join(promoted.created.dir, "SPEC.md");
+      const readMethod = async () => frontmatterLine(await readFile(promotedPath, "utf8"), "delivery");
+      assert.equal(await readMethod(), `delivery: ${expected}`);
+      if (immediate) {
+        workspace.config.work.delivery = expected;
+        const sibling = await invoke("work:insert-milestone", { slug: "sibling", at: 1, delivery: projectDefault }, { workspace });
+        workspace.config.work.delivery = projectDefault;
+        assert.equal(await readMethod(), `delivery: ${expected}`);
+        assert.equal(frontmatterLine(await readFile(path.join(sibling.created.dir, "SPEC.md"), "utf8"), "delivery"), `delivery: ${projectDefault}`);
+      }
+    }, { work: { dir: "./wiki/work", delivery: projectDefault } }),
+  })),
+  {
+    name: "work/236-00 01 positioned insert pins explicit delivery ahead of the project default",
+    run: () => withInsertFixture(async ({ workspace, workDir }) => {
+      await buildTopLevelMilestones(workDir, 2);
+      const result = await invoke("work:insert-milestone", { slug: "policy", at: 1, delivery: "acceptance-criteria" }, { workspace });
+      assert.equal(result.created.ref, "01");
+      assert.equal(frontmatterLine(await readFile(path.join(result.created.dir, "SPEC.md"), "utf8"), "delivery"), "delivery: acceptance-criteria");
+      assert.equal(workspace.config.work.delivery, "spec");
+    }, { work: { dir: "./wiki/work", delivery: "spec" } }),
+  },
+  {
+    name: "work/236-00 01 E6 invalid project or explicit delivery refuses before backlog or slot allocation",
+    run: () => withInsertFixture(async ({ workspace, workDir }) => {
+      await buildTopLevelMilestones(workDir, 2);
+      const before = await snapshot(workDir);
+      for (const [projectDefault, delivery] of [["spec", "fast"], ["fast", undefined], ["fast", "spec"]]) {
+        workspace.config.work.delivery = projectDefault;
+        for (const action of [{ resolveDelivery: true }, { at: 0 }]) {
+          await assert.rejects(
+            invoke("work:insert-milestone", { slug: "invalid", ...action, delivery }, { workspace }),
+            error => error.code === "invalid-delivery" && /fast.*spec.*acceptance-criteria/.test(error.message),
+          );
+        }
+        assert.equal(existsSync(path.join(workDir, "backlog")), false);
+        assert.deepEqual(sorted(await snapshot(workDir)), sorted(before));
+      }
+      await assert.rejects(invoke("work:insert-milestone", { slug: "invalid", at: 0, resolveDelivery: true }, { workspace }), { code: "insert-flag-conflict" });
+    }),
+  },
   // Headline: insert-milestone places the new milestone at P and every
   // pre-existing item >= P shifts up by exactly one.
   {

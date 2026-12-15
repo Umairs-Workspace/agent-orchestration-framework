@@ -158,7 +158,7 @@ export function createRangeRunner({ rangeDir, resolveItemExact, readDocument, re
   // dependents, finding }) → void` is the --autonomous decision session.
   // `builtAndReviewed(ref)` answers whether a held member has nothing left to build: a milestone's stories are all in
   // review, which its own status never says.
-  async function runRange({ plan, input = {}, ctx, runItem, decide, bound = 1, narrate = async () => {}, builtAndReviewed = async () => false }) {
+  async function runRange({ plan, input = {}, ctx, runItem, decide, bound = 1, narrate = async () => {}, builtAndReviewed = async () => false, directMembers = new Set() }) {
     const range = plan.item;
     const record = (await readRecord(ctx.workspace, range)) ?? {
       schema: RANGE_RECORD_SCHEMA, range, startedAt: clock(), flags: {}, nodes: {}, decisions: {}, gates: {}, posted: {},
@@ -238,7 +238,9 @@ export function createRangeRunner({ rangeDir, resolveItemExact, readDocument, re
         // Every member that finished is recorded before a sibling's halt is answered, so a re-run never repeats it.
         const unfinished = [];
         for (const { node, status, holdVerify, answer } of results) {
-          const reached = status === "done" || (holdVerify === true && (status === "in-review" || await builtAndReviewed(node.ref)));
+          const reached = status === "done" || (holdVerify === true && (directMembers.has(node.ref)
+            ? answer?.heldAtVerify === true
+            : status === "in-review" || await builtAndReviewed(node.ref)));
           if (reached) settle(record, node.id, "done", { status });
           else unfinished.push({ node, status, answer });
         }
@@ -307,7 +309,7 @@ export function createRangeRunner({ rangeDir, resolveItemExact, readDocument, re
           if (decided.answer === REJECT) return await halt("approval-refused", { ref: node.members.join(", "), members: node.members });
           for (const ref of node.members) {
             if ((await statusOf(ref)) === "done") continue;
-            const answer = await runItem(ref, { holdVerify: false });
+            const answer = await runItem(ref, { holdVerify: false, ...(directMembers.has(ref) ? { resume: true } : {}) });
             const status = answer?.status ?? (await statusOf(ref));
             if (status !== "done") return await halt("item-not-finished", { ref, status, ...(answer?.halt ? { loop: answer.halt } : {}) });
           }

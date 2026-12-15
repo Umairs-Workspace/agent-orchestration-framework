@@ -26,6 +26,9 @@ export const START_USAGE = "aof work start <ref|range> [--dry-run] [--hand-off] 
 const RUN_FLAGS = Object.freeze(["level", "model", "thinking", "autonomous", "refine", "noRepair", "noCodeReview", "noDecisionReview", "quiet", "supervised"]);
 const runFlagsOf = (input) => Object.fromEntries(RUN_FLAGS.filter((key) => input[key] !== undefined).map((key) => [key, input[key]]));
 const exists = (file) => stat(file).then(() => true, () => false);
+// A direct owner stays in progress at a joint gate. Only its own held loop can attest to the checkpoint.
+const memberAct = (act, ref, holdVerify) => act?.act === "halt" ? { halt: act }
+  : holdVerify && act?.act === "done" && act.ref === ref ? { heldAtVerify: true } : {};
 const listOf = (value) => (value === undefined ? [] : Array.isArray(value) ? value : [value]);
 // The words a resume carries to a member's own loop (229/05).
 const resumeWords = (input) => ({ ...(input.reclaim === true ? { reclaim: true } : {}), ...(Number.isSafeInteger(input.cap) ? { cap: input.cap } : {}) });
@@ -88,9 +91,9 @@ export function createLaneItemRunner({ invokeRegistered, spawnLoop, commitLane, 
     const read = item?.dir == null || readPlan == null ? null : await readPlan(item.dir);
     const plan = read?.plan != null && validatePlan(read.plan, { path: read.path }).length === 0 ? read.plan : null;
     if (plan == null) return MAX_FUSE_MS;
-    const { steps, caps } = planSteps({ type: item?.type, plan, noCodeReview: flags.noCodeReview === true });
+    const { steps, caps, direct } = planSteps({ type: item?.type, plan, noCodeReview: flags.noCodeReview === true });
     let stories = 1;
-    if (item?.type === "milestone") {
+    if (item?.type === "milestone" && !direct) {
       const rows = await invokeRegistered("work:list", {}, ctx);
       stories = (Array.isArray(rows) ? rows : []).filter((row) => row.parent === item.ref && row.type === "story").length;
       if (stories === 0) return MAX_FUSE_MS;
@@ -184,7 +187,7 @@ export function createLaneItemRunner({ invokeRegistered, spawnLoop, commitLane, 
     }
     if (merge?.outcome === "refused" || merge?.outcome === "conflict") return { status: null, lane, halt: { stop: `lane-merge-${merge.outcome === "conflict" ? "conflict" : "refused"}`, ref } };
     await invokeRegistered("work:dispatch", { cleanup: true, ref, remove: true }, ctx).catch(() => null);
-    return { status: (await resolveItemExact(ctx, ref))?.status ?? null, lane, ...(account?.act?.act === "halt" ? { halt: account.act } : {}) };
+    return { status: (await resolveItemExact(ctx, ref))?.status ?? null, lane, ...memberAct(account?.act, ref, holdVerify) };
   };
 }
 
@@ -234,11 +237,12 @@ export function createStartCommand({ loop, rangePlans, rangeRunner, invoke, laun
     const answer = await invokeRegistered("work:assess", assessInput(input, { dryRun: true }), ctx);
     const held = await heldPlan(answer, ctx);
     const { probe, lines } = await flagsProbe(answer.item, input, ctx);
-    const pending = !held && (answer.type === "range"
+    const pending = (answer.type === "range"
       ? (answer.members ?? []).filter((member) => member.judgement === "needed").map((member) => member.ref)
       : answer.judgement === "needed" ? [answer.item] : []);
     // "The default plan" is a plan the type alone decides; one that still awaits a judgement is the mechanical plan.
-    return { ref: answer.item, type: answer.type, dryRun: true, plan: answer.plan, held, default: answer.type !== "range" && !held && pending.length === 0 && isDefaultPlan(answer.plan), judgementPending: pending, flags: lines, probe };
+    return { ref: answer.item, type: answer.type, dryRun: true, plan: answer.plan, held,
+      ...(answer.members?.some(member => member.delivery) ? { members: answer.members } : {}), default: answer.type !== "range" && !held && pending.length === 0 && isDefaultPlan(answer.plan), judgementPending: pending, flags: lines, probe };
   }
 
   // The judgement session for each item that needs one: `/aof:assess <ref>`, before any refine, build or verify.
@@ -261,7 +265,8 @@ export function createStartCommand({ loop, rangePlans, rangeRunner, invoke, laun
     if (decisionFlags(input) || checked.plan?.steps?.some(step => step.step === STEP.decisionReview)) await flagsProbe(checked.item, input, ctx);
     // `--joint-gate` on a range that already holds a plan re-assesses it, so the gate is in the plan the run and the
     // accept gate read (a re-assessment keeps what the plan holds and only adds).
-    const held = (await heldPlan(checked, ctx)) && !(input.jointGate === true && checked.type === "range");
+    const changed = checked.current === false || checked.members?.some(member => member.current === false);
+    const held = !changed && (await heldPlan(checked, ctx)) && !(input.jointGate === true && checked.type === "range");
     let assessed = checked;
     if (!held) assessed = await invokeRegistered("work:assess", assessInput(input), ctx);
     // A held plan still waiting on its judgement (a failed or never-run /aof:assess) is judged too: the assessment
@@ -284,7 +289,8 @@ export function createStartCommand({ loop, rangePlans, rangeRunner, invoke, laun
     const dispatch = await invokeRegistered("work:dispatch", { list: true }, ctx).catch(() => null);
     const bound = Number.isSafeInteger(dispatch?.bound) && dispatch.bound > 0 ? dispatch.bound : 1;
     const builtAndReviewed = async (ref) => (await invokeRegistered("work:next", { scope: ref, throughReview: true }, ctx).catch(() => null))?.state === "done";
-    const account = await rangeRunner.runRange({ plan, input, ctx, runItem, decide, bound, narrate, builtAndReviewed });
+    const directMembers = new Set((assessed.members ?? []).filter(member => member.delivery === "spec").map(member => member.ref));
+    const account = await rangeRunner.runRange({ plan, input, ctx, runItem, decide, bound, narrate, builtAndReviewed, directMembers });
     return { scope: assessed.item, start: startFacts, range: account, act: account.state === "done" ? { act: "done" } : account.state === "waiting" ? { act: "wait", waitingOn: account.waitingOn } : { act: "halt", ...account.halt } };
   }
 
@@ -296,7 +302,7 @@ export function createStartCommand({ loop, rangePlans, rangeRunner, invoke, laun
       runItem: ctx.rangeItemRunner ?? (async (ref, { holdVerify, resume = false }) => {
         const resumed = resume && await hasDeclaredLoop(ref, ctx);
         const state = await runItemLoop(ref, { ...runFlagsOf(input), ...(holdVerify ? { holdVerify: true } : {}), ...(resumed ? { resume: true, ...resumeWords(input) } : {}) });
-        return { status: null, ...(state?.act?.act === "halt" ? { halt: state.act } : {}) };
+        return { status: null, ...memberAct(state?.act, ref, holdVerify) };
       }),
       decide: ctx.rangeDecider ?? (async ({ spike, dependents }) => {
         for (const ref of dependents) await invokeRegistered("work:drive-assess", { ref, autonomous: true, decide: spike }, ctx);
@@ -417,6 +423,11 @@ export function renderStart(result) {
       lines.push(`${result.ref} — ${result.held ? "the plan it holds" : "the mechanical plan"}: ${result.plan.steps.map((step) => step.step).join(", ")}.`);
       for (const step of result.plan.steps.filter((entry) => entry.reason)) lines.push(`  ${step.step} — ${step.reason}`);
     }
+    for (const member of result.members ?? []) {
+      if (member.delivery) lines.push([member.ref, member.delivery, member.steps.join(" → "), member.deliveryReason].filter(Boolean).join(" · "));
+    }
+    const assessed = result.plan?.assessed;
+    if (assessed?.delivery) lines.push([assessed.delivery, assessed.deliveryReason].filter(Boolean).join(" — "));
     for (const ref of result.judgementPending ?? []) lines.push(`judgement pending: /aof:assess would run${result.type === "range" ? ` for ${ref}` : ""}.`);
     lines.push(`Run flags: ${result.flags.join("; ")}.`);
     lines.push("Dry run: nothing written, no session started.");

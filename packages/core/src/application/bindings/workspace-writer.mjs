@@ -31,6 +31,7 @@ export function assembleWorkspaceWriter({ fsServices, configEditorServices, work
       name: config.name ?? "assistant-project",
       resources,
       packages: config.packages ?? [],
+      ...(config.work ? { work: config.work } : {}),
       ...(config.items ? { items: config.items } : {}),
       ...(config.runtimes ? { runtimes: config.runtimes } : {})
     }, null, 2)}\n`);

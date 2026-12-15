@@ -809,13 +809,13 @@ export function codeReviewOn(declaration) {
   return declaredCodeReview(declaration?.codeReview)?.on === true;
 }
 
-// 229/ADR-003 §3 — CODE REVIEW FOR ONE ITEM. Only a story is reviewed (a chore or a spike the plan builds
-// on the item itself never is). A flag or a setting reviews every story, its plan's or not: it adds the
+// 229/ADR-003 §3 — CODE REVIEW FOR ONE ITEM. A story or a directly built milestone can be reviewed.
+// A flag or a setting reviews every such item, its plan's or not: it adds the
 // step for the run. A run that only plans turned review on reviews only the stories whose OWN plan holds
 // the step, so a plan never reviews its neighbour. `steps` is the item's `planSteps` answer, absent when
 // it has no written plan; an item whose type is not known is judged by the run, as before 229.
-export function codeReviewFor(declaration, { type, steps } = {}) {
-  if (!codeReviewOn(declaration) || (type != null && type !== "story")) return false;
+export function codeReviewFor(declaration, { type, steps, direct } = {}) {
+  if (!codeReviewOn(declaration) || (type != null && type !== "story" && !(type === "milestone" && direct))) return false;
   return declaredCodeReview(declaration.codeReview)?.source !== "plan" || (Array.isArray(steps) && steps.includes("code-review"));
 }
 
@@ -1496,7 +1496,8 @@ export function decideLoopPhase(input = {}) {
       alternative: `aof work drive verify ${ref}`,
     });
   }
-  if (type === "milestone") {
+  const direct = type === "milestone" && input.direct === true;
+  if (type === "milestone" && !direct) {
     const phase = (input.stories?.total ?? 0) === 0 ? "refine" : "verify";
     // 143/01 (ADR-002 §4) — under `whole-item` the BREAK-DOWN drive (a milestone with no stories) is
     // the cascade: it carries `all: true`. Every other decision is unchanged, so a cascade that
@@ -1507,7 +1508,7 @@ export function decideLoopPhase(input = {}) {
   // 229/ADR-003 §2 — a chore or a spike runs its plan's `build` and `verify` on the item itself, which
   // replaces the `unmapped-item-type` halt. With no steps handed in the old halt stands, so a caller that
   // never asked `planSteps` is answered as before.
-  if ((type === "chore" || type === "spike") && Array.isArray(input.steps)) {
+  if ((direct || type === "chore" || type === "spike") && Array.isArray(input.steps)) {
     const gate = findingsOf(input.gate);
     if (gate) return gateRoute(input, ref, gate);
     if (next?.status === "in-review" || input.lastPhase === "build") return { act: "gate", ref: copyPlain(ref), command: "work:validate" };

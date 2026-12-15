@@ -3,12 +3,30 @@ import { readWorkItemView } from "./store/work-item-store.mjs";
 import { nextWork } from "./readiness.mjs";
 import { cacheAnswers, locallyChanged, projectedRow, reportedElsewhere, rowFingerprint } from "./local-change.mjs";
 import { processCostMeter } from "@aof/foundation/cost-meter";
+import { recordedDelivery } from "@aof/contracts/delivery";
+import { DECISIONS_DOC, decisionSummary, readDecisions } from "@aof/contracts/decision-record";
+import { parseFrontmatter } from "./records.mjs";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
+
+// A missing local register means there were no choices to record. A missing
+// worker copy is inconclusive. Only the ids and counts leave the reader.
+export async function readDecisionSummary(workspace, row, readWorkerDoc, options) {
+  const remote = row.answeredFrom === "cache" || row.dir == null;
+  try {
+    const text = remote
+      ? (await readWorkerDoc?.(workspace, row.ref, "DECISIONS", options))?.body
+      : await readFile(path.join(row.dir, DECISIONS_DOC), "utf8");
+    return typeof text === "string" ? decisionSummary(readDecisions(text)) : null;
+  } catch (error) {
+    return !remote && error.code === "ENOENT" ? decisionSummary(readDecisions("")) : null;
+  }
+}
 
 // Core supplies cache, execution and mesh collaborators explicitly.
 // 167/ADR-001 — `resolveWorkspaceId` names the workspace a read was for, on its cost count and on
 // its degrade line; absent, the pinned `config.mesh.workspaceId` is the only id it states.
-export function createWorkReader({ readCachedItemRows, reportDegrade, isUnderMeshWorktreesRoot, isUnderMeshSessionWorktreesRoot, isUnderMeshDispatchWorktreesRoot, resolveWorkspaceId = (workspace) => workspace?.config?.mesh?.workspaceId ?? null, costMeter = processCostMeter }) {
+export function createWorkReader({ readCachedItemRows, readWorkerDoc, sharedProjectionStore, reportDegrade, isUnderMeshWorktreesRoot, isUnderMeshSessionWorktreesRoot, isUnderMeshDispatchWorktreesRoot, resolveWorkspaceId = (workspace) => workspace?.config?.mesh?.workspaceId ?? null, costMeter = processCostMeter }) {
 // src/work/read.mjs — THE CACHE-FIRST READ SEAM (milestone 43 / story 06, ADR-005).
 //
 // THE DISEASE, in the milestone's own recorded words (43/03's accept note, from a live
@@ -302,7 +320,30 @@ async function buildStreamView(workspace, options = {}) {
     costMeter.count("cache-hit", labelled);
   }
 
-  return { view: { items, meta, frontmatter: frontmatterOf }, answeredFrom, provenance };
+  return { view: { items, meta, frontmatter: frontmatterOf, record: localView.record }, answeredFrom, provenance };
+}
+
+// Use the same snapshot as the list. A worker's slotted row must never pick up
+// the method of an older local scaffold, even if the worker's SPEC is missing.
+async function milestoneDelivery(workspace, view, row, options) {
+  try {
+    if (row.answeredFrom === "cache") {
+      const spec = await readWorkerDoc?.(workspace, row.ref, "SPEC", options);
+      if (typeof spec?.body !== "string") return null;
+      const meta = parseFrontmatter(spec.body);
+      if (meta.type !== "milestone" || (meta.slug && meta.slug !== row.slug)) return null;
+      return recordedDelivery(meta, spec.body);
+    }
+    const record = await view.record(row);
+    if (record?.fault || !record?.metadata) return null;
+    // A board projection can carry an explicit value without a document.
+    // Inferring a legacy method, however, requires a readable record.
+    if (record.recordText == null && !Object.hasOwn(record.metadata, "delivery")) return null;
+    return recordedDelivery(record.metadata, record.recordText);
+  } catch (error) {
+    reportDegrade("work-read-delivery", error, { ref: row.ref });
+    return null;
+  }
 }
 
 // stampRow(row, built) — rule 3, at ONE application point for every reader below. A
@@ -360,6 +401,11 @@ async function listItemsCacheFirst(workspace, options = {}) {
 async function findWorkCacheFirst(workspace, query, options = {}) {
   const built = await buildStreamView(workspace, options);
   const rows = stampRows(await findWork(workspace.workDir, query, { view: built.view }), built);
+  if (options.includeDelivery && rows.length === 1 && rows[0].type === "milestone") {
+    const [row] = rows;
+    row.delivery = await milestoneDelivery(workspace, built.view, row, options);
+    row.decisionSummary = await readDecisionSummary(workspace, row, readWorkerDoc, options);
+  }
   if (built.view.snapshot?.source !== "board") return rows;
   return Promise.all(rows.map(async row => {
     const item = built.view.items.find(item => item.ref === row.ref && item.dir === row.dir);
@@ -376,7 +422,20 @@ async function findWorkCacheFirst(workspace, query, options = {}) {
 // never re-implements the split over the seven-key row.
 async function listStreamCacheFirst(workspace, options = {}) {
   const built = await buildStreamView(workspace, options);
-  return stampRows(await listStream(workspace.workDir, { view: built.view, ...(options.all ? { all: true } : {}) }), built);
+  const rows = stampRows(await listStream(workspace.workDir, { view: built.view, ...(options.all ? { all: true } : {}) }), built);
+  if (!options.includeDelivery) return rows;
+  // Share one lazy projection handle across all remote milestone records.
+  // Decision registers are read only for a selected item, never on a list poll.
+  const batch = sharedProjectionStore?.(options);
+  try {
+    const readOptions = batch ? { ...options, openStore: batch.openStore } : options;
+    for (const row of rows) {
+      if (row.type === "milestone") row.delivery = await milestoneDelivery(workspace, built.view, row, readOptions);
+    }
+    return rows;
+  } finally {
+    batch?.close();
+  }
 }
 
 // nextWorkCacheFirst(workspace, scopeRef, options) — `nextWork`'s cache-first equivalent, and

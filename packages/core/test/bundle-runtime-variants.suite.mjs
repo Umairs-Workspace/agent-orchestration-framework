@@ -33,6 +33,29 @@ const highRisk = {
 };
 
 export const bundleRuntimeVariantTests = [
+  ...['1', '2'].map(version => ({
+    name: `236/00 E4–E6 Claude and Codex carry a milestone delivery override through each intake (v${version})`,
+    run() {
+      const outputs = renderBundleOutputs(loadBundle({ config: { version } }), { runtimes });
+      const template = output(outputs, '.aof/templates/work/milestone/SPEC.md').content;
+      assert.match(template, /^delivery: <delivery>$/mu);
+      assert.match(template, /## Acceptance[\s\S]+## Stories/u);
+      for (const runtime of runtimes) {
+        const add = output(outputs, procedurePath(runtime, 'add-milestone')).content;
+        const insert = output(outputs, procedurePath(runtime, 'insert-milestone')).content;
+        assert.match(add, /aof work insert-milestone <slug> --resolve-delivery \[--delivery <value>\] --json/u);
+        assert.match(add, /delivery: spec[\s\S]*delivery: acceptance-criteria/u);
+        assert.match(add, /aof work promote <slug> --json/u);
+        assert.match(insert, /aof work insert-milestone "<slug>" --at <P> \[--delivery <value>\] --json/u);
+        for (const body of [add, insert]) {
+          assert.match(body, /--delivery spec\|acceptance-criteria\|acd/u);
+          assert.match(body, /work\.delivery/u);
+          assert.match(body, /## Acceptance/u);
+          assert.match(body, /## Stories/u);
+        }
+      }
+    },
+  })),
   caseOf('221 the Claude and Codex refine and build procedures consult once at named points and the parent verifies the answer', () => {
     const outputs = renderBundleOutputs(loadBundle(), { runtimes: ['codex', 'claude', 'opencode'] });
     const hits = outputs.filter(item => item.content?.includes('aof work advise'));

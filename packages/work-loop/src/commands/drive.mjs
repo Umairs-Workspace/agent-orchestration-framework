@@ -33,6 +33,7 @@ import path from "node:path";
 
 // Core supplies application services; creating this interface starts no work.
 export function createPhaseDrivers({
+  assess,
   checkDecisions,
   decisionInputs,
   sessionDriver,
@@ -216,7 +217,17 @@ export function createPhaseDrivers({
     return review;
   }
 
-  async function refineInstruction(phase, item, ctx, recorded) {
+  async function phaseInstruction(phase, item, ctx, recorded, dryRun) {
+    if (item.type === "milestone" && ["build", "verify"].includes(phase) && assess) {
+      const preview = await assess({ ref: item.ref, dryRun: true }, ctx);
+      if (!dryRun && preview.current === false) {
+        throw commandError("Reassess " + item.ref + " before dispatching " + phase + ".", "plan-changed", 409);
+      }
+      if (preview.plan?.assessed?.delivery === "spec") {
+        return "\nDelivery is spec. Work directly on " + item.ref + " against SPEC.md and its recorded plan. " +
+          "Skip the story walk and breakdown. Preserve STATE.md, decisions and outstanding checks. Do not invent child stories.";
+      }
+    }
     if (phase !== "refine") return "";
     const gate = await checkDecisions?.(ctx, item, { inspect: true, choice: recorded?.brief?.loop?.decisionReview });
     if (!gate) return "";
@@ -255,7 +266,7 @@ export function createPhaseDrivers({
     const fix = phase === "build" && fixSource?.buildRun ? fixSource : null;
     const all = input.all === true || ctx.loopDrive?.all === true;
     if (phase === "build" && !input.dryRun) await checkDecisions?.(ctx, item, { choice: recorded?.brief?.loop?.decisionReview });
-    const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous: autonomous && !reviewing, halt, decide: input.decide ?? ctx.loopDrive?.decide ?? null }).replace(`/aof:${phase}`, `$aof-${phase}`) + await refineInstruction(phase, item, ctx, recorded);
+    const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous: autonomous && !reviewing, halt, decide: input.decide ?? ctx.loopDrive?.decide ?? null }).replace(`/aof:${phase}`, `$aof-${phase}`) + await phaseInstruction(phase, item, ctx, recorded, input.dryRun);
     const choice = selected.phases[sessionPhase];
     if (input.dryRun === true) return { ref: item.ref, phase, command, execution: selected, effort: { level: choice.effort, source: choice.effortSource }, model: { id: choice.model, source: choice.modelSource } };
     const briefItem = ctx.loopDrive?.briefItem ?? item;
@@ -714,7 +725,7 @@ export function createPhaseDrivers({
         if (decideGiven != null && phase !== "assess") {
           throw commandError(`--decide is the assess session's decision after a spike; \`aof work drive ${phase}\` does not take it.`, "drive-decide-assess-only", 400);
         }
-        const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous: autonomous && !reviewing, halt: haltGiven, decide: decideGiven }) + await refineInstruction(phase, item, ctx, recorded);
+        const command = phaseCommand(phase, item.ref, sessionAgentMode(ctx.workspace, phase), { all, autonomous: autonomous && !reviewing, halt: haltGiven, decide: decideGiven }) + await phaseInstruction(phase, item, ctx, recorded, input.dryRun);
         // milestone 70 / story 01 (ADR-005), story 141 — the SESSION model and effort, resolved per
         // phase from `work.agents.session` (distinct from the render-time role maps
         // `work.agents.models` / `work.agents.effort`; see src/session-model.mjs), with `--thinking`

@@ -12,7 +12,7 @@ import { StaleBadge } from "./StaleBadge";
 // on this view: the switcher button, each switcher row, the lane card under `all` focus.
 import { ArchivedPill, carriesArchivedMark } from "./ArchivedPill";
 import type { Derived } from "./model";
-import { gatesFor, laneCards, laneFor, titleOf } from "./model";
+import { deliveryLabel, gatesFor, laneCards, laneFor, titleOf } from "./model";
 import type { LaneCard } from "./model";
 import type { WorkItem } from "./api";
 import type { Freshness } from "./freshness.mjs";
@@ -66,6 +66,7 @@ export function BoardLanes({
   const countLabel =
     focus === "all"
       ? `${derived.milestones.length} milestone${derived.milestones.length === 1 ? "" : "s"} · full stream`
+      : focusedMilestone?.item.delivery === "spec" ? "Direct build"
       : `${focusedMilestone?.stories.length ?? 0} stor${(focusedMilestone?.stories.length ?? 0) === 1 ? "y" : "ies"}`;
 
   return (
@@ -98,12 +99,12 @@ export function BoardLanes({
       </div>
 
       {/* lanes */}
-      {focusedMilestone && focusedMilestone.stories.length === 0 && gatesFor(derived, focus).length === 0 ? (
-        <EmptyMilestone />
+      {focusedMilestone && focusedMilestone.item.delivery !== "spec" && focusedMilestone.stories.length === 0 && gatesFor(derived, focus).length === 0 ? (
+        <EmptyMilestone item={focusedMilestone.item} />
       ) : (
         <div
-          className="grid min-h-0 flex-1 gap-px bg-border"
-          style={{ gridTemplateColumns: "repeat(5, minmax(0, 1fr))" }}
+          className="grid min-h-0 flex-1 gap-px overflow-x-auto bg-border"
+          style={{ gridTemplateColumns: "repeat(5, minmax(144px, 1fr))" }}
           onClick={(e) => {
             // A click that did not land on a story card = empty lane area →
             // deselect (back to the milestone view).
@@ -227,6 +228,7 @@ function LaneCardView({
         </span>
       </div>
       <p className="mt-1.5 text-sm font-medium leading-snug">{titleOf(item)}</p>
+      {item.type === "milestone" ? <p className="text-xs text-muted-foreground">{deliveryLabel(item)}</p> : null}
       {/* The meta line: the barber bar or the short status text on the left, and
           the stale badge at the RIGHT end (`ml-auto`, `shrink-0`). The lane card
           has no status chip, so this is the local form of the global "immediately
@@ -280,14 +282,14 @@ function tone(t: "quiet" | "primary" | "accent" | "destructive"): string {
   return "var(--color-border)";
 }
 
-function EmptyMilestone() {
+function EmptyMilestone({ item }: { item: WorkItem }) {
   return (
     <div className="grid min-h-0 flex-1 place-items-center bg-muted p-10 text-center">
       <div className="flex flex-col items-center gap-3">
         <span className="inline-block h-12 w-12 rounded-full border-2 border-dashed border-muted-foreground/40" aria-hidden="true" />
         <p className="text-sm font-medium">No stories in this milestone yet</p>
         <p className="max-w-sm text-sm text-muted-foreground">
-          It's scaffolded but not started — nothing to review or run.
+          {item.delivery === "acceptance-criteria" ? "Awaiting refinement" : "Delivery unavailable"}
         </p>
       </div>
     </div>
@@ -325,7 +327,7 @@ function MilestoneSwitcher({
   const buttonLabel = focused ? `${focused.num} · ${titleOf(focused.item)}` : "All milestones";
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative min-w-0" ref={ref}>
       <button
         type="button"
         onClick={() => {
@@ -335,12 +337,12 @@ function MilestoneSwitcher({
           }
           onToggle();
         }}
-        className="flex items-center gap-2 rounded-md border border-border bg-background px-2.5 py-1 text-sm font-medium transition hover:border-primary/50"
+        className="flex max-w-full items-center gap-2 rounded-md border border-border bg-background px-2.5 py-1 text-sm font-medium transition hover:border-primary/50"
         aria-haspopup="listbox"
         aria-expanded={open}
       >
         {focused ? <StatusDot status={focused.item.status} size={8} /> : <span className="text-muted-foreground">✦</span>}
-        <span className="mono">{buttonLabel}</span>
+        <span className="mono truncate">{buttonLabel}</span>
         {/* 127/04 — an archived milestone's board says why the row is there: the pill after
             the mono label, in the button itself (DESIGN §Surface 2). */}
         {focused && carriesArchivedMark(focused.item) ? <ArchivedPill /> : null}

@@ -43,6 +43,7 @@ import { aofDirForConfig, readLocalConfig } from "../../workspace.mjs";
 import { LOCAL_ONLY_KEY, LOCAL_ONLY_KEYS, localOnlyMessage, perPersonSources } from "@aof/contracts/local-config";
 import { autoApproveDiagnostics, autoApproveSettingIn, resolveBenchmark } from "@aof/contracts/loop-bounds";
 import { designSystemDiagnostics } from "@aof/design-system/config";
+import { normalizeDelivery } from "@aof/contracts/delivery";
 export function assembleConfigInspect({ dslServices, fsServices, workspaceServices, degradeServices, workToolchainServices = null }) {
   const { loadConfig } = dslServices;
   const { loadProjectConfig } = dslServices;
@@ -1517,6 +1518,10 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
       return;
     }
     validateWorkAgents(work.agents, diagnostics);
+    if (Object.hasOwn(work, "delivery")) {
+      try { normalizeDelivery(work.delivery); }
+      catch (error) { diagnostics.push(diagnostic("error", "work.delivery", error.message, error.code)); }
+    }
     // 229/08 — the benchmark a plan's benchmark step runs, read by the loop's one resolver.
     const benchmark = resolveBenchmark(work.benchmark);
     if (benchmark.invalid != null) diagnostics.push(diagnostic("error", "work.benchmark", `${benchmark.invalid}.`, "benchmark-invalid"));

@@ -163,7 +163,7 @@ const switcherRows = (tree) => findAll(tree, (node) => node.type === "button" &&
 async function openSwitcher(app) {
   const button = switcherButton(app.tree());
   assert.ok(button, "the milestone switcher is on the page");
-  const wrapper = findAll(app.tree(), (node) => node.type === "div" && className(node) === "relative" && findAll(node, (inner) => inner === button).length > 0)[0];
+  const wrapper = findAll(app.tree(), (node) => node.type === "div" && className(node) === "relative min-w-0" && findAll(node, (inner) => inner === button).length > 0)[0];
   assert.ok(wrapper?.hostNode, "the switcher wrapper carries a bound host node (hostNodes: true)");
   wrapper.hostNode.getBoundingClientRect = () => ({ top: 0, bottom: 46, left: 8, right: 200, width: 192, height: 46 });
   await button.props.onClick();
@@ -402,7 +402,8 @@ export const boardBacklogAndArchiveTests = [
 
           const never = rowFacts(backlogRow(app.tree(), "search-the-fleet"));
           assert.equal(never.badges.length, 0, "search-the-fleet carries no badge");
-          assert.equal(never.children.length, 3, "…and ends in nothing — no fresh word, no placeholder");
+          assert.equal(never.children.length, 4, "milestone ends with its method, no fresh word or placeholder");
+          assert.match(textOf(never.last), /^(?:Delivery unavailable|Acceptance criteria|Spec)$/u);
 
           const fresh = rowFacts(backlogRow(app.tree(), "rotate-keys"));
           assert.equal(fresh.badges.length, 0, "rotate-keys (299s old) is fresh at mount");
@@ -544,7 +545,7 @@ export const boardBacklogAndArchiveTests = [
           const button = switcherButton(app.tree());
           const buttonChildren = elementChildren(button);
           assert.equal(buttonChildren[0].props?.role, "img", "the switcher button's first child is the status dot");
-          assert.equal(className(buttonChildren[1]), "mono", "…then the mono label");
+          assert.equal(className(buttonChildren[1]), "mono truncate", "…then the mono label");
           assert.equal(textOf(buttonChildren[1]), "12 · Theta");
           assert.ok(isPill(buttonChildren[2]), "…then the archived pill");
           assert.equal(textOf(buttonChildren[3]), "▾", "…then ▾");

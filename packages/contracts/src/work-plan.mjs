@@ -143,9 +143,20 @@ export function planStep(step, { source = "default", reason = null, attempts } =
 
 // The default plan for an item of `type`, before any signal. `attempts` is the resolved per-step
 // drive ceiling; the caller resolves it, because this leaf reads no config.
-export function defaultPlan({ item, type, at, stage = INITIAL_PLAN_STAGE, attempts }) {
-  const steps = (DEFAULT_PLAN_STEPS[type] ?? []).map((name) => planStep(name, { attempts }));
-  return { schema: PLAN_SCHEMA, item, type, assessed: { at, stage }, range: null, steps };
+export function isSpecMilestone(type, delivery) {
+  return type === "milestone" && delivery === "spec";
+}
+
+export function executionScopes(type, delivery) {
+  if (type === "story") return ["story"];
+  if (type === "milestone" && !isSpecMilestone(type, delivery)) return ["item"];
+  return ["story", "item"];
+}
+
+export function defaultPlan({ item, type, at, stage = INITIAL_PLAN_STAGE, attempts, delivery }) {
+  const names = isSpecMilestone(type, delivery) ? ["build", "verify"] : DEFAULT_PLAN_STEPS[type] ?? [];
+  const steps = names.map((name) => planStep(name, { attempts }));
+  return { schema: PLAN_SCHEMA, item, type, assessed: { at, stage, ...(delivery ? { delivery } : {}) }, range: null, steps };
 }
 
 // The plan with `step` added in its canonical place. A step already in the plan is kept as it is:
@@ -181,7 +192,7 @@ export function requiredSteps(plan) {
 // What the plan says of its own assessment (ADR-001 §2, amended at 229/00 and 229/01): when, at
 // which stage, the judgement marker, and the decisions it was assessed against — the milestone's ADR
 // ids and whether its SECURITY.md was there — so a re-assessment can tell new decisions from the same.
-const ASSESSED_KEYS = Object.freeze(["at", "stage", "judgement", "adrs", "security"]);
+const ASSESSED_KEYS = Object.freeze(["at", "stage", "judgement", "adrs", "security", "delivery", "deliveryReason", "revision"]);
 
 // The judgement marker (ADR-002 §1): `pending` until a model's judgement is added, `done` once it is,
 // `not-needed` for a type that resolves from signals alone.
@@ -226,6 +237,14 @@ export function validatePlan(plan, { path = null } = {}) {
   }
   const findings = [];
   const steps = plan.steps.filter(isObject);
+  if (plan.assessed?.delivery !== undefined) {
+    const method = plan.assessed.delivery;
+    const invalid = plan.type !== "milestone" || !["spec", "acceptance-criteria"].includes(method);
+    const mandatory = isSpecMilestone(plan.type, method) ? [STEP.build, STEP.verify] : DEFAULT_PLAN_STEPS.milestone;
+    if (invalid || mandatory.some(name => !steps.some(step => step.step === name && step.required === true))) {
+      findings.push(finding("plan-malformed", path, null, where + " must include the required phases of its recorded delivery method."));
+    }
+  }
   if (steps.length !== plan.steps.length) findings.push(finding("plan-malformed", path, null, `${where} lists a step that is not an object.`));
 
   const seen = new Set();

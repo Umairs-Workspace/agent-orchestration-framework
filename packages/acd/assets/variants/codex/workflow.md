@@ -1016,8 +1016,8 @@ not a question tool or elapsed time. AOF_NEEDS_INPUT is for an actually unanswer
 never a fabricated native capability.
 
 <objective>
-Frame a new milestone: a self-contained folder with its SPEC + STATE. Its stories are added later by
-`$aof-refine`. The item is BORN UN-NUMBERED on the project's intake — a number is minted by one verb,
+Frame a new milestone with SPEC + STATE. Its delivery method is fixed at creation.
+The item is BORN UN-NUMBERED on the project's intake — a number is minted by one verb,
 `aof work promote`, and by nothing else (ADR-003 §1, ADR-005 §3).
 </objective>
 
@@ -1031,16 +1031,24 @@ as `"stream"`, so an existing project is unchanged without a migration; only the
 For: "$ARGUMENTS"
 1. **The folder — the backlog, under either setting.** `--in-stream` may appear anywhere in the
    arguments and is removed from them before the slug and title are derived; it decides only step 3.
+   Remove the optional `--delivery <value>` pair before deriving the slug or title too.
+   Accept one of `spec`, `acceptance-criteria` or the alias `acd`. Stop for a repeated or missing value.
    Slug = kebab. An optional group comes from the arguments (`in <group/path>`) and is a PATH and
    nothing more. The folder is
    `<work.dir>/backlog/[<group>/]milestone_<slug>/`: that is where a new milestone is written
    whichever way `work.intake` is set. Do NOT work out a stream number — there is none yet, and
    deciding one is `aof work promote`'s job (41/ADR-002).
-2. Scaffold (templates: `.aof/templates/work/milestone/`):
-   - `SPEC.md` — frontmatter (`type: milestone`, a bare `number:` with NO value, `slug`, `title`,
-     `status: not-started`, `owner: product-owner`, `created`/`updated`: today); the heading is
-     `# <Title>` with no number prefix; `## Objective`; `## Scope` (in/out); `## Stories` (empty —
-     "to be broken down"); `## Dependencies`.
+2. **Resolve delivery before writing anything.** Run
+   `aof work insert-milestone <slug> --resolve-delivery [--delivery <value>] --json`.
+   Pass the operator's choice if supplied. Otherwise omit the flag so the CLI applies
+   `work.delivery`, including the legacy fallback. Stop on refusal without creating a folder.
+   Scaffold from `.aof/templates/work/milestone/` using the returned `delivery` unchanged.
+   - `SPEC.md` — frontmatter with `type: milestone`, a bare `number:` with no value,
+     `slug`, `title`, `delivery: spec` or `delivery: acceptance-criteria`, `status: not-started`,
+     `owner: product-owner`, and today's dates. Write `# <Title>` without a number prefix,
+     `## Objective`, `## Scope`, the section for that method only, and `## Dependencies`.
+     For spec use `## Acceptance` with observable results and how to check each one.
+     For acceptance-criteria keep an empty `## Stories` for refinement.
    - `STATE.md` — frontmatter `doc: state`; `## Progress`; `## Notes & decisions`; `## Verification`.
 3. **Then the intake decides whether it stays there — unless `--in-stream` was given.** With
    `--in-stream`, run `aof work promote <slug> --json` straight after the scaffold, whatever
@@ -1057,14 +1065,14 @@ For: "$ARGUMENTS"
 </process>
 
 <progress_tracking>
-The milestone starts at `status: not-started` in `SPEC.md` frontmatter. Its `## Stories` list is the
-checklist that drives it to done — populated by `$aof-refine`, ticked off as stories accept.
+The milestone starts at `status: not-started`. Keep the recorded method through promotion.
 </progress_tracking>
 
 <output>
-Report the path + objective. Under `"backlog"` without the switch: next is `$aof-promote <slug>` to
-schedule it (then `$aof-refine <NN>`). With `--in-stream`, or under `"stream"`: report the minted ref,
-and next is `$aof-refine <NN>` to break it into stories.
+Report the path, objective and recorded delivery. Under `"backlog"` without the switch,
+schedule it with `$aof-promote <slug>` first. With `--in-stream`, or under `"stream"`, report
+the minted ref. Once scheduled, use `$aof-build <NN>` for an agreed spec or
+`$aof-refine <NN>` for acceptance-criteria.
 </output>
 
 <!-- variant:add-spike -->
@@ -2628,29 +2636,35 @@ Read `.aof/aof.config.json` → `work.dir`, `work.agents`. Resolve refs with `ao
 <process>
 For: "$ARGUMENTS"
 1. **Resolve slug + position.** Slug = kebab from the description. Target position `P` = the `at <P>`
-   the caller gave (the number the new milestone should occupy).
+   the caller gave (the number the new milestone should occupy). Exclude the optional
+   `--delivery <value>` pair from the description. Accept one of `spec`, `acceptance-criteria`
+   or the alias `acd`. Stop for a repeated or missing value.
 2. **Placement + re-index is MECHANICAL — the CLI, never hand-edited.** Run
-   `aof work insert-milestone "<slug>" --at <P> --json`. This scaffolds the folder at `P` from
+   `aof work insert-milestone "<slug>" --at <P> [--delivery <value>] --json`.
+   Pass the choice only when supplied. Otherwise the CLI applies `work.delivery`,
+   including the legacy fallback. This scaffolds the folder at `P` from
    `.aof/templates/work/milestone/` (the SAME templates `add-milestone` uses) AND renumbers every item
    `≥ P` up by one, rewriting `depends`/`parent`/frontmatter so nothing dangles — leaving
    `aof work validate` green. **Never** renumber folders or rewrite references by hand (ADR-002).
 3. **Count-gated confirmation (ADR-004).** If the CLI reports the shift needs confirmation (many items
    must move — a costly re-order), surface the count to the user and re-run with `--yes` once they
-   confirm. When only a handful shift it proceeds automatically. `--yes` carries autonomous intent.
-4. **Frame the prose into the scaffolded SPEC.** The CLI writes a spine only. Author `## Objective` and
-   `## Scope` (in/out) into the new `SPEC.md` — ask only the framing questions you can't infer. If
-   `work.agents.productOwner == "agent"`, spawn `aof-product-owner`; else inline.
+   confirm. Preserve the same delivery option on retry. When only a handful shift it proceeds automatically. `--yes` carries autonomous intent.
+4. **Frame the prose into the scaffolded SPEC.** Keep the recorded `delivery`. Author
+   `## Objective` and `## Scope` (in/out). For spec, fill `## Acceptance` with observable
+   results and how to check each one. For acceptance-criteria, leave `## Stories` empty.
+   Ask only the framing questions you cannot infer. If `work.agents.productOwner == "agent"`,
+   spawn `aof-product-owner` to author SPEC. Otherwise write it inline.
 5. Frame ONLY — no stories, no conditional docs, no code (absence is information).
 </process>
 
 <progress_tracking>
-The milestone lands at `status: not-started` in `SPEC.md` frontmatter, occupying position `P`. Its
-`## Stories` list is the checklist that drives it to done — populated by `$aof-refine`.
+The milestone lands at `status: not-started` in `SPEC.md` frontmatter, occupying position `P`.
 </progress_tracking>
 
 <output>
-Report the path + position + objective, and confirm `aof work validate` is green after the re-index.
-Next: `$aof-refine <P>` to break it into stories.
+Report the path, position, objective and recorded delivery. Confirm `aof work validate` is
+green after the re-index. Use `$aof-build <P>` for an agreed spec or `$aof-refine <P>` for
+acceptance-criteria.
 </output>
 
 <!-- variant:insert-story -->

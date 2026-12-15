@@ -2,11 +2,12 @@ import { readFile, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
 import { currentBuildRun, isReviewRun } from "../review-capture.mjs";
+import { deliveryStatus } from "../delivery-transition.mjs";
 import { itemStatusEdges } from "../lifecycle.mjs";
 import { budgetGroup } from "../doctor/budget.mjs";
 import { parseFeature } from "../feature-parse.mjs";
 import { appendRecordLine, readItemMeta } from "../records.mjs";
-import { admitThroughPlan, checkStepSkip, planCodeReview, rangeGates, readItemPlan, recordStepSkip, waivedSteps } from "../plan-gate.mjs";
+import { checkDeliveryPlan, admitThroughPlan, checkStepSkip, planCodeReview, rangeGates, readItemPlan, recordStepSkip, waivedSteps } from "../plan-gate.mjs";
 import { readWorkItemView } from "../store/work-item-store.mjs";
 import { writeText } from "@aof/foundation/fs";
 import {
@@ -659,6 +660,7 @@ const itemStatusCommand = {
         ref: item.ref,
         status: item.status ?? null,
         edges: itemStatusEdges(item.status, item.type),
+        ...await deliveryStatus(item),
         answeredFrom: item.answeredFrom ?? "disk",
         ...(item.reportedBy ? { reportedBy: item.reportedBy } : {}),
       };
@@ -682,6 +684,7 @@ const itemStatusCommand = {
     // Read only on a legal move to done (or to check a skip), so an illegal one is the lifecycle's refusal, not the plan's.
     const legalDone = toStatus === "done" && itemStatusEdges(item.status, item.type).includes("done");
     const itemPlan = legalDone || (toStatus === "done" && (Object.hasOwn(input, "skipStep") || Object.hasOwn(input, "skipReason"))) ? await readItemPlan(item) : null;
+    if (legalDone && item.type === "milestone") await checkDeliveryPlan(item, itemPlan?.plan, ctx.workspace, readRuns);
     const stepSkip = checkStepSkip(item, { toStatus, plan: itemPlan?.plan ?? null, input });
     // 228/ADR-001 §3 — THE RATCHET'S DOOR: a story's `in-progress → in-review` or `in-progress → done`, checked before anything is
     // written (the hand review's record included), so a refusal leaves the story where it stood. It is decided
@@ -742,14 +745,13 @@ const itemStatusCommand = {
       signOffAdmission = await admitThroughSignOff(item, ctx.workspace.projectRoot);
     }
 
-    // 222/03 (ADR-004) — THE CODE-REVIEW DOOR, beside the regression gate's: a story's `done`, on the
-    // legal edge only. A milestone adds no check of its own — it already requires every story done.
+    // A spec owner owes the build review itself. ACD discharges each review on its story.
     // The plan is its third source (229/ADR-004 §2), and `--skip-step code-review` waives it as `--skip-code-review` does.
     const accepting = legalDone;
     const decision = accepting ? await checkDecisions?.(ctx, item) : null;
     const acceptRuns = accepting ? await readRuns(item) : [];
     let codeReviewAdmission = null;
-    if (accepting && item.type === "story") {
+    if (accepting && (item.type === "story" || itemPlan?.plan.assessed?.delivery === "spec")) {
       const answer = await checkedReview(item, acceptRuns, codeReviewConfigured(ctx.workspace.config) === true, planCodeReview(itemPlan?.plan), reviewCapture);
       if (answer.owed && !skipAsked && stepSkip?.steps.includes("code-review") !== true) codeReviewRefusal(item, answer);
       codeReviewAdmission = answer.owed || answer.source != null ? answer : null;
@@ -942,7 +944,8 @@ const itemStatusCommand = {
       if (result.moved === false) {
         return `${result.ref} — already ${result.status ?? "no status"}; nothing moved (asked for ${result.asked}). Legal moves: ${edges}.`;
       }
-      return `${result.ref} — ${result.status ?? "no status"}. Legal moves: ${edges}.`;
+      const method = result.delivery ? " · " + [result.delivery, result.deliveryReason].filter(Boolean).join(" — ") : "";
+      return `${result.ref} — ${result.status ?? "no status"}${method}. Legal moves: ${edges}.`;
     },
 
     // No path in the result (the record carries its ref) — passes through unchanged.

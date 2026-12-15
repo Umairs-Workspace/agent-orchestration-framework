@@ -23,7 +23,6 @@
 import {
   // 222/02 — the independent code review: whether it is on, what the records say is owed, and what a
   // complete verdict earns.
-  codeReviewFor,
   decideCodeReviewOwed,
   decideCodeReviewVerdict,
   decideLoop,
@@ -43,7 +42,7 @@ import {
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { MAX_REVIEW_ROUNDS, benchmarkFromConfig, loopBoundsFromConfig, executionForPhase } from "@aof/contracts/loop-bounds";
-import { APPROVAL_CHOICES, CODE_LENS, PLAN_STEP_NAMES, SECURITY_LENS, approvalAnswer, approvalQuestion, itemStepsBefore, lensRuns, reviewLenses } from "./plan-steps.mjs";
+import { APPROVAL_CHOICES, CODE_LENS, PLAN_STEP_NAMES, SECURITY_LENS, approvalAnswer, approvalQuestion, itemStepsBefore, lensRuns, buildLenses, checkDirectPlan } from "./plan-steps.mjs";
 import { processAwakeClock } from "@aof/foundation/awake-clock";
 
 // Core supplies application services; creating this interface starts no work.
@@ -1078,14 +1077,15 @@ export function createStoryCycle({
   // lens but the last leaves the move to in-review to the next, and the first that does not answer `verify`
   // is the answer. No lens owed answers `verify` with nothing driven.
   // An approval the plan stands before a review step (`approvals`, `planSteps`' list) is asked before that lens runs.
-  async function settleReviews({ item, ref = item.ref, lenses, approvals = [] }, bookkeeping, ctx, options = {}) {
+  async function settleReviews({ item, ref = item.ref, lenses, approvals = [], plan }, bookkeeping, ctx, options = {}) {
     for (const [index, lens] of lenses.entries()) {
       const step = lens === SECURITY_LENS ? PLAN_STEP_NAMES.securityReview : PLAN_STEP_NAMES.codeReview;
       for (const approval of approvals.filter((entry) => entry.before === step)) {
         const settled = await settleApproval(item, approval, ctx, options);
         if (settled != null) return { next: "halt", halt: settled.halt, ...(settled.parked == null ? {} : { parked: settled.parked }) };
       }
-      const reviewed = await settleCodeReview({ item, ref }, bookkeeping, ctx, { ...options, lens, promote: index === lenses.length - 1 });
+      await checkDirectPlan(ref, plan, invokeRegistered, ctx);
+      const reviewed = await settleCodeReview({ item, ref }, bookkeeping, ctx, { ...options, lens, promote: item.type !== "milestone" && index === lenses.length - 1 });
       if (reviewed.next !== "verify") return reviewed;
     }
     return { next: "verify" };
@@ -1588,6 +1588,7 @@ export function createStoryCycle({
       tasks: facts.tasks,
       // 229/ADR-003 §1 — the item's plan facts ride the gate's decision too (plan-steps.mjs).
       ...(facts.plan !== undefined ? { steps: [...facts.plan.steps], caps: { ...facts.plan.caps } } : {}),
+      ...(facts.plan?.direct ? { direct: true } : {}),
       lastPhase: "build",
       cycle,
       gate: gradedGate,
@@ -1659,11 +1660,10 @@ export function createStoryCycle({
     // 229/ADR-003 §3 — per item: a plan's code-review step reviews its own story, never a neighbour.
     // 229/08 (ADR-003 §2) — and a plan's security review after it, the same lifecycle with the security lens.
     const storyType = phaseRun.item?.type ?? next?.type;
-    const lenses = phaseRun.phase !== "build" || storyType !== "story" ? []
-      : reviewLenses({ codeReview: codeReviewFor(resolved, { type: storyType, steps: facts.plan?.steps }), steps: facts.plan?.steps });
+    const lenses = phaseRun.phase === "build" ? buildLenses(storyType, facts.plan, resolved) : [];
     const reviewOwed = lenses.length > 0;
     if (reviewOwed) {
-      const reviewed = await settleReviews({ item: phaseRun.item, ref, lenses, approvals: facts.plan?.approvals ?? [] }, bookkeeping, ctx, options);
+      const reviewed = await settleReviews({ item: phaseRun.item, ref, lenses, plan: facts.plan, approvals: facts.plan?.approvals ?? [] }, bookkeeping, ctx, options);
       if (reviewed.next !== "verify") return { ...reviewed, gradeRecord: gradedRecord, gradedSummary };
     }
 
@@ -1675,6 +1675,12 @@ export function createStoryCycle({
       if (refused != null) return { ...refused, gradeRecord: gradedRecord, gradedSummary };
     }
 
+    await checkDirectPlan(ref, facts.plan, invokeRegistered, ctx);
+    if (facts.plan?.direct) {
+      bookkeeping.completedBuilds.add(ref);
+      await options.stopSource?.poll?.();
+      if (options.stopSource?.level?.() >= 1) return { next: "verify", gradeRecord: gradedRecord, gradedSummary };
+    }
     if (crossToVerify !== true) {
       return { next: "verify", gradeRecord: gradedRecord, gradedSummary };
     }
@@ -1693,6 +1699,7 @@ export function createStoryCycle({
     // A PASSING GRADE PUTS NOTHING ON A RE-DRIVE, BECAUSE THERE IS NO RE-DRIVE — and it is still
     // recorded, on the successor run this grade caused to start (ADR-008 §3).
     const verifyBrief = runBrief(verifyDeclaration, { grade: gradedRecord });
+    if (facts.plan?.direct) verifyBrief.deliveryRevision = facts.plan.revision;
     // THE CROSS TO VERIFY IS A DRIVE, so it announces itself like one.
     await narrate(`Driving ${ref} — verify, cycle ${verifyCycle} of ${resolved.cap}, ${resolved.level}.`);
     let verified = await drivePhase({ ref, phase: "verify", cycle: verifyCycle, declaration: verifyDeclaration, autonomous: verifyDeclaration.autonomous, brief: verifyBrief, now }, ctx);
@@ -1789,7 +1796,7 @@ export function createStoryCycle({
         if (retried.halt != null) { halt = retried.halt; return; }
       }
       if (settled.outcome.outcome === "done" && phase === "build") {
-        const next = { ref: item.ref, type: "story", state: "ready", path: item.dir };
+        const next = { ref: item.ref, type: item.type ?? "story", state: "ready", path: item.dir };
         const graded = await settleStoryCycle(settled, bookkeeping, ctx, { ...ladderOptions, crossToVerify: ladderOptions.resolved?.holdVerify !== true, now: input.now, next, facts: await readFacts(next, ctx) });
         if (graded.parked != null) parked.push(graded.parked);
         else if (resumedAutonomous && graded.halt?.act.stop === "uat-gate") await parkUat(item.ref, item.type, graded.halt.details.uatCount);

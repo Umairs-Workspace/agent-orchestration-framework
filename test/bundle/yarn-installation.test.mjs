@@ -268,7 +268,7 @@ export const yarnInstallationTests = [
         // this exact file gains no platform, provider or assembled-core permission.
         'commands/runtime-invocation.mjs': ['@aof/contracts/error', '@aof/contracts/loop-bounds'],
         // 229/02: the loop's step resolver takes an item's default plan from the vocabulary's one home.
-        'plan-steps.mjs': ['node:path', '@aof/contracts/legacy-run-values', '@aof/contracts/work-plan'],
+        'plan-steps.mjs': ['node:path', '@aof/contracts/error', '@aof/contracts/legacy-run-values', '@aof/contracts/work-plan'],
         // 229/04: the range runner keeps the range's record beside its plan; the start verb checks a plan is held.
         'range-plan.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/work-plan'],
         // 229 verify (F-01): a range member's fuse reads the loop's bounds and its plan's steps, and its result file lives in the OS temp folder.
@@ -388,7 +388,10 @@ export const yarnInstallationTests = [
         // 229/00: the assessment reads the item's documents and task features and writes its plan through the
         // plan store, the plan's one writer; the vocabulary and validatePlan come from their one home.
         'commands/assess.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/contracts/work-plan'],
-        'plan-store.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/contracts/work-plan'],
+        'readiness.mjs': ['@aof/contracts/delivery'],
+        'delivery-transition.mjs': ['node:crypto', 'node:fs/promises', 'node:path', '@aof/contracts/decision-record', '@aof/contracts/delivery', '@aof/contracts/error', '@aof/foundation/fs'],
+        'commands/insert-milestone.mjs': ['@aof/contracts/error'],
+        'plan-store.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs', '@aof/contracts/error', '@aof/contracts/work-plan'],
         // 229/04: the range plan's nodes are built by value from the members, their depends and a graph answer; it imports nothing.
         'range-assess.mjs': [],
         // 229/03: the plan gate reads the item's plan through the plan store and records a skip through records.mjs.
@@ -429,7 +432,7 @@ export const yarnInstallationTests = [
         // 228/02: the run-open lane joins a finding's path from the item's folder; it reads no disk.
         'doctor/run-open.mjs': ['node:path'],
         // 167/00: the cache-first read and the daemon-cost lane count and judge through the cost meter leaf.
-        'read.mjs': ['node:path', '@aof/foundation/cost-meter'],
+        'read.mjs': ['node:path', 'node:fs/promises', '@aof/foundation/cost-meter', '@aof/contracts/delivery', '@aof/contracts/decision-record'],
         'doctor/daemon-cost.mjs': ['@aof/foundation/cost-meter'],
         'content-read.mjs': ['node:fs/promises', 'node:path'],
         'resolve.mjs': ['@aof/contracts/error'],
@@ -437,8 +440,8 @@ export const yarnInstallationTests = [
         'next.mjs': ['node:path'],
         'doc.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error'],
         'tasks.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error'],
-        'scaffold.mjs': ['node:path', 'node:fs', 'node:fs/promises', '@aof/foundation/fs', '@aof/contracts/error'],
-        'promote.mjs': ['node:path', 'node:fs', 'node:fs/promises', '@aof/foundation/fs', '@aof/contracts/error'],
+        'insertion/scaffold.mjs': ['node:path', 'node:fs', 'node:fs/promises', '@aof/foundation/fs', '@aof/contracts/error', '@aof/contracts/delivery'],
+        'commands/promote.mjs': ['node:path', 'node:fs', 'node:fs/promises', '@aof/foundation/fs', '@aof/contracts/error', '@aof/contracts/delivery'],
         'promotion.mjs': ['node:path', 'node:fs/promises', '@aof/foundation/fs'],
         'promote-gap-to-chore.mjs': ['@aof/contracts/error'],
         'promote-finding-to-chore.mjs': ['@aof/contracts/error'],
@@ -474,7 +477,7 @@ export const yarnInstallationTests = [
         // 167/01: the one stat digest of a work tree hashes (path, size, mtime) for the stream memo and the sync gate.
         // 167/07 (ADR-009): the one work-tree watch lives beside the one walk.
         'discovery.mjs': ['node:path', 'node:fs', 'node:fs/promises', 'node:crypto'],
-        'validation.mjs': ['node:path', 'node:fs/promises', '@aof/foundation/markdown'],
+        'validation.mjs': ['node:path', 'node:fs/promises', '@aof/foundation/markdown', '@aof/contracts/delivery'],
         // PR #16 CodeQL: the prototype's HTML-comment strips use the one fixed-point stripper.
         'diagrams/layout.mjs': ['@aof/contracts/error', '@aof/foundation/markdown'],
       } : {};

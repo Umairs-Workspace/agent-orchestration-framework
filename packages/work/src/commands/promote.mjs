@@ -10,6 +10,7 @@ import { appendPosition } from "../promote/promotion.mjs";
 import { classifyDepends, promotionCandidates } from "../promote/candidates.mjs";
 import { writeText } from "@aof/foundation/fs";
 import { commandError } from "@aof/contracts/error";
+import { recordedDelivery } from "@aof/contracts/delivery";
 
 // Core supplies stream transitions, installed-version policy and composed insertion services.
 export function createFilePromoteCommand({ transitionStreamReindexed, INSERT_FLAGS, guardSlotOpenCount, normalizeSlug, parseDependsInput, parsePosition, scaffoldBacklogDriver }) {
@@ -330,6 +331,7 @@ async function promoteRow(ctx, row, { at: namedAt, atGiven, yes } = {}) {
 
   // (4) `depends:` (task 02), against the PRE-shift stream.
   const meta = parseFrontmatter(docText);
+  if (row.type === "milestone") recordedDelivery(meta, docText);
   const offenders = classifyDepends(asList(meta.depends), items);
   if (offenders.length > 0) throw dependsRefusal(row.slug, offenders);
 
@@ -513,7 +515,7 @@ async function runPromote(ctx, { slug: rawSlug, at: rawAt, yes, showCandidates =
 // promote verb already performs (`atGiven: false`), so the number still comes from the one mint.
 // Only `aof work prototype`'s start move passes it; without it a missing `at` is still
 // `insert-invalid-at`, so every `insert-*` face keeps its delivered refusal.
-async function runInsertTopLevel(ctx, { type, slug: rawSlug, at: rawAt, yes, today, dependsInput, append = false } = {}) {
+async function runInsertTopLevel(ctx, { type, slug: rawSlug, at: rawAt, yes, today, delivery, dependsInput, append = false } = {}) {
   const workDir = ctx.workspace.workDir;
 
   const slug = normalizeSlug(rawSlug);
@@ -533,6 +535,7 @@ async function runInsertTopLevel(ctx, { type, slug: rawSlug, at: rawAt, yes, tod
     type,
     slug,
     today: today ?? new Date().toISOString().slice(0, 10),
+    delivery,
     depends,
   });
 

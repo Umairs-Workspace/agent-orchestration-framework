@@ -403,6 +403,11 @@
       "type": "object",
       "description": "Configuration for the ACD (Acceptance-Criteria Development) work stream: the flat, chronological stream of milestone / story / task / uat items.",
       "properties": {
+        "delivery": {
+          "type": "string",
+          "enum": ["spec", "acceptance-criteria", "acd"],
+          "description": "Default delivery method for new milestones. New projects select spec. Existing projects with no setting keep acceptance-criteria. The alias acd means acceptance-criteria. Changing this setting leaves existing milestones unchanged."
+        },
         "benchmark": {
           "type": "object",
           "description": "229/08: the command a plan's `benchmark` step runs in the project root, once every story is reviewed and before verify. Exit 0 passes; a non-zero exit, or a run past timeLimitMs, halts the loop as benchmark-failed. A plan that holds `benchmark` in a project without this key is refused before any session starts (benchmark-unconfigured).",

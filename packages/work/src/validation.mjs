@@ -1,6 +1,7 @@
 // Read-only work validation; core supplies the shipped digest contract when needed.
 import path from "node:path";
 import { readFile } from "node:fs/promises";
+import { recordedDelivery } from "@aof/contracts/delivery";
 import { stripHtmlComments } from "@aof/foundation/markdown";
 import { parseFeature } from "./feature-parse.mjs";
 import { VALID_STATUS, isOpen, statusVocabularyFor } from "./lifecycle.mjs";
@@ -218,6 +219,14 @@ export async function validateWork(workDir, config, scopeRef, { getDigestContrac
     const meta = record?.metadata ?? {};
     const doc = record?.recordDocument ?? RECORD_DOC_BY_TYPE[item.type] ?? null;
     const docPath = item.dir == null ? item.ref : doc == null ? item.dir : path.join(item.dir, doc);
+    if (item.type === "milestone") {
+      try {
+        recordedDelivery(meta, record?.recordText);
+      } catch (error) {
+        if (error.code !== "invalid-delivery") throw error;
+        add(docPath, error.message);
+      }
+    }
 
     // A backlog driver is never a SOURCE either (127/ADR-003 §6): its `depends:` gates
     // nothing in the stream, so it enters no driver graph. Keying it here would put a node at

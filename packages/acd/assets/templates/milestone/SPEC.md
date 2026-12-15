@@ -1,5 +1,6 @@
 ---
 type: milestone
+delivery: <delivery>
 number: NN
 slug: <kebab-slug>
 title: "<Milestone Title>"
@@ -11,25 +12,28 @@ schema: <schema-version>
 aofVersion: <aof-version>
 ---
 <!--
-  Milestone SPEC.md — the record doc. Answers ONE question: why + scope of this milestone.
-  Owner: product-owner. A milestone GROUPS stories and holds their shared context
-  (ARCHITECTURE / DESIGN / RESEARCH / UAT live in this folder too, conditionally).
-  Does NOT contain: a per-story user story (→ each STORY.md) or acceptance criteria (→ task .feature).
+  Owner: product-owner. The creation command resolves delivery once.
+  For spec, keep Acceptance. For acceptance-criteria, keep Stories.
 -->
 # NN · <Milestone Title>
 
 ## Objective
 
-<!-- The milestone theme — the north-star its stories ladder up to. One or two paragraphs (or an
-     epic-level user story). State intent an outsider could verify was met, not implementation. -->
+<!-- State an outcome an outsider could verify. -->
 
 ## Scope
 
 In scope:
-- <outcome / capability> — delivered by the story(s) below
+- <outcome / capability>
 
 Out of scope:
 - <excluded thing> — <one-line reason / where it's deferred>
+
+## Acceptance
+
+<!-- One check per independently verifiable result. AOF writes Sign-off from evidence at acceptance. -->
+
+- <observable result> — <how to demonstrate it and who must verify it>
 
 ## Stories
 

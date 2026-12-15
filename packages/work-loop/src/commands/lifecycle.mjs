@@ -98,7 +98,18 @@ export function createLifecycleCommands({ resumeDecision, stops, runLoopBody, ra
     ...(input.quiet === true ? { quiet: true } : {}),
   });
 
+  async function refreshDelivery(target, ctx) {
+    if (target.range || !/^\d+$/u.test(target.scope)) return;
+    const check = await invokeRegistered("work:assess", { ref: target.scope, dryRun: true }, ctx);
+    if (check.current === false) await invokeRegistered("work:assess", { ref: target.scope }, ctx);
+  }
+
   async function resume(input, ctx) {
+    if (input.dryRun === true) {
+      const target = await resumeTarget(input, ctx);
+      if (target.nothing) return { ok: true, nothing: true };
+      return invokeRegistered("work:start", { ref: target.scope, dryRun: true }, ctx);
+    }
     if (input.handOff === true) {
       const ref = typeof input.ref === "string" ? input.ref.trim() : "";
       if (ref === "") throw commandError("--hand-off names the start to hand back: `aof work resume <ref> --hand-off`.", "missing-ref", 400);
@@ -115,10 +126,12 @@ export function createLifecycleCommands({ resumeDecision, stops, runLoopBody, ra
       // The range's members resume with the same word on their own loops: `--reclaim` and a raised `--cap` ride along.
       return await invokeRegistered("work:start", { ref: target.scope, resume: true, ...(input.reclaim === true ? { reclaim: true } : {}), ...(Number.isSafeInteger(input.cap) ? { cap: input.cap } : {}), ...(input.quiet === true ? { quiet: true } : {}) }, ctx);
     }
+    await refreshDelivery(target, ctx);
     return await runLoopBody(resumeInput(input, target.scope), ctx);
   }
 
   const RESUME_FLAGS = Object.freeze({
+    dryRun: { type: "boolean", description: "preview the current plan without resuming or writing" },
     reclaim: { type: "boolean", description: "the start's loop is gone: settle every run it left running on this node at once, without waiting out the heartbeat window" },
     handOff: { type: "boolean", description: "hand a halted supervised start back to its supervisor, which resumes it on its next poll; starts nothing here" },
     holdVerify: { type: "boolean", description: "resume a range member held at built-and-reviewed (how aof work start resumes a joint-gated member)" },
@@ -152,6 +165,7 @@ export function createLifecycleCommands({ resumeDecision, stops, runLoopBody, ra
       type: "object",
       properties: {
         ref: { type: "string" },
+        dryRun: { type: "boolean" },
         reclaim: { type: "boolean" },
         handOff: { type: "boolean" },
         holdVerify: { type: "boolean" },
@@ -165,14 +179,14 @@ export function createLifecycleCommands({ resumeDecision, stops, runLoopBody, ra
     run: async (input, ctx) => await resume(input, ctx),
     cli: {
       route: ["work", "resume"],
-      spec: { usage: "aof work resume [<ref>] [--reclaim] [--hand-off] [--cap N] [--json]", flags: { ...RESUME_FLAGS, cap: { type: "string", description: "raise the per-(ref, phase) attempt ceiling, past a halt that spent every attempt" } } },
+      spec: { usage: "aof work resume [<ref>] [--dry-run] [--reclaim] [--hand-off] [--cap N] [--json]", flags: { ...RESUME_FLAGS, cap: { type: "string", description: "raise the per-(ref, phase) attempt ceiling, past a halt that spent every attempt" } } },
       argv: (positionals, options) => ({
         ...(positionals[0] ? { ref: positionals[0] } : {}),
         ...(options.cap != null ? { cap: Number(options.cap) } : {}),
         ...Object.fromEntries(Object.keys(RESUME_FLAGS).filter((key) => options[key] === true).map((key) => [key, true])),
       }),
       // The foreground resume: the loop (or the range's start) in this terminal, every session a child.
-      launch: (options) => (options.handOff === true || typeof launch !== "function"
+      launch: (options) => (options.dryRun === true || options.handOff === true || typeof launch !== "function"
         ? null
         : async (input, faceCtx) => {
           const { ctx, report } = await launch.context(faceCtx);
@@ -183,12 +197,17 @@ export function createLifecycleCommands({ resumeDecision, stops, runLoopBody, ra
             report("Nothing to resume — no stopped start on this node.");
             return { ok: true, nothing: true };
           }
+          await refreshDelivery(target, ctx);
           if (target.range) await rangeRunner.clearStop(ctx.workspace, target.scope);
           return target.range
             ? await launch.start({ ...input, ref: target.scope, resume: true }, faceCtx)
             : await launch.loop(resumeInput(input, target.scope), faceCtx);
         }),
       render: (result) => {
+        if (result.dryRun) {
+          const rows = result.members ?? [{ ref: result.ref, ...result.plan.assessed, steps: result.plan.steps?.map(step => step.step) }];
+          return rows.map(row => [row.ref, row.delivery, row.deliveryReason, row.steps?.join(" → ")].filter(Boolean).join(" · ")).join("\n");
+        }
         if (result.message) return result.message;
         if (result.nothing) return "Nothing to resume — no stopped start on this node.";
         if (result.handOff) return `${result.scope} — handed back to the supervisor, which resumes it on its next poll. ${result.path ?? ""}`.trim();

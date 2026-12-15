@@ -1031,7 +1031,7 @@ export const boardApiTests = [
     async run() {
       const stripped = (await readFile(path.join(repoRoot, "packages", "server", "src", "board-ui.mjs"), "utf8"))
         .replace(/\/\/[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
-      assert.match(stripped, /invoke\("work:list", \{ mesh: true, \.\.\.\(all \? \{ all: true \} : \{\}\) \}, ctx\)/, "the list route invokes work:list with mesh: true and, under the parameter, all: true");
+      assert.match(stripped, /invoke\("work:list", \{ mesh: true, \.\.\.\(all \? \{ all: true \} : \{\}\), \.\.\.delivery \}, ctx\)/, "the list route invokes work:list with mesh: true and, under the parameter, all: true");
       assert.doesNotMatch(stripped, /\.archived\b/, "the module reads no row's `archived`");
       assert.doesNotMatch(stripped, /\.filter\(/, "…and filters no rows");
       assert.doesNotMatch(stripped, /\blistItems\b|\blistStream\b/, "…and imports no enumerator");

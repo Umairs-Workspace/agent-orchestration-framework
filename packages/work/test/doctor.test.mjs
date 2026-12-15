@@ -118,6 +118,46 @@ test('168/00 the coherence and lifecycle lanes report nothing on a prototype in 
   }
 });
 
+test('236/01 E3 · a completed routine export needs no placeholder decision register', () => scratch(async root => {
+  const doctor = createWorkDoctor({ diagramsGroup: () => [] });
+  const dir = path.join(root, '12_milestone_export');
+  await mkdir(dir);
+  await writeFile(path.join(dir, 'SPEC.md'), '---\ntype: milestone\ndelivery: spec\nstatus: done\n---\n## Acceptance\nExport only the current page.\n');
+  const findings = await doctor.doctorWork(root, {}, '12');
+  assert.deepEqual(findings.filter(f => f.code.startsWith('decision-') || f.path.endsWith('DECISIONS.md')), []);
+  await assert.rejects(readFile(path.join(dir, 'DECISIONS.md')), { code: 'ENOENT' });
+}));
+
+test('236/01 attribution errors name the decision and the missing evidence, origin or unique anchor', () => scratch(async root => {
+  const doctor = createWorkDoctor({ diagramsGroup: () => [] });
+  const dir = path.join(root, '12_milestone_export');
+  await mkdir(dir);
+  await writeFile(path.join(dir, 'SPEC.md'), '---\ntype: milestone\nstatus: in-progress\n---\n');
+  const choice = [
+    '## D1 · Which loans?',
+    '- **Settles:** Export scope',
+    '- **Decision:** Export the current page.',
+    '- **Evidence:** SPEC.md#scope',
+    '- **Why:** The operator specified one page.',
+    '- **Taken:** run 20261214T100000000Z-0001',
+    '',
+  ].join('\n');
+  const assumption = choice + '- **Assumption:** The table has one page.\n';
+  for (const [text, code, message] of [
+    [choice.replace('SPEC.md#scope', ' ; '), 'decision-incomplete', /D1.*evidence/iu],
+    [choice.replace(/^- \*\*Taken:.*$/mu, ''), 'decision-incomplete', /D1.*taken/iu],
+    [choice + choice, 'decision-duplicate', /D1.*more than once/iu],
+    [choice + '- **Assumption:** ', 'decision-incomplete', /D1.*assumption/iu],
+    [assumption + '- **Check:** ', 'decision-incomplete', /D1.*check/iu],
+    [assumption + '- **Resolution:** none', 'decision-incomplete', /D1.*resolution/iu],
+  ]) {
+    const file = path.join(dir, 'DECISIONS.md');
+    await writeFile(file, text);
+    const findings = await doctor.doctorWork(root, {}, '12');
+    assert.ok(findings.some(f => f.path === file && f.severity === 'error' && f.code === code && message.test(f.message)), text);
+  }
+}));
+
 test('213/01 scoped doctor judges the owner register once, including from a nested story', () => scratch(async root => {
   const doctor = createWorkDoctor({ diagramsGroup: () => [] });
   const milestone = path.join(root, '07_milestone_library');

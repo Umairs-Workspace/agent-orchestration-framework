@@ -1,5 +1,6 @@
 // Read-only readiness over discovered items and caller-supplied metadata/candidacy views.
 import { VALID_STATUS } from "./lifecycle.mjs";
+import { recordedDelivery } from "@aof/contracts/delivery";
 import { parseStorySpan } from "./identity.mjs";
 import { listItems, isLiveStreamRow } from "./discovery.mjs";
 import { readItemMeta as readMeta } from "./records.mjs";
@@ -228,6 +229,10 @@ export async function nextWork(workDir, scopeRef, { candidacyView, view, through
       .filter((item) => isLiveStreamRow(item) && item.type === "story" && item.parent === driver.number)
       .sort((a, b) => Number.parseInt(a.number, 10) - Number.parseInt(b.number, 10));
 
+    const delivery = recordedDelivery(meta);
+    if (delivery === "spec" && stories.length > 0) {
+      throw workError(`Milestone ${driver.ref} has stories. Reassess its delivery before scheduling it.`, "delivery-conflict", 409);
+    }
     if (stories.length === 0) {
       // Same rule as the guard above: a span asked for stories, so an un-broken-down
       // milestone answers with nothing rather than its own ref.
@@ -239,11 +244,12 @@ export async function nextWork(workDir, scopeRef, { candidacyView, view, through
         passOver(driver.ref, zeroStoryCandidacy);
         continue;
       }
-      if (zeroStoryCandidacy?.state === "leased-stale") {
-        offer({ ...ready(driver, meta.status), reclaimable: true, leasedBy: zeroStoryCandidacy.holder });
-        continue;
-      }
-      offer(ready(driver, meta.status)); // needs break-down
+      // The owner itself is offered for both a direct build and an ACD breakdown.
+      const candidate = ready(driver, meta.status);
+      if (meta.delivery !== undefined) candidate.delivery = delivery;
+      offer(zeroStoryCandidacy?.state === "leased-stale"
+        ? { ...candidate, reclaimable: true, leasedBy: zeroStoryCandidacy.holder }
+        : candidate);
       continue;
     }
 

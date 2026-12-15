@@ -165,7 +165,10 @@ import { acdLoopReadsThePlanTests } from "./acd-loop-reads-the-plan.test.mjs";
 // 229/05 FF-22905 — work has one lifecycle family: the loop keeps no stop/resume switch.
 import { acdLifecycleVerbsOwnStopAndResumeTests } from "./acd-lifecycle-verbs-own-stop-and-resume.test.mjs";
 
+import { archTests as deliveryUnit } from "./acd-delivery-unit.test.mjs";
+
 export const tests = [
+  ...deliveryUnit,
   ...autonomousChoice,
   ...autonomousOff,
   // milestone 52 / story 04 — the nine loop-registry fitness functions

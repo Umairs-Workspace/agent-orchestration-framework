@@ -1,5 +1,6 @@
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { writeText } from "@aof/foundation/fs";
 import { commandError } from "@aof/contracts/error";
 import { STEP, PLAN_DIR, PLAN_FILE, serializePlan, serializeRangePlan, validatePlan, RANGE_RECORD_FILE } from "@aof/contracts/work-plan";
 
@@ -146,8 +147,7 @@ export async function writePlan(itemDir, plan) {
   const text = serializePlan(plan);
   const prior = await readPlan(itemDir);
   if (prior?.text === text) return { path: file, written: false };
-  await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, text, "utf8");
+  await writeText(file, text);
   return { path: file, written: true };
 }
 
