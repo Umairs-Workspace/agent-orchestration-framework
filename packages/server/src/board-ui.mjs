@@ -56,6 +56,11 @@ async function handleWorkApi(request, response, options = {}) {
     const workspace = await loadWorkspace(path.resolve(options.projectDir ?? process.cwd()));
     const ctx = { workspace };
     const params = requestUrl.searchParams;
+    // Opt in without changing existing polling URLs or the default list wire shape.
+    const delivery = request.headers?.["x-aof-delivery"] === "1" ? { includeDelivery: true } : {};
+    if (pathname === "/api/work/list" || pathname === "/api/work/doc") {
+      response.setHeader?.("vary", "X-AOF-Delivery");
+    }
 
     if (request.method === "GET" && pathname === "/api/work/list") {
       // The list rows pass straight through — `dir` is already forward-slashed
@@ -78,7 +83,7 @@ async function handleWorkApi(request, response, options = {}) {
       // `aof work list --json` and `work:list`'s result stay byte-identical.
       const includeArchived = params.get("includeArchived");
       const all = includeArchived === "1" || includeArchived === "true";
-      const rows = await invoke("work:list", { mesh: true, ...(all ? { all: true } : {}) }, ctx);
+      const rows = await invoke("work:list", { mesh: true, ...(all ? { all: true } : {}), ...delivery }, ctx);
       // m43 / story 04 — THE ENVELOPE. `{ items, stalenessSeconds, nodeId }`: the rows carry
       // the per-row FACTS (`reportedBy`, `syncedAt`), and the two things that are ONE fact
       // for the WHOLE response are stated once beside them.
@@ -119,7 +124,7 @@ async function handleWorkApi(request, response, options = {}) {
       const member = (params.get("member") ?? "").trim();
       const result = await invoke(
         "work:doc",
-        { ref: (params.get("ref") ?? "").trim(), doc: (params.get("doc") ?? "").trim(), ...(member === "" ? {} : { member }) },
+        { ref: (params.get("ref") ?? "").trim(), doc: (params.get("doc") ?? "").trim(), ...(member === "" ? {} : { member }), ...delivery },
         ctx
       );
       sendJson(response, 200, result);

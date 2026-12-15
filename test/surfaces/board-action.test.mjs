@@ -419,7 +419,7 @@ function askCardTests() {
         const lines = panel.split(/\r?\n/u);
         const mount = lines.findIndex((line) => line.includes("<AskCard"));
         assert.match(lines[mount], /<AskCard\b.*\/>\s*$/u, "the element is on one line");
-        assert.match(lines[mount - 1], /className="min-h-0 flex-1 overflow-y-auto p-4">\s*$/u, "directly after the body region's opening tag");
+        assert.match(lines[mount - 1], /className="min-h-0 flex-1 overflow-y-auto p-4 \[overflow-wrap:anywhere\]">\s*$/u, "directly after the body region's opening tag");
         assert.match(lines[mount + 1], /^\s*<DocBody\b/u, "directly before <DocBody");
         const raw = await readFile(new URL("../../apps/ui/src/board/DetailPanel.tsx", import.meta.url), "utf8");
         assert.ok(raw.split(/\r?\n/u).length <= 1000, "at most 1,000 lines");

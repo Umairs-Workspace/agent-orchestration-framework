@@ -16,6 +16,8 @@ export type WorkItem = {
   title: string | null;
   parent: string | null;
   dir: string;
+  // The board requests the recorded method. Null means the record was unavailable.
+  delivery?: "spec" | "acceptance-criteria" | null;
   // The MESH-EXECUTION overlay (VERIFICATION 2026-07-25, src/board-mesh-execution.mjs).
   // Present ONLY for an item the mesh has dispatched to a worker node; absent for every
   // local-only item (and for every non-mesh workspace), which is what keeps the board's
@@ -115,7 +117,9 @@ export type PrototypeStatus = "active" | "paused" | "done" | "abandoned";
 // it is what lets a row this node published read `(this node)` (AC 11).
 export type WorkListEnvelope = { items: WorkItem[]; nodeId?: string | null };
 
-export type DocName = "SPEC" | "STORY" | "ARCHITECTURE" | "VERIFICATION" | "RETROSPECTIVE" | "PROTOTYPE" | "STATE";
+export type DecisionSummary = { count: number; activeIds: string[]; assumptionIds: string[] };
+
+export type DocName = "SPEC" | "DECISIONS" | "STORY" | "ARCHITECTURE" | "VERIFICATION" | "RETROSPECTIVE" | "PROTOTYPE" | "STATE";
 
 // The ARTIFACT's own provenance (milestone 43 / ADR-006) travels under the SAME
 // two wire names the row carries, because it is the same fact about a different
@@ -125,6 +129,8 @@ export type DocName = "SPEC" | "STORY" | "ARCHITECTURE" | "VERIFICATION" | "RETR
 export type DocResponse = {
   ref: string;
   doc: DocName | "DIAGRAMS";
+  // Only the selected SPEC carries this projection. No decision prose travels on the list.
+  decisionSummary?: DecisionSummary | null;
   present: boolean;
   body: string;
   fromWorker?: boolean;
@@ -233,9 +239,11 @@ const CLIENT_HEADERS = { "X-AOF-Client": "board" };
 // does not re-render and its poll reads the answer as unchanged.
 const tagged = new Map<string, { etag: string; body: unknown }>();
 
-async function getJson<T>(route: string): Promise<T> {
+const DELIVERY_HEADERS = { ...CLIENT_HEADERS, "X-AOF-Delivery": "1" };
+
+async function getJson<T>(route: string, headers = CLIENT_HEADERS): Promise<T> {
   const last = tagged.get(route);
-  const response = await fetch(route, { headers: last ? { ...CLIENT_HEADERS, "If-None-Match": last.etag } : CLIENT_HEADERS });
+  const response = await fetch(route, { headers: last ? { ...headers, "If-None-Match": last.etag } : headers });
   if (response.status === 304 && last) return last.body as T;
   if (!response.ok) {
     const message = await safeError(response);
@@ -305,7 +313,7 @@ export const workApi = {
   // requests `?includeArchived=1` — the one spelling the face reads, and the board is its only
   // sender.
   list({ includeArchived = false }: { includeArchived?: boolean } = {}): Promise<WorkListEnvelope> {
-    return getJson<WorkListEnvelope>(includeArchived ? "/api/work/list?includeArchived=1" : "/api/work/list");
+    return getJson<WorkListEnvelope>(includeArchived ? "/api/work/list?includeArchived=1" : "/api/work/list", DELIVERY_HEADERS);
   },
   // The route lives on `serveSetupUi`'s own router beside `/api/config` and `/api/capabilities`
   // (ADR-004's amendment), NOT on the work-API face: the origin is not a command-core operation
@@ -316,7 +324,7 @@ export const workApi = {
   // A `DIAGRAMS` request names its member (milestone 133, ADR-007 §2) — the one fetch of a diagram.
   doc(ref: string, doc: DocName | "DIAGRAMS", member?: string): Promise<DocResponse> {
     const query = member ? `&member=${encodeURIComponent(member)}` : "";
-    return getJson<DocResponse>(`/api/work/doc?ref=${encodeURIComponent(ref)}&doc=${encodeURIComponent(doc)}${query}`);
+    return getJson<DocResponse>(`/api/work/doc?ref=${encodeURIComponent(ref)}&doc=${encodeURIComponent(doc)}${query}`, doc === "SPEC" ? DELIVERY_HEADERS : CLIENT_HEADERS);
   },
   tasks(ref: string): Promise<TasksResponse> {
     return getJson<TasksResponse>(`/api/work/tasks?ref=${encodeURIComponent(ref)}`);

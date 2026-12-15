@@ -101,12 +101,13 @@ const listCommand = {
   // milestone 127 / ADR-002 §2 — `all` includes the ARCHIVE (the default listing is the live
   // rows plus the backlog; an archived row is reachable only through this door). The split is
   // `listStream`'s, threaded through the seam; this face adds no filter of its own.
-  input: { type: "object", properties: { mesh: { type: "boolean" }, all: { type: "boolean" } }, additionalProperties: false },
+  input: { type: "object", properties: { mesh: { type: "boolean" }, all: { type: "boolean" }, includeDelivery: { type: "boolean" } }, additionalProperties: false },
 
   async run(input, ctx) {
     const rows = await listStreamCacheFirst(ctx.workspace, {
       globalWorkStoreOptions: ctx.globalWorkStoreOptions ?? {},
       ...(input?.all === true ? { all: true } : {}),
+      ...(input?.includeDelivery === true ? { includeDelivery: true } : {}),
     });
     if (input?.mesh !== true) return rows;
     const overlay = await readExecutionOverlay(ctx.workspace, {

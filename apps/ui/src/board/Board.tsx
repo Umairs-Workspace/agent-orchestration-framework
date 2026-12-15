@@ -75,6 +75,7 @@ export function Board() {
   const [view, setView] = useState<View>("overview");
   const [focus, setFocus] = useState<"all" | string>("all");
   const [selectedRef, setSelectedRef] = useState<string | null>(() => hashRef());
+  const [detailRefresh, setDetailRefresh] = useState(0);
   const [switchOpen, setSwitchOpen] = useState(false);
   // The terminal dock binds to its OWN session ref + command, tracked separately
   // from the live board selection: the dock stays on the session you launched
@@ -278,10 +279,9 @@ export function Board() {
   // read-mostly list stays sync-gated; only this active-run signal re-fetches).
   useEffect(() => {
     if (view !== "board") return;
-    const refs =
-      focus === "all"
-        ? derived.milestones.map((m) => m.item.ref)
-        : derived.milestones.find((m) => m.num === focus)?.stories.map((s) => s.ref) ?? [];
+    const focused = derived.milestones.find((m) => m.num === focus);
+    const refs = focus === "all" ? derived.milestones.map((m) => m.item.ref)
+      : focused?.item.delivery === "spec" ? [focused.item.ref] : focused?.stories.map((s) => s.ref) ?? [];
     if (refs.length === 0) {
       setRunningRefs(new Set());
       return;
@@ -385,17 +385,22 @@ export function Board() {
   );
 
   // The state-aware primary action for the selected item. `hasBreakdown` is true
-  // for a milestone with >= 1 story (else Refine first); non-milestones default
+  // for a direct spec or a milestone with stories. Non-milestones default
   // to a breakdown (aof:build itself redirects to refine when a contract is
   // thin). `liveForRef` is true when the dock is open and bound to this ref.
   const selectedAction = useMemo(() => {
     if (!selectedItem) return null;
     const hasBreakdown =
       selectedItem.type === "milestone"
-        ? (derived.milestones.find((m) => m.num === selectedItem.ref)?.stories.length ?? 0) > 0
+        ? selectedItem.delivery === "spec" || (derived.milestones.find((m) => m.num === selectedItem.ref)?.stories.length ?? 0) > 0
         : true;
     const liveForRef = dockOpen && dockSession?.ref === selectedItem.ref;
-    return primaryAction(selectedItem, { hasBreakdown, liveForRef });
+    const action = primaryAction(selectedItem, { hasBreakdown, liveForRef });
+    if (selectedItem.type === "milestone" && selectedItem.delivery === null &&
+        (action.kind === "refine" || action.kind === "build")) {
+      return { ...action, label: "Delivery unavailable", disabled: true };
+    }
+    return action;
   }, [selectedItem, derived, dockOpen, dockSession]);
 
   // The ORIGINS the one terminal control is handed (ADR-004). `self` is this page's own origin
@@ -614,7 +619,7 @@ export function Board() {
         <StatusLegend windowSeconds={stalenessWindow} />
         <button
           type="button"
-          onClick={() => void load({ silent: true })}
+          onClick={() => { setDetailRefresh(n => n + 1); void load({ silent: true }); }}
           className="transition hover:text-foreground"
           aria-label="Sync work stream"
         >
@@ -654,7 +659,7 @@ export function Board() {
       ) : (
         // Board view: lanes + the selection-driven detail column. The terminal
         // dock is rendered OUTSIDE this conditional (below) so it never unmounts.
-        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_382px]">
+        <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(46px,28%)_minmax(0,1fr)] sm:grid-rows-1 sm:grid-cols-[minmax(0,1fr)_382px]">
             <div className="min-h-0 overflow-hidden">
               <BoardLanes
                 derived={derived}
@@ -680,6 +685,7 @@ export function Board() {
             <div className="min-h-0 overflow-hidden border-l border-border">
               <DetailPanel
                 item={selectedItem}
+                refresh={detailRefresh}
                 action={selectedAction}
                 actor="you"
                 freshnessOf={freshnessOf}

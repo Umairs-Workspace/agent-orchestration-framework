@@ -11,7 +11,7 @@
 // comments are stripped for display.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { workApi } from "./api";
-import type { DocName, DocResponse, RunRecord, WorkItem, WorkStatus } from "./api";
+import type { DecisionSummary, DocName, DocResponse, RunRecord, WorkItem, WorkStatus } from "./api";
 import { createPoll } from "../lib/poll-cadence.mjs";
 import type { PrimaryAction } from "./action.mjs";
 import {
@@ -28,7 +28,7 @@ import { StaleBadge, ProvenanceLabel } from "./StaleBadge";
 // 127/04 — the archived mark in the header cluster (a DRIVER's context only), and the H2's
 // slug fallback from the board's ONE humaniser (the backlog row shares it).
 import { ArchivedPill, carriesArchivedMark } from "./ArchivedPill";
-import { humanizeSlug, tabsFor } from "./model";
+import { deliveryLabel, humanizeSlug, tabsFor } from "./model";
 import type { Tab } from "./model";
 import type { Freshness, FreshnessRecord } from "./freshness.mjs";
 import { ProvenanceLine } from "./ProvenanceLine";
@@ -46,6 +46,38 @@ type DocState =
   | { kind: "absent" }
   | { kind: "error"; message: string };
 
+function docState(record: DocResponse): DocState {
+  return record.present ? { kind: "present", body: record.body, record } : { kind: "absent" };
+}
+
+function docError(error: unknown): DocState {
+  return { kind: "error", message: error instanceof Error ? error.message : "Load failed" };
+}
+
+function DecisionLine({ summary, loading, onRetry, onOpen }: {
+  summary: DecisionSummary | null;
+  loading: boolean;
+  onRetry: () => void;
+  onOpen: (id: string | null) => void;
+}) {
+  const link = "text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-primary";
+  if (loading) return <p>Loading decisions…</p>;
+  if (!summary) return (
+    <p>Decisions unavailable · <button type="button" className={link} onClick={onRetry}>Retry decisions</button></p>
+  );
+  const { count, assumptionIds } = summary;
+  const label = `${count} decision${count === 1 ? "" : "s"}`;
+  return (
+    <p className="mt-1 flex flex-wrap items-baseline gap-x-1">
+      {count ? <button type="button" className={link} onClick={() => onOpen(null)}>{label}</button> : label}
+      <span>{`· ${assumptionIds.length} outstanding assumption${assumptionIds.length === 1 ? "" : "s"}`}</span>
+      {assumptionIds.map(id => (
+        <button key={id} type="button" className={link} onClick={() => onOpen(id)} aria-label={`View decision ${id}`}>{id}</button>
+      ))}
+    </p>
+  );
+}
+
 // type chip colour ramp (DESIGN): milestone=teal · story=crimson · uat=red · task=grey.
 function typeChipClasses(type: WorkItem["type"]): string {
   if (type === "milestone") return "bg-primary/12 text-primary";
@@ -56,6 +88,7 @@ function typeChipClasses(type: WorkItem["type"]): string {
 
 export function DetailPanel({
   item,
+  refresh,
   action,
   actor,
   freshnessOf,
@@ -69,6 +102,7 @@ export function DetailPanel({
   onRevealRef,
 }: {
   item: WorkItem | null;
+  refresh: number;
   // The state-aware primary action for the selected item (Board-computed). Null
   // only when there is no selection (the panel shows the empty prompt instead).
   action: PrimaryAction | null;
@@ -106,7 +140,18 @@ export function DetailPanel({
   onRevealRef: (ref: string) => void;
 }) {
   const [tab, setTab] = useState<Tab>("SPEC");
-  const [doc, setDoc] = useState<DocState>({ kind: "absent" });
+  const [otherDoc, setOtherDoc] = useState<DocState>({ kind: "absent" });
+  const [spec, setSpec] = useState<DocState>({ kind: "loading" });
+  const [retry, setRetry] = useState(0);
+  const [target, setTarget] = useState<string | null>(null);
+  const pane = useRef<HTMLDivElement | null>(null);
+  const milestone = item?.type === "milestone";
+  const specTab = milestone && tab === "SPEC";
+  const doc = specTab ? spec : otherDoc;
+  const summary = spec.kind === "present" && spec.record.ref === item?.ref
+    ? spec.record.decisionSummary ?? null : null;
+  const tabs = item ? tabsFor(item, Boolean(summary?.count)) : [];
+
   // Which MILESTONE record docs are present (for the Records summary on a
   // milestone's SPEC tab). Probed only for milestones — stories have none.
   const [records, setRecords] = useState<Record<string, boolean>>({});
@@ -114,39 +159,63 @@ export function DetailPanel({
   // Reset the active tab to the type's first tab whenever the selected item changes.
   useEffect(() => {
     if (item) setTab(tabsFor(item)[0]);
+    setTarget(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.ref]);
 
-  // Load the active doc whenever the item or tab changes (Findings/Tasks are not
-  // files — Tasks has its own /api/work/tasks fetch below).
+  // Read the selected milestone once. The header keeps the summary when another
+  // tab opens, and a manual sync refreshes it even if the list returned a 304.
   useEffect(() => {
-    if (!item || tab === "FINDINGS" || tab === "TASKS" || tab === "RUNS") return;
+    if (!item || !milestone) return;
     let cancelled = false;
-    setDoc({ kind: "loading" });
-    workApi
-      .doc(item.ref, tab)
-      .then((response) => {
-        if (cancelled) return;
-        setDoc(response.present ? { kind: "present", body: response.body, record: response } : { kind: "absent" });
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        setDoc({ kind: "error", message: error instanceof Error ? error.message : "Load failed" });
-      });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item?.ref, tab]);
+    setSpec(old => old.kind === "present" && old.record.ref === item.ref ? old : { kind: "loading" });
+    workApi.doc(item.ref, "SPEC").then((response) => {
+      if (!cancelled) setSpec(docState(response));
+    }).catch((error) => {
+      if (!cancelled) setSpec(docError(error));
+    });
+    return () => { cancelled = true; };
+  }, [item?.ref, milestone, item?.delivery, item?.syncedAt, refresh, retry]);
+
+  // A removed register or a method change can retire the selected tab.
+  const validTab = tabs.includes(tab);
+  useEffect(() => {
+    if (item && !validTab && (!milestone || spec.kind !== "loading")) setTab(tabsFor(item)[0]);
+  }, [item?.ref, validTab, milestone, spec.kind]);
+
+  useEffect(() => {
+    if (!item || specTab || !validTab || tab === "FINDINGS" || tab === "TASKS" || tab === "RUNS") return;
+    let cancelled = false;
+    setOtherDoc({ kind: "loading" });
+    workApi.doc(item.ref, tab).then((response) => {
+      if (!cancelled) setOtherDoc(docState(response));
+    }).catch((error) => {
+      if (!cancelled) setOtherDoc(docError(error));
+    });
+    return () => { cancelled = true; };
+  }, [item?.ref, tab, specTab, validTab, refresh, retry]);
+
+  // The mounted Markdown is the canonical register view. Focus the matching
+  // heading only after explicit navigation, never on background updates.
+  useEffect(() => {
+    if (!target || tab !== "DECISIONS" || doc.kind !== "present" || doc.record.doc !== tab) return;
+    const headings = pane.current?.querySelectorAll?.("h2") ?? [];
+    const heading = Array.from(headings).find(h => h.textContent?.split(/\s+/)[0] === target);
+    if (heading) {
+      heading.tabIndex = -1;
+      heading.focus();
+    }
+    setTarget(null);
+  }, [target, tab, doc]);
 
   // Probe which milestone record docs exist (best-effort) — milestones only.
   useEffect(() => {
-    if (!item || item.type !== "milestone") {
+    if (!item || !milestone || item.delivery === "spec") {
       setRecords({});
       return;
     }
     let cancelled = false;
-    const docs: DocName[] = ["SPEC", "ARCHITECTURE", "VERIFICATION", "RETROSPECTIVE"];
+    const docs: DocName[] = ["ARCHITECTURE", "VERIFICATION", "RETROSPECTIVE"];
     Promise.all(
       docs.map((d) =>
         workApi
@@ -161,7 +230,7 @@ export function DetailPanel({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item?.ref, item?.type]);
+  }, [item?.ref, milestone, item?.delivery]);
 
   if (!item) {
     return (
@@ -171,7 +240,6 @@ export function DetailPanel({
     );
   }
 
-  const tabs = tabsFor(item);
   const freshness = freshnessOf(item);
   // The DOC's own freshness, judged separately from the row's. `present`-gated:
   // an absent or still-loading doc asserts nothing about its own age.
@@ -186,7 +254,7 @@ export function DetailPanel({
           216px panel met a 228px wrapped title, and while this was `shrink-0` it pushed the ACTION
           STRIP out of the panel and under the dock). Guarded by `shell-dock-inset/DG-46-1`. */}
       <div className="min-h-0 shrink overflow-y-auto border-b border-border p-4">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <StatusRing status={item.status} size={18} />
           <span className="mono text-sm text-muted-foreground">{item.ref}</span>
           <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${typeChipClasses(item.type)}`}>
@@ -204,7 +272,18 @@ export function DetailPanel({
             <StatusChip status={item.status} />
           </span>
         </div>
-        <h2 className="mt-2 text-[16px] font-bold leading-snug">{item.title ?? humanizeSlug(item.slug)}</h2>
+        <h2 className="mt-2 text-[16px] font-bold leading-snug [overflow-wrap:anywhere]">{item.title ?? humanizeSlug(item.slug)}</h2>
+        {milestone ? (
+          <div className="mt-1 text-xs text-muted-foreground">
+            <p>{deliveryLabel(item)}</p>
+            <DecisionLine
+              summary={summary}
+              loading={spec.kind === "loading"}
+              onRetry={() => setRetry(n => n + 1)}
+              onOpen={(id) => { setTarget(id); setTab("DECISIONS"); }}
+            />
+          </div>
+        ) : null}
         {/* THE PROVENANCE BOX (milestone 43 — widened). It used to render only
             while `item.execution` existed, which made attribution an EXECUTION
             detail; under this milestone the cache is the read surface, so "which
@@ -334,7 +413,7 @@ export function DetailPanel({
       </div>
 
       {/* body */}
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+      <div ref={pane} className="min-h-0 flex-1 overflow-y-auto p-4 [overflow-wrap:anywhere]">
         <AskCard key={item.ask ? (item.ask.runId ? `${item.ask.runId}:${item.ask.askedAt}` : `mesh:${item.ask.sessionId}`) : "none"} item={item} actor={actor} now={now} />
         <DocBody
           tab={tab}
@@ -343,9 +422,14 @@ export function DetailPanel({
           docFreshness={docFreshness}
           elsewhere={elsewhere}
           now={now}
-          records={records}
+          records={{ ...records, SPEC: spec.kind === "present" }}
           onRunAgent={onRunAgent}
         />
+        {doc.kind === "error" ? (
+          <button type="button" className="mt-2 text-sm text-primary underline" onClick={() => setRetry(n => n + 1)}>
+            Retry {tab}
+          </button>
+        ) : null}
       </div>
 
       {/* footer actions */}
@@ -471,7 +555,7 @@ function DocBody({
         </div>
       ) : null}
       {/* A milestone's SPEC tab leads with a Records summary (which milestone docs exist). */}
-      {item.type === "milestone" && tab === "SPEC" ? <MilestoneRecords records={records} /> : null}
+      {item.type === "milestone" && item.delivery !== "spec" && tab === "SPEC" ? <MilestoneRecords records={records} /> : null}
       <DocMarkdown tab={tab} doc={doc} item={item} elsewhere={elsewhere} />
     </div>
   );

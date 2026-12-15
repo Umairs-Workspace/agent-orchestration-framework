@@ -1,4 +1,4 @@
-// VIEW 1 — the "Work items" overview (DESIGN VIEW 1). A 3-column grid of
+// VIEW 1 — the "Work items" overview (DESIGN VIEW 1). A responsive grid of
 // milestone cards plus an "Acceptance gates" section for the uat items. Cards
 // derive every count/progress/dot from the flat list; clicking a card opens its
 // board. Task counts are deliberately omitted (not in the contract).
@@ -12,7 +12,7 @@ import { StatusRing, StatusChip, StatusDot } from "./status";
 import { StaleBadge } from "./StaleBadge";
 import { ARCHIVED_GLYPH, ArchivedPill, carriesArchivedMark } from "./ArchivedPill";
 import type { Derived, Milestone } from "./model";
-import { humanizeSlug, milestoneOfGate, titleOf } from "./model";
+import { deliveryLabel, humanizeSlug, milestoneOfGate, titleOf } from "./model";
 import type { WorkItem } from "./api";
 import type { Freshness } from "./freshness.mjs";
 
@@ -71,7 +71,7 @@ export function Overview({
         </div>
       </header>
 
-      <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {milestones.map((m) => (
           <MilestoneCard
             key={m.item.ref}
@@ -171,12 +171,15 @@ const BACKLOG_TYPE_COLUMN = "w-20 shrink-0";
 // the cache says so (43 §1a's no-chip rule), else NOTHING — absent, not "fresh".
 function BacklogRow({ row, freshness }: { row: WorkItem; freshness: Freshness | null }) {
   return (
-    <li className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 text-sm">
+    <li className="flex items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 text-sm flex-wrap">
       <span className={`${BACKLOG_TYPE_COLUMN} text-[10px] font-semibold uppercase tracking-wider text-muted-foreground`}>
         {row.type}
       </span>
       <span className="mono text-sm text-muted-foreground">{row.slug}</span>
       <span className="min-w-0 flex-1 truncate text-sm font-medium">{row.title ?? humanizeSlug(row.slug)}</span>
+      {row.type === "milestone" ? (
+        <span className="text-xs text-muted-foreground">{deliveryLabel(row)}</span>
+      ) : null}
       {freshness?.badge ? (
         <span className="ml-auto">
           <StaleBadge freshness={freshness} form="short" />
@@ -203,11 +206,15 @@ function MilestoneCard({
 }) {
   const m = milestone;
   const isDone = m.item.status === "done";
-  const progressLabel = m.total === 0 ? "not started" : "stories done";
+  const direct = m.item.delivery === "spec";
+  const showStories = !direct && (m.total > 0 || m.item.delivery === "acceptance-criteria");
+  const progressLabel = m.total === 0 && !isDone ? "Awaiting refinement" : "stories done";
 
   // Footer attention span (DESIGN): in-review > accepted > neutral.
   let attention: React.ReactNode = <span className="text-muted-foreground">·</span>;
-  if (m.inReview > 0) {
+  if (direct && m.item.status === "in-review") {
+    attention = <span className="text-accent">◔ in review</span>;
+  } else if (showStories && m.inReview > 0) {
     attention = <span className="text-accent">◔ {m.inReview} in review</span>;
   } else if (isDone) {
     attention = <span className="text-primary">✓ accepted</span>;
@@ -223,7 +230,7 @@ function MilestoneCard({
     <button
       type="button"
       onClick={onOpen}
-      className={`group flex flex-col rounded-[10px] border border-border ${archived ? "bg-muted/40" : "bg-card"} p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md`}
+      className={`group flex min-w-0 flex-col rounded-[10px] border border-border ${archived ? "bg-muted/40" : "bg-card"} p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md`}
     >
       {/* 1 — ring · ref · MILESTONE · [stale badge] [▤ archived] status chip.
           The `ml-auto` moved from the chip's own span onto a CLUSTER holding the
@@ -234,7 +241,7 @@ function MilestoneCard({
           another interactive element (m38/ADR-012), so there is no Resync here.
           The archived pill sits immediately LEFT of the chip and RIGHT of any badge
           (127/DESIGN: `[stale][archived][chip]`), so revealing a row moves nothing. */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 flex-wrap">
         <StatusRing status={m.item.status} size={18} />
         <span className="mono text-sm text-muted-foreground">{m.item.ref}</span>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">milestone</span>
@@ -246,41 +253,52 @@ function MilestoneCard({
       </div>
 
       {/* 2 — title */}
-      <h3 className="mt-2 text-[16px] font-bold leading-snug">{titleOf(m.item)}</h3>
+      <h3 className="mt-2 text-[16px] font-bold leading-snug [overflow-wrap:anywhere]">{titleOf(m.item)}</h3>
+      <span className="text-xs text-muted-foreground">{deliveryLabel(m.item)}</span>
 
-      {/* 3 — progress */}
-      <div className="mt-3">
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span>{progressLabel}</span>
-          <span className="mono">
-            {m.done} / {m.total}
-          </span>
+      {showStories ? (
+        <>
+          {/* 3 — progress */}
+          <div className="mt-3">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>{progressLabel}</span>
+              <span className="mono">
+                {m.done} / {m.total}
+              </span>
+            </div>
+            <ProgressTrack milestone={m} />
+          </div>
+
+          {/* 4 — story dots */}
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            {m.stories.length === 0 ? (
+              <span className="text-xs text-muted-foreground">—</span>
+            ) : (
+              <>
+                {m.stories.map((s) => (
+                  <StatusDot key={s.ref} status={s.status} size={8} title={`${s.ref} · ${s.status ?? "unknown"}`} />
+                ))}
+                <span className="ml-1 text-[11px] text-muted-foreground">
+                  {m.stories.length} stor{m.stories.length === 1 ? "y" : "ies"}
+                </span>
+              </>
+            )}
+          </div>
+
+        </>
+      ) : direct ? (
+        <div className="mt-3 text-xs text-muted-foreground">
+          Direct build · {m.item.status ?? "unknown"}
+          <ProgressTrack milestone={m} />
         </div>
-        <ProgressTrack milestone={m} />
-      </div>
-
-      {/* 4 — story dots */}
-      <div className="mt-3 flex flex-wrap items-center gap-1.5">
-        {m.stories.length === 0 ? (
-          <span className="text-xs text-muted-foreground">—</span>
-        ) : (
-          <>
-            {m.stories.map((s) => (
-              <StatusDot key={s.ref} status={s.status} size={8} title={`${s.ref} · ${s.status ?? "unknown"}`} />
-            ))}
-            <span className="ml-1 text-[11px] text-muted-foreground">
-              {m.stories.length} stor{m.stories.length === 1 ? "y" : "ies"}
-            </span>
-          </>
-        )}
-      </div>
+      ) : null}
 
       {/* 5 — footer */}
       <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-xs">
-        <span className="text-muted-foreground">
-          {m.total} stor{m.total === 1 ? "y" : "ies"}
-        </span>
-        <span className="flex items-center gap-3">
+        {showStories ? (
+          <span className="text-muted-foreground">{m.total} stor{m.total === 1 ? "y" : "ies"}</span>
+        ) : null}
+        <span className="ml-auto flex items-center gap-3">
           {attention}
           <span className="font-semibold text-primary group-hover:underline">Open board →</span>
         </span>
@@ -298,12 +316,13 @@ function MilestoneCard({
 // not-started one is a flat empty track.
 function ProgressTrack({ milestone }: { milestone: Milestone }) {
   const m = milestone;
-  if (m.total === 0) {
+  const direct = m.item.delivery === "spec";
+  if (!direct && m.total === 0) {
     return <div className="mt-1.5 h-1.5 w-full rounded-full bg-muted" />;
   }
-  const donePct = (m.done / m.total) * 100;
+  const donePct = direct ? (m.item.status === "done" ? 100 : 0) : (m.done / m.total) * 100;
   const remainderPct = 100 - donePct;
-  const active = m.item.status === "in-progress" || m.inProgress + m.inReview + m.blocked > 0;
+  const active = m.item.status === "in-progress" || m.item.status === "in-review" || m.inProgress + m.inReview + m.blocked > 0;
   return (
     <div className="mt-1.5 flex h-1.5 w-full overflow-hidden rounded-full bg-muted">
       {donePct > 0 ? (

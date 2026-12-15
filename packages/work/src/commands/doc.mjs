@@ -2,6 +2,7 @@ import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { commandError } from "@aof/contracts/error";
 import { resolveArtifactRequest } from "../artifacts.mjs";
+import { readDecisionSummary } from "../read.mjs";
 
 // Core supplies cache, execution and mesh collaborators explicitly.
 export function createDocCommand({ resolveItem, readWorkerDoc, readStreamedItemRow, meshNodeIdOf, reportedElsewhere }) {
@@ -41,7 +42,7 @@ const docCommand = {
   id: "work:doc",
   input: {
     type: "object",
-    properties: { ref: { type: "string" }, doc: { type: "string" }, member: { type: "string" } },
+    properties: { ref: { type: "string" }, doc: { type: "string" }, member: { type: "string" }, includeDelivery: { type: "boolean" } },
     required: ["ref", "doc"],
     additionalProperties: false,
   },
@@ -61,20 +62,26 @@ const docCommand = {
     const streamedDoc = (lookupRef) => readWorkerDoc(ctx.workspace, lookupRef, request.docKey, {
       globalWorkStoreOptions: ctx.globalWorkStoreOptions ?? {},
     });
-    // A dir-kind answer echoes its member beside the name; a file-kind answer's shape
-    // is byte-unchanged from before the widening (no stray key appears).
-    const memberField = request.member == null ? {} : { member: request.member };
+    // A dir-kind answer echoes its member. Only the board's selected SPEC
+    // opts into a decision summary, keeping the default doc shape unchanged.
+    const fields = request.member == null ? {} : { member: request.member };
 
     // m43 / story 04 — the ARTIFACT's own provenance, under the SAME two wire names the row
     // carries (`reportedBy` + `syncedAt`). A doc can be older than the row that names it, so
     // its instant travels with it rather than being inferred from the row. `answeredFrom`
     // (m43 / story 06) says which SIDE produced the body sitting beside them.
     const fromCache = (lookupRef, streamed) => ({
-      ref: lookupRef, doc: docName, ...memberField, present: true, body: streamed.body,
+      ref: lookupRef, doc: docName, ...fields, present: true, body: streamed.body,
       fromWorker: true, answeredFrom: "cache", reportedBy: streamed.reportedBy, syncedAt: streamed.syncedAt,
     });
 
     const item = await resolveItem(ctx, ref);
+    const detail = input.includeDelivery && docName === "SPEC" && item?.type === "milestone";
+    if (detail) {
+      fields.decisionSummary = await readDecisionSummary(ctx.workspace, item, readWorkerDoc, {
+        globalWorkStoreOptions: ctx.globalWorkStoreOptions ?? {},
+      });
+    }
     if (!item) {
       // Neither this node's disk nor the cache's ROW set resolves the ref — but the cache
       // may still hold its docs (an artifact streamed ahead of the row that names it).
@@ -83,7 +90,7 @@ const docCommand = {
       // The streamed-existence rule (m42): a listed streamed item with no
       // streamed copy of THIS doc is absent-not-error — never ref-not-found.
       const row = await readStreamedItemRow(ctx.workspace, ref, { globalWorkStoreOptions: ctx.globalWorkStoreOptions ?? {} });
-      if (row != null) return { ref, doc: docName, ...memberField, present: false, body: "", fromWorker: true, answeredFrom: "cache" };
+      if (row != null) return { ref, doc: docName, ...fields, present: false, body: "", fromWorker: true, answeredFrom: "cache" };
       throw commandError(`No item resolves to ref "${ref}".`, "ref-not-found", 404);
     }
 
@@ -93,10 +100,10 @@ const docCommand = {
     if (item.dir == null || reportedElsewhere(item, meshNodeIdOf(ctx.workspace.config ?? {}))) {
       const streamed = await streamedDoc(item.ref);
       if (streamed != null) return fromCache(item.ref, streamed);
-      if (item.dir == null) {
+      if (item.dir == null || detail) {
         // Resolved, cache-answered, and the cache holds no copy of THIS doc: absent, and
         // explicitly so — never an unmarked empty dressed as a local read.
-        return { ref: item.ref, doc: docName, ...memberField, present: false, body: "", fromWorker: true, answeredFrom: "cache", reportedBy: item.reportedBy ?? null };
+        return { ref: item.ref, doc: docName, ...fields, present: false, body: "", fromWorker: true, answeredFrom: "cache", reportedBy: item.reportedBy ?? null };
       }
     }
 
@@ -106,12 +113,12 @@ const docCommand = {
     // a pre-run scaffold while the worker holds the real doc).
     try {
       const body = await readFile(path.join(item.dir, fileName), "utf8");
-      return { ref: item.ref, doc: docName, ...memberField, present: true, body, answeredFrom: "disk" };
+      return { ref: item.ref, doc: docName, ...fields, present: true, body, answeredFrom: "disk" };
     } catch (error) {
       if (error.code === "ENOENT") {
         const streamed = await streamedDoc(item.ref);
         if (streamed != null) return fromCache(item.ref, streamed);
-        return { ref: item.ref, doc: docName, ...memberField, present: false, body: "", answeredFrom: "disk" };
+        return { ref: item.ref, doc: docName, ...fields, present: false, body: "", answeredFrom: "disk" };
       }
       throw error;
     }

@@ -1,13 +1,131 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {mkdtemp, mkdir, writeFile, realpath, rm} from 'node:fs/promises';
+import {mkdtemp, mkdir, readFile, writeFile, realpath, rm} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {createWorkReader} from '@aof/work/read';
 import {createWorkContentReader} from '@aof/work/content-read';
 import {createWorkResolvers} from '@aof/work/commands/resolve';
 import {createDocCommand} from '@aof/work/commands/doc';
+import {createFindCommand} from '@aof/work/commands/find';
+import {createListCommand} from '@aof/work/commands/list';
 import {createTasksCommand} from '@aof/work/commands/tasks';
+
+function spec(slug, method, status = 'in-progress') {
+  return ['---', 'type: milestone', 'slug: ' + slug, 'status: ' + status,
+    ...(method ? ['delivery: ' + method] : []), '---', '# ' + slug].join('\n');
+}
+
+async function deliveryFixtures(t, ports = {}) {
+  const workDir = await mkdtemp(path.join(await realpath(os.tmpdir()), 'aof-delivery-'));
+  t.after(() => rm(workDir, {recursive:true, force:true}));
+  const ctx = {workspace:{workDir, config:{work:{delivery:'spec'}}}};
+  const reader = createWorkReader({readCachedItemRows:async()=>null, reportDegrade:()=>{}, ...ports});
+  const {findCommand} = createFindCommand(reader);
+  const {listCommand} = createListCommand(reader);
+  const {docCommand} = createDocCommand({
+    ...createWorkResolvers(reader), readWorkerDoc:async()=>null, readStreamedItemRow:async()=>null,
+    meshNodeIdOf:()=>null, reportedElsewhere:reader.reportedElsewhere, ...ports,
+  });
+  return {
+    async add(dir, ...args) {
+      const home = path.join(workDir,dir);
+      await mkdir(home, {recursive:true});
+      await writeFile(path.join(home,'SPEC.md'),spec(...args));
+      return home;
+    },
+    async inspect(query) {
+      const result = await findCommand.run({query},ctx);
+      return {row:findCommand.cli.json(result)[0], human:findCommand.cli.render(result)};
+    },
+    list:(includeDelivery=true)=>listCommand.run({all:true, includeDelivery},ctx),
+    detail:(ref, includeDelivery=true)=>docCommand.run({ref, doc:'SPEC', includeDelivery},ctx),
+  };
+}
+
+test('236/02 E1-E2 and E5: exact CLI lookup and opt-in overview agree across locations and edits', async t => {
+  const {add, inspect, list} = await deliveryFixtures(t);
+  await add('12_milestone_export','export','spec');
+  await add('13_milestone_policy','policy','acceptance-criteria','not-started');
+  const legacy = path.join(await add('14_milestone_legacy','legacy'), 'SPEC.md');
+  await add('archive/16_milestone_archived','archived','spec');
+  await add('backlog/milestone_queued','queued','spec');
+  await add('17_milestone_invalid','invalid','fast');
+  assert.ok((await list(false)).every(row => !Object.hasOwn(row,'delivery')));
+  const rows = await list();
+  for (const [ref, method] of [['12','spec'],['13','acceptance-criteria'],['14','acceptance-criteria'],
+    ['16','spec'],['queued','spec'],['17',null]]) {
+    const {row,human} = await inspect(ref);
+    const board = rows.find(entry=>entry.ref===ref);
+    assert.equal(board?.delivery, method, ref);
+    assert.equal(row.delivery, method);
+    assert.ok(human.includes('delivery: ' + (method ?? 'unavailable')));
+    assert.ok(!Object.hasOwn(board,'decisionSummary'));
+  }
+  assert.equal(rows.find(row=>row.ref==='12').status,'in-progress');
+  assert.equal(rows.find(row=>row.ref==='13').status,'not-started');
+  assert.equal(rows.find(row=>row.ref==='16').archived,true);
+  assert.equal(rows.find(row=>row.ref==='queued').backlog,'');
+  assert.equal(await readFile(legacy,'utf8'),spec('legacy'));
+  await add('12_milestone_export','export','acceptance-criteria');
+  assert.equal((await list()).find(row=>row.ref==='12').delivery,'acceptance-criteria');
+  assert.equal((await inspect('12')).row.delivery,'acceptance-criteria');
+});
+
+test('236/02 E3: unavailable worker records never infer legacy delivery from a stale local scaffold', async t => {
+  let body;
+  const reads = [];
+  const {add, list, inspect, detail} = await deliveryFixtures(t, {
+    readCachedItemRows:async()=>({
+      rows:new Map([['15',{ref:'15', type:'milestone', slug:'remote', status:'in-progress'}]]),
+      provenance:new Map([['15',{reportedBy:'worker', syncedAt:'fixture-time'}]]),
+    }),
+    readWorkerDoc:async(ws,ref,doc)=>{
+      reads.push(doc);
+      return doc==='SPEC' && body ? {body} : null;
+    },
+  });
+  await add('15_milestone_remote','remote');
+  const [row] = await list();
+  assert.deepEqual(reads,['SPEC']);
+  assert.equal(row.delivery,null);
+  assert.equal(row.reportedBy,'worker');
+  assert.equal(row.syncedAt,'fixture-time');
+  const board = await detail('15');
+  assert.equal(board.present,false);
+  assert.equal(board.decisionSummary,null);
+  assert.equal(board.answeredFrom,'cache');
+  const {row:cli, human} = await inspect('15');
+  assert.equal(cli.delivery,null);
+  assert.equal(cli.decisionSummary,null);
+  assert.match(human,/delivery: unavailable .* decisions unavailable/);
+  body = spec('remote','spec');
+  assert.equal((await list())[0].delivery,'spec');
+  body = spec('remote');
+  assert.equal((await inspect('15')).row.delivery,'acceptance-criteria');
+});
+
+test('236/02 E4 and E6: inspect only the selected register, distinguish absence from failure, retry and omit feedback', async t => {
+  const {add, inspect, detail} = await deliveryFixtures(t);
+  const register = path.join(await add('12_milestone_export','export','spec'),'DECISIONS.md');
+  assert.equal((await detail('12')).decisionSummary.count,0);
+  assert.ok(!Object.hasOwn(await detail('12',false),'decisionSummary'));
+  await mkdir(register);
+  assert.equal((await detail('12')).decisionSummary,null);
+  assert.match((await inspect('12')).human,/decisions unavailable/);
+  await rm(register,{recursive:true});
+  await writeFile(register,[1,2,3].map(id => [
+    '## D' + id + ' · Choice', '- **Settles:** ordering', '- **Decision:** sort', '- **Evidence:** SPEC.md',
+    '- **Why:** operator feedback', '- **Taken:** run 123', id===1 ? '- **Assumption:** ascending' : '',
+  ].join('\n')).join('\n'));
+  const expected = {count:3,activeIds:['D1','D2','D3'],assumptionIds:['D1']};
+  const board = await detail('12');
+  const {row,human} = await inspect('12');
+  assert.deepEqual(board.decisionSummary,expected);
+  assert.deepEqual(row.decisionSummary,expected);
+  assert.match(human,/3 decisions .* 1 outstanding assumption \(D1\)/);
+  assert.doesNotMatch(JSON.stringify({board,row,human}),/operator feedback/);
+});
 
 test('read ports preserve cache provenance and keep mesh worktrees on their own disk', async () => {
   const parent = await realpath(os.tmpdir());
