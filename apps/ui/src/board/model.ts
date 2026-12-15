@@ -214,10 +214,17 @@ export function laneCards(derived: Derived, focus: "all" | string): Record<Statu
     for (const d of derived.otherDrivers) place(d, driverTag(d));
   } else {
     const m = derived.milestones.find((x) => x.num === focus);
-    if (m) for (const s of m.stories) place(s, `in ${m.num}`);
+    if (m?.item.delivery === "spec") place(m.item, "milestone");
+    else if (m) for (const s of m.stories) place(s, `in ${m.num}`);
     for (const u of gatesFor(derived, focus)) place(u, "uat");
   }
   return out;
+}
+
+export function deliveryLabel(item: WorkItem): string {
+  if (item.delivery === "spec") return "Spec";
+  if (item.delivery === "acceptance-criteria") return "Acceptance criteria";
+  return "Delivery unavailable";
 }
 
 export type Tab = DocName | "FINDINGS" | "TASKS" | "RUNS";
@@ -227,8 +234,13 @@ export type Tab = DocName | "FINDINGS" | "TASKS" | "RUNS";
 // RUNS is offered at the level that OWNS a runs/ log — both milestones and stories
 // (m19 ADR-002) — and never on a uat gate (DESIGN surface 1). A prototype opens on its own two
 // documents and has no RUNS: its verb mints no run record (168/ADR-004 §5).
-export function tabsFor(item: WorkItem): Tab[] {
-  if (item.type === "milestone") return ["SPEC", "ARCHITECTURE", "VERIFICATION", "RETROSPECTIVE", "RUNS", "FINDINGS"];
+export function tabsFor(item: WorkItem, hasDecisions = false): Tab[] {
+  if (item.type === "milestone") {
+    const tabs: Tab[] = ["SPEC"];
+    if (hasDecisions) tabs.push("DECISIONS");
+    if (item.delivery === "spec") return [...tabs, "STATE", "RUNS"];
+    return [...tabs, "ARCHITECTURE", "VERIFICATION", "RETROSPECTIVE", "RUNS", "FINDINGS"];
+  }
   if (item.type === "story") return ["STORY", "TASKS", "RUNS"];
   if (item.type === "uat") return ["FINDINGS"];
   if (item.type === "prototype") return ["PROTOTYPE", "STATE"];

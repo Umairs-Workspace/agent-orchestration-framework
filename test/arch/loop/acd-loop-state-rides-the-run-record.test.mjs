@@ -313,7 +313,8 @@ function assertUiFrozen(pairs) {
   // (`board/api.ts`, `Board.tsx`, `DetailPanel.tsx`), the fleet's phase picker and the runtime form name the phase
   // `build` (`fleet/Fleet.tsx`, `fleet/api.ts`, `fleet/assign-affordance.d.mts`, `config/RuntimeSettings.tsx`). Only
   // the word moved: no route, run key, cycle, level or loop state is read that was not read before.
-  assert.equal(hash.digest("hex"), "37221e646a601a45f01f8ff66e8ce80a4420baa56f04e1a534d49f5863f1fb08", "ui/ changed despite the zero-board-change contract");
+  // 236/02 adds the delivery label and navigable decision summary. No new loop state.
+  assert.equal(hash.digest("hex"), "d1377d57be3868328a276232707b8e151ae5d176a151a477d47a24010898992a", "ui/ changed despite the zero-board-change contract");
 }
 
 export const archTests = [
@@ -526,7 +527,8 @@ export const archTests = [
         // RE-PINNED by 229/06 (229/ADR-007 §1): the build door's route follows its phase, `/api/work/continue` →
         // `/api/work/build` (two literals, one comment). The same `handlePhaseDoor` answers it, behind the same
         // admission; no run key, cycle or loop state is read, and `handleWorkApi` is otherwise byte-identical.
-        ["packages/server/src/board-ui.mjs", "f04e380c291af20e6abe9bae6d63d691e16b098ee8f2a5dde0c928a317fdfd83"],
+        // 236/02 opts list and doc reads into delivery via X-AOF-Delivery.
+        ["packages/server/src/board-ui.mjs", "cda487d71c2bf29318b10d15a56b7b97f8c4448d10cda545f7f30c164f2828ec"],
       ]);
       for (const [rel, digest] of pins) assert.equal(await normalizedDigest(path.join(root, rel)), digest, `${rel}: frozen run/board seam changed`);
       const uiPairs = await uiTreePairs();

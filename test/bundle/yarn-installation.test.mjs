@@ -432,7 +432,7 @@ export const yarnInstallationTests = [
         // 228/02: the run-open lane joins a finding's path from the item's folder; it reads no disk.
         'doctor/run-open.mjs': ['node:path'],
         // 167/00: the cache-first read and the daemon-cost lane count and judge through the cost meter leaf.
-        'read.mjs': ['node:path', '@aof/foundation/cost-meter'],
+        'read.mjs': ['node:path', 'node:fs/promises', '@aof/foundation/cost-meter', '@aof/contracts/delivery', '@aof/contracts/decision-record'],
         'doctor/daemon-cost.mjs': ['@aof/foundation/cost-meter'],
         'content-read.mjs': ['node:fs/promises', 'node:path'],
         'resolve.mjs': ['@aof/contracts/error'],

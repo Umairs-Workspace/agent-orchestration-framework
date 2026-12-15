@@ -41,6 +41,7 @@ const findCommand = {
   async run(input, ctx) {
     const rows = await findWorkCacheFirst(ctx.workspace, input.query, {
       globalWorkStoreOptions: ctx.globalWorkStoreOptions ?? {},
+      includeDelivery: true,
     });
     return { query: input.query, rows };
   },
@@ -69,6 +70,14 @@ const findCommand = {
       for (const row of result.rows) {
         const title = row.title ? `  — ${row.title}` : "";
         lines.push(`${row.ref.padEnd(7)} ${row.type.padEnd(9)} ${(row.status ?? "-").padEnd(12)} ${row.slug}${title}`);
+        if (Object.hasOwn(row, "delivery")) {
+          const summary = row.decisionSummary;
+          const ids = summary?.assumptionIds;
+          const decisions = summary == null ? "decisions unavailable"
+            : `${summary.count} decision${summary.count === 1 ? "" : "s"} · ${ids.length} outstanding assumption${ids.length === 1 ? "" : "s"}`
+              + (ids.length ? ` (${ids.join(", ")})` : "");
+          lines.push(`        delivery: ${row.delivery ?? "unavailable"} · ${decisions}`);
+        }
         // A cache-answered row for a ref this node does not hold has NO folder here
         // (ADR-010/R6.4). The human line says where the answer came from instead of printing
         // a relative path to nothing — `path.relative(cwd, null)` would throw, and a plausible
