@@ -4,7 +4,7 @@ number: 05
 slug: recall-outcome-lessons
 title: "Recall and promote lessons from the accepted outcome"
 parent: 236
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-14
 updated: 2026-12-15

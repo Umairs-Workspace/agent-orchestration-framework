@@ -4,7 +4,7 @@ number: 03
 slug: run-and-escalate
 title: "Build directly and preserve obligations through escalation"
 parent: 236
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-14
 updated: 2026-12-15

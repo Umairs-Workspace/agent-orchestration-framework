@@ -4,7 +4,7 @@ number: 04
 slug: prove-acceptance
 title: "Accept each promised result only with current evidence"
 parent: 236
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-14
 updated: 2026-12-15

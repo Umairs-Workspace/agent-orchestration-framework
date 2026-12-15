@@ -4,7 +4,7 @@ number: 00
 slug: choose-delivery
 title: "Pin a delivery method when creating a milestone"
 parent: 236
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-14
 updated: 2026-12-15

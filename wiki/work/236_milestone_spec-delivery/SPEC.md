@@ -63,13 +63,13 @@ and evaluator milestones.
 
 ## Stories
 
-- [ ] `00_story_choose-delivery` — Pin the delivery method at creation on both runtimes.
-- [ ] `01_story_visible-assumptions` — Inspect the evidence behind autonomous choices and corrections.
-- [ ] `02_story_read-delivery` — See the method and current decisions in the CLI and board.
-- [ ] `03_story_run-and-escalate` — Run a spec milestone directly and escalate it without losing work.
-- [ ] `04_story_prove-acceptance` — Sign off each result against current evidence.
-- [ ] `05_story_recall-outcome-lessons` — Recover lessons once from the correct source.
-- [ ] `06_story_four-document-workflow` — Complete the same workflow in Claude Code and Codex and measure its cost.
+- [x] `00_story_choose-delivery` — Pin the delivery method at creation on both runtimes.
+- [x] `01_story_visible-assumptions` — Inspect the evidence behind autonomous choices and corrections.
+- [x] `02_story_read-delivery` — See the method and current decisions in the CLI and board.
+- [x] `03_story_run-and-escalate` — Run a spec milestone directly and escalate it without losing work.
+- [x] `04_story_prove-acceptance` — Sign off each result against current evidence.
+- [x] `05_story_recall-outcome-lessons` — Recover lessons once from the correct source.
+- [x] `06_story_four-document-workflow` — Complete the same workflow in Claude Code and Codex and measure its cost.
 
 ## Dependencies
 

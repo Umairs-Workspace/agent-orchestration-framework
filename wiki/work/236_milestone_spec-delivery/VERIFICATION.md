@@ -112,3 +112,14 @@ scoped checks. The full project gate has its own record in REGRESSION.md.
 The run data and closed findings yielded lessons for 02, 03, 04 and 06.
 The other three stories supplied no distinct new lesson. Their delivery
 records are in their respective OUTCOME files.
+
+## Validation
+
+Structural validation returned no findings for 236 or its seven stories.
+The controls registry reported 33 warnings and zero errors. Manual traceability
+uses the suites and evidence above. The scoped audit reran all four controls
+with no errors. It could not independently confirm runner registration.
+Doctor reported 13 warnings and zero errors. Three concern conditional
+retrospectives for clean stories 00, 01 and 05. The rest cover missing
+number 122, absent runner and rubric declarations, and incomplete dependency
+checks. No control was unresolved.

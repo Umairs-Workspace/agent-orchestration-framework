@@ -4,7 +4,7 @@ number: 06
 slug: four-document-workflow
 title: "Deliver the four-document workflow on both runtimes"
 parent: 236
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-14
 updated: 2026-12-15
