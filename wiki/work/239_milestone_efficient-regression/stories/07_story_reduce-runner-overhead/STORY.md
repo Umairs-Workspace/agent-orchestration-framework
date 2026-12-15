@@ -1,0 +1,28 @@
+---
+type: story
+number: 07
+slug: reduce-runner-overhead
+title: "Reduce AOF test startup costs while preserving coverage"
+parent: 239
+status: not-started
+owner: product-owner
+created: 2026-12-15
+updated: 2026-12-15
+schema: 1
+aofVersion: 0.1.0
+reads: []
+files: []
+---
+# 239/07 · Reduce AOF test startup costs while preserving coverage
+
+## User story
+
+As an AOF contributor, I want independently runnable checks and fewer redundant processes so that fast checks reach me promptly and a failure names the responsible suite.
+
+## Tasks
+
+## Notes
+
+- Compare the work-stream golden matrix with isolated in-process execution for pure behaviour. Keep real children where startup, arguments, environment, exit codes, persistence or fresh sessions are under test.
+- Expose native workspace tests as attributable units under one concurrency budget. Detect missing and duplicate cases before retiring the aggregate run.
+- Compare identical inventories, outputs, deliberately broken fixtures and shuffled order. Check isolation between cases. Report elapsed time and process launches separately. Retain the broader path until parity is demonstrated.
