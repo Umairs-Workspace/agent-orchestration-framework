@@ -66,12 +66,12 @@ export const runStoreRecordTests = [
   {
     name: "230/00 F-33 · sealed paths cannot expand to peer runs across a directory change",
     async run() {
-      const root = await mkdtemp(path.join(os.tmpdir(), "aof-sealed-"));
-      const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+      const repo = await mkdtemp(path.join(os.tmpdir(), "aof-sealed-"));
+      const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
       try {
         git("init", "-q");
         const parent = "work/07_story_peer/runs";
-        const dir = path.join(root, parent);
+        const dir = path.join(repo, parent);
         await mkdir(dir, { recursive: true });
         await writeFile(path.join(dir, "prior.json"), "{}");
         git("add", "-A");
@@ -82,11 +82,11 @@ export const runStoreRecordTests = [
         const after = git("write-tree");
         const { captureReviewChange } = createReviewChange({ treeKey: () => assert.fail("sealed changes use the recorded trees") });
         for (const [a, b] of [[baseline, after], [after, baseline]]) {
-          assert.equal(await captureReviewChange(root, a, { after: b, paths: [parent] }), null);
+          assert.equal(await captureReviewChange(repo, a, { after: b, paths: [parent] }), null);
         }
-        const exact = await captureReviewChange(root, baseline, { after, paths: [parent, parent + "/prior.json"] });
+        const exact = await captureReviewChange(repo, baseline, { after, paths: [parent, parent + "/prior.json"] });
         assert.ok(exact?.diff.includes("replacement"));
-      } finally { await rm(root, { recursive: true, force: true }); }
+      } finally { await rm(repo, { recursive: true, force: true }); }
     },
   },
   {

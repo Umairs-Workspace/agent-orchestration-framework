@@ -6,9 +6,10 @@ async function decisionInputs(config, runtime) {
   const { readDecisionRevision } = await import("@aof/work/decision-review");
   const { RECORD_DOC_BY_TYPE } = await import("@aof/work/identity");
   const { readDecisions } = await import("@aof/contracts/decision-record");
+  const { listItems } = await import("@aof/work/discovery");
   const outputs = renderBundleOutputsWithConfig(loadBundle({ config }), config, { runtimes: [runtime] });
   const lens = outputs.find(o => o.path.replaceAll("\\", "/").endsWith("/workflows/decision-review.md"));
-  return { lens, recordDocs: RECORD_DOC_BY_TYPE, readDecisionRevision, extractAdrBlocks, readDecisions, limit: PHASE_BRIEF_MAX_CHARS };
+  return { lens, recordDocs: RECORD_DOC_BY_TYPE, readDecisionRevision, extractAdrBlocks, readDecisions, listItems, limit: PHASE_BRIEF_MAX_CHARS };
 }
 import { currentRunRecords } from "@aof/contracts/legacy-run-values";
 import { createDecisionCommand, createPhaseDrivers } from "@aof/work-loop/commands/drive";

@@ -43,17 +43,16 @@ async function material(root, item, choice, inputs, refs, workDir) {
     view.push({ path: file, decisions: entries.map(({ id, question, settles, decision, why, evidence }) =>
       [id, question, settles, decision, why, ...evidence].map(clean)) });
   }
-  const position = dir => {
-    const parts = relative(workDir, dir).split("/");
-    const top = parts[0] === "archive" ? parts[1] : parts[0];
-    return parts[0] === ".." || !top ? null : Number(/^(\d+)_/u.exec(top)?.[1] ?? NaN);
-  };
-  const own = position(item.dir);
+  // The stream's one enumerator places each item. A backlog owner has no number yet,
+  // so any numbered item is earlier than it.
+  const rows = refs?.history?.length ? await inputs.listItems(workDir) : [];
+  const holder = at => rows.find(row => at.startsWith(path.resolve(row.dir) + path.sep));
+  const own = holder(path.join(path.resolve(item.dir), "_"))?.number;
   const earlier = file => {
     const at = path.resolve(root, file);
-    const number = position(path.dirname(at));
-    return ["DECISIONS.md", "ARCHITECTURE.md"].includes(path.basename(at)) && Number.isInteger(number)
-      && !at.startsWith(path.resolve(item.dir) + path.sep) && (Number.isNaN(own) || number < own);
+    const row = holder(at);
+    return ["DECISIONS.md", "ARCHITECTURE.md"].includes(path.basename(at)) && row?.number != null
+      && !at.startsWith(path.resolve(item.dir) + path.sep) && (own == null || Number(row.number) < Number(own));
   };
   for (const kind of ["sources", "history"]) {
     const files = refs?.[kind] ?? [];
