@@ -1,6 +1,6 @@
 ---
 type: story
-number:
+number: 237
 slug: autonomous-runs-settle-decision-reviews
 title: "An autonomous run revises challenged decisions itself, and every halt names a command that works"
 status: not-started
@@ -10,7 +10,7 @@ updated: 2026-12-15
 schema: 1
 aofVersion: 0.1.0
 ---
-# An autonomous run revises challenged decisions itself, and every halt names a command that works
+# 237 · An autonomous run revises challenged decisions itself, and every halt names a command that works
 
 ## User story
 
@@ -26,7 +26,7 @@ so that **an autonomous run stops only for an answer that accepts a risk, and I 
 
 Raised by the first live use of 230's delivery on another project (2026-12-15, milestone 406 of
 voice-vox-web), recorded as m230/F-48 and m230/F-49 in
-[230's verification](../../230_milestone_codex-v2-and-independent-reviews/VERIFICATION.md#findings).
+[230's verification](../230_milestone_codex-v2-and-independent-reviews/VERIFICATION.md#findings).
 
 - **m230/F-49 — autonomous runs halt on a decision finding.** Under `--autonomous` the loop parks each
   decision finding for the operator and halts `decision-review-missing`. 230 ADR-007 and ADR-009 keep

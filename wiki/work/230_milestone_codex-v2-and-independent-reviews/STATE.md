@@ -9,7 +9,7 @@ updated: 2026-12-14
 2026-12-15 — **230 accepted.** Gate 3 on `6e37af37` was red on FF-11902 and FF-12701. Both
 were fixed at `0f2f9371` and passed with the golden work-stream suite, and the milestone was accepted on
 a gate override that cites them. The first live use on another project raised F-48 and F-49, now in
-backlog `story_autonomous-runs-settle-decision-reviews`.
+story 237 (`237_story_autonomous-runs-settle-decision-reviews`).
 
 2026-12-14 — **All eight stories accepted on clean security reviews.** The second round's
 session stopped at 19:54Z. Its open 03 build was cancelled and its work integrated. The

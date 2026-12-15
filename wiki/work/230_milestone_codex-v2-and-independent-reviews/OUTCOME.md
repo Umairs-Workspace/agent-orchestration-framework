@@ -25,5 +25,5 @@ An orchestrated build can hand independent parts of one story to helpers while t
 
 ### Autonomous runs and resumable halts
 - **Status:** open
-- **Discharge condition:** backlog `story_autonomous-runs-settle-decision-reviews` is built.
+- **Discharge condition:** story 237 (`237_story_autonomous-runs-settle-decision-reviews`) is built.
 An autonomous run cannot settle a decision finding, and a halt before the loop's first phase run prints a `resume` that refuses (m230/F-48, m230/F-49).
