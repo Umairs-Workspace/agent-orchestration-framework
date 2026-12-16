@@ -1,4 +1,4 @@
-import { runNativeWorkspaceTests } from "../../scripts/test-workspace.mjs";
+import { assertNativeUnits, nativeInventory } from "../../scripts/test-workspace.mjs";
 import { defaultWorkspace as _aofWorkspace } from "aof/workspace-services";
 import { defaultApplication as _aofApplication } from "aof/default-application";
 // Traceability wiring for milestone 08 / story 00 — the command core.
@@ -447,13 +447,18 @@ export const commandCoreContractTests = [
   {
     name: "command-core/workspace packages pass their package-local suites",
     async run() {
-      const root = fileURLToPath(new URL("../../", import.meta.url));
-      const result = runNativeWorkspaceTests(root);
-      // 228/04: 64 -> 62, the native tune.test.mjs and source-units.test.mjs went with work:tune and work:acceptor.
-      assert.ok(result.files >= 62, "all owned native files were discovered, including Plan 06's public application and citation checks");
-      assert.ok(result.cases >= 246, `executed ${result.cases} native cases`);
-      assert.equal(result.owners.length, 13, "every package has an executed native surface");
-      console.log(`# aggregate bridge: ${result.cases} native cases in ${result.files} files`);
+      // Every native case is now represented by its own file in the registry. The
+      // minimums below are checked again against actual passing TAP counts per file.
+      const inventory = nativeInventory();
+      const { nativeWorkspaceTests } = await import("./native-units.test.mjs");
+      assertNativeUnits(nativeWorkspaceTests, inventory);
+      assert.ok(inventory.length >= 62, "all owned native files were discovered");
+      assert.ok(inventory.reduce((n, unit) => n + unit.minimum, 0) >= 246);
+      assert.deepEqual(new Set(inventory.map(unit => unit.owner)), new Set([
+        "@aof/contracts", "@aof/effects", "@aof/execution", "@aof/foundation", "@aof/integration-notion",
+        "@aof/knowledge", "@aof/mesh", "@aof/messaging", "@aof/server", "@aof/ui",
+        "@aof/work-graph", "@aof/work-loop", "@aof/work", "aof",
+      ]));
     },
   },
   // ════════════════════════ 00_registry-contract.feature ════════════════════

@@ -15,6 +15,7 @@ import { tests as ownedWorkLoopRuntimeTests } from "../packages/work-loop/test/r
 import { tests as ownedWorkTests } from "../packages/work/test/index.mjs";
 import { tests as ownedKnowledgeTests } from "../packages/knowledge/test/index.mjs";
 import { tests as ownedFoundationTests } from "../packages/foundation/test/index.mjs";
+import { assertNativeUnits } from "./test-workspace.mjs";
 import { loadSelected, runCases, runnerShapedExports } from "./test-harness.mjs";
 import { pathToFileURL } from "node:url";
 // THE SUITE REGISTRY — it names DIRECTORIES, not suites (119/03, ADR-010 §1).
@@ -186,6 +187,9 @@ export const tests = [
   ...workPlanTests,
   ...workStreamTests
 ];
+
+// Check the final registration before either runner can filter, shard or resume.
+assertNativeUnits(tests);
 
 // Run the suite ONLY when this module is the entry point. The
 // acd-roundtrip-registration meta-test imports the assembled `tests` array above

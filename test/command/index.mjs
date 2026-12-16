@@ -21,6 +21,7 @@
 // repo's unmanaged test-isolation guard. Both @executable task features plus FF-7205 and FF-7206.
 import { cliSessionBootClosureTests } from "./cli-session-boot-closure.test.mjs";
 // milestone 08 — CLI command core (story 00: the in-process registry of the six work operations)
+import { nativeWorkspaceTests } from "./native-units.test.mjs";
 import { commandCoreContractTests } from "./command-core-contract.test.mjs";
 import { applicationAssemblyTests } from "./application-assembly.test.mjs";
 // milestone 08 — CLI command core (story 01: the CLI face; story 02: the board face; story 03: the
@@ -65,6 +66,7 @@ export const tests = [
   // milestone 72 / story 03 - the cold boot (tasks 00-01) plus FF-7205 and FF-7206.
   ...cliSessionBootClosureTests,
   ...commandCoreContractTests,
+  ...nativeWorkspaceTests,
   ...applicationAssemblyTests,
   ...cliFaceContractTests,
   // 143/02 — a repeatable string flag, and the inline value after the first =.

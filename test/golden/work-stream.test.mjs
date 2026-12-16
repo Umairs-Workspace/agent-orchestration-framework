@@ -3,7 +3,8 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { assertScenarioMatches, captureScenario, compareScenario } from "../support/golden/harness.mjs";
+import { assertWorkStream, captureWorkStream } from "../support/golden/work-stream.mjs";
+import { compareCapture, captureScenario, compareScenario } from "../support/golden/harness.mjs";
 import { DEFAULT_BASELINE_ROOT, materialise } from "../support/golden/baseline-store.mjs";
 import { workStreamLanes as lanes } from "./work-stream.lane.mjs";
 
@@ -28,9 +29,9 @@ const boardHeld = (tree, key) => {
 
 // The file baseline's archive, less what the board holds: every other file, each observation and
 // the steps answer as they do in file mode, and every board-held file of the moved folder is gone.
-function assertArchiveClearsBoardHeld(lane, scenario) {
+async function assertArchiveClearsBoardHeld(lane, scenario, store) {
   const expected = materialise({ lanes, laneId: lane.id, scenarioId: scenario.id });
-  const actual = captureScenario(lane, scenario);
+  const actual = await captureWorkStream(lane, scenario, { store, driver: matrixDriver });
   const cleared = [...expected.tree.keys()].filter(key => boardHeld(expected.tree, key));
   assert.ok(cleared.length > 0, "the baseline archives a folder holding board-held files");
   for (const key of cleared) assert.equal(actual.tree.has(key), false, `${key} is cleared`);
@@ -42,6 +43,7 @@ function assertArchiveClearsBoardHeld(lane, scenario) {
   assert.equal(actual.steps, expected.steps);
 }
 
+const matrixDriver = process.env.AOF_TEST_WORK_STREAM_DRIVER;
 const laneId = "work-stream-fixture";
 const fixture = lanes.find(lane => lane.id === laneId);
 const options = scenarioId => ({ lanes, laneId, scenarioId });
@@ -50,7 +52,7 @@ const capture = id => captureScenario(fixture, fixture.scenarios.find(scenario =
 const rows = id => JSON.parse(expectation(id).tree.get("project/stdout"));
 const directories = dir => readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort();
 
-// Every case seeds its own scratch project and restores AOF_WORK_STREAM_STORE, so the sharded run may split
+// Every case seeds its own scratch project and receives its own store, so the sharded run may split
 // this file across workers: as one unit, its three replays of the 150 captures ran past the gate's 45-minute
 // unit limit (209/F-04). Remove this export the moment a case starts relying on an earlier one's state.
 export const independentCases = true;
@@ -66,21 +68,13 @@ function scratch(run) {
 export const workStreamTests = [
   ...lanes.flatMap(lane => lane.scenarios.map(scenario => ({
     name: `208/05 explicit files [${lane.id}/${scenario.id}]`,
-    run() {
-      const previous = process.env.AOF_WORK_STREAM_STORE;
-      process.env.AOF_WORK_STREAM_STORE = "files";
-      try { assertScenarioMatches({ lanes, laneId: lane.id, scenarioId: scenario.id }); }
-      finally {
-        if (previous === undefined) delete process.env.AOF_WORK_STREAM_STORE;
-        else process.env.AOF_WORK_STREAM_STORE = previous;
-      }
-    },
+    run: () => assertWorkStream(lanes, lane, scenario, "files", matrixDriver),
   }))),
   ...lanes.flatMap(lane => lane.scenarios.map(scenario => ({
     name: `205 ${scenario.entry.title} [${lane.id}/${scenario.id}]`,
-    run() {
+    async run() {
       const selected = { lanes, laneId: lane.id, scenarioId: scenario.id };
-      assertScenarioMatches(selected);
+      await assertWorkStream(lanes, lane, scenario, undefined, matrixDriver);
       if (scenario.entry.observe) {
         const { tree } = materialise(selected);
         for (const [index, query] of scenario.entry.observe.entries()) {
@@ -96,25 +90,17 @@ export const workStreamTests = [
   // 219/03 adds the Linear example over a recorded Linear workspace as a third board.
   ...["azure", "alternate", "linear"].flatMap(store => lanes.flatMap(lane => lane.scenarios.map(scenario => ({
     name: `209/05 ${store} board [${lane.id}/${scenario.id}]`,
-    run() {
-      const previous = process.env.AOF_WORK_STREAM_STORE;
-      process.env.AOF_WORK_STREAM_STORE = store;
-      try {
-        if (scenario.entry.argv[0] !== "archive") return assertScenarioMatches({ lanes, laneId: lane.id, scenarioId: scenario.id });
-        // 219/08 — Linear holds the documents: a refused archive matches file mode byte for byte, and
-        // one that moves is file mode's move less the board-held files it cleared.
-        if (store === "linear") {
-          if (scenario.entry.mode !== "write") return assertScenarioMatches({ lanes, laneId: lane.id, scenarioId: scenario.id });
-          return assertArchiveClearsBoardHeld(lane, scenario);
-        }
-        const { tree } = captureScenario(lane, scenario);
-        const answer = scenario.format === "json" ? tree.get("project/stdout") : tree.get("project/stderr");
-        assert.match(answer, scenario.format === "json" ? /work-board-archive-local-only/ : /only in local file mode/);
-        assert.deepEqual(tree.get("project/stream/inventory.json"), tree.get("project/before/inventory.json"));
-      } finally {
-        if (previous === undefined) delete process.env.AOF_WORK_STREAM_STORE;
-        else process.env.AOF_WORK_STREAM_STORE = previous;
+    async run() {
+      if (scenario.entry.argv[0] !== "archive") return assertWorkStream(lanes, lane, scenario, store, matrixDriver);
+      // Linear archives clear board-held files. The other boards refuse a local archive.
+      if (store === "linear") {
+        if (scenario.entry.mode !== "write") return assertWorkStream(lanes, lane, scenario, store, matrixDriver);
+        return assertArchiveClearsBoardHeld(lane, scenario, store);
       }
+      const { tree } = await captureWorkStream(lane, scenario, { store, driver: matrixDriver });
+      const answer = scenario.format === "json" ? tree.get("project/stdout") : tree.get("project/stderr");
+      assert.match(answer, scenario.format === "json" ? /work-board-archive-local-only/ : /only in local file mode/);
+      assert.deepEqual(tree.get("project/stream/inventory.json"), tree.get("project/before/inventory.json"));
     },
   })))),
   { name: "205/00 · family and case registration agrees with the baseline inventory", run() {
@@ -1211,3 +1197,51 @@ workStreamTests.push(
     });
   } },
 );
+
+workStreamTests.push({
+  name: "239/07 E1 · Isolated work-stream comparisons",
+  async run() {
+    const sample = [
+      ["work-stream-fixture", "inventory", "azure"],
+      ["work-stream-read", "spec-text", "files"],
+      ["work-stream-life", "governed", "files"], // write and later CLI observation
+      ["work-stream-fixture", "inventory", undefined],
+    ];
+    const roots = new Set();
+    const ambient = [process.cwd(), process.env.AOF_WORK_STREAM_STORE, process.env.AOF_GLOBAL_HOME, process.exitCode];
+    async function replay(driver, order) {
+      const launches = [];
+      const results = [];
+      const began = performance.now();
+      for (const index of order) {
+        const [family, id, store] = sample[index];
+        const lane = lanes.find(lane => lane.id === family);
+        const scenario = lane.scenarios.find(item => item.id === id);
+        const actual = await captureWorkStream(lane, scenario, {
+          store, driver, onLaunch: argv => launches.push(argv),
+        });
+        assert.deepEqual([process.cwd(), process.env.AOF_WORK_STREAM_STORE, process.env.AOF_GLOBAL_HOME, process.exitCode], ambient);
+        assert.throws(() => statSync(actual.root), { code: "ENOENT" });
+        roots.add(actual.root);
+        const ids = { laneId: family, scenarioId: id };
+        const expected = materialise({ lanes, ...ids });
+        const comparison = compareCapture({ ...ids, expected, actual });
+        assert.ok(comparison.passed, comparison.report);
+        const broken = { ...expected, tree: new Map(expected.tree).set("project/stdout", "planted drift\n") };
+        const failure = compareCapture({ ...ids, expected: broken, actual });
+        assert.equal(failure.passed, false);
+        assert.match(failure.report, /planted drift/);
+        results[index] = { steps: actual.steps, tree: actual.tree, failure };
+      }
+      console.log("# work-stream " + driver + " · " + sample.length + " cases · " +
+        Math.round(performance.now() - began) + " ms · " + launches.length + " process launches");
+      return { results, launches };
+    }
+    const before = await replay("process", [0, 1, 2, 3]);
+    const after = await replay("application", [2, 3, 1, 0]);
+    assert.deepEqual(after.results, before.results);
+    assert.equal(roots.size, 2 * sample.length);
+    assert.deepEqual(after.launches.map(argv => argv[1]), ["status", "find"]);
+    assert.equal(before.launches.length, sample.length + 5);
+  },
+});

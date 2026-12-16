@@ -197,15 +197,15 @@ export function isBoardStore(store) {
 // Publish every live, numbered top-level item with its children, in stream order, through the
 // public publication verb. An item publication refuses — one that depends on archived work, say —
 // stays a local draft, which is the state a refinement that could not publish leaves.
-export async function publishSeed(project, home) {
-  const { defaultApplication } = await import("aof/default-application");
+export async function publishSeed(project, home, application) {
+  const app = application ?? (await import("aof/default-application")).defaultApplication;
   const env = { ...process.env, AOF_GLOBAL_HOME: home };
-  const ctx = async () => ({ workspace: await defaultApplication.loadWorkspace(project, undefined, { env }), globalWorkStoreOptions: { env }, effectsJournalOptions: { env } });
+  const ctx = async () => ({ workspace: await app.loadWorkspace(project, undefined, { env }), globalWorkStoreOptions: { env }, effectsJournalOptions: { env } });
   const published = [];
   for (const item of seed) {
     if (item.ref == null || item.ref.includes("/") || item.location != null) continue;
     try {
-      const answer = await defaultApplication.invoke("work:publish-board", { ref: item.ref, refinementComplete: true, descendants: true }, await ctx());
+      const answer = await app.invoke("work:publish-board", { ref: item.ref, refinementComplete: true, descendants: true }, await ctx());
       if (answer.published) published.push(item.ref);
     } catch {
       // A refused publication leaves the item local; the case reads it from its folder.

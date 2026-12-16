@@ -47,7 +47,39 @@ function parseEnvelope(stdout) {
 // normaliser's context, built while the temp paths still exist. A step whose exit is not the one
 // declared throws, naming the step and its argv and showing its stderr; `error.steps` holds the
 // records of the steps that ran.
-export function runScenario(lane, scenario, { tempParent = os.tmpdir() } = {}) {
+export function runScenario(lane, scenario, { tempParent, env = process.env } = {}) {
+  const { project, home, root, finish, dispose } = openScenario(scenario, tempParent);
+  try {
+    const command = lane.command ?? [AOF_BIN];
+    const steps = [];
+    for (const [index, step] of scenario.steps.entries()) {
+      const declared = step.exit ?? 0;
+      // 204/ADR-001 §5: a step may name its own fixture script, by repository-relative path, which
+      // runs in the lane command's place with the same working directory and environment.
+      const program = step.command ? [path.join(repoRoot, ...step.command.split("/"))] : command;
+      const result = spawnCliSync(process.execPath, [...program, ...step.argv], {
+        cwd: project,
+        encoding: "utf8",
+        windowsHide: true,
+        env: { ...env, AOF_GLOBAL_HOME: home, NODE_NO_WARNINGS: "1" },
+      });
+      steps.push({ ...(step.command ? { command: step.command } : {}), argv: step.argv, exit: result.status, envelope: parseEnvelope(result.stdout ?? "") });
+      if (result.status !== declared) {
+        const error = new Error(
+          `golden: ${lane.id}/${scenario.id} step ${index + 1} (${[...(step.command ? [step.command] : []), ...step.argv].join(" ")}) exited ${result.status ?? result.signal}, where ${declared} is declared.\n` +
+            `stderr:\n${result.stderr || "(empty)"}${result.error ? `\nspawn error: ${result.error.message}` : ""}`,
+        );
+        error.steps = steps;
+        throw error;
+      }
+    }
+    return finish(steps);
+  } finally { dispose(); }
+}
+
+// Synchronous command steps and asynchronous application comparisons share these exact
+// capture boundaries. Both discard the whole tree on failure, including setup failures.
+export function openScenario(scenario, tempParent = os.tmpdir()) {
   const parent = path.resolve(tempParent);
   const root = mkdtempSync(path.join(parent, "aof-golden-"));
   // Checked before the `try`, as `bundleFixtureRoot` does: a root that escaped is refused, never removed.
@@ -66,41 +98,27 @@ export function runScenario(lane, scenario, { tempParent = os.tmpdir() } = {}) {
       mkdirSync(path.dirname(target), { recursive: true });
       writeFileSync(target, content);
     }
-    const command = lane.command ?? [AOF_BIN];
-    const steps = [];
-    for (const [index, step] of scenario.steps.entries()) {
-      const declared = step.exit ?? 0;
-      // 204/ADR-001 §5: a step may name its own fixture script, by repository-relative path, which
-      // runs in the lane command's place with the same working directory and environment.
-      const program = step.command ? [path.join(repoRoot, ...step.command.split("/"))] : command;
-      const result = spawnCliSync(process.execPath, [...program, ...step.argv], {
-        cwd: project,
-        encoding: "utf8",
-        windowsHide: true,
-        env: { ...process.env, AOF_GLOBAL_HOME: home, NODE_NO_WARNINGS: "1" },
-      });
-      steps.push({ ...(step.command ? { command: step.command } : {}), argv: step.argv, exit: result.status, envelope: parseEnvelope(result.stdout ?? "") });
-      if (result.status !== declared) {
-        const error = new Error(
-          `golden: ${lane.id}/${scenario.id} step ${index + 1} (${[...(step.command ? [step.command] : []), ...step.argv].join(" ")}) exited ${result.status ?? result.signal}, where ${declared} is declared.\n` +
-            `stderr:\n${result.stderr || "(empty)"}${result.error ? `\nspawn error: ${result.error.message}` : ""}`,
-        );
-        error.steps = steps;
-        throw error;
-      }
-    }
-    const tree = new Map();
-    captureTree(project, "project", tree);
-    captureTree(home, "home", tree);
-    return { tree, steps, ctx, root };
-  } finally {
-    rmSync(root, { recursive: true, force: true });
+    return {
+      root, project, home, dispose,
+      finish(steps) {
+        const tree = captureTree(project, "project", new Map());
+        captureTree(home, "home", tree);
+        return { tree, steps, ctx, root };
+      },
+    };
+  } catch (error) {
+    dispose();
+    throw error;
   }
+  function dispose() { rmSync(root, { recursive: true, force: true }); }
 }
 
 // The normalised actual of one scenario: `{ tree: Map<key, string>, steps: string }`.
 export function captureScenario(lane, scenario, options = {}) {
-  const run = runScenario(lane, scenario, options);
+  return normalisedCapture(runScenario(lane, scenario, options));
+}
+
+export function normalisedCapture(run) {
   return { tree: normaliseTree(run.tree, run.ctx), steps: normaliseSteps(run.steps, run.ctx), root: run.root };
 }
 
@@ -114,6 +132,10 @@ export function compareScenario({ lanes, laneId, scenarioId, root = DEFAULT_BASE
     return { passed: false, report: `${expected.missing}\n${updateCommand(laneId, scenarioId)}` };
   }
   const actual = captureScenario(found.lane, found.scenario);
+  return compareCapture({ expected, actual, laneId, scenarioId, limit });
+}
+
+export function compareCapture({ expected, actual, laneId, scenarioId, limit = 20 }) {
   const difference = compareTrees(expected, actual);
   if (difference.passed) return { passed: true, report: "" };
   return { passed: false, report: renderReport(difference, { expected, actual, laneId, scenarioId, limit }) };

@@ -17,6 +17,7 @@
 // `stdout`/`stderr` streams, emits `close` with the exit code, and has `kill()`; `release` (optional)
 // runs once the unit closes. The pool parses what a unit printed in the shard entry's own vocabulary.
 import { fstatSync } from "node:fs";
+import { nativeResult } from "./test-harness.mjs";
 import { fileLines, lostUnitFailure } from "./test-sharded-report.mjs";
 
 // Is this stream's descriptor a pipe the parent holds the other end of? Windows reports a pipe as none of
@@ -46,6 +47,10 @@ export const unitKeys = (unit) => (unit.files != null ? unit.files.map((entry) =
 export function unitResult(unit, { code, output, seconds, notFinished = false }) {
   const executed = Number([...String(output).matchAll(EXECUTED_LINE)].at(-1)?.[1] ?? -1);
   if (notFinished) return { unit, ok: false, notFinished: true, code, seconds, executed, failed: [], output };
+  if (unit.native) {
+    const report = nativeResult(unit.key, unit.native.minimum, code, output);
+    return { unit, code, seconds, output, ...report };
+  }
   const failed = [...output.matchAll(FAILED_LINE)].map((match) => match[1]);
   let lost = false;
   if (unit.files != null) {

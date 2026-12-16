@@ -565,7 +565,11 @@ const task03 = [
       const fixture = fixtureLane(dir, { s: { steps: [{ project: { "a.md": "A\n" } }] } });
       const other = fixtureLane(dir, { o: { steps: [{ project: { "o.md": "O\n" } }] } }, "other");
       const modules = [fixture.modulePath, other.modulePath];
-      goldenOk(["--update"], { root, modules });
+      const empty = golden(["--only-lane-modules"], { root, modules: [] });
+      assert.equal(empty.status, 2);
+      assert.match(empty.stderr, /requires at least one --lane-module/);
+      goldenOk(["--only-lane-modules", "--update"], { root, modules });
+      assert.deepEqual(readdirSync(root).sort(), ["fixture", "other"]);
       assert.ok(existsSync(path.join(root, "fixture", "s", "steps.golden")) && existsSync(path.join(root, "other", "o", "steps.golden")), "every lane is written");
       fixture.setSpec("s", 0, { project: { "a.md": "A2\n" } });
       other.setSpec("o", 0, { project: { "o.md": "O2\n" } });

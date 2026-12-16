@@ -1,0 +1,126 @@
+{
+  "runId": "20261216T000515744Z-0000",
+  "itemRef": "239/07",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "239/07",
+      "node": null,
+      "buildRunId": "20261216T000515744Z-0000",
+      "baseline": "d1584d76214bf0b2cb744828d592309f07e32748",
+      "work": "wiki/work",
+      "tasks": "wiki/work/239_milestone_efficient-regression/stories/07_story_reduce-runner-overhead/tasks",
+      "declared": [
+        {
+          "path": "scripts/test-workspace.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "scripts/test-harness.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "scripts/test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/command/command-core-contract.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/work-stream.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/work-stream.lane.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/fixtures/work-stream/run-case.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/support/golden/harness.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/support/golden/work-stream.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/command/native-units.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/command/index.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "scripts/golden.mjs",
+        "scripts/test-harness.mjs",
+        "scripts/test-sharded-pool.mjs",
+        "scripts/test-sharded.mjs",
+        "scripts/test-workspace.mjs",
+        "scripts/test.mjs",
+        "scripts/workspace-tests.mjs",
+        "test/command/command-core-contract.test.mjs",
+        "test/command/index.mjs",
+        "test/command/native-units.test.mjs",
+        "test/golden/fixtures/work-stream/file-adapter.mjs",
+        "test/golden/fixtures/work-stream/run-case.mjs",
+        "test/golden/golden-harness.test.mjs",
+        "test/golden/work-stream.test.mjs",
+        "test/support/golden/harness.mjs",
+        "test/support/golden/work-stream.mjs",
+        "wiki/work/239_milestone_efficient-regression/stories/07_story_reduce-runner-overhead/tasks/00_inventory.feature"
+      ],
+      "blockers": [],
+      "after": "8b494ad5d84fd12aab78977f39274f3c2e5952a4",
+      "paths": [
+        "scripts/golden.mjs",
+        "scripts/test-harness.mjs",
+        "scripts/test-sharded-pool.mjs",
+        "scripts/test-sharded.mjs",
+        "scripts/test-workspace.mjs",
+        "scripts/test.mjs",
+        "scripts/workspace-tests.mjs",
+        "test/command/command-core-contract.test.mjs",
+        "test/command/index.mjs",
+        "test/command/native-units.test.mjs",
+        "test/golden/fixtures/work-stream/file-adapter.mjs",
+        "test/golden/fixtures/work-stream/run-case.mjs",
+        "test/golden/golden-harness.test.mjs",
+        "test/golden/work-stream.test.mjs",
+        "test/support/golden/harness.mjs",
+        "test/support/golden/work-stream.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-16T00:05:15.744Z",
+  "updatedAt": "2026-12-16T00:19:59.242Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

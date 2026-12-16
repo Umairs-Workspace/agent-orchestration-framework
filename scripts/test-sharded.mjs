@@ -38,7 +38,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { fileEstimate, packUnits, parseShard, planCoverageProblem, planSummary, runnerShapedExports, shardArgs, shardPlan, suiteCaseChunks } from "./test-harness.mjs";
+import { fileEstimate, nativeArgs, packUnits, parseShard, planCoverageProblem, planSummary, runnerShapedExports, shardArgs, shardPlan, suiteCaseChunks } from "./test-harness.mjs";
 import { fileTimings, registryRefusal, shardedExit, shardedReport } from "./test-sharded-report.mjs";
 import { publishJson, readResume, resumeUnits, startCheckpoint } from "./test-checkpoint.mjs";
 import { poolExit, runPool, stdinIsPipe } from "./test-sharded-pool.mjs";
@@ -94,18 +94,28 @@ for (const target of importsOf(path.join(repo, "scripts", "test.mjs"))) if (path
 for (const index of indexFiles) for (const target of importsOf(index)) if (target.endsWith(".mjs") && !suiteFiles.includes(target)) suiteFiles.push(target);
 const assignment = new Map(); // case object -> { file, position }
 const units = new Map(); // file -> positions[]
+const native = new Map(); // actual file -> registration and containing suite
 const independent = new Set(); // files that declare their cases independent, so they may be chunked
 for (const file of suiteFiles) {
   const module = await import(pathToFileURL(file).href);
   if (module.independentCases === true) independent.add(file);
   runnerShapedExports(module).flat().forEach((entry, position) => {
     if (!registered.has(entry) || assignment.has(entry)) return;
+    // One native file is one worker, directly identified in reports and checkpoints.
+    if (entry.native) {
+      const target = entry.native.file;
+      assignment.set(entry, { file: target, position: 0 });
+      native.set(target, { ...entry.native, suite: file });
+      units.set(target, [0]);
+      return;
+    }
     assignment.set(entry, { file, position });
     (units.get(file) ?? units.set(file, []).get(file)).push(position);
   });
 }
 if (FILES != null && !resume) {
   const named = new Set(FILES.map((file) => path.resolve(repo, file)));
+  for (const [file, entry] of native) if (named.has(entry.suite)) named.add(file);
   const empty = [...named].filter((file) => !units.has(file)).map(rel);
   if (empty.length > 0) {
     console.error(`not ok - --files names ${empty.length} file(s) that register no case: ${empty.join(", ")}`);
@@ -131,7 +141,7 @@ for (const [file, positions] of units) {
   const seconds = fileEstimate(timings, key, positions.length);
   const chunks = suiteCaseChunks(positions, { independentCases: independent.has(file), seconds, splitSeconds: SPLIT_SECONDS });
   for (const slice of chunks) {
-    filePlan.push({ key, file, positions: slice, chunked: chunks.length > 1, estimate: seconds * (slice.length / positions.length) });
+    filePlan.push({ key, file, positions: slice, chunked: chunks.length > 1 || native.has(file), estimate: seconds * (slice.length / positions.length) });
   }
 }
 // SHORT FILES SHARE A UNIT (160/ADR-010): a whole file estimated under --pack-seconds packs with others into a
@@ -168,6 +178,14 @@ if (resume) {
   if (SHARD || !REPORT_JSON) throw new Error("Resume requires a single gate report");
   const remaining = resumeUnits(resume, units, plan.filter(unit => unit.lanes), independent, rel);
   plan.splice(0, plan.length, ...remaining);
+}
+// Rehydrate native units from this checkout, including when a checkpoint supplied the positions.
+for (const unit of plan) {
+  if (unit.files?.some(entry => native.has(entry.file))) throw Error("A native unit cannot share a process");
+  if (native.has(unit.file)) {
+    unit.native = native.get(unit.file);
+    unit.args = nativeArgs(unit.file);
+  }
 }
 const registeredHere = SHARD == null && FILES == null ? tests.length : plan.filter((unit) => !unit.lanes).reduce((sum, unit) => sum + unit.positions.length, 0);
 if (argv.includes("--plan")) {
