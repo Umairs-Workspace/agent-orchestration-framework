@@ -4,26 +4,59 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import { workspaceTestInventory } from './workspace-tests.mjs';
-import { runCases } from './test-harness.mjs';
+import { nativeArgs, nativeResult, runCases } from './test-harness.mjs';
 
 const repository = fileURLToPath(new URL('../', import.meta.url));
 
-export function runNativeWorkspaceTests(root = repository, name = null) {
+export function nativeInventory(root = repository, name = null) {
   const owners = workspaceTestInventory(root).filter(owner => name == null || owner.name === name);
-  if (name != null && owners.length !== 1) throw Error(`Unknown workspace: ${name}`);
-  const files = owners.flatMap(owner => owner.native);
-  if (!files.length) return { cases: 0, files: 0, owners: [] };
+  if (name != null && owners.length !== 1) throw Error("Unknown workspace: " + name);
+  return owners.flatMap(owner => owner.native.map(file => ({
+    owner: owner.name, file, minimum: owner.minimumCases.get(file),
+    key: path.relative(root, file).split(path.sep).join('/'),
+  })));
+}
+
+// Compare against the independently discovered workspace files before any selection,
+// packing, sharding or checkpoint reuse. A duplicate cannot make up for an omission.
+export function assertNativeUnits(tests, expected = nativeInventory()) {
+  const remaining = new Map(expected.map(unit => [unit.file, unit]));
+  if (!expected.length || remaining.size !== expected.length) throw Error("Empty or duplicate native inventory");
+  for (const { native } of tests) {
+    if (!native) continue;
+    const unit = remaining.get(native.file);
+    if (!unit || unit.minimum !== native.minimum || unit.key !== native.key) {
+      throw Error("Unexpected or duplicate native unit: " + native.file);
+    }
+    remaining.delete(native.file);
+  }
+  if (remaining.size) throw Error("Missing native unit: " + [...remaining.keys()].join(", "));
+}
+
+function runNative(args, key, minimum, root) {
   const home = mkdtempSync(path.join(os.tmpdir(), 'aof-native-test-home-'));
   try {
-    // The count below is read off TAP's `# tests N`, so the reporter is named: Node 23+ defaults to
-    // `spec` even off a TTY, which would read a green run as untrustworthy (PR #22, Node 24).
-    const result = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...files], { cwd: root, encoding: 'utf8', timeout: 90_000,
-      windowsHide: true, env: { ...process.env, AOF_GLOBAL_HOME: home } });
-    if (result.status !== 0) throw Error(result.error?.message ?? result.stdout + result.stderr);
-    const cases = Number([...result.stdout.matchAll(/^# tests (\d+)\r?$/gmu)].at(-1)?.[1]);
-    if (!Number.isInteger(cases) || cases < files.length) throw Error(`Native runner reported no trustworthy executed count: ${result.stdout}`);
-    return { cases, files: files.length, owners: owners.filter(owner => owner.native.length).map(owner => owner.name) };
+    const result = spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', timeout: 90_000,
+      windowsHide: true, env: { ...process.env, AOF_GLOBAL_HOME: home, AOF_TEST_CLAUDE_HOME: home } });
+    if (result.error) throw result.error;
+    const report = nativeResult(key, minimum, result.status, result.stdout);
+    if (!report.ok) throw Error(report.failed.join("\n") + "\n" + result.stdout + result.stderr);
+    return report.cases;
   } finally { rmSync(home, { recursive: true, force: true }); }
+}
+
+export function runNativeFile({ file, key, minimum }, root = repository) {
+  return runNative(nativeArgs(file), key, minimum, root);
+}
+
+// Preserve the standalone workspace aggregate for comparison. Never call it from
+// a sharded worker. A named workspace still runs its registered suites first.
+export function runNativeWorkspaceTests(root = repository, name = null) {
+  const files = nativeInventory(root, name);
+  const args = ['--test', '--test-concurrency=1', '--test-reporter=tap', ...files.map(unit => unit.file)];
+  const minimum = files.reduce((n, unit) => n + unit.minimum, 0);
+  const cases = files.length ? runNative(args, name ?? "workspace", minimum, root) : 0;
+  return { cases, files: files.length, owners: [...new Set(files.map(unit => unit.owner))] };
 }
 
 export async function runWorkspaceTests(name, root = repository) {

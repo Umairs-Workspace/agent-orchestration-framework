@@ -10,7 +10,8 @@
 // whose chain includes it, base first. No environment variable turns a test run into an update.
 //
 // `--root <dir>` and `--lane-module <file>` (repeatable) exist for the harness's own self-test:
-// a baseline root outside the repository, and lanes outside the registry.
+// a baseline root outside the repository, and lanes outside the registry. The self-test
+// uses --only-lane-modules to exercise an entire registry of just its supplied fixtures.
 import { compareScenario, captureScenario } from "../test/support/golden/harness.mjs";
 import { DEFAULT_BASELINE_ROOT, materialise } from "../test/support/golden/baseline-store.mjs";
 import { writeScenario } from "../test/support/golden/baseline-writer.mjs";
@@ -24,9 +25,13 @@ function parseArgs(argv) {
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === "--update") options.update = true;
+    else if (arg === "--only-lane-modules") options.onlyLaneModules = true;
     else if (arg === "--lane-module" && index + 1 < argv.length) options.laneModules.push(argv[++index]);
     else if (Object.hasOwn(valued, arg) && index + 1 < argv.length) options[valued[arg]] = argv[++index];
     else throw new Error(`golden: unknown argument "${arg}"\n${USAGE}`);
+  }
+  if (options.onlyLaneModules && !options.laneModules.length) {
+    throw Error("golden: --only-lane-modules requires at least one --lane-module");
   }
   return options;
 }
@@ -93,7 +98,7 @@ function compare(lanes, refs, root) {
 
 async function main(argv) {
   const options = parseArgs(argv);
-  const lanes = [...LANES];
+  const lanes = options.onlyLaneModules ? [] : [...LANES];
   for (const file of options.laneModules) lanes.push(await loadLaneModule(file));
   const refs = selectScenarios(lanes, options);
   return options.update ? update(lanes, refs, options.root) : compare(lanes, refs, options.root);

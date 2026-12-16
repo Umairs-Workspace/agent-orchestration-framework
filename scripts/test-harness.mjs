@@ -208,3 +208,23 @@ export function planCoverageProblem(plan, assigned) {
   return lost || doubled || stray ? `not ok - the sharded plan does not run every registered case once: ${lost} lost, ${doubled} run twice, ${stray} not registered` : null;
 }
 
+
+// In the shared worker pool a native file IS the worker. Using --test here would
+// start another scheduler. Name TAP explicitly because newer Node defaults to spec.
+export function nativeArgs(file) {
+  return ["--test-reporter=tap", file];
+}
+
+// The file is one registered unit. A zero exit without a final, consistent TAP
+// summary is insufficient. A skipped, cancelled or todo case supplies no passing evidence.
+export function nativeResult(key, minimum, code, output) {
+  const count = label => Number([...output.matchAll(new RegExp("^# " + label + " (\\d+)\\r?$", "gm"))].at(-1)?.[1]);
+  const cases = count("tests");
+  const failed = [...output.matchAll(/^not ok \d+ - (.+)$/gmu)].map(match => key + ": " + match[1]);
+  const passed = count("pass");
+  const complete = Number.isSafeInteger(cases) && passed >= minimum && passed + count("skipped") === cases &&
+    ["fail", "cancelled", "todo"].every(label => count(label) === 0);
+  if (!failed.length && (!complete || code !== 0)) failed.push(key + ": native exit " + code +
+    ", expected at least " + minimum + " passing cases, reported " + count("pass") + " of " + cases);
+  return { ok: !failed.length, failed, executed: Number.isSafeInteger(cases) && cases >= minimum ? 1 : 0, cases };
+}
