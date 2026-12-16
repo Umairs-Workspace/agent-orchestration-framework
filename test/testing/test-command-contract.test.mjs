@@ -299,6 +299,101 @@ function applyStoryTransform(source) {
 }
 
 export const testCommandContractTests = [
+  {
+    name: "239/01 E2 · explicit full plans, opt-outs and missing suites stay binding while fenced examples stay inert",
+    run: () => withRepo(async root => {
+      const propose = async (allowTargeted = true, selection = {}, intended = "src/record.mjs") => {
+        const config = { work: { test: { gate: { allowTargeted }, selection } } };
+        const out = await runTest({ suggest: true, item: "17", base: "HEAD", intended }, {
+          projectRoot: root, config, resolveToolchain, walk, run: assert.fail,
+          readChanged: async () => ({ ok: true, base: "abc", changed: [] }),
+          items: async () => [{ type: "milestone", ref: "17", dir: root }],
+          record: { openLedger: async () => ({ ok: true, key: "candidate" }), itemTests: async () => [], findNewestRed: async () => null },
+        });
+        return out.suggestion;
+      };
+      assert.equal((await propose()).strategy, "targeted");
+      assert.equal((await propose(false)).strategy, "full");
+      assert.equal((await propose(true, { rules: [{ paths: ["src/**"], suites: "invalid" }] })).strategy, "full");
+      assert.equal((await propose(true, { full: ["src/**"] })).strategy, "full");
+      assert.match((await propose(true, {}, "src/public/index.mjs")).reasons.join(" "), /Unbounded shared/u);
+      const shared = { rules: [{ paths: ["src/public/**", "package.json"], suites: WHOLE.slice(0, 2) }] };
+      assert.equal((await propose(true, shared, "src/public/index.mjs")).strategy, "targeted");
+      assert.equal((await propose(true, shared, "package.json")).strategy, "full");
+      await writeFile(path.join(root, "SPEC.md"), "~~~~\n~~~\n## Testing\nRegression: targeted\n~~~~~\n## Testing\nRegression: full\n");
+      assert.equal((await propose()).strategy, "full");
+      await writeFile(path.join(root, "SPEC.md"), "## Testing\nRegression: targeted\nRationale: Removed suite.\n- Suite: missing.test.mjs\n");
+      assert.match((await propose()).reasons.join(" "), /outside the inventory/u);
+    }, { ...SUGGEST_FILES, "SPEC.md": "````text\n```\n## Testing\nRegression: full\n`````\n" }),
+  },
+  {
+    name: "239/01 E1 · item planning covers committed, deleted, renamed, untracked, local and provisional paths without launching the runner",
+    run: () => withRepo(async root => {
+      const base = await git(root, ["rev-parse", "HEAD"]);
+      await git(root, ["mv", "src/a.mjs", "src/b.mjs"]);
+      await git(root, ["rm", "src/obsolete.mjs"]);
+      await git(root, ["-c", "user.email=aof@example.invalid", "-c", "user.name=aof", "-c", "commit.gpgsign=false", "commit", "-qm", "rename"]);
+      await writeFile(path.join(root, "data/local.json"), "2");
+      await writeFile(path.join(root, "data/new.json"), "3");
+      const args = ["--suggest", "--item", "17", "--base", base, "--intended", "data/proposed.json"];
+      const options = parseSpecArgv(args, testCommand.cli.spec, testCommand.id);
+      const selection = {
+        rules: [{ paths: ["data/**"], suites: ["test/c.test.mjs"], why: "shared fixture" }],
+        costMs: { "test/a.test.mjs": 35, "test/b.test.mjs": 60 },
+      };
+      const inventory = ["a", "b", "c", "control", "failed", "other"].map(id => "test/" + id + ".test.mjs");
+      const previous = { item: "17", result: "red", failures: [{ file: "test/failed.test.mjs" }] };
+      const out = await runTest(testCommand.cli.argv(options._, options), {
+        projectRoot: root, config: { work: { test: { selection } } }, resolveToolchain, walk: async () => inventory,
+        run: assert.fail, record: { ...records, findNewestRed: async () => previous },
+        items: async () => [{ type: "milestone", ref: "17", dir: path.join(root, "owner") }],
+      });
+      assert.equal(out.refusal, null);
+      const plan = out.suggestion;
+      assert.equal(plan.base, base);
+      assert.match(plan.candidate, /^[a-f0-9]{40,64}$/u);
+      assert.deepEqual(plan.changed, ["data/local.json", "data/new.json", "src/a.mjs", "src/b.mjs", "src/obsolete.mjs"]);
+      assert.deepEqual(plan.intended, ["data/proposed.json"]);
+      assert.deepEqual(plan.unreached, []);
+      assert.equal(plan.strategy, "targeted", JSON.stringify(plan.reasons));
+      assert.deepEqual(plan.selected, inventory.slice(0, -1));
+      assert.deepEqual(plan.cost, { knownMs: 95, unknown: 3 });
+      const rendered = testCommand.cli.render(out);
+      for (const text of ["shared fixture", "control in ARCHITECTURE.md", "previous failure", "declared by SPEC.md", "95 ms", base, plan.candidate]) {
+        assert.ok(rendered.includes(text), rendered);
+      }
+      assert.equal(out.launched, false);
+      assert.equal(out.gate, false);
+      assert.deepEqual(await storedRecords(root), []);
+    }, {
+      "owner/SPEC.md": "# 17\n## Testing\nRegression: targeted\nRationale: Check the first consumer.\n- Suite: test/a.test.mjs\n",
+      "owner/ARCHITECTURE.md": "## Fitness functions\n\n| id | invariant | enforced by (arch-test) | from |\n|---|---|---|---|\n| FF-1701 | control | `test/control.test.mjs` | ADR-001 |\n",
+      "src/obsolete.mjs": "1", "data/local.json": "1",
+      "test/a.test.mjs": "import '../src/a.mjs'; import '../src/obsolete.mjs';",
+      "test/b.test.mjs": "import '../src/b.mjs'; throw Error('must not execute');",
+      "test/c.test.mjs": "", "test/control.test.mjs": "", "test/failed.test.mjs": "", "test/other.test.mjs": "",
+    }),
+  },
+  {
+    name: "239/01 E2 · a clean checkout with unknown impact or an unavailable base recommends full coverage",
+    run: () => withRepo(async root => {
+      const base = await git(root, ["rev-parse", "HEAD"]);
+      await writeFile(path.join(root, "src/a.mjs"), "2");
+      await git(root, ["-c", "user.email=aof@example.invalid", "-c", "user.name=aof", "-c", "commit.gpgsign=false", "commit", "-qam", "consumer unknown"]);
+      assert.equal(await git(root, ["status", "--porcelain"]), "");
+      const deps = { projectRoot: root, config: {}, resolveToolchain, walk, run: assert.fail,
+        items: async () => [{ type: "milestone", ref: "17", dir: root }], record: records };
+      for (const revision of [base, "missing", undefined]) {
+        const out = await runTest({ suggest: true, item: "17", base: revision }, deps);
+        assert.equal(out.suggestion.strategy, "full");
+        assert.deepEqual(out.selected, WHOLE);
+        assert.match(testCommand.cli.render(out), revision === base ? /Unknown consumers for src\/a.mjs/u : /base/iu);
+        assert.equal(out.launched, false);
+      }
+      const outside = await runTest({ suggest: true, item: "17", base, intended: "../outside" }, deps);
+      assert.equal(outside.refusal.code, "test-intended-invalid");
+    }),
+  },
   // ── 72/02 task 00, as 210/04 leaves it: what a run prints, and its two faces ─────────────────
   {
     name: "72/02 task 00 (aof test): what a run prints, and what it exits with — failures only, one summary line, both faces",

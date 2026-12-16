@@ -56,7 +56,25 @@ function unquote(value) {
 // THE CHANGED SET. Returns `{ ok: true, changed }` — possibly empty — or the one coded refusal.
 // `launch` is injected so every row drives without a repository, and a real repository drives the
 // same code path.
-async function changedFiles({ projectRoot, launch = runBounded, deadlineMs = CHANGED_SET_DEADLINE_MS } = {}) {
+async function changedFiles({ projectRoot, launch = runBounded, deadlineMs = CHANGED_SET_DEADLINE_MS, base, candidate } = {}) {
+  if (base !== undefined || candidate !== undefined) {
+    // Compare the same content tree the ledger captured, including local and
+    // untracked files. Disable rename folding so both paths reach the scan.
+    const git = args => launch({ command: VCS, args, cwd: projectRoot, deadlineMs });
+    const unavailable = message => refusal(CHANGED_SET_UNREADABLE, message);
+    const ok = r => r.outcome === "exited" && r.exitCode === 0;
+    if (!base) return unavailable("No item base revision was supplied.");
+    if (!candidate) return unavailable("The candidate snapshot was unavailable.");
+    const resolved = await git(["rev-parse", "--verify", "--end-of-options", base + "^{commit}"]);
+    const commit = resolved.stdout?.trim();
+    if (!ok(resolved) || !/^[a-f0-9]{40,64}$/u.test(commit)) return unavailable("Cannot resolve base " + base);
+    if (!ok(await git(["merge-base", "--is-ancestor", commit, "HEAD"]))) {
+      return unavailable("Base " + commit + " is not a known ancestor of HEAD.");
+    }
+    const diff = await git(["diff", "--no-ext-diff", "--no-textconv", "--name-only", "--no-renames", "-z", commit, candidate, "--"]);
+    if (!ok(diff) || (diff.stdout && !diff.stdout.endsWith("\0"))) return unavailable("Incomplete change list since " + commit);
+    return { ok: true, base: commit, changed: diff.stdout.split("\0").filter(Boolean).sort() };
+  }
   const status = await launch({ command: VCS, args: ["status", "--porcelain", "--untracked-files=all"], cwd: projectRoot, deadlineMs });
   if (status.outcome !== "exited" || status.exitCode !== 0) {
     return refusal(

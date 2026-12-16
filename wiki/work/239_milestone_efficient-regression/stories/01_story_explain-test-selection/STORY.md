@@ -4,16 +4,16 @@ number: 01
 slug: explain-test-selection
 title: "Explain the proposed checks during refinement"
 parent: 239
-status: not-started
+status: in-review
 owner: product-owner
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-001]
 depends: []
-reads: [wiki/work/239_milestone_efficient-regression/SPEC.md, wiki/work/239_milestone_efficient-regression/SECURITY.md, wiki/work/239_milestone_efficient-regression/ARCHITECTURE.md#adr-001-explain-the-complete-change-before-narrowing, packages/work/src/testing/importers.mjs, packages/work/src/testing/suites.mjs, packages/work/src/testing/targeted.mjs]
-files: [packages/work/src/testing/planner.mjs, packages/work/src/testing/changed.mjs, packages/work/src/commands/test.mjs, packages/core/src/application/bindings/commands/test.mjs, test/testing/test-importer-scan.test.mjs, test/testing/test-command-contract.test.mjs, test/fixtures/application/command-inventory.json]
+reads: [wiki/work/239_milestone_efficient-regression/SPEC.md, wiki/work/239_milestone_efficient-regression/SECURITY.md, wiki/work/239_milestone_efficient-regression/ARCHITECTURE.md#adr-001-explain-the-complete-change-before-narrowing, packages/work/src/testing/importers.mjs, packages/work/src/testing/suites.mjs, packages/work/src/testing/targeted.mjs, packages/work/src/testing/record.mjs, test/arch/testing/acd-one-selector-one-changed-set.test.mjs, packages/work/src/testing/changed.mjs, packages/work/src/commands/test.mjs, packages/core/src/application/bindings/commands/test.mjs, test/testing/test-importer-scan.test.mjs, test/testing/test-command-contract.test.mjs, test/fixtures/application/command-inventory.json, packages/work/src/records.mjs, packages/work/src/audit/controls.mjs, test/command/application-assembly.test.mjs]
+files: [packages/work/src/testing/planner.mjs, packages/work/src/testing/changed.mjs, packages/work/src/commands/test.mjs, packages/core/src/application/bindings/commands/test.mjs, test/testing/test-importer-scan.test.mjs, test/testing/test-command-contract.test.mjs, test/fixtures/application/command-inventory.json, packages/work/src/testing/targeted.mjs]
 ---
 # 239/01 · Explain the proposed checks during refinement
 
@@ -23,7 +23,7 @@ As a reviewer, I want to see the tests a change could affect and the reason for 
 
 ## Tasks
 
-- [ ] `tasks/00_plan.feature` — Explain a proposed regression plan before running it
+- [x] `tasks/00_plan.feature` — Explain a proposed regression plan before running it
 
 ## Notes
 

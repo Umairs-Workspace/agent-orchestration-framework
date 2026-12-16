@@ -1,0 +1,86 @@
+{
+  "runId": "20261215T235340534Z-0000",
+  "itemRef": "239/01",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "239/01",
+      "node": null,
+      "buildRunId": "20261215T235340534Z-0000",
+      "baseline": "617be3e0a7bc73c7daf6283d97b2b6df5724bde3",
+      "work": "wiki/work",
+      "tasks": "wiki/work/239_milestone_efficient-regression/stories/01_story_explain-test-selection/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/testing/planner.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/testing/changed.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/testing/test-importer-scan.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/testing/test-command-contract.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/work/src/commands/test.mjs",
+        "packages/work/src/testing/changed.mjs",
+        "packages/work/src/testing/planner.mjs",
+        "packages/work/src/testing/targeted.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "test/testing/test-command-contract.test.mjs",
+        "wiki/work/239_milestone_efficient-regression/stories/01_story_explain-test-selection/tasks/00_plan.feature"
+      ],
+      "blockers": [],
+      "after": "8dc9f7505cd66d49fe0d906bf266b4459627d8c6",
+      "paths": [
+        "packages/work/src/commands/test.mjs",
+        "packages/work/src/testing/changed.mjs",
+        "packages/work/src/testing/planner.mjs",
+        "packages/work/src/testing/targeted.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "test/testing/test-command-contract.test.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-15T23:53:40.534Z",
+  "updatedAt": "2026-12-16T00:03:43.828Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

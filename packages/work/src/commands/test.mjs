@@ -326,14 +326,20 @@ async function runTest(input, deps = {}) {
     }
   }
 
+  const proposal = form === "suggest" && input.item !== undefined;
+  if (!proposal && (input.base !== undefined || input.intended !== undefined)) {
+    return refused(form, "test-item-form", "--base and --intended require --suggest --item <ref>.", { verbose });
+  }
   let owner = null;
   let revision = null;
   let targeted = null;
   if (input.item !== undefined) {
-    if (form !== "named") return refused(form, "test-item-form", "--item requires named suites and --reason.", { verbose });
+    if (form !== "named" && !proposal) return refused(form, "test-item-form", "--item requires --suggest or named suites and --reason.", { verbose });
     const matches = (await items?.() ?? []).filter(item => item.ref === input.item && item.type === "milestone" && item.dir);
     if (matches.length !== 1) return refused(form, "test-item-invalid", "Name the exact ref of one local milestone.", { verbose });
     [owner] = matches;
+  }
+  if (owner && !proposal) {
     const { deliveryStatus } = await import("../delivery-transition.mjs");
     const checks = await import("../testing/targeted.mjs");
     if (await checks.readTestingPlan(owner)) targeted = checks;
@@ -356,7 +362,22 @@ async function runTest(input, deps = {}) {
   const toolchain = compiled.toolchain;
 
   // The suggestion reads suite text through the scan, which walks the roots itself.
-  if (form === "suggest") return await suggest({ projectRoot, toolchain, verbose, readChanged, scan, exportMap });
+  if (form === "suggest") {
+    const scanChanges = async changed => changed.length === 0
+      ? { suites: [], unreached: [], unresolved: [] }
+      : scan({ projectRoot, changed, roots: toolchain.roots, suffixes: toolchain.suiteSuffixes, exclude: toolchain.exclude, exportMap: await exportMap(projectRoot) });
+    if (!proposal) return suggest({ projectRoot, verbose, readChanged, scanChanges });
+    const { proposeTests } = await import("../testing/planner.mjs");
+    const inventory = await wholeSuite(projectRoot, toolchain, walk);
+    const intended = input.intended?.split(",").map(file => posix(file.trim())) ?? [];
+    if (intended.some(file => /^[a-z]:/iu.test(file) || file.split("/").some(part => !part || part === "." || part === ".."))) {
+      return refused(form, "test-intended-invalid", "Use comma-separated repository-relative paths for --intended.", { verbose });
+    }
+    const suggestion = await proposeTests({
+      projectRoot, record, item: owner, base: input.base, intended, inventory, readChanged, scanChanges, config,
+    });
+    return result({ form, verbose, selected: suggestion.selected, total: inventory.length, suggestion });
+  }
   const whole = await wholeSuite(projectRoot, toolchain, walk);
 
   // A FIX ROUND (210/ADR-004) follows the newest red of this worktree: its failing suites, plus the
@@ -524,13 +545,11 @@ async function runTest(input, deps = {}) {
 
 // THE SUGGESTION (210/ADR-003). The working tree against HEAD, handed to the one importer scan. It
 // lists and runs nothing, writes no record and is answered from none.
-async function suggest({ projectRoot, toolchain, verbose, readChanged, scan, exportMap }) {
+async function suggest({ projectRoot, verbose, readChanged, scanChanges }) {
   const set = await readChanged({ projectRoot });
   if (set.ok !== true) return refused("suggest", set.code, set.message, { verbose });
   const changed = [...set.changed];
-  const scanned = changed.length === 0
-    ? { suites: [], unreached: [], unresolved: [] }
-    : await scan({ projectRoot, changed, roots: toolchain.roots, suffixes: toolchain.suiteSuffixes, exclude: toolchain.exclude, exportMap: await exportMap(projectRoot) });
+  const scanned = await scanChanges(changed);
   const suggestion = Object.freeze({
     changed: Object.freeze(changed),
     suites: Object.freeze(scanned.suites.map((entry) => Object.freeze({ suite: entry.file, reachedBy: Object.freeze(entry.reachedBy.map((by) => Object.freeze({ ...by }))) }))),
@@ -594,8 +613,14 @@ function recordClauses(out) {
 // that reach none, then the unresolved specifiers by count — by name too under `--verbose`.
 function renderSuggestion(out) {
   const { changed, suites, unreached, unresolved } = out.suggestion;
-  if (changed.length === 0) return "suggest · nothing has changed in the working tree, so no suite is listed · nothing ran";
+  if (!out.suggestion.advisory && changed.length === 0) return "suggest · nothing has changed in the working tree, so no suite is listed · nothing ran";
   const lines = suites.map((entry) => `${entry.suite} — ${entry.reachedBy.map((by) => `${by.how} ${by.file}`).join(", ")}`);
+  if (out.suggestion.advisory) {
+    const { item, strategy, reasons, base, candidate, intended, cost } = out.suggestion;
+    lines.unshift("Item " + item + " · proposed " + strategy + " · base " + (base ?? "unknown") + " · candidate " + (candidate ?? "unknown"),
+      ...reasons, ...intended.map(file => "# intended " + file));
+    lines.push("# Estimated worker time " + cost.knownMs + " ms plus " + cost.unknown + " unpriced suites");
+  }
   for (const file of unreached) lines.push(`# ${file} reaches no suite`);
   if (unresolved.length > 0) {
     lines.push(`# ${unresolved.length} import specifier${unresolved.length === 1 ? "" : "s"} could not be resolved${out.verbose ? ":" : " (--verbose names them)"}`);
@@ -662,6 +687,8 @@ const testCommand = {
     properties: {
       files: { type: "array", items: { type: "string" } },
       item: { type: "string" },
+      base: { type: "string" },
+      intended: { type: "string" },
       reason: { type: ["string", "null"] },
       suggest: { type: "boolean" },
       failed: { type: "boolean" },
@@ -691,9 +718,11 @@ const testCommand = {
   cli: {
     route: ["test"],
     spec: {
-      usage: 'aof test <suite>… --reason "<why>" [--item <ref>] | --suggest | --failed | --all [--fresh] [--verbose] [--json]',
+      usage: 'aof test <suite>… --reason "<why>" [--item <ref>] | --suggest [--item <ref> --base <revision> [--intended <paths>]] | --failed | --all [--fresh] [--verbose] [--json]',
       flags: {
-        item: { type: "string", description: "record evidence for a targeted or assessed spec milestone" },
+        item: { type: "string", description: "propose checks or record evidence for this milestone" },
+        base: { type: "string", description: "item base revision to compare with the current checkout for --suggest --item" },
+        intended: { type: "string", description: "comma-separated provisional paths to include in --suggest --item" },
         reason: { type: "string", description: "why these suites — required by a named run, and recorded beside its result" },
         suggest: { type: "boolean", description: "list the suites a working-tree change reaches (imports, via a helper, or names it) — runs nothing" },
         failed: { type: "boolean", description: "a fix round: the last red's failures plus the suites the fix reaches" },
@@ -706,6 +735,8 @@ const testCommand = {
     argv: (positionals, options) => ({
       files: positionals,
       ...(options.item === undefined ? {} : { item: options.item }),
+      ...(options.base === undefined ? {} : { base: options.base }),
+      ...(options.intended === undefined ? {} : { intended: options.intended }),
       reason: options.reason ?? null,
       suggest: options.suggest === true,
       failed: options.failed === true,

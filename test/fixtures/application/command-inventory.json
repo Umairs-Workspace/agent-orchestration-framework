@@ -927,6 +927,12 @@
         "item": {
           "type": "string"
         },
+        "base": {
+          "type": "string"
+        },
+        "intended": {
+          "type": "string"
+        },
         "reason": {
           "type": [
             "string",
@@ -956,11 +962,19 @@
         "test"
       ],
       "spec": {
-        "usage": "aof test <suite>… --reason \"<why>\" [--item <ref>] | --suggest | --failed | --all [--fresh] [--verbose] [--json]",
+        "usage": "aof test <suite>… --reason \"<why>\" [--item <ref>] | --suggest [--item <ref> --base <revision> [--intended <paths>]] | --failed | --all [--fresh] [--verbose] [--json]",
         "flags": {
           "item": {
             "type": "string",
-            "description": "record evidence for a targeted or assessed spec milestone"
+            "description": "propose checks or record evidence for this milestone"
+          },
+          "base": {
+            "type": "string",
+            "description": "item base revision to compare with the current checkout for --suggest --item"
+          },
+          "intended": {
+            "type": "string",
+            "description": "comma-separated provisional paths to include in --suggest --item"
           },
           "reason": {
             "type": "string",

@@ -6,19 +6,19 @@ function refuse(message) {
   throw commandError(message, "targeted-evidence-required", 409);
 }
 
-// A project enables the option. Only an explicit plan in the item's own
+// A project may opt out. Only an explicit plan in the item's own
 // Testing section selects it. Examples in fenced code are never instructions.
-export function testingPlan(source) {
+export function testingPlan(source, { includeFull = false } = {}) {
   const lines = [];
   let fence = null, testing = false, sections = 0;
   for (const line of source.split(/\r?\n/u)) {
     if (fence) {
-      if (fence.test(line)) fence = null;
+      if (/^ {0,3}(`{3,}|~{3,})\s*$/u.exec(line)?.[1].startsWith(fence)) fence = null;
       continue;
     }
     const marker = /^ {0,3}(`{3,}|~{3,})/u.exec(line)?.[1];
     if (marker) {
-      fence = new RegExp("^ {0,3}" + marker[0] + "{" + marker.length + ",}\\s*$");
+      fence = marker;
       continue;
     }
     if (/^#{1,2}\s/u.test(line)) {
@@ -31,7 +31,7 @@ export function testingPlan(source) {
   if (sections !== 1 || modes.length !== 1 || !/^Regression: (full|targeted)$/u.test(modes[0])) {
     refuse("Declare one Regression: full or Regression: targeted under ## Testing in SPEC.md.");
   }
-  if (modes[0] === "Regression: full") return null;
+  if (modes[0] === "Regression: full") return includeFull ? { full: true } : null;
   const reason = lines.find(line => line.startsWith("Rationale: "))?.slice("Rationale: ".length).trim();
   const suites = lines.filter(line => /^-\s+Suite\b/iu.test(line))
     .map(line => /^- Suite: (\S+)$/u.exec(line)?.[1]);
