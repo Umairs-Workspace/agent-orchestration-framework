@@ -752,6 +752,14 @@ export const loopCapExhaustionReturnsToThePlanTests = [
         assert.equal(resumed.act.stop, "cap-exhausted");
         assert.equal(resumed.act.producer, "engine:plan-re-entry>=cap", "the reconstructed count is what refused the re-entry");
         assert.equal(resumed.act.plan, PLAN_MILESTONE);
+        // voice-vox-web 406 (2026-12-16) — a bare resume trips the same count again, so the halt names
+        // the raised ceiling, and that ceiling re-enters the plan.
+        assert.ok(report.lines.some((line) => line.includes(`Resume with: aof work resume ${PLAN_MILESTONE} --cap 2`)), report.lines.join("\n"));
+        const raised = await runLoopBody(
+          { scope: PLAN_MILESTONE, resume: true, cap: 2 },
+          gradingCtx(fx, { driver: completingDriver(fx), report: capturingReport() }),
+        );
+        assert.ok((raised.driven ?? []).some((row) => row.phase === "refine" && row.ref === PLAN_MILESTONE), "the raised cap re-enters the plan");
       } finally {
         await fx.cleanup();
       }

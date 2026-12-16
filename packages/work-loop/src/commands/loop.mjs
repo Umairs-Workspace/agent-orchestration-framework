@@ -2222,18 +2222,24 @@ export function createLoopShell({
   // spent its attempts halts `run-store:attempts-exhausted`, and a bare `--resume` re-reads the
   // same exhausted run and halts again at once (language-tutor 03, 2026-09-27: twice, 12 seconds
   // apart). Only a raised ceiling admits another attempt, and an explicit `--cap` wins on resume and
-  // becomes the retry's `maxAttempts`, so that halt names the one-more override.
+  // becomes the retry's `maxAttempts`, so that halt names the one-more override. A plan re-entry
+  // halt is the same shape: its count is rebuilt from the run records on resume, so a bare resume
+  // trips it again at once (voice-vox-web 406, 2026-12-16), and only a raised `--cap` re-enters.
+  const RAISED_CAP_PRODUCERS = new Set(["run-store:attempts-exhausted", "engine:plan-re-entry>=cap"]);
   function loopResumeCommand(state) {
     const resume = `aof work resume ${state.scope}`;
-    const exhausted = state.act?.producer === "run-store:attempts-exhausted" && Number.isSafeInteger(state.cap);
+    const exhausted = RAISED_CAP_PRODUCERS.has(state.act?.producer) && Number.isSafeInteger(state.cap);
     return exhausted ? `${resume} --cap ${state.cap + 1}` : resume;
   }
 
-  // The halt's remedy for the announcement: an attempts-exhausted halt names the raised ceiling,
-  // because the announcement's own resume line is the bare `--resume` that cannot clear it.
+  // The halt's remedy for the announcement: a halt a bare `--resume` cannot clear names the raised
+  // ceiling, because the announcement's own resume line is that bare `--resume`.
   function loopHaltRemedy(state) {
-    if (state.act?.producer !== "run-store:attempts-exhausted" || !Number.isSafeInteger(state.cap)) return null;
-    return `The run spent all ${state.cap} attempts, so a bare aof work resume halts again. Run: ${loopResumeCommand(state)}`;
+    if (!RAISED_CAP_PRODUCERS.has(state.act?.producer) || !Number.isSafeInteger(state.cap)) return null;
+    const spent = state.act.producer === "engine:plan-re-entry>=cap"
+      ? `The plan was re-entered all ${state.cap} times`
+      : `The run spent all ${state.cap} attempts`;
+    return `${spent}, so a bare aof work resume halts again. Run: ${loopResumeCommand(state)}`;
   }
 
   const loopCommand = {
