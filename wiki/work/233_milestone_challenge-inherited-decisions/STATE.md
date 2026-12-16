@@ -13,6 +13,8 @@ D1–D3 separate reliance, evidence requests and contradictions from operator re
 
 ## Verification
 
+AOF accepted all three stories and the milestone on 16 December 2026. The targeted gate at cc309dad includes ec42d082's session heartbeat change. All 3,938 cases across the 181 required suites passed on Node 22.22.0 in a clean detached checkout. See [REGRESSION.md](REGRESSION.md) for the run records. Earlier runs hit process startup timeouts. The final run used the original limits.
+
 VERIFICATION.md records the same-session and fresh-session tests, negative probes and independent reviews. The isolated Graphify binary was unavailable. The Graphify backend test used a prepared graph and a stale index. Recall during delivery used lexical fallback. The operator walkthrough is in wiki/decision-challenges.md.
 
 ## Feedback (for retro)

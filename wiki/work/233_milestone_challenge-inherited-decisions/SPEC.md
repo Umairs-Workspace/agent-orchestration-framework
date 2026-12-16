@@ -3,7 +3,7 @@ type: milestone
 number: 233
 slug: challenge-inherited-decisions
 title: "New evidence can reopen an accepted decision"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-12
 updated: 2026-12-16
