@@ -270,6 +270,16 @@ async function itemHistory({ store }, ref) {
   return matches;
 }
 
+// The keys are trees from the private index, including untracked work.
+// A collected tree, a truncated answer or a failed comparison proves nothing.
+async function changedInputs(projectRoot, base, content) {
+  if (![base, content].every(key => /^[a-f0-9]{40,64}$/u.test(key))) return null;
+  const diff = await git(["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-only", "-z",
+    base, content, "--"], { cwd: projectRoot, launch: runBounded, env: process.env }).catch(() => null);
+  if (!diff || !answered(diff) || !diff.stdout?.endsWith("\0") || diff.truncated) return null;
+  return diff.stdout.slice(0, -1).split("\0");
+}
+
 // Owner evidence survives publication bookkeeping only. The complete tested
 // input, including the suite list, plan, config and decisions, must still match.
 async function itemTests(ledger, ref) {
@@ -332,7 +342,7 @@ async function writeRecord({ key, store, environment, worktree }, fields, { now 
       // 210/ADR-006, ADR-005 — the item a gate record was run for, the base a red was measured
       // against, and the latch a fix chain stopped on. Null when they did not apply.
       item: fields.item ?? null,
-      ...(fields.testedContent ? { testedContent: fields.testedContent, verifiedCount: fields.verifiedCount } : {}),
+      ...(fields.testedContent ? { testedContent: fields.testedContent, binding: fields.binding, verifiedCount: fields.verifiedCount } : {}),
       ...(fields.spec ? { spec: fields.spec } : {}),
       baseline: fields.baseline ?? null,
       stopped: fields.stopped ?? null,
@@ -544,5 +554,5 @@ async function openLedger({ projectRoot, launch, env, host, item } = {}) {
   return Object.freeze({ ...keyed, environment: currentEnvironment(host) });
 }
 
-return { ALL, KEY_DEADLINE_MS, RECORD_DIR, RECORD_LIMIT, WAIT_POLL_MS, acquire, currentEnvironment, findAnswer, findGateRun, findNewestRed, itemHistory, itemTests, openLedger, readRecordById, readAttachment, recordAnswers, recordsFor, releaseLock, resultOf, specContent, treeKey, tryLock, writeAttachment, writeRecord };
+return { ALL, KEY_DEADLINE_MS, RECORD_DIR, RECORD_LIMIT, WAIT_POLL_MS, acquire, changedInputs, currentEnvironment, findAnswer, findGateRun, findNewestRed, itemHistory, itemTests, openLedger, readRecordById, readAttachment, recordAnswers, recordsFor, releaseLock, resultOf, specContent, treeKey, tryLock, writeAttachment, writeRecord };
 }

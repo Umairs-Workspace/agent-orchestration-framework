@@ -39,6 +39,8 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // test/arch/grade/acd-gate-door-lives-in-the-command-layer.test.mjs and
 // test/arch/grade/acd-gate-result-is-evidence.test.mjs.
 import assert from "node:assert/strict";
+import { generateKeyPairSync, sign } from "node:crypto";
+import { trustedCI } from "../../packages/work/src/testing/trusted-ci.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile, realpath } from "node:fs/promises";
@@ -275,7 +277,103 @@ async function refusalOf(fn) {
   return caught;
 }
 
+// 239/04: detached trust anchor and receipt. Signing happens only in the fixture.
+const ciSuites = ["test/a.test.mjs", "test/b.test.mjs"];
+const ciInstant = "2025-01-01T00:00:00.000Z";
+
+async function ciFixture(ledger, ref, binding) {
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const dir = path.join(path.dirname(ledger.store), "trusted-ci");
+  const file = path.join(dir, ledger.content + ".json");
+  const pem = publicKey.export({ format: "pem", type: "spki" });
+  await mkdir(dir, { recursive: true });
+  const payload = { version: 1, source: "ci", item: ref, content: ledger.content, binding,
+    environment: ledger.environment, instant: ciInstant, suites: ciSuites.map((suite, i) => ({
+      id: "run-42-" + i, suite, total: i + 1, passed: i + 1, failed: 0, skipped: 0, exit: 0, complete: true,
+    })) };
+  const install = () => writeFile(path.join(dir, "public.pem"), pem);
+  const publish = async (data = payload, key = privateKey) => {
+    const signature = sign(null, Buffer.from(JSON.stringify(data)), key).toString("base64");
+    await writeFile(file, JSON.stringify({ payload: data, signature }));
+  };
+  return { file, pem, install, payload, publish };
+}
+
 export const regressionGateTests = [
+  {
+    name: "239/04 E2 · signed CI requires operator trust, exact provenance, complete inventory and clean passes",
+    run: () => withGateFixture(async ({ root, item }) => {
+      const ledger = { ok: true, store: path.join(root, ".git", "aof", "test-records"), content: COMMIT,
+        environment: { platform: "darwin", arch: "arm64", node: 24 } };
+      const binding = "a".repeat(64);
+      const { file, pem, payload, install, publish } = await ciFixture(ledger, item.ref, binding);
+      const read = () => trustedCI({ ledger, ref: item.ref, suites: ciSuites, binding });
+      await publish();
+      await writeFile(path.join(root, "public.pem"), pem);
+      assert.deepEqual(await read(), [], "checkout cannot supply trust");
+      await install();
+      const rows = await read();
+      assert.deepEqual(rows.map(row => [row.id, row.selected, row.verifiedCount]), [
+        ["ci-run-42-0", [ciSuites[0]], 1], ["ci-run-42-1", [ciSuites[1]], 2],
+      ]);
+      assert.equal(existsSync(ledger.store), false, "import does not mint local tests");
+      await publish(payload, generateKeyPairSync("ed25519").privateKey);
+      assert.deepEqual(await read(), [], "untrusted signer");
+      await publish();
+      await writeFile(file, (await readFile(file, "utf8")).replace("run-42-0", "run-43-0"));
+      assert.deepEqual(await read(), [], "tampered after signing");
+      const [a, b] = payload.suites;
+      for (const change of [
+        { item: "71" }, { source: "test" }, { content: LATER_COMMIT }, { binding: "b".repeat(64) },
+        { environment: { ...payload.environment, platform: "linux" } },
+        { instant: new Date(Date.now() + 86400000).toISOString() }, { instant: "yesterday" },
+        { suites: [a] }, { suites: [a, b, { ...b, id: "extra", suite: "extra" }] },
+        { suites: [a, { ...b, suite: a.suite }] }, { suites: [a, { ...b, id: a.id }] },
+        ...[{ id: "bad|cell" }, { exit: 1 }, { complete: false }, { failed: 1 }, { skipped: 1 },
+          { passed: 1 }, { passed: 0, total: 0 }, { passed: 1.5, total: 1.5 }, { interrupted: true }]
+          .map(patch => ({ suites: [a, { ...b, ...patch }] })),
+      ]) {
+        await publish({ ...payload, ...change });
+        assert.deepEqual(await read(), [], JSON.stringify(change));
+      }
+      await writeFile(file, "{");
+      assert.deepEqual(await read(), [], "partial JSON");
+    }),
+  },
+  {
+    name: "239/04 E2 · the gate accepts signed CI for this tree until superseded by a local failure",
+    run: () => withGateFixture(async ({ root, item, itemDir, run, recordPath }) => {
+      const { evidenceBinding } = await import("../../packages/work/src/testing/evidence.mjs");
+      await initRepo(root);
+      await mkdir(path.join(root, "test"));
+      for (const suite of ciSuites) await writeFile(path.join(root, suite), "// reader");
+      await writeFile(path.join(itemDir, "SPEC.md"), [
+        "# 70", "## Testing", "Regression: targeted", "Rationale: Check both readers.",
+        ...ciSuites.map(suite => "- Suite: " + suite), "",
+      ].join("\n"));
+      const config = { work: { test: { command: "node", args: ["test.mjs"], roots: ["test"],
+        selectArgs: ["{file}"], deadlineMs: 10000, report: { format: "tap" } } } };
+      const ledger = await gateRecords.openLedger({ projectRoot: root, item });
+      const binding = await evidenceBinding(config);
+      const { install, publish } = await ciFixture(ledger, item.ref, binding);
+      await install();
+      await publish();
+      const history = [];
+      const record = { ...gateRecords, itemHistory: async () => history, itemTests: async () => history };
+      const check = () => run({ runSuite: assert.fail, deps: { config, record } });
+      const accepted = await check();
+      assert.equal(accepted.satisfiesDoor, true);
+      assert.match(accepted.detail, /ci-run-42-0/u);
+      assert.match(accepted.detail, /ci-run-42-1/u);
+      const before = await readRecord(recordPath);
+      history.push({ source: "test", id: "red", instant: "2025-01-02T00:00:00.000Z", item: item.ref,
+        selected: [ciSuites[0]], testedContent: ledger.content, environment: ledger.environment,
+        binding, result: "red", exit: 1, runner: { outcome: "exited", exitCode: 1 },
+        report: { ok: true }, failures: [{ file: ciSuites[0] }] });
+      await assert.rejects(check, error => error.code === "targeted-evidence-required" && error.message.includes(ciSuites[0]));
+      assert.equal(await readRecord(recordPath), before);
+    }),
+  },
   {
     name: "targeted regression defaults on and requires complete, current passes unless the project disables it",
     run: () => withGateFixture(async ({ itemDir, run, recordPath }) => {

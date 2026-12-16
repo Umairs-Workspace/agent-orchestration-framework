@@ -1,0 +1,97 @@
+{
+  "runId": "20261216T001848644Z-0000",
+  "itemRef": "239/04",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "239/04",
+      "node": null,
+      "buildRunId": "20261216T001848644Z-0000",
+      "baseline": "2a593244f011fa5c9e20ff8d99b1a4ee5e150a0a",
+      "work": "wiki/work",
+      "tasks": "wiki/work/239_milestone_efficient-regression/stories/04_story_reuse-valid-evidence/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/testing/targeted.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/testing/evidence.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/testing/record.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/regression-gate.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/testing/test-run-record.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/run/regression-gate.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/work/src/commands/regression-gate.mjs",
+        "packages/work/src/commands/test.mjs",
+        "packages/work/src/testing/evidence.mjs",
+        "packages/work/src/testing/planner.mjs",
+        "packages/work/src/testing/record.mjs",
+        "packages/work/src/testing/targeted.mjs",
+        "packages/work/src/testing/trusted-ci.mjs",
+        "test/run/regression-gate.test.mjs",
+        "test/testing/test-run-record.test.mjs",
+        "wiki/work/239_milestone_efficient-regression/stories/04_story_reuse-valid-evidence/tasks/00_reconcile.feature"
+      ],
+      "blockers": [],
+      "after": "b68aa071f16bddb9f795c5042404a40aa5bc2ecd",
+      "paths": [
+        "packages/work/src/commands/regression-gate.mjs",
+        "packages/work/src/commands/test.mjs",
+        "packages/work/src/testing/evidence.mjs",
+        "packages/work/src/testing/planner.mjs",
+        "packages/work/src/testing/record.mjs",
+        "packages/work/src/testing/targeted.mjs",
+        "packages/work/src/testing/trusted-ci.mjs",
+        "test/run/regression-gate.test.mjs",
+        "test/testing/test-run-record.test.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-16T00:18:48.644Z",
+  "updatedAt": "2026-12-16T00:25:44.350Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

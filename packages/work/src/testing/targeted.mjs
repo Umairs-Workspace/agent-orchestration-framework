@@ -1,3 +1,5 @@
+import { reconcile } from "./evidence.mjs";
+export { evidenceBinding, reconcile } from "./evidence.mjs";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
 import { readSpecRecord } from "../records.mjs";
@@ -59,29 +61,22 @@ export function verifiedCount({ selected, report, observed, projectRoot }) {
     if (counts.has(key)) return 0;
     counts.set(key, Number(count));
   }
-  if (selected.some(file => !counts.get(file))) return 0;
+  if (counts.size !== selected.length || selected.some(file => !counts.get(file))) return 0;
   const count = selected.reduce((sum, file) => sum + counts.get(file), 0);
   return count === report.cases.length ? count : 0;
 }
 
-export async function targetedEvidence({ item, projectRoot, plan, record }) {
+export async function targetedEvidence({ item, projectRoot, plan, record, config }) {
   const ledger = await record?.openLedger({ projectRoot, item });
   if (!ledger?.content) refuse("Cannot identify the tested milestone content.");
-  const rows = await record.itemTests(ledger, item.ref);
-  const runs = new Map();
-  const missing = [];
-  for (const suite of plan.suites) {
-    const row = rows.find(r => r.selected.includes(suite));
-    if (row?.result !== "green" || row.exit !== 0 || row.runner?.outcome !== "exited" ||
-        row.runner.exitCode !== 0 || row.report?.ok !== true || row.report.contradiction ||
-        row.failures.length || !(row.verifiedCount > 0)) {
-      missing.push(suite);
-    } else runs.set(row.id, row.verifiedCount);
-  }
-  if (missing.length) {
+  const proof = await reconcile({ item, projectRoot, plan, record, config, ledger });
+  if (proof.invalid.length) {
     refuse("Missing, stale, failed or incomplete test evidence. Run aof test with --item " +
-      item.ref + " and --reason for these suites (separately if the runner lacks file counts): " + missing.join(", "));
+      item.ref + " and --reason for these suites (separately if the runner lacks file counts): " +
+      proof.invalid.map(r => r.suite + " (" + r.reason + ")").join(", "));
   }
+  const runs = new Map(proof.retained.map(row => [row.id, row]));
   return "content " + ledger.content + " · " + plan.suites.length + " required suites · " +
-    [...runs].map(([id, count]) => id + " (" + count + " passes)").join(", ");
+    [...runs.values()].map(r => r.id + " (" + r.count + " passes in run, " + r.source +
+      (r.base !== ledger.content ? " from " + r.base : "") + ")").join(", ");
 }

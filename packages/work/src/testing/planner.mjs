@@ -114,8 +114,7 @@ export function planSelection({
   };
 }
 
-export async function proposeTests({ projectRoot, record, item, base, intended, inventory, readChanged, scanChanges, config }) {
-  const ledger = await record?.openLedger({ projectRoot, item });
+export async function proposeTests({ projectRoot, record, item, base, intended, inventory, readChanged, scanChanges, config, ledger }) {
   const candidate = ledger?.ok ? ledger.key : null;
   const set = await readChanged({ projectRoot, base: base || null, candidate });
   const changed = set.ok ? set.changed : [];

@@ -20,6 +20,7 @@ import path from "node:path";
 import { defaultApplication as _aofApplication } from "aof/default-application";
 import { runBounded } from "@aof/execution/bounded-process";
 import { createTestRecord } from "@aof/work/testing/record";
+import { readTestingPlan, targetedEvidence } from "../../packages/work/src/testing/targeted.mjs";
 
 const runTest = _aofApplication.work.commandTools.test.runTest;
 const testCommand = _aofApplication.getCommand("test");
@@ -202,7 +203,129 @@ const waitUntil = async (predicate, label) => {
   assert.fail(`timed out waiting until ${label}`);
 };
 
+// 239/04: the runner is counted, but the content snapshots, item history and
+// acceptance check are real. A third suite keeps the planned pair targeted.
+const [readerA, readerB] = WHOLE;
+const milestoneDir = "wiki/work/17_milestone_readers";
+const readersSpec = [
+  "---", "type: milestone", "number: 17", "delivery: acceptance-criteria", "status: in-review", "---",
+  "# Readers", "## Testing", "Regression: targeted", "Rationale: Verify both independent readers.",
+  ...WHOLE.map(file => "- Suite: " + file), "",
+].join("\n");
+
+function withReaders(body, { mapped = true } = {}) {
+  return withRepo(async root => {
+    const item = { type: "milestone", ref: "17", dir: path.join(root, milestoneDir), status: "in-review" };
+    const plan = await readTestingPlan(item);
+    const test = { command: "node", args: ["scripts/test.mjs"], selectArgs: ["--only", "{file}"],
+      roots: ["test"], report: { format: "tap" }, deadlineMs: 900_000 };
+    if (mapped) test.evidence = { inputs: { [readerA]: ["src/a.mjs"], [readerB]: ["src/b.mjs"] }, environment: ["AOF_TEST_FLAVOUR"] };
+    const config = { work: { test } };
+    const launches = [];
+    const check = async ({ files = WHOLE, fresh = false, answer } = {}) => {
+      const run = async (_toolchain, selected) => {
+        launches.push([...selected]);
+        return answer ?? { ...observed(), stdout: selected.map(file => `ok - reads ${file}\n# file ${file} 0.01 1`).join("\n") };
+      };
+      const result = await runTest({ files, fresh, item: item.ref, reason: "Check the two readers" },
+        { projectRoot: root, config, items: async () => [item], run, record: records });
+      assert.equal(result.refusal, null, result.refusal?.message);
+      assert.equal(result.gate, false, "a named run cannot grant approvals");
+      return result;
+    };
+    const evidence = () => targetedEvidence({ item, projectRoot: root, plan, record: records, config });
+    await body({ root, check, evidence, launches, test });
+  }, {
+    [milestoneDir + "/SPEC.md"]: readersSpec,
+    [readerA]: "import '../src/a.mjs';\n", [readerB]: "import '../src/b.mjs';\n",
+    "test/other.test.mjs": "", "src/b.mjs": "export const b = 2;\n",
+    "test/fixtures/shared.json": "{}", "scripts/test.mjs": "// fixture runner\n",
+  });
+}
+
 export const testRunRecordTests = [
+  {
+    name: "239/04 E1 · one changed reader runs, the other retains its receipt and acceptance waits",
+    run: () => withReaders(async ({ root, check, evidence, launches }) => {
+      const initial = await check();
+      assert.equal(initial.exit, 0);
+      const again = await check();
+      assert.equal(again.launched, false);
+      assert.deepEqual(again.selected, []);
+      assert.deepEqual(again.reconciliation.due, []);
+      assert.equal((await storedRecords(root)).length, 1, "no synthetic pass on reuse");
+      await writeFile(path.join(root, "src/a.mjs"), "export const a = 42;\n");
+      await assert.rejects(evidence, e => e.code === "targeted-evidence-required" && e.message.includes(readerA));
+      const next = await check();
+      assert.deepEqual(launches, [WHOLE, [readerA]]);
+      assert.deepEqual(next.selected, [readerA]);
+      assert.deepEqual(next.reconciliation.due, [readerA]);
+      const { retained, invalid, content } = next.reconciliation;
+      assert.deepEqual(retained.map(row => [row.suite, row.id]), [[readerB, initial.recorded.id]]);
+      assert.ok(retained[0].source);
+      assert.ok(invalid.some(row => row.suite === readerA && row.reason));
+      assert.notEqual(content, again.reconciliation.content);
+      const detail = await evidence();
+      for (const value of [content, initial.recorded.id, next.recorded.id]) assert.ok(detail.includes(value), detail);
+      assert.equal(await readFile(path.join(root, milestoneDir, "SPEC.md"), "utf8"), readersSpec);
+    }),
+  },
+  {
+    name: "239/04 E2 · shared, unknown, runner, policy and environment changes invalidate earlier passes",
+    run: () => withReaders(async ({ root, test, check, launches }) => {
+      await check();
+      const before = process.env.AOF_TEST_FLAVOUR;
+      try {
+        for (const [reason, change] of [
+          ["shared fixture", () => writeFile(path.join(root, "test/fixtures/shared.json"), "[]")],
+          ["unmapped input", () => writeFile(path.join(root, "src/unknown.mjs"), "export default 1;")],
+          ["runner", () => writeFile(path.join(root, "scripts/test.mjs"), "// runner v2\n")],
+          ["policy", () => { test.selection = { required: [readerB] }; }],
+          ["environment", () => { process.env.AOF_TEST_FLAVOUR = before === "new" ? "other" : "new"; }],
+        ]) {
+          await change();
+          const out = await check();
+          assert.deepEqual(out.reconciliation.due, WHOLE, reason);
+          assert.deepEqual(out.reconciliation.retained, [], reason);
+          assert.deepEqual(out.reconciliation.invalid.map(row => row.suite).sort(), WHOLE, reason);
+          assert.ok(out.reconciliation.invalid.every(row => row.reason), reason);
+        }
+        assert.deepEqual(launches, Array(6).fill(WHOLE));
+      } finally {
+        if (before === undefined) delete process.env.AOF_TEST_FLAVOUR;
+        else process.env.AOF_TEST_FLAVOUR = before;
+      }
+    }),
+  },
+  {
+    name: "239/04 E2 · a fresh failure, interruption or skip supersedes a green on the same snapshot",
+    run: () => withReaders(async ({ check, evidence, launches }) => {
+      await check();
+      for (const answer of [
+        observed({ passing: [], failing: [["reads a", "wrong value"]] }),
+        observed({ passing: [], outcome: "deadline-expired" }),
+        observed({ passing: ["reads a # SKIP needs data"] }),
+      ]) {
+        const fresh = await check({ files: [readerA], fresh: true, answer });
+        assert.equal(fresh.launched, true);
+        await assert.rejects(evidence, e => e.code === "targeted-evidence-required" && e.message.includes(readerA));
+        const retry = await check();
+        assert.deepEqual(retry.selected, [readerA]);
+        assert.deepEqual(retry.reconciliation.retained.map(row => row.suite), [readerB]);
+        assert.deepEqual(launches.slice(-2), [[readerA], [readerA]]);
+      }
+    }),
+  },
+  {
+    name: "239/04 E2 · without a complete boundary only the exact snapshot can be reused",
+    run: () => withReaders(async ({ root, check, launches }) => {
+      await check();
+      assert.equal((await check()).launched, false);
+      await writeFile(path.join(root, "src/a.mjs"), "export const a = 42;\n");
+      assert.deepEqual((await check()).selected, WHOLE);
+      assert.deepEqual(launches, [WHOLE, WHOLE]);
+    }, { mapped: false }),
+  },
   // ── tasks/00 · every run leaves one record keyed to its content ────────────────────────────
   {
     name: "190/00 E1 · a launched run writes one record naming its content",

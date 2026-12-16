@@ -99,6 +99,7 @@ function result(fields) {
     // `--suggest`'s answer (210/ADR-003): the changed set, each suite it reaches and how, the files
     // that reach none, and every specifier the scan could not resolve. Null on every other form.
     suggestion: fields.suggestion ?? null,
+    reconciliation: fields.reconciliation ?? null,
     diagnosis: fields.diagnosis ?? null,
     dryRun: fields.dryRun === true,
     // The story whose running run refused `--all` (210/ADR-007), or null.
@@ -379,10 +380,15 @@ async function runTest(input, deps = {}) {
     if (intended.some(file => /^[a-z]:/iu.test(file) || file.split("/").some(part => !part || part === "." || part === ".."))) {
       return refused(form, "test-intended-invalid", "Use comma-separated repository-relative paths for --intended.", { verbose });
     }
+    const ledger = await record?.openLedger({ projectRoot, item: owner });
     const suggestion = await proposeTests({
-      projectRoot, record, item: owner, base: input.base, intended, inventory, readChanged, scanChanges, config,
+      projectRoot, record, ledger, item: owner, base: input.base, intended, inventory, readChanged, scanChanges, config,
     });
-    return result({ form, verbose, selected: suggestion.selected, total: inventory.length, suggestion });
+    const checks = await import("../testing/targeted.mjs");
+    const plan = await checks.readTestingPlan(owner);
+    const reconciliation = plan && ledger?.content
+      ? await checks.reconcile({ item: owner, projectRoot, plan, record, config, ledger }) : null;
+    return result({ form, verbose, selected: suggestion.selected, total: inventory.length, suggestion, reconciliation });
   }
   const whole = await wholeSuite(projectRoot, toolchain, walk);
 
@@ -441,7 +447,19 @@ async function runTest(input, deps = {}) {
     }
   }
 
-  const selected = form === "all" ? whole : form === "failed" ? chain.selected : [...named].sort();
+  let selected = form === "all" ? whole : form === "failed" ? chain.selected : [...named].sort();
+  let reconciliation;
+  if (targeted && !revision && !input.fresh) {
+    ledger = await record?.openLedger({ projectRoot, item: owner });
+    if (ledger?.content) {
+      const plan = await targeted.readTestingPlan(owner);
+      reconciliation = await targeted.reconcile({ item: owner, projectRoot, plan, record, config, ledger });
+      const covered = new Set(reconciliation.retained.map(r => r.suite));
+      selected = selected.filter(file => !covered.has(file));
+      // Never give the runner an empty selection. It means "all".
+      if (!selected.length) return result({ form, verbose, reason, selected, total: whole.length, reconciliation });
+    }
+  }
   const selection = {
     form,
     reason: form === "all" ? null : form === "failed" ? `fix round ${chain.round} after ${chain.parent}` : reason,
@@ -449,6 +467,7 @@ async function runTest(input, deps = {}) {
     verbose,
     selected,
     total: whole.length,
+    reconciliation,
     fresh,
   };
   const asked = form === "all" ? "all" : selected;
@@ -543,7 +562,7 @@ async function runTest(input, deps = {}) {
         const written = await record.writeRecord(ledger, {
           ...selection,
           ...(owner ? { item: owner.ref } : {}),
-          ...(targeted ? { testedContent: ledger.content,
+          ...(targeted ? { testedContent: ledger.content, binding: targeted.evidenceBinding(config),
             verifiedCount: targeted.verifiedCount({ selected, report, observed, projectRoot }) } : {}),
           ...(revision ? { spec: { revision, content: ledger.content, cases: specCases(runner, report, exit) } } : {}),
           scope: form === "all" ? "all" : form,
@@ -673,7 +692,12 @@ function renderResult(out) {
     if (out.diagnosis) lines.push(renderDiagnosis(out.diagnosis));
     return lines.join("\n");
   }
-  if (out.form === "suggest") return renderSuggestion(out);
+  if (out.reconciliation) {
+    for (const r of out.reconciliation.retained) lines.push("# retained " + r.suite + " from " + r.source + " " + r.id);
+    for (const r of out.reconciliation.invalid) lines.push("# due before this request " + r.suite + " · " + r.reason);
+    if (out.form === "named" && !out.launched) return [...lines, "Requested suites covered · nothing ran"].join("\n");
+  }
+  if (out.form === "suggest") return [...lines, renderSuggestion(out)].join("\n");
   if (out.diagnosis) lines.push(renderDiagnosis(out.diagnosis));
   if (out.dryRun) return [...lines, ...out.selected, `Retry ${out.selected.length} of ${out.total} suites · nothing ran`].join("\n");
 
