@@ -17,6 +17,10 @@ updated: 2026-12-16
 | id | finding | severity | disposition |
 | --- | --- | --- | --- |
 | F-01 | The imported Markdown fence parser in targeted.mjs triggers the single-selector control at line 21 because it constructs a regular expression. | Blocker | Resolved in 239/01 with fixed fence recognition. The unmodified control and negative probe passed. |
+| F-02 | A malformed saved hold could be mistaken for permission to launch. | Blocker | Resolved on 46a69162. A negative test covers the invalid saved state. |
+| F-03 | Retry advice compared the interrupted result directly. The gate architecture check rejected the duplicate comparison. | Blocker | Resolved on 1a7af6f0 using isNotFinishedRow. The isolated control passed all nine cases. |
+| F-04 | The native inventory assertion and TAP helpers changed the runner fingerprint. | Blocker | Reviewed the runner diff against cf1af4b2. Updated the outer fingerprint on cbf55507. The execution, isolation and integration region pins and mutation checks stayed unchanged. |
+| F-05 | A fixture exceeded its 60-second launch deadline and another CLI fixture returned empty output during a startup delay. | Environment | Kept deadlines intact. Added an explicit exit and output check to diagnose the latter. Isolated the two fixtures for independent retries. |
 
 ## Coverage review
 
@@ -36,9 +40,8 @@ D4 records the reviewed local scope. The initial inspection found the following.
   operator decisions and the same three controls used at acceptance.
 - Before and after inventories retained all 17,594 original case names with
   multiplicities and all 66 native paths. The integrated plan enumerated
-  17,693 registrations across 1,425 files. A real two-worker sharded check
-  on two grade suites and one native file ran 28/28 registered units of
-  coverage. The native wrapper counts as one registration.
+  17,693 registrations before the F-02 test and 17,694 afterwards across 1,425 files. A real two-worker sharded check
+  on two grade suites and one native file ran 28/28 registered cases. The native wrapper counts as one registration.
 - The controlled work-stream comparison exercises reads, writes, independent
   observation, shuffled ordering, isolation and deliberate drift through both
   drivers. Independent CI retains the complete production golden matrix,
@@ -89,3 +92,59 @@ could otherwise resemble approval. A focused negative test now rejects it.
 T3 requires the matching checkpoint inventory and proof of completion.
 The test fixture signs with ephemeral keys. Deployment of a trusted CI
 publisher and key remains an operator responsibility.
+
+## Accept decision
+
+AOF accepted 239 on 2026-12-16 at 01:08 UTC. All nine stories were done.
+On clean commit `cbf55507`, ten named `aof test` runs with `--item 239`
+and a reason covered the exact 44 entries in SPEC once each. All **810
+cases passed**. The native group counts each file once and includes one
+control. No full inventory run, override or human sign-off was used.
+
+| Selected checks | Suites | Passes |
+| --- | ---: | ---: |
+| Command contract and runner fingerprint | 1 | 39 |
+| Focused fixes | 1 | 26 |
+| Both delivery methods | 1 | 25 |
+| Golden comparisons | 6 | 72 |
+| Evidence and gate decisions | 6 | 140 |
+| Runtime installation and upgrades | 13 | 244 |
+| Native files and inventory control | 1 | 67 |
+| Runner, assembly and packaging | 8 | 135 |
+| Selection and replay | 6 | 53 |
+| Gate result control | 1 | 9 |
+
+`aof work regression-gate 239` reconciled the ten receipts in
+[REGRESSION.md](REGRESSION.md) without launching tests. `aof work status 239 done`
+rechecked them and accepted the benchmark. The acceptance audit had zero
+errors. It warned that the audit lacked registration data for three controls.
+All three appeared in the assembled inventory and passed in the named runs.
+
+### Time to decision
+
+- Verification run 20261216T003724486Z-0003 began at 00:37:24.486 UTC.
+  The last required result arrived at 01:07:21.563. The gate recorded green
+  at 01:07:48.976. AOF wrote the accepted status at 01:08:00.
+  **Approximately 30m 36s through acceptance**, including review, setup,
+  interruptions, retries and reporting. This missed both the ten-minute
+  typical target and the 30-minute end-to-end target.
+- The CLI measured **23m 54.403s** from the first named request through the
+  gate. It counted 23 requests including two unfinished attempts. The earlier
+  review and final acceptance fall outside that counter.
+- Two attempts of the 26-case CLI group hit the fixture deadline on the final
+  revision. After three startup probes took 0.093, 0.107 and 0.092 seconds,
+  the isolated group passed in 69 seconds. Other current results stood.
+
+The first candidate, `46a69162`, exposed F-03 through F-05. The first
+correction, `1a7af6f0`, passed the isolated control and the evidence group.
+We stopped its remaining queue when the original planning result exposed
+F-04. Two interrupted requests remain in the history. No earlier result
+was credited to the final candidate. This project has no verified declaration
+separating the inputs of all 44 suites. Consequently even a narrow source
+correction invalidated their earlier passes.
+
+One standalone Node probe took 29.333 seconds to report 0.030 seconds
+of process uptime. During another stall all four new Node processes showed
+zero CPU time after 63 seconds, before AOF could record their requests.
+These delays are included in the end-to-end time. The observations identify
+startup as a source of delay without establishing a host-level cause.

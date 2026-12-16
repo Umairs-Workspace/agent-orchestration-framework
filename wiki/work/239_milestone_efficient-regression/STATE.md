@@ -6,8 +6,9 @@ doc: state
 ## Progress
 
 All nine stories reached done through AOF. The final build walk returned
-an empty wave and no held stories. Verify run 20261216T003724486Z-0003
-owns the milestone decision. See [verification](VERIFICATION.md) for the
+an empty wave and no held stories. AOF accepted 239 on cbf55507 in run 20261216T003724486Z-0003.
+All 810 cases across 44 suites passed. Verification through acceptance
+took about 30m 36s, missing the target by 36 seconds. See [verification](VERIFICATION.md) for the
 checks and comparison results and [decisions](DECISIONS.md) for the scope.
 
 ## Delivery notes

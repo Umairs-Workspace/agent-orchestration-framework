@@ -6,6 +6,14 @@
 
 The same item plan connects project instructions, current checkout evidence, interrupted work and operator decisions across both delivery methods, with a separate comparison against independent regression results.
 
+### Integrated sign-off
+
+The [local decision](VERIFICATION.md#accept-decision) covered 44 suites and
+810 passing cases. The CLI measured 23m 54s. Including review and status
+acceptance took about 30m 36s. The target was missed. On unchanged source,
+only the failed group needed another run. The project lacks the input
+declarations needed to retain passes across source corrections.
+
 ## Assumptions
 
 - **Independent coverage** — A reviewed selection can close a bounded change. Broader checks remain necessary for release and unbounded impact.
