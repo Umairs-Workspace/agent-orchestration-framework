@@ -1612,7 +1612,7 @@ export function createLoopShell({
         if (!gate || (!after && (!gate.subject.owed || gate.returned.length))) return null;
         const unfinished = await unrefinedStories(resolved.scope, ctx);
         const answer = await coordinateDecision({ ref: gate.subject.owner, choice: gate.choice, checkpoint: resolved.scope,
-          unfinished, autonomous: resolved.autonomous, loopRunId, all: act.all === true || gate.checkpoint?.all === true }, ctx, "loop");
+          unfinished, autonomous: resolved.autonomous, loopRunId, all: act.all === true || gate.checkpoint?.all === true, cap: input?.cap }, ctx, "loop");
         if (!after) revising = revisingBefore({ autonomous: resolved.autonomous, answer });
         if (boundaryProceeds({ answer, after, autonomous: resolved.autonomous, revising })) { await narrate(answer.message); return null; }
         const halt = haltDecision("decision-review-missing", gate.subject.owner, "refine:decision-review");

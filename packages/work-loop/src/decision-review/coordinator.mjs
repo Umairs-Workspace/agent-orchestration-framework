@@ -92,6 +92,10 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
       + handoff + (checkpoint?.unfinished?.length ? " for " + checkpoint.unfinished.join(", ") : "") });
   const config = ctx.workspace.config;
   const atBoundary = mode === "checkpoint" || mode === "loop";
+  // An explicit `--cap` lifts the step's attempt budget and never lowers it, as it lifts every other
+  // plan step's (voice-vox-web 406, 2026-12-16: a review lost to a removed handoff spent the last
+  // attempt, and only a skip was offered).
+  const lift = count => Number.isSafeInteger(input.cap) && input.cap > count ? input.cap : count;
   const plan = (await readPlan(item.dir))?.plan;
   const step = plan?.steps?.find(s => s.step === STEP.decisionReview && s.required);
   const prior = history.map(selection).findLast(c => c?.owner === ref && c.revision === revision && c.owed);
@@ -102,7 +106,7 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
   if (atBoundary && choice && !active) {
     const assessment = await ports.assess({ ref, decisionReviewRequested: true }, ctx);
     const budget = assessment.plan.steps.find(s => s.step === STEP.decisionReview)?.budget?.attempts;
-    if (budget) choice = { ...choice, attempts: budget, remaining: Math.max(0, budget - used) };
+    if (budget) choice = { ...choice, attempts: lift(budget), remaining: Math.max(0, lift(budget) - used) };
     const references = history.findLast(run => phase(run) === "refine" && run.brief?.decisionReviewInput)?.brief.decisionReviewInput;
     const position = { revision, scope, loop: mode === "loop", all: input.all === true, autonomous: input.autonomous === true,
       unfinished: input.unfinished ?? [scope], choice,
@@ -156,10 +160,12 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
   let checked = history.filter(run => run.state === "done" && phase(run) === review && run.itemRef === ref
     && report(run)?.reviewRunId === run.runId && report(run)?.kind === review).map(report)
     .findLast(r => r?.revision === revision && r.owner === ref && r.status === "complete" && r.verdict === "findings");
-  const attempts = choice.attempts ?? ports.ceiling(config);
+  const attempts = lift(choice.attempts ?? ports.ceiling(config));
   const selected = { ...choice, suppressed: false, used, remaining: Math.max(0, attempts - used) };
   let spent = used;
-  const attemptsLine = count => count + " of " + attempts + " attempts spent. " + remedy + (count >= attempts ? ' --skip-decision-review "<reason>"' : "");
+  const attemptsLine = count => count + " of " + attempts + " attempts spent. " + (count >= attempts && checkpoint?.loop
+    ? "Grant another review: aof work resume " + scope + " --cap " + (attempts + 1) + ", or skip it: " : "")
+    + remedy + (count >= attempts ? ' --skip-decision-review "<reason>"' : "");
   if (!checked && !skip) {
     if (mode === "answer") throw invalid("No current finding. Check " + remedy);
     const incomplete = (count, reason) => ({ ref, state: "incomplete", spent: count, attempts,

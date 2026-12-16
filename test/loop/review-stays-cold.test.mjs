@@ -315,7 +315,7 @@ export async function decisionLaunch({ runtime = "claude", version = "1", lens =
         const cli = (...args) => JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL("../../packages/core/bin/aof.mjs", import.meta.url)),
           "work", ...args, "--json"], { cwd: root, encoding: "utf8", env: { ...process.env, ...ctx.globalWorkStoreOptions.env } }));
         await recover({ ctx, drive, answer, invoke, cli, item, register, entry, calls: fake.spawnCalls,
-          history: () => runStore.readRuns(item), resume: () => invoke("resume", { ref: item.ref }) });
+          history: () => runStore.readRuns(item), resume: (extra = {}) => invoke("resume", { ref: item.ref, ...extra }) });
       } finally { rmSync(root + "-home", { force: true, recursive: true }); }
       return;
     }
@@ -850,6 +850,12 @@ export const independentReviewDriveTests = [
         if (!success) assert.match((await resume()).message, /2 of 2.*--skip-decision-review/u);
         assert.equal(cli("drive", "decision-review", "08").state, second.state);
         assert.equal(calls.length, 2);
+        // voice-vox-web 406 (2026-12-16) — an explicit --cap grants one more review rather than only a skip.
+        if (!success) {
+          await resume({ cap: 3 }).catch(() => null);
+          assert.equal(calls.length, 3, "the raised cap launches a third review");
+          return;
+        }
         assert.deepEqual((await history()).map(r => r.brief.phase), ["decision-review", "decision-review"]);
       } });
     }
