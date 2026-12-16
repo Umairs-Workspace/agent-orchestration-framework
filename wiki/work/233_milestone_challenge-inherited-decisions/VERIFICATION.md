@@ -49,4 +49,4 @@ FF-12706 found two direct archive checks, in guidance and challenge admission. B
 
 ## Retrospective scope
 
-Story 02 records the structural edit lesson. The other stories and milestone supplied no additional lesson. Observability ran for all four scopes. No separate manual sign-off is required.
+Story 02 records the structural edit lesson. The other stories supplied no additional lesson. The milestone records the order in which to run newly identified architecture controls. Observability ran for all four scopes. No separate manual sign-off is required.
