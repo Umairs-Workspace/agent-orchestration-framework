@@ -13,9 +13,9 @@ under the owning item's question and answer system.
 
 | # | Threat (STRIDE) | Attack | Defended by | Surface | Status |
 |---|---|---|---|---|---|
-| T1 | Tampering | An unrelated or stale result claims coverage | 239/04 E2, ADR-002 | @executable | planned |
-| T2 | Spoofing | A repeated request claims fresh approval | 239/05 E2 | @executable | planned |
-| T3 | Tampering | An incomplete report omits outstanding work | 239/06 E2 | @executable | planned |
+| T1 | Tampering | An unrelated or stale result claims coverage | 239/04 E2, ADR-002 | @executable | verified |
+| T2 | Spoofing | A repeated request claims fresh approval | 239/05 E2 | @executable | verified |
+| T3 | Tampering | An incomplete report omits outstanding work | 239/06 E2 | @executable | verified |
 
 ## Residual risk
 

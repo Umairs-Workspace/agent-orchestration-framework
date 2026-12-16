@@ -4,7 +4,7 @@ number: 02
 slug: evaluate-selection
 title: "Catch missed regressions before trusting automatic selection"
 parent: 239
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-15
 updated: 2026-12-16

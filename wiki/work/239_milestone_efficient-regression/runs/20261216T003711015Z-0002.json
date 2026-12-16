@@ -1,0 +1,29 @@
+{
+  "runId": "20261216T003711015Z-0002",
+  "itemRef": "239",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "benchmark",
+    "benchmark": {
+      "result": "pass",
+      "command": "node scripts/benchmark-verification.mjs --samples 5 --contended",
+      "samples": 15,
+      "inventory": "19 cases on 8 fixed units",
+      "elapsedMs": 22526.1,
+      "scope": "mixed comparison, no full-gate extrapolation"
+    }
+  },
+  "createdAt": "2026-12-16T00:37:11.015Z",
+  "updatedAt": "2026-12-16T00:37:12.322Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

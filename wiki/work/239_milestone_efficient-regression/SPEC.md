@@ -7,7 +7,7 @@ title: "Verify changes without repeating unnecessary tests"
 status: in-progress
 owner: product-owner
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/research/RESEARCH-test-selection-and-regression.md
@@ -67,15 +67,15 @@ repositories as part of capturing this work.
 
 ## Stories
 
-- [ ] `00_story_adopt-existing-test-maps` — Adopt the workflow without remapping tests.
-- [ ] `01_story_explain-test-selection` — Explain the proposed checks during refinement.
-- [ ] `02_story_evaluate-selection` — Catch missed regressions before trusting automatic selection.
-- [ ] `03_story_check-focused-fixes` — Check a fix with the smallest reliable test run.
-- [ ] `04_story_reuse-valid-evidence` — Run only the checks still needed for sign-off.
-- [ ] `05_story_respect-gate-decisions` — Stop repeated requests for the same full run.
-- [ ] `06_story_resume-interrupted-tests` — Recover verified progress after an interruption.
-- [ ] `07_story_reduce-runner-overhead` — Reduce AOF test startup costs while preserving coverage.
-- [ ] `08_story_measure-verification-time` — Make the 30-minute verification target measurable.
+- [x] `00_story_adopt-existing-test-maps` — Adopt the workflow without remapping tests.
+- [x] `01_story_explain-test-selection` — Explain the proposed checks during refinement.
+- [x] `02_story_evaluate-selection` — Catch missed regressions before trusting automatic selection.
+- [x] `03_story_check-focused-fixes` — Check a fix with the smallest reliable test run.
+- [x] `04_story_reuse-valid-evidence` — Run only the checks still needed for sign-off.
+- [x] `05_story_respect-gate-decisions` — Stop repeated requests for the same full run.
+- [x] `06_story_resume-interrupted-tests` — Recover verified progress after an interruption.
+- [x] `07_story_reduce-runner-overhead` — Reduce AOF test startup costs while preserving coverage.
+- [x] `08_story_measure-verification-time` — Make the 30-minute verification target measurable.
 
 ## Dependencies
 
@@ -83,3 +83,53 @@ Milestone 236 delivered both methods and the sign-off paths. The
 [research and measurements](../../planning/research/RESEARCH-test-selection-and-regression.md)
 predate the imported implementation. Use their incidents and comparisons as
 test cases. The default recorded above supersedes the earlier rollout proposal.
+
+## Testing
+
+Regression: targeted
+Rationale: Check the changed CLI, both delivery methods, installer output, runner isolation, native inventory, recovery, CI comparison, operator decisions, timing and every declared control on the integrated tree. See D4 for the independent coverage retained outside this plan.
+
+- Suite: test/testing/test-run-record.test.mjs
+- Suite: test/run/regression-gate.test.mjs
+- Suite: test/arch/testing/acd-test-record-one-writer.test.mjs
+- Suite: test/arch/grade/acd-gate-door-lives-in-the-command-layer.test.mjs
+- Suite: test/arch/grade/acd-gate-result-is-evidence.test.mjs
+- Suite: test/arch/work/acd-acceptance-gates-in-the-status-verb.test.mjs
+- Suite: test/arch/work/acd-spec-acceptance.test.mjs
+- Suite: test/work/roundtrip-loop-proof.test.mjs
+- Suite: test/testing/test-command-contract.test.mjs
+- Suite: test/testing/test-fix-rounds.test.mjs
+- Suite: test/testing/test-importer-scan.test.mjs
+- Suite: test/testing/test-selection-replay.test.mjs
+- Suite: test/arch/testing/acd-one-selector-one-changed-set.test.mjs
+- Suite: test/arch/testing/acd-test-command-reports-not-decides.test.mjs
+- Suite: test/arch/testing/acd-test-selection-reads-no-graph.test.mjs
+- Suite: test/arch/command/acd-declared-program-single-speller.test.mjs
+- Suite: test/testing/test-sharded-report.test.mjs
+- Suite: test/command/command-core-contract.test.mjs
+- Suite: test/command/application-assembly.test.mjs
+- Suite: test/arch/testing/acd-test-suite-registration.test.mjs
+- Suite: test/arch/testing/acd-suite-registration-single-decider.test.mjs
+- Suite: test/arch/testing/acd-source-directory-budget.test.mjs
+- Suite: test/bundle/yarn-installation.test.mjs
+- Suite: test/bundle/core-workspace.test.mjs
+- Suite: test/golden/golden-harness.test.mjs
+- Suite: test/golden/work-stream-execution.test.mjs
+- Suite: test/arch/testing/acd-golden-baselines-written-by-the-script.test.mjs
+- Suite: test/arch/testing/acd-golden-baselines-eol-pinned.test.mjs
+- Suite: test/arch/testing/acd-golden-normaliser-closed.test.mjs
+- Suite: test/arch/work/acd-work-stream-golden-boundary.test.mjs
+- Suite: test/testing/test-layout-check.test.mjs
+- Suite: test/work/lifecycle/work-update-test-layout.test.mjs
+- Suite: test/work/lifecycle/map-tests-command.test.mjs
+- Suite: test/arch/command/acd-prompt-gate-ladder-parity.test.mjs
+- Suite: test/arch/bundle/acd-bundle-manifest-hashes.test.mjs
+- Suite: test/golden/work-init.test.mjs
+- Suite: test/golden/work-update.test.mjs
+- Suite: packages/core/test/bundle-runtime-variants.suite.mjs
+- Suite: packages/core/test/prompt-version.suite.mjs
+- Suite: test/work/lifecycle/work-test-declared.test.mjs
+- Suite: test/loop/autonomous-shell-out-prompt.test.mjs
+- Suite: packages/core/test/render-plan.suite.mjs
+- Suite: test/arch/command/acd-bundle-runtime-variants.test.mjs
+- Suite: test/command/native-units.test.mjs

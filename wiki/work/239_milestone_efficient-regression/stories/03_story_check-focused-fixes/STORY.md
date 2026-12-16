@@ -4,7 +4,7 @@ number: 03
 slug: check-focused-fixes
 title: "Check a fix with the smallest reliable test run"
 parent: 239
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-15
 updated: 2026-12-16

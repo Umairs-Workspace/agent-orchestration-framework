@@ -4,7 +4,7 @@ number: 05
 slug: respect-gate-decisions
 title: "Stop repeated requests for the same full run"
 parent: 239
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-15
 updated: 2026-12-16

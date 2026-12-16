@@ -1,0 +1,19 @@
+# 239 · Verification across delivery methods — Outcome
+
+## Delivered
+
+### From a focused correction to a gate decision
+
+The same item plan connects project instructions, current checkout evidence, interrupted work and operator decisions across both delivery methods, with a separate comparison against independent regression results.
+
+## Assumptions
+
+- **Independent coverage** — A reviewed selection can close a bounded change. Broader checks remain necessary for release and unbounded impact.
+- **Time target** — This checkout measures a 30-minute window across attempts. The representative comparison covers 19 checks and establishes no full-inventory duration.
+
+## Gaps
+
+### Full-inventory performance
+- **Status:** open
+- **Discharge condition:** Measure complete independent runs on the declared host, including queues and all retries, against a like-for-like baseline.
+The available measurements establish neither a general tenfold speedup nor a 30-minute full-suite guarantee.

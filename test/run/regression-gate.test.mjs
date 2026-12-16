@@ -206,7 +206,7 @@ function withFourthLaunch(body) {
       assert.equal(launches, 0, "no equivalent whole-tree invocation");
       assert.equal(await readRecord(recordPath), history, "no phantom gate row");
     };
-    await body({ request, equivalent, untouched, token, recordPath, launches: () => launches });
+    await body({ request, equivalent, untouched, token, recordPath, root, launches: () => launches });
   }, "14");
 }
 
@@ -1611,6 +1611,16 @@ export const regressionGateTests = [
       });
       await assert.rejects(request({ again: null }), { code: "regression-gate-pending" });
       await equivalent("regression-gate-pending");
+      await untouched();
+    }),
+  },
+  {
+    name: "239/05 E2 · only an operator answer can supply a gate approval",
+    run: () => withFourthLaunch(async ({ request, root, token, untouched }) => {
+      await assert.rejects(request({}), { code: "regression-gate-confirmation-missing" });
+      const file = path.join(root, ".tmp", "gate-requests", encodeURIComponent(token) + ".json");
+      await writeFile(file, JSON.stringify({ token, state: "approved" }));
+      await assert.rejects(request({}), { code: "regression-gate-pending" });
       await untouched();
     }),
   },

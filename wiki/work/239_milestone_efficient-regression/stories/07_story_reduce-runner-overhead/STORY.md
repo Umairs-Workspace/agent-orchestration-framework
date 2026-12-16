@@ -4,7 +4,7 @@ number: 07
 slug: reduce-runner-overhead
 title: "Reduce AOF test startup costs while preserving coverage"
 parent: 239
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-15
 updated: 2026-12-16

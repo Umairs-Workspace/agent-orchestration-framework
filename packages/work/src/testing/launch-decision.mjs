@@ -52,6 +52,10 @@ export async function confirmLaunch({ item, projectRoot, record, launches, answe
   await mkdir(dir, { recursive: true });
   const detail = explanation({ launches, commit, reason, budgetMinutes, token, remaining });
   const previous = await readHold(file);
+  // A malformed local hold can never supply consent or cancel a decline.
+  if (previous && (previous.token !== token || !["pending", "declined", "reopened"].includes(previous.state))) {
+    stop("pending", detail, token + " has an invalid decision record. Inspect the existing request.");
+  }
   let state = previous?.state;
   let at = previous?.at;
   // A restart may supply the entire old transcript or only its latest answer.

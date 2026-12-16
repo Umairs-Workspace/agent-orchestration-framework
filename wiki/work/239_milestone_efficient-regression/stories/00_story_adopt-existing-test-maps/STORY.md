@@ -4,7 +4,7 @@ number: 00
 slug: adopt-existing-test-maps
 title: "Adopt the workflow without remapping tests"
 parent: 239
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-15
 updated: 2026-12-16

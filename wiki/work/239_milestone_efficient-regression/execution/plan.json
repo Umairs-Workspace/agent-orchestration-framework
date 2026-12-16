@@ -3,8 +3,8 @@
   "item": "239",
   "type": "milestone",
   "assessed": {
-    "at": "2026-12-15T23:51:06.318Z",
-    "stage": "intake",
+    "at": "2026-12-16T00:41:50.890Z",
+    "stage": "refined",
     "judgement": "done",
     "adrs": [
       "ADR-001",
@@ -14,7 +14,7 @@
     "security": true,
     "delivery": "acceptance-criteria",
     "deliveryReason": null,
-    "revision": "e4cb58cb485f5d873a27f6be3dcf9d75cfa7da440374d16deece8f19d00087aa"
+    "revision": "008f8899eed983b14962801a5944514e19721df54edce20e8f1932c2e7c9c518"
   },
   "range": null,
   "steps": [

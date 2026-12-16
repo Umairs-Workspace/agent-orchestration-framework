@@ -4,7 +4,7 @@ number: 08
 slug: measure-verification-time
 title: "Make the 30-minute verification target measurable"
 parent: 239
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-15
 updated: 2026-12-16

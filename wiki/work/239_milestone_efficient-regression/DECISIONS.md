@@ -29,3 +29,12 @@ doc: decisions
 - **Evidence:** stories/04_story_reuse-valid-evidence/tasks/00_reconcile.feature
 - **Why:** A path that reaches a test during planning cannot prove what the test did not read. Missing inventory or evidence and a subsequent failure must stay visible at acceptance.
 - **Taken:** run 20261215T235247756Z-0001
+
+## D4 · What closes the integrated change?
+
+- **Stage:** verify
+- **Settles:** Regression strategy and timing scope
+- **Decision:** Use a reviewed 44-suite local plan. Keep the full independent CI shards and production work-stream matrix enabled. Measure a 30-minute verification window here, without replacing the project runner deadline in other repositories.
+- **Evidence:** SPEC.md#testing, VERIFICATION.md#coverage-review
+- **Why:** From base cf1af4b2, the proposal at the start of verification widened to 1,361 suites for shared files including the workflow, package export, indexes, fixtures and configuration. The proposal cannot tell an added planner export from a dependency change. The review below bounds each changed interface and preserves an independent check for broader effects.
+- **Taken:** run 20261216T003724486Z-0003

@@ -4,7 +4,7 @@ number: 04
 slug: reuse-valid-evidence
 title: "Run only the checks still needed for sign-off"
 parent: 239
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-15
 updated: 2026-12-16

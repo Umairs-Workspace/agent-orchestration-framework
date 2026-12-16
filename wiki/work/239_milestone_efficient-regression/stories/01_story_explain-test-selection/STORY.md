@@ -4,7 +4,7 @@ number: 01
 slug: explain-test-selection
 title: "Explain the proposed checks during refinement"
 parent: 239
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-15
 updated: 2026-12-16
