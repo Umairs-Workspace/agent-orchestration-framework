@@ -5,9 +5,11 @@ doc: state
 
 ## Progress
 
-Framed on 2026-12-15. The [imported baseline](SPEC.md#imported-implementation)
-is already implemented. Future stories start at intake. No new implementation
-or acceptance is claimed here.
+The [imported baseline](SPEC.md#imported-implementation) stays in history.
+Refinement completed on 15 December. Build run 20261215T235247756Z-0001
+started with three isolated lanes. AOF advanced 00, 01 and 06 to review.
+The next wave covers replay, diagnosis and runner overhead (02, 03, 07).
+Overlapping writes to the test and regression commands serialize 04, 05 and 08.
 
 ## Notes & decisions
 
@@ -44,3 +46,17 @@ The debt lookup returned no matches for the gate, test command or sharded runner
 Decision review and the configured advisor are off. Memory recall used the lexical
 fallback and surfaced the existing resume and single-selector contracts.
 ADR-003 diagram not drawn: diagram-generator-missing. The brief is in ARCHITECTURE.md.
+
+## Feedback (for retro)
+
+- The single-selector control caught a dynamic Markdown fence expression in
+  the imported parser. Story 01 switched to fixed expressions and retained
+  the red probe. Include this control when changing any testing parser.
+- The source-local loop test failed on the baseline too. Milestone 237 D4
+  added a durable declaration before the first act. In 00 the b02 and b04
+  assertions now require one completed start, no provider call on a UAT halt
+  and the same loop ID on the single successful verification. The JSON probe
+  remains inert. Rechecking that suite alone passed 32 cases.
+- A dry run against the adjacent ai-workforce-platform checkout identified
+  single-file reporting and its local full-run instruction. No remap or
+  downstream write was needed.
