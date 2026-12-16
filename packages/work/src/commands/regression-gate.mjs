@@ -305,7 +305,7 @@ async function checkTargeted(item, { projectRoot, config }, record = testRecord)
   if (!policy.allowTargeted) {
     throw commandError("The project disables targeted regression with work.test.gate.allowTargeted. Resolve the Testing strategy before launching a gate.", "targeted-gate-disabled", 409);
   }
-  return targetedEvidence({ item, projectRoot, plan, record });
+  return targetedEvidence({ item, projectRoot, plan, record, config });
 }
 
 async function runRegressionGate(input, deps = {}) {
