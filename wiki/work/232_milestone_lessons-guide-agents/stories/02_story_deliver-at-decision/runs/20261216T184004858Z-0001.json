@@ -1,0 +1,135 @@
+{
+  "runId": "20261216T184004858Z-0001",
+  "itemRef": "232/02",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a28027-8fef-7671-be76-4f389ba3cc31",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a28027-8fef-7671-be76-4f389ba3cc31",
+          "turnId": "01a28027-906e-75c3-ac78-109c13d65522",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 1415761,
+            "output": 3594,
+            "cacheRead": 1356476,
+            "cacheCreate": 0,
+            "reasoningOutput": 195,
+            "total": 1419355
+          },
+          "tokens": {
+            "input": 1415761,
+            "output": 3594,
+            "cacheRead": 1356476,
+            "cacheCreate": 0,
+            "reasoningOutput": 195,
+            "total": 1419355
+          },
+          "lastActivityAt": "2026-12-16T18:48:40.449Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request",
+          "reviews": [
+            {
+              "reviewId": "96505d47-349b-4d22-a5ed-a4db466b061b",
+              "targetItemId": "exec-d3210d18-25b4-47e3-af16-c256d1cf7869",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797446637499,
+              "completedAtMs": 1797446644870,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "d1d21aea-5364-46cb-9cc8-96f6cf2ce8a8",
+              "targetItemId": "exec-99f68f7f-4c77-4563-b640-594374377545",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797446780701,
+              "completedAtMs": 1797446785250,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            }
+          ],
+          "activity": null
+        }
+      ],
+      "tokens": {
+        "input": 1415761,
+        "output": 3594,
+        "cacheRead": 1356476,
+        "cacheCreate": 0,
+        "reasoningOutput": 195,
+        "total": 1419355
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-16T18:48:40.449Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "clean",
+      "ref": "232/02",
+      "buildRunId": "20261216T182826035Z-0000",
+      "changeId": "17679b07b269aad681a66a1dfbdae76068fadac1..574908dae2a878f8c20008677a7510dc22910242",
+      "reviewRunId": "20261216T184004858Z-0001",
+      "findings": [],
+      "blockers": [],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-16T18:40:04.858Z",
+  "updatedAt": "2026-12-16T18:48:41.695Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-16T18:40:05.979Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      }
+    },
+    "roles": {}
+  }
+}

@@ -47,10 +47,95 @@ turning a single connector’s implementation choices into universal AOF rules.
 
 ## Stories
 
-- [ ] `00_story_approve-guidance` — Review guidance alongside a project check
-- [ ] `01_story_render-project-rules` — Apply the approved rule to Claude and Codex
-- [ ] `02_story_deliver-at-decision` — Carry the lesson and evidence to the next decision
+- [x] `00_story_approve-guidance` — Review guidance alongside a project check
+- [x] `01_story_render-project-rules` — Apply the approved rule to Claude and Codex
+- [x] `02_story_deliver-at-decision` — Carry the lesson and evidence to the next decision
 
 ## Dependencies
 
 `lessons-become-checks` supplies the approved project guardrails. Milestone 229 supplies assessment and the execution plan.
+
+## Testing
+
+Regression: targeted
+Rationale: Exercise all three controls, the original guardrail workflow, both runtime adapters, project loading and ownership, generated assets, prompt variants, session and mesh delivery, direct entry, status, resume and command registration. The shared application bindings reach much of the suite through the registry. The new behaviour is confined to approved local guidance and the listed consumers. The runner, persistence of mechanical controls, provider APIs and UI are unchanged.
+
+- Suite: packages/core/test/bundle-runtime-variants.suite.mjs
+- Suite: packages/core/test/codex-native-assets.suite.mjs
+- Suite: packages/core/test/codex-ownership.suite.mjs
+- Suite: packages/core/test/render-plan.suite.mjs
+- Suite: packages/core/test/workspace.suite.mjs
+- Suite: packages/work-loop/test/runtime/phases.suite.mjs
+- Suite: packages/work/test/guardrails.suite.mjs
+- Suite: test/arch/bundle/acd-bundle-manifest-hashes.test.mjs
+- Suite: test/arch/bundle/acd-bundle-membership.test.mjs
+- Suite: test/arch/bundle/acd-declared-writes-include-generated-siblings.test.mjs
+- Suite: test/arch/command/acd-bundle-runtime-variants.test.mjs
+- Suite: test/arch/command/acd-command-layer-imports-downward.test.mjs
+- Suite: test/arch/command/acd-continue-builds-only.test.mjs
+- Suite: test/arch/command/acd-declared-id-single-home.test.mjs
+- Suite: test/arch/loop/acd-loop-module-import-boundary.test.mjs
+- Suite: test/arch/memory/acd-assets-spell-aof-memory.test.mjs
+- Suite: test/arch/session/acd-session-driver-mesh-blind.test.mjs
+- Suite: test/arch/session/acd-session-driver-single-home.test.mjs
+- Suite: test/arch/store/acd-codex-output-ownership.test.mjs
+- Suite: test/arch/testing/acd-test-suite-registration.test.mjs
+- Suite: test/arch/work/acd-guardrail-permission.test.mjs
+- Suite: test/arch/work/acd-guidance-approval.test.mjs
+- Suite: test/arch/work/acd-memory-vocabulary-one-home.test.mjs
+- Suite: test/arch/work/acd-phase-door-not-a-driver.test.mjs
+- Suite: test/bundle/adapters.test.mjs
+- Suite: test/bundle/bundle-asset-manifest-complete.test.mjs
+- Suite: test/bundle/continue-verify-autonomous-prose.test.mjs
+- Suite: test/bundle/core-workspace.test.mjs
+- Suite: test/bundle/guidance-rules.test.mjs
+- Suite: test/bundle/yarn-installation.test.mjs
+- Suite: test/command/application-assembly.test.mjs
+- Suite: test/examples/continue-door-examples.test.mjs
+- Suite: test/golden/assets-apply.test.mjs
+- Suite: test/golden/assets-clean.test.mjs
+- Suite: test/golden/assets-merge.test.mjs
+- Suite: test/golden/work-init.test.mjs
+- Suite: test/golden/work-update.test.mjs
+- Suite: test/loop/autonomous-shell-out-prompt.test.mjs
+- Suite: test/loop/drive-command-phase-drivers.test.mjs
+- Suite: test/loop/plan/continue-is-build.test.mjs
+- Suite: test/loop/plan/work-stop-resume.test.mjs
+- Suite: test/mesh/assignment/mesh-assignment-directive.test.mjs
+- Suite: test/mesh/session/mesh-session-spawn-handler.test.mjs
+- Suite: test/mesh/worker/mesh-worker-driver-directive-command.test.mjs
+- Suite: test/work/lifecycle/guidance-brief.test.mjs
+- Suite: test/work/work-item-status-if-applicable.test.mjs
+- Suite: test/work/work-item-status-lifecycle.test.mjs
+- Suite: packages/core/test/adapter-warnings.suite.mjs
+- Suite: packages/core/test/agent-model-solo-inert.suite.mjs
+- Suite: packages/core/test/clean.suite.mjs
+- Suite: packages/core/test/config-editor.suite.mjs
+- Suite: packages/core/test/dsl-primitives.suite.mjs
+- Suite: packages/core/test/graph-rendered-faces.suite.mjs
+- Suite: packages/core/test/headroom-provision-platform.suite.mjs
+- Suite: packages/core/test/headroom-toggle-cli.suite.mjs
+- Suite: packages/core/test/hyperagent-runtime.suite.mjs
+- Suite: packages/core/test/notion-doctor.suite.mjs
+- Suite: packages/core/test/planning-init.suite.mjs
+- Suite: packages/core/test/prompt-version.suite.mjs
+- Suite: packages/core/test/tool-doctor-checks.suite.mjs
+- Suite: packages/core/test/work-delegation.suite.mjs
+- Suite: packages/core/test/work-init.suite.mjs
+- Suite: packages/core/test/work-update.suite.mjs
+- Suite: packages/specification-by-example/test/package-seams.suite.mjs
+- Suite: packages/work-loop/test/runtime/asks.suite.mjs
+- Suite: test/arch/store/acd-no-clobber-without-force.test.mjs
+- Suite: test/arch/store/acd-unified-lock-sections.test.mjs
+- Suite: test/arch/work/acd-accept-runs-the-plan-gate.test.mjs
+- Suite: test/arch/work/acd-acceptance-gates-in-the-status-verb.test.mjs
+- Suite: test/arch/work/acd-in-review-runs-the-ratchet.test.mjs
+- Suite: test/arch/work/acd-review-never-resumed.test.mjs
+- Suite: test/audit/audit-command.test.mjs
+- Suite: test/loop/loop-command-resume.test.mjs
+- Suite: test/loop/plan/loop-runs-the-plan.test.mjs
+- Suite: test/loop/review-stays-cold.test.mjs
+- Suite: test/run/outcome-template-shared-home.test.mjs
+- Suite: test/work/migrate-claude-command.test.mjs
+- Suite: test/work/pairing-table.test.mjs
+- Suite: test/work/verification-template.test.mjs

@@ -4,7 +4,7 @@ number: 01
 slug: render-project-rules
 title: "Apply the approved rule to Claude and Codex"
 parent: 232
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-16
 updated: 2026-12-16

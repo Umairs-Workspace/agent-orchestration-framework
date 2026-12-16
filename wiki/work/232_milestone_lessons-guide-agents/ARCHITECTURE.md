@@ -21,4 +21,4 @@ Match a bounded decision phrase, a project path and a phase together. Read the c
 | --- | --- | --- | --- |
 | FF-23201 | Only reviewed guidance can reach a project and a separate check stays intact | `test/arch/work/acd-guidance-approval.test.mjs` | ADR-001 |
 | FF-23202 | Rule application preserves operator contents | `test/bundle/guidance-rules.test.mjs` | ADR-002 |
-| FF-23203 | Only relevant decisions receive guidance and missing evidence survives re-entry | `test/work/lifecycle/guidance-brief.test.mjs` (pending) | ADR-003 |
+| FF-23203 | Only relevant decisions receive guidance and missing evidence survives re-entry | `test/work/lifecycle/guidance-brief.test.mjs` | ADR-003 |

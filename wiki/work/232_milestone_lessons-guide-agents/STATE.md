@@ -1,22 +1,18 @@
 ---
 doc: state
 ---
-# 232 · Relevant lessons reach Claude and Codex before they decide — State
+# 232 · Relevant lessons reach Claude and Codex before they decide
 
 ## Progress
 
-Promoted to milestone 232 on 2026-12-12. Awaiting refinement.
+Refined against 9d14d0efe81b82dfcac162959e9a92048fce9e2b. AOF selected acceptance criteria and a security review for each story. Approval, native project rules and decision delivery have separate contracts. The archive example runs with memory off.
 
-## Notes & decisions in flight
+## Notes & decisions
 
-Use the cross-project contract lesson from milestone 12 to test delivery across roles.
+D1–D4 separate operator approval, rule rendering, evidence review and live matching. Milestone 231 owns executable protection. This milestone supplies relevant instructions and records references. A reviewer still decides whether the evidence supports the claim. An instruction reaching a session says nothing about its effect on the decision.
+
+The refinement recalls used lexical fallback. Earlier renderer and resume lessons informed the disk and initial session input checks. Build recalls informed the use of an isolated checkout for verification. Three reviews overlapped edits in the same checkout and AOF invalidated them. Their replacements use an isolated checkout.
 
 ## Verification
 
-- [ ] `@executable` suite green
-- [ ] Fitness functions green
-- [ ] `@manual` demonstration signed off
-
-## Refinement
-
-Base 9d14d0efe81b82dfcac162959e9a92048fce9e2b. AOF resolved acceptance criteria and disabled decision review. The framing and architecture recalls used lexical fallback. The earlier renderer and resume lessons call for checking output on disk and actual runtime input. Decide each obligation separately. Approval precedes two consumers, asset rendering and just-in-time decision guidance.
+The scenario and negative probe results are in VERIFICATION.md. All nine scenarios are executable. No manual sign-off is required.

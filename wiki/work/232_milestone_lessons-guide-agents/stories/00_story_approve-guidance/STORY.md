@@ -4,7 +4,7 @@ number: 00
 slug: approve-guidance
 title: "Review guidance alongside a project check"
 parent: 232
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-16
 updated: 2026-12-16

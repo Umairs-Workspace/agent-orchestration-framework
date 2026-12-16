@@ -4,7 +4,7 @@ number: 02
 slug: deliver-at-decision
 title: "Carry the lesson and evidence to the next decision"
 parent: 232
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-16
 updated: 2026-12-16
@@ -23,8 +23,8 @@ As an architect or developer I want the relevant lesson and outstanding evidence
 
 ## Tasks
 
-- [ ] `tasks/00_brief.feature` — Carry the lesson and evidence to the next decision
-- [ ] `tasks/01_evidence.feature` — Keep independent evidence visible
+- [x] `tasks/00_brief.feature` — Carry the lesson and evidence to the next decision
+- [x] `tasks/01_evidence.feature` — Keep independent evidence visible
 
 ## Notes
 
