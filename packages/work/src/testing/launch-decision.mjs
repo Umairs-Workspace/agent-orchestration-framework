@@ -2,7 +2,7 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
 import { writeText } from "@aof/foundation/fs";
-import { parseRegressionRows, regressionLaunchRows, regressionRecordPath } from "../regression-record.mjs";
+import { isNotFinishedRow, parseRegressionRows, regressionLaunchRows, regressionRecordPath } from "../regression-record.mjs";
 
 // Only a hold can be stored here. An approval must always come from the
 // existing operator answer reader, never from a project file or an option.
@@ -35,7 +35,7 @@ function explanation({ launches, commit, reason, budgetMinutes, token, remaining
   return {
     token, estimateMs, remainingMs, fits: remainingMs == null || estimateMs == null ? null : estimateMs <= remainingMs,
     uncovered: "The required full inventory lacks a current pass. No targeted plan covers it.",
-    alternatives: last?.result === "not-finished"
+    alternatives: isNotFinishedRow(last)
       ? "Check --resume first. A checkpoint needs the same content and inventory."
       : "Use aof test --failed --dry-run for diagnosis. There is no interrupted run to resume.",
     changed: (!last ? "First gate for " + commit : last.commit === commit ? "Same revision " + commit : last.commit + " to " + commit) + " · " + reason,
