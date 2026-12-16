@@ -2224,18 +2224,24 @@ export function createLoopShell({
   // apart). Only a raised ceiling admits another attempt, and an explicit `--cap` wins on resume and
   // becomes the retry's `maxAttempts`, so that halt names the one-more override. A plan re-entry
   // halt is the same shape: its count is rebuilt from the run records on resume, so a bare resume
-  // trips it again at once (voice-vox-web 406, 2026-12-16), and only a raised `--cap` re-enters.
-  const RAISED_CAP_PRODUCERS = new Set(["run-store:attempts-exhausted", "engine:plan-re-entry>=cap"]);
+  // trips it again at once (voice-vox-web 406, 2026-12-16), and a raised `--cap` re-enters only when
+  // the loop's cap is the one that tripped: a step's plan budget is its own ceiling (229/ADR-003 §5),
+  // which `--cap` does not move, so that halt names the plan instead.
+  const planBudgetTripped = (state) => state.act?.producer === "engine:plan-re-entry>=cap"
+    && Number.isSafeInteger(state.act.cap) && state.act.cap !== state.cap;
   function loopResumeCommand(state) {
     const resume = `aof work resume ${state.scope}`;
-    const exhausted = RAISED_CAP_PRODUCERS.has(state.act?.producer) && Number.isSafeInteger(state.cap);
-    return exhausted ? `${resume} --cap ${state.cap + 1}` : resume;
+    const raisable = state.act?.producer === "run-store:attempts-exhausted" || (state.act?.producer === "engine:plan-re-entry>=cap" && !planBudgetTripped(state));
+    return raisable && Number.isSafeInteger(state.cap) ? `${resume} --cap ${state.cap + 1}` : resume;
   }
 
-  // The halt's remedy for the announcement: a halt a bare `--resume` cannot clear names the raised
-  // ceiling, because the announcement's own resume line is that bare `--resume`.
+  // The halt's remedy for the announcement: a halt a bare `--resume` cannot clear says what does,
+  // because the announcement's own resume line is that bare `--resume`.
   function loopHaltRemedy(state) {
-    if (!RAISED_CAP_PRODUCERS.has(state.act?.producer) || !Number.isSafeInteger(state.cap)) return null;
+    if (planBudgetTripped(state)) {
+      return `${state.act.ref} spent its plan's budget of ${state.act.cap} for ${state.act.phase ?? "this step"}, which --cap does not raise, so aof work resume halts again until the budget in its execution/plan.json is raised (aof:assess).`;
+    }
+    if (!["run-store:attempts-exhausted", "engine:plan-re-entry>=cap"].includes(state.act?.producer) || !Number.isSafeInteger(state.cap)) return null;
     const spent = state.act.producer === "engine:plan-re-entry>=cap"
       ? `The plan was re-entered all ${state.cap} times`
       : `The run spent all ${state.cap} attempts`;
