@@ -10,6 +10,30 @@ const globalInput = picomatch(["**/package.json", "**/{yarn.lock,pnpm-lock.yaml,
 const sharedInput = picomatch(["**/{shared,fixtures,public}/**", "**/index.{js,ts,mjs,cjs}", "**/exports.*"]);
 const matchesAny = patterns => picomatch(patterns, { dot: true, nonegate: true, strictBrackets: true });
 
+// Both previews and diagnostics use the project mappings. Only a coverage
+// proposal expands unknown impact into the entire inventory.
+export function mappedSuites(inputs, rules, reasons = new Set()) {
+  const matchesFound = [];
+  if (!Array.isArray(rules)) return matchesFound;
+  for (const rule of rules) {
+    if (!strings(rule?.paths) || !rule.paths.length || !strings(rule.suites) || !rule.suites.length || (rule.why != null && typeof rule.why !== "string")) {
+      reasons.add("Invalid selection rule.");
+      continue;
+    }
+    try {
+      const matches = matchesAny(rule.paths);
+      for (const file of inputs.filter(file => matches(file))) {
+        for (const suite of rule.suites) {
+          matchesFound.push({ suite, how: rule.why || "project mapping", file });
+        }
+      }
+    } catch {
+      reasons.add("Invalid selection pattern.");
+    }
+  }
+  return matchesFound;
+}
+
 // Pure so the same decision can be replayed with outcomes withheld. This is
 // a recommendation only. It never edits a reviewed plan or records a result.
 export function planSelection({
@@ -54,22 +78,9 @@ export function planSelection({
       reasons.add("Invalid full-coverage pattern.");
     }
     for (const suite of policy.required ?? []) include(suite, "required by", "work.test.selection");
-    for (const rule of policy.rules ?? []) {
-      if (!strings(rule?.paths) || !rule.paths.length || !strings(rule.suites) || !rule.suites.length || (rule.why != null && typeof rule.why !== "string")) {
-        reasons.add("Invalid selection rule.");
-        continue;
-      }
-      try {
-        const matches = matchesAny(rule.paths);
-        for (const file of inputs.filter(file => matches(file))) {
-          mapped.add(file);
-          for (const suite of rule.suites) {
-            if (include(suite, rule.why || "project mapping", file)) covered.add(file);
-          }
-        }
-      } catch {
-        reasons.add("Invalid selection pattern.");
-      }
+    for (const { file, suite, how } of mappedSuites(inputs, policy.rules ?? [], reasons)) {
+      mapped.add(file);
+      if (include(suite, how, file)) covered.add(file);
     }
   }
   for (const file of inputs) {
@@ -116,15 +127,15 @@ export async function proposeTests({ projectRoot, record, item, base, intended, 
 
   const previous = new Set();
   if (ledger?.ok) {
-    const history = [...await record.itemTests(ledger, item.ref)];
+    const history = await (record.itemHistory ?? record.itemTests)(ledger, item.ref);
     const red = await record.findNewestRed(ledger);
-    if (red && (!red.item || red.item === item.ref)) history.push(red);
+    if (red && (!red.item || red.item === item.ref) && !history.some(row => row.id === red.id)) history.push(red);
     for (const row of history) {
       if (row.result !== "red") continue;
       const failures = row.failures.map(f => f.file);
       if (failures.length && failures.every(Boolean)) {
         for (const file of failures) previous.add(file);
-      } else if (Array.isArray(row.selected) && row.selected.length) {
+      } else if (row.source !== "gate" && Array.isArray(row.selected) && row.selected.length) {
         for (const file of row.selected) previous.add(file);
       } else issues.push("A previous failure has no suite attribution.");
     }

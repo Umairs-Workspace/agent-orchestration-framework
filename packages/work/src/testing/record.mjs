@@ -259,16 +259,23 @@ async function findAnswer({ key, store, environment }, selection) {
   return null;
 }
 
-// Owner evidence survives publication bookkeeping only. The complete tested
-// input, including the suite list, plan, config and decisions, must still match.
-async function itemTests({ store, content, environment }, ref) {
+// Raw history for selection and diagnostics, newest first. Crossing snapshots and
+// hosts is intentional. Callers using it as evidence must validate provenance.
+async function itemHistory({ store }, ref) {
   const matches = [];
   for (const name of (await recordNames(store)).reverse()) {
     const row = await readRecord(path.join(store, name));
-    if (row?.source === "test" && row.item === ref && row.testedContent === content &&
-        Array.isArray(row.selected) && sameEnvironment(row.environment, environment)) matches.push(row);
+    if (row?.item === ref && (row.source === "test" || row.source === "gate")) matches.push(row);
   }
   return matches;
+}
+
+// Owner evidence survives publication bookkeeping only. The complete tested
+// input, including the suite list, plan, config and decisions, must still match.
+async function itemTests(ledger, ref) {
+  return (await itemHistory(ledger, ref)).filter(row => row.source === "test" &&
+    row.testedContent === ledger.content && Array.isArray(row.selected) &&
+    sameEnvironment(row.environment, ledger.environment));
 }
 
 // One record by its id, or null: how a fix chain walks its `parent` links back (210/ADR-005).
@@ -278,11 +285,11 @@ async function readRecordById({ store }, id) {
 }
 
 // Fix rounds start from this worktree's newest red in this environment, on any content.
-async function findNewestRed({ store, worktree, environment }) {
+async function findNewestRed({ store, worktree, environment }, { includeIncomplete = false } = {}) {
   if (!worktree) return null;
   for (const name of (await recordNames(store)).reverse()) {
     const record = await readRecord(path.join(store, name));
-    if (record?.result === RED && record.worktree === worktree && sameEnvironment(record.environment, environment)) return record;
+    if ((record?.result === RED || (includeIncomplete && record && isNotFinishedRow(record))) && record.worktree === worktree && sameEnvironment(record.environment, environment)) return record;
   }
   return null;
 }
@@ -494,13 +501,14 @@ async function acquire(ledger, selection, {
   isAlive = processAlive,
   pid = process.pid,
   pollMs = WAIT_POLL_MS,
+  ignoreAnswer = null,
 } = {}) {
   const asked = selectionOf(selection);
   const began = now().getTime();
   let reclaimed = false;
   for (;;) {
     const answer = await findAnswer(ledger, asked);
-    if (answer != null) return Object.freeze({ answer, reclaimed });
+    if (answer != null && answer.id !== ignoreAnswer) return Object.freeze({ answer, reclaimed });
 
     let waiting = false;
     for (const { file, owner } of await locksFor(ledger)) {
@@ -536,5 +544,5 @@ async function openLedger({ projectRoot, launch, env, host, item } = {}) {
   return Object.freeze({ ...keyed, environment: currentEnvironment(host) });
 }
 
-return { ALL, KEY_DEADLINE_MS, RECORD_DIR, RECORD_LIMIT, WAIT_POLL_MS, acquire, currentEnvironment, findAnswer, findGateRun, findNewestRed, itemTests, openLedger, readRecordById, readAttachment, recordAnswers, recordsFor, releaseLock, resultOf, specContent, treeKey, tryLock, writeAttachment, writeRecord };
+return { ALL, KEY_DEADLINE_MS, RECORD_DIR, RECORD_LIMIT, WAIT_POLL_MS, acquire, currentEnvironment, findAnswer, findGateRun, findNewestRed, itemHistory, itemTests, openLedger, readRecordById, readAttachment, recordAnswers, recordsFor, releaseLock, resultOf, specContent, treeKey, tryLock, writeAttachment, writeRecord };
 }

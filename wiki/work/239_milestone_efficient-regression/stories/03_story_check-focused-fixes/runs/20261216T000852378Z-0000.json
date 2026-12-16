@@ -1,0 +1,73 @@
+{
+  "runId": "20261216T000852378Z-0000",
+  "itemRef": "239/03",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "239/03",
+      "node": null,
+      "buildRunId": "20261216T000852378Z-0000",
+      "baseline": "91702b3c5dd289dd84116569889e7adaf1c92fcf",
+      "work": "wiki/work",
+      "tasks": "wiki/work/239_milestone_efficient-regression/stories/03_story_check-focused-fixes/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/commands/test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/testing/diagnostics.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/testing/record.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/testing/test-fix-rounds.test.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/work/src/commands/test.mjs",
+        "packages/work/src/testing/diagnostics.mjs",
+        "packages/work/src/testing/layout.mjs",
+        "packages/work/src/testing/planner.mjs",
+        "packages/work/src/testing/record.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "test/testing/test-fix-rounds.test.mjs",
+        "wiki/work/239_milestone_efficient-regression/stories/03_story_check-focused-fixes/tasks/00_diagnose.feature"
+      ],
+      "blockers": [],
+      "after": "acf309f7d2a886760b043269d72987ee61b5a88b",
+      "paths": [
+        "packages/work/src/commands/test.mjs",
+        "packages/work/src/testing/diagnostics.mjs",
+        "packages/work/src/testing/layout.mjs",
+        "packages/work/src/testing/planner.mjs",
+        "packages/work/src/testing/record.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "test/testing/test-fix-rounds.test.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-16T00:08:52.378Z",
+  "updatedAt": "2026-12-16T00:18:11.275Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

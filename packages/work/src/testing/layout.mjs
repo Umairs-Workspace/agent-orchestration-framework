@@ -149,7 +149,7 @@ function guideCheck(toolchain, compiledGate, guide) {
   const warning = conflicts
     ? `${file} appears to require full regression. Honour that policy. Set work.test.gate.allowTargeted to false to enforce it, or clarify when targeted plans are permitted in the guide.`
     : !canSelect && compiledGate?.allowTargeted === true
-      ? `Check work.test.selectArgs with ${TEST_LAYOUT_REPAIR} before using a targeted plan.`
+      ? `Check the {file} selection template with ${TEST_LAYOUT_REPAIR} before using a targeted plan.`
       : null;
   return { id, severity: warning ? "warning" : "ok", message: warning ?? `Testing instructions: ${file}.`, advice };
 }
