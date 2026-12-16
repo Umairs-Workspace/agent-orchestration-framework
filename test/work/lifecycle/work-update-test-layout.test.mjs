@@ -41,10 +41,10 @@ const COVERED = Object.freeze({
   gate: { ...PRE_190.gate, reportArgs: ["--report-json", "{report}"], filesArgs: ["--files", "{files}"] },
 });
 
-async function withRepo(test, run) {
+async function withRepo(test, run, runtimes = ["claude"]) {
   const repo = await mkdtemp(path.join(os.tmpdir(), "aof-190-04-update-"));
   try {
-    await init.run({ targetDir: repo, runtimes: ["claude"] });
+    await init.run({ targetDir: repo, runtimes });
     const configPath = path.join(repo, ".aof", "aof.config.json");
     const config = JSON.parse(await readFile(configPath, "utf8").catch(() => "{}"));
     const work = { ...(config.work ?? {}) };
@@ -93,7 +93,80 @@ async function snapshot(root) {
   return out;
 }
 
+// Keep the historical pre-210 fixtures above intact. These newer examples
+// exercise a currently supported map, without the retired couplings field.
+const mapped = {
+  command: "node", selectArgs: ["{file}"], selectProgramArgs: ["--test", "--test-reporter=tap"],
+  args: ["--test", "packages/work/test/*.suite.mjs"], roots: ["packages/work/test"],
+  suiteSuffixes: [".suite.mjs"], report: { format: "tap" }, deadlineMs: 5000, instructions: "wiki/TESTING.md",
+};
+
 export const workUpdateTestLayoutTests = [
+  {
+    name: "239/00 E1 · mapped TAP capabilities, prerequisites and explicit policy survive both runtime updates",
+    async run() {
+      for (const batch of [false, true]) {
+        const test = batch
+          ? { ...mapped, selectProgramArgs: ["run-selected.mjs"], gate: { ...COVERED.gate, allowTargeted: false } }
+          : mapped;
+        await withRepo(test, async repo => {
+          const guide = path.join(repo, test.instructions);
+          await writeFile(guide, [
+            "# Testing", "Prerequisites: compile the web bundle",
+            batch ? "Suite reporting: per-file-counts" : "Suite reporting: case-only",
+            batch ? "Regression policy: full" : "Full regression is the default.",
+          ].join("\n"));
+          const { text, json } = await updated(repo);
+          assert.deepEqual(json.testLayout, []);
+          assert.match(json.testAdvice, batch ? /batch with verified per-file counts/u : /one suite per invocation/u);
+          assert.match(json.testAdvice, batch ? /Resume is available/u : /Resume is unavailable/u);
+          assert.match(json.testAdvice, /wiki\/TESTING\.md:2/u);
+          assert.ok(text.includes(json.testAdvice));
+          const after = JSON.parse(await readFile(path.join(repo, ".aof/aof.config.json"), "utf8"));
+          assert.deepEqual(after.work.test, test);
+          for (const file of [".claude/commands/aof/map-tests.md", ".agents/skills/aof-map-tests/SKILL.md"]) {
+            const body = await readFile(path.join(repo, file), "utf8");
+            assert.match(body, /Suite reporting: per-file-counts/u);
+            assert.match(body, /Prerequisites:/u);
+          }
+        }, ["claude", "codex"]);
+      }
+    },
+  },
+  {
+    name: "239/00 E2 · a full mandate stays local and visible on preview, update and rerun",
+    async run() {
+      for (const test of [mapped, { ...mapped, gate: COVERED.gate }]) {
+        await withRepo(test, async repo => {
+          const guide = path.join(repo, test.instructions);
+          const prose = "Full regression is required for every milestone.\nCustom rules for this project.\n";
+          await writeFile(guide, prose);
+          const before = await snapshot(repo);
+          const preview = await updated(repo, { dryRun: true });
+          assert.deepEqual(await snapshot(repo), before);
+          const apply = await updated(repo);
+          const managedBytes = async () => {
+            const files = [...apply.json.actions.map(row => row.path), ".aof/aof.lock.json", ".aof/aof.config.json", test.instructions];
+            if (apply.json.runtimes.includes("codex")) files.push(".aof/aof.apply-journal.json");
+            return Promise.all(files.map(file => readFile(path.join(repo, file), "utf8")));
+          };
+          const first = await managedBytes();
+          const rerun = await updated(repo);
+          assert.deepEqual(await managedBytes(), first);
+          const report = await doctor.run({ target: repo });
+          const warning = report.checks.find(row => row.id === "test-instructions");
+          assert.equal(warning.severity, "warning");
+          assert.match(warning.message, /work.test.gate.allowTargeted to false/u);
+          for (const { json, text } of [preview, apply, rerun]) {
+            assert.deepEqual(json.testLayout.map(x => x.message), [warning.message]);
+            assert.ok(text.includes(warning.message));
+          }
+          assert.equal(await readFile(guide, "utf8"), prose);
+          assert.ok(rerun.json.actions.every(action => action.action === "skip"));
+        }, test.gate ? ["claude", "codex"] : ["claude"]);
+      }
+    },
+  },
   {
     name: "190/04-01 E20 · a pre-190 declaration prints one line per warning, after the Updated ACD line",
     run: () => withRepo(PRE_190, async (repo) => {

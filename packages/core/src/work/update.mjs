@@ -187,6 +187,8 @@ export async function updateWork(options = {}) {
     desiredOutputs,
     previousLock,
     config: { packages: [] },
+    // A no-op upgrade must leave the same manifest bytes on every runtime.
+    preserveUnchanged: true,
     runtimes
   });
   // ADR-009: build the `work` section by EXPLICIT field selection — do NOT spread

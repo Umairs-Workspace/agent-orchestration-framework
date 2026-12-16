@@ -41,7 +41,10 @@ and remove `work.test.couplings` when the repo still has it.
 </config>
 
 <process>
-1. **Read the repository.** Read the declared test roots and suite suffixes, runner scripts and
+1. **Read the repository.** Read the existing guide first. Preserve custom commands,
+   test maps, exclusions, approvals and `work.test.gate.allowTargeted: false`. Repair
+   only missing or stale capabilities. No remapping is required after an update.
+   Read the declared test roots and suite suffixes, runner scripts and
    package test scripts. Identify native `node:test` packages and how their own runners execute
    them. Read known hazards from the project's existing testing guidance and work records. Report
    gaps you cannot establish; do not guess commands or claim a run happened.
@@ -60,6 +63,19 @@ and remove `work.test.couplings` when the repo still has it.
    as fixed ports. Say that the whole tree is the regression gate's. Tell agents to read this file
    before choosing suites, use `aof test <suite>… --reason "<why>"`, check fixes with
    `aof test --failed`, and consult `aof test --suggest` for importers and path mentions.
+   Document prerequisites, reporting and selection granularity. Use a line such as
+   `Prerequisites: build the web bundle before CLI tests` with the project's actual
+   requirements. Record `Suite reporting: per-file-counts` only if the named runner
+   reports `# file <path> <seconds> <count>` per suite. For case-only TAP or unknown
+   support use one suite per invocation. Check the `{file}` selection template and
+   whether the gate honours both `reportArgs` and `filesArgs` for resume.
+   Honour explicit full mandates. If a guide requires full regression, preserve it
+   and explain how `work.test.gate.allowTargeted: false` enforces that policy.
+   Keep targeted plans in the milestone SPEC. For established mappings, an optional
+   `work.test.selection` example is
+   `{"rules":[{"paths":["src/cart/**"],"suites":["test/cart.test.mjs"],"why":"cart totals"}],"required":[],"costMs":{"test/cart.test.mjs":100}}`.
+   Review `aof test --suggest --item <ref> --base <revision>` as advice. Do not
+   treat mappings as proof of complete dependencies.
 4. **Show the draft.** Under `--dry-run`, stop here with the proposed instructions and config diff.
    Otherwise write the instructions and set `work.test.instructions` to its project-relative path,
    and delete `work.test.couplings` from the config in the same write.

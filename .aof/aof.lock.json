@@ -11,7 +11,7 @@
   "frameworks": [],
   "frameworkInstallAttempts": [],
   "work": {
-    "generatedAt": "2026-12-15T23:27:27.249Z",
+    "generatedAt": "2026-12-15T23:56:58.591Z",
     "bundle": {
       "version": "0.1.0"
     },
@@ -208,8 +208,8 @@
           "id": "build",
           "kind": "command"
         },
-        "hash": "sha256:c424e876543f1152688a8334634730e696174118e5d16ba7d024ab8f72769fb2",
-        "generatedAt": "2026-12-15T23:27:27.249Z"
+        "hash": "sha256:22bdac3540d5bf3d784125734adc1e8645ab29c4891916bf6d44ad291723cb28",
+        "generatedAt": "2026-12-15T23:56:58.591Z"
       },
       {
         "path": ".claude/commands/aof/delegate.md",
@@ -318,8 +318,8 @@
           "id": "map-tests",
           "kind": "command"
         },
-        "hash": "sha256:899a4babc0b30014c80e6c2ef5b8456f78fffbbaf97e7602b7e6b635d7d98ec3",
-        "generatedAt": "2026-12-14T17:19:37.874Z"
+        "hash": "sha256:e238fb6e4d50da1be159db2383c821b4498fe137ecf782c1eee96daef989d487",
+        "generatedAt": "2026-12-15T23:56:58.591Z"
       },
       {
         "path": ".claude/commands/aof/migrate.md",
@@ -408,8 +408,8 @@
           "id": "refine",
           "kind": "command"
         },
-        "hash": "sha256:5f7fd508c10fe0ffb475700b6d1be442c9bde58f43c2f9b553f8458c7047631b",
-        "generatedAt": "2026-12-15T20:16:32.611Z"
+        "hash": "sha256:e3c19791ce38672d5058419886f1459e0b0f5e9f9681e923d7a019e174479f90",
+        "generatedAt": "2026-12-15T23:56:58.591Z"
       },
       {
         "path": ".claude/commands/aof/repair.md",
@@ -468,8 +468,8 @@
           "id": "verify",
           "kind": "command"
         },
-        "hash": "sha256:4c41ccaa38cf98aba7d72e513eb41e5553445a58b321f7f8453c6df592d1960c",
-        "generatedAt": "2026-12-15T23:27:27.249Z"
+        "hash": "sha256:680403db208420824299b23b66970b3423b9ce40eac9271fa2205ee206144c9c",
+        "generatedAt": "2026-12-15T23:56:58.591Z"
       },
       {
         "path": ".claude/skills/codex-implementation/SKILL.md",
@@ -898,8 +898,8 @@
           "file": "procedure.md",
           "sourceFile": "procedure.md"
         },
-        "hash": "sha256:3f907acf608f386a48bdaa4acab642d196442142ade0ec5991779f275ad21d60",
-        "generatedAt": "2026-12-15T23:27:27.249Z"
+        "hash": "sha256:15c000deaf6ad681ad0d8234ede823a8b1ac1c770bfd0b247ec883b2bef77d4e",
+        "generatedAt": "2026-12-15T23:56:58.591Z"
       },
       {
         "path": ".agents/skills/aof-build/agents/openai.yaml",
@@ -1177,8 +1177,8 @@
           "id": "aof-map-tests",
           "kind": "skill"
         },
-        "hash": "sha256:9b025f4b2e00424d21ad95fdab3546bd2d813bb4811eb33b18612ae810b8e678",
-        "generatedAt": "2026-12-14T17:19:37.874Z"
+        "hash": "sha256:77bb78c165617cc17ed626eee76d2846733e4ecd2d5311441bd41434a31f3682",
+        "generatedAt": "2026-12-15T23:56:58.591Z"
       },
       {
         "path": ".agents/skills/aof-map-tests/agents/openai.yaml",
@@ -1397,8 +1397,8 @@
           "file": "procedure.md",
           "sourceFile": "procedure.md"
         },
-        "hash": "sha256:095aaf2415864f2e9c29baaceeb230888bea03247e26d0efd75186f65f788906",
-        "generatedAt": "2026-12-15T20:16:32.611Z"
+        "hash": "sha256:1368478f73ef815dee4420ffaf4dfe0374fa87c9d4152bd0ba3ecfcc76bd7ffd",
+        "generatedAt": "2026-12-15T23:56:58.591Z"
       },
       {
         "path": ".agents/skills/aof-refine/agents/openai.yaml",
@@ -1587,8 +1587,8 @@
           "file": "procedure.md",
           "sourceFile": "procedure.md"
         },
-        "hash": "sha256:f76fd1c6cf62c6d81a96a81db1ed8cdd1e954826128e8162f4d1c6dc69d01864",
-        "generatedAt": "2026-12-15T23:27:27.249Z"
+        "hash": "sha256:adcf92c4256d78a75c290bebb6cfc4208ccf8444de5c0f9fcb813cfa9bb1dd40",
+        "generatedAt": "2026-12-15T23:56:58.591Z"
       },
       {
         "path": ".agents/skills/aof-verify/agents/openai.yaml",
@@ -1846,8 +1846,8 @@
           "id": "build",
           "kind": "command"
         },
-        "hash": "sha256:e6f75b1dc54d8adad8a3fd7172d3ad54f867187e1c2d850013e2d2799dcb0e4d",
-        "generatedAt": "2026-12-15T23:27:27.249Z"
+        "hash": "sha256:378b9992d2f2156ea2400bac2e4d77fe360fc314baa7e407565d7e4e54b6f09e",
+        "generatedAt": "2026-12-15T23:56:58.591Z"
       },
       {
         "path": ".opencode/commands/aof/delegate.md",
@@ -1956,8 +1956,8 @@
           "id": "map-tests",
           "kind": "command"
         },
-        "hash": "sha256:5fe53673269de67ce07ca791231a9f4669bc62c582c530705637d0eb8fce94b1",
-        "generatedAt": "2026-12-14T17:19:37.874Z"
+        "hash": "sha256:38a6e9838f0c44d2428fb6be6c40b57d4d65c6e1e26980f1b53c73f3e2c33354",
+        "generatedAt": "2026-12-15T23:56:58.591Z"
       },
       {
         "path": ".opencode/commands/aof/migrate.md",
@@ -2046,8 +2046,8 @@
           "id": "refine",
           "kind": "command"
         },
-        "hash": "sha256:6c3be9b72eb265bca45676e8a916dc357702e491e38f94808deb1efc4356b865",
-        "generatedAt": "2026-12-15T20:16:32.611Z"
+        "hash": "sha256:31148443776046574a4d9ab493c58f75924cc6f0015c29816a542f4e91afa36c",
+        "generatedAt": "2026-12-15T23:56:58.591Z"
       },
       {
         "path": ".opencode/commands/aof/repair.md",
@@ -2106,8 +2106,8 @@
           "id": "verify",
           "kind": "command"
         },
-        "hash": "sha256:569a9c36a5f42fcc57904a28730021d250311dc9c9355c9bf9dc669253865fe1",
-        "generatedAt": "2026-12-15T23:27:27.249Z"
+        "hash": "sha256:de39092db31bf65d32c1bd5a54c91b282147aab5cd2ec4f687a55b2e0973ca2f",
+        "generatedAt": "2026-12-15T23:56:58.591Z"
       },
       {
         "path": ".opencode/commands/aof/hyperplan.md",

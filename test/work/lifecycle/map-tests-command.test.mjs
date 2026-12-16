@@ -38,6 +38,24 @@ async function walk(relative) {
 
 export const mapTestsCommandTests = [
   {
+    name: "239/00 E1 E2 · both prompt generations consult the item proposal and preserve local policy",
+    async run() {
+      for (const name of ["build", "refine", "verify"]) {
+        for (const file of [source(name), ...renders(name), `packages/acd/assets/v2/commands/${name}.md`]) {
+          const text = flat(await read(file));
+          assert.ok(text.includes("aof test --suggest --item <ref> --base <revision>"), file);
+          assert.match(text, /full mandate/u, file);
+        }
+      }
+      for (const file of [source("map-tests"), ...renders("map-tests")]) {
+        const text = flat(await read(file));
+        for (const phrase of ["existing guide first", "Prerequisites:", "Suite reporting: per-file-counts", "one suite per invocation", "reportArgs", "filesArgs", "work.test.gate.allowTargeted: false", "No remapping is required"]) {
+          assert.ok(text.includes(phrase), file + " missing " + phrase);
+        }
+      }
+    },
+  },
+  {
     name: "210/00 · map-tests ships and the derived manifest is current",
     async run() {
       const bundle = JSON.parse(await read("packages/acd/assets/bundle.json"));
