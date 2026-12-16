@@ -1,0 +1,112 @@
+{
+  "note": "Historical changes replayed against sampled failure witnesses. Ranges can include fixes and unrelated commits. No exhaustive passing set or paired elapsed times are available. Local fix and selector ranges have no independent observations.",
+  "changes": [
+    {
+      "id": "219",
+      "base": "1a025e14ce07c532efc56e316308cab8b0a855f2",
+      "candidate": "6d6ff1bed40afa74526582c249ee0660a1cf9916"
+    },
+    {
+      "id": "222",
+      "base": "466b7282ac01029dc18a332aba294df19487b8b1",
+      "candidate": "282ed8f057c1be49fb3c783b4de215cfd71dfbd0"
+    },
+    {
+      "id": "228",
+      "base": "aa7aa3bf527806d4653c0559d813bbd6237f93d9",
+      "candidate": "6a96e7203ce7f5cc40c3081bfda7cc7112cefe45"
+    },
+    {
+      "id": "229",
+      "base": "5fd2e7d3af0682913403590ee81872cdc59303a8",
+      "candidate": "b965b1ff5b3525c21f0f128766ec94dcb1c27130"
+    },
+    {
+      "id": "230",
+      "base": "8a6b2297b5647f43268281743b48871c8dea56ed",
+      "candidate": "6e37af3712745bf2955f8d028d4d907f10509e0f"
+    },
+    {
+      "id": "236",
+      "base": "c0b0d0bf3ebef54d5902969a8a0513cf24eb73f4",
+      "candidate": "bd6d8f5a3c9e9ccbbe7d8289c4ce60f83b4c87aa"
+    },
+    {
+      "id": "driver-fix",
+      "base": "77bcac316b20f602fabeb33a17283770173b7f82",
+      "candidate": "4a76cc1dc2701b5cb96bbc9caa57125086c76a41",
+      "policy": {
+        "rules": [
+          {
+            "paths": [
+              "packages/work-loop/src/decision-review/driver.mjs"
+            ],
+            "suites": [
+              "test/loop/review-stays-cold.test.mjs"
+            ],
+            "why": "Experimental mapping for decision review driver integration tests"
+          }
+        ]
+      }
+    },
+    {
+      "id": "suite-fix",
+      "base": "4a76cc1dc2701b5cb96bbc9caa57125086c76a41",
+      "candidate": "2c8869cfd56d8f907c11edae430b9e65090dc863"
+    },
+    {
+      "id": "selector",
+      "base": "50d7e6824a892991b2c528b9113f009cd1ef2330",
+      "candidate": "b4bc8429a412ac5b2c90a4cb57ee92260de1ec0c"
+    }
+  ],
+  "observations": {
+    "219": {
+      "source": "wiki/work/219_milestone_linear-work-store/REGRESSION.md",
+      "failures": [
+        "test/bundle/site-build.test.mjs",
+        "test/surfaces/work-ui-verb-rename.test.mjs"
+      ]
+    },
+    "222": {
+      "source": "wiki/work/222_milestone_independent-code-review-phase/REGRESSION.md",
+      "failures": [
+        "packages/core/test/work-update.suite.mjs",
+        "test/loop/autonomous-shell-out-prompt.test.mjs",
+        "test/bundle/core-workspace.test.mjs"
+      ]
+    },
+    "228": {
+      "source": "wiki/work/228_milestone_work-execute-controls-run-in-the-loop/REGRESSION.md",
+      "failures": [
+        "test/bundle/adapters.test.mjs",
+        "test/command/command-core-contract.test.mjs",
+        "test/bundle/core-workspace.test.mjs"
+      ]
+    },
+    "229": {
+      "source": "wiki/work/229_milestone_work-execute-front-door/REGRESSION.md",
+      "failures": [
+        "test/bundle/asset-base-seam.test.mjs",
+        "test/loop/loop-ready-registry-absent.test.mjs",
+        "test/run/run-store-record.test.mjs"
+      ]
+    },
+    "230": {
+      "source": "wiki/work/230_milestone_codex-v2-and-independent-reviews/REGRESSION.md",
+      "failures": [
+        "test/arch/audit/acd-control-derives-its-census.test.mjs",
+        "test/bundle/core-workspace.test.mjs",
+        "test/arch/work/acd-work-root-one-enumerator.test.mjs"
+      ]
+    },
+    "236": {
+      "source": "wiki/work/236_milestone_spec-delivery/VERIFICATION.md F-04, F-05, F-08 (earlier failures, interrupted full run)",
+      "failures": [
+        "test/arch/command/acd-cli-entry-executes.test.mjs",
+        "test/golden/work-stream.test.mjs",
+        "test/arch/store/acd-cache-staleness-single-predicate.test.mjs"
+      ]
+    }
+  }
+}

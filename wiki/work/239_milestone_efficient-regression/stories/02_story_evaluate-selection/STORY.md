@@ -4,16 +4,16 @@ number: 02
 slug: evaluate-selection
 title: "Catch missed regressions before trusting automatic selection"
 parent: 239
-status: not-started
+status: in-review
 owner: product-owner
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-001]
 depends: [239/01]
-reads: [wiki/work/239_milestone_efficient-regression/SPEC.md, wiki/work/239_milestone_efficient-regression/SECURITY.md, wiki/work/239_milestone_efficient-regression/ARCHITECTURE.md#adr-001-explain-the-complete-change-before-narrowing, wiki/planning/research/RESEARCH-test-selection-and-regression.md]
-files: [scripts/test-selection-replay.mjs, test/fixtures/selection/incidents.json, test/testing/test-selection-replay.test.mjs, test/testing/index.mjs, .github/workflows/test.yml]
+reads: [wiki/work/239_milestone_efficient-regression/SPEC.md, wiki/work/239_milestone_efficient-regression/SECURITY.md, wiki/work/239_milestone_efficient-regression/ARCHITECTURE.md#adr-001-explain-the-complete-change-before-narrowing, wiki/planning/research/RESEARCH-test-selection-and-regression.md, packages/work/src/testing/planner.mjs, scripts/test-ci-summary.mjs, scripts/test-sharded.mjs, .aof/aof.config.json, packages/work/package.json]
+files: [scripts/test-selection-replay.mjs, test/fixtures/selection/incidents.json, test/testing/test-selection-replay.test.mjs, test/testing/index.mjs, .github/workflows/test.yml, packages/work/package.json]
 ---
 # 239/02 · Catch missed regressions before trusting automatic selection
 
@@ -23,7 +23,7 @@ As a maintainer, I want to compare proposed checks with known failures so that f
 
 ## Tasks
 
-- [ ] `tasks/00_compare.feature` — Check selection against independent observations
+- [x] `tasks/00_compare.feature` — Check selection against independent observations
 
 ## Notes
 

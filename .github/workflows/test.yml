@@ -97,6 +97,35 @@ jobs:
           restore-keys: |
             test-timings-
 
+      # Advisory only. Freeze a recommendation on one worker without changing any shard.
+      - name: Restore rules with an independent miss
+        if: matrix.shard == 1
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: .tmp/selection-misses.json
+          key: selection-misses-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            selection-misses-
+
+      - name: Propose checks without reading this run's results
+        if: matrix.shard == 1
+        continue-on-error: true
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          mkdir -p .tmp
+          node scripts/test-selection-replay.mjs --base "$BASE" --snapshot .tmp/proposal.json --history .tmp/selection-misses.json
+
+      - name: Upload advisory proposal
+        if: matrix.shard == 1
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: selection-proposal
+          path: .tmp/proposal.json
+          overwrite: true
+
       - name: Run shard ${{ matrix.shard }}/${{ env.SHARDS }}
         run: |
           export AOF_GLOBAL_HOME="$(mktemp -d)"
@@ -159,6 +188,29 @@ jobs:
           node scripts/test-ci-summary.mjs --reports reports --shards "$SHARDS" --budget-min "$BUDGET_MINUTES" \
             --baseline .tmp/test-timings.json --timings-out .tmp/merged/test-timings.json \
             --summary-md "$GITHUB_STEP_SUMMARY"
+
+      - name: Download advisory proposal
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: selection-proposal
+          path: .tmp
+
+      - name: Compare the proposal with the independent suite
+        if: always()
+        continue-on-error: true
+        run: |
+          node scripts/test-selection-replay.mjs --snapshot .tmp/proposal.json --reports reports --shards "$SHARDS" \
+            --history .tmp/selection-misses.json --summary-md "$GITHUB_STEP_SUMMARY"
+
+      - name: Remember rules requiring broader coverage
+        if: always() && hashFiles('.tmp/selection-misses.json') != ''
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .tmp/selection-misses.json
+          key: selection-misses-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Main's timings become the next baseline
         if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
