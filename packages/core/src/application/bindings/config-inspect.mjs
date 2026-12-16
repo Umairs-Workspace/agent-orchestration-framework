@@ -546,12 +546,30 @@ export function assembleConfigInspect({ dslServices, fsServices, workspaceServic
     const { testLayoutChecks: layoutChecks } = await import("@aof/work/testing/layout");
     const workDir = path.relative(projectDir, workDirFor(projectDir, config)).replaceAll("\\", "/");
     const declared = config?.work?.test != null;
+    const compiled = resolveTestToolchain(config, { projectRoot: projectDir });
+    const instructions = compiled.toolchain?.instructions;
     return [...layoutChecks({
-      compiled: resolveTestToolchain(config, { projectRoot: projectDir }),
+      compiled,
+      guide: instructions ? await readTestingGuide(projectDir, instructions) : null,
       compiledGate: resolveTestGate(config),
       tracked: declared ? trackedFiles(projectDir) : null,
       workDir,
     })];
+  }
+
+  // Inspect project-owned guidance as text only. Never follow an outside link
+  // or use the guide's prose as a command or an acceptance decision.
+  async function readTestingGuide(projectDir, instructions) {
+    try {
+      const root = await realpath(projectDir);
+      const file = await realpath(path.resolve(projectDir, instructions));
+      if (!isInside(root, file)) return null;
+      const info = await lstat(file);
+      if (!info.isFile() || info.size > 512 * 1024) return null;
+      return await readFile(file, "utf8");
+    } catch {
+      return null;
+    }
   }
 
   // `git ls-files`, or null when this is not a checkout or git did not answer. Bounded: a doctor

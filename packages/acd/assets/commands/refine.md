@@ -7,6 +7,16 @@ Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's r
 delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
 For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
 
+For either milestone method read `work.test.instructions` and keep the regression
+strategy in SPEC.md under `## Testing`. Record the item's original base revision
+before implementation. Preview provisional paths with
+`aof test --suggest --item <ref> --base <revision> --intended <comma-separated-paths>`.
+Treat suggestions as advisory. Review consumers, prior failures, mandatory checks,
+unknown paths and cost. Keep full coverage for unbounded impact, an explicit full
+mandate or `work.test.gate.allowTargeted: false`. Otherwise a reviewed targeted
+plan needs `Regression: targeted`, `Rationale: ...` and a `- Suite: relative/path`
+line for every required suite. Stories inherit the plan. No per-item TESTING.md.
+
 Refine SPEC.md directly, even with `--all`. Settle objective, scope and dependencies.
 Replace the placeholder under one `## Acceptance` with one line per observable promise.
 Keep IDs unique and stable. Select the required verifier and use exact test case names.

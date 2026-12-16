@@ -11,6 +11,12 @@ For bounded changes, record `Regression: targeted`, a `Rationale: ...` line and 
 `- Suite: relative/path` per required suite. Include changed behaviour, its consumers,
 applicable controls and previous failures. Keep full regression for unknown impact.
 Agree the plan before collecting evidence. Do not shrink it to escape a failure.
+For a milestone compare `aof test --suggest --item <ref> --base <revision>`
+with the plan using the original base, even after committing. Review every gap.
+Honour a local full mandate. Check prerequisites and use one suite per invocation
+for case-only TAP. Batch only with verified per-file counts. Diagnose startup,
+build and service failures with small probes. Retry failures and affected consumers.
+A pending or declined full launch stays closed to repeated requests across runtimes.
 
 Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
 delivery, ignoring today's project default. Stop on unavailable or invalid delivery.

@@ -215,6 +215,22 @@ function runSourceLocalAof(fixture, ...args) {
   return result;
 }
 
+// 237 D4 adds one finished declaration on the scope item even when the very first act halts.
+function assertLoopStart(start, ref) {
+  assert.equal(start.itemRef, ref);
+  assert.equal(start.state, "done");
+  assert.equal(start.outcome, "done");
+  assert.equal(start.sessionId, null);
+  assert.equal(start.brief.phase, "loop-start");
+  const loop = start.brief.loop;
+  assert.equal(loop.phase, "loop-start");
+  assert.equal(loop.scope, ref);
+  assert.equal(loop.level, "L2");
+  assert.equal(loop.autonomous, true);
+  assert.equal(loop.cap, 1);
+  assert.ok(loop.loopRunId);
+}
+
 async function providerCalls(file) {
   try {
     return (await readFile(file, "utf8")).split(/\r?\n/u).filter(Boolean);
@@ -248,7 +264,21 @@ export const autonomousShellOutPromptTests = [
         const before = await snapshotTree(halt.projectRoot);
         const result = runSourceLocalAof(halt, "work", "loop", "04", "--level", "L2", "--autonomous");
         assert.deepEqual(await providerCalls(halt.providerLog), [], "b02: a uat halt calls no provider");
-        assert.deepEqual(await snapshotTree(halt.projectRoot), before, "b02: the halt mints no run and rewrites nothing");
+        const item = "wiki/work/04_uat_fixture";
+        const runs = await readRuns({ ref: "04", dir: path.join(halt.projectRoot, item) });
+        assert.equal(runs.length, 1, "b02: a resumable halt records only its start");
+        const [start] = runs;
+        assertLoopStart(start, "04");
+        const expected = before.map(([file, bytes]) => {
+          if (file !== `${item}/SESSION.md`) return [file, bytes];
+          const session = Buffer.from(bytes, "base64").toString("utf8")
+            .replace("status: not-started", "status: in-progress")
+            .replace("updated: 2026-08-17", `updated: ${start.createdAt.slice(0, 10)}`);
+          return [file, Buffer.from(session).toString("base64")];
+        });
+        const after = await snapshotTree(halt.projectRoot);
+        assert.deepEqual(after.filter(([file]) => file !== `${item}/runs/${start.runId}.json`), expected,
+          "b02: only start metadata changes on a UAT halt");
         assert.match(result.stdout, /halted on uat-gate at 04/u);
         assert.match(result.stdout, /parked=\[\{"ref":"04","itemType":"uat","uat":0\}\]/u);
         assert.match(result.stdout, /aof work resume 04/u);
@@ -288,8 +318,12 @@ export const autonomousShellOutPromptTests = [
         const calls = await providerCalls(completed.providerLog);
         const runs = await readRuns({ ref: "03", dir: path.dirname(path.dirname(completed.storyDir)) });
         assert.deepEqual(calls, ["/aof:verify 03 --autonomous"], "b04: exactly one real verify provider call");
-        assert.equal(runs.length, 1, "b04: one completed verify run is recorded on the milestone");
-        assert.equal(runs[0].state, "done");
+        assert.equal(runs.length, 2, "b04: one start and one completed verify run on the milestone");
+        const [start, verify] = runs;
+        assertLoopStart(start, "03");
+        assert.equal(verify.brief.loop.loopRunId, start.brief.loop.loopRunId);
+        assert.equal(verify.brief.loop.phase, "verify");
+        assert.equal(verify.state, "done");
         assert.match(result.stdout, /Driven 03 — verify \(done\)\./u);
         assert.match(result.stdout, /Accepted milestone 03\./u);
         childRows.add("b04");

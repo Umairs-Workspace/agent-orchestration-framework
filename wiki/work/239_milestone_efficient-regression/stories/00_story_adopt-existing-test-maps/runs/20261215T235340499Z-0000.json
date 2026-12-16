@@ -1,0 +1,244 @@
+{
+  "runId": "20261215T235340499Z-0000",
+  "itemRef": "239/00",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "239/00",
+      "node": null,
+      "buildRunId": "20261215T235340499Z-0000",
+      "baseline": "617be3e0a7bc73c7daf6283d97b2b6df5724bde3",
+      "work": "wiki/work",
+      "tasks": "wiki/work/239_milestone_efficient-regression/stories/00_story_adopt-existing-test-maps/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/testing/layout.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/init-update.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/map-tests.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/verify.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/variants/codex/workflow.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/verify.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/variants/codex/workflow.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/manifest.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/lifecycle/work-update-test-layout.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/lifecycle/map-tests-command.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/testing/test-layout-check.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/aof.lock.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/aof.apply-journal.json",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        ".agents/skills/aof-build/procedure.md",
+        ".agents/skills/aof-map-tests/SKILL.md",
+        ".agents/skills/aof-refine/procedure.md",
+        ".agents/skills/aof-verify/procedure.md",
+        ".aof/aof.apply-journal.json",
+        ".aof/aof.lock.json",
+        ".claude/commands/aof/build.md",
+        ".claude/commands/aof/map-tests.md",
+        ".claude/commands/aof/refine.md",
+        ".claude/commands/aof/verify.md",
+        ".opencode/commands/aof/build.md",
+        ".opencode/commands/aof/map-tests.md",
+        ".opencode/commands/aof/refine.md",
+        ".opencode/commands/aof/verify.md",
+        "packages/acd/assets/commands/build.md",
+        "packages/acd/assets/commands/map-tests.md",
+        "packages/acd/assets/commands/refine.md",
+        "packages/acd/assets/commands/verify.md",
+        "packages/acd/assets/manifest.json",
+        "packages/acd/assets/v2/commands/build.md",
+        "packages/acd/assets/v2/commands/refine.md",
+        "packages/acd/assets/v2/commands/verify.md",
+        "packages/acd/assets/v2/variants/codex/workflow.md",
+        "packages/acd/assets/variants/codex/workflow.md",
+        "packages/core/src/application/bindings/commands/init-update.mjs",
+        "packages/core/src/application/bindings/config-inspect.mjs",
+        "packages/core/src/render-plan.mjs",
+        "packages/core/src/work/update.mjs",
+        "packages/work/src/testing/layout.mjs",
+        "test/golden/baselines/work-init/all-practices/project/.agents/skills/aof-refine/procedure.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.opencode/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-build/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-map-tests/SKILL.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-refine/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-verify/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/build.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/map-tests.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/build.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/map-tests.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-update/customised-update/project/.claude/commands/aof/refine.md.golden",
+        "test/loop/autonomous-shell-out-prompt.test.mjs",
+        "test/testing/test-layout-check.test.mjs",
+        "test/work/lifecycle/map-tests-command.test.mjs",
+        "test/work/lifecycle/work-update-test-layout.test.mjs",
+        "wiki/work/239_milestone_efficient-regression/stories/00_story_adopt-existing-test-maps/tasks/00_upgrade.feature"
+      ],
+      "blockers": [],
+      "after": "365098195d9c1e95714a48963902fc7560f83736",
+      "paths": [
+        ".agents/skills/aof-build/procedure.md",
+        ".agents/skills/aof-map-tests/SKILL.md",
+        ".agents/skills/aof-refine/procedure.md",
+        ".agents/skills/aof-verify/procedure.md",
+        ".aof/aof.apply-journal.json",
+        ".aof/aof.lock.json",
+        ".claude/commands/aof/build.md",
+        ".claude/commands/aof/map-tests.md",
+        ".claude/commands/aof/refine.md",
+        ".claude/commands/aof/verify.md",
+        ".opencode/commands/aof/build.md",
+        ".opencode/commands/aof/map-tests.md",
+        ".opencode/commands/aof/refine.md",
+        ".opencode/commands/aof/verify.md",
+        "packages/acd/assets/commands/build.md",
+        "packages/acd/assets/commands/map-tests.md",
+        "packages/acd/assets/commands/refine.md",
+        "packages/acd/assets/commands/verify.md",
+        "packages/acd/assets/manifest.json",
+        "packages/acd/assets/v2/commands/build.md",
+        "packages/acd/assets/v2/commands/refine.md",
+        "packages/acd/assets/v2/commands/verify.md",
+        "packages/acd/assets/v2/variants/codex/workflow.md",
+        "packages/acd/assets/variants/codex/workflow.md",
+        "packages/core/src/application/bindings/commands/init-update.mjs",
+        "packages/core/src/application/bindings/config-inspect.mjs",
+        "packages/core/src/render-plan.mjs",
+        "packages/core/src/work/update.mjs",
+        "packages/work/src/testing/layout.mjs",
+        "test/golden/baselines/work-init/all-practices/project/.agents/skills/aof-refine/procedure.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.opencode/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-build/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-map-tests/SKILL.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-refine/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-verify/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/build.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/map-tests.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/build.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/map-tests.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-update/customised-update/project/.claude/commands/aof/refine.md.golden",
+        "test/loop/autonomous-shell-out-prompt.test.mjs",
+        "test/testing/test-layout-check.test.mjs",
+        "test/work/lifecycle/map-tests-command.test.mjs",
+        "test/work/lifecycle/work-update-test-layout.test.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-15T23:53:40.499Z",
+  "updatedAt": "2026-12-16T00:08:06.768Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

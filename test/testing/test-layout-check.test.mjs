@@ -85,6 +85,25 @@ const GREEN_RUN = Object.freeze({ outcome: "exited", exitCode: 0, stdout: "ok - 
 
 export const testLayoutCheckTests = [
   {
+    name: "239/00 · examples and opt-outs never grant batching or relax full coverage",
+    async run() {
+      const instructions = "docs/checks.md";
+      const root = await project({ test: declaration({ instructions }), tracked: [instructions, "test/a.test.mjs"] });
+      try {
+        const file = path.join(root, instructions);
+        await writeFile(file, "~~~text\nSuite reporting: per-file-counts\nRegression policy: full\n~~~\nFull regression is the default.");
+        const result = async () => check(await doctor.run({ target: root }), "test-instructions");
+        const row = await result();
+        assert.equal(row.severity, "ok");
+        assert.match(row.advice, /one suite per invocation/u);
+        await writeFile(file, "The gate supplies whole-tree\nevidence at its own phase.");
+        assert.equal((await result()).severity, "warning");
+        await writeFile(file, "X".repeat(512 * 1024 + 1));
+        assert.match((await result()).message, /Cannot inspect/u);
+      } finally { await rm(root, { recursive: true, force: true }); }
+    },
+  },
+  {
     name: "210/00 E4 · a runner without instructions gets exactly one warning and a repair",
     async run() {
       const report = await doctorOver({ test: declaration(), tracked: ["test/a.test.mjs"] });

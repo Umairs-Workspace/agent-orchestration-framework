@@ -15,9 +15,15 @@ checkpoint before editing a stopped run's checkout. Honour a declined gate acros
 
 Both delivery methods allow targeted regression by default. If the project sets
 `work.test.gate.allowTargeted` to `false`, resolve any conflicting plan before running
-tests. When SPEC.md declares `Regression: targeted`, run the listed suites with
-`aof test <suite> --item <ref> --reason "<why>"` on the final content. The gate then
-checks these records without launching the whole tree. Recheck missing or stale evidence.
+tests. Honour an explicit full mandate in the guide. For a milestone compare
+`aof test --suggest --item <ref> --base <revision>` against the reviewed plan
+using the original base. Treat it as advisory. Resolve unknown coverage before
+acceptance. For `Regression: targeted`, reconcile each required result and its
+provenance. Run only missing, failed or stale checks on the final content with
+`aof test <suite> --item <ref> --reason "<why>"`. Check prerequisites and use one
+suite per invocation unless the runner supplies verified per-file counts. The
+gate checks the records without launching the whole tree. Explain any need for
+broader coverage, why resume cannot cover it and how it fits the remaining budget.
 Keep all required controls, reviews and approvals. For a full gate, check host readiness,
 expected duration and margin first. Never repeat a pending or refused launch request.
 

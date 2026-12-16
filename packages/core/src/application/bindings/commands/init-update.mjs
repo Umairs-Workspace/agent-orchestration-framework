@@ -351,11 +351,13 @@ export function assembleCommandsInitUpdate({ workInitServices, workMemoryService
       });
       if (result.notInitialized) return { ...result, targetDir: input.targetDir };
       // The check only reads, so a dry run prints it too.
-      const testLayout = (await testLayoutChecks(input.targetDir))
+      const checks = await testLayoutChecks(input.targetDir);
+      const testAdvice = checks.find(check => check.id === "test-instructions")?.advice;
+      const testLayout = checks
         .filter((check) => check.severity === "warning")
         .map(({ id, severity, message }) => ({ id, severity, message }));
       const operatorProfile = await operatorProfileFor(input.targetDir);
-      return { ...result, targetDir: input.targetDir, testLayout, operatorProfile };
+      return { ...result, targetDir: input.targetDir, testLayout, testAdvice, operatorProfile };
     },
 
     cli: {
@@ -393,6 +395,7 @@ export function assembleCommandsInitUpdate({ workInitServices, workMemoryService
           lines.push(`Manifest: ${relativeDisplayPath(result.manifestPath, result.targetDir)}`);
         }
         lines.push(...practiceLines(result.practices));
+        if (result.testAdvice) lines.push(result.testAdvice);
         lines.push(...testLayoutLines(result.testLayout));
         lines.push(...warningLines(result.operatorProfile));
         return lines.join("\n");
@@ -415,6 +418,7 @@ export function assembleCommandsInitUpdate({ workInitServices, workMemoryService
           ...(result.controls ? { controls: result.controls } : {}),
           claudeSettings: result.claudeSettings ?? null,
           testLayout: result.testLayout ?? [],
+          ...(result.testAdvice ? { testAdvice: result.testAdvice } : {}),
           operatorProfile: result.operatorProfile ?? [],
           practices: result.practices ?? [],
         };

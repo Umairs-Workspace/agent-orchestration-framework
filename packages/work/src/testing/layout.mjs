@@ -4,7 +4,7 @@ import { isExcludedTest, isSuiteFile } from "./suites.mjs";
 // compiled declaration. The toolchain owns config and filesystem reads; this module
 // owns the messages. Suite membership remains isSuiteFile's decision.
 
-// The one repair every warning names.
+// Repair missing declarations with the mapping workflow.
 export const TEST_LAYOUT_REPAIR = "/aof:map-tests";
 
 export const TEST_LAYOUT_CHECK_IDS = Object.freeze(["test-instructions", "test-layout-suites", "test-layout-resume"]);
@@ -114,9 +114,49 @@ function resumeCheck({ gate }) {
   });
 }
 
+// Guide hints are advisory. A batch still needs actual, matching per-file
+// counts in its TAP stream. Unknown runners get the safer single-suite advice.
+function guideCheck(toolchain, compiledGate, guide) {
+  const file = toolchain.instructions;
+  const id = "test-instructions";
+  if (!file) return { id, severity: "warning", message: `work.test.instructions is not declared. Draft the project's testing instructions with ${TEST_LAYOUT_REPAIR}.` };
+  if (guide === undefined) return { id, severity: "ok", message: `Testing instructions: ${file}.` };
+  if (guide === null) return { id, severity: "warning", message: `Cannot inspect ${file}. Check that the guide is readable, inside this project and at most 512 KiB.` };
+
+  // Ignore fenced examples, including example instructions for other projects.
+  let fence;
+  const lines = guide.split(/\r?\n/u).map(line => {
+    const marker = /^ {0,3}(`{3,}|~{3,})/u.exec(line)?.[1];
+    if (!fence && !marker) return line.trim();
+    if (!fence) fence = marker;
+    else if (marker?.startsWith(fence) && line.trim() === marker) fence = null;
+    return "";
+  });
+  const perFile = lines.some(line => /^Suite reporting:\s*per-file-counts\s*$/iu.test(line));
+  const prerequisites = lines.findIndex(line => /^Prerequisites:\s*\S/iu.test(line));
+  const location = prerequisites < 0 ? file : `${file}:${prerequisites + 1}`;
+  const canSelect = toolchain.selectArgs.some(arg => arg.includes("{file}"));
+  const selection = !canSelect ? "no selection template" : perFile ? "batch with verified per-file counts" : "one suite per invocation";
+  const resume = compiledGate?.gate?.reportArgs && compiledGate.gate.filesArgs ? "available" : "unavailable";
+  const advice = `Named checks use ${selection}. Check prerequisites in ${location}. Resume is ${resume}.`;
+
+  const prose = lines.join(" ").replace(/[`*_]/gu, "").replace(/\s+/gu, " ");
+  const fullOnly = lines.some(line => /^Regression policy:\s*full$/iu.test(line))
+    || /(?:^|[.!?] )\s*always run (?:the )?(?:full|whole[- ]tree) (?:suite|gate|regression)\b/iu.test(prose)
+    || /\b(?:full regression|the full suite|a full gate) is (?:mandatory|required) (?:for|at|on) (?:each |every |all )?milestones?\b/iu.test(prose)
+    || (/\bthe gate supplies whole-tree evidence\b/iu.test(prose) && !/\btargeted\b/iu.test(prose));
+  const conflicts = compiledGate?.allowTargeted === true && fullOnly;
+  const warning = conflicts
+    ? `${file} appears to require full regression. Honour that policy. Set work.test.gate.allowTargeted to false to enforce it, or clarify when targeted plans are permitted in the guide.`
+    : !canSelect && compiledGate?.allowTargeted === true
+      ? `Check work.test.selectArgs with ${TEST_LAYOUT_REPAIR} before using a targeted plan.`
+      : null;
+  return { id, severity: warning ? "warning" : "ok", message: warning ?? `Testing instructions: ${file}.`, advice };
+}
+
 // A missing declared instructions file and a removed key (210/ADR-008) stay visible even though
 // compilation failed: each is reported with the compiler's own message.
-export function testLayoutChecks({ compiled, compiledGate, tracked = null, workDir = null } = {}) {
+export function testLayoutChecks({ compiled, compiledGate, guide, tracked = null, workDir = null } = {}) {
   if (compiled?.ok !== true) {
     if (compiled?.key === "work.test.instructions") {
       return Object.freeze([Object.freeze({ id: "test-instructions", severity: "error", message: compiled.message })]);
@@ -127,9 +167,7 @@ export function testLayoutChecks({ compiled, compiledGate, tracked = null, workD
     return Object.freeze([]);
   }
   const toolchain = compiled.toolchain;
-  const instructions = Object.freeze(toolchain.instructions == null
-    ? { id: "test-instructions", severity: "warning", message: `work.test.instructions is not declared. Draft the project's testing instructions with ${TEST_LAYOUT_REPAIR}.` }
-    : { id: "test-instructions", severity: "ok", message: `Testing instructions: ${toolchain.instructions}.` });
+  const instructions = Object.freeze(guideCheck(toolchain, compiledGate, guide));
   const checks = [instructions, suitesCheck({ toolchain, tracked, workDir })];
   if (compiledGate?.ok === true && compiledGate.gate != null) checks.push(resumeCheck({ gate: compiledGate.gate }));
   return Object.freeze(checks);

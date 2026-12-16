@@ -202,9 +202,9 @@ async function pruneEmptyParents(absolutePath, relativePath) {
   }
 }
 
-export function createLockManifest({ actions, desiredOutputs, previousLock, config, runtimes, global = false, generatedAt = new Date().toISOString() }) {
-  const unchangedCodex = runtimes?.includes("codex") && actions.every(item => item.action === "skip");
-  if (unchangedCodex && previousLock?.generatedAt) generatedAt = previousLock.generatedAt;
+export function createLockManifest({ actions, desiredOutputs, previousLock, config, runtimes, global = false, generatedAt = new Date().toISOString(), preserveUnchanged = false }) {
+  const unchanged = (preserveUnchanged || runtimes?.includes("codex")) && actions.every(item => item.action === "skip");
+  if (unchanged && previousLock?.generatedAt) generatedAt = previousLock.generatedAt;
   const blocked = new Set(actions.filter((item) => ["drift-warning", "conflict"].includes(item.action)).map((item) => normalizePath(item.path)));
   const plannedByPath = new Map(actions.map(item => [normalizePath(item.path), item]));
   const priorByPath = new Map(lockFiles(previousLock).map((entry) => [normalizePath(entry.path), entry]));
@@ -232,7 +232,7 @@ export function createLockManifest({ actions, desiredOutputs, previousLock, conf
           resource: output.resource,
           hash: plannedByPath.get(normalizePath(output.path))?.hash ?? output.hash,
           ...(plannedByPath.get(normalizePath(output.path))?.ownership ? { ownership: plannedByPath.get(normalizePath(output.path)).ownership } : {}),
-          generatedAt: unchangedCodex ? priorByPath.get(normalizePath(output.path))?.generatedAt ?? generatedAt : generatedAt
+          generatedAt: unchanged ? priorByPath.get(normalizePath(output.path))?.generatedAt ?? generatedAt : generatedAt
         })),
       ...preservedDrift
     ],

@@ -1582,6 +1582,12 @@ For bounded changes, record `Regression: targeted`, a `Rationale: ...` line and 
 `- Suite: relative/path` per required suite. Include changed behaviour, its consumers,
 applicable controls and previous failures. Keep full regression for unknown impact.
 Agree the plan before collecting evidence. Do not shrink it to escape a failure.
+For a milestone compare `aof test --suggest --item <ref> --base <revision>`
+with the plan using the original base, even after committing. Review every gap.
+Honour a local full mandate. Check prerequisites and use one suite per invocation
+for case-only TAP. Batch only with verified per-file counts. Diagnose startup,
+build and service failures with small probes. Retry failures and affected consumers.
+A pending or declined full launch stays closed to repeated requests across runtimes.
 
 Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
 delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
@@ -3151,7 +3157,10 @@ and remove `work.test.couplings` when the repo still has it.
 </config>
 
 <process>
-1. **Read the repository.** Read the declared test roots and suite suffixes, runner scripts and
+1. **Read the repository.** Read the existing guide first. Preserve custom commands,
+   test maps, exclusions, approvals and `work.test.gate.allowTargeted: false`. Repair
+   only missing or stale capabilities. No remapping is required after an update.
+   Read the declared test roots and suite suffixes, runner scripts and
    package test scripts. Identify native `node:test` packages and how their own runners execute
    them. Read known hazards from the project's existing testing guidance and work records. Report
    gaps you cannot establish; do not guess commands or claim a run happened.
@@ -3170,6 +3179,19 @@ and remove `work.test.couplings` when the repo still has it.
    as fixed ports. Say that the whole tree is the regression gate's. Tell agents to read this file
    before choosing suites, use `aof test <suite>… --reason "<why>"`, check fixes with
    `aof test --failed`, and consult `aof test --suggest` for importers and path mentions.
+   Document prerequisites, reporting and selection granularity. Use a line such as
+   `Prerequisites: build the web bundle before CLI tests` with the project's actual
+   requirements. Record `Suite reporting: per-file-counts` only if the named runner
+   reports `# file <path> <seconds> <count>` per suite. For case-only TAP or unknown
+   support use one suite per invocation. Check the `{file}` selection template and
+   whether the gate honours both `reportArgs` and `filesArgs` for resume.
+   Honour explicit full mandates. If a guide requires full regression, preserve it
+   and explain how `work.test.gate.allowTargeted: false` enforces that policy.
+   Keep targeted plans in the milestone SPEC. For established mappings, an optional
+   `work.test.selection` example is
+   `{"rules":[{"paths":["src/cart/**"],"suites":["test/cart.test.mjs"],"why":"cart totals"}],"required":[],"costMs":{"test/cart.test.mjs":100}}`.
+   Review `aof test --suggest --item <ref> --base <revision>` as advice. Do not
+   treat mappings as proof of complete dependencies.
 4. **Show the draft.** Under `--dry-run`, stop here with the proposed instructions and config diff.
    Otherwise write the instructions and set `work.test.instructions` to its project-relative path,
    and delete `work.test.couplings` from the config in the same write.
@@ -3877,6 +3899,16 @@ Read {{files.procedure.md}} for this procedure and {{references.workflow-contrac
 Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
 delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
 For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
+
+For either milestone method read `work.test.instructions` and keep the regression
+strategy in SPEC.md under `## Testing`. Record the item's original base revision
+before implementation. Preview provisional paths with
+`aof test --suggest --item <ref> --base <revision> --intended <comma-separated-paths>`.
+Treat suggestions as advisory. Review consumers, prior failures, mandatory checks,
+unknown paths and cost. Keep full coverage for unbounded impact, an explicit full
+mandate or `work.test.gate.allowTargeted: false`. Otherwise a reviewed targeted
+plan needs `Regression: targeted`, `Rationale: ...` and a `- Suite: relative/path`
+line for every required suite. Stories inherit the plan. No per-item TESTING.md.
 
 Refine SPEC.md directly, even with `--all`. Settle objective, scope and dependencies.
 Replace the placeholder under one `## Acceptance` with one line per observable promise.
@@ -5160,9 +5192,15 @@ checkpoint before editing a stopped run's checkout. Honour a declined gate acros
 
 Both delivery methods allow targeted regression by default. If the project sets
 `work.test.gate.allowTargeted` to `false`, resolve any conflicting plan before running
-tests. When SPEC.md declares `Regression: targeted`, run the listed suites with
-`aof test <suite> --item <ref> --reason "<why>"` on the final content. The gate then
-checks these records without launching the whole tree. Recheck missing or stale evidence.
+tests. Honour an explicit full mandate in the guide. For a milestone compare
+`aof test --suggest --item <ref> --base <revision>` against the reviewed plan
+using the original base. Treat it as advisory. Resolve unknown coverage before
+acceptance. For `Regression: targeted`, reconcile each required result and its
+provenance. Run only missing, failed or stale checks on the final content with
+`aof test <suite> --item <ref> --reason "<why>"`. Check prerequisites and use one
+suite per invocation unless the runner supplies verified per-file counts. The
+gate checks the records without launching the whole tree. Explain any need for
+broader coverage, why resume cannot cover it and how it fits the remaining budget.
 Keep all required controls, reviews and approvals. For a full gate, check host readiness,
 expected duration and margin first. Never repeat a pending or refused launch request.
 
