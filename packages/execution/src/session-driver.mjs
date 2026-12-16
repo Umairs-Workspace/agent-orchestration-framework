@@ -1485,17 +1485,39 @@ async function driveInteractiveClaudeSession(brief, options = {}) {
     const positiveMs = (value) => Number.isSafeInteger(value) && value > 0;
     // 2026-11-12 — start-to-close counts AWAKE time from the attempt's start: a timer that wakes
     // overdue from a host suspend re-arms for what is left rather than killing the session.
+    // voice-vox-web 406 (2026-12-16) — a session still working at start-to-close is not a failure: it
+    // was killed mid-build at 30 minutes, three attempts running, and each kill spent an attempt. Where
+    // the heartbeat deadline below watches the session, start-to-close stops only a session whose last
+    // heartbeat is already older than one heartbeat window; a live one runs on under that deadline,
+    // which still stops it the moment it goes silent.
+    const heartbeatWatched = positiveMs(deadlinePolicy?.heartbeatMs)
+      && positiveMs(deadlinePolicy?.startupGraceMs)
+      && typeof options.readHeartbeatAt === "function";
     if (positiveMs(deadlinePolicy?.startToCloseMs)) {
       startToCloseTimer = awakeClock.setTimeout(
-        () => stopForOutcome({ outcome: "failed", failureReason: "timeout" }),
+        async () => {
+          if (heartbeatWatched) {
+            let heartbeatAt = null;
+            try {
+              heartbeatAt = await options.readHeartbeatAt();
+            } catch (error) {
+              reportDegrade("mesh-worker-execution", error);
+            }
+            if (settled) return;
+            const heartbeatAtMs = typeof heartbeatAt === "string" ? Date.parse(heartbeatAt) : NaN;
+            if (Number.isFinite(heartbeatAtMs) && Date.now() - heartbeatAtMs < deadlinePolicy.heartbeatMs) {
+              stopBreadcrumb("start-to-close-still-working", { heartbeatAt });
+              return;
+            }
+          }
+          stopForOutcome({ outcome: "failed", failureReason: "timeout" });
+        },
         deadlinePolicy.startToCloseMs + 1,
         { from: attemptStartedAtMs },
       );
     }
 
-    if (positiveMs(deadlinePolicy?.heartbeatMs)
-      && positiveMs(deadlinePolicy?.startupGraceMs)
-      && typeof options.readHeartbeatAt === "function") {
+    if (heartbeatWatched) {
       const graceEndsAt = attemptStartedAtMs + deadlinePolicy.startupGraceMs;
       const scheduleHeartbeatCheck = (deadlineAt) => {
         heartbeatTimer = setTimeout(async () => {
