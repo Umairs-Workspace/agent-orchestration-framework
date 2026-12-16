@@ -461,9 +461,13 @@ async function runRegressionGate(input, deps = {}) {
     reportPath = path.join(scratchDir, "report.json");
     if (resumed != null) {
       filesPath = path.join(scratchDir, "files.txt");
+      if (resumed.checkpoint) await writeFile(filesPath + ".resume", JSON.stringify(resumed.checkpoint));
       await writeFile(filesPath, `${resumed.files.join("\n")}\n`, "utf8");
     }
   }
+  // Sample before the launch and before appending REGRESSION.md. The ledger
+  // for the resume itself is keyed *after* that append, as with legacy runs.
+  const before = reportPath ? await record.openLedger({ projectRoot }) : null;
   const programInputs = { report: reportPath, files: filesPath, noLanes: resumed?.noLanes === true };
 
   // (4) THE RUN — the shipped command body, asked for the whole tree. Nothing about the selection is
@@ -517,15 +521,33 @@ async function runRegressionGate(input, deps = {}) {
   // ADR-006 §4's precedence (`gateResult`): any failing case is red; otherwise a unit that did not finish,
   // a budget stop or the gate's own deadline expiring is not-finished; otherwise a passing run is green. A
   // refusal from the run stays red: the suite did not answer for a reason the code's own repair names.
-  const failures = outcome.report?.failures ?? [];
-  const report = programReport(observed);
+  const { loadReport, evidenceDigest } = await import("../testing/checkpoint.mjs");
+  const saved = await loadReport(read, reportPath, resumed?.checkpoint);
+  const sharded = saved.report, progress = saved.summary;
+  const failures = [...(outcome.report?.failures ?? [])];
+  const printed = programReport(observed);
+  const report = progress ? { ...printed,
+    notFinished: [...new Set([...printed.notFinished, ...progress.notFinished])],
+    notStarted: Math.max(printed.notStarted, progress.notStarted.length), logs: progress.logs } : printed;
+  // Confirmed failures must survive a hard stop before TAP has been flushed.
+  if (!failures.length && progress?.failed.length) {
+    for (const name of progress.failed) failures.push({ case: name, message: "failed in checkpoint" });
+  }
+  const after = before?.ok ? await record.openLedger({ projectRoot }) : null;
+  const changed = reportPath != null && (!before?.ok || !after?.ok || before.key !== after.key);
+  const invalid = saved.invalid || changed;
+  const incomplete = saved.complete === false || (invalid && outcome.exit === 0);
   const deadlineExpired = outcome.runner?.outcome === "deadline-expired";
-  const notFinished = outcome.refusal == null && (report.notFinished.length > 0 || report.notStarted > 0 || deadlineExpired);
+  const notFinished = outcome.refusal == null && (report.notFinished.length > 0 || report.notStarted > 0 || deadlineExpired || incomplete);
   const result = gateResult({ failures: failures.length, notFinished, passed: outcome.refusal == null && outcome.exit === 0 });
   const green = satisfiesDoor({ result, scope: GATE_SCOPE });
   const red = !green && !(notFinished && failures.length === 0);
   const unfinished = !notFinished ? null : `not finished: ${[
     ...report.notFinished,
+    ...(changed ? ["tested content changed during the run"] : []),
+    ...(saved.invalid ? ["missing or unreadable runner report"] : []),
+    ...(saved.complete === false && !progress ? ["incomplete runner report"] : []),
+    ...(progress ? [progress.completed + " of " + progress.registered + " cases verified"] : []),
     ...(report.notStarted > 0 ? [`${report.notStarted} units not started`] : []),
     ...(deadlineExpired ? [`the gate's own ${Math.round((outcome.runner?.deadlineMs ?? 0) / 60000)}-minute deadline expired`] : []),
   ].join(", ")}`;
@@ -535,6 +557,7 @@ async function runRegressionGate(input, deps = {}) {
   const run = outcome.launched === true
     ? Object.freeze({
       mode,
+      ...(progress ? { progress, resumedFrom: resumed?.from ?? null } : {}),
       jobs: mode === SHARDED ? settings.jobs : null,
       minutes,
       budgetMinutes,
@@ -570,7 +593,8 @@ async function runRegressionGate(input, deps = {}) {
     try {
       const ledger = await record.openLedger({ projectRoot });
       if (ledger.ok === true) {
-        const sharded = reportPath != null ? await read(reportPath, "utf8").then(JSON.parse).catch(() => null) : null;
+        const attachment = invalid ? null : saved.continuation ?? sharded;
+        const checksum = attachment && notFinished ? evidenceDigest(attachment) : null;
         const written = await record.writeRecord(ledger, {
           scope: GATE_SCOPE,
           askedScope: GATE_SCOPE,
@@ -587,13 +611,14 @@ async function runRegressionGate(input, deps = {}) {
           item: item.ref,
           reason: confirmation?.reason ?? null,
           round: 0,
-          runner: outcome.runner ?? null,
+          runner: checksum ? { ...outcome.runner, checkpointDigest: checksum } : outcome.runner ?? null,
+          parent: resumed?.parent ?? null,
           report: outcome.report == null ? null : { ok: outcome.report.ok, format: outcome.report.format, contradiction: outcome.report.contradiction },
           exit: green ? 0 : 1,
           wallMs: Math.round(minutes * 60_000),
           source: "gate",
         }, { instant: row.instant });
-        if (notFinished && sharded != null) await record.writeAttachment(ledger, written, SHARDED_REPORT, sharded);
+        if (checksum) await record.writeAttachment(ledger, written, SHARDED_REPORT, attachment);
       }
     } catch (error) {
       reportDegrade("regression-gate-record", error);
@@ -663,7 +688,17 @@ async function prepareResume({ item, target, read, record, projectRoot, gate }) 
     throw error;
   }
   const report = prior == null ? null : await record.readAttachment(ledger, prior, SHARDED_REPORT);
-  if (report == null || typeof report.units !== "object" || report.units == null) {
+  const { evidenceDigest, recoverCheckpoint, legacyReport } = await import("../testing/checkpoint.mjs");
+  const digest = prior?.runner?.checkpointDigest;
+  const matches = prior?.item === item.ref && prior?.gate === true && isNotFinishedRow(prior)
+    && ["platform", "arch", "node"].every(name => prior.environment?.[name] === ledger.environment?.[name])
+    && report != null && (!digest || digest === evidenceDigest(report));
+  if (matches && report.version === 1) {
+    const recovered = recoverCheckpoint(report, digest);
+    if (recovered) return { ...recovered, parent: prior.id, from: newest.instant };
+  }
+  if (!matches || report.version != null || !legacyReport(report)
+      || (!report.notStarted.length && !report.notFinished.length)) {
     throw commandError(
       `The record of what the gate run of ${newest.instant} finished is gone — the store keeps its newest records only — and a resume with no record of what finished would be a guess. Run the gate again without --resume.`,
       RESUME_REPORT_MISSING,

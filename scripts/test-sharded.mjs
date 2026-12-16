@@ -40,6 +40,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { fileEstimate, packUnits, parseShard, planCoverageProblem, planSummary, runnerShapedExports, shardArgs, shardPlan, suiteCaseChunks } from "./test-harness.mjs";
 import { fileTimings, registryRefusal, shardedExit, shardedReport } from "./test-sharded-report.mjs";
+import { publishJson, readResume, resumeUnits, startCheckpoint } from "./test-checkpoint.mjs";
 import { poolExit, runPool, stdinIsPipe } from "./test-sharded-pool.mjs";
 import { buildTestCliBundle, cliBundleNotice, withTestCliBundle } from "./build-sea.mjs";
 
@@ -61,6 +62,7 @@ if (SHARD?.error) { console.error(SHARD.error); process.exit(1); }
 const REPORT_JSON = text("--report-json");
 // 190/ADR-005 §2 — a resumed gate run plans only the files it is named: a list file, one repo-relative
 // path per line. Every named file must register a case, or the plan is refused by path.
+const resume = readResume(text("--files"));
 const FILES = text("--files") == null ? null : readFileSync(path.resolve(text("--files")), "utf8").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 const slash = (value) => value.replaceAll("\\", "/");
 const rel = (file) => slash(path.relative(repo, file));
@@ -102,7 +104,7 @@ for (const file of suiteFiles) {
     (units.get(file) ?? units.set(file, []).get(file)).push(position);
   });
 }
-if (FILES != null) {
+if (FILES != null && !resume) {
   const named = new Set(FILES.map((file) => path.resolve(repo, file)));
   const empty = [...named].filter((file) => !units.has(file)).map(rel);
   if (empty.length > 0) {
@@ -145,7 +147,7 @@ if (coverage != null) {
 // took ~25 min serially and became the run's long pole. Each feature is independent (a temp
 // project and global home per scenario), so each runs as its own unit, in-process exactly as
 // `scripts/test.mjs` embeds it; the remaining `--lanes-only` unit selects no feature and runs cargo.
-if (LANES) {
+if (LANES || resume?.inventory.some(group => group.lane != null)) {
   const integrationDir = path.join(repo, "test", "integration");
   const { discoverFeatureFiles } = await import(pathToFileURL(path.join(integrationDir, "support", "feature-runner.mjs")).href);
   for (const feature of await discoverFeatureFiles(integrationDir)) {
@@ -162,6 +164,11 @@ if (SHARD != null) {
   plan.splice(0, plan.length, ...own.sort((a, b) => b.estimate - a.estimate));
   console.log(`# shard ${SHARD.index}/${SHARD.count}: ${plan.length} units`);
 }
+if (resume) {
+  if (SHARD || !REPORT_JSON) throw new Error("Resume requires a single gate report");
+  const remaining = resumeUnits(resume, units, plan.filter(unit => unit.lanes), independent, rel);
+  plan.splice(0, plan.length, ...remaining);
+}
 const registeredHere = SHARD == null && FILES == null ? tests.length : plan.filter((unit) => !unit.lanes).reduce((sum, unit) => sum + unit.positions.length, 0);
 if (argv.includes("--plan")) {
   console.log(planSummary(plan));
@@ -169,6 +176,8 @@ if (argv.includes("--plan")) {
   for (const unit of plan.slice(0, 10)) console.log(`  ${unit.estimate.toFixed(0).padStart(5)}s  ${unit.positions.length || "-"} cases  ${unit.key}${unit.chunked ? " (chunk)" : ""}`);
   process.exit(0);
 }
+
+const progress = startCheckpoint(REPORT_JSON, plan, { total: tests.length, logs: rel(outDir), resume, strict: STRICT });
 
 // 3. THE CLI BUNDLE, built once, before the first unit starts (160/ADR-008 §2). Into this run's own directory, so
 // a second run in the same checkout never rewrites a bundle this run's children are loading; removed at the end.
@@ -188,6 +197,7 @@ function spawnUnit(unit) {
 }
 const pool = await runPool(plan, {
   jobs: JOBS,
+  checkpoint: progress,
   spawnUnit,
   stdin: stdinIsPipe() ? process.stdin : null,
   unitTimeoutMs: UNIT_TIMEOUT_MS,
@@ -225,8 +235,8 @@ writeFileSync(path.join(outDir, "SUMMARY.txt"), report.join("\n") + "\n");
 if (REPORT_JSON) {
   const planned = {};
   for (const unit of plan) for (const entry of unit.files ?? (unit.lanes ? [] : [unit])) (planned[entry.key] ??= []).push(...entry.positions);
-  mkdirSync(path.dirname(path.resolve(REPORT_JSON)), { recursive: true });
-  writeFileSync(path.resolve(REPORT_JSON), JSON.stringify({
+  publishJson(REPORT_JSON, {
+    checkpoint: progress.checkpoint,
     shard: SHARD?.index ?? 1,
     shards: SHARD?.count ?? 1,
     registeredTotal: tests.length,
@@ -246,7 +256,7 @@ if (REPORT_JSON) {
     // into the files to run again.
     units: Object.fromEntries(plan.map((unit) => [unit.key, unit.lanes ? [] : (unit.files ?? [unit]).map((entry) => entry.key)])),
     lanes: plan.filter((unit) => unit.lanes).map((unit) => unit.key),
-  }, null, 1));
+  });
 }
 console.log(report.join("\n"));
 process.exit(poolExit(pool, shardedExit(verdict)));

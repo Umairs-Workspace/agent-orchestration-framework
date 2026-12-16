@@ -1,0 +1,86 @@
+{
+  "runId": "20261215T235340499Z-0000",
+  "itemRef": "239/06",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "239/06",
+      "node": null,
+      "buildRunId": "20261215T235340499Z-0000",
+      "baseline": "617be3e0a7bc73c7daf6283d97b2b6df5724bde3",
+      "work": "wiki/work",
+      "tasks": "wiki/work/239_milestone_efficient-regression/stories/06_story_resume-interrupted-tests/tasks",
+      "declared": [
+        {
+          "path": "scripts/test-sharded.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "scripts/test-sharded-pool.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "scripts/test-sharded-report.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "scripts/test-checkpoint.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/regression-gate.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/testing/checkpoint.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/testing/test-sharded-report.test.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/work/src/commands/regression-gate.mjs",
+        "packages/work/src/testing/checkpoint.mjs",
+        "scripts/test-checkpoint.mjs",
+        "scripts/test-sharded-pool.mjs",
+        "scripts/test-sharded.mjs",
+        "test/testing/test-sharded-report.test.mjs",
+        "wiki/work/239_milestone_efficient-regression/stories/06_story_resume-interrupted-tests/tasks/00_recover.feature"
+      ],
+      "blockers": [],
+      "after": "8511120a0d643bb3dbe415bcc047366fa2619f63",
+      "paths": [
+        "packages/work/src/commands/regression-gate.mjs",
+        "packages/work/src/testing/checkpoint.mjs",
+        "scripts/test-checkpoint.mjs",
+        "scripts/test-sharded-pool.mjs",
+        "scripts/test-sharded.mjs",
+        "test/testing/test-sharded-report.test.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-15T23:53:40.499Z",
+  "updatedAt": "2026-12-16T00:03:55.333Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

@@ -55,7 +55,8 @@ export function unitResult(unit, { code, output, seconds, notFinished = false })
       const ran = reported.get(entry.file)?.executed ?? 0;
       if (ran !== entry.positions.length) { lost = true; failed.push(lostUnitFailure(entry.key, ran, entry.positions.length)); }
     }
-  } else if (!unit.lanes && executed !== unit.positions.length) {
+  }
+  if (!lost && !unit.lanes && executed !== unit.positions.length) {
     lost = true;
     failed.push(lostUnitFailure(unit.key, executed, unit.positions.length));
   }
@@ -82,7 +83,7 @@ export function poolExit(pool, verdictExit) {
  * and `notStarted` are the unit keys a stop left in flight and never began; `notFinished` names every unit the
  * pool killed, a stop's and a time limit's alike (each file of a packed one); `stoppedBy` is "stdin", "budget" or null.
  */
-export async function runPool(plan, { jobs, spawnUnit, stdin = null, unitTimeoutMs, budgetMs = null, drainMs = 10_000, onResult = () => {}, writeLog = () => {}, now = Date.now }) {
+export async function runPool(plan, { jobs, spawnUnit, checkpoint = null, stdin = null, unitTimeoutMs, budgetMs = null, drainMs = 10_000, onResult = () => {}, writeLog = () => {}, now = Date.now }) {
   const inFlight = new Set();
   const killed = [];
   let stopped = false;
@@ -162,7 +163,9 @@ export async function runPool(plan, { jobs, spawnUnit, stdin = null, unitTimeout
   async function worker() {
     while (!stopped && next < plan.length) {
       const unit = plan[next++];
+      checkpoint?.begin(unit);
       const result = await runUnit(unit, `u${String(plan.indexOf(unit)).padStart(4, "0")}`);
+      checkpoint?.finish(result, false);
       results.push(result);
       done += 1;
       onResult(result, done, plan.length);
@@ -179,6 +182,7 @@ export async function runPool(plan, { jobs, spawnUnit, stdin = null, unitTimeout
     for (const result of results.filter((entry) => !entry.ok && entry.notFinished !== true)) {
       if (stopped) break;
       const retry = await runUnit(result.unit, `retry-${results.indexOf(result)}`);
+      checkpoint?.finish(retry, true);
       if (retry.notFinished) unfinishedRetries.push(retry);
       else (retry.ok ? flakes : failures).push({ first: result, retry });
     }
@@ -186,6 +190,9 @@ export async function runPool(plan, { jobs, spawnUnit, stdin = null, unitTimeout
       .filter((result) => result.notFinished === true)
       .flatMap((result) => unitKeys(result.unit));
     return { results, flakes, failures, stopped, stoppedBy, killed, notFinished, notStarted: stopped ? plan.slice(next).map((unit) => unit.key) : [] };
+  } catch (error) {
+    stop("error");
+    throw error;
   } finally {
     if (budgetTimer != null) clearTimeout(budgetTimer);
     stdin?.off?.("end", onStdinEnd);
