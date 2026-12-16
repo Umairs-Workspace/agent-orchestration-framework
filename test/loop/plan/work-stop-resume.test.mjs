@@ -12,7 +12,8 @@ import { defaultApplication as aof } from "aof/default-application";
 // started, and `aof work run-retry` re-creates a run's lineage. Driven through the real verbs, the real loop body
 // and the real run store; the sessions are 222/02's scripted registry.
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { archiveGuidance, archiveProject } from "../../support/archive-guidance.mjs";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -66,6 +67,33 @@ async function liveStartOn(fx, item, from = "03") {
 }
 
 export const workStopResumeTests = [
+  {
+    name: "232/02 E3 · A stopped start previews the current evidence on its story and keeps the claim on resume",
+    run: () => withFixture(async fx => {
+      await haltedStart(fx);
+      const story = path.join(fx.storyDir, "STORY.md");
+      await writeFile(story, (await readFile(story, "utf8")).replace("title: Ready",
+        "title: Replace archive connector\nareas: [src/archive]"));
+      const ctx = withCtx(fx, codeReviewRegistry(fx, {}));
+      await archiveProject(async archive => {
+        const revision = await archive.approve();
+        await cp(archive.file(".aof/guardrails"), path.join(fx.projectRoot, ".aof/guardrails"), { recursive: true });
+        await cp(archive.file("work/01_milestone_archive"), path.join(fx.workDir, "01_milestone_archive"), { recursive: true });
+        const preview = () => resume.run({ ref: "03", dryRun: true }, ctx);
+        const before = await preview();
+        assert.equal(before.guidanceEvidence[0].item, "03/01");
+        assert.match(resume.cli.render(before), /Missing independent evidence/);
+        await writeFile(path.join(fx.projectRoot, "peer.json"), JSON.stringify({
+          lesson: "01/R1", revision, claim: archiveGuidance.claim, kind: "observed-interaction", source: "peer exchange 92",
+        }));
+        await aof.invoke("guardrail", { action: "evidence", source: "03/01", phase: "build", input: "peer.json" }, fx.ctx);
+        assert.match(resume.cli.render(await preview()), /review required.*peer exchange 92/);
+        const result = await resume.run({ ref: "03" }, ctx);
+        assert.equal(result.guidanceEvidence[0].claim, archiveGuidance.claim);
+        assert.match(resume.cli.render(result), /peer exchange 92/);
+      });
+    }),
+  },
   {
     name: "236/03 E4 E6 · resume previews policy, refines the same stopped owner and refuses an active downgrade",
     run: () => withFixture(async fx => {

@@ -8,6 +8,17 @@ aof-runtime: claude
 
 Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
 delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+
+Before drafting an ADR, use the supplied project guidance once.
+On direct entry or resume without a current brief, run
+`aof guardrail brief <ref> --phase refine --json` for the individual item.
+Recheck new boundaries with `--area <path> --decision "<phrase>"`. Record newly
+discovered `areas` and `decisions` in the item's frontmatter during refinement.
+For required peer evidence use `aof guardrail evidence <ref> --phase refine --input <file> --json`.
+Supply JSON with `lesson`, `revision`, exact `claim`, `source` and `kind`
+(`peer-implementation` or `observed-interaction`). Keep gaps visible. The reviewer
+judges support. An empty match needs no extra model call.
+
 For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
 
 For either milestone method read `work.test.instructions` and keep the regression

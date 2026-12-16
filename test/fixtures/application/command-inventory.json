@@ -1023,6 +1023,8 @@
       "properties": {
         "action": {
           "enum": [
+            "brief",
+            "evidence",
             "inspect",
             "propose",
             "approve",
@@ -1044,6 +1046,15 @@
         "reason": {
           "type": "string"
         },
+        "phase": {
+          "type": "string"
+        },
+        "area": {
+          "type": "string"
+        },
+        "decision": {
+          "type": "string"
+        },
         "guidance": {
           "type": "boolean"
         },
@@ -1057,11 +1068,23 @@
         "guardrail"
       ],
       "spec": {
-        "usage": "aof guardrail <inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--input file] [--revision hash] [--reason text] [--guidance] [--run] [--json]",
+        "usage": "aof guardrail <brief|evidence> <item> --phase <phase> [--area path] [--decision phrase] [--input file] [--json]\n       aof guardrail <inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--input file] [--revision hash] [--reason text] [--guidance] [--run] [--json]",
         "flags": {
+          "phase": {
+            "type": "string",
+            "description": "refine, build, review or verify"
+          },
+          "area": {
+            "type": "string",
+            "description": "additional project path discovered during the phase"
+          },
+          "decision": {
+            "type": "string",
+            "description": "additional decision under consideration"
+          },
           "input": {
             "type": "string",
-            "description": "project-relative proposal JSON"
+            "description": "project-relative proposal or evidence JSON"
           },
           "revision": {
             "type": "string",

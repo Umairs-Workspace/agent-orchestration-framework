@@ -1,0 +1,88 @@
+import assert from "node:assert/strict";
+import { defaultApplication as app } from "aof/default-application";
+import { archiveGuidance, archiveProject } from "../../support/archive-guidance.mjs";
+
+const ref = "03/01";
+const parent = "work/03_milestone_integration";
+const story = parent + "/stories/01_story_connector";
+const command = app.getCommand("guardrail");
+const integration = body => archiveProject(async fx => {
+  await fx.write(parent + "/SPEC.md", "---\ntype: milestone\nnumber: 03\ntitle: Integration\nstatus: in-progress\nschema: 1\n---\n");
+  const draft = (extra = "files: [src/archive/connector.mjs]") => fx.write(story + "/STORY.md",
+    "---\ntype: story\nnumber: 01\nparent: 03\ntitle: Replace archive connector\nstatus: in-progress\nschema: 1\n" + extra + "\n---\n");
+  await draft();
+  const invoke = (action, options) => app.invoke("guardrail", command.cli.argv([action, ref], { phase: "build", ...options }), fx.ctx);
+  const cite = async (revision, extra = {}) => {
+    await fx.write("citation.json", JSON.stringify({ lesson: "01/R1", revision, kind: "peer-implementation",
+      source: "supplier/archive/download.go#Batch", claim: archiveGuidance.claim, ...extra }));
+    return invoke("evidence", { input: "citation.json" });
+  };
+  await body({ ...fx, draft, brief: options => invoke("brief", options), cite });
+});
+
+export const guidanceBriefTests = [
+  {
+    name: "FF-23203 · 232/02 E2 · Reassess the discovered boundary, require decision, area and phase together",
+    run: () => integration(async ({ approve, draft, brief, act }) => {
+      const revision = await approve({ paths: ["src/archive/**/*.mjs", "src/archive/*.mjs"] });
+      await draft("files: [docs/readme.md]");
+      assert.equal((await brief()).text, "");
+      assert.equal((await brief({ area: "src/archives/api.mjs" })).text, "");
+      assert.equal((await brief({ area: "src/archive/api.md" })).text, "");
+      const discovered = await brief({ phase: "refine", area: "src/archive/peer/api.mjs" });
+      assert.equal(discovered.matches.length, 1);
+      assert.match(discovered.text, /01\/R1 matches replace archive connector in src\/archive\/\*\*\/\*\.mjs during refine/);
+      await draft("files: [src/archive/api.mjs]\ndecisions: [document archive downloadsX]");
+      assert.equal((await brief()).text, "");
+      await draft();
+      assert.equal((await brief({ phase: "review" })).text, "");
+      const match = await brief({ decision: "archive downloads" });
+      assert.equal(match.matches.length, 1);
+      assert.equal(match.text.split(archiveGuidance.rule).length, 2);
+      await act("revert", { revision, reason: "Retired interface" });
+      assert.equal((await brief()).text, "");
+    }),
+  },
+  {
+    name: "FF-23203 · 232/02 E3 · Direct entry and status retain independent evidence until a reviewer can assess it",
+    run: () => integration(async ({ approve, ctx, cite, read }) => {
+      const revision = await approve();
+      const unresolved = await app.invoke("work:build", { ref: "99" }, ctx);
+      assert.equal(unresolved.command, "/aof:build 99");
+      assert.equal(unresolved.guidance, undefined);
+      const direct = async phase => {
+        const id = "work:" + phase;
+        const result = await app.invoke(id, { ref }, ctx);
+        return app.getCommand(id).cli.render(result);
+      };
+      for (const phase of ["build", "refine", "status"]) assert.match(await direct(phase), /Missing independent evidence/);
+      const supplied = await cite(revision);
+      assert.equal(supplied.matches[0].evidence.claim, archiveGuidance.claim);
+      await cite(revision);
+      assert.equal(JSON.parse(await read(story + "/execution/guidance-evidence.json")).length, 1);
+      for (const phase of ["build", "refine", "status"]) {
+        const text = await direct(phase);
+        assert.match(text, /supplier\/archive\/download.go#Batch/);
+        assert.match(text, /review/i);
+        assert.doesNotMatch(text, /Missing independent evidence/);
+      }
+    }),
+  },
+  {
+    name: "FF-23203 · 232/02 E4 · Reject a copied fixture, a different claim and a stale citation",
+    run: () => integration(async ({ approve, act, brief, cite }) => {
+      const revision = await approve();
+      await assert.rejects(cite(revision, { kind: "local-fixture", source: "our-manifest.json" }), /peer-implementation/);
+      await assert.rejects(cite(revision, { claim: "The API is fast." }), /No matching/);
+      assert.equal((await brief()).matches[0].evidence, null);
+      await cite(revision);
+      await act("revert", { revision, reason: "Supplier changed" });
+      const next = await approve({ question: "Does the new endpoint behave the same way?" });
+      assert.notEqual(next, revision);
+      await assert.rejects(cite(revision), /No matching/);
+      assert.equal((await brief()).matches[0].evidence, null);
+      await cite(next, { kind: "observed-interaction", source: "exchange 44 with the supplier" });
+      assert.equal((await brief()).matches[0].evidence.kind, "observed-interaction");
+    }),
+  },
+];

@@ -1591,6 +1591,17 @@ A pending or declined full launch stays closed to repeated requests across runti
 
 Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
 delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+
+Before changing a connector or other implementation, use the supplied project guidance once.
+On direct entry or resume without a current brief, run
+`aof guardrail brief <ref> --phase build --json` for the individual item.
+Recheck new boundaries with `--area <path> --decision "<phrase>"`. Record newly
+discovered `areas` and `decisions` in the item's frontmatter during refinement.
+For required peer evidence use `aof guardrail evidence <ref> --phase build --input <file> --json`.
+Supply JSON with `lesson`, `revision`, exact `claim`, `source` and `kind`
+(`peer-implementation` or `observed-interaction`). Keep gaps visible. The reviewer
+judges support. An empty match needs no extra model call.
+
 For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
 
 Build directly against SPEC.md and its `## Acceptance` results. Read STATE.md, existing
@@ -3898,6 +3909,17 @@ Read {{files.procedure.md}} for this procedure and {{references.workflow-contrac
 <!-- variant:procedure-refine -->
 Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
 delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+
+Before drafting an ADR, use the supplied project guidance once.
+On direct entry or resume without a current brief, run
+`aof guardrail brief <ref> --phase refine --json` for the individual item.
+Recheck new boundaries with `--area <path> --decision "<phrase>"`. Record newly
+discovered `areas` and `decisions` in the item's frontmatter during refinement.
+For required peer evidence use `aof guardrail evidence <ref> --phase refine --input <file> --json`.
+Supply JSON with `lesson`, `revision`, exact `claim`, `source` and `kind`
+(`peer-implementation` or `observed-interaction`). Keep gaps visible. The reviewer
+judges support. An empty match needs no extra model call.
+
 For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
 
 For either milestone method read `work.test.instructions` and keep the regression
@@ -4721,7 +4743,7 @@ query text and every returned line. Step 6 records it, and never re-runs the rec
    the normal runner will report). For judgement alone use `guidance`, explain why and
    omit the control through examples.
    Run `aof guardrail propose 01/R1 --input <file> --json`. Show the revision and proposed
-   changes. Leave guidance open. Keep a new lesson's `Promoted to` at `none`.
+   changes. Leave a bare guidance concern open. Keep a new lesson's `Promoted to` at `none`.
 
    Only the operator decides. Record their choice with
    `aof guardrail <approve|defer|decline> 01/R1 --revision <revision>`, adding
@@ -4733,6 +4755,17 @@ query text and every returned line. Step 6 records it, and never re-runs the rec
    Let successful verification write the promotion. For withdrawal, reverse the edits
    through review before `aof guardrail revert 01/R1 --revision <revision> --reason "<why>"`.
    Inspect again and report `protected` and the decision history.
+9. **Where judgement remains**, inspect `aof guardrail inspect 01/R1 --guidance --json`.
+   A scoped proposal can coexist with a check. Use the six fields through `rationale`
+   with `approach` set to `guidance`. Add a `guidance` object with nonempty arrays
+   `decisions` (phrases), `paths` (project directories or anchored patterns) and
+   `phases` (refine, build, review or verify). State `mechanical` coverage and the
+   remaining `judgement`. Include at least one literal `rule`, review `question` or
+   independent evidence `claim`. Use `aof guardrail propose 01/R1 --guidance --input <file> --json`.
+   Only the operator can approve, defer, decline or revert. Keep `--guidance` on each
+   decision with its revision and any required reason. Apply approved rules or their
+   withdrawal through `aof assets apply` after previewing with `--dry-run`. Report
+   scope warnings. Guidance never uses `verify` or changes the check promotion.
 </process>
 
 <output>

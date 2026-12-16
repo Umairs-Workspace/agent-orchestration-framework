@@ -43,6 +43,7 @@ const openAsk = _aofApplication.loop.askRequest.openAsk;
 const findWork = _aofWorkspace.work.findWork;
 const resolveItemExact = _aofApplication.work.commandTools.resolve.resolveItemExact;
 import { createFakePtySpawn, createFakeWhich } from "../support/mesh-worker-terminal-fixture.mjs";
+import { archiveGuidance, archiveProject } from "../support/archive-guidance.mjs";
 import { stripComments } from "../support/source-slice.mjs";
 import { createTerminalRelayBridge } from "../../packages/mesh/src/terminal-relay-bridge.mjs";
 import { createMeshStore } from "../../packages/mesh/src/store.mjs";
@@ -405,6 +406,35 @@ async function withLoopDrive({ ingress = false, lent = true } = {}, body) {
 }
 
 export const driveCommandPhaseDriverTests = [
+  {
+    name: "232/02 E1 · Claude receives one approved archive instruction in the first refine and build inputs",
+    run: () => archiveProject(async ({ approve, write, ctx }) => {
+      await approve();
+      const story = "work/03_milestone_integration/stories/01_story_connector/STORY.md";
+      for (const [phase, command, title, file] of [
+        ["refine", refineDriverCommand, "Design archive downloads", "src/archive/connector.mjs"],
+        ["build", buildDriverCommand, "Replace archive connector", "src/archive/connector.mjs"],
+        ["build", buildDriverCommand, "Document archive downloads", "docs/archives.md"],
+      ]) {
+        await write(story, [
+          "---", "type: story", "number: 1", "parent: 3", "slug: connector", "title: " + title,
+          "status: in-progress", "files: [" + file + "]", "---", "# " + title,
+        ].join("\n"));
+        const driver = scriptedDriver();
+        const result = await command.run({ ref: "03/01" }, { ...ctx, agentSessionDriverOptions: driver.options });
+        assert.equal(result.outcome, "done");
+        assert.equal(driver.typed.length, 1);
+        const [text] = driver.typed;
+        assert.ok(text.startsWith("/aof:" + phase + " 03/01"));
+        if (file.startsWith("docs/")) {
+          assert.ok(!text.includes(archiveGuidance.rule) && !text.includes(archiveGuidance.claim));
+          continue;
+        }
+        assert.equal(text.split(archiveGuidance.rule).length, 2);
+        for (const fact of ["01/R1", "src/archive", "Missing", archiveGuidance.claim, archiveGuidance.question]) assert.ok(text.includes(fact), fact);
+      }
+    }),
+  },
   // ═══ 162 task 00 — the drive child is the PRODUCER (ADR-001 §3, ADR-002 §2) ═══════════════════
   // A REAL ingress under this run's isolated aof home stands in for the node's daemon; the drive is
   // lent a run whose brief names its loop, exactly as a loop's child drive is.

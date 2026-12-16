@@ -218,6 +218,14 @@ export function createPhaseDrivers({
   }
 
   async function phaseInstruction(phase, item, ctx, recorded, dryRun) {
+    const suffix = await decisionInstruction(phase, item, ctx, recorded, dryRun);
+    // Match on every launch, including warm fixes that omit the tree context.
+    // An answered question still resumes with the operator's answer alone.
+    const guidance = await briefCompiler.guidanceBrief?.(ctx.workspace, { ref: item.ref, phase });
+    return guidance?.text ? suffix + "\n" + guidance.text : suffix;
+  }
+
+  async function decisionInstruction(phase, item, ctx, recorded, dryRun) {
     if (item.type === "milestone" && ["build", "verify"].includes(phase) && assess) {
       const preview = await assess({ ref: item.ref, dryRun: true }, ctx);
       if (!dryRun && preview.current === false) {

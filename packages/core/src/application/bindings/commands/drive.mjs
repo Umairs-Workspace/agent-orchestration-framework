@@ -1,5 +1,8 @@
 // Core assembly: construct once per application; collaborators are supplied explicitly.
 const managedCodexAssets = async config => (await import("../../../work/bundle.mjs")).managedCodexAssets(config);
+async function guidanceBrief(workspace, request) {
+  return (await import("@aof/work/guardrails/brief")).guidanceBrief(workspace, request);
+}
 async function decisionInputs(config, runtime) {
   const { loadBundle, renderBundleOutputsWithConfig } = await import("../../../work/bundle.mjs");
   const { extractAdrBlocks, PHASE_BRIEF_MAX_CHARS } = await import("@aof/work/phase-brief");
@@ -64,7 +67,7 @@ export function assembleCommandsDrive({ checkDecisions, commandsAssess, meshLaun
     execution: { managedCodexAssets, resolveExecution, resolveExecutionResume, validateExecutionEnvelope, resolvePhaseRuntimes, nativeAdvisorFor, codeReviewSetting },
     sessionDriver: { driveInteractiveClaudeSession, INTERACTIVE_COMMAND_READY_DELAY_MS },
     trust: { ensureWorktreeTrusted, ensureRepositoryApproved, repositoryRootOf, readRepositoryApprovals },
-    briefCompiler: { compileBriefForItem },
+    briefCompiler: { compileBriefForItem, guidanceBrief },
     sessions: { normalizeEffort, resolveSessionLaunch, THINKING_UNKNOWN_LEVEL, thinkingUnknownLevelMessage },
     diagnostics: { reportDegrade },
     runs: { readRuns, recordSessionId, recordRuntimeEvent: runStoreServices.recordRuntimeEvent, parkRunAsk: runStoreServices.parkRunAsk, recordReviewResult: runStoreServices.recordReviewResult },
@@ -114,5 +117,5 @@ export function assembleCommandsDrive({ checkDecisions, commandsAssess, meshLaun
       return { resolveDecisionReview, decisionHistory, decisionSubject, readPlan };
     },
   });
-  return { ...decision, PHASE_MODE_FLAGS, composeFixInput, buildDriverCommand, createPhaseDriverCommand, phaseCommand, refineDriverCommand, repairDriverCommand, resolvePhaseResumeTarget, verifyDriverCommand, reviewDriverCommand: implementation.reviewDriverCommand, assessDriverCommand: implementation.assessDriverCommand, driveNativePhase: implementation.driveNativePhase };
+  return { ...decision, guidanceBrief, PHASE_MODE_FLAGS, composeFixInput, buildDriverCommand, createPhaseDriverCommand, phaseCommand, refineDriverCommand, repairDriverCommand, resolvePhaseResumeTarget, verifyDriverCommand, reviewDriverCommand: implementation.reviewDriverCommand, assessDriverCommand: implementation.assessDriverCommand, driveNativePhase: implementation.driveNativePhase };
 }

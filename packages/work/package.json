@@ -10,6 +10,7 @@
     "./lifecycle": "./src/lifecycle.mjs",
     "./identity": "./src/identity.mjs",
     "./guardrails": "./src/guardrails/index.mjs",
+    "./guardrails/brief": "./src/guardrails/brief.mjs",
     "./discovery": "./src/discovery.mjs",
     "./dependencies": "./src/dependencies.mjs",
     "./readiness": "./src/readiness.mjs",

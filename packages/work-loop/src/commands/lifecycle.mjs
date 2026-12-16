@@ -20,7 +20,7 @@ const named = (scopes) => scopes.map((start) => start.scope).join(" and ");
 
 // Application services are supplied once; construction performs no I/O. `launch` is core's foreground composition:
 // `launch(kind, input, faceCtx)` runs the resumed loop or start with every session a child process.
-export function createLifecycleCommands({ resumeDecision, stops, runLoopBody, rangeRunner, invoke, launch = null }) {
+export function createLifecycleCommands({ guidance, resumeDecision, stops, runLoopBody, rangeRunner, invoke, launch = null }) {
   const { startsOnNode, stopLoop, handOffLoop, hasLoopOn } = stops;
 
   async function invokeRegistered(id, input, ctx) {
@@ -108,14 +108,15 @@ export function createLifecycleCommands({ resumeDecision, stops, runLoopBody, ra
     if (input.dryRun === true) {
       const target = await resumeTarget(input, ctx);
       if (target.nothing) return { ok: true, nothing: true };
-      return invokeRegistered("work:start", { ref: target.scope, dryRun: true }, ctx);
+      const preview = await invokeRegistered("work:start", { ref: target.scope, dryRun: true }, ctx);
+      return { ...preview, ...await guidance?.(ctx.workspace, target.scope) };
     }
     if (input.handOff === true) {
       const ref = typeof input.ref === "string" ? input.ref.trim() : "";
       if (ref === "") throw commandError("--hand-off names the start to hand back: `aof work resume <ref> --hand-off`.", "missing-ref", 400);
       const answer = await handOffLoop(ctx.workspace, { scope: ref, now: input.now, ...(input.reclaim === true ? { reclaim: true } : {}) });
       if (answer.ok === false) refused(answer, "loop-hand-off-no-declaration");
-      return { ...answer, handOff: true };
+      return { ...answer, handOff: true, ...await guidance?.(ctx.workspace, ref) };
     }
     const review = await resumeDecision?.(input, ctx);
     if (review) return review;
@@ -124,10 +125,13 @@ export function createLifecycleCommands({ resumeDecision, stops, runLoopBody, ra
     if (target.range) {
       await rangeRunner.clearStop(ctx.workspace, target.scope);
       // The range's members resume with the same word on their own loops: `--reclaim` and a raised `--cap` ride along.
-      return await invokeRegistered("work:start", { ref: target.scope, resume: true, ...(input.reclaim === true ? { reclaim: true } : {}), ...(Number.isSafeInteger(input.cap) ? { cap: input.cap } : {}), ...(input.quiet === true ? { quiet: true } : {}) }, ctx);
+      const resumed = await invokeRegistered("work:start", { ref: target.scope, resume: true, ...(input.reclaim === true ? { reclaim: true } : {}), ...(Number.isSafeInteger(input.cap) ? { cap: input.cap } : {}), ...(input.quiet === true ? { quiet: true } : {}) }, ctx);
+      return { ...resumed, ...await guidance?.(ctx.workspace, target.scope) };
     }
     await refreshDelivery(target, ctx);
-    return await runLoopBody(resumeInput(input, target.scope), ctx);
+    const result = await runLoopBody(resumeInput(input, target.scope), ctx);
+    const notice = await guidance?.(ctx.workspace, target.scope);
+    return notice?.guidanceEvidence ? { ...result, ...notice } : result;
   }
 
   const RESUME_FLAGS = Object.freeze({
@@ -197,6 +201,8 @@ export function createLifecycleCommands({ resumeDecision, stops, runLoopBody, ra
             report("Nothing to resume — no stopped start on this node.");
             return { ok: true, nothing: true };
           }
+          const notice = await guidance?.(ctx.workspace, target.scope);
+          if (notice?.guidanceNotice) report(notice.guidanceNotice.trim());
           await refreshDelivery(target, ctx);
           if (target.range) await rangeRunner.clearStop(ctx.workspace, target.scope);
           return target.range
@@ -206,12 +212,12 @@ export function createLifecycleCommands({ resumeDecision, stops, runLoopBody, ra
       render: (result) => {
         if (result.dryRun) {
           const rows = result.members ?? [{ ref: result.ref, ...result.plan.assessed, steps: result.plan.steps?.map(step => step.step) }];
-          return rows.map(row => [row.ref, row.delivery, row.deliveryReason, row.steps?.join(" → ")].filter(Boolean).join(" · ")).join("\n");
+          return rows.map(row => [row.ref, row.delivery, row.deliveryReason, row.steps?.join(" → ")].filter(Boolean).join(" · ")).join("\n") + (result.guidanceNotice ?? "");
         }
-        if (result.message) return result.message;
+        if (result.message) return result.message + (result.guidanceNotice ?? "");
         if (result.nothing) return "Nothing to resume — no stopped start on this node.";
-        if (result.handOff) return `${result.scope} — handed back to the supervisor, which resumes it on its next poll. ${result.path ?? ""}`.trim();
-        return `${result.scope ?? ""} — ${result.act?.act ?? "resumed"}${result.act?.stop ? ` on ${result.act.stop}` : ""}.`;
+        if (result.handOff) return `${result.scope} — handed back to the supervisor, which resumes it on its next poll. ${result.path ?? ""}`.trim() + (result.guidanceNotice ?? "");
+        return `${result.scope ?? ""} — ${result.act?.act ?? "resumed"}${result.act?.stop ? ` on ${result.act.stop}` : ""}.` + (result.guidanceNotice ?? "");
       },
       json: (result) => result,
     },

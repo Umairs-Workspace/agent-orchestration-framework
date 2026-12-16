@@ -28,6 +28,17 @@ A pending or declined full launch stays closed to repeated requests across runti
 
 Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
 delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+
+Before changing a connector or other implementation, use the supplied project guidance once.
+On direct entry or resume without a current brief, run
+`aof guardrail brief <ref> --phase build --json` for the individual item.
+Recheck new boundaries with `--area <path> --decision "<phrase>"`. Record newly
+discovered `areas` and `decisions` in the item's frontmatter during refinement.
+For required peer evidence use `aof guardrail evidence <ref> --phase build --input <file> --json`.
+Supply JSON with `lesson`, `revision`, exact `claim`, `source` and `kind`
+(`peer-implementation` or `observed-interaction`). Keep gaps visible. The reviewer
+judges support. An empty match needs no extra model call.
+
 For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
 
 Build directly against SPEC.md and its `## Acceptance` results. Read STATE.md, existing

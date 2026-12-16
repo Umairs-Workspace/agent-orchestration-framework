@@ -22,16 +22,18 @@ import { createRuntimeInvocation } from "../../src/commands/runtime-invocation.m
 import { createWorkResolvers } from "../../../work/src/commands/resolve.mjs";
 import { createRunStartCommand } from "../../../work/src/commands/run-start.mjs";
 import { createRunCompleteCommand } from "../../../work/src/commands/run-complete.mjs";
+import { archiveGuidance, archiveProject } from "../../../../test/support/archive-guidance.mjs";
 
-export async function nativePhaseFixture({ catalog, scenario = "complete", available = true, version, failFirstAskFile = false, heartbeatEvents = null, onStart = null } = {}) {
-  const root = await mkdtemp(path.join(tmpdir(), "aof-native-loop-"));
-  const dir = path.join(root, "wiki/work/154_milestone_fixture/stories/06_story_native");
+export async function nativePhaseFixture({ catalog, scenario = "complete", available = true, version, failFirstAskFile = false, heartbeatEvents = null, onStart = null, project = null } = {}) {
+  const root = project?.projectRoot ?? await mkdtemp(path.join(tmpdir(), "aof-native-loop-"));
+  const workDir = project?.workDir ?? path.join(root, "wiki/work");
+  const dir = path.join(workDir, "154_milestone_fixture/stories/06_story_native");
   await mkdir(path.join(dir, "tasks"), { recursive: true });
   await writeFile(path.join(dir, "STORY.md"), "---\ntype: story\nnumber: 6\nparent: 154\nslug: native\ntitle: Native\nstatus: in-progress\ndepends: []\n---\n# Native\nA bounded fixture story.\n");
   const item = { ref: "154/06", type: "story", dir };
   const workspace = {
-    projectRoot: root, workDir: path.join(root, "wiki/work"),
-    config: { work: { dir: "wiki/work", loop: { runtime: "codex" }, agents: {
+    projectRoot: root, workDir,
+    config: { ...project?.config, work: { dir: project?.config.work.dir ?? "wiki/work", loop: { runtime: "codex" }, agents: {
       mode: "solo", runtimes: { codex: { session: { effort: { refine: "high", build: "high", verify: "high" } } } },
     } } },
   };
@@ -65,7 +67,8 @@ export async function nativePhaseFixture({ catalog, scenario = "complete", avail
   const ctx = { workspace, globalWorkStoreOptions: { env: { AOF_GLOBAL_HOME: path.join(root, "runtime") } } };
   const selected = execution.resolveExecution(workspace.config, { capabilities: { codex: { models: codexFixture().fixture.models } } });
   const mint = async (extra = {}) => (await a.execution.transitions.transitionRunStart(item, { execution: selected, ...extra })).record;
-  return { root, dir, item, workspace, ctx, drivers, requests, asks, selected, mint, probes, runtimeSession, setScenario: value => { driveScenario = value; }, cleanup: () => rm(root, { recursive: true, force: true }) };
+  const cleanup = async () => { if (!project) await rm(root, { recursive: true, force: true }); };
+  return { root, dir, item, workspace, ctx, drivers, requests, asks, selected, mint, probes, runtimeSession, setScenario: value => { driveScenario = value; }, cleanup };
 }
 
 export async function installV2Review(f) {
@@ -80,6 +83,38 @@ export async function installV2Review(f) {
 }
 
 export const runtimePhaseTests = [
+  {
+    name: "232/02 E1 · root-launched Codex receives the archive instruction once before either role decides",
+    run: () => archiveProject(async ({ approve, ctx }) => {
+      await approve();
+      const f = await nativePhaseFixture({ project: ctx.workspace });
+      await installV2Review(f);
+      for (const [phase, title, file] of [
+        ["refine", "Design archive downloads", "src/archive/connector.mjs"],
+        ["build", "Replace archive connector", "src/archive/connector.mjs"],
+        ["build", "Document archive downloads", "docs/archives.md"],
+      ]) {
+        await writeFile(path.join(f.dir, "STORY.md"), [
+          "---", "type: story", "number: 6", "parent: 154", "slug: native", "title: " + title,
+          "status: in-progress", "files: [" + file + "]", "---", "# " + title,
+        ].join("\n"));
+        const result = await f.drivers.createPhaseDriverCommand(phase).run({ ref: f.item.ref }, f.ctx);
+        assert.equal(result.outcome, "done", JSON.stringify(result));
+        const turns = f.probes.at(-1).calls.filter(call => call.method === "turn/start");
+        assert.equal(turns.length, 1);
+        const { cwd, input } = turns[0].params;
+        assert.equal(cwd, ctx.workspace.projectRoot);
+        const text = input[0].text;
+        assert.ok(text.includes("$aof-" + phase));
+        if (file.startsWith("docs/")) {
+          assert.ok(!text.includes(archiveGuidance.rule) && !text.includes(archiveGuidance.claim));
+          continue;
+        }
+        assert.equal(text.split(archiveGuidance.rule).length, 2);
+        for (const fact of ["01/R1", "src/archive", "Missing", archiveGuidance.claim, archiveGuidance.question]) assert.ok(text.includes(fact), fact);
+      }
+    }),
+  },
   { name: "227/02 Codex v2 starts a fresh review with the phase effort and installed guides", async run() {
     const f = await nativePhaseFixture();
     try {

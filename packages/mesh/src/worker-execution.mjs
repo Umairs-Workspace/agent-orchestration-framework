@@ -7,7 +7,7 @@ import { loopBoundsFromConfig } from "@aof/contracts/loop-bounds"; import { curr
 
 
 // Configured runtime services are supplied by core. Construction starts no I/O or timers.
-export function createWorkerExecutionServices({ settleStrandedRuns, nativeExecution, findWork, listItems, loadWorkspace, readRuns, buildRunAttribution, captureSessionIdOnRecord, transitionRunComplete, transitionRunStart, reportAssignmentSettled, reportTerminalResumeRefused, createMeshParkResume, directivePhase, readWorkerAsk, addWorktree, reuseWorktreeOnBranch, removeWorktree, meshWorktreesRoot, meshWorktreePath, meshItemBranchName, localBranchExists, remoteBranchExists, adoptRemoteBranch, ensureCommitAvailable, advanceBranchToBase, commitWorktreeChanges, resolveRefInWorktree, worktreeWorkDir, resolveWorkspaceId, defaultResolveWorkspaceCloneUrl, defaultSpawnRuntime, driveInteractiveClaudeSession, compileBriefForItem, reportDegrade, consumeHeartbeatQueue, readConsumedHeartbeatAt, composeDirectiveLaunchOptions, readDirectiveCommand, readDirectiveLaunch, admitWorkspaceRepo, resolveScopedCheckout, meshCheckoutPath, meshCheckoutsRoot, buildAskpassShim, redactCredentialFromText }) {
+export function createWorkerExecutionServices({ settleStrandedRuns, nativeExecution, findWork, listItems, loadWorkspace, readRuns, buildRunAttribution, captureSessionIdOnRecord, transitionRunComplete, transitionRunStart, reportAssignmentSettled, reportTerminalResumeRefused, createMeshParkResume, directivePhase, readWorkerAsk, addWorktree, reuseWorktreeOnBranch, removeWorktree, meshWorktreesRoot, meshWorktreePath, meshItemBranchName, localBranchExists, remoteBranchExists, adoptRemoteBranch, ensureCommitAvailable, advanceBranchToBase, commitWorktreeChanges, resolveRefInWorktree, worktreeWorkDir, resolveWorkspaceId, defaultResolveWorkspaceCloneUrl, defaultSpawnRuntime, driveInteractiveClaudeSession, compileBriefForItem, guidanceBrief, reportDegrade, consumeHeartbeatQueue, readConsumedHeartbeatAt, composeDirectiveLaunchOptions, readDirectiveCommand, readDirectiveLaunch, admitWorkspaceRepo, resolveScopedCheckout, meshCheckoutPath, meshCheckoutsRoot, buildAskpassShim, redactCredentialFromText }) {
 // src/mesh/worker-execution.mjs — the worker's ACCEPTED-DIRECTIVE handler (milestone
 // 35 / story 02, ADR-004; tasks 00-03). This is the handler `client.onDirective(...)`
 // registers (worker-stream-client.mjs, story 01): given a PARSED `{ kind:"directive",
@@ -193,19 +193,12 @@ function loopShapedTranscriptWatch(options) {
   };
 }
 
-// phaseBriefContext(itemRef, worktreeItem, directiveCommand) — milestone 70 / story 00
-// (ADR-001/002). The mesh worker's spawn seam compiles the phase brief from the item's
-// documents INSIDE the worktree it is about to build in (worktreeItem.dir) and returns the
-// additive `context` key for the `brief` bag — never a rival payload, and never a failed
-// spawn: a compile fault degrades to `{}` and the session runs exactly as before (absence
-// stays benign). The brief NAMES the directive's own `itemRef` (the phase's subject), and
-// the phase is read from the directive's own command string, never guessed by the caller.
+// 70/ADR-001,002. Read the assigned worktree's documents. A compile fault
+// omits the optional tree context without dropping live project guidance.
 async function phaseBriefContext(itemRef, worktreeItem, directiveCommand) {
   if (worktreeItem?.dir == null) return {};
-  const command = typeof directiveCommand === "string" ? directiveCommand : "";
-  const phase = command.includes("/aof:refine") ? "refine"
-    : command.includes("/aof:verify") ? "verify"
-    : "build";
+  // Legacy directives without an explicit phase receive build context.
+  const phase = directivePhase(directiveCommand) ?? "build";
   try {
     const context = await compileBriefForItem({
       itemRef,
@@ -1125,6 +1118,13 @@ function createMeshWorkerExecutionHandler(options = {}) {
 
       const nowIso = resolveNow();
       let nativePhase = null; if (execution != null) ({ phase: nativePhase, execution } = await nativeExecution.preparePhase({ item, worktreeItem, worktreePath, ws, execution, command: directiveCommand, launchDeclared }, options));
+      // Declared loops and Codex match guidance at the phase driver. A single
+      // Claude directive is delivered here directly, from this lane's checkout.
+      const localPhase = !launchDeclared && execution?.runtime !== "codex" ? directivePhase(directiveCommand) : null;
+      const guidance = localPhase == null ? null : await guidanceBrief?.({
+        ...ws, projectRoot: worktreePath, workDir: worktreeWorkDir(ws.projectRoot, ws.workDir, worktreePath),
+      }, { ref: itemRef, phase: localPhase });
+      const phaseCommand = guidance?.text ? directiveCommand + "\n" + guidance.text : directiveCommand;
       // Journal run.started beside the fact (m42 wave d4). Tracking receives the
       // selected workspace; publication keeps a null workspaceRoot because the
       // worker publishes through settle-assignment (d3), as its completions do.
@@ -1175,7 +1175,7 @@ function createMeshWorkerExecutionHandler(options = {}) {
         : spawnSelectedRuntime;
       const runtimeOptions = execution == null ? {} : nativeExecution.launchOptions(execution, nativePhase, { options, globalWorkStoreOptions, launchDeclared });
       const outcome = await spawnRuntime(
-        { itemRef, worktreeCwd: worktreePath, task: item?.title ?? itemRef, command: directiveCommand, ...(await phaseBriefContext(itemRef, worktreeItem, directiveCommand)) },
+        { itemRef, worktreeCwd: worktreePath, task: item?.title ?? itemRef, command: phaseCommand, ...(await phaseBriefContext(itemRef, worktreeItem, directiveCommand)) },
         {
           // 63/03 (ADR-006 §4, ADR-012 §5) — the ONLY thing that differs for a loop
           // assignment. `{}` for every session-phase directive, so this bag stays

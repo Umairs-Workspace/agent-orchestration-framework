@@ -9,6 +9,7 @@
 // Every binding the registry spread for a suite is spread here — including both of the two
 // that four suites in this tree export, which a one-binding-per-file index would halve.
 
+import { guidanceBriefTests } from "./guidance-brief.test.mjs";
 import { workMemorySeamTests } from "./work-memory-seam.test.mjs";
 // milestone 03 — work board UI
 import { workListTests } from "./work-list.test.mjs";
@@ -57,6 +58,7 @@ import { mapTestsCommandTests } from "./map-tests-command.test.mjs";
 
 export const tests = [
   // milestone 72 / story 01 — the selection (tasks 00–01) plus FF-7202 and FF-7203.
+  ...guidanceBriefTests,
   ...workMemorySeamTests,
   ...workListTests,
   // milestone 68 / story 04 — story-and-phase-scoped-observe (the three @executable

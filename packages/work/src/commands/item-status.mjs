@@ -1,5 +1,6 @@
 import { readFile, readdir, realpath } from "node:fs/promises";
 import path from "node:path";
+import { guidanceSummary, evidenceNotice } from "../guardrails/brief.mjs";
 import { commandError } from "@aof/contracts/error";
 import { currentBuildRun, isReviewRun } from "../review-capture.mjs";
 import { itemStatusEdges } from "../lifecycle.mjs";
@@ -693,6 +694,7 @@ const itemStatusCommand = {
         edges: itemStatusEdges(item.status, item.type),
         ...method,
         ...(specEvidence ? { specEvidence } : {}),
+        ...(item.dir ? await guidanceSummary(ctx.workspace, item.ref) : {}),
         answeredFrom: item.answeredFrom ?? "disk",
         ...(item.reportedBy ? { reportedBy: item.reportedBy } : {}),
       };
@@ -1021,7 +1023,7 @@ const itemStatusCommand = {
         ...result.specEvidence.missing,
         ...(result.specEvidence.checks ?? []).map(check => "[" + check.id + "] " + check.observed + " · " + check.href),
       ].map(message => "\n  " + message).join("") : "";
-      return `${result.ref} — ${result.status ?? "no status"}${method}. Legal moves: ${edges}.${evidence}`;
+      return `${result.ref} — ${result.status ?? "no status"}${method}. Legal moves: ${edges}.${evidence}` + evidenceNotice(result);
     },
 
     // No path in the result (the record carries its ref) — passes through unchanged.

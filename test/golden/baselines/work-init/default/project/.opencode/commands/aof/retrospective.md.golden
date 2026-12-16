@@ -144,7 +144,7 @@ query text and every returned line. Step 6 records it, and never re-runs the rec
    the normal runner will report). For judgement alone use `guidance`, explain why and
    omit the control through examples.
    Run `aof guardrail propose 01/R1 --input <file> --json`. Show the revision and proposed
-   changes. Leave guidance open. Keep a new lesson's `Promoted to` at `none`.
+   changes. Leave a bare guidance concern open. Keep a new lesson's `Promoted to` at `none`.
 
    Only the operator decides. Record their choice with
    `aof guardrail <approve|defer|decline> 01/R1 --revision <revision>`, adding
@@ -156,6 +156,17 @@ query text and every returned line. Step 6 records it, and never re-runs the rec
    Let successful verification write the promotion. For withdrawal, reverse the edits
    through review before `aof guardrail revert 01/R1 --revision <revision> --reason "<why>"`.
    Inspect again and report `protected` and the decision history.
+9. **Where judgement remains**, inspect `aof guardrail inspect 01/R1 --guidance --json`.
+   A scoped proposal can coexist with a check. Use the six fields through `rationale`
+   with `approach` set to `guidance`. Add a `guidance` object with nonempty arrays
+   `decisions` (phrases), `paths` (project directories or anchored patterns) and
+   `phases` (refine, build, review or verify). State `mechanical` coverage and the
+   remaining `judgement`. Include at least one literal `rule`, review `question` or
+   independent evidence `claim`. Use `aof guardrail propose 01/R1 --guidance --input <file> --json`.
+   Only the operator can approve, defer, decline or revert. Keep `--guidance` on each
+   decision with its revision and any required reason. Apply approved rules or their
+   withdrawal through `aof assets apply` after previewing with `--dry-run`. Report
+   scope warnings. Guidance never uses `verify` or changes the check promotion.
 </process>
 
 <output>

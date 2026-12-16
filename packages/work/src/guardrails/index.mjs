@@ -7,12 +7,17 @@ import {
 import { approved, parse, readHistory } from "./history.mjs";
 export { listApprovedGuidance } from "./guidance.mjs";
 
-const actions = ["inspect", "propose", "approve", "defer", "decline", "verify", "revert"];
+const actions = ["brief", "evidence", "inspect", "propose", "approve", "defer", "decline", "verify", "revert"];
 const pending = new Set(["proposed", "deferred", "open"]);
 
 async function guardrail(input, ctx, testCommand) {
   const { action, source } = input;
   const { projectRoot: root, workDir, config } = ctx.workspace;
+  if (action === "brief" || action === "evidence") {
+    const { guidanceAction } = await import("./brief.mjs");
+    return guidanceAction(ctx.workspace, input);
+  }
+  requireThat(!input.phase && !input.area && !input.decision, "Phase selectors belong to brief or evidence.");
   const ref = qualified(source, "R");
   const guidance = input.guidance === true;
   const file = ".aof/guardrails/" + source.replaceAll("/", "-") + (guidance ? ".guidance.json" : ".json");
@@ -143,22 +148,25 @@ export function createGuardrailCommand(testCommand) {
     id: "guardrail",
     input: {
       type: "object", additionalProperties: false, required: ["action", "source"],
-      properties: { action: { enum: actions }, source: string, revision: string, input: string, reason: string, guidance: { type: "boolean" }, run: { type: "boolean" } },
+      properties: { action: { enum: actions }, source: string, revision: string, input: string, reason: string, phase: string, area: string, decision: string, guidance: { type: "boolean" }, run: { type: "boolean" } },
     },
     run: (input, ctx) => guardrail(input, ctx, testCommand),
     cli: {
       route: ["guardrail"],
       spec: {
-        usage: "aof guardrail <inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--input file] [--revision hash] [--reason text] [--guidance] [--run] [--json]",
+        usage: "aof guardrail <brief|evidence> <item> --phase <phase> [--area path] [--decision phrase] [--input file] [--json]\n       aof guardrail <inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--input file] [--revision hash] [--reason text] [--guidance] [--run] [--json]",
         flags: {
-          input: { type: "string", description: "project-relative proposal JSON" },
+          phase: { type: "string", description: "refine, build, review or verify" },
+          area: { type: "string", description: "additional project path discovered during the phase" },
+          decision: { type: "string", description: "additional decision under consideration" },
+          input: { type: "string", description: "project-relative proposal or evidence JSON" },
           revision: { type: "string", description: "reviewed revision from inspect" },
           reason: { type: "string", description: "reason for deferral, decline or reversion" },
           guidance: { type: "boolean", description: "review guidance independently of the lesson’s check" },
           run: { type: "boolean", description: "permit verification through the configured project test runner" },
         },
       },
-      argv: ([action, source], { input, revision, reason, guidance, run }) => ({ action, source, input, revision, reason, guidance, run }),
+      argv: ([action, source], { input, revision, reason, phase, area, decision, guidance, run }) => ({ action, source, input, revision, reason, phase, area, decision, guidance, run }),
       render: out => JSON.stringify(out, null, 2),
       json: out => out,
       exit: out => out.exit,

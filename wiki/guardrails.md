@@ -1,4 +1,8 @@
-# Turn a correction into a project check
+# Turn a correction into a check or guidance
+
+Use a check for behaviour the project can test. Use [guidance](#guide-an-archive-contract-decision)
+for a decision that requires judgement. One lesson can have both, with separate
+approvals. A successful review or delivery alone cannot show that a later decision improved.
 
 A library reports that its logo appears on another client's receipts. One incident
 is enough to propose a check. Keep the operator's words, your explanation and the
@@ -110,3 +114,113 @@ the operator's reason against the revision and inspect the remaining history.
 aof guardrail revert 01/R1 --revision "$revision" --reason "Receipt rendering moved to the client"
 aof guardrail inspect 01/R1 --json
 ```
+
+## Guide an archive contract decision
+
+In a second fictional project, an architect assumed an archive supplier supported
+batch downloads. A fixture copied from the client's own manifest passed every test.
+Record the mistake as lesson `01/R1` with the architect as owner. A check can validate
+the request shape. The reviewer still needs to know what the supplier accepts.
+
+Inspect the lesson's guidance with `aof guardrail inspect 01/R1 --guidance --json`.
+Save this proposal as `archive-guidance.json` in the project root.
+
+```json
+{
+  "source": "01/R1",
+  "wording": "You copied our own manifest.",
+  "cause": "Assumed a peer API.",
+  "scope": "Archive imports",
+  "approach": "guidance",
+  "rationale": "Shape tests cannot prove interoperability.",
+  "guidance": {
+    "decisions": ["archive downloads", "replace archive connector"],
+    "paths": ["src/archive"],
+    "phases": ["refine", "build"],
+    "mechanical": "Validate the request shape.",
+    "judgement": "Does the peer support batch requests?",
+    "rule": "Check the supplier independently before choosing a batch API.",
+    "question": "What did we learn directly from the supplier?",
+    "claim": "The supplier accepts batch downloads."
+  }
+}
+```
+
+Include at least one of `rule`, `question` or `claim`. The six outer fields alone
+describe an open concern. Use `--guidance` for the scoped proposal and every
+decision about it. Omitting the flag selects the lesson's check history.
+
+```sh
+aof guardrail propose 01/R1 --guidance --input archive-guidance.json --json
+aof guardrail inspect 01/R1 --guidance --json
+```
+
+After reviewing the exact wording, scope and obligations, the operator sets
+`revision` to the guidance digest and approves it. Preview all asset changes
+before applying them.
+
+```sh
+aof guardrail approve 01/R1 --guidance --revision "$revision"
+aof assets apply --dry-run
+aof assets apply
+```
+
+The rule goes into a Claude rule file for `src/archive/**` and a managed section of
+`src/archive/AGENTS.md` for Codex. Keep operator text outside that section.
+If a selector such as `src/archive/*.mjs` loses precision on Codex, AOF reports it.
+The directory is the native scope and the narrower condition remains in the text.
+To withdraw, use `aof guardrail revert 01/R1 --guidance --revision "$revision" --reason "Supplier retired"`
+and preview and apply again. This leaves the lesson's verified check in place.
+
+### Check the next decision
+
+Suppose story `02/00` replaces the connector. AOF matches the decision, affected
+path and phase together. It looks for decision phrases in the title and objective
+or user story, and paths in `files` and `reads`. To narrow the decisions or add
+an area during refinement, update the work item's frontmatter. Explicit
+`decisions` replace the title and description as the source of decision phrases.
+
+```yaml
+areas: [src/archive]
+decisions: [archive downloads]
+```
+
+AOF-driven sessions receive matching guidance directly, even when memory is off
+or Codex starts at the project root. For a direct session, inspect the current
+brief before the architect drafts the ADR or the developer changes the connector.
+
+```sh
+aof guardrail brief 02/00 --phase refine --json
+aof guardrail brief 02/00 --phase build --json
+```
+
+If refinement discovers the boundary mid-session, recheck immediately with
+`--area src/archive --decision "archive downloads"`. A documentation-only task
+outside that area should receive no archive instruction. Matching uses no model call.
+
+### Cite independent evidence
+
+While the claim is outstanding, keep it visible on re-entry. Inspect the supplier's
+implementation or observe an interaction with the supplier. For example, if the
+supplier returned two archives in one response, save a reference to that observation
+as `archive-evidence.json`. Replace the revision placeholder and example locator
+with the approved digest and the source the reviewer can actually inspect.
+
+```json
+{
+  "lesson": "01/R1",
+  "revision": "<approved guidance digest>",
+  "kind": "observed-interaction",
+  "source": "observations/archive-batch-2026-12-16.md",
+  "claim": "The supplier accepts batch downloads."
+}
+```
+
+```sh
+aof guardrail evidence 02/00 --phase build --input archive-evidence.json --json
+aof guardrail brief 02/00 --phase build --json
+```
+
+Use `peer-implementation` for a reference to the supplier's code. Cite the exact
+claim from the current revision. AOF records that the reference was supplied.
+The reviewer checks that the source is independent and actually supports the claim.

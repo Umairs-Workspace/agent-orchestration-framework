@@ -338,6 +338,8 @@ function createPhaseDoorCommand(phase) {
         // 229/ADR-007 §2 — the cascade command is gone, so a LOCAL milestone build is `/aof:build <ref>`, which walks
         // the milestone itself; only the REMOTE form dispatches the loop (the assignment phase `start`).
         const localPhase = mode ? mode.command : phase;
+        const { guidanceBrief } = await import("../guardrails/brief.mjs");
+        const guidance = exact ? await guidanceBrief(ctx.workspace, { ref: exact.ref, phase }) : null;
         return {
           ok: true,
           ref,
@@ -345,6 +347,7 @@ function createPhaseDoorCommand(phase) {
           node: decision.node,
           resolvedBy: decision.resolvedBy,
           command: `/aof:${localPhase} ${ref}`,
+          ...(guidance?.text ? { guidance } : {}),
           ...(await startedHere(ctx, phase, ref)),
         };
       }
@@ -400,7 +403,7 @@ function createPhaseDoorCommand(phase) {
           const scope = result.scopeRef && result.scopeRef !== result.ref ? ` as ${result.scopeRef}` : "";
           return `${PHASE_VERBS[phase]} "${result.ref}"${scope} on ${result.node} (assignment ${result.assignmentId}).`;
         }
-        return `${PHASE_IMPERATIVES[phase]} "${result.ref}" here — run: ${result.command}`;
+        return `${PHASE_IMPERATIVES[phase]} "${result.ref}" here — run: ${result.command}` + (result.guidance ? "\n" + result.guidance.text : "");
       },
       json: (result) => result,
     },

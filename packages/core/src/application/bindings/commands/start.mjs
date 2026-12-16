@@ -96,6 +96,11 @@ export function assembleCommandsStart({ commandsDriveServices, loopStopServices,
   // own launch, so every session is a child process as a loop's is.
   const lifecycle = createLifecycleCommands({
     resumeDecision: commandsDriveServices?.resumeDecision,
+    guidance: async (workspace, ref) => {
+      const { guidanceSummary, evidenceNotice } = await import("@aof/work/guardrails/brief");
+      const summary = await guidanceSummary(workspace, ref);
+      return summary.guidanceEvidence ? { ...summary, guidanceNotice: evidenceNotice(summary) } : {};
+    },
     stops: { startsOnNode: loopStopServices.startsOnNode, stopLoop: loopStopServices.stopLoop, handOffLoop: loopStopServices.handOffLoop, hasLoopOn: loopStopServices.hasLoopOn },
     runLoopBody,
     rangeRunner,
