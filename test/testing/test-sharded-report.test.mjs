@@ -31,6 +31,9 @@ import {
 import { poolExit, runPool, stdinIsPipe, unitResult as unitResultOf } from "../../scripts/test-sharded-pool.mjs";
 import { fileEstimate, PACK_MAX_ARG_CHARS, packUnits, planCoverageProblem, planSummary, shardArgs, shardPlan } from "../../scripts/test-harness.mjs";
 import { judgeShards, summaryMarkdown } from "../../scripts/test-ci-summary.mjs";
+import { createRegressionGateCommand } from "@aof/work/commands/regression-gate";
+import { createTestRecord } from "@aof/work/testing/record";
+import { publishJson, readResume, resumeUnits, startCheckpoint } from "../../scripts/test-checkpoint.mjs";
 import { gateResult } from "@aof/work/regression-record";
 import { createClaudeTrust } from "@aof/execution/claude-trust";
 
@@ -83,6 +86,76 @@ const report = (fields) => shardedReport({
 });
 
 export const testShardedReportTests = [
+  {
+    name: "239/06 E1 · a forced stop mid-pack resumes exactly the missing positions and lanes",
+    async run() {
+      await checkpointGate(async ({ gate, launches, records }) => {
+        const stopped = await gate("kill");
+        assert.equal(stopped.result, "not-finished");
+        assert.deepEqual(stopped.notFinished, ["linked", "sibling"]);
+        assert.equal(stopped.run.progress.completed, 1);
+        assert.deepEqual(stopped.run.progress.notStarted, ["split", "integration first"]);
+        assert.equal(stopped.logs, "attempt-1");
+        const finished = await gate("finish");
+        assert.equal(finished.satisfiesDoor, true);
+        assert.equal(finished.run.progress.completed, 5);
+        assert.equal(finished.run.progress.carried, 1);
+        assert.deepEqual(launches, [["linked:0,1", "sibling:0"], ["split:1"], ["integration first"]]);
+        assert.equal(records.length, 2);
+        assert.equal(records[1].parent, records[0].id);
+        assert.equal(records[0].result, "not-finished");
+      });
+    },
+  },
+  {
+    name: "239/06 E2 · unfinished, missing, stale or corrupt checkpoints cannot green the gate",
+    async run() {
+      await checkpointGate(async ({ gate, launches, records, ledger }) => {
+        const stopped = await gate("stop");
+        assert.equal(stopped.satisfiesDoor, false);
+        assert.equal(stopped.run.progress.completed, 1);
+        const key = ledger.key;
+        ledger.key = "b".repeat(40);
+        await assert.rejects(gate("finish"), err => err.code === "regression-gate-resume-tree-changed");
+        ledger.key = key;
+        ledger.environment = { ...ledger.environment, node: 99 };
+        await assert.rejects(gate("finish"), err => err.code === "regression-gate-resume-report-missing");
+        ledger.environment = records[0].environment;
+        const file = path.join(ledger.store, records[0].id + ".sharded-report.attachment");
+        const tampered = JSON.parse(await readFile(file, "utf8"));
+        tampered.states = "ppppp";
+        await writeFile(file, JSON.stringify(tampered));
+        await assert.rejects(gate("finish"), err => err.code === "regression-gate-resume-report-missing");
+        await rm(file);
+        await assert.rejects(gate("finish"), err => err.code === "regression-gate-resume-report-missing");
+        assert.deepEqual(launches, []);
+      });
+      await checkpointGate(async ({ gate }) => {
+        const stopped = await gate("failed");
+        assert.deepEqual(stopped.run.progress.failed, ["linked", "sibling"]);
+        assert.equal(stopped.result, "red");
+      });
+      await checkpointGate(async ({ gate }) => {
+        assert.equal((await gate("stop")).result, "not-finished");
+        assert.equal((await gate("truncated")).satisfiesDoor, false);
+      });
+    },
+  },
+  {
+    name: "239/06 E2 · only a complete report may stand for a successful runner",
+    async run() {
+      const packed = packedUnit(["a", "b"]);
+      const withoutSummary = unitResultOf(packed, { code: 0, output: fileLinesFor(packed, [[1, 1], [1, 1]]), seconds: 1 });
+      assert.equal(withoutSummary.ok, false, "the complete unit count is required before checkpointing a pass");
+      for (const mode of ["whole", "empty", "stripped", "no-counts", "zero", "interrupted"]) {
+        await checkpointGate(async ({ gate }) => {
+          const out = await gate(mode);
+          assert.equal(out.satisfiesDoor, mode === "whole", mode);
+          if (mode === "whole") assert.equal(out.run.progress.completed, 5);
+        });
+      }
+    },
+  },
   {
     name: "144-01 a case red in the pool and red again alone is a column-0 not ok line, and the run exits 1",
     run: () => {
@@ -794,4 +867,109 @@ function shardReports(change) {
   if (change.doubled) { reports[1].planned["test/a.test.mjs"] = [0]; reports[1].executed = 51; }
   if (change.missing) reports.pop();
   return reports;
+}
+
+// Real ledger and gate, with a tiny, deterministic registry in place of the
+// product's entire suite. Kill the runner between the partial and final writes.
+async function checkpointGate(body) {
+  const root = await mkdtemp(path.join(os.tmpdir(), "aof-239-recovery-"));
+  const ledger = { ok: true, key: "a".repeat(40), store: path.join(root, "store"),
+    environment: { platform: process.platform, arch: process.arch, node: 24 } };
+  const record = { ...createTestRecord({}), openLedger: async () => ledger };
+  const records = [], launches = [];
+  const { runRegressionGate } = createRegressionGateCommand({
+    headCommit: async () => "e".repeat(40), requireLocalCheckout: () => {},
+    resolveTestGate: () => ({ ok: true, gate: { reportArgs: [], filesArgs: [] } }),
+    resolveTestToolchain: () => ({ ok: true }), gateToolchain: (_, __, inputs) => inputs,
+  });
+  const lane = { lanes: true, key: "integration first", positions: [] };
+  const plan = [
+    { key: "split", positions: [0] },
+    { key: "packed", positions: [0, 1, 0], files: [
+      { key: "linked", positions: [0, 1] }, { key: "sibling", positions: [0] },
+    ] },
+    { key: "split", positions: [1] },
+    lane,
+  ];
+  const registry = new Map([["split", [0, 1]], ["linked", [0, 1]], ["sibling", [0]]]);
+  const init = { total: 5, logs: "attempt-1" };
+  const execute = async (mode, { report, files }) => {
+    if (mode === "kill") {
+      const source = `
+        import { writeFileSync } from "node:fs";
+        import { startCheckpoint } from "${new URL("../../scripts/test-checkpoint.mjs", import.meta.url).href}";
+        import { runPool } from "${new URL("../../scripts/test-sharded-pool.mjs", import.meta.url).href}";
+        import { EventEmitter } from "node:events";
+        const plan = ${JSON.stringify(plan)}, file = ${JSON.stringify(report)};
+        const checkpoint = startCheckpoint(file, plan, ${JSON.stringify(init)});
+        await runPool(plan, { checkpoint, jobs: 1, unitTimeoutMs: 30000,
+          spawnUnit(unit) {
+            if (unit.files) {
+              writeFileSync(file + ".pending.tmp", '{"report":');
+              process.kill(process.pid, "SIGKILL");
+            }
+            const child = new EventEmitter();
+            child.stdout = new EventEmitter();
+            setImmediate(() => { child.stdout.emit("data", "# executed 1 cases"); child.emit("close", 0); });
+            return { child };
+          },
+        });`;
+      const result = spawnSync(process.execPath, ["--input-type=module", "-e", source], { encoding: "utf8", timeout: 60000 });
+      assert.ok(!result.error && result.status !== 0, result.stderr);
+    } else if (mode === "empty") {
+      publishJson(report, {});
+    } else if (mode === "zero") {
+      publishJson(report, { units: { a: ["a"] }, lanes: [], notFinished: [], notStarted: [], registered: 0, executed: 0 });
+    } else if (mode === "stripped") {
+      startCheckpoint(report, plan, init);
+      publishJson(report, { units: { a: ["a"] }, lanes: [], notFinished: [], notStarted: [] });
+    } else if (mode === "interrupted") {
+      startCheckpoint(report, plan, init);
+    } else if (mode === "stop" || mode === "failed") {
+      const progress = startCheckpoint(report, plan, init);
+      progress.finish({ unit: plan[0], ok: true }, false);
+      progress.begin(plan[1]);
+      if (mode === "failed") progress.finish({ unit: plan[1], ok: false }, true);
+    } else if (mode === "truncated") {
+      await writeFile(report, "{");
+    } else {
+      const resume = readResume(files);
+      const todo = resume ? resumeUnits(resume, registry, [lane], new Set(["split"]), name => name)
+        : resumeUnits({ inventory: [{ files: [{ key: "split", positions: [0, 1] }] },
+          { files: plan[1].files }, { lane: lane.key }], states: "nnn" }, registry, [lane], new Set(["split"]), name => name);
+      const state = startCheckpoint(report, todo, { ...init, resume, logs: "attempt-2" });
+      const pool = await runPool(todo, { jobs: 1, unitTimeoutMs: 60000, checkpoint: state,
+        spawnUnit(unit) {
+          launches.push(unit.lanes ? [unit.key] : (unit.files ?? [unit]).map(x => x.key + ":" + x.positions.join(",")));
+          const output = (unit.files ?? []).map(x => "# file " + x.file + " 1 " + x.positions.length + "\n").join("");
+          return { child: scriptedChild(output + "# executed " + unit.positions.length + " cases", 0) };
+        },
+      });
+      assert.equal(pool.failures.length, 0);
+      const count = pool.results.filter(result => !result.unit.lanes).reduce((sum, result) => sum + result.executed, 0);
+      const counts = mode === "no-counts" ? {} : { executed: count, registered: count, registeredTotal: 5 };
+      publishJson(report, { checkpoint: state.checkpoint, ...counts,
+        failures: [], notFinished: [], notStarted: [], stopped: false });
+    }
+    const failed = ["kill", "stop", "failed"].includes(mode);
+    return { scope: "all", launched: true, exit: failed ? 1 : 0,
+      runner: { outcome: failed ? "deadline-expired" : "exited", deadlineMs: 60000 }, report: { failures: [] } };
+  };
+  async function gate(mode) {
+    const now = "2026-12-15T13:00:0" + records.length + "Z";
+    const result = await runRegressionGate({ ref: "239", now, resume: Boolean(records.length) }, {
+      projectRoot: root, config: {}, resolve: async ref => ({ ref, dir: root, type: "milestone" }),
+      git: async () => ({ status: 0, stdout: "" }), record,
+      scratch: { make: () => mkdtemp(path.join(root, "attempt-")), remove: dir => rm(dir, { recursive: true }) },
+      runSuite: (_, deps) => execute(mode, deps.resolveToolchain({}, {}).toolchain),
+    });
+    records.push(await record.findGateRun(ledger, now));
+    return result;
+  }
+  try {
+    await writeFile(path.join(root, "SPEC.md"), "# Test");
+    await body({ gate, ledger, launches, records });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 }

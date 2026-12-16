@@ -4,15 +4,15 @@ number: 06
 slug: resume-interrupted-tests
 title: "Recover verified progress after an interruption"
 parent: 239
-status: not-started
+status: in-review
 owner: product-owner
 created: 2026-12-15
-updated: 2026-12-15
+updated: 2026-12-16
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-003]
 depends: []
-reads: [wiki/work/239_milestone_efficient-regression/SPEC.md, wiki/work/239_milestone_efficient-regression/SECURITY.md, wiki/work/239_milestone_efficient-regression/ARCHITECTURE.md#adr-003-count-completed-work-once-across-interruptions, packages/work/src/testing/record.mjs, scripts/test-shard.mjs]
+reads: [wiki/work/239_milestone_efficient-regression/SPEC.md, wiki/work/239_milestone_efficient-regression/SECURITY.md, wiki/work/239_milestone_efficient-regression/ARCHITECTURE.md#adr-003-count-completed-work-once-across-interruptions, packages/work/src/testing/record.mjs, scripts/test-shard.mjs, test/arch/grade/acd-gate-result-is-evidence.test.mjs, scripts/test-sharded.mjs, scripts/test-sharded-pool.mjs, scripts/test-sharded-report.mjs, packages/work/src/commands/regression-gate.mjs, test/testing/test-sharded-report.test.mjs, scripts/test-harness.mjs, test/run/regression-gate.test.mjs, packages/work/src/testing/toolchain.mjs, packages/work/src/regression-record.mjs, scripts/test-ci-summary.mjs, .github/workflows/test.yml]
 files: [scripts/test-sharded.mjs, scripts/test-sharded-pool.mjs, scripts/test-sharded-report.mjs, scripts/test-checkpoint.mjs, packages/work/src/commands/regression-gate.mjs, packages/work/src/testing/checkpoint.mjs, test/testing/test-sharded-report.test.mjs]
 ---
 # 239/06 · Recover verified progress after an interruption
@@ -23,7 +23,7 @@ As a verifier, I want a stopped run to tell me exactly what completed so that I 
 
 ## Tasks
 
-- [ ] `tasks/00_recover.feature` — Recover evidence after a runner interruption
+- [x] `tasks/00_recover.feature` — Recover evidence after a runner interruption
 
 ## Notes
 
