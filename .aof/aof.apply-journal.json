@@ -818,7 +818,7 @@
         "id": "aof-retrospective",
         "kind": "skill"
       },
-      "hash": "sha256:3ae5c0fcc4fbe72d91c672e1fc63ba2868999c477ec84daffae7c052785ebb0a"
+      "hash": "sha256:e735c5d23e4f3e895b6a740c7705f490ace51750611a9882c4cde09a605bcbff"
     },
     {
       "path": ".agents/skills/aof-retrospective/procedure.md",
@@ -830,7 +830,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:bf7f503c78a72de86fd23247480e36107c24790e36869c927cb09dadb32cb5a6"
+      "hash": "sha256:45fa0182f365fe2eca51e667d4f52607847a1f9257b2fadef628ad01776b71f0"
     },
     {
       "path": ".agents/skills/aof-retrospective/agents/openai.yaml",

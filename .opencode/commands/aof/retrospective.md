@@ -129,11 +129,39 @@ query text and every returned line. Step 6 records it, and never re-runs the rec
    authored `promotionFrom`, `Recurs` and `Promoted to`, and after step 6 has submitted both
    observations; this is safe when memory is off. Keep the shared Kind / Area / Stage / Owner
    vocabulary above.
+8. **When the operator raises a concern, offer a project check.** One incident suffices.
+   Cite the feedback or finding in the lesson. Reuse its identity (e.g. `01/R1`) and run
+   `aof guardrail inspect 01/R1 --json` first. Reuse existing proposals and respect prior decisions.
+   Search the returned fitness entries and project checks. If one missed the incident, explain the
+   gap and repair that control. Otherwise choose the smallest reliable lint rule, static
+   check or test using the project's existing tools.
+
+   Prepare a project-relative scratch JSON file with `source` (lesson identity), `wording`
+   (verbatim correction), `cause` (inference), `scope`, `approach` (`repair` or `new`) and
+   `rationale`. Include `control` (qualified fitness id), `fitness` (complete register row),
+   `check` and `registration` (each with `path` and full proposed `content`, registration
+   naming the check file), and `examples` (`reject` and `allow`, the two unique case names
+   the normal runner will report). For judgement alone use `guidance`, explain why and
+   omit the control through examples.
+   Run `aof guardrail propose 01/R1 --input <file> --json`. Show the revision and proposed
+   changes. Leave guidance open. Keep a new lesson's `Promoted to` at `none`.
+
+   Only the operator decides. Record their choice with
+   `aof guardrail <approve|defer|decline> 01/R1 --revision <revision>`, adding
+   `--reason "<why>"` for defer or decline. Feedback grants no permission to run scripts,
+   install tools or change permissions. After approval, land the exact files and the
+   `ARCHITECTURE.md` fitness row through project review. Only with separate execution
+   permission and outside story work, run
+   `aof guardrail verify 01/R1 --revision <revision> --run` for fresh whole-project checks.
+   Let successful verification write the promotion. For withdrawal, reverse the edits
+   through review before `aof guardrail revert 01/R1 --revision <revision> --reason "<why>"`.
+   Inspect again and report `protected` and the decision history.
 </process>
 
 <output>
 Per item: created / updated / skipped-clean, with the `R<n>` count and a one-line digest of each
-lesson; note whether an `observability/` snapshot was written (or skipped: `work.observability.enabled: false`). Modify only
+lesson; note whether an `observability/` snapshot was written (or skipped: `work.observability.enabled: false`). Of the work records, edit only
 `RETROSPECTIVE.md` by hand. Step 6's two submissions append two recall rows to the item's
-`FEEDBACK.ndjson`, and `aof work observe` writes the `observability/` folder.
+`FEEDBACK.ndjson`, and `aof work observe` writes the `observability/` folder. Keep any scratch
+proposal outside the work records. The guardrail command owns its history under `.aof/`.
 </output>

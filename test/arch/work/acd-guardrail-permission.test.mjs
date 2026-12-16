@@ -1,0 +1,136 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { createGuardrailCommand } from "@aof/work/guardrails";
+
+const source = "07/R2";
+const feedback = {
+  source, wording: "  Please fix this.  ", cause: "Only one library name was tested.",
+  scope: "All client names", approach: "repair", rationale: "The literal name misses a rename.",
+};
+const proposal = {
+  ...feedback, control: "07/FF-71", fitness: "| FF-71 | Jobs own artwork | test/job.test.mjs |",
+  check: { path: "test/job.test.mjs", content: "reviewed tests" },
+  registration: { path: "test/index.mjs", content: 'import "./job.test.mjs"' },
+  examples: { reject: "shared logo", allow: "client logo" },
+};
+
+async function fixture(body) {
+  const root = await mkdtemp(path.join(os.tmpdir(), "aof-review-"));
+  const workDir = path.join(root, "work");
+  const owner = "work/07_milestone_print";
+  const lesson = owner + "/RETROSPECTIVE.md";
+  const write = (file, content) => writeFile(path.join(root, file), content);
+  const original = "### R1 · Another lesson\r\n- **Promoted to:** none\r\n### R2 · Artwork\r\n- **Promoted to:** none\r\n";
+  const state = { calls: 0, status: "passed" };
+  const command = createGuardrailCommand({
+    async run(input) {
+      state.calls++;
+      assert.deepEqual(input, { all: true, fresh: true });
+      return {
+        launched: true, selected: [proposal.check.path], exit: state.status === "failed" ? 1 : 0,
+        runner: { outcome: "exited", exitCode: 0 },
+        report: { ok: true, failures: [], cases: [
+          { name: "shared logo", status: state.status }, { name: "client logo", status: "passed" },
+        ] },
+      };
+    },
+  });
+  const ctx = { workspace: { projectRoot: root, workDir, config: {} }, env: {} };
+  const act = (action, args = {}) => command.run({ action, source, ...args }, ctx);
+  const propose = async draft => {
+    await write("input.json", JSON.stringify(draft));
+    return act("propose", { input: "input.json" });
+  };
+  try {
+    await mkdir(path.join(root, owner), { recursive: true });
+    await mkdir(path.join(root, "test"));
+    await write(lesson, original);
+    await write(owner + "/ARCHITECTURE.md",
+      "## Fitness functions\n| ID | Invariant | Enforced by |\n| --- | --- | --- |\n" + proposal.fitness + "\n");
+    await write(proposal.check.path, "old check");
+    await write(proposal.registration.path, proposal.registration.content);
+    await body({ root, state, act, propose, write, ctx, original, read: () => readFile(path.join(root, lesson), "utf8") });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+export const archTests = [
+  {
+    name: "231/00 E2 · find the missed check before a repair and leave judgement open",
+    run: () => fixture(async ({ act, propose, state }) => {
+      assert.equal((await act("inspect")).controls[0].control, proposal.control);
+      await assert.rejects(propose({ ...proposal, approach: "new" }), /repair existing/);
+      await assert.rejects(propose({ ...proposal, rationale: "" }), /rationale/);
+      const repair = await propose(proposal);
+      assert.equal(repair.proposal.rationale, feedback.rationale);
+      assert.equal(repair.proposal.wording, feedback.wording);
+      const open = await propose({ ...feedback, approach: "guidance", rationale: "Style needs judgement." });
+      assert.equal(open.status, "open");
+      await assert.rejects(act("approve", { revision: open.revision }), /guidance/);
+      assert.equal(state.calls, 0);
+    }),
+  },
+  {
+    name: "FF-23101 · 231/00 E4 · only explicit verification of reviewed bytes can call the runner",
+    run: () => fixture(async ({ root, state, act, propose, write, read, original, ctx }) => {
+      await assert.rejects(propose({ ...proposal, run: true }), /Expected exactly/);
+      await assert.rejects(act("propose", { input: "../input.json" }), { code: "guardrail-path" });
+      await symlink(root, path.join(root, "link"), "dir");
+      await assert.rejects(act("propose", { input: "link/input.json" }), { code: "guardrail-path" });
+      const first = await propose(proposal);
+      const { revision } = await propose({ ...proposal, scope: "Expanded scope" });
+      await assert.rejects(act("approve", { revision: first.revision }), /revision/);
+      await assert.rejects(act("verify", { revision, run: true }), /approval/);
+      await assert.rejects(act("decline", { revision, reason: "  " }), /reason/);
+      ctx.env.AOF_RUN_ID = "driven";
+      await assert.rejects(act("approve", { revision }), /operator/);
+      delete ctx.env.AOF_RUN_ID;
+      await act("approve", { revision });
+      await write(proposal.check.path, proposal.check.content);
+      await assert.rejects(act("verify", { revision }), /--run/);
+      await write(proposal.check.path, "changed after approval");
+      const stale = await act("verify", { revision, run: true });
+      assert.equal(stale.protected, false);
+      assert.equal(state.calls, 0);
+      assert.equal(await read(), original);
+    }),
+  },
+  {
+    name: "231/00 E4 · changed evidence and incomplete history invalidate a decision",
+    run: () => fixture(async ({ act, propose, write, state, original }) => {
+      const { revision } = await propose(proposal);
+      const reordered = Object.fromEntries(Object.entries(proposal).reverse());
+      assert.equal((await propose(reordered)).revision, revision);
+      const lesson = "work/07_milestone_print/RETROSPECTIVE.md";
+      await write(lesson, original.replace("Artwork", "Unrelated correction"));
+      await assert.rejects(act("approve", { revision }), /lesson or test configuration/);
+      await write(lesson, original);
+      await act("approve", { revision });
+      await write(proposal.check.path, proposal.check.content);
+      const proof = await act("verify", { revision, run: true });
+      assert.equal(proof.protected, true);
+      const withoutApproval = proof.history.filter(event => event.status !== "approved");
+      await write(".aof/guardrails/07-R2.json", JSON.stringify(withoutApproval));
+      await assert.rejects(act("verify", { revision, run: true }), /history/);
+      assert.equal(state.calls, 1);
+    }),
+  },
+  {
+    name: "FF-23101 · 231/00 E5 · failed and skipped cases cannot sustain promotion",
+    run: () => fixture(async ({ act, propose, write, state, read, original }) => {
+      const { revision } = await propose(proposal);
+      await act("approve", { revision });
+      await write(proposal.check.path, proposal.check.content);
+      for (const status of ["failed", "passed", "skipped"]) {
+        state.status = status;
+        const proof = await act("verify", { revision, run: true });
+        assert.equal(proof.protected, status === "passed");
+        assert.equal(await read(), proof.protected ? original.replace(/none\r\n$/u, "control:07/FF-71\r\n") : original);
+      }
+      assert.equal(state.calls, 3);
+    }),
+  },
+];

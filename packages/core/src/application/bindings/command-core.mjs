@@ -150,7 +150,7 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
   // graph:impact — see ./commands/graph/impact.mjs's header.
 
   // test — 72/ADR-008 §5, TECH_DEBT item 78, 72/ADR-002 §4, FF-7204 — see ./commands/test.mjs's header.
-  const { testCommand } = commandsTestServices;
+  const { testCommand, guardrailCommand } = commandsTestServices;
 
   // import:milestone — 13/ADR-002 — see ./commands/import-milestone.mjs's header.
   const { importMilestoneCommand } = commandsImportMilestoneServices;
@@ -291,6 +291,7 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
     ]),
     createWorkContribution([
       testCommand,
+      guardrailCommand,
     ]),
     { name: "aof", commands: [
       projectProvisionCommand,

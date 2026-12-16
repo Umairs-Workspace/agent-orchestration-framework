@@ -364,6 +364,9 @@ export const yarnInstallationTests = [
         'feedback-records.mjs': ['node:path', 'node:fs/promises', 'node:timers/promises'],
         'commands/feedback.mjs': ['node:crypto', 'node:fs/promises', 'node:path', '@aof/contracts/error'],
         // 153/03: accounting reads each item's ledger and retrospective; the doctor lane names their paths.
+        'guardrails/index.mjs': ['node:path'],
+        'guardrails/project.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error'],
+        'guardrails/proposal.mjs': ['node:crypto', '@aof/contracts/error'],
         'memory-accounting.mjs': ['node:fs/promises', 'node:path'],
         'doctor/memory-effectiveness.mjs': ['node:path'],
         // 161/01: the doctor command edge's wiki probe lists the direct wiki pages and stats each cited source file.

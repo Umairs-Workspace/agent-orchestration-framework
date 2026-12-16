@@ -669,7 +669,7 @@
         "id": "aof-retrospective",
         "kind": "skill"
       },
-      "hash": "sha256:b1f2f3d7c8f3887a4394cec89c77b51669cb416b31c3bd42b7d333e591c3ea1e"
+      "hash": "sha256:45fa0182f365fe2eca51e667d4f52607847a1f9257b2fadef628ad01776b71f0"
     },
     {
       "path": ".agents/skills/aof-review/SKILL.md",
@@ -1515,7 +1515,7 @@
         "id": "retrospective",
         "kind": "command"
       },
-      "hash": "sha256:cc0bc40e831c3f57e91e5cb1e9044f3a8d4ecef19e9785eef175522f1bd90d3b"
+      "hash": "sha256:04f8db88e6217ae0fcf0aef99122cf662938cbb2591e77c79c3e4e7516165f71"
     },
     {
       "path": ".claude/commands/aof/review.md",

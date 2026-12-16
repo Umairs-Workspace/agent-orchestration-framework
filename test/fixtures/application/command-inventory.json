@@ -1012,6 +1012,71 @@
     }
   },
   {
+    "id": "guardrail",
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "source"
+      ],
+      "properties": {
+        "action": {
+          "enum": [
+            "inspect",
+            "propose",
+            "approve",
+            "defer",
+            "decline",
+            "verify",
+            "revert"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "input": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "run": {
+          "type": "boolean"
+        }
+      }
+    },
+    "cli": {
+      "route": [
+        "guardrail"
+      ],
+      "spec": {
+        "usage": "aof guardrail <inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--input file] [--revision hash] [--reason text] [--run] [--json]",
+        "flags": {
+          "input": {
+            "type": "string",
+            "description": "project-relative proposal JSON"
+          },
+          "revision": {
+            "type": "string",
+            "description": "reviewed revision from inspect"
+          },
+          "reason": {
+            "type": "string",
+            "description": "reason for deferral, decline or reversion"
+          },
+          "run": {
+            "type": "boolean",
+            "description": "permit verification through the configured project test runner"
+          }
+        }
+      }
+    }
+  },
+  {
     "id": "project:provision",
     "input": {
       "type": "object",

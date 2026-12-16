@@ -28,8 +28,10 @@ import { memoryEffectivenessTests } from "./memory-effectiveness.suite.mjs";
 import { workQuestionsTests } from "./work-questions.suite.mjs";
 import { localChangeTests } from "./local-change.suite.mjs";
 import { workItemStoreTests } from "./work-item-store.suite.mjs";
+import { guardrailTests } from "./guardrails.suite.mjs";
 
 export const tests = [
+  ...guardrailTests,
   ...workItemStoreTests,
   ...runtimeObserveTests,
   ...gradeRecordVocabulariesTests,

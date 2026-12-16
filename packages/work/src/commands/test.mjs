@@ -522,7 +522,7 @@ async function runTest(input, deps = {}) {
       timer.remaining() || timer.targetMs) } : toolchain;
     const observed = await run(budgeted, selectionFiles, { cwd: projectRoot });
     const wallMs = clock() - started;
-    const report = readReport(observed, toolchain.report.format, owner != null);
+    const report = readReport(observed, toolchain.report.format, owner != null || deps.guardrailProof);
 
     const failed = report.failures.length > 0 || report.contradiction || !report.ok;
     const issue = failed && !report.failures.length ? failureKind(`${observed.stderr ?? ""}\n${observed.stdout ?? ""}`) : null;
@@ -792,7 +792,8 @@ const testCommand = {
       // agent types, and the one whose runner is always the project's own.
       inStoryWork: storyWorkItems == null ? null : async () => storyWorkOf({ env: ctx.env ?? process.env, items: await streamItems() }),
       items: storyWorkItems == null ? null : streamItems,
-      baseline: baselineServices,
+      guardrailProof: ctx.guardrailProof === true,
+      baseline: ctx.guardrailProof ? null : baselineServices,
       record: testRecord,
     });
   },

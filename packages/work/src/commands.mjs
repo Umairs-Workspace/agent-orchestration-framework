@@ -17,6 +17,7 @@ export const WORK_COMMAND_IDS = Object.freeze([
   "work:ratchet",
   "work:counters",
   "test",
+  "guardrail",
   "work:run-start",
   "work:run-complete",
   "work:run-status",
