@@ -32,15 +32,16 @@
 //     --pack-target-seconds (60) (160/ADR-010): one process, but its timings, lost cases and not-finished lines
 //     still name each file.
 //
-//   node scripts/test-sharded.mjs [--jobs N] [--split-seconds S] [--pack-seconds P] [--pack-target-seconds T] [--unit-timeout-min M] [--budget-min B] [--strict] [--no-lanes] [--plan]
+//   node scripts/test-sharded.mjs [--jobs N] [--split-seconds S] [--pack-seconds P] [--pack-target-seconds T] [--unit-timeout-min M] [--budget-min B] [--contended] [--strict] [--no-lanes] [--plan]
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { fileEstimate, nativeArgs, packUnits, parseShard, planCoverageProblem, planSummary, runnerShapedExports, shardArgs, shardPlan, suiteCaseChunks } from "./test-harness.mjs";
 import { fileTimings, registryRefusal, shardedExit, shardedReport } from "./test-sharded-report.mjs";
 import { publishJson, readResume, resumeUnits, startCheckpoint } from "./test-checkpoint.mjs";
+import { mergeTimings, observeProgress, readTimings, remainingBudget, timingEnvironment, timingSamples, timingState, trackContention } from "./test-timings.mjs";
 import { poolExit, runPool, stdinIsPipe } from "./test-sharded-pool.mjs";
 import { buildTestCliBundle, cliBundleNotice, withTestCliBundle } from "./build-sea.mjs";
 
@@ -66,7 +67,10 @@ const resume = readResume(text("--files"));
 const FILES = text("--files") == null ? null : readFileSync(path.resolve(text("--files")), "utf8").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 const slash = (value) => value.replaceAll("\\", "/");
 const rel = (file) => slash(path.relative(repo, file));
-const started = Date.now();
+// performance.now includes process startup and module evaluation.
+const elapsedSeconds = () => performance.now() / 1000;
+const remaining = () => remainingBudget(BUDGET_MS, performance.now());
+remaining(); // Refuse an invalid budget before loading the registry.
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const outDir = path.join(repo, ".tmp", "test-sharded", stamp);
 mkdirSync(outDir, { recursive: true });
@@ -133,8 +137,17 @@ if (unassigned.length || duplicates) {
 console.log(`# sharded: ${tests.length} registered cases from ${units.size} files (${independent.size} chunkable), ${JOBS} workers`);
 
 // 2. WORK UNITS, longest first; a file is one unit unless it declares independentCases (then a slow one is chunked).
-const timingsSource = [timingsPath, mainTimingsPath].find((candidate) => candidate && existsSync(candidate));
-const timings = timingsSource ? JSON.parse(readFileSync(timingsSource, "utf8")) : {};
+const environment = timingEnvironment(JOBS);
+const targets = [timingsPath, mainTimingsPath].filter(Boolean);
+const timings = Object.create(null);
+const timingWarning = error => console.warn("# timing cache unavailable: " + error.message);
+for (const target of targets) {
+  try {
+    for (const [key, value] of Object.entries(readTimings(target, environment))) {
+      if (!timings[key] || (timings[key].at ?? 0) < value.at) timings[key] = value;
+    }
+  } catch (error) { timingWarning(error); }
+}
 const filePlan = [];
 for (const [file, positions] of units) {
   const key = rel(file);
@@ -188,6 +201,12 @@ for (const unit of plan) {
   }
 }
 const registeredHere = SHARD == null && FILES == null ? tests.length : plan.filter((unit) => !unit.lanes).reduce((sum, unit) => sum + unit.positions.length, 0);
+const expectedCases = new Map([...units].map(([file, positions]) => [rel(file), positions.length]));
+for (const unit of plan) if (unit.lanes) expectedCases.set(unit.key, 0);
+const history = { cold: 0, warm: 0, stale: 0 };
+const now = Date.now();
+for (const [key, cases] of expectedCases) history[timingState(timings[key], cases, now)]++;
+console.log("# timing history: " + JSON.stringify(history));
 if (argv.includes("--plan")) {
   console.log(planSummary(plan));
   console.log(`# the heaviest ${Math.min(10, plan.length)} (estimate from recorded timings):`);
@@ -197,10 +216,14 @@ if (argv.includes("--plan")) {
 
 const progress = startCheckpoint(REPORT_JSON, plan, { total: tests.length, logs: rel(outDir), resume, strict: STRICT });
 
+const monitor = observeProgress(progress, elapsedSeconds, failure => console.log("# first failure: " + JSON.stringify(failure)));
+let finishTracking;
+try { finishTracking = trackContention(mainTimingsPath ?? timingsPath); } catch (error) { timingWarning(error); }
+
 // 3. THE CLI BUNDLE, built once, before the first unit starts (160/ADR-008 §2). Into this run's own directory, so
 // a second run in the same checkout never rewrites a bundle this run's children are loading; removed at the end.
 const cliBundleDir = path.join(outDir, "cli-bundle");
-const cliBundle = await buildTestCliBundle(cliBundleDir);
+const cliBundle = remaining() === 0 ? null : await buildTestCliBundle(cliBundleDir);
 const cliBundleLine = cliBundleNotice(cliBundle);
 if (cliBundleLine) console.log(cliBundleLine);
 
@@ -213,27 +236,37 @@ function spawnUnit(unit) {
   const child = spawn(process.execPath, args, { cwd: repo, windowsHide: true, env: { ...env, AOF_GLOBAL_HOME: home, AOF_TEST_CLAUDE_HOME: home } });
   return { child, release: () => rmSync(home, { recursive: true, force: true }) };
 }
-const pool = await runPool(plan, {
+const setupSeconds = elapsedSeconds();
+const budgetMs = remaining();
+// runPool treats zero as unlimited. An exhausted request must launch nothing.
+const pool = budgetMs === 0 ? {
+  results: [], failures: [], flakes: [], notFinished: [], notStarted: plan.map(unit => unit.key),
+  stopped: true, stoppedBy: "budget",
+} : await runPool(plan, {
   jobs: JOBS,
-  checkpoint: progress,
+  checkpoint: monitor,
+  now: () => performance.now(),
   spawnUnit,
   stdin: stdinIsPipe() ? process.stdin : null,
   unitTimeoutMs: UNIT_TIMEOUT_MS,
-  budgetMs: BUDGET_MS,
+  budgetMs,
   writeLog: (label, output) => writeFileSync(path.join(outDir, `${label}.log`), output),
   onResult: (result, done, total) => {
     if (!result.ok || result.seconds > 30) console.log(`[${done}/${total}] ${result.ok ? "ok  " : "FAIL"} ${result.seconds.toFixed(0).padStart(4)}s ${result.unit.key}${result.unit.chunked ? ` (chunk of ${result.unit.positions.length})` : ""}`);
   },
 });
+const workerWallSeconds = elapsedSeconds() - setupSeconds;
 rmSync(cliBundleDir, { recursive: true, force: true });
 const { results, flakes, failures, notFinished, notStarted } = pool;
 if (pool.stopped) console.log(`# stopped - ${pool.stoppedBy === "budget" ? `the ${BUDGET_MS / 60_000}-minute budget passed` : "stdin ended"}`);
 
 // 6. TIMINGS for the next schedule, and the report.
 const perFile = fileTimings(results);
-// A stopped run's killed units would teach the next schedule a duration they never had.
-for (const target of pool.stopped ? [] : [timingsPath, mainTimingsPath].filter(Boolean)) {
-  try { mkdirSync(path.dirname(target), { recursive: true }); writeFileSync(target, JSON.stringify(perFile, null, 1)); } catch { /* best-effort */ }
+let contended = argv.includes("--contended");
+try { contended = finishTracking?.() || contended; } catch (error) { timingWarning(error); }
+const observations = timingSamples(perFile, expectedCases, results, notFinished, contended);
+if (Object.keys(observations).length) for (const target of targets) {
+  try { mergeTimings(target, environment, observations); } catch (error) { timingWarning(error); }
 }
 // A unit that failed in the pool counts what its alone-retry executed: the retry ran exactly that unit's cases again.
 const retried = new Map([...flakes, ...failures].map(({ first, retry }) => [first, retry]));
@@ -243,8 +276,8 @@ const report = shardedReport({
   ...verdict,
   stamp,
   units: results.length,
-  wallSeconds: (Date.now() - started) / 1000,
-  summedSeconds: results.reduce((sum, result) => sum + result.seconds, 0),
+  wallSeconds: elapsedSeconds(),
+  summedSeconds: monitor.stats.summedSeconds,
   jobs: JOBS,
   perFile,
   logs: rel(outDir),
@@ -265,8 +298,11 @@ if (REPORT_JSON) {
     notFinished,
     notStarted,
     stopped: pool.stopped === true,
-    wallSeconds: (Date.now() - started) / 1000,
-    summedSeconds: results.reduce((sum, result) => sum + result.seconds, 0),
+    wallSeconds: elapsedSeconds(),
+    summedSeconds: monitor.stats.summedSeconds,
+    timing: { environment, history, contended, setupSeconds, workerWallSeconds,
+      reportingSeconds: elapsedSeconds() - setupSeconds - workerWallSeconds,
+      retrySeconds: monitor.stats.retrySeconds, firstFailure: monitor.stats.firstFailure },
     perFile,
     planned,
     // 190/ADR-005 §2 — every planned unit and the files it ran, and which units are lanes: what a

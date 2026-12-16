@@ -100,6 +100,7 @@ function result(fields) {
     // that reach none, and every specifier the scan could not resolve. Null on every other form.
     suggestion: fields.suggestion ?? null,
     reconciliation: fields.reconciliation ?? null,
+    ...(fields.verification ? { verification: fields.verification } : {}),
     diagnosis: fields.diagnosis ?? null,
     dryRun: fields.dryRun === true,
     // The story whose running run refused `--all` (210/ADR-007), or null.
@@ -264,6 +265,7 @@ function baseDeclaration(config) {
 // `deps` is deliberately not part of the input schema: a seam is not something a caller of the CLI
 // gets to choose.
 async function runTest(input, deps = {}) {
+  const requestedAt = Date.now();
   const {
     projectRoot,
     config,
@@ -453,6 +455,12 @@ async function runTest(input, deps = {}) {
     const hold = await heldTrial({ projectRoot, record, items });
     if (hold) return refused(form, hold.code, hold.message, { verbose, reason });
   }
+  let timer;
+  if (owner && config?.work?.test?.verificationMinutes != null && record?.decisionDirectory) {
+    const { beginVerification } = await import("../testing/verification-time.mjs");
+    timer = await beginVerification({ dir: await record.decisionDirectory(projectRoot), ref: owner.ref,
+      minutes: config.work.test.verificationMinutes, kind: "named", requestedAt });
+  }
   let reconciliation;
   if (targeted && !revision && !input.fresh) {
     ledger = await record?.openLedger({ projectRoot, item: owner });
@@ -462,7 +470,8 @@ async function runTest(input, deps = {}) {
       const covered = new Set(reconciliation.retained.map(r => r.suite));
       selected = selected.filter(file => !covered.has(file));
       // Never give the runner an empty selection. It means "all".
-      if (!selected.length) return result({ form, verbose, reason, selected, total: whole.length, reconciliation });
+      if (!selected.length) return result({ form, verbose, reason, selected, total: whole.length, reconciliation,
+        verification: await timer?.finish({ complete: true, result: "retained" }) });
     }
   }
   const selection = {
@@ -507,8 +516,11 @@ async function runTest(input, deps = {}) {
     // THE WHOLE TREE IS LAUNCHED WITH AN EMPTY SELECTION, and only from here (FF-21003): the runner
     // runs everything by its own declared arguments. A named run hands it exactly its names.
     const selectionFiles = form === "all" ? [] : selected;
+    const startedAt = Date.now();
     const started = clock();
-    const observed = await run(toolchain, selectionFiles, { cwd: projectRoot });
+    const budgeted = timer ? { ...toolchain, deadlineMs: Math.min(toolchain.deadlineMs,
+      timer.remaining() || timer.targetMs) } : toolchain;
+    const observed = await run(budgeted, selectionFiles, { cwd: projectRoot });
     const wallMs = clock() - started;
     const report = readReport(observed, toolchain.report.format, owner != null);
 
@@ -596,7 +608,9 @@ async function runTest(input, deps = {}) {
       }
     }
 
-    return result({ ...selection, launched: true, diagnosis, runner, report: labelled, exit, recorded, notRecorded, reclaimed: flight?.reclaimed === true, round: chain?.round ?? 0, parent: chain?.parent ?? null, baseline: measured?.baseline ?? null, stopped });
+    const verification = await timer?.finish({ startedAt, runMs: wallMs, result: recorded?.result ?? "unrecorded",
+      complete: !!recorded && runner.outcome === "exited" && (!targeted || recorded.verifiedCount > 0 || exit !== 0) });
+    return result({ ...selection, launched: true, verification, diagnosis, runner, report: labelled, exit, recorded, notRecorded, reclaimed: flight?.reclaimed === true, round: chain?.round ?? 0, parent: chain?.parent ?? null, baseline: measured?.baseline ?? null, stopped });
   } finally {
     if (flight?.lock != null) await record.releaseLock(flight.lock);
   }

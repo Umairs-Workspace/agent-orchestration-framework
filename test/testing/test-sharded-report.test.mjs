@@ -10,7 +10,7 @@
 // The gate's half of each scenario — what the row records from these lines — is `test/run/regression-gate.test.mjs`'s.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { EventEmitter } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -30,6 +30,7 @@ import {
 } from "../../scripts/test-sharded-report.mjs";
 import { poolExit, runPool, stdinIsPipe, unitResult as unitResultOf } from "../../scripts/test-sharded-pool.mjs";
 import { fileEstimate, PACK_MAX_ARG_CHARS, packUnits, planCoverageProblem, planSummary, shardArgs, shardPlan } from "../../scripts/test-harness.mjs";
+import { mergeTimings, observeProgress, readTimings, remainingBudget, timingEnvironment, timingSamples, timingState, trackContention } from "../../scripts/test-timings.mjs";
 import { judgeShards, summaryMarkdown } from "../../scripts/test-ci-summary.mjs";
 import { createRegressionGateCommand } from "@aof/work/commands/regression-gate";
 import { createTestRecord } from "@aof/work/testing/record";
@@ -557,8 +558,10 @@ export const testShardedReportTests = [
       const lines = report({ executed: 0, notFinished: pool.notFinished, notStarted: pool.notStarted });
       for (const key of ["test/a.test.mjs", "test/b.test.mjs", "test/c.test.mjs"]) assert.ok(lines.includes(`# not finished - ${key}`), `# not finished - ${key}`);
       assert.equal(lines.includes(`# not finished - ${unit.key}`), false, "the packed unit is named by its files, not as a batch");
-      const runner = await readFile(path.join(repoRoot, "scripts", "test-sharded.mjs"), "utf8");
-      assert.match(runner, /for \(const target of pool\.stopped \? \[\] :/u, "and a stopped run writes no timings");
+      const samples = timingSamples(fileTimings(pool.results), new Map(), pool.results, pool.notFinished, false);
+      assert.equal(Object.keys(samples).length, 3);
+      assert.ok(Object.values(samples).every(value => value.interrupted && value.seconds === null),
+        "a stopped run records the interruption without teaching the scheduler a duration");
     },
   },
   // m160/F-06 — a 12-worker run planned from a quieter run's timings packed 109 files into one unit, whose
@@ -899,7 +902,7 @@ async function checkpointGate(body) {
         import { writeFileSync } from "node:fs";
         import { startCheckpoint } from "${new URL("../../scripts/test-checkpoint.mjs", import.meta.url).href}";
         import { runPool } from "${new URL("../../scripts/test-sharded-pool.mjs", import.meta.url).href}";
-        import { EventEmitter } from "node:events";
+        import { EventEmitter, once } from "node:events";
         const plan = ${JSON.stringify(plan)}, file = ${JSON.stringify(report)};
         const checkpoint = startCheckpoint(file, plan, ${JSON.stringify(init)});
         await runPool(plan, { checkpoint, jobs: 1, unitTimeoutMs: 30000,
@@ -973,3 +976,110 @@ async function checkpointGate(body) {
     await rm(root, { recursive: true, force: true });
   }
 }
+
+testShardedReportTests.push(
+  {
+    name: "239/08 E1 · Concurrent partial samples retain all 1253 other timings",
+    async run() {
+      const dir = await mkdtemp(path.join(os.tmpdir(), "aof-partial-"));
+      const target = path.join(dir, "timings.json");
+      const workers = [];
+      try {
+        const before = Object.fromEntries(Array.from({ length: 1253 }, (_, i) => [
+          "test/" + i + ".mjs", { cases: i + 1, seconds: i / 10 },
+        ]));
+        await writeFile(target, JSON.stringify(before));
+        const module = new URL("../../scripts/test-timings.mjs", import.meta.url).href;
+        const code = [
+          "import { mergeTimings } from " + JSON.stringify(module) + ";",
+          "process.once('message', sample => mergeTimings(process.argv[1], 'host', sample, 100));",
+          "process.send('ready');",
+        ].join("\n");
+        const ready = [];
+        const done = [];
+        for (let i = 0; i < 2; i++) {
+          const worker = spawn(process.execPath, ["--input-type=module", "-e", code, target], {
+            stdio: ["ignore", "ignore", "inherit", "ipc"], windowsHide: true, timeout: 15_000,
+          });
+          workers.push(worker);
+          const close = once(worker, "close");
+          ready.push(Promise.race([once(worker, "message"), close]));
+          done.push(close);
+        }
+        assert.deepEqual((await Promise.all(ready)).map(([message]) => message), ["ready", "ready"]);
+        const left = { cases: 8, seconds: 13 };
+        const right = { cases: 7, seconds: 11 };
+        workers[0].send({ left });
+        workers[1].send({ right });
+        assert.deepEqual(await Promise.all(done), [[0, null], [0, null]]);
+        assert.deepEqual(JSON.parse(await readFile(target, "utf8")), { ...before, left, right });
+        const estimates = readTimings(target, "host");
+        assert.equal(estimates.left.seconds, 13);
+        assert.equal(estimates.right.seconds, 11);
+        assert.equal(Object.keys(estimates).length, 1255);
+      } finally {
+        for (const worker of workers) if (worker.exitCode == null) worker.kill();
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+  },
+  {
+    name: "239/08 E1 · Cold, warm, stale, interrupted and contended observations stay distinct",
+    async run() {
+      const dir = await mkdtemp(path.join(os.tmpdir(), "aof-history-"));
+      const target = path.join(dir, "timings.json");
+      try {
+        const host = timingEnvironment(2), other = timingEnvironment(4);
+        const sample = { cases: 4, seconds: 18 };
+        assert.equal(timingState(undefined, 4, 0), "cold");
+        mergeTimings(target, host, { file: sample }, 1);
+        const learned = readTimings(target, host).file;
+        assert.equal(learned.state, "cold");
+        assert.equal(timingState(learned, 4, 2), "warm");
+        assert.equal(timingState(learned, 3, 2), "stale");
+        assert.equal(timingState(learned, 4, 31 * 86400_000), "stale");
+        assert.equal(readTimings(target, other).file, undefined);
+        mergeTimings(target, other, { file: { cases: 4, seconds: 32 } }, 2);
+        mergeTimings(target, host, { file: { cases: 4, seconds: 15 } }, 3);
+        const partial = timingSamples({ file: { cases: 2, seconds: 7 } }, new Map([["file", 4]]), [], [], false);
+        mergeTimings(target, host, partial, 4);
+        const first = trackContention(target), second = trackContention(target);
+        assert.ok(first() && second());
+        assert.equal(trackContention(target)(), false);
+        mergeTimings(target, host, { file: { cases: 4, seconds: 80, contended: true } }, 5);
+        const history = JSON.parse(await readFile(target + ".history.json", "utf8")).file[host];
+        assert.equal(history.cold.seconds, 18);
+        assert.equal(history.warm.seconds, 15);
+        assert.equal(history.interrupted.seconds, 7);
+        assert.equal(history.contended.seconds, 80);
+        assert.equal(readTimings(target, host).file.seconds, 15);
+        assert.equal(readTimings(target, other).file.seconds, 32);
+        assert.deepEqual(JSON.parse(await readFile(target, "utf8")).file, { cases: 4, seconds: 15 });
+      } finally { await rm(dir, { recursive: true, force: true }); }
+    },
+  },
+  {
+    name: "239/08 E1 · Worker totals include retries and first failure is visible before retry",
+    async run() {
+      const emitted = [];
+      const monitor = observeProgress(null, () => 6, failure => emitted.push(failure));
+      let attempts = 0, clock = 0;
+      const pool = await runPool([{ key: "a", positions: [0] }], {
+        jobs: 1, unitTimeoutMs: 5_000, checkpoint: monitor, now: () => clock,
+        spawnUnit() {
+          attempts++;
+          clock += 2000;
+          if (attempts === 2) assert.equal(emitted.length, 1);
+          return { child: scriptedChild((attempts === 1 ? "not ok - fixture\n" : "") + "# executed 1 cases\n", attempts === 1 ? 1 : 0) };
+        },
+      });
+      assert.equal(pool.flakes.length, 1);
+      assert.deepEqual(monitor.stats, { summedSeconds: 4, retrySeconds: 2,
+        firstFailure: { seconds: 6, unit: "a", cases: ["fixture"] } });
+      assert.equal(remainingBudget(null, 5000), null);
+      assert.equal(remainingBudget(0.01 * 60_000, 100), 500);
+      assert.equal(remainingBudget(0.01 * 60_000, 700), 0);
+      assert.throws(() => remainingBudget(NaN, 0), /budget-min/);
+    },
+  },
+);

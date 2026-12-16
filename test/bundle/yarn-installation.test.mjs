@@ -429,6 +429,7 @@ export const yarnInstallationTests = [
         'testing/evidence.mjs': ['node:crypto'],
         'testing/trusted-ci.mjs': ['node:crypto', 'node:fs/promises', 'node:path', 'node:util'],
         'testing/launch-decision.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/foundation/fs'],
+        'testing/verification-time.mjs': ['node:crypto', 'node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/foundation/fs'],
         'testing/checkpoint.mjs': ['node:crypto'],
         'testing/diagnostics.mjs': ['node:path', 'node:fs/promises'],
         'importers.mjs': ['node:path', 'node:fs/promises', 'node:module'],

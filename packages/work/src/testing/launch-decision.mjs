@@ -25,24 +25,24 @@ function stop(state, detail, message) {
   throw error;
 }
 
-function explanation({ launches, commit, reason, budgetMinutes, token }) {
+function explanation({ launches, commit, reason, budgetMinutes, token, remaining }) {
   const last = launches.at(-1);
   const samples = launches.map(row => /· ([\d.]+) min\b/u.exec(row.detail)?.[1])
     .filter(Boolean).map(minutes => Math.round(Number(minutes) * 60_000));
   const estimateMs = samples.at(-1) ?? null;
-  const remainingMs = budgetMinutes && samples.length === launches.length
-    ? Math.max(0, budgetMinutes * 60_000 - samples.reduce((sum, ms) => sum + ms, 0)) : null;
+  const remainingMs = remaining ?? (budgetMinutes && samples.length === launches.length
+    ? Math.max(0, budgetMinutes * 60_000 - samples.reduce((sum, ms) => sum + ms, 0)) : null);
   return {
     token, estimateMs, remainingMs, fits: remainingMs == null || estimateMs == null ? null : estimateMs <= remainingMs,
     uncovered: "The required full inventory lacks a current pass. No targeted plan covers it.",
-    alternatives: last.result === "not-finished"
+    alternatives: last?.result === "not-finished"
       ? "Check --resume first. A checkpoint needs the same content and inventory."
       : "Use aof test --failed --dry-run for diagnosis. There is no interrupted run to resume.",
-    changed: (last.commit === commit ? "Same revision " + commit : last.commit + " to " + commit) + " · " + reason,
+    changed: (!last ? "First gate for " + commit : last.commit === commit ? "Same revision " + commit : last.commit + " to " + commit) + " · " + reason,
   };
 }
 
-export async function confirmLaunch({ item, projectRoot, record, launches, answers, commit, reason, budgetMinutes }) {
+export async function confirmLaunch({ item, projectRoot, record, launches, answers, commit, reason, budgetMinutes, remaining }) {
   const number = launches.length + 1;
   const token = item.ref + " G" + number;
   const affirmative = "Run gate " + number;
@@ -50,7 +50,7 @@ export async function confirmLaunch({ item, projectRoot, record, launches, answe
   const dir = await directory(projectRoot, record);
   const file = requestFile(dir, token);
   await mkdir(dir, { recursive: true });
-  const detail = explanation({ launches, commit, reason, budgetMinutes, token });
+  const detail = explanation({ launches, commit, reason, budgetMinutes, token, remaining });
   const previous = await readHold(file);
   let state = previous?.state;
   let at = previous?.at;
@@ -75,7 +75,7 @@ export async function confirmLaunch({ item, projectRoot, record, launches, answe
   if (!previous) {
     try {
       await writeFile(file, JSON.stringify({ token, state: "pending" }), { flag: "wx" });
-      const ordinal = number === 3 ? "third" : number === 4 ? "fourth" : number + "th";
+      const ordinal = ["", "first", "second", "third", "fourth"][number] ?? number + "th";
       const question = token + " · Run a " + ordinal + " whole-tree gate for milestone " + item.ref + "?";
       const budget = detail.fits == null ? "The estimate or remaining budget is unknown."
         : "Estimate " + detail.estimateMs + " ms, remaining " + detail.remainingMs + " ms, fits " + detail.fits + ".";

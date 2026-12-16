@@ -1,3 +1,4 @@
+import { beginVerification, verificationLine } from "../testing/verification-time.mjs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
@@ -309,6 +310,7 @@ async function checkTargeted(item, { projectRoot, config }, record = testRecord)
 }
 
 async function runRegressionGate(input, deps = {}) {
+  const requestedAt = Date.now();
   const {
     projectRoot,
     config,
@@ -400,6 +402,10 @@ async function runRegressionGate(input, deps = {}) {
 
   // This path verifies recorded checks. It never launches the full program,
   // consumes a launch allowance, or turns a partial run into a whole-tree pass.
+  const targetMinutes = config?.work?.test?.verificationMinutes;
+  const timer = targetMinutes != null && record?.decisionDirectory
+    ? await beginVerification({ dir: await record.decisionDirectory(projectRoot), ref, requestedAt,
+      kind: input.resume ? "resume" : "gate", minutes: targetMinutes }) : null;
   const evidence = await checkTargeted(item, { projectRoot, config }, record);
   if (evidence != null) {
     if (input.resume || input.again || settings.jobs != null || settings.serial) {
@@ -412,7 +418,8 @@ async function runRegressionGate(input, deps = {}) {
     const row = { commit, instant: gateInstant(input.now), scope: TARGETED_SCOPE,
       result: gateResult({ passed: true }), detail: evidence };
     await write(target, appendRegressionRow(existing, row, displayPath(target)));
-    return Object.freeze({ ref: item.ref, path: target, ...row, satisfiesDoor: satisfiesDoor(row, evidence),
+    const verification = await timer?.finish({ complete: true, result: row.result });
+    return Object.freeze({ ref: item.ref, path: target, ...row, verification, satisfiesDoor: satisfiesDoor(row, evidence),
       appended: true, run: null, notIsolated: [], notFinished: [], slowest: [], logs: null, exit: 0 });
   }
 
@@ -426,7 +433,7 @@ async function runRegressionGate(input, deps = {}) {
     let existing = null;
     try { existing = await read(target, "utf8"); } catch (error) { if (error?.code !== "ENOENT") throw error; }
     const launches = regressionLaunchRows(existing == null ? [] : parseRegressionRows(existing, displayPath(target)));
-    if (launches.length >= 2) {
+    if (launches.length >= 2 || (timer?.remaining() === 0 && input.again?.trim())) {
       const { confirmLaunch, heldTrial } = await import("../testing/launch-decision.mjs");
       if (typeof input.again !== "string" || !input.again.trim()) {
         const hold = await heldTrial({ projectRoot, record, items: async () => [item] });
@@ -439,8 +446,12 @@ async function runRegressionGate(input, deps = {}) {
       }
       const recorded = await answers(item, { workspace: { projectRoot, config }, env });
       confirmation = await confirmLaunch({ item, projectRoot, record, launches, answers: recorded,
-        commit, reason: input.again, budgetMinutes: gate?.budgetMinutes });
+        commit, reason: input.again, budgetMinutes: gate?.budgetMinutes, remaining: timer?.remaining() });
     }
+  }
+  if (timer?.remaining() === 0 && !resumed && !confirmation) {
+    throw commandError("Verification is over its time target. No automatic whole-tree restart. Inspect prior timings and checkpoints before continuing.",
+      "regression-gate-time-spent", 409);
   }
   let scratchDir = null;
   let reportPath = null;
@@ -469,6 +480,7 @@ async function runRegressionGate(input, deps = {}) {
   // environment, a piped stdin and the abort signal the keep-alive fires when the driven run stops.
   // `runBounded` ends that stdin on an abort, and the sharded runner stops its own pool when it ends.
   let observed = null;
+  const startedAt = Date.now();
   const started = clock();
   const controller = new AbortController();
   const launchEnv = cleanLaunchEnv(env);
@@ -484,9 +496,15 @@ async function runRegressionGate(input, deps = {}) {
       resolveToolchain: (declared, options) => {
         if (gateDeclared.ok !== true) return gateDeclared;
         const compiled = resolveTestToolchain(declared, options);
-        return compiled.ok === true
-          ? Object.freeze({ ok: true, toolchain: gateToolchain(compiled.toolchain, gate, { ...settings, ...programInputs }) })
-          : compiled;
+        if (!compiled.ok) return compiled;
+        const left = timer?.remaining();
+        // A continued checkpoint is still an overrun. Its original start survives.
+        const available = left === 0 && (resumed || confirmation) ? timer.targetMs : left;
+        const limited = available && mode === SHARDED && gate
+          ? { ...gate, budgetMinutes: Math.min(gate.budgetMinutes ?? Infinity, available / 60_000) } : gate;
+        const program = gateToolchain(compiled.toolchain, limited, { ...settings, ...programInputs });
+        return { ok: true, toolchain: available == null ? program :
+          { ...program, deadlineMs: Math.max(1, Math.min(compiled.toolchain.deadlineMs, program.deadlineMs, available)) } };
       },
       run: async (toolchain, files, options) => (observed = await launch(toolchain, files, { ...options, ...stoppable, launch: boundedLaunch })),
     });
@@ -503,7 +521,8 @@ async function runRegressionGate(input, deps = {}) {
     error.detail = { ref: item.ref, runId: env.AOF_RUN_ID ?? null };
     throw error;
   }
-  const minutes = Number(((clock() - started) / 60000).toFixed(1));
+  const runMs = clock() - started;
+  const minutes = Number((runMs / 60000).toFixed(1));
 
   // (5) THE ROW. A refusal from the run is recorded as RED rather than swallowed: the suite did not
   // answer, and "the toolchain is undeclared" is a thing the milestone's history should carry.
@@ -614,9 +633,11 @@ async function runRegressionGate(input, deps = {}) {
     }
   }
   if (scratchDir != null) await scratch.remove(scratchDir);
+  const verification = await timer?.finish({ startedAt, runMs, complete: !notFinished && !outcome.refusal, result: row.result });
 
   return Object.freeze({
     ref: item.ref,
+    ...(verification ? { verification } : {}),
     path: target,
     commit: row.commit,
     instant: row.instant,
@@ -798,6 +819,7 @@ const regressionGateCommand = {
         + `${result.detail == null ? "" : `\n${result.detail}`}`
         + `${result.slowest.length === 0 ? "" : `\n${result.slowest.join("\n")}`}`
         + `${result.logs == null ? "" : `\nLogs: ${result.logs}`}`
+        + verificationLine(result.verification)
         + `\nAppended to ${displayPath(result.path)}.`,
 
     json: (result) => ({ ...result, path: displayPath(result.path) }),

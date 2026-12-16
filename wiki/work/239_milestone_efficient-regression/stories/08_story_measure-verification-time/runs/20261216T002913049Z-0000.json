@@ -1,0 +1,118 @@
+{
+  "runId": "20261216T002913049Z-0000",
+  "itemRef": "239/08",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "239/08",
+      "node": null,
+      "buildRunId": "20261216T002913049Z-0000",
+      "baseline": "81b8b949e2b6a1e5ad0bb0a105dd56085b532a14",
+      "work": "wiki/work",
+      "tasks": "wiki/work/239_milestone_efficient-regression/stories/08_story_measure-verification-time/tasks",
+      "declared": [
+        {
+          "path": "scripts/test-sharded.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "scripts/test-sharded-pool.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "scripts/test-harness.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "scripts/test-timings.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "scripts/benchmark-verification.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/regression-gate.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/testing/verification-time.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/testing/test-sharded-report.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/work/TESTING.md",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        ".aof/aof.config.json",
+        "packages/work/src/commands/regression-gate.mjs",
+        "packages/work/src/commands/test.mjs",
+        "packages/work/src/testing/launch-decision.mjs",
+        "packages/work/src/testing/verification-time.mjs",
+        "scripts/benchmark-verification.mjs",
+        "scripts/test-sharded.mjs",
+        "scripts/test-timings.mjs",
+        "scripts/workspace-runtime-audit.json",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/golden/index.mjs",
+        "test/golden/work-stream-execution.test.mjs",
+        "test/golden/work-stream.test.mjs",
+        "test/run/regression-gate.test.mjs",
+        "test/testing/test-sharded-report.test.mjs",
+        "wiki/work/TESTING.md",
+        "wiki/work/239_milestone_efficient-regression/stories/08_story_measure-verification-time/tasks/00_budget.feature"
+      ],
+      "blockers": [],
+      "after": "09bc851f8562443d2d21ab77568cd85499f7192c",
+      "paths": [
+        ".aof/aof.config.json",
+        "packages/work/src/commands/regression-gate.mjs",
+        "packages/work/src/commands/test.mjs",
+        "packages/work/src/testing/launch-decision.mjs",
+        "packages/work/src/testing/verification-time.mjs",
+        "scripts/benchmark-verification.mjs",
+        "scripts/test-sharded.mjs",
+        "scripts/test-timings.mjs",
+        "scripts/workspace-runtime-audit.json",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/golden/index.mjs",
+        "test/golden/work-stream-execution.test.mjs",
+        "test/golden/work-stream.test.mjs",
+        "test/run/regression-gate.test.mjs",
+        "test/testing/test-sharded-report.test.mjs",
+        "wiki/work/TESTING.md"
+      ]
+    }
+  },
+  "createdAt": "2026-12-16T00:29:13.049Z",
+  "updatedAt": "2026-12-16T00:37:03.993Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

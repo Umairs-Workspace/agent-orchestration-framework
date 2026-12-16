@@ -43,6 +43,7 @@
       "style": ".aof/diagrams/style.md"
     },
     "test": {
+      "verificationMinutes": 30,
       "instructions": "wiki/work/TESTING.md",
       "command": "node",
       "args": [

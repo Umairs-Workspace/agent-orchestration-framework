@@ -335,6 +335,60 @@ async function ciFixture(ledger, ref, binding) {
 
 export const regressionGateTests = [
   {
+    name: "239/08 E2 · a restart preserves setup, queue, reporting, unfinished work and the 30 minute window",
+    run: () => withGateFixture(async ({ root, item, run }) => {
+      const { beginVerification, verificationLine } = await import("../../packages/work/src/testing/verification-time.mjs");
+      const minute = 60_000;
+      const epoch = Date.now() - 31 * minute;
+      let time = epoch + minute;
+      const begin = requestedAt => beginVerification({ dir: root, ref: item.ref, requestedAt,
+        minutes: 30, kind: "gate", now: () => time, monotonic: () => time });
+      const first = await begin(epoch);
+      time = epoch + 22 * minute;
+      const a = await first.finish({ startedAt: epoch + minute, runMs: 20 * minute, complete: false, result: "not-finished" });
+      assert.equal(a.remainingMs, 8 * minute);
+      assert.equal(a.setupMs, minute);
+      assert.equal(a.reportingMs, minute);
+      // New invocation, no shared timer object. Count the idle minute exactly once.
+      time += minute;
+      const retry = await begin(time);
+      assert.equal(retry.remaining(), 7 * minute);
+      time += 8 * minute;
+      const b = await retry.finish({ runMs: 8 * minute, complete: false, result: "not-finished" });
+      assert.equal(b.elapsedMs, 31 * minute);
+      assert.equal(b.attempts, 2);
+      assert.equal(b.unfinished, 2);
+      assert.equal(b.overrun, true);
+      assert.equal(b.complete, false);
+      assert.match(verificationLine(b), /Over target/u);
+      const config = config144(GATE_144);
+      config.work.test.verificationMinutes = 30;
+      const deps = { config, record: { decisionDirectory: async () => root } };
+      await assert.rejects(run({ deps, runSuite: assert.fail }), { code: "regression-gate-time-spent" });
+    }),
+  },
+  {
+    name: "239/08 E2 · the real gate passes the remaining interval, reports a timeout and keeps its first request",
+    run: () => withGateFixture(async ({ root, item, run }) => {
+      const { beginVerification } = await import("../../packages/work/src/testing/verification-time.mjs");
+      const first = Date.now() - 22 * 60_000;
+      await beginVerification({ dir: root, ref: item.ref, requestedAt: first, minutes: 30, kind: "named" });
+      const config = config144({ ...GATE_144, budgetArgs: ["--budget-min", "{minutes}"] });
+      config.work.test.verificationMinutes = 30;
+      const deps = { config, record: { decisionDirectory: async () => root, openLedger: async () => ({ ok: false }) } };
+      const result = await run({ deps, runSuite: async (_, { resolveToolchain }) => {
+        const { toolchain } = resolveToolchain(config, { projectRoot: root });
+        assert.ok(toolchain.deadlineMs <= 8 * 60_000 && toolchain.deadlineMs > 0);
+        assert.ok(Number(toolchain.args.at(-1)) <= 8 && Number(toolchain.args.at(-1)) > 0);
+        return { ...suiteResult({ exit: 1 }), runner: { outcome: "deadline-expired", deadlineMs: toolchain.deadlineMs } };
+      }});
+      assert.equal(result.verification.first, first);
+      assert.equal(result.verification.unfinished, 2);
+      assert.equal(result.result, "not-finished");
+      assert.equal(result.satisfiesDoor, false);
+    }),
+  },
+  {
     name: "239/04 E2 · signed CI requires operator trust, exact provenance, complete inventory and clean passes",
     run: () => withGateFixture(async ({ root, item }) => {
       const ledger = { ok: true, store: path.join(root, ".git", "aof", "test-records"), content: COMMIT,

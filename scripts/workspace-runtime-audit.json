@@ -460,7 +460,7 @@
     "kind": "child-process",
     "expression": "execFile(\"git\", args, { cwd, timeout: timeoutMs, windowsHide: true }, (error, stdout, stderr) =>\n      resolve({\n        stdout: String(stdout ?? \"\"),\n        stderr: String(stderr ?? \"\"),\n        status: error ? (typeof error.code === \"number\" ? error.code : 1) : 0,\n      }))",
     "digest": "e45b0aba4f94bfe7a064715e6b6a3ce6e2779a4e682737861598b04cead9420b",
-    "sourceDigest": "8975ce579a0a161d10ee3f4346c5e149ac2df943d898fee06abcba7b91c06694",
+    "sourceDigest": "0157461886fa390c23ba2230eca26b6754c3367300b2dd1693f8ef877da21b5a",
     "reason": "Git-only bounded comparison reader; no application module entry."
   },
   {
@@ -478,6 +478,14 @@
     "digest": "e79e40a38a29f89a7d2517d6bfad2c8c831db55d08ca1456916747c19cad7bb8",
     "sourceDigest": "cb724fabc2b847e6d2e6f89c7942fbfd8b1c7a317eef4017db5b97d3197a5f34",
     "reason": "Intentional isolated child imports the governed runner to enumerate runtime case names, with the parent enforcing a deadline."
+  },
+  {
+    "file": "scripts/benchmark-verification.mjs",
+    "kind": "child-process",
+    "expression": "spawn(process.execPath, unit.args, { cwd: repo, windowsHide: true, env, stdio: [\"ignore\", \"pipe\", \"pipe\"] })",
+    "digest": "0e151fca8c9c155b3814cbbb96e48100ef6a77e63127fdc0ff4ea6936a4518d8",
+    "sourceDigest": "616e1db9f5c6f751eb7a4a8736293bba4e215bf5558a182da1aad32aaefa91a6",
+    "reason": "239/08 runs a fixed local comparison with an isolated home, fixed Node arguments and piped output. No project-supplied command is evaluated."
   },
   {
     "file": "scripts/build-sea.mjs",
@@ -812,7 +820,7 @@
     "kind": "child-process",
     "expression": "execFileSync(\"git\", [\"rev-parse\", \"--path-format=absolute\", \"--git-common-dir\"], { cwd: repo, encoding: \"utf8\", windowsHide: true })",
     "digest": "03bcf3b387dd17cab6cc2432a220dbe3f5ad3a683af658b629645a5ce5975c96",
-    "sourceDigest": "568c5324ecc014db02c4c788c3e9f7d96ce14334e47c322736d6748e1fe612d0",
+    "sourceDigest": "91eb268e399d736be57bfff5262150d7e052ceb856beff2d1ee6b579829f2c3e",
     "reason": "Repository test tooling: asks git for the main checkout (the common git dir) so a run from a detached worktree reads and writes the shared test timings."
   },
   {
@@ -820,7 +828,7 @@
     "kind": "computed-import",
     "expression": "import(pathToFileURL(path.join(repo, \"scripts\", \"test.mjs\")).href)",
     "digest": "cea6ed1d26bddda67f6d953504e66dbcf26c4371124d1cdbe5a78e8ed7c744b9",
-    "sourceDigest": "568c5324ecc014db02c4c788c3e9f7d96ce14334e47c322736d6748e1fe612d0",
+    "sourceDigest": "91eb268e399d736be57bfff5262150d7e052ceb856beff2d1ee6b579829f2c3e",
     "reason": "Repository test tooling: imports `scripts/test.mjs`'s assembled registry and each registered suite file, to map every registered case to its file by identity before sharding."
   },
   {
@@ -828,7 +836,7 @@
     "kind": "computed-import",
     "expression": "import(pathToFileURL(file).href)",
     "digest": "157543e2e2f928070ac3d45cc6cdbdc13ed54a580d73cd3b48c2e137b1c3945c",
-    "sourceDigest": "568c5324ecc014db02c4c788c3e9f7d96ce14334e47c322736d6748e1fe612d0",
+    "sourceDigest": "91eb268e399d736be57bfff5262150d7e052ceb856beff2d1ee6b579829f2c3e",
     "reason": "Repository test tooling: imports `scripts/test.mjs`'s assembled registry and each registered suite file, to map every registered case to its file by identity before sharding."
   },
   {
@@ -836,7 +844,7 @@
     "kind": "computed-import",
     "expression": "import(pathToFileURL(path.join(integrationDir, \"support\", \"feature-runner.mjs\")).href)",
     "digest": "b0f8535ade1e8e3014c2b92870732e37c8991961d96f1a54906506975ca179fc",
-    "sourceDigest": "568c5324ecc014db02c4c788c3e9f7d96ce14334e47c322736d6748e1fe612d0",
+    "sourceDigest": "91eb268e399d736be57bfff5262150d7e052ceb856beff2d1ee6b579829f2c3e",
     "reason": "Repository test tooling: imports the integration lane's own feature discovery (`test/integration/support/feature-runner.mjs`) so each feature is planned as its own unit."
   },
   {
@@ -844,7 +852,7 @@
     "kind": "child-process",
     "expression": "spawn(process.execPath, args, { cwd: repo, windowsHide: true, env: { ...env, AOF_GLOBAL_HOME: home, AOF_TEST_CLAUDE_HOME: home } })",
     "digest": "e606bd0f184b738afba10f7b112b4bc437b88b308fca36596bd8eb12e3922fc3",
-    "sourceDigest": "568c5324ecc014db02c4c788c3e9f7d96ce14334e47c322736d6748e1fe612d0",
+    "sourceDigest": "91eb268e399d736be57bfff5262150d7e052ceb856beff2d1ee6b579829f2c3e",
     "reason": "Repository test tooling: runs each shard unit (`scripts/test-shard.mjs`), each integration feature (`test/integration/cli.mjs <feature>`, in-process) and the cargo lane (`scripts/test.mjs --lanes-only` with no feature selected) as a node child with its own isolated AOF_GLOBAL_HOME. Each unit also gets its home as AOF_TEST_CLAUDE_HOME (160/ADR-013 §2), so the claude folder trust a unit writes lands in its own temporary home, never the operator's ~/.claude.json."
   },
   {
