@@ -1,6 +1,7 @@
 import { normaliseReport } from "../grade.mjs";
 import { isExcludedTest, isSuiteFile } from "../testing/suites.mjs";
 import { readPlan } from "../plan-store.mjs";
+import { diagnoseFailure, failureKind, renderDiagnosis } from "../testing/diagnostics.mjs";
 
 // Application composition supplies execution, the importer scan and shared work services.
 export function createTestCommand({ walkSuiteFiles, changedFiles, changedBetween = null, scanImporters, workspaceExportMap, launchRunner, resolveTestToolchain, testRecord = null, storyWorkItems = null, readRuns = null, isRunning = null, baselineServices = null, noProgressBound = null }) {
@@ -98,6 +99,8 @@ function result(fields) {
     // `--suggest`'s answer (210/ADR-003): the changed set, each suite it reaches and how, the files
     // that reach none, and every specifier the scan could not resolve. Null on every other form.
     suggestion: fields.suggestion ?? null,
+    diagnosis: fields.diagnosis ?? null,
+    dryRun: fields.dryRun === true,
     // The story whose running run refused `--all` (210/ADR-007), or null.
     storyWork: fields.storyWork ?? null,
     // 210/ADR-004–006 — this run's place in a fix chain, the base its failures were measured on,
@@ -326,6 +329,8 @@ async function runTest(input, deps = {}) {
     }
   }
 
+  const dryRun = input?.dryRun === true;
+  if (dryRun && form !== "failed") return refused(form, FORM_CONFLICT, "--dry-run requires --failed. Nothing was launched.", { verbose });
   const proposal = form === "suggest" && input.item !== undefined;
   if (!proposal && (input.base !== undefined || input.intended !== undefined)) {
     return refused(form, "test-item-form", "--base and --intended require --suggest --item <ref>.", { verbose });
@@ -360,6 +365,7 @@ async function runTest(input, deps = {}) {
   const compiled = resolveToolchain(config, { projectRoot });
   if (compiled.ok !== true) return refused(form, compiled.code, compiled.message, { verbose });
   const toolchain = compiled.toolchain;
+  const diagnose = row => diagnoseFailure(row, { projectRoot, instructions: toolchain.instructions });
 
   // The suggestion reads suite text through the scan, which walks the roots itself.
   if (form === "suggest") {
@@ -387,25 +393,42 @@ async function runTest(input, deps = {}) {
   let chain = null;
   if (form === "failed") {
     const opened = record == null ? null : await record.openLedger({ projectRoot }).catch(() => null);
-    const root = opened?.ok === true ? await record.findNewestRed(opened) : null;
+    const root = opened?.ok === true ? await record.findNewestRed(opened, { includeIncomplete: true }) : null;
     if (root == null) {
       return refused(form, FAILED_NO_RED, `no red run is on record for this worktree, so there is no fix round to start. Run the suites by name: \`aof test <suite>… --reason "<why>"\`.`, { verbose });
     }
     if (root.stopped != null) return refused(form, FIX_STOPPED, handOver(root.stopped), { verbose, stopped: root.stopped });
-    const strays = root.failures.filter((failure) => failure.file == null);
-    if (strays.length > 0) {
-      return refused(form, FAILED_UNATTRIBUTED, `the newest red holds ${strays.length === 1 ? "a failure" : "failures"} with no suite — ${strays.map((failure) => failure.case).join(", ")} — so a fix round cannot know what to rerun. Run the suites by name: \`aof test <suite>… --reason "<why>"\`.`, { verbose });
+    const diagnosis = await diagnose(root);
+    const present = new Set(whole);
+    const strays = root.failures.filter(f => !f.file || !present.has(posix(f.file)) ||
+      (Array.isArray(root.selected) && !root.selected.includes(posix(f.file))));
+    if (!root.failures.length || strays.length) {
+      const cases = strays.map(f => f.case).join(", ") || "no attributed case";
+      return refused(form, FAILED_UNATTRIBUTED, `Cannot identify a current suite for ${cases}. Locate the case in the runner's file report or search the suite sources, then run by name: \`aof test <suite>… --reason "<why>"\`.`, { verbose, diagnosis, dryRun });
     }
     const since = await readBetween({ projectRoot, from: root.key, to: opened.key });
     if (since.ok !== true) return refused(form, since.code, since.message, { verbose });
-    const reach = since.changed.length === 0 ? [] : (await scan({ projectRoot, changed: [...since.changed], roots: toolchain.roots, suffixes: toolchain.suiteSuffixes, exclude: toolchain.exclude, exportMap: await exportMap(projectRoot) })).selected;
-    const present = new Set(whole);
-    const rerun = [...new Set([...root.failures.map((failure) => posix(failure.file)), ...reach])].filter((file) => present.has(file)).sort();
-    if (rerun.length === 0) {
-      return refused(form, FAILED_NO_RED, `the newest red's suites (${[...new Set(root.failures.map((failure) => failure.file))].join(", ")}) are no longer suites in this tree. Run the suites by name: \`aof test <suite>… --reason "<why>"\`.`, { verbose });
+    const scanned = since.changed.length === 0 ? { selected: [] }
+      : await scan({ projectRoot, changed: [...since.changed], roots: toolchain.roots, suffixes: toolchain.suiteSuffixes, exclude: toolchain.exclude, exportMap: await exportMap(projectRoot) });
+    // A missing build affects its entire named batch. Never expand a gate's
+    // "all" into a retry. Include changed suites themselves and their consumers.
+    const retry = diagnosis.kind === "build" && Array.isArray(root.selected)
+      ? root.selected : root.failures.map(f => f.file);
+    const impacted = new Set([...retry.map(posix), ...since.changed, ...scanned.selected]);
+    const rules = config?.work?.test?.selection?.rules;
+    if (rules?.length && since.changed.length) {
+      const { mappedSuites } = await import("../testing/planner.mjs");
+      for (const { suite } of mappedSuites(since.changed, rules)) impacted.add(suite);
     }
+    const selected = whole.filter(file => impacted.has(file));
+    const preview = { form, verbose, diagnosis, dryRun, selected, total: whole.length, parent: root.id, round: (root.round ?? 0) + 1 };
+    if (selected.length === whole.length) {
+      return refused(form, "test-fix-whole-inventory", "This retry covers the whole inventory. Isolate the failure with a focused probe and leave full coverage to the regression gate.", preview);
+    }
+    if (dryRun) return result(preview);
+    if (diagnosis.buildPresent === false) return refused(form, "test-prerequisite-missing", "Restore the missing prerequisite before retrying.", preview);
     ledger = opened;
-    chain = { root, parent: root.id, round: (root.round ?? 0) + 1, selected: rerun };
+    chain = { root, ...preview };
   }
 
   // A NAMED SUITE MUST BE A SUITE: under the declared predicate, and present. Every name that is not
@@ -441,8 +464,12 @@ async function runTest(input, deps = {}) {
       if (ledger.ok === true) {
         flight = fresh
           ? { lock: await record.tryLock(ledger, asked), reclaimed: false }
-          : await record.acquire(ledger, asked, { deadlineMs: toolchain.deadlineMs });
-        if (flight.answer != null) return answeredFrom(flight.answer, selection, flight.reclaimed);
+          : await record.acquire(ledger, asked, { deadlineMs: toolchain.deadlineMs,
+            ...(chain?.diagnosis.buildPresent ? { ignoreAnswer: chain.parent } : {}) });
+        if (flight.answer != null) {
+          const diagnosis = flight.answer.exit ? await diagnose(flight.answer) : null;
+          return answeredFrom(flight.answer, { ...selection, diagnosis }, flight.reclaimed);
+        }
       }
     } catch (error) {
       ledger = { ok: false, reason: `the record store could not be read (${error?.code ?? error?.message ?? error})` };
@@ -462,7 +489,9 @@ async function runTest(input, deps = {}) {
     const report = readReport(observed, toolchain.report.format, owner != null);
 
     const failed = report.failures.length > 0 || report.contradiction || !report.ok;
+    const issue = failed && !report.failures.length ? failureKind(`${observed.stderr ?? ""}\n${observed.stdout ?? ""}`) : null;
     const runner = Object.freeze({
+      ...(issue ? { issue } : {}),
       outcome: observed.outcome,
       attempted: observed.attempted,
       exitCode: observed.exitCode ?? null,
@@ -478,7 +507,13 @@ async function runTest(input, deps = {}) {
     // itself. A pre-existing failure still makes the run red.
     let failures = report.failures;
     let measured = null;
-    if (failures.length > 0 && baseline != null) {
+    const diagnosis = exit ? await diagnose({ failures, runner }) : null;
+    // Environmental faults need a host probe before spending a second run on
+    // the base. They stay red and cannot be labelled pre-existing.
+    if (failures.length && baseline && !["assertion", "attribution"].includes(diagnosis.kind)) {
+      measured = { baseline: { reason: diagnosis.probe } };
+      failures = failures.map(f => Object.freeze({ ...f, preExisting: "unmeasured" }));
+    } else if (failures.length > 0 && baseline != null) {
       measured = await baseline.measure({
         projectRoot,
         config,
@@ -537,7 +572,7 @@ async function runTest(input, deps = {}) {
       }
     }
 
-    return result({ ...selection, launched: true, runner, report: labelled, exit, recorded, notRecorded, reclaimed: flight?.reclaimed === true, round: chain?.round ?? 0, parent: chain?.parent ?? null, baseline: measured?.baseline ?? null, stopped });
+    return result({ ...selection, launched: true, diagnosis, runner, report: labelled, exit, recorded, notRecorded, reclaimed: flight?.reclaimed === true, round: chain?.round ?? 0, parent: chain?.parent ?? null, baseline: measured?.baseline ?? null, stopped });
   } finally {
     if (flight?.lock != null) await record.releaseLock(flight.lock);
   }
@@ -635,9 +670,12 @@ function renderResult(out) {
   if (out.refusal != null) {
     lines.push(`not ok - aof test refused: ${out.refusal.code}`);
     lines.push(out.refusal.message);
+    if (out.diagnosis) lines.push(renderDiagnosis(out.diagnosis));
     return lines.join("\n");
   }
   if (out.form === "suggest") return renderSuggestion(out);
+  if (out.diagnosis) lines.push(renderDiagnosis(out.diagnosis));
+  if (out.dryRun) return [...lines, ...out.selected, `Retry ${out.selected.length} of ${out.total} suites · nothing ran`].join("\n");
 
   // THE CASES IN EMITTED ORDER. Failures-only prints the failing rows; `--verbose` prints a row for
   // every case as well, so the verbose output is the same lines plus more.
@@ -692,6 +730,7 @@ const testCommand = {
       reason: { type: ["string", "null"] },
       suggest: { type: "boolean" },
       failed: { type: "boolean" },
+      dryRun: { type: "boolean" },
       all: { type: "boolean" },
       verbose: { type: "boolean" },
       fresh: { type: "boolean" },
@@ -718,13 +757,14 @@ const testCommand = {
   cli: {
     route: ["test"],
     spec: {
-      usage: 'aof test <suite>… --reason "<why>" [--item <ref>] | --suggest [--item <ref> --base <revision> [--intended <paths>]] | --failed | --all [--fresh] [--verbose] [--json]',
+      usage: 'aof test <suite>… --reason "<why>" [--item <ref>] | --suggest [--item <ref> --base <revision> [--intended <paths>]] | --failed [--dry-run] | --all [--fresh] [--verbose] [--json]',
       flags: {
         item: { type: "string", description: "propose checks or record evidence for this milestone" },
         base: { type: "string", description: "item base revision to compare with the current checkout for --suggest --item" },
         intended: { type: "string", description: "comma-separated provisional paths to include in --suggest --item" },
         reason: { type: "string", description: "why these suites — required by a named run, and recorded beside its result" },
         suggest: { type: "boolean", description: "list the suites a working-tree change reaches (imports, via a helper, or names it) — runs nothing" },
+        dryRun: { type: "boolean", description: "inspect the failure and the proposed --failed retry without launching tests" },
         failed: { type: "boolean", description: "a fix round: the last red's failures plus the suites the fix reaches" },
         all: { type: "boolean", description: "the whole tree — refused inside story work, where the whole tree is the gate's" },
         verbose: { type: "boolean", description: "restore the full stream — adds the passing rows, removes nothing" },
@@ -740,6 +780,7 @@ const testCommand = {
       reason: options.reason ?? null,
       suggest: options.suggest === true,
       failed: options.failed === true,
+      ...(options.dryRun ? { dryRun: true } : {}),
       all: options.all === true,
       verbose: options.verbose === true,
       fresh: options.fresh === true,

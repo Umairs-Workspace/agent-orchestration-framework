@@ -945,6 +945,9 @@
         "failed": {
           "type": "boolean"
         },
+        "dryRun": {
+          "type": "boolean"
+        },
         "all": {
           "type": "boolean"
         },
@@ -962,7 +965,7 @@
         "test"
       ],
       "spec": {
-        "usage": "aof test <suite>… --reason \"<why>\" [--item <ref>] | --suggest [--item <ref> --base <revision> [--intended <paths>]] | --failed | --all [--fresh] [--verbose] [--json]",
+        "usage": "aof test <suite>… --reason \"<why>\" [--item <ref>] | --suggest [--item <ref> --base <revision> [--intended <paths>]] | --failed [--dry-run] | --all [--fresh] [--verbose] [--json]",
         "flags": {
           "item": {
             "type": "string",
@@ -983,6 +986,10 @@
           "suggest": {
             "type": "boolean",
             "description": "list the suites a working-tree change reaches (imports, via a helper, or names it) — runs nothing"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "inspect the failure and the proposed --failed retry without launching tests"
           },
           "failed": {
             "type": "boolean",

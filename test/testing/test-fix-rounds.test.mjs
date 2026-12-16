@@ -156,6 +156,114 @@ const baselineTrees = async (root) => {
 };
 
 export const testFixRoundsTests = [
+  {
+    name: "239/03 E1 · inspect the missing board without launching, then repeat only the CLI pair",
+    run: () => withRepo(async root => {
+      const other = Array.from({ length: 38 }, (_, i) => `test/other-${i}.test.mjs`);
+      const inventory = [...other, A, B];
+      const test = { command: "node", args: ["runner.mjs"], selectArgs: ["{file}"], roots: ["test"],
+        report: { format: "tap" }, instructions: "TESTING.md", deadlineMs: 10000 };
+      await write(root, {
+        ".aof/aof.config.json": JSON.stringify({ name: "fixture", runtimes: ["claude"], work: { dir: "./wiki/work", test } }),
+        ".gitignore": "apps/ui/dist/\nlaunches\n",
+        "TESTING.md": "Prerequisites: Build the board.\n",
+        ...Object.fromEntries(inventory.map(file => [file, ""])),
+        "runner.mjs": `
+          import { appendFileSync, existsSync } from "node:fs";
+          const files = process.argv.slice(2);
+          appendFileSync("launches", JSON.stringify(files) + "\\n");
+          for (const file of files) {
+            if (file === "${A}" && !existsSync("apps/ui/dist/index.html")) {
+              console.log("not ok - shows the board\\nENOENT apps/ui/dist/index.html");
+              process.exitCode = 1;
+            } else console.log("ok - " + file);
+            console.log("# file " + file + " 0.01 1");
+          }
+        `,
+      });
+      await commit(root, "CLI fixture");
+      const cli = async (...args) => {
+        const result = await runBounded({ command: process.execPath, args: [path.join(REPO, "packages/core/bin/aof.mjs"), "test", ...args, "--json"], cwd: root, deadlineMs: 20000 });
+        const out = JSON.parse(result.stdout);
+        assert.equal(out.refusal, null, out.refusal?.message ?? out.error ?? result.stderr);
+        return out;
+      };
+      const green = await cli(...other, "--reason", "38 controls");
+      assert.equal(green.exit, 0);
+      const red = await cli(A, B, "--reason", "CLI board");
+      assert.equal(red.exit, 1);
+      assert.equal(red.diagnosis.case, "shows the board");
+      assert.equal(red.diagnosis.buildPresent, false);
+      const preview = await cli("--failed", "--dry-run");
+      assert.equal(preview.launched, false);
+      assert.deepEqual(preview.selected, [A, B]);
+      assert.match(testCommand.cli.render(preview), /shows the board.*apps\/ui\/dist\/index.html is missing/u);
+      assert.equal(preview.total, 40);
+      await write(root, { "apps/ui/dist/index.html": "<html></html>" });
+      const retry = await cli("--failed");
+      assert.equal(retry.exit, 0);
+      assert.equal(retry.parent, red.recorded.id);
+      assert.equal(retry.recorded.key, red.recorded.key, "ignored build never changed the source snapshot");
+      const launches = (await readFile(path.join(root, "launches"), "utf8")).trim().split("\n").map(line => JSON.parse(line));
+      assert.deepEqual(launches, [other.sort(), [A, B], [A, B]]);
+      const ledger = await records.openLedger({ projectRoot: root });
+      assert.equal((await records.findAnswer(ledger, other)).id, green.recorded.id);
+    }, { "README.md": "CLI fixture\n" }),
+  },
+  {
+    name: "239/03 E2 · include shared fixture consumers and mapped consumers, refuse a whole inventory retry",
+    run: () => withRepo(async root => {
+      const D = "test/d.test.mjs";
+      await write(root, { "test/fixtures/common.mjs": "export const value = 1;", [B]: "import './fixtures/common.mjs';", [D]: "" });
+      const config = { work: { test: { selection: { rules: [{ paths: ["test/fixtures/**"], suites: [C] }] } } } };
+      const inventory = [...WHOLE, D];
+      const stubs = deps(root, { config, walk: async () => inventory });
+      const red = await runTest({ files: [A], reason: "initial failure" }, { ...stubs, run: runner(() => failing(1)).run });
+      assert.equal(red.diagnosis.kind, "assertion");
+      await touch(root, "test/fixtures/common.mjs");
+      const pass = runner(() => passing);
+      const retry = await runTest({ failed: true }, { ...stubs, run: pass.run });
+      assert.equal(retry.exit, 0);
+      assert.deepEqual(pass.launches.map(row => row.files), [[A, B, C]]);
+      await touch(root, D);
+      const full = await runTest({ failed: true }, { ...stubs, run: assert.fail });
+      assert.equal(full.refusal?.code, "test-fix-whole-inventory");
+      assert.equal(full.launched, false);
+    }),
+  },
+  {
+    name: "239/03 E2 · startup, service, storage and missing attribution call for host probes without trials",
+    run: () => withRepo(async root => {
+      for (const [message, kind, probe] of [
+        ["process startup timed out", "startup", /version command/u],
+        ["service never became ready", "service", /readiness endpoint/u],
+        ["storage latency", "storage", /local read and write/u],
+        ["unknown case", "attribution", /suite source/u],
+      ]) {
+        const observed = { ...observedOf({}), stderr: message, stdout: kind === "attribution" ? "not ok - unknown case" : "",
+          status: 1, exitCode: 1, outcome: kind === "startup" ? "deadline-expired" : "exited" };
+        const red = await runTest({ files: [A], fresh: true, reason: "fault fixture" }, deps(root, { run: async () => observed }));
+        assert.equal(red.diagnosis.kind, kind);
+        const out = await runTest({ failed: true }, deps(root, { run: assert.fail }));
+        assert.equal(out.refusal?.code, FAILED_UNATTRIBUTED);
+        assert.match(testCommand.cli.render(out), probe);
+        assert.equal(out.launched, false);
+      }
+    }),
+  },
+  {
+    name: "239/03 · item history keeps gate and named reds across snapshots without granting evidence",
+    run: () => withRepo(async root => {
+      const initial = await records.openLedger({ projectRoot: root });
+      const named = await records.writeRecord(initial, { item: "17", selected: [A], scope: "named", outcome: "exited", exit: 1, failures: [{ case: "earlier", file: A }] });
+      await touch(root);
+      const ledger = await records.openLedger({ projectRoot: root });
+      const gate = await records.writeRecord(ledger, { item: "17", source: "gate", scope: "all", outcome: "exited", exit: 1, failures: [{ case: "lost" }] });
+      await records.writeRecord(ledger, { item: "18", scope: "all", outcome: "exited", exit: 0 });
+      assert.deepEqual((await records.itemHistory(ledger, "17")).map(row => row.id), [gate.id, named.id]);
+      assert.deepEqual(await records.itemTests({ ...ledger, content: ledger.key }, "17"), []);
+    }),
+  },
   // ── 00 · a fix round reruns the failing suites plus everything the fix can reach ──────────────
   {
     name: "210/05 E1 · the failing suite and the suite the fix reaches run, and nothing else",
@@ -181,7 +289,8 @@ export const testFixRoundsTests = [
       await writeFile(path.join(root, "src/util.mjs"), "export const util = 3;\n");
       await writeFile(path.join(root, "src/other.mjs"), "export const other = 3;\n");
       const stub = runner(() => passing);
-      await runTest({ failed: true }, deps(root, { run: stub.run }));
+      // 239/03 keeps this gate's three attributed failures and a passing bystander.
+      await runTest({ failed: true }, deps(root, { run: stub.run, walk: async () => [...WHOLE, "test/d.test.mjs"] }));
       assert.deepEqual(stub.launches.map((launch) => launch.files), [[A, B, C]]);
     }),
   },
