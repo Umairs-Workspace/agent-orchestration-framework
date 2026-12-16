@@ -37,6 +37,8 @@ export const challengeTests = [{
       await writeFile(file, original);
       const first = await report(conflict);
       assert.deepEqual(await report(conflict), first);
+      // The tail of the disputed sentence crosses into the next clause.
+      await assert.rejects(report({ ...conflict, clause: "manifest name.\nStay" }), /already open/u);
       const state = await recordChallenge({ workDir, projectRoot }, { ref: "08", challenges: true });
       assert.equal(state.records.length, 3);
       assert.deepEqual(state.pending.map(row => row.id), [first.id]);

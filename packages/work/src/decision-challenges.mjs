@@ -116,13 +116,17 @@ export async function recordChallenge({ workDir, projectRoot }, { ref: owner, ch
     const items = await listItems(workDir);
     for (const ref of [owner, ...report.affected]) check(!unique(items, ref).archived, "Name live affected work.");
     const block = await readBlock(workDir, items, report.decision);
-    locate(project(block, report.decision, records), report.clause);
+    const effective = project(block, report.decision, records);
+    const start = locate(effective, report.clause);
     const entry = { ...report, source: digest(block) };
     const id = digest(entry);
     if (!records.some(row => row.id === id)) {
       if (entry.kind === "contradiction") {
-        const other = pending.find(row => row.decision === entry.decision
-          && (row.clause.includes(entry.clause) || entry.clause.includes(row.clause)));
+        const other = pending.find(row => {
+          if (row.decision !== entry.decision) return false;
+          const at = locate(effective, row.clause);
+          return start < at + row.clause.length && at < start + entry.clause.length;
+        });
         // Reporting the same observation from another role or phase must not buy another attempt.
         if (other && other.owner === owner && digest(other.affected) === digest(entry.affected)
             && ["clause", "counterexample", "consequence", "evidence", "assumption", "overturn"].every(key => other[key] === entry[key])) {

@@ -109,14 +109,21 @@ Rationale: Include every named consumer, importer, changed suite and control fou
 - Suite: test/arch/graph/acd-graphify-backend-selection.test.mjs
 - Suite: test/arch/graph/acd-graphify-backend-via-command.test.mjs
 - Suite: test/arch/loop/acd-cap-exhaustion-returns-to-the-plan.test.mjs
+- Suite: test/arch/loop/acd-clock-counts-attempts.test.mjs
 - Suite: test/arch/loop/acd-lifecycle-verbs-own-stop-and-resume.test.mjs
 - Suite: test/arch/loop/acd-loop-ask-answered-from-discord.test.mjs
 - Suite: test/arch/loop/acd-loop-ask-reaches-every-face.test.mjs
 - Suite: test/arch/loop/acd-loop-ask-single-home.test.mjs
 - Suite: test/arch/loop/acd-loop-ask-waits-in-place.test.mjs
 - Suite: test/arch/loop/acd-loop-cap-single-home.test.mjs
+- Suite: test/arch/loop/acd-loop-concurrency-single-home.test.mjs
+- Suite: test/arch/loop/acd-loop-family-boundary.test.mjs
 - Suite: test/arch/loop/acd-loop-module-import-boundary.test.mjs
+- Suite: test/arch/loop/acd-loop-narrates-in-flight.test.mjs
+- Suite: test/arch/loop/acd-loop-probe-contract.test.mjs
+- Suite: test/arch/loop/acd-loop-reads-the-plan.test.mjs
 - Suite: test/arch/loop/acd-loop-stop-request-single-home.test.mjs
+- Suite: test/arch/loop/acd-loop-stop-settles-the-run.test.mjs
 - Suite: test/arch/memory/acd-assets-spell-aof-memory.test.mjs
 - Suite: test/arch/memory/acd-auto-memory-source.test.mjs
 - Suite: test/arch/memory/acd-learning-edge-reaches-every-cut.test.mjs
@@ -127,6 +134,7 @@ Rationale: Include every named consumer, importer, changed suite and control fou
 - Suite: test/arch/memory/acd-memory-ranking.test.mjs
 - Suite: test/arch/memory/acd-memory-recall-contract.test.mjs
 - Suite: test/arch/memory/acd-recall-pick-single-home.test.mjs
+- Suite: test/arch/mesh/acd-declarations-ride-the-one-data-command.test.mjs
 - Suite: test/arch/planning/acd-one-promotion-engine.test.mjs
 - Suite: test/arch/planning/acd-plan-restates-no-declared-path.test.mjs
 - Suite: test/arch/planning/acd-planning-cowork-install-unconfirmed.test.mjs
@@ -135,6 +143,7 @@ Rationale: Include every named consumer, importer, changed suite and control fou
 - Suite: test/arch/practices/acd-design-system-practice.test.mjs
 - Suite: test/arch/practices/acd-off-renders-no-practice-prose.test.mjs
 - Suite: test/arch/run/acd-outcome-single-index-seam.test.mjs
+- Suite: test/arch/run/acd-progress-ledger-consumed.test.mjs
 - Suite: test/arch/session/acd-session-driver-mesh-blind.test.mjs
 - Suite: test/arch/session/acd-session-driver-single-home.test.mjs
 - Suite: test/arch/store/acd-codex-output-ownership.test.mjs
@@ -154,6 +163,7 @@ Rationale: Include every named consumer, importer, changed suite and control fou
 - Suite: test/arch/work/acd-guardrail-permission.test.mjs
 - Suite: test/arch/work/acd-in-review-runs-the-ratchet.test.mjs
 - Suite: test/arch/work/acd-memory-vocabulary-one-home.test.mjs
+- Suite: test/arch/work/acd-next-walkers-exclude-archived.test.mjs
 - Suite: test/arch/work/acd-number-null-safe.test.mjs
 - Suite: test/arch/work/acd-phase-brief-bounded-in-writer.test.mjs
 - Suite: test/arch/work/acd-phase-brief-single-bag.test.mjs
@@ -189,6 +199,7 @@ Rationale: Include every named consumer, importer, changed suite and control fou
 - Suite: test/loop/decision-challenge.test.mjs
 - Suite: test/loop/drive-command-phase-drivers.test.mjs
 - Suite: test/loop/loop-bounds.test.mjs
+- Suite: test/loop/loop-cap-exhaustion-carries-the-record.test.mjs
 - Suite: test/loop/loop-command-refusals.test.mjs
 - Suite: test/loop/loop-command-resume.test.mjs
 - Suite: test/loop/loop-command-wave.test.mjs

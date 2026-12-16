@@ -995,47 +995,28 @@ export function createLoopShell({
     return cycles;
   }
 
-  function recoveredReviewRounds(runs, loopRunId) {
-    const rounds = new Map();
-    for (const run of Array.isArray(runs) ? runs : []) {
-      if (run?.state !== "done"
-        || run?.brief?.loop?.loopRunId !== loopRunId
-        || run?.brief?.loop?.phase !== "build"
-        || run?.brief?.progress?.continuation === true) continue;
-      rounds.set(run.itemRef, (rounds.get(run.itemRef) ?? 0) + 1);
-    }
-    for (const [ref, completedContinues] of rounds) rounds.set(ref, Math.max(0, completedContinues - 1));
-    return rounds;
-  }
-
-  function recoveredReviewBlockerCounts(runs, loopRunId) {
-    const counts = new Map();
-    for (const run of Array.isArray(runs) ? runs : []) {
-      if (run?.state !== "done"
-        || run?.brief?.loop?.loopRunId !== loopRunId
-        || run?.brief?.loop?.phase !== "build") continue;
-      const count = run?.brief?.review?.admittedBlockerCount;
-      if (Number.isSafeInteger(count) && count > 0) counts.set(run.itemRef, count);
-    }
-    return counts;
-  }
-
-  function recoveredProgressStates(runs, loopRunId) {
-    const records = (Array.isArray(runs) ? runs : []).filter((run) =>
-      run?.brief?.loop?.loopRunId === loopRunId
-      && run?.brief?.loop?.phase === "build");
-    const byId = new Map(records.map((run) => [run.runId, run]));
-    const states = new Map();
+  function recoverBuildProgress(runs, loopRunId) {
+    const records = (Array.isArray(runs) ? runs : []).filter(run =>
+      run?.brief?.loop?.loopRunId === loopRunId && run?.brief?.loop?.phase === "build");
+    const byId = new Map(records.map(run => [run.runId, run]));
+    const reviewRounds = new Map(), reviewBlockerCounts = new Map(), progressStates = new Map();
     for (const run of records) {
-      const progress = run?.brief?.progress;
+      const { itemRef, brief, state } = run;
+      const { progress, review } = brief;
+      if (state === "done") {
+        // The first completed build starts the review. Only subsequent builds spend a round.
+        if (progress?.continuation !== true) reviewRounds.set(itemRef, (reviewRounds.get(itemRef) ?? -1) + 1);
+        const count = review?.admittedBlockerCount;
+        if (Number.isSafeInteger(count) && count > 0) reviewBlockerCounts.set(itemRef, count);
+      }
       if (!Number.isSafeInteger(progress?.resets) || progress.resets < 0) continue;
-      states.set(run.itemRef, {
+      progressStates.set(itemRef, {
         resets: progress.resets,
         attemptRun: typeof progress.attemptRunId === "string" ? byId.get(progress.attemptRunId) ?? null : run,
         summary: progress.summary ?? null,
       });
     }
-    return states;
+    return { reviewRounds, reviewBlockerCounts, progressStates };
   }
 
   // runLoopLaunch(input, ctx) — THE LAUNCH BODY (131/03, task 06 ruling 7): everything the `cli.launch`
@@ -1190,9 +1171,7 @@ export function createLoopShell({
     // Only explicit resume reconstructs either from this loop lineage; an
     // ordinary invocation's fresh id makes both maps start empty.
     const cycles = reconstructCycleCounts(resolved.resume.runs, loopRunId);
-    const reviewRounds = recoveredReviewRounds(resolved.resume.runs, loopRunId);
-    const reviewBlockerCounts = recoveredReviewBlockerCounts(resolved.resume.runs, loopRunId);
-    const progressStates = recoveredProgressStates(resolved.resume.runs, loopRunId);
+    const { reviewRounds, reviewBlockerCounts, progressStates } = recoverBuildProgress(resolved.resume.runs, loopRunId);
     // Baselines this process has measured or read back, keyed by ref — runs minted in this process
     // are not in `resolved.resume.runs`, so the map is what stops a second measurement.
     const gradeBaselines = new Map();

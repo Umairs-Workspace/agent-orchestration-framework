@@ -33,13 +33,17 @@ Inline checks examined scope, the data passed to the reviewer, attempt accountin
 
 ## Regression scope
 
-The recommendation from c70cd799 included a conservative full fallback for shared suite indexes, the command inventory and unclassified prompt, golden and work files. SPEC.md includes all 130 individually identified suites and 40 additional consumers and controls. The isolated supply-chain audit reported zero warnings, the UI built, 85 native cases passed and a post-generation dry run found all 261 outputs current.
+The recommendation from c70cd799 included a conservative full fallback for shared suite indexes, the command inventory and unclassified prompt, golden and work files. SPEC.md includes the original 130 individually identified suites, 40 additional consumers and controls, and 11 further suites identified after the loop and cap changes. The isolated supply-chain audit reported zero warnings, the UI built, 85 native cases passed and a post-generation dry run found all 261 outputs current.
 
 FF-7106 caught missing declarations for twelve unchanged Codex outputs. The story now lists them. The repeated check passed while the story was still open. The loop socket fixture required host access and passed there.
 
 The first 233/02 review (20261216T204846016Z-0001) reproduced a stale binding when a fenced example copied the full ADR. The declared story test failed with the old manifest name. The reader now uses the structural heading offset and checks the block before splicing. The same test passed with the server binding, original neutrality clause and unchanged source.
 
 The worker import control caught eager loading of the new decision module. Deferring the read until brief compilation restored the existing graph. FF-12404 still expected the expression from before 9d14d0ef. Its check now follows the same cap from the plan through the existing helper and verifies that only a higher explicit limit can lift it. The loop behaviour is unchanged. Both controls passed.
+
+The package test identified the new work module's import of the existing command error API. The package inventory now names that one external dependency. FF-23301 also rejects partially overlapping quotes before they can strand a queued challenge.
+
+The base loop command exceeded the 2,392-line limit by 17 lines following the cap changes. Its three scans of the same build history now share one traversal. A comparison with the original on 5,000 seeded histories produced identical round, blocker and progress maps. The limit is unchanged. Only the source fingerprint moved for the audited Git invocation.
 
 ## Retrospective scope
 
