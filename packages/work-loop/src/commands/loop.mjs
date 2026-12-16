@@ -1084,8 +1084,15 @@ export function createLoopShell({
   // just before it returns a state: the RAW act (the loop document's `actShape` drops `remedy`), the
   // loop's `startedAt`, its level, the workspace, and whether it was a `Nothing to resume`. A body
   // that throws calls no sink: its death is the next `--resume`'s to report.
+  // A step's drive ceiling: its plan budget, else the loop's cap, lifted by an explicit `--cap`.
+  function stepCapOf(facts, phase, cap, explicitCap) {
+    const planned = facts?.plan?.caps?.[phase];
+    if (planned == null) return cap;
+    return Number.isSafeInteger(explicitCap) && explicitCap > planned ? explicitCap : planned;
+  }
+
   async function runLoopBody(input, suppliedCtx = {}) {
-    const { boundaryProceeds, revisingBefore } = await import("../decision-review/boundary.mjs");
+    const { boundaryProceeds, createDecisionGate, revisingBefore } = await import("../decision-review/boundary.mjs");
     const { recordLoopStart } = await import("../loop-start.mjs");
     const end = { act: null, startedAt: null, level: null, workspace: null, nothingToResume: false };
     // `let`, for exactly one reassignment below: once the stop source is composed, every drive's
@@ -1892,7 +1899,10 @@ export function createLoopShell({
         let key = `${act.ref}\0${act.phase}`;
         const priorCycle = cycles.get(key) ?? 0;
         let cycle = fix?.progressContinuation === true || (act.phase === "refine" && revising != null) ? Math.max(1, priorCycle) : priorCycle + 1;
-        const stepCap = facts?.plan?.caps?.[act.phase] ?? resolved.cap; // 229/ADR-003 §5 — the step's own budget
+        // 229/ADR-003 §5 — the step's own budget. An explicit `--cap` lifts it and never lowers it, as it
+        // already does for the run's attempts and the member fuse (voice-vox-web 406, 2026-12-16: the halt
+        // named `--cap` and the plan's copied default refused every raised resume).
+        const stepCap = stepCapOf(facts, act.phase, resolved.cap, input?.cap);
         if (cycle > stepCap) {
           // milestone 124 / story 01 (ADR-005 §2) — THE SHELL ASKS INSTEAD OF DECIDING. This site
           // minted its own `cap-exhausted` halt and returned, which is how the range ended one
@@ -2119,7 +2129,7 @@ export function createLoopShell({
             ref: act.ref,
             phase: act.phase,
             brief,
-          }, bookkeeping, { ...ladderOptions, now: input.now, ...(facts?.plan?.caps?.[act.phase] != null ? { cap: facts.plan.caps[act.phase] } : {}) });
+          }, bookkeeping, { ...ladderOptions, now: input.now, ...(facts?.plan?.caps?.[act.phase] != null ? { cap: stepCapOf(facts, act.phase, resolved.cap, input?.cap) } : {}) });
           phaseRun = retried.phaseRun;
           // A park the ladder handed back (task 01, ruling 8) is the shell's to name: the stop when one
           // stands, the question otherwise — through the ladder's own halt below.
@@ -2224,24 +2234,19 @@ export function createLoopShell({
   // apart). Only a raised ceiling admits another attempt, and an explicit `--cap` wins on resume and
   // becomes the retry's `maxAttempts`, so that halt names the one-more override. A plan re-entry
   // halt is the same shape: its count is rebuilt from the run records on resume, so a bare resume
-  // trips it again at once (voice-vox-web 406, 2026-12-16), and a raised `--cap` re-enters only when
-  // the loop's cap is the one that tripped: a step's plan budget is its own ceiling (229/ADR-003 §5),
-  // which `--cap` does not move, so that halt names the plan instead.
-  const planBudgetTripped = (state) => state.act?.producer === "engine:plan-re-entry>=cap"
-    && Number.isSafeInteger(state.act.cap) && state.act.cap !== state.cap;
+  // trips it again at once (voice-vox-web 406, 2026-12-16), and only a raised `--cap` re-enters. The
+  // raised cap lifts a step's plan budget too (`stepCapOf`).
+  const RAISED_CAP_PRODUCERS = new Set(["run-store:attempts-exhausted", "engine:plan-re-entry>=cap"]);
   function loopResumeCommand(state) {
     const resume = `aof work resume ${state.scope}`;
-    const raisable = state.act?.producer === "run-store:attempts-exhausted" || (state.act?.producer === "engine:plan-re-entry>=cap" && !planBudgetTripped(state));
-    return raisable && Number.isSafeInteger(state.cap) ? `${resume} --cap ${state.cap + 1}` : resume;
+    const exhausted = RAISED_CAP_PRODUCERS.has(state.act?.producer) && Number.isSafeInteger(state.cap);
+    return exhausted ? `${resume} --cap ${state.cap + 1}` : resume;
   }
 
-  // The halt's remedy for the announcement: a halt a bare `--resume` cannot clear says what does,
-  // because the announcement's own resume line is that bare `--resume`.
+  // The halt's remedy for the announcement: a halt a bare `--resume` cannot clear names the raised
+  // ceiling, because the announcement's own resume line is that bare `--resume`.
   function loopHaltRemedy(state) {
-    if (planBudgetTripped(state)) {
-      return `${state.act.ref} spent its plan's budget of ${state.act.cap} for ${state.act.phase ?? "this step"}, which --cap does not raise, so aof work resume halts again until the budget in its execution/plan.json is raised (aof:assess).`;
-    }
-    if (!["run-store:attempts-exhausted", "engine:plan-re-entry>=cap"].includes(state.act?.producer) || !Number.isSafeInteger(state.cap)) return null;
+    if (!RAISED_CAP_PRODUCERS.has(state.act?.producer) || !Number.isSafeInteger(state.cap)) return null;
     const spent = state.act.producer === "engine:plan-re-entry>=cap"
       ? `The plan was re-entered all ${state.cap} times`
       : `The run spent all ${state.cap} attempts`;
