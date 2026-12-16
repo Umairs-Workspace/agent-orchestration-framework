@@ -69,7 +69,10 @@ import { testImporterScanTests } from "./test-importer-scan.test.mjs";
 // 210/05: bounded fix rounds — the round's selection, the chain's stop rules and the work's base.
 import { testFixRoundsTests } from "./test-fix-rounds.test.mjs";
 
+import { testSelectionReplayTests } from "./test-selection-replay.test.mjs";
+
 export const tests = [
+  ...testSelectionReplayTests,
   ...testImporterScanTests,
   ...testFixRoundsTests,
   // milestone 72 / story 02 - the test command's face (tasks 00-02) plus FF-7204.

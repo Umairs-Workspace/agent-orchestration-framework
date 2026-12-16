@@ -1,0 +1,76 @@
+{
+  "runId": "20261216T000515766Z-0000",
+  "itemRef": "239/02",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "239/02",
+      "node": null,
+      "buildRunId": "20261216T000515766Z-0000",
+      "baseline": "d1584d76214bf0b2cb744828d592309f07e32748",
+      "work": "wiki/work",
+      "tasks": "wiki/work/239_milestone_efficient-regression/stories/02_story_evaluate-selection/tasks",
+      "declared": [
+        {
+          "path": "scripts/test-selection-replay.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/selection/incidents.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/testing/test-selection-replay.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/testing/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".github/workflows/test.yml",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        ".github/workflows/test.yml",
+        "packages/work/package.json",
+        "scripts/test-selection-replay.mjs",
+        "test/fixtures/selection/incidents.json",
+        "test/testing/index.mjs",
+        "test/testing/test-selection-replay.test.mjs",
+        "wiki/work/239_milestone_efficient-regression/stories/02_story_evaluate-selection/tasks/00_compare.feature"
+      ],
+      "blockers": [],
+      "after": "7a1144c4ed91b97f6a767156b3230593668b00d3",
+      "paths": [
+        ".github/workflows/test.yml",
+        "packages/work/package.json",
+        "scripts/test-selection-replay.mjs",
+        "test/fixtures/selection/incidents.json",
+        "test/testing/index.mjs",
+        "test/testing/test-selection-replay.test.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-16T00:05:15.766Z",
+  "updatedAt": "2026-12-16T00:14:37.900Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}
