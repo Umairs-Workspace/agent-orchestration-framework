@@ -1,9 +1,9 @@
 {
   "runId": "20261216T182811393Z-0001",
   "itemRef": "232/01",
-  "state": "running",
+  "state": "done",
   "attempt": 1,
-  "outcome": null,
+  "outcome": "done",
   "sessionId": "01a2801c-ad18-7691-8b16-1572e924f590",
   "brief": {
     "phase": "review",
@@ -23,42 +23,73 @@
             "total": 0
           },
           "latest": {
-            "input": 302464,
-            "output": 1281,
-            "cacheRead": 263311,
+            "input": 1246805,
+            "output": 3235,
+            "cacheRead": 1191698,
             "cacheCreate": 0,
-            "reasoningOutput": 37,
-            "total": 303745
+            "reasoningOutput": 186,
+            "total": 1250040
           },
           "tokens": {
-            "input": 302464,
-            "output": 1281,
-            "cacheRead": 263311,
+            "input": 1246805,
+            "output": 3235,
+            "cacheRead": 1191698,
             "cacheCreate": 0,
-            "reasoningOutput": 37,
-            "total": 303745
+            "reasoningOutput": 186,
+            "total": 1250040
           },
-          "lastActivityAt": "2026-12-16T18:29:31.922Z",
+          "lastActivityAt": "2026-12-16T18:33:23.648Z",
           "approvalsReviewer": "auto_review",
-          "approvalPolicy": "on-request"
+          "approvalPolicy": "on-request",
+          "reviews": [
+            {
+              "reviewId": "dd7c5ca9-9d16-4940-980e-cdedd964afcc",
+              "targetItemId": "exec-b72948ca-3834-4c93-897a-e0dfffb7fe9a",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797445805252,
+              "completedAtMs": 1797445808372,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "20557679-9815-4be2-810c-d41734bffddc",
+              "targetItemId": "exec-2f880645-b426-4433-9868-7e48d31cad07",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797445882091,
+              "completedAtMs": 1797445884837,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            }
+          ],
+          "activity": null
         }
       ],
       "tokens": {
-        "input": 302464,
-        "output": 1281,
-        "cacheRead": 263311,
+        "input": 1246805,
+        "output": 3235,
+        "cacheRead": 1191698,
         "cacheCreate": 0,
-        "reasoningOutput": 37,
-        "total": 303745
+        "reasoningOutput": 186,
+        "total": 1250040
       },
       "costUsd": null,
       "costUnavailable": "native-cost-not-reported",
       "usageUnavailable": null,
-      "lastActivityAt": "2026-12-16T18:29:31.922Z"
+      "lastActivityAt": "2026-12-16T18:33:23.648Z"
+    },
+    "reviewResult": {
+      "status": "incomplete",
+      "reason": "review-modified-tree",
+      "detail": "the review changed .agents/skills/aof-build/procedure.md, .agents/skills/aof-refine/procedure.md, .agents/skills/aof-retrospective/procedure.md, .claude/commands/aof/build.md, .claude/commands/aof/refine.md, .claude/commands/aof/retrospective.md, .opencode/commands/aof/build.md, .opencode/commands/aof/refine.md, .opencode/commands/aof/retrospective.md, packages/acd/assets/commands/build.md, packages/acd/assets/commands/refine.md, packages/acd/assets/commands/retrospective.md, packages/acd/assets/manifest.json, packages/acd/assets/v2/commands/build.md, packages/acd/assets/v2/commands/refine.md, packages/acd/assets/v2/variants/codex/workflow.md, packages/acd/assets/variants/codex/workflow.md, packages/core/src/application/bindings/commands/drive.mjs, packages/core/src/application/bindings/commands/start.mjs, packages/core/src/application/bindings/mesh/worker-execution.mjs, packages/mesh/src/worker-execution.mjs, packages/work-loop/src/commands/drive.mjs, packages/work-loop/src/commands/lifecycle.mjs, packages/work-loop/test/runtime/phases.suite.mjs, packages/work/package.json, packages/work/src/commands/continue.mjs, packages/work/src/commands/item-status.mjs, packages/work/src/guardrails/brief.mjs, packages/work/src/guardrails/evidence.mjs, packages/work/src/guardrails/index.mjs, test/fixtures/application/command-inventory.json, test/golden/baselines/work-init/all-practices/project/.agents/skills/aof-refine/procedure.md.golden, test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/refine.md.golden, test/golden/baselines/work-init/all-practices/project/.opencode/commands/aof/refine.md.golden, test/golden/baselines/work-init/default/project/.agents/skills/aof-build/procedure.md.golden, test/golden/baselines/work-init/default/project/.agents/skills/aof-refine/procedure.md.golden, test/golden/baselines/work-init/default/project/.agents/skills/aof-retrospective/procedure.md.golden, test/golden/baselines/work-init/default/project/.claude/commands/aof/build.md.golden, test/golden/baselines/work-init/default/project/.claude/commands/aof/refine.md.golden, test/golden/baselines/work-init/default/project/.claude/commands/aof/retrospective.md.golden, test/golden/baselines/work-init/default/project/.opencode/commands/aof/build.md.golden, test/golden/baselines/work-init/default/project/.opencode/commands/aof/refine.md.golden, test/golden/baselines/work-init/default/project/.opencode/commands/aof/retrospective.md.golden, test/golden/baselines/work-update/customised-update/project/.claude/commands/aof/refine.md.golden, test/loop/drive-command-phase-drivers.test.mjs, wiki/guardrails.md",
+      "lens": "security"
     }
   },
   "createdAt": "2026-12-16T18:28:11.393Z",
-  "updatedAt": "2026-12-16T18:28:12.549Z",
+  "updatedAt": "2026-12-16T18:33:24.258Z",
   "failureReason": null,
   "heartbeatAt": "2026-12-16T18:28:12.549Z",
   "retryOf": null,
