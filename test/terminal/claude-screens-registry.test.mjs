@@ -28,7 +28,7 @@ import { BRIEF, ESC, SUBMIT_KEY, drive, pasteOf, sleep, waitUntil, withRegistry 
 
 const PROMPT = "❯";
 const OPTION = "Yes, I trust this folder";
-const IDS = ["ready", "trust", "mcp-approval", "first-run", "login", "usage-limit"];
+const IDS = ["ready", "trust", "mcp-approval", "first-run", "login", "resume-picker", "usage-limit"];
 // The registry the consent walk is proved over: the shipped one, with `trust` the consent it was until 215.
 const CONSENT_REGISTRY = Object.freeze(CLAUDE_SCREENS.map((entry) => (entry.id === "trust" ? Object.freeze({ ...entry, action: "consent", option: OPTION }) : entry)));
 const DOWN = `${ESC}[B`;
@@ -107,13 +107,14 @@ const BLOCKED = (id, sessionId = null) => ({ outcome: "failed", failureReason: "
 export const claudeScreensRegistryTests = [
   // ── task 01 — the registry holds the six v1 screens ──────────────────────────────────────────
   {
-    // 215 Q5 — `trust` is a `fail` now, so the shipped registry holds no consent and names no option.
-    name: "138/01 task01 — the registry is the six v1 entries in ADR-003's order, with their actions (trust a fail since 215), and no update-notice",
+    // 215 Q5 — `trust` is a `fail` now and names no option; the one consent is the resume picker
+    // (406/01, 2026-12-16), answered with the session as it is.
+    name: "138/01 task01 — the registry is the six v1 entries in ADR-003's order plus the resume picker, with their actions (trust a fail since 215), and no update-notice",
     run: () => {
       assert.deepEqual(CLAUDE_SCREENS.map((entry) => entry.id), IDS);
-      assert.deepEqual(CLAUDE_SCREENS.map((entry) => entry.action), ["type", "fail", "fail", "fail", "fail", "wait"]);
+      assert.deepEqual(CLAUDE_SCREENS.map((entry) => entry.action), ["type", "fail", "fail", "fail", "fail", "consent", "wait"]);
       assert.equal(CLAUDE_SCREENS.find((entry) => entry.id === "trust").option, undefined);
-      assert.equal(CLAUDE_SCREENS.some((entry) => entry.action === "consent"), false);
+      assert.deepEqual(CLAUDE_SCREENS.filter((entry) => entry.action === "consent").map((entry) => [entry.id, entry.option]), [["resume-picker", "Resume full session as-is"]]);
       assert.equal(CLAUDE_SCREENS.some((entry) => entry.id === "update-notice"), false);
     },
   },
@@ -125,6 +126,7 @@ export const claudeScreensRegistryTests = [
     ["mcp-approval.multi.json", ["mcp-approval"]],
     ["first-run.json", ["first-run"]],
     ["login.json", ["login"]],
+    ["resume-picker.json", ["resume-picker"]],
     ["usage-limit.json", ["ready", "usage-limit"]],
   ].map(([fixture, claimed]) => ({
     name: `138/01 task01 outline — each recording is claimed by its own entry [${fixture} → ${claimed.join(" and ")}]`,
@@ -139,6 +141,7 @@ export const claudeScreensRegistryTests = [
     ["mcp-approval.multi", "2 new MCP servers found in this project"],
     ["first-run", "Choose the text style that looks best with your terminal"],
     ["login", "Select login method:"],
+    ["resume-picker", "Resuming the full session uses a lot of your usage limits. 2. Resume full session as-is"],
   ].map(([entry, words]) => ({
     name: `138/01 task01 outline — a working session that quotes a dialog is not that dialog [${entry}]`,
     run: async () => {
@@ -176,6 +179,30 @@ export const claudeScreensRegistryTests = [
       } finally {
         sink.restore();
       }
+    },
+  },
+  {
+    // 406/01 (2026-12-16) — unanswered, the picker sat to the ready cap on every retry of the session.
+    name: "406/01 — the shipped registry answers the resume picker with the full session: one Down, one Enter, and the directive follows on the input box",
+    run: async () => {
+      const ready = await chunksOf("ready");
+      const picker = await chunksOf("resume-picker");
+      let entered = false;
+      const run = drive({
+        options: withRegistry(CLAUDE_SCREENS),
+        onWrite: (chunk, pty) => {
+          if (chunk === DOWN) pty.emit(`${ESC}[20;1H${ESC}[2K    1. Resume from summary (instant, recommended)${ESC}[21;1H${ESC}[2K  ${PROMPT} 2. Resume full session as-is`);
+          else if (chunk === SUBMIT_KEY && !entered) { entered = true; pty.emitAll(ready); }
+        },
+      });
+      await waitUntil(() => run.pty.subscribed);
+      run.pty.emitAll(picker);
+      await waitUntil(() => run.pty.writes.length >= 4);
+      await sleep(30);
+      assert.deepEqual(run.pty.writes, [DOWN, SUBMIT_KEY, pasteOf(BRIEF.command), SUBMIT_KEY]);
+      assert.equal(run.pty.killed, false, "the session is not stopped");
+      run.pty.exit(0);
+      assert.equal((await run.pending).outcome, "done");
     },
   },
   ...[
