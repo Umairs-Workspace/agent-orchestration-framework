@@ -16,3 +16,7 @@ Use the cross-project contract lesson from milestone 12 to test delivery across 
 - [ ] `@executable` suite green
 - [ ] Fitness functions green
 - [ ] `@manual` demonstration signed off
+
+## Refinement
+
+Base 9d14d0efe81b82dfcac162959e9a92048fce9e2b. AOF resolved acceptance criteria and disabled decision review. The framing and architecture recalls used lexical fallback. The earlier renderer and resume lessons call for checking output on disk and actual runtime input. Decide each obligation separately. Approval precedes two consumers, asset rendering and just-in-time decision guidance.

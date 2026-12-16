@@ -113,6 +113,14 @@ function resourceWarnings(resources, requestedRuntimes, options, prefix = "resou
       const resource = mergeRuntimeOverride(source, runtime);
       if (resource.kind === "rule" && runtime === "codex") {
         const scope = codexGuidanceScope(resource.paths);
+        const selector = resource._aofSource?.guidance?.selector;
+        if (selector && selector !== resource.paths[0]) warnings.push(adapterWarning({
+          code: ADAPTER_WARNING_CODES.lossyRuntimeMapping,
+          path: `${prefix}[${index}].paths`, kind: "rule", id: resource.id, runtime,
+          generatedPath: scope.path,
+          reason: `Codex scopes guidance to ${scope.path}. The narrower selector ${selector} is advisory.`,
+          remediation: "Review the path condition in the generated guidance."
+        }));
         if (scope.unsafe || scope.advisory) warnings.push(adapterWarning({
           code: scope.unsafe ? ADAPTER_WARNING_CODES.skippedRuntimeOutput : ADAPTER_WARNING_CODES.lossyRuntimeMapping,
           path: `${prefix}[${index}].paths`, kind: "rule", id: resource.id, runtime,

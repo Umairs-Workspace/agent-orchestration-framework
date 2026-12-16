@@ -9,6 +9,7 @@
 // Every binding the registry spread for a suite is spread here — including both of the two
 // that four suites in this tree export, which a one-binding-per-file index would halve.
 
+import { guidanceApprovalTests } from "./acd-guidance-approval.test.mjs";
 import { archTests as guardrailPermissionTests } from "./acd-guardrail-permission.test.mjs";
 import { archTests as decisionReviewTests } from "./acd-decision-review.test.mjs";
 import { archTests as deliveryResolutionTests } from "./acd-delivery-resolution.test.mjs";
@@ -239,6 +240,7 @@ export const tests = [
   ...acdPlanWrittenOnlyByAssessTests,
   // milestone 229 / story 06 — FF-22907.
   ...acdRenamedCommandsGoneTests,
+  ...guidanceApprovalTests,
   ...guardrailPermissionTests,
   ...decisionReviewTests,
   ...deliveryResolutionTests,

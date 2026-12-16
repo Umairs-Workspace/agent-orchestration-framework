@@ -1,0 +1,89 @@
+{
+  "runId": "20261216T182249590Z-0000",
+  "itemRef": "232/01",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "232/01",
+      "node": "node-6eb3",
+      "buildRunId": "20261216T182249590Z-0000",
+      "baseline": "f2ca4172ebe8fc9b1b58afdaa5a9acab3bd891f3",
+      "work": "wiki/work",
+      "tasks": "wiki/work/232_milestone_lessons-guide-agents/stories/01_story_render-project-rules/tasks",
+      "declared": [
+        {
+          "path": "packages/core/src/application/bindings/dsl.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/render-plan.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/adapter-warnings.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/guidance-rules.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/guidance-rules.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/index.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/core/src/adapter-warnings.mjs",
+        "packages/core/src/application/bindings/dsl.mjs",
+        "packages/core/src/guidance-rules.mjs",
+        "packages/core/src/render-plan.mjs",
+        "packages/work/src/guardrails/guidance.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "packages/work/src/guardrails/project.mjs",
+        "test/bundle/guidance-rules.test.mjs",
+        "test/bundle/index.mjs",
+        "test/support/archive-guidance.mjs",
+        "wiki/work/232_milestone_lessons-guide-agents/stories/01_story_render-project-rules/tasks/00_apply.feature"
+      ],
+      "blockers": [],
+      "after": "99dd457031faa7fa3a8252738620cca7a7f2c4ca",
+      "paths": [
+        "packages/core/src/adapter-warnings.mjs",
+        "packages/core/src/application/bindings/dsl.mjs",
+        "packages/core/src/guidance-rules.mjs",
+        "packages/core/src/render-plan.mjs",
+        "packages/work/src/guardrails/guidance.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "packages/work/src/guardrails/project.mjs",
+        "test/bundle/guidance-rules.test.mjs",
+        "test/bundle/index.mjs",
+        "test/support/archive-guidance.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-16T18:22:49.590Z",
+  "updatedAt": "2026-12-16T18:28:04.832Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-6eb3",
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

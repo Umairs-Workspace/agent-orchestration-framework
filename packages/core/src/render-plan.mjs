@@ -1,5 +1,5 @@
 import path from "node:path";
-import { rm, rmdir } from "node:fs/promises";
+import { lstat, rm, rmdir } from "node:fs/promises";
 import { writeText } from "@aof/foundation/fs";
 import { hashContent, hashFileIfExists, LOCK_VERSION } from "./lock.mjs";
 import { renderConfigOutputs } from "./adapters.mjs";
@@ -9,14 +9,30 @@ import { checkCodexTarget, coAuthoredOutput, codexJournalPath, mergeCoAuthoredOu
 
 export async function createRenderPlan(config, options = {}) {
   const outputs = renderConfigOutputs(config, options);
+  // Persist this provenance with the ordinary resource metadata. Withdrawal
+  // must still recognise a reviewed rule after it vanishes from the config.
+  for (const output of outputs) {
+    if (output.source?._aofSource?.guidance) output.resource.guidance = true;
+  }
   return groupDesiredOutputs(outputs);
+}
+
+async function checkApplyTarget(output, options) {
+  await checkCodexTarget(output, options);
+  if (!output.resource?.guidance) return;
+  try {
+    const stat = await lstat(output.absolutePath);
+    if (!stat.isFile() || stat.nlink !== 1) throw new Error("Guidance requires an unshared regular file.");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
 }
 
 export async function planApplyActions(desiredOutputs, previousLock, options = {}) {
   const priorEntries = new Map(lockFiles(previousLock).map((entry) => [normalizePath(entry.path), entry]));
   // 204/ADR-002 §3: every co-authored output takes the path Codex's take: target preflight, intent
   // in the apply journal before the write, and its ownership recorded in the lock.
-  const owned = output => output.runtime === "codex" || coAuthoredOutput(output);
+  const owned = output => output.runtime === "codex" || coAuthoredOutput(output) || output.resource?.guidance;
   const journal = desiredOutputs.some(owned)
     ? await readCodexJournal(options.targetDir ?? process.cwd()) : null;
   const journalEntries = new Map(lockFiles(journal).map(entry => [normalizePath(entry.path), entry]));
@@ -27,7 +43,7 @@ export async function planApplyActions(desiredOutputs, previousLock, options = {
     const key = normalizePath(output.path);
     let prior = priorEntries.get(key);
     if (owned(output)) {
-      try { await checkCodexTarget(output, options); }
+      try { await checkApplyTarget(output, options); }
       catch (error) { actions.push({ ...action("conflict", output, error.reason ?? error.message), code: error.code }); continue; }
     }
     const currentHash = await hashFileIfExists(output.absolutePath);
@@ -38,7 +54,9 @@ export async function planApplyActions(desiredOutputs, previousLock, options = {
         if (recovery?.hash === currentHash) prior = recovery;
         let prepared = output;
         if (coAuthoredOutput(output)) prepared = await mergeCoAuthoredOutput(output, prior);
-        else if (currentHash && !prior && !options.force) {
+        else if (output.resource?.guidance && currentHash && (!prior?.resource?.guidance || currentHash !== prior.hash)) {
+          throw Object.assign(new Error("Unowned or edited guidance must be reconciled before applying the rule."), { code: "guidance-output-conflict" });
+        } else if (currentHash && !prior && !options.force) {
           throw new Error(`unowned target collides with ${output.path}; run with --force to overwrite it`);
         } else if (currentHash && prior && currentHash !== prior.hash && !options.force) {
           throw new Error(`AOF-owned target ${output.path} differs from the recorded render; run with --force to overwrite it`);
@@ -106,7 +124,7 @@ export async function planApplyActions(desiredOutputs, previousLock, options = {
     };
 
     if (owned(prior)) {
-      try { await checkCodexTarget(staleOutput, options); }
+      try { await checkApplyTarget(staleOutput, options); }
       catch (error) { actions.push({ ...action("conflict", staleOutput, error.reason ?? error.message), code: error.code }); continue; }
     }
     const currentHash = await hashFileIfExists(absolutePath);
@@ -126,8 +144,8 @@ export async function planApplyActions(desiredOutputs, previousLock, options = {
       continue;
     }
 
-    // 238 — --force removes a retired render even when it was edited: managed files come from source control.
-    if (currentHash === prior.hash || options.force) {
+    // Retiring a lesson can remove only its unchanged render, even under --force.
+    if (currentHash === prior.hash || (options.force && !prior.resource?.guidance)) {
       actions.push({ ...action("delete", staleOutput, "previously generated file is no longer desired"),
         ...(owned(prior) ? { expectedCurrentHash: currentHash, targetDir: options.targetDir ?? process.cwd(), global: Boolean(options.global) } : {}) });
       continue;
@@ -164,7 +182,7 @@ export async function executeApplyActions(actions) {
   // Recheck every Codex target together before the first mutation. A file changed
   // since dry planning is a refusal, never permission to overwrite the new bytes.
   for (const item of actions.filter(item => item.expectedCurrentHash !== undefined)) {
-    await checkCodexTarget(item, { targetDir: item.targetDir, global: item.global });
+    await checkApplyTarget(item, { targetDir: item.targetDir, global: item.global });
     if (await hashFileIfExists(item.absolutePath) !== item.expectedCurrentHash) throw new Error(`codex-output-conflict: ${item.path}: target changed after planning`);
   }
   await recordCodexApply(actions);
@@ -356,7 +374,8 @@ function mergeCodexAgents(group) {
     hash: hashContent(content),
     resource: {
       id: sorted.map((output) => output.resource.id).join("+"),
-      kind: "rule"
+      kind: "rule",
+      ...(sorted.some(output => output.resource.guidance) ? { guidance: true } : {})
     },
     sources: sorted.map((output) => output.resource)
   };

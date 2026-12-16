@@ -1,0 +1,99 @@
+{
+  "runId": "20261216T182811393Z-0001",
+  "itemRef": "232/01",
+  "state": "running",
+  "attempt": 1,
+  "outcome": null,
+  "sessionId": "01a2801c-ad18-7691-8b16-1572e924f590",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a2801c-ad18-7691-8b16-1572e924f590",
+          "turnId": "01a2801c-adb6-7a71-adf8-4c521ff2251f",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 302464,
+            "output": 1281,
+            "cacheRead": 263311,
+            "cacheCreate": 0,
+            "reasoningOutput": 37,
+            "total": 303745
+          },
+          "tokens": {
+            "input": 302464,
+            "output": 1281,
+            "cacheRead": 263311,
+            "cacheCreate": 0,
+            "reasoningOutput": 37,
+            "total": 303745
+          },
+          "lastActivityAt": "2026-12-16T18:29:31.922Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request"
+        }
+      ],
+      "tokens": {
+        "input": 302464,
+        "output": 1281,
+        "cacheRead": 263311,
+        "cacheCreate": 0,
+        "reasoningOutput": 37,
+        "total": 303745
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-16T18:29:31.922Z"
+    }
+  },
+  "createdAt": "2026-12-16T18:28:11.393Z",
+  "updatedAt": "2026-12-16T18:28:12.549Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-16T18:28:12.549Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      }
+    },
+    "roles": {}
+  }
+}

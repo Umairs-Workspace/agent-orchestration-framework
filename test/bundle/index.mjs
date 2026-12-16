@@ -25,6 +25,7 @@ import { toolProvisionCommandTests } from "./tool-provision-command.test.mjs";
 // milestone 27 fleet issue/assign write-route tests are retired with the removed fleet write surface.
 // story 30 — per-agent model selection (task 01: bundle default map; task 02:
 // per-project config override wins + validation; task 03: solo-mode inert map)
+import { guidanceRuleTests } from "./guidance-rules.test.mjs";
 import { adapterTests } from "./adapters.test.mjs";
 import { schemaTests } from "./schema.test.mjs";
 // milestone 49 / story 07 — the DISTRIBUTED bundle wires the same three lifecycle
@@ -123,6 +124,7 @@ export const tests = [
   // milestone 55 / story 04 â€” frozen rules reach their declared boundaries or refuse
   ...toolProvisionCommandTests,
   // story 30 — per-agent model selection
+  ...guidanceRuleTests,
   ...adapterTests,
   ...schemaTests,
   ...bundleClaudeSessionHookTests,

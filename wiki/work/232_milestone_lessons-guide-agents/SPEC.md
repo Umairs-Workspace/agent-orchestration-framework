@@ -3,10 +3,10 @@ type: milestone
 number: 232
 slug: lessons-guide-agents
 title: "Relevant lessons reach Claude and Codex before they decide"
-status: not-started
+status: in-progress
 owner: product-owner
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-16
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/self-learning-harness.md
@@ -47,7 +47,9 @@ turning a single connector’s implementation choices into universal AOF rules.
 
 ## Stories
 
-To be broken down.
+- [ ] `00_story_approve-guidance` — Review guidance alongside a project check
+- [ ] `01_story_render-project-rules` — Apply the approved rule to Claude and Codex
+- [ ] `02_story_deliver-at-decision` — Carry the lesson and evidence to the next decision
 
 ## Dependencies
 

@@ -1,0 +1,130 @@
+{
+  "runId": "20261216T182531285Z-0003",
+  "itemRef": "232/00",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a2801a-3ba9-7232-9df1-d8904fd458ad",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a2801a-3ba9-7232-9df1-d8904fd458ad",
+          "turnId": "01a2801a-3c25-7540-aa6b-aec8dd888525",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 765682,
+            "output": 2581,
+            "cacheRead": 722701,
+            "cacheCreate": 0,
+            "reasoningOutput": 108,
+            "total": 768263
+          },
+          "tokens": {
+            "input": 765682,
+            "output": 2581,
+            "cacheRead": 722701,
+            "cacheCreate": 0,
+            "reasoningOutput": 108,
+            "total": 768263
+          },
+          "lastActivityAt": "2026-12-16T18:28:41.943Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request",
+          "reviews": [
+            {
+              "reviewId": "8ee7b7cb-c086-4800-bc86-63f6f7d0ff95",
+              "targetItemId": "exec-2a535410-67f4-41ae-b4b2-c2901f9dc58d",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797445658888,
+              "completedAtMs": 1797445661625,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "35d28959-ff03-4022-89e0-0ae1f24e466d",
+              "targetItemId": "exec-a6d7312d-838c-4028-83e4-38fd6294ab77",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797445676419,
+              "completedAtMs": 1797445678043,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            }
+          ],
+          "activity": null
+        }
+      ],
+      "tokens": {
+        "input": 765682,
+        "output": 2581,
+        "cacheRead": 722701,
+        "cacheCreate": 0,
+        "reasoningOutput": 108,
+        "total": 768263
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-16T18:28:41.943Z"
+    },
+    "reviewResult": {
+      "status": "incomplete",
+      "reason": "review-modified-tree",
+      "detail": "the review changed packages/core/src/render-plan.mjs",
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-16T18:25:31.285Z",
+  "updatedAt": "2026-12-16T18:28:42.634Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-16T18:25:32.449Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      }
+    },
+    "roles": {}
+  }
+}

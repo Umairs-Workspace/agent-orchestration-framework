@@ -1044,6 +1044,9 @@
         "reason": {
           "type": "string"
         },
+        "guidance": {
+          "type": "boolean"
+        },
         "run": {
           "type": "boolean"
         }
@@ -1054,7 +1057,7 @@
         "guardrail"
       ],
       "spec": {
-        "usage": "aof guardrail <inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--input file] [--revision hash] [--reason text] [--run] [--json]",
+        "usage": "aof guardrail <inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--input file] [--revision hash] [--reason text] [--guidance] [--run] [--json]",
         "flags": {
           "input": {
             "type": "string",
@@ -1067,6 +1070,10 @@
           "reason": {
             "type": "string",
             "description": "reason for deferral, decline or reversion"
+          },
+          "guidance": {
+            "type": "boolean",
+            "description": "review guidance independently of the lesson’s check"
           },
           "run": {
             "type": "boolean",

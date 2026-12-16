@@ -1,0 +1,85 @@
+{
+  "runId": "20261216T181814449Z-0000",
+  "itemRef": "232/00",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "232/00",
+      "node": "node-6eb3",
+      "buildRunId": "20261216T181814449Z-0000",
+      "baseline": "6dd8a9c890d96caff8eb8426ff14d5513076f429",
+      "work": "wiki/work",
+      "tasks": "wiki/work/232_milestone_lessons-guide-agents/stories/00_story_approve-guidance/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/guardrails/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/guidance.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/proposal.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/guidance-approval.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/work/src/guardrails/guidance.mjs",
+        "packages/work/src/guardrails/history.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "packages/work/src/guardrails/project.mjs",
+        "packages/work/src/guardrails/proposal.mjs",
+        "test/arch/work/acd-guidance-approval.test.mjs",
+        "test/arch/work/index.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "wiki/work/232_milestone_lessons-guide-agents/stories/00_story_approve-guidance/tasks/00_review.feature"
+      ],
+      "blockers": [],
+      "after": "81dd8fe9c4fb584a43e04b8813b418fc264379d4",
+      "paths": [
+        "packages/work/src/guardrails/guidance.mjs",
+        "packages/work/src/guardrails/history.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "packages/work/src/guardrails/project.mjs",
+        "packages/work/src/guardrails/proposal.mjs",
+        "test/arch/work/acd-guidance-approval.test.mjs",
+        "test/arch/work/index.mjs",
+        "test/fixtures/application/command-inventory.json"
+      ]
+    }
+  },
+  "createdAt": "2026-12-16T18:18:14.449Z",
+  "updatedAt": "2026-12-16T18:22:21.468Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-6eb3",
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

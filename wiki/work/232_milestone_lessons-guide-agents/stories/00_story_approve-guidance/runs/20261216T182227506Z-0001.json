@@ -1,0 +1,129 @@
+{
+  "runId": "20261216T182227506Z-0001",
+  "itemRef": "232/00",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a28017-6d70-7672-acb7-2f586893ab35",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a28017-6d70-7672-acb7-2f586893ab35",
+          "turnId": "01a28017-6e09-7d51-844e-4f9e4b70575c",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 466160,
+            "output": 2105,
+            "cacheRead": 421694,
+            "cacheCreate": 0,
+            "reasoningOutput": 193,
+            "total": 468265
+          },
+          "tokens": {
+            "input": 466160,
+            "output": 2105,
+            "cacheRead": 421694,
+            "cacheCreate": 0,
+            "reasoningOutput": 193,
+            "total": 468265
+          },
+          "lastActivityAt": "2026-12-16T18:24:00.439Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request"
+        }
+      ],
+      "tokens": {
+        "input": 466160,
+        "output": 2105,
+        "cacheRead": 421694,
+        "cacheCreate": 0,
+        "reasoningOutput": 193,
+        "total": 468265
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-16T18:24:00.439Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "232/00",
+      "buildRunId": "20261216T181814449Z-0000",
+      "changeId": "6dd8a9c890d96caff8eb8426ff14d5513076f429..81dd8fe9c4fb584a43e04b8813b418fc264379d4",
+      "reviewRunId": "20261216T182227506Z-0001",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "The work package’s import policy rejects the new node:path import in guidance.mjs. The required test stopped the review before the security verdict.",
+          "lens": "security",
+          "file": "packages/work/src/guardrails/guidance.mjs",
+          "line": 1,
+          "evidence": "node packages/core/bin/aof.mjs test test/arch/work/acd-guidance-approval.test.mjs test/arch/work/acd-guardrail-permission.test.mjs packages/work/test/guardrails.suite.mjs test/bundle/yarn-installation.test.mjs --reason \"232/00 import policy and approval controls\" exited 1. The case “yarn-installation/extracted kernels cannot import core, legacy source, providers or sibling internals” at test/bundle/yarn-installation.test.mjs:502 expected zero violations and reported one static import of node:path in packages/work/src/guardrails/guidance.mjs. All eight checked files matched the supplied end snapshot. The gate ladder and review lenses did not run.",
+          "class": "locked-contract-violation"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "node packages/core/bin/aof.mjs test test/arch/work/acd-guidance-approval.test.mjs test/arch/work/acd-guardrail-permission.test.mjs packages/work/test/guardrails.suite.mjs test/bundle/yarn-installation.test.mjs --reason \"232/00 import policy and approval controls\" exited 1. The case “yarn-installation/extracted kernels cannot import core, legacy source, providers or sibling internals” at test/bundle/yarn-installation.test.mjs:502 expected zero violations and reported one static import of node:path in packages/work/src/guardrails/guidance.mjs. All eight checked files matched the supplied end snapshot. The gate ladder and review lenses did not run.",
+          "file": "packages/work/src/guardrails/guidance.mjs",
+          "lens": "security",
+          "line": 1,
+          "class": "locked-contract-violation",
+          "finding": "The work package’s import policy rejects the new node:path import in guidance.mjs. The required test stopped the review before the security verdict."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-16T18:22:27.506Z",
+  "updatedAt": "2026-12-16T18:24:01.710Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-16T18:22:28.585Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      }
+    },
+    "roles": {}
+  }
+}

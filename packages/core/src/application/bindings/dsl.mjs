@@ -39,11 +39,18 @@ export function assembleDsl({ fsServices, workspaceServices }) {
     const config = await readJson(configPath);
     const baseDir = path.dirname(configPath);
     const resolved = await resolveConfig(config, baseDir);
+    // Project-only projection. Loading an editable or global config must never
+    // copy a derived rule back into the operator's authored resource list.
+    const { projectGuidanceRules } = await import("../../guidance-rules.mjs");
+    const localResources = [
+      ...resolved.resources.map((resource) => withSource(resource, { scope: "local", configPath })),
+      ...await projectGuidanceRules(configPath, config)
+    ];
     const globalRefs = normalizeGlobalRefs(config.globalRefs);
     if (globalRefs.length === 0) {
       return {
         ...resolved,
-        resources: resolved.resources.map((resource) => withSource(resource, { scope: "local", configPath })),
+        resources: localResources,
         workflows: resolved.workflows.map((workflow) => withSource(workflow, { scope: "local", configPath })),
         globalRefs
       };
@@ -85,10 +92,7 @@ export function assembleDsl({ fsServices, workspaceServices }) {
 
     return {
       ...resolved,
-      resources: [
-        ...resolved.resources.map((resource) => withSource(resource, { scope: "local", configPath })),
-        ...globalResources
-      ],
+      resources: [...localResources, ...globalResources],
       workflows: [
         ...resolved.workflows.map((workflow) => withSource(workflow, { scope: "local", configPath })),
         ...globalWorkflows

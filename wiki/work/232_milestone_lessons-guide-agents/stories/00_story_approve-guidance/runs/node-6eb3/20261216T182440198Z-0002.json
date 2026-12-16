@@ -1,0 +1,141 @@
+{
+  "runId": "20261216T182440198Z-0002",
+  "itemRef": "232/00",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "review": {
+      "admittedBlockerClaims": [
+        {
+          "evidence": "node packages/core/bin/aof.mjs test test/arch/work/acd-guidance-approval.test.mjs test/arch/work/acd-guardrail-permission.test.mjs packages/work/test/guardrails.suite.mjs test/bundle/yarn-installation.test.mjs --reason \"232/00 import policy and approval controls\" exited 1. The case “yarn-installation/extracted kernels cannot import core, legacy source, providers or sibling internals” at test/bundle/yarn-installation.test.mjs:502 expected zero violations and reported one static import of node:path in packages/work/src/guardrails/guidance.mjs. All eight checked files matched the supplied end snapshot. The gate ladder and review lenses did not run.",
+          "file": "packages/work/src/guardrails/guidance.mjs",
+          "lens": "security",
+          "line": 1,
+          "class": "locked-contract-violation",
+          "finding": "The work package’s import policy rejects the new node:path import in guidance.mjs. The required test stopped the review before the security verdict."
+        }
+      ]
+    },
+    "capture": {
+      "version": 1,
+      "ref": "232/00",
+      "node": "node-6eb3",
+      "buildRunId": "20261216T182440198Z-0002",
+      "baseline": "924a11c9683e7bfe0bab2824920ce78c3bb269e1",
+      "work": "wiki/work",
+      "tasks": "wiki/work/232_milestone_lessons-guide-agents/stories/00_story_approve-guidance/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/guardrails/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/guidance.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/proposal.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/guidance-approval.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/project.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/history.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/guidance.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/proposal.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-guidance-approval.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/work/src/guardrails/guidance.mjs",
+        "packages/work/src/guardrails/history.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "packages/work/src/guardrails/project.mjs",
+        "packages/work/src/guardrails/proposal.mjs",
+        "test/arch/work/acd-guidance-approval.test.mjs",
+        "test/arch/work/index.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "wiki/work/232_milestone_lessons-guide-agents/stories/00_story_approve-guidance/tasks/00_review.feature"
+      ],
+      "blockers": [
+        {
+          "evidence": "node packages/core/bin/aof.mjs test test/arch/work/acd-guidance-approval.test.mjs test/arch/work/acd-guardrail-permission.test.mjs packages/work/test/guardrails.suite.mjs test/bundle/yarn-installation.test.mjs --reason \"232/00 import policy and approval controls\" exited 1. The case “yarn-installation/extracted kernels cannot import core, legacy source, providers or sibling internals” at test/bundle/yarn-installation.test.mjs:502 expected zero violations and reported one static import of node:path in packages/work/src/guardrails/guidance.mjs. All eight checked files matched the supplied end snapshot. The gate ladder and review lenses did not run.",
+          "file": "packages/work/src/guardrails/guidance.mjs",
+          "lens": "security",
+          "line": 1,
+          "class": "locked-contract-violation",
+          "finding": "The work package’s import policy rejects the new node:path import in guidance.mjs. The required test stopped the review before the security verdict."
+        }
+      ],
+      "after": "1cd6bdd59126d8feb055f3dd8636c8f7bd8fe977",
+      "paths": [
+        "packages/work/src/guardrails/guidance.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "packages/work/src/guardrails/project.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-16T18:24:40.198Z",
+  "updatedAt": "2026-12-16T18:25:25.304Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-6eb3",
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

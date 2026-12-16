@@ -40,12 +40,16 @@ function fields(object, names) {
     && names.every(key => Object.hasOwn(object, key)), `Expected exactly ${names.join(", ")}.`);
 }
 
-export function validateProposal(p, source) {
+export function validateProposal(p, source, guidance = false) {
   const common = ["source", "wording", "cause", "scope", "approach", "rationale"];
-  fields(p, p?.approach === "guidance" ? common :
+  fields(p, guidance ? [...common, "guidance"] : p?.approach === "guidance" ? common :
     [...common, "control", "fitness", "check", "registration", "examples"]);
   requireThat(p.source === source && common.every(key => filled(p[key])),
     "Link the lesson and give the original wording, cause, scope, approach and rationale.");
+  if (guidance) {
+    requireThat(p.approach === "guidance", "Use the guidance approach with --guidance.");
+    return validateGuidance(p.guidance);
+  }
   if (p.approach === "guidance") return;
   requireThat(["new", "repair"].includes(p.approach), "Choose new, repair or guidance.");
   const { id } = qualified(p.control, "FF");
@@ -94,4 +98,31 @@ export function passed(out, p) {
     const matches = out.report.cases.filter(row => row.name === name);
     return matches.length === 1 && matches[0].status === "passed";
   });
+}
+
+// Only these reviewed fields enter runtime instructions. The operator's
+// original correction and inferred cause stay in the review history.
+function validateGuidance(g) {
+  const outputs = ["rule", "question", "claim"].filter(k => g && Object.hasOwn(g, k));
+  fields(g, ["decisions", "paths", "phases", "mechanical", "judgement", ...outputs]);
+  const safe = s => filled(s) && s === s.trim() && s.length <= 500 &&
+    !/[\x00-\x1f\x7f]|\{\{|<!--|-->|\u2028|\u2029/u.test(s);
+  requireThat(outputs.length && [...outputs, "mechanical", "judgement"].every(k => safe(g[k])),
+    "Supply a rule, question or evidence claim and separate mechanical coverage from judgement. Use literal single lines.");
+  for (const key of ["decisions", "paths", "phases"]) {
+    const values = g[key];
+    requireThat(Array.isArray(values) && values.length > 0 && values.length <= 16 &&
+      new Set(values).size === values.length && values.every(safe), "Expected distinct " + key + ".");
+  }
+  requireThat(g.phases.every(phase => ["refine", "build", "review", "verify"].includes(phase)),
+    "Expected refine, build, review or verify.");
+  requireThat(g.decisions.every(s => /[\p{L}\p{N}]/u.test(s)), "Name the decisions this guidance covers.");
+  // A literal directory, optionally followed by a filename pattern or a recursive glob.
+  // Never accept absolute paths, traversal, shell expansions or a catch-all at the root.
+  for (const selector of g.paths) {
+    const parts = selector.split("/");
+    requireThat(parts.every((part, i) => /^[A-Za-z0-9_*-][A-Za-z0-9_.*-]*$/u.test(part) &&
+      !part.endsWith(".") && (!part.includes("*") || (i > 0 && (i === parts.length - 1 ||
+        (part === "**" && i === parts.length - 2))))), "Expected a project directory or anchored file pattern.");
+  }
 }

@@ -1,0 +1,324 @@
+{
+  "runId": "20261216T182826035Z-0000",
+  "itemRef": "232/02",
+  "state": "running",
+  "attempt": 1,
+  "outcome": null,
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "232/02",
+      "node": "node-6eb3",
+      "buildRunId": "20261216T182826035Z-0000",
+      "baseline": "17679b07b269aad681a66a1dfbdae76068fadac1",
+      "work": "wiki/work",
+      "tasks": "wiki/work/232_milestone_lessons-guide-agents/stories/02_story_deliver-at-decision/tasks",
+      "declared": [
+        {
+          "path": "packages/work/package.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/plan/work-stop-resume.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/brief.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/continue.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/item-status.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/lifecycle/guidance-brief.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/lifecycle/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/lifecycle.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/mesh/worker-execution.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/mesh/src/worker-execution.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/drive-command-phase-drivers.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/test/runtime/phases.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/guardrails.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/manifest.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/variants/codex/workflow.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/variants/codex/workflow.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/aof.lock.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/aof.apply-journal.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.claude/commands/aof/refine.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/refine.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.opencode/commands/aof/refine.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/all-practices/project/.opencode/commands/aof/refine.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-refine/procedure.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.agents/skills/aof-refine/procedure.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/all-practices/project/.agents/skills/aof-refine/procedure.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-refine/SKILL.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-refine/agents/openai.yaml",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.claude/commands/aof/build.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.opencode/commands/aof/build.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-build/procedure.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.agents/skills/aof-build/procedure.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-build/SKILL.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-build/agents/openai.yaml",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/retrospective.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/retrospective.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.claude/commands/aof/retrospective.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/retrospective.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.opencode/commands/aof/retrospective.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-retrospective/procedure.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.agents/skills/aof-retrospective/procedure.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-retrospective/SKILL.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-retrospective/agents/openai.yaml",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/project.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/evidence.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/yarn-installation.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/start.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [],
+      "blockers": []
+    }
+  },
+  "createdAt": "2026-12-16T18:28:26.035Z",
+  "updatedAt": "2026-12-16T18:28:26.035Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-6eb3",
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

@@ -1,4 +1,4 @@
-import { constants, link, lstat, mkdir, open, rename, unlink } from "node:fs/promises";
+import { constants, link, lstat, mkdir, open, readdir, rename, unlink } from "node:fs/promises";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
 import { lessonSections, readLessonMeta, readPromotion } from "../memory-vocabulary.mjs";
@@ -24,6 +24,21 @@ async function projectFile(root, relative, create = false) {
     if (!(await lstat(dir)).isDirectory()) throw invalidPath(relative);
   }
   return path.join(dir, file);
+}
+
+export function projectRelative(root, directory) {
+  return path.relative(root, directory).split(path.sep).join("/");
+}
+
+export async function historyNames(root) {
+  try {
+    // Walk both parent directories with the same no-link checks as an individual read.
+    const file = await projectFile(root, ".aof/guardrails/index");
+    return (await readdir(path.dirname(file))).sort();
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  }
 }
 
 export async function readText(root, relative) {
