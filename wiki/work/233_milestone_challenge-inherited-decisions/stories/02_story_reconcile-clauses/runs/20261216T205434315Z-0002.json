@@ -1,0 +1,697 @@
+{
+  "runId": "20261216T205434315Z-0002",
+  "itemRef": "233/02",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "review": {
+      "admittedBlockerClaims": [
+        {
+          "evidence": "T1 and T3, FF-23303, E2. I ran extractAdrBlocks on a fenced copy of ADR-001 followed by the actual ADR-001. It identified one structural block. Applying line 100 with the approved text “Use server-level binding.” changed only the first literal match in the example. addressArchitecture with ADR-001 declared then returned “Use the manifest name.” and “Keep clients neutral.” The approved change never reached the cited block in the brief, contrary to ADR-003.",
+          "file": "packages/work/src/phase-brief-read.mjs",
+          "lens": "security",
+          "line": 100,
+          "class": "locked-contract-violation",
+          "finding": "A fresh story brief can present the superseded binding as authoritative when a fenced example contains the same ADR before the cited block."
+        }
+      ]
+    },
+    "capture": {
+      "version": 1,
+      "ref": "233/02",
+      "node": null,
+      "buildRunId": "20261216T205434315Z-0002",
+      "baseline": "b61706372e9b2ef2aea36367dabf9cae78782601",
+      "work": "wiki/work",
+      "tasks": "wiki/work/233_milestone_challenge-inherited-decisions/stories/02_story_reconcile-clauses/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/phase-brief.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/decision-challenges.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/decision-review.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/phase-brief-read.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/brief.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/knowledge/src/memory/local-backend.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/knowledge/src/memory/graphify-backend.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/memory/local-backend.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/memory/graphify-backend.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/memory/memory-integration.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/lifecycle/effective-decisions.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/lifecycle/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/decision-challenge.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/decision-challenges.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/manifest.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/aof.lock.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/aof.apply-journal.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "scripts/workspace-runtime-audit.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/references/workflow-contract.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/references/workflow-contract-v2.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".codex/aof/workflows/workflow-contract.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".codex/aof/workflows/workflow-contract-v2.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/review.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/verify.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/review.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/verify.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/review.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/verify.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/review.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/verify.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/refine.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/verify.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/all-practices/project/.opencode/commands/aof/refine.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.claude/commands/aof/build.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.claude/commands/aof/refine.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.claude/commands/aof/review.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.claude/commands/aof/verify.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.codex/aof/workflows/workflow-contract.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.opencode/commands/aof/build.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.opencode/commands/aof/refine.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.opencode/commands/aof/review.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.opencode/commands/aof/verify.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-update/customised-update/project/.claude/commands/aof/refine.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-build/SKILL.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-build/agents/openai.yaml",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-build/procedure.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-refine/SKILL.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-refine/agents/openai.yaml",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-refine/procedure.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-review/SKILL.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-review/agents/openai.yaml",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-review/procedure.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-verify/SKILL.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-verify/agents/openai.yaml",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-verify/procedure.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/phase-brief.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/decision-challenges.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/decision-review.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/phase-brief-read.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/brief.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/knowledge/src/memory/local-backend.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/knowledge/src/memory/graphify-backend.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/memory/local-backend.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/memory/graphify-backend.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/memory/memory-integration.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/lifecycle/effective-decisions.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/lifecycle/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/decision-challenge.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/decision-challenges.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/manifest.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/aof.lock.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/aof.apply-journal.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "scripts/workspace-runtime-audit.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/references/workflow-contract.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/references/workflow-contract-v2.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".codex/aof/workflows/workflow-contract.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".codex/aof/workflows/workflow-contract-v2.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/review.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/verify.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/review.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/verify.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/review.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/verify.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/refine.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/review.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/verify.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/refine.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/verify.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/all-practices/project/.opencode/commands/aof/refine.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.claude/commands/aof/build.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.claude/commands/aof/refine.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.claude/commands/aof/review.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.claude/commands/aof/verify.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.codex/aof/workflows/workflow-contract.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.opencode/commands/aof/build.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.opencode/commands/aof/refine.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.opencode/commands/aof/review.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.opencode/commands/aof/verify.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-update/customised-update/project/.claude/commands/aof/refine.md.golden",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        ".aof/aof.apply-journal.json",
+        ".aof/aof.lock.json",
+        ".claude/commands/aof/build.md",
+        ".claude/commands/aof/refine.md",
+        ".claude/commands/aof/review.md",
+        ".claude/commands/aof/verify.md",
+        ".codex/aof/workflows/workflow-contract-v2.md",
+        ".codex/aof/workflows/workflow-contract.md",
+        ".opencode/commands/aof/build.md",
+        ".opencode/commands/aof/refine.md",
+        ".opencode/commands/aof/review.md",
+        ".opencode/commands/aof/verify.md",
+        "packages/acd/assets/commands/build.md",
+        "packages/acd/assets/commands/refine.md",
+        "packages/acd/assets/commands/review.md",
+        "packages/acd/assets/commands/verify.md",
+        "packages/acd/assets/manifest.json",
+        "packages/acd/assets/references/workflow-contract.md",
+        "packages/acd/assets/v2/commands/build.md",
+        "packages/acd/assets/v2/commands/refine.md",
+        "packages/acd/assets/v2/commands/review.md",
+        "packages/acd/assets/v2/commands/verify.md",
+        "packages/acd/assets/v2/references/workflow-contract-v2.md",
+        "packages/core/src/application/bindings/commands/drive.mjs",
+        "packages/core/src/application/bindings/memory/graphify-backend.mjs",
+        "packages/core/src/application/bindings/memory/local-backend.mjs",
+        "packages/knowledge/src/memory/graphify-backend.mjs",
+        "packages/knowledge/src/memory/local-backend.mjs",
+        "packages/work/src/decision-challenges.mjs",
+        "packages/work/src/decision-review.mjs",
+        "packages/work/src/guardrails/brief.mjs",
+        "packages/work/src/phase-brief-read.mjs",
+        "packages/work/src/phase-brief.mjs",
+        "test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.claude/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-init/all-practices/project/.opencode/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/build.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/review.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-init/default/project/.codex/aof/workflows/workflow-contract.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/build.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/refine.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/review.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/verify.md.golden",
+        "test/golden/baselines/work-update/customised-update/project/.claude/commands/aof/refine.md.golden",
+        "test/loop/decision-challenge.test.mjs",
+        "test/memory/memory-integration.test.mjs",
+        "test/work/lifecycle/effective-decisions.test.mjs",
+        "test/work/lifecycle/index.mjs",
+        "wiki/decision-challenges.md",
+        "wiki/work/233_milestone_challenge-inherited-decisions/stories/02_story_reconcile-clauses/tasks/00_reconcile-clauses.feature",
+        "test/arch/loop/acd-cap-exhaustion-returns-to-the-plan.test.mjs"
+      ],
+      "blockers": [
+        {
+          "evidence": "T1 and T3, FF-23303, E2. I ran extractAdrBlocks on a fenced copy of ADR-001 followed by the actual ADR-001. It identified one structural block. Applying line 100 with the approved text “Use server-level binding.” changed only the first literal match in the example. addressArchitecture with ADR-001 declared then returned “Use the manifest name.” and “Keep clients neutral.” The approved change never reached the cited block in the brief, contrary to ADR-003.",
+          "file": "packages/work/src/phase-brief-read.mjs",
+          "lens": "security",
+          "line": 100,
+          "class": "locked-contract-violation",
+          "finding": "A fresh story brief can present the superseded binding as authoritative when a fenced example contains the same ADR before the cited block."
+        }
+      ],
+      "after": "14e32c69e6fa2de118414755bbccb5f8484ff8ac",
+      "paths": [
+        "packages/work/src/guardrails/brief.mjs",
+        "packages/work/src/phase-brief-read.mjs",
+        "packages/work/src/phase-brief.mjs",
+        "test/arch/loop/acd-cap-exhaustion-returns-to-the-plan.test.mjs",
+        "test/work/lifecycle/effective-decisions.test.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-16T20:54:34.315Z",
+  "updatedAt": "2026-12-16T20:55:35.009Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

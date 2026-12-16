@@ -6,6 +6,8 @@ import { currentRunPhase } from "@aof/contracts/legacy-run-values";
 import { headingCaptureRe } from "./declared-id.mjs";
 import { extractAdrBlocks } from "./phase-brief.mjs";
 
+export { challengeSubject, checkChallenges, currentDecisions, reconcileChallenge, recordChallenge } from "./decision-challenges.mjs";
+
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const adrHeading = headingCaptureRe("ADR");
 

@@ -266,7 +266,12 @@ export const archTests = [
       // 229/02 (ADR-003 §5): the cap it hands is the STEP's own budget when the item's plan gives one, and
       // the invocation's resolved cap otherwise — still the shell's own number, never the engine's.
       assert.ok(/cap: stepCap/u.test(consult), "…and the step's own cap");
-      assert.ok(/const stepCap = facts\?\.plan\?\.caps\?\.\[act\.phase\] \?\? resolved\.cap;/u.test(shell), "…which is the invocation's own resolved cap unless the step carries a budget");
+      // A higher explicit cap can lift the step budget. The loop plan suite exercises that resume.
+      assert.match(shell, /const stepCap = stepCapOf\(facts, act\.phase, resolved\.cap, input\?\.cap\);/u);
+      const resolveCap = /function stepCapOf\([^)]*\) \{([^}]+)\}/u.exec(shell)?.[1] ?? "";
+      assert.match(resolveCap, /const planned = facts\?\.plan\?\.caps\?\.\[phase\];/u);
+      assert.match(resolveCap, /if \(planned == null\) return cap;/u);
+      assert.match(resolveCap, /Number\.isSafeInteger\(explicitCap\) && explicitCap > planned \? explicitCap : planned;/u);
       assert.equal((shell.match(/decideCycleCapExhaustion\(/gu) ?? []).length, 1, "exactly ONE consult site — a second cap site would be a second decision");
     },
   },

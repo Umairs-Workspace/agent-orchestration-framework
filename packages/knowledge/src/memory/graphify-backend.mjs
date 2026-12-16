@@ -10,12 +10,13 @@ import {
   indexVersionReport,
   originStatus,
 } from "./local-retrieval.mjs";
+import { projectDecisionRecords } from "./local-backend.mjs";
 import { readJson, writeText } from "@aof/foundation/fs";
 import { graphJsonPath, readGraph, normalizeGraph } from "../graph-normalize.mjs";
 import { LEGACY_GRAPHIFY_BACKEND, resolveGraphifyExtraction } from "../graphify-backends.mjs";
 import { RECORD_CORPORA } from "../engine.mjs";
 // Configured application services are supplied by core; construction performs no I/O.
-export function createGraphifyBackend({ coreInvoke, loadWorkspace, buildRecords, ensureAofGitignore, ensureGraphifyOutGitignore }) {
+export function createGraphifyBackend({ coreInvoke, loadWorkspace, buildRecords, ensureAofGitignore, ensureGraphifyOutGitignore, currentDecisions }) {
 // The `graphify` memory backend (milestone 10, story 00 — the SPINE).
 //
 // It satisfies the FROZEN 05 backend interface (05/ADR-003): the default export is
@@ -339,7 +340,7 @@ async function recall(query, scope = {}, opts = {}, ctx = {}) {
     ? { records: ctx.records } // a test may inject a fixture record set on ctx
     : await loadStore(ctx.projectRoot);
   // 148/ADR-003 — a version-1 store's records carry no `tags`, and are read as `[]`.
-  const records = Array.isArray(store?.records) ? store.records.map(withTags) : [];
+  const records = (await projectDecisionRecords(store?.records, ctx.workDir, currentDecisions)).map(withTags);
 
   // Read the built graph (null when absent) and re-rank: 05 base ranking + the
   // file-level graph relatedness boost (ADR-001). A null/empty graph → base ranking.

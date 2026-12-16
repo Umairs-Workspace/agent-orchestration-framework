@@ -242,7 +242,7 @@ export function declaredAdrsInStory(text) {
 // ends a block at the next h2 heading (therefore also the next ADR), preserves source bytes,
 // returns matches in DOCUMENT order, and reports every requested miss. It never guesses an
 // adjacent/similar id or absorbs a following register/partition into the last ADR.
-export function extractAdrBlocks(architectureText, requested = []) {
+export function extractAdrBlocks(architectureText, requested = [], { withStart = false } = {}) {
   const { ids } = normalizeAdrDeclaration(Array.isArray(requested) ? requested : [requested]);
   if (ids.length === 0) return { blocks: [], missing: [] };
   const text = String(architectureText ?? "");
@@ -267,7 +267,7 @@ export function extractAdrBlocks(architectureText, requested = []) {
     const heading = headings[index];
     if (!wanted.has(heading.id)) continue;
     const end = headings[index + 1]?.start ?? text.length;
-    blocks.push({ id: heading.id, text: text.slice(heading.start, end) });
+    blocks.push({ id: heading.id, text: text.slice(heading.start, end), ...(withStart ? { start: heading.start } : {}) });
   }
   const found = new Set(blocks.map((block) => block.id));
   return { blocks, missing: ids.filter((id) => !found.has(id)) };
@@ -332,15 +332,16 @@ export function addressTaskContracts(bodies) {
 // A milestone brief (`full`) carries the architecture record itself; a story carries only
 // the slice it declared (ADR-006). The `declared` ids ride the section value so the notice
 // can name exactly which ADRs a disposition affected.
-export function addressArchitecture(text, { declared = [], full = false } = {}) {
+export function addressArchitecture(text, { declared = [], full = false, inherited = [] } = {}) {
   if (full === true) {
-    const whole = norm(text);
+    const whole = norm(inherited.length ? [text, ...inherited].join("\n") : text);
     return whole == null ? null : { full: true, text: whole };
   }
   const { ids } = normalizeAdrDeclaration(declared);
-  if (ids.length === 0) return null;
+  if (!ids.length && !inherited.length) return null;
   const extracted = extractAdrBlocks(text, ids);
   const parts = [
+    ...inherited,
     ...extracted.blocks.map((block) => block.text),
     ...(extracted.missing.length > 0 ? [`UNRESOLVED DECLARED ADRS: ${extracted.missing.join(", ")}.`] : []),
   ];

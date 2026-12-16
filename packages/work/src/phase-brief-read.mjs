@@ -31,6 +31,7 @@ import {
   addressTaskContracts,
   compilePhaseBrief,
   declaredAdrsInStory,
+  extractAdrBlocks,
 } from "./phase-brief.mjs";
 
 async function readOptional(filePath) {
@@ -80,7 +81,7 @@ export async function compileBriefForItem({ itemRef, phase, itemType, itemDir, m
   // are issued together rather than one after another (measured ~2.3 ms of the 5.6 ms a
   // `compileBriefForItem` costs). Determinism is unaffected: the compiler is pure over the
   // texts, and which order they arrived in is not one of its inputs.
-  const [storyDoc, contractDocs, specDoc, architectureDoc] = await Promise.all([
+  const [storyDoc, contractDocs, specDoc, sourceArchitecture] = await Promise.all([
     readOptional(path.join(itemDir, "STORY.md")),
     readTaskContracts(itemDir),
     readOptional(path.join(milestoneDir, "SPEC.md")),
@@ -89,12 +90,36 @@ export async function compileBriefForItem({ itemRef, phase, itemType, itemDir, m
   const isStory = itemType === "story" || (itemType == null && storyDoc != null);
   const declared = isStory ? declaredAdrsInStory(storyDoc).ids : [];
 
+  const { currentDecisions } = await import("./decision-challenges.mjs");
+  const decisions = await currentDecisions(path.dirname(milestoneDir), itemRef);
+  const owner = String(itemRef).split("/")[0];
+  let architectureDoc = sourceArchitecture;
+  const inherited = [];
+  for (const { decision, original, text, warning } of decisions) {
+    const [source, id] = decision.split("/");
+    if (source === owner) {
+      // Locate the structural heading again after each splice. A fenced or
+      // commented example can contain the same bytes as the complete block.
+      const { blocks } = extractAdrBlocks(architectureDoc, [id], { withStart: true });
+      if (blocks.length !== 1 || blocks[0].text.trimEnd() !== original) {
+        throw new Error("Decision changed while preparing the brief for " + decision);
+      }
+      const { start } = blocks[0];
+      architectureDoc = architectureDoc.slice(0, start) + text + architectureDoc.slice(start + original.length);
+      if (!isStory || declared.includes(id)) {
+        if (warning) inherited.push(decision + " " + warning);
+        continue;
+      }
+    }
+    inherited.push([decision, warning, text].filter(Boolean).join("\n"));
+  }
+
   // ── ADDRESSING: unconditional, never announced, and every helper pure and imported.
   const itemSection = addressItemRef(itemRef);
   const storySection = addressStory(storyDoc);
   const objectiveSection = addressObjective(specDoc);
   const tasksSection = addressTaskContracts(contractDocs);
-  const architectureSection = addressArchitecture(architectureDoc, { declared, full: !isStory });
+  const architectureSection = addressArchitecture(architectureDoc, { declared, full: !isStory, inherited });
   const fitnessSection = addressFitnessRegister(architectureDoc, { declared, full: !isStory });
   const dependenciesSection = addressDependencies(storyDoc) ?? addressDependencies(specDoc);
 

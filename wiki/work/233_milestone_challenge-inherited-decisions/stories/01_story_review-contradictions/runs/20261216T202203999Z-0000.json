@@ -1,0 +1,114 @@
+{
+  "runId": "20261216T202203999Z-0000",
+  "itemRef": "233/01",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "233/01",
+      "node": null,
+      "buildRunId": "20261216T202203999Z-0000",
+      "baseline": "805dbf11266b0b843403e27ec0fdf82099dddf9f",
+      "work": "wiki/work",
+      "tasks": "wiki/work/233_milestone_challenge-inherited-decisions/stories/01_story_review-contradictions/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/decision-challenges.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/decision-review.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/plan-store.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/resume.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/decision-review/coordinator.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/decision-review/driver.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/ask-request.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/decision-challenge.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/loop/index.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/core/src/application/bindings/commands/drive.mjs",
+        "packages/work-loop/src/ask-request.mjs",
+        "packages/work-loop/src/decision-review/coordinator.mjs",
+        "packages/work-loop/src/decision-review/driver.mjs",
+        "packages/work/src/commands/resume.mjs",
+        "packages/work/src/decision-challenges.mjs",
+        "packages/work/src/decision-review.mjs",
+        "packages/work/src/plan-store.mjs",
+        "test/loop/decision-challenge.test.mjs",
+        "test/loop/index.mjs",
+        "wiki/work/233_milestone_challenge-inherited-decisions/stories/01_story_review-contradictions/tasks/00_review-contradictions.feature"
+      ],
+      "blockers": [],
+      "after": "49397fee96a59ff3ef28699886d75ee59c336236",
+      "paths": [
+        "packages/core/src/application/bindings/commands/drive.mjs",
+        "packages/work-loop/src/ask-request.mjs",
+        "packages/work-loop/src/decision-review/coordinator.mjs",
+        "packages/work-loop/src/decision-review/driver.mjs",
+        "packages/work/src/commands/resume.mjs",
+        "packages/work/src/decision-challenges.mjs",
+        "packages/work/src/decision-review.mjs",
+        "packages/work/src/plan-store.mjs",
+        "test/loop/decision-challenge.test.mjs",
+        "test/loop/index.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-16T20:22:03.999Z",
+  "updatedAt": "2026-12-16T20:23:31.033Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

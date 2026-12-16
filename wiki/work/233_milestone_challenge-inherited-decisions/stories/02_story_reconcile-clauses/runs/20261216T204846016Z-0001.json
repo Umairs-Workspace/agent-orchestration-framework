@@ -1,0 +1,129 @@
+{
+  "runId": "20261216T204846016Z-0001",
+  "itemRef": "233/02",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a2809d-600b-7520-bbd6-de2679cf708f",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a2809d-600b-7520-bbd6-de2679cf708f",
+          "turnId": "01a2809d-60ab-77f2-a7e8-c5992e08e603",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 1472010,
+            "output": 3894,
+            "cacheRead": 1400876,
+            "cacheCreate": 0,
+            "reasoningOutput": 261,
+            "total": 1475904
+          },
+          "tokens": {
+            "input": 1472010,
+            "output": 3894,
+            "cacheRead": 1400876,
+            "cacheCreate": 0,
+            "reasoningOutput": 261,
+            "total": 1475904
+          },
+          "lastActivityAt": "2026-12-16T20:53:10.947Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request"
+        }
+      ],
+      "tokens": {
+        "input": 1472010,
+        "output": 3894,
+        "cacheRead": 1400876,
+        "cacheCreate": 0,
+        "reasoningOutput": 261,
+        "total": 1475904
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-16T20:53:10.947Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "233/02",
+      "buildRunId": "20261216T204624557Z-0000",
+      "changeId": "d004e16e94ff49793af931b1940f4ae253f94337..7f8e1c74cd74dd0b392b83d01d596389098c5cf5",
+      "reviewRunId": "20261216T204846016Z-0001",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "A fresh story brief can present the superseded binding as authoritative when a fenced example contains the same ADR before the cited block.",
+          "lens": "security",
+          "file": "packages/work/src/phase-brief-read.mjs",
+          "line": 100,
+          "evidence": "T1 and T3, FF-23303, E2. I ran extractAdrBlocks on a fenced copy of ADR-001 followed by the actual ADR-001. It identified one structural block. Applying line 100 with the approved text “Use server-level binding.” changed only the first literal match in the example. addressArchitecture with ADR-001 declared then returned “Use the manifest name.” and “Keep clients neutral.” The approved change never reached the cited block in the brief, contrary to ADR-003.",
+          "class": "locked-contract-violation"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "T1 and T3, FF-23303, E2. I ran extractAdrBlocks on a fenced copy of ADR-001 followed by the actual ADR-001. It identified one structural block. Applying line 100 with the approved text “Use server-level binding.” changed only the first literal match in the example. addressArchitecture with ADR-001 declared then returned “Use the manifest name.” and “Keep clients neutral.” The approved change never reached the cited block in the brief, contrary to ADR-003.",
+          "file": "packages/work/src/phase-brief-read.mjs",
+          "lens": "security",
+          "line": 100,
+          "class": "locked-contract-violation",
+          "finding": "A fresh story brief can present the superseded binding as authoritative when a fenced example contains the same ADR before the cited block."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-16T20:48:46.016Z",
+  "updatedAt": "2026-12-16T20:53:12.355Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-16T20:48:46.991Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      }
+    },
+    "roles": {}
+  }
+}

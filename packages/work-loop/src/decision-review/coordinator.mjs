@@ -36,10 +36,19 @@ function retained(history, current) {
 }
 
 // 237 D5. The one renderer of a parked finding: the ask stores it, every reader prints it.
+function disposition(report, checked) {
+  const opinions = checked.findings.map(f => [f.citation, f.consequence, f.question].join(" — "));
+  return { id: "challenge", decisionId: report.decision, citation: report.clause,
+    affected: report.affected.join(", "), consequence: report.consequence,
+    question: [report.counterexample, "Independent review: " + checked.verdict, ...opinions,
+      "Retain with supporting evidence or request a superseding clause?"].join("\n") };
+}
+
 function question(ref, finding, token) {
-  return ["Finding: " + finding.id, "Decision: " + finding.decisionId, "Citation: " + finding.citation,
+  const challenge = finding.id === "challenge";
+  return [challenge ? "Decision challenge" : "Finding: " + finding.id, "Decision: " + finding.decisionId, "Citation: " + finding.citation,
     "Affected: " + finding.affected, "Consequence: " + finding.consequence, "Question: " + finding.question,
-    "Keep: aof work answer " + ref + ' "' + token + ' keep <reason>"', "Return: aof work answer " + ref + ' "' + token + ' return"'].join("\n");
+    "Keep: aof work answer " + ref + ' "' + token + (challenge ? ' keep <reason> | <evidence>"' : ' keep <reason>"'), "Return: aof work answer " + ref + ' "' + token + ' return"'].join("\n");
 }
 
 export async function coordinateDecision(ports, input, ctx, mode) {
@@ -73,21 +82,28 @@ export async function coordinateDecision(ports, input, ctx, mode) {
 async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }) {
   const { ref } = item;
   const { askRequests, runs, readRuns } = ports;
-  const { decisionHistory, decisionSubject, readPlan, resolveDecisionReview } = await ports.selection();
+  const { challengeSubject, decisionHistory, decisionSubject, readPlan, resolveDecisionReview } = await ports.selection();
   const records = await readRuns(item);
   const active = records.find(run => ["running", "queued"].includes(run.state));
-  const history = decisionHistory(records);
-  let checkpoint = history.findLast(run => run.brief?.decisionCheckpoint)?.brief.decisionCheckpoint;
-  if (mode === "resume" && !checkpoint && !history.some(run => [review, resolving].includes(phase(run)))) return null;
+  // An existing ordinary question keeps its token. New challenges queue behind it.
+  const ordinary = decisionHistory(records);
+  const pending = phase(active) === resolving && !selection(active)?.challenge ? null
+    : await challengeSubject?.(ctx.workspace.workDir, ref, records);
+  if (pending && skip) throw invalid("A contradiction requires an operator answer and reconciliation.");
+  const history = pending ? decisionHistory(records, pending.revision) : ordinary;
+  let checkpoint = pending ? null : history.findLast(run => run.brief?.decisionCheckpoint)?.brief.decisionCheckpoint;
+  if (!pending && mode === "resume" && !checkpoint && !history.some(run => [review, resolving].includes(phase(run)))) return null;
   if (active && !history.includes(active)) return { ref, state: "active", message: ref + " already active on run " + active.runId };
-  const inspect = () => decisionSubject(item, { readRuns });
-  const subject = await inspect();
+  const inspect = () => pending ? challengeSubject(ctx.workspace.workDir, ref) : decisionSubject(item, { readRuns });
+  const subject = pending ?? await inspect();
   const { revision, used } = subject;
   const remedy = "aof work drive decision-review " + ref;
   const scope = input.checkpoint ?? checkpoint?.scope ?? ref;
   const handoff = checkpoint?.loop ? "aof work resume " + scope : "$aof-refine " + scope
     + (checkpoint?.all === true ? " --all" : "") + (checkpoint?.autonomous === true ? " --autonomous" : "");
-  const done = (state, returned = []) => ({ ref, revision, state, returned,
+  const done = (state, returned = []) => pending ? { ref, revision, state, returned,
+    message: pending.challenge.decision + " " + state + ". Reconcile " + pending.challenge.affected.join(", ")
+      + " with " + remedy + " --reconcile <file> for " + revision } : ({ ref, revision, state, returned,
     message: ref + " decision review " + state + ". " + (returned.length ? "Supersede only " + returned.join(", ") + " in refine. " : "")
       + handoff + (checkpoint?.unfinished?.length ? " for " + checkpoint.unfinished.join(", ") : "") });
   const config = ctx.workspace.config;
@@ -99,10 +115,13 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
   const plan = (await readPlan(item.dir))?.plan;
   const step = plan?.steps?.find(s => s.step === STEP.decisionReview && s.required);
   const prior = history.map(selection).findLast(c => c?.owner === ref && c.revision === revision && c.owed);
-  const pinned = input.choice ?? prior ?? checkpoint?.choice;
+  const pinned = input.choice ?? prior ?? checkpoint?.choice
+    ?? (pending ? ordinary.map(selection).findLast(value => value?.owner === ref) : null);
   let choice = pinned ? { ...pinned, owner: ref, revision, members: subject.members, owed: subject.owed, state: subject.state,
     used, remaining: Math.max(0, (pinned.attempts ?? ports.ceiling(config)) - used) } : resolveDecisionReview(config, { subject, step, attempts: ports.ceiling(config),
     refine: phaseChoiceOf(ports.resolveExecution(config, { allowUnproven: true }), "refine"), allowUnproven: true });
+  if (pending && atBoundary) return { ref, state: "outstanding", revision, choice,
+    message: "Contradiction on " + pending.challenge.decision + ". Run " + remedy };
   if (atBoundary && choice && !active) {
     const assessment = await ports.assess({ ref, decisionReviewRequested: true }, ctx);
     const budget = assessment.plan.steps.find(s => s.step === STEP.decisionReview)?.budget?.attempts;
@@ -138,7 +157,7 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
   const start = async brief => (await ports.transitionRunStart(item, { brief: { ...brief, ...owning } }, opts)).record;
   const close = (record, success) => ports.transitionRunComplete(item, { runId: record.runId,
     outcome: success ? "done" : "failed", failureReason: success ? null : "agent_error" }, opts);
-  const currentRevision = async () => (await inspect()).revision;
+  const currentRevision = async () => (await inspect())?.revision;
   let owner = phase(active) === resolving ? active : null;
   if (active && !owner) {
     // Coordinator launches hold the process lock through settlement. A surviving
@@ -153,17 +172,20 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
     owner = null;
   }
   const previous = history.findLast(run => phase(run) === resolving && run.state === "done" && resolution(run)?.revision === revision);
+  if (pending && previous) return done(resolution(previous).state, resolution(previous).returned);
   if (!skip && previous && resolution(previous).state === "returned") {
     if (mode === "resume" && checkpoint?.loop) return null;
     return done("returned", resolution(previous).returned);
   }
   let checked = history.filter(run => run.state === "done" && phase(run) === review && run.itemRef === ref
     && report(run)?.reviewRunId === run.runId && report(run)?.kind === review).map(report)
-    .findLast(r => r?.revision === revision && r.owner === ref && r.status === "complete" && r.verdict === "findings");
+    .findLast(r => r?.revision === revision && r.owner === ref && r.status === "complete" && (r.verdict === "findings" || (pending && r.verdict === "clean")));
   const attempts = lift(choice.attempts ?? ports.ceiling(config));
-  const selected = { ...choice, suppressed: false, used, remaining: Math.max(0, attempts - used) };
+  const selected = { ...choice, ...(pending ? { challenge: revision } : {}), suppressed: false, used, remaining: Math.max(0, attempts - used) };
   let spent = used;
-  const attemptsLine = count => count + " of " + attempts + " attempts spent. " + (count >= attempts && checkpoint?.loop
+  const attemptsLine = count => pending
+    ? count + " of " + attempts + " attempts spent. " + (count < attempts ? remedy : "aof work resume " + ref + " --cap " + (attempts + 1))
+    : count + " of " + attempts + " attempts spent. " + (count >= attempts && checkpoint?.loop
     ? "Grant another review: aof work resume " + scope + " --cap " + (attempts + 1) + ", or skip it: " : "")
     + remedy + (count >= attempts ? ' --skip-decision-review "<reason>"' : "");
   if (!checked && !skip) {
@@ -183,18 +205,19 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
     await close(record, result.outcome === "done");
     if (result.outcome !== "done") return incomplete(used + 1, checked?.reason ?? "Review interrupted");
     if (await currentRevision() !== revision) throw invalid("Decisions changed. Run " + remedy);
-    if (checked.verdict === "clean") return mode === "resume" && checkpoint?.loop ? null : done("covered");
+    if (!pending && checked.verdict === "clean") return mode === "resume" && checkpoint?.loop ? null : done("covered");
     spent = used + 1;
   }
   owner ??= await start({ phase: resolving, decisionReview: selected });
   const { runId } = owner;
   let progress = resolution(owner) ?? { owner: ref, revision, reviewRunId: checked?.reviewRunId ?? null,
-    state: "waiting", answers: checked ? retained(history, checked) : [] };
+    state: "waiting", answers: checked && !pending ? retained(history, checked) : [] };
   const persist = async next => {
     owner = await runs.recordDecisionProgress(item, { runId, progress: next, currentRevision });
     progress = next;
   };
-  const nextFinding = () => checked?.findings.find(f => !progress.answers.some(a => a.id === f.id));
+  const questions = pending ? [disposition(pending.challenge, checked)] : checked?.findings;
+  const nextFinding = () => questions?.find(f => !progress.answers.some(a => a.id === f.id));
   const token = f => runId + "/" + checked.reviewRunId + "/" + f.id;
   const last = () => owner.asks.at(-1);
   let ask = await askRequests.readAsk(dir, runId);
@@ -218,7 +241,7 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
   // 237 D9 (operator, 2026-12-15) — an autonomous loop never parks a finding, parked earlier or new. While
   // attempts remain it returns each to refine; once they are spent it keeps the rest, named for later review.
   if (mode === "resume" && checkpoint?.loop && checkpoint.autonomous === true && progress.state === "waiting") return null;
-  if (mode === "loop" && input.autonomous === true && typeof input.loopRunId === "string" && progress.state === "waiting" && nextFinding()) {
+  if (!pending && mode === "loop" && input.autonomous === true && typeof input.loopRunId === "string" && progress.state === "waiting" && nextFinding()) {
     const reason = "kept by the autonomous run: " + spent + " of " + attempts + " decision-review attempts spent; review it later";
     const own = checked.findings.filter(f => !progress.answers.some(a => a.id === f.id)).map(f => spent < attempts
       ? { action: "return", id: f.id, decisionId: f.decisionId, by: "run", runId: input.loopRunId }
@@ -236,7 +259,7 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
     if (!ask) await askRequests.openAsk(dir, { runId, workspaceId, ref, scope, phase: review, decisionToken, revision, question: text });
     if (!last().parkedAt) await runs.parkRunAsk(item, runId);
     if (!ask?.parkedAt) await askRequests.parkAsk(dir, runId);
-    const exhausted = spent >= attempts ? "\n" + attemptsLine(spent) : "";
+    const exhausted = !pending && spent >= attempts ? "\n" + attemptsLine(spent) : "";
     return { ref, state: "waiting", runId, decisionToken, message: text + "\naof work questions" + exhausted };
   }
   if (progress.state === "waiting") {

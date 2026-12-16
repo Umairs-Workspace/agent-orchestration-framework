@@ -1150,20 +1150,35 @@ export function createDecisionCommand(ports) {
   };
   const decisionReviewCommand = {
     id: "work:drive-decision-review",
-    input: { type: "object", properties: { ref: { type: "string" }, checkpoint: { type: "string" }, all: { type: "boolean" }, autonomous: { type: "boolean" }, skipDecisionReview: { type: "string" } },
+    input: { type: "object", properties: { ref: { type: "string" }, checkpoint: { type: "string" }, all: { type: "boolean" }, autonomous: { type: "boolean" }, skipDecisionReview: { type: "string" },
+      challenge: { type: "string" }, challenges: { type: "boolean" }, reconcile: { type: "string" } },
       required: ["ref"], additionalProperties: false },
-    run: async (input, ctx) => coordinate(input, ctx, ctx.decisionAnswer ? "answer" : input.checkpoint != null ? "checkpoint" : "direct"),
+    async run(input, ctx) {
+      if (input.challenge != null || input.challenges || input.reconcile != null) {
+        if (Object.keys(input).length !== 2 || !/^\d+$/u.test(input.ref)) {
+          throw commandError("Name one owner and one decision action.", "invalid-input", 400);
+        }
+        return ports.report(input, ctx);
+      }
+      return coordinate(input, ctx, ctx.decisionAnswer ? "answer" : input.checkpoint != null ? "checkpoint" : "direct");
+    },
     cli: {
       route: ["work", "drive", "decision-review"],
-      spec: { usage: "aof work drive decision-review <owner> [--checkpoint <scope> [--all] [--autonomous] | --skip-decision-review <reason>] [--json]",
+      spec: { usage: "aof work drive decision-review <owner> [--checkpoint <scope> [--all] [--autonomous] | --skip-decision-review <reason> | --challenge <file> | --challenges | --reconcile <file>] [--json]",
         flags: { checkpoint: { type: "string", description: "save the unfinished refine scope and report admission without launching" },
           all: { type: "boolean", description: "preserve whole-item refinement" },
           autonomous: { type: "boolean", description: "preserve autonomous refinement" },
+          challenge: { type: "string", description: "record reliance, an evidence request or a contradiction from project JSON" },
+          challenges: { type: "boolean", description: "list decision records and pending contradictions" },
+          reconcile: { type: "string", description: "publish reconciled contracts and checks from project JSON" },
           skipDecisionReview: { type: "string", description: "record an operator exception for this revision only" } } },
       argv(positionals, options) {
         if (positionals.length !== 1) throw commandError("Name one decision owner", "invalid-input", 400);
         return { ref: positionals[0], ...(options.checkpoint != null ? { checkpoint: options.checkpoint } : {}),
           ...(options.all === true ? { all: true } : {}), ...(options.autonomous === true ? { autonomous: true } : {}),
+          ...(options.challenge != null ? { challenge: options.challenge } : {}),
+          ...(options.challenges ? { challenges: true } : {}),
+          ...(options.reconcile != null ? { reconcile: options.reconcile } : {}),
           ...(options.skipDecisionReview !== undefined ? { skipDecisionReview: options.skipDecisionReview } : {}) };
       },
       json: result => result,

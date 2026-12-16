@@ -28,6 +28,13 @@ async function material(root, item, choice, inputs, refs, workDir) {
   const purpose = scopeText.split(/^## (?:Objective|User story)[ \t]*\r?\n/mu)[1]?.split(/^## /mu)[0]
     ?? scopeText.replace(/^---\r?\n[^]*?\n---\r?\n/u, "").split(/^## (?:Tasks|Notes|Stories)/mu)[0];
   const view = [{ path: at(scope), purpose: clean(purpose.trim()) }];
+  if (choice.challenge) {
+    const { decision, clause, affected, assumption, evidence, overturn, basis, counterexample, consequence } = choice.challenge;
+    view.push({ decision, block: clean(choice.block), clause: clean(clause), affected, basis,
+      assumption: clean(assumption), evidence: clean(evidence), overturn: clean(overturn),
+      counterexample: clean(counterexample), consequence: clean(consequence) });
+    return view;
+  }
   const adrs = choice.members.filter(m => m.kind === "adr").map(m => m.id);
   if (adrs.length) {
     const file = at("ARCHITECTURE.md");
@@ -151,7 +158,8 @@ export async function driveDecisionReview(services) {
   if (!lens || await approved(root, lens).catch(() => null) !== inputs.lens.content) {
     throw refuse("Repair " + (lens ?? "decision-review.md") + " with aof work update before review");
   }
-  const current = async () => inputs.readDecisionRevision(item, { runs: await runs.readRuns(item) });
+  const current = async () => choice.challenge ? inputs.challengeSubject(ctx.workspace.workDir, item.ref)
+    : inputs.readDecisionRevision(item, { runs: await runs.readRuns(item) });
   const subject = await current();
   if (subject?.revision !== expected.revision || !subject.members.length) throw refuse("Decision revision changed before review");
   const view = await material(root, item, subject, inputs, recorded.brief.decisionReviewInput, ctx.workspace.workDir);

@@ -398,7 +398,10 @@ const answerCommand = {
         throw commandError("Only the operator can answer a decision finding.", "decision-answer-operator", 409);
       }
       const { decisionSubject } = await import("../plan-store.mjs");
-      const current = await decisionSubject(item, { readRuns });
+      const { challengeSubject } = await import("../decision-review.mjs");
+      const current = ask.decisionToken.endsWith("/challenge")
+        ? await challengeSubject(ctx.workspace.workDir, item.ref)
+        : await decisionSubject(item, { readRuns });
       if (current?.revision !== ask.revision || !current.owed) {
         throw commandError("Decisions changed. Run aof work drive decision-review " + item.ref, "decision-review-changed", 409);
       }

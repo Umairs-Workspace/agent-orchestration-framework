@@ -17,6 +17,10 @@ function createDecisionCheck({ commandsResolve, runStore }) {
   return async (ctx, target, options = {}) => {
     const item = typeof target === "string" ? await commandsResolve.resolveItemExact(ctx, target) : target;
     if (!item?.dir || !["milestone", "story"].includes(item.type)) return null;
+    if (!options.inspect) {
+      const { checkChallenges } = await import("@aof/work/decision-review");
+      await checkChallenges(ctx.workspace.workDir, item.ref);
+    }
     const { decisionAdmission } = await import("@aof/work/plan-store");
     return decisionAdmission(item, { readRuns: runStore.readRuns,
       enabled: decisionReviewSetting(ctx.workspace.config) != null, ...options });

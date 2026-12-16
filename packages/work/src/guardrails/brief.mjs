@@ -98,6 +98,11 @@ async function resolve(workspace, request) {
   const { ref, phase, summary, citation } = request;
   const empty = { matches: [], text: "" };
   if (!workspace?.projectRoot || !workspace.workDir || (!summary && !phases.includes(phase))) return empty;
+  if (!summary && !citation) {
+    const { currentDecisions } = await import("../decision-challenges.mjs");
+    const current = await currentDecisions(workspace.workDir, ref);
+    empty.text = current.map(row => ["Current " + row.decision, row.warning, row.text].filter(Boolean).join("\n")).join("\n");
+  }
   const rules = await listApprovedGuidance(workspace);
   if (!rules.length && !citation) return empty;
   const items = (await listItems(workspace.workDir)).filter(item => item.dir && !item.archived &&
@@ -112,7 +117,7 @@ async function resolve(workspace, request) {
   for (const match of matches) {
     for (const line of describe(match).split("\n")) unique.add(line);
   }
-  return { matches, text: [...unique].join("\n") };
+  return { matches, text: [empty.text, ...unique].filter(Boolean).join("\n") };
 }
 
 export function guidanceBrief(workspace, { ref, phase, decision, area }) {

@@ -49,7 +49,13 @@ export function decisionAnswer(token, text) {
   const value = text.slice(token.length + 1).trim();
   if (value === "return") return { action: "return" };
   const reason = /^keep\s+(.+)$/u.exec(value)?.[1].trim();
-  return reason && !/\b(?:(?:and|or)\s+return|skip-decision-review)\b/iu.test(reason) ? { action: "keep", reason } : null;
+  if (!reason || /\b(?:(?:and|or)\s+return|skip-decision-review)\b/iu.test(reason)) return null;
+  if (token.endsWith("/challenge")) {
+    const [why, evidence, extra] = reason.split("|").map(part => part.trim());
+    if (!why || !evidence || extra !== undefined) return null;
+    return { action: "keep", reason: why, evidence };
+  }
+  return { action: "keep", reason };
 }
 
 export function createAskRequests({ getRuntimeRoot, reportDegrade, acquireLock = null }) {

@@ -20,7 +20,7 @@ const named = (scopes) => scopes.map((start) => start.scope).join(" and ");
 
 // Application services are supplied once; construction performs no I/O. `launch` is core's foreground composition:
 // `launch(kind, input, faceCtx)` runs the resumed loop or start with every session a child process.
-export function createLifecycleCommands({ guidance, resumeDecision, stops, runLoopBody, rangeRunner, invoke, launch = null }) {
+export function createLifecycleCommands({ guidance, checkChallenges, resumeDecision, stops, runLoopBody, rangeRunner, invoke, launch = null }) {
   const { startsOnNode, stopLoop, handOffLoop, hasLoopOn } = stops;
 
   async function invokeRegistered(id, input, ctx) {
@@ -99,6 +99,7 @@ export function createLifecycleCommands({ guidance, resumeDecision, stops, runLo
   });
 
   async function refreshDelivery(target, ctx) {
+    await checkChallenges?.(ctx, target.scope);
     if (target.range || !/^\d+$/u.test(target.scope)) return;
     const check = await invokeRegistered("work:assess", { ref: target.scope, dryRun: true }, ctx);
     if (check.current === false) await invokeRegistered("work:assess", { ref: target.scope }, ctx);
@@ -106,8 +107,10 @@ export function createLifecycleCommands({ guidance, resumeDecision, stops, runLo
 
   async function resume(input, ctx) {
     if (input.dryRun === true) {
+      await checkChallenges?.(ctx, input.ref);
       const target = await resumeTarget(input, ctx);
       if (target.nothing) return { ok: true, nothing: true };
+      await checkChallenges?.(ctx, target.scope);
       const preview = await invokeRegistered("work:start", { ref: target.scope, dryRun: true }, ctx);
       return { ...preview, ...await guidance?.(ctx.workspace, target.scope) };
     }
@@ -120,6 +123,7 @@ export function createLifecycleCommands({ guidance, resumeDecision, stops, runLo
     }
     const review = await resumeDecision?.(input, ctx);
     if (review) return review;
+    await checkChallenges?.(ctx, input.ref);
     const target = await resumeTarget(input, ctx);
     if (target.nothing) return { ok: true, nothing: true };
     if (target.range) {
@@ -196,6 +200,7 @@ export function createLifecycleCommands({ guidance, resumeDecision, stops, runLo
           const { ctx, report } = await launch.context(faceCtx);
           const review = await resumeDecision?.(input, ctx);
           if (review) { report(review.message); return review; }
+          await checkChallenges?.(ctx, input.ref);
           const target = await resumeTarget(input, ctx);
           if (target.nothing) {
             report("Nothing to resume — no stopped start on this node.");

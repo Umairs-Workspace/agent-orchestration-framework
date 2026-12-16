@@ -95,6 +95,10 @@ export function assembleCommandsStart({ commandsDriveServices, loopStopServices,
   // verbs, the range's through its runner and its start. In the foreground a resume runs the loop's (or the start's)
   // own launch, so every session is a child process as a loop's is.
   const lifecycle = createLifecycleCommands({
+    async checkChallenges(ctx, ref) {
+      const { checkChallenges } = await import("@aof/work/decision-review");
+      await checkChallenges(ctx.workspace.workDir, ref);
+    },
     resumeDecision: commandsDriveServices?.resumeDecision,
     guidance: async (workspace, ref) => {
       const { guidanceSummary, evidenceNotice } = await import("@aof/work/guardrails/brief");

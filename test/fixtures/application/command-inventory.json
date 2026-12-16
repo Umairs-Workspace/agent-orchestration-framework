@@ -6429,6 +6429,15 @@
         },
         "skipDecisionReview": {
           "type": "string"
+        },
+        "challenge": {
+          "type": "string"
+        },
+        "challenges": {
+          "type": "boolean"
+        },
+        "reconcile": {
+          "type": "string"
         }
       },
       "required": [
@@ -6443,7 +6452,7 @@
         "decision-review"
       ],
       "spec": {
-        "usage": "aof work drive decision-review <owner> [--checkpoint <scope> [--all] [--autonomous] | --skip-decision-review <reason>] [--json]",
+        "usage": "aof work drive decision-review <owner> [--checkpoint <scope> [--all] [--autonomous] | --skip-decision-review <reason> | --challenge <file> | --challenges | --reconcile <file>] [--json]",
         "flags": {
           "checkpoint": {
             "type": "string",
@@ -6456,6 +6465,18 @@
           "autonomous": {
             "type": "boolean",
             "description": "preserve autonomous refinement"
+          },
+          "challenge": {
+            "type": "string",
+            "description": "record reliance, an evidence request or a contradiction from project JSON"
+          },
+          "challenges": {
+            "type": "boolean",
+            "description": "list decision records and pending contradictions"
+          },
+          "reconcile": {
+            "type": "string",
+            "description": "publish reconciled contracts and checks from project JSON"
           },
           "skipDecisionReview": {
             "type": "string",

@@ -15,6 +15,20 @@ Supply JSON with `lesson`, `revision`, exact `claim`, `source` and `kind`
 (`peer-implementation` or `observed-interaction`). Keep gaps visible. The reviewer
 judges support. An empty match needs no extra model call.
 
+**Every role** can challenge an ADR without a guardrail. Read-only roles pass evidence to
+the owning session. Use `aof work drive decision-review <owner> --challenge <file.json>`.
+The owner is the consuming milestone or standalone story. In project-relative JSON supply
+`decision` (e.g. `06/ADR-001`), exact `clause`, `affected` refs, `phase`, `role` and `kind`.
+
+- For consequential choices, including inherited ones at first use, record `reliance` with
+  `assumption`, `evidence` and the observation that would `overturn` it.
+- To ask for support, use `request` with a `question` instead. Work can continue.
+- For a `contradiction`, add `basis` (objective, principle or behaviour), `counterexample`
+  and `consequence` to reliance. Report before proposing a peer change. Pause affected work
+  and acceptance. Run the same command without flags for independent review. Only the
+  operator can keep with reason and evidence or return for a successor. Resume with a fresh
+  brief after the operator uses `--reconcile` for every affected contract and check.
+
 For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
 
 For either milestone method read `work.test.instructions` and keep the regression

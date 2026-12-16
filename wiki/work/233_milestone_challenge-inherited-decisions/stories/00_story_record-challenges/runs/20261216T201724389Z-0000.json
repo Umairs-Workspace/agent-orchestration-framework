@@ -1,0 +1,114 @@
+{
+  "runId": "20261216T201724389Z-0000",
+  "itemRef": "233/00",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "233/00",
+      "node": null,
+      "buildRunId": "20261216T201724389Z-0000",
+      "baseline": "88462881eca1521165e7c50aac84f6053c1088ee",
+      "work": "wiki/work",
+      "tasks": "wiki/work/233_milestone_challenge-inherited-decisions/stories/00_story_record-challenges/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/decision-challenges.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/decision-review.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/drive.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/assess.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work-loop/src/commands/lifecycle.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/start.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/item-status.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-decision-challenges.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/index.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/core/src/application/bindings/commands/assess.mjs",
+        "packages/core/src/application/bindings/commands/drive.mjs",
+        "packages/core/src/application/bindings/commands/start.mjs",
+        "packages/work-loop/src/commands/drive.mjs",
+        "packages/work-loop/src/commands/lifecycle.mjs",
+        "packages/work/src/decision-challenges.mjs",
+        "packages/work/src/decision-review.mjs",
+        "test/arch/work/acd-decision-challenges.test.mjs",
+        "test/arch/work/index.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "wiki/work/233_milestone_challenge-inherited-decisions/stories/00_story_record-challenges/tasks/00_record-challenges.feature"
+      ],
+      "blockers": [],
+      "after": "68195f81e9531ea57e23319ba37d36ae605af893",
+      "paths": [
+        "packages/core/src/application/bindings/commands/assess.mjs",
+        "packages/core/src/application/bindings/commands/drive.mjs",
+        "packages/core/src/application/bindings/commands/start.mjs",
+        "packages/work-loop/src/commands/drive.mjs",
+        "packages/work-loop/src/commands/lifecycle.mjs",
+        "packages/work/src/decision-challenges.mjs",
+        "packages/work/src/decision-review.mjs",
+        "test/arch/work/acd-decision-challenges.test.mjs",
+        "test/arch/work/index.mjs",
+        "test/fixtures/application/command-inventory.json"
+      ]
+    }
+  },
+  "createdAt": "2026-12-16T20:17:24.389Z",
+  "updatedAt": "2026-12-16T20:20:10.424Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

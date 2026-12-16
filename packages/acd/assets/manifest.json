@@ -1308,7 +1308,7 @@
         "id": "build",
         "kind": "command"
       },
-      "hash": "sha256:1e2bdb1f6b86436fb968996349f0fac8e2fbeb636b816cb9613c29cd6704dabf"
+      "hash": "sha256:c7c64d6a349fc7349300fc4e16c0d623480cebc7943848aeddfe18537acbb923"
     },
     {
       "path": ".claude/commands/aof/delegate.md",
@@ -1497,7 +1497,7 @@
         "id": "refine",
         "kind": "command"
       },
-      "hash": "sha256:ba915836e570b29c704b6df634610c62c96e7b70a28f6f0ce510326527670f4f"
+      "hash": "sha256:038e44301e7e9038aca8bfd97cc5f8d923c5d698655c0d5a090c3948f751a0a2"
     },
     {
       "path": ".claude/commands/aof/repair.md",
@@ -1524,7 +1524,7 @@
         "id": "review",
         "kind": "command"
       },
-      "hash": "sha256:994218b26c97b99147b1a883fbaa4929c6d4902323888495e673f8b3da52616b"
+      "hash": "sha256:897232165d5cbd4ee2a174fada90a6d8d9e95ba8310f985b38e9ce9fd2f95434"
     },
     {
       "path": ".claude/commands/aof/shatter.md",
@@ -1560,7 +1560,7 @@
         "id": "verify",
         "kind": "command"
       },
-      "hash": "sha256:779ffe106110923d244f4fc47c58923aeba90bf8adae01da560eddea4d7ab774"
+      "hash": "sha256:8e6f40c3d642e002d5ec77d9125594167b0baab344df8581966f9782afeb02a0"
     },
     {
       "path": ".claude/hooks/aof/artifact-sync-enqueue.mjs",
@@ -1704,7 +1704,7 @@
         "id": "workflow-contract",
         "kind": "workflow"
       },
-      "hash": "sha256:278d453e0791a03dd19ec62cafe9226cb6a151455f333c288245e8576eca38c2"
+      "hash": "sha256:ed32c24fc10383038b9c7c85b1bd77fbadf02da610a79e11c693c33f3c9c3c71"
     },
     {
       "path": ".codex/hooks.json",

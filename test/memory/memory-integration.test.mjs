@@ -12,8 +12,10 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 import assert from "node:assert/strict";
 import os from "node:os";
 import path from "node:path";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { createLocalBackend } from "@aof/knowledge/memory/local-backend";
+import { createGraphifyBackend } from "@aof/knowledge/memory/graphify-backend";
 const runMemory = _aofApplication.knowledge.work.memory.runMemory;
 const resolveConfiguredBackend = _aofApplication.knowledge.work.memory.resolveConfiguredBackend;
 const memoryIndexPath = _aofApplication.knowledge.memory.localIndexing.memoryIndexPath;
@@ -56,6 +58,64 @@ async function freshCtx() {
 }
 
 export const memoryIntegrationTests = [
+  {
+    name: "233/02 E2: local and graphify recall rank effective clauses even with a stale ADR index",
+    run: async () => {
+      const root = await mkdtemp(path.join(os.tmpdir(), "aof-recall-"));
+      try {
+        const workDir = path.join(root, "wiki", "work");
+        const ctx = { projectRoot: root, workDir };
+        const { parseArchitecture } = _aofApplication.knowledge.memory.localIndexing;
+        const heading = "## ADR-001 · Connector";
+        const original = heading + "\n**Decision:** Bind by manifest name.\nRemain client neutral.";
+        const summary = "Bind at server level. Remain client neutral.";
+        const successor = { decision: "01/ADR-001", text: heading + "\n" + summary, summary };
+        const [target] = parseArchitecture(original, { item: "01", itemSlug: "tools", workRelPath: "01_tools/ARCHITECTURE.md" });
+        target.origin = ["wiki/planning/tools.md"];
+        const [other] = parseArchitecture(heading + "\n**Decision:** Audit requests.", {
+          item: "02", itemSlug: "audit", workRelPath: "02_audit/ARCHITECTURE.md"
+        });
+        let published;
+        const currentDecisions = async dir => {
+          assert.equal(dir, workDir);
+          return published ? [successor] : [];
+        };
+        const local = createLocalBackend({ memoryIndexPath, currentDecisions });
+        const graph = createGraphifyBackend({ currentDecisions });
+        await mkdir(path.join(root, ".aof"));
+        for (const [backend, file] of [[local.default, memoryIndexPath(root)], [graph.default, graph.graphifyIndexPath(root)]]) {
+          const store = JSON.stringify({ records: [other, target] });
+          await writeFile(file, store);
+          published = false;
+          const before = await backend.recall("manifest", {}, { limit: 1 }, ctx);
+          assert.match(before.text, /Bind by manifest name/);
+          published = true;
+          const after = await backend.recall("server", {}, { limit: 1 }, ctx);
+          const [hit] = after.records;
+          assert.ok(hit.score > 0);
+          assert.equal(hit.source, target.source);
+          assert.deepEqual(hit.origin, target.origin);
+          assert.equal(hit.text, successor.text);
+          assert.match(after.text, /Bind at server level. Remain client neutral/);
+          assert.doesNotMatch(after.text, /manifest/);
+          assert.equal(await readFile(file, "utf8"), store);
+
+          // A fresh parse still sees the historical clause. Even a built graph
+          // must not let that clause contribute to the content score.
+          const fresh = parseArchitecture(original, { item: "01", itemSlug: "tools", workRelPath: "01_tools/ARCHITECTURE.md" });
+          const result = await backend.recall("manifest", {}, {}, {
+            ...ctx, records: [...fresh, other], normalizedGraph: { nodes: [{ id: "adr", sourceFile: "ARCHITECTURE.md" }] }
+          });
+          assert.equal(result.records[0].score, 0);
+          assert.equal(result.records[0].summary, summary);
+          assert.equal(result.records[1].summary, other.summary);
+          if (backend.name === "graphify") assert.equal(result.graphSignal, graph.GRAPH_SIGNAL_RANKED);
+        }
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    }
+  },
   {
     name: "memory-integration: reindex through the real registry writes the index and reports a positive count",
     run: async () => {

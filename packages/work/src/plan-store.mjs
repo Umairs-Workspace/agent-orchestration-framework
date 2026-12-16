@@ -33,9 +33,10 @@ const phaseOf = run => run?.brief?.loop?.phase ?? run?.brief?.phase;
 // Generic retries can inherit a brief. Only an original coordinator run
 // contributes a decision attempt, checkpoint or resolution. Loop declarations
 // on ordinary phases still carry their own review selection.
-export function decisionHistory(runs) {
+export function decisionHistory(runs, challenge = undefined) {
   return runs.filter(run => {
     const { brief, retryOf } = run;
+    if (brief?.decisionReview?.challenge !== challenge) return false;
     const phase = phaseOf(run);
     if (phase === "decision-review") return retryOf == null && brief.coordinated === true;
     if (phase === "decision-checkpoint" || phase === "decision-resolution") return retryOf == null;

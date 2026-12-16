@@ -6,13 +6,13 @@ async function guidanceBrief(workspace, request) {
 async function decisionInputs(config, runtime) {
   const { loadBundle, renderBundleOutputsWithConfig } = await import("../../../work/bundle.mjs");
   const { extractAdrBlocks, PHASE_BRIEF_MAX_CHARS } = await import("@aof/work/phase-brief");
-  const { readDecisionRevision } = await import("@aof/work/decision-review");
+  const { readDecisionRevision, challengeSubject } = await import("@aof/work/decision-review");
   const { RECORD_DOC_BY_TYPE } = await import("@aof/work/identity");
   const { readDecisions } = await import("@aof/contracts/decision-record");
   const { listItems } = await import("@aof/work/discovery");
   const outputs = renderBundleOutputsWithConfig(loadBundle({ config }), config, { runtimes: [runtime] });
   const lens = outputs.find(o => o.path.replaceAll("\\", "/").endsWith("/workflows/decision-review.md"));
-  return { lens, recordDocs: RECORD_DOC_BY_TYPE, readDecisionRevision, extractAdrBlocks, readDecisions, listItems, limit: PHASE_BRIEF_MAX_CHARS };
+  return { lens, recordDocs: RECORD_DOC_BY_TYPE, readDecisionRevision, challengeSubject, extractAdrBlocks, readDecisions, listItems, limit: PHASE_BRIEF_MAX_CHARS };
 }
 import { currentRunRecords } from "@aof/contracts/legacy-run-values";
 import { createDecisionCommand, createPhaseDrivers } from "@aof/work-loop/commands/drive";
@@ -111,10 +111,25 @@ export function assembleCommandsDrive({ checkDecisions, commandsAssess, meshLaun
     transitionRunStart, transitionRunComplete, runs: runStoreServices, askRequests: loopAskRequestServices,
     askEnvFor: loopAskServices.askEnvFor, driver: implementation.reviewDriverCommand,
     lock: meshLauncherLockServices?.acquireMeshLauncherLock, ceiling: commandsRunRetryServices?.resolveAttemptCeiling,
+    async report(input, ctx) {
+      const item = await resolveItemExact(ctx, input.ref);
+      requireLocalCheckout(item, input.ref);
+      const { recordChallenge, reconcileChallenge } = await import("@aof/work/decision-review");
+      if (input.reconcile != null) {
+        const env = loopAskServices.askEnvFor(ctx);
+        if (ctx.loopDrive || env.AOF_RUN_ID || env.AOF_LOOP_RUN_ID || env.AOF_LOOP_RESULT_FILE) {
+          const { commandError } = await import("@aof/contracts/error");
+          throw commandError("Only the operator can reconcile a challenge.", "decision-answer-operator", 409);
+        }
+        return reconcileChallenge(ctx.workspace, item, input.reconcile, readRuns);
+      }
+      return recordChallenge(ctx.workspace, input);
+    },
     async selection() {
       const { resolveDecisionReview } = await import("@aof/execution/runtime-selection");
       const { decisionHistory, decisionSubject, readPlan } = await import("@aof/work/plan-store");
-      return { resolveDecisionReview, decisionHistory, decisionSubject, readPlan };
+      const { challengeSubject } = await import("@aof/work/decision-review");
+      return { challengeSubject, resolveDecisionReview, decisionHistory, decisionSubject, readPlan };
     },
   });
   return { ...decision, guidanceBrief, PHASE_MODE_FLAGS, composeFixInput, buildDriverCommand, createPhaseDriverCommand, phaseCommand, refineDriverCommand, repairDriverCommand, resolvePhaseResumeTarget, verifyDriverCommand, reviewDriverCommand: implementation.reviewDriverCommand, assessDriverCommand: implementation.assessDriverCommand, driveNativePhase: implementation.driveNativePhase };

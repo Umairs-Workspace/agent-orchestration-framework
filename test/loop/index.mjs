@@ -1,3 +1,4 @@
+import { decisionChallengeTests } from "./decision-challenge.test.mjs";
 import { loopAutonomousUatParkTests } from "./loop-autonomous-uat-parks.test.mjs";
 import { loopAutonomousFlagTests as loopAutonomous } from "./loop-autonomous-flag.test.mjs";
 // THE LOOP SUITES — this directory's index, and the ONE place its membership is
@@ -269,6 +270,7 @@ import { loopTimeoutRetryResumesSessionTests } from "./loop-timeout-retry-resume
 
 export const tests = [
   ...loopAutonomous,
+  ...decisionChallengeTests,
   ...loopAutonomousUatParkTests,
   ...loopSuspendNotChargedTests,
   ...loopTimeoutRetryResumesSessionTests,

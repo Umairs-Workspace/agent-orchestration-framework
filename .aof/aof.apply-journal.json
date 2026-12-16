@@ -17,7 +17,7 @@
         "id": "workflow-contract",
         "kind": "workflow"
       },
-      "hash": "sha256:483c3110a50c25c4136535526c5bf816d3f275f8fce4877b89d9a0d3669f5777"
+      "hash": "sha256:ed32c24fc10383038b9c7c85b1bd77fbadf02da610a79e11c693c33f3c9c3c71"
     },
     {
       "path": ".codex/aof/workflows/workflow-contract-v2.md",
@@ -26,7 +26,7 @@
         "id": "workflow-contract-v2",
         "kind": "workflow"
       },
-      "hash": "sha256:fe20ebcb5292ad7b3346fe3ae8d419f9ad72f54e22e28a2f1ab59081ad9dea9d"
+      "hash": "sha256:73348edf3d624abb54b95e31f8265e069795c2228ed7ee2be50c3f9310e01b7d"
     },
     {
       "path": ".codex/agents/aof-architect.toml",
