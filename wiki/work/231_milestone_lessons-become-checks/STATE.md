@@ -5,14 +5,18 @@ doc: state
 
 ## Progress
 
-Promoted to milestone 231 on 2026-12-12. Awaiting refinement.
-
-## Notes & decisions in flight
-
-Use a synthetic client to show that the check detects coupling across client names.
+231/00 implements the project check workflow. ADR-001 records the boundary between review and execution. The [printing service walkthrough](../../guardrails.md) explains how to review and withdraw a revision.
 
 ## Verification
 
-- [ ] `@executable` suite green
-- [ ] Fitness functions green
-- [ ] `@manual` demonstration signed off
+- [x] E1–E6 passed, including the fresh checkout demonstration with two synthetic library names and memory disabled.
+- [x] FF-23101 passed and its red probe failed as expected.
+- [x] The printing fixture runs with a separate fictional operator when AOF drives the suite.
+
+The demonstration is automated. There are no manual or human acceptance tasks. See VERIFICATION.md for evidence.
+
+## Refinement
+
+Base eb85930bc67adc4fd8c9bc171b3fa00cc5c2d27c. Recall cacfca6c-440e-42b2-ae91-150fbca3b2fc surfaced m22/R1 and m19/R1. Their registration lessons informed the test plan.
+
+The proposal, evidence and reversion share one lesson history, so they shipped in a single story. Assessment added security review. The optional diagram generator was unavailable.

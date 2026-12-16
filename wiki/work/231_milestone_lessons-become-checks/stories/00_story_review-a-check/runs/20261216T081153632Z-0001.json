@@ -1,0 +1,129 @@
+{
+  "runId": "20261216T081153632Z-0001",
+  "itemRef": "231/00",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a27de8-7009-75d0-afd0-e32e44e2710f",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a27de8-7009-75d0-afd0-e32e44e2710f",
+          "turnId": "01a27de8-7103-7d21-9eca-9c10624b9d5c",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 1300065,
+            "output": 3513,
+            "cacheRead": 1237284,
+            "cacheCreate": 0,
+            "reasoningOutput": 259,
+            "total": 1303578
+          },
+          "tokens": {
+            "input": 1300065,
+            "output": 3513,
+            "cacheRead": 1237284,
+            "cacheCreate": 0,
+            "reasoningOutput": 259,
+            "total": 1303578
+          },
+          "lastActivityAt": "2026-12-16T08:17:20.174Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request"
+        }
+      ],
+      "tokens": {
+        "input": 1300065,
+        "output": 3513,
+        "cacheRead": 1237284,
+        "cacheCreate": 0,
+        "reasoningOutput": 259,
+        "total": 1303578
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-16T08:17:20.174Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "231/00",
+      "buildRunId": "20261216T075344477Z-0000",
+      "changeId": "e3c92dab382a6a9a475f0e421255b4099b733cce..7cf9541a59cc1ebb5801ec14ebd75c6bd6c21389",
+      "reviewRunId": "20261216T081153632Z-0001",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "The printing-service fixture inherits the review loop’s identity, so the operator permission check stops E1/E3 and E5/E6 before they can prove the decisions and verification.",
+          "lens": "security",
+          "file": "packages/work/test/guardrails.suite.mjs",
+          "line": 53,
+          "evidence": "In this loop-owned session with AOF_RUN_ID set, aof test packages/work/test/guardrails.suite.mjs test/arch/work/acd-guardrail-permission.test.mjs --reason \"231/00 independent security pass for T1 through T3, FF-23101 and E4/E5. Exclude the other milestone suites for separate regression coverage of registry, rendering, vocabulary and packaging.\" exited 1. The fixture copies process.env into the command context at lines 53 and 77. Both E1/E3 (defer at line 100) and E5/E6 (approve at line 115) failed with “Guardrail decisions require a direct operator action.” at packages/work/src/guardrails/index.mjs:53. The operator restriction behaved as intended. Neither the decline assertions nor the real runner proof and fresh checkout exercise ran. The red scenarios stopped the procedure before validation, doctor and the security verdict.",
+          "class": "locked-contract-violation"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "In this loop-owned session with AOF_RUN_ID set, aof test packages/work/test/guardrails.suite.mjs test/arch/work/acd-guardrail-permission.test.mjs --reason \"231/00 independent security pass for T1 through T3, FF-23101 and E4/E5. Exclude the other milestone suites for separate regression coverage of registry, rendering, vocabulary and packaging.\" exited 1. The fixture copies process.env into the command context at lines 53 and 77. Both E1/E3 (defer at line 100) and E5/E6 (approve at line 115) failed with “Guardrail decisions require a direct operator action.” at packages/work/src/guardrails/index.mjs:53. The operator restriction behaved as intended. Neither the decline assertions nor the real runner proof and fresh checkout exercise ran. The red scenarios stopped the procedure before validation, doctor and the security verdict.",
+          "file": "packages/work/test/guardrails.suite.mjs",
+          "lens": "security",
+          "line": 53,
+          "class": "locked-contract-violation",
+          "finding": "The printing-service fixture inherits the review loop’s identity, so the operator permission check stops E1/E3 and E5/E6 before they can prove the decisions and verification."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-16T08:11:53.632Z",
+  "updatedAt": "2026-12-16T08:17:21.631Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-16T08:11:54.622Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      }
+    },
+    "roles": {}
+  }
+}

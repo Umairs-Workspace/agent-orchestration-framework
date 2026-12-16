@@ -1,0 +1,135 @@
+{
+  "runId": "20261216T081905556Z-0003",
+  "itemRef": "231/00",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a27def-0742-7881-9461-be6a1c09a6c4",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a27def-0742-7881-9461-be6a1c09a6c4",
+          "turnId": "01a27def-07dd-7953-8cb1-5ffec2433804",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 531416,
+            "output": 1913,
+            "cacheRead": 491097,
+            "cacheCreate": 0,
+            "reasoningOutput": 38,
+            "total": 533329
+          },
+          "tokens": {
+            "input": 531416,
+            "output": 1913,
+            "cacheRead": 491097,
+            "cacheCreate": 0,
+            "reasoningOutput": 38,
+            "total": 533329
+          },
+          "lastActivityAt": "2026-12-16T08:21:23.515Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request",
+          "reviews": [
+            {
+              "reviewId": "4ccb6ebd-6cda-4202-89eb-b22fd5288f27",
+              "targetItemId": "exec-cf147194-6d17-4b71-b48c-0a9c12a2ceaa",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797409232398,
+              "completedAtMs": 1797409236235,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            },
+            {
+              "reviewId": "30f075e4-65d9-4e90-b162-a7b1e9d87599",
+              "targetItemId": "exec-dbd329c7-785a-4e73-9131-50f38689bbf6",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797409249799,
+              "completedAtMs": 1797409253203,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            }
+          ],
+          "activity": null
+        }
+      ],
+      "tokens": {
+        "input": 531416,
+        "output": 1913,
+        "cacheRead": 491097,
+        "cacheCreate": 0,
+        "reasoningOutput": 38,
+        "total": 533329
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-16T08:21:23.515Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "clean",
+      "ref": "231/00",
+      "buildRunId": "20261216T081754548Z-0002",
+      "changeId": "6fb43281f2a785ad9f05529d3c8eb250fb9dd943..ebb285876961a831057b57b3b833151c5efea141",
+      "reviewRunId": "20261216T081905556Z-0003",
+      "findings": [],
+      "blockers": [],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-16T08:19:05.556Z",
+  "updatedAt": "2026-12-16T08:21:24.449Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-16T08:19:06.559Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      }
+    },
+    "roles": {}
+  }
+}

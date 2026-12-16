@@ -50,7 +50,9 @@ promotionFrom: 1
 async function printingService(body) {
   const root = await mkdtemp(path.join(os.tmpdir(), "aof-print-"));
   const cwd = path.join(root, "project");
-  const env = { ...process.env, AOF_GLOBAL_HOME: path.join(root, "home") };
+  // The fictional operator works in a separate project, even when AOF drives this suite.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("AOF_")));
+  env.AOF_GLOBAL_HOME = path.join(root, "home");
   const git = (...args) => execute("git", args, { cwd, env });
   const write = (file, data) => writeFile(path.join(cwd, file), data);
   const read = file => readFile(path.join(cwd, file), "utf8");

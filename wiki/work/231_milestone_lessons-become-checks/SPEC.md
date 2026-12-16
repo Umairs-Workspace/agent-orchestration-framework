@@ -3,10 +3,10 @@ type: milestone
 number: 231
 slug: lessons-become-checks
 title: "An operator correction becomes a regression check"
-status: not-started
+status: in-progress
 owner: product-owner
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-16
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/self-learning-harness.md
@@ -48,8 +48,36 @@ and distribution to other repositories.
 
 ## Stories
 
-To be broken down.
+- [x] `00_story_review-a-check` — Review, verify and withdraw a project check from a retrospective.
 
 ## Dependencies
 
 Uses the existing retrospective, fitness checks and lesson promotion records. Can start independently.
+
+## Testing
+
+Regression: targeted
+Rationale: The new command composes existing test and lesson readers. Cover its state, runner boundary, registry, package imports, runtime prompts and generated assets. The importer scan reaches the application assembly broadly. No shared execution, UI or memory retrieval behaviour changes. Check the native application catalog separately.
+- Suite: packages/work/test/guardrails.suite.mjs
+- Suite: test/arch/work/acd-guardrail-permission.test.mjs
+- Suite: packages/work/test/memory-vocabulary.suite.mjs
+- Suite: packages/work/test/memory-accounting.suite.mjs
+- Suite: test/testing/test-command-contract.test.mjs
+- Suite: test/command/application-assembly.test.mjs
+- Suite: test/bundle/core-workspace.test.mjs
+- Suite: test/bundle/yarn-installation.test.mjs
+- Suite: test/arch/command/acd-command-route-derived.test.mjs
+- Suite: test/arch/command/acd-command-layer-imports-downward.test.mjs
+- Suite: test/arch/command/acd-registry-cites-never-explains.test.mjs
+- Suite: test/arch/testing/acd-test-command-reports-not-decides.test.mjs
+- Suite: test/arch/bundle/acd-bundle-manifest-hashes.test.mjs
+- Suite: test/arch/bundle/acd-bundle-membership.test.mjs
+- Suite: packages/core/test/bundle-runtime-variants.suite.mjs
+- Suite: test/loop/autonomous-shell-out-prompt.test.mjs
+- Suite: test/golden/work-init.test.mjs
+- Suite: test/golden/work-update.test.mjs
+- Suite: test/arch/memory/acd-learning-edge-reaches-every-cut.test.mjs
+- Suite: test/arch/testing/acd-test-suite-registration.test.mjs
+- Suite: test/arch/bundle/acd-declared-writes-include-generated-siblings.test.mjs
+- Suite: test/arch/command/acd-declared-id-single-home.test.mjs
+- Suite: test/arch/work/acd-memory-vocabulary-one-home.test.mjs
