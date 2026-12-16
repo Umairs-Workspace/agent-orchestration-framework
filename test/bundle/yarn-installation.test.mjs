@@ -426,7 +426,11 @@ export const yarnInstallationTests = [
         // 239 ADRs 001-003. Match project patterns, identify evidence and check the checkpoint digest.
         'testing/planner.mjs': ['picomatch'],
         'testing/targeted.mjs': ['node:path', '@aof/contracts/error'],
+        'testing/evidence.mjs': ['node:crypto'],
+        'testing/trusted-ci.mjs': ['node:crypto', 'node:fs/promises', 'node:path', 'node:util'],
+        'testing/launch-decision.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/foundation/fs'],
         'testing/checkpoint.mjs': ['node:crypto'],
+        'testing/diagnostics.mjs': ['node:path', 'node:fs/promises'],
         'importers.mjs': ['node:path', 'node:fs/promises', 'node:module'],
         // 190/00: the test record keys the working tree in a throwaway index under the temp dir, names its lock by a digest, and writes its store.
         'record.mjs': ['node:crypto', 'node:fs/promises', 'node:os', 'node:path'],

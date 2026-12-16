@@ -427,12 +427,10 @@ async function runRegressionGate(input, deps = {}) {
     try { existing = await read(target, "utf8"); } catch (error) { if (error?.code !== "ENOENT") throw error; }
     const launches = regressionLaunchRows(existing == null ? [] : parseRegressionRows(existing, displayPath(target)));
     if (launches.length >= 2) {
-      const number = launches.length + 1;
-      const token = `${item.ref} G${number}`;
-      const ordinal = number === 3 ? "third" : number === 4 ? "fourth" : `${number}th`;
-      const question = `${token} · Run a ${ordinal} whole-tree gate for milestone ${item.ref}?`;
-      const affirmative = `Run gate ${number}`;
+      const { confirmLaunch, heldTrial } = await import("../testing/launch-decision.mjs");
       if (typeof input.again !== "string" || !input.again.trim()) {
+        const hold = await heldTrial({ projectRoot, record, items: async () => [item] });
+        if (hold) throw commandError(hold.message, hold.code, 409);
         throw commandError(
           `The regression gate for ${item.ref} has spent its two launches: ${launches.map((row) => `${row.commit} (${row.result})`).join(", ")}. `
           + `Hand over: record a blocker in milestone ${item.ref}'s STATE.md, or use the loop's question in a driven session. `
@@ -440,17 +438,8 @@ async function runRegressionGate(input, deps = {}) {
           "regression-gate-runs-spent", 409);
       }
       const recorded = await answers(item, { workspace: { projectRoot, config }, env });
-      const answer = recorded.filter((entry) => entry.token === token).at(-1);
-      if (answer && answer.answer !== affirmative) {
-        throw commandError("The operator declined " + token + ". Do not repeat the request or run an equivalent trial. Use focused checks.", "regression-gate-declined", 409);
-      }
-      if (answer?.answer !== affirmative) {
-        const error = commandError(`${question} Affirmative option: "${affirmative}". Ask the operator; --again alone confirms nothing.`,
-          "regression-gate-confirmation-missing", 409);
-        error.detail = { token, question, affirmative };
-        throw error;
-      }
-      confirmation = { token, reason: input.again };
+      confirmation = await confirmLaunch({ item, projectRoot, record, launches, answers: recorded,
+        commit, reason: input.again, budgetMinutes: gate?.budgetMinutes });
     }
   }
   let scratchDir = null;

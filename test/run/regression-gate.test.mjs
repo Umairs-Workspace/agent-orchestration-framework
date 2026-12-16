@@ -161,19 +161,53 @@ async function initRepo(root) {
 }
 
 // Confirmation fixtures use the one answer reader, including both supported channels.
-function gateAnswers(token, answer, channel = "loop") {
-  const question = `${token} · Run a third whole-tree gate for milestone 17?`;
+function gateAnswers(token, answer, channel = "loop", at = INSTANT) {
+  const [ref, launch] = token.split(" ");
+  const question = `${token} · Run a ${launch === "G4" ? "fourth" : "third"} whole-tree gate for milestone ${ref}?`;
   const transcript = [
     { type: "assistant", message: { content: [{ type: "tool_use", id: "ask-gate", name: "fixture-input", input: { questions: [{ question }] } }] } },
-    { type: "user", sessionId: "fixture-session", timestamp: INSTANT, toolUseResult: { answers: { [question]: answer } },
+    { type: "user", sessionId: "fixture-session", timestamp: at, toolUseResult: { answers: { [question]: answer } },
       message: { content: [{ type: "tool_result", tool_use_id: "ask-gate" }] } },
   ].map((entry) => JSON.stringify(entry)).join("\n");
   const reader = createExampleAnswers({ HUMAN_INPUT_TOOL_NAMES: ["fixture-input"], reportDegrade: assert.fail,
     isRunning: () => channel === "harness", readTranscriptTree: async () => transcript, claudeProjectsDir: () => "/fixture",
     readRuns: async () => [{ runId: "fixture-run", sessionId: "fixture-session", asks: channel === "loop"
-      ? [{ question, answer, askedAt: INSTANT, answeredAt: INSTANT }] : [] }],
+      ? [{ question, answer, askedAt: at, answeredAt: at }] : [] }],
   });
   return reader.collectAnswers;
+}
+
+// 239/05: give each request a new session and answer reader. Only the owning
+// milestone and its durable launch history survive a runtime switch.
+function withFourthLaunch(body) {
+  return withGateFixture(async ({ run, root, item, recordPath }) => {
+    const config = config144({ ...GATE_144, budgetMinutes: 30 });
+    const token = item.ref + " G4";
+    const files = ["test/a.test.mjs", "test/b.test.mjs"];
+    const history = recordWith([1, 2, 3].map(n => redRow({
+      instant: `2026-09-04T11:0${n}:00Z`,
+      detail: `reader ${n} failed · sharded · 2.0 min`,
+    })));
+    await writeFile(recordPath, history);
+    let launches = 0;
+    const request = ({ runtime = "claude", commit = COMMIT, again = "fixed the reader", answer, at = LATER_INSTANT } = {}) =>
+      run({ now: at, git: { commit }, input: { again }, runSuite: async () => { launches++; return suiteResult(); },
+        deps: { config, env: { AOF_RUNTIME: runtime },
+          answers: answer == null ? async () => [] : gateAnswers(token, answer, runtime === "claude" ? "harness" : "loop", at) } });
+    const equivalent = async code => {
+      for (const input of [{ all: true }, { files: [...files].reverse(), reason: "check the fix", fresh: true }]) {
+        const out = await runTest(input, { projectRoot: root, config, items: async () => [item],
+          walk: async () => files, run: async () => { launches++; return exitedGreen(); } });
+        assert.equal(out.refusal?.code, code);
+        assert.equal(out.launched, false);
+      }
+    };
+    const untouched = async () => {
+      assert.equal(launches, 0, "no equivalent whole-tree invocation");
+      assert.equal(await readRecord(recordPath), history, "no phantom gate row");
+    };
+    await body({ request, equivalent, untouched, token, recordPath, launches: () => launches });
+  }, "14");
 }
 
 // ── the accept door's fixture ────────────────────────────────────────────────
@@ -1496,6 +1530,58 @@ export const regressionGateTests = [
       assert.equal(parseRegressionRows(await readRecord(recordPath)).length, rows.length + (row.allowed ? 1 : 0));
     }, "17"),
   })),
+  {
+    name: "239/05 E1 · the fourth launch prompts once across runtimes and blocks equivalent whole-inventory trials",
+    run: () => withFourthLaunch(async ({ request, token, equivalent, untouched }) => {
+      let question;
+      await assert.rejects(request({ commit: LATER_COMMIT }), error => {
+        assert.equal(error.code, "regression-gate-confirmation-missing");
+        const detail = error.detail;
+        assert.equal(detail.token, token);
+        assert.equal(detail.affirmative, "Run gate 4");
+        assert.match(detail.question, /14 G4 .*fourth whole-tree gate/u);
+        question = detail.question;
+        assert.ok(detail.uncovered.length);
+        assert.ok(detail.alternatives.length);
+        assert.ok(detail.changed);
+        assert.ok(Number.isFinite(detail.estimateMs) && detail.estimateMs > 0);
+        assert.ok(Number.isFinite(detail.remainingMs) && detail.remainingMs <= 30 * 60_000);
+        return true;
+      });
+      await assert.rejects(request({ runtime: "codex", commit: LATER_COMMIT, again: "please verify the fix" }), error => {
+        assert.equal(error.code, "regression-gate-pending");
+        assert.equal(error.detail.token, token);
+        assert.equal(error.detail.question, undefined);
+        assert.ok(!error.message.includes(question), "no duplicate prompt");
+        return true;
+      });
+      await assert.rejects(request({ again: null }), { code: "regression-gate-pending" });
+      await equivalent("regression-gate-pending");
+      await untouched();
+    }),
+  },
+  {
+    name: "239/05 E2 · a decline survives new words, runtime, commit and bare approval until explicitly reopened and approved",
+    run: () => withFourthLaunch(async ({ request, token, equivalent, untouched, launches, recordPath }) => {
+      await assert.rejects(request(), { code: "regression-gate-confirmation-missing" });
+      const declined = { code: "regression-gate-declined" };
+      await assert.rejects(request({ answer: "Don't run it", at: "2026-09-05T08:01:00Z" }), declined);
+      const changed = { runtime: "codex", commit: LATER_COMMIT, again: "rerun after the new commit" };
+      await assert.rejects(request({ ...changed, at: "2026-09-05T08:02:00Z" }), declined);
+      await equivalent(declined.code);
+      await assert.rejects(request({ ...changed, answer: "Run gate 4", at: "2026-09-05T08:03:00Z" }), declined);
+      await assert.rejects(request({ ...changed, answer: "Reopen gate 4", at: "2026-09-05T08:04:00Z" }),
+        { code: "regression-gate-reopened" });
+      await untouched();
+      const result = await request({ ...changed, answer: "Run gate 4", at: "2026-09-05T08:05:00Z" });
+      assert.equal(launches(), 1);
+      assert.equal(result.commit, LATER_COMMIT);
+      assert.ok(result.detail.includes(token));
+      const rows = parseRegressionRows(await readRecord(recordPath));
+      assert.equal(rows.length, 4);
+      assert.equal(rows.at(-1).result, "green");
+    }),
+  },
   {
     name: "210/03 early --again is ordinary and the count is per milestone",
     run: () => withGateFixture(async ({ run, recordPath }) => {

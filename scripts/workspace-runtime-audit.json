@@ -754,9 +754,9 @@
   {
     "file": "scripts/test-workspace.mjs",
     "kind": "child-process",
-    "expression": "spawnSync(process.execPath, ['--test', ...files], { cwd: root, encoding: 'utf8', timeout: 90_000,\n      windowsHide: true, env: { ...process.env, AOF_GLOBAL_HOME: home } })",
-    "digest": "4b5f07482dd8b57989b100aa2f3b09e7320760cca7e4049154730daaf1148651",
-    "sourceDigest": "bdd630a36be792dbc4eb7b80eb2c2c63b39b5c4999e35bbf26c5b5f1c83a7d8c",
+    "expression": "spawnSync(process.execPath, args, { cwd: root, encoding: 'utf8', timeout: 90_000,\n      windowsHide: true, env: { ...process.env, AOF_GLOBAL_HOME: home, AOF_TEST_CLAUDE_HOME: home } })",
+    "digest": "53b416abaf2d0a190d431ede611bc8a9a6e8dc7043ed4e6e28431e4fa665754c",
+    "sourceDigest": "6b1e419d5cf9f75f61c83f366d31d19b9db47bba781a5fa9271672497b592542",
     "reason": "Loads only the discovered owned .suite.mjs arrays and runs actual native .test.mjs files in an isolated child. Every suite must export executable cases and every native run must report a nonzero case count. PR #22 re-reviewed: the run names `--test-reporter=tap`, the format its count is parsed from (Node 23+ defaults to spec); nothing else changed."
   },
   {
@@ -764,7 +764,7 @@
     "kind": "computed-import",
     "expression": "import(pathToFileURL(file).href)",
     "digest": "157543e2e2f928070ac3d45cc6cdbdc13ed54a580d73cd3b48c2e137b1c3945c",
-    "sourceDigest": "bdd630a36be792dbc4eb7b80eb2c2c63b39b5c4999e35bbf26c5b5f1c83a7d8c",
+    "sourceDigest": "6b1e419d5cf9f75f61c83f366d31d19b9db47bba781a5fa9271672497b592542",
     "reason": "Loads only the discovered owned .suite.mjs arrays and runs actual native .test.mjs files in an isolated child. Every suite must export executable cases and every native run must report a nonzero case count."
   },
   {
@@ -772,7 +772,7 @@
     "kind": "child-process",
     "expression": "spawnSync(\"cargo\", [\"--version\"], { stdio: \"ignore\", shell: process.platform === \"win32\" })",
     "digest": "d24dbb7656f802bd2d307ddc79e71edc513cfbabc2388c3db65e0f860f4525c8",
-    "sourceDigest": "1d0df5282895a32438b709f51e4188d191961f2f09796701047147662e44e949",
+    "sourceDigest": "6c293320242d92797462ba057f13e89008f0824a6631055d884db900d717f833",
     "reason": "Repository harness imports explicitly selected suite files and runs the current desktop Cargo lanes; per-case global homes and disposable fixtures remain isolated. Re-stamped at 229's verify (2026-12-13): the registry spreads test/loop/plan's index from here (FF-11906); this call and its argv are unchanged (expression digest unchanged)."
   },
   {
@@ -780,7 +780,7 @@
     "kind": "child-process",
     "expression": "spawnSync(\"cargo\", [\"test\", \"--manifest-path\", cargoManifest], { stdio: \"inherit\", shell: process.platform === \"win32\" })",
     "digest": "e16b72f5c0ed2aab32ae0a49f168e880902c66716f0ab48530871dac2f2ec631",
-    "sourceDigest": "1d0df5282895a32438b709f51e4188d191961f2f09796701047147662e44e949",
+    "sourceDigest": "6c293320242d92797462ba057f13e89008f0824a6631055d884db900d717f833",
     "reason": "Repository harness imports explicitly selected suite files and runs the current desktop Cargo lanes; per-case global homes and disposable fixtures remain isolated. Re-stamped at 229's verify (2026-12-13): the registry spreads test/loop/plan's index from here (FF-11906); this call and its argv are unchanged (expression digest unchanged)."
   },
   {
@@ -788,7 +788,7 @@
     "kind": "child-process",
     "expression": "spawnSync(\"cargo\", [\"check\", \"--manifest-path\", appManifest, \"--quiet\"], { stdio: \"inherit\", shell: process.platform === \"win32\" })",
     "digest": "851b474db0e12fef1c1b6aa885d41db022ee9f2fc6fa548b9e64b6ff28e0f3dc",
-    "sourceDigest": "1d0df5282895a32438b709f51e4188d191961f2f09796701047147662e44e949",
+    "sourceDigest": "6c293320242d92797462ba057f13e89008f0824a6631055d884db900d717f833",
     "reason": "Repository harness imports explicitly selected suite files and runs the current desktop Cargo lanes; per-case global homes and disposable fixtures remain isolated. Re-stamped at 229's verify (2026-12-13): the registry spreads test/loop/plan's index from here (FF-11906); this call and its argv are unchanged (expression digest unchanged)."
   },
   {
@@ -812,7 +812,7 @@
     "kind": "child-process",
     "expression": "execFileSync(\"git\", [\"rev-parse\", \"--path-format=absolute\", \"--git-common-dir\"], { cwd: repo, encoding: \"utf8\", windowsHide: true })",
     "digest": "03bcf3b387dd17cab6cc2432a220dbe3f5ad3a683af658b629645a5ce5975c96",
-    "sourceDigest": "4634d03dcfff93cc8ae3b1b93431781c61e88d960a688071a34b166fcd7d8f24",
+    "sourceDigest": "568c5324ecc014db02c4c788c3e9f7d96ce14334e47c322736d6748e1fe612d0",
     "reason": "Repository test tooling: asks git for the main checkout (the common git dir) so a run from a detached worktree reads and writes the shared test timings."
   },
   {
@@ -820,7 +820,7 @@
     "kind": "computed-import",
     "expression": "import(pathToFileURL(path.join(repo, \"scripts\", \"test.mjs\")).href)",
     "digest": "cea6ed1d26bddda67f6d953504e66dbcf26c4371124d1cdbe5a78e8ed7c744b9",
-    "sourceDigest": "4634d03dcfff93cc8ae3b1b93431781c61e88d960a688071a34b166fcd7d8f24",
+    "sourceDigest": "568c5324ecc014db02c4c788c3e9f7d96ce14334e47c322736d6748e1fe612d0",
     "reason": "Repository test tooling: imports `scripts/test.mjs`'s assembled registry and each registered suite file, to map every registered case to its file by identity before sharding."
   },
   {
@@ -828,7 +828,7 @@
     "kind": "computed-import",
     "expression": "import(pathToFileURL(file).href)",
     "digest": "157543e2e2f928070ac3d45cc6cdbdc13ed54a580d73cd3b48c2e137b1c3945c",
-    "sourceDigest": "4634d03dcfff93cc8ae3b1b93431781c61e88d960a688071a34b166fcd7d8f24",
+    "sourceDigest": "568c5324ecc014db02c4c788c3e9f7d96ce14334e47c322736d6748e1fe612d0",
     "reason": "Repository test tooling: imports `scripts/test.mjs`'s assembled registry and each registered suite file, to map every registered case to its file by identity before sharding."
   },
   {
@@ -836,7 +836,7 @@
     "kind": "computed-import",
     "expression": "import(pathToFileURL(path.join(integrationDir, \"support\", \"feature-runner.mjs\")).href)",
     "digest": "b0f8535ade1e8e3014c2b92870732e37c8991961d96f1a54906506975ca179fc",
-    "sourceDigest": "4634d03dcfff93cc8ae3b1b93431781c61e88d960a688071a34b166fcd7d8f24",
+    "sourceDigest": "568c5324ecc014db02c4c788c3e9f7d96ce14334e47c322736d6748e1fe612d0",
     "reason": "Repository test tooling: imports the integration lane's own feature discovery (`test/integration/support/feature-runner.mjs`) so each feature is planned as its own unit."
   },
   {
@@ -844,7 +844,7 @@
     "kind": "child-process",
     "expression": "spawn(process.execPath, args, { cwd: repo, windowsHide: true, env: { ...env, AOF_GLOBAL_HOME: home, AOF_TEST_CLAUDE_HOME: home } })",
     "digest": "e606bd0f184b738afba10f7b112b4bc437b88b308fca36596bd8eb12e3922fc3",
-    "sourceDigest": "4634d03dcfff93cc8ae3b1b93431781c61e88d960a688071a34b166fcd7d8f24",
+    "sourceDigest": "568c5324ecc014db02c4c788c3e9f7d96ce14334e47c322736d6748e1fe612d0",
     "reason": "Repository test tooling: runs each shard unit (`scripts/test-shard.mjs`), each integration feature (`test/integration/cli.mjs <feature>`, in-process) and the cargo lane (`scripts/test.mjs --lanes-only` with no feature selected) as a node child with its own isolated AOF_GLOBAL_HOME. Each unit also gets its home as AOF_TEST_CLAUDE_HOME (160/ADR-013 §2), so the claude folder trust a unit writes lands in its own temporary home, never the operator's ~/.claude.json."
   },
   {
@@ -860,7 +860,7 @@
     "kind": "computed-import",
     "expression": "import(pathToFileURL(resolve(file)).href)",
     "digest": "4c6a4a5db69c974214972265d17a812e422581afba4b3ba8f2c3816b7ad1e3f0",
-    "sourceDigest": "ef1fdf61671d3a9cefa070197896cc7677e91b6953a647d479619fe236496240",
+    "sourceDigest": "0ab3e7114c5451ad2b7e26ca1d77020adc7b8d5f82ec88860c237f05d72a752c",
     "reason": "Repository test tooling: `loadSelected` imports exactly the suite files a selection names, by path - for the runner's `--only` and for the shard entry a focused `aof test` launches - and reports an unusable one by path. No production package consumes this dynamic path."
   },
   {

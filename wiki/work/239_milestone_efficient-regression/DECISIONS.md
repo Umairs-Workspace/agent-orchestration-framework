@@ -20,3 +20,12 @@ doc: decisions
 - **Evidence:** SPEC.md#objective
 - **Why:** A restart must not hide the cost of a timeout. Report narrower checks and censored comparisons separately.
 - **Taken:** run 20261215T234440185Z-0000
+
+## D3 · How is a previous pass linked to a later checkout?
+
+- **Stage:** build
+- **Settles:** Input declarations and CI trust
+- **Decision:** Treat an omitted input boundary as a whole snapshot. Only explicit disjoint, exact source lists for all planned suites may narrow across snapshots. Require the same runner configuration, runtime, host class and relevant environment. An external CI publisher signs the complete current inventory using a key trusted by the operator outside the repository.
+- **Evidence:** stories/04_story_reuse-valid-evidence/tasks/00_reconcile.feature
+- **Why:** A path that reaches a test during planning cannot prove what the test did not read. Missing inventory or evidence and a subsequent failure must stay visible at acceptance.
+- **Taken:** run 20261215T235247756Z-0001

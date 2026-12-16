@@ -60,3 +60,16 @@ ADR-003 diagram not drawn: diagram-generator-missing. The brief is in ARCHITECTU
 - A dry run against the adjacent ai-workforce-platform checkout identified
   single-file reporting and its local full-run instruction. No remap or
   downstream write was needed.
+- The compatibility check caught an ambiguous configuration literal in the
+  upgrade advice. Story 03 clarified the message. Its assembly check also
+  reproduced a missing UI build in the clean lane. The dry run identified
+  the failed case and the missing file. Building it and checking only the
+  assembly suite gave eight passes on the unchanged tree.
+- Directory and package controls identified unregistered modules and stale
+  source digests. Compare expressions before refreshing fingerprints. All
+  nine original expressions matched, including the loop benchmark launch
+  whose source digest had changed in 237.
+- A golden-harness fixture that requested two temporary lane modules pulled
+  in all production lanes. After stopping that replay, the fixture now
+  explicitly selects only those modules and checks the two output folders.
+  The three related suites then passed 65 cases.

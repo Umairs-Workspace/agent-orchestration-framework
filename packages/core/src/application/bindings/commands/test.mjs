@@ -27,7 +27,7 @@ export function assembleCommandsTest({ workAuditCensusServices, workTestChangedS
   // command's own `storyWorkOf` reads it through the run store.
   const storyWorkItems = async (ctx) => (await listStreamCacheFirst(ctx.workspace, { globalWorkStoreOptions: ctx.globalWorkStoreOptions ?? {} }))
     .filter((row) => typeof row.dir === "string" && row.dir.length > 0)
-    .map((row) => ({ ref: row.ref, type: row.type, dir: path.resolve(ctx.workspace.projectRoot, row.dir) }));
+    .map((row) => ({ ref: row.ref, type: row.type, status: row.status, dir: path.resolve(ctx.workspace.projectRoot, row.dir) }));
 
   // 210/ADR-006 — the work's base, in a prepared tree of its own. 38/ADR-006 — the tree is added by
   // the execution package's one worktree implementation, whose add runs the toolchain's prepare step,

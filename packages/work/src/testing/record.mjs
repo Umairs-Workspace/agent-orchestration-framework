@@ -547,6 +547,14 @@ async function acquire(ledger, selection, {
   }
 }
 
+// Keep operator holds outside the tested tree and common to all worktrees.
+async function decisionDirectory(projectRoot) {
+  const found = await git(["rev-parse", "--path-format=absolute", "--git-common-dir"],
+    { cwd: projectRoot, launch: runBounded, env: process.env });
+  if (!answered(found) || !path.isAbsolute(found.stdout.trim())) return path.join(projectRoot, ".tmp", "gate-requests");
+  return path.join(found.stdout.trim(), "aof", "gate-requests");
+}
+
 // The one entry `runTest` needs: the key, the store and the environment, bundled.
 async function openLedger({ projectRoot, launch, env, host, item } = {}) {
   const keyed = await treeKey({ projectRoot, launch, env, item });
@@ -554,5 +562,5 @@ async function openLedger({ projectRoot, launch, env, host, item } = {}) {
   return Object.freeze({ ...keyed, environment: currentEnvironment(host) });
 }
 
-return { ALL, KEY_DEADLINE_MS, RECORD_DIR, RECORD_LIMIT, WAIT_POLL_MS, acquire, changedInputs, currentEnvironment, findAnswer, findGateRun, findNewestRed, itemHistory, itemTests, openLedger, readRecordById, readAttachment, recordAnswers, recordsFor, releaseLock, resultOf, specContent, treeKey, tryLock, writeAttachment, writeRecord };
+return { ALL, KEY_DEADLINE_MS, RECORD_DIR, RECORD_LIMIT, WAIT_POLL_MS, acquire, decisionDirectory, changedInputs, currentEnvironment, findAnswer, findGateRun, findNewestRed, itemHistory, itemTests, openLedger, readRecordById, readAttachment, recordAnswers, recordsFor, releaseLock, resultOf, specContent, treeKey, tryLock, writeAttachment, writeRecord };
 }

@@ -1,0 +1,80 @@
+{
+  "runId": "20261216T002602664Z-0000",
+  "itemRef": "239/05",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "239/05",
+      "node": null,
+      "buildRunId": "20261216T002602664Z-0000",
+      "baseline": "d496000fdd8b74ce548da195906786a677630a8a",
+      "work": "wiki/work",
+      "tasks": "wiki/work/239_milestone_efficient-regression/stories/05_story_respect-gate-decisions/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/commands/regression-gate.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/testing/launch-decision.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/run/regression-gate.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/core/src/application/bindings/commands/test.mjs",
+        "packages/work/src/commands/regression-gate.mjs",
+        "packages/work/src/commands/test.mjs",
+        "packages/work/src/testing/launch-decision.mjs",
+        "packages/work/src/testing/record.mjs",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/run/regression-gate.test.mjs",
+        "wiki/work/239_milestone_efficient-regression/stories/05_story_respect-gate-decisions/tasks/00_operator.feature"
+      ],
+      "blockers": [],
+      "after": "61c7927443f837c8bf560ed3b8350afa805f84a7",
+      "paths": [
+        "packages/core/src/application/bindings/commands/test.mjs",
+        "packages/work/src/commands/regression-gate.mjs",
+        "packages/work/src/commands/test.mjs",
+        "packages/work/src/testing/launch-decision.mjs",
+        "packages/work/src/testing/record.mjs",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/run/regression-gate.test.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-16T00:26:02.664Z",
+  "updatedAt": "2026-12-16T00:29:06.554Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

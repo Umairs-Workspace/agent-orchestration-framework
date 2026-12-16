@@ -448,6 +448,11 @@ async function runTest(input, deps = {}) {
   }
 
   let selected = form === "all" ? whole : form === "failed" ? chain.selected : [...named].sort();
+  if (items && (form === "all" || (whole.length && selected.length === whole.length))) {
+    const { heldTrial } = await import("../testing/launch-decision.mjs");
+    const hold = await heldTrial({ projectRoot, record, items });
+    if (hold) return refused(form, hold.code, hold.message, { verbose, reason });
+  }
   let reconciliation;
   if (targeted && !revision && !input.fresh) {
     ledger = await record?.openLedger({ projectRoot, item: owner });
