@@ -3,7 +3,7 @@ type: milestone
 number: 231
 slug: lessons-become-checks
 title: "An operator correction becomes a regression check"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-12
 updated: 2026-12-16
