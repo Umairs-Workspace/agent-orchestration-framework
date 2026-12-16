@@ -25,8 +25,9 @@ acceptance-criteria delivery in Claude Code and Codex.
 
 For AOF itself, aim for a trustworthy decision within **30 minutes end to end**
 on a declared reference environment. Count preparation, queues, failed attempts,
-retries and reporting together. Treat an overrun as a testing problem to
-investigate. An incomplete inventory cannot pass.
+retries and reporting together. The operator approved a two-minute tolerance
+for this milestone (D5). Investigate any duration over 32 minutes.
+An incomplete inventory cannot pass.
 
 ## Scope
 

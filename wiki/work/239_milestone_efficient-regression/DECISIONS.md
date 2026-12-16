@@ -38,3 +38,12 @@ doc: decisions
 - **Evidence:** SPEC.md#testing, VERIFICATION.md#coverage-review
 - **Why:** From base cf1af4b2, the proposal at the start of verification widened to 1,361 suites for shared files including the workflow, package export, indexes, fixtures and configuration. The proposal cannot tell an added planner export from a dependency change. The review below bounds each changed interface and preserves an independent check for broader effects.
 - **Taken:** run 20261216T003724486Z-0003
+
+## D5 · How much extra verification time is acceptable?
+
+- **Stage:** verify
+- **Settles:** End-to-end timing tolerance for milestone 239
+- **Decision:** Keep the 30-minute target. Allow up to two extra minutes for sign-off and investigate elapsed times over 32 minutes. All required checks must still pass.
+- **Evidence:** VERIFICATION.md#time-to-decision
+- **Why:** After reviewing the 30m 36s result, the operator explicitly accepted the 36-second overrun and approved a two-minute tolerance. The CLI budget remains unchanged.
+- **Taken:** session 01a27674-9414-77c1-870a-235685b94737 2026-12-16T07:39:45Z

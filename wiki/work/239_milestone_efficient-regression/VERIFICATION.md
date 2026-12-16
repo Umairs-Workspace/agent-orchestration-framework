@@ -126,8 +126,9 @@ All three appeared in the assembled inventory and passed in the named runs.
   The last required result arrived at 01:07:21.563. The gate recorded green
   at 01:07:48.976. AOF wrote the accepted status at 01:08:00.
   **Approximately 30m 36s through acceptance**, including review, setup,
-  interruptions, retries and reporting. This missed both the ten-minute
-  typical target and the 30-minute end-to-end target.
+  interruptions, retries and reporting. This exceeded the ten-minute typical
+  target and ran 36 seconds over the 30-minute end-to-end target. The operator
+  accepted the result within the two-minute tolerance recorded in D5.
 - The CLI measured **23m 54.403s** from the first named request through the
   gate. It counted 23 requests including two unfinished attempts. The earlier
   review and final acceptance fall outside that counter.

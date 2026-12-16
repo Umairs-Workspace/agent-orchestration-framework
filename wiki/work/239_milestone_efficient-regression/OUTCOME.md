@@ -10,7 +10,8 @@ The same item plan connects project instructions, current checkout evidence, int
 
 The [local decision](VERIFICATION.md#accept-decision) covered 44 suites and
 810 passing cases. The CLI measured 23m 54s. Including review and status
-acceptance took about 30m 36s. The target was missed. On unchanged source,
+acceptance took about 30m 36s, within the approved two-minute tolerance
+on the 30-minute target (D5). On unchanged source,
 only the failed group needed another run. The project lacks the input
 declarations needed to retain passes across source corrections.
 
