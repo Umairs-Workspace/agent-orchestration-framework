@@ -3,7 +3,7 @@ type: milestone
 number: 232
 slug: lessons-guide-agents
 title: "Relevant lessons reach Claude and Codex before they decide"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-12
 updated: 2026-12-16
