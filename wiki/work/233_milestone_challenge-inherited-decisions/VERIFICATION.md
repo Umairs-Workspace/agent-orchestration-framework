@@ -45,6 +45,8 @@ The package test identified the new work module's import of the existing command
 
 The base loop command exceeded the 2,392-line limit by 17 lines following the cap changes. Its three scans of the same build history now share one traversal. A comparison with the original on 5,000 seeded histories produced identical round, blocker and progress maps. The limit is unchanged. Only the source fingerprint moved for the audited Git invocation.
 
+FF-12706 found two direct archive checks, in guidance and challenge admission. Both use discovery's shared live-row predicate now. An archived decision can still supply the original clause, while only live work can be paused.
+
 ## Retrospective scope
 
 Story 02 records the structural edit lesson. The other stories and milestone supplied no additional lesson. Observability ran for all four scopes. No separate manual sign-off is required.

@@ -1,6 +1,6 @@
 import { commandError } from "@aof/contracts/error";
 import { qualifiedRefsIn } from "./declared-id.mjs";
-import { listItems } from "./discovery.mjs";
+import { isLiveStreamRow, listItems } from "./discovery.mjs";
 import { extractAdrBlocks } from "./phase-brief.mjs";
 import { projectRelative, readText, saveText, withLock } from "./guardrails/project.mjs";
 import { digest } from "./guardrails/proposal.mjs";
@@ -114,7 +114,7 @@ export async function recordChallenge({ workDir, projectRoot }, { ref: owner, ch
   return withLock(workDir, ledger + ".lock", async () => {
     const { records, raw, pending } = await history(workDir);
     const items = await listItems(workDir);
-    for (const ref of [owner, ...report.affected]) check(!unique(items, ref).archived, "Name live affected work.");
+    for (const ref of [owner, ...report.affected]) check(isLiveStreamRow(unique(items, ref)), "Name live affected work.");
     const block = await readBlock(workDir, items, report.decision);
     const effective = project(block, report.decision, records);
     const start = locate(effective, report.clause);

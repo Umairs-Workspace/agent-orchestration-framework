@@ -1,6 +1,6 @@
 import { attachEvidence, citeEvidence } from "./evidence.mjs";
 import { parseStorySpan } from "../identity.mjs";
-import { listItems } from "../discovery.mjs";
+import { isLiveStreamRow, listItems } from "../discovery.mjs";
 import { parseFrontmatter, recordDoc } from "../records.mjs";
 import { listApprovedGuidance } from "./guidance.mjs";
 import { projectRelative, readText } from "./project.mjs";
@@ -105,7 +105,7 @@ async function resolve(workspace, request) {
   }
   const rules = await listApprovedGuidance(workspace);
   if (!rules.length && !citation) return empty;
-  const items = (await listItems(workspace.workDir)).filter(item => item.dir && !item.archived &&
+  const items = (await listItems(workspace.workDir)).filter(item => item.dir && isLiveStreamRow(item) &&
     (summary ? inScope(item.ref, ref) : item.ref === ref));
   if (!items.length && !citation) return empty;
   requireThat(summary || items.length === 1, "Expected one local work item for guidance.");
