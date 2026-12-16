@@ -328,7 +328,9 @@ const RUNNER_REGIONS = Object.freeze([
 // are unchanged.
 // RE-PINNED by 160/13 (ADR-014 §1): the harness gains the pure shard planners `shardPlan` and `parseShard` beside
 // `packUnits`. `runCases` and every pinned region above are unchanged.
-const RUNNER_RESIDUE = "8c3f95f06a7ae0ce145968aaf70a03e1c32e90ebc523ebb047ddf2a54630fa29";
+// 239/07 ADR-003 adds the native inventory assertion before selection and the
+// nativeArgs/nativeResult helpers. Execution, isolation and integration pins are unchanged.
+const RUNNER_RESIDUE = "794288b5988bc63f6809be04720afd34dee3ec67da13c065905343ff998436e2";
 // RE-PINNED by 142 Plan 09: an owned workspace's `test/index.mjs` import (`../packages/<name>/test/…`,
 // `../apps/<name>/test/…`) is a registration row exactly like a `../test/` one. Measured: the residue
 // loses precisely those imports (seven at the time of the pin) and no logic line, so the digest below

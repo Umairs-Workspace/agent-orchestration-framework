@@ -184,6 +184,8 @@ export const testFixRoundsTests = [
       await commit(root, "CLI fixture");
       const cli = async (...args) => {
         const result = await runBounded({ command: process.execPath, args: [path.join(REPO, "packages/core/bin/aof.mjs"), "test", ...args, "--json"], cwd: root, deadlineMs: 20000 });
+        assert.equal(result.outcome, "exited", result.message ?? result.stderr);
+        assert.ok(result.stdout.trim(), result.stderr || "Test CLI returned no report");
         const out = JSON.parse(result.stdout);
         assert.equal(out.refusal, null, out.refusal?.message ?? out.error ?? result.stderr);
         return out;
