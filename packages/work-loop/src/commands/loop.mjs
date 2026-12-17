@@ -1831,6 +1831,17 @@ export function createLoopShell({
           // with, so its re-drive is the cycle the engine named.
           act = gated.act;
         }
+        // voice-vox-web 406 (2026-12-17) — a story still in-review after a verify that ended done was left
+        // for the operator (its @manual rows need what only they hold): it waits for a human sign-off like a
+        // @uat story, and the walk goes on. Re-driving verify only spent cycles and halted the milestone.
+        if (resolved.autonomous && act.act === "drive" && act.phase === "verify" && next?.type === "story" && next?.status === "in-review") {
+          const { runs = [] } = await invokeRegistered("work:run-status", { ref: act.ref }, ctx).catch(() => ({}));
+          const lastVerify = runs.filter((run) => run?.brief?.loop?.phase === "verify").sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).at(-1);
+          if (lastVerify?.state === "done") {
+            await parkUat(act.ref, next.type, uatCount(facts.tasks?.tasks ?? []));
+            continue;
+          }
+        }
         // `gate` actions are otherwise produced after continue below; a fresh `work:next`
         // decision always starts at drive/halt/done.
         if (act.act !== "drive") {

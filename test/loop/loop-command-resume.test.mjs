@@ -351,6 +351,31 @@ export const loopCommandResumeTests = [
     },
   },
   {
+    // voice-vox-web 406 (2026-12-17) — verify left 406/05 in-review for the operator's @manual rows, and the
+    // loop re-drove it five times and halted the milestone instead of walking on.
+    name: "406 — an autonomous loop parks an in-review story whose last verify ended done, and does not verify it again",
+    async run() {
+      const fx = await loopFixture({ cap: 3 });
+      try {
+        const item = await resolveItemExact(fx.ctx, "03/01");
+        const verified = await startRun(item, { brief: { loop: { ...capThree, phase: "verify", autonomous: true } }, now: "2026-09-08T10:00:00.000Z" });
+        await completeRun(item, { runId: verified.runId, outcome: "done", now: "2026-09-08T10:05:00.000Z" });
+        replaceStatus(path.join(fx.storyDir, "STORY.md"), "in-review");
+
+        const lines = [];
+        const driver = completingDriver(fx);
+        await runLoopBody(
+          { scope: "03", resume: true, autonomous: true, now: "2026-09-08T11:00:00.000Z" },
+          { ...fx.ctx, agentSessionDriverOptions: driver.options, report: (line) => lines.push(line) },
+        );
+        assert.ok(lines.some((line) => line.includes("03/01 waits for a human sign-off")), lines.join("\n"));
+        assert.equal(driver.spawnCalls.filter((call) => String(call.command ?? call).includes("verify 03/01")).length, 0, "verify is not driven again");
+      } finally {
+        await fx.cleanup();
+      }
+    },
+  },
+  {
     // voice-vox-web 406 (2026-12-17) — four verifies killed while claude waited out a usage limit spent the budget.
     name: "406 — the operator's resume past a spent budget keeps the lineage for triage and starts a fresh run",
     async run() {
