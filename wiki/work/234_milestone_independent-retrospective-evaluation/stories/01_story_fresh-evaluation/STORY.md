@@ -4,7 +4,7 @@ number: 01
 slug: fresh-evaluation
 title: "Ask a fresh evaluator for prevention"
 parent: 234
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-16
 updated: 2026-12-17
