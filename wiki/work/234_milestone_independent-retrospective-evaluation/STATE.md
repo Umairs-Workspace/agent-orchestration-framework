@@ -17,7 +17,7 @@ D1–D3 separate preview, evaluation and project review. The runtime is optional
 - [x] The three fitness functions passed and failed on their respective negative probes.
 - [x] The agent-run demonstration passed on all four fictional cases.
 
-See [VERIFICATION.md](VERIFICATION.md) for the independent demonstration, control probes and focused results. Graphify was unavailable in the isolated checkout. Source inspection and lexical recall supplied the local context.
+The targeted gate passed all 2,094 cases across 108 suites on 17 December 2026. See [VERIFICATION.md](VERIFICATION.md) for the independent demonstration, control probes and focused results. Graphify was unavailable in the isolated checkout. Source inspection and lexical recall supplied the local context.
 
 ## Feedback
 

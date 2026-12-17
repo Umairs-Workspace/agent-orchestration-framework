@@ -74,3 +74,16 @@ Review `20261217T002514204Z-0002` found that matching edits could hide the
 selection of a different opinion. E2 reproduced the missing rejection.
 The fix requires the original opinion ID for an identical retry. The 26
 focused cases passed, including preservation of the pending decision.
+
+## Regression result
+
+The clean detached checkout at `41ff4262` passed 2,094 cases across all 108
+targeted suites with no skips. AOF recorded a green [regression gate](REGRESSION.md)
+on 17 December 2026. The final run used Node 22.22.0 with unchanged test limits.
+Earlier runs on superseded revisions were excluded. The scope does not include
+the separate 237 work in the operator's checkout.
+
+Validation reported no errors. Doctor's warnings include the lack of configured
+rubric and control runner mappings, so this verification relies on the registered
+case results and negative probes. Other warnings concern timestamps, numbering,
+dependency coverage and an existing unresolved wiki citation.
