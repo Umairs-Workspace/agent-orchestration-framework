@@ -3,7 +3,7 @@ type: milestone
 number: 234
 slug: independent-retrospective-evaluation
 title: "A fresh evaluator proposes prevention from the evidence"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-12
 updated: 2026-12-17
