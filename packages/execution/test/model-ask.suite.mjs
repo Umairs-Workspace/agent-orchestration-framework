@@ -10,7 +10,7 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MODEL_ASK, askClaudeAdvisor, askCodexAdvisor, askModel, modelAskArgs, modelAskEnvironment, modelAskInput, readClaudeAdvice, readModelAnswer } from "../src/model-ask.mjs";
+import { MODEL_ASK, askClaudeAdvisor, askCodexAdvisor, askEvaluator, askModel, modelAskArgs, modelAskEnvironment, modelAskInput, readClaudeAdvice, readModelAnswer } from "../src/model-ask.mjs";
 
 const STAND_IN = fileURLToPath(new URL("./fixtures/claude-stand-in.mjs", import.meta.url));
 const EXECUTABLE = { command: process.execPath, args: [STAND_IN] };
@@ -53,7 +53,76 @@ const structured = (kind, advice = "See SPEC section 2.") => JSON.stringify({ ki
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 const within = (parent, child) => { const relative = path.relative(parent, child); return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative)); };
 
+const evaluate = (runtime, script, options = {}) => askEvaluator({
+  runtime, executable: { command: process.execPath, args: ["--input-type=module", "-e", script, "--"] },
+  instruction: "Use observations.", input: '{"incident":"private evidence"}',
+  schema: { type: "object", properties: { summary: { type: "string" } }, required: ["summary"], additionalProperties: false },
+  ...options,
+});
+
 export const modelAskTests = [
+  { name: "234/01 E1 · each evaluator receives the criteria and packet on stdin and its strict schema through the provider", run: async () => {
+    const script = `
+      import fs from "node:fs";
+      const args = process.argv.slice(1);
+      const value = flag => args[args.indexOf(flag) + 1];
+      const codex = args[0] === "exec";
+      const schema = JSON.parse(codex ? fs.readFileSync(value("--output-schema")) : value("--json-schema"));
+      const answer = { args, schema, stdin: fs.readFileSync(0, "utf8"), cwd: process.cwd(), files: fs.readdirSync(".") };
+      console.log(JSON.stringify(codex ? answer : { type: "result", result: "summary only", structured_output: answer }));
+    `;
+    for (const runtime of ["claude", "codex"]) {
+      const { outcome, answer, elapsedMs } = await evaluate(runtime, script);
+      assert.equal(outcome, "answered");
+      assert.ok(elapsedMs >= 0);
+      assert.equal(answer.stdin, 'Use observations.\n\n{"incident":"private evidence"}');
+      assert.ok(!answer.args.some(arg => /private evidence|Use observations|model_reasoning_effort|--model|--effort/u.test(arg)));
+      assert.deepEqual(answer.schema, { type: "object", properties: { summary: { type: "string" } }, required: ["summary"], additionalProperties: false });
+      assert.deepEqual(answer.files, runtime === "codex" ? ["evaluation.json"] : []);
+      assert.ok(within(await realTmp(), answer.cwd));
+      assert.equal(await exists(answer.cwd), false);
+      if (runtime === "codex") assert.equal(answer.args.at(-1), "-");
+      else assert.ok(answer.args.includes("-p"));
+    }
+  } },
+  { name: "234/01 E3 · a summary alone, malformed output, a non-object, excessive bytes or a provider error cannot yield a report or diagnostics", run: async () => {
+    for (const runtime of ["claude", "codex"]) {
+      const reject = async (script, outcome, extra) => {
+        const { elapsedMs, ...result } = await evaluate(runtime, script, extra);
+        assert.ok(elapsedMs >= 0);
+        assert.deepEqual(result, { outcome });
+      };
+      await reject('console.log("private evidence")', "unreadable");
+      const wrongShape = runtime === "claude" ? { result: "{}" } : [];
+      await reject(`console.log(JSON.stringify(${JSON.stringify(wrongShape)}))`, "unreadable");
+      await reject('import fs from "node:fs"; console.error(fs.readFileSync(0, "utf8")); process.exitCode = 1;', "failed");
+      await reject("", "failed", { executable: null });
+      await reject("", "failed", { timeoutMs: 0 });
+      const bytes = size => `
+        const answer = { summary: "é".repeat(32000) };
+        const json = JSON.stringify(${runtime === "codex" ? "answer" : '{ result: "ok", structured_output: answer }'});
+        process.stdout.write(json + " ".repeat(${size} - Buffer.byteLength(json)));
+      `;
+      assert.equal((await evaluate(runtime, bytes(65536))).outcome, "answered");
+      await reject(bytes(65537), "unreadable");
+    }
+  } },
+  { name: "234/01 E3 · both evaluators kill the child at the deadline", run: async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "aof-evaluator-timeout-"));
+    try {
+      for (const runtime of ["claude", "codex"]) {
+        const pidFile = path.join(dir, runtime);
+        const script = `import fs from "node:fs"; fs.writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setTimeout(() => {}, 30000);`;
+        const { outcome } = await evaluate(runtime, script, { timeoutMs: 1000 });
+        assert.equal(outcome, "timeout");
+        const pid = Number(await readFile(pidFile, "utf8"));
+        for (let waited = 0; alive(pid) && waited < 3000; waited += 50) await new Promise(resolve => setTimeout(resolve, 50));
+        assert.equal(alive(pid), false);
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  } },
   { name: "221/00 task01 E5 · a Claude advisor request returns the structured advice with the requested model, effort and elapsed time", run: async () => {
     const { result, log, start, stdin } = await advise({ env: { STAND_IN_STRUCTURED: structured("check", "Verify the lockfile."), STAND_IN_ANSWER: "a summary string" } });
     assert.equal(result.outcome, MODEL_ASK.answered);

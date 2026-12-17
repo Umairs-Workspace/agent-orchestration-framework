@@ -1023,6 +1023,7 @@
       "properties": {
         "action": {
           "enum": [
+            "evaluate",
             "brief",
             "evidence",
             "inspect",
@@ -1035,6 +1036,12 @@
           ]
         },
         "source": {
+          "type": "string"
+        },
+        "incident": {
+          "type": "string"
+        },
+        "runtime": {
           "type": "string"
         },
         "revision": {
@@ -1068,8 +1075,16 @@
         "guardrail"
       ],
       "spec": {
-        "usage": "aof guardrail <brief|evidence> <item> --phase <phase> [--area path] [--decision phrase] [--input file] [--json]\n       aof guardrail <inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--input file] [--revision hash] [--reason text] [--guidance] [--run] [--json]",
+        "usage": "aof guardrail evaluate <item> [--incident path] [--run --runtime codex|claude] [--revision hash] [--json]\n       aof guardrail <brief|evidence> <item> --phase <phase> [--area path] [--decision phrase] [--input file] [--json]\n       aof guardrail <inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--input file] [--revision hash] [--reason text] [--guidance] [--run] [--json]",
         "flags": {
+          "runtime": {
+            "type": "string",
+            "description": "one independent evaluation with claude or codex"
+          },
+          "incident": {
+            "type": "string",
+            "description": "project-relative incident report (.md or .txt)"
+          },
           "phase": {
             "type": "string",
             "description": "refine, build, review or verify"
@@ -1100,7 +1115,7 @@
           },
           "run": {
             "type": "boolean",
-            "description": "permit verification through the configured project test runner"
+            "description": "launch evaluation or verify through the project runner"
           }
         }
       }

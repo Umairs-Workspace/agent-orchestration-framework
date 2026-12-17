@@ -1,0 +1,129 @@
+{
+  "runId": "20261216T234819805Z-0001",
+  "itemRef": "234/00",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a28141-c4cb-7863-8626-be8db67cdc0f",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a28141-c4cb-7863-8626-be8db67cdc0f",
+          "turnId": "01a28141-c54c-7623-bc25-8555ff665c82",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 633482,
+            "output": 2416,
+            "cacheRead": 582022,
+            "cacheCreate": 0,
+            "reasoningOutput": 162,
+            "total": 635898
+          },
+          "tokens": {
+            "input": 633482,
+            "output": 2416,
+            "cacheRead": 582022,
+            "cacheCreate": 0,
+            "reasoningOutput": 162,
+            "total": 635898
+          },
+          "lastActivityAt": "2026-12-16T23:50:13.231Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request"
+        }
+      ],
+      "tokens": {
+        "input": 633482,
+        "output": 2416,
+        "cacheRead": 582022,
+        "cacheCreate": 0,
+        "reasoningOutput": 162,
+        "total": 635898
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-16T23:50:13.231Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "234/00",
+      "buildRunId": "20261216T234347902Z-0000",
+      "changeId": "92f7a0ac7c1667f5183a73e26b289ab022a340ea..9b77337c9c858ce5e85fb1687ec2a4dcbfd4d73d",
+      "reviewRunId": "20261216T234819805Z-0001",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "A single-story preview includes milestone controls that apply only to an unrelated sibling, violating E1 and the T1 disclosure boundary.",
+          "lens": "security",
+          "file": "packages/work/src/guardrails/evaluation-packet.mjs",
+          "line": 120,
+          "evidence": "Read evaluation-packet.mjs lines 60–65 and 114–129 against the E1 artwork and billing fixture and the FF-23401 fitness table fixture. For a 01/00 artwork preview, a milestone fitness row scoped solely to 01/01 billing is copied verbatim into packet.controls. The loop reads the entire owner register before applying any story filter. The separate decisions filter also retains the entire fitness table when the heading has no Settles field. The passing E1 case places billing material in DECISIONS.md and feedback, leaving this register outside its sibling exclusion check.",
+          "class": "locked-contract-violation"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "Read evaluation-packet.mjs lines 60–65 and 114–129 against the E1 artwork and billing fixture and the FF-23401 fitness table fixture. For a 01/00 artwork preview, a milestone fitness row scoped solely to 01/01 billing is copied verbatim into packet.controls. The loop reads the entire owner register before applying any story filter. The separate decisions filter also retains the entire fitness table when the heading has no Settles field. The passing E1 case places billing material in DECISIONS.md and feedback, leaving this register outside its sibling exclusion check.",
+          "file": "packages/work/src/guardrails/evaluation-packet.mjs",
+          "lens": "security",
+          "line": 120,
+          "class": "locked-contract-violation",
+          "finding": "A single-story preview includes milestone controls that apply only to an unrelated sibling, violating E1 and the T1 disclosure boundary."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-16T23:48:19.805Z",
+  "updatedAt": "2026-12-16T23:50:14.321Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-16T23:48:20.697Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      }
+    },
+    "roles": {}
+  }
+}

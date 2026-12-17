@@ -7,12 +7,19 @@ import {
 import { approved, parse, readHistory } from "./history.mjs";
 export { listApprovedGuidance } from "./guidance.mjs";
 
-const actions = ["brief", "evidence", "inspect", "propose", "approve", "defer", "decline", "verify", "revert"];
+const actions = ["evaluate", "brief", "evidence", "inspect", "propose", "approve", "defer", "decline", "verify", "revert"];
 const pending = new Set(["proposed", "deferred", "open"]);
 
-async function guardrail(input, ctx, testCommand) {
+async function guardrail(input, ctx, testCommand, evaluation) {
   const { action, source } = input;
   const { projectRoot: root, workDir, config } = ctx.workspace;
+  if (action === "evaluate") {
+    requireThat(!input.input && !input.guidance && !input.phase && !input.area && !input.decision &&
+      !input.reason, "Use evaluate with an incident, revision or explicit runtime.");
+    const { evaluate } = await import("./evaluation.mjs");
+    return evaluate(input, ctx, evaluation);
+  }
+  requireThat(!input.incident && !input.runtime, "Only evaluate accepts an incident or runtime.");
   if (action === "brief" || action === "evidence") {
     const { guidanceAction } = await import("./brief.mjs");
     return guidanceAction(ctx.workspace, input);
@@ -142,20 +149,22 @@ async function guardrail(input, ctx, testCommand) {
   return action === "inspect" ? perform() : withLock(root, lock, perform);
 }
 
-export function createGuardrailCommand(testCommand) {
+export function createGuardrailCommand(testCommand, evaluation = {}) {
   const string = { type: "string" };
   return {
     id: "guardrail",
     input: {
       type: "object", additionalProperties: false, required: ["action", "source"],
-      properties: { action: { enum: actions }, source: string, revision: string, input: string, reason: string, phase: string, area: string, decision: string, guidance: { type: "boolean" }, run: { type: "boolean" } },
+      properties: { action: { enum: actions }, source: string, incident: string, runtime: string, revision: string, input: string, reason: string, phase: string, area: string, decision: string, guidance: { type: "boolean" }, run: { type: "boolean" } },
     },
-    run: (input, ctx) => guardrail(input, ctx, testCommand),
+    run: (input, ctx) => guardrail(input, ctx, testCommand, evaluation),
     cli: {
       route: ["guardrail"],
       spec: {
-        usage: "aof guardrail <brief|evidence> <item> --phase <phase> [--area path] [--decision phrase] [--input file] [--json]\n       aof guardrail <inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--input file] [--revision hash] [--reason text] [--guidance] [--run] [--json]",
+        usage: "aof guardrail evaluate <item> [--incident path] [--run --runtime codex|claude] [--revision hash] [--json]\n       aof guardrail <brief|evidence> <item> --phase <phase> [--area path] [--decision phrase] [--input file] [--json]\n       aof guardrail <inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--input file] [--revision hash] [--reason text] [--guidance] [--run] [--json]",
         flags: {
+          runtime: { type: "string", description: "one independent evaluation with claude or codex" },
+          incident: { type: "string", description: "project-relative incident report (.md or .txt)" },
           phase: { type: "string", description: "refine, build, review or verify" },
           area: { type: "string", description: "additional project path discovered during the phase" },
           decision: { type: "string", description: "additional decision under consideration" },
@@ -163,10 +172,10 @@ export function createGuardrailCommand(testCommand) {
           revision: { type: "string", description: "reviewed revision from inspect" },
           reason: { type: "string", description: "reason for deferral, decline or reversion" },
           guidance: { type: "boolean", description: "review guidance independently of the lesson’s check" },
-          run: { type: "boolean", description: "permit verification through the configured project test runner" },
+          run: { type: "boolean", description: "launch evaluation or verify through the project runner" },
         },
       },
-      argv: ([action, source], { input, revision, reason, phase, area, decision, guidance, run }) => ({ action, source, input, revision, reason, phase, area, decision, guidance, run }),
+      argv: ([action, source], { input, incident, runtime, revision, reason, phase, area, decision, guidance, run }) => ({ action, source, input, incident, runtime, revision, reason, phase, area, decision, guidance, run }),
       render: out => JSON.stringify(out, null, 2),
       json: out => out,
       exit: out => out.exit,

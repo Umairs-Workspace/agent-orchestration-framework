@@ -51,13 +51,91 @@ async function fixture(body) {
       "## Fitness functions\n| ID | Invariant | Enforced by |\n| --- | --- | --- |\n" + proposal.fitness + "\n");
     await write(proposal.check.path, "old check");
     await write(proposal.registration.path, proposal.registration.content);
-    await body({ root, state, act, propose, write, ctx, original, read: () => readFile(path.join(root, lesson), "utf8") });
+    await body({ root, owner, state, act, propose, write, ctx, original, read: () => readFile(path.join(root, lesson), "utf8") });
   } finally {
     await rm(root, { recursive: true, force: true });
   }
 }
 
+async function previewFixture(body) {
+  return fixture(async ({ root, owner, state, act, write, read, original }) => {
+    await write(owner + "/SPEC.md", "---\ntype: milestone\nnumber: 07\n---\n## Objective\nPrint client artwork.\n");
+    const preview = async options => {
+      const out = await act("evaluate", { source: "07", ...options });
+      assert.equal(out.status, "disabled");
+      return out.packet;
+    };
+    await body({ root, owner, preview, write });
+    assert.equal(state.calls, 0);
+    assert.equal(await read(), original);
+  });
+}
+
 export const archTests = [
+  {
+    name: "FF-23401 · 234/00 E2 · Only executed gates supply receipts, separate from declarations and overrides",
+    run: () => previewFixture(async ({ owner, write, preview }) => {
+      const declared = await preview();
+      assert.ok(declared.controls.some(row => row.control === proposal.control && row.entry === proposal.fitness));
+      assert.deepEqual(declared.checks, []);
+      assert.ok(declared.gaps.some(gap => /no executed checks/i.test(gap)));
+
+      const file = owner + "/REGRESSION.md";
+      const record = (scope, result, detail) => write(file, `## Gate runs
+| commit | instant | scope | result | detail |
+|---|---|---|---|---|
+| abcdef0 | 2026-12-15T12:00:00Z | ${scope} | ${result} | ${detail} |
+`);
+      for (const result of ["green", "red"]) {
+        await record("all", result, "whole suite");
+        const packet = await preview();
+        assert.deepEqual(packet.checks.map(row => row.result), [result]);
+        assert.ok(packet.checks[0].source.startsWith(file));
+        assert.equal(packet.checks[0].scope, "all");
+        assert.equal(packet.checks[0].commit, "abcdef0");
+      }
+      for (const [scope, result, detail] of [
+        ["override", "override", "Approved by operator"],
+        ["all", "not-finished", "Deadline exceeded"],
+        ["all", "red", "not launched"],
+      ]) {
+        await record(scope, result, detail);
+        const packet = await preview();
+        assert.deepEqual(packet.checks, [], detail);
+        assert.ok(packet.gaps.some(gap => gap.includes(file) && (gap.includes(result) || gap.includes(detail))), detail);
+      }
+    }),
+  },
+  {
+    name: "FF-23401 · 234/00 E4 · Only a bounded regular project report can enter the preview",
+    run: () => previewFixture(async ({ root, preview, write }) => {
+      const incident = "incidents/local.md";
+      const text = "# Print incident\n\nAn unrelated library received the Oak logo.\n";
+      await mkdir(path.join(root, "incidents"));
+      await write(incident, text);
+      const local = await preview({ incident });
+      const report = local.observations.find(row => row.kind === "incident");
+      assert.equal(report.source, incident);
+      assert.equal(report.text, text);
+      assert.doesNotMatch(JSON.stringify(await preview()), /unrelated library/);
+
+      await symlink(path.join(root, incident), path.join(root, "linked.md"), "file");
+      await symlink(path.join(root, "incidents"), path.join(root, "linked"), "dir");
+      for (const unsafe of [
+        "../outside.md", "incidents/../incidents/local.md", path.join(root, incident),
+        "linked.md", "linked/local.md", "https://example.invalid/report.md", "file:///outside.md",
+      ]) {
+        await assert.rejects(preview({ incident: unsafe }),
+          error => ["guardrail-path", "guardrail-invalid"].includes(error.code), unsafe);
+      }
+      const missing = await preview({ incident: "incidents/missing.md" });
+      assert.ok(missing.gaps.some(gap => gap.includes("incidents/missing.md")));
+      assert.ok(!missing.observations.some(row => row.kind === "incident"));
+      // The incident limit is in UTF-8 bytes.
+      await write("incidents/large.txt", "é".repeat(8193));
+      await assert.rejects(preview({ incident: "incidents/large.txt" }), { code: "guardrail-size" });
+    }),
+  },
   {
     name: "231/00 E2 · find the missed check before a repair and leave judgement open",
     run: () => fixture(async ({ act, propose, state }) => {

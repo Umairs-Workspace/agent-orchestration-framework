@@ -21,13 +21,21 @@ function parentRuntime(env) {
 // Claude parent + Claude advisor is the session's own advisor tool: no child is started.
 const routeOf = (parent, advisor) => parent === "claude" && advisor.runtime === "claude" ? "native" : "one-shot";
 
-async function executableFor(runtime, env) {
-  const standIn = env[STAND_IN[runtime]];
+async function executableFor(runtime, env, allowStandIn = true) {
+  const standIn = allowStandIn && env[STAND_IN[runtime]];
   if (standIn) return /\.m?js$/u.test(standIn) ? { command: process.execPath, args: [path.resolve(standIn)] } : { command: standIn, args: [] };
   if (runtime === "codex") return undefined; // askCodexAdvisor discovers its own executable
   const { createTerminalProviders } = await import("@aof/execution/providers");
   const bin = createTerminalProviders({ reportDegrade: () => {} }).resolveProvider("claude").resolveBinaryPath(env);
   return bin && !SHELL_SHIM.test(bin) ? { command: bin, args: [] } : null;
+}
+
+// A retrospective always needs an independent process, even on the same runtime.
+// Only provider discovery is shared with the interactive advisor.
+export async function evaluateRetrospective(request) {
+  const { askEvaluator } = await import("@aof/execution/model-ask");
+  const executable = await executableFor(request.runtime, request.env, false);
+  return askEvaluator({ ...request, executable });
 }
 
 async function readBrief(stream) {

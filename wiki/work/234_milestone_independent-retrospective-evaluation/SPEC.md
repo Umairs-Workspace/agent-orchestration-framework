@@ -3,13 +3,15 @@ type: milestone
 number: 234
 slug: independent-retrospective-evaluation
 title: "A fresh evaluator proposes prevention from the evidence"
-status: not-started
+status: in-progress
 owner: product-owner
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-16
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/self-learning-harness.md
+areas: [packages/work/src/guardrails, packages/execution/src/model-ask.mjs]
+decisions: [independent retrospective evaluation, project guardrail review]
 depends: [232]
 ---
 # 234 · A fresh evaluator proposes prevention from the evidence
@@ -48,7 +50,9 @@ material to other repositories.
 
 ## Stories
 
-To be broken down.
+- [ ] `00_story_evidence-packet` — Inspect the evidence before sharing it
+- [ ] `01_story_fresh-evaluation` — Ask a fresh evaluator for prevention
+- [ ] `02_story_proposal-review` — Review proposals without losing dissent
 
 ## Dependencies
 

@@ -1,0 +1,21 @@
+{
+  "runId": "20261216T234346664Z-0001",
+  "itemRef": "234",
+  "state": "running",
+  "attempt": 1,
+  "outcome": null,
+  "sessionId": null,
+  "brief": {
+    "phase": "build"
+  },
+  "createdAt": "2026-12-16T23:43:46.664Z",
+  "updatedAt": "2026-12-16T23:43:46.664Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

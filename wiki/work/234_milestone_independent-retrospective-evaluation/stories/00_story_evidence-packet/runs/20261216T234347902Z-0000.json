@@ -1,0 +1,88 @@
+{
+  "runId": "20261216T234347902Z-0000",
+  "itemRef": "234/00",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "234/00",
+      "node": null,
+      "buildRunId": "20261216T234347902Z-0000",
+      "baseline": "92f7a0ac7c1667f5183a73e26b289ab022a340ea",
+      "work": "wiki/work",
+      "tasks": "wiki/work/234_milestone_independent-retrospective-evaluation/stories/00_story_evidence-packet/tasks",
+      "declared": [
+        {
+          "path": "test/arch/work/acd-guardrail-permission.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/guardrails.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/evaluation-packet.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/project.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/test.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/core/src/application/bindings/commands/test.mjs",
+        "packages/work/src/guardrails/evaluation-packet.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "packages/work/src/guardrails/project.mjs",
+        "packages/work/test/guardrails.suite.mjs",
+        "test/arch/work/acd-guardrail-permission.test.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "wiki/work/234_milestone_independent-retrospective-evaluation/stories/00_story_evidence-packet/tasks/00_evidence-packet.feature"
+      ],
+      "blockers": [],
+      "after": "9b77337c9c858ce5e85fb1687ec2a4dcbfd4d73d",
+      "paths": [
+        "packages/core/src/application/bindings/commands/test.mjs",
+        "packages/work/src/guardrails/evaluation-packet.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "packages/work/src/guardrails/project.mjs",
+        "packages/work/test/guardrails.suite.mjs",
+        "test/arch/work/acd-guardrail-permission.test.mjs",
+        "test/fixtures/application/command-inventory.json"
+      ]
+    }
+  },
+  "createdAt": "2026-12-16T23:43:47.902Z",
+  "updatedAt": "2026-12-16T23:48:14.764Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

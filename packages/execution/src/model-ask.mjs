@@ -1,5 +1,5 @@
 // One-shot model calls share directory isolation, deadlines, process cleanup and stdin transport.
-// The Claude memory pick (201) and the refinement advisor (220, 221) own their respective arguments and response formats.
+// The memory pick (201), refinement advisor (220, 221) and evaluator (234) share a single launch.
 //
 // The caller hands over an executable, a model, an instruction, the text for stdin and a time
 // limit. This module builds the launch, starts the child in a fresh empty directory under the OS
@@ -63,7 +63,7 @@ export function modelAskEnvironment(env = process.env) {
 
 // readModelAnswer(stdout) -> what the one JSON document says. A result marked as an error is a
 // failure; anything that is not the document, or holds no text, is unreadable.
-export function readModelAnswer(stdout) {
+function readClaudeResult(stdout, decode) {
   let message;
   try {
     message = JSON.parse(String(stdout ?? "").trim());
@@ -77,7 +77,11 @@ export function readModelAnswer(stdout) {
     return { outcome: MODEL_ASK.failed, reason: typeof message.result === "string" ? message.result : `the result is marked ${message.subtype ?? "an error"}` };
   }
   if (typeof message.result !== "string") return { outcome: MODEL_ASK.unreadable };
-  return { outcome: MODEL_ASK.answered, text: message.result };
+  return decode(message);
+}
+
+export function readModelAnswer(stdout) {
+  return readClaudeResult(stdout, message => ({ outcome: MODEL_ASK.answered, text: message.result }));
 }
 
 // End the child and everything it started: `taskkill /T` on Windows, the process group elsewhere
@@ -132,21 +136,10 @@ function adviceFrom(answer) {
   return { outcome: MODEL_ASK.unreadable };
 }
 
-function readAdvice(stdout) {
-  // An incomplete answer leaves the decision with the parent.
-  try { return adviceFrom(JSON.parse(stdout)); } catch { return { outcome: MODEL_ASK.unreadable }; }
-}
-
 // Claude prints its answer's summary in `result` and the schema-checked object in `structured_output`.
 // The advisor reads only the object: a summary alone is not an answer.
 export function readClaudeAdvice(stdout) {
-  const answer = readModelAnswer(stdout);
-  if (answer.outcome !== MODEL_ASK.answered) return answer;
-  try {
-    let message = JSON.parse(String(stdout).trim());
-    if (Array.isArray(message)) message = message.findLast((entry) => entry?.type === "result");
-    return adviceFrom(message?.structured_output);
-  } catch { return { outcome: MODEL_ASK.unreadable }; }
+  return readClaudeResult(stdout, message => adviceFrom(message.structured_output));
 }
 
 const advisorInstructions = `Advise the parent on one autonomous decision using only its supplied evidence.
@@ -161,37 +154,70 @@ export function advisorEnvironment(env = process.env) {
   return { ...kept, AOF_ADVISOR_ACTIVE: "1" };
 }
 
-// Native diagnostics can contain the prompt. Keep the public failure envelope small.
-const advisorEnvelope = ({ reason, ...answer }, { runtime, model, effort }, started) => ({ ...answer, runtime, model, effort, elapsedMs: Date.now() - started });
+// Structured calls share the provider restrictions and caps. Their callers own the schema
+// and must check the reply locally before acting on it.
+const codexDisabled = ["shell_tool", "unified_exec", "multi_agent", "multi_agent_v2", "apps", "plugins", "hooks", "image_generation"];
+const evaluationDisabled = ["browser_use", "computer_use", "view_image", "goals", "memories", "sleep_tool", "code_mode", "skill_mcp_dependency_install"];
 
-export async function askCodexAdvisor({ model, effort, input, timeoutMs = 60_000, env = process.env, executable }) {
-  const started = Date.now();
-  const result = await isolatedAsk(timeoutMs, () => {}, async cwd => {
-    const schemaPath = path.join(cwd, "advice.json");
-    await writeFile(schemaPath, JSON.stringify(adviceSchema));
+async function structuredAsk({ runtime, executable, model, effort, instruction, input, schema, env = process.env, timeoutMs, evaluation = false, decode }) {
+  return isolatedAsk(timeoutMs, () => {}, async cwd => {
+    const request = { cwd, timeoutMs, input: modelAskInput({ instruction, input }), maxOutputBytes: 65536 };
+    if (runtime === "claude") {
+      if (!nonBlank(executable?.command)) return { outcome: MODEL_ASK.failed };
+      const args = modelAskArgs({ model, effort, schema });
+      // Empty tools and strict MCP alone do not turn off user hooks, plugins or instructions.
+      if (evaluation) args.push("--safe-mode", "--restricted");
+      return launch({ ...request, executable, args,
+        env: { ...advisorEnvironment(modelAskEnvironment(env)), CLAUDE_CODE_DISABLE_ADVISOR_TOOL: "1" },
+        readAnswer: stdout => readClaudeResult(stdout, message => decode(message.structured_output)) });
+    }
+    if (runtime !== "codex") return { outcome: MODEL_ASK.failed };
+    const command = executable === undefined ? { command: (await codexExecutables({ env }).next()).value } : executable;
+    if (!nonBlank(command?.command)) return { outcome: MODEL_ASK.failed };
+    const schemaPath = path.join(cwd, evaluation ? "evaluation.json" : "advice.json");
+    await writeFile(schemaPath, JSON.stringify(schema));
+    const disabled = evaluation ? [...codexDisabled, ...evaluationDisabled] : codexDisabled;
     const args = ["exec", "--ephemeral", "--skip-git-repo-check", "--ignore-user-config",
       "--sandbox", "read-only", "-c", 'approval_policy="never"', "-c", 'web_search="disabled"',
-      ...["shell_tool", "unified_exec", "multi_agent", "multi_agent_v2", "apps", "plugins", "hooks", "image_generation"].flatMap(feature => ["--disable", feature]),
-      "--model", model, "-c", `model_reasoning_effort=${JSON.stringify(effort)}`, "--output-schema", schemaPath, "-"];
-    const childEnv = advisorEnvironment(codexProcessEnvironment(env));
-    const command = executable ?? { command: (await codexExecutables({ env }).next()).value };
-    if (!command.command) return { outcome: MODEL_ASK.failed };
-    return launch({ executable: command, args, cwd, env: childEnv, input: modelAskInput({ instruction: advisorInstructions, input }),
-      timeoutMs, readAnswer: readAdvice, maxOutputBytes: 65536 });
+      ...disabled.flatMap(feature => ["--disable", feature])];
+    if (evaluation) args.push("-c", "mcp_servers={}", "-c", "project_doc_max_bytes=0");
+    if (nonBlank(model)) args.push("--model", model);
+    if (nonBlank(effort)) args.push("-c", `model_reasoning_effort=${JSON.stringify(effort)}`);
+    args.push("--output-schema", schemaPath, "-");
+    const childEnv = advisorEnvironment(codexProcessEnvironment(evaluation ? modelAskEnvironment(env) : env));
+    return launch({ ...request, executable: command, args, env: childEnv, readAnswer: stdout => {
+      try { return decode(JSON.parse(stdout)); } catch { return { outcome: MODEL_ASK.unreadable }; }
+    } });
   }).catch(() => ({ outcome: MODEL_ASK.failed }));
-  return advisorEnvelope(result, { runtime: "codex", model, effort }, started);
 }
 
-// A Claude advisor: the print-mode one-shot of the memory pick, with the advice schema, the selected effort
-// and Claude's native advisor disabled so a consultation cannot consult. `executable` is `{ command, args }`.
-export async function askClaudeAdvisor({ model, effort, input, timeoutMs = 60_000, env = process.env, executable }) {
+// Native diagnostics can contain the prompt. Keep them out of both public envelopes.
+async function askAdvisor(runtime, { model, effort, input, timeoutMs = 60_000, env, executable }) {
   const started = Date.now();
-  const result = nonBlank(executable?.command)
-    ? await isolatedAsk(timeoutMs, () => {}, cwd => launch({ executable, args: modelAskArgs({ model, effort, schema: adviceSchema }), cwd,
-      env: { ...advisorEnvironment(modelAskEnvironment(env)), CLAUDE_CODE_DISABLE_ADVISOR_TOOL: "1" },
-      input: modelAskInput({ instruction: advisorInstructions, input }), timeoutMs, readAnswer: readClaudeAdvice, maxOutputBytes: 65536 })).catch(() => ({ outcome: MODEL_ASK.failed }))
+  const { reason, ...result } = await structuredAsk({ runtime, model, effort, input, timeoutMs, env, executable,
+    instruction: advisorInstructions, schema: adviceSchema, decode: adviceFrom });
+  return { ...result, runtime, model, effort, elapsedMs: Date.now() - started };
+}
+
+export async function askCodexAdvisor(options) {
+  return askAdvisor("codex", options);
+}
+
+export async function askClaudeAdvisor(options) {
+  return askAdvisor("claude", options);
+}
+
+function evaluationFrom(answer) {
+  return answer && typeof answer === "object" && !Array.isArray(answer)
+    ? { outcome: MODEL_ASK.answered, answer } : { outcome: MODEL_ASK.unreadable };
+}
+
+export async function askEvaluator({ runtime, executable, input, instruction, schema, env, timeoutMs = 90_000 } = {}) {
+  const started = Date.now();
+  const { reason, ...result } = nonBlank(input) && nonBlank(instruction) && schema?.type === "object"
+    ? await structuredAsk({ runtime, executable, input, instruction, schema, env, timeoutMs, evaluation: true, decode: evaluationFrom })
     : { outcome: MODEL_ASK.failed };
-  return advisorEnvelope(result, { runtime: "claude", model, effort }, started);
+  return { ...result, elapsedMs: Date.now() - started };
 }
 
 function launch({ executable, args, input, timeoutMs, cwd, env, readAnswer = readModelAnswer, maxOutputBytes = Infinity }) {

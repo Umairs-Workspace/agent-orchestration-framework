@@ -1,0 +1,78 @@
+{
+  "runId": "20261216T235038333Z-0002",
+  "itemRef": "234/00",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "234/00",
+      "node": null,
+      "buildRunId": "20261216T235038333Z-0002",
+      "baseline": "aa53e221bb6eca14843d53dd2610fbac5151d40e",
+      "work": "wiki/work",
+      "tasks": "wiki/work/234_milestone_independent-retrospective-evaluation/stories/00_story_evidence-packet/tasks",
+      "declared": [
+        {
+          "path": "test/arch/work/acd-guardrail-permission.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/guardrails.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/evaluation-packet.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/project.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/test.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/work/src/guardrails/evaluation-packet.mjs",
+        "packages/work/test/guardrails.suite.mjs",
+        "wiki/work/234_milestone_independent-retrospective-evaluation/stories/00_story_evidence-packet/tasks/00_evidence-packet.feature"
+      ],
+      "blockers": [],
+      "after": "8dcdb0daf8caffae6e6cd45f28d5a3bf5f5f2180",
+      "paths": [
+        "packages/work/src/guardrails/evaluation-packet.mjs",
+        "packages/work/test/guardrails.suite.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-16T23:50:38.333Z",
+  "updatedAt": "2026-12-16T23:52:06.476Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

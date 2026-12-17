@@ -41,13 +41,15 @@ export async function historyNames(root) {
   }
 }
 
-export async function readText(root, relative) {
+export async function readText(root, relative, limit = Infinity) {
   let handle;
   try {
     const file = await projectFile(root, relative);
     if (!(await lstat(file)).isFile()) throw invalidPath(relative);
     handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-    if (!(await handle.stat()).isFile()) throw invalidPath(relative);
+    const info = await handle.stat();
+    if (!info.isFile()) throw invalidPath(relative);
+    if (info.size > limit) throw commandError("Evidence exceeds the size limit: " + relative, "guardrail-size", 400);
     return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(await handle.readFile());
   } catch (error) {
     if (error.code === "ENOENT") return null;

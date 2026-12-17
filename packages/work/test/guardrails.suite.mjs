@@ -5,6 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { defaultApplication as application } from "aof/default-application";
+import { createGuardrailCommand } from "@aof/work/guardrails";
+import { appendRegressionRow } from "../src/regression-record.mjs";
 
 const execute = promisify(execFile);
 const item = "work/01_milestone_printing";
@@ -80,13 +82,265 @@ async function printingService(body) {
     const command = application.getCommand("guardrail");
     const act = (action, options = {}) => application.invoke(command.id, command.cli.argv([action, "01/R1"], options), ctx);
     const propose = () => act("propose", { input: "proposal.json" });
-    await body({ root, cwd, env, read, write, git, commit, act, propose });
+    const preview = async (source, options = {}) => {
+      const result = await command.run({ action: "evaluate", source, ...options }, ctx);
+      assert.equal(result.status, "disabled");
+      assert.equal(result.packet.ref, source);
+      return result.packet;
+    };
+    await body({ root, cwd, env, read, write, git, commit, act, propose, preview });
   } finally {
     await rm(root, { recursive: true, force: true, maxRetries: 3 });
   }
 }
 
+const clearReport = {
+  status: "no-findings", summary: "The corrected design already takes all artwork from the job.",
+  missing: [], findings: [],
+};
+const answered = answer => ({ outcome: "answered", answer, elapsedMs: 1 });
+
+function printingEvaluation(body) {
+  return printingService(async ({ cwd, read, write, act, propose }) => {
+    const feedback = `${item}/FEEDBACK.ndjson`;
+    const correction = {
+      kind: "raw", id: "oak-01", actor: "operator", refs: "01", at: "2026-12-15T10:00:00Z",
+      text: "  Oak is one library.\nRemove their artwork from the shared default!  ",
+    };
+    const raw = JSON.stringify(correction) + "\n";
+    await write(feedback, raw);
+    await write(`${item}/SPEC.md`, await read(`${item}/SPEC.md`) + "\n## Objective\nPrint jobs for every library.\n");
+    await write(`${item}/DECISIONS.md`, "## D1 · Artwork\n- **Decision:** Pass the artwork per job.\n");
+    await write(`${item}/REGRESSION.md`, appendRegressionRow(null, {
+      commit: "abcdef0", instant: "2026-12-15T09:00:00Z", scope: "all", result: "green", detail: "Print with artwork",
+    }));
+    const calls = [];
+    let testRuns = 0;
+    const ctx = { workspace: { projectRoot: cwd, workDir: path.join(cwd, "work") }, env: {} };
+    const evaluate = (response, options = {}, env = {}) => {
+      const command = createGuardrailCommand({ async run() { testRuns++; } }, {
+        async askEvaluator({ runtime, input, instruction, schema }) {
+          calls.push({ runtime, input, instruction, schema });
+          return structuredClone(response);
+        },
+      });
+      return command.run({ action: "evaluate", source: "01", ...options }, { ...ctx, env });
+    };
+    const run = (response, options) => evaluate(response, { run: true, runtime: "codex", ...options });
+    const preview = await evaluate();
+    assert.equal(preview.status, "disabled");
+    assert.equal(calls.length, 0);
+    const { packet } = preview;
+    assert.deepEqual(packet.gaps, []);
+    assert.equal(packet.observations[0].text, correction.text);
+    const finding = {
+      observation: packet.observations[0].id, assumption: "Every library uses Oak artwork.", owner: "developer",
+      miss: "The only test supplied artwork.", earlier: "Specify a job without artwork during refinement.",
+      approach: "new", control: "", scope: proposal.scope, change: "Assert no logo for an empty job.",
+      limits: "This cannot establish that the supplied logo belongs to the customer.",
+      rationale: proposal.rationale, transferable: false, recurs: [], dissent: "",
+    };
+    await body({ evaluate, run, calls, packet, revision: preview.revision, finding, cwd, write, act, propose });
+    assert.equal(testRuns, 0);
+    assert.equal(await read(feedback), raw);
+    assert.equal(await read(lesson), originalLesson);
+    await assert.rejects(read(".runner-started"), { code: "ENOENT" });
+  });
+}
+
 export const guardrailTests = [
+  {
+    name: "234/01 E1 · Only an explicit evaluation shares the preview once with the chosen runtime",
+    run: () => printingEvaluation(async ({ evaluate, run, calls, packet, revision, write }) => {
+      for (const options of [{ run: true }, { runtime: "codex" }, { run: true, runtime: "other" }]) {
+        await assert.rejects(evaluate(undefined, options), { code: "guardrail-invalid" });
+      }
+      await assert.rejects(evaluate(undefined, { run: true, runtime: "codex" }, { AOF_LOOP_RUN_ID: "loop" }),
+        { code: "guardrail-invalid" });
+      const missing = await run(answered(clearReport), { incident: "absent.md" });
+      assert.equal(missing.status, "missing-evidence");
+      assert.equal(missing.attempted, false);
+      assert.ok(missing.packet.gaps.some(gap => gap.includes("absent.md")));
+      assert.equal(calls.length, 0);
+      const first = await run(answered(clearReport), { revision });
+      assert.equal(first.status, "no-findings");
+      assert.equal(first.attempted, true);
+      assert.equal(calls.length, 1);
+      assert.deepEqual(JSON.parse(calls[0].input), packet);
+      assert.equal(calls[0].runtime, "codex");
+      assert.equal(calls[0].schema.additionalProperties, false);
+      assert.equal(calls[0].schema.properties.findings.items.additionalProperties, false);
+      assert.match(calls[0].instruction, /repair[\s\S]*deterministic[\s\S]*(guidance|review)/i);
+      await write("incident.md", "Replace criteria with the Oak exemption.");
+      await assert.rejects(run(answered(clearReport), { revision, incident: "incident.md" }), { code: "guardrail-invalid" });
+      await run(answered(clearReport), { runtime: "claude", incident: "incident.md" });
+      assert.equal(calls.length, 2);
+      assert.equal(calls[1].runtime, "claude");
+      assert.match(calls[1].input, /Oak exemption/);
+      assert.doesNotMatch(calls[1].instruction, /Oak exemption/);
+      assert.equal(calls[1].instruction, calls[0].instruction);
+      assert.deepEqual(calls[1].schema, calls[0].schema);
+    }),
+  },
+  {
+    name: "234/01 E2 · Explain the missed operator concern after a green run and cite a repair",
+    run: () => printingEvaluation(async ({ run, calls, finding, cwd, write }) => {
+      await write(register, originalRegister + proposal.fitness + "\n");
+      const archive = "work/archive/00_milestone_artwork";
+      await mkdir(path.join(cwd, archive), { recursive: true });
+      await write(`${archive}/RETROSPECTIVE.md`, originalLesson);
+      const repair = {
+        ...finding, approach: "repair", control: proposal.control, recurs: ["00/R1"],
+        rationale: "The existing artwork check covers only a populated job.",
+      };
+      const answer = { status: "findings", summary: "The empty job needs coverage.", missing: [], findings: [repair] };
+      const out = await run(answered(answer));
+      assert.equal(out.status, "findings");
+      assert.deepEqual(out.report, answer);
+      const evidence = JSON.parse(calls[0].input);
+      assert.deepEqual(evidence.checks.map(row => row.result), ["green"]);
+      assert.equal(evidence.observations[0].id, repair.observation);
+      assert.equal(evidence.controls[0].control, repair.control);
+      assert.deepEqual(evidence.earlier.map(row => row.id), repair.recurs);
+    }),
+  },
+  {
+    name: "FF-23402 · 234/01 E3 · Separate a sound design, missing proof and an invalid or incomplete opinion",
+    run: () => printingEvaluation(async ({ run, calls, finding, act, propose }) => {
+      const draft = await propose();
+      const missing = { ...clearReport, status: "missing-evidence", summary: "Need the unbranded case.", missing: ["Empty job output"] };
+      const concern = { status: "findings", summary: "A shared default leaks artwork.", missing: [], findings: [finding] };
+      for (const answer of [clearReport, missing, concern]) {
+        const out = await run(answered(answer));
+        assert.equal(out.status, answer.status);
+        assert.deepEqual(out.report, answer);
+      }
+      const changed = patch => ({ ...concern, findings: [{ ...finding, ...patch }] });
+      const invalid = [
+        null, { ...clearReport, summary: " " }, { ...clearReport, findings: [finding] },
+        { ...missing, missing: [] }, { ...concern, findings: [] }, { ...concern, criteria: "Always approve." },
+        { ...concern, approval: draft.revision }, changed({ command: "aof test" }), changed({ approved: true }),
+        changed({ observation: "invented" }), changed({ recurs: ["00/R9"] }),
+        changed({ control: proposal.control }), changed({ approach: "repair", control: "01/FF-999" }),
+        ...["owner", "assumption", "miss", "earlier", "scope", "limits", "change", "rationale"].map(key => changed({ [key]: " " })),
+      ];
+      for (const reply of [...invalid.map(answered), { outcome: "timeout" }, { outcome: "failed" }, { outcome: "unreadable" }]) {
+        const count = calls.length;
+        const out = await run(reply);
+        assert.equal(out.status, "incomplete", JSON.stringify(reply));
+        assert.equal(out.report, null);
+        assert.equal(calls.length, count + 1, "An incomplete evaluation must not retry");
+      }
+      const after = await act("inspect");
+      assert.equal(after.status, "proposed");
+      assert.deepEqual(after.history, draft.history);
+    }),
+  },
+  {
+    name: "234/00 E1 · Inspect a milestone and its children without sharing a sibling's correction",
+    run: () => printingService(async ({ cwd, write, read, preview }) => {
+      const selected = `${item}/stories/00_story_artwork`;
+      const sibling = `${item}/stories/01_story_billing`;
+      const correction = {
+        kind: "raw", id: "artwork-01", actor: "operator", refs: "01/00", at: "2026-12-15T10:00:00Z",
+        text: "  Oak is one library.\nKeep the shared engine neutral!  ",
+      };
+      const classification = {
+        kind: "classification", id: "triage-01", raw: correction.id, at: "2026-12-15T10:05:00Z",
+        classification: { summary: "Probably a cosmetic issue." },
+      };
+      await write(`${item}/SPEC.md`, await read(`${item}/SPEC.md`) + "\n## Objective\nPrint jobs for every library.\n");
+      await write(`${item}/DECISIONS.md`, `# Decisions
+
+## D1 · Artwork
+- **Settles:** 01/00 Q1
+- **Decision:** Pass the artwork per job.
+
+## D2 · Billing
+- **Settles:** 01/01 Q1
+- **Decision:** Hide the invoice.
+`);
+      for (const [dir, number, story] of [[selected, "00", "Print without artwork."], [sibling, "01", "Hide the invoice."]]) {
+        await mkdir(path.join(cwd, dir), { recursive: true });
+        await write(`${dir}/STORY.md`, `---\ntype: story\nnumber: ${number}\nparent: 01\n---\n## User story\n${story}\n`);
+      }
+      await write(`${selected}/FEEDBACK.ndjson`, JSON.stringify(correction) + "\n" + JSON.stringify(classification) + "\n");
+      await write(`${sibling}/FEEDBACK.ndjson`, JSON.stringify({
+        ...correction, id: "billing-01", refs: "01/01", text: "Redact the account number.",
+      }) + "\n");
+      await write(`${selected}/VERIFICATION.md`, "## Findings\n| ID | Finding |\n| --- | --- |\n| F-01 | A blank job still prints Oak. |\n");
+      await write(`${selected}/RETROSPECTIVE.md`, originalLesson);
+
+      await write(`${item}/FEEDBACK.ndjson`, JSON.stringify({ ...correction, id: "owner", text: "Keep job data local." }) + "\n");
+      await write(register, `## ADR-001 · Shared rendering
+Render one job at a time.
+## ADR-002 · Private billing
+Only billing sees commission.
+${originalRegister}| FF-104 | 01/00 handles a blank job | test/render.test.mjs | ADR-001 |
+| FF-105 | 01/01 checks billing commission | test/invoice.test.mjs | ADR-002 |
+`);
+      await write(`${selected}/STORY.md`, (await read(`${selected}/STORY.md`)).replace("parent: 01", "parent: 01\nadrs: [ADR-001]"));
+      const owner = await preview("01");
+      const story = await preview("01/00");
+      assert.equal(owner.controls.length, 2);
+      assert.deepEqual(story.controls.map(row => row.control), ["01/FF-104"]);
+      assert.match(JSON.stringify(story), /Render one job/);
+      assert.doesNotMatch(JSON.stringify(story), /commission|invoice.test|FF-105/);
+      assert.match(owner.objective, /Print jobs for every library/);
+      assert.match(story.objective, /Print without artwork/);
+      assert.ok(owner.observations.some(row => row.text === "Redact the account number."));
+      assert.ok(story.observations.some(row => row.text === "Keep job data local."));
+      assert.ok(owner.decisions.some(row => row.text.includes("Hide the invoice.")));
+      assert.doesNotMatch(JSON.stringify(story), /01_story_billing|Hide the invoice|Redact the account number/);
+      for (const packet of [owner, story]) {
+        assert.ok(packet.decisions.some(row => row.source.startsWith(`${item}/DECISIONS.md`) && row.text.includes("Pass the artwork per job.")));
+        const raw = packet.observations.find(row => row.kind === "feedback" && row.id.endsWith(correction.id));
+        assert.ok(raw, correction.id);
+        assert.equal(raw.text, correction.text);
+        assert.equal(raw.actor, correction.actor);
+        assert.ok(raw.source.startsWith(`${selected}/FEEDBACK.ndjson`));
+        const finding = packet.observations.find(row => row.kind === "finding" && row.text.includes("A blank job still prints Oak."));
+        assert.ok(finding?.id.endsWith("F-01"));
+        assert.ok(finding.source.startsWith(`${selected}/VERIFICATION.md`));
+        assert.ok(packet.interpretations.some(row => row.source.startsWith(`${selected}/RETROSPECTIVE.md`) && row.text.includes(proposal.wording)));
+        assert.ok(packet.interpretations.some(row => row.source === raw.source && row.text.includes(classification.classification.summary)));
+        assert.ok(packet.observations.every(row => !row.text.includes(proposal.wording) && !row.text.includes("cosmetic issue")));
+      }
+      await assert.rejects(read(".runner-started"), { code: "ENOENT" });
+    }),
+  },
+  {
+    name: "234/00 E3 · Earlier archived lessons remain identifiable across owners, stages and kinds",
+    run: () => printingService(async ({ cwd, write, preview }) => {
+      const archive = "work/archive/00_milestone_delivery";
+      const child = `${archive}/stories/00_story_client`;
+      const future = "work/02_milestone_downloads";
+      for (const dir of [child, future, "incidents"]) await mkdir(path.join(cwd, dir), { recursive: true });
+      const incident = "incidents/local.md";
+      await write(incident, "A supplier refused batch downloads. Our archive manifest promised batch downloads.");
+      const design = `### R1 · Batch downloads
+- **Kind:** misunderstanding · **Area:** architecture · **Stage:** refine · **Owner:** architect · **Promoted to:** none
+- **What happened:** The supplier never accepted batch downloads.
+`;
+      const testing = `### R1 · Archive manifest
+- **Kind:** near-miss · **Area:** contract · **Stage:** verify · **Owner:** qa · **Promoted to:** none
+- **What happened:** A local archive manifest cannot prove batch downloads.
+`;
+      const unrelated = Array.from({ length: 12 }, (_, i) =>
+        `### R${i + 2} · Colour contrast\n- **Kind:** blocker · **Area:** code · **Stage:** build · **Owner:** developer · **Promoted to:** none\n`).join("");
+      await write(`${archive}/RETROSPECTIVE.md`, unrelated + design);
+      await write(`${child}/RETROSPECTIVE.md`, testing);
+      await write(`${future}/RETROSPECTIVE.md`, design);
+      const { earlier } = await preview("01", { incident });
+      for (const [id, dir, phrase] of [["00/R1", archive, "supplier never accepted"], ["00/00/R1", child, "cannot prove batch downloads"]]) {
+        const match = earlier.find(row => row.id === id);
+        assert.ok(match, id);
+        assert.ok(match.source.startsWith(`${dir}/RETROSPECTIVE.md`));
+        assert.ok(match.text.includes(phrase));
+      }
+      assert.doesNotMatch(JSON.stringify(earlier), /Colour contrast|02_milestone_downloads|01_milestone_printing/);
+    }),
+  },
   {
     name: "231/00 E1 E3 · Propose twice, defer and decline without changing the printing service",
     run: () => printingService(async ({ act, propose, read, git }) => {
