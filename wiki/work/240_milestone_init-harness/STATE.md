@@ -1,0 +1,24 @@
+---
+doc: state
+---
+# 240 · Start the harness
+
+## Progress
+
+AOF promoted the existing draft from the backlog. Original base `42b07d15162afaea8328ff8f8104cc98dc4acfe0`. The earlier prototype is input to the build. Recheck both capabilities against the new contracts. [Operator trial](../../init-harness.md) and [integrated UAT](../backlog/uat_self-evolving-harness/SESSION.md) remain separate.
+
+## Notes & decisions in flight
+
+Security applies because setup writes files and history is untrusted. See SECURITY.md.
+Compliance applies because conversation text can contain personal information. See COMPLIANCE.md.
+Graphify is unavailable in this checkout. Inspected source and the shared CLI and test dependencies directly.
+
+## Feedback (for retro)
+
+The prototype used a spec acceptance list despite acceptance-criteria delivery. Preserve the outcomes in the story contracts. The earlier workspace audit found a stale entry for the unchanged Git call in work-loop on the original base. Keep concurrent work out of this change.
+
+## Verification
+
+- [ ] Verify safe bootstrap, preservation and conflict handling.
+- [ ] Verify scoped review, evidence and usable suggestions.
+- [ ] Operator trials their chosen project and evaluates a fresh decision.

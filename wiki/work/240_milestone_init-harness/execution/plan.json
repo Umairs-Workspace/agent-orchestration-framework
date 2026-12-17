@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "item": "240",
+  "type": "milestone",
+  "assessed": {
+    "at": "2026-12-17T18:26:17.308Z",
+    "stage": "intake",
+    "judgement": "done",
+    "adrs": [
+      "ADR-001",
+      "ADR-002"
+    ],
+    "security": true,
+    "delivery": "acceptance-criteria",
+    "deliveryReason": null,
+    "revision": "acf204e576716d871ff8ac8db096e754a127d6291b29489b62ba8a61dbab5bda"
+  },
+  "range": null,
+  "steps": [
+    {
+      "step": "refine",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "build",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "security-review",
+      "required": true,
+      "source": "signal",
+      "reason": "the milestone 240_milestone_init-harness holds SECURITY.md",
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "verify",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    }
+  ]
+}

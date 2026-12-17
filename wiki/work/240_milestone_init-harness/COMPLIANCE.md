@@ -1,0 +1,16 @@
+---
+doc: compliance
+---
+# 240 · Local conversation data
+
+## Scope
+
+Human and assistant messages may identify people. The project has no declared jurisdiction or certification requirement. This map records the privacy obligations of the agreed workflow. Applicability of external obligations depends on the operator's project.
+
+| Obligation | Evidence | Status |
+| --- | --- | --- |
+| Limit collection to the selected project and purpose | ADR-002, FF-24002 | Verify with synthetic logs |
+| Avoid new transcript stores and unrequested disclosure | SECURITY.md T2, 240/02 E2 | Verify with synthetic logs |
+| Require a current decision before sharing or adoption | 240/02 E4 | Operator trial pending |
+
+Existing runtime retention and terminal scrollback remain under operator control. AOF creates no new transcript archive. Keep any operator-approved project feedback sanitized.
