@@ -210,7 +210,7 @@ export function createGuardrailCommand(testCommand, evaluation = {}) {
       type: "object", additionalProperties: false, required: ["action", "source"],
       properties: { action: { enum: actions }, source: string, target: string, fingerprint: string, evaluation: string, incident: string, runtime: string, revision: string, input: string, reason: string, phase: string, area: string, decision: string, guidance: { type: "boolean" }, run: { type: "boolean" } },
     },
-    run: (input, ctx) => guardrail(input, ctx, testCommand, evaluation),
+    run: async (input, ctx) => guardrail(input, ctx, testCommand, evaluation),
     cli: {
       route: ["guardrail"],
       spec: {

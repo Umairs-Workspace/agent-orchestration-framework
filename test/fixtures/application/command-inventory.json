@@ -4439,6 +4439,57 @@
     }
   },
   {
+    "id": "harness",
+    "input": {
+      "type": "object",
+      "properties": {
+        "targetDir": {
+          "type": "string"
+        },
+        "runtimes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dryRun": {
+          "type": "boolean"
+        },
+        "action": {
+          "enum": [
+            "init",
+            "install"
+          ]
+        }
+      },
+      "required": [
+        "action",
+        "targetDir",
+        "runtimes"
+      ],
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "harness"
+      ],
+      "spec": {
+        "usage": "aof harness init [dir] [--runtime claude,codex] [--dry-run] [--json]\n       aof harness install [--runtime claude,codex] [--dry-run] [--json]",
+        "workspace": false,
+        "flags": {
+          "runtime": {
+            "type": "string",
+            "description": "comma-separated runtime list"
+          },
+          "dryRun": {
+            "type": "boolean",
+            "description": "preview setup without writing or reading transcripts"
+          }
+        }
+      }
+    }
+  },
+  {
     "id": "work:init",
     "input": {
       "type": "object",

@@ -4,7 +4,7 @@ number: 01
 slug: project-setup
 title: "Initialize the harness without losing project settings"
 parent: 240
-status: not-started
+status: done
 owner: product-owner
 created: 2026-12-17
 updated: 2026-12-17
@@ -23,7 +23,7 @@ As a project maintainer I want to preview and initialize AOF safely so that I ca
 
 ## Tasks
 
-- [ ] `tasks/00_project-setup.feature` — Initialize the harness without losing project settings
+- [x] `tasks/00_project-setup.feature` — Initialize the harness without losing project settings
 
 ## Notes
 

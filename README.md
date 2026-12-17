@@ -110,6 +110,16 @@ wiki/work/11_milestone_graphify-codebase-intelligence/
 
 The unit of independence is the **story** — boundaries follow real coupling so stories build in parallel. A `depends:` graph orders the work; `aof work next` walks it.
 
+### Start a project from earlier corrections
+
+From the project root, run `aof harness init --dry-run` to preview setup and
+`aof harness init` to initialize the project.
+
+For a guided [first run](wiki/init-harness.md), `aof harness install` makes
+`/init-harness` in Claude Code and `$init-harness` in Codex available across
+projects. Inspect supporting turns privately before sharing anything with the
+assistant. Suggestions require separate review and approval.
+
 ### Assistant commands and skills (`/aof:*`, `$aof-*`)
 
 `aof work init --runtime claude` renders the lifecycle as Claude slash-commands into `.claude/commands/aof/`; `--runtime codex` renders native Codex skills under `.agents/skills/aof-*/` and TOML roles under `.codex/agents/`. Project hooks remain subject to native review/trust and the tested protocol profile. Drive a milestone from a planning PRD all the way to accepted:

@@ -196,6 +196,7 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
   const { memoryAliasCommand } = commandsWorkMemoryServices;
 
   // work:init / work:init-config / work:update — chore 51 — see ./commands/init-update.mjs's header.
+  const { harnessCommand } = commandsInitUpdateServices;
   const { workInitCommand } = commandsInitUpdateServices;
   const { workInitConfigCommand } = commandsInitUpdateServices;
   const { workUpdateCommand } = commandsInitUpdateServices;
@@ -341,6 +342,7 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
     { name: "aof", commands: [
       useHeadroomCommand,
       unuseHeadroomCommand,
+      harnessCommand,
       workInitCommand,
       workInitConfigCommand,
       workUpdateCommand,

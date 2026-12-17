@@ -1,0 +1,143 @@
+{
+  "runId": "20261217T183032008Z-0001",
+  "itemRef": "240/01",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a28545-2d68-7712-a087-dde371922ccf",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a28545-2d68-7712-a087-dde371922ccf",
+          "turnId": "01a28545-2dd7-7431-93c1-b966cfe3e947",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 1026657,
+            "output": 3247,
+            "cacheRead": 970377,
+            "cacheCreate": 0,
+            "reasoningOutput": 146,
+            "total": 1029904
+          },
+          "tokens": {
+            "input": 1026657,
+            "output": 3247,
+            "cacheRead": 970377,
+            "cacheCreate": 0,
+            "reasoningOutput": 146,
+            "total": 1029904
+          },
+          "lastActivityAt": "2026-12-17T18:33:23.837Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request",
+          "reviews": [
+            {
+              "reviewId": "cf616b1b-9da3-4ef7-ae13-3a199f229d98",
+              "targetItemId": "exec-3ac7c8bd-02cc-4aca-8806-7c31f2e48536",
+              "actionType": "command",
+              "status": "approved",
+              "startedAtMs": 1797532323603,
+              "completedAtMs": 1797532327920,
+              "decisionSource": "agent",
+              "observationState": "observed-completion",
+              "startObserved": true
+            }
+          ],
+          "activity": null
+        }
+      ],
+      "tokens": {
+        "input": 1026657,
+        "output": 3247,
+        "cacheRead": 970377,
+        "cacheCreate": 0,
+        "reasoningOutput": 146,
+        "total": 1029904
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-17T18:33:23.837Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "240/01",
+      "buildRunId": "20261217T182703904Z-0000",
+      "changeId": "b16736f4891dbf27b8b13ecfcd15fd76e234ff85..e0ca6afdfd3277bbba252e214bd9271ac0c72e6f",
+      "reviewRunId": "20261217T183032008Z-0001",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "Repeat setup writes project config despite an outside-project work directory, violating E3’s requirement to stop before any write.",
+          "lens": "security",
+          "file": "packages/core/src/harness/initialize.mjs",
+          "line": 86,
+          "evidence": "In an isolated fixture I ran aof harness init --runtime claude, kept the resulting lock and all installed files, then set work.dir to an absolute sibling directory and omitted memory.backend. Preview and initialization both reported an existing installation, config fill and no conflicts. Initialization changed .aof/aof.config.json to set memory.backend to local. The sibling stayed empty. Lines 86–92 check work.dir only for a new installation, while line 110 calls initConfig for either installation. This leaves the T1 path check incomplete on reruns.",
+          "class": "locked-contract-violation"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "In an isolated fixture I ran aof harness init --runtime claude, kept the resulting lock and all installed files, then set work.dir to an absolute sibling directory and omitted memory.backend. Preview and initialization both reported an existing installation, config fill and no conflicts. Initialization changed .aof/aof.config.json to set memory.backend to local. The sibling stayed empty. Lines 86–92 check work.dir only for a new installation, while line 110 calls initConfig for either installation. This leaves the T1 path check incomplete on reruns.",
+          "file": "packages/core/src/harness/initialize.mjs",
+          "lens": "security",
+          "line": 86,
+          "class": "locked-contract-violation",
+          "finding": "Repeat setup writes project config despite an outside-project work directory, violating E3’s requirement to stop before any write."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-17T18:30:32.008Z",
+  "updatedAt": "2026-12-17T18:33:24.735Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-17T18:30:32.906Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      }
+    },
+    "roles": {}
+  }
+}

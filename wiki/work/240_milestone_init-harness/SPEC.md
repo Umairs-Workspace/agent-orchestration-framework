@@ -35,7 +35,7 @@ Automated tests cover missing, malformed and unrelated records with synthetic da
 
 ## Stories
 
-- [ ] `01_story_project-setup` — Initialize the harness without losing project settings
+- [x] `01_story_project-setup` — Initialize the harness without losing project settings
 - [ ] `02_story_history-review` — Learn from corrections in earlier conversations
 
 ## Dependencies

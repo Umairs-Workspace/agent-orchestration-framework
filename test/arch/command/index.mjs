@@ -107,7 +107,10 @@ import { archTests as acdWorkMemoryRoutedTests } from "./acd-work-memory-routed.
 // milestone 178 / story 01 — FF-17801: the work memory alias is the memory command at a second route.
 import { archTests as acdMemoryAliasOneImplementationTests } from "./acd-memory-alias-one-implementation.test.mjs";
 
+import { archTests as harnessBoundaryTests } from "./acd-harness-boundaries.test.mjs";
+
 export const tests = [
+  ...harnessBoundaryTests,
   // milestone 53 / story 07 — home, ownership, delivery and refresh
   ...acdRegistrySingleHomeTests,
   ...acdRegistryFrameworkOwnedTests,

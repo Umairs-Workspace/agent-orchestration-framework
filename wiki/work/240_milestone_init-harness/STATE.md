@@ -5,7 +5,7 @@ doc: state
 
 ## Progress
 
-AOF promoted the existing draft from the backlog. Original base `42b07d15162afaea8328ff8f8104cc98dc4acfe0`. The earlier prototype is input to the build. Recheck both capabilities against the new contracts. [Operator trial](../../init-harness.md) and [integrated UAT](../backlog/uat_self-evolving-harness/SESSION.md) remain separate.
+AOF promoted the existing draft from the backlog. Original base `42b07d15162afaea8328ff8f8104cc98dc4acfe0`. The earlier prototype is input to the build. The setup build passed 198 named checks. Both plans include security review. AOF reported decision review off. The diagram-design generator is unavailable. [Operator trial](../../init-harness.md) and [integrated UAT](../backlog/uat_self-evolving-harness/SESSION.md) remain separate.
 
 ## Notes & decisions in flight
 

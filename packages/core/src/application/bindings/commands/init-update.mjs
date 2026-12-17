@@ -5,7 +5,7 @@ import { updateWork } from "../../../work/update.mjs";
 import { formatFriendlyApplyAction, relativeDisplayPath } from "../../../render-plan.mjs";
 import { RUNTIME_FLAGS, hasRuntimeOptions, parseRuntimes } from "../../../spine/flags.mjs";
 
-export function assembleCommandsInitUpdate({ workInitServices, workMemoryServices, configInspectServices = null, workDoctorExamplesServices = null, workServices = null, provideCommandCore = null }) {
+export function assembleCommandsInitUpdate({ env, workObserve, workInitServices, workMemoryServices, configInspectServices = null, workDoctorExamplesServices = null, workServices = null, provideCommandCore = null }) {
   // work:init / work:update — render the ACD bundle into a repo, and re-render it
   // drift-checked against the install manifest (m42 wave (d) leg d1, wave-3 tail;
   // formerly cli.mjs's CLI-only workInitCommand / workUpdateCommand). Both ride
@@ -428,7 +428,69 @@ export function assembleCommandsInitUpdate({ workInitServices, workMemoryService
     },
   };
 
-  return { workInitCommand, workInitConfigCommand, workUpdateCommand };
+  const harnessCommand = {
+    id: "harness",
+    input: {
+      type: "object",
+      properties: {
+        targetDir: { type: "string" },
+        runtimes: { type: "array", items: { type: "string" } },
+        dryRun: { type: "boolean" },
+        action: { enum: ["init", "install"] },
+      },
+      required: ["action", "targetDir", "runtimes"],
+      additionalProperties: false,
+    },
+    async run(input) {
+      const { runHarness } = await import("../../../harness/initialize.mjs");
+      return runHarness(input, { env, workObserve, workInitServices, workMemoryServices });
+    },
+    cli: {
+      route: ["harness"],
+      spec: {
+        usage: [
+          "aof harness init [dir] [--runtime claude,codex] [--dry-run] [--json]",
+          "aof harness install [--runtime claude,codex] [--dry-run] [--json]",
+        ].join("\n       "),
+        workspace: false,
+        flags: {
+          runtime: RUNTIME_FLAGS.runtime,
+          dryRun: { type: "boolean", description: "preview setup without writing or reading transcripts" },
+        },
+      },
+      argv([action, ...args], options) {
+        if (args.length > 1 || (action === "install" && args.length)) {
+          throw new Error("Give one project directory, or none for aof harness install.");
+        }
+        return {
+          action,
+          targetDir: path.resolve(args[0] ?? process.cwd()),
+          runtimes: options.runtime === undefined ? ["claude", "codex"] : parseRuntimes(options),
+          dryRun: Boolean(options.dryRun),
+        };
+      },
+      render(result) {
+        const lines = result.dryRun ? ["Preview only. No files changed."] : [];
+        if (result.mode === "command") {
+          for (const item of result.commands) lines.push(item.action + " " + item.file + " (" + item.command + ")");
+        } else {
+          lines.push(result.targetDir + " — " + result.installation + " installation (" + (result.installedRuntimes ?? result.runtimes).join(", ") + ")");
+          if (result.conflicts.length) lines.push("Blocked by " + result.conflicts.join(", "));
+          else lines.push("Config — " + result.config + ", memory provider " + result.backend);
+          if (result.dryRun) {
+            for (const item of result.actions) lines.push(item.action + " " + item.path);
+            if (result.supportingFiles) lines.push("Setup may also write " + result.supportingFiles.join(", "));
+          }
+          lines.push(...result.warnings);
+        }
+        return lines.join("\n");
+      },
+      json: result => result,
+      exit: result => result.conflicts?.length ? 1 : 0,
+    },
+  };
+
+  return { harnessCommand, workInitCommand, workInitConfigCommand, workUpdateCommand };
 }
 
 // 229/ADR-007 §4 — one line per renamed config key rewritten, and one per old key removed because the new

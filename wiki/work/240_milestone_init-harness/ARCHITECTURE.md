@@ -23,5 +23,5 @@ Graphify was unavailable. Source inspection traced the single command registry, 
 
 | ID | Invariant | Enforced by | Source |
 | --- | --- | --- | --- |
-| FF-24001 | Setup cannot adopt operator files or escape through a link | `test/arch/command/acd-harness-boundaries.test.mjs` pending | ADR-001 |
-| FF-24002 | Review exposes only scoped references until an explicit excerpt lookup | `test/arch/command/acd-harness-boundaries.test.mjs` pending | ADR-002 |
+| FF-24001 | Setup cannot adopt operator files or escape through a link | `test/arch/command/acd-harness-boundaries.test.mjs` | ADR-001 |
+| FF-24002 | Review exposes only scoped references until an explicit excerpt lookup | `test/arch/command/acd-harness-boundaries.test.mjs` | ADR-002 |

@@ -24,7 +24,7 @@ import { assets } from "./support/assets-services.mjs";
 // aof.work.lock.json is written, and writing the `work` section preserves the
 // foreign asset/`planning` sections.
 import assert from "node:assert/strict";
-import { mkdtemp, rm, readFile, writeFile, mkdir, readdir } from "node:fs/promises";
+import { mkdtemp, rm, readFile, writeFile, mkdir, readdir, realpath, symlink } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -272,7 +272,105 @@ const operatorWordsTests = [
   },
 ];
 
+// Drive the public command with no access to the developer's runtime homes.
+async function withHarness(body) {
+  const root = await realpath(await tempRepo("aof-harness-"));
+  const project = p(root, "project");
+  const home = p(root, "home");
+  const env = { ...process.env, HOME: home, USERPROFILE: home, AOF_GLOBAL_HOME: p(home, ".aof"),
+    CLAUDE_CONFIG_DIR: p(home, ".claude"), CODEX_HOME: p(home, ".codex") };
+  async function write(file, content) {
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, content);
+  }
+  const cli = (...args) => {
+    const proc = spawnSync(process.execPath, [CLI_PATH, "harness", ...args, "--json"],
+      { cwd: project, env, encoding: "utf8", timeout: 30000, maxBuffer: 2 ** 22 });
+    assert.ifError(proc.error);
+    assert.equal(proc.status, 0, proc.stderr || proc.stdout.slice(0, 500));
+    return JSON.parse(proc.stdout);
+  };
+  try {
+    await mkdir(project);
+    await mkdir(home);
+    await body({ project, home, cli, write, root });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+const harnessTests = [
+  {
+    name: "init-harness/command is available before installation and preserves both runtime homes on rerun",
+    run: () => withHarness(async ({ project, home, cli, write }) => {
+      const preview = cli("install", "--dry-run");
+      assert.deepEqual(preview.commands.map(item => item.command), ["/init-harness", "$init-harness"]);
+      assert.deepEqual(await readdir(home), []);
+      const files = cli("install").commands.map(item => item.file);
+      assert.deepEqual(files, [p(home, ".claude/commands/init-harness.md"), p(home, ".agents/skills/init-harness/SKILL.md")]);
+      for (const file of files) {
+        const prompt = await readFile(file, "utf8");
+        assert.match(prompt, /aof harness init --dry-run/);
+        assert.match(prompt, /Never approve/);
+      }
+      assert.ok(cli("install").commands.every(item => item.action === "keep"));
+      await write(files[0], "operator command");
+      assert.throws(() => cli("install"), /different command/);
+      assert.equal(await readFile(files[0], "utf8"), "operator command");
+      assert.deepEqual(await readdir(project), []);
+    }),
+  },
+  {
+    name: "init-harness/project previews, initializes both runtimes, keeps config and reports partial installs",
+    run: () => withHarness(async ({ project, cli, write }) => {
+      const preview = cli("init", "--dry-run");
+      assert.equal(preview.installation, "new");
+      assert.ok(preview.actions.length > 10);
+      assert.deepEqual(await readdir(project), []);
+      const result = cli("init");
+      assert.equal(result.mode, "project");
+      assert.equal(result.backend, "local");
+      const config = p(project, ".aof/aof.config.json"), lock = p(project, ".aof/aof.lock.json");
+      assert.equal(JSON.parse(await readFile(config)).memory.backend, "local");
+      const manifest = await readFile(lock, "utf8");
+      assert.deepEqual(JSON.parse(manifest).work.runtimes, ["claude", "codex"]);
+      const escaped = JSON.stringify({ work: { dir: "../outside" } });
+      await write(config, escaped);
+      assert.throws(() => cli("init", "--dry-run"), /outside/);
+      assert.throws(() => cli("init"), /outside/);
+      assert.equal(await readFile(config, "utf8"), escaped);
+      assert.equal(await readFile(lock, "utf8"), manifest);
+      const custom = JSON.stringify({ memory: { backend: "graphify" }, work: { dir: "./items" }, custom: 1 });
+      await write(config, custom);
+      assert.equal(cli("init").installation, "existing");
+      assert.equal(await readFile(lock, "utf8"), manifest);
+      assert.equal(await readFile(config, "utf8"), custom);
+      await rm(p(project, JSON.parse(manifest).work.files[0].path));
+      assert.throws(() => cli("init"), /conflicts|existing/);
+      assert.equal(await readFile(lock, "utf8"), manifest);
+    }),
+  },
+  {
+    name: "init-harness/refuses to overwrite an operator command or follow a linked output",
+    run: () => withHarness(async ({ project, cli, write, home }) => {
+      const file = p(project, ".claude/commands/aof/init.md");
+      await write(file, "mine");
+      assert.throws(() => cli("init", "--runtime", "claude"), /conflicts|new/);
+      assert.equal(await readFile(file, "utf8"), "mine");
+      assert.deepEqual(await readdir(project), [".claude"]);
+      const outside = p(project, "other");
+      await write(p(outside, ".aof/aof.config.json"), JSON.stringify({ work: { dir: home } }));
+      assert.throws(() => cli("init", outside), /outside/);
+      assert.deepEqual(await readdir(outside), [".aof"]);
+      await symlink(home, p(project, ".aof"), "junction");
+      assert.throws(() => cli("init"), /safely write/);
+      assert.deepEqual(await readdir(home), []);
+    }),
+  },
+];
+
 export const workInitTests = [
+  ...harnessTests,
   // ====================================================================
   // 00_render-bundle-into-repo.feature
   // ====================================================================
