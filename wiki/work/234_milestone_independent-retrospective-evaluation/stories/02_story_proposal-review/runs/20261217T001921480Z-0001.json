@@ -1,0 +1,203 @@
+{
+  "runId": "20261217T001921480Z-0001",
+  "itemRef": "234/02",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "234/02",
+      "node": null,
+      "buildRunId": "20261217T001921480Z-0001",
+      "baseline": "99d94e5f20f7c74a61367b90a8968417bb93cbcf",
+      "work": "wiki/work",
+      "tasks": "wiki/work/234_milestone_independent-retrospective-evaluation/stories/02_story_proposal-review/tasks",
+      "declared": [
+        {
+          "path": "packages/core/src/prompt.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/testing/acd-source-directory-budget.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/command/acd-cli-entry-executes.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/evaluation-packet.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-retrospective/SKILL.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-retrospective/agents/openai.yaml",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/variants/codex/workflow.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-guidance-approval.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/guardrails.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/evaluation.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/history.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/retrospective.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/manifest.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/retrospective-evaluation.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".agents/skills/aof-retrospective/procedure.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".claude/commands/aof/retrospective.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".opencode/commands/aof/retrospective.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.agents/skills/aof-retrospective/procedure.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.claude/commands/aof/retrospective.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.opencode/commands/aof/retrospective.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/aof.apply-journal.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": ".aof/aof.lock.json",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        ".agents/skills/aof-retrospective/procedure.md",
+        ".aof/aof.apply-journal.json",
+        ".aof/aof.lock.json",
+        ".claude/commands/aof/retrospective.md",
+        ".opencode/commands/aof/retrospective.md",
+        "packages/acd/assets/commands/retrospective.md",
+        "packages/acd/assets/manifest.json",
+        "packages/acd/assets/variants/codex/workflow.md",
+        "packages/core/src/prompt.mjs",
+        "packages/work/src/guardrails/evaluation-packet.mjs",
+        "packages/work/src/guardrails/evaluation.mjs",
+        "packages/work/src/guardrails/history.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "packages/work/test/guardrails.suite.mjs",
+        "test/arch/command/acd-cli-entry-executes.test.mjs",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/arch/work/acd-guidance-approval.test.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-retrospective/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/retrospective.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/retrospective.md.golden",
+        "wiki/retrospective-evaluation.md",
+        "wiki/work/234_milestone_independent-retrospective-evaluation/stories/02_story_proposal-review/tasks/00_proposal-review.feature"
+      ],
+      "blockers": [],
+      "after": "76d41a6e965d8eacd9a72d966f0b6150657c7ae0",
+      "paths": [
+        ".agents/skills/aof-retrospective/procedure.md",
+        ".aof/aof.apply-journal.json",
+        ".aof/aof.lock.json",
+        ".claude/commands/aof/retrospective.md",
+        ".opencode/commands/aof/retrospective.md",
+        "packages/acd/assets/commands/retrospective.md",
+        "packages/acd/assets/manifest.json",
+        "packages/acd/assets/variants/codex/workflow.md",
+        "packages/core/src/prompt.mjs",
+        "packages/work/src/guardrails/evaluation-packet.mjs",
+        "packages/work/src/guardrails/evaluation.mjs",
+        "packages/work/src/guardrails/history.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "packages/work/test/guardrails.suite.mjs",
+        "test/arch/command/acd-cli-entry-executes.test.mjs",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/arch/work/acd-guidance-approval.test.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-retrospective/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/retrospective.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/retrospective.md.golden",
+        "wiki/retrospective-evaluation.md"
+      ]
+    }
+  },
+  "createdAt": "2026-12-17T00:19:21.480Z",
+  "updatedAt": "2026-12-17T00:24:59.422Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

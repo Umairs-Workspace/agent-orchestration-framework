@@ -1,5 +1,3 @@
-import { checkbox, confirm, input, select } from "@inquirer/prompts";
-
 const PROJECT_RESOURCE_KINDS = ["skill", "command", "agent", "rule"];
 const GLOBAL_RESOURCE_KINDS = ["skill", "agent", "rule"];
 const RESOURCE_KIND_HELP = {
@@ -25,6 +23,7 @@ export async function selectItems(items) {
   }
 
   assertInteractiveTerminal("select project items");
+  const { checkbox } = await import("@inquirer/prompts");
   const selectedIds = await checkbox({
     message: "Select project items",
     instructions: "Use arrows to move, space to toggle, enter to confirm.",
@@ -43,6 +42,7 @@ export async function selectRuntimes() {
   }
 
   assertInteractiveTerminal("select coding assistants");
+  const { checkbox } = await import("@inquirer/prompts");
   return checkbox({
     message: "Select coding assistants",
     instructions: "Use arrows to move, space to toggle, enter to confirm.",
@@ -63,6 +63,7 @@ export async function confirmAction(question, defaultValue = false) {
   }
 
   assertInteractiveTerminal("confirm action");
+  const { confirm } = await import("@inquirer/prompts");
   return confirm({ message: question, default: defaultValue });
 }
 
@@ -72,6 +73,7 @@ export async function promptResourceInput(options = {}) {
   }
 
   assertInteractiveTerminal("create a resource interactively");
+  const { input, select } = await import("@inquirer/prompts");
   const allowedKinds = options.global ? GLOBAL_RESOURCE_KINDS : PROJECT_RESOURCE_KINDS;
   const kind = options.kind ?? (await select({
     message: options.global ? "What kind of reusable global asset do you want to create?" : "What kind of project asset do you want to create?",

@@ -1,5 +1,5 @@
 import { fitnessDeclarations } from "../audit/controls.mjs";
-import { registerDeclarations } from "../declared-id.mjs";
+import { idForm, registerDeclarations } from "../declared-id.mjs";
 import { listItems } from "../discovery.mjs";
 import { compileRawFeedback, compileFeedbackClassification } from "../feedback-records.mjs";
 import { lessonSections, outcomeLessons } from "../memory-vocabulary.mjs";
@@ -11,6 +11,7 @@ import { requireThat } from "./proposal.mjs";
 
 const bytes = text => Buffer.byteLength(text);
 const tokens = text => new Set(text.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? []);
+const adrReference = new RegExp("\\b" + idForm("ADR").id + "\\b", "gu");
 const order = ref => ref.split("/").map(Number);
 
 // Relevance is about the incident, never the writer's role or classification.
@@ -127,7 +128,7 @@ export async function evaluationPacket({ projectRoot: root, workDir }, { source:
         for (const { id, entry } of fitnessDeclarations(raw)) {
           if (parentOnly) {
             const refs = entry.match(/\b\d+\/\d+\b/gu) ?? [];
-            const links = entry.match(/\bADR-\d+\b/gu) ?? [];
+            const links = entry.match(adrReference) ?? [];
             if (refs.length ? !refs.includes(ref) : !links.some(link => declared.includes(link))) continue;
           }
           if (id.startsWith("FF-")) packet.controls.push({ control: item.ref + "/" + id, entry });

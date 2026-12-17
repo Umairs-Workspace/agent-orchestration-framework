@@ -1,1 +1,2 @@
 {"kind":"recall","id":"dd0ebee9-9465-4304-87ee-76fdc4bbfbdc","at":"2026-12-17T00:05:01.998Z","edge":"continue-developer","actor":"developer","query":"guardrail proposals duplicate attribution approval dissent guidance","scope":{"kind":"near-miss"},"records":[]}
+{"kind":"recall","id":"7c3aa33e-c530-41bb-9566-567a532a80f4","at":"2026-12-17T00:19:37.520Z","edge":"continue-episodic","actor":"developer","query":"","scope":{"item":"234/02","area":"delivery"},"records":[{"item":"234/02","id":"20261217T000459960Z-0000","recordType":"run","verdict":"honoured"}]}

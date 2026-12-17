@@ -61,7 +61,7 @@ material to other repositories.
 ## Testing
 
 Regression: targeted
-Rationale: Cover every named consumer from 4d32a84c and the callers that assemble the command dynamically. The scan flagged the shared guardrail export and command inventory. Only the guardrail descriptor changed. Check the assembly, selected guidance, review history, journal, refusal paths and isolated provider through their owning suites. Cover both procedure sources, generated files and golden fixtures through installation, update and bundle controls. Validate work records through AOF. Unresolved third-party UI and mesh imports are outside the changed paths.
+Rationale: Cover every named consumer from 4d32a84c and the callers that assemble the command dynamically. The scan flagged the shared guardrail export and command inventory. Only the guardrail descriptor changed. Check the assembly, selected guidance, review history, journal, refusal paths and isolated provider through their owning suites. Cover both procedure sources, generated files and golden fixtures through installation, update and bundle controls. Validate work records through AOF. The startup and directory controls also bring in their own importers. Unresolved third-party UI and mesh imports are outside the changed paths.
 
 - Suite: packages/core/test/bundle-compose.suite.mjs
 - Suite: packages/core/test/bundle-model-map.suite.mjs
@@ -162,3 +162,12 @@ Rationale: Cover every named consumer from 4d32a84c and the callers that assembl
 - Suite: test/work/roundtrip-harness.test.mjs
 - Suite: test/work/roundtrip-install-proof.test.mjs
 - Suite: test/work/stream/work-promote-shows-candidates.test.mjs
+- Suite: test/arch/command/acd-work-memory-routed.test.mjs
+- Suite: test/arch/session/acd-launched-session-from-discord.test.mjs
+- Suite: test/discord/discord-bot.test.mjs
+- Suite: test/loop/drive-command-phase-drivers.test.mjs
+- Suite: test/notify/notify-channels.test.mjs
+- Suite: test/notify/notify-messaging.test.mjs
+- Suite: test/testing/build-sea-recipe-guards.test.mjs
+- Suite: test/testing/test-selection-replay.test.mjs
+- Suite: test/work/stream/work-archive-is-a-move.test.mjs
