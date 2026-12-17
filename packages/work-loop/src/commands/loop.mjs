@@ -1046,7 +1046,7 @@ export function createLoopShell({
       if (repaired.decision === "resume") {
         await printer(`Repaired ${act.stop} at ${act.ref ?? state.scope} (run ${repaired.runId}) — resuming ${state.scope}.`);
         // `--reclaim` is spent by the pass it was typed for: it vouched for the runs standing then.
-        body = { ...input, reclaim: false, scope: state.scope, resume: true };
+        body = { ...input, reclaim: false, scope: state.scope, resume: true, repairResume: true };
         continue;
       }
       if (repaired.facts != null) await printer(`${renderLoopState(state)}${reportFacts({ ...(ended.halt?.details ?? {}), ...repaired.facts })}`);
@@ -2005,10 +2005,11 @@ export function createLoopShell({
 
         let retryRecord = null;
         const retryKey = phaseRetryKey(act.ref, act.phase);
-        const resumedLineage = compatiblePhaseRetry(resumeRetries.get(retryKey), act.phase, declaration.execution);
+        let resumedLineage = compatiblePhaseRetry(resumeRetries.get(retryKey), act.phase, declaration.execution);
+        let resumeDeadline = null;
         if (resumedLineage) {
           try {
-            const resumeDeadline = decideScheduleToClose({
+            resumeDeadline = decideScheduleToClose({
               elapsedMs: budgetElapsedMs({
                 runs: resolved.resume.runs,
                 record: resumedLineage.prior,
@@ -2017,6 +2018,22 @@ export function createLoopShell({
               }),
               ceilingMs: scheduleToCloseMs,
             });
+          } catch {
+            // As the retry below does for an unexplained refusal: drop the lineage and ask again.
+            resumeRetries.delete(retryKey);
+            continue;
+          }
+        }
+        // voice-vox-web 406 (2026-12-17) — the operator's own resume is the go-ahead past a spent
+        // schedule-to-close: the exhausted lineage stays on record for triage and the phase starts a fresh
+        // run, instead of halting on the same budget again. The loop's own repair-resume still halts on it.
+        if (resumeDeadline?.act === "halt" && input?.resume === true && input?.repairResume !== true) {
+          await narrate(`${act.ref} — ${act.phase} spent its ${Math.round(resumeDeadline.ceilingMs / 60000)}-minute budget on run ${resumedLineage.prior.runId}; that lineage is kept for triage and a fresh run starts.`);
+          resumeRetries.delete(retryKey);
+          resumedLineage = null;
+        }
+        if (resumedLineage) {
+          try {
             if (resumeDeadline.act === "halt") {
               const halt = { ...resumeDeadline, ref: act.ref };
               const state = endState({ ...resolved, loopRunId, next, act: halt, resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
