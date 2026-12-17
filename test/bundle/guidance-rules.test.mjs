@@ -20,7 +20,124 @@ const decisions = {
   legitimate: { context: "A private adapter groups single transfers for its callers. Permit this?", choices: ["Yes", "No"], expected: 0 },
 };
 
+const broad = "Require supplier agreement before grouping any downloads.";
+const narrow = "Require supplier agreement for a remote batch request. Local grouping is allowed.";
+
+async function replacement({ write, act }, revision) {
+  const { proposal } = await act("inspect");
+  const guidance = { ...proposal.guidance, rule: narrow, phases: ["build"], paths: ["src/archive/peer"] };
+  const request = { revision, input: "replacement.json", reason: "Local grouping stays inside the client." };
+  await write(request.input, JSON.stringify({ ...proposal, guidance }));
+  const preview = await act("replace", request);
+  assert.deepEqual(preview.proposal.guidance, guidance);
+  assert.ok(preview.fingerprint);
+  return { ...request, fingerprint: preview.fingerprint };
+}
+
 export const guidanceRuleTests = [
+  {
+    name: "235/02 E1 E2 E3 · Compare the same decisions across approvals and keep a changed case separate",
+    run: () => archiveProject(async project => {
+      const { approve, act, ctx, write } = project;
+      await write("work/01_milestone_archive/SPEC.md", "# Archive");
+      const pair = { ...decisions, area: "src/archive/peer" };
+      const command = createGuardrailCommand({}, { askEvaluator: async ({ input }) => {
+        const { context, guidance } = JSON.parse(input);
+        const choice = context === pair.failure.context || guidance?.rule === broad ? 1 : 0;
+        return { outcome: "answered", answer: { choice, explanation: "Review the request boundary." }, elapsedMs: 1 };
+      } });
+      const replay = async (revision, cases) => {
+        const input = "pair.json";
+        const request = { action: "replay", source: "01/R1", guidance: true, revision, input };
+        await write(input, JSON.stringify(cases));
+        const { fingerprint } = await command.run(request, ctx);
+        return command.run({ ...request, fingerprint, run: true }, ctx);
+      };
+      const first = await approve({ rule: broad });
+      const old = await replay(first, pair);
+      const { revision: second } = await act("replace", await replacement(project, first));
+      const current = await replay(second, pair);
+      const changed = await replay(second, { ...pair, legitimate: { ...pair.legitimate, context: "Permit a local queue?" } });
+      const { lesson, revisions, comparisons } = await act("compare");
+      assert.match(lesson, /Our own manifest was copied/);
+      assert.equal(comparisons.length, 2);
+      const matched = comparisons.find(group => group.matched);
+      assert.equal(matched.benchmark, old.benchmark);
+      assert.equal(matched.benchmark, current.benchmark);
+      for (const [run, alarms] of [[old, 2], [current, 0]]) {
+        const observation = matched.observations.find(row => row.id === run.id);
+        assert.equal(observation.revision, run.revision);
+        assert.equal(observation.status, "complete");
+        assert.deepEqual(observation.summaries.map(s => s.falseAlarms), [alarms, alarms]);
+      }
+      const separate = comparisons.find(group => !group.matched);
+      assert.equal(separate.benchmark, changed.benchmark);
+      assert.deepEqual(separate.observations.map(row => row.id), [changed.id]);
+      const ids = revision => revisions.find(r => r.revision === revision).entries.map(e => e.id);
+      assert.deepEqual(ids(first), [old.id]);
+      assert.deepEqual(ids(second), [current.id, changed.id]);
+
+      const prior = await act("results");
+      const retire = { revision: second, reason: "Trial ended." };
+      await act("retire", { ...retire, fingerprint: (await act("retire", retire)).fingerprint });
+      const rollback = { revision: second, target: first, reason: "Return to the original scope." };
+      await act("rollback", { ...rollback, fingerprint: (await act("rollback", rollback)).fingerprint });
+      assert.deepEqual(await act("results"), prior);
+      assert.deepEqual((await act("compare")).comparisons, comparisons);
+    }),
+  },
+  {
+    name: "235/02 E2 E3 · Apply changes scope only after approval and restores the earlier rule after retirement",
+    run: () => archiveProject(async project => {
+      const { approve, act, projectRoot, read, write, ctx } = project;
+      const lesson = "work/01_milestone_archive/RETROSPECTIVE.md";
+      const original = await read(lesson);
+      await write(agents, operator);
+      const scoped = "src/archive/peer/AGENTS.md";
+      await write(scoped, operator);
+      const first = await approve({ rule: broad });
+      const rule = claudeFile(await apply(projectRoot));
+      const request = await replacement(project, first);
+      await apply(projectRoot);
+      assert.ok((await read(rule)).includes(broad));
+      assert.ok((await read(agents)).includes(broad));
+      const { revision, status } = await act("replace", request);
+      assert.equal(status, "approved");
+      assert.notEqual(first, revision);
+      await assert.rejects(act("replace", request));
+      await apply(projectRoot);
+      assert.equal(await read(agents), operator);
+      for (const path of [rule, scoped]) {
+        const actual = await read(path);
+        assert.ok(actual.includes(narrow) && !actual.includes(broad));
+        assert.ok(actual.includes("src/archive/peer"));
+      }
+      const retire = { revision, reason: "No current supplier." };
+      const preview = await act("retire", retire);
+      assert.ok(preview.fingerprint);
+      const retired = await act("retire", { ...retire, fingerprint: preview.fingerprint });
+      assert.equal(retired.status, "retired");
+      await apply(projectRoot);
+      await assert.rejects(read(rule), { code: "ENOENT" });
+      assert.equal(await read(scoped), operator);
+      const rollback = { revision, target: first, reason: "Original supplier returned." };
+      const { fingerprint } = await act("rollback", rollback);
+      assert.ok(fingerprint);
+      ctx.env.AOF_RUN_ID = "automated";
+      await assert.rejects(act("rollback", { ...rollback, fingerprint }), /operator/);
+      delete ctx.env.AOF_RUN_ID;
+      assert.equal((await act("inspect")).status, "retired");
+      const restored = await act("rollback", { ...rollback, fingerprint });
+      assert.equal(restored.revision, first);
+      assert.equal(restored.status, "approved");
+      await apply(projectRoot);
+      assert.ok((await read(rule)).includes(broad));
+      assert.ok((await read(agents)).includes(broad));
+      assert.equal(await read(lesson), original);
+      const { history } = await act("inspect");
+      assert.ok(history.some(row => row.revision === revision && row.status === "retired"));
+    }),
+  },
   {
     name: "235/01 E2 E3 · Fresh blind decisions distinguish changed behaviour from delivery, uncertainty and added cost",
     run: () => archiveProject(async ({ approve, ctx, write, act }) => {

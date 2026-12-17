@@ -4,7 +4,7 @@ number: 02
 slug: revision-review
 title: "Compare, narrow and retire a guardrail"
 parent: 235
-status: not-started
+status: done
 owner: product-owner
 created: 2026-12-17
 updated: 2026-12-17
@@ -23,4 +23,4 @@ As an operator I want the full history when I narrow or withdraw a rule so I can
 
 ## Tasks
 
-- [ ] `tasks/00_revision-review.feature` — Compare, narrow and retire a guardrail
+- [x] `tasks/00_revision-review.feature` — Compare, narrow and retire a guardrail

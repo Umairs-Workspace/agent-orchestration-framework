@@ -1,0 +1,115 @@
+{
+  "runId": "20261217T082328024Z-0000",
+  "itemRef": "235/02",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "235/02",
+      "node": null,
+      "buildRunId": "20261217T082328024Z-0000",
+      "baseline": "8e94a6070a1303c7e6792c76aeeed1341b5d5d09",
+      "work": "wiki/work",
+      "tasks": "wiki/work/235_milestone_guardrail-effectiveness/stories/02_story_revision-review/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/guardrails/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/guardrails.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/testing/acd-source-directory-budget.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/history.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/results.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/health.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/revisions.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/guidance-rules.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/guardrail-effectiveness.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/guardrails.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-guidance-approval.test.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/work/src/guardrails/effectiveness/revisions.mjs",
+        "packages/work/src/guardrails/history.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "test/arch/work/acd-guidance-approval.test.mjs",
+        "test/bundle/guidance-rules.test.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "wiki/guardrail-effectiveness.md",
+        "wiki/guardrails.md",
+        "wiki/work/235_milestone_guardrail-effectiveness/stories/02_story_revision-review/tasks/00_revision-review.feature"
+      ],
+      "blockers": [],
+      "after": "89d1668ac11fb57e89c10fdfb6205c987690e7d3",
+      "paths": [
+        "packages/work/src/guardrails/effectiveness/revisions.mjs",
+        "packages/work/src/guardrails/history.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "test/arch/work/acd-guidance-approval.test.mjs",
+        "test/bundle/guidance-rules.test.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "wiki/guardrail-effectiveness.md",
+        "wiki/guardrails.md"
+      ]
+    }
+  },
+  "createdAt": "2026-12-17T08:23:28.024Z",
+  "updatedAt": "2026-12-17T08:26:59.118Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

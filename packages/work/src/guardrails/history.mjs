@@ -8,6 +8,41 @@ export function parse(text) {
   catch { requireThat(false, "Invalid guardrail JSON."); }
 }
 
+export function decisionKey(history, action, reason, source, evidence, target) {
+  return digest({ action, history, target, reason, source, evidence });
+}
+
+// Only a full prefix of the reviewed history can support a later decision.
+// A replacement also retires the active rule in the same atomic write.
+function validateDecision(history, index, source, guidance) {
+  const event = history[index];
+  const { action, reason, fingerprint, revision, evidence, previous } = event;
+  const invalid = "Invalid guardrail revision decision history.";
+  requireThat(guidance && typeof reason === "string" && reason.trim() && fingerprint && evidence, invalid);
+  if (event.status === "retired") {
+    if (action === "retire") {
+      requireThat(fingerprint === decisionKey(history.slice(0, index), action, reason, source, evidence), invalid);
+    } else {
+      const approval = history[index + 2];
+      requireThat(approval?.status === "approved" && approval.previous === revision &&
+        approval.action === action && approval.fingerprint === fingerprint && approval.reason === reason, invalid);
+    }
+    return;
+  }
+  const predecessor = history[index - 2];
+  requireThat(event.status === "approved" && ["replace", "rollback"].includes(action) &&
+    history[index - 1]?.status === "proposed" && history[index - 1].evidence === evidence &&
+    predecessor && predecessor.revision === previous && ["retired", "reverted"].includes(predecessor.status), invalid);
+  const replaced = predecessor.fingerprint === fingerprint;
+  const prefix = history.slice(0, index - (replaced ? 2 : 1));
+  requireThat((action !== "replace" || replaced) &&
+    fingerprint === decisionKey(prefix, action, reason, source, evidence, revision), invalid);
+  if (action === "rollback") {
+    requireThat(prefix.some(e => e.status === "approved" && e.revision === revision),
+      "A rollback requires an earlier approval.");
+  }
+}
+
 // Reconstruct the decision from the events so that a missing approval, an
 // orphaned pass or an edited proposal cannot silently become protection.
 export function readHistory(original, source, guidance = false) {
@@ -15,7 +50,7 @@ export function readHistory(original, source, guidance = false) {
   requireThat(Array.isArray(history), "Invalid guardrail history.");
   let draft;
   let status = "unreviewed";
-  for (const event of history) {
+  for (const [index, event] of history.entries()) {
     requireThat(event?.revision, "Missing guardrail revision.");
     if (event.proposal) {
       const { proposal, before, toolchain, evidence, evaluation } = event;
@@ -24,12 +59,16 @@ export function readHistory(original, source, guidance = false) {
         && digest({ proposal, before, toolchain, evidence, evaluation }) === event.revision, "Invalid guardrail revision.");
       draft = event;
     } else {
-      const allowed = approved.has(status) ? ["verified", "failed", "reverted"] : ["deferred", "declined", "approved"];
-      requireThat(draft && draft.revision === event.revision && status !== "declined" && status !== "reverted"
+      const allowed = approved.has(status) ? ["verified", "failed", "reverted", "retired"] : ["deferred", "declined", "approved"];
+      requireThat(draft && draft.revision === event.revision && !["declined", "reverted", "retired"].includes(status)
         && allowed.includes(event.status)
+        && (event.status !== "retired" || guidance)
         && !(event.status === "approved" && !guidance && draft.proposal.approach === "guidance")
         && !(guidance && ["verified", "failed"].includes(event.status)),
         "Invalid guardrail decision history.");
+    }
+    if (event.status === "retired" || event.action || event.previous || event.fingerprint) {
+      validateDecision(history, index, source, guidance);
     }
     status = event.status;
   }

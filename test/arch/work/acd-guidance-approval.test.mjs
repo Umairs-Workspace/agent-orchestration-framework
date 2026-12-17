@@ -62,6 +62,75 @@ async function fixture(body) {
 
 export const guidanceApprovalTests = [
   {
+    name: "FF-23503 · 235/02 E3 · A withdrawal for the first approval cannot cancel its restoration",
+    run: () => fixture(async ({ act, propose }) => {
+      const { revision } = await propose(draft);
+      await act("approve", { revision });
+      const stale = { revision, reason: "Withdraw first version" };
+      const confirm = async (action, args) => act(action, { ...args, fingerprint: (await act(action, args)).fingerprint });
+      await confirm("retire", stale);
+      await confirm("rollback", { revision, reason: "Restore prior approval", target: revision });
+      await assert.rejects(act("revert", stale), /retire/);
+      assert.equal((await act("inspect")).status, "approved");
+      assert.equal((await confirm("retire", stale)).status, "retired");
+    }),
+  },
+  {
+    name: "FF-23503 · 235/02 E3 · Reading a rollback requires its original approval",
+    run: () => fixture(async ({ act, propose, approved, write }) => {
+      const { revision } = await propose(draft);
+      await act("approve", { revision });
+      await write("next.json", JSON.stringify({ ...draft, scope: "Remote calls" }));
+      const confirm = async (action, args) => act(action, { ...args, fingerprint: (await act(action, args)).fingerprint });
+      const next = await confirm("replace", { revision, reason: "Narrow", input: "next.json" });
+      await confirm("retire", { revision: next.revision, reason: "Withdraw" });
+      const result = await confirm("rollback", { revision: next.revision, target: revision, reason: "Restore" });
+      const file = ".aof/guardrails/07-R2.guidance.json";
+      await write(file, JSON.stringify(result.history.slice(3)));
+      await assert.rejects(approved(), { code: "guardrail-invalid" });
+      await assert.rejects(act("inspect"), { code: "guardrail-invalid" });
+    }),
+  },
+  {
+    name: "FF-23503 · 235/02 E2 E3 · Only the exact operator-reviewed change replaces a rule and rollback requires prior approval",
+    run: () => fixture(async ({ act, propose, approved, write, read, ctx }) => {
+      const declined = await propose({ ...draft, scope: "Other services" });
+      await act("decline", { revision: declined.revision, reason: "Out of scope" });
+      const { revision } = await propose(draft);
+      await act("approve", { revision });
+      const history = (await act("inspect")).history;
+      const reason = "Limit to remote calls";
+      const replacement = { ...draft, guidance: { ...guidance, paths: ["src/archive/remote"] } };
+      const input = "narrow.json";
+      await write(input, JSON.stringify(replacement));
+      const args = { revision, input, reason };
+      const { fingerprint } = await act("replace", args);
+      for (const name of ["AOF_RUN_ID", "AOF_ADVISOR_ACTIVE", "AOF_LOOP_RUN_ID"]) {
+        ctx.env[name] = "automated";
+        await assert.rejects(act("replace", { ...args, fingerprint }), /operator/);
+        delete ctx.env[name];
+      }
+      await assert.rejects(act("rollback", { revision, reason, target: declined.revision }), /previously approved/);
+      await assert.rejects(act("retire", { revision, reason, fingerprint }), /changed/);
+      await write(input, JSON.stringify({ ...replacement, scope: "All components" }));
+      await assert.rejects(act("replace", { ...args, fingerprint }), /changed/);
+      assert.deepEqual((await act("inspect")).history, history);
+      assert.equal((await approved())[0].revision, revision);
+      await write(input, JSON.stringify(replacement));
+      const next = await act("replace", { ...args, fingerprint });
+      assert.deepEqual((await approved())[0].proposal, replacement);
+      await assert.rejects(act("retire", { revision, reason }), /revision/);
+      const restore = { revision: next.revision, reason, target: revision };
+      const preview = await act("rollback", restore);
+      const prior = await act("rollback", { ...restore, fingerprint: preview.fingerprint });
+      assert.equal(prior.revision, revision);
+      assert.deepEqual(prior.history.slice(0, history.length), history);
+      assert.deepEqual((await approved())[0].proposal, draft);
+      await assert.rejects(act("replace", { ...args, fingerprint }), /changed/, "old approval after rollback");
+      assert.equal(await read(lesson), original);
+    }),
+  },
+  {
     name: "arch/234 FF-23403 · 234/02 E1 E3 · Preserve dissent and the operator’s pending or declined draft",
     run: () => fixture(async ({ act, propose, approved, runs, ctx, write, read }) => {
       await write(owner + "/SPEC.md", "## Objective\nRetrieve documents in batches.\n");

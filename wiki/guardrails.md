@@ -8,6 +8,8 @@ A library reports that its logo appears on another client's receipts. One incide
 is enough to propose a check. Keep the operator's words, your explanation and the
 proposed code separate until the operator has reviewed them.
 
+For a recurrence or a change in scope, [diagnose the guardrail, replay its effect and compare revisions](guardrail-effectiveness.md).
+
 ## Start with the lesson
 
 In a scenario-based retrospective, cite the original feedback or finding in
@@ -169,7 +171,7 @@ The rule goes into a Claude rule file for `src/archive/**` and a managed section
 `src/archive/AGENTS.md` for Codex. Keep operator text outside that section.
 If a selector such as `src/archive/*.mjs` loses precision on Codex, AOF reports it.
 The directory is the native scope and the narrower condition remains in the text.
-To withdraw, use `aof guardrail revert 01/R1 --guidance --revision "$revision" --reason "Supplier retired"`
+For a revision approved more than once, [preview retirement and confirm its fingerprint](guardrail-effectiveness.md). For a single approval, use `aof guardrail revert 01/R1 --guidance --revision "$revision" --reason "Supplier retired"`
 and preview and apply again. This leaves the lesson's verified check in place.
 
 ### Check the next decision

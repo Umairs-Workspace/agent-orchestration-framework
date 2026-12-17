@@ -1023,6 +1023,10 @@
       "properties": {
         "action": {
           "enum": [
+            "replace",
+            "retire",
+            "rollback",
+            "compare",
             "replay",
             "results",
             "diagnose",
@@ -1040,6 +1044,9 @@
           ]
         },
         "source": {
+          "type": "string"
+        },
+        "target": {
           "type": "string"
         },
         "fingerprint": {
@@ -1085,11 +1092,15 @@
         "guardrail"
       ],
       "spec": {
-        "usage": "aof guardrail evaluate <item> [--incident path] [--run --runtime codex|claude] [--revision hash] [--json]\n       aof guardrail evaluations <item> [--json]\n       aof guardrail <brief|evidence> <item> --phase <phase> [--area path] [--decision phrase] [--input file] [--json]\n       aof guardrail replay <item/Rn> --revision hash --input cases.json [--guidance] [--run --fingerprint hash] [--json]\n       aof guardrail <results|diagnose|inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--evaluation opinion-id] [--input file] [--revision hash] [--reason text] [--guidance] [--run] [--json]",
+        "usage": "aof guardrail evaluate <item> [--incident path] [--run --runtime codex|claude] [--revision hash] [--json]\n       aof guardrail evaluations <item> [--json]\n       aof guardrail <brief|evidence> <item> --phase <phase> [--area path] [--decision phrase] [--input file] [--json]\n       aof guardrail replay <item/Rn> --revision hash --input cases.json [--guidance] [--run --fingerprint hash] [--json]\n       aof guardrail <replace|retire|rollback> <item/Rn> --guidance --revision hash --reason text [--input proposal.json | --target hash] [--fingerprint hash] [--json]\n       aof guardrail <compare|results|diagnose|inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--evaluation opinion-id] [--input file] [--revision hash] [--reason text] [--guidance] [--run] [--json]",
         "flags": {
+          "target": {
+            "type": "string",
+            "description": "approved revision to restore"
+          },
           "fingerprint": {
             "type": "string",
-            "description": "confirm a reviewed replay preview"
+            "description": "confirm the exact replay or rule decision preview"
           },
           "evaluation": {
             "type": "string",

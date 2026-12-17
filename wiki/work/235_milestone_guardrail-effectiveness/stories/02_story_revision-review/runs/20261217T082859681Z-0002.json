@@ -1,0 +1,210 @@
+{
+  "runId": "20261217T082859681Z-0002",
+  "itemRef": "235/02",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "review": {
+      "admittedBlockerClaims": [
+        {
+          "evidence": "T3, E3 and FF-23503. Rollback reuses the prior revision at lines 53–58 and records it as approved at lines 70–71. After A is replaced by B and the operator restores A, a guidance revert request prepared during A’s first approval still matches. The documented withdrawal route in wiki/guardrails.md:174 checks only revision, reason and approved status in index.mjs:154–164 and records reverted. The history fingerprint at revisions.mjs:60–65 covers replace, retire and rollback only. FF-23503 checks a stale replace after restoration but leaves this withdrawal path uncovered.",
+          "file": "packages/work/src/guardrails/effectiveness/revisions.mjs",
+          "lens": "security",
+          "line": 58,
+          "class": "locked-contract-violation",
+          "finding": "A stale guidance withdrawal can undo a later rollback to the same revision."
+        },
+        {
+          "evidence": "T3, E3 and ADR-003. For approved A, replacement B, retirement of B and rollback to A, revisions.mjs:70–71 appends a complete proposal for A and an approval marked rollback. If the original A events are missing, the remaining history starts with B’s proposal and approval, followed by its retirement and the restored A pair. readHistory at lines 20–35 accepts each transition and returns A as approved. It never checks that a rollback has an earlier approval for A. The prior approval check at revisions.mjs:53–55 runs only when issuing the decision, so the reconstructed history accepts an orphan rollback.",
+          "file": "packages/work/src/guardrails/history.mjs",
+          "lens": "security",
+          "line": 29,
+          "class": "locked-contract-violation",
+          "finding": "History validation accepts a restored rule after the record of its original approval is lost."
+        }
+      ]
+    },
+    "capture": {
+      "version": 1,
+      "ref": "235/02",
+      "node": null,
+      "buildRunId": "20261217T082859681Z-0002",
+      "baseline": "93aaa7b9a09628395ed691075d1b95867cee41a8",
+      "work": "wiki/work",
+      "tasks": "wiki/work/235_milestone_guardrail-effectiveness/stories/02_story_revision-review/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/guardrails/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/guardrails.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/testing/acd-source-directory-budget.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/history.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/results.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/health.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/revisions.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/guidance-rules.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/guardrail-effectiveness.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/guardrails.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-guidance-approval.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/guardrails.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/testing/acd-source-directory-budget.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/history.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/results.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/health.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/revisions.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/guidance-rules.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/guardrail-effectiveness.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/guardrails.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-guidance-approval.test.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/work/src/guardrails/effectiveness/revisions.mjs",
+        "packages/work/src/guardrails/history.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "test/arch/work/acd-guidance-approval.test.mjs",
+        "test/bundle/guidance-rules.test.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "wiki/guardrail-effectiveness.md",
+        "wiki/guardrails.md",
+        "wiki/work/235_milestone_guardrail-effectiveness/stories/02_story_revision-review/tasks/00_revision-review.feature"
+      ],
+      "blockers": [
+        {
+          "evidence": "T3, E3 and FF-23503. Rollback reuses the prior revision at lines 53–58 and records it as approved at lines 70–71. After A is replaced by B and the operator restores A, a guidance revert request prepared during A’s first approval still matches. The documented withdrawal route in wiki/guardrails.md:174 checks only revision, reason and approved status in index.mjs:154–164 and records reverted. The history fingerprint at revisions.mjs:60–65 covers replace, retire and rollback only. FF-23503 checks a stale replace after restoration but leaves this withdrawal path uncovered.",
+          "file": "packages/work/src/guardrails/effectiveness/revisions.mjs",
+          "lens": "security",
+          "line": 58,
+          "class": "locked-contract-violation",
+          "finding": "A stale guidance withdrawal can undo a later rollback to the same revision."
+        },
+        {
+          "evidence": "T3, E3 and ADR-003. For approved A, replacement B, retirement of B and rollback to A, revisions.mjs:70–71 appends a complete proposal for A and an approval marked rollback. If the original A events are missing, the remaining history starts with B’s proposal and approval, followed by its retirement and the restored A pair. readHistory at lines 20–35 accepts each transition and returns A as approved. It never checks that a rollback has an earlier approval for A. The prior approval check at revisions.mjs:53–55 runs only when issuing the decision, so the reconstructed history accepts an orphan rollback.",
+          "file": "packages/work/src/guardrails/history.mjs",
+          "lens": "security",
+          "line": 29,
+          "class": "locked-contract-violation",
+          "finding": "History validation accepts a restored rule after the record of its original approval is lost."
+        }
+      ],
+      "after": "bf31d99eb603e820b6e43e1bf8398b96a8beecfc",
+      "paths": [
+        "packages/work/src/guardrails/effectiveness/revisions.mjs",
+        "packages/work/src/guardrails/history.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "test/arch/work/acd-guidance-approval.test.mjs",
+        "wiki/guardrail-effectiveness.md",
+        "wiki/guardrails.md"
+      ]
+    }
+  },
+  "createdAt": "2026-12-17T08:28:59.681Z",
+  "updatedAt": "2026-12-17T08:30:43.002Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

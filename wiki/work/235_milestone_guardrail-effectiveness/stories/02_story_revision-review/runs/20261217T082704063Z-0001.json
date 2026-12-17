@@ -1,0 +1,146 @@
+{
+  "runId": "20261217T082704063Z-0001",
+  "itemRef": "235/02",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a2831c-b051-7b93-9615-7c7a569180b4",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a2831c-b051-7b93-9615-7c7a569180b4",
+          "turnId": "01a2831c-b0c5-7153-b147-bb278c488994",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 544494,
+            "output": 2321,
+            "cacheRead": 488134,
+            "cacheCreate": 0,
+            "reasoningOutput": 214,
+            "total": 546815
+          },
+          "tokens": {
+            "input": 544494,
+            "output": 2321,
+            "cacheRead": 488134,
+            "cacheCreate": 0,
+            "reasoningOutput": 214,
+            "total": 546815
+          },
+          "lastActivityAt": "2026-12-17T08:28:46.134Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request"
+        }
+      ],
+      "tokens": {
+        "input": 544494,
+        "output": 2321,
+        "cacheRead": 488134,
+        "cacheCreate": 0,
+        "reasoningOutput": 214,
+        "total": 546815
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-17T08:28:46.134Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "235/02",
+      "buildRunId": "20261217T082328024Z-0000",
+      "changeId": "8e94a6070a1303c7e6792c76aeeed1341b5d5d09..89d1668ac11fb57e89c10fdfb6205c987690e7d3",
+      "reviewRunId": "20261217T082704063Z-0001",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "A stale guidance withdrawal can undo a later rollback to the same revision.",
+          "lens": "security",
+          "file": "packages/work/src/guardrails/effectiveness/revisions.mjs",
+          "line": 58,
+          "evidence": "T3, E3 and FF-23503. Rollback reuses the prior revision at lines 53–58 and records it as approved at lines 70–71. After A is replaced by B and the operator restores A, a guidance revert request prepared during A’s first approval still matches. The documented withdrawal route in wiki/guardrails.md:174 checks only revision, reason and approved status in index.mjs:154–164 and records reverted. The history fingerprint at revisions.mjs:60–65 covers replace, retire and rollback only. FF-23503 checks a stale replace after restoration but leaves this withdrawal path uncovered.",
+          "class": "locked-contract-violation"
+        },
+        {
+          "severity": "blocker",
+          "summary": "History validation accepts a restored rule after the record of its original approval is lost.",
+          "lens": "security",
+          "file": "packages/work/src/guardrails/history.mjs",
+          "line": 29,
+          "evidence": "T3, E3 and ADR-003. For approved A, replacement B, retirement of B and rollback to A, revisions.mjs:70–71 appends a complete proposal for A and an approval marked rollback. If the original A events are missing, the remaining history starts with B’s proposal and approval, followed by its retirement and the restored A pair. readHistory at lines 20–35 accepts each transition and returns A as approved. It never checks that a rollback has an earlier approval for A. The prior approval check at revisions.mjs:53–55 runs only when issuing the decision, so the reconstructed history accepts an orphan rollback.",
+          "class": "locked-contract-violation"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "T3, E3 and FF-23503. Rollback reuses the prior revision at lines 53–58 and records it as approved at lines 70–71. After A is replaced by B and the operator restores A, a guidance revert request prepared during A’s first approval still matches. The documented withdrawal route in wiki/guardrails.md:174 checks only revision, reason and approved status in index.mjs:154–164 and records reverted. The history fingerprint at revisions.mjs:60–65 covers replace, retire and rollback only. FF-23503 checks a stale replace after restoration but leaves this withdrawal path uncovered.",
+          "file": "packages/work/src/guardrails/effectiveness/revisions.mjs",
+          "lens": "security",
+          "line": 58,
+          "class": "locked-contract-violation",
+          "finding": "A stale guidance withdrawal can undo a later rollback to the same revision."
+        },
+        {
+          "evidence": "T3, E3 and ADR-003. For approved A, replacement B, retirement of B and rollback to A, revisions.mjs:70–71 appends a complete proposal for A and an approval marked rollback. If the original A events are missing, the remaining history starts with B’s proposal and approval, followed by its retirement and the restored A pair. readHistory at lines 20–35 accepts each transition and returns A as approved. It never checks that a rollback has an earlier approval for A. The prior approval check at revisions.mjs:53–55 runs only when issuing the decision, so the reconstructed history accepts an orphan rollback.",
+          "file": "packages/work/src/guardrails/history.mjs",
+          "lens": "security",
+          "line": 29,
+          "class": "locked-contract-violation",
+          "finding": "History validation accepts a restored rule after the record of its original approval is lost."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-17T08:27:04.063Z",
+  "updatedAt": "2026-12-17T08:28:47.166Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-17T08:27:05.022Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      }
+    },
+    "roles": {}
+  }
+}
