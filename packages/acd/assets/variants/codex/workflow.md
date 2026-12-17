@@ -4603,6 +4603,17 @@ Read {{files.procedure.md}} for this procedure and {{references.workflow-contrac
 <!-- variant:procedure-retrospective -->
 Resolve each selected owner with `aof work find <ref> --json`. Use the milestone's recorded
 delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
+
+**Optional independent evaluation.** Leave this off unless the operator requests it. Human
+feedback alone is sufficient. Preview `aof guardrail evaluate <ref> --json`, optionally adding
+`--incident report.md` for a local report. Check attribution, gaps and sensitive text with
+the operator. Preview makes no model call. Only on explicit instruction, repeat the same
+command with `--run --runtime codex --revision <preview revision>` or choose `--runtime claude`.
+Inspect `aof guardrail evaluations <ref> --json`. Preserve dissent and the original correction.
+An incomplete call or missing evidence leaves the question open. No findings needs no proposal.
+Treat findings as opinions. They cannot alter criteria, create evidence or approve changes.
+Keep transferable ideas local for separate AOF review. Never rewrite an accepted receipt.
+
 For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
 
 Exclude spec owners from retrospective backfill. For a direct request, read the
@@ -4734,6 +4745,13 @@ query text and every returned line. Step 6 records it, and never re-runs the rec
    Search the returned fitness entries and project checks. If one missed the incident, explain the
    gap and repair that control. Otherwise choose the smallest reliable lint rule, static
    check or test using the project's existing tools.
+
+   For a selected independent opinion, use the operator’s existing lesson and the matching
+   `recommendations[].opinions[].id`. Add `--evaluation <opinion-id>` to the propose command.
+   Supply only `control`, `fitness`, `check`, `registration` and `examples` for a check, or
+   just the `guidance` object with `--guidance` for guidance or review. The recorded opinion
+   supplies the other fields. Compare its assumptions and limits with the original evidence.
+   Keep the same human approval and verification steps.
 
    Prepare a project-relative scratch JSON file with `source` (lesson identity), `wording`
    (verbatim correction), `cause` (inference), `scope`, `approach` (`repair` or `new`) and

@@ -11,7 +11,7 @@
   "frameworks": [],
   "frameworkInstallAttempts": [],
   "work": {
-    "generatedAt": "2026-12-16T20:45:12.843Z",
+    "generatedAt": "2026-12-17T00:07:05.676Z",
     "bundle": {
       "version": "0.1.0"
     },
@@ -428,8 +428,8 @@
           "id": "retrospective",
           "kind": "command"
         },
-        "hash": "sha256:1052805fc54e4100be8b2af5c56a4f4f167e394c76a999798b59e8fde10d1895",
-        "generatedAt": "2026-12-16T18:32:12.837Z"
+        "hash": "sha256:b677aa250a761e2d6b745116b0d192703a336992d18174bed43f504affca2d9c",
+        "generatedAt": "2026-12-17T00:07:05.676Z"
       },
       {
         "path": ".claude/commands/aof/review.md",
@@ -1469,8 +1469,8 @@
           "file": "procedure.md",
           "sourceFile": "procedure.md"
         },
-        "hash": "sha256:398ea891c91e2082849332d3042f3e53cd27f82d098d70b814869f090adf2927",
-        "generatedAt": "2026-12-16T18:32:12.837Z"
+        "hash": "sha256:ee67c9dec69444bcb154c9d2a23f8db16bb173cb2c8bdb1825ba5cc7b8e017c2",
+        "generatedAt": "2026-12-17T00:07:05.676Z"
       },
       {
         "path": ".agents/skills/aof-retrospective/agents/openai.yaml",
@@ -2066,8 +2066,8 @@
           "id": "retrospective",
           "kind": "command"
         },
-        "hash": "sha256:a4415a42e4f54d4347e2c3f016d42879dcbfb2d6d738f98216fd98bb820fa19a",
-        "generatedAt": "2026-12-16T18:32:12.837Z"
+        "hash": "sha256:0892f555d133a08a8d7f76545a60aee895056a3689bb55f90652480453d79db1",
+        "generatedAt": "2026-12-17T00:07:05.676Z"
       },
       {
         "path": ".opencode/commands/aof/review.md",

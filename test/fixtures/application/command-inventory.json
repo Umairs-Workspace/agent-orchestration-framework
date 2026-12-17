@@ -1024,6 +1024,7 @@
         "action": {
           "enum": [
             "evaluate",
+            "evaluations",
             "brief",
             "evidence",
             "inspect",
@@ -1036,6 +1037,9 @@
           ]
         },
         "source": {
+          "type": "string"
+        },
+        "evaluation": {
           "type": "string"
         },
         "incident": {
@@ -1075,8 +1079,12 @@
         "guardrail"
       ],
       "spec": {
-        "usage": "aof guardrail evaluate <item> [--incident path] [--run --runtime codex|claude] [--revision hash] [--json]\n       aof guardrail <brief|evidence> <item> --phase <phase> [--area path] [--decision phrase] [--input file] [--json]\n       aof guardrail <inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--input file] [--revision hash] [--reason text] [--guidance] [--run] [--json]",
+        "usage": "aof guardrail evaluate <item> [--incident path] [--run --runtime codex|claude] [--revision hash] [--json]\n       aof guardrail evaluations <item> [--json]\n       aof guardrail <brief|evidence> <item> --phase <phase> [--area path] [--decision phrase] [--input file] [--json]\n       aof guardrail <inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--evaluation opinion-id] [--input file] [--revision hash] [--reason text] [--guidance] [--run] [--json]",
         "flags": {
+          "evaluation": {
+            "type": "string",
+            "description": "select a recorded opinion for a proposal"
+          },
           "runtime": {
             "type": "string",
             "description": "one independent evaluation with claude or codex"
@@ -1103,7 +1111,7 @@
           },
           "revision": {
             "type": "string",
-            "description": "reviewed revision from inspect"
+            "description": "reviewed revision from inspect or evaluate"
           },
           "reason": {
             "type": "string",

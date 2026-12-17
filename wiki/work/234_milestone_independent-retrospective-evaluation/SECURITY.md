@@ -18,3 +18,10 @@ Project records, incident text and model replies are untrusted data. Only the op
 ## Residual risk
 
 An operator must review the preview for sensitive text before using a provider. Local checks establish provenance and shape. A person judges the recommendation and its limits.
+
+The provider runs in a fresh temporary directory under its installed policies.
+Claude uses restricted safe mode. Codex disables the named tool features, web
+search and configured MCP servers in a read-only sandbox. Managed policies and
+the installed executables remain trusted. The local evaluation history retains
+the shared packet. Selecting a recommendation copies its observation and opinion
+into the ordinary project review history.

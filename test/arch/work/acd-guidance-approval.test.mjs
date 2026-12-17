@@ -62,6 +62,58 @@ async function fixture(body) {
 
 export const guidanceApprovalTests = [
   {
+    name: "arch/234 FF-23403 · 234/02 E1 E3 · Preserve dissent and the operator’s pending or declined draft",
+    run: () => fixture(async ({ act, propose, approved, runs, ctx, write, read }) => {
+      await write(owner + "/SPEC.md", "## Objective\nRetrieve documents in batches.\n");
+      await write("incident.md", concern.wording);
+      const evaluate = async dissent => {
+        const command = createGuardrailCommand(null, {
+          async askEvaluator({ input }) {
+            const observation = JSON.parse(input).observations[0].id;
+            const finding = { observation, dissent, assumption: concern.cause, owner: "design",
+              miss: "Only the mock passed.", earlier: "Request a supplier contract.", control: "",
+              scope: concern.scope, approach: "review", change: "Check batch support with the supplier.",
+              limits: "A contract cannot establish availability.", rationale: concern.rationale,
+              transferable: true, recurs: [] };
+            return { outcome: "answered", answer: { status: "findings", findings: [finding], missing: [], summary: "Review." } };
+          },
+        });
+        const out = await command.run({ action: "evaluate", source: "07", run: true, runtime: "codex", incident: "incident.md" }, ctx);
+        assert.equal(out.status, "findings");
+      };
+      const pending = await propose(draft);
+      await evaluate("Check the assumption.");
+      await evaluate("I disagree about the cause.");
+      const command = createGuardrailCommand(null);
+      const { recommendations } = await command.run({ action: "evaluations", source: "07" }, ctx);
+      assert.equal(recommendations.length, 1);
+      assert.deepEqual(recommendations[0].opinions.map(o => o.finding.dissent),
+        ["Check the assumption.", "I disagree about the cause."]);
+      const evaluation = recommendations[0].opinions[1].id;
+      await assert.rejects(propose({ guidance }, { evaluation }), /existing draft/);
+      assert.deepEqual((await act("inspect")).history, pending.history);
+      const decision = await act("decline", { revision: pending.revision, reason: "Supplier review already scheduled." });
+      await assert.rejects(propose({ guidance }, { evaluation }), /existing draft/);
+      assert.deepEqual((await act("inspect")).history, decision.history);
+      assert.equal(await read("incident.md"), concern.wording);
+      assert.equal(await read(lesson), original);
+      assert.deepEqual(await approved(), []);
+      assert.equal(runs(), 0);
+    }),
+  },
+  {
+    name: "234/02 E4 · Retrospective procedures show the optional preview, explicit runtime and opinion handoff",
+    run: async () => {
+      for (const path of [".agents/skills/aof-retrospective/procedure.md", ".claude/commands/aof/retrospective.md", ".opencode/commands/aof/retrospective.md"]) {
+        const procedure = await readFile(new URL("../../../" + path, import.meta.url), "utf8");
+        for (const text of ["Leave this off", "aof guardrail evaluate <ref>", "--run --runtime codex", "--runtime claude",
+          "aof guardrail evaluations <ref>", "--evaluation <opinion-id>", "Preserve dissent", "never\nrewrite an accepted receipt"]) {
+          assert.ok(procedure.includes(text), path + " lacks " + text);
+        }
+      }
+    },
+  },
+  {
     name: "232/00 E1 · Only the reviewed rule, question or claim is active, and a bare concern stays open",
     run: async () => {
       for (const [kind, text] of Object.entries(instructions)) {

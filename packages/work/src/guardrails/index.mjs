@@ -7,12 +7,20 @@ import {
 import { approved, parse, readHistory } from "./history.mjs";
 export { listApprovedGuidance } from "./guidance.mjs";
 
-const actions = ["evaluate", "brief", "evidence", "inspect", "propose", "approve", "defer", "decline", "verify", "revert"];
+const actions = ["evaluate", "evaluations", "brief", "evidence", "inspect", "propose", "approve", "defer", "decline", "verify", "revert"];
 const pending = new Set(["proposed", "deferred", "open"]);
 
 async function guardrail(input, ctx, testCommand, evaluation) {
   const { action, source } = input;
   const { projectRoot: root, workDir, config } = ctx.workspace;
+  const selected = input.evaluation !== undefined;
+  requireThat(!selected || action === "propose", "Only propose accepts --evaluation.");
+  if (action === "evaluations") {
+    requireThat(!input.run && !input.input && !input.guidance && !input.runtime && !input.incident &&
+      !input.phase && !input.area && !input.decision && !input.reason && !input.revision, "Name only an item.");
+    const { evaluations } = await import("./evaluation.mjs");
+    return evaluations(root, source);
+  }
   if (action === "evaluate") {
     requireThat(!input.input && !input.guidance && !input.phase && !input.area && !input.decision &&
       !input.reason, "Use evaluate with an incident, revision or explicit runtime.");
@@ -31,9 +39,9 @@ async function guardrail(input, ctx, testCommand, evaluation) {
   requireThat(!guidance || action !== "verify", "Guidance cannot run tests or verify protection.");
   requireThat(actions.includes(action), "Unknown guardrail action.");
   requireThat(!input.run || action === "verify", "Only verify accepts --run.");
-  if (!["inspect", "propose"].includes(action)) {
+  if (selected || !["inspect", "propose"].includes(action)) {
     const env = ctx.env ?? process.env;
-    requireThat(!ctx.loopDrive && !env.AOF_LOOP_RUN_ID && !env.AOF_LOOP_RESULT_FILE && !env.AOF_RUN_ID,
+    requireThat(!ctx.loopDrive && !env.AOF_LOOP_RUN_ID && !env.AOF_LOOP_RESULT_FILE && !env.AOF_RUN_ID && (!selected || !env.AOF_ADVISOR_ACTIVE),
       "Guardrail decisions require a direct operator action.");
   }
   const items = (await listItems(workDir)).filter(item => item.number != null)
@@ -57,6 +65,7 @@ async function guardrail(input, ctx, testCommand, evaluation) {
     const promotion = () => "control:" + draft.proposal.control;
     function result(protectedNow = false, exit = 0) {
       return { source, status, revision: draft?.revision ?? null, proposal: draft?.proposal ?? null,
+        ...(draft?.evaluation ? { evaluation: draft.evaluation } : {}),
         ...(guidance ? { active: status === "approved" && unchanged() } : {}),
         protected: protectedNow, controls, history, exit };
     }
@@ -83,9 +92,14 @@ async function guardrail(input, ctx, testCommand, evaluation) {
 
     if (action === "inspect") return inspect();
     if (action === "propose") {
-      const proposal = parse(await readText(root, input.input));
+      const edits = parse(await readText(root, input.input));
+      const review = selected
+        ? await (await import("./evaluation.mjs")).selectedProposal(root, ref.item, input, edits)
+        : { proposal: edits };
+      const { proposal } = review;
       validateProposal(proposal, source, guidance);
       if (draft && digest(proposal) === digest(draft.proposal) && unchanged()) return inspect();
+      requireThat(!selected || !draft, "Keep the existing draft or decision. Inspect it before any human revision.");
       requireThat(!approved.has(status) && (guidance || lesson.promotion === "none"),
         "Revert the current approval before replacing it.");
       const concern = proposal.approach === "guidance";
@@ -96,7 +110,7 @@ async function guardrail(input, ctx, testCommand, evaluation) {
         before = await snapshot(root, proposal, controls);
         checkChoice(proposal, controls, before);
       }
-      const review = { proposal, before, toolchain: runner, evidence };
+      Object.assign(review, { before, toolchain: runner, evidence });
       draft = { ...review, revision: digest(review) };
       return record(concern && !guidance ? "open" : "proposed", review);
     }
@@ -155,27 +169,28 @@ export function createGuardrailCommand(testCommand, evaluation = {}) {
     id: "guardrail",
     input: {
       type: "object", additionalProperties: false, required: ["action", "source"],
-      properties: { action: { enum: actions }, source: string, incident: string, runtime: string, revision: string, input: string, reason: string, phase: string, area: string, decision: string, guidance: { type: "boolean" }, run: { type: "boolean" } },
+      properties: { action: { enum: actions }, source: string, evaluation: string, incident: string, runtime: string, revision: string, input: string, reason: string, phase: string, area: string, decision: string, guidance: { type: "boolean" }, run: { type: "boolean" } },
     },
     run: (input, ctx) => guardrail(input, ctx, testCommand, evaluation),
     cli: {
       route: ["guardrail"],
       spec: {
-        usage: "aof guardrail evaluate <item> [--incident path] [--run --runtime codex|claude] [--revision hash] [--json]\n       aof guardrail <brief|evidence> <item> --phase <phase> [--area path] [--decision phrase] [--input file] [--json]\n       aof guardrail <inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--input file] [--revision hash] [--reason text] [--guidance] [--run] [--json]",
+        usage: "aof guardrail evaluate <item> [--incident path] [--run --runtime codex|claude] [--revision hash] [--json]\n       aof guardrail evaluations <item> [--json]\n       aof guardrail <brief|evidence> <item> --phase <phase> [--area path] [--decision phrase] [--input file] [--json]\n       aof guardrail <inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--evaluation opinion-id] [--input file] [--revision hash] [--reason text] [--guidance] [--run] [--json]",
         flags: {
+          evaluation: { type: "string", description: "select a recorded opinion for a proposal" },
           runtime: { type: "string", description: "one independent evaluation with claude or codex" },
           incident: { type: "string", description: "project-relative incident report (.md or .txt)" },
           phase: { type: "string", description: "refine, build, review or verify" },
           area: { type: "string", description: "additional project path discovered during the phase" },
           decision: { type: "string", description: "additional decision under consideration" },
           input: { type: "string", description: "project-relative proposal or evidence JSON" },
-          revision: { type: "string", description: "reviewed revision from inspect" },
+          revision: { type: "string", description: "reviewed revision from inspect or evaluate" },
           reason: { type: "string", description: "reason for deferral, decline or reversion" },
           guidance: { type: "boolean", description: "review guidance independently of the lesson’s check" },
           run: { type: "boolean", description: "launch evaluation or verify through the project runner" },
         },
       },
-      argv: ([action, source], { input, incident, runtime, revision, reason, phase, area, decision, guidance, run }) => ({ action, source, input, incident, runtime, revision, reason, phase, area, decision, guidance, run }),
+      argv: ([action, source], { input, evaluation, incident, runtime, revision, reason, phase, area, decision, guidance, run }) => ({ action, source, input, evaluation, incident, runtime, revision, reason, phase, area, decision, guidance, run }),
       render: out => JSON.stringify(out, null, 2),
       json: out => out,
       exit: out => out.exit,

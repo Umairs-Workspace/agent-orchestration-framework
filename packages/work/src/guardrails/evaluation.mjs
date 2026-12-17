@@ -125,3 +125,48 @@ export async function evaluate(input, ctx, services) {
   const entry = await append(ctx.workspace.projectRoot, { ...base, attempted, status: report?.status ?? "incomplete", report, reason, elapsedMs });
   return { ...entry, exit: entry.status === "incomplete" ? 1 : 0 };
 }
+
+// Group by remedy, not diagnosis. Preserve case in project paths, identifiers and literals.
+// Never coalesce distinct calls or throw away their original observations.
+export async function evaluations(root, ref) {
+  const entries = readEntries(await readText(root, journal(ref)), ref);
+  const changes = new Map();
+  for (const entry of entries) {
+    for (const [index, finding] of (entry.report?.findings ?? []).entries()) {
+      const { approach, control, scope, change } = finding;
+      const id = digest({ ref, approach, control, scope: scope.trim(), change: change.trim() });
+      if (!changes.has(id)) changes.set(id, { id, approach, control, scope, change, opinions: [] });
+      const observation = entry.packet.observations.find(row => row.id === finding.observation);
+      changes.get(id).opinions.push({
+        id: digest({ entry: entry.id, index }), entry: entry.id, runtime: entry.runtime,
+        at: entry.at, criteria: entry.criteria, observation, finding,
+      });
+    }
+  }
+  return { ref, entries, recommendations: [...changes.values()], exit: 0 };
+}
+
+// An operator supplies exact project edits. The opinion cannot supply them, and the
+// edit file cannot rewrite the finding or the wording of its original observation.
+export async function selectedProposal(root, ref, input, edits) {
+  const { recommendations } = await evaluations(root, ref);
+  const group = recommendations.find(g => g.opinions.some(o => o.id === input.evaluation));
+  requireThat(group, "Select a recorded opinion for this owner from guardrail evaluations.");
+  const opinion = group.opinions.find(o => o.id === input.evaluation);
+  const { finding, observation } = opinion;
+  const guidance = ["guidance", "review"].includes(finding.approach);
+  requireThat(guidance === Boolean(input.guidance), "Use --guidance only for guidance or review.");
+  const fields = guidance ? ["guidance"] : ["control", "fitness", "check", "registration", "examples"];
+  requireThat(edits && Object.keys(edits).length === fields.length && fields.every(k => Object.hasOwn(edits, k)),
+    "Supply only the concrete edits for review (" + fields.join(", ") + ").");
+  requireThat(finding.approach !== "repair" || edits.control === finding.control,
+    "Review the existing control identified by the evaluator.");
+  const proposal = {
+    source: input.source, wording: observation.text, scope: finding.scope,
+    cause: [finding.assumption, finding.miss].join("\n"),
+    approach: guidance ? "guidance" : finding.approach,
+    rationale: [finding.rationale, finding.change, "Limits — " + finding.limits].join("\n"),
+    ...edits,
+  };
+  return { proposal, evaluation: { recommendation: group.id, ...opinion } };
+}

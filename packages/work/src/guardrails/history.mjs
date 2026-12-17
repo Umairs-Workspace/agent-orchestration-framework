@@ -18,10 +18,10 @@ export function readHistory(original, source, guidance = false) {
   for (const event of history) {
     requireThat(event?.revision, "Missing guardrail revision.");
     if (event.proposal) {
-      const { proposal, before, toolchain, evidence } = event;
+      const { proposal, before, toolchain, evidence, evaluation } = event;
       validateProposal(proposal, source, guidance);
       requireThat(!approved.has(status) && event.status === (!guidance && proposal.approach === "guidance" ? "open" : "proposed")
-        && digest({ proposal, before, toolchain, evidence }) === event.revision, "Invalid guardrail revision.");
+        && digest({ proposal, before, toolchain, evidence, evaluation }) === event.revision, "Invalid guardrail revision.");
       draft = event;
     } else {
       const allowed = approved.has(status) ? ["verified", "failed", "reverted"] : ["deferred", "declined", "approved"];

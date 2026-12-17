@@ -7,9 +7,9 @@ doc: verification
 
 | id | enforced by | result | red probe |
 | --- | --- | --- | --- |
-| FF-23401 | `test/arch/work/acd-guardrail-permission.test.mjs` | Pending | Pending |
-| FF-23402 | `test/arch/memory/acd-recall-pick-launch.test.mjs` | Pending | Pending |
-| FF-23403 | `test/arch/work/acd-guidance-approval.test.mjs` | Pending | Pending |
+| FF-23401 | `test/arch/work/acd-guardrail-permission.test.mjs` | Passed | Treating an unlaunched check as executed failed the receipt assertion. |
+| FF-23402 | `test/arch/memory/acd-recall-pick-launch.test.mjs` | Passed | Removing Claude safe mode failed the process argument check. |
+| FF-23403 | `test/arch/work/acd-guidance-approval.test.mjs` | Passed | Allowing a selected opinion to replace an existing draft failed the expected refusal. |
 
 ## 234/01 E4 · Independent comparison
 
@@ -23,3 +23,17 @@ Agent-run manual check on 2026-12-17 with four fictional projects. Used the same
 | Calendar with linked pilot report `879f5d6ab0e8` | Leave the conversion alone. Both the sandbox and a separate dashboard read across a clock change support the intended instant. | Pass |
 
 Early print and archive calls returned incomplete when the installed CLI rejected a feature flag that its help command had accepted. The successful calls above used only supported options. Claude isolation and schema handling were exercised with subprocess stand-ins.
+
+## CLI handoff
+
+On 2026-12-17 the operator path was exercised in the fictional library checkout.
+The printing opinion from E4 entered review for 01/R1 with a separately written
+test, registration and fitness row. A new CLI process recovered revision
+`7ffc512dd86b` as a proposed repair of 01/FF-101. The original feedback matched
+byte for byte. The proposed check was absent from disk and protection remained false.
+
+## Focused checks
+
+- Story 00 review `20261216T234819805Z-0001` identified a sibling's control in the parent architecture. A new regression case failed before the fix. Review `20261216T235211351Z-0003` cleared the change.
+- Story 01 passed 64 cases including the restricted launcher on both runtime stand-ins. The initial sandboxed completion could not save its Git tree. The replacement build `20261217T000319041Z-0001` captured all ten source and test paths after replay against the original sources and another 64 passes.
+- Story 02 passed 69 focused cases after fixing the test fixture and another 52 cases for installation and update. The first render updated only Claude and OpenCode. The Codex procedure in the runtime variant now carries the same instructions. The negative probes changed only the in-memory copy of each module.

@@ -140,7 +140,7 @@ function printingEvaluation(body) {
       limits: "This cannot establish that the supplied logo belongs to the customer.",
       rationale: proposal.rationale, transferable: false, recurs: [], dissent: "",
     };
-    await body({ evaluate, run, calls, packet, revision: preview.revision, finding, cwd, write, act, propose });
+    await body({ evaluate, run, calls, packet, revision: preview.revision, finding, cwd, read, write, act, propose });
     assert.equal(testRuns, 0);
     assert.equal(await read(feedback), raw);
     assert.equal(await read(lesson), originalLesson);
@@ -148,7 +148,95 @@ function printingEvaluation(body) {
   });
 }
 
+const diagnosis = (...findings) => answered({ status: "findings", summary: "Review the shared default.", missing: [], findings });
+const checkEdits = ({ control, fitness, examples, check, registration }) => ({ control, fitness, examples, check, registration });
+const opinions = evaluate => evaluate(null, { action: "evaluations" });
+
 export const guardrailTests = [
+  {
+    name: "234/02 E1 · Group duplicate changes across calls and keep the correction, dissent and different remedy",
+    run: () => printingEvaluation(async ({ run, evaluate, finding, packet, calls, write }) => {
+      const first = await run(diagnosis(finding));
+      const objection = { ...finding, owner: "QA", dissent: "The test never tried another client.", change: "  " + finding.change };
+      const alternative = { ...finding, change: "Reject requests without artwork." };
+      const second = await run(diagnosis(objection, alternative), { runtime: "claude" });
+      await run(answered(clearReport));
+      await run({ outcome: "timeout" });
+      const { entries, recommendations } = await opinions(evaluate);
+      assert.deepEqual(entries.map(e => e.status), ["findings", "findings", "no-findings", "incomplete"]);
+      assert.equal(recommendations.length, 2);
+      const [one, two] = recommendations;
+      assert.notEqual(one.id, two.id);
+      assert.deepEqual(one.opinions.map(o => o.entry), [first.id, second.id]);
+      assert.deepEqual(one.opinions.map(o => o.runtime), ["codex", "claude"]);
+      assert.deepEqual(one.opinions.map(o => o.finding), [finding, objection]);
+      assert.deepEqual(one.opinions[1].observation, packet.observations[0]);
+      assert.deepEqual(two.opinions[0].finding, alternative);
+      assert.equal(calls.length, 4);
+      entries[0].report.findings[0].change = "tampered";
+      await write(".aof/work/evaluations/01.json", JSON.stringify(entries));
+      await assert.rejects(opinions(evaluate), /history/);
+    }),
+  },
+  {
+    name: "234/02 E2 · A selected repair or new control uses ordinary proposal review without executing it",
+    run: async () => {
+      for (const approach of ["repair", "new"]) await printingEvaluation(async ({ run, evaluate, finding, packet, act, read, write }) => {
+        if (approach === "repair") await write(register, originalRegister + proposal.fitness + "\n");
+        const control = approach === "repair" ? proposal.control : "";
+        await run(diagnosis({ ...finding, approach, control }));
+        const [group] = (await opinions(evaluate)).recommendations;
+        const options = { evaluation: group.opinions[0].id, input: "edits.json" };
+        const submit = () => act("propose", options);
+        const edits = checkEdits(proposal);
+        await write(options.input, JSON.stringify({ ...edits, wording: "reinterpret it" }));
+        await assert.rejects(submit(), /concrete edits/);
+        await write(options.input, JSON.stringify(edits));
+        await assert.rejects(act("propose", { ...options, evaluation: "unknown" }), /recorded opinion/);
+        await assert.rejects(act("approve", options), /Only propose/);
+        const draft = await submit();
+        assert.equal(draft.status, "proposed");
+        assert.equal(draft.proposal.approach, approach);
+        assert.deepEqual(checkEdits(draft.proposal), edits);
+        assert.equal(draft.proposal.wording, packet.observations[0].text);
+        assert.ok(draft.proposal.rationale.includes(finding.limits));
+        assert.equal(draft.evaluation.id, options.evaluation);
+        assert.equal(draft.evaluation.recommendation, group.id);
+        assert.deepEqual((await submit()).history, draft.history);
+        assert.deepEqual((await act("inspect")).evaluation, draft.evaluation);
+        assert.equal(await read(proposal.registration.path), registration);
+        await assert.rejects(read(proposal.check.path), { code: "ENOENT" });
+        const accepted = await act("approve", { revision: draft.revision });
+        assert.equal(accepted.status, "approved");
+        assert.equal(accepted.protected, false);
+      });
+    },
+  },
+  {
+    name: "234/02 E3 · A transferable review question still needs a scoped project proposal and explicit approval",
+    run: () => printingEvaluation(async ({ run, evaluate, finding, act, write }) => {
+      await run(diagnosis({ ...finding, approach: "review", transferable: true }));
+      const evaluation = (await opinions(evaluate)).recommendations[0].opinions[0].id;
+      const input = "question.json";
+      const question = {
+        question: "Which job owns this artwork?", decisions: ["receipt branding"], paths: ["src/printing"],
+        phases: ["review"], mechanical: "Check job fields.", judgement: "Verify ownership with the client.",
+      };
+      await write(input, JSON.stringify({ guidance: { ...question, paths: [] } }));
+      await assert.rejects(act("propose", { input, evaluation, guidance: true }), /paths/);
+      await write(input, JSON.stringify({ guidance: question }));
+      await assert.rejects(act("propose", { input, evaluation }), /--guidance/);
+      const result = await act("propose", { input, evaluation, guidance: true });
+      assert.equal(result.active, false);
+      assert.deepEqual(result.proposal.guidance, question);
+      assert.equal(result.evaluation.finding.transferable, true);
+      assert.equal(result.evaluation.finding.limits, finding.limits);
+      const inspected = await act("inspect", { guidance: true });
+      assert.equal(inspected.status, "proposed");
+      assert.equal(inspected.active, false);
+      assert.equal((await act("inspect")).status, "unreviewed");
+    }),
+  },
   {
     name: "234/01 E1 · Only an explicit evaluation shares the preview once with the chosen runtime",
     run: () => printingEvaluation(async ({ evaluate, run, calls, packet, revision, write }) => {
