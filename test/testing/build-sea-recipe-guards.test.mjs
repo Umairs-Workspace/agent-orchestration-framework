@@ -225,7 +225,9 @@ export const buildSeaRecipeGuardsTests = [
       const runner = stripComments(await readFile(path.join(repoRoot, "scripts", "test-sharded.mjs"), "utf8"));
       const builds = [...runner.matchAll(/buildTestCliBundle\(/g)];
       assert.equal(builds.length, 1, "the runner builds the bundle in exactly one place");
-      assert.match(runner, /^const cliBundle = await buildTestCliBundle\(/mu, "…at module scope, so once per run");
+      assert.match(runner, /^const cliBundle = remaining\(\) === 0 \? null : await buildTestCliBundle\(cliBundleDir\);$/mu,
+        "Build once at module scope only while the run has time left.");
+      assert.match(runner, /^const pool = budgetMs === 0 \? \{/mu, "An exhausted budget must skip the pool too.");
       assert.ok(builds[0].index < runner.indexOf("await runPool("), "…before the pool starts its first unit");
       assert.match(runner, /const env = withTestCliBundle\(\{ \.\.\.process\.env, \.\.\.\(unit\.env \?\? \{\}\) \}, cliBundle\);/u, "every unit, lanes included, is given the one built bundle");
       const units = Array.from({ length: 40 }, (_, index) => withTestCliBundle({ UNIT: String(index) }, { bundle: "/run/.tmp/test-cli-bundle/cli.mjs" }));
