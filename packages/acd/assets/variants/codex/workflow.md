@@ -2506,6 +2506,9 @@ Report the item + the entry appended and which log it went to. Findings are tria
 feedback is distilled at `$aof-retrospective`.
 </output>
 
+<!-- variant:build-harness -->
+Use the native skill $aof-build-harness only when the operator invokes it. Read procedure.md in this skill directory before acting. Follow its inventory, consent, analysis, proposal and verification steps in order. Use $aof-add-milestone and $aof-retrospective for the named workflows. If a harness exists, warn and wait for Extend, Review or Cancel before scanning sessions. Never treat earlier turns as authorization. Use only available tools. Ask the operator directly if a question tool is unavailable.
+
 <!-- variant:init -->
 Use the native skill $aof-init; $ARGUMENTS is the operator text after its name.
 

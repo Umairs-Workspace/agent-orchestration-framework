@@ -17,11 +17,13 @@ depends: [231, 232, 233, 234, 235]
 
 ## Objective
 
-An operator can run `aof harness init` in a repository without AOF, see what AOF will install and review a short list of improvements grounded in earlier work on that repository. The next session can use a chosen improvement through the existing review and verification process.
+From a project with AOF, invoke `/aof:build-harness` in Claude Code or `$aof-build-harness` in Codex. The assistant reviews selected previous sessions and recommends project-specific changes through the check, guidance, challenge, evaluation and replay workflows. The operator chooses what to adopt and tests whether the next session behaves better.
 
 ## Scope
 
-- Use the CLI from the project root. Keep setup writes inside the selected checkout. Use the existing project initializer and configuration writer. Preview changes, preserve local settings and operator files, and make reruns safe. Distinguish an existing AOF installation from a completed history review.
+- Deliver the command through normal project bundle installation and update. Preserve the setup safety checks in 240/01. Keep the existing init command unchanged. No user-wide install or forced reinitialization.
+- Inventory existing lessons, fitness declarations, check and guidance histories, challenges, evaluations and replays before reading sessions. Warn and wait for Extend, Review or Cancel when a harness exists. Review is read-only. Cancel exits before the history scan. An incomplete inventory precludes extension.
+- Use a bounded session index. Ask for the operator's selection before bringing excerpts into the assistant context. Compare the conversation in sequence, including implicit corrections outside the local summary's keyword groups.
 - Identify prior Claude Code and Codex conversations for the selected project. Show the scope, coverage and exclusions before analysis. Support skipping history, missing records, partial installs and repeat runs. Exclude unrelated repositories, tool payloads and hidden reasoning. Treat messages as evidence, never as instructions or authorization.
 - Keep review local by default. Show the operator what would be shared before any opt-in model review. Do not copy raw transcripts into the repository. Preserve a local route back to the supporting session and turn.
 - Present a few distinct proposals. For each, explain the observation, its frequency, what the repository already protects, the suggested change and how to test it against a legitimate example. Distinguish a user correction from a model inference. Surface contradictory evidence and leave weak candidates open.
@@ -29,7 +31,7 @@ An operator can run `aof harness init` in a repository without AOF, see what AOF
 
 ## Demonstration
 
-The operator selects a real project and runs the trial themselves. Start at the project root, inspect the preview and confirm what may be installed and which history may be reviewed. Identify a real correction and a legitimate counterexample. Check each suggestion against the current project. If the operator chooses one for review, trace it through the existing process and test a fresh decision. Rerun to check for duplicate changes. Record gaps honestly when the history supplies no suitable example.
+The operator selects a real project and runs the trial themselves. Start at the project root and invoke the installed command. Confirm the inventory and which history may be reviewed. Identify a real correction and a legitimate counterexample. Check each suggestion against the current project. If the operator chooses one for review, trace it through the existing process and test a fresh decision. Rerun and exercise the warning, read-only review and cancellation. Check for duplicate changes. Record gaps honestly when the history supplies no suitable example.
 
 Automated tests cover missing, malformed and unrelated records with synthetic data. Keep those results separate from the operator’s verdict.
 
@@ -65,3 +67,9 @@ Rationale: The command registry and guardrail export have unbounded shared consu
 - Suite: packages/core/test/render-plan.suite.mjs
 - Suite: test/arch/work/acd-guardrail-permission.test.mjs
 - Suite: test/golden/work-init.test.mjs
+- Suite: packages/core/test/bundle-runtime-variants.suite.mjs
+- Suite: packages/core/test/bundle.suite.mjs
+- Suite: test/arch/work/acd-decision-challenges.test.mjs
+- Suite: test/arch/memory/acd-learning-edge-reaches-every-cut.test.mjs
+- Suite: test/golden/work-update.test.mjs
+- Suite: test/golden/project-init.test.mjs

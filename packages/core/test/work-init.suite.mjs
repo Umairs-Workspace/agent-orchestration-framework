@@ -301,6 +301,56 @@ async function withHarness(body) {
 
 const harnessTests = [
   {
+    name: "build-harness/inventory distinguishes bundle setup, project lessons and unreadable protections without scanning history",
+    run: () => withHarness(async ({ project, home, cli, write }) => {
+      const inspect = () => cli("review", "--inventory");
+      assert.equal(inspect().state, "empty");
+      assert.deepEqual(await readdir(project), []);
+      cli("init");
+      assert.deepEqual(inspect().choices, ["Build", "Cancel"]);
+      const folder = p(project, "wiki/work/01_milestone_cart");
+      await write(p(folder, "OUTCOME.md"), "## Lessons\n\n### R1 · A confidential title\n- **Promoted to:** none\n");
+      const known = inspect();
+      assert.deepEqual(known.choices, ["Extend", "Review", "Cancel"]);
+      assert.equal(known.samples.lessons[0].source, "01/R1");
+      assert.doesNotMatch(JSON.stringify(known), /confidential|sessions|USER_ACTIVITY/);
+      await write(p(project, ".aof/guardrails/01-R1.json"), "not valid");
+      assert.equal(inspect().state, "incomplete");
+      assert.deepEqual(inspect().choices, ["Review", "Cancel"]);
+      assert.throws(() => cli("review", "--inventory", "--sessions"), /either/);
+      assert.throws(() => cli("init", "--sessions"), /either/);
+      assert.deepEqual(await readdir(home), []);
+    }),
+  },
+  {
+    name: "build-harness/session windows include implicit corrections in order and require an exact private reference",
+    run: () => withHarness(async ({ project, home, cli, write }) => {
+      const folder = p(home, ".claude/projects", project.replace(/[^a-z0-9]/gi, "-"));
+      const file = p(folder, "conversation.jsonl");
+      const turn = (type, content, cwd = project) => JSON.stringify({ type, cwd, message: { role: type, content } });
+      const rows = [turn("assistant", "The generic default is now blue."), turn("user", "Blue belongs to Oak alone."),
+        turn("user", "That one can be blue.", project + "2"), turn("user", "password: sample"),
+        turn("user", "The shared canvas stays neutral."), turn("user", "/aof:build-harness")];
+      await write(file, rows.join("\n"));
+      const codex = p(home, ".codex/sessions/2026/12/01/c.jsonl");
+      await write(codex, [JSON.stringify({ type: "session_meta", payload: { cwd: project } }),
+        ...Array.from({ length: 13 }, (_, i) => JSON.stringify({ type: "event_msg", payload: { type: "user_message", message: "cotton " + i } }))].join("\n"));
+      const index = cli("review", "--sessions");
+      assert.deepEqual(index.sessions.map(row => row.available), [2, 12]);
+      assert.doesNotMatch(JSON.stringify(index), /blue|cotton|Oak|jsonl|sample/i);
+      const [{ id }, second] = index.sessions;
+      assert.equal(second.omitted, 1);
+      assert.equal(cli("evidence", second.id).excerpt.turns[0].user, "cotton 1");
+      const excerpt = cli("evidence", id).excerpt;
+      assert.equal(excerpt.turns[0].precedingAssistant, "The generic default is now blue.");
+      assert.deepEqual(excerpt.turns.map(t => t.user), ["Blue belongs to Oak alone.", "The shared canvas stays neutral."]);
+      assert.throws(() => cli("evidence", id, "--runtime", "codex"), /unavailable/);
+      await write(file, rows.join("\n").replace("Oak", "Pine"));
+      assert.throws(() => cli("evidence", id), /unavailable/);
+      assert.deepEqual(await readdir(project), []);
+    }),
+  },
+  {
     name: "init-harness/rejects the removed account installer without touching runtime homes",
     run: () => withHarness(async ({ project, home, cli }) => {
       assert.throws(() => cli("install"), /harness action/);

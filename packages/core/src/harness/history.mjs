@@ -48,7 +48,7 @@ function humanText(text) {
   const trimmed = text.trim();
   // Runtime envelopes and slash-command expansions can contain many imperative
   // statements unrelated to what the operator typed.
-  return /^(?:<|# AGENTS\.md instructions|\/init-harness|\$init-harness)/i.test(trimmed) ? "" : trimmed;
+  return /^(?:<|# AGENTS\.md instructions|\/aof:build-harness|\$aof-build-harness|\/init-harness|\$init-harness)/i.test(trimmed) ? "" : trimmed;
 }
 
 function turnsOf(lines, runtime, matches, stats) {
@@ -245,8 +245,23 @@ async function assess(group, targetDir) {
   }
 }
 
+// The agent reviews chronological excerpts, including turns without correction
+// keywords. The index reveals counts and content-bound references only.
+function sessionWindow(turns, targetDir, runtime, file) {
+  const sample = [];
+  for (let i = turns.length - 1; i >= 0 && sample.length < 12; i--) {
+    const { line, text, assistant } = turns[i];
+    const user = excerpt(text);
+    if (user) sample.push({ line, user, precedingAssistant: assistant });
+  }
+  if (!sample.length) return null;
+  sample.reverse();
+  const digest = createHash("sha256").update(JSON.stringify([targetDir, runtime, file, sample])).digest("hex");
+  return { id: "s-" + digest.slice(0, 16), runtime, turns: sample };
+}
+
 const MiB = 1024 * 1024;
-async function scan(runtime, dir, targetDir, requested, groups) {
+async function scan(runtime, dir, targetDir, requested, groups, windows, active) {
   const stats = { runtime, discovered: 0, inspected: 0, sessions: 0, turns: 0, skipped: 0, malformed: 0, truncated: 0, limited: false };
   const matches = cwd => typeof cwd === "string" && path.isAbsolute(cwd) && path.resolve(cwd) === targetDir;
   const sessionIds = new Set();
@@ -285,8 +300,17 @@ async function scan(runtime, dir, targetDir, requested, groups) {
         if (sessionIds.has(sessionId)) { stats.skipped++; continue; }
         sessionIds.add(sessionId);
       }
+      if (sessionId && sessionId === active) { stats.skipped++; continue; }
       stats.sessions++;
       stats.turns += turns.length;
+      if (windows || requested?.startsWith("s-")) {
+        const window = sessionWindow(turns, targetDir, runtime, file);
+        if (!window) { stats.skipped++; continue; }
+        if (window.id === requested) return window;
+        windows?.push({ id: window.id, runtime, available: window.turns.length,
+          omitted: turns.length - window.turns.length, modified: new Date(stat.mtimeMs).toISOString() });
+        continue;
+      }
       const seen = new Set();
       for (const { line, text, assistant } of turns.reverse()) {
         if (text.length > 4000 || (!correction.test(text) && !requestOf(text)) || !excerpt(text)) continue;
@@ -303,14 +327,16 @@ async function scan(runtime, dir, targetDir, requested, groups) {
   return stats;
 }
 
-export async function reviewHistory({ targetDir, runtimes, evidence }, directories) {
+export async function reviewHistory({ targetDir, runtimes, evidence, sessions, active }, directories) {
   const coverage = [], groups = new Map();
+  const windows = sessions ? [] : null;
   for (const runtime of new Set(runtimes)) {
-    const result = await scan(runtime, directories[runtime], targetDir, evidence, groups);
+    const result = await scan(runtime, directories[runtime], targetDir, evidence, groups, windows, active?.[runtime]);
     if (result.id) return { mode: "evidence", targetDir, excerpt: result };
     coverage.push(result);
   }
   if (evidence) throw new Error("Evidence unavailable. Rerun aof harness review with the original project and runtime selection.");
+  if (windows) return { mode: "sessions", targetDir, coverage, sessions: windows };
   const candidates = [...groups.values()].sort((a, b) => b.sessions - a.sessions || b.occurrences - a.occurrences);
   for (const group of candidates) await assess(group, targetDir);
   candidates.sort((a, b) => Number(b.status === "conflict") - Number(a.status === "conflict"));

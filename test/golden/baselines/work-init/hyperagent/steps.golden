@@ -17,7 +17,7 @@
       ],
       "dryRun": false,
       "summary": {
-        "created": 238,
+        "created": 243,
         "updated": 0,
         "skipped": 0,
         "drift-warning": 0,
@@ -116,6 +116,10 @@
         {
           "action": "create",
           "path": ".claude/commands/aof/feedback.md"
+        },
+        {
+          "action": "create",
+          "path": ".claude/commands/aof/build-harness.md"
         },
         {
           "action": "create",
@@ -388,6 +392,18 @@
         {
           "action": "create",
           "path": ".agents/skills/aof-feedback/agents/openai.yaml"
+        },
+        {
+          "action": "create",
+          "path": ".agents/skills/aof-build-harness/SKILL.md"
+        },
+        {
+          "action": "create",
+          "path": ".agents/skills/aof-build-harness/procedure.md"
+        },
+        {
+          "action": "create",
+          "path": ".agents/skills/aof-build-harness/agents/openai.yaml"
         },
         {
           "action": "create",
@@ -692,6 +708,10 @@
         {
           "action": "create",
           "path": ".opencode/commands/aof/feedback.md"
+        },
+        {
+          "action": "create",
+          "path": ".opencode/commands/aof/build-harness.md"
         },
         {
           "action": "create",

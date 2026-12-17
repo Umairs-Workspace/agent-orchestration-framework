@@ -34,10 +34,20 @@ Inline self-review checked the read paths and evidence handoff against ADR-002. 
 
 Review 20261217T184404233Z-0001 found a coverage blocker and a discovery cost issue. A missing Codex session directory field and a missing turn directory both reproduced with zero reported exclusions. Each fixture now shows a skipped file. The directory walk uses a shared limit of 2,048 entries per runtime. With 520 Claude logs the test saw 501 entries, marked the sample limited and inspected 500 files. The two affected suites passed all 42 cases on the recheck. Independent Codex security review returned clean on run 20261217T184850608Z-0003.
 
+## Native build-harness follow-up
+
+On 17 December 2026 the follow-up ran 26 named suites with 390 distinct passing cases after rechecks. The first pass caught an extra memory recall outside the registered retrospective workflow and errors in the replay and evaluation fixtures. The command now uses the existing retrospective procedure. The sandbox denied the shell integration access to host uptime. That suite passed when rerun with host access.
+
+- Installation and update exercised both prompt versions, Claude Code and Codex. All eight work-init baselines matched. Updating this checkout created five project files and skipped all 261 existing files. The next preview skipped all 266. The new files matched their lock hashes.
+- The inventory test distinguished an installation alone, an outcome lesson, and unreadable history. Tests used check, guidance, challenge, independent evaluation and replay records from the existing workflows. In this checkout the inventory recognized existing lessons and controls without touching session stores.
+- Synthetic histories tested implicit corrections, excerpt order, omission of sensitive and unrelated turns, the twelve-turn limit, runtime isolation and invalidation of stale references. The bundle tests check the warning and consent sequence in the installed text.
+
+These checks exercise delivery and local helpers. The assistant's choices in a real conversation, including warning before reading, consent, recommendation quality and follow-through, still require operator UAT. No real transcripts or new independent provider reviews were used for this follow-up.
+
 ## Milestone gate
 
 Full regression remains due at milestone acceptance. A separate workspace boundary check reported an unaudited Git call and a stale matching entry for packages/work-loop/src/commands/loop.mjs. Both that file and the audit list are unchanged from the base of this build.
 
 ## User sign-off
 
-240/02 task 00 E4 remains open. The operator will choose a real project, compare one suggestion with an existing control, defer or dismiss another, and check the original mistake and a legitimate variation in a fresh session. Record the judgement here without private excerpts. See [the trial guide](../../init-harness.md).
+240/02 task 00 E4 remains open. The operator will run the native command in a real project, check the warning and the Extend, Review and Cancel paths, compare one suggestion with an existing control, defer or dismiss another, and check the original mistake and a legitimate variation in a fresh session. Record the judgement here without private excerpts. See [the trial guide](../../init-harness.md).

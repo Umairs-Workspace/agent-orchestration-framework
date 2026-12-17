@@ -15,7 +15,7 @@
       ],
       "dryRun": false,
       "summary": {
-        "created": 94,
+        "created": 95,
         "updated": 0,
         "skipped": 0,
         "drift-warning": 0,
@@ -114,6 +114,10 @@
         {
           "action": "create",
           "path": ".claude/commands/aof/feedback.md"
+        },
+        {
+          "action": "create",
+          "path": ".claude/commands/aof/build-harness.md"
         },
         {
           "action": "create",

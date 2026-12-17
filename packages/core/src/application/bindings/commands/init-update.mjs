@@ -437,6 +437,8 @@ export function assembleCommandsInitUpdate({ env, workObserve, workInitServices,
         runtimes: { type: "array", items: { type: "string" } },
         dryRun: { type: "boolean" },
         action: { enum: ["init", "review", "evidence"] },
+        inventory: { type: "boolean" },
+        sessions: { type: "boolean" },
         evidence: { type: "string" },
       },
       required: ["action", "targetDir", "runtimes"],
@@ -451,12 +453,14 @@ export function assembleCommandsInitUpdate({ env, workObserve, workInitServices,
       spec: {
         usage: [
           "aof harness init [dir] [--runtime claude,codex] [--dry-run] [--json]",
-          "aof harness review [dir] [--runtime claude,codex] [--json]",
+          "aof harness review [dir] [--inventory | --sessions] [--runtime claude,codex] [--json]",
           "aof harness evidence <id> [dir] [--runtime claude,codex] [--json]",
         ].join("\n       "),
         workspace: false,
         flags: {
           runtime: RUNTIME_FLAGS.runtime,
+          inventory: { type: "boolean", description: "inspect existing project protections without reading sessions" },
+          sessions: { type: "boolean", description: "list private excerpt references for semantic review" },
           dryRun: { type: "boolean", description: "preview setup without writing or reading transcripts" },
         },
       },
@@ -469,10 +473,13 @@ export function assembleCommandsInitUpdate({ env, workObserve, workInitServices,
           runtimes: options.runtime === undefined ? ["claude", "codex"] : parseRuntimes(options),
           dryRun: Boolean(options.dryRun),
           ...(evidence !== undefined ? { evidence } : {}),
+          ...(options.sessions ? { sessions: true } : {}),
+          ...(options.inventory ? { inventory: true } : {}),
         };
       },
       render(result) {
         if (result.mode === "evidence") return JSON.stringify(result.excerpt, null, 2);
+        if (result.mode === "inventory" || result.mode === "sessions") return JSON.stringify(result, null, 2);
         if (result.mode === "history") {
           const lines = ["Local history for " + result.targetDir];
           for (const row of result.coverage) {

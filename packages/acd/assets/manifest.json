@@ -186,6 +186,33 @@
       "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce"
     },
     {
+      "path": ".agents/skills/aof-build-harness/SKILL.md",
+      "runtime": "codex",
+      "resource": {
+        "id": "aof-build-harness",
+        "kind": "skill"
+      },
+      "hash": "sha256:ef92f709da41e1871d86ceeb30084d37db96c3b26b1a47f350f05c88b79c2285"
+    },
+    {
+      "path": ".agents/skills/aof-build-harness/agents/openai.yaml",
+      "runtime": "codex",
+      "resource": {
+        "id": "aof-build-harness",
+        "kind": "skill"
+      },
+      "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce"
+    },
+    {
+      "path": ".agents/skills/aof-build-harness/procedure.md",
+      "runtime": "codex",
+      "resource": {
+        "id": "aof-build-harness",
+        "kind": "skill"
+      },
+      "hash": "sha256:f54335b2cef57710c5d4e6ef27b5114acc88eea45f27a2f7939b9139156a4d2e"
+    },
+    {
       "path": ".agents/skills/aof-build/SKILL.md",
       "runtime": "codex",
       "resource": {
@@ -1300,6 +1327,15 @@
         "kind": "command"
       },
       "hash": "sha256:0c862c4e7f1b2385102e42eb26b82de426ee7226eb91673223f7b4a845cd5f5a"
+    },
+    {
+      "path": ".claude/commands/aof/build-harness.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "build-harness",
+        "kind": "command"
+      },
+      "hash": "sha256:d33d91c7f0b7b748726c4ebaa4341fc9abf194deec2851d3e892c0c6a293aca6"
     },
     {
       "path": ".claude/commands/aof/build.md",

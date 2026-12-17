@@ -27,4 +27,4 @@ As a project maintainer I want to see which earlier corrections deserve attentio
 
 ## Notes
 
-See D2 for the operator boundary. Integration follows the shared CLI registration. Review works without a prior project install.
+See D2 for the operator boundary. The installed project command uses the read-only inventory and session helpers. The existing-harness warning precedes any history access. See ADR-003 for the follow-up.

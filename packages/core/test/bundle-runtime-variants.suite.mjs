@@ -69,6 +69,24 @@ const highRisk = {
 
 export const bundleRuntimeVariantTests = [
   ...['1', '2'].map(version => ({
+    name: `build-harness/v${version} renders one project procedure with a warning before history and separate approval steps`,
+    run() {
+      const outputs = renderBundleOutputs(loadBundle({ config: { version } }), { runtimes });
+      const claude = output(outputs, procedurePath('claude', 'build-harness')).content;
+      const codex = output(outputs, procedurePath('codex', 'build-harness')).content;
+      const procedure = output(outputs, '.agents/skills/aof-build-harness/procedure.md').content;
+      assert.match(codex, /Read procedure.md/);
+      assert.ok(claude.includes(procedure.trim()));
+      assert.match(procedure, /--inventory[\s\S]+already has a harness[\s\S]+Extend[\s\S]+Review[\s\S]+Cancel[\s\S]+--sessions[\s\S]+explicit permission[\s\S]+harness evidence/);
+      assert.match(procedure, /Review\*\* is strictly read-only/);
+      for (const verb of ['inspect', 'diagnose', 'evaluate', 'propose', 'approve', 'verify', 'replay', 'compare']) {
+        assert.ok(procedure.includes('aof guardrail ' + verb));
+      }
+      assert.match(procedure, /decision-review .*--challenge /);
+      assert.doesNotMatch(procedure, /aof (?:harness|work) (?:init|install)|--force/);
+    },
+  })),
+  ...['1', '2'].map(version => ({
     name: `236/00 E4–E6 Claude and Codex carry a milestone delivery override through each intake (v${version})`,
     run() {
       const outputs = renderBundleOutputs(loadBundle({ config: { version } }), { runtimes });
@@ -311,7 +329,7 @@ export const bundleRuntimeVariantTests = [
     // is audited in wiki/prompt-audit.md by the change that ships it.
     const audit = await readFile('wiki/prompt-audit.md', 'utf8');
     const members = readDescriptor().members.filter(item => ['agent', 'command', 'skill'].includes(item.kind));
-    assert.equal(members.length, 50); // 229/07 removes command:autonomous; 198/01 adds command:design-system (Claude Code only); PR #13 adds command:diagram-review; 168 adds the prototype command; 169/01 moves aof-prd to the Hyperagent integration's assets; 179/00 adds command:manual; 179/02 adds command:teach (Claude Code only); 190/04 adds command:map-tests
+    assert.equal(members.length, 51); // 240 adds command:build-harness. // 229/07 removes command:autonomous; 198/01 adds command:design-system (Claude Code only); PR #13 adds command:diagram-review; 168 adds the prototype command; 169/01 moves aof-prd to the Hyperagent integration's assets; 179/00 adds command:manual; 179/02 adds command:teach (Claude Code only); 190/04 adds command:map-tests
     for (const member of members) {
       const row = audit.split('\n').filter(line => line.startsWith(`| ${member.kind}:${member.id} |`));
       assert.equal(row.length, 1, `exactly one decision for ${member.id}`);

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { harnessInventory } from "@aof/work/guardrails";
 import { checkChallenges, recordChallenge } from "@aof/work/decision-review";
 
 export const challengeTests = [{
@@ -41,6 +42,10 @@ export const challengeTests = [{
       await assert.rejects(report({ ...conflict, clause: "manifest name.\nStay" }), /already open/u);
       const state = await recordChallenge({ workDir, projectRoot }, { ref: "08", challenges: true });
       assert.equal(state.records.length, 3);
+      const inventory = await harnessInventory(projectRoot, workDir);
+      assert.equal(inventory.state, "existing");
+      assert.deepEqual(inventory.samples.challenges.filter(row => row.pending),
+        [{ owner: "08", decision: "06/ADR-001", kind: "contradiction", pending: true }]);
       assert.deepEqual(state.pending.map(row => row.id), [first.id]);
       for (const ref of ["08", "08/01"]) await assert.rejects(checkChallenges(workDir, ref), { code: "decision-challenge-pending" });
       for (const ref of ["06", "08/00"]) await checkChallenges(workDir, ref);

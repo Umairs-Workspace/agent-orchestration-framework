@@ -5,6 +5,7 @@ import { readLock } from "../lock.mjs";
 import { workDirFor } from "../aof-gitignore.mjs";
 import { findProjectConfig, workspacePaths } from "../workspace.mjs";
 import { readConfig } from "../work/headroom.mjs";
+import { harnessInventory } from "@aof/work/guardrails";
 import { reviewHistory } from "./history.mjs";
 
 // Check normal bootstrap writes as well as the files outside the render plan
@@ -100,10 +101,26 @@ export async function runHarness(input, services) {
   }
   const targetDir = await realpath(input.targetDir);
   if (!(await lstat(targetDir)).isDirectory()) throw new Error("Choose an existing project directory.");
+  if ((input.inventory || input.sessions) && (input.action !== "review" || (input.inventory && input.sessions))) {
+    throw new Error("Use either --inventory or --sessions with harness review only.");
+  }
+  if (input.inventory) {
+    const { configPath } = workspacePaths(targetDir);
+    await regularTarget(targetDir, configPath);
+    if (await findProjectConfig(targetDir) !== configPath) throw new Error("Check inventory at the project root.");
+    const { config } = await readConfig(targetDir);
+    const workDir = workDirFor(targetDir, config);
+    await regularTarget(targetDir, path.join(workDir, "execution/decision-challenges.json"));
+    return harnessInventory(targetDir, workDir);
+  }
   if (input.action !== "init") {
     if (input.dryRun) throw new Error("History review is already read-only. Omit --dry-run to read history.");
-    if (input.action === "evidence" && !/^[a-f0-9]{16}$/.test(input.evidence)) throw new Error("Use an evidence ID from aof harness review.");
-    return reviewHistory({ targetDir, runtimes: input.runtimes, evidence: input.action === "evidence" ? input.evidence : undefined }, {
+    if (input.action === "evidence" && !/^(?:s-)?[a-f0-9]{16}$/.test(input.evidence)) throw new Error("Use an evidence ID from aof harness review.");
+    return reviewHistory({
+      targetDir, runtimes: input.runtimes, sessions: input.sessions,
+      active: { claude: env.CLAUDE_SESSION_ID, codex: env.CODEX_THREAD_ID },
+      evidence: input.action === "evidence" ? input.evidence : undefined,
+    }, {
       claude: workObserve.claudeProjectsDir({ cwd: targetDir, env }),
       codex: path.join(env.CODEX_HOME || path.join(homedir(), ".codex"), "sessions"),
     });

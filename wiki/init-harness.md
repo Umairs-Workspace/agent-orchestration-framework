@@ -1,34 +1,61 @@
-# Start the harness in an existing project
+# Build the project harness from earlier sessions
 
-Choose a project where you remember having to correct an assistant. Before the
-trial, privately write down the mistake and one similar action that should still
-be allowed. Keep both out of the fresh session you will use to check the result.
+In a Claude Code session at the project root, run **`/aof:build-harness`**.
+In Codex use **`$aof-build-harness`**. The same project command works for the
+first build and later improvements. Append `--runtime claude` or `--runtime codex`
+to restrict which session history to consider. The default includes both.
 
-## Start at the project root
+The command ships in the AOF work bundle. If the project already has an older
+bundle, preview `aof work update --dry-run` and run `aof work update`. For a new
+installation use `aof work init`. Start a fresh session after installation.
+No user-wide installation is required.
 
-Run `aof harness init --dry-run` to preview setup. Then run the following command
-to initialize the project. This leaves user-level settings and history alone.
+## What to expect
 
-```sh
-aof harness init
-```
+1. The assistant checks the project before scanning history. It summarizes lessons,
+   declared checks, guidance, decision challenges, evaluations and replays.
+   If protection already exists, it warns and waits for your choice.
+   **Extend** looks for gaps. **Review** is read-only. **Cancel** stops before
+   reading sessions. An incomplete inventory allows only Review or Cancel.
+2. With permission it lists matching sessions by runtime, date and reference.
+   Select which excerpts may enter the assistant's context. You can instead
+   inspect them privately and supply a sanitized summary. Never share raw logs.
+3. The assistant reads the selected exchanges in order and looks for corrections,
+   repeated decisions, changes of mind and legitimate exceptions. It checks the
+   current project before proposing a change. Expect evidence, a concrete failure,
+   an allowed example and the risk of false alarms for each recommendation.
+4. Accept for preparation, edit, defer or dismiss each recommendation. Select a
+   real owning work item. If none exists, the assistant offers to create one with
+   your permission. An approved summary can become feedback and a lesson through
+   the existing retrospective process.
+5. Review the [proposed check or guidance](guardrails.md) or
+   [decision challenge](decision-challenges.md). A separate
+   [independent evaluation](retrospective-evaluation.md) is optional.
+   Approval, activation, tests and [replay](guardrail-effectiveness.md) have
+   separate permission steps. Replay can incur provider charges.
 
-Append `--runtime claude` or `--runtime codex` for one runtime. Both are selected by
-default. To review earlier sessions, run `aof harness review` with the same runtime
-selection. You can run the review independently of setup.
+For a real trial, privately note one mistake and a similar action that should
+still be allowed. Keep the expected answers out of the fresh session. Compare
+both decisions after the approved change and record any misses or false alarms.
+On a second invocation, check that the command detects the prior intervention
+and offers to review or extend it.
 
-Setup uses the normal work bundle installer, including project-local commands,
-agents, hooks, settings, the work directory's Git files and the AOF lock. Review
-the resulting diff and any native hook trust prompts. AOF fills a missing memory
-selection with the local backend. A rerun keeps an existing work install. If
-its files are missing, review `aof work update --dry-run` before repairing it.
-Use your working tree's original diff as the baseline when undoing a trial.
-Keep pre-existing work intact.
+## What the assistant can see
 
-## Review the evidence privately
+`aof harness review --inventory --json` inspects the project without opening
+session stores. It reports counts and up to twelve examples per category.
+Counts of checks and guidance include pending and retired histories. Check
+the current state and actual delivery before treating a rule as active.
 
-`aof harness review` reads local JSONL logs. It never initializes a project, writes a
-transcript or calls a model. Claude logs come from the project directory under
+`aof harness review --sessions --json` returns references and coverage without
+message text. A session ID beginning with `s-` selects up to twelve recent
+eligible user turns and their preceding assistant excerpts, up to 320 characters
+each. Inspect a selected ID with `aof harness evidence <id>` in your terminal.
+A changed sample invalidates the reference. Acting through the assistant shares
+the returned excerpts with its provider. Sensitive text filters are imperfect.
+A long conversation may need a summary of earlier events from you.
+
+Claude logs come from the project directory under
 `~/.claude/projects` or `$CLAUDE_CONFIG_DIR/projects`. Codex stores projects together under `$CODEX_HOME/sessions`
 (default `~/.codex/sessions`), so AOF checks session headers to find the requested
 working directory. Only messages scoped to the exact project root are eligible.
@@ -45,32 +72,10 @@ sessions with a header over 128 KiB are skipped. AOF uses human events when
 available, falling back to model inputs for older logs. It ignores repeat copies
 with the same session ID in a runtime.
 
-The review shows up to three groups. English correction cues are a starting
-point. A repeated request in one session is still a lead. Similar topics with
-different wording can appear separately. For direct requests such as “Please
-use Yarn instead of npm”, AOF compares the tool with the root package.json
-pin and lockfiles. Conflicting requests or uncertain project files put the
-change on hold. Matching protection calls for checking CI first. Other recurring
-corrections need your interpretation and a comparison with current project
-instructions and tests. Counts alone cannot establish a defect.
+## Optional terminal summary
 
-The summary contains no message text. Inspect an ID in your own terminal with
-`aof harness evidence ID`, using the same project and runtime selection.
-The result includes a local source reference, a short user excerpt and, when
-available, a preceding assistant excerpt. Filtering can miss sensitive content.
-Review it privately and supply a sanitized description or explicitly authorize
-sharing that particular excerpt. Running the excerpt command through an assistant
-puts the result in that assistant's context.
-
-## Decide what to keep
-
-Ask for the current protection, the smallest repair, a case that should fail and a
-legitimate case that should pass. Treat historical directions as evidence only.
-Dismiss stale or contradictory candidates. Deferring or dismissing makes no
-persistent change, so the topic may recur on a later scan.
-
-For a selected candidate, agree on the wording and capture it as feedback against
-the owning work item. Use a backlog item when there is no owner. Follow the
-[lesson and approval process](guardrails.md), then [compare the result](guardrail-effectiveness.md)
-in a fresh session. Record whether it avoided the original mistake and allowed
-the legitimate case. Keep the verdict open if either result is unknown.
+The plain `aof harness review` command offers a separate local summary based on
+English correction cues. The assistant command uses the session index and
+your selected excerpts directly, so its analysis can include implicit
+corrections outside those patterns. The local summary, project initialization
+and history inspection never activate a guardrail.

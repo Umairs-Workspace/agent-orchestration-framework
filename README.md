@@ -110,14 +110,13 @@ wiki/work/11_milestone_graphify-codebase-intelligence/
 
 The unit of independence is the **story** — boundaries follow real coupling so stories build in parallel. A `depends:` graph orders the work; `aof work next` walks it.
 
-### Start a project from earlier corrections
+### Build the harness from earlier sessions
 
-From the project root, run `aof harness init --dry-run` to preview setup and
-`aof harness init` to initialize the project. Optionally run `aof harness review`
-to look for recurring corrections in local Claude and Codex conversations.
-
-See the [first run guide](wiki/init-harness.md) for project setup and private
-inspection of supporting turns. Suggestions require separate review and approval.
+Run `/aof:build-harness` in Claude Code or `$aof-build-harness` in Codex.
+The assistant checks for existing protections, asks which previous sessions
+it may review, and proposes checks, guidance or decision challenges.
+If a harness exists, choose **Extend**, **Review** or **Cancel**.
+See the [project command guide](wiki/init-harness.md) for permissions and replay.
 
 ### Assistant commands and skills (`/aof:*`, `$aof-*`)
 

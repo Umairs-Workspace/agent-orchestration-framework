@@ -15,7 +15,7 @@
       ],
       "dryRun": false,
       "summary": {
-        "created": 71,
+        "created": 72,
         "updated": 0,
         "skipped": 0,
         "drift-warning": 0,
@@ -110,6 +110,10 @@
         {
           "action": "create",
           "path": ".opencode/commands/aof/feedback.md"
+        },
+        {
+          "action": "create",
+          "path": ".opencode/commands/aof/build-harness.md"
         },
         {
           "action": "create",

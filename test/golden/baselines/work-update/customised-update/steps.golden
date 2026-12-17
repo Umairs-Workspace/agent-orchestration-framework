@@ -17,7 +17,7 @@
       "summary": {
         "created": 0,
         "updated": 0,
-        "skipped": 233,
+        "skipped": 238,
         "drift-warning": 1,
         "deleted": 0
       },
@@ -114,6 +114,10 @@
         {
           "action": "skip",
           "path": ".claude/commands/aof/feedback.md"
+        },
+        {
+          "action": "skip",
+          "path": ".claude/commands/aof/build-harness.md"
         },
         {
           "action": "skip",
@@ -382,6 +386,18 @@
         {
           "action": "skip",
           "path": ".agents/skills/aof-feedback/agents/openai.yaml"
+        },
+        {
+          "action": "skip",
+          "path": ".agents/skills/aof-build-harness/SKILL.md"
+        },
+        {
+          "action": "skip",
+          "path": ".agents/skills/aof-build-harness/procedure.md"
+        },
+        {
+          "action": "skip",
+          "path": ".agents/skills/aof-build-harness/agents/openai.yaml"
         },
         {
           "action": "skip",
@@ -678,6 +694,10 @@
         {
           "action": "skip",
           "path": ".opencode/commands/aof/feedback.md"
+        },
+        {
+          "action": "skip",
+          "path": ".opencode/commands/aof/build-harness.md"
         },
         {
           "action": "skip",

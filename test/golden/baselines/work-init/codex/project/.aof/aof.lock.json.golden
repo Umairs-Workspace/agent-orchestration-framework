@@ -457,6 +457,42 @@
         "generatedAt": "<timestamp>"
       },
       {
+        "path": ".agents/skills/aof-build-harness/SKILL.md",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-build-harness",
+          "kind": "skill"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
+        "path": ".agents/skills/aof-build-harness/procedure.md",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-build-harness",
+          "kind": "skill",
+          "artifact": "associated-file",
+          "file": "procedure.md",
+          "sourceFile": "procedure.md"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
+        "path": ".agents/skills/aof-build-harness/agents/openai.yaml",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-build-harness",
+          "kind": "skill",
+          "artifact": "associated-file",
+          "file": "agents/openai.yaml",
+          "sourceFile": "agents/openai.yaml"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
         "path": ".agents/skills/aof-init/SKILL.md",
         "runtime": "codex",
         "resource": {

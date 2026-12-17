@@ -143,6 +143,7 @@ const EXCLUDED = Object.freeze({
   // skills, which carry their recall, never by this delegation.
   "hyperplan.md": "delegates planning to Hyperagent; the cut is the planner's shatter or refine, not this command's",
   "feedback.md": "captures one raw entry",
+  "build-harness.md": "reviews earlier sessions for project interventions without partitioning work",
   "init.md": "installs ACD and authors a config",
   "insert-chore.md": "inserts one chore at a position and renumbers; no partition",
   "insert-milestone.md": "inserts one driver at a position and renumbers; no partition",

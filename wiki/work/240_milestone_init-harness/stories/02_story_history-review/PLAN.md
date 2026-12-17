@@ -2,7 +2,7 @@
 
 ## Mechanism
 
-Add read-only operations to the harness command. Bound file and message processing. Keep user corrections distinct from earlier assistant text. Match current signals using project files with known names. Leave review and sharing decisions to the operator.
+Use the project bundle command to orchestrate the five existing learning capabilities. Inspect the project and warn before scanning history. Separate the read-only inventory and session index from the explicit excerpt lookup. Bound file and message processing. Keep user corrections distinct from earlier assistant text. Match current signals using project files with known names. Leave review and sharing decisions to the operator.
 
 ## Verification
 
@@ -10,4 +10,4 @@ Exercise mixed synthetic sessions through the CLI and compare allowed output fie
 
 ## Outside scope
 
-Automatic approval, provider calls and changes to existing project policy.
+Automatic approval, unrequested provider calls and unreviewed changes to existing project policy.

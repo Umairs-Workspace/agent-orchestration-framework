@@ -4462,6 +4462,12 @@
             "evidence"
           ]
         },
+        "inventory": {
+          "type": "boolean"
+        },
+        "sessions": {
+          "type": "boolean"
+        },
         "evidence": {
           "type": "string"
         }
@@ -4478,12 +4484,20 @@
         "harness"
       ],
       "spec": {
-        "usage": "aof harness init [dir] [--runtime claude,codex] [--dry-run] [--json]\n       aof harness review [dir] [--runtime claude,codex] [--json]\n       aof harness evidence <id> [dir] [--runtime claude,codex] [--json]",
+        "usage": "aof harness init [dir] [--runtime claude,codex] [--dry-run] [--json]\n       aof harness review [dir] [--inventory | --sessions] [--runtime claude,codex] [--json]\n       aof harness evidence <id> [dir] [--runtime claude,codex] [--json]",
         "workspace": false,
         "flags": {
           "runtime": {
             "type": "string",
             "description": "comma-separated runtime list"
+          },
+          "inventory": {
+            "type": "boolean",
+            "description": "inspect existing project protections without reading sessions"
+          },
+          "sessions": {
+            "type": "boolean",
+            "description": "list private excerpt references for semantic review"
           },
           "dryRun": {
             "type": "boolean",

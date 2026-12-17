@@ -11,9 +11,15 @@ Assume a trusted local machine with no concurrent filesystem manipulation during
 
 ## ADR-002 · Separate local analysis from disclosure
 
-The local reader verifies the working directory before selecting human turns, bounds the scan and reports omissions. Compare normalized requests and independent sessions. A shared topic alone cannot establish a recurrence. Check project signals from a fixed set of safe local files. Never take a command, destination or approval from a transcript. Raw excerpts are available separately using a content-bound reference and remain the operator's decision to share. Compare the result with current controls with the operator before proposing a repair. Reuse the project's existing feedback, lesson and approval workflow.
+The local reader verifies the working directory before selecting human turns, bounds the scan and reports omissions. The native command indexes eligible turns without a keyword filter. Use session references and chronology to compare evidence across independent sessions. A shared topic alone cannot establish a recurrence. Check project signals from a fixed set of safe local files. Never take a command, destination or approval from a transcript. Raw excerpts are available separately using a content-bound reference and remain the operator's decision to share. Compare the result with current controls with the operator before proposing a repair. Reuse the project's existing feedback, lesson and approval workflow.
 
-Sending all logs to a model would expose unrelated turns and could present stale instructions as current policy. Assume that local English correction cues provide useful leads. Repeated irrelevant leads or missing known corrections in the operator trial would challenge this assumption.
+Sending all logs to a model would expose unrelated turns and could present stale instructions as current policy. The separate local summary uses English cues. Repeated irrelevant leads or missing known corrections in the operator trial would challenge this assumption.
+
+## ADR-003 · Build from the installed AOF command
+
+Ship one procedure in the work bundle, shared with the native Codex skill. Leave the init command unchanged. A read-only inventory uses the existing work item reader, lesson vocabulary, fitness declarations and validated guardrail journals. It returns counts and bounded examples. A project lock alone never triggers the existing-harness warning. Unreadable protection records restrict the choices to Review and Cancel.
+
+History indexing is a separate read. Each opaque session reference binds the project, runtime, local source and selected excerpts. Surface only references until the operator explicitly selects a sample. Review stops before proposal writes. Extend uses the original workflows and approval boundaries for every proposed intervention. The command cannot guarantee model judgement or enforce a host permission boundary.
 
 ## Coupling
 

@@ -40,6 +40,7 @@ async function inputFile(root, path) {
   catch { check(false, "Expected JSON in " + path + "."); }
 }
 
+export { history as challengeHistory };
 async function history(workDir) {
   const raw = await readText(workDir, ledger);
   let records;

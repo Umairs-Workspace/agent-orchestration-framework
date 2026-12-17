@@ -18,6 +18,9 @@ project/.agents/skills/aof-assess/SKILL.md
 project/.agents/skills/aof-assess/agents/openai.yaml
 project/.agents/skills/aof-assimilate-code/SKILL.md
 project/.agents/skills/aof-assimilate-code/agents/openai.yaml
+project/.agents/skills/aof-build-harness/SKILL.md
+project/.agents/skills/aof-build-harness/agents/openai.yaml
+project/.agents/skills/aof-build-harness/procedure.md
 project/.agents/skills/aof-build/SKILL.md
 project/.agents/skills/aof-build/agents/openai.yaml
 project/.agents/skills/aof-build/procedure.md
@@ -117,6 +120,7 @@ project/.claude/commands/aof/add-uat.md
 project/.claude/commands/aof/archive.md
 project/.claude/commands/aof/assess.md
 project/.claude/commands/aof/assimilate-code.md
+project/.claude/commands/aof/build-harness.md
 project/.claude/commands/aof/build.md
 project/.claude/commands/aof/delegate.md
 project/.claude/commands/aof/design-system.md

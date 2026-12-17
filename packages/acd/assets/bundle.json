@@ -629,6 +629,31 @@
       }
     },
     {
+      "id": "build-harness",
+      "kind": "command",
+      "file": "commands/build-harness.md",
+      "runtimes": [
+        "claude",
+        "opencode"
+      ],
+      "commandNamespace": "aof",
+      "variants": {
+        "claude": null,
+        "opencode": null,
+        "codex": {
+          "file": "variants/codex/workflow.md",
+          "section": "build-harness",
+          "associatedFiles": [
+            {
+              "path": "procedure.md",
+              "file": "commands/build-harness.md",
+              "section": "build-harness-procedure"
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "init",
       "kind": "command",
       "file": "commands/init.md",

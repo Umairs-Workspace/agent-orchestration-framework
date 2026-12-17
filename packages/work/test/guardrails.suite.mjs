@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { defaultApplication as application } from "aof/default-application";
-import { createGuardrailCommand, lessonProtection } from "@aof/work/guardrails";
+import { createGuardrailCommand, harnessInventory, lessonProtection } from "@aof/work/guardrails";
 import { digest } from "../src/guardrails/proposal.mjs";
 import { appendRegressionRow } from "../src/regression-record.mjs";
 
@@ -154,7 +154,7 @@ const checkEdits = ({ control, fitness, examples, check, registration }) => ({ c
 const opinions = evaluate => evaluate(null, { action: "evaluations" });
 
 function replayFixture(extra, body) {
-  return printingService(async ({ act, propose, read, write }) => {
+  return printingService(async ({ act, propose, read, write, cwd }) => {
     const smoke = registration + 'import test from "node:test"; test("job queue", () => {});\n';
     const registrationFile = { path: proposal.registration.path, content: smoke + extra };
     await write(registrationFile.path, smoke);
@@ -175,7 +175,7 @@ function replayFixture(extra, body) {
       return act("replay", { revision, input });
     };
     const run = fingerprint => act("replay", { revision, input, run: true, fingerprint });
-    await body({ pair, preview, run, write, act });
+    await body({ pair, preview, run, write, act, cwd });
     assert.equal(await read("engine.mjs"), engine);
     assert.equal(await read(registrationFile.path), registrationFile.content);
     await assert.rejects(read(".runner-started"), { code: "ENOENT" });
@@ -197,6 +197,8 @@ export const guardrailTests = [
       const delivery = async () => ({ claude: "current", codex: "current" });
       const recall = () => lessonProtection(workspace, [{ source, pointers: [] }], delivery);
       assert.ok((await recall()).has(source));
+      const inventory = await harnessInventory(cwd, workspace.workDir);
+      assert.deepEqual(inventory.samples.guidance, [{ source, status: "approved", revision }]);
       const row = { source, revision, guidance: true, status: "complete", summaries: [], trials: [] };
       await write(".aof/guardrails/01-R1.guidance.replays.json", JSON.stringify([{ id: digest(row), ...row }]));
       assert.ok(!(await recall()).has(source));
@@ -204,10 +206,15 @@ export const guardrailTests = [
   },
   {
     name: "FF-23502 · 235/01 E4 · A consistent digest cannot replace missing paired evidence",
-    run: () => replayFixture('import "./print.test.mjs";\n', async ({ pair, preview, run, act, write }) => {
+    run: () => replayFixture('import "./print.test.mjs";\n', async ({ pair, preview, run, act, write, cwd }) => {
       const { id, exit, ...row } = await run((await preview(pair)).fingerprint);
       assert.equal(row.status, "complete");
       assert.equal(id, digest(row));
+      const inventory = await harnessInventory(cwd, path.join(cwd, "work"));
+      assert.equal(inventory.state, "existing");
+      assert.equal(inventory.samples.checks[0].status, "approved");
+      assert.deepEqual(inventory.samples.replays, [{ source: "01/R1", guidance: false, count: 1 }]);
+      assert.deepEqual(inventory.samples.controls, ["01/FF-101"]);
       const altered = structuredClone(row.trials);
       altered[1].cases = [];
       for (const invalid of [
@@ -358,7 +365,7 @@ export const guardrailTests = [
   },
   {
     name: "234/01 E1 · Only an explicit evaluation shares the preview once with the chosen runtime",
-    run: () => printingEvaluation(async ({ evaluate, run, calls, packet, revision, write }) => {
+    run: () => printingEvaluation(async ({ evaluate, run, calls, packet, revision, write, cwd }) => {
       for (const options of [{ run: true }, { runtime: "codex" }, { run: true, runtime: "other" }]) {
         await assert.rejects(evaluate(undefined, options), { code: "guardrail-invalid" });
       }
@@ -372,6 +379,8 @@ export const guardrailTests = [
       const first = await run(answered(clearReport), { revision });
       assert.equal(first.status, "no-findings");
       assert.equal(first.attempted, true);
+      const inventory = await harnessInventory(cwd, path.join(cwd, "work"));
+      assert.deepEqual(inventory.samples.evaluations, [{ ref: "01", count: 2, attempted: 1 }]);
       assert.equal(calls.length, 1);
       assert.deepEqual(JSON.parse(calls[0].input), packet);
       assert.equal(calls[0].runtime, "codex");

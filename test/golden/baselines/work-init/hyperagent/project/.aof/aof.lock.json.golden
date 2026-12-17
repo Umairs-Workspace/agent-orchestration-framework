@@ -241,6 +241,16 @@
         "generatedAt": "<timestamp>"
       },
       {
+        "path": ".claude/commands/aof/build-harness.md",
+        "runtime": "claude",
+        "resource": {
+          "id": "build-harness",
+          "kind": "command"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
         "path": ".claude/commands/aof/init.md",
         "runtime": "claude",
         "resource": {
@@ -960,6 +970,42 @@
         "runtime": "codex",
         "resource": {
           "id": "aof-feedback",
+          "kind": "skill",
+          "artifact": "associated-file",
+          "file": "agents/openai.yaml",
+          "sourceFile": "agents/openai.yaml"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
+        "path": ".agents/skills/aof-build-harness/SKILL.md",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-build-harness",
+          "kind": "skill"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
+        "path": ".agents/skills/aof-build-harness/procedure.md",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-build-harness",
+          "kind": "skill",
+          "artifact": "associated-file",
+          "file": "procedure.md",
+          "sourceFile": "procedure.md"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
+        "path": ".agents/skills/aof-build-harness/agents/openai.yaml",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-build-harness",
           "kind": "skill",
           "artifact": "associated-file",
           "file": "agents/openai.yaml",
@@ -1813,6 +1859,16 @@
         "runtime": "opencode",
         "resource": {
           "id": "feedback",
+          "kind": "command"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
+        "path": ".opencode/commands/aof/build-harness.md",
+        "runtime": "opencode",
+        "resource": {
+          "id": "build-harness",
           "kind": "command"
         },
         "hash": "sha256:<hash>",

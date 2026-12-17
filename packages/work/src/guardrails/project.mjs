@@ -42,10 +42,10 @@ export function projectRelative(root, directory) {
   return path.relative(root, directory).split(path.sep).join("/");
 }
 
-export async function historyNames(root) {
+export async function historyNames(root, directory = ".aof/guardrails") {
   try {
     // Walk both parent directories with the same no-link checks as an individual read.
-    const file = await projectFile(root, ".aof/guardrails/index");
+    const file = await projectFile(root, directory + "/index");
     return (await readdir(path.dirname(file))).sort();
   } catch (error) {
     if (error.code === "ENOENT") return [];

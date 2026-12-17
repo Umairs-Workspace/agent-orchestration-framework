@@ -229,6 +229,16 @@
         "generatedAt": "<timestamp>"
       },
       {
+        "path": ".opencode/commands/aof/build-harness.md",
+        "runtime": "opencode",
+        "resource": {
+          "id": "build-harness",
+          "kind": "command"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
         "path": ".opencode/commands/aof/init.md",
         "runtime": "opencode",
         "resource": {
