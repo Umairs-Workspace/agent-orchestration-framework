@@ -185,6 +185,7 @@ export const guardrailTests = [
         if (approach === "repair") await write(register, originalRegister + proposal.fitness + "\n");
         const control = approach === "repair" ? proposal.control : "";
         await run(diagnosis({ ...finding, approach, control }));
+        await run(diagnosis({ ...finding, approach, control, dissent: "I disagree about the cause." }));
         const [group] = (await opinions(evaluate)).recommendations;
         const options = { evaluation: group.opinions[0].id, input: "edits.json" };
         const submit = () => act("propose", options);
@@ -203,6 +204,9 @@ export const guardrailTests = [
         assert.equal(draft.evaluation.id, options.evaluation);
         assert.equal(draft.evaluation.recommendation, group.id);
         assert.deepEqual((await submit()).history, draft.history);
+        // Identical edits cannot transfer attribution to a different evaluator.
+        await assert.rejects(act("propose", { ...options, evaluation: group.opinions[1].id }), /existing draft/);
+        assert.deepEqual((await act("inspect")).history, draft.history);
         assert.deepEqual((await act("inspect")).evaluation, draft.evaluation);
         assert.equal(await read(proposal.registration.path), registration);
         await assert.rejects(read(proposal.check.path), { code: "ENOENT" });

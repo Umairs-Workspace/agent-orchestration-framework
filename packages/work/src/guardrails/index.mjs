@@ -98,7 +98,8 @@ async function guardrail(input, ctx, testCommand, evaluation) {
         : { proposal: edits };
       const { proposal } = review;
       validateProposal(proposal, source, guidance);
-      if (draft && digest(proposal) === digest(draft.proposal) && unchanged()) return inspect();
+      const sameOrigin = !selected || draft?.evaluation?.id === review.evaluation.id;
+      if (draft && sameOrigin && digest(proposal) === digest(draft.proposal) && unchanged()) return inspect();
       requireThat(!selected || !draft, "Keep the existing draft or decision. Inspect it before any human revision.");
       requireThat(!approved.has(status) && (guidance || lesson.promotion === "none"),
         "Revert the current approval before replacing it.");

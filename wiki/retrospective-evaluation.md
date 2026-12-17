@@ -78,8 +78,9 @@ aof guardrail inspect 01/R1 --guidance --json
 aof guardrail propose 01/R1 --guidance --evaluation "$opinion" --input guidance-edits.json --json
 ```
 
-Inspect the exact proposal and its linked opinion. Repeating an identical proposal
-preserves its history. A selected opinion cannot replace an existing draft or reverse
+Inspect the exact proposal and its linked opinion. Repeating the same edits with the
+same opinion preserves its history. Selecting a different opinion, even for
+identical edits, reports a conflict and preserves the original attribution. A selected opinion cannot replace an existing draft or reverse
 a decision. Nothing has been installed, approved or run. Follow the [ordinary review
 and verification process](guardrails.md#prove-the-approved-revision) using the
 proposal revision, which is distinct from the preview digest.

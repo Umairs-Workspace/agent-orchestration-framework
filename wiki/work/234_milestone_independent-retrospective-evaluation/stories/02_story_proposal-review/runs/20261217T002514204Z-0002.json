@@ -1,0 +1,129 @@
+{
+  "runId": "20261217T002514204Z-0002",
+  "itemRef": "234/02",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a28163-9022-7150-839c-05f999b34add",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a28163-9022-7150-839c-05f999b34add",
+          "turnId": "01a28163-90ae-7542-afcc-a95057390cb9",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 1117556,
+            "output": 4033,
+            "cacheRead": 1045963,
+            "cacheCreate": 0,
+            "reasoningOutput": 366,
+            "total": 1121589
+          },
+          "tokens": {
+            "input": 1117556,
+            "output": 4033,
+            "cacheRead": 1045963,
+            "cacheCreate": 0,
+            "reasoningOutput": 366,
+            "total": 1121589
+          },
+          "lastActivityAt": "2026-12-17T00:27:58.880Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request"
+        }
+      ],
+      "tokens": {
+        "input": 1117556,
+        "output": 4033,
+        "cacheRead": 1045963,
+        "cacheCreate": 0,
+        "reasoningOutput": 366,
+        "total": 1121589
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-17T00:27:58.880Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "234/02",
+      "buildRunId": "20261217T001921480Z-0001",
+      "changeId": "99d94e5f20f7c74a61367b90a8968417bb93cbcf..76d41a6e965d8eacd9a72d966f0b6150657c7ae0",
+      "reviewRunId": "20261217T002514204Z-0002",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "Selecting a different opinion with identical edits reports success but shows the first opinion’s attribution and dissent.",
+          "lens": "security",
+          "file": "packages/work/src/guardrails/index.mjs",
+          "line": 101,
+          "evidence": "T3, E2 and ADR-003. I used the FF-23403 archive fixture in a temporary project with two distinct opinion IDs for the same remedy, differing only in dissent. I proposed the first ID, then the second with the same guidance. The second call returned exit 0 and status proposed with the first ID. Inspect showed “Ask about bulk support.” instead of the selected “I disagree about the cause.” Both opinions remain in evaluations. Line 101 compares only the proposal and unchanged lesson and toolchain, returning the prior draft before the conflict check at line 102. The ordinary review therefore reports the wrong evaluation link for the selected opinion.",
+          "class": "locked-contract-violation"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "T3, E2 and ADR-003. I used the FF-23403 archive fixture in a temporary project with two distinct opinion IDs for the same remedy, differing only in dissent. I proposed the first ID, then the second with the same guidance. The second call returned exit 0 and status proposed with the first ID. Inspect showed “Ask about bulk support.” instead of the selected “I disagree about the cause.” Both opinions remain in evaluations. Line 101 compares only the proposal and unchanged lesson and toolchain, returning the prior draft before the conflict check at line 102. The ordinary review therefore reports the wrong evaluation link for the selected opinion.",
+          "file": "packages/work/src/guardrails/index.mjs",
+          "lens": "security",
+          "line": 101,
+          "class": "locked-contract-violation",
+          "finding": "Selecting a different opinion with identical edits reports success but shows the first opinion’s attribution and dissent."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-17T00:25:14.204Z",
+  "updatedAt": "2026-12-17T00:28:00.765Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-17T00:25:15.427Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      }
+    },
+    "roles": {}
+  }
+}
