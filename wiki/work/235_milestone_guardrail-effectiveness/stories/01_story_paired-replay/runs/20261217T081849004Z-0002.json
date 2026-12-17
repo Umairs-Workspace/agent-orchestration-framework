@@ -1,0 +1,214 @@
+{
+  "runId": "20261217T081849004Z-0002",
+  "itemRef": "235/01",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "review": {
+      "admittedBlockerClaims": [
+        {
+          "evidence": "Read the journal and recall paths in the supplied snapshot. For an approved rule with current delivery, a digest-consistent entry for the same revision marked complete with empty trials and summaries passes entries() at lines 37–41. The reader never checks the paired observations required by summarize() at lines 15–20. In health.mjs:22–28 both empty-array checks return false, so the diagnosis stays current even after an earlier recorded miss. With other pointers satisfied, health.mjs:113–120 then adds the lesson to protectedSources and excludes it from recall. This violates the missing-evidence control in SECURITY.md T1 and ADR-002.",
+          "file": "packages/work/src/guardrails/effectiveness/results.mjs",
+          "lens": "security",
+          "line": 40,
+          "class": "production-defect",
+          "finding": "T1 · A replay marked complete can suppress lesson recall even when the journal contains no trial evidence."
+        }
+      ]
+    },
+    "capture": {
+      "version": 1,
+      "ref": "235/01",
+      "node": null,
+      "buildRunId": "20261217T081849004Z-0002",
+      "baseline": "7aaf8a29799d68fb7a8da2d5735472bd4eb09b15",
+      "work": "wiki/work",
+      "tasks": "wiki/work/235_milestone_guardrail-effectiveness/stories/01_story_paired-replay/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/guardrails/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/guardrails.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/testing/acd-source-directory-budget.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/replay.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/decisions.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/checks.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/results.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/health.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/guidance-rules.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/commands/advise.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/execution/src/model-ask.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-guardrail-permission.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/memory/acd-recall-pick-launch.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/guardrails.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/testing/acd-source-directory-budget.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/replay.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/decisions.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/checks.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/results.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/health.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/guidance-rules.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/commands/advise.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/execution/src/model-ask.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-guardrail-permission.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/memory/acd-recall-pick-launch.test.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/work/src/guardrails/effectiveness/checks.mjs",
+        "packages/work/src/guardrails/effectiveness/decisions.mjs",
+        "packages/work/src/guardrails/effectiveness/health.mjs",
+        "packages/work/src/guardrails/effectiveness/replay.mjs",
+        "packages/work/src/guardrails/effectiveness/results.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "packages/work/test/guardrails.suite.mjs",
+        "test/arch/memory/acd-recall-pick-launch.test.mjs",
+        "test/bundle/guidance-rules.test.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "wiki/work/235_milestone_guardrail-effectiveness/stories/01_story_paired-replay/tasks/00_paired-replay.feature"
+      ],
+      "blockers": [
+        {
+          "evidence": "Read the journal and recall paths in the supplied snapshot. For an approved rule with current delivery, a digest-consistent entry for the same revision marked complete with empty trials and summaries passes entries() at lines 37–41. The reader never checks the paired observations required by summarize() at lines 15–20. In health.mjs:22–28 both empty-array checks return false, so the diagnosis stays current even after an earlier recorded miss. With other pointers satisfied, health.mjs:113–120 then adds the lesson to protectedSources and excludes it from recall. This violates the missing-evidence control in SECURITY.md T1 and ADR-002.",
+          "file": "packages/work/src/guardrails/effectiveness/results.mjs",
+          "lens": "security",
+          "line": 40,
+          "class": "production-defect",
+          "finding": "T1 · A replay marked complete can suppress lesson recall even when the journal contains no trial evidence."
+        }
+      ],
+      "after": "7339ad69775ed128c2b1fdf9ac7428c95cf45914",
+      "paths": [
+        "packages/work/src/guardrails/effectiveness/checks.mjs",
+        "packages/work/src/guardrails/effectiveness/replay.mjs",
+        "packages/work/src/guardrails/effectiveness/results.mjs",
+        "packages/work/test/guardrails.suite.mjs"
+      ]
+    }
+  },
+  "createdAt": "2026-12-17T08:18:49.004Z",
+  "updatedAt": "2026-12-17T08:20:36.460Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

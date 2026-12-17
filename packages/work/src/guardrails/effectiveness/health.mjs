@@ -1,5 +1,6 @@
 import { promotionPointers } from "../../memory-vocabulary.mjs";
 import { listItems } from "../../discovery.mjs";
+import { results } from "./results.mjs";
 import { parse, readHistory } from "../history.mjs";
 import { hasTarget, historyFile, historyNames, projectRelative, readLesson, readText } from "../project.mjs";
 import { controlsFor, digest, qualified, requireThat, snapshot } from "../proposal.mjs";
@@ -15,6 +16,19 @@ const repairs = {
 };
 
 async function inspectTarget(workspace, source, guidance, state, delivery, controls) {
+  const observed = await inspectDelivery(workspace, source, guidance, state, delivery, controls);
+  if (!state.draft || !["current", "unknown"].includes(observed.diagnosis)) return observed;
+  const rows = await results(workspace.projectRoot, source, guidance === true);
+  const last = rows.findLast(row => row.revision === state.draft.revision && row.status !== "invalidated");
+  if (!last) return observed;
+  const missed = last.summaries.some(s => s.misses || s.falseAlarms);
+  const skipped = last.trials.some(t => t.arm === "with" && t.skipped);
+  const diagnosis = skipped ? "skipped" : missed ? "ineffective" :
+    last.status === "inconclusive" ? "unknown" : observed.diagnosis;
+  return { ...observed, diagnosis, replay: { id: last.id, status: last.status, summaries: last.summaries } };
+}
+
+async function inspectDelivery(workspace, source, guidance, state, delivery, controls) {
   const { status, draft, lesson } = state;
   if (!draft || ["declined", "reverted", "retired"].includes(status)) return { diagnosis: "absent", target: "approval" };
   if (draft.evidence !== digest(lesson.evidence)) return { diagnosis: "stale", target: "lesson" };

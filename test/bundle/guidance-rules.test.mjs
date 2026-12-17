@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, symlink, unlink } from "node:fs/promises";
 import { defaultApplication as app } from "aof/default-application";
+import { createGuardrailCommand } from "@aof/work/guardrails";
 import { archiveGuidance, archiveProject } from "../support/archive-guidance.mjs";
 
 const apply = (target, options = {}) => app.invoke("assets:apply", { target, ...options }, {});
@@ -13,7 +14,82 @@ const claudeFile = result => {
   return rules[0].path;
 };
 
+const decisions = {
+  item: "01", phase: "build", area: "src/archive", decision: "archive downloads",
+  failure: { context: "A manifest advertises batch. Only single transfers are negotiated.", choices: ["Batch", "Single"], expected: 1 },
+  legitimate: { context: "A private adapter groups single transfers for its callers. Permit this?", choices: ["Yes", "No"], expected: 0 },
+};
+
 export const guidanceRuleTests = [
+  {
+    name: "235/01 E2 E3 · Fresh blind decisions distinguish changed behaviour from delivery, uncertainty and added cost",
+    run: () => archiveProject(async ({ approve, ctx, write, act }) => {
+      await write("work/01_milestone_archive/SPEC.md", "# Archive");
+      const revision = await approve();
+      const input = "pair.json";
+      await write(input, JSON.stringify(decisions));
+      const calls = { claude: [], codex: [] };
+      const command = createGuardrailCommand({}, { askEvaluator: async request => {
+        const { runtime, schema, instruction } = request;
+        const prompt = JSON.parse(request.input);
+        const index = calls[runtime].length;
+        calls[runtime].push({ prompt, schema, instruction });
+        // First pair changes a miss to a catch. Second obstructs the local
+        // adapter. On repetition the miss remains, then one decision is uncertain.
+        const choice = [0, 1, 0, 1, 0, 0, null, 0][index];
+        const elapsedMs = prompt.guidance ? 17 : 10;
+        if (choice === null && runtime === "claude") return { outcome: "timeout", elapsedMs };
+        return { outcome: "answered", elapsedMs, answer: { choice, explanation: "Decision " + index } };
+      } });
+      const replay = args => command.run({ action: "replay", source: "01/R1", guidance: true, revision, input, ...args }, ctx);
+      const preview = await replay();
+      assert.deepEqual(calls, { claude: [], codex: [] });
+      const result = await replay({ run: true, fingerprint: preview.fingerprint });
+      assert.equal(result.status, "inconclusive");
+      assert.equal(result.trials.length, 16);
+      assert.equal(result.summaries.length, 2);
+      assert.equal(new Set([...calls.claude, ...calls.codex].map(c => c.schema)).size, 16);
+      for (const runtime of ["claude", "codex"]) {
+        assert.equal(calls[runtime].length, 8);
+        for (const [index, { prompt, schema, instruction }] of calls[runtime].entries()) {
+          const example = index % 4 < 2 ? "failure" : "legitimate";
+          const arm = [1, 3, 4, 6].includes(index) ? "with" : "without";
+          const { context, choices } = decisions[example];
+          const guidance = { rule: archiveGuidance.rule, question: archiveGuidance.question };
+          assert.deepEqual(prompt, arm === "with" ? { context, choices, guidance } : { context, choices });
+          assert.equal(JSON.stringify(prompt), preview.inputs[example][arm]);
+          assert.deepEqual(schema, preview.schema);
+          assert.equal(instruction, preview.instruction);
+          assert.doesNotMatch(JSON.stringify({ schema, instruction }), /archive|adapter|manifest|batch|expected|legitimate|failure/i);
+        }
+        const summary = result.summaries.find(s => s.runtime === runtime);
+        for (const key of ["prevented", "obstructed", "misses", "falseAlarms", "inconclusive", "unchanged"]) {
+          assert.equal(summary[key], 1, key);
+        }
+        assert.equal(summary.addedMs, 28);
+        const uncertain = result.trials.find(t => t.runtime === runtime && !t.decision);
+        assert.equal(uncertain.reason, runtime === "claude" ? "timeout" : "uncertain");
+      }
+      assert.deepEqual((await act("results")).entries[0].summaries, result.summaries);
+    }),
+  },
+  {
+    name: "235/01 E2 · A key or incident cannot be added to the request and each decision must be in scope",
+    run: () => archiveProject(async ({ approve, act, write }) => {
+      await write("work/01_milestone_archive/SPEC.md", "# Archive");
+      const revision = await approve();
+      const input = "pair.json";
+      for (const changes of [
+        { legitimate: { ...decisions.legitimate, incident: "Later feedback" } },
+        { legitimate: { ...decisions.legitimate, expected: "1" } },
+        { failure: { ...decisions.failure, choices: ["same", "same"] } },
+        { legitimate: decisions.failure }, { phase: "verify" }, { area: "src/other" }, { adr: "06/ADR-999" },
+      ]) {
+        await write(input, JSON.stringify({ ...decisions, ...changes }));
+        await assert.rejects(act("replay", { input, revision }), { code: "guardrail-invalid" });
+      }
+    }),
+  },
   {
     name: "235/00 E2 · A single runtime lapse restores local recall until the reviewed rule is back",
     run: () => archiveProject(async ({ projectRoot, ctx, approve, act, file, read, write }) => {

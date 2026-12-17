@@ -1,0 +1,129 @@
+{
+  "runId": "20261217T081125181Z-0000",
+  "itemRef": "235/01",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "235/01",
+      "node": null,
+      "buildRunId": "20261217T081125181Z-0000",
+      "baseline": "ae9b0a2fff760908de432ea49e3d4b7e66cdc656",
+      "work": "wiki/work",
+      "tasks": "wiki/work/235_milestone_guardrail-effectiveness/stories/01_story_paired-replay/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/guardrails/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/guardrails.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/testing/acd-source-directory-budget.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/replay.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/decisions.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/checks.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/results.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/health.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/guidance-rules.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/commands/advise.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/execution/src/model-ask.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-guardrail-permission.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/memory/acd-recall-pick-launch.test.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/work/src/guardrails/effectiveness/checks.mjs",
+        "packages/work/src/guardrails/effectiveness/decisions.mjs",
+        "packages/work/src/guardrails/effectiveness/health.mjs",
+        "packages/work/src/guardrails/effectiveness/replay.mjs",
+        "packages/work/src/guardrails/effectiveness/results.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "packages/work/test/guardrails.suite.mjs",
+        "test/arch/memory/acd-recall-pick-launch.test.mjs",
+        "test/bundle/guidance-rules.test.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "wiki/work/235_milestone_guardrail-effectiveness/stories/01_story_paired-replay/tasks/00_paired-replay.feature"
+      ],
+      "blockers": [],
+      "after": "825824e7bda981fb3111c443820800fa58fda1ae",
+      "paths": [
+        "packages/work/src/guardrails/effectiveness/checks.mjs",
+        "packages/work/src/guardrails/effectiveness/decisions.mjs",
+        "packages/work/src/guardrails/effectiveness/health.mjs",
+        "packages/work/src/guardrails/effectiveness/replay.mjs",
+        "packages/work/src/guardrails/effectiveness/results.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "packages/work/test/guardrails.suite.mjs",
+        "test/arch/memory/acd-recall-pick-launch.test.mjs",
+        "test/bundle/guidance-rules.test.mjs",
+        "test/fixtures/application/command-inventory.json"
+      ]
+    }
+  },
+  "createdAt": "2026-12-17T08:11:25.181Z",
+  "updatedAt": "2026-12-17T08:16:24.663Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

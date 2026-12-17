@@ -4,7 +4,7 @@ number: 01
 slug: paired-replay
 title: "Measure the effect on a failure and a legitimate comparison"
 parent: 235
-status: not-started
+status: done
 owner: product-owner
 created: 2026-12-17
 updated: 2026-12-17
@@ -23,4 +23,4 @@ As an operator I want paired observations so I can distinguish catches and false
 
 ## Tasks
 
-- [ ] `tasks/00_paired-replay.feature` — Measure the effect on a failure and a legitimate comparison
+- [x] `tasks/00_paired-replay.feature` — Measure the effect on a failure and a legitimate comparison

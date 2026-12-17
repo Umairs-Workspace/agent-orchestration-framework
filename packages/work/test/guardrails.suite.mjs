@@ -5,7 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { defaultApplication as application } from "aof/default-application";
-import { createGuardrailCommand } from "@aof/work/guardrails";
+import { createGuardrailCommand, lessonProtection } from "@aof/work/guardrails";
+import { digest } from "../src/guardrails/proposal.mjs";
 import { appendRegressionRow } from "../src/regression-record.mjs";
 
 const execute = promisify(execFile);
@@ -152,7 +153,121 @@ const diagnosis = (...findings) => answered({ status: "findings", summary: "Revi
 const checkEdits = ({ control, fitness, examples, check, registration }) => ({ control, fitness, examples, check, registration });
 const opinions = evaluate => evaluate(null, { action: "evaluations" });
 
+function replayFixture(extra, body) {
+  return printingService(async ({ act, propose, read, write }) => {
+    const smoke = registration + 'import test from "node:test"; test("job queue", () => {});\n';
+    const registrationFile = { path: proposal.registration.path, content: smoke + extra };
+    await write(registrationFile.path, smoke);
+    await write("proposal.json", JSON.stringify({ ...proposal, registration: registrationFile }));
+    const { revision } = await propose();
+    await act("approve", { revision });
+    await write(register, originalRegister + proposal.fitness + "\n");
+    await write(proposal.check.path, proposal.check.content);
+    await write(registrationFile.path, registrationFile.content);
+    const pair = {
+      files: ["job.json"], path: "engine.mjs", before: { check: null, registration: smoke },
+      failure: engine.replace("null", '"Oak Library logo"'),
+      legitimate: engine + 'export const clientAdapter = job => print({ ...job, logo: "Oak Library logo" });\n',
+    };
+    const input = "cases.json";
+    const preview = async value => {
+      await write(input, JSON.stringify(value));
+      return act("replay", { revision, input });
+    };
+    const run = fingerprint => act("replay", { revision, input, run: true, fingerprint });
+    await body({ pair, preview, run, write, act });
+    assert.equal(await read("engine.mjs"), engine);
+    assert.equal(await read(registrationFile.path), registrationFile.content);
+    await assert.rejects(read(".runner-started"), { code: "ENOENT" });
+    assert.equal((await act("inspect")).status, "approved");
+  });
+}
+
 export const guardrailTests = [
+  {
+    name: "FF-23502 · 235/01 E4 · Missing decision evidence cannot suppress recall behind current guidance",
+    run: () => printingService(async ({ cwd, act, write }) => {
+      const { source, wording, cause, rationale, scope } = proposal;
+      const guidance = { decisions: ["artwork"], paths: ["src/jobs"], phases: ["build"],
+        rule: "Keep artwork in the job.", mechanical: "Check defaults.", judgement: "Who owns the image?" };
+      await write("review.json", JSON.stringify({ source, wording, cause, rationale, scope, guidance, approach: "guidance" }));
+      const { revision } = await act("propose", { input: "review.json", guidance: true });
+      await act("approve", { revision, guidance: true });
+      const workspace = { projectRoot: cwd, workDir: path.join(cwd, "work") };
+      const delivery = async () => ({ claude: "current", codex: "current" });
+      const recall = () => lessonProtection(workspace, [{ source, pointers: [] }], delivery);
+      assert.ok((await recall()).has(source));
+      const row = { source, revision, guidance: true, status: "complete", summaries: [], trials: [] };
+      await write(".aof/guardrails/01-R1.guidance.replays.json", JSON.stringify([{ id: digest(row), ...row }]));
+      assert.ok(!(await recall()).has(source));
+    }),
+  },
+  {
+    name: "FF-23502 · 235/01 E4 · A consistent digest cannot replace missing paired evidence",
+    run: () => replayFixture('import "./print.test.mjs";\n', async ({ pair, preview, run, act, write }) => {
+      const { id, exit, ...row } = await run((await preview(pair)).fingerprint);
+      assert.equal(row.status, "complete");
+      assert.equal(id, digest(row));
+      const altered = structuredClone(row.trials);
+      altered[1].cases = [];
+      for (const invalid of [
+        { trials: [], summaries: [] }, { trials: row.trials.slice(1) },
+        { trials: [row.trials[1], ...row.trials.slice(1)] },
+        { trials: altered }, { summaries: [] }, { status: "inconclusive" },
+      ]) {
+        const replacement = { ...row, ...invalid };
+        await write(".aof/guardrails/01-R1.replays.json", JSON.stringify([{ id: digest(replacement), ...replacement }]));
+        await assert.rejects(act("results"), { code: "guardrail-invalid" });
+        await assert.rejects(act("diagnose"), { code: "guardrail-invalid" });
+      }
+    }),
+  },
+  {
+    name: "235/01 E1 E4 · A real rejection and a legal client adapter run on independent copies of one reviewed baseline",
+    run: () => replayFixture('import "./print.test.mjs";\n', async ({ pair, preview, run, write }) => {
+      for (const wrong of [
+        { files: ["../job.json"] }, { files: ["cases.json"] }, { path: "test/index.mjs" },
+        { path: ".git/config" }, { before: { check: null, registration: "altered" } }, { command: "other" },
+      ]) await assert.rejects(preview({ ...pair, ...wrong }));
+      const { fingerprint } = await preview(pair);
+      await write("job.json", client("Birch Library"));
+      await assert.rejects(run(fingerprint), /fingerprint/);
+      await write("job.json", client("Oak Library"));
+      const result = await run(fingerprint);
+      assert.equal(result.status, "complete", JSON.stringify(result.trials));
+      assert.equal(result.trials.length, 4);
+      assert.ok(result.trials.filter(t => t.arm === "without").every(t => t.decision === "allow"));
+      const [bad, good] = result.trials.filter(t => t.arm === "with");
+      assert.deepEqual(bad.cases, [
+        { name: proposal.examples.reject, status: "failed" },
+        { name: proposal.examples.allow, status: "passed" },
+      ]);
+      assert.equal(bad.exitCode, 1);
+      assert.equal(bad.decision, "reject");
+      assert.equal(good.decision, "allow");
+      assert.equal(good.selected, true);
+      assert.equal(result.summaries[0].prevented, 1);
+      assert.equal(result.summaries[0].falseAlarms, 0);
+    }),
+  },
+  ...[
+    ['// import "./print.test.mjs";\n', /skipped/, false],
+    ['import "./print.test.mjs"; test("unrelated", () => { throw Error("offline"); });\n', /unrelated/i, true],
+  ].map(([registration, reason, selected]) => ({
+    name: "235/01 E1 · A check discovered in the test tree cannot prove prevention with " + reason.source + " results",
+    run: () => replayFixture(registration, async ({ pair, preview, run, act }) => {
+      const result = await run((await preview(pair)).fingerprint);
+      assert.equal(result.status, "inconclusive");
+      assert.equal(result.summaries[0].prevented, 0);
+      assert.equal((await act("diagnose")).diagnosis, reason.source === "skipped" ? "skipped" : "unknown");
+      for (const trial of result.trials.filter(t => t.arm === "with")) {
+        assert.equal(trial.discovered, true);
+        assert.equal(trial.selected, selected);
+        assert.equal(trial.decision, null);
+        assert.match(trial.reason, reason);
+      }
+    }),
+  })),
   {
     name: "234/02 E1 · Group duplicate changes across calls and keep the correction, dissent and different remedy",
     run: () => printingEvaluation(async ({ run, evaluate, finding, packet, calls, write }) => {

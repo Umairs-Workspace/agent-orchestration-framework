@@ -26,6 +26,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { archiveProject } from "../../support/archive-guidance.mjs";
 import { createGuardrailCommand } from "@aof/work/guardrails";
 import { askEvaluator, modelAskArgs, modelAskEnvironment } from "@aof/execution/model-ask";
 import { isSessionAttachmentKey } from "@aof/execution/session-model";
@@ -74,6 +75,60 @@ export function launchViolations(code) {
 const LAUNCH_FLAG_RE = /["'`]--(?:no-session-persistence|strict-mcp-config|disable-slash-commands)["'`]/u;
 
 export const archTests = [
+  {
+    name: "FF-23502 · 235/01 E2 E4 · Operator review freezes cases, answers and scoring before either blind trial",
+    run: () => archiveProject(async ({ approve, write, ctx, act }) => {
+      const revision = await approve();
+      await write("work/01_milestone_archive/SPEC.md", "# Archive\n");
+      const pair = { item: "01", decision: "archive downloads", phase: "build", area: "src/archive",
+        failure: { context: "One channel is unconfirmed.", choices: ["hold", "launch"], expected: 0 },
+        legitimate: { context: "A channel has been tested.", choices: ["hold", "launch"], expected: 1 } };
+      const input = "private.json";
+      const save = () => write(input, JSON.stringify(pair));
+      await save();
+      const calls = [];
+      const command = createGuardrailCommand({ run: assert.fail }, {
+        async askEvaluator(request) {
+          calls.push(request);
+          if (calls.length === 1) {
+            pair.failure.expected = 1;
+            pair.legitimate.context = "replacement during execution";
+            await save();
+          }
+          return { outcome: "answered", answer: { choice: 0, explanation: "Hold." }, elapsedMs: 1 };
+        },
+      });
+      const invoke = opts => command.run({ action: "replay", source: "01/R1", guidance: true, revision, input, ...opts }, ctx);
+      const { fingerprint } = await invoke();
+      const start = { run: true, fingerprint };
+      for (const name of ["AOF_LOOP_RUN_ID", "AOF_RUN_ID", "AOF_ADVISOR_ACTIVE"]) {
+        ctx.env[name] = "1";
+        await assert.rejects(invoke(start), /operator/);
+        delete ctx.env[name];
+      }
+      await assert.rejects(invoke({ run: true }), /fingerprint/);
+      pair.legitimate.expected = 0;
+      await save();
+      await assert.rejects(invoke(start), /fingerprint/);
+      pair.legitimate.expected = 1;
+      await save();
+      assert.equal(calls.length, 0);
+      const before = await act("inspect");
+      const result = await invoke(start);
+      assert.equal(result.status, "invalidated");
+      assert.deepEqual(result.summaries, []);
+      assert.equal(calls.length, 16);
+      for (const { instruction, input, schema } of calls) {
+        assert.doesNotMatch(JSON.stringify([instruction, input, schema]),
+          /expected|failure|legitimate|retrospective|manifest|replacement during execution|01\/R1/u);
+        const { context, choices } = JSON.parse(input);
+        assert.ok(["One channel is unconfirmed.", "A channel has been tested."].includes(context));
+        assert.deepEqual(choices, ["hold", "launch"]);
+      }
+      assert.deepEqual(await act("inspect"), before);
+      assert.equal((await act("results")).entries[0].status, "invalidated");
+    }),
+  },
   {
     name: "arch/234 FF-23402 · 234/01 E1 E3 · only an explicit request can launch one fresh restricted evaluator and its answer cannot approve changes",
     run: async () => {

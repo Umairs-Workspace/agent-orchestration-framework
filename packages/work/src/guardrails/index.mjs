@@ -12,12 +12,13 @@ export async function lessonProtection(...args) {
   return (await import("./effectiveness/health.mjs")).lessonProtection(...args);
 }
 
-const actions = ["diagnose", "evaluate", "evaluations", "brief", "evidence", "inspect", "propose", "approve", "defer", "decline", "verify", "revert"];
+const actions = ["replay", "results", "diagnose", "evaluate", "evaluations", "brief", "evidence", "inspect", "propose", "approve", "defer", "decline", "verify", "revert"];
 const pending = new Set(["proposed", "deferred", "open"]);
 
 async function guardrail(input, ctx, testCommand, evaluation) {
   const { action, source } = input;
   const { projectRoot: root, workDir, config } = ctx.workspace;
+  requireThat(input.fingerprint === undefined || action === "replay", "Only replay accepts --fingerprint.");
   const selected = input.evaluation !== undefined;
   requireThat(!selected || action === "propose", "Only propose accepts --evaluation.");
   if (action === "evaluations") {
@@ -43,10 +44,10 @@ async function guardrail(input, ctx, testCommand, evaluation) {
   const file = historyFile(source, guidance);
   requireThat(!guidance || action !== "verify", "Guidance cannot run tests or verify protection.");
   requireThat(actions.includes(action), "Unknown guardrail action.");
-  requireThat(!input.run || action === "verify", "Only verify accepts --run.");
-  if (selected || !["inspect", "diagnose", "propose"].includes(action)) {
+  requireThat(!input.run || ["verify", "replay"].includes(action), "Verification and replay require explicit --run.");
+  if (selected || !["inspect", "diagnose", "results", "propose"].includes(action)) {
     const env = ctx.env ?? process.env;
-    requireThat(!ctx.loopDrive && !env.AOF_LOOP_RUN_ID && !env.AOF_LOOP_RESULT_FILE && !env.AOF_RUN_ID && (!selected || !env.AOF_ADVISOR_ACTIVE),
+    requireThat(!ctx.loopDrive && !env.AOF_LOOP_RUN_ID && !env.AOF_LOOP_RESULT_FILE && !env.AOF_RUN_ID && (!(selected || action === "replay") || !env.AOF_ADVISOR_ACTIVE),
       "Guardrail decisions require a direct operator action.");
   }
   const items = (await listItems(workDir)).filter(item => item.number != null)
@@ -95,6 +96,17 @@ async function guardrail(input, ctx, testCommand, evaluation) {
       return result(status === "verified", status === "failed" ? 1 : 0);
     }
 
+    if (action === "results") {
+      const { results } = await import("./effectiveness/results.mjs");
+      return { source, guidance, entries: await results(root, source, guidance), exit: 0 };
+    }
+    if (action === "replay") {
+      const { replay } = await import("./effectiveness/replay.mjs");
+      const intact = async () => unchanged() && await readText(root, file) === original &&
+        await readText(root, lessonPath) === lesson.text &&
+        (guidance || landed(draft.proposal, await snapshot(root, draft.proposal, await controlsFor(root, registers))));
+      return replay(input, ctx, evaluation, testCommand, { draft, status, intact });
+    }
     if (action === "diagnose") {
       const { diagnose } = await import("./effectiveness/health.mjs");
       return diagnose(ctx.workspace, input, { status, draft, lesson }, evaluation.guidanceDelivery, () => controls);
@@ -170,7 +182,7 @@ async function guardrail(input, ctx, testCommand, evaluation) {
     return record(ok ? "verified" : "failed", proof, ok ? promotion() : "none");
   }
   const lock = ".aof/guardrails/" + ref.item.replaceAll("/", "-") + ".lock";
-  return ["inspect", "diagnose"].includes(action) ? perform() : withLock(root, lock, perform);
+  return ["inspect", "diagnose", "results"].includes(action) ? perform() : withLock(root, lock, perform);
 }
 
 export function createGuardrailCommand(testCommand, evaluation = {}) {
@@ -179,14 +191,15 @@ export function createGuardrailCommand(testCommand, evaluation = {}) {
     id: "guardrail",
     input: {
       type: "object", additionalProperties: false, required: ["action", "source"],
-      properties: { action: { enum: actions }, source: string, evaluation: string, incident: string, runtime: string, revision: string, input: string, reason: string, phase: string, area: string, decision: string, guidance: { type: "boolean" }, run: { type: "boolean" } },
+      properties: { action: { enum: actions }, source: string, fingerprint: string, evaluation: string, incident: string, runtime: string, revision: string, input: string, reason: string, phase: string, area: string, decision: string, guidance: { type: "boolean" }, run: { type: "boolean" } },
     },
     run: (input, ctx) => guardrail(input, ctx, testCommand, evaluation),
     cli: {
       route: ["guardrail"],
       spec: {
-        usage: "aof guardrail evaluate <item> [--incident path] [--run --runtime codex|claude] [--revision hash] [--json]\n       aof guardrail evaluations <item> [--json]\n       aof guardrail <brief|evidence> <item> --phase <phase> [--area path] [--decision phrase] [--input file] [--json]\n       aof guardrail <diagnose|inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--evaluation opinion-id] [--input file] [--revision hash] [--reason text] [--guidance] [--run] [--json]",
+        usage: "aof guardrail evaluate <item> [--incident path] [--run --runtime codex|claude] [--revision hash] [--json]\n       aof guardrail evaluations <item> [--json]\n       aof guardrail <brief|evidence> <item> --phase <phase> [--area path] [--decision phrase] [--input file] [--json]\n       aof guardrail replay <item/Rn> --revision hash --input cases.json [--guidance] [--run --fingerprint hash] [--json]\n       aof guardrail <results|diagnose|inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--evaluation opinion-id] [--input file] [--revision hash] [--reason text] [--guidance] [--run] [--json]",
         flags: {
+          fingerprint: { type: "string", description: "confirm a reviewed replay preview" },
           evaluation: { type: "string", description: "select a recorded opinion for a proposal" },
           runtime: { type: "string", description: "one independent evaluation with claude or codex" },
           incident: { type: "string", description: "project-relative incident report (.md or .txt)" },
@@ -200,7 +213,7 @@ export function createGuardrailCommand(testCommand, evaluation = {}) {
           run: { type: "boolean", description: "launch evaluation or verify through the project runner" },
         },
       },
-      argv: ([action, source], { input, evaluation, incident, runtime, revision, reason, phase, area, decision, guidance, run }) => ({ action, source, input, evaluation, incident, runtime, revision, reason, phase, area, decision, guidance, run }),
+      argv: ([action, source], { input, fingerprint, evaluation, incident, runtime, revision, reason, phase, area, decision, guidance, run }) => ({ action, source, input, fingerprint, evaluation, incident, runtime, revision, reason, phase, area, decision, guidance, run }),
       render: out => JSON.stringify(out, null, 2),
       json: out => out,
       exit: out => out.exit,

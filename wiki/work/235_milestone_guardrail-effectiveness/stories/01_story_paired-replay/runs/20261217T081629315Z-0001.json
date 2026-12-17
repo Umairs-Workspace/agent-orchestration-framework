@@ -1,0 +1,129 @@
+{
+  "runId": "20261217T081629315Z-0001",
+  "itemRef": "235/01",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a28313-0133-7011-8d5c-2611f56e83d6",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a28313-0133-7011-8d5c-2611f56e83d6",
+          "turnId": "01a28313-01ac-7651-b083-cdf3d07d4c1f",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 768207,
+            "output": 2411,
+            "cacheRead": 713852,
+            "cacheCreate": 0,
+            "reasoningOutput": 243,
+            "total": 770618
+          },
+          "tokens": {
+            "input": 768207,
+            "output": 2411,
+            "cacheRead": 713852,
+            "cacheCreate": 0,
+            "reasoningOutput": 243,
+            "total": 770618
+          },
+          "lastActivityAt": "2026-12-17T08:18:33.666Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request"
+        }
+      ],
+      "tokens": {
+        "input": 768207,
+        "output": 2411,
+        "cacheRead": 713852,
+        "cacheCreate": 0,
+        "reasoningOutput": 243,
+        "total": 770618
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-17T08:18:33.666Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "235/01",
+      "buildRunId": "20261217T081125181Z-0000",
+      "changeId": "ae9b0a2fff760908de432ea49e3d4b7e66cdc656..825824e7bda981fb3111c443820800fa58fda1ae",
+      "reviewRunId": "20261217T081629315Z-0001",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "T1 · A replay marked complete can suppress lesson recall even when the journal contains no trial evidence.",
+          "lens": "security",
+          "file": "packages/work/src/guardrails/effectiveness/results.mjs",
+          "line": 40,
+          "evidence": "Read the journal and recall paths in the supplied snapshot. For an approved rule with current delivery, a digest-consistent entry for the same revision marked complete with empty trials and summaries passes entries() at lines 37–41. The reader never checks the paired observations required by summarize() at lines 15–20. In health.mjs:22–28 both empty-array checks return false, so the diagnosis stays current even after an earlier recorded miss. With other pointers satisfied, health.mjs:113–120 then adds the lesson to protectedSources and excludes it from recall. This violates the missing-evidence control in SECURITY.md T1 and ADR-002.",
+          "class": "production-defect"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "Read the journal and recall paths in the supplied snapshot. For an approved rule with current delivery, a digest-consistent entry for the same revision marked complete with empty trials and summaries passes entries() at lines 37–41. The reader never checks the paired observations required by summarize() at lines 15–20. In health.mjs:22–28 both empty-array checks return false, so the diagnosis stays current even after an earlier recorded miss. With other pointers satisfied, health.mjs:113–120 then adds the lesson to protectedSources and excludes it from recall. This violates the missing-evidence control in SECURITY.md T1 and ADR-002.",
+          "file": "packages/work/src/guardrails/effectiveness/results.mjs",
+          "lens": "security",
+          "line": 40,
+          "class": "production-defect",
+          "finding": "T1 · A replay marked complete can suppress lesson recall even when the journal contains no trial evidence."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-17T08:16:29.315Z",
+  "updatedAt": "2026-12-17T08:18:34.693Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-17T08:16:30.370Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      }
+    },
+    "roles": {}
+  }
+}
