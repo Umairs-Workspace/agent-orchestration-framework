@@ -49,3 +49,9 @@ Neither runtime changed its choices on this pair. There were no misses. The effe
 AOF recorded independent Codex security reviews. All three stories needed corrections and clean rechecks. The approval history check also rejects missing earlier approvals on read. The review findings and regression cases are in the respective story retrospectives. The review of requirements and architecture in this session was an inline self-review.
 
 The protection story also read the core adapters, ownership, resource loading, workspace and memory command modules. It extracted a pure check from the Codex managed-block implementation and a common guardrail path helper. The contract records those additional files. Graph lookup returned no graph, so the implementation followed imports. The optional diagram generator was unavailable. AOF used lexical recall when its model picker was unavailable.
+
+## Regression scope
+
+The first package boundary run found that the disposable replay module lacked its three native import declarations. The package control now admits just the filesystem, temporary directory and path APIs at that file. All 16 installation cases passed on rerun. AOF's refreshed suggestion retained the same 112 named suites, including the slow recall replay. The clean run uses Node 22.22.0 with the original test limits and dependency lock. Node 24 startup had stalled under parallel load.
+
+Doctor did not have configured rubric and control runner mappings. The named suite results, negative probes and independent reviews provide that evidence here. Other warnings concerned numbering, dependency coverage and a pre-existing example path in the wiki.

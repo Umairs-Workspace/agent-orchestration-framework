@@ -364,6 +364,9 @@ export const yarnInstallationTests = [
         'feedback-records.mjs': ['node:path', 'node:fs/promises', 'node:timers/promises'],
         'commands/feedback.mjs': ['node:crypto', 'node:fs/promises', 'node:path', '@aof/contracts/error'],
         // 153/03: accounting reads each item's ledger and retrospective; the doctor lane names their paths.
+        // 235: Each trial makes and removes its own temporary project. The existing
+        // test command still owns the runner. Replay imports no process launcher.
+        'guardrails/effectiveness/checks.mjs': ['node:fs/promises', 'node:os', 'node:path'],
         'guardrails/index.mjs': ['node:path'],
         'guardrails/project.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error'],
         'guardrails/proposal.mjs': ['node:crypto', '@aof/contracts/error'],
