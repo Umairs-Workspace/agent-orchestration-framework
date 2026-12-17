@@ -3,7 +3,7 @@ type: milestone
 number: 235
 slug: guardrail-effectiveness
 title: "The operator can tell whether a guardrail still works"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-12
 updated: 2026-12-17
