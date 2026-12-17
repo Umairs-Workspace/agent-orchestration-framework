@@ -58,7 +58,7 @@ an approval policy based solely on model scores.
 ## Testing
 
 Regression: targeted
-Rationale: Include every directly traced suite since b59230ad and the dynamic command assembly, bundle and installation paths behind the shared guardrail export and command inventory. The only descriptor change is the guardrail command. Cover knowledge, live block recall and the slow recall replay, decision settlement, the project runner, both runtime renderers, golden outputs, provider boundaries and the controls that check them. AOF validates the work records. The changes do not reach UI components or alter unrelated command descriptors.
+Rationale: Include every directly traced suite since b59230ad and the dynamic command assembly, bundle and installation paths behind the shared guardrail export and command inventory. The only descriptor change is the guardrail command. Cover knowledge, live block recall and the slow recall replay, decision settlement, the project runner, both runtime renderers, golden outputs, provider boundaries and the controls that check them. The committed 406 resume change needed an audit digest update. Include its resume tests and the additional configuration inspection consumer of the audit. AOF validates the work records. The changes do not reach UI components or alter unrelated command descriptors.
 
 - Suite: packages/core/test/bundle-compose.suite.mjs
 - Suite: packages/core/test/bundle-model-map.suite.mjs
@@ -145,6 +145,7 @@ Rationale: Include every directly traced suite since b59230ad and the dynamic co
 - Suite: test/bundle/guidance-rules.test.mjs
 - Suite: test/bundle/yarn-installation.test.mjs
 - Suite: test/command/application-assembly.test.mjs
+- Suite: test/command/config-inspect.test.mjs
 - Suite: test/discord/discord-bot.test.mjs
 - Suite: test/golden/assets-apply.test.mjs
 - Suite: test/golden/assets-clean.test.mjs
@@ -155,6 +156,7 @@ Rationale: Include every directly traced suite since b59230ad and the dynamic co
 - Suite: test/loop/autonomous-shell-out-prompt.test.mjs
 - Suite: test/loop/decision-challenge.test.mjs
 - Suite: test/loop/drive-command-phase-drivers.test.mjs
+- Suite: test/loop/loop-command-resume.test.mjs
 - Suite: test/loop/plan/work-stop-resume.test.mjs
 - Suite: test/memory/recall-pick-model.test.mjs
 - Suite: test/memory/recall-replay.test.mjs
