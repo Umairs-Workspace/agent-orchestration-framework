@@ -6,7 +6,7 @@ title: "A fresh evaluator proposes prevention from the evidence"
 status: in-progress
 owner: product-owner
 created: 2026-12-12
-updated: 2026-12-16
+updated: 2026-12-17
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/self-learning-harness.md
@@ -50,9 +50,9 @@ material to other repositories.
 
 ## Stories
 
-- [ ] `00_story_evidence-packet` — Inspect the evidence before sharing it
-- [ ] `01_story_fresh-evaluation` — Ask a fresh evaluator for prevention
-- [ ] `02_story_proposal-review` — Review proposals without losing dissent
+- [x] `00_story_evidence-packet` — Inspect the evidence before sharing it
+- [x] `01_story_fresh-evaluation` — Ask a fresh evaluator for prevention
+- [x] `02_story_proposal-review` — Review proposals without losing dissent
 
 ## Dependencies
 

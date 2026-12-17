@@ -29,7 +29,7 @@ Early print and archive calls returned incomplete when the installed CLI rejecte
 On 2026-12-17 the operator path was exercised in the fictional library checkout.
 The printing opinion from E4 entered review for 01/R1 with a separately written
 test, registration and fitness row. A new CLI process recovered revision
-`7ffc512dd86b` as a proposed repair of 01/FF-101. The original feedback matched
+`7ffc512dd86b` as a proposed repair of the fictional library’s FF-101. The original feedback matched
 byte for byte. The proposed check was absent from disk and protection remained false.
 
 ## Focused checks
@@ -37,3 +37,40 @@ byte for byte. The proposed check was absent from disk and protection remained f
 - Story 00 review `20261216T234819805Z-0001` identified a sibling's control in the parent architecture. A new regression case failed before the fix. Review `20261216T235211351Z-0003` cleared the change.
 - Story 01 passed 64 cases including the restricted launcher on both runtime stand-ins. The initial sandboxed completion could not save its Git tree. The replacement build `20261217T000319041Z-0001` captured all ten source and test paths after replay against the original sources and another 64 passes.
 - Story 02 passed 69 focused cases after fixing the test fixture and another 52 cases for installation and update. The first render updated only Claude and OpenCode. The Codex procedure in the runtime variant now carries the same instructions. The negative probes changed only the in-memory copy of each module.
+
+## Review and regression coverage
+
+The first 99-suite run exposed a repeated ADR pattern in the packet reader and
+two missing sibling declarations for the Codex skill. The reader now uses the
+existing ID grammar. The story contract includes the shared command, the Codex
+procedure source and its tracked outputs, including unchanged metadata.
+
+A separate checkout of `4d32a84c` reproduced eight failures in the startup and
+directory controls. The existing counts omitted files from 231–233. The repaired
+directory table covers the guardrail folder and counts each existing file with
+zero spare allowance. Deferring the interactive prompt import until after the
+terminal check reduced the module count of `work find 160` from 784 to 727 on
+both Node 22 and 24. The previous ceiling was 773.
+
+The final plan adds the nine consumers of these controls to the original 99
+suites. It covers guardrails, their command binding, isolated model transport,
+prompt rendering, installation, project guidance and the architecture controls.
+The source graph tool was unavailable. Import scanning, manual tracing and
+lexical recall supplied the local context.
+
+The additional bundle test also failed in the original checkout. Its assertion
+expected the form of the build before the runner gained a zero-budget guard.
+The corrected test requires one module-scope build when time remains, checks
+that the pool is skipped at zero, and verifies the same bundle reaches the
+units. The runner and time limits are unchanged.
+
+| Story | Build | Independent security verdict |
+| --- | --- | --- |
+| 234/00 | `20261216T235038333Z-0002` | Clean in `20261216T235211351Z-0003` after both representations excluded sibling material. |
+| 234/01 | `20261217T000319041Z-0001` | Clean in `20261217T001841270Z-0002`. |
+| 234/02 | `20261217T002837824Z-0003` | Clean in `20261217T002954987Z-0004` after the attribution fix. |
+
+Review `20261217T002514204Z-0002` found that matching edits could hide the
+selection of a different opinion. E2 reproduced the missing rejection.
+The fix requires the original opinion ID for an identical retry. The 26
+focused cases passed, including preservation of the pending decision.

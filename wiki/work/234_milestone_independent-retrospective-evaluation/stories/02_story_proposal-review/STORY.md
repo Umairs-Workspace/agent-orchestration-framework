@@ -4,7 +4,7 @@ number: 02
 slug: proposal-review
 title: "Review proposals without losing dissent"
 parent: 234
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-16
 updated: 2026-12-17
