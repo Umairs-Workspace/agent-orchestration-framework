@@ -7,10 +7,10 @@ doc: decisions
 
 - **Stage:** refine
 - **Settles:** 240/01 Q1
-- **Decision:** Use aof harness init for project setup and a separate optional install for account shortcuts. Both preview without writing. An existing installation is preserved. Refuse unsafe or conflicting destinations before writing. History is never implicit.
-- **Evidence:** The operator requested the harness command family and agreed to separate setup from history review. SPEC.md#scope and ADR-001.
+- **Decision:** Use aof harness init for project setup. Preview without writing. Keep all installation writes within the project. An existing installation is preserved. Refuse unsafe or conflicting destinations before writing. History is never implicit.
+- **Evidence:** The operator requested the removal of the global installer after the initial build. SPEC.md#scope and ADR-001.
 - **Why:** Operators need to bootstrap a single checkout without granting access to other conversations or changing every project.
-- **Taken:** run 20261217T182130290Z-0000
+- **Taken:** run 20261217T182130290Z-0000, amended after the operator rejected the global installer
 
 ## D2 · How much evidence is enough to suggest a change?
 

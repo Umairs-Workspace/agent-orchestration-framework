@@ -1,5 +1,4 @@
 {
-  "packageFiles": ["init-harness.md"],
   "members": [
     {
       "id": "codex-session-start",

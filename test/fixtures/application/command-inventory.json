@@ -4458,7 +4458,6 @@
         "action": {
           "enum": [
             "init",
-            "install",
             "review",
             "evidence"
           ]
@@ -4479,7 +4478,7 @@
         "harness"
       ],
       "spec": {
-        "usage": "aof harness init [dir] [--runtime claude,codex] [--dry-run] [--json]\n       aof harness install [--runtime claude,codex] [--dry-run] [--json]\n       aof harness review [dir] [--runtime claude,codex] [--json]\n       aof harness evidence <id> [dir] [--runtime claude,codex] [--json]",
+        "usage": "aof harness init [dir] [--runtime claude,codex] [--dry-run] [--json]\n       aof harness review [dir] [--runtime claude,codex] [--json]\n       aof harness evidence <id> [dir] [--runtime claude,codex] [--json]",
         "workspace": false,
         "flags": {
           "runtime": {

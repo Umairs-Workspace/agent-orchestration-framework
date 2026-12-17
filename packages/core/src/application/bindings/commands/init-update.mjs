@@ -436,7 +436,7 @@ export function assembleCommandsInitUpdate({ env, workObserve, workInitServices,
         targetDir: { type: "string" },
         runtimes: { type: "array", items: { type: "string" } },
         dryRun: { type: "boolean" },
-        action: { enum: ["init", "install", "review", "evidence"] },
+        action: { enum: ["init", "review", "evidence"] },
         evidence: { type: "string" },
       },
       required: ["action", "targetDir", "runtimes"],
@@ -451,7 +451,6 @@ export function assembleCommandsInitUpdate({ env, workObserve, workInitServices,
       spec: {
         usage: [
           "aof harness init [dir] [--runtime claude,codex] [--dry-run] [--json]",
-          "aof harness install [--runtime claude,codex] [--dry-run] [--json]",
           "aof harness review [dir] [--runtime claude,codex] [--json]",
           "aof harness evidence <id> [dir] [--runtime claude,codex] [--json]",
         ].join("\n       "),
@@ -463,9 +462,7 @@ export function assembleCommandsInitUpdate({ env, workObserve, workInitServices,
       },
       argv([action, ...args], options) {
         const evidence = action === "evidence" ? args.shift() : undefined;
-        if (args.length > 1 || (action === "install" && args.length)) {
-          throw new Error("Give one project directory, or none for aof harness install.");
-        }
+        if (args.length > 1) throw new Error("Give at most one project directory.");
         return {
           action,
           targetDir: path.resolve(args[0] ?? process.cwd()),
@@ -494,18 +491,14 @@ export function assembleCommandsInitUpdate({ env, workObserve, workInitServices,
           return lines.join("\n");
         }
         const lines = result.dryRun ? ["Preview only. No files changed."] : [];
-        if (result.mode === "command") {
-          for (const item of result.commands) lines.push(item.action + " " + item.file + " (" + item.command + ")");
-        } else {
-          lines.push(result.targetDir + " — " + result.installation + " installation (" + (result.installedRuntimes ?? result.runtimes).join(", ") + ")");
-          if (result.conflicts.length) lines.push("Blocked by " + result.conflicts.join(", "));
-          else lines.push("Config — " + result.config + ", memory provider " + result.backend);
-          if (result.dryRun) {
-            for (const item of result.actions) lines.push(item.action + " " + item.path);
-            if (result.supportingFiles) lines.push("Setup may also write " + result.supportingFiles.join(", "));
-          }
-          lines.push(...result.warnings, "History untouched. To review local sessions separately, run aof harness review in the project.");
+        lines.push(result.targetDir + " — " + result.installation + " installation (" + (result.installedRuntimes ?? result.runtimes).join(", ") + ")");
+        if (result.conflicts.length) lines.push("Blocked by " + result.conflicts.join(", "));
+        else lines.push("Config — " + result.config + ", memory provider " + result.backend);
+        if (result.dryRun) {
+          for (const item of result.actions) lines.push(item.action + " " + item.path);
+          if (result.supportingFiles) lines.push("Setup may also write " + result.supportingFiles.join(", "));
         }
+        lines.push(...result.warnings, "History untouched. To review local sessions separately, run aof harness review in the project.");
         return lines.join("\n");
       },
       json: result => result,

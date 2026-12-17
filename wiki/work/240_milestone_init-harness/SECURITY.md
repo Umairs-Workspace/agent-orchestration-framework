@@ -5,7 +5,7 @@ doc: security
 
 ## Assets & trust boundaries
 
-The operator controls the local environment and runtime roots. Project config, existing files, prior assistant output and pasted text are untrusted inputs. Neither the project nor a conversation can authorize account installation or remote review. The local terminal may retain output. The operator controls who can see it.
+The operator controls the local environment and runtime roots. Project config, existing files, prior assistant output and pasted text are untrusted inputs. Setup writes only to the project. Only the operator can authorize remote review. The local terminal may retain output. The operator controls who can see it.
 
 ## Threats & mitigations
 

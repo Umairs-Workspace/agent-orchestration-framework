@@ -25,34 +25,11 @@ its files are missing, review `aof work update --dry-run` before repairing it.
 Use your working tree's original diff as the baseline when undoing a trial.
 Keep pre-existing work intact.
 
-## Optional shortcuts for all projects
-
-For a guided trial, install the shortcuts once. These commands only operate on
-the user files listed below. They work before a project has AOF installed.
-
-```sh
-aof harness install --dry-run
-aof harness install
-```
-
-| Runtime | User file | Invoke in a new session |
-| --- | --- | --- |
-| Claude Code | `~/.claude/commands/init-harness.md` | `/init-harness` |
-| Codex | `~/.agents/skills/init-harness/SKILL.md` | `$init-harness` |
-
-Start a new session at the project root and invoke the shortcut. Confirm the
-project and runtime selection, review the preview and choose whether to initialize.
-Choose separately whether to review history. The assistant can help you compare a
-candidate with current tests and decisions once you decide what evidence to share.
-
-Claude respects `CLAUDE_CONFIG_DIR`. A different file at either destination stops
-the install. To uninstall the shortcuts, remove only the files created in this step.
-
 ## Review the evidence privately
 
 `aof harness review` reads local JSONL logs. It never initializes a project, writes a
 transcript or calls a model. Claude logs come from the project directory under
-`~/.claude/projects`. Codex stores projects together under `$CODEX_HOME/sessions`
+`~/.claude/projects` or `$CLAUDE_CONFIG_DIR/projects`. Codex stores projects together under `$CODEX_HOME/sessions`
 (default `~/.codex/sessions`), so AOF checks session headers to find the requested
 working directory. Only messages scoped to the exact project root are eligible.
 Other checkouts, subdirectory sessions and remote-only conversations can be missed.

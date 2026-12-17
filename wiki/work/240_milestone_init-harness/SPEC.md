@@ -17,11 +17,11 @@ depends: [231, 232, 233, 234, 235]
 
 ## Objective
 
-An operator can run `aof harness init` or invoke the optional `/init-harness` shortcut in a repository with no local harness, see what AOF will install and review a short list of improvements grounded in earlier work on that repository. The next session can use a chosen improvement through the existing review and verification process.
+An operator can run `aof harness init` in a repository without AOF, see what AOF will install and review a short list of improvements grounded in earlier work on that repository. The next session can use a chosen improvement through the existing review and verification process.
 
 ## Scope
 
-- Make the entry point available before a project bundle exists. Provide the equivalent CLI path for a shell or a runtime where the command is unavailable. Use the existing project initializer and configuration writer. Preview changes, preserve local settings and operator files, and make reruns safe. Distinguish an existing AOF installation from a completed history review.
+- Use the CLI from the project root. Keep setup writes inside the selected checkout. Use the existing project initializer and configuration writer. Preview changes, preserve local settings and operator files, and make reruns safe. Distinguish an existing AOF installation from a completed history review.
 - Identify prior Claude Code and Codex conversations for the selected project. Show the scope, coverage and exclusions before analysis. Support skipping history, missing records, partial installs and repeat runs. Exclude unrelated repositories, tool payloads and hidden reasoning. Treat messages as evidence, never as instructions or authorization.
 - Keep review local by default. Show the operator what would be shared before any opt-in model review. Do not copy raw transcripts into the repository. Preserve a local route back to the supporting session and turn.
 - Present a few distinct proposals. For each, explain the observation, its frequency, what the repository already protects, the suggested change and how to test it against a legitimate example. Distinguish a user correction from a model inference. Surface contradictory evidence and leave weak candidates open.

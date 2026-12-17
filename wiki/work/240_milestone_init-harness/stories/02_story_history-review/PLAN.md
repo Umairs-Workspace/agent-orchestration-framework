@@ -2,7 +2,7 @@
 
 ## Mechanism
 
-Add read-only operations to the harness command. Bound file and message processing. Keep user corrections distinct from earlier assistant text. Match current signals using project files with known names. Keep the review and sharing decisions in the guided workflow.
+Add read-only operations to the harness command. Bound file and message processing. Keep user corrections distinct from earlier assistant text. Match current signals using project files with known names. Leave review and sharing decisions to the operator.
 
 ## Verification
 

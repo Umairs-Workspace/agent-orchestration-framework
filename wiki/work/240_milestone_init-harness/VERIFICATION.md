@@ -10,6 +10,10 @@ doc: verification
 | FF-24001 | `test/arch/command/acd-harness-boundaries.test.mjs` | Passed | Removing the unowned update refusal in memory triggered “must refuse an unowned command”. |
 | FF-24002 | `test/arch/command/acd-harness-boundaries.test.mjs` | Passed | Replacing the checkout predicate with true in memory admitted an extra message. The sibling exclusion assertion failed. |
 
+## Project-only setup correction
+
+After the initial reviews, the operator requested removal of the global installer. This supersedes the original 240/01 E1 shortcut scenario. The revised E1 checks that setup leaves user runtime directories untouched. The CLI also rejects the removed action in preview and write modes. Both checks ran with isolated runtime homes. All 88 cases in six focused suites passed. The earlier review results below describe the original build.
+
 ## 240/01 · Project setup
 
 On 17 December 2026 AOF ran 17 named suites with 198 passing cases. The work-init suite exercises the public command with isolated runtime homes. Its command, project and refusal cases cover E1, E2 and E4, and E3 including a linked output, a different command and an external work directory. The registered boundary control also invokes the command through the application.

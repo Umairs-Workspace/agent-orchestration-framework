@@ -1,8 +1,6 @@
-import { lstat, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { lstat, realpath } from "node:fs/promises";
 import path from "node:path";
 import { homedir } from "node:os";
-import { readAssetText } from "../asset-base.mjs";
-import { runtimeAssetRoot } from "../model.mjs";
 import { readLock } from "../lock.mjs";
 import { workDirFor } from "../aof-gitignore.mjs";
 import { findProjectConfig, workspacePaths } from "../workspace.mjs";
@@ -30,30 +28,6 @@ async function regularTarget(root, file) {
     }
   }
   return true;
-}
-
-async function installCommand({ runtimes, dryRun }, env) {
-  const source = readAssetText("core", "init-harness.md");
-  const commands = [];
-  for (const runtime of runtimes) {
-    const claude = runtime === "claude";
-    const root = (claude && env.CLAUDE_CONFIG_DIR) || runtimeAssetRoot(runtime, claude ? "command" : "skill", { global: true });
-    if (!path.isAbsolute(root)) throw new Error("The user command directory must be absolute.");
-    const file = path.join(root, claude ? "commands/init-harness.md" : "skills/init-harness/SKILL.md");
-    const present = await regularTarget(path.dirname(root), file);
-    if (present && await readFile(file, "utf8") !== source) {
-      throw new Error("A different command already exists at " + file + ". Review it before installing.");
-    }
-    commands.push({ file, command: claude ? "/init-harness" : "$init-harness", action: present ? "keep" : "create" });
-  }
-  if (!dryRun) {
-    for (const { file, action } of commands) {
-      if (action === "keep") continue;
-      await mkdir(path.dirname(file), { recursive: true });
-      await writeFile(file, source, { flag: "wx" });
-    }
-  }
-  return { mode: "command", dryRun, commands };
 }
 
 async function initialize({ targetDir, runtimes, dryRun }, { workInitServices, workMemoryServices }) {
@@ -121,7 +95,6 @@ export async function runHarness(input, services) {
   if (!input.runtimes.length || input.runtimes.some(runtime => !["claude", "codex"].includes(runtime))) {
     throw new Error("Select claude, codex or claude,codex.");
   }
-  if (input.action === "install") return installCommand(input, env);
   if (!["init", "review", "evidence"].includes(input.action)) {
     throw new Error("Choose a harness action. Run aof harness --help for usage.");
   }

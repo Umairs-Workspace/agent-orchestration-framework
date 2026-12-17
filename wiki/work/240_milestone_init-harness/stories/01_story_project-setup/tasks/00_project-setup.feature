@@ -2,10 +2,10 @@
 Feature: Initialize a project safely
   Rule: R1 · Initialize the harness without losing project settings
     @executable
-    Scenario: E1 · Install shortcuts independently
-      Given an account without the shortcut and a project without AOF
-      When I preview and then install the selected shortcuts twice
-      Then the preview changes nothing, existing shortcuts are preserved and the project remains untouched
+    Scenario: E1 · Keep setup inside the project
+      Given a project without AOF and empty user runtime directories
+      When I preview and then initialize the project
+      Then the user runtime directories remain empty
 
     @executable
     Scenario: E2 · Preview and initialize once

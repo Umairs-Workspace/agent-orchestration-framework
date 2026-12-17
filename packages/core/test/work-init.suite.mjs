@@ -301,36 +301,24 @@ async function withHarness(body) {
 
 const harnessTests = [
   {
-    name: "init-harness/command is available before installation and preserves both runtime homes on rerun",
-    run: () => withHarness(async ({ project, home, cli, write }) => {
-      const preview = cli("install", "--dry-run");
-      assert.deepEqual(preview.commands.map(item => item.command), ["/init-harness", "$init-harness"]);
+    name: "init-harness/rejects the removed account installer without touching runtime homes",
+    run: () => withHarness(async ({ project, home, cli }) => {
+      assert.throws(() => cli("install"), /harness action/);
+      assert.throws(() => cli("install", "--dry-run"), /harness action/);
       assert.deepEqual(await readdir(home), []);
-      const files = cli("install").commands.map(item => item.file);
-      assert.deepEqual(files, [p(home, ".claude/commands/init-harness.md"), p(home, ".agents/skills/init-harness/SKILL.md")]);
-      for (const file of files) {
-        const prompt = await readFile(file, "utf8");
-        assert.match(prompt, /aof harness init --dry-run/);
-        assert.match(prompt, /aof harness review/);
-        assert.match(prompt, /aof harness evidence ID/);
-        assert.match(prompt, /Never approve/);
-      }
-      assert.ok(cli("install").commands.every(item => item.action === "keep"));
-      await write(files[0], "operator command");
-      assert.throws(() => cli("install"), /different command/);
-      assert.equal(await readFile(files[0], "utf8"), "operator command");
       assert.deepEqual(await readdir(project), []);
     }),
   },
   {
     name: "init-harness/project previews, initializes both runtimes, keeps config and reports partial installs",
-    run: () => withHarness(async ({ project, cli, write }) => {
+    run: () => withHarness(async ({ project, home, cli, write }) => {
       const preview = cli("init", "--dry-run");
       assert.equal(preview.installation, "new");
       assert.ok(preview.actions.length > 10);
       assert.deepEqual(await readdir(project), []);
       const result = cli("init");
       assert.equal(result.mode, "project");
+      assert.deepEqual(await readdir(home), []);
       assert.equal(result.backend, "local");
       const config = p(project, ".aof/aof.config.json"), lock = p(project, ".aof/aof.lock.json");
       assert.equal(JSON.parse(await readFile(config)).memory.backend, "local");
@@ -405,7 +393,7 @@ const harnessTests = [
       assert.throws(() => cli("evidence", id, "--runtime", "codex"), /unavailable/);
       assert.throws(() => cli("review", "--dry-run"), /read-only/);
       assert.throws(() => cli("evidence"), /evidence ID/);
-      assert.throws(() => cli("install", project), /none for aof harness install/);
+      assert.throws(() => cli("init", project, project), /at most one project directory/);
       assert.throws(() => cli("unknown"), /harness action/);
       await write(p(claude, "s.jsonl"), jsonl(human("Please use Yarn instead of npm.")));
       assert.throws(() => cli("evidence", id), /unavailable/);

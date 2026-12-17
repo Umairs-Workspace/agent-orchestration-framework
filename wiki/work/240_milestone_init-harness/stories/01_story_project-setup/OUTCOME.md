@@ -4,7 +4,7 @@
 
 ### Initialize an existing project
 
-Operators can preview project setup, install selected runtimes and repeat the command with existing settings. A separate command installs optional account shortcuts.
+Operators can preview project setup, install selected runtimes and repeat the command with existing settings. Setup leaves user runtime directories untouched.
 
 ## Assumptions
 

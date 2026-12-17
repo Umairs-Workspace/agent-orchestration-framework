@@ -116,10 +116,8 @@ From the project root, run `aof harness init --dry-run` to preview setup and
 `aof harness init` to initialize the project. Optionally run `aof harness review`
 to look for recurring corrections in local Claude and Codex conversations.
 
-For a guided [first run](wiki/init-harness.md), `aof harness install` makes
-`/init-harness` in Claude Code and `$init-harness` in Codex available across
-projects. Inspect supporting turns privately before sharing anything with the
-assistant. Suggestions require separate review and approval.
+See the [first run guide](wiki/init-harness.md) for project setup and private
+inspection of supporting turns. Suggestions require separate review and approval.
 
 ### Assistant commands and skills (`/aof:*`, `$aof-*`)
 

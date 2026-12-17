@@ -2,7 +2,7 @@
 
 ## Mechanism
 
-Use the registry and the existing work initializer. Inspect prospective writes before applying. Keep the bootstrap prompt a package file installed only on request.
+Use the registry and the existing work initializer. Inspect prospective writes before applying. Check that the runtime homes stay untouched.
 
 ## Verification
 
