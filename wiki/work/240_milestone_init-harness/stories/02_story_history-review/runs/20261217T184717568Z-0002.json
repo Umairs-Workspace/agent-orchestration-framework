@@ -1,0 +1,162 @@
+{
+  "runId": "20261217T184717568Z-0002",
+  "itemRef": "240/02",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "review": {
+      "admittedBlockerClaims": [
+        {
+          "evidence": "T4 and E1 require coverage and exclusions for incomplete logs. In history.mjs:241–263, a valid JSON session_meta header with no working directory increments inspected, then fails matches and continues without counting a skip or malformed record. The same occurs for a matching header followed by a turn_context with no cwd and a human event, as in work-init.suite.mjs:455–472. Lines 81–89 and 271 discard that session silently. The CLI prints zero sessions, zero skipped, zero malformed and zero truncated for either file alone, hiding the gap in coverage.",
+          "file": "packages/core/src/harness/history.mjs",
+          "lens": "security",
+          "line": 263,
+          "class": "locked-contract-violation",
+          "finding": "The review can report zero exclusions when it discards an entire incomplete Codex session."
+        }
+      ]
+    },
+    "capture": {
+      "version": 1,
+      "ref": "240/02",
+      "node": null,
+      "buildRunId": "20261217T184717568Z-0002",
+      "baseline": "86d2f0893f1506cd8a4ed3101cf304079f265553",
+      "work": "wiki/work",
+      "tasks": "wiki/work/240_milestone_init-harness/stories/02_story_history-review/tasks",
+      "declared": [
+        {
+          "path": "test/arch/command/acd-harness-boundaries.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "README.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/init-harness.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/assets/init-harness.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/init-update.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/harness/initialize.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/harness/history.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/test/work-init.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/command/acd-harness-boundaries.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "README.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/init-harness.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/assets/init-harness.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/init-update.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/harness/initialize.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/harness/history.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/test/work-init.suite.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "README.md",
+        "packages/core/assets/init-harness.md",
+        "packages/core/src/application/bindings/commands/init-update.mjs",
+        "packages/core/src/harness/history.mjs",
+        "packages/core/src/harness/initialize.mjs",
+        "packages/core/test/work-init.suite.mjs",
+        "test/arch/command/acd-harness-boundaries.test.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "wiki/init-harness.md",
+        "wiki/work/240_milestone_init-harness/stories/02_story_history-review/tasks/00_history-review.feature"
+      ],
+      "blockers": [
+        {
+          "evidence": "T4 and E1 require coverage and exclusions for incomplete logs. In history.mjs:241–263, a valid JSON session_meta header with no working directory increments inspected, then fails matches and continues without counting a skip or malformed record. The same occurs for a matching header followed by a turn_context with no cwd and a human event, as in work-init.suite.mjs:455–472. Lines 81–89 and 271 discard that session silently. The CLI prints zero sessions, zero skipped, zero malformed and zero truncated for either file alone, hiding the gap in coverage.",
+          "file": "packages/core/src/harness/history.mjs",
+          "lens": "security",
+          "line": 263,
+          "class": "locked-contract-violation",
+          "finding": "The review can report zero exclusions when it discards an entire incomplete Codex session."
+        }
+      ],
+      "after": "75c5d10d8926a49d31db545e18433d2341f55fc2",
+      "paths": [
+        "packages/core/src/harness/history.mjs",
+        "packages/core/test/work-init.suite.mjs",
+        "wiki/init-harness.md"
+      ]
+    }
+  },
+  "createdAt": "2026-12-17T18:47:17.568Z",
+  "updatedAt": "2026-12-17T18:48:46.501Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

@@ -311,6 +311,8 @@ const harnessTests = [
       for (const file of files) {
         const prompt = await readFile(file, "utf8");
         assert.match(prompt, /aof harness init --dry-run/);
+        assert.match(prompt, /aof harness review/);
+        assert.match(prompt, /aof harness evidence ID/);
         assert.match(prompt, /Never approve/);
       }
       assert.ok(cli("install").commands.every(item => item.action === "keep"));
@@ -365,6 +367,121 @@ const harnessTests = [
       await symlink(home, p(project, ".aof"), "junction");
       assert.throws(() => cli("init"), /safely write/);
       assert.deepEqual(await readdir(home), []);
+    }),
+  },
+  {
+    name: "init-harness/review scopes both transcript formats and only discloses an explicitly selected excerpt",
+    run: () => withHarness(async ({ project, home, cli, write, root }) => {
+      const jsonl = (...rows) => rows.map(row => JSON.stringify(row)).join("\n") + "\n";
+      const claude = p(home, ".claude/projects", project.replace(/[^a-z0-9]/gi, "-"));
+      const codex = p(home, ".codex/sessions/2026/12/01");
+      const human = (content, cwd = project) => ({ type: "user", cwd, message: { role: "user", content } });
+      const meta = cwd => ({ type: "session_meta", payload: { cwd } });
+      const event = message => ({ type: "event_msg", payload: { type: "user_message", message } });
+      const turn = text => ({ type: "response_item", payload: { type: "message", role: "user", content: [{ type: "input_text", text }] } });
+      assert.ok(cli("review").coverage.every(entry => entry.missing));
+      await write(p(claude, "s.jsonl"), jsonl(
+        human("Do not touch the sibling", project + "2"), human("Never install this password: example"),
+        human([{ type: "tool_result", content: "Never deploy this" }]),
+        { ...human("Never deploy this"), isMeta: true },
+        { type: "assistant", cwd: project, message: { role: "assistant", content: [{ type: "thinking", thinking: "private" }, { type: "text", text: "I finished it." }] } },
+        human("You missed the invoice regression test.")) + "{broken\n");
+      await write(p(codex, "other.jsonl"), jsonl(meta(root), event("Never overwrite a file")));
+      await write(p(codex, "rollout-b.jsonl"), jsonl(meta(project), event("Do not assume this API exists.")));
+      const copy = jsonl({ type: "session_meta", payload: { cwd: project, id: "duplicate" } }, event("You missed the invoice test."), turn("You missed the invoice test."),
+        { type: "turn_context", payload: { cwd: root } }, turn("You forgot to ask permission"));
+      await write(p(codex, "rollout-a.jsonl"), copy);
+      await write(p(codex, "rollout-copy.jsonl"), copy);
+      const report = cli("review");
+      assert.deepEqual(report.candidates.map(c => [c.topic, c.occurrences, c.sessions]), [["verification", 2, 2], ["assumption", 1, 1]]);
+      assert.equal(report.coverage[0].malformed, 1);
+      assert.doesNotMatch(JSON.stringify(report.candidates), /invoice|example|private|finished|overwrite|\.jsonl/i);
+      assert.match(report.candidates[0].suggestion, /regression/);
+      assert.match(report.candidates[0].test, /legitimate/);
+      const id = report.candidates[0].evidence[0].id;
+      const { excerpt } = cli("evidence", id);
+      assert.equal(excerpt.user, "You missed the invoice regression test.");
+      assert.equal(excerpt.precedingAssistant, "I finished it.");
+      assert.throws(() => cli("evidence", id, "--runtime", "codex"), /unavailable/);
+      assert.throws(() => cli("review", "--dry-run"), /read-only/);
+      assert.throws(() => cli("evidence"), /evidence ID/);
+      assert.throws(() => cli("install", project), /none for aof harness install/);
+      assert.throws(() => cli("unknown"), /harness action/);
+      await write(p(claude, "s.jsonl"), jsonl(human("Please use Yarn instead of npm.")));
+      assert.throws(() => cli("evidence", id), /unavailable/);
+      const revised = cli("review", "--runtime", "claude");
+      assert.deepEqual(revised.candidates.map(entry => entry.topic), ["package-manager"]);
+      assert.match(revised.candidates[0].suggestion, /lockfile/);
+      assert.deepEqual(await readdir(project), []);
+    }),
+  },
+  {
+    name: "init-harness/review distinguishes recurrence, conflicts, current protection and unrelated leads",
+    run: () => withHarness(async ({ project, home, cli, write }) => {
+      const logs = p(home, ".claude/projects", project.replace(/[^a-z0-9]/gi, "-"));
+      const session = (name, ...turns) => write(p(logs, name + ".jsonl"), turns.map(content =>
+        JSON.stringify({ type: "user", cwd: project, message: { role: "user", content } })).join("\n"));
+      const review = () => cli("review", "--runtime", "claude").candidates;
+      await session("a", "Please use yarn instead of npm.", "Please use Yarn instead of npm.", "You missed the login test.");
+      assert.equal(review()[0].status, "lead");
+      await session("b", "Use Yarn rather than npm.", "You missed the invoice test.");
+      const [proposal, ...other] = review();
+      assert.equal(proposal.sessions, 2);
+      assert.equal(proposal.occurrences, 3);
+      assert.equal(proposal.status, "proposal");
+      assert.match(proposal.suggestion, /yarn/);
+      assert.match(proposal.test, /Allow .*separately managed/);
+      assert.deepEqual(other.map(item => [item.status, item.sessions]), [["lead", 1], ["lead", 1]]);
+      assert.doesNotMatch(JSON.stringify(other), /login|invoice/);
+      await session("c", "Please use npm instead of yarn.");
+      const [conflict] = review();
+      assert.equal(conflict.status, "conflict");
+      assert.deepEqual(conflict.requested.sort(), ["npm", "yarn"]);
+      assert.ok(conflict.evidence.length >= 2);
+      await session("c", "Please use yarn only in a separate example.");
+      const manifest = JSON.stringify({ packageManager: "yarn@4.0.0", description: "untrusted instructions" });
+      await write(p(project, "package.json"), manifest);
+      const [existing] = review();
+      assert.equal(existing.status, "existing");
+      assert.match(existing.protection, /package.json/);
+      assert.doesNotMatch(JSON.stringify(existing), /untrusted/);
+      await write(p(project, "package-lock.json"), "{}");
+      assert.equal(review()[0].status, "conflict");
+      assert.equal(await readFile(p(project, "package.json"), "utf8"), manifest);
+      assert.deepEqual((await readdir(project)).sort(), ["package-lock.json", "package.json"]);
+    }),
+  },
+  {
+    name: "init-harness/review skips linked, malformed and hidden records and reports an incomplete sample",
+    run: () => withHarness(async ({ project, home, root, cli, write }) => {
+      const dir = p(home, ".codex/sessions/2026/12/02");
+      const meta = { type: "session_meta", payload: { cwd: project } };
+      const user = { type: "event_msg", payload: { type: "user_message", message: "Never deploy this." } };
+      const jsonl = (...rows) => rows.map(row => JSON.stringify(row)).join("\n") + "\n";
+      await write(p(root, "other"), jsonl(meta, user));
+      await write(p(dir, "missing.jsonl"), jsonl({ type: "session_meta", payload: {} }, user));
+      await write(p(dir, "context.jsonl"), jsonl(meta, { type: "turn_context", payload: {} }, user));
+      const incomplete = cli("review", "--runtime", "codex").coverage[0];
+      assert.equal(incomplete.skipped, 2);
+      assert.equal(incomplete.sessions, 0);
+      assert.equal(incomplete.malformed, 1);
+      await write(p(dir, "bad.jsonl"), "{bad\n");
+      await symlink(p(root, "other"), p(dir, "linked.jsonl"));
+      await write(p(dir, "sub.jsonl"), jsonl({ ...meta, payload: { cwd: project, source: { subagent: {} } } }, user));
+      await write(p(dir, "broken.jsonl"), jsonl(meta) + "{broken\n" + jsonl(user));
+      await write(p(dir, "large.jsonl"), jsonl(meta, { type: "turn_context", payload: {} }, user) +
+        " ".repeat(12 * 1024 * 1024) + jsonl(user));
+      const report = cli("review", "--runtime", "codex");
+      assert.deepEqual(report.candidates, []);
+      assert.equal(report.coverage[0].malformed, 4);
+      assert.equal(report.coverage[0].truncated, 1);
+      const claude = p(home, ".claude/projects", project.replace(/[^a-z0-9]/gi, "-"));
+      await mkdir(claude, { recursive: true });
+      for (let i = 0; i < 520; i++) await writeFile(p(claude, i + ".jsonl"), "");
+      const [bounded] = cli("review", "--runtime", "claude").coverage;
+      assert.equal(bounded.limited, true);
+      assert.equal(bounded.discovered, 501);
+      assert.equal(bounded.inspected, 500);
     }),
   },
 ];

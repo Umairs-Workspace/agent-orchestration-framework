@@ -8,7 +8,7 @@ doc: verification
 | id | enforced by | result | red probe |
 | --- | --- | --- | --- |
 | FF-24001 | `test/arch/command/acd-harness-boundaries.test.mjs` | Passed | Removing the unowned update refusal in memory triggered “must refuse an unowned command”. |
-| FF-24002 | `test/arch/command/acd-harness-boundaries.test.mjs` | pending | pending |
+| FF-24002 | `test/arch/command/acd-harness-boundaries.test.mjs` | Passed | Replacing the checkout predicate with true in memory admitted an extra message. The sibling exclusion assertion failed. |
 
 ## 240/01 · Project setup
 
@@ -18,6 +18,22 @@ Inline self-review checked the paths and installer delegation against ADR-001. T
 
 Independent security review reproduced a config write on a rerun with an external work path. The corrected implementation checks containment before either branch. Both preview and write now refuse the same fixture without changing lock or config. All 38 cases in the focused recheck passed. Codex returned clean on run 20261217T183502323Z-0003.
 
+## 240/02 · History review
+
+On 17 December 2026 AOF ran the same 17 named suites with 202 passing cases. FF-24002 and the work-init CLI cases used synthetic data in isolated runtime directories.
+
+- E1 covered Claude and Codex, repeated events and session IDs, a changed working directory, a sibling checkout, hidden and tool messages, missing, malformed, linked and truncated data.
+- E2 checked the private user and assistant excerpts, an unavailable ID after a change and lack of transcript text in the summary.
+- E3 kept two unrelated test corrections separate. Two sessions asking for Yarn produced a proposal with an allowed exception. A competing request, an existing pin and a competing lockfile each changed the assessment. The project contents stayed intact.
+
+Inline self-review checked the read paths and evidence handoff against ADR-002. The terminal review of two synthetic Codex sessions showed counts, the requested tool, the absent protection, the proposed check and exception and two opaque IDs. The selected directory stayed empty.
+
+Review 20261217T184404233Z-0001 found a coverage blocker and a discovery cost issue. A missing Codex session directory field and a missing turn directory both reproduced with zero reported exclusions. Each fixture now shows a skipped file. The directory walk uses a shared limit of 2,048 entries per runtime. With 520 Claude logs the test saw 501 entries, marked the sample limited and inspected 500 files. The two affected suites passed all 42 cases on the recheck. Independent Codex security review returned clean on run 20261217T184850608Z-0003.
+
+## Milestone gate
+
+Full regression remains due at milestone acceptance. A separate workspace boundary check reported an unaudited Git call and a stale matching entry for packages/work-loop/src/commands/loop.mjs. Both that file and the audit list are unchanged from the base of this build.
+
 ## User sign-off
 
-Pending the operator's own project trial.
+240/02 task 00 E4 remains open. The operator will choose a real project, compare one suggestion with an existing control, defer or dismiss another, and check the original mistake and a legitimate variation in a fresh session. Record the judgement here without private excerpts. See [the trial guide](../../init-harness.md).

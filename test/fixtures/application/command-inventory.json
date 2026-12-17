@@ -4458,8 +4458,13 @@
         "action": {
           "enum": [
             "init",
-            "install"
+            "install",
+            "review",
+            "evidence"
           ]
+        },
+        "evidence": {
+          "type": "string"
         }
       },
       "required": [
@@ -4474,7 +4479,7 @@
         "harness"
       ],
       "spec": {
-        "usage": "aof harness init [dir] [--runtime claude,codex] [--dry-run] [--json]\n       aof harness install [--runtime claude,codex] [--dry-run] [--json]",
+        "usage": "aof harness init [dir] [--runtime claude,codex] [--dry-run] [--json]\n       aof harness install [--runtime claude,codex] [--dry-run] [--json]\n       aof harness review [dir] [--runtime claude,codex] [--json]\n       aof harness evidence <id> [dir] [--runtime claude,codex] [--json]",
         "workspace": false,
         "flags": {
           "runtime": {

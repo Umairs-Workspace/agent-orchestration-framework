@@ -1,11 +1,13 @@
 import { lstat, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { homedir } from "node:os";
 import { readAssetText } from "../asset-base.mjs";
 import { runtimeAssetRoot } from "../model.mjs";
 import { readLock } from "../lock.mjs";
 import { workDirFor } from "../aof-gitignore.mjs";
 import { findProjectConfig, workspacePaths } from "../workspace.mjs";
 import { readConfig } from "../work/headroom.mjs";
+import { reviewHistory } from "./history.mjs";
 
 // Check normal bootstrap writes as well as the files outside the render plan
 // (config, lock, settings and the work directory's additive git files).
@@ -115,15 +117,23 @@ async function initialize({ targetDir, runtimes, dryRun }, { workInitServices, w
 }
 
 export async function runHarness(input, services) {
-  const { env } = services;
+  const { env, workObserve } = services;
   if (!input.runtimes.length || input.runtimes.some(runtime => !["claude", "codex"].includes(runtime))) {
     throw new Error("Select claude, codex or claude,codex.");
   }
   if (input.action === "install") return installCommand(input, env);
-  if (input.action !== "init") {
+  if (!["init", "review", "evidence"].includes(input.action)) {
     throw new Error("Choose a harness action. Run aof harness --help for usage.");
   }
   const targetDir = await realpath(input.targetDir);
   if (!(await lstat(targetDir)).isDirectory()) throw new Error("Choose an existing project directory.");
+  if (input.action !== "init") {
+    if (input.dryRun) throw new Error("History review is already read-only. Omit --dry-run to read history.");
+    if (input.action === "evidence" && !/^[a-f0-9]{16}$/.test(input.evidence)) throw new Error("Use an evidence ID from aof harness review.");
+    return reviewHistory({ targetDir, runtimes: input.runtimes, evidence: input.action === "evidence" ? input.evidence : undefined }, {
+      claude: workObserve.claudeProjectsDir({ cwd: targetDir, env }),
+      codex: path.join(env.CODEX_HOME || path.join(homedir(), ".codex"), "sessions"),
+    });
+  }
   return initialize({ ...input, targetDir }, services);
 }

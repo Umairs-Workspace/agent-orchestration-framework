@@ -113,7 +113,8 @@ The unit of independence is the **story** — boundaries follow real coupling so
 ### Start a project from earlier corrections
 
 From the project root, run `aof harness init --dry-run` to preview setup and
-`aof harness init` to initialize the project.
+`aof harness init` to initialize the project. Optionally run `aof harness review`
+to look for recurring corrections in local Claude and Codex conversations.
 
 For a guided [first run](wiki/init-harness.md), `aof harness install` makes
 `/init-harness` in Claude Code and `$init-harness` in Codex available across

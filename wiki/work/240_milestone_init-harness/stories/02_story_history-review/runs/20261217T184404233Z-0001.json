@@ -1,0 +1,138 @@
+{
+  "runId": "20261217T184404233Z-0001",
+  "itemRef": "240/02",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a28551-92f1-7782-9ee8-0ad08c4d03cf",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a28551-92f1-7782-9ee8-0ad08c4d03cf",
+          "turnId": "01a28551-9377-7c80-9840-eb46275e1084",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 1038768,
+            "output": 3348,
+            "cacheRead": 982494,
+            "cacheCreate": 0,
+            "reasoningOutput": 453,
+            "total": 1042116
+          },
+          "tokens": {
+            "input": 1038768,
+            "output": 3348,
+            "cacheRead": 982494,
+            "cacheCreate": 0,
+            "reasoningOutput": 453,
+            "total": 1042116
+          },
+          "lastActivityAt": "2026-12-17T18:46:57.173Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request"
+        }
+      ],
+      "tokens": {
+        "input": 1038768,
+        "output": 3348,
+        "cacheRead": 982494,
+        "cacheCreate": 0,
+        "reasoningOutput": 453,
+        "total": 1042116
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-17T18:46:57.173Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "240/02",
+      "buildRunId": "20261217T183756716Z-0000",
+      "changeId": "f90b6711fe9b629440fa8a8444ea11851872837c..82c3de9e51c08da842d946ffd70b631f128efd1f",
+      "reviewRunId": "20261217T184404233Z-0001",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "The review can report zero exclusions when it discards an entire incomplete Codex session.",
+          "lens": "security",
+          "file": "packages/core/src/harness/history.mjs",
+          "line": 263,
+          "evidence": "T4 and E1 require coverage and exclusions for incomplete logs. In history.mjs:241–263, a valid JSON session_meta header with no working directory increments inspected, then fails matches and continues without counting a skip or malformed record. The same occurs for a matching header followed by a turn_context with no cwd and a human event, as in work-init.suite.mjs:455–472. Lines 81–89 and 271 discard that session silently. The CLI prints zero sessions, zero skipped, zero malformed and zero truncated for either file alone, hiding the gap in coverage.",
+          "class": "locked-contract-violation"
+        },
+        {
+          "severity": "important",
+          "summary": "The runtime scan limits leave directory discovery unbounded.",
+          "lens": "security",
+          "file": "packages/core/src/harness/history.mjs",
+          "line": 133,
+          "evidence": "T4 and ADR-002 call for bounded log processing. In history.mjs:129–155, logs reads the entire directory and, for Claude, stats every JSONL file and sorts the complete set before yielding the first path. The limits at lines 245–247 only apply after a path is yielded. A directory with 10,000 Claude logs therefore requires 10,000 metadata lookups before the 500-file sample even starts. Memory and filesystem work still grow with the full history.",
+          "class": "production-defect"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "T4 and E1 require coverage and exclusions for incomplete logs. In history.mjs:241–263, a valid JSON session_meta header with no working directory increments inspected, then fails matches and continues without counting a skip or malformed record. The same occurs for a matching header followed by a turn_context with no cwd and a human event, as in work-init.suite.mjs:455–472. Lines 81–89 and 271 discard that session silently. The CLI prints zero sessions, zero skipped, zero malformed and zero truncated for either file alone, hiding the gap in coverage.",
+          "file": "packages/core/src/harness/history.mjs",
+          "lens": "security",
+          "line": 263,
+          "class": "locked-contract-violation",
+          "finding": "The review can report zero exclusions when it discards an entire incomplete Codex session."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-17T18:44:04.233Z",
+  "updatedAt": "2026-12-17T18:46:58.059Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-17T18:44:05.335Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      }
+    },
+    "roles": {}
+  }
+}

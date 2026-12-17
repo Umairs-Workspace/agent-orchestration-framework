@@ -5,7 +5,7 @@ doc: state
 
 ## Progress
 
-AOF promoted the existing draft from the backlog. Original base `42b07d15162afaea8328ff8f8104cc98dc4acfe0`. The earlier prototype is input to the build. The setup build passed 198 named checks. Both plans include security review. AOF reported decision review off. The diagram-design generator is unavailable. [Operator trial](../../init-harness.md) and [integrated UAT](../backlog/uat_self-evolving-harness/SESSION.md) remain separate.
+AOF promoted the existing draft from the backlog. Original base `42b07d15162afaea8328ff8f8104cc98dc4acfe0`. The earlier prototype is input to the build. The setup build passed 198 named checks. AOF accepted project setup. History review passed 202 checks and awaits operator sign-off on 240/02 E4. Both independent security reviews finished clean. Full regression is due at milestone acceptance. AOF reported decision review off. The diagram-design generator is unavailable. [Operator trial](../../init-harness.md) and [integrated UAT](../backlog/uat_self-evolving-harness/SESSION.md) remain separate.
 
 ## Notes & decisions in flight
 
@@ -19,6 +19,6 @@ The prototype used a spec acceptance list despite acceptance-criteria delivery. 
 
 ## Verification
 
-- [ ] Verify safe bootstrap, preservation and conflict handling.
-- [ ] Verify scoped review, evidence and usable suggestions.
+- [x] Verify safe bootstrap, preservation and conflict handling.
+- [x] Verify scoped review, evidence and usable suggestions.
 - [ ] Operator trials their chosen project and evaluates a fresh decision.

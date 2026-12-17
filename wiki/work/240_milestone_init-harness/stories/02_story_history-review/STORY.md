@@ -4,7 +4,7 @@ number: 02
 slug: history-review
 title: "Learn from corrections in earlier conversations"
 parent: 240
-status: not-started
+status: in-review
 owner: product-owner
 created: 2026-12-17
 updated: 2026-12-17
@@ -23,7 +23,7 @@ As a project maintainer I want to see which earlier corrections deserve attentio
 
 ## Tasks
 
-- [ ] `tasks/00_history-review.feature` — Learn from corrections in earlier conversations
+- [x] `tasks/00_history-review.feature` — Learn from corrections in earlier conversations
 
 ## Notes
 
