@@ -1,15 +1,15 @@
 {
   "runId": "20261217T080018578Z-0001",
   "itemRef": "235",
-  "state": "running",
+  "state": "done",
   "attempt": 1,
-  "outcome": null,
+  "outcome": "done",
   "sessionId": null,
   "brief": {
     "phase": "build"
   },
   "createdAt": "2026-12-17T08:00:18.578Z",
-  "updatedAt": "2026-12-17T08:00:18.578Z",
+  "updatedAt": "2026-12-17T08:33:25.470Z",
   "failureReason": null,
   "heartbeatAt": null,
   "retryOf": null,

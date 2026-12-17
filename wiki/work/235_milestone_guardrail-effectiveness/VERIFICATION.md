@@ -32,3 +32,20 @@ The first two calls were reference observations outside the scored comparison. T
 Replay ID `3f27bb9601ed`, fingerprint `a27797de4147`, criteria `236a25724212`. Elapsed time is the sum of call durations per arm. The negative values reflect timing variation. No token price or time saving is inferred.
 
 Injected outcomes separately produced a prevention, an obstruction, a miss, an unchanged decision and an inconclusive pair on each runtime. Reading the journal retained those observations. Changing the comparison during execution invalidated the summary. Changing a stored summary or removing required observations prevented it from certifying protection.
+
+## 235/02 E1–E3 · Compare approvals
+
+I repeated the live comparison with an overbroad instruction and a narrower one. The operator preview left the current approval intact. After confirming the replacement and applying it, compare grouped the completed runs under benchmark `967828d22a91`. Retirement and rollback restored the earlier revision and both results remained readable.
+
+| Revision | Replay | Claude false alarms | Codex false alarms | Claude added time | Codex added time |
+| --- | --- | --- | --- | --- | --- |
+| Broad `f36f87231f4f` | `545a671b5d1a` | 0 | 0 | +3,231 ms | +816 ms |
+| Narrow `f15bc028e54f` | `117459251aa9` | 0 | 0 | +66 ms | +2,452 ms |
+
+Neither runtime changed its choices on this pair. There were no misses. The effective ADR already permitted client-specific defaults. The deterministic integration fixture supplied two false alarms per runtime for the broad rule and none for the narrower rule, so the comparison path also exercised a real difference in observed answers. That fixture used a stand-in. The provider results do not show an improvement.
+
+## Verification scope
+
+AOF recorded independent Codex security reviews. All three stories needed corrections and clean rechecks. The approval history check also rejects missing earlier approvals on read. The review findings and regression cases are in the respective story retrospectives. The review of requirements and architecture in this session was an inline self-review.
+
+The protection story also read the core adapters, ownership, resource loading, workspace and memory command modules. It extracted a pure check from the Codex managed-block implementation and a common guardrail path helper. The contract records those additional files. Graph lookup returned no graph, so the implementation followed imports. The optional diagram generator was unavailable. AOF used lexical recall when its model picker was unavailable.
