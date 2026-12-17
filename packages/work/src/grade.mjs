@@ -135,12 +135,16 @@ function looksLikeTap(lines) {
 // `cases` is `[{ name, status }]` in EMITTED order, `status` one of CASE_STATUSES or null.
 // `failures` is `[{ case, message, scenario, file }]` — `scenario` ALWAYS null here, because no
 // join is performed at this layer and an absent join is not an unjoined one (ADR-006 §4).
-export function normaliseTap(text) {
+export function normaliseTap(text, { forEvidence = false } = {}) {
   const lines = String(text ?? "").split(/\r?\n/);
   if (!looksLikeTap(lines)) return { ok: false, cases: [], failures: [] };
 
   const cases = [];
   const failures = [];
+  // A flat workspace run can concatenate several TAP plans, including empty
+  // workspaces. A partial report cannot prove a control even after a pass.
+  let planned = null;
+  let results = 0;
   let fileBoundary = 0;
   const failureByCase = new Map();
   // Announced-but-not-yet-resolved case names, in announcement order.
@@ -200,7 +204,9 @@ export function normaliseTap(text) {
     // A diagnostic block only ever describes the result line IMMEDIATELY before it, so any
     // other structural line ends the last case's claim on one. Without this, a `type:
     // 'suite'` block appearing later in the document could withdraw an unrelated case.
+    if (forEvidence && /^\s*Bail out!/u.test(line)) return { ok: false, cases: [], failures: [] };
     if (VERSION_LINE.test(line) || PLAN_LINE.test(line)) {
+      if (forEvidence && /^1\.\.\d+\s*$/u.test(line)) planned = (planned ?? 0) + Number(line.slice(3));
       closeFailure();
       lastCase = null;
       continue;
@@ -211,12 +217,15 @@ export function normaliseTap(text) {
       closeFailure();
       const [, file, , executed] = fileLine;
       const pending = cases.slice(fileBoundary);
+      if (forEvidence && Number(executed) > pending.length) return { ok: false, cases: [], failures: [] };
       // A zero-case marker can account for an import failure, whose emitted name
       // includes the exact path. It does not claim an unrelated crash.
       const held = Number(executed) === 0
         ? pending.filter((entry) => entry.name.startsWith(`${file} `))
         : pending.slice(-Number(executed));
       for (const entry of held) {
+        // A zero-case marker identifies an import error, never an executed control.
+        if (forEvidence && Number(executed) > 0) entry.file = file;
         const failure = failureByCase.get(entry);
         if (failure) failure.file = file;
       }
@@ -236,6 +245,7 @@ export function normaliseTap(text) {
     const result = RESULT_LINE.exec(line);
     if (result) {
       closeFailure();
+      if (result.groups.indent === "") results += 1;
       const { negated, rest } = result.groups;
       const directive = DIRECTIVE.exec(rest);
       const name = (directive ? rest.slice(0, directive.index) : rest).trim();
@@ -243,7 +253,7 @@ export function normaliseTap(text) {
       const pending = announced.indexOf(name);
       if (pending >= 0) announced.splice(pending, 1);
 
-      const skipped = directive != null && directive.groups.directive.toLowerCase() === "skip";
+      const skipped = directive != null && (forEvidence || directive.groups.directive.toLowerCase() === "skip");
       const status = skipped ? "skipped" : negated ? "failed" : "passed";
       lastCase = { name, status };
       cases.push(lastCase);
@@ -276,16 +286,19 @@ export function normaliseTap(text) {
   // settle — enumerated under its emitted name, carrying NO status.
   for (const name of announced) cases.push({ name, status: null });
 
+  if (forEvidence && (yamlDepth > 0 || (planned != null && planned !== results))) {
+    return { ok: false, cases: [], failures: [] };
+  }
   return { ok: true, cases, failures };
 }
 
 // normaliseReport(text, format) — the ONE door. The normaliser is looked up BY the declared
 // format and no other format's normaliser is ever tried against the text: a declared format
 // with no normaliser is NAMED, never guessed.
-export function normaliseReport(text, format) {
+export function normaliseReport(text, format, options) {
   const entry = Object.prototype.hasOwnProperty.call(REPORT_FORMATS, format) ? REPORT_FORMATS[format] : null;
   if (entry == null) return { ok: false, cases: [], failures: [] };
-  return entry.normalise(text);
+  return entry.normalise(text, options);
 }
 
 // ------------------------------------------------------------------ the counts ----

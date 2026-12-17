@@ -1,11 +1,12 @@
 import path from "node:path";
 import { readFile } from "node:fs/promises";
+import { isSuiteFile } from "../testing/suites.mjs";
 import { readWorkItemView } from "../store/work-item-store.mjs";
 import { limitRecord } from "../audit/reads.mjs";
 import { agentModeFromConfig, promptVersionFromConfig } from "@aof/contracts/agent-mode";
 
 // Core supplies configured graph, audit and application policy services.
-export function createAuditCommand({ loadLoops, AUDIT_ENVELOPE_KEYS, escalates, runAudit, AOF_HOOK_MARKER, claudeSettingsPath, ROLE_WORDS, HELPER_AGENTS = [], declaredBoundValues }) {
+export function createAuditCommand({ loadLoops, AUDIT_ENVELOPE_KEYS, escalates, runAudit, runEvidence, launchRunner, resolveTestToolchain, FILE_TOKEN, walkSuiteFiles, AOF_HOOK_MARKER, claudeSettingsPath, ROLE_WORDS, HELPER_AGENTS = [], declaredBoundValues }) {
 // work:audit — THE INSTRUMENT AUDIT. Milestone 59 / story 04. ADR-002 §1/§2, ADR-006, ADR-007 §1.
 //
 // A SIBLING of `work:doctor` on the SAME command core, and deliberately not a sixth doctor lane.
@@ -205,10 +206,16 @@ const auditCommand = {
     const { all, items, considered } = await registerItems(ctx.workspace);
     const { settings, settingsPath } = await readAuditedSettings(repoRoot);
 
+    const { config } = ctx.workspace;
+    const project = config?.work?.test === undefined ? null : {
+      compiled: resolveTestToolchain(config, { projectRoot: repoRoot }),
+      launchRunner, walkSuiteFiles, isSuiteFile, FILE_TOKEN,
+    };
     const report = await runAudit({
       repoRoot,
       model,
       items,
+      ...(project && { evidence: (options) => runEvidence({ ...options, project }) }),
       // 77/ADR-008 §5 — the facts the family may not read for itself, resolved at this boundary.
       markerKey: AOF_HOOK_MARKER,
       settings,

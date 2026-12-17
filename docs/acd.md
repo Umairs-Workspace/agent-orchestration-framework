@@ -181,6 +181,12 @@ authored by the governing session, never by a subagent.
   `depends:` edges resolve. Refuses to accept a red stream.
 - `aof work doctor` – health: unresolved controls, over-budget documents, register duplicates,
   drift between a record and its folder.
+- `aof work audit <NN> --strict` reruns each cited fitness control. Milestone acceptance runs
+  the same scoped audit. When `work.test` is configured, its `selectArgs` must include `{file}`.
+  The runner must identify the suite in TAP output through a `# file <path> <seconds> <count>`
+  marker or a flat `<path> > <case>` title. A workspace-relative path must uniquely identify
+  the cited suite. Skipped, incomplete or unidentifiable results cannot confirm a control.
+  Projects without `work.test` retain the built-in driver for exported test arrays.
 - `aof work regression-gate <NN>` – a milestone is accepted only after the whole suite ran on a
   clean checkout and the run is recorded; story-scoped greens are never enough. The gate runs
   `work.test.gate` when the project declares one (this repository declares its sharded runner),

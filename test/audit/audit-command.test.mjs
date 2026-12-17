@@ -263,17 +263,17 @@ const helperRoutingTests = [
 // acceptance carries a recorded --gate-override. The move runs through the registered verb.
 const ACCEPT_OVERRIDE = "fixture: no regression gate in a throwaway repository";
 
-function acceptanceRegisters(control, { register = true } = {}) {
+function acceptanceRegisters(control, { register = true, count = "" } = {}) {
   const architecture = register
     ? ["# 230 · acceptance", "", "## Fitness functions", "", "| id | invariant | enforced by (arch-test) | from |", "|---|---|---|---|", `| **FF-23001** | the gate holds | \`${control}\` | ADR-001 |`, ""].join("\n")
     : ["# 230 · acceptance", "", "## ADR-001: a decision", "", "**Status:** Accepted", ""].join("\n");
-  const verification = ["# 230 · verification", "", "## Fitness functions", "", "| id | enforced by | result | red probe |", "|---|---|---|---|", `| **FF-23001** | \`${control}\` | **GREEN** — it holds | - |`, ""].join("\n");
+  const verification = ["# 230 · verification", "", "## Fitness functions", "", "| id | enforced by | result | red probe |", "|---|---|---|---|", `| **FF-23001** | \`${control}\`${count} | **GREEN** — it holds | - |`, ""].join("\n");
   return { architecture, verification };
 }
 
 const docOf = (type, fields, title) => ["---", `type: ${type}`, ...Object.entries(fields).map(([key, value]) => `${key}: ${value}`), `title: "${title}"`, "created: 2026-12-01", "updated: 2026-12-01", "---", `# ${title}`, ""].join("\n");
 
-async function withAcceptanceFixture({ control = "test/arch/green.test.mjs", register = true, auditor = true, milestone = "230", milestoneStatus = "in-review", storyStatus = "done" } = {}, body) {
+async function withAcceptanceFixture({ test, count, control = "test/arch/green.test.mjs", register = true, auditor = true, milestone = "230", milestoneStatus = "in-review", storyStatus = "done" } = {}, body) {
   const home = await mkdtemp(path.join(os.tmpdir(), "aof-accept-home-"));
   try {
     await withControlFixtureRepo(async (dir) => {
@@ -282,13 +282,13 @@ async function withAcceptanceFixture({ control = "test/arch/green.test.mjs", reg
       const sDir = path.join(mDir, "stories", "00_story_only");
       await mkdir(path.join(root, ".aof", "controls"), { recursive: true });
       await mkdir(sDir, { recursive: true });
-      await writeFile(path.join(root, ".aof", "aof.config.json"), `${JSON.stringify({ name: "fixture", work: { dir: "./wiki/work" } }, null, 2)}\n`, "utf8");
+      await writeFile(path.join(root, ".aof", "aof.config.json"), `${JSON.stringify({ name: "fixture", work: { dir: "./wiki/work", test } }, null, 2)}\n`, "utf8");
       // The auditor record `aof work init` installs in every project, so the audit has an actor to escalate to and
       // raises no registry error of its own: the findings each case reads are the milestone's.
       if (auditor) await writeFile(path.join(root, ".aof", "controls", "instrument-audit.md"), await readFile(path.join(repoRoot, "packages", "acd", "assets", "controls", "instrument-audit.md"), "utf8"), "utf8");
       await writeFile(path.join(mDir, "SPEC.md"), docOf("milestone", { number: milestone, slug: "acceptance", status: milestoneStatus, depends: "[]" }, `${milestone} · acceptance`), "utf8");
       await writeFile(path.join(sDir, "STORY.md"), docOf("story", { number: "00", slug: "only", parent: milestone, status: storyStatus }, `${milestone}/00 · only`), "utf8");
-      const { architecture, verification } = acceptanceRegisters(control, { register });
+      const { architecture, verification } = acceptanceRegisters(control, { register, count });
       await writeFile(path.join(mDir, "ARCHITECTURE.md"), architecture, "utf8");
       await writeFile(path.join(mDir, "VERIFICATION.md"), verification, "utf8");
       // A real repository with one commit: the recorded --gate-override names its HEAD.
@@ -300,7 +300,8 @@ async function withAcceptanceFixture({ control = "test/arch/green.test.mjs", reg
       const ctx = { workspace, globalWorkStoreOptions: { env }, effectsJournalOptions: { env } };
       const statusOf = async (dirPath, doc) => (await readFile(path.join(dirPath, doc), "utf8")).match(/^status: (.+)$/mu)[1].trim();
       const move = (ref, status, extra = {}) => _aofApplication.invoke("work:status", { ref, status, ...extra }, ctx);
-      await body({ root, move, milestoneStatus: () => statusOf(mDir, "SPEC.md"), storyStatus: () => statusOf(sDir, "STORY.md") });
+      const audit = () => _aofApplication.invoke("work:audit", { scope: milestone }, ctx);
+      await body({ root, move, audit, milestoneStatus: () => statusOf(mDir, "SPEC.md"), storyStatus: () => statusOf(sDir, "STORY.md") });
     });
   } finally {
     await rm(home, { recursive: true, force: true });
@@ -318,7 +319,65 @@ async function refusedWith(promise) {
 const codesOf = (findings) => findings.map((finding) => finding.code);
 const acceptCase = (name, options, body) => ({ name: `228/01 task 01 ${name}`, run: () => withAcceptanceFixture(options, body) });
 
+const selectedControl = "app/src/one/check.test.ts";
+const selectedRunner = {
+  command: process.execPath, args: ["never-run-the-whole-tree.mjs"], selectProgramArgs: ["selected.mjs"],
+  roots: ["app/src", "other/src"], suiteSuffixes: [".test.ts"], selectArgs: ["--only", "{file}"],
+  deadlineMs: 5000, report: { format: "tap" },
+};
+
+async function writeSelectedRunner(root, tap, exit = 0) {
+  await mkdir(path.join(root, "app/src/one"), { recursive: true });
+  await writeFile(path.join(root, selectedControl), "throw new Error('use the project runner');");
+  await writeFile(path.join(root, "selected.mjs"), [
+    'import assert from "node:assert/strict";',
+    `assert.deepEqual(process.argv.slice(2), ["--only", "${selectedControl}"]);`,
+    `console.log(${JSON.stringify(tap)});`,
+    `process.exitCode = ${exit};`,
+  ].join("\n"));
+}
+
 const milestoneAuditGateTests = [
+  acceptCase("the declared selection proves a workspace-relative control at acceptance", { test: selectedRunner, control: selectedControl, count: " (1 case)" }, async ({ root, move, milestoneStatus }) => {
+    await writeSelectedRunner(root, "TAP version 13\n1..0\nTAP version 13\n1..2\nok 1 - src/two/check.test.ts > sibling\nok 2 - src/one/check.test.ts > holds # time=2ms");
+    const moved = await move("230", "done", { gateOverride: ACCEPT_OVERRIDE });
+    assert.equal(await milestoneStatus(), "done");
+    assert.deepEqual(codesOf(moved.audit.warnings), ["evidence-registration-unchecked"]);
+  }),
+  acceptCase("a project failure blocks acceptance and reports the failing case", { test: selectedRunner, control: selectedControl }, async ({ root, move, milestoneStatus }) => {
+    await writeSelectedRunner(root, "1..1\nnot ok 1 - src/one/check.test.ts > bounded # time=5ms\n  expected a limit", 1);
+    const error = await refusedWith(move("230", "done", { gateOverride: ACCEPT_OVERRIDE }));
+    assert.equal(error.code, "audit-red");
+    assert.ok(error.detail.errors.some((finding) => finding.code === "evidence-contradicted" && /bounded: expected a limit/u.test(finding.message)));
+    assert.equal(await milestoneStatus(), "in-review");
+  }),
+  acceptCase("a scoped audit refuses vacuous, unrelated, skipped, ambiguous or contradictory output", { test: selectedRunner, control: selectedControl }, async ({ root, audit }) => {
+    const green = "ok 1 - src/one/check.test.ts > holds";
+    for (const [tap, exit = 0] of [
+      ["TAP version 13\n1..0"], ["not a report"], ["ok 1 - src/two/check.test.ts > sibling"],
+      ["ok 1 - check.test.ts > unknown"], [green + " # SKIP"], [green + " # TODO"],
+      [green + "\nok 2 - src/one/check.test.ts > pending # SKIP"], [green, 1], [green + "\nBail out!"],
+      ["1..2\n" + green], [green + "\n---"], [`ok - a\n# file ${selectedControl} 0.1 2`],
+    ]) {
+      await writeSelectedRunner(root, tap, exit);
+      assert.ok(codesOf((await audit()).findings).includes("evidence-unrunnable"), tap);
+    }
+    await mkdir(path.join(root, "other/src/one"), { recursive: true });
+    await writeFile(path.join(root, "other/src/one/check.test.ts"), "");
+    await writeSelectedRunner(root, green);
+    assert.ok(codesOf((await audit()).findings).includes("evidence-unrunnable"));
+    await writeSelectedRunner(root, `ok - exact file\n# file ${selectedControl} 0.03 1`);
+    assert.deepEqual(codesOf((await audit()).findings), ["evidence-registration-unchecked"]);
+  }),
+  acceptCase("an excluded control cannot be confirmed by its native export", { test: { ...selectedRunner, roots: ["test"], suiteSuffixes: [".test.mjs"], exclude: [{ paths: ["test/arch/**"], why: "fixture" }] } }, async ({ audit }) => {
+    const report = await audit();
+    assert.ok(report.findings.some((finding) => finding.code === "evidence-unrunnable" && /outside the declared test selection/u.test(finding.message)));
+  }),
+  acceptCase("no selection template never launches the full runner or falls back to the native driver", { test: { ...selectedRunner, selectArgs: [], args: ["-e", "require('fs').writeFileSync('ran', '')"] } }, async ({ root, audit }) => {
+    const report = await audit();
+    assert.ok(report.findings.some((finding) => finding.code === "evidence-unrunnable" && /selectArgs/u.test(finding.message)));
+    assert.equal((await readdir(root)).includes("ran"), false);
+  }),
   acceptCase("E8 · a warning-only audit lets the milestone be accepted and is reported", {}, async ({ move, milestoneStatus }) => {
     const moved = await move("230", "done", { gateOverride: ACCEPT_OVERRIDE });
     assert.equal(await milestoneStatus(), "done");

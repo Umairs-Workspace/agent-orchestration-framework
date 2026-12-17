@@ -1,4 +1,5 @@
 import path from "node:path";
+import { normaliseReport } from "../grade.mjs";
 import { stat } from "node:fs/promises";
 import { fitnessDeclarations, redProbeRows } from "./controls.mjs";
 import { limitRecord, readFinding, readRecord } from "./reads.mjs";
@@ -60,9 +61,9 @@ export function createAuditEvidence({ runBounded, DEFAULT_DEADLINE_MS, attempted
 //
 // 66/ADR-004 §2's refusal is honoured exactly: nothing here imports project code, because
 // importing a cited module executes its module scope inside the aof process. Every execution goes
-// through `./spawn.mjs` — deadline, kill on expiry, captured output, observed exit code — and the
-// thing it starts is `scripts/drive-control.mjs`, a PROGRAM this family spawns rather than a module
-// it loads. `node --test <control>` is not used and cannot be: 56 measured it reporting
+// through the bounded process seam. A declared work.test selects the cited file and reports
+// its cases. Only projects without that declaration use the standalone array driver.
+// `node --test <control>` is not used and cannot be: 56 measured it reporting
 // "pass 883, fail 0" while 862 of 864 files executed none of their entries.
 //
 // ── WHAT COULD NOT BE RUN SAYS SO, AND NEVER PASSES FOR HAVING BEEN TRIED ────────────────────
@@ -585,6 +586,77 @@ async function driveControl({
   });
 }
 
+// A selection can fan out to several workspaces. Accept a workspace-relative
+// path only when it identifies one suite across all declared roots. Never
+// infer execution from an exit code, the selection argument or a basename.
+function projectRunner(repoRoot, { compiled, launchRunner, walkSuiteFiles, isSuiteFile, FILE_TOKEN }) {
+  const { toolchain } = compiled;
+  let suites;
+  const owners = new Map();
+  async function identifies(file, control) {
+    if (!file) return false;
+    const relative = file.replaceAll("\\", "/").replace(/^\.\//u, "");
+    if (relative === control) return true;
+    if (!relative.includes("/") || !control.endsWith(`/${relative}`)) return false;
+    if (!owners.has(relative)) {
+      suites ??= (await Promise.all(toolchain.roots.map((root) =>
+        walkSuiteFiles(repoRoot, root, toolchain.suiteSuffixes)))).flat();
+      const matches = new Set(suites.filter((suite) => suite === relative || suite.endsWith(`/${relative}`)));
+      owners.set(relative, matches.size === 1 ? [...matches][0] : null);
+    }
+    return owners.get(relative) === control;
+  }
+
+  return async ({ control, deadlineMs, spawn }) => {
+    const absent = (detail, status = "not-started", attempted = "work.test") => Object.freeze({
+      control, status, attempted, deadlineMs, message: null, cases: null, caseReports: null,
+      detail: `${attempted}: ${detail}`,
+    });
+    if (!compiled.ok) return absent(compiled.message);
+    if (!toolchain.selectArgs.some((arg) => arg.includes(FILE_TOKEN))) {
+      return absent("work.test.selectArgs must include {file} to rerun a single control");
+    }
+    if (control.startsWith("-") || control.split("/").includes("..")
+      || !isSuiteFile(control, toolchain.roots, toolchain.suiteSuffixes, toolchain.exclude)) {
+      return absent(`${control} is outside the declared test selection`);
+    }
+
+    const result = await launchRunner({ ...toolchain, deadlineMs }, [control], { cwd: repoRoot, launch: spawn });
+    const { attempted, outcome, exitCode, stdout, stderr } = result;
+    if (outcome !== "exited") return absent(result.message, outcome, attempted);
+    const report = normaliseReport(stdout, toolchain.report.format, { forEvidence: true });
+    const unverified = (reason) => {
+      const detail = stderr.trim().split("\n").slice(-2).join(" | ");
+      return absent(`${reason} (exit ${exitCode})${detail ? ` — ${detail}` : ""}`, "not-started", attempted);
+    };
+    if (!report.ok) return unverified("unreadable or incomplete test report");
+
+    const cases = [];
+    let incomplete;
+    const diagnostics = new Map(report.failures.map((failure) => [failure.case, failure.message]));
+    for (const entry of report.cases) {
+      // The native TAP producer marks groups with # file. Flat TAP producers
+      // prefix each test title with its file and suite hierarchy.
+      const file = entry.file ?? entry.name.match(/^(.+?) > /u)?.[1];
+      if (!(await identifies(file, control))) continue;
+      if (entry.status !== "passed" && entry.status !== "failed") {
+        incomplete ??= entry.name;
+        continue;
+      }
+      const name = entry.name.replace(/ # time=[\d.]+ms$/u, "");
+      cases.push(Object.freeze({ name, ok: entry.status === "passed", message: diagnostics.get(entry.name) ?? null }));
+    }
+    const message = observedMessage(cases);
+    if (incomplete) return unverified(`skipped or incomplete case: ${incomplete}${message ? ` — ${message}` : ""}`);
+    if (!cases.length) return unverified(`no executed cases identified ${control}`);
+    if (exitCode == null || (exitCode !== 0 && message == null)) return unverified("the runner failed without a failure attributable to this control");
+    return Object.freeze({
+      control, status: "ran", attempted, deadlineMs, message, cases: cases.length, caseReports: Object.freeze(cases),
+      detail: `${attempted} exited ${exitCode} having run ${cases.length} case(s) in ${control}`,
+    });
+  };
+}
+
 // Resolve, then check registration, then run. Each refusal names WHAT WAS TRIED, and the three are
 // three verdicts rather than one: the path it tried to resolve, the runner it looked in, and the
 // deadline it applied (02_evidence-that-cannot-run-says-so.feature).
@@ -597,6 +669,7 @@ async function observeControl({
   execPath = nodeExecutable(),
   driveProgram = DRIVE_PROGRAM,
   exists = onDisk,
+  runner = null,
 } = {}) {
   const absolute = path.resolve(repoRoot ?? ".", control);
   if (!(await exists(absolute))) {
@@ -613,6 +686,7 @@ async function observeControl({
       detail: `${control} is a file on disk and ${registration.runner ?? "the configured runner"} assembles nothing named by it — a control no runner reaches never runs, so re-running it here would be evidence about something CI does not execute`,
     });
   }
+  if (runner) return await runner({ control, deadlineMs, spawn });
   return await driveControl({ repoRoot, control, deadlineMs, spawn, execPath, driveProgram });
 }
 
@@ -675,10 +749,11 @@ function scopeMatches(item, scope) {
 // says which item it read and how many rows it re-ran.
 async function runEvidence({
   repoRoot,
+  project = null,
   items = [],
   scope = null,
   registration = null,
-  deadlineMs = DEFAULT_DEADLINE_MS,
+  deadlineMs = null,
   deadlines = null,
   spawn = runBounded,
   execPath = nodeExecutable(),
@@ -686,6 +761,7 @@ async function runEvidence({
   exists = onDisk,
   observe = observeControl,
 } = {}) {
+  const runner = project && projectRunner(repoRoot, project);
   const inScope = (items ?? []).filter((item) => scopeMatches(item, scope));
   // Whether the registration question was ASKED. `null` is a legitimate caller state — 59/04 joins
   // the census to this lane — but it is never a silent one.
@@ -743,8 +819,8 @@ async function runEvidence({
       // A control cited by more than one row is run FOR EACH ROW it is cited by; nothing is
       // memoised by control path, so no row's verdict can be inferred from another's.
       for (const control of recorded.controls) {
-        const bound = deadlines?.[control] ?? deadlineMs;
-        const observation = await observe({ repoRoot, control, registration, deadlineMs: bound, spawn, execPath, driveProgram, exists });
+        const bound = deadlines?.[control] ?? deadlineMs ?? project?.compiled.toolchain?.deadlineMs ?? DEFAULT_DEADLINE_MS;
+        const observation = await observe({ repoRoot, control, runner, registration, deadlineMs: bound, spawn, execPath, driveProgram, exists });
         const verdict = verdictFor(recorded, observation);
         const size = sizeFor(recorded, observation);
         const executed = observation?.status === "ran";

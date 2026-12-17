@@ -270,7 +270,7 @@ export function assembleApplication({ env = process.env, base = createBaseServic
   const workAuditSeamLiveness = assembleWorkAuditSeamLiveness({ workAuditCensusServices: workAuditCensus, codeRelationsServices: codeRelations });
   const workAuditDeclaredBounds = assembleWorkAuditDeclaredBounds({  });
   const workAuditReport = assembleWorkAuditReport({ workAuditCensusServices: workAuditCensus, workAuditEvidenceServices: workAuditEvidence, workAuditPromptLayerServices: workAuditPromptLayer, workAuditSeamLivenessServices: workAuditSeamLiveness, workAuditDeclaredBoundsServices: workAuditDeclaredBounds });
-  const commandsAudit = assembleCommandsAudit({ workLoopsServices: workLoops, workAuditReportServices: workAuditReport, workAuditPromptLayerServices: workAuditPromptLayer, workAuditDeclaredBoundsServices: workAuditDeclaredBounds });
+  const commandsAudit = assembleCommandsAudit({ workLoopsServices: workLoops, workToolchainServices: workToolchain, workAuditCensusServices: workAuditCensus, workAuditEvidenceServices: workAuditEvidence, workAuditReportServices: workAuditReport, workAuditPromptLayerServices: workAuditPromptLayer, workAuditDeclaredBoundsServices: workAuditDeclaredBounds });
   const workRead = assembleWorkRead({ cacheReadServices: cacheRead, degradeServices: degrade, meshWorktreeServices: meshWorktree });
   const effectsOutbox = assembleEffectsOutbox({ effectsJournalServices: effectsJournal, effectsDispatchServices: effectsDispatch, degradeServices: degrade });
   const effectsAssignmentTransitions = assembleEffectsAssignmentTransitions({ effectsTableServices: effectsTable, effectsJournalServices: effectsJournal, effectsDispatchServices: effectsDispatch, effectsOutboxServices: effectsOutbox, degradeServices: degrade });
