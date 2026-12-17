@@ -1,0 +1,139 @@
+{
+  "runId": "20261217T080021619Z-0000",
+  "itemRef": "235/00",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "235/00",
+      "node": null,
+      "buildRunId": "20261217T080021619Z-0000",
+      "baseline": "631a4bf2ac9ae7bfbfd61c5325ec55d2c622e2d9",
+      "work": "wiki/work",
+      "tasks": "wiki/work/235_milestone_guardrail-effectiveness/stories/00_story_protection-health/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/guardrails/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/guardrails.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/testing/acd-source-directory-budget.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/health.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/guidance-rules.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/work/memory.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/knowledge/src/memory.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/knowledge/src/memory/recall-pick.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/knowledge/test/memory-recall-pick.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/guidance-rules.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/memory/recall-pick-model.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-guardrail-permission.test.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/core/src/application/bindings/commands/test.mjs",
+        "packages/core/src/application/bindings/commands/work/memory.mjs",
+        "packages/core/src/codex-settings.mjs",
+        "packages/core/src/guidance-rules.mjs",
+        "packages/knowledge/src/memory.mjs",
+        "packages/knowledge/src/memory/recall-pick.mjs",
+        "packages/knowledge/test/memory-recall-pick.suite.mjs",
+        "packages/work/src/guardrails/effectiveness/health.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "packages/work/src/guardrails/project.mjs",
+        "packages/work/test/guardrails.suite.mjs",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/arch/work/acd-guardrail-permission.test.mjs",
+        "test/bundle/guidance-rules.test.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "wiki/work/235_milestone_guardrail-effectiveness/stories/00_story_protection-health/tasks/00_protection-health.feature"
+      ],
+      "blockers": [],
+      "after": "e6aad08fb13e84f3ea92c7089bcee4c04353f9e1",
+      "paths": [
+        "packages/core/src/application/bindings/commands/test.mjs",
+        "packages/core/src/application/bindings/commands/work/memory.mjs",
+        "packages/core/src/codex-settings.mjs",
+        "packages/core/src/guidance-rules.mjs",
+        "packages/knowledge/src/memory.mjs",
+        "packages/knowledge/src/memory/recall-pick.mjs",
+        "packages/knowledge/test/memory-recall-pick.suite.mjs",
+        "packages/work/src/guardrails/effectiveness/health.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "packages/work/src/guardrails/project.mjs",
+        "packages/work/test/guardrails.suite.mjs",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/arch/work/acd-guardrail-permission.test.mjs",
+        "test/bundle/guidance-rules.test.mjs",
+        "test/fixtures/application/command-inventory.json"
+      ]
+    }
+  },
+  "createdAt": "2026-12-17T08:00:21.619Z",
+  "updatedAt": "2026-12-17T08:05:34.421Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

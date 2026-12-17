@@ -1,0 +1,129 @@
+{
+  "runId": "20261217T080541518Z-0001",
+  "itemRef": "235/00",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "01a28309-1e67-7572-aef4-6af2526cb809",
+  "brief": {
+    "phase": "review",
+    "runtimeObservation": {
+      "version": 1,
+      "runtime": "codex",
+      "turns": [
+        {
+          "sessionId": "01a28309-1e67-7572-aef4-6af2526cb809",
+          "turnId": "01a28309-1ed0-7bf3-9dd8-495d73dd16aa",
+          "baseline": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheCreate": 0,
+            "reasoningOutput": 0,
+            "total": 0
+          },
+          "latest": {
+            "input": 1024833,
+            "output": 3873,
+            "cacheRead": 965123,
+            "cacheCreate": 0,
+            "reasoningOutput": 294,
+            "total": 1028706
+          },
+          "tokens": {
+            "input": 1024833,
+            "output": 3873,
+            "cacheRead": 965123,
+            "cacheCreate": 0,
+            "reasoningOutput": 294,
+            "total": 1028706
+          },
+          "lastActivityAt": "2026-12-17T08:08:23.626Z",
+          "approvalsReviewer": "auto_review",
+          "approvalPolicy": "on-request"
+        }
+      ],
+      "tokens": {
+        "input": 1024833,
+        "output": 3873,
+        "cacheRead": 965123,
+        "cacheCreate": 0,
+        "reasoningOutput": 294,
+        "total": 1028706
+      },
+      "costUsd": null,
+      "costUnavailable": "native-cost-not-reported",
+      "usageUnavailable": null,
+      "lastActivityAt": "2026-12-17T08:08:23.626Z"
+    },
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "blockers",
+      "ref": "235/00",
+      "buildRunId": "20261217T080021619Z-0000",
+      "changeId": "631a4bf2ac9ae7bfbfd61c5325ec55d2c622e2d9..e6aad08fb13e84f3ea92c7089bcee4c04353f9e1",
+      "reviewRunId": "20261217T080541518Z-0001",
+      "findings": [
+        {
+          "severity": "blocker",
+          "summary": "Current guidance can hide a lesson whose promoted check has lost its verification history.",
+          "lens": "security",
+          "file": "packages/work/src/guardrails/effectiveness/health.mjs",
+          "line": 91,
+          "evidence": "T1 / FF-23501, E3. Source review shows that guardrails/index.mjs:113 permits independent guidance for a lesson already promoted to a control. When the check history is missing and the guidance history remains, health.mjs:74 skips the pointer check. Line 91 omits the missing check from the evidence array. With both runtime outputs current, line 96 marks the lesson protected on guidance alone despite the outstanding control pointer. packages/knowledge/src/memory/recall-pick.mjs:62 then drops it before both model and fallback selection. The passing FF-23501 case covers a check in isolation.",
+          "class": "production-defect"
+        }
+      ],
+      "blockers": [
+        {
+          "evidence": "T1 / FF-23501, E3. Source review shows that guardrails/index.mjs:113 permits independent guidance for a lesson already promoted to a control. When the check history is missing and the guidance history remains, health.mjs:74 skips the pointer check. Line 91 omits the missing check from the evidence array. With both runtime outputs current, line 96 marks the lesson protected on guidance alone despite the outstanding control pointer. packages/knowledge/src/memory/recall-pick.mjs:62 then drops it before both model and fallback selection. The passing FF-23501 case covers a check in isolation.",
+          "file": "packages/work/src/guardrails/effectiveness/health.mjs",
+          "lens": "security",
+          "line": 91,
+          "class": "production-defect",
+          "finding": "Current guidance can hide a lesson whose promoted check has lost its verification history."
+        }
+      ],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-17T08:05:41.518Z",
+  "updatedAt": "2026-12-17T08:08:24.535Z",
+  "failureReason": null,
+  "heartbeatAt": "2026-12-17T08:05:42.472Z",
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "codex",
+    "runtimeSource": "flag",
+    "transport": "app-server-stdio",
+    "profile": "codex-app-server-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "build": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      },
+      "verify": {
+        "model": "gpt-6.3-astra",
+        "modelSource": "runtime-default",
+        "effort": "high",
+        "effortSource": "default"
+      }
+    },
+    "roles": {}
+  }
+}

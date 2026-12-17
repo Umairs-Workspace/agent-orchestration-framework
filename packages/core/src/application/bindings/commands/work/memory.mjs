@@ -64,10 +64,18 @@ export function assembleCommandsWorkMemory({ workMemoryServices, commandsResolve
     return asked.outcome === MODEL_ASK.answered ? { answer: asked.text, model } : { code: ASK_MISSES[asked.outcome] ?? PICK_MISS.failed, model };
   };
 
+  // Re-evaluate on each block. The workspace can change between calls on the
+  // same application, including drift in just one generated runtime output.
+  const checkProtection = async (workspace, candidates) => {
+    const { lessonProtection } = await import("@aof/work/guardrails");
+    const { guidanceDelivery } = await import("../../../../guidance-rules.mjs");
+    return lessonProtection(workspace, candidates, guidanceDelivery);
+  };
+
   // `aof memory status` says whether this node can make the pick (201/ADR-004 §6). Added here,
   // after the seam answers, because resolving an executable is core's: it starts no process.
   const runMemoryVerbHere = async (input, options) => {
-    const result = await runMemoryVerb(input, options);
+    const result = await runMemoryVerb(input, { ...options, checkProtection });
     const pick = input?.verb === "status" ? result?.config?.recall?.pick : null;
     if (pick?.enabled) pick.claude = resolvePickExecutable().unavailable ?? "resolves";
     return result;

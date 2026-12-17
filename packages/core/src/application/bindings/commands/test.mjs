@@ -57,5 +57,6 @@ export function assembleCommandsTest({ workAuditCensusServices, workTestChangedS
   // `testRecord` is returned for the regression gate's binding (190/02): the gate records through the
   // same leaf, so there is one store and one writer.
   const askEvaluator = async request => (await import("../../../commands/advise.mjs")).evaluateRetrospective(request);
-  return { guardrailCommand: createGuardrailCommand(testCommand, { readRuns, askEvaluator }), ALL_IN_STORY_WORK, FAILED_NO_RED, FAILED_UNATTRIBUTED, FIX_ROUND_LINE, FIX_STOPPED, FORM_CONFLICT, FORM_MISSING, NO_FORM, NOT_A_SUITE, REASON_MISSING, TEST_FORMS, baselineServices, chainStop, runTest, storyWorkOf, testCommand, testRecord };
+  const guidanceDelivery = async (...args) => (await import("../../../guidance-rules.mjs")).guidanceDelivery(...args);
+  return { guardrailCommand: createGuardrailCommand(testCommand, { readRuns, askEvaluator, guidanceDelivery }), ALL_IN_STORY_WORK, FAILED_NO_RED, FAILED_UNATTRIBUTED, FIX_ROUND_LINE, FIX_STOPPED, FORM_CONFLICT, FORM_MISSING, NO_FORM, NOT_A_SUITE, REASON_MISSING, TEST_FORMS, baselineServices, chainStop, runTest, storyWorkOf, testCommand, testRecord };
 }

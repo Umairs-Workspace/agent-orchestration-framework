@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "item": "235/02",
+  "type": "story",
+  "assessed": {
+    "at": "2026-12-17T08:00:14.803Z",
+    "stage": "intake",
+    "judgement": "done",
+    "adrs": [
+      "ADR-001",
+      "ADR-002",
+      "ADR-003"
+    ],
+    "security": true
+  },
+  "range": null,
+  "steps": [
+    {
+      "step": "refine",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "build",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "security-review",
+      "required": true,
+      "source": "signal",
+      "reason": "the milestone 235_milestone_guardrail-effectiveness holds SECURITY.md",
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "verify",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    }
+  ]
+}

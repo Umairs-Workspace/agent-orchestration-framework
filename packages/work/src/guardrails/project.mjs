@@ -26,6 +26,18 @@ async function projectFile(root, relative, create = false) {
   return path.join(dir, file);
 }
 
+export function historyFile(source, guidance) {
+  return ".aof/guardrails/" + source.replaceAll("/", "-") + (guidance ? ".guidance.json" : ".json");
+}
+
+// Legacy pointers have no approved bytes. Check the target without opening it.
+export async function hasTarget(root, relative) {
+  try {
+    const stat = await lstat(await projectFile(root, relative));
+    return stat.isFile() && stat.size > 0;
+  } catch { return false; }
+}
+
 export function projectRelative(root, directory) {
   return path.relative(root, directory).split(path.sep).join("/");
 }

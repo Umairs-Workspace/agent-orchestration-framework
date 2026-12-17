@@ -396,6 +396,53 @@ export const memoryRecallPickTests = [
   // 02_promoted-lessons-leave-the-shortlist.feature — R3
   // ===================================================================
   {
+    name: "235/00 E3 · Recheck protection before truncation for the model and lexical fallback",
+    run: async () => {
+      const records = matching(24, { top: { status: PROMOTED } });
+      const backend = fixtureBackend(records);
+      const workspace = {};
+      const checks = [];
+      let protectedSources = new Set(["50/R1", "50/R2"]);
+      const checkProtection = async (project, candidates) => {
+        checks.push({ project, candidates });
+        if (!protectedSources) throw new Error("Unreadable evidence");
+        return protectedSources;
+      };
+      const recallBlock = async (picker, flags = ["--block", "--limit", "1"]) => {
+        const { result } = await memory.runMemory(["recall", QUERY, ...flags], {
+          config: {}, ctx: { workspace }, resolveBackend: async () => backend, checkProtection, pickRecords: picker.pick,
+        });
+        return ids(result.records);
+      };
+      for (const outcome of [answers("[1]"), misses(PICK_MISS.timeout)]) {
+        protectedSources = new Set(["50/R1", "50/R2"]);
+        const before = pickerStub(outcome);
+        assert.deepEqual(await recallBlock(before), ["R3"]);
+        assert.equal(cardsOf(before)[19].text, records[21].text, "both places were filled before the cut");
+        protectedSources = new Set(["50/R2"]);
+        const after = pickerStub(outcome);
+        assert.deepEqual(await recallBlock(after), ["R1"]);
+        assert.equal(cardsOf(after)[0].text, TOP_TEXT);
+        assert.equal(cardsOf(after)[19].text, records[20].text);
+      }
+      assert.equal(checks.length, 4);
+      assert.equal(checks[0].project, workspace);
+      assert.deepEqual(checks[0].candidates.slice(0, 2), [
+        { source: "50/R1", pointers: [{ kind: "control", path: "171/FF-17104", raw: PROMOTED }] },
+        { source: "50/R2", pointers: [] },
+      ]);
+      protectedSources = null;
+      assert.deepEqual(await recallBlock(pickerStub(answers("[1]"))), ["R1"]);
+      protectedSources = new Set(["50/R1"]);
+      const picker = pickerStub(answers("[1]"));
+      assert.deepEqual(await recallBlock(picker, ["--block", "--status", "control"]), ["R1"]);
+      assert.deepEqual(await recallBlock(picker, ["--block", "--all"]), ids(records));
+      assert.deepEqual(await recallBlock(picker, ["--limit", "1"]), ["R1"]);
+      assert.equal(checks.length, 5, "status, unrestricted and plain recalls skip the lookup");
+      assert.equal(records[0].status, PROMOTED);
+    },
+  },
+  {
     name: "201/00 task 02 E10 · a promoted lesson is not a card, and the next record takes its place: 20 cards, and the record ranked 21st is card 20",
     run: async () => {
       const records = matching(60, { top: { status: PROMOTED } });

@@ -1,6 +1,6 @@
 import noneBackend from "./memory/none-backend.mjs";
 import { layerOf, renderRecallText, statusPartition } from "./memory/local-retrieval.mjs";
-import { PICK_MISS, PICK_SHORTLIST_SIZE, buildPickRequest, settlePick, shortlistRecords } from "./memory/recall-pick.mjs";
+import { PICK_MISS, PICK_SHORTLIST_SIZE, buildPickRequest, recallProtectionCandidates, settlePick, shortlistRecords } from "./memory/recall-pick.mjs";
 import { evaluateRecurrence } from "./memory/recurrence.mjs";
 import { canonicalRecurrence } from "@aof/work/memory-vocabulary";
 import { ACCOUNTING_COUNTERS, accountMemory } from "@aof/work/memory-accounting";
@@ -566,11 +566,24 @@ async function executeMemoryVerb({ verb, query = "", only = null, exclude = null
 // non-enumerable `pick` (`{ mode, code, shortlisted, model }`), the `graphSignal` pattern, and
 // whatever non-enumerable diagnostic the backend attached to its own result is carried across.
 // The seam announces nothing: a miss is the routed command's to say (ADR-003 §3).
-async function pickedRecall(input, { backend, ctx, config, pickRecords }) {
+async function pickedRecall(input, { backend, ctx, config, pickRecords, checkProtection }) {
   const cap = input.opts?.limit ?? HOOK_LIMIT;
   const ranked = await executeMemoryVerb({ ...input, opts: { ...input.opts, limit: Infinity } }, { backend, ctx });
   if (!Array.isArray(ranked?.records)) return ranked;
-  const shortlist = shortlistRecords(ranked.records, { scope: input.scope, cap });
+  let protectedLessons;
+  if (checkProtection) {
+    const candidates = recallProtectionCandidates(ranked.records, input.scope);
+    protectedLessons = new Set();
+    if (candidates.length) {
+      try {
+        const confirmed = await checkProtection(ctx.workspace, candidates);
+        if (confirmed instanceof Set) protectedLessons = confirmed;
+      } catch {
+        // An unreadable project cannot establish protection. Keep all lessons eligible.
+      }
+    }
+  }
+  const shortlist = shortlistRecords(ranked.records, { scope: input.scope, cap, protectedLessons });
   // An empty shortlist asks no picker (ADR-002 §4).
   const outcome = shortlist.length === 0
     ? null
@@ -606,7 +619,7 @@ async function askPicker(pickRecords, request, context) {
 // either door: the routed command's `run` hands the face's input here, and `runMemory`
 // hands `parseMemoryArgv`'s. `resolveBackend(config)` is injectable so a test can register
 // a stub under any name; the default is the real registry.
-async function runMemoryVerb(input, { config, resolveBackend = resolveConfiguredBackend, ctx = {}, recordRecall = null, pickRecords = null } = {}) {
+async function runMemoryVerb(input, { config, resolveBackend = resolveConfiguredBackend, ctx = {}, recordRecall = null, pickRecords = null, checkProtection = null } = {}) {
   if (input?.help === true) return memoryUsage();
   gateMemoryVerb(input?.verb);
   if (input.verb === RECORD_RECALL_VERB) {
@@ -632,7 +645,7 @@ async function runMemoryVerb(input, { config, resolveBackend = resolveConfigured
   // 201/ADR-002 §5 — only the block is picked. `--all` is the whole scoped result, as before, and
   // the text view, `--json` without `--block`, `recurrence` and `status` never reach the pick.
   if (input.verb === "recall" && input.block === true && input.opts?.all !== true) {
-    return pickedRecall(input, { backend, ctx: backendCtx, config, pickRecords });
+    return pickedRecall(input, { backend, ctx: backendCtx, config, pickRecords, checkProtection });
   }
   const result = await executeMemoryVerb(input, { backend, ctx: backendCtx });
   // 180/ADR-005 — status names the memory node as it was read: the corpora served and every old
@@ -653,11 +666,11 @@ function statusConfig(config) {
 // record, whose actuator is `module:src/work/memory.mjs#runMemory`. Returns
 // { ok, exitCode, result }; an unknown or missing verb is usage on stderr, exit non-zero,
 // and NO backend method invoked — the contract those callers pin, kept to the byte.
-async function runMemory(argv, { config, resolveBackend, render = defaultRender, log = NO_PRINT, ctx = {}, recordRecall = null, pickRecords = null } = {}) {
+async function runMemory(argv, { config, resolveBackend, render = defaultRender, log = NO_PRINT, ctx = {}, recordRecall = null, pickRecords = null, checkProtection = null } = {}) {
   const parsed = parseMemoryArgv(argv);
   let result;
   try {
-    result = await runMemoryVerb(parsed, { config, resolveBackend, ctx, recordRecall, pickRecords });
+    result = await runMemoryVerb(parsed, { config, resolveBackend, ctx, recordRecall, pickRecords, checkProtection });
   } catch (error) {
     if (error?.code !== "unknown-verb") throw error;
     console.error(error.message);

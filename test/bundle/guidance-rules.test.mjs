@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, symlink } from "node:fs/promises";
+import { mkdir, symlink, unlink } from "node:fs/promises";
 import { defaultApplication as app } from "aof/default-application";
 import { archiveGuidance, archiveProject } from "../support/archive-guidance.mjs";
 
@@ -14,6 +14,57 @@ const claudeFile = result => {
 };
 
 export const guidanceRuleTests = [
+  {
+    name: "235/00 E2 · A single runtime lapse restores local recall until the reviewed rule is back",
+    run: () => archiveProject(async ({ projectRoot, ctx, approve, act, file, read, write }) => {
+      await approve();
+      await write(agents, operator);
+      const rule = claudeFile(await apply(projectRoot));
+      const claudeText = await read(rule);
+      const codexText = await read(agents);
+      ctx.workspace.config.memory = { backend: "local", recall: { pick: { enabled: false } } };
+      await app.invoke("memory", { verb: "ingest" }, ctx);
+      async function check(claude, codex) {
+        const result = await act("diagnose");
+        assert.deepEqual(result.delivery, { claude, codex });
+        const expected = claude === "current" ? codex : claude;
+        assert.equal(result.diagnosis, expected);
+        assert.equal(result.protected, expected === "current");
+        const recall = await app.invoke("memory", { verb: "recall", query: "archive", block: true }, ctx);
+        assert.deepEqual(recall.result.records.map(record => record.id), result.protected ? [] : ["R1"]);
+      }
+      await write(agents, codexText + "More operator notes.\n");
+      await check("current", "current");
+      await unlink(file(rule));
+      await check("absent", "current");
+      await write(rule, claudeText.replace("src/archive/**", "src/other/**"));
+      await check("stale", "current");
+      await write(rule, claudeText);
+      await write(agents, codexText.replace(archiveGuidance.rule, "Obsolete.") + archiveGuidance.rule);
+      await check("current", "stale");
+      await write(agents, operator);
+      await check("current", "absent");
+      await write(agents, codexText);
+      await check("current", "current");
+    }),
+  },
+  {
+    name: "235/00 E2 · Every selector must arrive, including shared Codex blocks and linked Claude files",
+    run: () => archiveProject(async ({ projectRoot, approve, act, file, read, write }) => {
+      await approve({ paths: ["src/archive/*.mjs", "src/archive/*.ts", "src/batch"] });
+      const result = await apply(projectRoot);
+      const rules = result.actions.filter(a => a.path.startsWith(".claude/rules/"));
+      assert.equal(rules.length, 3);
+      assert.deepEqual((await act("diagnose")).delivery, { claude: "current", codex: "current" });
+      await unlink(file("src/batch/AGENTS.md"));
+      assert.deepEqual((await act("diagnose")).delivery, { claude: "current", codex: "absent" });
+      const rule = rules.at(-1).path;
+      await write("copy.md", await read(rule));
+      await unlink(file(rule));
+      await symlink(file("copy.md"), file(rule), "file");
+      assert.deepEqual((await act("diagnose")).delivery, { claude: "stale", codex: "absent" });
+    }),
+  },
   {
     name: "232/01 E1 · Applying a reviewed rule gives Claude and Codex scoped instructions without changing source configuration",
     run: () => archiveProject(async ({ projectRoot, approve, propose, read, write }) => {
@@ -81,7 +132,6 @@ export const guidanceRuleTests = [
         assert.equal(await read(rule), operator);
         await assert.rejects(read(agents), { code: "ENOENT" });
       }
-      const { unlink } = await import("node:fs/promises");
       await unlink(file(rule));
       await apply(projectRoot);
       await write(rule, operator);

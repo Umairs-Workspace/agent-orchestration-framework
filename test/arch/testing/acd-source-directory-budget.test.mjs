@@ -631,6 +631,7 @@ export const SOURCE_DIRECTORY_BUDGETS = Object.freeze([
 // SHAPE, and leg 6 re-checks the size claim on every run, so the list cannot quietly absorb a
 // layer that has started growing.
 export const SOURCE_DIRECTORY_EXEMPTIONS = Object.freeze([
+  Object.freeze({ directory: "packages/work/src/guardrails/effectiveness", why: "235 owns the small set of guardrail health, paired trial and revision readers. The size limit is checked on each run." }),
   Object.freeze({ directory: "packages/work-loop/src/decision-review", why: "230/04 groups the fresh reviewer driver and its report checker in a small layer." }),
   Object.freeze({ directory: "packages/work-loop/test/runtime", why: "154/06: two native runtime phase and durable ask suites, below the eight-file threshold; no allowance or root ceiling increase." }),
   Object.freeze({ directory: "packages/execution/test/fixtures", why: "154/02: public Codex protocol recordings owned by the execution adapter suite; 172/00 adds stand-in-claude.mjs, the stream-json session the conversation suite (and a browser check, through AOF_ARCHITECT_EXECUTABLE) launches. 201/01 adds claude-stand-in.mjs, the print-mode `claude` the model-ask suite and the recall pick's suites (through AOF_RECALL_PICK_EXECUTABLE) launch. Fixtures below the flat-layer threshold, no growth allowance." }),

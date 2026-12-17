@@ -3,10 +3,10 @@ type: milestone
 number: 235
 slug: guardrail-effectiveness
 title: "The operator can tell whether a guardrail still works"
-status: not-started
+status: in-progress
 owner: product-owner
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-17
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/self-learning-harness.md
@@ -47,7 +47,9 @@ an approval policy based solely on model scores.
 
 ## Stories
 
-To be broken down.
+- [ ] `00_story_protection-health` — Find a lapse in protection
+- [ ] `01_story_paired-replay` — Measure the effect on a failure and a legitimate comparison
+- [ ] `02_story_revision-review` — Compare, narrow and retire a guardrail
 
 ## Dependencies
 

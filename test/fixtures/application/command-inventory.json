@@ -1023,6 +1023,7 @@
       "properties": {
         "action": {
           "enum": [
+            "diagnose",
             "evaluate",
             "evaluations",
             "brief",
@@ -1079,7 +1080,7 @@
         "guardrail"
       ],
       "spec": {
-        "usage": "aof guardrail evaluate <item> [--incident path] [--run --runtime codex|claude] [--revision hash] [--json]\n       aof guardrail evaluations <item> [--json]\n       aof guardrail <brief|evidence> <item> --phase <phase> [--area path] [--decision phrase] [--input file] [--json]\n       aof guardrail <inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--evaluation opinion-id] [--input file] [--revision hash] [--reason text] [--guidance] [--run] [--json]",
+        "usage": "aof guardrail evaluate <item> [--incident path] [--run --runtime codex|claude] [--revision hash] [--json]\n       aof guardrail evaluations <item> [--json]\n       aof guardrail <brief|evidence> <item> --phase <phase> [--area path] [--decision phrase] [--input file] [--json]\n       aof guardrail <diagnose|inspect|propose|approve|defer|decline|verify|revert> <item/Rn> [--evaluation opinion-id] [--input file] [--revision hash] [--reason text] [--guidance] [--run] [--json]",
         "flags": {
           "evaluation": {
             "type": "string",
@@ -1107,7 +1108,7 @@
           },
           "input": {
             "type": "string",
-            "description": "project-relative proposal or evidence JSON"
+            "description": "project-relative proposal, recurrence or evidence JSON"
           },
           "revision": {
             "type": "string",

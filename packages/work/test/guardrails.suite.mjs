@@ -508,6 +508,9 @@ ${originalRegister}| FF-104 | 01/00 handles a blank job | test/render.test.mjs |
       await write(register, originalRegister + proposal.fitness + "\n");
       await unlink(path.join(cwd, proposal.check.path));
       assert.equal((await act("inspect")).protected, false, "missing check");
+      const missing = await act("diagnose");
+      assert.equal(missing.diagnosis, "absent");
+      assert.equal(missing.target, "check");
       await write(proposal.registration.path, registration);
       await write(register, originalRegister);
       const reverted = await act("revert", { revision, reason: "Printing moved to another project" });

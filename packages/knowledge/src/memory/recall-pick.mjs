@@ -37,21 +37,29 @@ const UNANNOUNCED = new Set([PICK_MISS.off, PICK_MISS.unwired]);
 
 export const PICK_MODE = Object.freeze({ model: "model", lexical: "lexical" });
 
-// A lesson already promoted to a control, a rule or a prompt is enforced or loaded without recall,
-// so it spends a place in the block on something the agent cannot miss (ADR-005). Keyed on the
-// record type first: an ADR's `status` is `Accepted` and a gap's is its lifecycle, and neither is a
-// promotion whatever it says.
-export function isPromotedLesson(record) {
-  return record?.recordType === "lesson" && promotionPointers(record.status).length > 0;
+const asksByStatus = scope => scope?.status != null && scope.status !== "";
+const lessonSource = record => record.item + "/" + record.id;
+
+// 235/ADR-001. Guidance approvals can exist even when a lesson has no control
+// pointer. Send just the identities and pointers to the workspace lookup.
+export function recallProtectionCandidates(ranked, scope) {
+  if (asksByStatus(scope)) return [];
+  return ranked.filter(record => record?.recordType === "lesson")
+    .map(record => ({ source: lessonSource(record), pointers: promotionPointers(record.status) }));
 }
 
-// The records a picker is shown: the ranking with promoted lessons dropped, cut at the shortlist
-// size, or at the cap when the caller asked for a larger block. The filter runs BEFORE the cut, so
-// a dropped lesson frees its place. It stands down when the scope names `status`: that caller is
-// asking by promotion (ADR-005 §3).
-export function shortlistRecords(ranked, { scope = {}, cap = 0 } = {}) {
-  const asksByStatus = scope?.status != null && scope.status !== "";
-  const candidates = asksByStatus ? ranked : ranked.filter((record) => !isPromotedLesson(record));
+// Standalone callers without a workspace retain the original pointer policy.
+export function isPromotedLesson(record, protectedLessons) {
+  if (record?.recordType !== "lesson") return false;
+  return protectedLessons === undefined
+    ? promotionPointers(record.status).length > 0
+    : protectedLessons.has(lessonSource(record));
+}
+
+// Filter before the cut so each protected lesson frees its place. A caller
+// asking by promotion always sees the matching records (201/ADR-005 §3).
+export function shortlistRecords(ranked, { scope = {}, cap = 0, protectedLessons } = {}) {
+  const candidates = asksByStatus(scope) ? ranked : ranked.filter(record => !isPromotedLesson(record, protectedLessons));
   return candidates.slice(0, Math.max(PICK_SHORTLIST_SIZE, cap));
 }
 

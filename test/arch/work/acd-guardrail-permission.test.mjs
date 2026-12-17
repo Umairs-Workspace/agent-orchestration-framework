@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { createGuardrailCommand } from "@aof/work/guardrails";
+import { createGuardrailCommand, lessonProtection } from "@aof/work/guardrails";
 
 const source = "07/R2";
 const feedback = {
@@ -72,6 +72,64 @@ async function previewFixture(body) {
 }
 
 export const archTests = [
+  {
+    name: "FF-23501 · 235/00 E3 · Current guidance cannot cover for a lost control history",
+    run: () => fixture(async ({ root, act, propose, write, ctx }) => {
+      const { revision } = await propose(proposal);
+      await act("approve", { revision });
+      await write(proposal.check.path, proposal.check.content);
+      await act("verify", { revision, run: true });
+      await write("rule.json", JSON.stringify({
+        ...feedback, approach: "guidance", guidance: {
+          decisions: ["printing"], paths: ["src/print"], phases: ["build"],
+          mechanical: "Check shared defaults.", judgement: "Is it client art?", rule: "Review the job owner.",
+        },
+      }));
+      const rule = await act("propose", { guidance: true, input: "rule.json" });
+      await act("approve", { guidance: true, revision: rule.revision });
+      const delivery = async () => ({ claude: "current", codex: "current" });
+      const pointer = { kind: "control", path: proposal.control };
+      const eligible = async pointers => !(await lessonProtection(ctx.workspace, [{ source, pointers }], delivery)).has(source);
+      assert.equal(await eligible([pointer]), false);
+      await unlink(path.join(root, ".aof/guardrails/07-R2.json"));
+      assert.equal(await eligible([pointer]), true);
+      assert.equal(await eligible([]), true, "the live pointer matters even before reindexing");
+    }),
+  },
+  {
+    name: "FF-23501 · 235/00 E1 E3 E4 · Missing proof restores eligibility and a reported override is separate evidence",
+    run: () => fixture(async ({ owner, state, act, propose, write, read, ctx }) => {
+      const { revision } = await propose(proposal);
+      await act("approve", { revision });
+      await write(proposal.check.path, proposal.check.content);
+      await act("verify", { revision, run: true });
+      const original = await read();
+      const protectedNow = async () => (await lessonProtection(ctx.workspace, [
+        { source, pointers: [{ kind: "control", path: proposal.control }] },
+      ])).has(source);
+      assert.equal(await protectedNow(), true);
+      const input = "observation.json";
+      for (const observation of ["overridden", "skipped", "ineffective"]) {
+        await write(input, JSON.stringify({ revision, observation, evidence: "Incident 12" }));
+        const result = await act("diagnose", { input });
+        assert.equal(result.targetState, "current");
+        assert.equal(result.diagnosis, observation);
+        assert.ok(result.repair);
+      }
+      await write(input, JSON.stringify({ revision: "stale", observation: "overridden", evidence: "Incident 12" }));
+      await assert.rejects(act("diagnose", { input }), /revision/);
+      await write(proposal.registration.path, "// no imports");
+      assert.equal((await act("diagnose")).diagnosis, "skipped");
+      assert.equal(await protectedNow(), false);
+      await write(proposal.registration.path, proposal.registration.content);
+      assert.equal(await protectedNow(), true);
+      await write(owner + "/ARCHITECTURE.md", "");
+      assert.equal((await act("diagnose")).target, "fitness");
+      assert.equal(await protectedNow(), false);
+      assert.equal(state.calls, 1);
+      assert.equal(await read(), original);
+    }),
+  },
   {
     name: "FF-23401 · 234/00 E2 · Only executed gates supply receipts, separate from declarations and overrides",
     run: () => previewFixture(async ({ owner, write, preview }) => {

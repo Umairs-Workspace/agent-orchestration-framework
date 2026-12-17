@@ -156,6 +156,19 @@ export async function mergeCoAuthoredOutput(output, prior) {
   return { ...output, ...merged, hash: hashContent(merged.content) };
 }
 
+// Compare just the managed fragment with a fresh render. Reuse the merge's
+// marker and ownership checks without relying on a previously recorded hash.
+export function guidanceBlockState(output, current) {
+  if (!current.includes(START) && !current.includes(END)) return "absent";
+  const expected = mergeGuidance(output, "");
+  try {
+    mergeGuidance(output, current, expected);
+    return "current";
+  } catch {
+    return "stale";
+  }
+}
+
 function mergeGuidance(output, current, prior) {
   const block = output.content ? `${START}\n${output.content.trimEnd()}\n${END}\n` : "";
   const start = current.indexOf(START);
