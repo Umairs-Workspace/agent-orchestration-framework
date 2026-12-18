@@ -118,7 +118,8 @@ export async function runHarness(input, services) {
     if (input.action === "evidence" && !/^(?:s-)?[a-f0-9]{16}$/.test(input.evidence)) throw new Error("Use an evidence ID from aof harness review.");
     return reviewHistory({
       targetDir, runtimes: input.runtimes, sessions: input.sessions,
-      active: { claude: env.CLAUDE_SESSION_ID, codex: env.CODEX_THREAD_ID },
+      // Claude Code exports CLAUDE_CODE_SESSION_ID; CLAUDE_SESSION_ID is kept for older hosts.
+      active: { claude: env.CLAUDE_CODE_SESSION_ID || env.CLAUDE_SESSION_ID, codex: env.CODEX_THREAD_ID },
       evidence: input.action === "evidence" ? input.evidence : undefined,
     }, {
       claude: workObserve.claudeProjectsDir({ cwd: targetDir, env }),

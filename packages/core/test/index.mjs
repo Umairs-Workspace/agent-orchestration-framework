@@ -5,6 +5,7 @@ import { bundleSpikeChoreMembershipTests } from "./bundle-spike-chore-membership
 import { bundleTests } from "./bundle.suite.mjs";
 import { bundleComposeTests } from "./bundle-compose.suite.mjs";
 import { cleanTests } from "./clean.suite.mjs";
+import { harnessHistoryTests } from "./harness-history.suite.mjs";
 import { frozenSetCompiledTests } from "./frozen-set-compiled.suite.mjs";
 import { opencodeHookTests } from "./opencode-hooks.suite.mjs";
 import { packageTests } from "./packages.suite.mjs";
@@ -52,6 +53,7 @@ export const tests = [
   ...bundleTests,
   ...bundleComposeTests,
   ...cleanTests,
+  ...harnessHistoryTests,
   ...frozenSetCompiledTests,
   ...opencodeHookTests,
   ...packageTests,

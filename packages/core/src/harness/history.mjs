@@ -32,6 +32,26 @@ const themes = [
 const correction = /\b(you (?:missed|forgot|broke|ignored|assumed|should have|didn['’]t)|wrong|incorrect|again|regress\w*|still (?:broken|fails?|failing)|instead of|stop|never|don['’]t|do not|shouldn['’]t|mustn['’]t|not what|i (?:already |explicitly )?(?:said|asked|told)|why did you|please undo|that's not|that’s not|how many times|we agreed|you changed|please use|use .{1,32} instead|rather than)\b/i;
 const sensitive = /(?:password|secret|credential|authorization|api[ _-]?key|\btoken\b|bearer\s|private key|https?:\/\/\S+@|\b(?:sk-|gh[pousr]_|xox[baprs]-)\S+|\b[\w-]{32,}\b)/i;
 
+// Claude Code can record c:\... and name the store c--... for a C:\... target.
+// Only the ASCII drive letter may differ. Lowercasing an entire path can merge
+// distinct checkouts (for example, K and the Kelvin sign) in Codex's shared store.
+function sameDrive(a, b) {
+  return /^[A-Za-z]/.test(a) && /^[A-Za-z]/.test(b)
+    && a[0].toUpperCase() === b[0].toUpperCase() && a.slice(1) === b.slice(1);
+}
+
+export function samePath(a, b, platform = process.platform) {
+  return a === b || (platform === "win32" && a.startsWith(":\\", 1) && sameDrive(a, b));
+}
+
+function sameLogDirectory(actual, expected, runtime) {
+  if (samePath(actual, expected)) return true;
+  if (process.platform !== "win32" || runtime !== "claude") return false;
+  const slug = path.basename(expected);
+  return slug.startsWith("--", 1) && sameDrive(path.basename(actual), slug)
+    && samePath(path.dirname(actual), path.dirname(expected));
+}
+
 function excerpt(value) {
   if (!value || value.length > 4000 || sensitive.test(value)) return undefined;
   return value.replace(/[\p{Cc}\p{Cf}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 320);
@@ -130,7 +150,12 @@ function turnsOf(lines, runtime, matches, stats) {
 async function* logs(dir, depth, stats) {
   const entries = [];
   try {
-    if (!(await lstat(dir)).isDirectory() || await realpath(dir) !== dir) { stats.skipped++; return; }
+    if (!(await lstat(dir)).isDirectory()) { stats.skipped++; return; }
+    const resolved = await realpath(dir);
+    if (!sameLogDirectory(resolved, dir, stats.runtime)) { stats.skipped++; return; }
+    // Build file paths from the verified on-disk spelling so the slug exception
+    // is confined to the store directory and never applies to file names.
+    dir = resolved;
     // Bound discovery across the entire date tree, including directories
     // containing only irrelevant entries. Breaking closes the directory.
     for await (const entry of await opendir(dir)) {
@@ -263,7 +288,7 @@ function sessionWindow(turns, targetDir, runtime, file) {
 const MiB = 1024 * 1024;
 async function scan(runtime, dir, targetDir, requested, groups, windows, active) {
   const stats = { runtime, discovered: 0, inspected: 0, sessions: 0, turns: 0, skipped: 0, malformed: 0, truncated: 0, limited: false };
-  const matches = cwd => typeof cwd === "string" && path.isAbsolute(cwd) && path.resolve(cwd) === targetDir;
+  const matches = cwd => typeof cwd === "string" && path.isAbsolute(cwd) && samePath(path.resolve(cwd), targetDir);
   const sessionIds = new Set();
   let remaining = 64 * MiB;
   for await (const file of logs(dir, runtime === "codex" ? 3 : 0, stats)) {
