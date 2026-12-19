@@ -5,7 +5,7 @@ import { controlsFor } from "./proposal.mjs";
 import { readHistory } from "./history.mjs";
 import { evaluations } from "./evaluation.mjs";
 import { results } from "./effectiveness/results.mjs";
-import { historyNames, projectRelative, readText } from "./project.mjs";
+import { EVALUATION_NAME, HISTORY_NAME, historyNames, projectRelative, readText } from "./project.mjs";
 
 // A project installation is not evidence of learning. Return identifiers and
 // recorded states only. Diagnosis, evidence and delivery are separate reads.
@@ -38,7 +38,7 @@ export async function harnessInventory(root, workDir) {
   });
   await inspect("guardrail history", async () => {
     for (const name of await historyNames(root)) {
-      const parts = /^(\d+(?:-\d+)?-R\d+)(\.guidance)?(\.replays)?\.json$/.exec(name);
+      const parts = HISTORY_NAME.exec(name);
       if (!parts) { issues.add("unrecognized guardrail entry"); continue; }
       const source = parts[1].replaceAll("-", "/");
       const scoped = !!parts[2];
@@ -64,7 +64,7 @@ export async function harnessInventory(root, workDir) {
   });
   await inspect("evaluation history", async () => {
     for (const name of await historyNames(root, ".aof/work/evaluations")) {
-      if (!/^\d+(?:-\d+)?\.json$/.test(name)) { issues.add("unrecognized evaluation entry"); continue; }
+      if (!EVALUATION_NAME.test(name)) { issues.add("unrecognized evaluation entry"); continue; }
       const ref = name.slice(0, -5).replace("-", "/");
       await inspect(ref + " evaluations", async () => {
         const { entries } = await evaluations(root, ref);

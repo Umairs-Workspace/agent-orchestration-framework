@@ -149,3 +149,45 @@ of process uptime. During another stall all four new Node processes showed
 zero CPU time after 63 seconds, before AOF could record their requests.
 These delays are included in the end-to-end time. The observations identify
 startup as a source of delay without establishing a host-level cause.
+
+## Harness follow-up
+
+On 18 December 2026, the original sign-off stayed closed. This is separate
+evidence for [D6](DECISIONS.md#d6--test-scope-during-harness-work).
+
+### CRM selection replay
+
+Used the paths from `879bdff..42acb5b` in property-intelligence-platform.
+Checked that the local runner configuration and test roots matched that
+revision. Ran AOF’s importer scan and advisory planner independently for
+each input set against the same 317-suite inventory. No project tests ran.
+
+| Input | Before correction | After correction |
+| --- | --- | --- |
+| 25 CRM source files | 87 | 87 |
+| Same files plus `.aof/guardrails/15-R4.json` | 317 | 87 |
+| Proposal record alone, without mandatory checks | Unmeasured | 0 |
+
+The two 87-suite lists matched exactly, including 86 of the 167 feature
+suites. The project passes basenames to Vitest. A static check of those filters
+found 103 possible matches, including 101 feature suites. These are estimates
+of runner scope. The originating session’s execution record was unavailable,
+so this comparison cannot attribute the original launch to a particular command.
+A separate guardrail verification would request only the reviewed check.
+
+### Focused checks
+
+All four focused groups passed. The groups overlap, so their counts are
+reported separately. No full regression or fresh milestone acceptance ran.
+
+| Group | Passing cases | Coverage |
+| --- | ---: | --- |
+| Final selection and guardrail checks | 188 | Seven suites covering named verification, missing selectors, both examples, skipped or ambiguous cases, CRM scope, retries, audit and shared configuration |
+| Runtime and installation | 98 | Claude and Codex procedures across prompt versions, golden installation and update scenarios, gate instructions |
+| Evidence | 124 | Report parsing, case attribution, audit acceptance, project isolation and importer boundaries |
+| Controls and replay | 23 | FF-23901 through FF-23903, historical selection replay and bundle manifest |
+
+The initial runtime test read the Codex entry point instead of its procedure.
+The corrected test reads the rendered procedure. FF-7201 also identified two
+copies of the file-selector diagnostic. The toolchain now owns that decision
+for both audit and test commands. Both checks passed on rerun.

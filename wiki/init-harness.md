@@ -34,6 +34,19 @@ No user-wide installation is required.
    Approval, activation, tests and [replay](guardrail-effectiveness.md) have
    separate permission steps. Replay can incur provider charges.
 
+## How tests are selected
+
+Verifying a guardrail requests only its approved suite. A source scan may read
+many files inside that suite. Application edits get their own impact assessment
+with `aof test --suggest`, the project testing guide and the full change since
+the starting revision. The assistant explains affected consumers and any
+filename filters that can run extra suites. An unconsumed AOF history record
+alone adds no application tests. Project mappings and mandatory checks still apply.
+
+Before a broader run, including all feature tests, the assistant explains the
+risk, cost and narrower alternatives and waits for explicit approval. A declined
+run leaves its coverage outstanding. Required acceptance gates still apply.
+
 For a real trial, privately note one mistake and a similar action that should
 still be allowed. Keep the expected answers out of the fresh session. Compare
 both decisions after the approved change and record any misses or false alarms.

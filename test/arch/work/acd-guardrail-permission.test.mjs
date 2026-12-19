@@ -27,7 +27,7 @@ async function fixture(body) {
   const command = createGuardrailCommand({
     async run(input) {
       state.calls++;
-      assert.deepEqual(input, { all: true, fresh: true });
+      assert.deepEqual(input, { files: [proposal.check.path], reason: "Verify guardrail " + source, fresh: true });
       return {
         launched: true, selected: [proposal.check.path], exit: state.status === "failed" ? 1 : 0,
         runner: { outcome: "exited", exitCode: 0 },

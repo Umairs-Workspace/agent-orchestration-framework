@@ -50,7 +50,7 @@ promotionFrom: 1
 - **What happened:** ${proposal.wording}
 `;
 
-async function printingService(body) {
+async function printingService(body, test = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), "aof-print-"));
   const cwd = path.join(root, "project");
   // The fictional operator works in a separate project, even when AOF drives this suite.
@@ -65,7 +65,7 @@ async function printingService(body) {
       memory: { backend: "none" },
       work: { dir: "./work", test: {
         command: "node", args: runner, selectArgs: ["{file}"], roots: ["test"],
-        deadlineMs: 15000, report: { format: "tap" },
+        deadlineMs: 15000, report: { format: "tap" }, ...test,
       } },
     }));
     await write(`${item}/SPEC.md`, "---\ntype: milestone\nnumber: 01\nslug: printing\ntitle: Printing\nstatus: done\n---\n");
@@ -581,6 +581,50 @@ ${originalRegister}| FF-104 | 01/00 handles a blank job | test/render.test.mjs |
     }),
   },
   {
+    name: "239 · no selection template refuses verification without starting the full runner",
+    run: () => printingService(async ({ act, propose, write, read }) => {
+      const { revision } = await propose();
+      await act("approve", { revision });
+      for (const file of [proposal.check, proposal.registration]) await write(file.path, file.content);
+      await write(register, originalRegister + proposal.fitness + "\n");
+      const result = await act("verify", { revision, run: true });
+      assert.equal(result.protected, false);
+      assert.match(result.history.at(-1).reason, /selectArgs/);
+      await assert.rejects(read(".runner-started"), { code: "ENOENT" });
+    }, { selectArgs: ["--only"] }),
+  },
+  {
+    name: "239 · named proof uses the approved file, handles workspace TAP and refuses spillover or ambiguous examples",
+    run: () => printingService(async ({ act, propose, write, read, cwd }) => {
+      const check = { path: "test/src/print.test.ts", content: "reviewed check" };
+      const registration = { path: "test/index.mjs", content: '// print.test.ts' };
+      await mkdir(path.join(cwd, "test/src"));
+      await write("proposal.json", JSON.stringify({ ...proposal, check, registration,
+        fitness: proposal.fitness.replace(proposal.check.path, check.path) }));
+      await write("test/src/other.test.ts", "unrelated");
+      await write("select.mjs", [
+        'import { readFileSync, writeFileSync } from "node:fs";',
+        'writeFileSync(".selection", JSON.stringify(process.argv.slice(2)));',
+        'console.log(readFileSync("cases.tap", "utf8"));',
+      ].join("\n"));
+      const { revision } = await propose();
+      await act("approve", { revision });
+      for (const file of [check, registration]) await write(file.path, file.content);
+      await write(register, originalRegister + proposal.fitness.replace(proposal.check.path, check.path) + "\n");
+      const named = Object.values(proposal.examples).map(name => "ok - src/print.test.ts > FF-101 > " + name + " # time=0.1ms");
+      for (const [cases, valid] of [
+        [named, true], [[...named, named[0]], false], [[...named, "ok - src/other.test.ts > sibling"], false],
+        [[named[0], named[1] + " # TODO"], false], [[named[0] + " # SKIP", named[1]], false],
+        [named.map(line => line.replace("src/print", "src/other")), false], [named, true],
+      ]) {
+        await write("cases.tap", ["TAP version 13", "1..0", "TAP version 13", "1.." + cases.length, ...cases].join("\n"));
+        const proof = await act("verify", { revision, run: true });
+        assert.equal(proof.protected, valid, JSON.stringify(proof.history.at(-1)));
+        assert.deepEqual(JSON.parse(await read(".selection")), ["--only", check.path]);
+      }
+    }, { args: ["never-whole.mjs"], selectProgramArgs: ["select.mjs"], selectArgs: ["--only", "{file}"], suiteSuffixes: [".test.ts"] }),
+  },
+  {
     name: "231/00 E5 E6 · A verified print check survives a fresh checkout and a renamed library, then can be reverted",
     run: () => printingService(async ({ root, cwd, env, act, propose, read, write, git, commit }) => {
       const { revision } = await propose();
@@ -594,7 +638,7 @@ ${originalRegister}| FF-104 | 01/00 handles a blank job | test/render.test.mjs |
       await write(register, originalRegister + proposal.fitness + "\n");
       const proof = await act("verify", { revision, run: true });
       assert.equal(proof.protected, true, JSON.stringify(proof));
-      assert.equal(await read(".runner-started"), "yes");
+      await assert.rejects(read(".runner-started"), { code: "ENOENT" });
       const repeated = await propose();
       assert.equal(repeated.revision, revision);
       assert.deepEqual(repeated.history, proof.history);
@@ -643,6 +687,6 @@ ${originalRegister}| FF-104 | 01/00 handles a blank job | test/render.test.mjs |
       assert.equal(await read(lesson), originalLesson);
       assert.deepEqual(reverted.history.slice(0, proof.history.length), proof.history);
       assert.equal(reverted.history.at(-1).reason, "Printing moved to another project");
-    }),
+    }, { selectProgramArgs: ["--test", "--test-reporter=tap"] }),
   },
 ];

@@ -1,4 +1,5 @@
-import { normaliseReport } from "../grade.mjs";
+import { normaliseReport, reportedSuitePath, uniqueSuitePath } from "../grade.mjs";
+import { isHarnessRecord } from "../guardrails/project.mjs";
 import { isExcludedTest, isSuiteFile } from "../testing/suites.mjs";
 import { readPlan } from "../plan-store.mjs";
 import { diagnoseFailure, failureKind, renderDiagnosis } from "../testing/diagnostics.mjs";
@@ -136,10 +137,23 @@ const refused = (form, code, message, extra = {}) =>
 
 // BOTH STREAMS, AND THE EXIT CODE. A GREEN-READING REPORT BESIDE A NON-ZERO EXIT IS A
 // CONTRADICTION, never a pass: it is the exact shape a stdout-only capture produces.
-function readReport(observed, format, forSpec = false) {
+function readReport(observed, format, forSpec = false, proof = null) {
   const text = `${observed.stdout ?? ""}\n${observed.stderr ?? ""}`;
   // An expected failure is not proof, even when a TAP producer emits "ok".
-  const normalised = normaliseReport(forSpec && format === "tap" ? text.replace(/(\s#\s*)todo\b/giu, "$1skip") : text, format);
+  const normalised = normaliseReport(forSpec && format === "tap" ? text.replace(/(\s#\s*)todo\b/giu, "$1skip") : text, format, { forEvidence: !!proof });
+  if (proof && normalised.ok) {
+    // File-labelled cases must identify the requested check. A runner that
+    // widened its filter cannot prove this one-suite request.
+    for (const entry of normalised.cases) {
+      const relative = reportedSuitePath(entry);
+      if (!relative) continue;
+      if (relative !== proof.file && uniqueSuitePath(relative, proof.inventory) !== proof.file) {
+        normalised.ok = false;
+        break;
+      }
+      entry.file = proof.file;
+    }
+  }
   const failures = normalised.ok ? normalised.failures : [];
   const cases = normalised.ok ? normalised.cases : [];
   const contradiction = observed.outcome === "exited"
@@ -320,9 +334,11 @@ async function runTest(input, deps = {}) {
   // THE WHOLE TREE BELONGS TO THE GATE (210/ADR-007). Inside story work `--all` is refused, before
   // anything is compiled or launched, and NOTHING overrides it: not a reason, not a flag, not an
   // environment variable. The ways on are bounded ones.
-  if (form === "all" && inStoryWork != null) {
+  const verifying = deps.guardrailProof === true && form === "named";
+  if ((form === "all" || verifying) && inStoryWork != null) {
     const story = await inStoryWork();
     if (story != null) {
+      if (verifying) return refused(form, "guardrail-in-story-work", "Verify the guardrail outside active story work.", { storyWork: story });
       return refused(
         form,
         ALL_IN_STORY_WORK,
@@ -368,6 +384,9 @@ async function runTest(input, deps = {}) {
   const compiled = resolveToolchain(config, { projectRoot });
   if (compiled.ok !== true) return refused(form, compiled.code, compiled.message, { verbose });
   const toolchain = compiled.toolchain;
+  if (verifying && (named.length !== 1 || named[0].startsWith("-"))) {
+    return refused(form, "guardrail-selection-unavailable", "Guardrail verification requires one suite.", { reason });
+  }
   const diagnose = row => diagnoseFailure(row, { projectRoot, instructions: toolchain.instructions });
 
   // The suggestion reads suite text through the scan, which walks the roots itself.
@@ -449,6 +468,9 @@ async function runTest(input, deps = {}) {
     }
   }
 
+  if (form !== "all" && toolchain.selectionProblem) {
+    return refused(form, "test-selection-unavailable", toolchain.selectionProblem, { reason });
+  }
   let selected = form === "all" ? whole : form === "failed" ? chain.selected : [...named].sort();
   if (items && (form === "all" || (whole.length && selected.length === whole.length))) {
     const { heldTrial } = await import("../testing/launch-decision.mjs");
@@ -522,7 +544,8 @@ async function runTest(input, deps = {}) {
       timer.remaining() || timer.targetMs) } : toolchain;
     const observed = await run(budgeted, selectionFiles, { cwd: projectRoot });
     const wallMs = clock() - started;
-    const report = readReport(observed, toolchain.report.format, owner != null || deps.guardrailProof);
+    const report = readReport(observed, toolchain.report.format, owner != null || deps.guardrailProof,
+      verifying ? { file: named[0], inventory: whole } : null);
 
     const failed = report.failures.length > 0 || report.contradiction || !report.ok;
     const issue = failed && !report.failures.length ? failureKind(`${observed.stderr ?? ""}\n${observed.stdout ?? ""}`) : null;
@@ -623,10 +646,12 @@ async function suggest({ projectRoot, verbose, readChanged, scanChanges }) {
   if (set.ok !== true) return refused("suggest", set.code, set.message, { verbose });
   const changed = [...set.changed];
   const scanned = await scanChanges(changed);
+  const metadata = scanned.unreached.filter(isHarnessRecord);
   const suggestion = Object.freeze({
     changed: Object.freeze(changed),
     suites: Object.freeze(scanned.suites.map((entry) => Object.freeze({ suite: entry.file, reachedBy: Object.freeze(entry.reachedBy.map((by) => Object.freeze({ ...by }))) }))),
-    unreached: Object.freeze([...scanned.unreached]),
+    ...(metadata.length ? { metadata: Object.freeze(metadata) } : {}),
+    unreached: Object.freeze(scanned.unreached.filter(file => !isHarnessRecord(file))),
     unresolved: Object.freeze(scanned.unresolved.map((entry) => Object.freeze({ ...entry }))),
   });
   return result({ form: "suggest", verbose, launched: false, selected: suggestion.suites.map((entry) => entry.suite), suggestion, exit: 0 });
@@ -694,6 +719,7 @@ function renderSuggestion(out) {
       ...reasons, ...intended.map(file => "# intended " + file));
     lines.push("# Estimated worker time " + cost.knownMs + " ms plus " + cost.unknown + " unpriced suites");
   }
+  for (const file of out.suggestion.metadata ?? []) lines.push(`# ${file} is harness history with no identified test consumer`);
   for (const file of unreached) lines.push(`# ${file} reaches no suite`);
   if (unresolved.length > 0) {
     lines.push(`# ${unresolved.length} import specifier${unresolved.length === 1 ? "" : "s"} could not be resolved${out.verbose ? ":" : " (--verbose names them)"}`);

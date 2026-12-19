@@ -47,3 +47,10 @@ doc: decisions
 - **Evidence:** VERIFICATION.md#time-to-decision
 - **Why:** After reviewing the 30m 36s result, the operator explicitly accepted the 36-second overrun and approved a two-minute tolerance. The CLI budget remains unchanged.
 - **Taken:** session 01a27674-9414-77c1-870a-235685b94737 2026-12-16T07:39:45Z
+
+## D6 · Test scope during harness work
+
+- **Stage** — Follow-up on 18 December 2026, approved by the operator after the CRM trial.
+- **Decision** — Replace 231 ADR-001’s whole-project verification step with a fresh named run of the approved check. Retain review, exact revision and registration checks, both example outcomes and execution permission. A broader run requires its own explanation and approval. The isolated replay in 235 continues to compare the prepared examples with and without the control.
+- **Selection** — Only recognized guardrail, guidance, replay and evaluation histories with no detected consumer are bookkeeping. Preserve explicit mappings, policy and actual consumer edges. Keep unknown files conservative. A history-only diff can have no suggested suites. That supplies no acceptance evidence.
+- **Boundary** — The harness procedure governs the assistant’s requests. An independently launched shell command or CI job remains outside that procedure. An unresolved scope or a declined test leaves the corresponding requirement open.

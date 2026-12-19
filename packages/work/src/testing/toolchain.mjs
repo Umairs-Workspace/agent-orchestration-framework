@@ -406,6 +406,10 @@ function resolveTestToolchain(config, options = {}) {
       program: resolved,
       args: Object.freeze([...(declared.args ?? [])]),
       selectArgs: Object.freeze([...(declared.selectArgs ?? [])]),
+      // A whole-only program is still usable for an approved full gate. A
+      // narrower request must never silently drop its file arguments.
+      selectionProblem: declared.selectArgs?.some(arg => arg.includes(FILE_TOKEN)) ? null
+        : "work.test.selectArgs must include {file} for a focused run. No tests ran.",
       selectProgramArgs: declared.selectProgramArgs === undefined ? null : Object.freeze([...declared.selectProgramArgs]),
       roots: Object.freeze([...(declared.roots ?? [])]),
       deadlineMs: declared.deadlineMs,

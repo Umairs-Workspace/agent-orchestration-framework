@@ -28,6 +28,23 @@ checkout after a commit.
 Refine can plan with provisional paths and build can compare with actual changes.
 Updates refresh instructions and expose stale capabilities without rewriting guides.
 
+### Follow-up on 18 December 2026
+
+[D6](DECISIONS.md#d6--test-scope-during-harness-work) separates guardrail
+history from executable changes. The inventory and planner share the same
+filename rules. The planner keeps records visible and checks actual imports,
+path mentions and project mappings before classifying unmatched records as
+metadata. This exception never applies to the check itself, registration,
+configuration, unknown files or the input comparison for evidence reuse.
+
+The toolchain reports whether its template can select files. Named runs,
+fix retries and configured audits refuse a missing selector. Guardrail
+verification uses one fresh named run outside story work, with the normal
+record writer. It checks both distinct approved examples and refuses
+ambiguous or unrelated suite labels. The harness workflow asks the operator
+before widening the selection. An approved suite can scan many source files
+without executing their test suites.
+
 ## ADR-002: Account for obligations at the existing acceptance boundary
 
 **Status:** Accepted

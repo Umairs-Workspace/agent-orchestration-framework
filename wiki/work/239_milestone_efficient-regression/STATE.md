@@ -12,6 +12,12 @@ took about 30m 36s, within the approved two-minute tolerance.
 See [verification](VERIFICATION.md#time-to-decision) for the timing breakdown
 and [decisions](DECISIONS.md) for the scope and tolerance.
 
+## Follow-up · 18 December 2026
+
+The [harness correction](VERIFICATION.md#harness-follow-up) applies focused
+selection to guardrail verification and separates unconsumed history from
+application impact. The original 44-suite sign-off above predates this change.
+
 ## Delivery notes
 
 - Both runtime upgrades keep project-owned instructions. A dry run in

@@ -1,4 +1,5 @@
 import picomatch from "picomatch";
+import { isHarnessRecord } from "../guardrails/project.mjs";
 import { fitnessDeclarations } from "../audit/controls.mjs";
 import { readOptionalRecord, readSpecRecord } from "../records.mjs";
 import { testingPlan } from "./targeted.mjs";
@@ -90,9 +91,12 @@ export function planSelection({
   for (const suite of declared) include(suite, "declared by", "SPEC.md");
   for (const suite of controls) include(suite, "control in", "ARCHITECTURE.md");
   for (const suite of previous) include(suite, "previous failure in", suite);
-  const unreached = inputs.filter(file => !covered.has(file));
+  // Only unconsumed AOF records are bookkeeping. Keep imports, explicit
+  // mappings, policy, controls and prior failures even on a records-only diff.
+  const metadata = inputs.filter(file => !covered.has(file) && isHarnessRecord(file));
+  const unreached = inputs.filter(file => !covered.has(file) && !isHarnessRecord(file));
   if (unreached.length) reasons.add("Unknown consumers for " + unreached.join(", "));
-  if (!reached.size) reasons.add("No bounded check set could be identified.");
+  if (!reached.size && !metadata.length) reasons.add("No bounded check set could be identified.");
   const strategy = reasons.size ? "full" : "targeted";
   if (strategy === "full") {
     for (const suite of available) if (!reached.has(suite)) include(suite, "full coverage", "required");
@@ -109,7 +113,7 @@ export function planSelection({
   return {
     advisory: true, base: base ?? null, candidate: candidate ?? null, changed: sorted(changed),
     intended: sorted(intended), strategy, reasons: [...reasons], selected, suites,
-    unreached, unresolved: scan.unresolved ?? [], cost,
+    metadata, unreached, unresolved: scan.unresolved ?? [], cost,
     additions: selected.filter(suite => !declared.includes(suite)),
   };
 }

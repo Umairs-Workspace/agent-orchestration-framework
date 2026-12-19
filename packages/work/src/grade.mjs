@@ -301,6 +301,19 @@ export function normaliseReport(text, format, options) {
   return entry.normalise(text, options);
 }
 
+// Match flat TAP workspace paths to a unique project suite, never by
+// basename alone. A native # file marker already carries the suite path.
+export function reportedSuitePath(entry) {
+  const file = entry.file ?? entry.name.match(/^(.+?) > /u)?.[1];
+  return file?.replaceAll("\\", "/").replace(/^\.\//u, "");
+}
+
+export function uniqueSuitePath(relative, inventory) {
+  if (!relative?.includes("/")) return null;
+  const matches = new Set(inventory.filter(file => file === relative || file.endsWith("/" + relative)));
+  return matches.size === 1 ? [...matches][0] : null;
+}
+
 // ------------------------------------------------------------------ the counts ----
 
 function countCases(cases) {

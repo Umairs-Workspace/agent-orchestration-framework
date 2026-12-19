@@ -1,5 +1,5 @@
 import path from "node:path";
-import { normaliseReport } from "../grade.mjs";
+import { normaliseReport, reportedSuitePath, uniqueSuitePath } from "../grade.mjs";
 import { stat } from "node:fs/promises";
 import { fitnessDeclarations, redProbeRows } from "./controls.mjs";
 import { limitRecord, readFinding, readRecord } from "./reads.mjs";
@@ -589,20 +589,18 @@ async function driveControl({
 // A selection can fan out to several workspaces. Accept a workspace-relative
 // path only when it identifies one suite across all declared roots. Never
 // infer execution from an exit code, the selection argument or a basename.
-function projectRunner(repoRoot, { compiled, launchRunner, walkSuiteFiles, isSuiteFile, FILE_TOKEN }) {
+function projectRunner(repoRoot, { compiled, launchRunner, walkSuiteFiles, isSuiteFile }) {
   const { toolchain } = compiled;
   let suites;
   const owners = new Map();
-  async function identifies(file, control) {
-    if (!file) return false;
-    const relative = file.replaceAll("\\", "/").replace(/^\.\//u, "");
+  async function identifies(relative, control) {
+    if (!relative) return false;
     if (relative === control) return true;
     if (!relative.includes("/") || !control.endsWith(`/${relative}`)) return false;
     if (!owners.has(relative)) {
       suites ??= (await Promise.all(toolchain.roots.map((root) =>
         walkSuiteFiles(repoRoot, root, toolchain.suiteSuffixes)))).flat();
-      const matches = new Set(suites.filter((suite) => suite === relative || suite.endsWith(`/${relative}`)));
-      owners.set(relative, matches.size === 1 ? [...matches][0] : null);
+      owners.set(relative, uniqueSuitePath(relative, suites));
     }
     return owners.get(relative) === control;
   }
@@ -613,9 +611,7 @@ function projectRunner(repoRoot, { compiled, launchRunner, walkSuiteFiles, isSui
       detail: `${attempted}: ${detail}`,
     });
     if (!compiled.ok) return absent(compiled.message);
-    if (!toolchain.selectArgs.some((arg) => arg.includes(FILE_TOKEN))) {
-      return absent("work.test.selectArgs must include {file} to rerun a single control");
-    }
+    if (toolchain.selectionProblem) return absent(toolchain.selectionProblem);
     if (control.startsWith("-") || control.split("/").includes("..")
       || !isSuiteFile(control, toolchain.roots, toolchain.suiteSuffixes, toolchain.exclude)) {
       return absent(`${control} is outside the declared test selection`);
@@ -637,7 +633,7 @@ function projectRunner(repoRoot, { compiled, launchRunner, walkSuiteFiles, isSui
     for (const entry of report.cases) {
       // The native TAP producer marks groups with # file. Flat TAP producers
       // prefix each test title with its file and suite hierarchy.
-      const file = entry.file ?? entry.name.match(/^(.+?) > /u)?.[1];
+      const file = reportedSuitePath(entry);
       if (!(await identifies(file, control))) continue;
       if (entry.status !== "passed" && entry.status !== "failed") {
         incomplete ??= entry.name;

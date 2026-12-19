@@ -93,11 +93,17 @@ export function landed(p, current) {
 export function passed(out, p) {
   if (!out.launched || out.exit !== 0 || out.runner?.outcome !== "exited" || out.runner.exitCode !== 0 ||
       !out.report?.ok || out.report.contradiction || out.report.failures.length ||
-      !out.selected.includes(p.check.path)) return false;
-  return Object.values(p.examples).every(name => {
-    const matches = out.report.cases.filter(row => row.name === name);
-    return matches.length === 1 && matches[0].status === "passed";
+      out.selected.length !== 1 || out.selected[0] !== p.check.path || out.gate) return false;
+  const examples = Object.values(p.examples).map(name => {
+    const matches = out.report.cases.filter(row => {
+      if (row.file && row.file !== p.check.path) return false;
+      if (row.name === name) return true;
+      // Flat TAP includes the workspace path, enclosing suites and elapsed time.
+      return row.file === p.check.path && row.name.replace(/ # time=[\d.]+ms$/u, "").endsWith(" > " + name);
+    });
+    return matches.length === 1 && matches[0].status === "passed" ? matches[0] : null;
   });
+  return examples.every(Boolean) && new Set(examples).size === examples.length;
 }
 
 // Only these reviewed fields enter runtime instructions. The operator's

@@ -375,6 +375,73 @@ export const testCommandContractTests = [
     }),
   },
   {
+    name: "239 · CRM 42acb5b keeps its affected suites when the 15/R4 proposal joins the refactor",
+    run: () => withRepo(async root => {
+      const base = await git(root, ["rev-parse", "HEAD"]);
+      const record = ".aof/guardrails/15-R4.json";
+      const deps = { projectRoot: root, config: {}, resolveToolchain, walk, run: assert.fail, record: records,
+        items: async () => [{ type: "milestone", ref: "15", dir: root }] };
+      const suggest = (options = {}) => runTest({ suggest: true, item: "15", base, ...options }, deps);
+      await writeFile(path.join(root, "src/table.mjs"), "export const table = 2;");
+      const before = await suggest();
+      assert.deepEqual(before.selected, WHOLE.slice(0, 2));
+      await mkdir(path.join(root, ".aof/guardrails"), { recursive: true });
+      await writeFile(path.join(root, record), "[]");
+      const bare = await runTest({ suggest: true }, deps);
+      assert.deepEqual(bare.suggestion.metadata, [record]);
+      assert.deepEqual(bare.selected, before.selected);
+      await git(root, ["add", "-A"]);
+      await git(root, ["-c", "user.email=aof@example.invalid", "-c", "user.name=aof", "-c", "commit.gpgsign=false", "commit", "-qm", "shared Table and proposal"]);
+      const after = await suggest();
+      assert.equal(after.suggestion.strategy, "targeted");
+      assert.deepEqual(after.selected, before.selected);
+      assert.deepEqual(after.suggestion.metadata, [record]);
+      assert.ok(after.suggestion.changed.includes(record));
+      assert.match(testCommand.cli.render(after), /15-R4.json is harness history/);
+      assert.equal(after.launched, false);
+      for (const intended of [".aof/aof.config.json", ".aof/guardrails/helper.ts", ".aof/guardrails/unknown.json", "src/no-consumer.ts"]) {
+        assert.equal((await suggest({ intended })).suggestion.strategy, "full", intended);
+      }
+      deps.config = { work: { test: { selection: { full: [".aof/guardrails/**"] } } } };
+      assert.equal((await suggest()).suggestion.strategy, "full");
+      assert.deepEqual(await storedRecords(root), []);
+    }, {
+      "SPEC.md": "# CRM",
+      "src/table.mjs": "export const table = 1;",
+      "test/a.test.mjs": "import '../src/table.mjs';",
+      "test/b.test.mjs": "import '../src/table.mjs';",
+      "test/c.test.mjs": "throw Error('unrelated');",
+    }),
+  },
+  {
+    name: "239 · a whole-only runner cannot accidentally launch for named tests",
+    async run() {
+      const test = { command: process.execPath, roots: ["test"], deadlineMs: 5000 };
+      const deps = { projectRoot: repoRoot, config: { work: { test } }, walk, run: assert.fail };
+      const out = await runTest({ files: [WHOLE[0]], reason: "one suite" }, deps);
+      assert.equal(out.refusal?.code, "test-selection-unavailable");
+      assert.equal(out.launched, false);
+      assert.match(out.refusal.message, /selectArgs/);
+    },
+  },
+  {
+    name: "239 · record-only proposals preserve real consumers, required suites, failures and opt-outs",
+    async run() {
+      const { planSelection } = await import("@aof/work/testing/planner");
+      const history = [".aof/guardrails/15-R4.json", ".aof/guardrails/15-02-R4.guidance.json",
+        ".aof/guardrails/15-R4.replays.json", ".aof/work/evaluations/15.json"];
+      const plan = options => planSelection({ base: "before", candidate: "after", changed: history, inventory: WHOLE, ...options });
+      assert.deepEqual(plan({}).selected, []);
+      assert.equal(plan({ allowTargeted: false }).strategy, "full");
+      const explicit = plan({ previous: [WHOLE[0]], controls: [WHOLE[1]], policy: { rules: [{ paths: [history[0]], suites: [WHOLE[2]] }] } });
+      assert.deepEqual(explicit.selected, WHOLE);
+      assert.ok(!explicit.metadata.includes(history[0]));
+      const consumer = plan({ scan: { suites: [{ file: WHOLE[0], reachedBy: [{ file: history[1], how: "names" }] }] } });
+      assert.deepEqual(consumer.selected, [WHOLE[0]]);
+      assert.ok(!consumer.metadata.includes(history[1]));
+    },
+  },
+  {
     name: "239/01 E2 · a clean checkout with unknown impact or an unavailable base recommends full coverage",
     run: () => withRepo(async root => {
       const base = await git(root, ["rev-parse", "HEAD"]);

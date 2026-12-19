@@ -88,15 +88,19 @@ Use the table header `| ID | Invariant | Enforced by |`. Review any change to th
 proposal as a new revision. Feedback grants no permission to execute code, install
 tools or change permissions.
 
-With separate permission for the whole project test run, **outside story work**, run
+With separate permission to run the approved suite **outside story work**, run
 
 ```sh
 aof guardrail verify 01/R1 --revision "$revision" --run
 aof guardrail inspect 01/R1 --json
 ```
 
-Verification uses the project's fresh whole-suite runner and checks both named
-results before recording `control:01/FF-101` on the lesson. Check `protected` when
+Verification requests only the reviewed check through the project’s named selection
+and requires fresh, unique passes for both examples. A missing `{file}` selector,
+an ambiguous file match or an incomplete run leaves the lesson unprotected.
+There is no automatic retry with a wider selection. Explain additional scope and
+get separate approval before running it. A successful verification records
+`control:01/FF-101` on the lesson. Check `protected` when
 you revisit the lesson. A missing test or changed registration can invalidate
 earlier proof.
 

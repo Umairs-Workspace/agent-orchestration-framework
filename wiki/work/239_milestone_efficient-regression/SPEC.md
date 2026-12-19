@@ -78,6 +78,24 @@ repositories as part of capturing this work.
 - [x] `07_story_reduce-runner-overhead` — Reduce AOF test startup costs while preserving coverage.
 - [x] `08_story_measure-verification-time` — Make the 30-minute verification target measurable.
 
+## Follow-up after acceptance · 18 December 2026
+
+The CRM trial exposed a gap between test planning and harness work. Apply these
+rules to `/aof:build-harness` and its Codex equivalent.
+
+- A permitted guardrail verification selects the one approved suite. Refuse
+  missing selection support or inconclusive proof without launching a larger run.
+- During impact assessment, report recognized AOF history separately when
+  there is no known test consumer. Keep actual consumers, declared checks,
+  previous failures, opt-outs and unknown application changes binding.
+- Assess application changes against the complete diff. Explain any expansion,
+  including all feature tests, and wait for separate explicit approval.
+- Replay CRM commit `42acb5b` with and without its proposal record. The record
+  must leave the affected suite set unchanged.
+
+The original acceptance and testing plan below remain the historical baseline.
+See [D6](DECISIONS.md#d6--test-scope-during-harness-work) for this correction.
+
 ## Dependencies
 
 Milestone 236 delivered both methods and the sign-off paths. The

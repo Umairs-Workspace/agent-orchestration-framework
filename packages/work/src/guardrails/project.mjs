@@ -26,6 +26,16 @@ async function projectFile(root, relative, create = false) {
   return path.join(dir, file);
 }
 
+// Keep the planner's record exception as narrow as the harness inventory.
+export const HISTORY_NAME = /^(\d+(?:-\d+)?-R\d+)(\.guidance)?(\.replays)?\.json$/u;
+export const EVALUATION_NAME = /^\d+(?:-\d+)?\.json$/u;
+
+export function isHarnessRecord(file) {
+  const name = file.slice(file.lastIndexOf("/") + 1);
+  return (file === ".aof/guardrails/" + name && HISTORY_NAME.test(name))
+    || (file === ".aof/work/evaluations/" + name && EVALUATION_NAME.test(name));
+}
+
 export function historyFile(source, guidance) {
   return ".aof/guardrails/" + source.replaceAll("/", "-") + (guidance ? ".guidance.json" : ".json");
 }

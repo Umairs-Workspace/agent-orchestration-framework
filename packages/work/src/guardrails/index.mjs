@@ -192,9 +192,11 @@ async function guardrail(input, ctx, testCommand, evaluation) {
     requireThat(["none", promotion()].includes(lesson.promotion), "Lesson already promotes another control.");
     if (!landed(p, await current())) return record("failed", { reason: "Approved change is missing or differs." }, "none");
 
-    // Use the normal test door including its whole-tree restrictions, never a
-    // command or test module supplied by a proposal. A cached pass cannot count.
-    const out = await testCommand.run({ all: true, fresh: true }, { ...ctx, guardrailProof: true });
+    // The approved revision authorizes one fresh selection. Do not escalate
+    // missing proof or unavailable selection into a regression run.
+    const out = await testCommand.run({
+      files: [p.check.path], reason: "Verify guardrail " + source, fresh: true,
+    }, { ...ctx, guardrailProof: true });
     controls = await controlsFor(root, registers);
     const ok = passed(out, p) && landed(p, await current());
     const proof = { run: out.recorded?.id ?? null, exit: out.exit, cases: p.examples };

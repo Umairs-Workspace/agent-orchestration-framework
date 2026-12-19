@@ -83,6 +83,16 @@ export const bundleRuntimeVariantTests = [
         assert.ok(procedure.includes('aof guardrail ' + verb));
       }
       assert.match(procedure, /decision-review .*--challenge /);
+      assert.match(procedure, /aof test --suggest --item <milestone> --base <revision>[\s\S]*aof test --suggest --json[\s\S]*aof test --failed --dry-run/);
+      assert.match(procedure, /Before any broader run[\s\S]*every feature suite[\s\S]*separate explicit approval[\s\S]*declines/);
+      assert.match(procedure, /guardrail verify.*only that file/);
+      for (const runtime of ['claude', 'codex']) {
+        const retrospective = output(outputs, runtime === 'codex'
+          ? '.agents/skills/aof-retrospective/procedure.md'
+          : procedurePath(runtime, 'retrospective')).content;
+        assert.match(retrospective, /guardrail verify .*approved suite only/);
+        assert.doesNotMatch(retrospective, /fresh whole-project checks/);
+      }
       assert.doesNotMatch(procedure, /aof (?:harness|work) (?:init|install)|--force/);
     },
   })),
