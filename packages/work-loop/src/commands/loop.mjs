@@ -1046,7 +1046,7 @@ export function createLoopShell({
       if (repaired.decision === "resume") {
         await printer(`Repaired ${act.stop} at ${act.ref ?? state.scope} (run ${repaired.runId}) — resuming ${state.scope}.`);
         // `--reclaim` is spent by the pass it was typed for: it vouched for the runs standing then.
-        body = { ...input, reclaim: false, scope: state.scope, resume: true, repairResume: true };
+        body = { ...input, reclaim: false, scope: state.scope, resume: true };
         continue;
       }
       if (repaired.facts != null) await printer(`${renderLoopState(state)}${reportFacts({ ...(ended.halt?.details ?? {}), ...repaired.facts })}`);
@@ -1065,15 +1065,8 @@ export function createLoopShell({
   // just before it returns a state: the RAW act (the loop document's `actShape` drops `remedy`), the
   // loop's `startedAt`, its level, the workspace, and whether it was a `Nothing to resume`. A body
   // that throws calls no sink: its death is the next `--resume`'s to report.
-  // A step's drive ceiling: its plan budget, else the loop's cap, lifted by an explicit `--cap`.
-  function stepCapOf(facts, phase, cap, explicitCap) {
-    const planned = facts?.plan?.caps?.[phase];
-    if (planned == null) return cap;
-    return Number.isSafeInteger(explicitCap) && explicitCap > planned ? explicitCap : planned;
-  }
-
   async function runLoopBody(input, suppliedCtx = {}) {
-    const { boundaryProceeds, createDecisionGate, revisingBefore } = await import("../decision-review/boundary.mjs");
+    const { boundaryProceeds, revisingBefore } = await import("../decision-review/boundary.mjs");
     const { recordLoopStart } = await import("../loop-start.mjs");
     const end = { act: null, startedAt: null, level: null, workspace: null, nothingToResume: false };
     // `let`, for exactly one reassignment below: once the stop source is composed, every drive's
@@ -1591,7 +1584,7 @@ export function createLoopShell({
         if (!gate || (!after && (!gate.subject.owed || gate.returned.length))) return null;
         const unfinished = await unrefinedStories(resolved.scope, ctx);
         const answer = await coordinateDecision({ ref: gate.subject.owner, choice: gate.choice, checkpoint: resolved.scope,
-          unfinished, autonomous: resolved.autonomous, loopRunId, all: act.all === true || gate.checkpoint?.all === true, cap: input?.cap }, ctx, "loop");
+          unfinished, autonomous: resolved.autonomous, loopRunId, all: act.all === true || gate.checkpoint?.all === true }, ctx, "loop");
         if (!after) revising = revisingBefore({ autonomous: resolved.autonomous, answer });
         if (boundaryProceeds({ answer, after, autonomous: resolved.autonomous, revising })) { await narrate(answer.message); return null; }
         const halt = haltDecision("decision-review-missing", gate.subject.owner, "refine:decision-review");
@@ -1831,17 +1824,6 @@ export function createLoopShell({
           // with, so its re-drive is the cycle the engine named.
           act = gated.act;
         }
-        // voice-vox-web 406 (2026-12-17) — a story still in-review after a verify that ended done was left
-        // for the operator (its @manual rows need what only they hold): it waits for a human sign-off like a
-        // @uat story, and the walk goes on. Re-driving verify only spent cycles and halted the milestone.
-        if (resolved.autonomous && act.act === "drive" && act.phase === "verify" && next?.type === "story" && next?.status === "in-review") {
-          const { runs = [] } = await invokeRegistered("work:run-status", { ref: act.ref }, ctx).catch(() => ({}));
-          const lastVerify = runs.filter((run) => run?.brief?.loop?.phase === "verify").sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).at(-1);
-          if (lastVerify?.state === "done") {
-            await parkUat(act.ref, next.type, uatCount(facts.tasks?.tasks ?? []));
-            continue;
-          }
-        }
         // `gate` actions are otherwise produced after continue below; a fresh `work:next`
         // decision always starts at drive/halt/done.
         if (act.act !== "drive") {
@@ -1889,10 +1871,7 @@ export function createLoopShell({
         let key = `${act.ref}\0${act.phase}`;
         const priorCycle = cycles.get(key) ?? 0;
         let cycle = fix?.progressContinuation === true || (act.phase === "refine" && revising != null) ? Math.max(1, priorCycle) : priorCycle + 1;
-        // 229/ADR-003 §5 — the step's own budget. An explicit `--cap` lifts it and never lowers it, as it
-        // already does for the run's attempts and the member fuse (voice-vox-web 406, 2026-12-16: the halt
-        // named `--cap` and the plan's copied default refused every raised resume).
-        const stepCap = stepCapOf(facts, act.phase, resolved.cap, input?.cap);
+        const stepCap = facts?.plan?.caps?.[act.phase] ?? resolved.cap; // 229/ADR-003 §5 — the step's own budget
         if (cycle > stepCap) {
           // milestone 124 / story 01 (ADR-005 §2) — THE SHELL ASKS INSTEAD OF DECIDING. This site
           // minted its own `cap-exhausted` halt and returned, which is how the range ended one
@@ -2016,11 +1995,10 @@ export function createLoopShell({
 
         let retryRecord = null;
         const retryKey = phaseRetryKey(act.ref, act.phase);
-        let resumedLineage = compatiblePhaseRetry(resumeRetries.get(retryKey), act.phase, declaration.execution);
-        let resumeDeadline = null;
+        const resumedLineage = compatiblePhaseRetry(resumeRetries.get(retryKey), act.phase, declaration.execution);
         if (resumedLineage) {
           try {
-            resumeDeadline = decideScheduleToClose({
+            const resumeDeadline = decideScheduleToClose({
               elapsedMs: budgetElapsedMs({
                 runs: resolved.resume.runs,
                 record: resumedLineage.prior,
@@ -2029,22 +2007,6 @@ export function createLoopShell({
               }),
               ceilingMs: scheduleToCloseMs,
             });
-          } catch {
-            // As the retry below does for an unexplained refusal: drop the lineage and ask again.
-            resumeRetries.delete(retryKey);
-            continue;
-          }
-        }
-        // voice-vox-web 406 (2026-12-17) — the operator's own resume is the go-ahead past a spent
-        // schedule-to-close: the exhausted lineage stays on record for triage and the phase starts a fresh
-        // run, instead of halting on the same budget again. The loop's own repair-resume still halts on it.
-        if (resumeDeadline?.act === "halt" && input?.resume === true && input?.repairResume !== true) {
-          await narrate(`${act.ref} — ${act.phase} spent its ${Math.round(resumeDeadline.ceilingMs / 60000)}-minute budget on run ${resumedLineage.prior.runId}; that lineage is kept for triage and a fresh run starts.`);
-          resumeRetries.delete(retryKey);
-          resumedLineage = null;
-        }
-        if (resumedLineage) {
-          try {
             if (resumeDeadline.act === "halt") {
               const halt = { ...resumeDeadline, ref: act.ref };
               const state = endState({ ...resolved, loopRunId, next, act: halt, resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
@@ -2136,7 +2098,7 @@ export function createLoopShell({
             ref: act.ref,
             phase: act.phase,
             brief,
-          }, bookkeeping, { ...ladderOptions, now: input.now, ...(facts?.plan?.caps?.[act.phase] != null ? { cap: stepCapOf(facts, act.phase, resolved.cap, input?.cap) } : {}) });
+          }, bookkeeping, { ...ladderOptions, now: input.now, ...(facts?.plan?.caps?.[act.phase] != null ? { cap: facts.plan.caps[act.phase] } : {}) });
           phaseRun = retried.phaseRun;
           // A park the ladder handed back (task 01, ruling 8) is the shell's to name: the stop when one
           // stands, the question otherwise — through the ladder's own halt below.
@@ -2239,25 +2201,18 @@ export function createLoopShell({
   // spent its attempts halts `run-store:attempts-exhausted`, and a bare `--resume` re-reads the
   // same exhausted run and halts again at once (language-tutor 03, 2026-09-27: twice, 12 seconds
   // apart). Only a raised ceiling admits another attempt, and an explicit `--cap` wins on resume and
-  // becomes the retry's `maxAttempts`, so that halt names the one-more override. A plan re-entry
-  // halt is the same shape: its count is rebuilt from the run records on resume, so a bare resume
-  // trips it again at once (voice-vox-web 406, 2026-12-16), and only a raised `--cap` re-enters. The
-  // raised cap lifts a step's plan budget too (`stepCapOf`).
-  const RAISED_CAP_PRODUCERS = new Set(["run-store:attempts-exhausted", "engine:plan-re-entry>=cap"]);
+  // becomes the retry's `maxAttempts`, so that halt names the one-more override.
   function loopResumeCommand(state) {
     const resume = `aof work resume ${state.scope}`;
-    const exhausted = RAISED_CAP_PRODUCERS.has(state.act?.producer) && Number.isSafeInteger(state.cap);
+    const exhausted = state.act?.producer === "run-store:attempts-exhausted" && Number.isSafeInteger(state.cap);
     return exhausted ? `${resume} --cap ${state.cap + 1}` : resume;
   }
 
-  // The halt's remedy for the announcement: a halt a bare `--resume` cannot clear names the raised
-  // ceiling, because the announcement's own resume line is that bare `--resume`.
+  // The halt's remedy for the announcement: an attempts-exhausted halt names the raised ceiling,
+  // because the announcement's own resume line is the bare `--resume` that cannot clear it.
   function loopHaltRemedy(state) {
-    if (!RAISED_CAP_PRODUCERS.has(state.act?.producer) || !Number.isSafeInteger(state.cap)) return null;
-    const spent = state.act.producer === "engine:plan-re-entry>=cap"
-      ? `The plan was re-entered all ${state.cap} times`
-      : `The run spent all ${state.cap} attempts`;
-    return `${spent}, so a bare aof work resume halts again. Run: ${loopResumeCommand(state)}`;
+    if (state.act?.producer !== "run-store:attempts-exhausted" || !Number.isSafeInteger(state.cap)) return null;
+    return `The run spent all ${state.cap} attempts, so a bare aof work resume halts again. Run: ${loopResumeCommand(state)}`;
   }
 
   const loopCommand = {

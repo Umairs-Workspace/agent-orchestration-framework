@@ -58,20 +58,6 @@ function dialog(...wordings) {
     && (snapshot.rows ?? []).some((row) => wordings.some((words) => row.includes(words)));
 }
 
-// resume-picker (claude 2.1.348, 406/01 2026-12-16) — `--resume` of an old, long session asks first
-// whether to resume from a summary. The fullscreen renderer draws it on the ALTERNATE buffer, so it
-// is keyed like a dialog on either buffer. Unanswered it sat to the 60-second ready cap on every
-// retry of the same session, which exhausted the story's attempts. aof asked to resume the session,
-// so the answer is the session as it is.
-const RESUME_FULL = "Resume full session as-is";
-function resumePicker(snapshot) {
-  const rows = snapshot?.rows ?? [];
-  return !isInputBox(snapshot)
-    && rows.some((row) => INDENTED_MENU_CURSOR.test(row))
-    && rows.some((row) => row.includes("Resuming the full session uses"))
-    && rows.some((row) => row.includes(RESUME_FULL));
-}
-
 // usage-limit (§6, 129/06 F-58) — the provider's own wait, anywhere on screen. Answers the row.
 function providerWaitRow(snapshot) {
   for (const row of snapshot?.rows ?? []) {
@@ -89,8 +75,7 @@ function providerWaitRow(snapshot) {
 // appears anyway stops the lane by name. Its newer wording, which lists the permissions the project's
 // `.claude/settings.json` pre-approves, is `trust.permissions.json` (claude 2.1.332); the dialog's line
 // is the same in both. The consent path in `session-screen.mjs` stays for the injected registries
-// that prove it, and answers `resume-picker` (406/01), the one shipped consent. The fails are
-// screens no retry can get past.
+// that prove it. The fails are screens no retry can get past.
 // `mcp-approval` has two wordings: one server is a three-option menu (`mcp-approval.json`); two or
 // more are a checklist headed `N new MCP servers found in this project` (`mcp-approval.multi.json`,
 // claude 2.1.292, 2026-10-06), which the singular words missed, so a downstream lane timed out on it
@@ -101,6 +86,5 @@ export const CLAUDE_SCREENS = Object.freeze([
   Object.freeze({ id: "mcp-approval", action: "fail", recognise: dialog("New MCP server found in this project", "new MCP servers found in this project") }),
   Object.freeze({ id: "first-run", action: "fail", recognise: dialog("Choose the text style that looks best with your terminal") }),
   Object.freeze({ id: "login", action: "fail", recognise: dialog("Select login method") }),
-  Object.freeze({ id: "resume-picker", action: "consent", option: RESUME_FULL, recognise: resumePicker }),
   Object.freeze({ id: "usage-limit", action: "wait", recognise: providerWaitRow }),
 ]);

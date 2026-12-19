@@ -287,8 +287,7 @@ export const loopCommandResumeTests = [
             },
           });
           const state = await runLoopBody(
-            // The loop's own repair-resume: the operator's resume starts a fresh run past a spent budget (below).
-            { scope: "03", resume: true, repairResume: true, now: row.now },
+            { scope: "03", resume: true, now: row.now },
             { ...fx.ctx, agentSessionDriverOptions: driver.options, report: (line) => lines.push(line) },
           );
 
@@ -335,7 +334,7 @@ export const loopCommandResumeTests = [
         const lines = [];
         const driver = completingDriver(fx);
         const state = await runLoopBody(
-          { scope: "03", resume: true, repairResume: true, now: "2026-09-08T22:00:00.000Z" },
+          { scope: "03", resume: true, now: "2026-09-08T22:00:00.000Z" },
           { ...fx.ctx, agentSessionDriverOptions: driver.options, report: (line) => lines.push(line) },
         );
         assert.equal(state.act.stop, "deadline-exhausted");
@@ -345,60 +344,6 @@ export const loopCommandResumeTests = [
         assert.match(lines.at(-1), /disposition=preserved-for-triage/u);
         assert.equal((await readRuns(item)).length, 2, "the failed records are still the only records on the item");
         assert.equal(driver.spawnCalls.length, 0);
-      } finally {
-        await fx.cleanup();
-      }
-    },
-  },
-  {
-    // voice-vox-web 406 (2026-12-17) — verify left 406/05 in-review for the operator's @manual rows, and the
-    // loop re-drove it five times and halted the milestone instead of walking on.
-    name: "406 — an autonomous loop parks an in-review story whose last verify ended done, and does not verify it again",
-    async run() {
-      const fx = await loopFixture({ cap: 3 });
-      try {
-        const item = await resolveItemExact(fx.ctx, "03/01");
-        const verified = await startRun(item, { brief: { loop: { ...capThree, phase: "verify", autonomous: true } }, now: "2026-09-08T10:00:00.000Z" });
-        await completeRun(item, { runId: verified.runId, outcome: "done", now: "2026-09-08T10:05:00.000Z" });
-        replaceStatus(path.join(fx.storyDir, "STORY.md"), "in-review");
-
-        const lines = [];
-        const driver = completingDriver(fx);
-        await runLoopBody(
-          { scope: "03", resume: true, autonomous: true, now: "2026-09-08T11:00:00.000Z" },
-          { ...fx.ctx, agentSessionDriverOptions: driver.options, report: (line) => lines.push(line) },
-        );
-        assert.ok(lines.some((line) => line.includes("03/01 waits for a human sign-off")), lines.join("\n"));
-        assert.equal(driver.spawnCalls.filter((call) => String(call.command ?? call).includes("verify 03/01")).length, 0, "verify is not driven again");
-      } finally {
-        await fx.cleanup();
-      }
-    },
-  },
-  {
-    // voice-vox-web 406 (2026-12-17) — four verifies killed while claude waited out a usage limit spent the budget.
-    name: "406 — the operator's resume past a spent budget keeps the lineage for triage and starts a fresh run",
-    async run() {
-      const fx = await loopFixture({ cap: 3 });
-      try {
-        fx.workspace.config.work.loop = { scheduleToCloseMs: 100 };
-        const item = await resolveItemExact(fx.ctx, "03/01");
-        const first = await startRun(item, { brief: { loop: capThree }, now: "2026-09-08T10:00:00.000Z" });
-        await completeRun(item, { runId: first.runId, outcome: "failed", failureReason: "timeout", now: "2026-09-08T10:00:00.050Z" });
-        const second = await retryRun(item, { runId: first.runId, maxAttempts: 3, brief: { loop: capThree }, now: "2026-09-08T21:00:00.000Z" });
-        await completeRun(item, { runId: second.runId, outcome: "failed", failureReason: "timeout", now: "2026-09-08T21:00:00.050Z" });
-
-        const lines = [];
-        const driver = completingDriver(fx);
-        const state = await runLoopBody(
-          { scope: "03", resume: true, now: "2026-09-08T22:00:00.000Z" },
-          { ...fx.ctx, agentSessionDriverOptions: driver.options, report: (line) => lines.push(line) },
-        );
-        assert.notEqual(state.act?.stop, "deadline-exhausted", lines.join("\n"));
-        assert.ok(lines.some((line) => line.includes("that lineage is kept for triage and a fresh run starts")), lines.join("\n"));
-        const runs = await readRuns(item);
-        assert.ok(runs.some((run) => run.runId !== first.runId && run.runId !== second.runId && run.retryOf == null), "a fresh run, not a retry on the spent lineage");
-        assert.ok(driver.spawnCalls.length > 0, "and it is driven");
       } finally {
         await fx.cleanup();
       }

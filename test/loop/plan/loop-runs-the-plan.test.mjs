@@ -318,16 +318,6 @@ export const loopRunsThePlanTests = [
     }),
   },
   {
-    // voice-vox-web 406 (2026-12-16) — the halt names `--cap`, so `--cap` must move the ceiling.
-    name: `${T01} E6 — an explicit --cap lifts a step's budget, as it lifts the run's attempts`,
-    run: () => withFixture({ codeReview: null }, async (fx) => {
-      await storyPlan(fx, [step("refine"), step("build", { budget: { attempts: 1 } }), step("verify")]);
-      const registry = codeReviewRegistry(fx, { continues: [{ outcome: "failed", failureReason: "timeout" }] });
-      await runLoop(fx, registry, { cap: 3 });
-      assert.ok(registry.of("work:drive-build").length >= 2, `the build is driven past its budget of 1: ${registry.of("work:drive-build").length}`);
-    }),
-  },
-  {
     name: `${T01} E7 — a resumed loop keeps the overrides it started with`,
     run: () => withFixture({ codeReview: null }, async (fx) => {
       await storyPlan(fx, [step("refine"), step("build"), signal("code-review", { model: "opus" }), step("verify")]);

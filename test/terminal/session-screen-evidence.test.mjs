@@ -134,25 +134,6 @@ const STOPS = [
 const ended = (result) => (result.failureReason == null ? result.outcome : `${result.outcome}/${result.failureReason}`);
 
 export const sessionScreenEvidenceTests = [
-  {
-    // voice-vox-web 406 (2026-12-16) — a build killed at 30 minutes while it worked spent an attempt each time.
-    name: "406 — start-to-close leaves a session with a fresh heartbeat running; silence still stops it",
-    run: async () => {
-      const policy = { startToCloseMs: 60, heartbeatMs: 200, startupGraceMs: 400 };
-      const live = scripted({ options: { deadlinePolicy: policy, readHeartbeatAt: async () => new Date().toISOString() } });
-      await waitUntil(() => live.pty.subscribed);
-      await sleep(200);
-      assert.equal(live.pty.killed, false, "a session still heartbeating is not killed at start-to-close");
-      assert.ok(live.stops.some((event) => event.phase === "start-to-close-still-working"), "the pass is recorded");
-      live.pty.exit(0);
-      assert.equal((await live.pending).outcome, "done");
-
-      const stale = new Date(Date.now() - 10_000).toISOString();
-      const silent = scripted({ options: { deadlinePolicy: policy, readHeartbeatAt: async () => stale } });
-      const settled = await silent.pending;
-      assert.equal(`${settled.outcome}/${settled.failureReason}`, "failed/timeout", "a silent session is still stopped at start-to-close");
-    },
-  },
   ...STOPS.map(({ stop, outcome, code, start, before, after }) => ({
     name: `138/00 task05 outline — each stop writes one event under its code, carrying the screen as drawn [${stop} → ${outcome}, ${code}]`,
     run: async () => {

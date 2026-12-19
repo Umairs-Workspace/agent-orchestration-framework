@@ -37,9 +37,6 @@ async function withWalk(concurrency, run, { uat = ["01"], ask = null, askPhase =
           if (input.ref === ask && input.phase === askPhase && !input.answerFile) return needsInput;
           if (input.phase === "build" && input.ref !== stalled) await replaceStatus(file(input.ref), "in-review");
           if (input.phase === "verify" && input.ref !== stalled && !uat.includes(input.ref.split("/")[1])) await replaceStatus(file(input.ref), "done");
-          // 406 — a verify that ends done and leaves its story in-review parks it for the operator, so a
-          // stalled story's verify times out instead: the stall stays a stall the cap must end.
-          if (input.phase === "verify" && input.ref === stalled) return { outcome: "document", document: { outcome: "failed", failureReason: "timeout", sessionId: "completed" } };
           return { outcome: "document", document: { outcome: "done", sessionId: "completed" } };
         },
       },

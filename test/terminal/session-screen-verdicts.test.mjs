@@ -229,20 +229,4 @@ export const sessionScreenVerdictsTests = [
       assert.ok(stops.some((event) => event.phase === "provider-wait"), "the wait was on screen");
     },
   },
-  {
-    // voice-vox-web 406 (2026-12-17) — four verifies were killed every 30 minutes while claude waited for its usage reset.
-    name: "406 — start-to-close does not stop a session waiting on the provider; it looks again a heartbeat window later",
-    run: async () => {
-      const recording = await loadFixture("usage-limit");
-      const { pty, pending, stops } = drive({
-        options: { deadlinePolicy: { startToCloseMs: 60, heartbeatMs: 80, startupGraceMs: 5 }, readHeartbeatAt: async () => null },
-      });
-      await waitUntil(() => pty.subscribed);
-      pty.emitAll(recording.chunks.map((chunk) => chunk.d));
-      await waitUntil(() => stops.filter((event) => event.phase === "start-to-close-provider-wait").length >= 2);
-      assert.equal(pty.killed, false, "the waiting session is not killed");
-      pty.exit(0);
-      assert.equal((await pending).outcome, "done");
-    },
-  },
 ];
