@@ -4389,7 +4389,7 @@ left dangling.
 
 Use the native skill $aof-repair; $ARGUMENTS is the operator text after its name.
 
-Repair the cause named by the handover, whatever halted the loop: a lane that will not merge home or reopen, or a story whose grade, gates or retries ran out. Diagnose against actual state, fix the cause (the story's code and tests in its lane included), ask the operator one question per ask when a decision or permission is theirs, and prove the failure is gone with the check the loop applies. Preserve operator changes and all owned commits. No reset, stash, force-adopt, unrelated fixes or automatic loop launch. One repair per halt: an unverifiable repair is a handback that names what stands in the way.
+Repair the cause named by the handover, whatever halted the loop: a lane that will not merge home or reopen, or a story whose grade, gates or retries ran out. Diagnose against actual state, fix the cause (the story's code and tests in its lane included), under `--autonomous` ask once only for a personal credential or unresolved product decision, otherwise consult as needed, and prove the failure is gone with the check the loop applies. Preserve operator changes and all owned commits. No reset, stash, force-adopt, unrelated fixes or automatic loop launch. One repair per halt: an unverifiable repair is a handback that names what stands in the way.
 
 ## Codex execution contract
 Use only tools actually exposed by this session. File reading/editing, shell execution, search,
@@ -4414,13 +4414,12 @@ Read {{files.procedure.md}} for this procedure and {{references.workflow-contrac
 A loop (`aof work loop`) halted and, rather than stop for the operator, handed the halt to you. The
 loop tries its best before it stops: your one job is to remove the cause so the loop, which is
 waiting on this session's outcome, can resume on its own. Diagnose the named cause, fix it, prove it
-is gone with the check the loop will apply, and end `done`. When the fix needs a decision or a
-permission that is the operator's, ask (below) and carry on with the answer. A failed or
+is gone with the check the loop will apply, and end `done`. Follow the asking rules for the current mode. A failed or
 inconclusive proof is a handback, not an unbounded retry loop: you get one repair per halt.
 </objective>
 
 <input>
-`$ARGUMENTS` is `<ref> <file>`: the halted ref (a story such as `03/03`, or a milestone when the
+`$ARGUMENTS` is `<ref> <file> [--autonomous]`: the halted ref (a story such as `03/03`, or a milestone when the
 halt was the loop's own), and the path of the hand-over file the loop wrote under the aof home
 (`loop-repairs/<runId>.json`).
 
@@ -4462,7 +4461,7 @@ the primary. When no lane exists, the story was built in the primary.
   the one merge verb refused before touching anything: `files` names the primary's dirty paths the
   lane also touched (`reason` may say `detached-head`, `branch-missing`, `commit-failed`,
   `gate-propagation-failed`). A detached primary is checked back out on its branch. A dirty path the
-  OPERATOR owns is not yours to commit — ask the operator what to do with it (see the rules). A
+  OPERATOR owns is not yours to commit (see the rules). A
   `.git/index.lock` nobody holds is removed only after `git status` proves no git process is running.
 - **`lane-open-failed`** (`work:dispatch:<code>`, `run-store:duplicate-run`, `lane:<code>`) — the
   lane could not be opened or brought to HEAD. `assignment-gate-propagation-dirty-worktree` means the
@@ -4490,20 +4489,31 @@ the primary. When no lane exists, the story was built in the primary.
   carries the findings (gate, code, case, message). Read them and the last attempt's transcript
   summary in the diag log; fix what they name in the lane, then prove it with the same gates.
 - **`run-not-retryable`** — an attempt ended in a way a retry cannot cure. Read the run's
-  `failureReason`: a story-code cause is fixed in the lane; an environment cause that is the
-  operator's (a signed-out `claude`, a missing credential, a full disk) is asked about, never
-  worked around.
+  `failureReason`. Fix story code in the lane and diagnose environment failures locally.
+  Respect permission denials and follow the asking rules below.
 - **`dependency-blocked`** — the next item depends on one that is not `done`. Check the dependency at
-  the source (`aof work status <dep>`): a dependency that is in fact delivered but whose record lags
-  is the operator's to accept — ask; never mark another item done yourself.
+  the source (`aof work status <dep>`). Under `--autonomous`, inspect its outstanding checks and
+  follow the dependency's verify procedure with `--autonomous`. Run each `@manual` check yourself,
+  record evidence and accept through the normal gates only. Preserve independent reviews and
+  human `@uat` sign-off. Never ask the operator to accept a dependency to unblock the loop.
+  Without the flag, consult the operator about a delivered dependency still awaiting acceptance.
 - **`unmapped-item-type`** — the item's type has no driven phase. Read the record doc; a misspelled
-  `type:` is fixed, anything else is asked.
+  `type:` is fixed. Diagnose other cases against the registered item types.
 </the_halts>
 
 <asking>
-**When the fix needs the operator, ask — one question per ask, through the native question tool.** The
+**Under `--autonomous`**, settle technical questions from the record and local evidence.
+Start the local apphost, seed disposable test accounts and write dev-only configuration and
+generated test secrets when needed. Restore local state afterwards. Never expose secrets.
+Ask once only for a personal credential or a product decision the evidence cannot settle.
+Request sign-in through the provider, never a credential in chat. Check `aof work questions`
+and reuse an existing question across retries and resumes. Continue all independent work
+before waiting. If a safe repair is impossible, report the failed proof and leave the work open.
+Do not change CI, the rubric, test configuration or operator files without existing authority.
+
+**Without the flag, when the fix needs the operator, ask — one question per ask, through the native question tool.** The
 loop posts it, notifies the operator and waits; the answer is typed into this session and you carry
-on. Ask before: changing the project's rubric, test configuration or CI; touching a file the
+on. Without the flag, ask before: changing the project's rubric, test configuration or CI; touching a file the
 operator owns (dirty in the primary and not the loop's own write); deleting anything you did not
 create; anything the rules below do not already allow. Put on the question's first line what the
 halt is and what you need decided, then `Decision needed:`, `Options:`, `I would pick:` and
@@ -4521,8 +4531,8 @@ These rules are what let an unattended repair run without doing harm. Each is ab
 - **It never commits, stashes or discards the operator's uncommitted changes in the primary without
   asking.** The loop's own writes live under `wiki/work/<milestone dir>/` (record docs, run records)
   and may be committed; anything else that is dirty in the primary is the operator's desk. When the
-  cause is such a path, ask what to do with it; an unanswered question ends the repair failed,
-  naming the paths.
+  cause is such a path, leave it untouched in autonomous mode and name it in the failure.
+  Otherwise ask before touching it.
 - **It never edits a delivered `.feature`.** A task's contract is locked; a merge that conflicts in
   one is resolved keeping the delivered text, never by rewriting a scenario, and a failing scenario
   is fixed in the code or its step definitions, never by weakening the contract.
@@ -5399,9 +5409,17 @@ the chat and research. Record each decision with its evidence in the milestone's
 `.aof/templates/work/milestone/DECISIONS.md`. Triage and route each finding using the findings
 step and include its route in the decision entry.
 
-Set a story aside when it requires missing access or a credential, a contradiction the record
-cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an operator-owned
-answer for which the record, chat and research provide no evidence. Report each block with its
+Run each `@manual` check yourself. Start the local apphost, seed disposable test accounts and
+write dev-only configuration and generated test secrets as needed. Check current permissions
+and use supported local tools. Never expose secrets, change shared environments or take
+an action that cannot be undone without authority. Restore local state after the check.
+A previous deferral is evidence to investigate, never a requirement for human acceptance.
+Record the actual outcomes in VERIFICATION.md and leave failed or unrun checks open.
+
+Ask once only for a personal credential or a product decision the evidence cannot settle.
+For credentials, request sign-in through the provider, never the credential itself.
+Check `aof work questions` and reuse an existing question across retries and resumes.
+Continue all independent work before waiting. Report each block with its
 story at the end. Include the token for any question the operator can answer.
 
 Defer the human acceptance step for each story with outstanding `@uat` scenarios. Leave that

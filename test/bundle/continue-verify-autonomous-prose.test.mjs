@@ -101,6 +101,15 @@ const acceptanceGateProseTests = [
     name: `228/01 task 02 E12 · ${RUNTIME_NAMES[runtime]} at prompt version ${version}: the installed verify procedure names the gates the move runs`,
     run() {
       const verify = read(installAt(version), file("verify"));
+      const repair = read(installAt(version), file("repair"));
+      for (const procedure of [verify, repair]) {
+        for (const rule of ["`@manual` check yourself", "local apphost", "dev-only configuration",
+          "Ask once only for a personal credential or a product decision", "aof work questions", "Continue all independent work"]) {
+          assert.ok(procedure.includes(rule), `${runtime} v${version} lacks ${rule}`);
+        }
+        assert.doesNotMatch(procedure, /is the operator's to accept|Set a story aside when it requires missing access/u);
+      }
+      assert.match(repair, /dependency's verify procedure with `--autonomous`/u);
       const at = `${RUNTIME_NAMES[runtime]} v${version} ${file("verify")}`;
       assert.match(verify, /move to `?done`?|`aof work status <ref> done`/u, `${at}: names the move to done`);
       assert.ok(verify.includes("`uat-unsigned`"), `${at}: the move refuses a story with an unsigned @uat task, with uat-unsigned`);

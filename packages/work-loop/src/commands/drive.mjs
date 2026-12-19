@@ -654,11 +654,6 @@ export function createPhaseDrivers({
             ? ctx.loopDrive.thinking
             : null;
         const autonomous = input.autonomous === true || ctx.loopDrive?.autonomous === true;
-        // 222/01 — a review in an autonomous loop is accepted: it decides nothing, so it carries no
-        // `--autonomous` into its session and never attaches an advisor. A repair still refuses it.
-        if (autonomous && phase === "repair") {
-          throw commandError(`--autonomous is supported on refine, build, verify and review; the requested phase is ${phase}.`, "drive-autonomous-phase", 400);
-        }
         const reviewGiven = typeof input.review === "string" && input.review.length > 0 ? input.review : null;
         if (reviewGiven != null && phase !== "review") {
           throw commandError(`--review is the code-review drive's pass context; \`aof work drive ${phase}\` does not take it.`, "drive-review-only", 400);
@@ -1069,7 +1064,7 @@ export function createPhaseDrivers({
         route: ["work", "drive", phase],
         spec: {
           usage: phase === "repair"
-            ? "aof work drive repair <ref> --run <id> --halt <file> [--thinking LEVEL] [--model ID] [--dry-run] [--json]"
+            ? "aof work drive repair <ref> --run <id> --halt <file> [--autonomous] [--thinking LEVEL] [--model ID] [--dry-run] [--json]"
             : phase === "review"
               ? "aof work drive review <story or task ref> [--run <id>] [--review <file>] [--thinking LEVEL] [--model ID] [--autonomous] [--dry-run] [--json]"
               : `aof work drive ${phase} <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--autonomous] [--dry-run] [--json]`,
@@ -1080,7 +1075,7 @@ export function createPhaseDrivers({
             answer: { type: "string", description: "an answered ask file: resume the lent run's own session with the answer typed as its first input" },
             thinking: { type: "string", description: "the effort this session thinks at (low, medium, high, xhigh, max; extra-high is xhigh), over the phase's configured effort" },
             model: { type: "string", description: "the model this session runs on, over the phase's configured session model" },
-            autonomous: { type: "boolean", description: "refine, build and verify only: record decisions and ask only when completely blocked" },
+            autonomous: { type: "boolean", description: "settle decisions from evidence in refine, build, verify and repair" },
             all: { type: "boolean", description: "refine only: break the item down and author every contract in this one session (/aof:refine --all)" },
             review: { type: "string", description: "review only: a JSON file holding the pass context — buildRun, changeBaseline (the tree before the build or fix) and priorBlockers" },
             halt: { type: "string", description: "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>" },

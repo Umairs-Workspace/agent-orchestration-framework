@@ -2349,8 +2349,9 @@ function repairTests() {
       name: "147/00 E2 — a lane that will not reopen (a dirty worktree) opens a repair session with the same hand-over",
       run: () => withRepairRepo(async (h) => {
         const phase = phaseChild(h.fx);
-        const { state, haltLines } = await launch(h, { child: fakeLaneChild(h.fx), phase, registry: dirtyOpenRegistry("07/01") });
+        const { state, haltLines } = await launch(h, { input: { autonomous: true }, child: fakeLaneChild(h.fx), phase, registry: dirtyOpenRegistry("07/01") });
         const repairs = phase.repairs();
+        assert.equal(repairs[0]?.autonomous, true, "the repair inherits the loop mode");
         assert.equal(repairs.length, 1, "exactly one repair drive is spawned");
         assert.equal(repairs[0].ref, "07/01");
         assert.equal(repairs[0].lane, h.fx.root);

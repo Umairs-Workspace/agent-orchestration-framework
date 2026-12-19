@@ -171,9 +171,11 @@ stop. Only use this for a real, blocking judgment call; keep working through eve
 task you can complete confidently without it.`;
 
 const AUTONOMOUS_NEEDS_INPUT_INSTRUCTION = `Settle questions from the project record, chat and research.
-Record each decision with its evidence in DECISIONS.md. Ask only when completely blocked by
-missing access or a credential, a contradiction the record cannot settle, an action that cannot
-be undone, or an operator-owned question with no evidence in those sources.
+Record each decision with its evidence in DECISIONS.md. Provision local development resources
+and run @manual checks yourself. Never bypass permissions or required reviews. Check existing
+questions before asking. Ask once only when completely blocked by a personal credential or a
+product decision the evidence cannot settle. Request sign-in, never a secret. Continue all
+independent work before waiting.
 Never call AskUserQuestion except at the end stop, for a question that completely blocks.
 During autonomous verify, defer a pending human @uat sign-off. Report the story and its
 outstanding scenarios, leave it in review, and finish every other check and item you can.

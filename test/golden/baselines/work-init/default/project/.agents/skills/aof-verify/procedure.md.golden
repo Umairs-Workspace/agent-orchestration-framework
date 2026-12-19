@@ -130,9 +130,17 @@ the chat and research. Record each decision with its evidence in the milestone's
 `.aof/templates/work/milestone/DECISIONS.md`. Triage and route each finding using the findings
 step and include its route in the decision entry.
 
-Set a story aside when it requires missing access or a credential, a contradiction the record
-cannot settle, an action that cannot be undone, a human `@uat` sign-off, or an operator-owned
-answer for which the record, chat and research provide no evidence. Report each block with its
+Run each `@manual` check yourself. Start the local apphost, seed disposable test accounts and
+write dev-only configuration and generated test secrets as needed. Check current permissions
+and use supported local tools. Never expose secrets, change shared environments or take
+an action that cannot be undone without authority. Restore local state after the check.
+A previous deferral is evidence to investigate, never a requirement for human acceptance.
+Record the actual outcomes in VERIFICATION.md and leave failed or unrun checks open.
+
+Ask once only for a personal credential or a product decision the evidence cannot settle.
+For credentials, request sign-in through the provider, never the credential itself.
+Check `aof work questions` and reuse an existing question across retries and resumes.
+Continue all independent work before waiting. Report each block with its
 story at the end. Include the token for any question the operator can answer.
 
 Defer the human acceptance step for each story with outstanding `@uat` scenarios. Leave that

@@ -6073,7 +6073,7 @@
           },
           "autonomous": {
             "type": "boolean",
-            "description": "refine, build and verify only: record decisions and ask only when completely blocked"
+            "description": "settle decisions from evidence in refine, build, verify and repair"
           },
           "all": {
             "type": "boolean",
@@ -6180,7 +6180,7 @@
           },
           "autonomous": {
             "type": "boolean",
-            "description": "refine, build and verify only: record decisions and ask only when completely blocked"
+            "description": "settle decisions from evidence in refine, build, verify and repair"
           },
           "all": {
             "type": "boolean",
@@ -6287,7 +6287,7 @@
           },
           "autonomous": {
             "type": "boolean",
-            "description": "refine, build and verify only: record decisions and ask only when completely blocked"
+            "description": "settle decisions from evidence in refine, build, verify and repair"
           },
           "all": {
             "type": "boolean",
@@ -6366,7 +6366,7 @@
         "repair"
       ],
       "spec": {
-        "usage": "aof work drive repair <ref> --run <id> --halt <file> [--thinking LEVEL] [--model ID] [--dry-run] [--json]",
+        "usage": "aof work drive repair <ref> --run <id> --halt <file> [--autonomous] [--thinking LEVEL] [--model ID] [--dry-run] [--json]",
         "flags": {
           "dryRun": {
             "type": "boolean",
@@ -6394,7 +6394,7 @@
           },
           "autonomous": {
             "type": "boolean",
-            "description": "refine, build and verify only: record decisions and ask only when completely blocked"
+            "description": "settle decisions from evidence in refine, build, verify and repair"
           },
           "all": {
             "type": "boolean",
@@ -6501,7 +6501,7 @@
           },
           "autonomous": {
             "type": "boolean",
-            "description": "refine, build and verify only: record decisions and ask only when completely blocked"
+            "description": "settle decisions from evidence in refine, build, verify and repair"
           },
           "all": {
             "type": "boolean",
@@ -6684,7 +6684,7 @@
           },
           "autonomous": {
             "type": "boolean",
-            "description": "refine, build and verify only: record decisions and ask only when completely blocked"
+            "description": "settle decisions from evidence in refine, build, verify and repair"
           },
           "all": {
             "type": "boolean",

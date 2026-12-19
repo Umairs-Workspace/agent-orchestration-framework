@@ -818,7 +818,7 @@
         "id": "aof-repair",
         "kind": "skill"
       },
-      "hash": "sha256:d3bd17a5d6e36ef8eca31c9b3cb34e4b03f4e15888fcaf6d6e2acda118d40c5b"
+      "hash": "sha256:db134d2c6843f449825c7bc4b59b95252c5dab02ae6e3af4c8409c54d8199927"
     },
     {
       "path": ".agents/skills/aof-repair/procedure.md",
@@ -830,7 +830,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:a05dfd736bcc29b6b0ca3e172325d33dadbb2e32772e6272f1426c45ff9e91f6"
+      "hash": "sha256:da078d04b8a6ae9835a5ce134e2671796f195c9193fb419aad9f19d7e4e0c390"
     },
     {
       "path": ".agents/skills/aof-repair/agents/openai.yaml",
@@ -971,7 +971,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:adcf92c4256d78a75c290bebb6cfc4208ccf8444de5c0f9fcb813cfa9bb1dd40"
+      "hash": "sha256:f8dff88c60b8683f4e027c17197674350316f0adc7ef52c07a4fe5dc85c47b1f"
     },
     {
       "path": ".agents/skills/aof-verify/agents/openai.yaml",

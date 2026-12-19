@@ -573,7 +573,7 @@ export function createStoryCycle({
     // 141, 143/03 (ADR-004 §4) — the drive is lent the FLAG parts of its own phase's recorded choice,
     // read off the declaration; a part from config or the default is not lent, so the drive resolves it
     // from the same config. A declaration with no `sessions` lends 141's `thinking`.
-    const autonomousPhase = autonomous === true && phase !== "repair" && phase !== "review";
+    const autonomousPhase = autonomous === true && phase !== "review";
     const lend = sessionLendFor(declaration, phase);
     const thinking = lend.thinking ?? null;
     const model = lend.model ?? null;

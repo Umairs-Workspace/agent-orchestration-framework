@@ -36,7 +36,7 @@ export const loopAutonomousFlagTests = [{
     }
   },
 }, {
-  name: "213/04 an autonomous child receives the flag after the cascade; unsupported drive phases refuse before lookup",
+  name: "213/04 an autonomous child receives the flag after the cascade; repair keeps its hand-over",
   async run() {
     const phaseCommand = app.loop.commandTools.drive.phaseCommand;
     for (const [phase, mode, all, expected] of [
@@ -49,9 +49,7 @@ export const loopAutonomousFlagTests = [{
       const args = await childArgv(phase, { all, autonomous: true });
       assert.deepEqual(args.slice(6), [...(all ? ["--all"] : []), "--autonomous", "--json"]);
     }
-    // 222/01 — a review in an autonomous loop is accepted (it decides nothing and carries no flag
-    // into its session); a repair still refuses the flag at the door.
-    await assert.rejects(app.getCommand("work:drive-repair").run({ ref: "missing", autonomous: true }, {}), { code: "drive-autonomous-phase" });
+    assert.equal(phaseCommand("repair", "213/00", null, { halt: "handover", autonomous: true }), "/aof:repair 213/00 handover --autonomous");
   },
 }, {
   name: "213/04 the autonomous launch retains both sentinels and names exactly when to ask",
@@ -61,8 +59,8 @@ export const loopAutonomousFlagTests = [{
     const { args } = driver.resolveInteractiveDriverLaunch("claude", options);
     assert.equal(args.filter(a => a === "--append-system-prompt").length, 1);
     const text = args[args.indexOf("--append-system-prompt") + 1];
-    for (const term of ["completely blocked", "credential", "contradiction", "cannot", "be undone", "@uat",
-      "operator-owned", "DECISIONS.md", "Decision needed:", "Options:", "I would pick:", "What the answer changes:",
+    for (const term of ["completely blocked", "personal credential", "product decision", "@manual", "@uat",
+      "Ask once", "DECISIONS.md", "Decision needed:", "Options:", "I would pick:", "What the answer changes:",
       driver.NEEDS_INPUT_SENTINEL, driver.DIRECTIVE_COMPLETE_INSTRUCTION]) assert.ok(text.includes(term), term);
     assert.match(text, /When sign-off alone remains, the verify directive is complete/u);
     assert.match(text, /Never call AskUserQuestion except at the end stop, for a question that completely blocks\./u);

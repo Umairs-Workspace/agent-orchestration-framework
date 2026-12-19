@@ -1,17 +1,17 @@
 ---
 name: "aof-repair"
-description: "Repair a halt the loop handed over — diagnose the cause named in the hand-over file, fix it (the loop's own records, or the story's code, tests or rubric), ask the operator when a decision or permission is theirs, and hand back so the loop resumes by itself."
+description: "Repair a halt the loop handed over — diagnose the cause named in the hand-over file, fix it (the loop's own records, or the story's code, tests or rubric), follow the current mode’s asking rules, and hand back so the loop resumes by itself."
 ---
 
 <!-- aof-generated: true; aof-runtime: codex -->
 
-Arguments: <halted ref> <hand-over file>
+Arguments: <halted ref> <hand-over file> [--autonomous]
 
 # repair
 
 Use the native skill $aof-repair; $ARGUMENTS is the operator text after its name.
 
-Repair the cause named by the handover, whatever halted the loop: a lane that will not merge home or reopen, or a story whose grade, gates or retries ran out. Diagnose against actual state, fix the cause (the story's code and tests in its lane included), ask the operator one question per ask when a decision or permission is theirs, and prove the failure is gone with the check the loop applies. Preserve operator changes and all owned commits. No reset, stash, force-adopt, unrelated fixes or automatic loop launch. One repair per halt: an unverifiable repair is a handback that names what stands in the way.
+Repair the cause named by the handover, whatever halted the loop: a lane that will not merge home or reopen, or a story whose grade, gates or retries ran out. Diagnose against actual state, fix the cause (the story's code and tests in its lane included), under `--autonomous` ask once only for a personal credential or unresolved product decision, otherwise consult as needed, and prove the failure is gone with the check the loop applies. Preserve operator changes and all owned commits. No reset, stash, force-adopt, unrelated fixes or automatic loop launch. One repair per halt: an unverifiable repair is a handback that names what stands in the way.
 
 ## Codex execution contract
 Use only tools actually exposed by this session. File reading/editing, shell execution, search,

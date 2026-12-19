@@ -2686,11 +2686,10 @@ function driveAdvisorTests() {
           for (const [label, command, agents, input] of rows) {
             assert.deepEqual(advisorFlags(await launch(fx, command, agents, { input })), [], label);
           }
-          // Repair is never autonomous: its drive refuses the flag, and its launch carries none.
+          // Repair inherits autonomy without acquiring a build advisor.
           await withHandOver(async (halt) => {
             assert.deepEqual(advisorFlags(await launch(fx, repairDriverCommand, both("build"), { input: { halt } })), [], "repair, Claude and Claude");
-            const refused = await repairDriverCommand.run({ ref: "03/01", halt, autonomous: true }, { workspace: withAgents(fx, both("build")), agentSessionDriverOptions: scriptedDriver().options }).then(() => null, (error) => error);
-            assert.equal(refused?.code, "drive-autonomous-phase");
+            assert.deepEqual(advisorFlags(await launch(fx, repairDriverCommand, both("build"), { input: { halt, autonomous: true } })), [], "autonomous repair");
           });
         } finally {
           await fx.cleanup();
