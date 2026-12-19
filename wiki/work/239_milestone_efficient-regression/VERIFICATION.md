@@ -4,6 +4,16 @@ updated: 2026-12-16
 ---
 # 239 · Efficient regression verification
 
+## Project trial for milestone 20
+
+**19 December 2026 · Focused verification**
+
+Both project configurations enable `work.regressionPreflight`. The launch derives its own base from the last full green row or the commit adding the milestone SPEC. An unavailable base expands coverage. The preflight uses existing item receipts and preserves the full gate, targeted plan and checkpoint paths.
+
+The 05b6174 reproduction selected 204 suites from base 022baa2. A fixture checked missing, failed, incomplete, changed-content and changed-runner evidence. A separate store test retained individual results for 204 suites. The added checks can cost a second full inventory when selection is broad. Measure the cost in the next trial.
+
+The CLI fixture held the first request, reported two outstanding suites and recorded exactly one green gate after both named cases passed. Downstream commit f03c758 enables the check and documents the Linux commands. The historical reproduction launched no project tests or counted gate.
+
 ## Reassessment
 
 **18 December 2026 · Reopened.** The earlier acceptance below is historical.

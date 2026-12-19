@@ -83,9 +83,14 @@ async function guardrail(input, ctx, testCommand, evaluation) {
         protected: protectedNow, controls, history, exit };
     }
     async function inspect() {
-      if (guidance || !draft) return result();
-      const { checkAdoption } = await import("./effectiveness/health.mjs");
+      if (!draft) return result();
+      const { checkAdoption, diagnose } = await import("./effectiveness/health.mjs");
       try {
+        if (guidance) {
+          const health = await diagnose(ctx.workspace, { source, guidance }, { status, draft, lesson },
+            evaluation.guidanceDelivery, () => controls);
+          return { ...result(), ...health };
+        }
         return { ...result(), ...await checkAdoption(ctx.workspace, source, { status, draft, lesson }, () => controls) };
       } catch {
         return { ...result(), adoption: "unknown", next: "Inspect unreadable evidence with guardrail diagnose." };

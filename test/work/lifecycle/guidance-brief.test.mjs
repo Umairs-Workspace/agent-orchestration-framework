@@ -22,6 +22,27 @@ const integration = body => archiveProject(async fx => {
 
 export const guidanceBriefTests = [
   {
+    name: "232/02 and 234/00 · verification and evaluation retain an approved launch rule outside the product areas",
+    run: () => integration(async ({ approve, ctx, brief, write, read }) => {
+      const revision = await approve({ paths: ["work"], phases: ["verify"], decisions: ["launch a counted regression gate"] });
+      const verify = source => app.invoke("guardrail", { action: "brief", source, phase: "verify" }, ctx);
+      assert.deepEqual((await brief({ phase: "verify" })).matches, []);
+      assert.equal((await verify("03")).matches[0].revision, revision);
+      const preview = async () => (await app.invoke("guardrail", { action: "evaluate", source: "03" }, ctx)).packet;
+      assert.equal((await preview()).gateGuidance, undefined);
+      const { appendRegressionRow } = await import("../../../packages/work/src/regression-record.mjs");
+      await write(parent + "/REGRESSION.md", appendRegressionRow(null, { commit: "a".repeat(40),
+        instant: "2026-12-19T17:48:39.347Z", scope: "all", result: "red", detail: "reader check" }));
+      const packet = await preview();
+      assert.equal(packet.gateGuidance[0].revision, revision);
+      assert.equal(packet.earlier[0].id, "01/R1");
+      assert.equal(packet.checks[0].result, "red");
+      const spec = parent + "/SPEC.md";
+      await write(spec, await read(spec) + "## Testing\nRegression: targeted\nRationale: One reader\n- Suite: test/reader.test.mjs\n");
+      assert.deepEqual((await verify("03")).matches, []);
+    }),
+  },
+  {
     name: "FF-23203 · 232/02 E2 · Reassess the discovered boundary, require decision, area and phase together",
     run: () => integration(async ({ approve, draft, brief, act }) => {
       const revision = await approve({ paths: ["src/archive/**/*.mjs", "src/archive/*.mjs"] });

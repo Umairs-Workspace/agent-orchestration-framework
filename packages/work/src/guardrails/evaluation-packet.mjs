@@ -16,7 +16,7 @@ const order = ref => ref.split("/").map(Number);
 
 // Relevance is about the incident, never the writer's role or classification.
 // Restrict retrieval to local work documents. This path performs no memory model calls.
-async function earlierLessons(items, ref, query, read, relative) {
+async function earlierLessons(items, ref, query, read, relative, priority) {
   const [major] = order(ref);
   const wanted = tokens(query);
   const candidates = items.filter(item => {
@@ -33,7 +33,9 @@ async function earlierLessons(items, ref, query, read, relative) {
         const value = [rawTitle, ...body].join("\n").trim();
         const terms = tokens(value.replace(/^.*\*\*Kind:.*$/gmu, ""));
         const overlap = [...terms].filter(word => wanted.has(word)).length;
-        if (overlap) ranked.push({ score: overlap / Math.sqrt(terms.size), id: item.ref + "/" + id,
+        const key = item.ref + "/" + id;
+        const relevant = priority.has(key);
+        if (overlap || relevant) ranked.push({ score: relevant ? Infinity : overlap / Math.sqrt(terms.size), id: key,
           source: relative(item) + "/" + source + ":" + line, text: value.slice(0, 1400) });
       }
     }));
@@ -180,7 +182,15 @@ export async function evaluationPacket({ projectRoot: root, workDir }, { source:
   if (!packet.checks.length) packet.gaps.push("No executed checks recorded.");
   if (!packet.observations.length) packet.gaps.push("No incident, finding or feedback recorded.");
   const query = [objective, ...packet.observations.map(row => row.text)].join("\n");
-  packet.earlier = await earlierLessons(local, ref, query, read, relative);
+  // Show the evaluator which instructions applied to this decision. A rule
+  // alone supplies no evidence that anyone followed it.
+  if (target.type === "milestone" && packet.checks.some(row => row.scope === "all")) {
+    const { gateGuidance } = await import("./brief.mjs");
+    const rules = await gateGuidance({ projectRoot: root, workDir }, target);
+    if (rules.length) packet.gateGuidance = rules;
+  }
+  const priority = new Set(packet.gateGuidance?.map(row => row.source));
+  packet.earlier = await earlierLessons(local, ref, query, read, relative, priority);
   requireThat(bytes(JSON.stringify(packet)) <= 64 * 1024, "Evidence exceeds 64 KiB. Select a story or smaller report.");
   return packet;
 }

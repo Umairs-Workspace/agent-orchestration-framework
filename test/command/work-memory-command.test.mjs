@@ -423,13 +423,14 @@ function runIsolated(root, home, args) {
 }
 
 // 201/00 — milestone 39 with eight lessons that all say "worktree junction". R1 carries the query
-// in its title, so it ranks first, and it is promoted to a control; R2 names no promotion yet.
-const PROMOTED_201 = "control:171/FF-17104";
+// in its title and has a real rule. R2's control has no verification history.
+const PROMOTED_201 = "rule:cleanup.md";
 async function makeRoot201() {
   const fx = await makeRoot39({ ingest: false });
+  await writeFile(path.join(fx.root, "cleanup.md"), "Unlink the junction before cleanup.\n");
   const lessons = Array.from({ length: 8 }, (_, index) => {
     const n = index + 1;
-    const promotion = n === 1 ? ` · **Promoted to:** ${PROMOTED_201}` : n === 2 ? " · **Promoted to:** none" : "";
+    const promotion = n === 1 ? ` · **Promoted to:** ${PROMOTED_201}` : n === 2 ? " · **Promoted to:** control:171/FF-17104" : "";
     return [
       `## R${n} — ${n === 1 ? "Worktree junction teardown" : `Cleanup step ${n}`}`, "",
       `- **Kind:** near-miss · **Area:** tooling · **Stage:** build · **Owner:** developer${promotion}`,
@@ -531,7 +532,7 @@ const PRE_PORT_ANSWERS = [
    "--json"
   ],
   "status": 0,
-  "stdout": "{\n  \"qualifying\": \"39/R1\",\n  \"score\": 0.599789,\n  \"threshold\": 0.23,\n  \"calibration\": \"153.02-1\",\n  \"candidates\": [\n    {\n      \"ref\": \"39/R1\",\n      \"score\": 0.599789,\n      \"kind\": \"near-miss\",\n      \"title\": \"Line endings drifted on a generated file\",\n      \"source\": \"39_milestone_fixture/RETROSPECTIVE.md:6\"\n    }\n  ]\n}\n",
+  "stdout": "{\n  \"qualifying\": \"39/R1\",\n  \"score\": 0.599789,\n  \"threshold\": 0.23,\n  \"calibration\": \"153.02-2\",\n  \"candidates\": [\n    {\n      \"ref\": \"39/R1\",\n      \"score\": 0.599789,\n      \"kind\": \"near-miss\",\n      \"title\": \"Line endings drifted on a generated file\",\n      \"source\": \"39_milestone_fixture/RETROSPECTIVE.md:6\"\n    }\n  ]\n}\n",
   "stderr": ""
  },
  {
@@ -1327,8 +1328,10 @@ export const workMemoryCommandTests = [
         const whole = fx.run(["memory", "recall", "worktree junction", "--block", "--all"]);
         assert.deepEqual(blockIds(whole.stdout), all.map((record) => record.id), "[--block --all] the whole scoped result, neither picked nor filtered");
 
-        const byPromotion = fx.run(["memory", "recall", "worktree junction", "--status", "control", "--block"]);
-        assert.deepEqual(blockIds(byPromotion.stdout), ["R1"], "[--status control] a caller that asks by promotion is shown the promoted lesson");
+        const byPromotion = fx.run(["memory", "recall", "worktree junction", "--status", "rule", "--block"]);
+        assert.deepEqual(blockIds(byPromotion.stdout), ["R1"], "explicit rule lookup includes the protected lesson");
+        const control = fx.run(["memory", "recall", "worktree junction", "--status", "control", "--block"]);
+        assert.deepEqual(blockIds(control.stdout), ["R2"], "a control reference remains discoverable without proof");
 
         const capped = fx.run(["memory", "recall", "worktree junction", "--block", "--limit", "3"]);
         assert.deepEqual(blockIds(capped.stdout), all.slice(1, 4).map((record) => record.id), "[--block --limit 3] the limit is the block's cap");

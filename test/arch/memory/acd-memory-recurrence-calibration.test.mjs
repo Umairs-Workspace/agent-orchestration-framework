@@ -56,6 +56,28 @@ function judge({ score = recurrenceScore, threshold = RECURRENCE_CALIBRATION.thr
 
 export const archTests = [
   {
+    name: "235/00 · a repeated pre-gate architecture check survives unrelated incident detail",
+    run: () => {
+      const next = "The selection covered almost everything and three suites failed. " +
+        "Before a counted gate, run the suggested architecture suites for every changed file, " +
+        "plus the suites of any other open milestone whose code is on the branch. Launch only once they are green.";
+      const prior = "An older check scans the entire tree. A shared fixture raced a parallel build. " +
+        "Before a counted launch, run every tree-scanning `*-arch.test.ts` suite at the gate's content, " +
+        "and run the fixture consumers concurrently.";
+      const original = "Live verification found a regression after acceptance and a fourth launch was refused. " +
+        "Before relaunching a gate, run every `*-arch` suite that names a changed file.";
+      const records = [prior, original].map((text, i) => ({ recordType: "lesson", item: i ? "13" : "16", id: "R1", text }));
+      const result = evaluateRecurrence({ text: next, records });
+      assert.ok(result.qualifying);
+      assert.ok(result.candidates.every(c => c.score > result.threshold));
+      for (const other of [
+        "The Windows runner timed out while reading a local key. Before a counted gate, run every directory suite from PowerShell.",
+        "A stale database broke the replay. Before a counted launch, run the migration suites in a disposable store.",
+        "The full checkout took too long. After the gate, run the architecture suites separately to diagnose missed imports.",
+      ]) assert.ok(recurrenceScore(next, other) < result.threshold, other);
+    },
+  },
+  {
     name: "arch/FF-15302 (a): the labelled fixture is whole — every pair carries its texts, the named pair trains, and the version and threshold agree",
     run: () => {
       assert.equal(FIXTURE.calibration, RECURRENCE_CALIBRATION.version, "the fixture was measured for the shipped calibration version");

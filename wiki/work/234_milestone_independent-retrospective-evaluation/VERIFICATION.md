@@ -3,6 +3,14 @@ doc: verification
 ---
 # 234 · Verification
 
+## Project trial for milestone 20
+
+**19 December 2026 · Focused verification**
+
+The first milestone 20 preview included the failed and successful gate rows but omitted 13/R1 from all six earlier lessons. Rank the source of matching verification guidance ahead of general text overlap. Keep guidance separate from observed checks.
+
+The revised read-only preview for 20 contained the 13/R1 rule and revision, the 13/R1 lesson first, and the original gate evidence. Preview stayed disabled. No project data was sent to a model and no independent opinion was recorded.
+
 ## Reassessment
 
 **18 December 2026 · Reopened.** The earlier acceptance below is historical.

@@ -7,7 +7,7 @@ parent: 234
 status: in-progress
 owner: product-owner
 created: 2026-12-16
-updated: 2026-12-18
+updated: 2026-12-19
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-001]
@@ -28,3 +28,9 @@ As an operator I want to preview the material a fresh evaluator can see so I can
 ## Reopened 18 December 2026
 
 Carry findings explicitly routed by the milestone register into the selected story’s evaluation. Exclude unrelated sibling evidence and distinguish unavailable execution evidence from a pass.
+
+## Project trial for milestone 20 · 19 December 2026
+
+Include applicable approved launch guidance and its originating lesson in the evaluation of a completed full gate.
+
+The first milestone 20 preview included the failed and successful gate rows but omitted 13/R1 from all six earlier lessons. Rank the source of matching verification guidance ahead of general text overlap. Keep guidance separate from observed checks.

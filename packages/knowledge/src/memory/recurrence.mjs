@@ -18,8 +18,8 @@
 
 // Bump when the rule, the weights or the threshold change; the labelled fixture is re-measured then.
 export const RECURRENCE_CALIBRATION = Object.freeze({
-  version: "153.02-1",
-  rule: "tf-idf cosine over stemmed words and adjacent word pairs, frozen idf, strict greater-than",
+  version: "153.02-2",
+  rule: "frozen tf-idf cosine over the incident and matching pre-gate test instructions, strict greater-than",
   // Chosen at build from the labelled pairs: above every training negative, below the named pair.
   threshold: 0.23,
 });
@@ -199,7 +199,7 @@ const round6 = (value) => Math.round(value * 1e6) / 1e6;
 
 // The similarity of two lesson texts, 0..1, rounded to six places so the number printed is the number
 // compared. Empty text on either side is 0.
-export function recurrenceScore(textA, textB) {
+function cosine(textA, textB) {
   const a = vectorOf(textA);
   const b = vectorOf(textB);
   if (a.norm === 0 || b.norm === 0) return 0;
@@ -209,6 +209,38 @@ export function recurrenceScore(textA, textB) {
     if (other !== undefined) dot += weight * other;
   }
   return round6(dot / (a.norm * b.norm));
+}
+
+// Long incidents can have very different symptoms but repeat a specific
+// prerequisite. Compare those clauses separately only when both require
+// running the same kind of suite before the gate. Never infer this from
+// two reports merely mentioning a test failure or a gate.
+function prerequisites(text) {
+  const clauses = [];
+  for (const match of String(text ?? "").toLowerCase().matchAll(
+    /\bbefore\s+([^,.!?\n]{1,80}),\s*run\s+([^,!?\n]{1,180})/gu)) {
+    const [, timing, action] = match;
+    if (!/\b(?:gate|counted launch)\b/u.test(timing)) continue;
+    const check = action.split(/\.\s/u)[0]
+      .replace(/\barch\b(?:\.test\.\w+)?/gu, "architecture").replaceAll("`", "")
+      .replace(/\bsuites\b/gu, "suite");
+    const kind = /\b([a-z]+) suite\b/u.exec(check)?.[1];
+    if (!kind || /^(?:all|every|each|the|a|any|selected|suggested|test)$/u.test(kind) ||
+        /\b(?:no|not|never|except|skip|without|exclude)\b/u.test(check)) continue;
+    clauses.push({ kind, text: "before " + timing.replace("counted launch", "counted gate") + " run " + check });
+  }
+  return clauses;
+}
+
+export function recurrenceScore(textA, textB) {
+  let score = cosine(textA, textB);
+  const left = prerequisites(textA);
+  if (!left.length) return score;
+  const right = prerequisites(textB);
+  for (const a of left) for (const b of right) {
+    if (a.kind === b.kind) score = Math.max(score, cosine(a.text, b.text));
+  }
+  return score;
 }
 
 // A lesson record's canonical reference: `<item>/R<n>`, the form `Recurs` carries (a story's lessons

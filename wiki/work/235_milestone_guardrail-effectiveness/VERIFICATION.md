@@ -3,6 +3,16 @@ doc: verification
 ---
 # 235 · Verification
 
+## Project trial for milestone 20
+
+**19 December 2026 · Focused verification**
+
+Guidance 13/R1 was delivered to both runtimes and still missed the launch decision. Report current delivery and unknown effectiveness separately. Require a complete comparison with prevention on both runtimes and no misses or false alarms before claiming protection.
+
+The paired decision fixture keeps unchanged decisions unproven. A successful comparison permits protection until delivery lapses. Calibration 153.02-2 compares matching pre-gate instructions as well as the incident. The 20/R3 lesson alone now scores 0.351708 against 13/R1 and 0.322917 against 16/R1. The threshold remains 0.23. These are recurrence candidates, not proof that a rule caused a decision.
+
+The focused run passed 243 of 244 cases. The printing fixture exceeded its 60-second deadline. It passed in isolation in 4.8 seconds and all 20 guardrail cases passed in the follow-up run. Thirteen additional architecture and decision cases and two CLI recall cases passed. The directory count includes the existing harness history suite from 5d2c1fb4. The next live trial remains outstanding.
+
 ## Reassessment
 
 **18 December 2026 · Reopened.** The earlier acceptance below is historical.

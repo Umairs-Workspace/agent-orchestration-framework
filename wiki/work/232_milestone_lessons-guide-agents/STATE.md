@@ -3,7 +3,11 @@ doc: state
 ---
 # 232 · Relevant lessons reach Claude and Codex before they decide
 
-## Current status · 18 December 2026
+## Current status · 19 December 2026
+
+232/02 · Include approved launch guidance when verifying a milestone whose product scope omits the test infrastructure. See the [project trial](VERIFICATION.md#project-trial-for-milestone-20). Acceptance remains open for the next project trial.
+
+## Prior reassessment · 18 December 2026
 
 Reopened after the first project trial. Earlier sign-off remains in the history. Acceptance is pending a fresh review of the following work.
 

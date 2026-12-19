@@ -3,6 +3,16 @@ doc: verification
 ---
 # 231 · Verification
 
+## Project trial for milestone 20
+
+**19 December 2026 · Focused verification**
+
+Lesson 20/R3 repeated the missed checks behind 13/R1. The agent saw a selection of 204 suites and started the gate without running the outstanding tests. The check belongs at the AOF launch boundary because the project runner cannot inspect AOF’s evidence before it starts.
+
+The gate refused the original 05b6174 checkout in an isolated copy with preflight enabled. The selection included conversation-session-arch, skill-loading-arch and chat-test/integration under both configurations. The runner was replaced with a failure sentinel. It was never reached and no REGRESSION.md row appeared. A separate two-suite fixture proved that both current passes release the gate.
+
+The existing 10/R4 approval predates the change to scripts/test-tap.mjs. Its three load checks passed through the current wrapper. The approved runner fingerprint remains stale and requires separate operator review.
+
 ## Reassessment
 
 **18 December 2026 · Reopened.** The earlier acceptance below is historical.

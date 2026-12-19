@@ -6,7 +6,7 @@ title: "Relevant lessons reach Claude and Codex before they decide"
 status: in-progress
 owner: product-owner
 created: 2026-12-12
-updated: 2026-12-18
+updated: 2026-12-19
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/self-learning-harness.md
@@ -45,11 +45,15 @@ observed interaction can. An unrelated documentation change receives no such ins
 **Outside this milestone.** Reopening a disputed ADR, changing runtime permissions and
 turning a single connector’s implementation choices into universal AOF rules.
 
+## Project trial for milestone 20 · 19 December 2026
+
+Include approved launch guidance when verifying a milestone whose product scope omits the test infrastructure.
+
 ## Stories
 
 - [ ] `00_story_approve-guidance` — Review guidance alongside a project check
 - [ ] `01_story_render-project-rules` — Apply the approved rule to Claude and Codex
-- [x] `02_story_deliver-at-decision` — Carry the lesson and evidence to the next decision
+- [ ] `02_story_deliver-at-decision` — Carry the lesson and evidence to the next decision
 
 ## Dependencies
 

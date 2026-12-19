@@ -3,7 +3,11 @@ doc: state
 ---
 # 235 · The operator can tell whether a guardrail still works
 
-## Current status · 18 December 2026
+## Current status · 19 December 2026
+
+235/00 · Keep delivered guidance eligible for recall until a paired replay demonstrates prevention on both runtimes. See the [project trial](VERIFICATION.md#project-trial-for-milestone-20). Acceptance remains open for the next project trial.
+
+## Prior reassessment · 18 December 2026
 
 Reopened after the first project trial. Earlier sign-off remains in the history. Acceptance is pending a fresh review of the following work.
 

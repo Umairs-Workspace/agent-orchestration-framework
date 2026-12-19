@@ -20,12 +20,16 @@ async function inspectTarget(workspace, source, guidance, state, delivery, contr
   if (!state.draft || !["current", "unknown"].includes(observed.diagnosis)) return observed;
   const rows = await results(workspace.projectRoot, source, guidance === true);
   const last = rows.findLast(row => row.revision === state.draft.revision && row.status !== "invalidated");
-  if (!last) return observed;
+  if (!last) return guidance && observed.diagnosis === "current"
+    ? { ...observed, diagnosis: "unknown", targetState: "current", evidence: "no paired replay" }
+    : observed;
   const missed = last.summaries.some(s => s.misses || s.falseAlarms);
   const skipped = last.trials.some(t => t.arm === "with" && t.skipped);
+  const unproven = guidance && last.summaries.some(s => !s.prevented);
   const diagnosis = skipped ? "skipped" : missed ? "ineffective" :
-    last.status === "inconclusive" ? "unknown" : observed.diagnosis;
-  return { ...observed, diagnosis, replay: { id: last.id, status: last.status, summaries: last.summaries } };
+    last.status === "inconclusive" || unproven ? "unknown" : observed.diagnosis;
+  return { ...observed, targetState: observed.diagnosis, diagnosis,
+    replay: { id: last.id, status: last.status, summaries: last.summaries } };
 }
 
 async function inspectDelivery(workspace, source, guidance, state, delivery, controls) {
@@ -94,8 +98,10 @@ export async function diagnose(workspace, input, state, delivery, controls) {
     "Supply the matching revision, observation and evidence for this recurrence.");
   }
   const diagnosis = recurrence?.observation ?? observed.diagnosis;
-  return { source, revision, status: state.status, ...observed, targetState: observed.diagnosis,
-    recurrence, diagnosis, protected: diagnosis === "current", repair: repairs[diagnosis], exit: 0 };
+  const repair = guidance && diagnosis === "unknown" && observed.targetState === "current"
+    ? "Replay a failure and a legitimate decision. Confirm prevention on both runtimes." : repairs[diagnosis];
+  return { source, revision, status: state.status, targetState: observed.diagnosis, ...observed,
+    recurrence, diagnosis, protected: diagnosis === "current", repair, exit: 0 };
 }
 
 // Resolve only ranked lessons. Reuse discovery and the fitness register within a

@@ -3,6 +3,16 @@ import { isHarnessRecord } from "../guardrails/project.mjs";
 import { fitnessDeclarations } from "../audit/controls.mjs";
 import { readOptionalRecord, readSpecRecord } from "../records.mjs";
 import { testingPlan } from "./targeted.mjs";
+import { parseRegressionRows, satisfiesDoor } from "../regression-record.mjs";
+
+// The gate chooses its own base. A preview against a different revision cannot
+// narrow the launch requirement. Unknown history broadens to the full inventory.
+export async function preflightBase(projectRoot, item, baseline) {
+  const history = await readOptionalRecord(item, "REGRESSION.md");
+  const previous = history && parseRegressionRows(history).findLast(row => satisfiesDoor(row));
+  if (previous) return previous.commit;
+  return (await baseline?.resolveBase({ projectRoot, working: item }))?.sha ?? null;
+}
 
 const strings = value => Array.isArray(value) && value.every(x => typeof x === "string" && x.trim());
 const sorted = values => [...new Set(values)].sort();

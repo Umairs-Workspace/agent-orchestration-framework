@@ -403,6 +403,10 @@
       "type": "object",
       "description": "Configuration for the ACD (Acceptance-Criteria Development) work stream: the flat, chronological stream of milestone / story / task / uat items.",
       "properties": {
+        "regressionPreflight": {
+          "type": "boolean",
+          "description": "Require current passing evidence for suggested suites before launching a full milestone gate. Targeted gates and checkpoint resumes keep their existing evidence requirements."
+        },
         "delivery": {
           "type": "string",
           "enum": ["spec", "acceptance-criteria", "acd"],

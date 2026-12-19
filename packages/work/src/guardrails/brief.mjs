@@ -44,6 +44,23 @@ function signals(text, { decision, area }) {
   return { decisions, paths };
 }
 
+// A milestone's verification includes the launch decision even when its
+// product objective and source areas have nothing to do with testing.
+function gateMatch(g, dir) {
+  if (!g.phases.includes("verify")) return null;
+  const decision = g.decisions.find(term => ["launch a counted regression gate", "relaunch a regression gate after a fix"]
+    .some(action => words(action) === words(term)));
+  const path = g.paths.find(selector => covers(selector, dir + "/REGRESSION.md"));
+  return decision && path ? { decision, path } : null;
+}
+
+export async function gateGuidance(workspace, item) {
+  const rules = await listApprovedGuidance(workspace);
+  const dir = projectRelative(workspace.projectRoot, item.dir);
+  return rules.filter(({ proposal }) => gateMatch(proposal.guidance, dir))
+    .map(({ source, revision, proposal }) => ({ source, revision, rule: proposal.guidance.rule }));
+}
+
 function describe(match) {
   const { source, decision, path, phase, rule, question, claim, judgement, mechanical, evidence } = match;
   return [
@@ -63,12 +80,15 @@ async function itemMatches(workspace, item, rules, request) {
   const text = await readText(workspace.projectRoot, dir + "/" + doc);
   if (!text) return [];
   const { decisions, paths } = signals(text, request);
+  const fullGate = item.type === "milestone" && phase === "verify" && !request.area && !request.decision &&
+    !(await import("../testing/targeted.mjs")).testingPlan(text);
   const matches = [];
   for (const { source, revision, proposal: { guidance: g } } of rules) {
     const applicable = phase ? [phase] : g.phases;
     if (phase && !g.phases.includes(phase)) continue;
-    const decision = g.decisions.find(term => decisions.some(s => s.includes(words(term))));
-    const path = g.paths.find(selector => paths.some(file => covers(selector, file)));
+    const gate = fullGate ? gateMatch(g, dir) : null;
+    const decision = gate?.decision ?? g.decisions.find(term => decisions.some(s => s.includes(words(term))));
+    const path = gate?.path ?? g.paths.find(selector => paths.some(file => covers(selector, file)));
     if (!decision || !path) continue;
     const { mechanical, judgement, rule, question, claim } = g;
     matches.push({ item: item.ref, source, revision, decision, path, phase: applicable.join("/"),

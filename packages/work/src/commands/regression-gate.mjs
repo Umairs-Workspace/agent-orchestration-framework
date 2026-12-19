@@ -343,6 +343,10 @@ async function runRegressionGate(input, deps = {}) {
   const item = await resolve(ref);
   if (!item) throw commandError(`No item resolves to ref "${ref}".`, "ref-not-found", 404);
   requireLocalCheckout(item, ref);
+  if (deps.workDir) {
+    const { checkChallenges } = await import("../decision-challenges.mjs");
+    await checkChallenges(deps.workDir, item.ref);
+  }
 
   const target = regressionRecordPath(item.dir);
   const ownPath = posix(path.relative(projectRoot, target));
@@ -430,6 +434,25 @@ async function runRegressionGate(input, deps = {}) {
     : null;
   let confirmation = null;
   if (resumed == null) {
+    if (item.type === "milestone" && config?.work?.regressionPreflight === true) {
+      // Recompute the selection here, even if a preview looked like a full run.
+      // A refusal spends neither a launch nor a request for another launch.
+      const preview = await runTest({ suggest: true, item: item.ref }, {
+        projectRoot, config, record, items: async () => [item],
+      });
+      const due = preview.reconciliation?.due;
+      if (preview.refusal || !preview.total || !due || due.length) {
+        const why = preview.refusal?.message ?? (!preview.total ? "Cannot enumerate the suite inventory."
+          : !due ? "Cannot verify the tested content."
+          : due.length + " suggested suites require a current pass, including " + due.slice(0, 4).join(", ") + ".");
+        const error = commandError("Gate held for " + item.ref + ". " + why +
+          " Use aof test --suggest --item " + item.ref + " --json and run reconciliation.due with aof test <files> --item " +
+          item.ref + ' --reason "regression preflight" using the same config. No launch spent.',
+          "regression-gate-preflight", 409);
+        error.detail = { ref: item.ref, base: preview.suggestion?.base, due, invalid: preview.reconciliation?.invalid };
+        throw error;
+      }
+    }
     let existing = null;
     try { existing = await read(target, "utf8"); } catch (error) { if (error?.code !== "ENOENT") throw error; }
     const launches = regressionLaunchRows(existing == null ? [] : parseRegressionRows(existing, displayPath(target)));
@@ -781,6 +804,7 @@ const regressionGateCommand = {
   async run(input, ctx) {
     return await runRegressionGate(input, {
       projectRoot: ctx.workspace.projectRoot,
+      workDir: ctx.workspace.workDir,
       config: ctx.workspace.config,
       // THE EXACT RESOLVER, bound here — the command layer's job, and the one `runTest` is handed
       // for `--story` for the same reason: a slug fallback would record a near-miss story's run

@@ -245,6 +245,57 @@ function withReaders(body, { mapped = true } = {}) {
 
 export const testRunRecordTests = [
   {
+    name: "231/00 and 239 · a broad suggestion requires current item evidence before a counted full launch",
+    run: () => withRepo(async root => {
+      const item = { type: "milestone", ref: "17", dir: path.join(root, milestoneDir), status: "in-review" };
+      const config = { work: { regressionPreflight: true, test: { command: "node", args: ["scripts/test.mjs"],
+        selectArgs: ["{file}"], roots: ["test"], report: { format: "tap" }, deadlineMs: 900_000 } } };
+      const record = records;
+      let launches = 0;
+      const gate = () => _aofApplication.work.commandTools.regressionGate.runRegressionGate({ ref: item.ref }, {
+        projectRoot: root, config, record, resolve: async () => item,
+        launch: async () => { launches++; return observed(); },
+      });
+      const test = (input, answer) => runTest(input, { projectRoot: root, config, record,
+        items: async () => [item], run: async () => answer ?? observed() });
+      const run = (file, answer) => test({ files: [file], item: item.ref, fresh: true, reason: "preflight" }, answer);
+      const held = async due => {
+        await assert.rejects(gate, error => {
+          assert.equal(error.code, "regression-gate-preflight", error.message);
+          assert.deepEqual(error.detail.due, due);
+          return true;
+        });
+        assert.equal(launches, 0);
+        assert.equal(existsSync(path.join(item.dir, "REGRESSION.md")), false);
+      };
+      const preview = await test({ suggest: true, item: item.ref });
+      assert.equal(preview.suggestion.base, await git(root, ["rev-parse", "HEAD"]));
+      assert.deepEqual(preview.reconciliation.due, WHOLE);
+      await held(WHOLE);
+      await run(readerA);
+      await held([readerB]);
+      await run(readerB, observed({ exitCode: 1, failing: [["b", "broken"]] }));
+      await held([readerB]);
+      await run(readerB);
+      config.work.test.deadlineMs++;
+      await held(WHOLE);
+      config.work.test.deadlineMs--;
+      await writeFile(path.join(root, "src/a.mjs"), "export const a = 42;\n");
+      await git(root, ["add", "-A"]);
+      await git(root, [...COMMIT, "change inputs"]);
+      await held(WHOLE);
+      const batch = { files: WHOLE, item: item.ref, reason: "all due suites" };
+      await test(batch, observed());
+      await held(WHOLE);
+      const pass = await test(batch, { ...observed(), stdout: WHOLE.map(file =>
+        "ok - " + file + "\n# file " + file + " 0.01 1").join("\n") });
+      assert.equal(pass.recorded.verifiedCount, 2);
+      assert.equal((await gate()).result, "green");
+      assert.equal(launches, 1);
+    }, { [milestoneDir + "/SPEC.md"]: readersSpec.split("Regression:")[0] + "Regression: full\n",
+      "scripts/test.mjs": "// runner\n" }),
+  },
+  {
     name: "239/04 E1 · one changed reader runs, the other retains its receipt and acceptance waits",
     run: () => withReaders(async ({ root, check, evidence, launches }) => {
       const initial = await check();
@@ -427,6 +478,20 @@ export const testRunRecordTests = [
         });
       }
     },
+  },
+  {
+    name: "239/04 · preflight retains one receipt for each of 204 suites",
+    run: async () => withRepo(async root => {
+      const ledger = await ledgerOf(root);
+      const files = Array.from({ length: 204 }, (_, i) => "test/reader" + i + ".test.mjs");
+      for (const file of files) {
+        await records.writeRecord(ledger, {
+          item: "17", source: "test", scope: "named", selected: [file], outcome: "exited", exit: 0,
+        }, { reserve: files.length });
+      }
+      const history = await records.itemHistory(ledger, "17");
+      assert.deepEqual(history.flatMap(row => row.selected).sort(), files.sort());
+    }),
   },
   {
     name: "190/00 the store keeps the newest 200 records",

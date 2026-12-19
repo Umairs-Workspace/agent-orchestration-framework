@@ -7,7 +7,7 @@ parent: 235
 status: in-progress
 owner: product-owner
 created: 2026-12-17
-updated: 2026-12-18
+updated: 2026-12-19
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-001]
@@ -30,3 +30,9 @@ As an operator I want to trace a recurrence to the broken link so I can repair t
 Check that inspection, recall and the installed harness command agree about incomplete and ineffective guardrails, including after a green rerun.
 
 Include approved guidance in recovery before reviewing more history. Identify the missing runtime and preserve the approval. Treat unavailable delivery evidence as unknown.
+
+## Project trial for milestone 20 · 19 December 2026
+
+Keep delivered guidance eligible for recall until a paired replay demonstrates prevention on both runtimes.
+
+Guidance 13/R1 was delivered to both runtimes and still missed the launch decision. Report current delivery and unknown effectiveness separately. Require a complete comparison with prevention on both runtimes and no misses or false alarms before claiming protection.

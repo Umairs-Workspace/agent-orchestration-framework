@@ -6,7 +6,7 @@ title: "New evidence can reopen an accepted decision"
 status: in-progress
 owner: product-owner
 created: 2026-12-12
-updated: 2026-12-18
+updated: 2026-12-19
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/self-learning-harness.md
@@ -46,6 +46,10 @@ A peer that actually offers the agreed interface does not trigger a challenge.
 
 **Outside this milestone.** Blanket re-review on every build, silent ADR edits and automatic
 resolution of disputed product decisions.
+
+## Project trial for milestone 20 · 19 December 2026
+
+Check for unresolved contradictions before direct regression gate entry.
 
 ## Stories
 

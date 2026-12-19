@@ -7,7 +7,7 @@ parent: 233
 status: in-progress
 owner: product-owner
 created: 2026-12-16
-updated: 2026-12-18
+updated: 2026-12-19
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-001]
@@ -28,3 +28,9 @@ As an executing agent I want to report evidence before I change a peer so that u
 ## Reopened 18 December 2026
 
 Extend the affected-work check to story spans, milestone ranges and equivalent numeric references. Prove the disputed story stays held and unrelated siblings can proceed.
+
+## Project trial for milestone 20 · 19 December 2026
+
+Check for unresolved contradictions before direct regression gate entry.
+
+An operator can invoke the gate directly outside an autonomous session. Apply the existing decision hold before a direct launch, targeted evidence publication or checkpoint resume. Leave the settlement with the operator.

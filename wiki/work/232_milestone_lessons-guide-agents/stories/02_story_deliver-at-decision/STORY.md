@@ -4,10 +4,10 @@ number: 02
 slug: deliver-at-decision
 title: "Carry the lesson and evidence to the next decision"
 parent: 232
-status: done
+status: in-progress
 owner: product-owner
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-19
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-003]
@@ -29,3 +29,9 @@ As an architect or developer I want the relevant lesson and outstanding evidence
 ## Notes
 
 Use a fictional archive peer and run with memory off. Test the handoff before the first model turn.
+
+## Project trial for milestone 20 · 19 December 2026
+
+Include approved launch guidance when verifying a milestone whose product scope omits the test infrastructure.
+
+The Workforce verification session received 13/R1 but skipped the selected suites. Make the decision visible at verification even when the product areas and the work directory differ. Keep explicit decision and area queries scoped to what the caller asked for.

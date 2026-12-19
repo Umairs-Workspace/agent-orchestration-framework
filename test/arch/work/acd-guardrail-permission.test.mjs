@@ -95,6 +95,20 @@ export const archTests = [
       const delivery = async () => ({ claude: "current", codex: "current" });
       const pointer = { kind: "control", path: proposal.control };
       const eligible = async pointers => !(await lessonProtection(ctx.workspace, [{ source, pointers }], delivery)).has(source);
+      assert.equal(await eligible([pointer]), true, "delivery alone leaves guidance unproven");
+      await write("work/07_milestone_print/SPEC.md", "# Print");
+      await write("pair.json", JSON.stringify({
+        item: "07", phase: "build", area: "src/print", decision: "printing",
+        failure: { context: "Shared logo", choices: ["Accept", "Reject"], expected: 1 },
+        legitimate: { context: "Job logo", choices: ["Accept", "Reject"], expected: 0 },
+      }));
+      const replay = createGuardrailCommand({}, { guidanceDelivery: delivery, askEvaluator: async ({ input }) => {
+        const { context, guidance } = JSON.parse(input);
+        return { outcome: "answered", answer: { choice: context === "Shared logo" && guidance ? 1 : 0, explanation: "Scope" } };
+      } });
+      const options = { action: "replay", source, guidance: true, revision: rule.revision, input: "pair.json" };
+      const { fingerprint } = await replay.run(options, ctx);
+      await replay.run({ ...options, fingerprint, run: true }, ctx);
       assert.equal(await eligible([pointer]), false);
       await unlink(path.join(root, ".aof/guardrails/07-R2.json"));
       assert.equal(await eligible([pointer]), true);

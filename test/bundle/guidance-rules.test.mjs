@@ -87,8 +87,15 @@ export const guidanceRuleTests = [
       await assert.rejects(read(rule), { code: "ENOENT" });
       await apply(projectRoot);
       const repaired = await inventory();
-      assert.deepEqual(repaired.attention, []);
-      assert.equal(repaired.samples.guidance[0].protected, true);
+      assert.equal(repaired.attention[0].adoption, "unknown");
+      assert.equal(repaired.samples.guidance[0].protected, false);
+      assert.match(repaired.attention[0].next, /Replay/);
+      for (const action of ["inspect", "diagnose"]) {
+        const status = await act(action);
+        assert.equal(status.targetState, "current");
+        assert.equal(status.diagnosis, "unknown");
+        assert.equal(status.protected, false);
+      }
       assert.equal(await read(agents), original);
       await write(rule, "local edit");
       assert.equal((await inventory()).attention[0].adoption, "stale");
@@ -291,13 +298,29 @@ export const guidanceRuleTests = [
     }),
   },
   {
-    name: "235/00 E2 · A single runtime lapse restores local recall until the reviewed rule is back",
+    name: "235/00 E2 · A single runtime lapse restores local recall after a successful replay",
     run: () => archiveProject(async ({ projectRoot, ctx, approve, act, file, read, write }) => {
-      await approve();
+      await write("work/01_milestone_archive/SPEC.md", "# Archive");
+      const revision = await approve();
       await write(agents, operator);
       const rule = claudeFile(await apply(projectRoot));
       const claudeText = await read(rule);
       const codexText = await read(agents);
+      const input = "pair.json";
+      await write(input, JSON.stringify(decisions));
+      const replay = async prevent => {
+        const command = createGuardrailCommand(null, { askEvaluator: async request => {
+          const prompt = JSON.parse(request.input);
+          const choice = prompt.context === decisions.failure.context && (!prevent || prompt.guidance) ? 1 : 0;
+          return { outcome: "answered", elapsedMs: 1, answer: { choice, explanation: "Review transfer" } };
+        } });
+        const options = { action: "replay", source: "01/R1", guidance: true, revision, input };
+        const { fingerprint } = await command.run(options, ctx);
+        await command.run({ ...options, run: true, fingerprint }, ctx);
+      };
+      await replay(false);
+      assert.equal((await act("diagnose")).protected, false, "unchanged correct decisions do not demonstrate prevention");
+      await replay(true);
       ctx.workspace.config.memory = { backend: "local", recall: { pick: { enabled: false } } };
       await app.invoke("memory", { verb: "ingest" }, ctx);
       async function check(claude, codex) {

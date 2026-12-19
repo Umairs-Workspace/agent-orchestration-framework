@@ -1,5 +1,5 @@
 {
- "calibration": "153.02-1",
+ "calibration": "153.02-2",
  "threshold": 0.23,
  "basis": {
   "corpus": "every RETROSPECTIVE.md lesson in the stream on 2026-10-10 (684 with a body worth indexing)",

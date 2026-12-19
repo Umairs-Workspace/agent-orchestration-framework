@@ -4,6 +4,12 @@ Start with the [approval walkthrough](guardrails.md). Each lesson can have a che
 
 ## Diagnose a recurrence first
 
+For guidance, `targetState: current` means both runtimes have the approved text.
+Protection stays unknown until a complete paired replay of that revision shows
+prevention on each runtime without misses or false alarms. A correct decision
+in both arms leaves the effect of the guidance unknown. The lesson remains
+eligible for recall while protection is unknown.
+
 ```sh
 aof guardrail diagnose 01/R1 --json
 aof guardrail diagnose 01/R1 --guidance --json

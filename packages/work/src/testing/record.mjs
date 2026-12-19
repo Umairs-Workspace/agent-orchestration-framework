@@ -321,7 +321,7 @@ async function placeExclusive(target, text) {
 //
 // `instant` (190/ADR-005 §4) names the instant a regression gate stamped on its row, so the gate's
 // record and its `REGRESSION.md` row name one moment, and a resume finds the one from the other.
-async function writeRecord({ key, store, environment, worktree }, fields, { now = () => new Date(), pid = process.pid, instant: stamped = null } = {}) {
+async function writeRecord({ key, store, environment, worktree }, fields, { now = () => new Date(), pid = process.pid, instant: stamped = null, reserve = 0 } = {}) {
   await mkdir(store, { recursive: true });
   const instant = stamped ?? now().toISOString();
   const stem = `${compactInstant(instant)}-${key.slice(0, 12)}-${pid}`;
@@ -364,7 +364,9 @@ async function writeRecord({ key, store, environment, worktree }, fields, { now 
     });
     try {
       await placeExclusive(path.join(store, `${id}.json`), `${JSON.stringify(record, null, 2)}\n`);
-      await prune(store);
+      // A preflight can need one named receipt per suite, even for an
+      // inventory larger than the ordinary 200-run history.
+      await prune(store, RECORD_LIMIT + reserve);
       return record;
     } catch (error) {
       if (error?.code !== "EEXIST") throw error;
@@ -372,9 +374,9 @@ async function writeRecord({ key, store, environment, worktree }, fields, { now 
   }
 }
 
-async function prune(store) {
+async function prune(store, limit) {
   const names = await recordNames(store);
-  const pruned = names.slice(0, Math.max(0, names.length - RECORD_LIMIT));
+  const pruned = names.slice(0, Math.max(0, names.length - limit));
   if (pruned.length === 0) return;
   // A pruned record takes its attachments with it: a stored report whose record is gone is a
   // report nobody can find again, and a resume must refuse rather than read it.

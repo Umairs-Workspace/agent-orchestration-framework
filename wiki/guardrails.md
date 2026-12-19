@@ -244,3 +244,26 @@ aof guardrail brief 02/00 --phase build --json
 Use `peer-implementation` for a reference to the supplier's code. Cite the exact
 claim from the current revision. AOF records that the reference was supplied.
 The reviewer checks that the source is independent and actually supports the claim.
+
+## Require suggested tests before a counted gate
+
+Set `work.regressionPreflight` to `true` in each project configuration used for
+verification. This is an explicit project choice. Approving text alone cannot
+change the test policy. Existing projects keep the default behaviour when the
+setting is absent.
+
+1. On the final content, run `aof test --suggest --item <ref> --json`. Use the
+   same configuration and checkout for preview, named suites and gate. Omit
+   `--base` to use the last full green gate for this milestone or the commit
+   that added its SPEC. An unknown base requires the complete inventory.
+2. Run the files in `reconciliation.due` with
+   `aof test <files> --item <ref> --reason "regression preflight"`. Use bounded
+   batches with per-file counts or individual suites with case-only TAP.
+   Check required live journeys separately.
+3. Repeat the preview after fixes. A full selection can require every suite
+   before the counted run. On a clean checkout, `aof work regression-gate <ref>`
+   computes the selection again. Missing evidence holds the launch without
+   appending a row, requesting another launch or starting the runner.
+
+The named results cannot grant a full pass. A targeted plan uses its reviewed
+suite list and a resume uses its validated checkpoint.

@@ -7,7 +7,7 @@ title: "Verify changes without repeating unnecessary tests"
 status: in-progress
 owner: product-owner
 created: 2026-12-15
-updated: 2026-12-18
+updated: 2026-12-19
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/research/RESEARCH-test-selection-and-regression.md
@@ -66,13 +66,17 @@ blanket timeout cut, or automatic waiver. Keep full checks for unknown impact
 and required integration or release coverage. Do not change downstream
 repositories as part of capturing this work.
 
+## Project trial for milestone 20 · 19 December 2026
+
+Reconcile selected suites before an opted-in full gate, including inventories larger than the usual 200 records.
+
 ## Stories
 
 - [x] `00_story_adopt-existing-test-maps` — Adopt the workflow without remapping tests.
 - [x] `01_story_explain-test-selection` — Explain the proposed checks during refinement.
 - [x] `02_story_evaluate-selection` — Catch missed regressions before trusting automatic selection.
 - [ ] `03_story_check-focused-fixes` — Check a fix with the smallest reliable test run.
-- [x] `04_story_reuse-valid-evidence` — Run only the checks still needed for sign-off.
+- [ ] `04_story_reuse-valid-evidence` — Run only the checks still needed for sign-off.
 - [x] `05_story_respect-gate-decisions` — Stop repeated requests for the same full run.
 - [x] `06_story_resume-interrupted-tests` — Recover verified progress after an interruption.
 - [x] `07_story_reduce-runner-overhead` — Reduce AOF test startup costs while preserving coverage.

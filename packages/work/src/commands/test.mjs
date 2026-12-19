@@ -366,7 +366,7 @@ async function runTest(input, deps = {}) {
   if (owner && !proposal) {
     const { deliveryStatus } = await import("../delivery-transition.mjs");
     const checks = await import("../testing/targeted.mjs");
-    if (await checks.readTestingPlan(owner)) targeted = checks;
+    if (await checks.readTestingPlan(owner) || config?.work?.regressionPreflight === true) targeted = checks;
     if ((await deliveryStatus(owner)).delivery === "spec") {
       const { plan } = await readPlan(owner.dir) ?? {};
       revision = plan?.assessed?.revision;
@@ -395,20 +395,23 @@ async function runTest(input, deps = {}) {
       ? { suites: [], unreached: [], unresolved: [] }
       : scan({ projectRoot, changed, roots: toolchain.roots, suffixes: toolchain.suiteSuffixes, exclude: toolchain.exclude, exportMap: await exportMap(projectRoot) });
     if (!proposal) return suggest({ projectRoot, verbose, readChanged, scanChanges });
-    const { proposeTests } = await import("../testing/planner.mjs");
+    const { proposeTests, preflightBase } = await import("../testing/planner.mjs");
     const inventory = await wholeSuite(projectRoot, toolchain, walk);
     const intended = input.intended?.split(",").map(file => posix(file.trim())) ?? [];
     if (intended.some(file => /^[a-z]:/iu.test(file) || file.split("/").some(part => !part || part === "." || part === ".."))) {
       return refused(form, "test-intended-invalid", "Use comma-separated repository-relative paths for --intended.", { verbose });
     }
     const ledger = await record?.openLedger({ projectRoot, item: owner });
-    const suggestion = await proposeTests({
-      projectRoot, record, ledger, item: owner, base: input.base, intended, inventory, readChanged, scanChanges, config,
-    });
     const checks = await import("../testing/targeted.mjs");
     const plan = await checks.readTestingPlan(owner);
-    const reconciliation = plan && ledger?.content
-      ? await checks.reconcile({ item: owner, projectRoot, plan, record, config, ledger }) : null;
+    const preflight = !plan && config?.work?.regressionPreflight === true;
+    const base = input.base ?? (preflight ? await preflightBase(projectRoot, owner, baselineServices) : undefined);
+    const suggestion = await proposeTests({
+      projectRoot, record, ledger, item: owner, base, intended, inventory, readChanged, scanChanges, config,
+    });
+    const required = preflight ? { suites: suggestion.selected } : plan;
+    const reconciliation = required && ledger?.content
+      ? await checks.reconcile({ item: owner, projectRoot, plan: required, record, config, ledger }) : null;
     return result({ form, verbose, selected: suggestion.selected, total: inventory.length, suggestion, reconciliation });
   }
   const whole = await wholeSuite(projectRoot, toolchain, walk);
@@ -487,7 +490,7 @@ async function runTest(input, deps = {}) {
   if (targeted && !revision && !input.fresh) {
     ledger = await record?.openLedger({ projectRoot, item: owner });
     if (ledger?.content) {
-      const plan = await targeted.readTestingPlan(owner);
+      const plan = await targeted.readTestingPlan(owner) ?? { suites: whole };
       reconciliation = await targeted.reconcile({ item: owner, projectRoot, plan, record, config, ledger });
       const covered = new Set(reconciliation.retained.map(r => r.suite));
       selected = selected.filter(file => !covered.has(file));
@@ -618,7 +621,7 @@ async function runTest(input, deps = {}) {
           report: { ok: report.ok, format: report.format, contradiction: report.contradiction },
           exit,
           wallMs,
-        });
+        }, { reserve: owner && config?.work?.regressionPreflight === true ? whole.length : 0 });
         if (revision) {
           const { publishSpecCases } = await import("../acceptor/spec-tests.mjs");
           await publishSpecCases(owner, written);

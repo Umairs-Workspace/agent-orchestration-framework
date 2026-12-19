@@ -3,7 +3,11 @@ doc: state
 ---
 # 239 · Verify changes without repeating unnecessary tests — State
 
-## Current status · 18 December 2026
+## Current status · 19 December 2026
+
+239/04 · Reconcile selected suites before an opted-in full gate, including inventories larger than the usual 200 records. See the [project trial](VERIFICATION.md#project-trial-for-milestone-20). Acceptance remains open for the next project trial.
+
+## Prior reassessment · 18 December 2026
 
 Reopened after the first project trial. Earlier sign-off remains in the history. Acceptance is pending a fresh review of the following work.
 

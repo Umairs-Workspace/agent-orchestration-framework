@@ -3,6 +3,14 @@ doc: verification
 ---
 # 233 · Verification
 
+## Project trial for milestone 20
+
+**19 December 2026 · Focused verification**
+
+An operator can invoke the gate directly outside an autonomous session. Apply the existing decision hold before a direct launch, targeted evidence publication or checkpoint resume. Leave the settlement with the operator.
+
+The decision fixture recorded a contradiction on 08/01. The gate for 08 returned decision-challenge-pending before any runner access. An unrelated story remained available. Milestone 20 did not record a formal contradiction, so this is fixture evidence only.
+
 ## Reassessment
 
 **18 December 2026 · Reopened.** The earlier acceptance below is historical.

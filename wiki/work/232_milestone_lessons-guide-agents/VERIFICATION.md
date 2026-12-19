@@ -3,6 +3,16 @@ doc: verification
 ---
 # 232 · Verification
 
+## Project trial for milestone 20
+
+**19 December 2026 · Focused verification**
+
+The Workforce verification session received 13/R1 but skipped the selected suites. Make the decision visible at verification even when the product areas and the work directory differ. Keep explicit decision and area queries scoped to what the caller asked for.
+
+The verification brief test matched the approved revision on the milestone and excluded the child story. Milestone 20 supplies a real example of the launch selector. Delivery is evidence of availability only. The enforcement check is recorded under 231 and 239.
+
+The verification brief excludes a targeted plan from automatic full gate guidance. Explicit decision queries still require their own scope.
+
 ## Reassessment
 
 **18 December 2026 · Reopened.** The earlier acceptance below is historical.

@@ -651,7 +651,7 @@
         "id": "aof-repair",
         "kind": "skill"
       },
-      "hash": "sha256:d3bd17a5d6e36ef8eca31c9b3cb34e4b03f4e15888fcaf6d6e2acda118d40c5b"
+      "hash": "sha256:db134d2c6843f449825c7bc4b59b95252c5dab02ae6e3af4c8409c54d8199927"
     },
     {
       "path": ".agents/skills/aof-repair/agents/openai.yaml",
@@ -669,7 +669,7 @@
         "id": "aof-repair",
         "kind": "skill"
       },
-      "hash": "sha256:a05dfd736bcc29b6b0ca3e172325d33dadbb2e32772e6272f1426c45ff9e91f6"
+      "hash": "sha256:da078d04b8a6ae9835a5ce134e2671796f195c9193fb419aad9f19d7e4e0c390"
     },
     {
       "path": ".agents/skills/aof-retrospective/SKILL.md",
@@ -786,7 +786,7 @@
         "id": "aof-verify",
         "kind": "skill"
       },
-      "hash": "sha256:af84edd370114194b4131f7b64e14e5d0acd36c1adcc579d93aa2cd58acd8b66"
+      "hash": "sha256:859302784df21a3c2f231ab37510150e0dbe16068d8235fda4bb856da3fa38d2"
     },
     {
       "path": ".aof/controls/build-to-green-watcher.md",
@@ -1542,7 +1542,7 @@
         "id": "repair",
         "kind": "command"
       },
-      "hash": "sha256:51a224509b2345159ce86584229b0339775a1081ab320c699e5dcd5075cc1e8c"
+      "hash": "sha256:918d624388f480f6352ae1b2fac7d3014837a1eca088b417cc59a9e9afe39e54"
     },
     {
       "path": ".claude/commands/aof/retrospective.md",
@@ -1596,7 +1596,7 @@
         "id": "verify",
         "kind": "command"
       },
-      "hash": "sha256:8e6f40c3d642e002d5ec77d9125594167b0baab344df8581966f9782afeb02a0"
+      "hash": "sha256:ab7e2ccac0854f7c51455c38f4d9a1ec30c8595b3d37666fd63e76badcfeb509"
     },
     {
       "path": ".claude/hooks/aof/artifact-sync-enqueue.mjs",

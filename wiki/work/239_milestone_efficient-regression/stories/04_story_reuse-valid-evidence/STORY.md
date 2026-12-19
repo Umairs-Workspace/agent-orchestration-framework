@@ -4,10 +4,10 @@ number: 04
 slug: reuse-valid-evidence
 title: "Run only the checks still needed for sign-off"
 parent: 239
-status: done
+status: in-progress
 owner: product-owner
 created: 2026-12-15
-updated: 2026-12-18
+updated: 2026-12-19
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-002]
@@ -30,3 +30,9 @@ As a verifier, I want to see which earlier passes are still valid after an edit 
 - Start from a complete list of obligations. For each, show the source of any usable local or trusted CI result and what invalidated a stale result. Check test identity, inputs, dependencies, fixtures, toolchain, environment, policy and inventory.
 - Change a single reader after a red run, then a shared fixture and then the runner. Widen invalidation whenever the dependency boundary is uncertain. A Linux result cannot settle a macOS-only requirement.
 - Reconcile every obligation at acceptance. Missing, interrupted, skipped or superseded results cannot pass. Preserve current-revision proof, live observations and human approvals. Record the base, candidate, coverage and provenance in existing evidence locations.
+
+## Project trial for milestone 20 · 19 December 2026
+
+Reconcile selected suites before an opted-in full gate, including inventories larger than the usual 200 records.
+
+Both project configurations enable `work.regressionPreflight`. The launch derives its own base from the last full green row or the commit adding the milestone SPEC. An unavailable base expands coverage. The preflight uses existing item receipts and preserves the full gate, targeted plan and checkpoint paths.
