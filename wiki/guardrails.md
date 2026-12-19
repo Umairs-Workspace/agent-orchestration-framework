@@ -104,6 +104,18 @@ get separate approval before running it. A successful verification records
 you revisit the lesson. A missing test or changed registration can invalidate
 earlier proof.
 
+`status` records the last decision. `adoption` reports what the checkout and
+the latest valid replay support. A proposed check needs a decision. An approved
+check still needs its edits. An implemented check has those edits but lacks a
+fresh verification. A verified check can become ineffective when a replay misses
+a defect or rejects a legitimate example. Repeating the same green verification
+does not clear that evidence. Use `next` and `aof guardrail diagnose` to investigate.
+
+AOF compares the reviewed check, registration and lesson across LF and CRLF
+checkouts without recalculating old revision IDs. Added spaces, extra blank
+lines and a missing file still count as changes. Reverting requires the reviewed
+baseline, including the original absence of any new file.
+
 To demonstrate enforcement, use a clean checkout of the reviewed change with
 memory disabled. With permission, run the project's normal tests. Change
 `return { ...job }` to `return { logo: 'Pine Library.svg', ...job }` inside

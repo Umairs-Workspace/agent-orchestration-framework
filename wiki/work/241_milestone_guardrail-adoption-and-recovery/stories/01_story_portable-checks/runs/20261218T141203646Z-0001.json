@@ -1,0 +1,110 @@
+{
+  "runId": "20261218T141203646Z-0001",
+  "itemRef": "241/01",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "241/01",
+      "node": null,
+      "buildRunId": "20261218T141203646Z-0001",
+      "baseline": "066c2410cadc27da02021f318e310988296a5b96",
+      "work": "wiki/work",
+      "tasks": "wiki/work/241_milestone_guardrail-adoption-and-recovery/stories/01_story_portable-checks/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/guardrails/proposal.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/guidance.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/checks.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/revisions.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/health.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/guardrails.suite.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/acd/assets/commands/build-harness.md",
+        "packages/acd/assets/manifest.json",
+        "packages/core/src/harness/initialize.mjs",
+        "packages/core/test/bundle-runtime-variants.suite.mjs",
+        "packages/core/test/work-init.suite.mjs",
+        "packages/work/src/guardrails/effectiveness/checks.mjs",
+        "packages/work/src/guardrails/effectiveness/health.mjs",
+        "packages/work/src/guardrails/effectiveness/revisions.mjs",
+        "packages/work/src/guardrails/guidance.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "packages/work/src/guardrails/inventory.mjs",
+        "packages/work/src/guardrails/proposal.mjs",
+        "packages/work/test/guardrails.suite.mjs",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-build-harness/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/build-harness.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/build-harness.md.golden",
+        "wiki/guardrails.md",
+        "wiki/init-harness.md",
+        "wiki/work/241_milestone_guardrail-adoption-and-recovery/stories/01_story_portable-checks/tasks/00_portable-checks.feature"
+      ],
+      "blockers": [],
+      "after": "d23cbe5874c70f965575d110f89e482a535bc2d2",
+      "paths": [
+        "packages/acd/assets/commands/build-harness.md",
+        "packages/acd/assets/manifest.json",
+        "packages/core/src/harness/initialize.mjs",
+        "packages/core/test/bundle-runtime-variants.suite.mjs",
+        "packages/core/test/work-init.suite.mjs",
+        "packages/work/src/guardrails/effectiveness/checks.mjs",
+        "packages/work/src/guardrails/effectiveness/health.mjs",
+        "packages/work/src/guardrails/effectiveness/revisions.mjs",
+        "packages/work/src/guardrails/guidance.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "packages/work/src/guardrails/inventory.mjs",
+        "packages/work/src/guardrails/proposal.mjs",
+        "packages/work/test/guardrails.suite.mjs",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-build-harness/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/build-harness.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/build-harness.md.golden",
+        "wiki/guardrails.md",
+        "wiki/init-harness.md"
+      ]
+    }
+  },
+  "createdAt": "2026-12-18T14:12:03.646Z",
+  "updatedAt": "2026-12-18T14:15:06.463Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

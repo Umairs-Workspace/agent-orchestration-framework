@@ -1,5 +1,5 @@
 import { decisionKey, parse } from "../history.mjs";
-import { digest, requireThat, validateProposal } from "../proposal.mjs";
+import { digest, matchesText, requireThat, validateProposal } from "../proposal.mjs";
 import { readText } from "../project.mjs";
 import { results } from "./results.mjs";
 
@@ -33,7 +33,7 @@ export async function compare(root, source, guidance, history, lesson) {
 
 // A replacement is reviewed alongside the currently active rule. Commit the
 // withdrawal, proposal and approval in one write so readers see no interim gap.
-export async function revisionDecision(root, input, { history, draft, status, evidence }) {
+export async function revisionDecision(root, input, { history, draft, status, evidence, lesson }) {
   const { action, source, revision, target, reason, fingerprint } = input;
   requireThat(input.guidance, "For executable checks use project review, revert and verify.");
   requireThat(draft && draft.revision === revision, "Inspect and specify the current --revision.");
@@ -54,7 +54,8 @@ export async function revisionDecision(root, input, { history, draft, status, ev
     requireThat(prior && history.some(row => row.revision === target && row.status === "approved"),
       "Use --target with a previously approved revision.");
     requireThat(status !== "approved" || target !== revision, "This revision is already active.");
-    requireThat(prior.evidence === evidence, "The lesson changed. Review new guidance.");
+    requireThat(matchesText(lesson.evidence, prior.evidence), "The lesson changed. Review new guidance.");
+    evidence = prior.evidence;
     next = prior;
   }
   const key = decisionKey(history, action, reason, source, evidence, next?.revision);

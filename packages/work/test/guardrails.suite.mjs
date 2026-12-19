@@ -185,6 +185,84 @@ function replayFixture(extra, body) {
 
 export const guardrailTests = [
   {
+    name: "241/02 E1 · Resume the next outstanding action without treating a historical decision as protection",
+    run: () => printingService(async ({ act, propose, write, cwd, env }) => {
+      const { workDir, config } = await application.loadWorkspace(cwd, undefined, { env });
+      const stage = async expected => {
+        const check = await act("inspect");
+        const inventory = await harnessInventory(cwd, workDir, config);
+        assert.equal(check.adoption, expected);
+        assert.equal(check.protected, expected === "verified");
+        assert.equal(inventory.samples.checks[0].adoption, expected);
+        assert.equal(inventory.attention.length, expected === "verified" ? 0 : 1);
+        assert.ok(!JSON.stringify(inventory).includes(proposal.wording));
+      };
+      const { revision } = await propose();
+      await stage("proposed");
+      await act("approve", { revision });
+      await stage("approved");
+      for (const file of [proposal.check, proposal.registration]) await write(file.path, file.content);
+      await write(register, originalRegister + proposal.fitness + "\n");
+      await stage("implemented");
+      await act("verify", { revision, run: true });
+      await stage("verified");
+      await write("miss.json", JSON.stringify({
+        files: ["job.json"], path: "engine.mjs", before: { check: null, registration },
+        failure: engine + "// A different defect, missed by this check.\n", legitimate: engine,
+      }));
+      const input = { revision, input: "miss.json" };
+      const { fingerprint } = await act("replay", input);
+      await act("replay", { ...input, fingerprint, run: true });
+      await stage("ineffective");
+      assert.equal((await act("verify", { revision, run: true })).protected, false);
+      await stage("ineffective");
+    }, { selectProgramArgs: ["--test", "--test-reporter=tap"] }),
+  },
+  {
+    name: "241/01 E1 E2 · An existing CRLF approval survives checkout, real drift does not",
+    run: () => printingService(async ({ cwd, act, propose, write, read }) => {
+      const crlf = text => text.replaceAll("\n", "\r\n");
+      const file = ".aof/guardrails/01-R1.json";
+      // Reproduce a pre-241 event, including its original evidence and snapshot hashes.
+      const initial = (await propose()).history[0];
+      const { before, toolchain } = initial;
+      const { readLesson } = await import("../src/guardrails/project.mjs");
+      const reviewed = structuredClone(proposal);
+      for (const part of [reviewed.check, reviewed.registration]) part.content = crlf(part.content);
+      const review = { proposal: reviewed, before: { ...before, registration: digest(crlf(registration)) },
+        toolchain, evidence: digest(crlf((await readLesson(cwd, lesson, "R1")).evidence)) };
+      const revision = digest(review);
+      const legacy = { ...initial, ...review, revision };
+      await write(file, JSON.stringify([legacy]));
+      assert.equal((await propose()).revision, revision);
+      await write(proposal.registration.path, crlf(registration).replace("\r\n", "\r\r\n"));
+      assert.equal((await act("inspect")).adoption, "stale");
+      await assert.rejects(act("approve", { revision }), /Project changed/);
+      await write(proposal.registration.path, registration + " ");
+      await assert.rejects(act("approve", { revision }), /Project changed/);
+      await write(proposal.registration.path, registration);
+      await act("approve", { revision });
+      for (const part of [proposal.check, proposal.registration]) await write(part.path, part.content);
+      await write(register, originalRegister + proposal.fitness + "\n");
+      const proof = await act("verify", { revision, run: true });
+      assert.ok(proof.protected, JSON.stringify(proof.history.at(-1)));
+      assert.deepEqual(proof.history[0], legacy);
+      await write(lesson, crlf(await read(lesson)));
+      for (const part of [proposal.check, proposal.registration]) await write(part.path, crlf(part.content));
+      assert.ok((await act("inspect")).protected);
+      await write(proposal.check.path, proposal.check.content + "\n");
+      assert.equal((await act("diagnose")).diagnosis, "stale");
+      await write(proposal.check.path, "");
+      await write(register, originalRegister);
+      await write(proposal.registration.path, registration);
+      const decision = { revision, reason: "Restore baseline" };
+      await assert.rejects(act("revert", decision), /Restore/);
+      await unlink(path.join(cwd, proposal.check.path));
+      assert.equal((await act("revert", decision)).status, "reverted");
+      assert.equal(await read(lesson), crlf(originalLesson));
+    }, { selectProgramArgs: ["--test", "--test-reporter=tap"] }),
+  },
+  {
     name: "FF-23502 · 235/01 E4 · Missing decision evidence cannot suppress recall behind current guidance",
     run: () => printingService(async ({ cwd, act, write }) => {
       const { source, wording, cause, rationale, scope } = proposal;
@@ -236,6 +314,8 @@ export const guardrailTests = [
         { files: ["../job.json"] }, { files: ["cases.json"] }, { path: "test/index.mjs" },
         { path: ".git/config" }, { before: { check: null, registration: "altered" } }, { command: "other" },
       ]) await assert.rejects(preview({ ...pair, ...wrong }));
+      const alternate = { ...pair, before: { ...pair.before, registration: pair.before.registration.replaceAll("\n", "\r\n") } };
+      assert.equal((await preview(alternate)).status, "preview");
       const { fingerprint } = await preview(pair);
       await write("job.json", client("Birch Library"));
       await assert.rejects(run(fingerprint), /fingerprint/);

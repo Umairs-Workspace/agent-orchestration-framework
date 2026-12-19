@@ -3,7 +3,7 @@ import { listItems } from "../../discovery.mjs";
 import { results } from "./results.mjs";
 import { parse, readHistory } from "../history.mjs";
 import { hasTarget, historyFile, historyNames, projectRelative, readLesson, readText } from "../project.mjs";
-import { controlsFor, digest, qualified, requireThat, snapshot } from "../proposal.mjs";
+import { checkoutText, controlsFor, digest, matchesText, qualified, requireThat, snapshot } from "../proposal.mjs";
 
 const repairs = {
   absent: "Restore the missing target or review the existing approval.",
@@ -31,7 +31,7 @@ async function inspectTarget(workspace, source, guidance, state, delivery, contr
 async function inspectDelivery(workspace, source, guidance, state, delivery, controls) {
   const { status, draft, lesson } = state;
   if (!draft || ["declined", "reverted", "retired"].includes(status)) return { diagnosis: "absent", target: "approval" };
-  if (draft.evidence !== digest(lesson.evidence)) return { diagnosis: "stale", target: "lesson" };
+  if (!matchesText(lesson.evidence, draft.evidence)) return { diagnosis: "stale", target: "lesson" };
   if (guidance) {
     if (status !== "approved") return { diagnosis: "absent", target: "approval" };
     if (!draft.proposal.guidance.rule || !delivery) return { diagnosis: "unknown", target: "runtime rule" };
@@ -44,7 +44,7 @@ async function inspectDelivery(workspace, source, guidance, state, delivery, con
   if (p.approach === "guidance") return { diagnosis: "unknown", target: "open concern" };
   const now = await snapshot(workspace.projectRoot, p, await controls());
   for (const key of ["check", "registration", "fitness"]) {
-    const expected = key === "fitness" ? p.fitness.trim() : digest(p[key].content);
+    const expected = key === "fitness" ? p.fitness.trim() : digest(checkoutText(p[key].content));
     if (now[key]?.trim() === expected) continue;
     const missing = key === "fitness" ? now[key] === null : now[key] === digest(null);
     const diagnosis = key === "registration" ? "skipped" : missing ? "absent" : "stale";
@@ -55,6 +55,30 @@ async function inspectDelivery(workspace, source, guidance, state, delivery, con
     return { diagnosis: "unknown", target: "verification" };
   }
   return { diagnosis: "current", selection: "previously verified" };
+}
+
+// Preserve the recorded decision. Implementation and protection are live facts.
+export async function checkAdoption(workspace, source, state, controls) {
+  const { status, draft, lesson } = state;
+  const stage = (adoption, next) => ({ adoption, next, protected: adoption === "verified" });
+  if (!draft || ["declined", "deferred", "reverted", "retired"].includes(status)) return stage(status, null);
+  if (draft.proposal.approach === "guidance") return stage("open", "Review as guidance.");
+  if (!matchesText(lesson.evidence, draft.evidence) ||
+      draft.toolchain !== digest(workspace.config?.work?.test ?? null)) return stage("stale", repairs.stale);
+  if (status === "proposed") {
+    const now = await snapshot(workspace.projectRoot, draft.proposal, await controls(), draft.before);
+    return digest(now) === digest(draft.before) ? stage(status, "Review this revision before approval.")
+      : stage("stale", "Reconcile the changed baseline before approval.");
+  }
+  const observed = await inspectTarget(workspace, source, false, state, null, controls);
+  if (observed.diagnosis === "current") return stage("verified", null);
+  if (observed.replay) return stage(observed.diagnosis, repairs[observed.diagnosis]);
+  if (status === "failed") return stage(status, "Inspect the failed proof before retrying.");
+  if (status === "approved") {
+    if (observed.target === "verification") return stage("implemented", "Verify only the approved suite.");
+    return stage(status, "Reconcile the approved " + observed.target + " before verification.");
+  }
+  return stage(observed.diagnosis, repairs[observed.diagnosis]);
 }
 
 export async function diagnose(workspace, input, state, delivery, controls) {

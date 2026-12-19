@@ -1,0 +1,145 @@
+{
+  "runId": "20261218T141208306Z-0001",
+  "itemRef": "241/02",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "241/02",
+      "node": null,
+      "buildRunId": "20261218T141208306Z-0001",
+      "baseline": "22d865049a5093a50bd3aad85005e327d80677d8",
+      "work": "wiki/work",
+      "tasks": "wiki/work/241_milestone_guardrail-adoption-and-recovery/stories/02_story_resume-protection/tasks",
+      "declared": [
+        {
+          "path": "packages/acd/assets/manifest.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.agents/skills/aof-build-harness/procedure.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.claude/commands/aof/build-harness.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/golden/baselines/work-init/default/project/.opencode/commands/aof/build-harness.md.golden",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/inventory.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/guardrails/effectiveness/health.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/harness/initialize.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/build-harness.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/test/work-init.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/test/guardrails.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/test/bundle-runtime-variants.suite.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/init-harness.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "wiki/guardrails.md",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/acd/assets/commands/build-harness.md",
+        "packages/acd/assets/manifest.json",
+        "packages/core/src/harness/initialize.mjs",
+        "packages/core/test/bundle-runtime-variants.suite.mjs",
+        "packages/core/test/work-init.suite.mjs",
+        "packages/work/src/guardrails/effectiveness/checks.mjs",
+        "packages/work/src/guardrails/effectiveness/health.mjs",
+        "packages/work/src/guardrails/effectiveness/revisions.mjs",
+        "packages/work/src/guardrails/guidance.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "packages/work/src/guardrails/inventory.mjs",
+        "packages/work/src/guardrails/proposal.mjs",
+        "packages/work/test/guardrails.suite.mjs",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-build-harness/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/build-harness.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/build-harness.md.golden",
+        "wiki/guardrails.md",
+        "wiki/init-harness.md",
+        "wiki/work/241_milestone_guardrail-adoption-and-recovery/stories/02_story_resume-protection/tasks/00_resume-protection.feature"
+      ],
+      "blockers": [],
+      "after": "7bf3e8096b8ec3e6df909eca3b50152416d31beb",
+      "paths": [
+        "packages/acd/assets/commands/build-harness.md",
+        "packages/acd/assets/manifest.json",
+        "packages/core/src/harness/initialize.mjs",
+        "packages/core/test/bundle-runtime-variants.suite.mjs",
+        "packages/core/test/work-init.suite.mjs",
+        "packages/work/src/guardrails/effectiveness/checks.mjs",
+        "packages/work/src/guardrails/effectiveness/health.mjs",
+        "packages/work/src/guardrails/effectiveness/revisions.mjs",
+        "packages/work/src/guardrails/guidance.mjs",
+        "packages/work/src/guardrails/index.mjs",
+        "packages/work/src/guardrails/inventory.mjs",
+        "packages/work/src/guardrails/proposal.mjs",
+        "packages/work/test/guardrails.suite.mjs",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-build-harness/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/build-harness.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/build-harness.md.golden",
+        "wiki/guardrails.md",
+        "wiki/init-harness.md"
+      ]
+    }
+  },
+  "createdAt": "2026-12-18T14:12:08.306Z",
+  "updatedAt": "2026-12-18T14:15:09.073Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { readText, saveText } from "../project.mjs";
-import { digest, requireThat } from "../proposal.mjs";
+import { checkoutText, digest, matchesText, requireThat } from "../proposal.mjs";
 
 const limit = 256 * 1024;
 const bounded = text => typeof text === "string" && Buffer.byteLength(text) <= limit;
@@ -27,7 +27,7 @@ function validatePaths(paths, input) {
 export async function prepareChecks(workspace, draft, pair, inputPath) {
   requireThat(exact(pair, ["files", "path", "failure", "legitimate", "before"]) &&
     Array.isArray(pair.files) && pair.files.length <= 32 && exact(pair.before, ["check", "registration"]) &&
-    bounded(pair.failure) && bounded(pair.legitimate) && pair.failure !== pair.legitimate,
+    bounded(pair.failure) && bounded(pair.legitimate) && checkoutText(pair.failure) !== checkoutText(pair.legitimate),
   "Supply baseline files, a target path, distinct failure and legitimate examples and both prior files.");
   const { projectRoot } = workspace;
   const { check, registration, examples } = draft.proposal;
@@ -36,9 +36,9 @@ export async function prepareChecks(workspace, draft, pair, inputPath) {
   for (const key of ["check", "registration"]) {
     const file = draft.proposal[key];
     const content = pair.before[key];
-    requireThat((content === null || bounded(content)) && digest(content) === draft.before[key],
+    requireThat((content === null || bounded(content)) && matchesText(content, draft.before[key]),
       "Prior " + key + " must match the reviewed baseline.");
-    requireThat(await readText(projectRoot, file.path, limit) === file.content, "Approved " + key + " has changed.");
+    requireThat(checkoutText(await readText(projectRoot, file.path, limit)) === checkoutText(file.content), "Approved " + key + " has changed.");
     if (content !== null) prior.push({ path: file.path, content });
   }
   const files = [];

@@ -69,11 +69,27 @@ export function validateProposal(p, source, guidance = false) {
     "The proposed fitness row must declare this control and cite the check.");
 }
 
-export async function snapshot(root, p, controls) {
+// Only reviewed text crosses a checkout boundary. Keep the JSON digest,
+// approval history and optimistic file writes byte-sensitive.
+export const checkoutText = text => text === null || /\r(?!\n)/u.test(text) ? text : text.replaceAll("\r\n", "\n");
+export function matchesText(text, expected) {
+  const lf = checkoutText(text);
+  return digest(lf) === expected || (lf !== null && !lf.includes("\r") && digest(lf.replaceAll("\n", "\r\n")) === expected)
+    || digest(text) === expected;
+}
+
+export function portableProposal(p) {
+  if (!p.check) return p;
+  const file = value => ({ ...value, content: checkoutText(value.content) });
+  return { ...p, check: file(p.check), registration: file(p.registration) };
+}
+
+export async function snapshot(root, p, controls, before) {
   const rows = controls.filter(row => row.control === p.control);
   requireThat(rows.length <= 1, "Ambiguous fitness identity.");
   const [check, registration] = await Promise.all([p.check, p.registration].map(file => readText(root, file.path)));
-  return { check: digest(check), registration: digest(registration), fitness: rows[0]?.entry ?? null };
+  const hash = (text, key) => before && matchesText(text, before[key]) ? before[key] : digest(checkoutText(text));
+  return { check: hash(check, "check"), registration: hash(registration, "registration"), fitness: rows[0]?.entry ?? null };
 }
 
 export function checkChoice(p, controls, before) {
@@ -86,7 +102,7 @@ export function checkChoice(p, controls, before) {
 }
 
 export function landed(p, current) {
-  return current.check === digest(p.check.content) && current.registration === digest(p.registration.content)
+  return current.check === digest(checkoutText(p.check.content)) && current.registration === digest(checkoutText(p.registration.content))
     && current.fitness?.trim() === p.fitness.trim();
 }
 

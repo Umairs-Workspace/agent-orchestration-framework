@@ -1,15 +1,17 @@
 import { listItems } from "../discovery.mjs";
 import { lessonSections, outcomeLessons, readLessonMeta, readPromotion } from "../memory-vocabulary.mjs";
 import { challengeHistory } from "../decision-challenges.mjs";
+import { checkAdoption } from "./effectiveness/health.mjs";
 import { controlsFor } from "./proposal.mjs";
 import { readHistory } from "./history.mjs";
 import { evaluations } from "./evaluation.mjs";
 import { results } from "./effectiveness/results.mjs";
-import { EVALUATION_NAME, HISTORY_NAME, historyNames, projectRelative, readText } from "./project.mjs";
+import { EVALUATION_NAME, HISTORY_NAME, historyNames, projectRelative, readLesson, readText } from "./project.mjs";
 
 // A project installation is not evidence of learning. Return identifiers and
-// recorded states only. Diagnosis, evidence and delivery are separate reads.
-export async function harnessInventory(root, workDir) {
+// derived stages only. Never return proposal bodies or lesson text.
+export async function harnessInventory(root, workDir, config) {
+  const registers = [], owners = new Map(), attention = [];
   const lessons = [], checks = [], guidance = [], controls = [], challenges = [], opinions = [], replays = [];
   const issues = new Set(), legacy = [];
   async function inspect(label, read) {
@@ -19,6 +21,7 @@ export async function harnessInventory(root, workDir) {
     for (const item of await listItems(workDir)) {
       if (!item.number || !["story", "milestone"].includes(item.type)) continue;
       const dir = projectRelative(root, item.dir);
+      owners.set(item.ref, owners.has(item.ref) ? null : dir);
       await inspect(item.ref + " lessons", async () => {
         const text = await readText(root, dir + "/RETROSPECTIVE.md", 2 ** 21);
         const sections = lessonSections(text ?? outcomeLessons(await readText(root, dir + "/OUTCOME.md", 2 ** 21) ?? ""));
@@ -32,6 +35,7 @@ export async function harnessInventory(root, workDir) {
       });
       if (item.type === "milestone") await inspect(item.ref + " controls", async () => {
         const declarations = await controlsFor(root, [{ dir, ref: item.ref }]);
+        registers.push(...declarations);
         for (const row of declarations) controls.push(row.control);
       });
     }
@@ -51,7 +55,19 @@ export async function harnessInventory(root, workDir) {
         const text = await readText(root, ".aof/guardrails/" + name, 16 * 2 ** 20);
         const { status, draft } = readHistory(text, source, scoped);
         if (!draft) { issues.add(source + " empty history"); return; }
-        (scoped ? guidance : checks).push({ source, status, revision: draft.revision });
+        const summary = { source, status, revision: draft.revision };
+        (scoped ? guidance : checks).push(summary);
+        if (!scoped) {
+          const parts = source.split("/");
+          const id = parts.pop();
+          const owner = owners.get(parts.join("/"));
+          if (!owner) { issues.add(source + " missing or ambiguous owner"); return; }
+          const lesson = await readLesson(root, owner + "/RETROSPECTIVE.md", id);
+          const adoption = await checkAdoption({ projectRoot: root, config }, source,
+            { status, draft, lesson }, () => registers);
+          Object.assign(summary, adoption);
+          if (summary.next) attention.push(summary);
+        }
         if (!lessons.some(item => item.source === source)) issues.add(source + " missing lesson");
       });
     }
@@ -83,5 +99,5 @@ export async function harnessInventory(root, workDir) {
   // bounded and use memory recall and guardrail inspection for each subject.
   const samples = {};
   for (const [key, rows] of Object.entries(artifacts)) samples[key] = rows.slice(-12);
-  return { mode: "inventory", state, choices, counts, issues: [...issues].slice(0, 12), samples };
+  return { mode: "inventory", state, choices, counts, attention, issues: [...issues].slice(0, 12), samples };
 }

@@ -17,6 +17,10 @@ No user-wide installation is required.
    If protection already exists, it warns and waits for your choice.
    **Extend** looks for gaps. **Review** is read-only. **Cancel** stops before
    reading sessions. An incomplete inventory allows only Review or Cancel.
+   Inventory also compares installed build-harness and retrospective procedures
+   with the shipped versions. Review any warnings and local overrides before
+   updating. In Extend, finish or set aside outstanding checks in `attention`
+   before looking for new corrections. Recovery can end without opening sessions.
 2. With permission it lists matching sessions by runtime, date and reference.
    Select which excerpts may enter the assistant's context. You can instead
    inspect them privately and supply a sanitized summary. Never share raw logs.

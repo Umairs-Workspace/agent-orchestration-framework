@@ -301,6 +301,27 @@ async function withHarness(body) {
 
 const harnessTests = [
   {
+    name: "241/02 E2 · inventory warns about both stale and missing procedures without updating them",
+    run: () => withHarness(async ({ project, cli, write }) => {
+      cli("init", "--runtime", "claude,codex");
+      const inspect = () => cli("review", "--inventory");
+      assert.deepEqual(inspect().warnings, []);
+      const claude = p(project, ".claude/commands/aof/build-harness.md");
+      const codex = p(project, ".agents/skills/aof-retrospective/procedure.md");
+      await write(claude, (await readFile(claude, "utf8")).replace(/\r?\n/g, "\r\n"));
+      assert.deepEqual(inspect().warnings, []);
+      await write(claude, "operator edit");
+      await rm(codex);
+      const { warnings } = inspect();
+      assert.equal(warnings.length, 2);
+      assert.ok(warnings.some(line => line.includes("build-harness.md differs")));
+      assert.ok(warnings.some(line => line.includes("aof-retrospective/procedure.md is missing")));
+      assert.ok(warnings.every(line => line.includes("aof work update --dry-run")));
+      assert.equal(await readFile(claude, "utf8"), "operator edit");
+      assert.equal(existsSync(codex), false);
+    }),
+  },
+  {
     name: "build-harness/inventory distinguishes bundle setup, project lessons and unreadable protections without scanning history",
     run: () => withHarness(async ({ project, home, cli, write }) => {
       const inspect = () => cli("review", "--inventory");

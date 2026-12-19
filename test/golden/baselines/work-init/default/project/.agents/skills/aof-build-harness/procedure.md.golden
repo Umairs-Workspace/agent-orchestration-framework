@@ -13,6 +13,12 @@ Before reading sessions or changing anything run `aof harness review --inventory
 - **Review** is strictly read-only. Assess the existing interventions against the history. Do not write files or receipts, run tests, call another evaluator or apply changes. Stop after the assessment.
 - **Extend** preserves existing and pending work. Look for gaps and repairs. Never replace, retire, restore or duplicate a proposal silently.
 
+### Resume before reading more history
+
+Show inventory `warnings` and each entry in `attention` before requesting session access. For stale instructions recommend `aof work update --dry-run`, preserve local overrides and ask before updating. Never force an update. Keep Review read-only.
+
+In Extend, offer to resume, explicitly set aside, or stop for each outstanding check before mining more history. Use `aof guardrail inspect <source> --json` and `aof guardrail diagnose <source> --json`. Compare the exact revision again before acting. A proposed revision needs a decision. An approved one needs its reviewed edits. An implemented one needs fresh verification of its named suite. A verified decision can still be stale, skipped or ineffective. Repair the cause before adding anything else. Follow section 4 for approvals and proof. Preserve deferred and declined decisions. If the operator only wants recovery, stop after reporting the outcome.
+
 ## 2. Agree on the evidence
 
 Explain which runtime stores and exact checkout will be sampled. Ask before scanning. On refusal stop. Run `aof harness review --sessions --json` and show coverage, omissions and date range by runtime. Prefer earlier sessions over the current interaction. Identify the sample by runtime, modification date, opaque ID and turn count. Missing history is a valid outcome. Never open the raw logs.

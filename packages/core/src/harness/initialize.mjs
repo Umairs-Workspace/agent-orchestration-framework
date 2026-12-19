@@ -1,4 +1,4 @@
-import { lstat, realpath } from "node:fs/promises";
+import { lstat, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { homedir } from "node:os";
 import { readLock } from "../lock.mjs";
@@ -91,6 +91,33 @@ async function initialize({ targetDir, runtimes, dryRun }, { workInitServices, w
   return result;
 }
 
+// Compare the two procedures against shipped instructions. Local overrides
+// can explain differences. Do not resolve external overrides during inventory.
+async function deploymentWarnings(targetDir, project) {
+  const { lockPath } = workspacePaths(targetDir);
+  if (!await regularTarget(targetDir, lockPath)) return [];
+  const work = (await readLock(lockPath))?.work;
+  if (!work) return [];
+  if (!work.runtimes?.length || !Array.isArray(work.files)) throw new Error("Inspect the AOF work manifest.");
+  const { loadBundle } = await import("../work/bundle.mjs");
+  const { synthesizeBundleConfig } = await import("../work/bundle-synthesis.mjs");
+  const config = { ...project.config, resources: [] };
+  const { desiredOutputs } = await synthesizeBundleConfig(loadBundle({ config }), {
+    targetDir, runtimes: work.runtimes, project: { ...project, config },
+  });
+  const warnings = [];
+  const tracked = new Set(work.files.map(row => row.path));
+  for (const output of desiredOutputs) {
+    if (!/(?:\/(?:build-harness|retrospective)\.md|\/aof-(?:build-harness|retrospective)\/(?:procedure|SKILL)\.md)$/u.test(output.path)) continue;
+    const present = await regularTarget(targetDir, output.absolutePath);
+    const text = present ? await readFile(output.absolutePath, "utf8") : null;
+    if (tracked.has(output.path) && text?.replaceAll("\r\n", "\n") === output.content.replaceAll("\r\n", "\n")) continue;
+    warnings.push(output.path + (present ? " differs from the shipped installation." : " is missing.") +
+      " Review local overrides and aof work update --dry-run.");
+  }
+  return warnings;
+}
+
 export async function runHarness(input, services) {
   const { env, workObserve } = services;
   if (!input.runtimes.length || input.runtimes.some(runtime => !["claude", "codex"].includes(runtime))) {
@@ -108,10 +135,12 @@ export async function runHarness(input, services) {
     const { configPath } = workspacePaths(targetDir);
     await regularTarget(targetDir, configPath);
     if (await findProjectConfig(targetDir) !== configPath) throw new Error("Check inventory at the project root.");
-    const { config } = await readConfig(targetDir);
+    const project = await readConfig(targetDir);
+    const { config } = project;
     const workDir = workDirFor(targetDir, config);
     await regularTarget(targetDir, path.join(workDir, "execution/decision-challenges.json"));
-    return harnessInventory(targetDir, workDir);
+    const warnings = await deploymentWarnings(targetDir, project);
+    return { ...await harnessInventory(targetDir, workDir, config), warnings };
   }
   if (input.action !== "init") {
     if (input.dryRun) throw new Error("History review is already read-only. Omit --dry-run to read history.");

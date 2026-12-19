@@ -1,7 +1,7 @@
 import { listItems } from "../discovery.mjs";
 import { readHistory } from "./history.mjs";
 import { historyNames, projectRelative, readLesson, readText } from "./project.mjs";
-import { digest, qualified } from "./proposal.mjs";
+import { matchesText, qualified } from "./proposal.mjs";
 
 // The common reader for project assets and live phase briefs. No guidance
 // directory is the ordinary case and does not require walking the work stream.
@@ -21,7 +21,7 @@ export async function listApprovedGuidance({ projectRoot, workDir }) {
     if (owners.length !== 1) continue;
     const dir = projectRelative(projectRoot, owners[0].dir);
     const lesson = await readLesson(projectRoot, dir + "/RETROSPECTIVE.md", ref.id);
-    if (digest(lesson.evidence) !== draft.evidence) continue;
+    if (!matchesText(lesson.evidence, draft.evidence)) continue;
     instructions.push({ source, revision: draft.revision, proposal: draft.proposal });
   }
   return instructions;

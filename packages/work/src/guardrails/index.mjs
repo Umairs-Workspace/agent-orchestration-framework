@@ -1,13 +1,13 @@
 import { listItems } from "../discovery.mjs";
 import { historyFile, projectRelative, readLesson, readText, saveText, withLock } from "./project.mjs";
 import {
-  checkChoice, controlsFor, digest, landed, passed, qualified, requireThat, snapshot, validateProposal,
+  checkChoice, checkoutText, controlsFor, digest, landed, matchesText, portableProposal, passed, qualified, requireThat, snapshot, validateProposal,
 } from "./proposal.mjs";
 
 import { approved, parse, readHistory } from "./history.mjs";
 export { readText as readGuardrailText } from "./project.mjs";
-export async function harnessInventory(root, workDir) {
-  return (await import("./inventory.mjs")).harnessInventory(root, workDir);
+export async function harnessInventory(root, workDir, config) {
+  return (await import("./inventory.mjs")).harnessInventory(root, workDir, config);
 }
 export { listApprovedGuidance } from "./guidance.mjs";
 
@@ -70,10 +70,11 @@ async function guardrail(input, ctx, testCommand, evaluation) {
     const lesson = await readLesson(root, lessonPath, ref.id);
     let controls = guidance ? [] : await controlsFor(root, registers);
     const runner = guidance ? null : digest(config.work?.test ?? null);
-    const evidence = digest(lesson.evidence);
-    const unchanged = () => runner === draft.toolchain && evidence === draft.evidence;
+    const evidence = digest(checkoutText(lesson.evidence));
+    const unchanged = () => runner === draft.toolchain && matchesText(lesson.evidence, draft.evidence);
 
-    const current = () => snapshot(root, draft.proposal, controls);
+    const current = before => snapshot(root, draft.proposal, controls, before);
+    const atBaseline = async () => digest(await current(draft.before)) === digest(draft.before);
     const promotion = () => "control:" + draft.proposal.control;
     function result(protectedNow = false, exit = 0) {
       return { source, status, revision: draft?.revision ?? null, proposal: draft?.proposal ?? null,
@@ -82,8 +83,13 @@ async function guardrail(input, ctx, testCommand, evaluation) {
         protected: protectedNow, controls, history, exit };
     }
     async function inspect() {
-      return result(status === "verified" && unchanged() &&
-        lesson.promotion === promotion() && landed(draft.proposal, await current()));
+      if (guidance || !draft) return result();
+      const { checkAdoption } = await import("./effectiveness/health.mjs");
+      try {
+        return { ...result(), ...await checkAdoption(ctx.workspace, source, { status, draft, lesson }, () => controls) };
+      } catch {
+        return { ...result(), adoption: "unknown", next: "Inspect unreadable evidence with guardrail diagnose." };
+      }
     }
 
     async function record(next, details = {}, pointer = lesson.promotion) {
@@ -100,7 +106,12 @@ async function guardrail(input, ctx, testCommand, evaluation) {
         if (changed) await saveText(root, lessonPath, lesson.text, text);
         throw error;
       }
-      return result(status === "verified", status === "failed" ? 1 : 0);
+      if (status === "verified") {
+        // Inspect the persisted pointer, not the pre-verification lesson.
+        lesson.promotion = pointer;
+        return inspect();
+      }
+      return result(false, status === "failed" ? 1 : 0);
     }
 
     if (action === "compare") {
@@ -109,7 +120,7 @@ async function guardrail(input, ctx, testCommand, evaluation) {
     }
     if (deciding) {
       const { revisionDecision } = await import("./effectiveness/revisions.mjs");
-      const change = await revisionDecision(root, input, { history, draft, status, evidence });
+      const change = await revisionDecision(root, input, { history, draft, status, evidence, lesson });
       if (change.preview) return change.preview;
       draft = change.draft;
       return record(change.status, change.decision);
@@ -138,7 +149,9 @@ async function guardrail(input, ctx, testCommand, evaluation) {
       const { proposal } = review;
       validateProposal(proposal, source, guidance);
       const sameOrigin = !selected || draft?.evaluation?.id === review.evaluation.id;
-      if (draft && sameOrigin && digest(proposal) === digest(draft.proposal) && unchanged()) return inspect();
+      if (draft && sameOrigin && unchanged() &&
+          digest(portableProposal(proposal)) === digest(portableProposal(draft.proposal)) &&
+          (status !== "proposed" || guidance || await atBaseline())) return inspect();
       requireThat(!selected || !draft, "Keep the existing draft or decision. Inspect it before any human revision.");
       requireThat(!approved.has(status) && (guidance || lesson.promotion === "none"),
         "Revert the current approval before replacing it.");
@@ -150,6 +163,7 @@ async function guardrail(input, ctx, testCommand, evaluation) {
         before = await snapshot(root, proposal, controls);
         checkChoice(proposal, controls, before);
       }
+      if (!selected) review.proposal = portableProposal(proposal);
       Object.assign(review, { before, toolchain: runner, evidence });
       draft = { ...review, revision: digest(review) };
       return record(concern && !guidance ? "open" : "proposed", review);
@@ -171,7 +185,7 @@ async function guardrail(input, ctx, testCommand, evaluation) {
       }
       requireThat(approved.has(status) && ["none", promotion()].includes(lesson.promotion),
         "Only this lesson's approved change can be reverted.");
-      requireThat(digest(await current()) === digest(draft.before),
+      requireThat(await atBaseline(),
         "Restore the prior check, registration and fitness entry through project review first.");
       return record("reverted", { reason: input.reason }, "none");
     }
@@ -184,7 +198,7 @@ async function guardrail(input, ctx, testCommand, evaluation) {
         return record("approved");
       }
       requireThat(pending.has(status) && lesson.promotion === "none", "Expected an unpromoted proposal.");
-      requireThat(digest(await current()) === digest(draft.before), "Project changed since proposal.");
+      requireThat(await atBaseline(), "Project changed since proposal.");
       return record("approved");
     }
 
