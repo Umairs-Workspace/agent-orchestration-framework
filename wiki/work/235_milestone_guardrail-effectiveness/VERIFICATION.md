@@ -17,6 +17,12 @@ AOF run `20261218T150335244Z-cba9a7240605-6189` passed all 170 cases across 11 n
 
 AOF doctor reported no errors. The repository numbering gap and partial dependency coverage remain.
 
+### Workforce checkout trial · 18 December 2026
+
+The original inventory reported one outstanding check but missed two approved guidance histories with absent Claude outputs. The new inventory uses the same delivery and replay diagnosis as individual inspection. In Workforce it listed both missing rules and 10/R4 before repair.
+
+At `e1c33dd` a fresh clone with memory disabled reported no outstanding protection. Removing `scripts/gate/busy.test.mjs`, the second Claude output for 13/R1 or `scripts/gate/AGENTS.md` individually made only the affected source appear as absent and unprotected. Restoration cleared the warning. The plan-only bypass probe is separate from a paired AOF replay.
+
 **Before acceptance**
 
 Demonstrate the paired project result on an executable baseline. The CRM depends on installed Vitest workspaces that are absent from a source-only replay copy. A preview, an inconclusive result or a passing verification alone cannot prove prevention. Keep missing baseline evidence visible.

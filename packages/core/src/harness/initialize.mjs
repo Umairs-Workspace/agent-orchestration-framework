@@ -140,7 +140,13 @@ export async function runHarness(input, services) {
     const workDir = workDirFor(targetDir, config);
     await regularTarget(targetDir, path.join(workDir, "execution/decision-challenges.json"));
     const warnings = await deploymentWarnings(targetDir, project);
-    return { ...await harnessInventory(targetDir, workDir, config), warnings };
+    let inspector;
+    const delivery = async (workspace, source) => {
+      const { guidanceInspector } = await import("../guidance-rules.mjs");
+      inspector ??= await guidanceInspector({ ...workspace, configPath });
+      return inspector(source);
+    };
+    return { ...await harnessInventory(targetDir, workDir, config, delivery), warnings };
   }
   if (input.action !== "init") {
     if (input.dryRun) throw new Error("History review is already read-only. Omit --dry-run to read history.");

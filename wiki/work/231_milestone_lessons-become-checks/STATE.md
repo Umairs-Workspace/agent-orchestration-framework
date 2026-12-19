@@ -9,6 +9,8 @@ Reopened after the first project trial. Earlier sign-off remains in the history.
 
 - 231/00 — Recheck the review, registration, approval and withdrawal of an executable check across LF and CRLF checkouts. Demonstrate a real rejection and a legitimate pass with only the approved suite.
 
+10/R4 was verified through the project runner. The Workforce checkout trial is recorded below.
+
 See the [reassessment](VERIFICATION.md#reassessment) for evidence and remaining checks.
 
 ## Progress

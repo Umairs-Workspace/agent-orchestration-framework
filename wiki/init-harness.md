@@ -64,6 +64,11 @@ session stores. It reports counts and up to twelve examples per category.
 Counts of checks and guidance include pending and retired histories. Check
 the current state and actual delivery before treating a rule as active.
 
+For approved guidance, inventory shows Claude and Codex delivery separately.
+Missing or stale rules appear in `attention`. Review `aof assets apply --dry-run`
+before restoring outputs. Include approved project rules and the managed Claude
+ignore file in the same commit. Confirm both runtimes on a fresh checkout.
+
 `aof harness review --sessions --json` returns references and coverage without
 message text. A session ID beginning with `s-` selects up to twelve recent
 eligible user turns and their preceding assistant excerpts, up to 320 characters

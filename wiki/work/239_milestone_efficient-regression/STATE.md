@@ -9,6 +9,8 @@ Reopened after the first project trial. Earlier sign-off remains in the history.
 
 - 239/03 — Confirm that real-project guardrail verification selects only the reviewed suite. Check both installed procedures and refuse a wider fallback when selection fails.
 
+Workforce verified one approved suite and tested the gate entry point separately. Neither invoked a counted regression gate.
+
 See the [reassessment](VERIFICATION.md#reassessment) for evidence and remaining checks.
 
 ## Progress

@@ -1,7 +1,7 @@
 import { listItems } from "../discovery.mjs";
 import { lessonSections, outcomeLessons, readLessonMeta, readPromotion } from "../memory-vocabulary.mjs";
 import { challengeHistory } from "../decision-challenges.mjs";
-import { checkAdoption } from "./effectiveness/health.mjs";
+import { checkAdoption, diagnose } from "./effectiveness/health.mjs";
 import { controlsFor } from "./proposal.mjs";
 import { readHistory } from "./history.mjs";
 import { evaluations } from "./evaluation.mjs";
@@ -10,7 +10,7 @@ import { EVALUATION_NAME, HISTORY_NAME, historyNames, projectRelative, readLesso
 
 // A project installation is not evidence of learning. Return identifiers and
 // derived stages only. Never return proposal bodies or lesson text.
-export async function harnessInventory(root, workDir, config) {
+export async function harnessInventory(root, workDir, config, delivery) {
   const registers = [], owners = new Map(), attention = [];
   const lessons = [], checks = [], guidance = [], controls = [], challenges = [], opinions = [], replays = [];
   const issues = new Set(), legacy = [];
@@ -57,15 +57,28 @@ export async function harnessInventory(root, workDir, config) {
         if (!draft) { issues.add(source + " empty history"); return; }
         const summary = { source, status, revision: draft.revision };
         (scoped ? guidance : checks).push(summary);
-        if (!scoped) {
+        if (!scoped || status === "approved") {
           const parts = source.split("/");
           const id = parts.pop();
           const owner = owners.get(parts.join("/"));
           if (!owner) { issues.add(source + " missing or ambiguous owner"); return; }
           const lesson = await readLesson(root, owner + "/RETROSPECTIVE.md", id);
-          const adoption = await checkAdoption({ projectRoot: root, config }, source,
-            { status, draft, lesson }, () => registers);
-          Object.assign(summary, adoption);
+          const workspace = { projectRoot: root, workDir, config };
+          const state = { status, draft, lesson };
+          if (scoped) {
+            const health = await diagnose(workspace, { source, guidance: true }, state, delivery, () => registers);
+            summary.guidance = true;
+            summary.adoption = health.diagnosis;
+            summary.protected = health.protected;
+            if (health.delivery) summary.delivery = health.delivery;
+            if (!health.protected) {
+              summary.next = health.delivery && ["absent", "stale"].includes(health.diagnosis)
+                ? "Review aof assets apply --dry-run and preserve local changes."
+                : health.repair;
+            }
+          } else {
+            Object.assign(summary, await checkAdoption(workspace, source, state, () => registers));
+          }
           if (summary.next) attention.push(summary);
         }
         if (!lessons.some(item => item.source === source)) issues.add(source + " missing lesson");

@@ -32,3 +32,5 @@ Use the project rule renderer and the ordinary asset apply operation.
 ## Reopened 18 December 2026
 
 Verify delivery, repeat application and withdrawal of converted Claude and Codex rules while preserving operator text and rejecting substantive edits.
+
+Include only approved Claude paths in Git. Prove that removing the last rule keeps unrelated local files ignored. Inspect both runtimes on a clean checkout.

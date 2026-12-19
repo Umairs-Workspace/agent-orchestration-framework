@@ -17,9 +17,17 @@ AOF run `20261218T150335244Z-cba9a7240605-6189` passed all 170 cases across 11 n
 
 AOF doctor reported no errors. The repository numbering gap and partial dependency coverage remain.
 
+### Workforce checkout trial · 18 December 2026
+
+Workforce recorded delivery at `ede0719`, but a checkout lacked all three approved Claude rules while both Codex files remained current. Git ignored the generated rules. Restrict exceptions in the managed Claude ignore file to the approved paths. Keep local settings and unrelated rule files ignored, including after withdrawal of the final rule.
+
+At `86c5977`, Windows line-ending conversion caused 24 unnecessary updates or drift warnings. Workforce extended its existing checkout attributes at `e1c33dd`. Fresh clones with `core.autocrlf=false` and `true` now report current Claude and Codex delivery for 08/06/R1 and 13/R1. Asset and work update previews propose no changes in either checkout. No live agent behaviour was measured.
+
+AOF guidance run `20261218T170303490Z-798c5a102304-86914` passed 14 cases, including withdrawal, repeat application and preservation of local ignore edits even with force requested.
+
 **Before acceptance**
 
-Review the ownership changes and demonstrate an approved rule reaching both runtimes after checkout conversion. The adopting project has no approved guidance. Do not infer live delivery from an empty inventory.
+Review the new ownership checks and demonstrate that delivered guidance affects a real decision in each runtime. Inventory establishes delivery only.
 
 ## Fitness functions
 

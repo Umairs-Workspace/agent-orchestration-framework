@@ -10,6 +10,8 @@ Reopened after the first project trial. Earlier sign-off remains in the history.
 - 235/00 — Check that inspection, recall and the installed harness command agree about incomplete and ineffective guardrails, including after a green rerun.
 - 235/01 — Exercise the same flat TAP output in proof and paired replay. Require a unique result from the intended suite and keep a missing baseline inconclusive.
 
+Inventory now reports missing guidance on either runtime alongside outstanding checks. The Workforce trial exercised removal and restoration with memory disabled.
+
 See the [reassessment](VERIFICATION.md#reassessment) for evidence and remaining checks.
 
 ## Progress

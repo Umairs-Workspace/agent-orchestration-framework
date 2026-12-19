@@ -210,7 +210,7 @@
         "id": "aof-build-harness",
         "kind": "skill"
       },
-      "hash": "sha256:93f1fd3eaf9135c3a1eb3958034dc11a12400a2a2d6c51cd6c0b2d2d305f794a"
+      "hash": "sha256:5880b82e0cff42717dda455e64b019c8c94bb8a5565f6d910f02fd2743d273d5"
     },
     {
       "path": ".agents/skills/aof-build/SKILL.md",
@@ -1335,7 +1335,7 @@
         "id": "build-harness",
         "kind": "command"
       },
-      "hash": "sha256:06beaac8c2fd6c63cd4ef1d9f33742a3537082bba111b1524f6a900eef87e637"
+      "hash": "sha256:ba9be3596cec68fa05d1d1da679f81d39bda76b6129fb8c4c4b739d4eef979d0"
     },
     {
       "path": ".claude/commands/aof/build.md",

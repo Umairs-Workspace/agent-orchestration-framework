@@ -10,6 +10,8 @@ Reopened after the first project trial. Earlier sign-off remains in the history.
 - 232/00 — Recheck an existing approval against the same lesson after checkout conversion, including rollback.
 - 232/01 — Verify delivery, repeat application and withdrawal of converted Claude and Codex rules while preserving operator text and rejecting substantive edits.
 
+Workforce exposed a checkout gap in 232/01. Approved Claude rules now have exact Git exceptions. Both runtimes delivered the two rules in fresh checkouts.
+
 See the [reassessment](VERIFICATION.md#reassessment) for evidence and remaining checks.
 
 ## Progress

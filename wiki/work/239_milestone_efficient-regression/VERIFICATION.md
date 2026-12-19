@@ -18,9 +18,15 @@ AOF run `20261218T150335244Z-cba9a7240605-6189` passed all 170 cases across 11 n
 
 AOF doctor reported no errors. The repository numbering gap and partial dependency coverage remain. Without configured control runners or a rubric report, doctor could not verify registration of the three controls or match the nine stories to execution reports.
 
+### Workforce checkout trial · 18 December 2026
+
+Workforce run `20261218T165147317Z-915adc3f7982-70246` verified only the approved 10/R4 suite. Run `20261218T165604308Z-b5ec2188e6f3-76946` selected only `scripts/gate/busy-launch.test.mjs`. Both plan-only cases passed. In an isolated copy, bypassing `busyReason()` caused only the busy case to fail.
+
+The existing single-file runner and report configuration were retained. The project test map now names both suites and describes when a targeted plan is appropriate. Project doctor passed the instruction, suite and resume checks. The only other warnings concern optional managed tools. No counted gate ran.
+
 **Before acceptance**
 
-Verify the approved project suite through the configured test command and inspect the selected file and both cases. No CRM feature run was launched during reassessment. The earlier timing exercise and regression record remain historical evidence.
+Review the targeted evidence. The real VM threshold still needs calibration. No full regression timing result or CRM acceptance is claimed.
 
 ## Fitness functions
 

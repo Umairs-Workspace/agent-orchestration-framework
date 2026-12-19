@@ -3,6 +3,10 @@ doc: state
 ---
 # 240 · Start the harness
 
+## Workforce trial · 18 December 2026
+
+The existing harness warning surfaced one outstanding check. Review also found two absent Claude deliveries which were missing from the initial inventory. The updated command now reports both. The operator authorised a separate repair and named verification. History review and operator acceptance remain open.
+
 ## Progress
 
 AOF promoted the existing draft from the backlog. Original base `42b07d15162afaea8328ff8f8104cc98dc4acfe0`. The earlier prototype is input to the build. The setup build passed 198 named checks. AOF accepted project setup. History review passed 202 checks and awaits operator sign-off on 240/02 E4. Both independent security reviews finished clean. Full regression is due at milestone acceptance. AOF reported decision review off. The diagram-design generator is unavailable. [Operator trial](../../init-harness.md) and [integrated UAT](../backlog/uat_self-evolving-harness/SESSION.md) remain separate.

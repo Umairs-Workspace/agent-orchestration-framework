@@ -7,7 +7,7 @@ title: "Start the harness from a repository’s earlier conversations"
 status: in-progress
 owner: product-owner
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/self-learning-harness.md

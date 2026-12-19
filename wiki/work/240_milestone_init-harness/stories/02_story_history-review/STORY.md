@@ -7,7 +7,7 @@ parent: 240
 status: in-review
 owner: product-owner
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-002]
@@ -28,3 +28,5 @@ As a project maintainer I want to see which earlier corrections deserve attentio
 ## Notes
 
 See D2 for the operator boundary. The installed project command uses the read-only inventory and session helpers. The existing-harness warning precedes any history access. See ADR-003 for the follow-up.
+
+Report missing or edited guidance per runtime before selecting sessions. In Extend, preview the project asset plan and confirm the repair before applying. Review stays read-only.

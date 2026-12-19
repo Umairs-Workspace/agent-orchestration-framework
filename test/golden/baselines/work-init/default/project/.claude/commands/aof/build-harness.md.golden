@@ -26,6 +26,8 @@ Before reading sessions or changing anything run `aof harness review --inventory
 
 Show inventory `warnings` and each entry in `attention` before requesting session access. For stale instructions recommend `aof work update --dry-run`, preserve local overrides and ask before updating. Never force an update. Keep Review read-only.
 
+For a guidance entry, show delivery separately for Claude and Codex. Use `aof guardrail diagnose <source> --guidance --json`. In Extend, preview missing rules with `aof assets apply --dry-run`, review every affected path and obtain approval before applying. Preserve operator edits. Recheck inventory and include approved project rules in the project change so the next checkout receives them. Delivery alone cannot prove that an agent followed a rule.
+
 In Extend, offer to resume, explicitly set aside, or stop for each outstanding check before mining more history. Use `aof guardrail inspect <source> --json` and `aof guardrail diagnose <source> --json`. Compare the exact revision again before acting. A proposed revision needs a decision. An approved one needs its reviewed edits. An implemented one needs fresh verification of its named suite. A verified decision can still be stale, skipped or ineffective. Repair the cause before adding anything else. Follow section 4 for approvals and proof. Preserve deferred and declined decisions. If the operator only wants recovery, stop after reporting the outcome.
 
 ## 2. Agree on the evidence

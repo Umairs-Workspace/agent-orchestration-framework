@@ -298,11 +298,19 @@ export const guardrailTests = [
       const delivery = async () => ({ claude: "current", codex: "current" });
       const recall = () => lessonProtection(workspace, [{ source, pointers: [] }], delivery);
       assert.ok((await recall()).has(source));
-      const inventory = await harnessInventory(cwd, workspace.workDir);
-      assert.deepEqual(inventory.samples.guidance, [{ source, status: "approved", revision }]);
+      const unobserved = await harnessInventory(cwd, workspace.workDir);
+      assert.equal(unobserved.attention[0].adoption, "unknown");
+      assert.equal(unobserved.attention[0].protected, false);
+      const inventory = await harnessInventory(cwd, workspace.workDir, {}, delivery);
+      assert.deepEqual(inventory.samples.guidance, [{
+        source, status: "approved", revision, guidance: true, adoption: "current",
+        protected: true, delivery: { claude: "current", codex: "current" },
+      }]);
+      assert.deepEqual(inventory.attention, []);
       const row = { source, revision, guidance: true, status: "complete", summaries: [], trials: [] };
       await write(".aof/guardrails/01-R1.guidance.replays.json", JSON.stringify([{ id: digest(row), ...row }]));
       assert.ok(!(await recall()).has(source));
+      assert.equal((await harnessInventory(cwd, workspace.workDir, {}, delivery)).state, "incomplete");
     }),
   },
   {

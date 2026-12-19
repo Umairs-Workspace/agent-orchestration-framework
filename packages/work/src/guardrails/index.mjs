@@ -6,8 +6,8 @@ import {
 
 import { approved, parse, readHistory } from "./history.mjs";
 export { readText as readGuardrailText } from "./project.mjs";
-export async function harnessInventory(root, workDir, config) {
-  return (await import("./inventory.mjs")).harnessInventory(root, workDir, config);
+export async function harnessInventory(root, workDir, config, delivery) {
+  return (await import("./inventory.mjs")).harnessInventory(root, workDir, config, delivery);
 }
 export { listApprovedGuidance } from "./guidance.mjs";
 

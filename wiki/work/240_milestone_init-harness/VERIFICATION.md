@@ -3,6 +3,14 @@ doc: verification
 ---
 # 240 · Verification
 
+## Workforce trial · 18 December 2026
+
+The project had 194 lessons, 58 declared controls, one check and two guidance histories. Both runtime scans were limited. Nine selectable windows covered 29 November through 18 December. Five approved windows contained 34 available turns. The review identified a UI review correction already addressed by 08/06/R1. The remaining sample did not establish a repeated gap requiring a new rule. No session text was retained. This sample cannot establish recall over all sessions.
+
+The original inventory overlooked approved guidance absent from Claude. The corrected command reports per-runtime delivery before proceeding. The approved repair restored three rule files and refreshed the project procedures. The 232, 235 and 239 verification records distinguish checkout delivery, removal probes and focused tests.
+
+AOF run `20261218T165720822Z-aac2c5c6e33f-72509` passed 187 of 188 cases in nine named suites. An old inventory assertion expected only the approval. The revised test checks unknown delivery, confirmed delivery and incomplete replay history. The 20-case guardrail suite passed in run `20261218T170058905Z-819a72282711-83665`. No full regression or operator sign-off is recorded here.
+
 ## Fitness functions
 
 | id | enforced by | result | red probe |

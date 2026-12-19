@@ -2,7 +2,7 @@ import path from "node:path";
 import { lstat, readFile, rm, rmdir } from "node:fs/promises";
 import { writeText } from "@aof/foundation/fs";
 import { hashContent, hashFileIfExists, matchesGuidanceHash, LOCK_VERSION } from "./lock.mjs";
-import { renderConfigOutputs } from "./adapters.mjs";
+import { LOCAL_RUNTIME_IGNORE, renderConfigOutputs } from "./adapters.mjs";
 import { resolvedPackageEntry } from "./packages.mjs";
 import { codexGuidanceScope } from "./model.mjs";
 import { checkCodexTarget, coAuthoredOutput, codexJournalPath, mergeCoAuthoredOutput, readCodexJournal, recordCodexApply, retractCoAuthoredOutput } from "./codex-settings.mjs";
@@ -19,7 +19,7 @@ export async function createRenderPlan(config, options = {}) {
 
 async function checkApplyTarget(output, options) {
   await checkCodexTarget(output, options);
-  if (!output.resource?.guidance) return;
+  if (!output.resource?.guidance && !output.resource?.guidanceIgnore) return;
   try {
     const stat = await lstat(output.absolutePath);
     if (!stat.isFile() || stat.nlink !== 1) throw new Error("Guidance requires an unshared regular file.");
@@ -35,9 +35,18 @@ async function ownedGuidance(file, prior, currentHash) {
 
 export async function planApplyActions(desiredOutputs, previousLock, options = {}) {
   const priorEntries = new Map(lockFiles(previousLock).map((entry) => [normalizePath(entry.path), entry]));
+  // The last withdrawn rule must not leave private Claude settings exposed.
+  // Retain the managed ignore file and remove just its generated exceptions.
+  const ignore = priorEntries.get(".claude/.gitignore");
+  const keepIgnore = ignore?.resource?.guidanceIgnore && !desiredOutputs.some(o => normalizePath(o.path) === ".claude/.gitignore");
+  if (keepIgnore) {
+    const file = path.normalize(".claude/.gitignore");
+    desiredOutputs = [...desiredOutputs, { ...ignore, path: file, absolutePath: path.resolve(options.targetDir ?? process.cwd(), file),
+      content: LOCAL_RUNTIME_IGNORE, hash: hashContent(LOCAL_RUNTIME_IGNORE) }];
+  }
   // 204/ADR-002 §3: every co-authored output takes the path Codex's take: target preflight, intent
   // in the apply journal before the write, and its ownership recorded in the lock.
-  const owned = output => output.runtime === "codex" || coAuthoredOutput(output) || output.resource?.guidance;
+  const owned = output => output.runtime === "codex" || coAuthoredOutput(output) || output.resource?.guidance || output.resource?.guidanceIgnore;
   const journal = desiredOutputs.some(owned)
     ? await readCodexJournal(options.targetDir ?? process.cwd()) : null;
   const journalEntries = new Map(lockFiles(journal).map(entry => [normalizePath(entry.path), entry]));
@@ -59,7 +68,12 @@ export async function planApplyActions(desiredOutputs, previousLock, options = {
         if (recovery?.hash === currentHash) prior = recovery;
         let prepared = output;
         if (coAuthoredOutput(output)) prepared = await mergeCoAuthoredOutput(output, prior);
-        else if (output.resource?.guidance && currentHash) {
+        else if (output.resource?.guidanceIgnore && currentHash) {
+          if (prior?.resource?.kind !== "gitignore" ||
+              !matchesGuidanceHash(await readFile(output.absolutePath, "utf8"), prior.hash)) {
+            throw Object.assign(new Error("Reconcile the local Claude ignore file before sharing guidance."), { code: "guidance-output-conflict" });
+          }
+        } else if (output.resource?.guidance && currentHash) {
           if (!await ownedGuidance(output.absolutePath, prior, currentHash)) {
             throw Object.assign(new Error("Unowned or edited guidance must be reconciled before applying the rule."), { code: "guidance-output-conflict" });
           }
@@ -70,6 +84,7 @@ export async function planApplyActions(desiredOutputs, previousLock, options = {
         }
         const planned = action(!currentHash ? "create" : currentHash === prepared.hash ? "skip" : "update", prepared,
           coAuthoredOutput(output) ? "merge only recorded AOF ownership; preserve the user's content" : !currentHash ? "file does not exist" : currentHash === prepared.hash ? "content already matches desired output" : "generated content changed");
+        if (keepIgnore && output.resource?.guidanceIgnore) planned.retainIgnore = true;
         planned.expectedCurrentHash = currentHash;
         planned.journalPath = codexJournalPath(options.targetDir ?? process.cwd());
         planned.targetDir = options.targetDir ?? process.cwd();
@@ -249,7 +264,7 @@ export function createLockManifest({ actions, desiredOutputs, previousLock, conf
     generatedAt,
     runtimes,
     files: [
-      ...desiredOutputs
+      ...desiredOutputs.concat(actions.filter(item => item.retainIgnore))
         .filter((output) => !blocked.has(normalizePath(output.path)))
         .map((output) => ({
           path: output.path,

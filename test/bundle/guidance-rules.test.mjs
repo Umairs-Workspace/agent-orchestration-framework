@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdir, symlink, unlink } from "node:fs/promises";
 import { defaultApplication as app } from "aof/default-application";
 import { createGuardrailCommand } from "@aof/work/guardrails";
@@ -35,6 +36,67 @@ async function replacement({ write, act }, revision) {
 }
 
 export const guidanceRuleTests = [
+  {
+    name: "232/01 · Only approved Claude guidance joins the tracked project on a fresh checkout",
+    run: () => archiveProject(async ({ projectRoot, approve, act, read, write }) => {
+      const git = (...args) => execFileSync("git", args, { cwd: projectRoot, encoding: "utf8" });
+      git("init", "-q");
+      const revision = await approve();
+      const rule = claudeFile(await apply(projectRoot));
+      await write(".claude/rules/local.md", "private");
+      await write(".claude/rules/aof-guidance-99-r2.md", "unapproved");
+      await write(".claude/settings.local.json", "{}");
+      const visible = () => git("ls-files", "--others", "--exclude-standard", "--", ".claude").trim().split("\n");
+      assert.deepEqual(visible(), [".claude/.gitignore", rule.replaceAll("\\", "/")]);
+      const ignore = ".claude/.gitignore";
+      const generated = await read(ignore);
+      await write(ignore, generated + "# operator edit\n");
+      await assert.rejects(apply(projectRoot, { force: true }), /Reconcile the local Claude ignore file/);
+      assert.equal(await read(ignore), generated + "# operator edit\n");
+      await write(ignore, generated);
+      await act("revert", { revision, reason: "Retired" });
+      await apply(projectRoot);
+      await apply(projectRoot);
+      assert.deepEqual(visible(), [".claude/.gitignore"]);
+      assert.equal(await read(ignore), "*\n!.gitignore\n");
+      assert.equal(await read(".claude/rules/local.md"), "private");
+    }),
+  },
+  {
+    name: "235/00 · Inventory flags missing checkout guidance and clears it only after repair",
+    run: () => archiveProject(async ({ projectRoot, approve, act, file, read, write }) => {
+      const inventory = () => app.invoke("harness", {
+        action: "review", inventory: true, runtimes: ["claude", "codex"], targetDir: projectRoot,
+      }, {});
+      const revision = await approve();
+      const rule = claudeFile(await apply(projectRoot));
+      const original = await read(agents);
+      await unlink(file(rule));
+      const missing = await inventory();
+      assert.deepEqual(missing.issues, []);
+      assert.equal(missing.attention.length, 1);
+      const [row] = missing.attention;
+      assert.equal(row.guidance, true);
+      assert.equal(row.source, "01/R1");
+      assert.equal(row.revision, revision);
+      assert.equal(row.protected, false);
+      assert.equal(row.adoption, "absent");
+      assert.deepEqual(row.delivery, { claude: "absent", codex: "current" });
+      assert.match(row.next, /assets apply --dry-run/);
+      assert.ok(!JSON.stringify(missing).includes(archiveGuidance.rule));
+      await assert.rejects(read(rule), { code: "ENOENT" });
+      await apply(projectRoot);
+      const repaired = await inventory();
+      assert.deepEqual(repaired.attention, []);
+      assert.equal(repaired.samples.guidance[0].protected, true);
+      assert.equal(await read(agents), original);
+      await write(rule, "local edit");
+      assert.equal((await inventory()).attention[0].adoption, "stale");
+      assert.equal(await read(rule), "local edit");
+      await act("revert", { revision, reason: "Retired" });
+      assert.deepEqual((await inventory()).attention, []);
+    }),
+  },
   {
     name: "232/01 E1 E2 · A converted checkout preserves approved rules, operator text and withdrawal",
     run: () => archiveProject(async ({ projectRoot, approve, act, read, write }) => {

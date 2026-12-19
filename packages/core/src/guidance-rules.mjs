@@ -40,31 +40,39 @@ function projectRules(approved, configPath) {
 // A single missing selector is a lapse, even when the other paths still
 // deliver the rule. Codex may share a managed block with other rules.
 export async function guidanceDelivery(workspace, source) {
+  const inspect = await guidanceInspector(workspace);
+  return inspect(source);
+}
+
+// Share one render plan across a single inventory, never across requests.
+export async function guidanceInspector(workspace) {
   const { projectRoot, config, configPath } = workspace;
   const { createRenderPlan } = await import("./render-plan.mjs");
   const { checkCodexTarget, guidanceBlockState } = await import("./codex-settings.mjs");
   const projected = projectRules(await listApprovedGuidance(workspace), configPath);
-  const ids = new Set(projected.filter(rule => rule._aofSource.guidance.source === source).map(rule => rule.id));
   const runtimes = ["claude", "codex"];
   const local = (config.resources ?? []).filter(rule => rule.kind === "rule" && !rule._aofSource?.guidance)
     .map(rule => ({ runtimes, ...rule }));
   const plan = await createRenderPlan({ resources: [...local, ...projected] }, { targetDir: projectRoot, runtimes });
-  const delivery = {};
-  for (const runtime of runtimes) {
-    const remaining = new Set(ids);
-    let state = ids.size ? "current" : "absent";
-    for (const output of plan) {
-      if (output.runtime !== runtime || !output.resource?.guidance) continue;
-      const matched = (output.sources ?? [output.resource]).filter(rule => rule.guidance && ids.has(rule.id));
-      if (!matched.length) continue;
-      for (const rule of matched) remaining.delete(rule.id);
-      const found = await inspect(output);
-      if (found === "absent") { state = "absent"; break; }
-      if (found === "stale") state = "stale";
+  return async source => {
+    const ids = new Set(projected.filter(rule => rule._aofSource.guidance.source === source).map(rule => rule.id));
+    const delivery = {};
+    for (const runtime of runtimes) {
+      const remaining = new Set(ids);
+      let state = ids.size ? "current" : "absent";
+      for (const output of plan) {
+        if (output.runtime !== runtime || !output.resource?.guidance) continue;
+        const matched = (output.sources ?? [output.resource]).filter(rule => rule.guidance && ids.has(rule.id));
+        if (!matched.length) continue;
+        for (const rule of matched) remaining.delete(rule.id);
+        const found = await inspect(output);
+        if (found === "absent") { state = "absent"; break; }
+        if (found === "stale") state = "stale";
+      }
+      delivery[runtime] = remaining.size ? "absent" : state;
     }
-    delivery[runtime] = remaining.size ? "absent" : state;
-  }
-  return delivery;
+    return delivery;
+  };
 
   async function inspect(output) {
     try {

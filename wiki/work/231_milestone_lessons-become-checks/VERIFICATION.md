@@ -17,9 +17,15 @@ AOF run `20261218T150335244Z-cba9a7240605-6189` passed all 170 cases across 11 n
 
 AOF doctor reported no errors. The repository numbering gap and partial dependency coverage remain.
 
+### Workforce checkout trial · 18 December 2026
+
+Workforce run `20261218T165147317Z-915adc3f7982-70246` verified the existing approved 10/R4 revision `97718d38` against 15/FF-07. Only `scripts/gate/busy.test.mjs` ran. Its high-load refusal and legitimate idle case passed. Removing the check from a fresh checkout at `e1c33dd` with memory disabled made inventory report 10/R4 absent and unprotected. Restoring it cleared the warning.
+
+The approved file tests the load calculation. A separate plan-only suite now exercises the entry point. Removing its call to the calculation made the busy case fail while the quiet case passed. The approved revision remains unchanged.
+
 **Before acceptance**
 
-After the operator decides on the exact project revision, demonstrate registration in the fitness register, positive and negative cases, and fresh checkout protection with memory disabled. The existing trial only established that two real checkouts recognise the same pending proposal.
+Review the evidence for the two different scopes. The CRM revision remains a separate pending proposal. The Workforce result does not approve it.
 
 ## Verification evidence
 

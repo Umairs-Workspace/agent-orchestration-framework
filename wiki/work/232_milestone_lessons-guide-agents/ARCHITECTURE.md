@@ -13,6 +13,8 @@ Derive project rule resources from approved local revisions at project load. Do 
 
 **Reassessment, 18 December 2026.** Compare only the existing approved guidance against its recorded hash after checkout conversion. Preserve the operator's surrounding text and the exact hash used to detect concurrent writes. The conversion does not confer ownership on a local file.
 
+**Checkout delivery.** Project asset rendering lists each approved Claude rule in the managed ignore file. Include the generated files in the project commit. Withdrawal removes its exceptions and retains the baseline ignore policy so private settings stay local. Refuse to overwrite an edited ignore file. Global output is unchanged.
+
 ## ADR-003 · Resolve live work before each decision
 
 Match a bounded decision phrase, a project path and a phase together. Read the current work item, including declared areas and decisions discovered in refinement. A deterministic reader explains each match once. Supply this same information to direct work, resumed work and both runtime drivers. Associate source and claim with an item and an approved revision. Track presence separately from reviewer judgement. A local fixture cannot supply peer evidence. Evaluation of effectiveness and ADR disputes remain with later milestones.

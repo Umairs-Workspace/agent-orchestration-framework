@@ -28,3 +28,5 @@ As an operator I want to trace a recurrence to the broken link so I can repair t
 ## Reopened 18 December 2026
 
 Check that inspection, recall and the installed harness command agree about incomplete and ineffective guardrails, including after a green rerun.
+
+Include approved guidance in recovery before reviewing more history. Identify the missing runtime and preserve the approval. Treat unavailable delivery evidence as unknown.

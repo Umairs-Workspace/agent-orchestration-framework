@@ -11,6 +11,8 @@ Assumption — a previous verification can establish a prior pass. Only a fresh 
 
 **Reassessment, 18 December 2026.** Keep recorded status separate from live adoption. Inspection, inventory and recall use the same replay evidence. Surface incomplete work before asking for more history.
 
+**Inventory.** Diagnose approved guidance with the same reader used by individual inspection. Share the render plan only within one request. Return runtime states and repair instructions without rule or session text.
+
 ## ADR-002 · Bind a replay to a reviewed pair
 
 An operator previews a private JSON case pair and supplies its fingerprint and the approved revision to run. Bind the comparison to an immutable in-memory snapshot including the criteria. Keep results separate from approvals. Run project tests on disposable copies of an explicit baseline with a reviewed prior control state. Use the existing runner, never a command from the pair. Grade individual results. For guidance send only the decision context and choices with the applicable instruction in the treatment. Use independent isolated calls, alternate arm order, retain timing and grade locally.

@@ -68,23 +68,35 @@ export function renderConfigOutputs(config, options = {}) {
   return outputs;
 }
 
+export const LOCAL_RUNTIME_IGNORE = "*\n!.gitignore\n";
+
 function renderRuntimeGitignoreOutputs(targetDir, requestedRuntimes, outputs, options = {}) {
   if (options.global) return [];
-  const gitignoreContent = "*\n!.gitignore\n";
   return requestedRuntimes.flatMap((runtime) => {
     const adapter = RUNTIMES[runtime];
     if (!adapter?.localRoot) return [];
     const localRoot = adapter.localRoot.replaceAll("\\", "/");
     const hasRuntimeFolderOutput = outputs.some((output) => String(output.path).replaceAll("\\", "/").startsWith(`${localRoot}/`));
     if (!hasRuntimeFolderOutput) return [];
-    return [renderedRuntimeConfig(
+    // Restore reviewed rules on checkout without exposing unrelated local
+    // settings, private rules or even other files with the same prefix.
+    let gitignoreContent = LOCAL_RUNTIME_IGNORE;
+    if (runtime === "claude") {
+      const rules = outputs.filter(output => output.runtime === runtime && output.source?._aofSource?.guidance)
+        .map(output => output.path.replaceAll("\\", "/").slice(localRoot.length))
+        .filter(file => /^\/rules\/aof-guidance-[0-9-]+r\d+(?:-\d+)?\.md$/u.test(file)).sort();
+      if (rules.length) gitignoreContent += "!/rules/\n" + rules.map(file => "!" + file + "\n").join("");
+    }
+    const ignore = renderedRuntimeConfig(
       targetDir,
       path.join(adapter.localRoot, ".gitignore"),
       runtime,
       "gitignore",
       `${runtime}-runtime-gitignore`,
       gitignoreContent
-    )];
+    );
+    if (gitignoreContent !== LOCAL_RUNTIME_IGNORE) ignore.resource.guidanceIgnore = true;
+    return [ignore];
   });
 }
 

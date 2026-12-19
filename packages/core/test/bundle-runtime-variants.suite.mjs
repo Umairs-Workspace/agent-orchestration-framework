@@ -80,6 +80,7 @@ export const bundleRuntimeVariantTests = [
       assert.match(procedure, /--inventory[\s\S]+already has a harness[\s\S]+Extend[\s\S]+Review[\s\S]+Cancel[\s\S]+--sessions[\s\S]+explicit permission[\s\S]+harness evidence/);
       assert.match(procedure, /Review\*\* is strictly read-only/);
       assert.match(procedure, /attention[\s\S]+work update --dry-run[\s\S]+resume[\s\S]+ineffective[\s\S]+--sessions/);
+      assert.match(procedure, /attention[\s\S]+diagnose <source> --guidance[\s\S]+assets apply --dry-run[\s\S]+--sessions/);
       for (const verb of ['inspect', 'diagnose', 'evaluate', 'propose', 'approve', 'verify', 'replay', 'compare']) {
         assert.ok(procedure.includes('aof guardrail ' + verb));
       }
