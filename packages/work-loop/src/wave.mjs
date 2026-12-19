@@ -51,7 +51,6 @@ import {
   mapStoreRefusal,
   sessionLendFor,
 } from "./engine.mjs";
-import { driveDeadlineMs } from "@aof/contracts/loop-bounds";
 import { ownerGone } from "@aof/contracts/freshness";
 
 // A reclaim that did not wait out the heartbeat window says why, in the shell's own words: the
@@ -647,7 +646,7 @@ export function createWaveOrchestration({
                 ...(typeof process.env.AOF_GLOBAL_HOME === "string" ? { AOF_GLOBAL_HOME: process.env.AOF_GLOBAL_HOME } : {}),
                 ...(ctx.globalWorkStoreOptions?.env ?? {}),
               },
-              deadlineMs: driveDeadlineMs(bounds),
+              deadlineMs: bounds.deadlineMs,
               signal: lane.controller.signal,
               graceMs: LANE_CANCEL_GRACE_MS,
               // 162/ADR-004 — this lane's own status line, naming its own ref, read off the LANE's

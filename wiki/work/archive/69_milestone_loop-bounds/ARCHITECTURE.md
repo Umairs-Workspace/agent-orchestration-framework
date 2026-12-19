@@ -165,7 +165,8 @@ learning five. The 22 hours that produced nothing become ≤92 minutes.
 ### Amendment for 406 on 2026-12-18
 
 The first start-to-close check can end an inactive session. A recent consumed heartbeat,
-activity from the current Codex turn or an observed provider wait allows the same attempt
+recent transcript activity when a Claude review has no heartbeat reader, activity
+from the current Codex turn or an observed provider wait allows the same attempt
 to continue. Recheck within a heartbeat window. The ordinary silence check still applies.
 A separate awake-time timer expires at schedule-to-close even if activity never stops
 or reading a heartbeat hangs. A shorter schedule ceiling wins. A caller that supplies

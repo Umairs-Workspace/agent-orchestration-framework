@@ -482,6 +482,7 @@ async function defaultWatchTranscriptCompletion({
   // keeps the short declared window — that turn is over; parking is correct.
   onPendingInput,
   onPendingInputCleared,
+  onTranscriptActivity,
   // 136/ADR-004 — `{ itemDir, since }`: where the hook records a pending question, and the drive's
   // start, before which a record is an earlier drive's. Absent → the transcript alone decides.
   pendingAsk = null,
@@ -539,6 +540,7 @@ async function defaultWatchTranscriptCompletion({
       // alive (a background agent wrote, a new turn began, a tool ran).
       if (mtimeMs !== lastMtimeMs) {
         lastMtimeMs = mtimeMs;
+        onTranscriptActivity?.(mtimeMs);
         stableSince = now();
       }
       // The live-question report pair (see the parameter note above): detected →
@@ -1489,8 +1491,11 @@ async function driveInteractiveClaudeSession(brief, options = {}) {
     const heartbeatWatched = positiveMs(deadlinePolicy?.heartbeatMs)
       && positiveMs(deadlinePolicy?.startupGraceMs)
       && typeof options.readHeartbeatAt === "function";
+    // Decision reviews have a transcript watcher but no consumed heartbeat.
+    // Use its observed file time, never a poll time or a terminal repaint.
+    let transcriptActivity = NaN;
     const readBeat = async () => {
-      if (!heartbeatWatched) return NaN;
+      if (!heartbeatWatched) return transcriptActivity;
       try {
         const at = await options.readHeartbeatAt();
         return typeof at === "string" ? Date.parse(at) : NaN;
@@ -1619,6 +1624,7 @@ async function driveInteractiveClaudeSession(brief, options = {}) {
             // Optional + guarded like every other seam here.
             onPendingInput: () => options.onNeedsInputPending?.(true),
             onPendingInputCleared: () => options.onNeedsInputPending?.(false),
+            onTranscriptActivity: at => { transcriptActivity = Math.floor(at); },
             ...(typeof options.heartbeat?.itemDir === "string" ? { pendingAsk: { itemDir: options.heartbeat.itemDir, since: drivenAt } } : {}),
           }),
         ).then((result) => {

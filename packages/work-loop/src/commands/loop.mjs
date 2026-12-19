@@ -52,6 +52,7 @@ import {
   benchmarkFromConfig,
   buildNoProgressRoundsFromConfig,
   REFINE_FIRST_CONCURRENCY,
+  driveDeadlineMs,
   heartbeatFromConfig,
   loopConcurrencyFromConfig,
   loopDispatchConcurrencyFromConfig,
@@ -1600,8 +1601,11 @@ export function createLoopShell({
         stalenessMs,
         ownerHorizon,
         scheduleToCloseMs,
-        startToCloseMs: startToCloseFromConfig(ctx.workspace),
-        startupGraceMs: startupGraceFromConfig(ctx.workspace),
+        deadlineMs: driveDeadlineMs({
+          scheduleToCloseMs,
+          startToCloseMs: startToCloseFromConfig(ctx.workspace),
+          startupGraceMs: startupGraceFromConfig(ctx.workspace),
+        }),
         // 129/07 — the loop's OWN lane bound (`work.loop.dispatch.concurrency`), resolved once in the
         // bounds home and handed to the wave, which passes it to `work:dispatch` as a narrowing of
         // the pool's bound; `null` (unset) passes nothing, and admission is the pool's as at HEAD.

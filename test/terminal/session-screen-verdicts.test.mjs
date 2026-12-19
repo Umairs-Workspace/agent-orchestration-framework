@@ -211,10 +211,13 @@ export const sessionScreenVerdictsTests = [
     name: "406 recent progress or a provider wait survives the first checkpoint but never the hard ceiling",
     async run() {
       const recording = await loadFixture("usage-limit");
-      for (const mode of ["progress", "wait", "hung reader", "stale"]) {
+      for (const mode of ["progress", "review", "wait", "hung reader", "stale"]) {
         const { pty, pending } = drive({ options: {
           deadlinePolicy: { startToCloseMs: 120, heartbeatMs: 500, startupGraceMs: 50, scheduleToCloseMs: 340 },
-          ...(mode === "wait" ? {} : { readHeartbeatAt: async () => mode === "hung reader" ? new Promise(() => {}) :
+          ...(mode === "review" ? {
+            watchTranscriptSessionId: async () => "review",
+            watchTranscriptCompletion: async ({ onTranscriptActivity }) => { onTranscriptActivity(Date.now()); return null; },
+          } : mode === "wait" ? {} : { readHeartbeatAt: async () => mode === "hung reader" ? new Promise(() => {}) :
             mode === "progress" ? new Date().toISOString() : null }),
         } });
         await waitUntil(() => pty.subscribed);
