@@ -175,8 +175,11 @@ only an attempt timeout keeps that fixed timeout.
 `attemptDeadlines` and `driveDeadlineMs` in the contracts package define these durations.
 Both runtime adapters use `armSessionDeadline`. Sequential, wave and assessment parents
 allow the hard ceiling plus startup grace for child startup and settlement. A range member
-uses this same duration for each drive in its plan. The existing elapsed-time check across
-attempts still governs retry admission, including after a resume.
+uses this same duration for each drive in its plan. Retry admission still checks elapsed
+time across attempts. At dispatch, the parent and session driver use `runDeadlinePolicy`
+to deduct the same elapsed time from the schedule ceiling, including work before a
+parked question. The clock excludes suspension, time waiting for an answer and gaps
+between attempts. An exhausted schedule admits no new session.
 
 ### AMENDMENT (2026-08-24, at `aof:verify 69`) — the reach this ADR spends, declared
 

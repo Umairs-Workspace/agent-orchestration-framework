@@ -1198,6 +1198,22 @@ export function lineageElapsedMs(input = {}) {
   return total;
 }
 
+// The parent and the drive each project the same durable history. Charge earlier
+// attempts and, on an answer, the work before the question. The new turn has
+// its own awake clock. Never count the gap between attempts or a parked wait.
+export function runDeadlinePolicy(bounds, record, runs) {
+  if (!record) return bounds;
+  const head = runs.find(run => run.runId === record.runId) ?? record;
+  if (head.retryOf == null && !head.asks?.length) return bounds;
+  const lastAsk = head.asks?.at(-1);
+  const spentMs = lineageElapsedMs({
+    runs: retryLineage({ record: head, runs }),
+    now: lastAsk?.answeredAt ?? lastAsk?.askedAt ?? head.createdAt,
+    stalenessMs: bounds.heartbeatMs,
+  });
+  return { ...bounds, spentMs };
+}
+
 // THE DECIDER TAKES MILLISECONDS, NOT TWO INSTANTS (ADR-001 §3). The instant arithmetic moved out
 // to the summer above; the halt, its producer, its detail and both refusal codes are unchanged.
 // The two-instant form is REFUSED rather than accepted on a branch — a decider that kept both

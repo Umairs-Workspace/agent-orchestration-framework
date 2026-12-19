@@ -518,8 +518,9 @@ export const loopCommandReconcileTests = [
         const child = fakeLaneChild(fx, { answers: { "07/01": [{ outcome: "timeout" }, undefined] } });
         const { state, report } = await runLoop(fx, { child });
         assert.equal(state.state, "done", report.lines.join("\n"));
-        assert.deepEqual(child.calls.map((c) => c.deadlineMs), [7200100, 7200100]);
         const runs = (await laneRunsOf(fx, "07/01")).filter((r) => r.brief?.lane != null);
+        const firstMs = Date.parse(runs[0].updatedAt) - Date.parse(runs[0].createdAt);
+        assert.deepEqual(child.calls.map((c) => c.deadlineMs), [7200100, 7200100 - firstMs]);
         assert.deepEqual(runs.map((r) => [r.state, r.failureReason]), [["failed", "timeout"], ["done", null]]);
         assert.ok(report.lines.includes("Retrying 07/01 — build, attempt 2 of 3 (timeout)."));
         assert.equal(child.calls[0].lane, child.calls[1].lane, "the SAME lane worktree");
@@ -533,6 +534,8 @@ export const loopCommandReconcileTests = [
         const { state, report } = await runLoop(fx, { child, now: undefined, extra: { now: clock } });
         assert.equal(state.act.stop, "deadline-exhausted", report.lines.join("\n"));
         assert.match(report.lines.at(-1), /ceilingMs=1500/u);
+        assert.deepEqual(child.calls.map(call => call.deadlineMs), [1600, 500],
+          "the second lane drive receives only the unspent 400ms plus settlement grace");
         assert.ok(existsSync(meshDispatchWorktreePath(fx.root, "07/01")), "the lane is kept");
         const lane = meshDispatchWorktreePath(fx.root, "07/01");
         const runs = await readRuns(await resolveRefInWorktree(fx.root, fx.workDir, lane, "07/01"));

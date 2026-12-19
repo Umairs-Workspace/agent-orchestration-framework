@@ -180,7 +180,7 @@ async function recover(ports, { item, input, ctx, mode, dir, workspaceId, skip }
   const selected = { ...choice, ...(pending ? { challenge: revision } : {}), suppressed: false, used, remaining: Math.max(0, attempts - used) };
   let spent = used;
   const attemptsLine = count => pending
-    ? count + " of " + attempts + " attempts spent. " + (count < attempts ? remedy : "aof work resume " + ref + " --cap " + (attempts + 1))
+    ? count + " of " + attempts + " attempts spent. " + (count < attempts ? remedy : "The decision challenge remains open. Inspect the failure with aof work run-status " + ref)
     : count + " of " + attempts + " attempts spent. " + remedy + (count >= attempts ? ' --skip-decision-review "<reason>"' : "");
   if (!checked && !skip) {
     if (mode === "answer") throw invalid("No current finding. Check " + remedy);

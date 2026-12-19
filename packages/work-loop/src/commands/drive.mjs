@@ -22,7 +22,8 @@ import { assertNoRenamedConfigKeys } from "@aof/contracts/legacy-run-values";
 // `run.started`/`run.completed` and inherits none of the declared cascade. Ported to the
 // same doors the sibling caller (`src/mesh/worker-execution.mjs`) has always used.
 
-import { loopAutoApproveFromConfig, loopBoundsFromConfig, loopPhaseRuntimesSettingFromConfig, executionForPhase, phaseChoiceOf } from "@aof/contracts/loop-bounds";
+import { attemptDeadlines, loopAutoApproveFromConfig, loopBoundsFromConfig, loopPhaseRuntimesSettingFromConfig, executionForPhase, phaseChoiceOf } from "@aof/contracts/loop-bounds";
+import { runDeadlinePolicy } from "../engine.mjs";
 import { validateNativeAssets } from "./runtime-assets.mjs";
 import { createLoopSessionStreams } from "../loop-session-stream.mjs";
 import { sessionAgentMode } from "@aof/contracts/agent-mode";
@@ -250,7 +251,7 @@ export function createPhaseDrivers({
     return gate.checkpoint || gate.subject.state !== "deferred" ? " --after-decide" : " --decide-only";
   }
 
-  async function driveNative(phase, item, input, ctx, recorded, autonomous, { reviewPlan = null, reviewSource = null } = {}) {
+  async function driveNative(phase, item, input, ctx, recorded, autonomous, { reviewPlan, reviewSource, deadlinePolicy }) {
     const managedRunId = input.run ?? ctx.loopDrive?.runId ?? null;
     const base = ctx.agentSessionDriverOptions ?? {};
     const cwd = ctx.workspace.projectRoot, env = base.env ?? process.env;
@@ -319,7 +320,7 @@ export function createPhaseDrivers({
       result = await runtimeSession.drive({ itemRef: item.ref, worktreeCwd: cwd, phase: sessionPhase, task: fix == null ? phase : "fix", procedure, arguments: autonomous && !reviewing ? [item.ref, "--autonomous"] : [item.ref], ...(role == null ? {} : { role }), command: launchCommand, ...(resumeSessionId == null ? { context } : {}) }, {
         ...base, env: { ...env, AOF_RUN_ID: runRecord.runId, AOF_RUN_ITEM_DIR: item.dir, ...(prepared?.env ?? {}), ...loopCodeReviewEnv(recorded, phase) },
         execution: selected, signal, ...(reviewing || resumeSessionId != null ? { resumeSessionId: resumeSessionId ?? undefined } : {}),
-        deadlinePolicy: base.deadlinePolicy ?? loopBoundsFromConfig(ctx.workspace),
+        deadlinePolicy,
         onProcessLive: child => {
           cancel?.onPtyLive(child); base.onProcessLive?.(child); beat();
           beatTimer = setInterval(beat, Math.max(1, Math.floor(loopBoundsFromConfig(ctx.workspace).heartbeatMs / 3)));
@@ -687,7 +688,12 @@ export function createPhaseDrivers({
         requireLocalCheckout(item, ref);
         const reviewing = phase === "review";
         const managed = input.run ?? ctx.loopDrive?.runId ?? null;
-        const recorded = managed == null ? null : (await readRuns(item)).find(run => run.runId === managed);
+        const history = managed == null ? [] : await readRuns(item);
+        const recorded = history.find(run => run.runId === managed);
+        const deadlinePolicy = runDeadlinePolicy(ctx.agentSessionDriverOptions?.deadlinePolicy ?? loopBoundsFromConfig(ctx.workspace), recorded, history);
+        if (!input.dryRun && attemptDeadlines(deadlinePolicy).hardMs === 0) {
+          return { ref: item.ref, phase, outcome: "failed", failureReason: "timeout", sessionId: recorded.sessionId ?? null };
+        }
         if (phase === "build" && !input.dryRun) await checkDecisions?.(ctx, item, { choice: recorded?.brief?.loop?.decisionReview });
         // A decision-review run is launched only by its coordinator, through the review route.
         // Any other phase would start a second session under the reserved run ID.
@@ -696,7 +702,7 @@ export function createPhaseDrivers({
           const { driveDecisionReview } = await import("../decision-review/driver.mjs");
           return driveDecisionReview({ item, recorded, ctx, dryRun: input.dryRun, decisionInputs,
             prepareClaudeReview: ctx.agentSessionDriverOptions?.trustWorktree ?? prepareClaudeReview(ctx.workspace),
-            snapshots, runs, runtimeSession, execution, sessionDriver, deadlinePolicy: loopBoundsFromConfig(ctx.workspace) });
+            snapshots, runs, runtimeSession, execution, sessionDriver, deadlinePolicy });
         }
         // 222/01 — a code review judges one story's or one task's change; a milestone, span, uat,
         // spike or chore is refused here, before any run is minted or any session spawned.
@@ -725,7 +731,7 @@ export function createPhaseDrivers({
         if (input.decide != null && phase !== "assess") {
           throw commandError(`--decide is the assess session's decision after a spike; \`aof work drive ${phase}\` does not take it.`, "drive-decide-assess-only", 400);
         }
-        if (runtime === "codex") return driveNative(phase, item, input, ctx, recorded, autonomous, { reviewPlan, reviewSource });
+        if (runtime === "codex") return driveNative(phase, item, input, ctx, recorded, autonomous, { reviewPlan, reviewSource, deadlinePolicy });
         if (thinkingGiven != null && normalizeEffort(thinkingGiven) == null) throw commandError(thinkingUnknownLevelMessage(thinkingGiven), THINKING_UNKNOWN_LEVEL, 400);
 
         // 229/04 — `--decide <spike>`: the assess session that settles a range's decision after a spike.
@@ -931,7 +937,7 @@ export function createPhaseDrivers({
             worktreeId: path.basename(ctx.workspace.projectRoot),
           }),
           ...(runRecord == null ? {} : { heartbeat: { itemDir: item.dir, runId: runRecord.runId } }),
-          deadlinePolicy: baseOptions.deadlinePolicy ?? loopBoundsFromConfig(ctx.workspace),
+          deadlinePolicy,
           ...(runRecord == null ? {} : {
             readHeartbeatAt: baseOptions.readHeartbeatAt ?? (() => readConsumedHeartbeatAt(item, runRecord.runId)),
           }),

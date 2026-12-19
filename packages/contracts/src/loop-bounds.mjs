@@ -65,7 +65,8 @@ export const resolveProgressMaxResets = (value) => positiveInteger(value, DEFAUL
 // the schedule ceiling. Partial policies (e.g. a protocol probe) stay fixed.
 export function attemptDeadlines(bounds) {
   const first = resolveStartToCloseMs(bounds.startToCloseMs);
-  const hardMs = positiveInteger(bounds.scheduleToCloseMs, first);
+  const ceiling = positiveInteger(bounds.scheduleToCloseMs, null);
+  const hardMs = ceiling == null ? first : Math.max(0, ceiling - positiveInteger(bounds.spentMs, 0));
   return { checkMs: Math.min(first, hardMs), hardMs };
 }
 

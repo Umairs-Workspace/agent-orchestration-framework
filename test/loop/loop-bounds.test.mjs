@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { runDeadlinePolicy } from "../../packages/work-loop/src/engine.mjs";
 
 import {
   DEFAULT_BUILD_NO_PROGRESS_ROUNDS,
@@ -109,6 +110,26 @@ const behaviourRows = [
 
 export const loopBoundsTests = [
   {
+    name: "406 retries and answered questions share the remaining awake budget across both timers",
+    run() {
+      const bounds = { startToCloseMs: 300, scheduleToCloseMs: 1000, startupGraceMs: 50, heartbeatMs: 100 };
+      const at = ms => new Date(ms).toISOString();
+      const prior = { runId: "prior", state: "failed", createdAt: at(0), updatedAt: at(900),
+        suspended: [{ from: at(100), to: at(200) }] };
+      const next = { runId: "retry", retryOf: prior.runId, state: "running", createdAt: at(30000) };
+      const other = { ...prior, runId: "unrelated" };
+      const retry = runDeadlinePolicy(bounds, next, [other, next, prior]);
+      assert.deepEqual(attemptDeadlines(retry), { checkMs: 200, hardMs: 200 });
+      assert.equal(driveDeadlineMs(retry), 250);
+      const answered = { ...next, asks: [{ askedAt: at(30150), answeredAt: at(80000) }] };
+      const resumed = runDeadlinePolicy(bounds, next, [prior, answered]);
+      assert.deepEqual(attemptDeadlines(resumed), { checkMs: 50, hardMs: 50 });
+      assert.equal(driveDeadlineMs(resumed), 100);
+      assert.equal(attemptDeadlines(runDeadlinePolicy(bounds, next, [next, { ...prior, updatedAt: at(1100) }])).hardMs, 0);
+      assert.equal(attemptDeadlines(bounds).hardMs, 1000);
+    },
+  },
+  {
     name: "proposed-fixes/review bound clamps every configured value to the three-round hard maximum",
     run() {
       assert.equal(resolveReviewRounds(MAX_REVIEW_ROUNDS), MAX_REVIEW_ROUNDS);
@@ -157,7 +178,7 @@ export const loopBoundsTests = [
   {
     name: "406 partial timeouts stay fixed and the schedule ceiling can precede the first checkpoint",
     run() {
-      assert.deepEqual(attemptDeadlines({ startToCloseMs: 50 }), { checkMs: 50, hardMs: 50 });
+      assert.deepEqual(attemptDeadlines({ startToCloseMs: 50, spentMs: 20 }), { checkMs: 50, hardMs: 50 });
       const bounds = { startToCloseMs: 70, scheduleToCloseMs: 20, startupGraceMs: 5 };
       assert.deepEqual(attemptDeadlines(bounds), { checkMs: 20, hardMs: 20 });
       assert.equal(driveDeadlineMs(bounds), 25);

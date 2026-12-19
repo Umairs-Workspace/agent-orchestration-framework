@@ -397,6 +397,12 @@ async function autonomousLoop({ reviews, autonomous = true, ceiling = 3, stepBud
   initRepo(root);
   const source = fakeStopSource();
   const trace = [], revised = [];
+  const restoreStory = () => {
+    for (const [file, text] of Object.entries(story)) {
+      mkdirSync(path.dirname(path.join(fx.storyDir, file)), { recursive: true });
+      writeFileSync(path.join(fx.storyDir, file), text);
+    }
+  };
   let reviewed = 0;
   const fake = createFakePtySpawn({ onWrite({ chunk, emitExit }) {
     if (chunk.includes("--decide-only")) {
@@ -416,10 +422,7 @@ async function autonomousLoop({ reviews, autonomous = true, ceiling = 3, stepBud
       if (revises) writeFileSync(path.join(owner.dir, "DECISIONS.md"), D3.replace("Hold the client key.", "Hold the client key, revision " + n + "."));
     } else if (chunk.includes("--after-decide")) {
       trace.push("formulate");
-      for (const [file, text] of Object.entries(story)) {
-        mkdirSync(path.dirname(path.join(fx.storyDir, file)), { recursive: true });
-        writeFileSync(path.join(fx.storyDir, file), text);
-      }
+      restoreStory();
     } else {
       trace.push(/aof[:-]build 03\/01/u.test(chunk) ? "build" : chunk.slice(0, 80));
       source.raise(1, "SIGINT");
@@ -446,12 +449,38 @@ async function autonomousLoop({ reviews, autonomous = true, ceiling = 3, stepBud
     return { state, lines };
   };
   const cleanup = async () => { await fx.cleanup(); rmSync(home, { recursive: true, force: true }); };
-  return { fx, owner, ctx, trace, revised, run, resume, invoke, cleanup, history: () => runStore.readRuns(owner),
+  return { fx, owner, ctx, trace, revised, run, resume, invoke, cleanup, restoreStory, history: () => runStore.readRuns(owner),
     reviews: async () => (await runStore.readRuns(owner)).filter(r => r.brief.phase === "decision-review"),
     resolutions: async () => (await runStore.readRuns(owner)).filter(r => r.brief.phase === "decision-resolution") };
 }
 
 export const autonomousDecisionTests = [
+  { name: "406 a clean decision review lets a ready wave dispatch without another refine", async run() {
+    const loop = await autonomousLoop({ reviews: ["clean"], decided: true });
+    try {
+      loop.restoreStory();
+      loop.fx.workspace.config.work.loop.concurrency = "refine_first";
+      loop.ctx.runDispatchLane = async ({ ref }) => {
+        loop.trace.push("dispatch " + ref);
+        throw new Error("fixture stops at admission");
+      };
+      const { state, lines } = await loop.run();
+      assert.deepEqual(loop.trace, ["review", "dispatch 03/01"], JSON.stringify([state.act, lines]));
+      assert.equal(state.act.stop, "lane-open-failed");
+    } finally { await loop.cleanup(); }
+  } },
+  { name: "406 a ready parallel story returns the owner's findings to refine before any lane opens", async run() {
+    const loop = await autonomousLoop({ reviews: [[onD3], "none"], decided: true });
+    try {
+      loop.restoreStory();
+      loop.fx.workspace.config.work.loop.concurrency = "refine_first";
+      const { state } = await loop.run();
+      assert.deepEqual(loop.trace, ["review", "revise", "review"]);
+      assert.equal(state.act.stop, "decision-review-missing");
+      assert.equal(state.act.ref, "03");
+      assert.equal((await loop.history()).some(run => run.brief?.wave), false);
+    } finally { await loop.cleanup(); }
+  } },
   { name: "237 task00 E1 · two findings are returned, revised and re-reviewed without the operator", async run() {
     const loop = await autonomousLoop({ reviews: [[onD3, onAdr], "clean"] });
     try {

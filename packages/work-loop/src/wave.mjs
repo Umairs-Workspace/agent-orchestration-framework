@@ -222,7 +222,7 @@ export function createWaveOrchestration({
     return ref === scope || ref.startsWith(`${scope}/`) ? ref : null;
   }
 
-  // runWaveBuild(shell) → { outcome: "complete" } | { outcome: "halt", act, details } | { outcome: "handoff", act }
+  // runWaveBuild(shell) → complete, halt, plan handoff or an owner decision to settle in the primary.
   //
   // `shell` is the loop's own scope, handed in as one bag: { ctx, resolved, loopRunId, startedAt,
   // declarationFor, bookkeeping, ladderOptions, setAside, narrate, report, now, bounds, scopeRuns,
@@ -306,6 +306,7 @@ export function createWaveOrchestration({
     const drained = [];
     const cancelled = [];
     let handoff = null;
+    let decisionOwner = null;
     // 131/03 (ADR-004 §2-§3) — the lanes whose ask parked this invocation: set aside, unmerged, and
     // the reason the wave halts on the question when nothing else can run.
     const parkedLanes = [];
@@ -646,7 +647,7 @@ export function createWaveOrchestration({
                 ...(typeof process.env.AOF_GLOBAL_HOME === "string" ? { AOF_GLOBAL_HOME: process.env.AOF_GLOBAL_HOME } : {}),
                 ...(ctx.globalWorkStoreOptions?.env ?? {}),
               },
-              deadlineMs: bounds.deadlineMs,
+              deadlineMs: bounds.deadlineMs(driveRecord, driveRecord.attempt > 1 || reply ? await readRuns(laneItem) : []),
               signal: lane.controller.signal,
               graceMs: LANE_CANCEL_GRACE_MS,
               // 162/ADR-004 — this lane's own status line, naming its own ref, read off the LANE's
@@ -973,7 +974,17 @@ export function createWaveOrchestration({
         return { halt: { act: exhausted, details: { cap } } };
       }
 
-      for (const ref of wave.dispatch) await checkDecisions?.(ctx, ref, { choice: resolved.decisionReview });
+      for (const ref of wave.dispatch) {
+        try {
+          await checkDecisions?.(ctx, ref, { choice: resolved.decisionReview });
+        } catch (error) {
+          if (error?.code !== "decision-review-missing" || !error.detail?.owner) throw error;
+          // No more admissions until the primary has reviewed the merged register.
+          // Keep draining existing lanes, including their failures and stop requests.
+          decisionOwner = error.detail.owner;
+          return { wait: true };
+        }
+      }
 
       // THE WAVE RUN IS MINTED BEFORE THE FIRST DISPATCH (ADR-007 §2). The bound on its brief is
       // dispatch's own answer — read off `--list` when no dispatch has answered yet this loop. The
@@ -1067,7 +1078,7 @@ export function createWaveOrchestration({
 
     try {
       for (;;) {
-        if (halted == null && handoff == null && !stopping()) {
+        if (halted == null && handoff == null && decisionOwner == null && !stopping()) {
           const ticked = await tick();
           if (ticked.done) break;
           if (ticked.halt != null) { halted = ticked.halt; if (lanes.size === 0) break; }
@@ -1119,6 +1130,7 @@ export function createWaveOrchestration({
       return { outcome: "handoff", act: handoff };
     }
     await settleWaveRun("done");
+    if (decisionOwner != null) return { outcome: "decision", ref: decisionOwner };
     return { outcome: "complete" };
   }
 

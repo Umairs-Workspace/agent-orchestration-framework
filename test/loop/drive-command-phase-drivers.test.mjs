@@ -407,6 +407,32 @@ async function withLoopDrive({ ingress = false, lent = true } = {}, body) {
 
 export const driveCommandPhaseDriverTests = [
   {
+    name: "406 a lent retry arms only the remaining session time and refuses a fully spent lineage",
+    async run() {
+      const fx = await fixture();
+      try {
+        const { workspace } = fx;
+        const item = await resolveItemExact({ workspace }, "03/01");
+        const at = ms => new Date(Date.UTC(2026, 1, 1) + ms).toISOString();
+        const { record } = await transitionRunStart(item, { now: at(0) });
+        await completeRun(item, { runId: record.runId, outcome: "failed", failureReason: "timeout", now: at(900), settleSpend: false });
+        const { record: retry } = await transitionRunStart(item, { mode: "retry", runId: record.runId, maxAttempts: 3, now: at(30000) });
+        const driver = scriptedDriver();
+        const timers = [];
+        const awakeClock = { setTimeout(callback, ms) { timers.push(ms); return { clear() {} }; } };
+        const ctx = { workspace, loopDrive: { runId: retry.runId }, agentSessionDriverOptions: { ...driver.options, awakeClock } };
+        Object.assign(workspace.config.work.loop, { startToCloseMs: 500, scheduleToCloseMs: 900 });
+        assert.equal((await verifyDriverCommand.run({ ref: "03/01" }, ctx)).failureReason, "timeout");
+        assert.equal(driver.typed.length, 0);
+        workspace.config.work.loop.scheduleToCloseMs = 1000;
+        assert.equal((await verifyDriverCommand.run({ ref: "03/01" }, ctx)).outcome, "done");
+        assert.deepEqual(timers, [101], "the 100ms remaining ceiling precedes the activity check");
+      } finally {
+        await fx.cleanup();
+      }
+    },
+  },
+  {
     name: "232/02 E1 · Claude receives one approved archive instruction in the first refine and build inputs",
     run: () => archiveProject(async ({ approve, write, ctx }) => {
       await approve();

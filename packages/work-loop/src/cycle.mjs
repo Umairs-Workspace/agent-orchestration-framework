@@ -38,8 +38,9 @@ import {
   loopScopeIncludes,
   mapStoreRefusal,
   retryLineage,
+  runDeadlinePolicy,
 } from "./engine.mjs";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { MAX_REVIEW_ROUNDS, benchmarkFromConfig, driveDeadlineMs, loopBoundsFromConfig, executionForPhase } from "@aof/contracts/loop-bounds";
 import { APPROVAL_CHOICES, CODE_LENS, PLAN_STEP_NAMES, SECURITY_LENS, approvalAnswer, approvalQuestion, itemStepsBefore, lensRuns, buildLenses, checkDirectPlan } from "./plan-steps.mjs";
@@ -577,12 +578,17 @@ export function createStoryCycle({
     const lend = sessionLendFor(declaration, phase);
     const thinking = lend.thinking ?? null;
     const model = lend.model ?? null;
-    const haltFile = halt == null ? null : await writeHandOver(record.runId, halt, ctx);
+    // A parked repair resumes in another invocation. Its original hand-over
+    // includes the lane and diagnostics which the compact run brief omits.
+    const haltFile = halt != null ? await writeHandOver(record.runId, halt, ctx)
+      : phase === "repair" ? loopRepairFilePath(record.runId, { env: ctx.globalWorkStoreOptions?.env }) : null;
     if (typeof ctx.spawnPhaseDrive === "function") {
       const { outcome, settlementContext } = await drivePhaseInChild(ctx, {
         ref,
         phase,
         runId: record.runId,
+        bounds: runDeadlinePolicy(loopBoundsFromConfig(ctx.workspace), record,
+          retryRecord == null ? [] : await readRuns(item)),
         thinking,
         model,
         ...(lend.runtime == null ? {} : { runtime: lend.runtime }),
@@ -628,6 +634,7 @@ export function createStoryCycle({
   // child's stdin, and the parent's deadline is the lane's (`driveDeadlineMs(bounds)`).
   // The child runs where it is handed; the sequential default is the primary, as the ladder's is.
   async function drivePhaseInChild(ctx, {
+    bounds,
     ref,
     phase,
     runId,
@@ -645,7 +652,6 @@ export function createStoryCycle({
     const env = ctx.globalWorkStoreOptions?.env;
     const fixFile = fix == null ? null : loopFixFilePath(runId, { env });
     const reviewFile = review == null ? null : loopReviewFilePath(runId, { env });
-    const bounds = loopBoundsFromConfig(ctx.workspace);
     const signal = ctx.agentSessionDriverOptions?.signal;
     try {
       for (const [file, value] of [[fixFile, fix], [reviewFile, review]]) {
@@ -1806,7 +1812,13 @@ export function createStoryCycle({
       // 143/01 — a re-entered break-down refine keeps its cascade: the answer resumes the same
       // session, but a RETRY starts a fresh one from the composed prompt, which must carry it.
       const all = isWholeItemCascade({ refine: declaration?.refine, phase, type: item.type });
-      const redrive = (retryRecord, answer = null) => drivePhase({ ref: item.ref, phase, cycle, declaration, brief: run.brief, retryRecord, answer, all, autonomous: declaration.autonomous, now: input.now }, ctx);
+      const redrive = async (retryRecord, answer = null) => {
+        if (phase === "repair" && retryRecord.runId !== run.runId) {
+          const options = { env: ctx.globalWorkStoreOptions?.env };
+          await copyFile(loopRepairFilePath(run.runId, options), loopRepairFilePath(retryRecord.runId, options));
+        }
+        return drivePhase({ ref: item.ref, phase, cycle, declaration, brief: run.brief, retryRecord, answer, all, autonomous: declaration.autonomous, now: input.now }, ctx);
+      };
       const waiting = { item, record: run, outcome: { outcome: "needs-input", sessionId: run.sessionId }, cycle, phase, settlementContext: null, changeBaseline: null, progressBaseCommit: null, gradeAbsent: null };
       const waited = await awaitAnswer(waiting, { ...ask.site, drive: (answer) => redrive(run, answer), ref: item.ref, phase, item, cwd: primaryRoot, reenter: true }, ask.deps);
       if (waited.parked != null) {

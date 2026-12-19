@@ -155,7 +155,10 @@ export const decisionChallengeTests = [
       assert.equal((await drive()).spent, 1);
       assert.equal((await report(conflict)).id, id);
       assert.equal((await resume()).spent, 2);
-      assert.equal((await drive()).spent, 2);
+      const exhausted = await drive();
+      assert.equal(exhausted.spent, 2);
+      assert.doesNotMatch(exhausted.message, /--cap/u);
+      assert.match(exhausted.message, /aof work run-status/u);
       assert.equal(calls.length, 2);
       assert.equal((await invoke("questions", {})).length, 0);
       assert.deepEqual((await drive({ challenges: true })).pending.map(row => row.id), [id]);

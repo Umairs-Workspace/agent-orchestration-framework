@@ -211,6 +211,9 @@ in `settleStoryCycle` (`cycle.mjs:1478`) from `codeReviewOn`, which `resolveCode
 ceiling. Neither starts another attempt. The parent allows that ceiling plus startup grace
 for each drive when sizing a member's fuse. An explicit loop cap leaves declared step
 budgets and the decision review's own attempts intact. Resume preserves the lineage.
+If parallel dispatch encounters a required decision review, it drains active lanes and
+returns the owner to the primary loop. The same review boundary can then admit the
+build, send findings to refine or report a resumable halt.
 
 **Alternatives considered.**
 - *Grow `decideLoopPhase` with each new step.* Rejected on codebase health: `engine.mjs` is the

@@ -42,6 +42,7 @@ import {
   resolveLoopLevelGate,
   decideLoopScope,
   resolveLoopResume,
+  runDeadlinePolicy,
   declaredCodeReview,
 } from "../engine.mjs";
 import { PHASE_LOOPS, SHELL_LOOP_ID, phaseLoop } from "../phase-loops.mjs";
@@ -1577,6 +1578,14 @@ export function createLoopShell({
       // performs INSTEAD of asking `work:next` — the plan's refine, in the primary.
       let pendingAct = null;
       let revising = null; // 237 D6 — set by every refine act's boundary: `revisingBefore` in decision-review/boundary.mjs
+      const haltOnDecision = async (owner, message) => {
+        const halt = haltDecision("decision-review-missing", owner, "refine:decision-review");
+        const state = endState({ ...resolved, loopRunId, next: null, act: halt,
+          resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
+        await reportLine(report, state, {}, parked);
+        if (message) await report(message);
+        return state;
+      };
       // The first turn of a cascade ends at Decide. Re-read the register after
       // each authoring turn, before handing any unfinished contract to a writer.
       const reviewBoundary = async (act, after) => {
@@ -1589,23 +1598,18 @@ export function createLoopShell({
           unfinished, autonomous: resolved.autonomous, loopRunId, all: act.all === true || gate.checkpoint?.all === true }, ctx, "loop");
         if (!after) revising = revisingBefore({ autonomous: resolved.autonomous, answer });
         if (boundaryProceeds({ answer, after, autonomous: resolved.autonomous, revising })) { await narrate(answer.message); return null; }
-        const halt = haltDecision("decision-review-missing", gate.subject.owner, "refine:decision-review");
-        const state = endState({ ...resolved, loopRunId, next: null, act: halt,
-          resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
-        await reportLine(report, state, {}, parked);
-        await report(answer.message);
-        return state;
+        return haltOnDecision(gate.subject.owner, answer.message);
       };
       const waveBounds = {
         heartbeatMs: stalenessMs,
         stalenessMs,
         ownerHorizon,
         scheduleToCloseMs,
-        deadlineMs: driveDeadlineMs({
-          scheduleToCloseMs,
+        deadlineMs: (record, runs) => driveDeadlineMs(runDeadlinePolicy({
+          scheduleToCloseMs, heartbeatMs: stalenessMs,
           startToCloseMs: startToCloseFromConfig(ctx.workspace),
           startupGraceMs: startupGraceFromConfig(ctx.workspace),
-        }),
+        }, record, runs)),
         // 129/07 — the loop's OWN lane bound (`work.loop.dispatch.concurrency`), resolved once in the
         // bounds home and handed to the wave, which passes it to `work:dispatch` as a narrowing of
         // the pool's bound; `null` (unset) passes nothing, and admission is the pool's as at HEAD.
@@ -1706,6 +1710,17 @@ export function createLoopShell({
             const state = endState({ ...resolved, loopRunId, next: null, act: built.act, resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration }, driven });
             await reportLine(report, state, onStop ? { ...stopFacts(), ...built.details } : built.details, parked);
             return state;
+          }
+          if (built.outcome === "decision") {
+            const act = { act: "drive", ref: built.ref, phase: "refine" };
+            const stopped = await reviewBoundary(act, false);
+            if (stopped) return stopped;
+            const gate = await checkDecisions(ctx, built.ref, { inspect: true, choice: resolved.decisionReview });
+            if (gate?.returned.length) {
+              pendingAct = act;
+              phase = "refine";
+            } else if (gate?.subject.owed) return haltOnDecision(built.ref, gate.message);
+            continue;
           }
           if (built.outcome === "handoff") {
             // A lane's cycle cap handed its unit to the plan (124/ADR-005): the plan's refine is

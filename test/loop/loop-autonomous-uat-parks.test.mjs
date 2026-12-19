@@ -82,11 +82,19 @@ export const loopAutonomousUatParkTests = [
   {
     name: "406 autonomous repair asks once and continues independent stories",
     async run() {
-      await withWalk("sequential", async ({ ctx, calls, file }) => {
+      await withWalk("sequential", async ({ ctx, calls, file, fx, dir }) => {
         const state = await app.loop.commandTools.loop.runLoopLaunch({ scope: "07", autonomous: true, cap: 1 }, ctx);
         assert.equal(state.act.stop, "session-needs-input");
         assert.deepEqual(calls.filter(call => call.phase === "repair").map(call => call.ref), ["07/01"]);
         assert.equal(await statusOf(file("07/02")), "done");
+        const first = calls.find(call => call.phase === "repair");
+        const handover = await readFile(first.haltFile, "utf8");
+        await answerAsk(dir, { workspaceId: resolveWorkspaceId(fx.workspace), ref: first.ref, text: "Use the local fixture" });
+        await app.loop.commandTools.loop.runLoopLaunch({ scope: "07", resume: true }, ctx);
+        const resumed = calls.find(call => call.phase === "repair" && call.answerFile);
+        assert.equal(resumed.runId, first.runId);
+        assert.equal(resumed.haltFile, first.haltFile);
+        assert.equal(await readFile(resumed.haltFile, "utf8"), handover);
       }, { stories: ["01", "02"], uat: [], stalled: "07/01", ask: "07/01", askPhase: "repair" });
     },
   },
