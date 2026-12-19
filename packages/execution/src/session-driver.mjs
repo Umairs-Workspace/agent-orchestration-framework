@@ -7,7 +7,7 @@ import { processAwakeClock } from "@aof/foundation/awake-clock";
 import { BRACKETED_PASTE_END, BRACKETED_PASTE_START, PASTE_SUBMIT_SETTLE_MS } from "@aof/contracts/tui-ready";
 import { createTerminalSpawn, releasePtyAfterTreeTermination } from "./pty.mjs";
 import { createCodexAppServerAdapter, codexServerCommand } from "./codex-app-server.mjs";
-import { PHASE_COMPLETION_CONTRACT } from "./runtime-session.mjs";
+import { armSessionDeadline, PHASE_COMPLETION_CONTRACT } from "./runtime-session.mjs";
 import { isSessionAttachmentKey } from "./session-model.mjs";
 
 // Execution owns the driver. Core supplies transcript readers, launch policy, screen
@@ -980,6 +980,7 @@ async function driveInteractiveClaudeSession(brief, options = {}) {
   const door = (options.openSessionScreen ?? openSessionScreen)({
     cols: PTY_COLS,
     rows: PTY_ROWS,
+    resuming: resumedSessionId != null,
     onVerdict: (verdict) => onScreenVerdict?.(verdict),
   });
 
@@ -1174,7 +1175,7 @@ async function driveInteractiveClaudeSession(brief, options = {}) {
     // minutes, five times, an hour of blind retries against a limit no retry can lift. The
     // instant that line was last seen; while no heartbeat is NEWER than it, the session is
     // waiting on the provider by the tool's own word and the heartbeat rule is suspended —
-    // `startToCloseMs` (the attempt's wall clock) still bounds the wait, as it bounds everything.
+    // the independent schedule ceiling still bounds the wait.
     let providerWaitSeenAtMs = null;
     let providerWaitReported = false;
     // 129/02 — the caller's abort listener (below), removed at the single settle point.
@@ -1485,36 +1486,44 @@ async function driveInteractiveClaudeSession(brief, options = {}) {
     // kills, and settles through the same stop path as every other forced outcome.
     const deadlinePolicy = options.deadlinePolicy;
     const positiveMs = (value) => Number.isSafeInteger(value) && value > 0;
-    // 2026-11-12 — start-to-close counts AWAKE time from the attempt's start: a timer that wakes
-    // overdue from a host suspend re-arms for what is left rather than killing the session.
+    const heartbeatWatched = positiveMs(deadlinePolicy?.heartbeatMs)
+      && positiveMs(deadlinePolicy?.startupGraceMs)
+      && typeof options.readHeartbeatAt === "function";
+    const readBeat = async () => {
+      if (!heartbeatWatched) return NaN;
+      try {
+        const at = await options.readHeartbeatAt();
+        return typeof at === "string" ? Date.parse(at) : NaN;
+      } catch (error) {
+        reportDegrade("mesh-worker-execution", error);
+        return NaN;
+      }
+    };
+    const waiting = (beat) => providerWaitSeenAtMs != null && !(beat > providerWaitSeenAtMs);
     if (positiveMs(deadlinePolicy?.startToCloseMs)) {
-      startToCloseTimer = awakeClock.setTimeout(
-        () => stopForOutcome({ outcome: "failed", failureReason: "timeout" }),
-        deadlinePolicy.startToCloseMs + 1,
-        { from: attemptStartedAtMs },
-      );
+      startToCloseTimer = armSessionDeadline({
+        clock: awakeClock, bounds: deadlinePolicy, from: attemptStartedAtMs,
+        active: async () => {
+          const beat = await readBeat();
+          return waiting(beat) || (beat >= attemptStartedAtMs && beat <= Date.now()
+            && awakeClock.awakeElapsedMs(beat) <= deadlinePolicy.heartbeatMs);
+        },
+        expire: () => stopForOutcome({ outcome: "failed", failureReason: "timeout" }),
+      });
     }
 
-    if (positiveMs(deadlinePolicy?.heartbeatMs)
-      && positiveMs(deadlinePolicy?.startupGraceMs)
-      && typeof options.readHeartbeatAt === "function") {
+    if (heartbeatWatched) {
       const graceEndsAt = attemptStartedAtMs + deadlinePolicy.startupGraceMs;
       const scheduleHeartbeatCheck = (deadlineAt) => {
         heartbeatTimer = setTimeout(async () => {
           heartbeatTimer = null;
           if (settled) return;
-          let heartbeatAt = null;
-          try {
-            heartbeatAt = await options.readHeartbeatAt();
-          } catch (error) {
-            reportDegrade("mesh-worker-execution", error);
-          }
+          const heartbeatAtMs = await readBeat();
           if (settled) return;
-          const heartbeatAtMs = typeof heartbeatAt === "string" ? Date.parse(heartbeatAt) : NaN;
           // 129/06 F-58 — waiting on the provider is not silence: while the last provider-wait
           // line is newer than every heartbeat, re-ask a window later and kill nothing. The
           // first heartbeat after the line (the session resumed) restores the ordinary rule.
-          if (providerWaitSeenAtMs != null && !(Number.isFinite(heartbeatAtMs) && heartbeatAtMs > providerWaitSeenAtMs)) {
+          if (waiting(heartbeatAtMs)) {
             scheduleHeartbeatCheck(Date.now() + deadlinePolicy.heartbeatMs);
             return;
           }

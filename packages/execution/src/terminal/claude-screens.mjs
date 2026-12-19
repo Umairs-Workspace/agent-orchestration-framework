@@ -58,6 +58,20 @@ function dialog(...wordings) {
     && (snapshot.rows ?? []).some((row) => wordings.some((words) => row.includes(words)));
 }
 
+// A resume can open on a one-off choice of context. Only the exact summary
+// default on a live menu is eligible. Never navigate to a costlier choice or
+// change the user's future preference.
+const SUMMARY = "Resume from summary (instant, recommended)";
+function resumePicker(snapshot) {
+  const rows = snapshot?.rows ?? [];
+  const at = snapshot?.cursor?.row;
+  return !isInputBox(snapshot) && Number.isInteger(at)
+    && rows[at]?.trim() === `❯ 1. ${SUMMARY}`
+    && rows[at + 1]?.trim() === "2. Resume full session as-is"
+    && rows[at + 2]?.trim() === "3. Don't ask again"
+    && rows.slice(0, at).some(row => row.includes("Resuming the full session uses"));
+}
+
 // usage-limit (§6, 129/06 F-58) — the provider's own wait, anywhere on screen. Answers the row.
 function providerWaitRow(snapshot) {
   for (const row of snapshot?.rows ?? []) {
@@ -75,7 +89,7 @@ function providerWaitRow(snapshot) {
 // appears anyway stops the lane by name. Its newer wording, which lists the permissions the project's
 // `.claude/settings.json` pre-approves, is `trust.permissions.json` (claude 2.1.332); the dialog's line
 // is the same in both. The consent path in `session-screen.mjs` stays for the injected registries
-// that prove it. The fails are screens no retry can get past.
+// that prove it and the one-time context choice on resume. The fails are screens no retry can get past.
 // `mcp-approval` has two wordings: one server is a three-option menu (`mcp-approval.json`); two or
 // more are a checklist headed `N new MCP servers found in this project` (`mcp-approval.multi.json`,
 // claude 2.1.292, 2026-10-06), which the singular words missed, so a downstream lane timed out on it
@@ -86,5 +100,6 @@ export const CLAUDE_SCREENS = Object.freeze([
   Object.freeze({ id: "mcp-approval", action: "fail", recognise: dialog("New MCP server found in this project", "new MCP servers found in this project") }),
   Object.freeze({ id: "first-run", action: "fail", recognise: dialog("Choose the text style that looks best with your terminal") }),
   Object.freeze({ id: "login", action: "fail", recognise: dialog("Select login method") }),
+  Object.freeze({ id: "resume-picker", action: "consent", resumeOnly: true, option: SUMMARY, recognise: resumePicker }),
   Object.freeze({ id: "usage-limit", action: "wait", recognise: providerWaitRow }),
 ]);

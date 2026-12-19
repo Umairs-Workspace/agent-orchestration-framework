@@ -162,6 +162,21 @@ and every one of aof's is a measured event on this tree, not a hypothetical.
 **Consequences.** Every deadline resolves from one object; a project overrides one key without
 learning five. The 22 hours that produced nothing become ≤92 minutes.
 
+### Amendment for 406 on 2026-12-18
+
+The first start-to-close check can end an inactive session. A recent consumed heartbeat,
+activity from the current Codex turn or an observed provider wait allows the same attempt
+to continue. Recheck within a heartbeat window. The ordinary silence check still applies.
+A separate awake-time timer expires at schedule-to-close even if activity never stops
+or reading a heartbeat hangs. A shorter schedule ceiling wins. A caller that supplies
+only an attempt timeout keeps that fixed timeout.
+
+`attemptDeadlines` and `driveDeadlineMs` in the contracts package define these durations.
+Both runtime adapters use `armSessionDeadline`. Sequential, wave and assessment parents
+allow the hard ceiling plus startup grace for child startup and settlement. A range member
+uses this same duration for each drive in its plan. The existing elapsed-time check across
+attempts still governs retry admission, including after a resume.
+
 ### AMENDMENT (2026-08-24, at `aof:verify 69`) — the reach this ADR spends, declared
 
 Milestone 53's ADR-015 §5 caps how far `src/agent-session-driver.mjs` may reach and states that

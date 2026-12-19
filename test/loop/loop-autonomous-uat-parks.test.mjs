@@ -80,6 +80,17 @@ export async function sequentialParkAndResume() {
 
 export const loopAutonomousUatParkTests = [
   {
+    name: "406 autonomous repair asks once and continues independent stories",
+    async run() {
+      await withWalk("sequential", async ({ ctx, calls, file }) => {
+        const state = await app.loop.commandTools.loop.runLoopLaunch({ scope: "07", autonomous: true, cap: 1 }, ctx);
+        assert.equal(state.act.stop, "session-needs-input");
+        assert.deepEqual(calls.filter(call => call.phase === "repair").map(call => call.ref), ["07/01"]);
+        assert.equal(await statusOf(file("07/02")), "done");
+      }, { stories: ["01", "02"], uat: [], stalled: "07/01", ask: "07/01", askPhase: "repair" });
+    },
+  },
+  {
     name: "213/06 sequential verify parks two UAT stories in one stop; resume re-offers both",
     async run() {
       await withWalk("sequential", async ({ walk, file }) => {

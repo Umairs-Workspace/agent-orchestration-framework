@@ -1043,8 +1043,9 @@ export function createLoopShell({
         declare: () => declarationFor({ ...ended.resolved, loopRunId: ended.loopRunId, phase: "repair", cycle: 1, startedAt: ended.startedAt }),
         now: input.now ?? new Date().toISOString(), narrate: input.quiet === true ? NO_PRINT : printer,
       }, { ...ctx, workspace: ended.workspace });
-      if (repaired.decision === "resume") {
-        await printer(`Repaired ${act.stop} at ${act.ref ?? state.scope} (run ${repaired.runId}) — resuming ${state.scope}.`);
+      if (repaired.decision === "resume" || repaired.decision === "park") {
+        // Re-entry reads the standing repair question and leaves that ref out of the walk.
+        if (repaired.decision === "resume") await printer(`Repaired ${act.stop} at ${act.ref ?? state.scope} (run ${repaired.runId}) — resuming ${state.scope}.`);
         // `--reclaim` is spent by the pass it was typed for: it vouched for the runs standing then.
         body = { ...input, reclaim: false, scope: state.scope, resume: true };
         continue;

@@ -298,6 +298,16 @@ in seconds.
    start-to-close still bounds the attempt. What changes is the input: `PROVIDER_WAIT_RE` over the
    snapshot's rows, where it used to read the escape-stripped byte window. The pattern keeps its
    home in `loop-bounds.mjs`.
+   **Amendment for 406 on 2026-12-18 to §4 and §6.** AOF may accept the one-time
+   recommended summary only when it launched Claude with a session to resume and the
+   recorded menu already highlights that exact option. One Enter is allowed before the
+   directive. A fresh session has no such authority. Never choose full history, change a
+   preference or grant permissions. The ordinary input box must appear before typing.
+
+   A provider wait defers the first timeout under 69/ADR-002 until a later heartbeat
+   restores ordinary checks. The independent schedule ceiling still applies to a review
+   with no heartbeat reader.
+
 7. **The fixtures.**
    - **Path:** `test/fixtures/claude-screens/<id>.json`, and `<id>.<variant>.json` for a further
      recording of the same screen (the classic renderer's box is `ready.classic.json`), holding

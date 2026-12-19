@@ -1,8 +1,39 @@
 import { stat } from "node:fs/promises";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
+import { attemptDeadlines } from "@aof/contracts/loop-bounds";
 
 export const PHASE_COMPLETION_CONTRACT = "Phase completion is independent of acceptance or a positive verdict. For every phase, including refine, continue and verify, completion means the requested procedure ran to its decision, all spawned agents finished, and the verdict and findings were recorded and routed. A declined acceptance, failed check, or request for developer rework is a completed procedure when its findings are recorded and routed; the item may remain unfinished. Report a phase failure only when the procedure could not be carried out. A blocking business question requiring an answer is needs_input instead of completion.";
+
+// Arm the ceiling separately. Neither a stalled activity read nor a stream
+// of fresh activity can delay it. All callbacks share one settlement guard.
+export function armSessionDeadline({ clock, bounds, from = Date.now(), active, expire }) {
+  const { checkMs, hardMs } = attemptDeadlines(bounds);
+  let closed = false;
+  let check;
+  function clear() {
+    closed = true;
+    check?.clear();
+    ceiling.clear();
+  }
+  function stop() {
+    if (closed) return;
+    clear();
+    expire();
+  }
+  const ceiling = clock.setTimeout(stop, hardMs + 1, { from });
+  async function inspect() {
+    if (closed) return;
+    try {
+      if (!await active()) return stop();
+    } catch {
+      return stop();
+    }
+    if (!closed) check = clock.setTimeout(inspect, Math.min(checkMs, bounds.heartbeatMs || checkMs));
+  }
+  if (checkMs < hardMs) check = clock.setTimeout(inspect, checkMs + 1, { from });
+  return { clear };
+}
 
 // Runtime policy ends at this boundary; adapters own their native lifecycle and cleanup.
 export function createRuntimeSession({ adapters }) {

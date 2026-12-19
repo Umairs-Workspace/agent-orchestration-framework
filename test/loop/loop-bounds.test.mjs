@@ -31,6 +31,8 @@ import {
   OUTSIDE_DECLARED_RANGE,
   STEP_WOULD_BE_COMPOUND,
   compoundStepRefusal,
+  attemptDeadlines,
+  driveDeadlineMs,
   deadlineApplicability,
   loopBoundsFromConfig,
   loopConcurrencyFromConfig,
@@ -152,6 +154,16 @@ export const loopBoundsTests = [
       assert.equal(LOOP_BOUND_TERMINAL_BEHAVIOURS[key], expected);
     },
   })),
+  {
+    name: "406 partial timeouts stay fixed and the schedule ceiling can precede the first checkpoint",
+    run() {
+      assert.deepEqual(attemptDeadlines({ startToCloseMs: 50 }), { checkMs: 50, hardMs: 50 });
+      const bounds = { startToCloseMs: 70, scheduleToCloseMs: 20, startupGraceMs: 5 };
+      assert.deepEqual(attemptDeadlines(bounds), { checkMs: 20, hardMs: 20 });
+      assert.equal(driveDeadlineMs(bounds), 25);
+      assert.deepEqual(attemptDeadlines({ ...bounds, scheduleToCloseMs: 150 }), { checkMs: 70, hardMs: 150 });
+    },
+  },
   {
     name: "69/00 bounds/00 startup grace suspends heartbeat only, never either wall clock",
     run() {

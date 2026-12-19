@@ -41,7 +41,7 @@ import {
 } from "./engine.mjs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { MAX_REVIEW_ROUNDS, benchmarkFromConfig, loopBoundsFromConfig, executionForPhase } from "@aof/contracts/loop-bounds";
+import { MAX_REVIEW_ROUNDS, benchmarkFromConfig, driveDeadlineMs, loopBoundsFromConfig, executionForPhase } from "@aof/contracts/loop-bounds";
 import { APPROVAL_CHOICES, CODE_LENS, PLAN_STEP_NAMES, SECURITY_LENS, approvalAnswer, approvalQuestion, itemStepsBefore, lensRuns, buildLenses, checkDirectPlan } from "./plan-steps.mjs";
 import { processAwakeClock } from "@aof/foundation/awake-clock";
 
@@ -625,7 +625,7 @@ export function createStoryCycle({
 
   // The child drive in the PRIMARY: the fix rides a file under the aof home for this one spawn,
   // the stop source's signal (composed onto `agentSessionDriverOptions` by the body) ends the
-  // child's stdin, and the parent's deadline is the lane's (`startToCloseMs + startupGraceMs`).
+  // child's stdin, and the parent's deadline is the lane's (`driveDeadlineMs(bounds)`).
   // The child runs where it is handed; the sequential default is the primary, as the ladder's is.
   async function drivePhaseInChild(ctx, {
     ref,
@@ -671,7 +671,7 @@ export function createStoryCycle({
           ...(typeof process.env.AOF_GLOBAL_HOME === "string" ? { AOF_GLOBAL_HOME: process.env.AOF_GLOBAL_HOME } : {}),
           ...(env ?? {}),
         },
-        deadlineMs: bounds.startToCloseMs + bounds.startupGraceMs,
+        deadlineMs: driveDeadlineMs(bounds),
         ...(signal == null ? {} : { signal }),
         graceMs: LANE_CANCEL_GRACE_MS,
       });
@@ -771,10 +771,11 @@ export function createStoryCycle({
     // change the rubric?", "this dirty file is yours: commit it or leave it?" — is asked like any
     // driven session's question: the loop WAITS for the answer in this process (notified, answered
     // with `aof work answer <ref> "…"`) and types it into the same repair session. Only a question
-    // that goes unanswered past the loop's bound, or a stop, parks it and ends the loop.
+    // that goes unanswered past the loop's bound, or a stop, parks it in interactive mode.
+    // Autonomous repairs park immediately, as the main walk does.
     if (driven.outcome.outcome === "needs-input") {
       const bounds = loopBoundsFromConfig(ctx.workspace);
-      const ask = askContext({ ctx, narrate, bounds: { scheduleToCloseMs: bounds.scheduleToCloseMs, heartbeatMs: bounds.heartbeatMs }, invokedAt: now, scope, loopRunId });
+      const ask = askContext({ ctx, narrate, parkImmediately: declaration.autonomous === true, bounds: { scheduleToCloseMs: bounds.scheduleToCloseMs, heartbeatMs: bounds.heartbeatMs }, invokedAt: now, scope, loopRunId });
       const waited = await awaitAnswer(driven, {
         ...ask.site,
         drive: (answer) => drivePhase({ ref, phase: "repair", cycle: 1, declaration, autonomous: declaration.autonomous, retryRecord: driven.record, halt: handOver, answer, now }, ctx),
@@ -783,7 +784,10 @@ export function createStoryCycle({
         item: driven.item,
         cwd: worktreePath,
       }, ask.deps);
-      if (waited.parked != null) return { decision: "stop", facts: { repair: record.runId, repairOutcome: "needs-input" } };
+      if (waited.parked != null) {
+        if (declaration.autonomous === true) return { decision: "park", runId: record.runId };
+        return { decision: "stop", facts: { repair: record.runId, repairOutcome: "needs-input" } };
+      }
       driven = await settleDriven(waited.phaseRun, ctx, { now, narrate });
     }
     const terminal = driven.record?.state ?? driven.outcome.outcome;

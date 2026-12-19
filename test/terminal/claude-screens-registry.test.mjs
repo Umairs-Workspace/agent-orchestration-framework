@@ -28,7 +28,7 @@ import { BRIEF, ESC, SUBMIT_KEY, drive, pasteOf, sleep, waitUntil, withRegistry 
 
 const PROMPT = "❯";
 const OPTION = "Yes, I trust this folder";
-const IDS = ["ready", "trust", "mcp-approval", "first-run", "login", "usage-limit"];
+const IDS = ["ready", "trust", "mcp-approval", "first-run", "login", "resume-picker", "usage-limit"];
 // The registry the consent walk is proved over: the shipped one, with `trust` the consent it was until 215.
 const CONSENT_REGISTRY = Object.freeze(CLAUDE_SCREENS.map((entry) => (entry.id === "trust" ? Object.freeze({ ...entry, action: "consent", option: OPTION }) : entry)));
 const DOWN = `${ESC}[B`;
@@ -105,15 +105,47 @@ const MENUS = {
 const BLOCKED = (id, sessionId = null) => ({ outcome: "failed", failureReason: "blocked_screen", screen: { id }, sessionId });
 
 export const claudeScreensRegistryTests = [
+  {
+    name: "406 a resumed session accepts only the highlighted one-time summary, then waits for the input box",
+    async run() {
+      const ready = await chunksOf("ready");
+      const picker = await chunksOf("resume-picker");
+      const run = drive({
+        options: { resumeSessionId: "fixture-resume" },
+        onWrite: (key, pty) => {
+          if (key === SUBMIT_KEY && pty.writes.length === 1) pty.emitAll(ready);
+        },
+      });
+      await waitUntil(() => run.pty.subscribed);
+      run.pty.emitAll(picker);
+      await waitUntil(() => run.pty.writes.length >= 3);
+      assert.deepEqual(run.pty.writes, [SUBMIT_KEY, pasteOf(BRIEF.command), SUBMIT_KEY]);
+      run.pty.exit(0);
+      await run.pending;
+    },
+  },
+  {
+    name: "406 a fresh session cannot answer a resume picker, and a changed default is never selected",
+    async run() {
+      const { pty, pending } = drive();
+      await waitUntil(() => pty.subscribed);
+      pty.emitAll(await chunksOf("resume-picker"));
+      assert.deepEqual(await pending, BLOCKED("resume-picker"));
+      assert.deepEqual(pty.writes, []);
+      const frame = await replay(await loadFixture("resume-picker"));
+      const rows = frame.rows.map(row => row.replace("❯ 1.", "  1.").replace("  2. Resume", "❯ 2. Resume"));
+      assert.deepEqual(claimedBy({ ...frame, rows }), []);
+    },
+  },
   // ── task 01 — the registry holds the six v1 screens ──────────────────────────────────────────
   {
-    // 215 Q5 — `trust` is a `fail` now, so the shipped registry holds no consent and names no option.
-    name: "138/01 task01 — the registry is the six v1 entries in ADR-003's order, with their actions (trust a fail since 215), and no update-notice",
+    // Trust still fails. Only a resume may use the one-time summary default.
+    name: "138/01 task01 — the registry is the v1 entries and resume picker in ADR-003's order, with their actions (trust a fail since 215), and no update-notice",
     run: () => {
       assert.deepEqual(CLAUDE_SCREENS.map((entry) => entry.id), IDS);
-      assert.deepEqual(CLAUDE_SCREENS.map((entry) => entry.action), ["type", "fail", "fail", "fail", "fail", "wait"]);
+      assert.deepEqual(CLAUDE_SCREENS.map((entry) => entry.action), ["type", "fail", "fail", "fail", "fail", "consent", "wait"]);
       assert.equal(CLAUDE_SCREENS.find((entry) => entry.id === "trust").option, undefined);
-      assert.equal(CLAUDE_SCREENS.some((entry) => entry.action === "consent"), false);
+      assert.deepEqual(CLAUDE_SCREENS.filter(entry => entry.action === "consent").map(entry => entry.id), ["resume-picker"]);
       assert.equal(CLAUDE_SCREENS.some((entry) => entry.id === "update-notice"), false);
     },
   },
@@ -125,6 +157,7 @@ export const claudeScreensRegistryTests = [
     ["mcp-approval.multi.json", ["mcp-approval"]],
     ["first-run.json", ["first-run"]],
     ["login.json", ["login"]],
+    ["resume-picker.json", ["resume-picker"]],
     ["usage-limit.json", ["ready", "usage-limit"]],
   ].map(([fixture, claimed]) => ({
     name: `138/01 task01 outline — each recording is claimed by its own entry [${fixture} → ${claimed.join(" and ")}]`,

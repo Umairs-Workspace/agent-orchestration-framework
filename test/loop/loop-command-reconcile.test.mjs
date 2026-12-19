@@ -518,7 +518,7 @@ export const loopCommandReconcileTests = [
         const child = fakeLaneChild(fx, { answers: { "07/01": [{ outcome: "timeout" }, undefined] } });
         const { state, report } = await runLoop(fx, { child });
         assert.equal(state.state, "done", report.lines.join("\n"));
-        assert.deepEqual(child.calls.map((c) => c.deadlineMs), [1100, 1100]);
+        assert.deepEqual(child.calls.map((c) => c.deadlineMs), [7200100, 7200100]);
         const runs = (await laneRunsOf(fx, "07/01")).filter((r) => r.brief?.lane != null);
         assert.deepEqual(runs.map((r) => [r.state, r.failureReason]), [["failed", "timeout"], ["done", null]]);
         assert.ok(report.lines.includes("Retrying 07/01 — build, attempt 2 of 3 (timeout)."));

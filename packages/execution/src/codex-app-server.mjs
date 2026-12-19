@@ -1,12 +1,11 @@
 import { spawn, execFile } from "node:child_process";
 import path from "node:path";
-import { resolveStartToCloseMs } from "@aof/contracts/loop-bounds";
 import { processAwakeClock } from "@aof/foundation/awake-clock";
 import { resolveExecution, validateExecutionEnvelope } from "./runtime-selection.mjs";
 import { CODEX_PROFILE, isSupportedCodexVersion, CODEX_RESULT_SCHEMA, CODEX_AUTO_REVIEW, CODEX_REVIEW_METHODS, parseCodexPhaseResult, permissionReply, validPermissionRequest, nativeReview, nativeQuestion, nativeUsage } from "./codex-protocol-profile.mjs";
 import { normalizeCodexActivity, reducePermissionReviews } from "./runtime-events.mjs";
 import { selectCodexExecutable } from "./codex-executable.mjs";
-import { PHASE_COMPLETION_CONTRACT } from "./runtime-session.mjs";
+import { armSessionDeadline, PHASE_COMPLETION_CONTRACT } from "./runtime-session.mjs";
 import { codexProcessEnvironment } from "./codex-process-environment.mjs";
 
 const named = value => typeof value === "string" && value.trim().length > 0;
@@ -147,7 +146,10 @@ export function createCodexAppServerAdapter({ spawnChild = spawn, readVersion = 
       }
       if (params.threadId !== sessionId || (params.turnId && params.turnId !== turnId)) return;
       const activity = normalizeCodexActivity(method, params, sessionId, turnId, new Date().toISOString());
-      if (activity) await persist(options.onActivity, activity);
+      if (activity) {
+        lastActivity = Date.now();
+        await persist(options.onActivity, activity);
+      }
       if (method === "thread/tokenUsage/updated") {
         const usage = nativeUsage(params, sessionId, turnId);
         if (!usage) { fail("usage_invalid"); return; }
@@ -205,8 +207,13 @@ export function createCodexAppServerAdapter({ spawnChild = spawn, readVersion = 
       } catch { fail("protocol_invalid_json"); }
     }
     const abort = () => fail("abort");
-    // 2026-11-12 — start-to-close counts awake time, as the PTY driver's does.
-    const deadline = awakeClock.setTimeout(() => fail("timeout"), resolveStartToCloseMs(options.deadlinePolicy?.startToCloseMs ?? options.timeoutMs));
+    let lastActivity = null;
+    const bounds = { startToCloseMs: options.timeoutMs, ...options.deadlinePolicy };
+    const deadline = armSessionDeadline({
+      clock: awakeClock, bounds,
+      active: () => lastActivity != null && awakeClock.awakeElapsedMs(lastActivity) <= bounds.heartbeatMs,
+      expire: () => fail("timeout"),
+    });
     options.signal?.addEventListener("abort", abort, { once: true });
     try {
       if (options.signal?.aborted) { abort(); return { ...terminal, sessionId, processStarted: false }; }

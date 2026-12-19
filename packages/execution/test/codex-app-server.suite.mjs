@@ -92,6 +92,23 @@ function released(probe) {
   assert.equal(probe.children.length, 1);
 }
 export const codexAppServerTests = [
+  { name: "406 only activity on the driven Codex turn extends a session beyond its first checkpoint", async run() {
+    for (const ownTurn of [true, false]) {
+      let completion;
+      const p = codexFixture({ onStart({ emit }) {
+        emit({ method: "item/agentMessage/delta", params: {
+          threadId: fixture.nativeThreadId, turnId: ownTurn ? fixture.nativeTurnId : "other", delta: "Working",
+        } });
+        completion = setTimeout(() => emit(...finishFrames()), 150);
+      } });
+      try {
+        const result = await p.adapter.drive(p.brief, { ...p.options,
+          deadlinePolicy: { startToCloseMs: 100, scheduleToCloseMs: 500, heartbeatMs: 250 } });
+        assert.equal(ownTurn ? result.outcome : result.failureReason, ownTurn ? "done" : "timeout");
+        released(p);
+      } finally { clearTimeout(completion); }
+    }
+  } },
   { name: "Codex minimum version accepts newer releases and prereleases and rejects old or malformed versions", async run() {
     const candidates = async function* () { yield "codex"; };
     for (const version of ["0.160.0", "0.160.0+build.1", "0.160.1", "0.161.0", "0.162.0-alpha.2", "0.162.0-alpha.17.2", "0.162.0-alpha.17.2+desktop.1", "0.1000.0", "1.0.0", "9.0.0"]) {

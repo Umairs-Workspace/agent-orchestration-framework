@@ -5,7 +5,7 @@ import { createLaneItemRunner, createStartCommand } from "@aof/work-loop/command
 import { createLifecycleCommands } from "@aof/work-loop/commands/lifecycle";
 import { createRangeRunner } from "@aof/work-loop/range-plan";
 import { planDirFor, readPlan, readPlanFile } from "@aof/work/plan-store";
-import { loopBoundsFromConfig } from "@aof/contracts/loop-bounds";
+import { driveDeadlineMs, loopBoundsFromConfig } from "@aof/contracts/loop-bounds";
 import { resolveWorkspaceId } from "@aof/mesh/workspace-identity";
 import { meshNodeIdOf } from "@aof/mesh/commands/gate";
 import { argvFor } from "@aof/work-loop/argv";
@@ -50,7 +50,7 @@ export function assembleCommandsStart({ commandsDriveServices, loopStopServices,
     // The judgement session is one drive, so it has a drive's bound, as each lane drive of the wave does (229 verify, F-01).
     const bounds = loopBoundsFromConfig(workspace);
     const driveAssess = async ({ ref, autonomous = false, decide = null }) => {
-      const child = await spawnStartChild({ verb: ["work", "drive", "assess", ref, ...(autonomous ? ["--autonomous"] : []), ...(decide ? ["--decide", decide] : []), "--json"], cwd: workspace.projectRoot, env, deadlineMs: bounds.startToCloseMs + bounds.startupGraceMs });
+      const child = await spawnStartChild({ verb: ["work", "drive", "assess", ref, ...(autonomous ? ["--autonomous"] : []), ...(decide ? ["--decide", decide] : []), "--json"], cwd: workspace.projectRoot, env, deadlineMs: driveDeadlineMs(bounds) });
       return child.document ?? { outcome: child.outcome === "exited" ? "failed" : child.outcome, failureReason: child.stderrTail.at(-1) ?? null };
     };
     const node = meshNodeIdOf(workspace.config);

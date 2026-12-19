@@ -208,6 +208,25 @@ export const sessionScreenVerdictsTests = [
     },
   })),
   {
+    name: "406 recent progress or a provider wait survives the first checkpoint but never the hard ceiling",
+    async run() {
+      const recording = await loadFixture("usage-limit");
+      for (const mode of ["progress", "wait", "hung reader", "stale"]) {
+        const { pty, pending } = drive({ options: {
+          deadlinePolicy: { startToCloseMs: 120, heartbeatMs: 500, startupGraceMs: 50, scheduleToCloseMs: 340 },
+          ...(mode === "wait" ? {} : { readHeartbeatAt: async () => mode === "hung reader" ? new Promise(() => {}) :
+            mode === "progress" ? new Date().toISOString() : null }),
+        } });
+        await waitUntil(() => pty.subscribed);
+        if (mode === "wait") pty.emitAll(recording.chunks.map(chunk => chunk.d));
+        await sleep(220);
+        assert.equal(pty.killed, mode === "stale", mode);
+        const outcome = await pending;
+        assert.equal(outcome.failureReason, "timeout", mode);
+      }
+    },
+  },
+  {
     name: "138/00 task04 — a wait still on screen is not refreshed by the clock: a newer heartbeat restores the rule, and the session stops on it before start-to-close",
     run: async () => {
       const recording = await loadFixture("usage-limit");

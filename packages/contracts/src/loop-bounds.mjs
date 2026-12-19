@@ -61,6 +61,20 @@ export const resolveBuildNoProgressRounds = (value) => Math.min(
 );
 export const resolveProgressMaxResets = (value) => positiveInteger(value, DEFAULT_PROGRESS_MAX_RESETS);
 
+// 69/ADR-002 — a live attempt may outlast its first checkpoint, but never
+// the schedule ceiling. Partial policies (e.g. a protocol probe) stay fixed.
+export function attemptDeadlines(bounds) {
+  const first = resolveStartToCloseMs(bounds.startToCloseMs);
+  const hardMs = positiveInteger(bounds.scheduleToCloseMs, first);
+  return { checkMs: Math.min(first, hardMs), hardMs };
+}
+
+// The child owns settlement. Allow it to start and report its result before
+// the supervising process treats a missing result as a dead child.
+export function driveDeadlineMs(bounds) {
+  return attemptDeadlines(bounds).hardMs + bounds.startupGraceMs;
+}
+
 const loopConfig = (workspace) => workspace?.config?.work?.loop;
 
 export function startToCloseFromConfig(workspace) {

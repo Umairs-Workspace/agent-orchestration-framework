@@ -535,7 +535,7 @@ export const loopCommandWaveTests = [
           const laneRow = state.driven.find((row) => row.ref === call.ref && row.phase === "build");
           assert.equal(call.runId, laneRow.runId, "the lent id is the lane's record");
           assert.equal(call.fixFile, undefined, "no fix on a first drive");
-          assert.equal(call.deadlineMs, 1000 + 100, "startToCloseMs + startupGraceMs from the fixture config");
+          assert.equal(call.deadlineMs, 7200000 + 100, "schedule ceiling plus grace, even when the first checkpoint is short");
           assert.equal(call.env.AOF_GLOBAL_HOME, process.env.AOF_GLOBAL_HOME, "the child inherits the isolated home");
         }
       }, { git: "fake", config: { loop: { startToCloseMs: 1000, startupGraceMs: 100 } } });

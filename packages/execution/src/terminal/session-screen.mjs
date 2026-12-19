@@ -128,7 +128,7 @@ function readConsentMenu(snapshot, option) {
   return { items, highlighted: items.indexOf(cursorRow), option: optionIndex };
 }
 
-function openSessionScreen({ cols = 80, rows = 24, registry = CLAUDE_SCREENS, load, onVerdict, consentStepMs = CONSENT_STEP_MS } = {}) {
+function openSessionScreen({ cols = 80, rows = 24, registry = CLAUDE_SCREENS, resuming = false, load, onVerdict, consentStepMs = CONSENT_STEP_MS } = {}) {
   let mode = "pending";
   let model = null;
   let disposed = false;
@@ -200,7 +200,7 @@ function openSessionScreen({ cols = 80, rows = 24, registry = CLAUDE_SCREENS, lo
     // A consent after the directive was typed is not an answer anybody gave.
     if (typed) return refuse(entry, state);
     const menu = readConsentMenu(snapshot, entry.option);
-    if (menu == null) return refuse(entry, state);
+    if (menu == null || (entry.resumeOnly && (!resuming || menu.highlighted !== menu.option))) return refuse(entry, state);
     if (state == null) {
       state = { phase: "navigating", keys: 0, awaiting: null, timer: null, cleared: false, refused: false };
       answered.set(entry.id, state);

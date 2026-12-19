@@ -15,7 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
 import { assertNoRenamedConfigKeys } from "@aof/contracts/legacy-run-values";
-import { benchmarkFromConfig, loopBoundsFromConfig, loopRepairFromConfig } from "@aof/contracts/loop-bounds";
+import { benchmarkFromConfig, driveDeadlineMs, loopBoundsFromConfig, loopRepairFromConfig } from "@aof/contracts/loop-bounds";
 import { PLAN_STEP_PHASES, PLAN_STEP_SCOPES, STEP, validatePlan } from "@aof/contracts/work-plan";
 import { decisionReviewLine, planSteps } from "../plan-steps.mjs";
 import { MEMBER_RESULT_ENV, readMemberResult } from "../child-drive.mjs";
@@ -47,7 +47,7 @@ export const loopFlagArgs = (flags) => [
 
 // A MEMBER'S LOOP IS A WHOLE LOOP, NOT ONE DRIVE (229 verify, F-01). Its child is spawned through the family's one
 // bounded seam, whose default bound is a minute, so the bound is sized here from the member's own plan. Each drive is
-// counted at the drive bound (`startToCloseMs + startupGraceMs`, the bound the wave gives one lane drive), plus an
+// counted at the drive bound (`driveDeadlineMs(bounds)`, the bound the wave gives one lane drive), plus an
 // ask's wait (`scheduleToCloseMs`) unless decisions are settled from evidence, since any drive may ask; each step's
 // attempts, once per story for a story step and for refine (which the loop drives per story), once more for verify's
 // item pass; a review step twice, for the fix each round may send back to build; and the whole doubled when a halt
@@ -57,7 +57,7 @@ export const loopFlagArgs = (flags) => [
 export const MAX_FUSE_MS = 2 ** 31 - 1;
 const REVIEW_PHASE = PLAN_STEP_PHASES[STEP.codeReview];
 export function memberLoopFuseMs({ steps, caps = {}, cap = 1, stories = 1, bounds, benchmarkMs = 0, repair = true, waitsOnAsks = true }) {
-  const drive = bounds.startToCloseMs + bounds.startupGraceMs + (waitsOnAsks ? bounds.scheduleToCloseMs : 0);
+  const drive = driveDeadlineMs(bounds) + (waitsOnAsks ? bounds.scheduleToCloseMs : 0);
   let total = 0;
   for (const step of steps) {
     if (step === STEP.approve) {

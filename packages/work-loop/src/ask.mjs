@@ -369,7 +369,7 @@ export function createAskOrchestration({
           const entry = standingAsk(record) ?? lastAsk(record);
           const parkedEnvelope = envelopeAt("session-parked-unanswered", at, { question, choices, outcome: { askedAt: entry?.askedAt ?? askedAt, parkedAt: entry?.parkedAt ?? iso(at) } });
           await narrate(accountLine(parkedEnvelope));
-          if (bound) await notify(notifyWorkspace, parkedEnvelope, notifyOptions);
+          if (bound && !deps.parkImmediately) await notify(notifyWorkspace, parkedEnvelope, notifyOptions);
           return { parked: { ref, runId, sessionId, askedAt: entry?.askedAt ?? askedAt, question } };
         }
 

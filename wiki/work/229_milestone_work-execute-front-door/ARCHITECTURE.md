@@ -206,6 +206,12 @@ in `settleStoryCycle` (`cycle.mjs:1478`) from `codeReviewOn`, which `resolveCode
 5. **Budget.** A step's `budget.attempts` is its per-(ref, step) drive ceiling. When absent, the
    ceiling is the resolved `work.loop.maxAttempts` (ADR-007).
 
+**Amendment for 406 on 2026-12-18 to §4 and §5.** Time within an attempt is governed by
+69/ADR-002. A heartbeat or provider wait keeps the current drive open within its hard
+ceiling. Neither starts another attempt. The parent allows that ceiling plus startup grace
+for each drive when sizing a member's fuse. An explicit loop cap leaves declared step
+budgets and the decision review's own attempts intact. Resume preserves the lineage.
+
 **Alternatives considered.**
 - *Grow `decideLoopPhase` with each new step.* Rejected on codebase health: `engine.mjs` is the
   graph's widest god-node in this area, with 70 dependents.

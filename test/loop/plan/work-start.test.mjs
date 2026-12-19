@@ -554,7 +554,7 @@ export const workStartTests = [
     name: `${T01} @bug F-01 · a member's fuse is sized from its plan, never the spawn seam's one-minute default`,
     run: () => {
       const bounds = { startToCloseMs: 30 * 60_000, startupGraceMs: 5 * 60_000, scheduleToCloseMs: 2 * 3_600_000 };
-      const drive = 35 * 60_000;
+      const drive = 125 * 60_000;
       const quiet = { bounds, repair: false, waitsOnAsks: false };
       const chore = memberLoopFuseMs({ steps: ["build", "verify"], caps: { build: 3, verify: 3 }, ...quiet });
       assert.equal(chore, 3 * drive + 3 * 2 * drive, "build once, verify for the story and the item, three attempts each");
@@ -651,7 +651,7 @@ export const workStartTests = [
       const calls = [...binding.matchAll(/spawnStartChild\(\{[^\n]*\}\)/gu)].map((match) => match[0]);
       assert.equal(calls.length, 2, "the judgement child and the member loop");
       for (const call of calls) assert.match(call, /deadlineMs/u, `${call.slice(0, 60)}… names its bound`);
-      assert.match(binding, /deadlineMs: bounds\.startToCloseMs \+ bounds\.startupGraceMs/u, "the judgement session has a drive's bound");
+      assert.match(binding, /deadlineMs: driveDeadlineMs\(bounds\)/u, "the judgement session has a drive's bound");
       assert.match(binding, /hasLoopOn\(await loadWorkspace\(lane\), ref\)/u, "a resume reads the lane's runs");
       const loop = await readFile(new URL("../../../packages/work-loop/src/commands/loop.mjs", import.meta.url), "utf8");
       assert.match(loop, /delete process\.env\[MEMBER_RESULT_ENV\];/u, "the launch takes the file's name out of what it passes on");
