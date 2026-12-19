@@ -1459,9 +1459,10 @@ export function createStoryCycle({
   //   options      — { crossToVerify, narrate, report, now, input, resolved, loopRunId, startedAt,
   //                    next, facts, gradeBaseline, invokeReviewGate, haltDecision,
   //                    readChangeUnderReview, bounds, declarationFor, hasUat, uatCount,
-  //                    transitionOptions, worktreePath }
+  //                    transitionOptions, worktreePath, beforeVerify }
   //
-  // Answers `{ next: "verify" | "build" | "halt", gradeRecord, gradedSummary, halt?, verified? }`:
+  // Answers `{ next: "verify" | "build" | "halt" | "decision", gradeRecord, gradedSummary, halt?, verified?, gated? }`:
+  //   "decision" — the owner must revise or stop before the verify step starts.
   //   "build" — a red rung or a failing grade; the fix and the grade ride the bookkeeping maps
   //                and the caller re-drives (the shell on its next tick, the lane in place)
   //   "verify"   — the ladder is clean; under `crossToVerify: true` the verify drive was made
@@ -1718,6 +1719,11 @@ export function createStoryCycle({
       return { next: "verify", gradeRecord: gradedRecord, gradedSummary };
     }
 
+    // A build can change the owner's decisions. Check before spending any verify step
+    // or cycle, including when an answered build crosses here during resume.
+    const gated = await options.beforeVerify?.(ref);
+    if (gated?.halt || gated?.reroute) return { next: "decision", gated, gradeRecord: gradedRecord, gradedSummary };
+
     // 229/08 (ADR-003 §2) — the steps the plan places before verify settle first here too: an approval of the
     // story's verify is asked, and an unanswered one parks as the verify session's own question would.
     const stepped = await settleItemSteps({ ref, phase: "verify" }, { facts }, bookkeeping, ctx, options);
@@ -1804,8 +1810,9 @@ export function createStoryCycle({
     const parked = [];
     let halt = null;
     let stopped = null;
+    let gated = null;
     await reenterStandingAsks(pairs, async ({ item, run }) => {
-      if (halt != null || stopped != null) return;
+      if (halt != null || stopped != null || gated != null) return;
       const declaration = { ...run.brief?.loop, ...(resumedAutonomous === true ? { autonomous: true } : {}) };
       const phase = declaration?.phase ?? "build";
       const cycle = Number.isInteger(declaration?.cycle) ? declaration.cycle : 1;
@@ -1839,7 +1846,8 @@ export function createStoryCycle({
       if (settled.outcome.outcome === "done" && phase === "build") {
         const next = { ref: item.ref, type: item.type ?? "story", state: "ready", path: item.dir };
         const graded = await settleStoryCycle(settled, bookkeeping, ctx, { ...ladderOptions, crossToVerify: ladderOptions.resolved?.holdVerify !== true, now: input.now, next, facts: await readFacts(next, ctx) });
-        if (graded.parked != null) parked.push(graded.parked);
+        if (graded.gated) gated = graded.gated;
+        else if (graded.parked != null) parked.push(graded.parked);
         else if (resumedAutonomous && graded.halt?.act.stop === "uat-gate") await parkUat(item.ref, item.type, graded.halt.details.uatCount);
         else if (graded.next === "halt") halt = graded.halt;
       } else if (resumedAutonomous && phase === "verify" && item.type === "story" && settled.outcome.outcome === "done") {
@@ -1851,6 +1859,7 @@ export function createStoryCycle({
     if (resumedAutonomous) {
       for (const entry of parked) park(entry);
     }
+    if (gated != null) return { gated };
     if (stopped != null) return { stopped: true, ...stopped };
     if (halt != null) return { halt };
     return { halt: !resumedAutonomous && parked.length > 0 ? parkedHalt(parked, ladderOptions.haltDecision) : null };

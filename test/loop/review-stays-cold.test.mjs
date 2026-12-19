@@ -6,7 +6,7 @@ const refineDriverCommand = _aofApplication.getCommand("work:drive-refine");
 const resolvePhaseResumeTarget = _aofApplication.loop.commandTools.drive.resolvePhaseResumeTarget;
 const verifyDriverCommand = _aofApplication.getCommand("work:drive-verify");
 import { createFakePtySpawn, createFakeWhich } from "../support/mesh-worker-terminal-fixture.mjs";
-import { loopFixture, runCollected, fakeStopSource } from "./loop-command-probe.test.mjs";
+import { loopFixture, runCollected, fakeStopSource, replaceStatus } from "./loop-command-probe.test.mjs";
 import { execFileSync } from "node:child_process";
 import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -373,12 +373,12 @@ const D3 = "## D3 · Registration\n- **Settles:** Q3\n- **Decision:** Hold the c
 const ADR = "## ADR-002 · Interface\nShared platform.\n";
 const onD3 = { decisionId: "D3", citation: "DECISIONS.md:3", affected: "Platform holds the client key", consequence: "A new client needs platform changes", question: "Who should own the key?" };
 const onAdr = { decisionId: "ADR-002", citation: "ARCHITECTURE.md:1", affected: "Every client", consequence: "One outage stops every client", question: "Should clients share one platform?" };
-async function autonomousLoop({ reviews, autonomous = true, ceiling = 3, stepBudget = null, decided = false, revises = true, extra = {} }) {
+async function autonomousLoop({ reviews, autonomous = true, ceiling = 3, stepBudget = null, decided = false, revises = true, keepStory = false, decideDuringBuild = false, extra = {} }) {
   const fx = await loopFixture({ tasks: true, cap: ceiling });
   const root = fx.projectRoot;
   const owner = { ref: "03", dir: fx.milestoneDir, type: "milestone" };
   const story = Object.fromEntries(["STORY.md", "tasks/00_ready.feature"].map(file => [file, readFileSync(path.join(fx.storyDir, file), "utf8")]));
-  rmSync(path.join(owner.dir, "stories"), { recursive: true });
+  if (!keepStory) rmSync(path.join(owner.dir, "stories"), { recursive: true });
   fx.workspace.config.work.agents = { decisionReview: { model: "sonnet", effort: "high" } };
   const asset = renderBundleOutputsWithConfig(loadBundle({ config: fx.workspace.config }), fx.workspace.config, { runtimes: ["claude"] })
     .find(o => o.path.endsWith("decision-review.md"));
@@ -423,6 +423,13 @@ async function autonomousLoop({ reviews, autonomous = true, ceiling = 3, stepBud
     } else if (chunk.includes("--after-decide")) {
       trace.push("formulate");
       restoreStory();
+    } else if (decideDuringBuild && /aof[:-]build 03\/01/u.test(chunk)) {
+      trace.push("build");
+      decide();
+      replaceStatus(path.join(fx.storyDir, "STORY.md"), "in-review");
+    } else if (decideDuringBuild && /aof[:-]verify 03\/01/u.test(chunk)) {
+      trace.push("verify");
+      source.raise(1, "SIGINT");
     } else {
       trace.push(/aof[:-]build 03\/01/u.test(chunk) ? "build" : chunk.slice(0, 80));
       source.raise(1, "SIGINT");
@@ -720,6 +727,62 @@ export const autonomousDecisionTests = [
       } finally { await loop.cleanup(); }
     },
   })),
+  { name: "237 D10 · decisions left unreviewed before a story's build are reviewed, returned and revised, and the build follows", async run() {
+    const loop = await autonomousLoop({ reviews: [[onD3], "clean"], decided: true, keepStory: true });
+    try {
+      const { state } = await loop.run();
+      assert.deepEqual(loop.trace, ["review", "revise", "review", "build"], JSON.stringify(state.act));
+      const [returned] = await loop.resolutions();
+      assert.deepEqual(returned.brief.decisionProgress.answers.map(a => [a.action, a.by]), [["return", "run"]]);
+    } finally { await loop.cleanup(); }
+  } },
+  { name: "237 D10 · a decision added during build is reviewed before the immediate verify drive", async run() {
+    const loop = await autonomousLoop({ reviews: ["clean"], decideDuringBuild: true, keepStory: true });
+    try {
+      const { state, lines } = await loop.run();
+      assert.deepEqual(loop.trace, ["build", "review", "verify"], JSON.stringify([state.act, lines]));
+      assert.equal((await loop.reviews()).length, 1);
+    } finally { await loop.cleanup(); }
+  } },
+  { name: "237 D10 · findings after build revise the owner and resume verify without rebuilding", async run() {
+    const loop = await autonomousLoop({ reviews: [[onD3], "clean"], decideDuringBuild: true, keepStory: true });
+    try {
+      const { state } = await loop.run();
+      assert.deepEqual(loop.trace, ["build", "review", "revise", "review", "verify"], JSON.stringify(state.act));
+      assert.match(loop.revised[0], /refine 03 .*--revise-decisions D3/u);
+    } finally { await loop.cleanup(); }
+  } },
+  { name: "237 D10 · an incomplete review after build halts once before verification", async run() {
+    const loop = await autonomousLoop({ reviews: ["none"], decideDuringBuild: true, keepStory: true });
+    try {
+      const { state, lines } = await loop.run();
+      assert.deepEqual(loop.trace, ["build", "review"]);
+      assert.equal(state.act.stop, "decision-review-missing");
+      assert.equal(state.act.ref, "03");
+      assert.equal(lines.filter(line => line.includes("halted on decision-review-missing")).length, 1);
+    } finally { await loop.cleanup(); }
+  } },
+  { name: "237 D10 · a settle refused on the decision gate reroutes to refine; any other refusal is rethrown", async run() {
+    const { createDecisionGate } = await import("../../packages/work-loop/src/decision-review/boundary.mjs");
+    const owed = { subject: { owner: "03", revision: "r1", owed: true }, returned: [], choice: null, checkpoint: null };
+    const halted = [], coordinated = [];
+    const make = (read, answer) => createDecisionGate({ autonomous: true, narrate: async () => {}, check: async () => read,
+      coordinate: async gate => { coordinated.push(gate.subject.revision); return answer; }, halt: async (owner) => { halted.push(owner); return { halt: owner }; } });
+    const refusal = Object.assign(new Error("Decision review required for 03"), { code: "decision-review-missing", detail: { owner: "03" } });
+    assert.deepEqual(await make(owed, { state: "returned" }).refused(refusal, "03/01"), { reroute: { act: "drive", ref: "03", phase: "refine" } });
+    const settled = make(owed, { state: "retained", message: "retained" });
+    assert.deepEqual(await settled.refused(refusal, "03/01"), { proceed: true });
+    assert.ok((await settled.refused(refusal, "03/01")).halt, "the same decisions refused twice halt");
+    assert.deepEqual(coordinated, ["r1", "r1"], "a repeated refusal cannot spend another review");
+    owed.subject.owed = false;
+    assert.ok((await settled.refused(refusal, "03/01")).halt, "the record already shows clearance");
+    assert.deepEqual(halted, ["03", "03"]);
+    owed.subject = { ...owed.subject, owed: true, revision: "r2" };
+    assert.deepEqual(await settled.gate("03/01"), { proceed: true });
+    assert.deepEqual(coordinated, ["r1", "r1", "r2"]);
+    await assert.rejects(make(owed, { state: "returned" }).refused(new Error("other"), "03/01"), /other/u);
+    await assert.rejects(make(null, null).refused(refusal, "03/01"), /Decision review required/u);
+  } },
   { name: "237 task03 E13 · the halt prints the finding once, labelled, with its answer commands", async run() {
     const loop = await autonomousLoop({ reviews: [[onD3]], autonomous: false });
     try {

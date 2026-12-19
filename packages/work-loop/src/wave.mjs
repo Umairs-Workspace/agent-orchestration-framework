@@ -306,7 +306,7 @@ export function createWaveOrchestration({
     const drained = [];
     const cancelled = [];
     let handoff = null;
-    let decisionOwner = null;
+    let decisionRefusal = null;
     // 131/03 (ADR-004 §2-§3) — the lanes whose ask parked this invocation: set aside, unmerged, and
     // the reason the wave halts on the question when nothing else can run.
     const parkedLanes = [];
@@ -981,7 +981,7 @@ export function createWaveOrchestration({
           if (error?.code !== "decision-review-missing" || !error.detail?.owner) throw error;
           // No more admissions until the primary has reviewed the merged register.
           // Keep draining existing lanes, including their failures and stop requests.
-          decisionOwner = error.detail.owner;
+          decisionRefusal = { ref, refusal: error };
           return { wait: true };
         }
       }
@@ -1078,7 +1078,7 @@ export function createWaveOrchestration({
 
     try {
       for (;;) {
-        if (halted == null && handoff == null && decisionOwner == null && !stopping()) {
+        if (halted == null && handoff == null && decisionRefusal == null && !stopping()) {
           const ticked = await tick();
           if (ticked.done) break;
           if (ticked.halt != null) { halted = ticked.halt; if (lanes.size === 0) break; }
@@ -1130,7 +1130,7 @@ export function createWaveOrchestration({
       return { outcome: "handoff", act: handoff };
     }
     await settleWaveRun("done");
-    if (decisionOwner != null) return { outcome: "decision", ref: decisionOwner };
+    if (decisionRefusal) return { outcome: "decision", ...decisionRefusal };
     return { outcome: "complete" };
   }
 

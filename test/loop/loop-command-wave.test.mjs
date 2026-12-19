@@ -450,6 +450,7 @@ export const loopCommandWaveTests = [
       // 2387 -> 2392 is 237: the loop's start record (`loop-start.mjs`) and the decision boundary's rule
       // (`decision-review/boundary.mjs`) were extracted; what stays is their two imports, the one call that
       // records the start, the `revising` the boundary sets and the cycle reads, and the halt's one print.
+      // 237 D10 shares the same boundary across refine, build, verify and wave admission.
       assert.ok(lines <= 2392, `packages/work-loop/src/commands/loop.mjs is ${lines} lines, above the 2392 at 237's start record — extract, or raise this bound with a reason`);
     },
   },

@@ -87,3 +87,12 @@ records that direction against the code it changes.
 - **Evidence:** session 06bb2662-6bc9-4730-9ecf-92094cf42397 2026-12-15T22:00Z ("If it's going to stop every milestone because it can't figure out what to do, then that's not really autonomous"); voice-vox-web 406, where six reviews in a row each found a different decision (D5 to D12) and the budget ran out every time
 - **Why:** The operator starts an autonomous run so that it does not stop for them. A reviewer that finds something new in every revision exhausts any fixed budget, so stopping at exhaustion makes every such milestone halt. Keeping with the budget named records the risk the run accepted, for the operator to review later.
 - **Taken:** session 06bb2662-6bc9-4730-9ecf-92094cf42397 2026-12-15T22:05Z
+
+## D10 · What does a loop do when a build or verify finds the owner's decision review owed?
+
+- **Stage:** refine
+- **Settles:** 237 Q1
+- **Decision:** The loop settles the owner's decision gate before every act, and again whenever a build or verify settle is refused `decision-review-missing`, exactly as it does at a refine boundary: it reviews, and an autonomous loop returns or keeps the findings (D9). Returned findings make the loop's next act a refine of the owner with `--revise-decisions`, after which it continues. A gate that refuses again on decisions it has already settled halts `decision-review-missing` instead of crashing. A refusal the gate cannot explain is rethrown.
+- **Evidence:** voice-vox-web 406, 2026-12-16T01:21Z: story 406/01's refine added refine-stage decisions D13 onwards, and the loop crashed (exit 1) on the refusal after 406/01's verify; packages/work-loop/src/commands/loop.mjs (the boundary ran on refine acts alone)
+- **Why:** A story's refine, build or verify may add a design decision to the owner's register, which makes its review owed again mid-walk. Settling it only at refine acts left the refusal uncaught.
+- **Taken:** session 06bb2662-6bc9-4730-9ecf-92094cf42397 2026-12-16T01:45Z

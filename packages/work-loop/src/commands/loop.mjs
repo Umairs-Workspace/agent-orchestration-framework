@@ -1069,7 +1069,7 @@ export function createLoopShell({
   // loop's `startedAt`, its level, the workspace, and whether it was a `Nothing to resume`. A body
   // that throws calls no sink: its death is the next `--resume`'s to report.
   async function runLoopBody(input, suppliedCtx = {}) {
-    const { boundaryProceeds, revisingBefore } = await import("../decision-review/boundary.mjs");
+    const { createDecisionGate } = await import("../decision-review/boundary.mjs");
     const { recordLoopStart } = await import("../loop-start.mjs");
     const end = { act: null, startedAt: null, level: null, workspace: null, nothingToResume: false };
     // `let`, for exactly one reassignment below: once the stop source is composed, every drive's
@@ -1574,10 +1574,8 @@ export function createLoopShell({
       const refineFirst = concurrency === REFINE_FIRST_CONCURRENCY && !resolved.direct;
       let phase = refineFirst ? "refine" : null;
       let refined = 0;
-      // A plan hand-off a lane returned (124/ADR-005 §5, at the wave grain): the act the next tick
-      // performs INSTEAD of asking `work:next` — the plan's refine, in the primary.
+      // A plan handoff or returned decision sends the next tick to refine in the primary.
       let pendingAct = null;
-      let revising = null; // 237 D6 — set by every refine act's boundary: `revisingBefore` in decision-review/boundary.mjs
       const haltOnDecision = async (owner, message) => {
         const halt = haltDecision("decision-review-missing", owner, "refine:decision-review");
         const state = endState({ ...resolved, loopRunId, next: null, act: halt,
@@ -1586,20 +1584,14 @@ export function createLoopShell({
         if (message) await report(message);
         return state;
       };
-      // The first turn of a cascade ends at Decide. Re-read the register after
-      // each authoring turn, before handing any unfinished contract to a writer.
-      const reviewBoundary = async (act, after) => {
-        if (act.phase !== "refine" || !checkDecisions || !coordinateDecision) return null;
-        const gate = await checkDecisions(ctx, act.ref, { inspect: true, choice: resolved.decisionReview });
-        if (!after) revising = revisingBefore({ autonomous: resolved.autonomous, gate });
-        if (!gate || (!after && (!gate.subject.owed || gate.returned.length))) return null;
-        const unfinished = await unrefinedStories(resolved.scope, ctx);
-        const answer = await coordinateDecision({ ref: gate.subject.owner, choice: gate.choice, checkpoint: resolved.scope,
-          unfinished, autonomous: resolved.autonomous, loopRunId, all: act.all === true || gate.checkpoint?.all === true }, ctx, "loop");
-        if (!after) revising = revisingBefore({ autonomous: resolved.autonomous, answer });
-        if (boundaryProceeds({ answer, after, autonomous: resolved.autonomous, revising })) { await narrate(answer.message); return null; }
-        return haltOnDecision(gate.subject.owner, answer.message);
-      };
+      const { gate: decisionGate, refused: refusedOnGate } = createDecisionGate({
+        autonomous: resolved.autonomous, halt: haltOnDecision, async narrate(answer) { await narrate(answer.message); },
+        check: ref => checkDecisions?.(ctx, ref, { inspect: true, choice: resolved.decisionReview }) ?? null,
+        coordinate: async (gate, all) => coordinateDecision({ ref: gate.subject.owner, choice: gate.choice, checkpoint: resolved.scope,
+          unfinished: await unrefinedStories(resolved.scope, ctx), autonomous: resolved.autonomous, loopRunId,
+          all: all || gate.checkpoint?.all === true }, ctx, "loop"),
+      });
+      ladderOptions.beforeVerify = decisionGate;
       const waveBounds = {
         heartbeatMs: stalenessMs,
         stalenessMs,
@@ -1649,6 +1641,8 @@ export function createLoopShell({
       if (preWalkHalt == null && input.resume === true) {
         const reentry = await reenterPrimaryAsks({ ctx, resumedAutonomous: resolved.autonomous, primaryRoot: ctx.workspace.projectRoot, scope: resolved.scope, items: resolved.resume.items, park, parkUat, ask, bookkeeping, ladderOptions, input, stalenessMs, ownerHorizon, narrate, factsFor });
         if (reentry.stopped) return await haltOnStop(null, reentry.ref, reentry.drive, reentry.parked);
+        if (reentry.gated?.halt) return reentry.gated.halt;
+        if (reentry.gated?.reroute) pendingAct = reentry.gated.reroute;
         preWalkHalt = reentry.halt;
       }
       // 222/02 (ADR-003) — a resume settles the code review its records still owe (a pass not yet run,
@@ -1712,14 +1706,9 @@ export function createLoopShell({
             return state;
           }
           if (built.outcome === "decision") {
-            const act = { act: "drive", ref: built.ref, phase: "refine" };
-            const stopped = await reviewBoundary(act, false);
-            if (stopped) return stopped;
-            const gate = await checkDecisions(ctx, built.ref, { inspect: true, choice: resolved.decisionReview });
-            if (gate?.returned.length) {
-              pendingAct = act;
-              phase = "refine";
-            } else if (gate?.subject.owed) return haltOnDecision(built.ref, gate.message);
+            const gated = await refusedOnGate(built.refusal, built.ref);
+            if (gated?.halt) return gated.halt;
+            if (gated?.reroute) { pendingAct = gated.reroute; phase = "refine"; }
             continue;
           }
           if (built.outcome === "handoff") {
@@ -1855,9 +1844,19 @@ export function createLoopShell({
         // 229/08 (ADR-003 §2) — THE STEPS THE PLAN PLACES BEFORE THIS DRIVE settle first: a benchmark before
         // verify, then each approval of the step. A parked approval waits as a session's question does.
         await checkDirectPlan(act.ref, facts.plan, invokeRegistered, ctx);
-        const boundary = await reviewBoundary(act, false);
-        if (boundary) return boundary;
-        if (act.phase === "build") await checkDecisions?.(ctx, act.ref, { choice: resolved.decisionReview });
+        const boundary = await decisionGate(act.ref, { refine: act.phase === "refine", all: act.all === true });
+        if (boundary?.halt) return boundary.halt;
+        if (boundary?.reroute) { pendingAct = boundary.reroute; continue; }
+        const revising = boundary?.revising ?? null;
+        if (act.phase === "build") {
+          try { await checkDecisions?.(ctx, act.ref, { choice: resolved.decisionReview }); }
+          catch (error) {
+            const gated = await refusedOnGate(error, act.ref);
+            if (gated.halt) return gated.halt;
+            pendingAct = gated.reroute ?? null;
+            continue;
+          }
+        }
         const stepped = await settleItemSteps(act, { facts }, bookkeeping, ctx, { ...ladderOptions, now: input.now });
         if (stepped != null) {
           if (stepped.parked != null && source.level() >= 1) return await haltOnStop(next, act.ref, null, [stepped.parked]);
@@ -2141,8 +2140,11 @@ export function createLoopShell({
         }
 
         if (phaseRun.outcome.outcome !== "done") continue;
-        const checkpoint = await reviewBoundary(act, true);
-        if (checkpoint) return checkpoint;
+        if (act.phase === "refine") {
+          const checkpoint = await decisionGate(act.ref, { refine: true, after: true, revising, all: act.all === true });
+          if (checkpoint?.halt) return checkpoint.halt;
+          if (checkpoint?.reroute) pendingAct = checkpoint.reroute;
+        }
         // REFINE's tally — what the phase's closing line reports and what decides whether the
         // loop has own writes to commit before the lanes are cut.
         if (phase === "refine" && act.phase === "refine") refined += 1;
@@ -2152,10 +2154,7 @@ export function createLoopShell({
           continue;
         }
         if (act.phase === "build") {
-          // THE LADDER, EXTRACTED (129/04, ADR-008 §3): grade delta, sampler, review gate, the
-          // bookkeeping maps and the cross to verify live in `src/loop/cycle.mjs` and run here
-          // against the PRIMARY workspace with `crossToVerify: true` — byte-identical under
-          // `sequential`. A halt is returned, never printed there: this shell prints the account.
+          // 129/04 ADR-008 §3 — settle the primary build and cross to verify unless held.
           const settled = await settleStoryCycle(phaseRun, bookkeeping, ctx, {
             ...ladderOptions,
             // 229/04 — a held run (a joint-gated range member) stops at review: no cross to verify.
@@ -2164,7 +2163,9 @@ export function createLoopShell({
             next,
             facts,
             gradeBaseline: gradeBaselines.get(act.ref) ?? null,
-          });
+          }).catch(async error => ({ gated: await refusedOnGate(error, act.ref) }));
+          if (settled.gated?.halt) return settled.gated.halt;
+          if (settled.gated?.reroute) pendingAct = settled.gated.reroute;
           // The cross to verify is the third drive site (ADR-003 §7): its settled run is read here
           // against the source before the ladder's own halt, so an interrupt over a `needs-input`
           // verify names the session, and a cancelled verify names its run.
