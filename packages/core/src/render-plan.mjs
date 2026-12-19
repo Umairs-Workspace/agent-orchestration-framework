@@ -1,7 +1,7 @@
 import path from "node:path";
-import { lstat, rm, rmdir } from "node:fs/promises";
+import { lstat, readFile, rm, rmdir } from "node:fs/promises";
 import { writeText } from "@aof/foundation/fs";
-import { hashContent, hashFileIfExists, LOCK_VERSION } from "./lock.mjs";
+import { hashContent, hashFileIfExists, matchesGuidanceHash, LOCK_VERSION } from "./lock.mjs";
 import { renderConfigOutputs } from "./adapters.mjs";
 import { resolvedPackageEntry } from "./packages.mjs";
 import { codexGuidanceScope } from "./model.mjs";
@@ -26,6 +26,11 @@ async function checkApplyTarget(output, options) {
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
   }
+}
+
+async function ownedGuidance(file, prior, currentHash) {
+  return prior?.resource?.guidance && (prior.hash === currentHash ||
+    matchesGuidanceHash(await readFile(file, "utf8"), prior.hash));
 }
 
 export async function planApplyActions(desiredOutputs, previousLock, options = {}) {
@@ -54,8 +59,10 @@ export async function planApplyActions(desiredOutputs, previousLock, options = {
         if (recovery?.hash === currentHash) prior = recovery;
         let prepared = output;
         if (coAuthoredOutput(output)) prepared = await mergeCoAuthoredOutput(output, prior);
-        else if (output.resource?.guidance && currentHash && (!prior?.resource?.guidance || currentHash !== prior.hash)) {
-          throw Object.assign(new Error("Unowned or edited guidance must be reconciled before applying the rule."), { code: "guidance-output-conflict" });
+        else if (output.resource?.guidance && currentHash) {
+          if (!await ownedGuidance(output.absolutePath, prior, currentHash)) {
+            throw Object.assign(new Error("Unowned or edited guidance must be reconciled before applying the rule."), { code: "guidance-output-conflict" });
+          }
         } else if (currentHash && !prior && !options.force) {
           throw new Error(`unowned target collides with ${output.path}; run with --force to overwrite it`);
         } else if (currentHash && prior && currentHash !== prior.hash && !options.force) {
@@ -145,7 +152,7 @@ export async function planApplyActions(desiredOutputs, previousLock, options = {
     }
 
     // Retiring a lesson can remove only its unchanged render, even under --force.
-    if (currentHash === prior.hash || (options.force && !prior.resource?.guidance)) {
+    if (currentHash === prior.hash || (options.force && !prior.resource?.guidance) || await ownedGuidance(absolutePath, prior, currentHash)) {
       actions.push({ ...action("delete", staleOutput, "previously generated file is no longer desired"),
         ...(owned(prior) ? { expectedCurrentHash: currentHash, targetDir: options.targetDir ?? process.cwd(), global: Boolean(options.global) } : {}) });
       continue;

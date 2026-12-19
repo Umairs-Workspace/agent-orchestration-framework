@@ -1,4 +1,5 @@
 import { commandError } from "@aof/contracts/error";
+import { parseStorySpan } from "./identity.mjs";
 import { qualifiedRefsIn } from "./declared-id.mjs";
 import { isLiveStreamRow, listItems } from "./discovery.mjs";
 import { extractAdrBlocks } from "./phase-brief.mjs";
@@ -173,7 +174,18 @@ function project(original, decision, records) {
   return text;
 }
 
-const affects = (row, ref) => row.owner === ref || row.affected.includes(ref) || row.affected.includes(ref.split("/")[0]);
+// Start and resume can select a range. Hold it only if it includes work
+// covered by the disputed choice. Compare numeric identities across padding.
+function affects(row, ref) {
+  const span = parseStorySpan(ref);
+  if (span) return span.driver === Number(row.owner) && row.affected.some(target => {
+    const story = parseStorySpan(target);
+    return target === row.owner || (story && story.lo <= span.hi && span.lo <= story.hi);
+  });
+  const range = /^(\d+)(?:-(\d+))?$/u.exec(ref);
+  if (range) return Number(range[1]) <= Number(row.owner) && Number(row.owner) <= Number(range[2] ?? range[1]);
+  return row.affected.includes(ref) || row.affected.includes(ref.split("/")[0]);
+}
 
 export async function currentDecisions(workDir, ref) {
   if (!workDir) return [];

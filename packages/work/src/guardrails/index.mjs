@@ -214,7 +214,11 @@ async function guardrail(input, ctx, testCommand, evaluation) {
     controls = await controlsFor(root, registers);
     const ok = passed(out, p) && landed(p, await current());
     const proof = { run: out.recorded?.id ?? null, exit: out.exit, cases: p.examples };
-    if (!ok) proof.reason = out.refusal?.message ?? "Expected the approved change and a fresh pass for each named case.";
+    if (!ok) {
+      proof.reason = out.refusal?.message ?? (out.runner?.outcome === "deadline-expired"
+        ? "The named test run exceeded its deadline. No verification verdict."
+        : "Expected the approved change and a fresh pass for each named case.");
+    }
     return record(ok ? "verified" : "failed", proof, ok ? promotion() : "none");
   }
   const lock = ".aof/guardrails/" + ref.item.replaceAll("/", "-") + ".lock";

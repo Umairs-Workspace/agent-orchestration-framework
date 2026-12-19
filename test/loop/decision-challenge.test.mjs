@@ -79,6 +79,7 @@ export const decisionChallengeTests = [
             { code: "decision-challenge-pending" });
           await assert.rejects(invoke("status", { ref: item.ref, status: "done" }), { code: "decision-challenge-pending" });
           await assert.rejects(resume({ dryRun: true }), { code: "decision-challenge-pending" });
+          await assert.rejects(invoke("resume", { ref: "07-09", dryRun: true }), { code: "decision-challenge-pending" });
           assert.equal(readFileSync(adr, "utf8"), original);
           const { projectRoot, workDir } = ctx.workspace;
           const replacement = "Bind the tool name at server level.";

@@ -3,6 +3,24 @@ doc: verification
 ---
 # 235 · Verification
 
+## Reassessment
+
+**18 December 2026 · Reopened.** The earlier acceptance below is historical.
+
+Inspection could claim protection after a replay missed a defect. A separate reproduction used the same workspace-prefixed flat TAP titles as verification. Replay treated both guarded runs as inconclusive because it expected bare names.
+
+Use delivery and replay evidence for inspection and the recovery list. A passing rerun cannot clear a recorded miss. Share example attribution between verification and paired replay. Require an unambiguous named case from the approved file and an isolated failure. A different file must not supply a positive result. Story 02 retains revision history and comparisons.
+
+The printing fixture exercised every stage from proposal through a missed defect. Real Node tests checked four independent replay copies. A separate simulated workspace report checked flat TAP names and refused evidence from another file.
+
+AOF run `20261218T150335244Z-cba9a7240605-6189` passed all 170 cases across 11 named suites covering 231–235 and 239. This was a fresh focused run. The regression gate and acceptance remain open.
+
+AOF doctor reported no errors. The repository numbering gap and partial dependency coverage remain.
+
+**Before acceptance**
+
+Demonstrate the paired project result on an executable baseline. The CRM depends on installed Vitest workspaces that are absent from a source-only replay copy. A preview, an inconclusive result or a passing verification alone cannot prove prevention. Keep missing baseline evidence visible.
+
 ## Fitness functions
 
 | id | enforced by | result | red probe |

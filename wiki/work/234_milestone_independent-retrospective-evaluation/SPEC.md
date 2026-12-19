@@ -3,10 +3,10 @@ type: milestone
 number: 234
 slug: independent-retrospective-evaluation
 title: "A fresh evaluator proposes prevention from the evidence"
-status: done
+status: in-progress
 owner: product-owner
 created: 2026-12-12
-updated: 2026-12-17
+updated: 2026-12-18
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/self-learning-harness.md
@@ -50,7 +50,7 @@ material to other repositories.
 
 ## Stories
 
-- [x] `00_story_evidence-packet` — Inspect the evidence before sharing it
+- [ ] `00_story_evidence-packet` — Inspect the evidence before sharing it
 - [x] `01_story_fresh-evaluation` — Ask a fresh evaluator for prevention
 - [x] `02_story_proposal-review` — Review proposals without losing dissent
 

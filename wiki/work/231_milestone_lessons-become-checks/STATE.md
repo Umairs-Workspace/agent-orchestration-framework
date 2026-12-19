@@ -3,7 +3,17 @@ doc: state
 ---
 # 231 · An operator correction becomes a regression check — State
 
+## Current status · 18 December 2026
+
+Reopened after the first project trial. Earlier sign-off remains in the history. Acceptance is pending a fresh review of the following work.
+
+- 231/00 — Recheck the review, registration, approval and withdrawal of an executable check across LF and CRLF checkouts. Demonstrate a real rejection and a legitimate pass with only the approved suite.
+
+See the [reassessment](VERIFICATION.md#reassessment) for evidence and remaining checks.
+
 ## Progress
+
+*The entries below record the original delivery. Current acceptance is pending.*
 
 231/00 implements the project check workflow. ADR-001 records the boundary between review and execution. The [printing service walkthrough](../../guardrails.md) explains how to review and withdraw a revision.
 

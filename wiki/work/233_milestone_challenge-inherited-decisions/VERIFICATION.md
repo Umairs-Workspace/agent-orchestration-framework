@@ -3,6 +3,24 @@ doc: verification
 ---
 # 233 · Verification
 
+## Reassessment
+
+**18 December 2026 · Reopened.** The earlier acceptance below is historical.
+
+The direct story and milestone checks passed in the original trial. A pending contradiction for 08/01 did not stop 08/00-01, 07-09 or the equivalent reference 8/1. A range could therefore escape the hold at the start or resume boundary.
+
+Compare numeric owners and test whether the selected interval includes affected work. Keep non-overlapping ranges and unaffected siblings available. Story 01 still owns review and attempt accounting. Story 02 still owns reconciliation and projection of the applicable clauses. The repair does not change either decision history or the operator’s settlement.
+
+The decision challenge, loop and effective decision tests covered padded references, overlapping and unrelated ranges, a held resume and release after reconciliation.
+
+AOF run `20261218T150335244Z-cba9a7240605-6189` passed all 170 cases across 11 named suites covering 231–235 and 239. This was a fresh focused run. The regression gate and acceptance remain open.
+
+AOF doctor reported no errors. The repository numbering gap and partial dependency coverage remain.
+
+**Before acceptance**
+
+Review range admission through the public lifecycle entry points, including resumption after reconciliation. A settled project decision alone is no reason to raise a new challenge.
+
 ## Fitness functions
 
 | id | enforced by | result | red probe |

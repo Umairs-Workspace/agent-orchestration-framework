@@ -4,6 +4,24 @@ updated: 2026-12-16
 ---
 # 239 · Efficient regression verification
 
+## Reassessment
+
+**18 December 2026 · Reopened.** The earlier acceptance below is historical.
+
+Guardrail verification widened a focused check to the whole project. After commit 069fbaca restricted verification to the named suite, the first project still had older build-harness and retrospective instructions on both Claude and Codex.
+
+Select the approved file through the project runner. Refuse missing selection support, spillover or ambiguous examples. The project-local update changed the four expected procedures, skipped 187 files and deleted none. Reinspection returned no deployment warnings on either checkout. Treat replay, proof and the milestone regression gate as distinct operations.
+
+The selection and focused fix tests covered named proof, spillover, ambiguous cases and refusal to widen a retry. The run below was scoped to AOF. No CRM proof or regression gate is implied.
+
+AOF run `20261218T150335244Z-cba9a7240605-6189` passed all 170 cases across 11 named suites covering 231–235 and 239. This was a fresh focused run. The regression gate and acceptance remain open.
+
+AOF doctor reported no errors. The repository numbering gap and partial dependency coverage remain. Without configured control runners or a rubric report, doctor could not verify registration of the three controls or match the nine stories to execution reports.
+
+**Before acceptance**
+
+Verify the approved project suite through the configured test command and inspect the selected file and both cases. No CRM feature run was launched during reassessment. The earlier timing exercise and regression record remain historical evidence.
+
 ## Fitness functions
 
 | id | enforced by | result | red probe |
@@ -152,8 +170,7 @@ startup as a source of delay without establishing a host-level cause.
 
 ## Harness follow-up
 
-On 18 December 2026, the original sign-off stayed closed. This is separate
-evidence for [D6](DECISIONS.md#d6--test-scope-during-harness-work).
+This evidence preceded the reopening of 239/03 and records the original basis for [D6](DECISIONS.md#d6--test-scope-during-harness-work).
 
 ### CRM selection replay
 

@@ -106,17 +106,24 @@ export function landed(p, current) {
     && current.fitness?.trim() === p.fitness.trim();
 }
 
+// Verification and replay must attribute the same runner output to the same
+// example. Flat TAP adds workspace, suite and timing information.
+export function exampleName(row, { check, examples }) {
+  if (row.file && row.file !== check.path) return null;
+  const names = Object.values(examples);
+  if (names.includes(row.name)) return row.name;
+  if (row.file !== check.path || typeof row.name !== "string") return null;
+  const title = row.name.replace(/ # time=[\d.]+ms$/u, "");
+  const matches = names.filter(name => title.endsWith(" > " + name));
+  return matches.length === 1 ? matches[0] : null;
+}
+
 export function passed(out, p) {
   if (!out.launched || out.exit !== 0 || out.runner?.outcome !== "exited" || out.runner.exitCode !== 0 ||
       !out.report?.ok || out.report.contradiction || out.report.failures.length ||
       out.selected.length !== 1 || out.selected[0] !== p.check.path || out.gate) return false;
   const examples = Object.values(p.examples).map(name => {
-    const matches = out.report.cases.filter(row => {
-      if (row.file && row.file !== p.check.path) return false;
-      if (row.name === name) return true;
-      // Flat TAP includes the workspace path, enclosing suites and elapsed time.
-      return row.file === p.check.path && row.name.replace(/ # time=[\d.]+ms$/u, "").endsWith(" > " + name);
-    });
+    const matches = out.report.cases.filter(row => exampleName(row, p) === name);
     return matches.length === 1 && matches[0].status === "passed" ? matches[0] : null;
   });
   return examples.every(Boolean) && new Set(examples).size === examples.length;

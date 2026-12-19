@@ -2,7 +2,7 @@
 // Planning is read-only. Every apply door uses the render-plan preflight before writing.
 import path from "node:path";
 import { lstat, readFile, realpath } from "node:fs/promises";
-import { hashContent, readLock, writeLock } from "./lock.mjs";
+import { hashContent, matchesGuidanceHash, readLock, writeLock } from "./lock.mjs";
 import { runtimeAssetRoot } from "./model.mjs";
 import { writeText } from "@aof/foundation/fs";
 import { CODEX_PROFILE } from "@aof/execution/codex-protocol-profile";
@@ -50,7 +50,7 @@ export async function prepareCodexWorktree(projectRoot, worktree) {
     if (entry.ownership?.kind === "guidance") {
       const start = current.indexOf(START), end = current.indexOf(END);
       const finish = end + END.length + (current[end + END.length] === "\r" ? 2 : current[end + END.length] === "\n" ? 1 : 0);
-      if (start < 0 || end < start || current.indexOf(START, start + START.length) >= 0 || current.indexOf(END, end + END.length) >= 0 || hashContent(current.slice(start, finish)) !== entry.ownership.hash) throw refusal(source, "source guidance drifted");
+      if (start < 0 || end < start || current.indexOf(START, start + START.length) >= 0 || current.indexOf(END, end + END.length) >= 0 || !matchesGuidanceHash(current.slice(start, finish), entry.ownership.hash)) throw refusal(source, "source guidance drifted");
       content = current.slice(start + START.length, end).replace(/^\r?\n/u, "");
     } else if (entry.ownership?.kind === "toml") {
       const found = tomlIndex(source, current);
@@ -179,13 +179,13 @@ function mergeGuidance(output, current, prior) {
     if (start < 0 || end < start || current.indexOf(START, start + START.length) >= 0 || current.indexOf(END, end + END.length) >= 0) throw refusal(output, "invalid or repeated AOF guidance block");
     const finish = end + END.length + (current[end + END.length] === "\r" ? 2 : current[end + END.length] === "\n" ? 1 : 0);
     const found = current.slice(start, finish);
-    if (prior?.ownership?.kind !== "guidance" || hashContent(found) !== prior.ownership.hash) throw refusal(output, "edited or unowned AOF guidance block");
+    if (prior?.ownership?.kind !== "guidance" || !matchesGuidanceHash(found, prior.ownership.hash)) throw refusal(output, "edited or unowned AOF guidance block");
     prefix = current.slice(0, start);
     suffix = current.slice(finish);
   } else if (prior?.ownership?.kind === "guidance") {
     throw refusal(output, "the recorded AOF guidance block was removed");
   } else if (prior) {
-    if (hashContent(current) !== prior.hash) throw refusal(output, "legacy AOF guidance was modified");
+    if (!matchesGuidanceHash(current, prior.hash)) throw refusal(output, "legacy AOF guidance was modified");
     prefix = "";
   }
   if (prefix && !prefix.endsWith("\n")) prefix += "\n";

@@ -3,10 +3,10 @@ type: milestone
 number: 233
 slug: challenge-inherited-decisions
 title: "New evidence can reopen an accepted decision"
-status: done
+status: in-progress
 owner: product-owner
 created: 2026-12-12
-updated: 2026-12-16
+updated: 2026-12-18
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/self-learning-harness.md
@@ -49,7 +49,7 @@ resolution of disputed product decisions.
 
 ## Stories
 
-- [x] `00_story_record-challenges` — Record reliance and hold affected work
+- [ ] `00_story_record-challenges` — Record reliance and hold affected work
 - [x] `01_story_review-contradictions` — Review a contradiction and ask the operator
 - [x] `02_story_reconcile-clauses` — Publish the applicable clauses after reconciliation
 

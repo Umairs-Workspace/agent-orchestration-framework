@@ -11,6 +11,8 @@ An operator may want both a mechanical check and a review question. Use the 231 
 
 Derive project rule resources from approved local revisions at project load. Do not write instructions into operator configuration. Apply them through the ordinary renderer, ownership checks and lock. Keep a literal directory as narrow as each adapter allows. Report lossy mapping. Revoke by withdrawing approval and reapplying. Runtime rules give ongoing context, while decision delivery still needs a phase brief.
 
+**Reassessment, 18 December 2026.** Compare only the existing approved guidance against its recorded hash after checkout conversion. Preserve the operator's surrounding text and the exact hash used to detect concurrent writes. The conversion does not confer ownership on a local file.
+
 ## ADR-003 · Resolve live work before each decision
 
 Match a bounded decision phrase, a project path and a phase together. Read the current work item, including declared areas and decisions discovered in refinement. A deterministic reader explains each match once. Supply this same information to direct work, resumed work and both runtime drivers. Associate source and claim with an item and an approved revision. Track presence separately from reviewer judgement. A local fixture cannot supply peer evidence. Evaluation of effectiveness and ADR disputes remain with later milestones.

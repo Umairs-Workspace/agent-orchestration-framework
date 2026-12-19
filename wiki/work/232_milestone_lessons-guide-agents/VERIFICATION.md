@@ -3,6 +3,24 @@ doc: verification
 ---
 # 232 · Verification
 
+## Reassessment
+
+**18 December 2026 · Reopened.** The earlier acceptance below is historical.
+
+An approved rule and its lesson were converted from LF to CRLF as in a fresh checkout. The previous code reported both installed runtimes as stale. Applying or withdrawing a converted rule could also conflict with the recorded ownership.
+
+Keep approval tied to the reviewed lesson and compare only owned guidance across line endings. Inspect, apply and withdraw Claude rules and Codex managed blocks without claiming the operator’s neighbouring text. Preserve exact hashes for unrelated assets and write conflict checks. Story 02 still requires the decision, area and phase to match. Its independent evidence tests cover direct entry and review.
+
+The two-runtime test converted the lesson and installed rules, reapplied and withdrew the rule, and checked adjacent operator text. The ownership and brief suites also cover edited output and claim scope.
+
+AOF run `20261218T150335244Z-cba9a7240605-6189` passed all 170 cases across 11 named suites covering 231–235 and 239. This was a fresh focused run. The regression gate and acceptance remain open.
+
+AOF doctor reported no errors. The repository numbering gap and partial dependency coverage remain.
+
+**Before acceptance**
+
+Review the ownership changes and demonstrate an approved rule reaching both runtimes after checkout conversion. The adopting project has no approved guidance. Do not infer live delivery from an empty inventory.
+
 ## Fitness functions
 
 | id | enforced by | result | red probe |

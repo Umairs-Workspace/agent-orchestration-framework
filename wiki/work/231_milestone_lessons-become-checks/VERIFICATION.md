@@ -3,6 +3,24 @@ doc: verification
 ---
 # 231 · Verification
 
+## Reassessment
+
+**18 December 2026 · Reopened.** The earlier acceptance below is historical.
+
+The original printing-service trial demonstrated a new check on one checkout convention. It did not test approval of the same reviewed files after Git converted their line endings. In the first adopting project, the stored registration fingerprint matched the CRLF version of the LF checkout.
+
+Compare the reviewed check, registration and lesson as checkout text. Keep the original JSON revision, event digests and concurrent-write checks intact. Missing files, new blank lines, stray carriage returns and substantive edits remain distinct. The historical event test exercises approval, verification and reversion across both forms.
+
+The printing fixture retained approval across line endings and rejected changed content. The permission test also checks that a timeout after a previous pass removes protection and identifies the deadline. The first combined run exposed a 15-second startup timeout in the fixture. Only the fixture now allows 60 seconds.
+
+AOF run `20261218T150335244Z-cba9a7240605-6189` passed all 170 cases across 11 named suites covering 231–235 and 239. This was a fresh focused run. The regression gate and acceptance remain open.
+
+AOF doctor reported no errors. The repository numbering gap and partial dependency coverage remain.
+
+**Before acceptance**
+
+After the operator decides on the exact project revision, demonstrate registration in the fitness register, positive and negative cases, and fresh checkout protection with memory disabled. The existing trial only established that two real checkouts recognise the same pending proposal.
+
 ## Verification evidence
 
 - 231/00 E1–E3 and E5–E6 — The temporary print project ran the real application command and Node TAP runner. The deferred and declined paths preserved the lesson and project code. A fresh Git clone with memory disabled passed with Oak Library and Birch Library job artwork. Each embedded logo produced exit 1 and the failing case `reject a shared logo`. Reversion restored the original lesson.

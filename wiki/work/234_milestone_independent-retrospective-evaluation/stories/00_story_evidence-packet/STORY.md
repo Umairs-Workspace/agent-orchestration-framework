@@ -4,10 +4,10 @@ number: 00
 slug: evidence-packet
 title: "Inspect the evidence before sharing it"
 parent: 234
-status: done
+status: in-progress
 owner: product-owner
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-18
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-001]
@@ -24,3 +24,7 @@ As an operator I want to preview the material a fresh evaluator can see so I can
 ## Tasks
 
 - [x] `tasks/00_evidence-packet.feature` — Inspect the evidence before sharing it
+
+## Reopened 18 December 2026
+
+Carry findings explicitly routed by the milestone register into the selected story’s evaluation. Exclude unrelated sibling evidence and distinguish unavailable execution evidence from a pass.

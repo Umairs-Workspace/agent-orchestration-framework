@@ -3,7 +3,17 @@ doc: state
 ---
 # 233 · New evidence can reopen an accepted decision
 
+## Current status · 18 December 2026
+
+Reopened after the first project trial. Earlier sign-off remains in the history. Acceptance is pending a fresh review of the following work.
+
+- 233/00 — Extend the affected-work check to story spans, milestone ranges and equivalent numeric references. Prove the disputed story stays held and unrelated siblings can proceed.
+
+See the [reassessment](VERIFICATION.md#reassessment) for evidence and remaining checks.
+
 ## Progress
+
+*The entries below record the original delivery. Current acceptance is pending.*
 
 All three stories passed independent AOF security review in an isolated checkout based on c70cd79957dfae2fd5dba69663b11dadfb7aabb0. AOF selected acceptance criteria. The connector walkthrough and all nine examples are executable.
 

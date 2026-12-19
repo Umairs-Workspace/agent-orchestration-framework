@@ -3,7 +3,17 @@ doc: state
 ---
 # 234 · A fresh evaluator proposes prevention from the evidence
 
+## Current status · 18 December 2026
+
+Reopened after the first project trial. Earlier sign-off remains in the history. Acceptance is pending a fresh review of the following work.
+
+- 234/00 — Carry findings explicitly routed by the milestone register into the selected story’s evaluation. Exclude unrelated sibling evidence and distinguish unavailable execution evidence from a pass.
+
+See the [reassessment](VERIFICATION.md#reassessment) for evidence and remaining checks.
+
 ## Progress
+
+*The entries below record the original delivery. Current acceptance is pending.*
 
 Promoted on 2026-12-12. AOF selected acceptance criteria. All three stories were built against 4d32a84c and passed their independent security reviews. The first and third each required a correction and an independent recheck.
 

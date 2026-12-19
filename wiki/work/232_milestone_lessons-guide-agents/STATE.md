@@ -3,7 +3,18 @@ doc: state
 ---
 # 232 · Relevant lessons reach Claude and Codex before they decide
 
+## Current status · 18 December 2026
+
+Reopened after the first project trial. Earlier sign-off remains in the history. Acceptance is pending a fresh review of the following work.
+
+- 232/00 — Recheck an existing approval against the same lesson after checkout conversion, including rollback.
+- 232/01 — Verify delivery, repeat application and withdrawal of converted Claude and Codex rules while preserving operator text and rejecting substantive edits.
+
+See the [reassessment](VERIFICATION.md#reassessment) for evidence and remaining checks.
+
 ## Progress
+
+*The entries below record the original delivery. Current acceptance is pending.*
 
 Refined against 9d14d0efe81b82dfcac162959e9a92048fce9e2b. AOF selected acceptance criteria and a security review for each story. Approval, native project rules and decision delivery have separate contracts. The archive example runs with memory off.
 

@@ -4,10 +4,10 @@ number: 00
 slug: protection-health
 title: "Find a lapse in protection"
 parent: 235
-status: done
+status: in-progress
 owner: product-owner
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-001]
@@ -24,3 +24,7 @@ As an operator I want to trace a recurrence to the broken link so I can repair t
 ## Tasks
 
 - [x] `tasks/00_protection-health.feature` — Find a lapse in protection
+
+## Reopened 18 December 2026
+
+Check that inspection, recall and the installed harness command agree about incomplete and ineffective guardrails, including after a green rerun.

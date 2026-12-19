@@ -9,6 +9,8 @@ An executing owner records a qualified ADR, an exact clause, its assumption, sup
 
 Assumption — a clause can be identified uniquely within the ADR. Evidence — the connector example singles out the binding clause. Two identical clauses would make that ambiguous, so refuse to guess.
 
+**Reassessment, 18 December 2026.** Apply the same hold to a single reference and to every supported range containing affected work. Compare the numeric milestone and story positions, so padding does not change the outcome.
+
 ## ADR-002 · Route the challenge through the independent coordinator
 
 Reuse 230's reviewer selection, checked report, owner lock, attempt accounting and token-bound question. Isolate that review from the ordinary owner decision set. A contradiction requires a human disposition even after a clean review. Neither suppression nor an autonomous run can decide it. Ask for an explicit reason and evidence to retain, or return the clause for a successor. A pending disposition still blocks affected work until reconciliation.

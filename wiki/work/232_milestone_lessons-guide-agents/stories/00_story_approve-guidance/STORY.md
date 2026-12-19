@@ -4,10 +4,10 @@ number: 00
 slug: approve-guidance
 title: "Review guidance alongside a project check"
 parent: 232
-status: done
+status: in-progress
 owner: product-owner
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-18
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-001]
@@ -28,3 +28,7 @@ As an operator I want to approve a scoped instruction, review question or eviden
 ## Notes
 
 Use the existing guardrail command and a separate guidance revision.
+
+## Reopened 18 December 2026
+
+Recheck an existing approval against the same lesson after checkout conversion, including rollback.

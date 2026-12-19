@@ -4,10 +4,10 @@ number: 01
 slug: render-project-rules
 title: "Apply the approved rule to Claude and Codex"
 parent: 232
-status: done
+status: in-progress
 owner: product-owner
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-18
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-002]
@@ -28,3 +28,7 @@ As a project maintainer I want to apply scoped rules with AOF and retain local i
 ## Notes
 
 Use the project rule renderer and the ordinary asset apply operation.
+
+## Reopened 18 December 2026
+
+Verify delivery, repeat application and withdrawal of converted Claude and Codex rules while preserving operator text and rejecting substantive edits.

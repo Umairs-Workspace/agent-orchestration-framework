@@ -72,6 +72,8 @@ export const effectiveDecisionTests = [{
       await assert.rejects(checkChallenges(workDir, "08/01"));
       await settle(request, runs);
       await checkChallenges(workDir, "08/02");
+      await checkChallenges(workDir, "08/01-02");
+      await checkChallenges(workDir, "07-09");
       assert.equal(await readFile(adr, "utf8"), original);
       const effective = (await currentDecisions(workDir))[0];
       assert.equal(effective.text, original.trim().replace(clause, replacement));

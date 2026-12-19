@@ -4,10 +4,10 @@ number: 00
 slug: review-a-check
 title: "Review and verify a project check"
 parent: 231
-status: done
+status: in-progress
 owner: product-owner
 created: 2026-12-16
-updated: 2026-12-16
+updated: 2026-12-18
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-001]
@@ -29,3 +29,7 @@ As an operator I want to turn one correction into a check I can review, prove an
 ## Notes
 
 D1 and D2 cover permission and choice. Use the printing service for a clean checkout proof.
+
+## Reopened 18 December 2026
+
+Recheck the review, registration, approval and withdrawal of an executable check across LF and CRLF checkouts. Demonstrate a real rejection and a legitimate pass with only the approved suite. If the test deadline expires, report the timeout and leave the check unverified.

@@ -3,6 +3,24 @@ doc: verification
 ---
 # 234 · Verification
 
+## Reassessment
+
+**18 December 2026 · Reopened.** The earlier acceptance below is historical.
+
+The first project’s complete milestone exceeded the 64 KiB evidence budget. The prescribed alternative, selecting an individual story, returned zero observations for both 15/01 and 15/06 even though their parent register assigned them findings. The previous fixture kept findings inside the story.
+
+Include parent findings routed explicitly to the selected story. Resolve the destination by table header and exclude siblings, ambiguous routes and references in the observation alone. Keep the packet size cap, execution evidence rules and operator permission boundaries. The local previews now return nine findings apiece for 15/01 and 15/06. Each reports no recorded story execution proof. Neither preview launched a model.
+
+The evidence packet test included the routed finding and excluded a sibling, a mention in the observation and a shared route. The execution evidence tests distinguished actual runs from declarations.
+
+AOF run `20261218T150335244Z-cba9a7240605-6189` passed all 170 cases across 11 named suites covering 231–235 and 239. This was a fresh focused run. The regression gate and acceptance remain open.
+
+AOF doctor reported no errors. The repository numbering gap and partial dependency coverage remain.
+
+**Before acceptance**
+
+Review the selected evidence against the owner register. The two remaining stories govern bounded evaluation and review of proposed changes. No fresh external opinion or adoption is claimed for this project.
+
 ## Fitness functions
 
 | id | enforced by | result | red probe |

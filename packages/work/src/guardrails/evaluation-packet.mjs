@@ -1,4 +1,4 @@
-import { fitnessDeclarations } from "../audit/controls.mjs";
+import { fitnessDeclarations, registerColumn } from "../audit/controls.mjs";
 import { idForm, registerDeclarations } from "../declared-id.mjs";
 import { listItems } from "../discovery.mjs";
 import { compileRawFeedback, compileFeedbackClassification } from "../feedback-records.mjs";
@@ -67,10 +67,18 @@ function decisions(text, ref, parent) {
   }).join("").trim();
 }
 
-function findings(packet, text, source) {
+function findings(packet, text, source, onlyRef) {
   const lines = (text ?? "").split(/\r?\n/u);
   for (const { id, line } of registerDeclarations(text, source)) {
-    if (id.startsWith("F-")) packet.observations.push({ kind: "finding", id: source + "#" + id,
+    if (!id.startsWith("F-")) continue;
+    if (onlyRef) {
+      // The observation can mention another story. Use only the explicit
+      // destination column and exclude ambiguous or shared routes.
+      const route = registerColumn(lines, line, /^\s*routed[- ]to\s*$/iu);
+      const owners = route?.match(/\b\d+\/\d+\b/gu);
+      if (!owners?.length || /\d+\/\d+-\d+/u.test(route) || !owners.every(owner => owner === onlyRef)) continue;
+    }
+    packet.observations.push({ kind: "finding", id: source + "#" + id,
       source: source + ":" + line, text: lines[line - 1] });
   }
 }
@@ -137,7 +145,10 @@ export async function evaluationPacket({ projectRoot: root, workDir }, { source:
       if (text) packet.decisions.push({ source: dir + "/" + name, text });
     }
     feedback(packet, await read(item, "FEEDBACK.ndjson"), dir + "/FEEDBACK.ndjson", parentOnly ? ref : null);
-    if (parentOnly) continue;
+    if (parentOnly) {
+      findings(packet, await read(item, "VERIFICATION.md"), dir + "/VERIFICATION.md", ref);
+      continue;
+    }
     if (item.type === "story") {
       const text = addressStory(await read(item, "STORY.md") ?? "");
       if (text) packet.decisions.push({ source: dir + "/STORY.md", text });

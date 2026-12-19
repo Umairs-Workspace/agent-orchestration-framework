@@ -4,10 +4,10 @@ number: 01
 slug: paired-replay
 title: "Measure the effect on a failure and a legitimate comparison"
 parent: 235
-status: done
+status: in-progress
 owner: product-owner
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-002]
@@ -24,3 +24,7 @@ As an operator I want paired observations so I can distinguish catches and false
 ## Tasks
 
 - [x] `tasks/00_paired-replay.feature` — Measure the effect on a failure and a legitimate comparison
+
+## Reopened 18 December 2026
+
+Exercise the same flat TAP output in proof and paired replay. Require a unique result from the intended suite and keep a missing baseline inconclusive.

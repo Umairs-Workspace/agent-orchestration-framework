@@ -65,7 +65,8 @@ async function printingService(body, test = {}) {
       memory: { backend: "none" },
       work: { dir: "./work", test: {
         command: "node", args: runner, selectArgs: ["{file}"], roots: ["test"],
-        deadlineMs: 15000, report: { format: "tap" }, ...test,
+        // A cold node --test launch starts a second Node process for the test file.
+        deadlineMs: 60000, report: { format: "tap" }, ...test,
       } },
     }));
     await write(`${item}/SPEC.md`, "---\ntype: milestone\nnumber: 01\nslug: printing\ntitle: Printing\nstatus: done\n---\n");
@@ -185,7 +186,28 @@ function replayFixture(extra, body) {
 
 export const guardrailTests = [
   {
-    name: "241/02 E1 · Resume the next outstanding action without treating a historical decision as protection",
+    name: "235/01 E1 · Paired replay recognises only the approved suite's unique flat TAP examples",
+    async run() {
+      const { runChecks } = await import("../src/guardrails/effectiveness/checks.mjs");
+      const { check, examples, registration } = proposal;
+      const plan = { check, registration, examples, files: [], prior: [], path: "engine.mjs", failure: "bad", legitimate: "ok" };
+      const ctx = { workspace: { config: {} } };
+      const exercise = async file => runChecks(plan, { run: async (_, { workspace }) => {
+        const bad = await readFile(path.join(workspace.projectRoot, plan.path), "utf8") === "bad";
+        const guarded = await readFile(path.join(workspace.projectRoot, check.path), "utf8").then(() => true, () => false);
+        const exit = Number(guarded && bad);
+        const cases = guarded ? Object.values(examples).map((name, i) => ({
+          file, name: file + " > feature > " + name + " # time=1.2ms", status: exit && !i ? "failed" : "passed",
+        })) : [{ name: "smoke", status: "passed" }];
+        return { launched: true, exit, selected: guarded ? [check.path] : [], runner: { outcome: "exited", exitCode: exit },
+          report: { ok: true, cases, failures: exit ? [{ case: cases[0].name, file }] : [] } };
+      } }, ctx);
+      assert.deepEqual((await exercise(check.path)).map(t => t.decision), ["allow", "reject", "allow", "allow"]);
+      assert.deepEqual((await exercise("other.test.ts")).filter(t => t.arm === "with").map(t => t.decision), [null, null]);
+    },
+  },
+  {
+    name: "235/00 E1 E3 · Resume the next outstanding action without treating a historical decision as protection",
     run: () => printingService(async ({ act, propose, write, cwd, env }) => {
       const { workDir, config } = await application.loadWorkspace(cwd, undefined, { env });
       const stage = async expected => {
@@ -204,7 +226,8 @@ export const guardrailTests = [
       for (const file of [proposal.check, proposal.registration]) await write(file.path, file.content);
       await write(register, originalRegister + proposal.fitness + "\n");
       await stage("implemented");
-      await act("verify", { revision, run: true });
+      const verified = await act("verify", { revision, run: true });
+      assert.equal(verified.status, "verified", JSON.stringify(verified.history.at(-1)));
       await stage("verified");
       await write("miss.json", JSON.stringify({
         files: ["job.json"], path: "engine.mjs", before: { check: null, registration },
@@ -219,11 +242,11 @@ export const guardrailTests = [
     }, { selectProgramArgs: ["--test", "--test-reporter=tap"] }),
   },
   {
-    name: "241/01 E1 E2 · An existing CRLF approval survives checkout, real drift does not",
+    name: "231/00 E4 E5 E6 · An existing CRLF approval survives checkout, real drift does not",
     run: () => printingService(async ({ cwd, act, propose, write, read }) => {
       const crlf = text => text.replaceAll("\n", "\r\n");
       const file = ".aof/guardrails/01-R1.json";
-      // Reproduce a pre-241 event, including its original evidence and snapshot hashes.
+      // Reproduce a legacy event, including its original evidence and snapshot hashes.
       const initial = (await propose()).history[0];
       const { before, toolchain } = initial;
       const { readLesson } = await import("../src/guardrails/project.mjs");
@@ -576,8 +599,17 @@ ${originalRegister}| FF-104 | 01/00 handles a blank job | test/render.test.mjs |
 | FF-105 | 01/01 checks billing commission | test/invoice.test.mjs | ADR-002 |
 `);
       await write(`${selected}/STORY.md`, (await read(`${selected}/STORY.md`)).replace("parent: 01", "parent: 01\nadrs: [ADR-001]"));
+      await write(`${item}/VERIFICATION.md`, [
+        "## Findings", "| ID | observed | routed-to | status |", "| --- | --- | --- | --- |",
+        "| F-02 | Blank artwork inherited a logo | 01/00 tasks/03 | closed |",
+        "| F-03 | Billing data | 01/01 tasks/03 | closed |",
+        "| F-04 | Mentions 01/00 but belongs elsewhere | 01/01 | closed |",
+        "| F-05 | Shared finding | 01/00-01 | open |",
+      ].join("\n"));
       const owner = await preview("01");
       const story = await preview("01/00");
+      assert.ok(story.observations.some(row => row.id.endsWith("#F-02")));
+      assert.doesNotMatch(JSON.stringify(story), /Billing data|belongs elsewhere|Shared finding/);
       assert.equal(owner.controls.length, 2);
       assert.deepEqual(story.controls.map(row => row.control), ["01/FF-104"]);
       assert.match(JSON.stringify(story), /Render one job/);

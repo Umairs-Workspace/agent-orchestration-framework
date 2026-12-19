@@ -9,6 +9,8 @@ Resolve the local owner and selected children through work discovery. Use the ob
 
 Assumption — the operator can recognise missing material in a preview. The existing grade, test and gate records carry results. A preview that presents a plan, override or a skipped run as passing would disprove the design.
 
+**Reassessment, 18 December 2026.** A story preview also reads its parent's findings register. Include an observation only when the destination column identifies the selected story alone. Keep the original source line and finding ID. Do not treat the parent’s regression status as execution evidence for the story.
+
 ## ADR-002 · Keep evaluation separate from execution
 
 A direct operator request names Claude or Codex and opts into one fresh call. Use the bounded one-shot model launcher, an empty working directory, a fixed instruction and strict output schema. Report no findings, missing evidence, incomplete evaluation or findings explicitly. Ask for causal reasoning, who owned the faulty assumption, what checks missed and an earlier signal. Prefer repairs, then deterministic checks, then focused guidance or review. Require scope, limits and supporting references. Allow leaving a sound design alone.

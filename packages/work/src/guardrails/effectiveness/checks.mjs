@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { readText, saveText } from "../project.mjs";
-import { checkoutText, digest, matchesText, requireThat } from "../proposal.mjs";
+import { checkoutText, digest, exampleName, matchesText, requireThat } from "../proposal.mjs";
 
 const limit = 256 * 1024;
 const bounded = text => typeof text === "string" && Buffer.byteLength(text) <= limit;
@@ -59,8 +59,9 @@ export async function prepareChecks(workspace, draft, pair, inputPath) {
 function grade(out, plan, arm, example) {
   const { runner, report } = out;
   const { reject, allow } = plan.examples;
-  const cases = (report?.cases ?? []).filter(row => row.name === reject || row.name === allow)
-    .map(({ name, status }) => ({ name, status }));
+  const matched = (report?.cases ?? []).map(row => ({ row, name: exampleName(row, plan) }))
+    .filter(match => match.name !== null);
+  const cases = matched.map(({ name, row }) => ({ name, status: row.status }));
   const discovered = out.selected?.includes(plan.check.path) === true;
   const selected = discovered && [reject, allow].every(name => cases.filter(row => row.name === name).length === 1)
     && cases.every(row => ["passed", "failed"].includes(row.status));
@@ -76,14 +77,19 @@ function grade(out, plan, arm, example) {
     !report.cases.some(c => c.status === "failed")) {
     return { ...proof, decision: "allow", reason: null };
   }
-  if (report.failures.some(row => ![reject, allow].includes(row.case))) return unknown("Unrelated failure.");
+  const failures = report.failures.map(failure => {
+    if (failure.file && failure.file !== plan.check.path) return null;
+    const hits = matched.filter(({ row }) => row.status === "failed" && row.name === failure.case);
+    return hits.length === 1 ? hits[0].name : null;
+  });
+  if (failures.includes(null)) return unknown("Unrelated failure.");
   if (!selected) {
     return { ...unknown("Check skipped or named cases missing, skipped or ambiguous."), skipped: true };
   }
   if (green && cases.every(row => row.status === "passed")) return { ...proof, decision: "allow", reason: null };
   const failed = cases.filter(row => row.status === "failed");
   if (out.exit === 1 && runner.exitCode > 0 && report.failures.length === 1 && failed.length === 1 &&
-    report.failures[0].case === failed[0].name && (example === "legitimate" || failed[0].name === reject)) {
+    failures[0] === failed[0].name && (example === "legitimate" || failed[0].name === reject)) {
     return { ...proof, decision: "reject", reason: null };
   }
   return unknown("Failure does not isolate the expected rejection.");

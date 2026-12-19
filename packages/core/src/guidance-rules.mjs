@@ -2,6 +2,7 @@ import path from "node:path";
 import { lstat } from "node:fs/promises";
 import { listApprovedGuidance, readGuardrailText } from "@aof/work/guardrails";
 import { aofDirForConfig } from "./workspace.mjs";
+import { matchesGuidanceHash } from "./lock.mjs";
 import { workDirFor } from "./aof-gitignore.mjs";
 
 // Keep each directory independent. A single Codex rule with multiple paths
@@ -73,7 +74,7 @@ export async function guidanceDelivery(workspace, source) {
       const text = await readGuardrailText(projectRoot, output.path.split(path.sep).join("/"), 1024 * 1024);
       if (text === null) return "absent";
       if (output.runtime === "codex") return guidanceBlockState(output, text);
-      return text === output.content ? "current" : "stale";
+      return matchesGuidanceHash(text, output.hash) ? "current" : "stale";
     } catch (error) {
       return error.code === "ENOENT" ? "absent" : "stale";
     }

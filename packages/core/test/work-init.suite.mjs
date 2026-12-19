@@ -301,7 +301,7 @@ async function withHarness(body) {
 
 const harnessTests = [
   {
-    name: "241/02 E2 · inventory warns about both stale and missing procedures without updating them",
+    name: "240/01 · inventory warns about both stale and missing procedures without updating them",
     run: () => withHarness(async ({ project, cli, write }) => {
       cli("init", "--runtime", "claude,codex");
       const inspect = () => cli("review", "--inventory");

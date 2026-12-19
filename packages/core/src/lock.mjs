@@ -8,6 +8,12 @@ export function hashContent(content) {
   return `sha256:${createHash("sha256").update(content, "utf8").digest("hex")}`;
 }
 
+// Rendered guidance is LF. Allow Git checkout conversion only when the
+// recorded hash still owns the text. Other assets retain exact byte checks.
+export function matchesGuidanceHash(text, expected) {
+  return hashContent(text) === expected || hashContent(text.replaceAll("\r\n", "\n")) === expected;
+}
+
 export async function readLock(lockPath) {
   try {
     return await readJson(lockPath);

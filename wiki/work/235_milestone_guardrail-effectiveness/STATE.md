@@ -3,7 +3,18 @@ doc: state
 ---
 # 235 · The operator can tell whether a guardrail still works
 
+## Current status · 18 December 2026
+
+Reopened after the first project trial. Earlier sign-off remains in the history. Acceptance is pending a fresh review of the following work.
+
+- 235/00 — Check that inspection, recall and the installed harness command agree about incomplete and ineffective guardrails, including after a green rerun.
+- 235/01 — Exercise the same flat TAP output in proof and paired replay. Require a unique result from the intended suite and keep a missing baseline inconclusive.
+
+See the [reassessment](VERIFICATION.md#reassessment) for evidence and remaining checks.
+
 ## Progress
+
+*The entries below record the original delivery. Current acceptance is pending.*
 
 All three stories passed focused verification and independent security review. The [operator walkthrough](../../guardrail-effectiveness.md) covers diagnosis, paired trials and revision decisions. See [verification](VERIFICATION.md) for the live comparison and [regression](REGRESSION.md) for the gate result.
 

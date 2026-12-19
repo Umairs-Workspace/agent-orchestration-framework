@@ -50,7 +50,11 @@ doc: decisions
 
 ## D6 · Test scope during harness work
 
-- **Stage** — Follow-up on 18 December 2026, approved by the operator after the CRM trial.
-- **Decision** — Replace 231 ADR-001’s whole-project verification step with a fresh named run of the approved check. Retain review, exact revision and registration checks, both example outcomes and execution permission. A broader run requires its own explanation and approval. The isolated replay in 235 continues to compare the prepared examples with and without the control.
+- **Stage:** verify
+- **Settles:** Which tests may run when verifying an approved guardrail
+- **Decision:** Replace 231 ADR-001’s whole-project verification step with a fresh named run of the approved check. Retain review, exact revision and registration checks, both example outcomes and execution permission. A broader run requires its own explanation and approval. The isolated replay in 235 continues to compare the prepared examples with and without the control.
+- **Evidence:** VERIFICATION.md#crm-selection-replay, commit 069fbaca
+- **Why:** The harness record widened the suggested set from 87 to 317 suites even though the source changes were identical. Proof must stay scoped to the operator's selection.
+- **Taken:** Operator instruction after the CRM trial on 18 December 2026, implemented in 069fbaca
 - **Selection** — Only recognized guardrail, guidance, replay and evaluation histories with no detected consumer are bookkeeping. Preserve explicit mappings, policy and actual consumer edges. Keep unknown files conservative. A history-only diff can have no suggested suites. That supplies no acceptance evidence.
 - **Boundary** — The harness procedure governs the assistant’s requests. An independently launched shell command or CI job remains outside that procedure. An unresolved scope or a declined test leaves the corresponding requirement open.

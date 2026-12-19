@@ -7,7 +7,7 @@ parent: 239
 status: done
 owner: product-owner
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-18
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-002]

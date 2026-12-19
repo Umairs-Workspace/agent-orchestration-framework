@@ -3,7 +3,17 @@ doc: state
 ---
 # 239 · Verify changes without repeating unnecessary tests — State
 
+## Current status · 18 December 2026
+
+Reopened after the first project trial. Earlier sign-off remains in the history. Acceptance is pending a fresh review of the following work.
+
+- 239/03 — Confirm that real-project guardrail verification selects only the reviewed suite. Check both installed procedures and refuse a wider fallback when selection fails.
+
+See the [reassessment](VERIFICATION.md#reassessment) for evidence and remaining checks.
+
 ## Progress
+
+*The entries below record the original delivery. Current acceptance is pending.*
 
 All nine stories reached done through AOF. The final build walk returned
 an empty wave and no held stories. AOF accepted 239 on cbf55507 in run 20261216T003724486Z-0003.

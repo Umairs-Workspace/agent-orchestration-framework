@@ -3,10 +3,10 @@ type: milestone
 number: 231
 slug: lessons-become-checks
 title: "An operator correction becomes a regression check"
-status: done
+status: in-progress
 owner: product-owner
 created: 2026-12-12
-updated: 2026-12-16
+updated: 2026-12-18
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/self-learning-harness.md
@@ -48,7 +48,7 @@ and distribution to other repositories.
 
 ## Stories
 
-- [x] `00_story_review-a-check` — Review, verify and withdraw a project check from a retrospective.
+- [ ] `00_story_review-a-check` — Review, verify and withdraw a project check from a retrospective.
 
 ## Dependencies
 

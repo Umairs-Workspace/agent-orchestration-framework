@@ -28,6 +28,11 @@ async function fixture(body) {
     async run(input) {
       state.calls++;
       assert.deepEqual(input, { files: [proposal.check.path], reason: "Verify guardrail " + source, fresh: true });
+      if (state.status === "timeout") return {
+        launched: true, selected: [proposal.check.path], exit: 1,
+        runner: { outcome: "deadline-expired", exitCode: null },
+        report: { ok: false, failures: [], cases: [] },
+      };
       return {
         launched: true, selected: [proposal.check.path], exit: state.status === "failed" ? 1 : 0,
         runner: { outcome: "exited", exitCode: 0 },
@@ -260,13 +265,14 @@ export const archTests = [
       const { revision } = await propose(proposal);
       await act("approve", { revision });
       await write(proposal.check.path, proposal.check.content);
-      for (const status of ["failed", "passed", "skipped"]) {
+      for (const status of ["failed", "passed", "timeout", "skipped"]) {
         state.status = status;
         const proof = await act("verify", { revision, run: true });
         assert.equal(proof.protected, status === "passed");
+        if (status === "timeout") assert.match(proof.history.at(-1).reason, /deadline/);
         assert.equal(await read(), proof.protected ? original.replace(/none\r\n$/u, "control:07/FF-71\r\n") : original);
       }
-      assert.equal(state.calls, 3);
+      assert.equal(state.calls, 4);
     }),
   },
 ];

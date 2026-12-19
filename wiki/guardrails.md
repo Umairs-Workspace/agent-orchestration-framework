@@ -183,8 +183,10 @@ aof assets apply --dry-run
 aof assets apply
 ```
 
-The rule goes into a Claude rule file for `src/archive/**` and a managed section of
-`src/archive/AGENTS.md` for Codex. Keep operator text outside that section.
+In this example, Claude receives a rule for `src/archive/**`. Codex receives
+a managed section in the example project's `AGENTS.md` inside `src/archive`.
+Keep operator text outside that section. Converting LF to CRLF at checkout
+preserves ownership. Editing the managed text requires reconciliation.
 If a selector such as `src/archive/*.mjs` loses precision on Codex, AOF reports it.
 The directory is the native scope and the narrower condition remains in the text.
 For a revision approved more than once, [preview retirement and confirm its fingerprint](guardrail-effectiveness.md). For a single approval, use `aof guardrail revert 01/R1 --guidance --revision "$revision" --reason "Supplier retired"`

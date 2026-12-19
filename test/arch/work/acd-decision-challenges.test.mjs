@@ -47,8 +47,8 @@ export const challengeTests = [{
       assert.deepEqual(inventory.samples.challenges.filter(row => row.pending),
         [{ owner: "08", decision: "06/ADR-001", kind: "contradiction", pending: true }]);
       assert.deepEqual(state.pending.map(row => row.id), [first.id]);
-      for (const ref of ["08", "08/01"]) await assert.rejects(checkChallenges(workDir, ref), { code: "decision-challenge-pending" });
-      for (const ref of ["06", "08/00"]) await checkChallenges(workDir, ref);
+      for (const ref of ["08", "08/01", "08/00-01", "07-09", "8/1"]) await assert.rejects(checkChallenges(workDir, ref), { code: "decision-challenge-pending" });
+      for (const ref of ["06", "08/00", "08/02-03", "09-10"]) await checkChallenges(workDir, ref);
       assert.equal(await readFile(file, "utf8"), original);
       for (const basis of ["objective", "principle"]) await report({ ...conflict, role: "QA", phase: "verify", basis });
     } finally { await rm(projectRoot, { recursive: true, force: true }); }

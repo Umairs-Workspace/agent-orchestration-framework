@@ -13,6 +13,12 @@ Before reading sessions or changing anything run `aof harness review --inventory
 - **Review** is strictly read-only. Assess the existing interventions against the history. Do not write files or receipts, run tests, call another evaluator or apply changes. Stop after the assessment.
 - **Extend** preserves existing and pending work. Look for gaps and repairs. Never replace, retire, restore or duplicate a proposal silently.
 
+### Resume before reading more history
+
+Show inventory `warnings` and each entry in `attention` before requesting session access. For stale instructions recommend `aof work update --dry-run`, preserve local overrides and ask before updating. Never force an update. Keep Review read-only.
+
+In Extend, offer to resume, explicitly set aside, or stop for each outstanding check before mining more history. Use `aof guardrail inspect <source> --json` and `aof guardrail diagnose <source> --json`. Compare the exact revision again before acting. A proposed revision needs a decision. An approved one needs its reviewed edits. An implemented one needs fresh verification of its named suite. A verified decision can still be stale, skipped or ineffective. Repair the cause before adding anything else. Follow section 4 for approvals and proof. Preserve deferred and declined decisions. If the operator only wants recovery, stop after reporting the outcome.
+
 ## 2. Agree on the evidence
 
 Explain which runtime stores and exact checkout will be sampled. Ask before scanning. On refusal stop. Run `aof harness review --sessions --json` and show coverage, omissions and date range by runtime. Prefer earlier sessions over the current interaction. Identify the sample by runtime, modification date, opaque ID and turn count. Missing history is a valid outcome. Never open the raw logs.
@@ -30,6 +36,16 @@ Show at most three strongest recommendations at a time. For each give the incide
 ## 4. Build only what the operator selects
 
 Ask which to accept for preparation, edit, defer or dismiss. Leave unselected items untouched. For each selection show the exact sanitized wording, owner, files and intended action before writing. Get approval for those writes. Recheck the inventory and matching history for drift. Stop on a changed decision, stale revision or collision. Use new project-relative scratch files for approved inputs only. Never overwrite operator files. Clean up only scratch files created by this invocation.
+
+### Choose tests before running them
+
+In Build or Extend, separate proof of the approved check from testing application changes. Record the starting Git revision before editing. Read the project's `work.test.instructions` and compare local handover rules, including `CLAUDE.md` and `AGENTS.md`. Surface conflicts before execution. An instruction to run everything does not supply consent.
+
+- For the approved check alone, show the exact suite path and request separate permission for that suite. `aof guardrail verify` requests only that file. If it cannot be selected, stop and report the gap.
+- For application changes, use `aof test --suggest --item <milestone> --base <revision> --json` with the actual owning milestone and change base. Without an owning milestone use `aof test --suggest --json` before committing and compare with the complete diff. Include shared consumers and mapped checks. Compare required checks with current evidence. Explain omissions, unknowns and any runner that widens filename filters. Show the smallest reliable selection and ask before running `aof test <suite>… --reason "<why>"`. After a failure preview `aof test --failed --dry-run` first.
+- Before any broader run, including every feature suite, full regression, a retry or an equivalent direct runner command, explain the uncovered risk, additional suites, estimated cost or uncertainty and narrower alternatives. Obtain separate explicit approval for that scope and wait. Respect pending requests and declines across sessions. Never substitute a shell command to bypass them. Preserve required gates and report outstanding coverage when permission is absent.
+
+### Apply the selected intervention
 
 - **Source lesson.** Reuse the owning lesson when possible. For a new lesson identify a live numbered acceptance-criteria milestone or story. If none exists, offer the existing add-milestone workflow with `--delivery acceptance-criteria --in-stream`, with explicit approval of its scope and promotion first. Never invent a ref, rewrite archived work or backfill an accepted spec. Capture approved feedback with `aof work feedback <item> --note "<approved summary>" --actor <actor> --refs "<opaque references>"`. Follow the installed retrospective procedure for recall, recurrence, attribution, appending a stable R number, recording both recalls and indexing. Keep promotion at `none` until verified. Use the actual resulting `<item>/R<n>` as source. Stop if no eligible source exists.
 - **Independent evaluation (234).** Offer a fresh opinion on the selected incident. Preview `aof guardrail evaluate <item> --json` and review the exact outgoing evidence, sensitivity, runtime and cost. Only on separate explicit permission run `aof guardrail evaluate <item> --run --runtime <runtime> --revision <preview revision> --json`. Inspect evaluations again. Keep dissent and incomplete results visible. A selected opinion uses `--evaluation <opinion-id>` and only the matching implementation fields in the proposal. Opinions never approve changes.

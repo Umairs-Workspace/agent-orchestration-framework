@@ -36,6 +36,25 @@ async function replacement({ write, act }, revision) {
 
 export const guidanceRuleTests = [
   {
+    name: "232/01 E1 E2 · A converted checkout preserves approved rules, operator text and withdrawal",
+    run: () => archiveProject(async ({ projectRoot, approve, act, read, write }) => {
+      await write(agents, operator);
+      const revision = await approve();
+      const rule = claudeFile(await apply(projectRoot));
+      const crlf = text => text.replaceAll("\n", "\r\n");
+      for (const file of [rule, agents, "work/01_milestone_archive/RETROSPECTIVE.md"]) {
+        await write(file, crlf(await read(file)));
+      }
+      assert.equal((await act("inspect")).active, true);
+      assert.deepEqual((await act("diagnose")).delivery, { claude: "current", codex: "current" });
+      await apply(projectRoot);
+      await act("revert", { revision, reason: "Supplier retired" });
+      await apply(projectRoot);
+      assert.equal(await read(agents), crlf(operator));
+      await assert.rejects(read(rule), { code: "ENOENT" });
+    }),
+  },
+  {
     name: "235/02 E1 E2 E3 · Compare the same decisions across approvals and keep a changed case separate",
     run: () => archiveProject(async project => {
       const { approve, act, ctx, write } = project;
@@ -120,6 +139,8 @@ export const guidanceRuleTests = [
       await apply(projectRoot);
       await assert.rejects(read(rule), { code: "ENOENT" });
       assert.equal(await read(scoped), operator);
+      const converted = original.replaceAll("\n", "\r\n");
+      await write(lesson, converted);
       const rollback = { revision, target: first, reason: "Original supplier returned." };
       const { fingerprint } = await act("rollback", rollback);
       assert.ok(fingerprint);
@@ -133,7 +154,7 @@ export const guidanceRuleTests = [
       await apply(projectRoot);
       assert.ok((await read(rule)).includes(broad));
       assert.ok((await read(agents)).includes(broad));
-      assert.equal(await read(lesson), original);
+      assert.equal(await read(lesson), converted);
       const { history } = await act("inspect");
       assert.ok(history.some(row => row.revision === revision && row.status === "retired"));
     }),

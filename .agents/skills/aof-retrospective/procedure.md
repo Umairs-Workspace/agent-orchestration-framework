@@ -166,7 +166,9 @@ query text and every returned line. Step 6 records it, and never re-runs the rec
    install tools or change permissions. After approval, land the exact files and the
    `ARCHITECTURE.md` fitness row through project review. Only with separate execution
    permission and outside story work, run
-   `aof guardrail verify 01/R1 --revision <revision> --run` for fresh whole-project checks.
+   `aof guardrail verify 01/R1 --revision <revision> --run` for the approved suite only.
+   If selection is unavailable, stop. Explain any wider test scope and obtain separate
+   explicit approval before running it.
    Let successful verification write the promotion. For withdrawal, reverse the edits
    through review before `aof guardrail revert 01/R1 --revision <revision> --reason "<why>"`.
    Inspect again and report `protected` and the decision history.

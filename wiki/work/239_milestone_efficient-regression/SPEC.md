@@ -4,10 +4,10 @@ delivery: acceptance-criteria
 number: 239
 slug: efficient-regression
 title: "Verify changes without repeating unnecessary tests"
-status: done
+status: in-progress
 owner: product-owner
 created: 2026-12-15
-updated: 2026-12-16
+updated: 2026-12-18
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/research/RESEARCH-test-selection-and-regression.md
@@ -71,7 +71,7 @@ repositories as part of capturing this work.
 - [x] `00_story_adopt-existing-test-maps` — Adopt the workflow without remapping tests.
 - [x] `01_story_explain-test-selection` — Explain the proposed checks during refinement.
 - [x] `02_story_evaluate-selection` — Catch missed regressions before trusting automatic selection.
-- [x] `03_story_check-focused-fixes` — Check a fix with the smallest reliable test run.
+- [ ] `03_story_check-focused-fixes` — Check a fix with the smallest reliable test run.
 - [x] `04_story_reuse-valid-evidence` — Run only the checks still needed for sign-off.
 - [x] `05_story_respect-gate-decisions` — Stop repeated requests for the same full run.
 - [x] `06_story_resume-interrupted-tests` — Recover verified progress after an interruption.

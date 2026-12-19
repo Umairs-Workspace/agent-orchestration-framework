@@ -253,6 +253,13 @@ const isSeparatorRow = (cells) => cells.length > 0 && cells.every((cell) => /^\s
 // column", which is a defect in the instrument, not in the register. The walk still
 // stops at any other non-table line (an h2, a rule, prose, a comment's tail), so it
 // cannot wander into a different table's header past intervening text.
+export function registerColumn(lines, lineNumber, pattern) {
+  const header = headerCellsAbove(lines, lineNumber);
+  const cells = tableCells(lines[lineNumber - 1]);
+  if (!header || cells?.length !== header.length) return null;
+  return cells[columnIndex(header, pattern)]?.trim() ?? null;
+}
+
 function headerCellsAbove(lines, lineNumber) {
   let header = null;
   for (let index = lineNumber - 2; index >= 0; index -= 1) {
