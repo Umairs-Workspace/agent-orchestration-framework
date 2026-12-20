@@ -42,7 +42,7 @@ function recordDocOf(item) {
 // WHICH COMMIT IS THE BASE. `working` is the story or task whose run is open; `root` the red a fix
 // round follows, whose gate record names its milestone; `items` the stream, to find that milestone.
 // Answers `{ sha, from }`, or `{ sha: null, reason }` when there is no base to measure against.
-async function resolveBase({ projectRoot, working = null, root = null, items = [], launch = runBounded } = {}) {
+async function resolveBase({ projectRoot, working = null, root = null, items = [], launch = runBounded, preflight = false } = {}) {
   let item = working;
   if (item == null && root?.source === "gate" && root.item != null) item = items.find((entry) => entry.ref === root.item) ?? null;
   if (item != null) {
@@ -50,6 +50,18 @@ async function resolveBase({ projectRoot, working = null, root = null, items = [
     if (doc == null) return { sha: null, reason: `${item.ref} is a ${item.type}, which has no record doc to date its base from` };
     const added = await git(["log", "--diff-filter=A", "-1", "--format=%H", "--", doc], projectRoot, launch);
     if (!added.ok || added.stdout === "") return { sha: null, reason: `${posix(path.relative(projectRoot, doc))} has no commit that added it, so ${item.ref} has no base yet` };
+    // A first gate must include code shipped in the same commit as the SPEC.
+    // Only an isolated SPEC addition can itself serve as the comparison point.
+    if (preflight) {
+      const history = await git(["rev-list", "--parents", "-1", added.stdout], projectRoot, launch);
+      const [commit, parent, merge] = history.stdout?.split(" ") ?? [];
+      if (commit !== added.stdout || !parent || merge) return { sha: null, reason: "No unique SPEC parent" };
+      const diff = await git(["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-only",
+        "-z", parent, commit, "--"], projectRoot, launch);
+      if (!diff.ok || diff.stdout !== posix(path.relative(projectRoot, doc)) + "\0") {
+        return { sha: parent, from: "parent of the SPEC commit" };
+      }
+    }
     return { sha: added.stdout, from: `${item.ref}'s ${path.basename(doc)}` };
   }
   const status = await git(["status", "--porcelain"], projectRoot, launch);

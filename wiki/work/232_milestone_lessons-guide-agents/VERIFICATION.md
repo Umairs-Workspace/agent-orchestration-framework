@@ -3,6 +3,12 @@ doc: verification
 ---
 # 232 · Verification
 
+## Project trial for milestone 21
+
+**20 December 2026 · Focused verification**
+
+The installation tests in `test/bundle/continue-verify-autonomous-prose.test.mjs` found both steps in Claude Code, Codex and OpenCode for prompt versions 1 and 2. No live project assets were refreshed. A live decision by each runtime still needs separate evidence.
+
 ## Project trial for milestone 20
 
 **19 December 2026 · Focused verification**

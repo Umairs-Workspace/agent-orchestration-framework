@@ -3,6 +3,12 @@ doc: verification
 ---
 # 235 · Verification
 
+## Project trial for milestone 21
+
+**20 December 2026 · Observation only**
+
+Workforce recorded 23 recall events and indexed four new lessons. Delivery of `13/R1` was current for Claude Code and Codex. The diagnosis remained unknown with `protected: false` because no paired replay existed. A green gate and a matching rule in a preview do not establish prevention. Keep acceptance open.
+
 ## Project trial for milestone 20
 
 **19 December 2026 · Focused verification**

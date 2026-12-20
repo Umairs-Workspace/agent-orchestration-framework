@@ -10,9 +10,11 @@ import { archivedCitationOf, resolveCitedPath } from "../cited-path-resolve.mjs"
 import { itemInScope } from "../ref-scope.mjs";
 import { ARCHIVE_ROOT, RECORD_DOC_BY_TYPE } from "../identity.mjs";
 import { isLiveStreamRow } from "../discovery.mjs";
+import { isOpen } from "../lifecycle.mjs";
 import { readWorkItemView } from "../store/work-item-store.mjs";
 import { LESSON_QUALIFIER_EXAMPLE, lessonMetaProblems } from "../memory-vocabulary.mjs";
 import { readLessonSource } from "../memory-accounting.mjs";
+import { controlPathsIn, fitnessDeclarations } from "../audit/controls.mjs";
 
 // One finding's problem text for one field of one lesson (148/ADR-007 §2): the R<n>, the field, the
 // value and the legal values. A value outside the vocabulary is shown kept as a qualifier, because
@@ -224,6 +226,16 @@ async function validateWork(workDir, config, scopeRef, { projectRoot, historyRoo
   // Archived rows stay advisory in doctor's lesson-meta-archived lane (148/ADR-007).
   for (const item of items) {
     if (item.dir == null || !isLiveStreamRow(item) || !itemInScope(item, scopeRef)) continue;
+    // Check the table contract at refine. Doctor owns path resolution, including
+    // pending files. Leave delivered records and non-table declarations alone.
+    if (item.type === "milestone" && isOpen((await view.frontmatter(item)).status)) {
+      const rows = fitnessDeclarations(await architectureFor(item));
+      const missing = rows.filter(r => r.enforcedBy == null &&
+        r.entry.trimStart().startsWith("|") && controlPathsIn(r.entry).length);
+      if (missing.length) findings.push({ path: path.join(item.dir, "ARCHITECTURE.md"),
+        problem: "Fitness register for " + missing.map(r => r.id).join(", ") +
+          " needs an enforced by column. Use | id | invariant | enforced by | from |." });
+    }
     const source = await readLessonSource(item, { includeDraft: true });
     if (source == null) continue;
     for (const problem of lessonMetaProblems(source.text)) {

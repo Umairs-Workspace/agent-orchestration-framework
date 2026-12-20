@@ -3,6 +3,12 @@ doc: verification
 ---
 # 234 · Verification
 
+## Project trial for milestone 21
+
+**20 December 2026 · Focused verification**
+
+The original preview reported zero executed checks for two unfinished rows and a green resume. In an isolated checkout of Workforce `3880799`, the updated preview returned one green check at `5b4c01d`, guidance `13/R1`, its originating lesson first and no evidence gaps. The fixture also covered a red finish, a missing predecessor and a changed commit. The preview ran locally without invoking an evaluator. The gate evidence belongs to the original tested commit.
+
 ## Project trial for milestone 20
 
 **19 December 2026 · Focused verification**

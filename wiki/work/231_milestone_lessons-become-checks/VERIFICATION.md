@@ -3,6 +3,12 @@ doc: verification
 ---
 # 231 · Verification
 
+## Project trial for milestone 21
+
+**20 December 2026 · Focused verification**
+
+Workforce 21/F-01 passed story verification before doctor flagged all three controls. The command-level fixture in `test/work/architecture-slice.test.mjs` now detects the `Test` header at refinement, accepts the corrected header with a pending path and leaves an invariant-only register alone. The full gate also refused a missing suite after a narrower manual preview in the 239/04 fixture.
+
 ## Project trial for milestone 20
 
 **19 December 2026 · Focused verification**

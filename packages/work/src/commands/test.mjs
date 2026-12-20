@@ -354,6 +354,9 @@ async function runTest(input, deps = {}) {
   if (!proposal && (input.base !== undefined || input.intended !== undefined)) {
     return refused(form, "test-item-form", "--base and --intended require --suggest --item <ref>.", { verbose });
   }
+  if (input.expectContent !== undefined && (form !== "named" || !input.item)) {
+    return refused(form, "test-item-form", "--expect-content requires named suites with --item.", { verbose });
+  }
   let owner = null;
   let revision = null;
   let targeted = null;
@@ -480,6 +483,13 @@ async function runTest(input, deps = {}) {
     const hold = await heldTrial({ projectRoot, record, items });
     if (hold) return refused(form, hold.code, hold.message, { verbose, reason });
   }
+  if (input.expectContent !== undefined) {
+    ledger = await record?.openLedger({ projectRoot, item: owner });
+    if (!ledger?.content || ledger.content !== input.expectContent) {
+      return refused(form, "test-content-changed", "The checkout no longer matches the preview. Stop the batch and repeat " +
+        "aof test --suggest --item " + owner.ref + " --json with the same configuration.", { verbose, reason });
+    }
+  }
   let timer;
   if (owner && config?.work?.test?.verificationMinutes != null && record?.decisionDirectory) {
     const { beginVerification } = await import("../testing/verification-time.mjs");
@@ -488,7 +498,7 @@ async function runTest(input, deps = {}) {
   }
   let reconciliation;
   if (targeted && !revision && !input.fresh) {
-    ledger = await record?.openLedger({ projectRoot, item: owner });
+    ledger ??= await record?.openLedger({ projectRoot, item: owner });
     if (ledger?.content) {
       const plan = await targeted.readTestingPlan(owner) ?? { suites: whole };
       reconciliation = await targeted.reconcile({ item: owner, projectRoot, plan, record, config, ledger });
@@ -799,6 +809,7 @@ const testCommand = {
     properties: {
       files: { type: "array", items: { type: "string" } },
       item: { type: "string" },
+      expectContent: { type: "string" },
       base: { type: "string" },
       intended: { type: "string" },
       reason: { type: ["string", "null"] },
@@ -832,9 +843,10 @@ const testCommand = {
   cli: {
     route: ["test"],
     spec: {
-      usage: 'aof test <suite>… --reason "<why>" [--item <ref>] | --suggest [--item <ref> --base <revision> [--intended <paths>]] | --failed [--dry-run] | --all [--fresh] [--verbose] [--json]',
+      usage: 'aof test <suite>… --reason "<why>" [--item <ref> [--expect-content <tree>]] | --suggest [--item <ref> [--base <revision>] [--intended <paths>]] | --failed [--dry-run] | --all [--fresh] [--verbose] [--json]',
       flags: {
         item: { type: "string", description: "propose checks or record evidence for this milestone" },
+        expectContent: { type: "string", description: "stop before a named batch if reconciliation.content differs from the preview" },
         base: { type: "string", description: "item base revision to compare with the current checkout for --suggest --item" },
         intended: { type: "string", description: "comma-separated provisional paths to include in --suggest --item" },
         reason: { type: "string", description: "why these suites — required by a named run, and recorded beside its result" },
@@ -850,6 +862,7 @@ const testCommand = {
     argv: (positionals, options) => ({
       files: positionals,
       ...(options.item === undefined ? {} : { item: options.item }),
+      ...(options.expectContent === undefined ? {} : { expectContent: options.expectContent }),
       ...(options.base === undefined ? {} : { base: options.base }),
       ...(options.intended === undefined ? {} : { intended: options.intended }),
       reason: options.reason ?? null,

@@ -3,7 +3,11 @@ doc: state
 ---
 # 232 · Relevant lessons reach Claude and Codex before they decide
 
-## Current status · 19 December 2026
+## Current status · 20 December 2026
+
+232/02 · Put the fitness register check and the batch content check in the installed procedures. See [trial evidence](VERIFICATION.md#project-trial-for-milestone-21). Acceptance remains open.
+
+## Previous trial · 19 December 2026
 
 232/02 · Include approved launch guidance when verifying a milestone whose product scope omits the test infrastructure. See the [project trial](VERIFICATION.md#project-trial-for-milestone-20). Acceptance remains open for the next project trial.
 

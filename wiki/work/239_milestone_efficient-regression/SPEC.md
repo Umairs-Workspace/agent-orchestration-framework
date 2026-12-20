@@ -7,7 +7,7 @@ title: "Verify changes without repeating unnecessary tests"
 status: in-progress
 owner: product-owner
 created: 2026-12-15
-updated: 2026-12-19
+updated: 2026-12-20
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/research/RESEARCH-test-selection-and-regression.md
@@ -65,6 +65,10 @@ and regulatory checks binding. No per-item TESTING.md, mandatory remapping,
 blanket timeout cut, or automatic waiver. Keep full checks for unknown impact
 and required integration or release coverage. Do not change downstream
 repositories as part of capturing this work.
+
+## Project trial for milestone 21 · 20 December 2026
+
+Cover changes committed with the SPEC and stop a stale batch before another launch.
 
 ## Project trial for milestone 20 · 19 December 2026
 

@@ -11,7 +11,7 @@ export async function preflightBase(projectRoot, item, baseline) {
   const history = await readOptionalRecord(item, "REGRESSION.md");
   const previous = history && parseRegressionRows(history).findLast(row => satisfiesDoor(row));
   if (previous) return previous.commit;
-  return (await baseline?.resolveBase({ projectRoot, working: item }))?.sha ?? null;
+  return (await baseline?.resolveBase({ projectRoot, working: item, preflight: true }))?.sha ?? null;
 }
 
 const strings = value => Array.isArray(value) && value.every(x => typeof x === "string" && x.trim());

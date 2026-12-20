@@ -140,6 +140,23 @@ async function assertCode(action, code) {
 }
 
 export const architectureSliceTests = [
+  {
+    name: "231/00 · validate catches a mislabelled fitness register at refinement before the test exists",
+    run: () => withStory({}, async ({ workDir, workspace, milestoneDir }) => {
+      const issues = async () => (await validateWork(workDir, workspace.config, "70")).filter(f => f.problem.includes("enforced by"));
+      assert.deepEqual(await issues(), [], "legacy invariant-only register");
+      const register = label => writeFile(path.join(milestoneDir, "ARCHITECTURE.md"),
+        "## Fitness functions\n| ID | Invariant | " + label + " | Source |\n|---|---|---|---|\n" +
+        "| FF-01 | Only readers | pending `test/reader.test.mjs` | ADR-001 |\n");
+      await register("Test");
+      assert.match((await issues())[0]?.problem ?? "", /FF-01/u);
+      await register("Enforced by");
+      assert.deepEqual(await issues(), []);
+      await register("Test");
+      await writeFile(path.join(milestoneDir, "SPEC.md"), milestoneDoc("done"));
+      assert.deepEqual(await issues(), [], "validation leaves delivered milestones alone");
+    }),
+  },
   // ── task 00: adrs declared ────────────────────────────────────────────────
   {
     name: "70/03 task00 a story declares ADR ids and the reader preserves declaration order",

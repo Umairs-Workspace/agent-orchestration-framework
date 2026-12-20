@@ -3,7 +3,11 @@ doc: state
 ---
 # 239 · Verify changes without repeating unnecessary tests — State
 
-## Current status · 19 December 2026
+## Current status · 20 December 2026
+
+239/04 · Cover changes committed with the SPEC and stop a stale batch before another launch. See [trial evidence](VERIFICATION.md#project-trial-for-milestone-21). Acceptance remains open.
+
+## Previous trial · 19 December 2026
 
 239/04 · Reconcile selected suites before an opted-in full gate, including inventories larger than the usual 200 records. See the [project trial](VERIFICATION.md#project-trial-for-milestone-20). Acceptance remains open for the next project trial.
 

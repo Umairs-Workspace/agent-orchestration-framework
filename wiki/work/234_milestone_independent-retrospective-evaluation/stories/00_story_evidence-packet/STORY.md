@@ -7,7 +7,7 @@ parent: 234
 status: in-progress
 owner: product-owner
 created: 2026-12-16
-updated: 2026-12-19
+updated: 2026-12-20
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-001]
@@ -34,3 +34,7 @@ Carry findings explicitly routed by the milestone register into the selected sto
 Include applicable approved launch guidance and its originating lesson in the evaluation of a completed full gate.
 
 The first milestone 20 preview included the failed and successful gate rows but omitted 13/R1 from all six earlier lessons. Rank the source of matching verification guidance ahead of general text overlap. Keep guidance separate from observed checks.
+
+## Project trial for milestone 21 · 20 December 2026
+
+Follow consecutive resumes that name the preceding unfinished row on the same commit and scope. Keep the final verdict and applicable guidance. An orphan, a broken chain or an unfinished attempt supplies no completed result.

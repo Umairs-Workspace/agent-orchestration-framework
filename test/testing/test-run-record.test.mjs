@@ -244,7 +244,63 @@ function withReaders(body, { mapped = true } = {}) {
   });
 }
 
+async function preflightFixture(root, mixed) {
+  const item = { type: "milestone", ref: "17", dir: path.join(root, milestoneDir), status: "in-review" };
+  const parent = await git(root, ["rev-parse", "HEAD"]);
+  await mkdir(item.dir, { recursive: true });
+  await writeFile(path.join(item.dir, "SPEC.md"), readersSpec.split("Regression:")[0]);
+  if (mixed) await writeFile(path.join(root, "package.json"), "{}");
+  await git(root, ["add", "-A"]);
+  await git(root, [...COMMIT, mixed ? "ship code with the SPEC" : "record only the SPEC"]);
+  const config = { work: { regressionPreflight: true, test: { command: "node", args: ["scripts/test.mjs"],
+    selection: { required: [readerA] }, selectArgs: ["{file}"], roots: ["test"], report: { format: "tap" }, deadlineMs: 900_000 } } };
+  return { item, parent, config };
+}
+
 export const testRunRecordTests = [
+  {
+    name: "239/04 · an isolated SPEC addition preserves bounded selection for a first gate",
+    run: () => withRepo(async root => {
+      const { item, config } = await preflightFixture(root, false);
+      const preview = await runTest({ item: item.ref, suggest: true }, { projectRoot: root, config, record: records,
+        items: async () => [item] });
+      assert.equal(preview.suggestion.base, await git(root, ["rev-parse", "HEAD"]));
+      assert.deepEqual(preview.reconciliation.due, [readerA]);
+    }, { "scripts/test.mjs": "// runner\n" }),
+  },
+  {
+    name: "239/04 · a mixed SPEC commit covers dependencies, and a recall stops a stale preflight batch",
+    run: () => withRepo(async root => {
+      const { item, parent, config } = await preflightFixture(root, true);
+      let runs = 0;
+      const test = input => runTest({ item: item.ref, ...input }, { projectRoot: root, config, record: records,
+        items: async () => [item], run: async () => { runs++; return observed(); } });
+      const suggest = () => test({ suggest: true });
+      const preview = await suggest();
+      assert.equal(preview.refusal, null, preview.refusal?.message);
+      assert.equal(preview.suggestion.base, parent);
+      assert.ok(preview.suggestion.changed.includes("package.json"));
+      assert.deepEqual(preview.reconciliation.due, WHOLE);
+      assert.deepEqual((await test({ suggest: true, base: "HEAD" })).reconciliation.due, [readerA]);
+      const pin = preview.reconciliation.content;
+      const batch = file => test(testCommand.cli.argv([file], { item: item.ref, reason: "preflight", expectContent: pin }));
+      assert.equal((await batch(readerA)).recorded.verifiedCount, 1);
+      await assert.rejects(_aofApplication.work.commandTools.regressionGate.runRegressionGate({ ref: item.ref }, {
+        projectRoot: root, config, record: records, resolve: async () => item,
+        launch: async () => assert.fail("missing reader must hold the gate"),
+      }), error => error.code === "regression-gate-preflight" && error.detail.due.join() === readerB);
+      await writeFile(path.join(item.dir, "FEEDBACK.ndjson"), '{"kind":"recall"}\n');
+      const stopped = await batch(readerB);
+      assert.equal(stopped.refusal?.code, "test-content-changed");
+      assert.equal(runs, 1);
+      assert.deepEqual((await suggest()).reconciliation.due, WHOLE);
+      const { appendRegressionRow } = await import("../../packages/work/src/regression-record.mjs");
+      const green = await git(root, ["rev-parse", "HEAD"]);
+      await writeFile(path.join(item.dir, "REGRESSION.md"), appendRegressionRow(null, {
+        commit: green, instant: "2026-12-20T15:00:00.000Z", scope: "all", result: "green", detail: "sharded" }));
+      assert.equal((await suggest()).suggestion.base, green);
+    }, { "scripts/test.mjs": "// runner\n" }),
+  },
   {
     name: "231/00 and 239 · a broad suggestion requires current item evidence before a counted full launch",
     run: () => withRepo(async root => {
@@ -270,7 +326,7 @@ export const testRunRecordTests = [
         assert.equal(existsSync(path.join(item.dir, "REGRESSION.md")), false);
       };
       const preview = await test({ suggest: true, item: item.ref });
-      assert.equal(preview.suggestion.base, await git(root, ["rev-parse", "HEAD"]));
+      assert.equal(preview.suggestion.base, null, "the root commit has no safe comparison parent");
       assert.deepEqual(preview.reconciliation.due, WHOLE);
       await held(WHOLE);
       await run(readerA);

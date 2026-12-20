@@ -6,7 +6,7 @@ title: "A fresh evaluator proposes prevention from the evidence"
 status: in-progress
 owner: product-owner
 created: 2026-12-12
-updated: 2026-12-19
+updated: 2026-12-20
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/self-learning-harness.md
@@ -47,6 +47,10 @@ leaving a design alone.
 
 **Outside this milestone.** Automatic adoption, training model weights and sending project
 material to other repositories.
+
+## Project trial for milestone 21 · 20 December 2026
+
+Include the final verdict of an interrupted and resumed full gate exactly once.
 
 ## Project trial for milestone 20 · 19 December 2026
 

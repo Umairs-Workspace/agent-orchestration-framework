@@ -6,7 +6,7 @@ title: "An operator correction becomes a regression check"
 status: in-progress
 owner: product-owner
 created: 2026-12-12
-updated: 2026-12-19
+updated: 2026-12-20
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/self-learning-harness.md
@@ -45,6 +45,10 @@ show that declining the proposal leaves the project unchanged.
 
 **Outside this milestone.** Agent guidance, independent model evaluation, automatic adoption
 and distribution to other repositories.
+
+## Project trial for milestone 21 · 20 December 2026
+
+Catch a mislabelled fitness register while the milestone is being refined.
 
 ## Project trial for milestone 20 · 19 December 2026
 

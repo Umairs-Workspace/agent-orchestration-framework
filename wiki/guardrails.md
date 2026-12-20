@@ -252,13 +252,19 @@ verification. This is an explicit project choice. Approving text alone cannot
 change the test policy. Existing projects keep the default behaviour when the
 setting is absent.
 
-1. On the final content, run `aof test --suggest --item <ref> --json`. Use the
-   same configuration and checkout for preview, named suites and gate. Omit
-   `--base` to use the last full green gate for this milestone or the commit
-   that added its SPEC. An unknown base requires the complete inventory.
+1. Finish record writes, including recall feedback. Check host load and runner
+   availability. Run `aof test --suggest --item <ref> --json` in the checkout
+   and configuration used for the gate. Omit `--base` to use the milestone's
+   last full green gate. For a first gate AOF uses the commit adding the SPEC
+   when that was the only change, otherwise its parent. If the parent is
+   ambiguous or the base is unavailable, AOF requires the whole inventory.
+   An explicit preview base cannot narrow the gate.
 2. Run the files in `reconciliation.due` with
-   `aof test <files> --item <ref> --reason "regression preflight"`. Use bounded
-   batches with per-file counts or individual suites with case-only TAP.
+   `aof test <files> --item <ref> --expect-content <tree> --reason "regression preflight"`.
+   Use the preview's `reconciliation.content` for `<tree>`. This optional check
+   stops before a batch starts if the tested content has changed. Stop on a
+   mismatch or failure, resolve it and preview again. Use bounded batches
+   with per-file counts or individual suites with case-only TAP.
    Check required live journeys separately.
 3. Repeat the preview after fixes. A full selection can require every suite
    before the counted run. On a clean checkout, `aof work regression-gate <ref>`
@@ -267,3 +273,8 @@ setting is absent.
 
 The named results cannot grant a full pass. A targeted plan uses its reviewed
 suite list and a resume uses its validated checkpoint.
+
+The retrospective preview follows consecutive resumes on the same commit
+and scope. Each resume must reference the preceding unfinished row. A final
+green or red result supplies one check and the applicable launch guidance.
+An orphaned resume or an incomplete chain cannot supply that evidence.

@@ -3,7 +3,11 @@ doc: state
 ---
 # 234 · A fresh evaluator proposes prevention from the evidence
 
-## Current status · 19 December 2026
+## Current status · 20 December 2026
+
+234/00 · Include the final verdict of an interrupted and resumed full gate exactly once. See [trial evidence](VERIFICATION.md#project-trial-for-milestone-21). Acceptance remains open.
+
+## Previous trial · 19 December 2026
 
 234/00 · Include applicable approved launch guidance and its originating lesson in the evaluation of a completed full gate. See the [project trial](VERIFICATION.md#project-trial-for-milestone-20). Acceptance remains open for the next project trial.
 

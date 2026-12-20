@@ -6,7 +6,7 @@ title: "Relevant lessons reach Claude and Codex before they decide"
 status: in-progress
 owner: product-owner
 created: 2026-12-12
-updated: 2026-12-19
+updated: 2026-12-20
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/self-learning-harness.md
@@ -44,6 +44,10 @@ observed interaction can. An unrelated documentation change receives no such ins
 
 **Outside this milestone.** Reopening a disputed ADR, changing runtime permissions and
 turning a single connector’s implementation choices into universal AOF rules.
+
+## Project trial for milestone 21 · 20 December 2026
+
+Put the fitness register check and the batch content check in the installed procedures.
 
 ## Project trial for milestone 20 · 19 December 2026
 

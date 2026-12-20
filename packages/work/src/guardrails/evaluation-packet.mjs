@@ -5,7 +5,7 @@ import { compileRawFeedback, compileFeedbackClassification } from "../feedback-r
 import { lessonSections, outcomeLessons } from "../memory-vocabulary.mjs";
 import { parseFrontmatter } from "../records.mjs";
 import { addressArchitecture, addressObjective, addressStory, normalizeAdrDeclaration } from "../phase-brief.mjs";
-import { parseRegressionRows, regressionLaunchRows } from "../regression-record.mjs";
+import { isNotFinishedRow, parseRegressionRows, regressionLaunchRows } from "../regression-record.mjs";
 import { projectRelative, readText } from "./project.mjs";
 import { requireThat } from "./proposal.mjs";
 
@@ -89,9 +89,20 @@ function gates(packet, text, source) {
   if (!text) return;
   const rows = parseRegressionRows(text);
   const launched = new Set(regressionLaunchRows(rows));
-  for (const row of rows.slice(-5)) {
+  // Collapse a continuous chain before limiting the evidence window. A resume
+  // can finish its launch without being a new launch in the budget.
+  const attempts = [];
+  for (const row of rows) {
+    const last = attempts.at(-1);
+    const prior = last?.row;
+    if (last?.launched && isNotFinishedRow(prior) && prior.commit === row.commit &&
+        prior.scope === row.scope && row.detail?.startsWith("resumed from " + prior.instant + ": ")) {
+      last.row = row;
+    } else attempts.push({ row, launched: launched.has(row) });
+  }
+  for (const { row, launched: ran } of attempts.slice(-5)) {
     const { scope, result, instant, commit, detail } = row;
-    if (["green", "red"].includes(result) && (launched.has(row) ||
+    if (["green", "red"].includes(result) && (ran ||
       (scope === "targeted" && detail?.includes("required suites") && detail.includes("passes in run")))) {
       packet.checks.push({ source, scope, result, instant, commit, detail });
     } else packet.gaps.push("No completed launch for " + source + " (" + result + ")");

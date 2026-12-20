@@ -101,6 +101,13 @@ const acceptanceGateProseTests = [
     name: `228/01 task 02 E12 · ${RUNTIME_NAMES[runtime]} at prompt version ${version}: the installed verify procedure names the gates the move runs`,
     run() {
       const verify = read(installAt(version), file("verify"));
+      const refine = read(installAt(version), file("refine"));
+      for (const rule of ["| id | invariant | enforced by | from |", "aof work validate <ref>", "aof work doctor <ref>"]) {
+        assert.ok(refine.includes(rule), `${runtime} v${version} lacks ${rule}`);
+      }
+      for (const rule of ["--expect-content <tree>", "reconciliation.content", "reconciliation.due", "Stop on drift"]) {
+        assert.ok(verify.includes(rule), `${runtime} v${version} lacks ${rule}`);
+      }
       const repair = read(installAt(version), file("repair"));
       for (const procedure of [verify, repair]) {
         for (const rule of ["`@manual` check yourself", "local apphost", "dev-only configuration",

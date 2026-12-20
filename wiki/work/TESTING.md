@@ -136,6 +136,14 @@ manual or browser evidence. An approved list still needs a pass for every entry.
    Acceptance checks the results again. A later failure, interruption or skipped case can invalidate
    an earlier pass.
 
+### Batches before a full gate
+
+Projects with `work.regressionPreflight` enabled can use
+`aof test --suggest --item <ref> --json` to preview the gate's own selection.
+Finish writing feedback first. Pass the same `reconciliation.content` value as
+`--expect-content <tree>` to each named batch. If the checkout changes, stop
+and repeat the preview. See [preflight and resume evidence](../guardrails.md#require-suggested-tests-before-a-counted-gate).
+
 ### Reuse after a tracked edit
 
 Exact tested content is the default. A project with two independent readers can explicitly declare

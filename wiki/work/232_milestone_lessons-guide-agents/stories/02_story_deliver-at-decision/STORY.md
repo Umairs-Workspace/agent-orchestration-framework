@@ -7,7 +7,7 @@ parent: 232
 status: in-progress
 owner: product-owner
 created: 2026-12-16
-updated: 2026-12-19
+updated: 2026-12-20
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-003]
@@ -35,3 +35,7 @@ Use a fictional archive peer and run with memory off. Test the handoff before th
 Include approved launch guidance when verifying a milestone whose product scope omits the test infrastructure.
 
 The Workforce verification session received 13/R1 but skipped the selected suites. Make the decision visible at verification even when the product areas and the work directory differ. Keep explicit decision and area queries scoped to what the caller asked for.
+
+## Project trial for milestone 21 · 20 December 2026
+
+At refinement, show the canonical table header and run scoped validation and doctor. At verification, finish record writes first and pass the content from the automatic preview to each batch. Stop on drift and refresh the preview.

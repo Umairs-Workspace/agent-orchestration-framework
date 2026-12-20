@@ -197,7 +197,9 @@ refine cascades through every sub-stage of the item and stops once, at the end, 
      **Declare each control where a runner can see it (the fitness register's form).** A fitness
      function is DECLARED at refine — id, invariant, intended path, source ADR — and that declaration
      is the reviewable artifact. The id stands ALONE in the first cell of its `## Fitness functions`
-     row, or it declares nothing.
+     row, or it declares nothing. Use `| id | invariant | enforced by | from |`.
+     As soon as the register is written, run `aof work validate <ref>` and
+     `aof work doctor <ref>`. Correct mislabelled columns before handing off to build.
 
      **A declared control must resolve to a path a runner can see** — the fitness register names the arch-test's INTENDED PATH in the runnable test tree, registered in a runner; a test-shaped file under the work tree is NOT that place, and a control whose file has not landed yet carries the token `pending` in its own entry rather than being parked anywhere.
 

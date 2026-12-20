@@ -642,7 +642,7 @@
         "id": "aof-refine",
         "kind": "skill"
       },
-      "hash": "sha256:4058be118859b004124fea3bf49a6b2513e63280954176d6bf1940d9d12ca2cf"
+      "hash": "sha256:341ce4e2eb5141d2b3aa8e133381d63622794bfbaa175177f76c21cde6a09aaf"
     },
     {
       "path": ".agents/skills/aof-repair/SKILL.md",
@@ -786,7 +786,7 @@
         "id": "aof-verify",
         "kind": "skill"
       },
-      "hash": "sha256:859302784df21a3c2f231ab37510150e0dbe16068d8235fda4bb856da3fa38d2"
+      "hash": "sha256:af49d3bfb54d776681484d991ba27b8202a7f89d7ae645f89b6d1cd2618659c6"
     },
     {
       "path": ".aof/controls/build-to-green-watcher.md",
@@ -1533,7 +1533,7 @@
         "id": "refine",
         "kind": "command"
       },
-      "hash": "sha256:038e44301e7e9038aca8bfd97cc5f8d923c5d698655c0d5a090c3948f751a0a2"
+      "hash": "sha256:6ae819fa1bf758e60d3f6b828c1179d21f93cfa51fe9b3af47d37bfe0d707f25"
     },
     {
       "path": ".claude/commands/aof/repair.md",
@@ -1596,7 +1596,7 @@
         "id": "verify",
         "kind": "command"
       },
-      "hash": "sha256:ab7e2ccac0854f7c51455c38f4d9a1ec30c8595b3d37666fd63e76badcfeb509"
+      "hash": "sha256:58c34962c7a2217c819a1ad73f1d3c509b24a44754853418b8dee37053d9a645"
     },
     {
       "path": ".claude/hooks/aof/artifact-sync-enqueue.mjs",

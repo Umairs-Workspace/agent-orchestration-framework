@@ -1,8 +1,18 @@
 ---
 doc: verification
-updated: 2026-12-16
+updated: 2026-12-20
 ---
 # 239 · Efficient regression verification
+
+## Project trial for milestone 21
+
+**20 December 2026 · Focused verification**
+
+The original Workforce 21 run selected three suites at `dffc38c`. A temporary checkout without the project’s local test history selected two with that explicit base. Both omitted `portal-shell`. With automatic selection the same checkout used `f03c758` and selected all 212 suites, including `portal-shell`. No project tests were launched in this replay.
+
+Temporary Git fixtures exercised isolated and mixed SPEC commits, a root commit, a previous green gate and a manual preview narrower than the gate. After a recall changed FEEDBACK.ndjson, the next pinned batch refused to start and the preview required current evidence again. The full regression gate remains mandatory. The effect on elapsed verification time still needs a live measurement.
+
+The wider run passed 208 cases outside the installation snapshots. All 24 failures concerned the changed refine and verify instructions. After regenerating and reviewing the snapshots, all 52 init and update cases passed, including the customised project. The separate runtime and architecture group passed 35 cases. Scoped validation found no issues in 231–235 or 239. No new milestone acceptance was performed.
 
 ## Project trial for milestone 20
 

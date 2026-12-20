@@ -7,7 +7,7 @@ parent: 239
 status: in-progress
 owner: product-owner
 created: 2026-12-15
-updated: 2026-12-19
+updated: 2026-12-20
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-002]
@@ -36,3 +36,7 @@ As a verifier, I want to see which earlier passes are still valid after an edit 
 Reconcile selected suites before an opted-in full gate, including inventories larger than the usual 200 records.
 
 Both project configurations enable `work.regressionPreflight`. The launch derives its own base from the last full green row or the commit adding the milestone SPEC. An unavailable base expands coverage. The preflight uses existing item receipts and preserves the full gate, targeted plan and checkpoint paths.
+
+## Project trial for milestone 21 · 20 December 2026
+
+Prefer the same milestone’s latest full green gate. For a first gate, keep an isolated SPEC addition as the baseline. Compare a mixed addition against its parent. A missing or ambiguous parent requires full coverage. Accept `--expect-content` on named item runs so a changed checkout can stop the next batch without spending a launch.

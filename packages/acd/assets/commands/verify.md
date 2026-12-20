@@ -26,10 +26,13 @@ expected duration and margin first. Never repeat a pending or refused launch req
 
 When `work.regressionPreflight` is true, before a counted full launch run
 `aof test --suggest --item <ref> --json` without a base override. Use the gate's
-same checkout and `--config` throughout. Run `reconciliation.due` in bounded
-groups with `aof test <files> --item <ref> --reason "regression preflight"`.
-Use one file at a time for runners without per-file counts. Check the preview
-again after fixes. Even a selection covering every suite must pass first.
+same checkout and `--config` throughout. Finish record writes, including recall
+feedback, before the preview and keep the checkout stable. Check host load and
+runner availability. Run only `reconciliation.due` in bounded batches with
+`aof test <files> --item <ref> --expect-content <tree> --reason "regression preflight"`.
+Set `<tree>` to the preview's `reconciliation.content`. Stop on drift or failure,
+resolve it and preview again. Use one file at a time without per-file counts.
+Even a selection covering every suite must pass first.
 A held launch spends no attempt. The full gate still supplies the final verdict.
 
 Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded

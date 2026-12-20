@@ -927,6 +927,9 @@
         "item": {
           "type": "string"
         },
+        "expectContent": {
+          "type": "string"
+        },
         "base": {
           "type": "string"
         },
@@ -965,11 +968,15 @@
         "test"
       ],
       "spec": {
-        "usage": "aof test <suite>… --reason \"<why>\" [--item <ref>] | --suggest [--item <ref> --base <revision> [--intended <paths>]] | --failed [--dry-run] | --all [--fresh] [--verbose] [--json]",
+        "usage": "aof test <suite>… --reason \"<why>\" [--item <ref> [--expect-content <tree>]] | --suggest [--item <ref> [--base <revision>] [--intended <paths>]] | --failed [--dry-run] | --all [--fresh] [--verbose] [--json]",
         "flags": {
           "item": {
             "type": "string",
             "description": "propose checks or record evidence for this milestone"
+          },
+          "expectContent": {
+            "type": "string",
+            "description": "stop before a named batch if reconciliation.content differs from the preview"
           },
           "base": {
             "type": "string",

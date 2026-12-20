@@ -7,7 +7,7 @@ parent: 231
 status: in-progress
 owner: product-owner
 created: 2026-12-16
-updated: 2026-12-19
+updated: 2026-12-20
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-001]
@@ -39,3 +39,7 @@ Recheck the review, registration, approval and withdrawal of an executable check
 Require passing test evidence before spending a launch when the project enables regression preflight.
 
 Lesson 20/R3 repeated the missed checks behind 13/R1. The agent saw a selection of 204 suites and started the gate without running the outstanding tests. The check belongs at the AOF launch boundary because the project runner cannot inspect AOF’s evidence before it starts.
+
+## Project trial for milestone 21 · 20 December 2026
+
+Validate active milestone tables that cite test files. Name the affected controls and the required `enforced by` column. Keep pending paths valid until the implementation step and preserve older invariant-only registers.

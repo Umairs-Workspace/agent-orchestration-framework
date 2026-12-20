@@ -22,6 +22,36 @@ const integration = body => archiveProject(async fx => {
 
 export const guidanceBriefTests = [
   {
+    name: "234/00 · a twice-resumed gate gives one result and its guidance, with no credit for an orphan",
+    run: () => integration(async ({ approve, ctx, write }) => {
+      const revision = await approve({ paths: ["work"], phases: ["verify"], decisions: ["launch a counted regression gate"] });
+      const { appendRegressionRow, parseRegressionRows, regressionLaunchRows } =
+        await import("../../../packages/work/src/regression-record.mjs");
+      const at = n => "2026-12-20T15:0" + n + ":00.000Z";
+      const row = (n, result, commit = "a") => ({ commit: commit.repeat(40), instant: at(n), scope: "all",
+        result, detail: n ? "resumed from " + at(n - 1) + ": 1 of 2 units re-run" : "not finished: reader" });
+      const preview = async rows => {
+        const log = rows.reduce((text, r) => appendRegressionRow(text, r), null);
+        await write(parent + "/REGRESSION.md", log);
+        assert.equal(regressionLaunchRows(parseRegressionRows(log)).length, rows[0].instant === at(0) ? 1 : 0);
+        return (await app.invoke("guardrail", { action: "evaluate", source: "03" }, ctx)).packet;
+      };
+      const start = row(0, "not-finished"), midway = row(1, "not-finished");
+      for (const result of ["green", "red"]) {
+        const packet = await preview([start, midway, row(2, result)]);
+        assert.deepEqual(packet.checks.map(c => [c.instant, c.result]), [[at(2), result]]);
+        assert.equal(packet.gateGuidance[0].revision, revision);
+        assert.equal(packet.earlier[0].id, "01/R1");
+        assert.ok(!packet.gaps.some(g => g.includes("REGRESSION.md") || g.includes("No executed checks")));
+      }
+      for (const rows of [[start, midway], [row(1, "green")], [start, row(2, "green")], [start, row(1, "green", "b")]]) {
+        const packet = await preview(rows);
+        assert.equal(packet.checks.length, 0);
+        assert.equal(packet.gateGuidance, undefined);
+      }
+    }),
+  },
+  {
     name: "232/02 and 234/00 · verification and evaluation retain an approved launch rule outside the product areas",
     run: () => integration(async ({ approve, ctx, brief, write, read }) => {
       const revision = await approve({ paths: ["work"], phases: ["verify"], decisions: ["launch a counted regression gate"] });

@@ -3,7 +3,11 @@ doc: state
 ---
 # 231 · An operator correction becomes a regression check — State
 
-## Current status · 19 December 2026
+## Current status · 20 December 2026
+
+231/00 · Catch a mislabelled fitness register while the milestone is being refined. See [trial evidence](VERIFICATION.md#project-trial-for-milestone-21). Acceptance remains open.
+
+## Previous trial · 19 December 2026
 
 231/00 · Require passing test evidence before spending a launch when the project enables regression preflight. See the [project trial](VERIFICATION.md#project-trial-for-milestone-20). Acceptance remains open for the next project trial.
 
