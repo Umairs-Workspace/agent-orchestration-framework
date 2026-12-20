@@ -342,7 +342,8 @@ async function writeRecord({ key, store, environment, worktree }, fields, { now 
       // 210/ADR-006, ADR-005 — the item a gate record was run for, the base a red was measured
       // against, and the latch a fix chain stopped on. Null when they did not apply.
       item: fields.item ?? null,
-      ...(fields.testedContent ? { testedContent: fields.testedContent, binding: fields.binding, verifiedCount: fields.verifiedCount } : {}),
+      ...(fields.testedContent ? { testedContent: fields.testedContent, binding: fields.binding, verifiedCount: fields.verifiedCount,
+        skippedCount: fields.skippedCount ?? 0 } : {}),
       ...(fields.spec ? { spec: fields.spec } : {}),
       baseline: fields.baseline ?? null,
       stopped: fields.stopped ?? null,

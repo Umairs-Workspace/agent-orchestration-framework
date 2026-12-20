@@ -9,8 +9,8 @@ const exactFields = (record, names) => record && typeof record === "object" &&
 function completePass(row) {
   return exactFields(row, ["id", "suite", "total", "passed", "failed", "skipped", "exit", "complete"]) &&
     typeof row.id === "string" && /^[A-Za-z0-9][A-Za-z0-9_-]{0,95}$/u.test(row.id) &&
-    Number.isSafeInteger(row.total) && row.total > 0 && row.passed === row.total &&
-    row.failed === 0 && row.skipped === 0 && row.exit === 0 && row.complete === true;
+    Number.isSafeInteger(row.passed) && row.passed > 0 && Number.isSafeInteger(row.skipped) && row.skipped >= 0 &&
+    row.total === row.passed + row.skipped && row.failed === 0 && row.exit === 0 && row.complete === true;
 }
 
 // The operator places a public key beside the signed receipts, outside every
@@ -59,7 +59,7 @@ export async function trustedCI({ ledger, ref, suites, binding }) {
       if (!completePass(row) || !expected.delete(row.suite) || ids.has(row.id)) return [];
       ids.add(row.id);
       rows.push({ id: "ci-" + row.id, instant, source: "ci", item: ref, selected: [row.suite],
-        testedContent: content, environment, binding, verifiedCount: row.total });
+        testedContent: content, environment, binding, verifiedCount: row.passed, skippedCount: row.skipped });
     }
     return rows;
   } catch {

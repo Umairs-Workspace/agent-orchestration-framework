@@ -606,7 +606,8 @@ async function runTest(input, deps = {}) {
           ...selection,
           ...(owner ? { item: owner.ref } : {}),
           ...(targeted ? { testedContent: ledger.content, binding: targeted.evidenceBinding(config),
-            verifiedCount: targeted.verifiedCount({ selected, report, observed, projectRoot }) } : {}),
+            verifiedCount: targeted.verifiedCount({ selected, report, observed, projectRoot }),
+            skippedCount: targeted.skippedCount({ report }) } : {}),
           ...(revision ? { spec: { revision, content: ledger.content, cases: specCases(runner, report, exit) } } : {}),
           scope: form === "all" ? "all" : form,
           askedScope: form,
@@ -628,7 +629,7 @@ async function runTest(input, deps = {}) {
         }
         recorded = Object.freeze({ id: written.id, instant: written.instant, key: written.key, result: written.result,
           ...(owner ? { item: owner.ref, ...(revision ? { spec: written.spec } : {}),
-            ...(targeted ? { verifiedCount: written.verifiedCount } : {}) } : {}) });
+            ...(targeted ? { verifiedCount: written.verifiedCount, skippedCount: written.skippedCount } : {}) } : {}) });
       } catch (error) {
         notRecorded = `the record could not be written (${error?.code ?? error?.message ?? error})`;
       }
@@ -741,7 +742,8 @@ function renderResult(out) {
     return lines.join("\n");
   }
   if (out.reconciliation) {
-    for (const r of out.reconciliation.retained) lines.push("# retained " + r.suite + " from " + r.source + " " + r.id);
+    for (const r of out.reconciliation.retained) lines.push("# retained " + r.suite + " from " + r.source + " " + r.id +
+      (r.skipped ? " · " + r.skipped + " skipped" : ""));
     for (const r of out.reconciliation.invalid) lines.push("# due before this request " + r.suite + " · " + r.reason);
     if (out.form === "named" && !out.launched) return [...lines, "Requested suites covered · nothing ran"].join("\n");
   }

@@ -52,9 +52,12 @@ export async function readTestingPlan(item) {
 
 // One green TAP line cannot establish coverage of several suites. A runner
 // without per-file counts can provide one named run per file.
+// A skipped case is not evidence and not a failure (grade.mjs, F-54-00-2): it
+// is left out of the count, and a run of nothing but skips counts nothing.
 export function verifiedCount({ selected, report, observed, projectRoot }) {
-  if (!report.cases.length || report.cases.some(c => c.status !== "passed")) return 0;
-  if (selected.length === 1) return report.cases.length;
+  const passed = report.cases.filter(c => c.status === "passed").length;
+  if (!passed || report.cases.some(c => c.status !== "passed" && c.status !== "skipped")) return 0;
+  if (selected.length === 1) return passed;
   const counts = new Map();
   for (const [, name, count] of (observed.stdout ?? "").matchAll(/^# file (.+) [\d.]+ (\d+)\r?$/gmu)) {
     const key = path.relative(projectRoot, path.resolve(projectRoot, name)).split(path.sep).join("/");
@@ -62,8 +65,14 @@ export function verifiedCount({ selected, report, observed, projectRoot }) {
     counts.set(key, Number(count));
   }
   if (counts.size !== selected.length || selected.some(file => !counts.get(file))) return 0;
+  // The per-file counts attribute every case, skipped ones included.
   const count = selected.reduce((sum, file) => sum + counts.get(file), 0);
-  return count === report.cases.length ? count : 0;
+  return count === report.cases.length ? passed : 0;
+}
+
+// Named beside the count so evidence with skips never reads as a full pass.
+export function skippedCount({ report }) {
+  return report.cases.filter(c => c.status === "skipped").length;
 }
 
 export async function targetedEvidence({ item, projectRoot, plan, record, config }) {
@@ -77,6 +86,7 @@ export async function targetedEvidence({ item, projectRoot, plan, record, config
   }
   const runs = new Map(proof.retained.map(row => [row.id, row]));
   return "content " + ledger.content + " · " + plan.suites.length + " required suites · " +
-    [...runs.values()].map(r => r.id + " (" + r.count + " passes in run, " + r.source +
+    [...runs.values()].map(r => r.id + " (" + r.count + " passes" +
+      (r.skipped ? ", " + r.skipped + " skipped" : "") + " in run, " + r.source +
       (r.base !== ledger.content ? " from " + r.base : "") + ")").join(", ");
 }

@@ -55,7 +55,8 @@ export async function reconcile({ item, projectRoot, plan, record, config, ledge
       r.selected === "all" || (Array.isArray(r.selected) && r.selected.includes(suite)));
     const imported = ci.find(r => r.selected.includes(suite));
     if (imported && (!row || imported.instant > row.instant)) {
-      retained.push({ suite, source: "ci", id: imported.id, base: content, count: imported.verifiedCount });
+      retained.push({ suite, source: "ci", id: imported.id, base: content, count: imported.verifiedCount,
+        skipped: imported.skippedCount });
       continue;
     }
     let reason;
@@ -79,7 +80,9 @@ export async function reconcile({ item, projectRoot, plan, record, config, ledge
       }
     }
     if (reason) invalid.push({ suite, reason });
-    else retained.push({ suite, source: "local", id: row.id, base: row.testedContent ?? content, count: row.verifiedCount });
+    // A record written before skips were counted carries none.
+    else retained.push({ suite, source: "local", id: row.id, base: row.testedContent ?? content, count: row.verifiedCount,
+      skipped: row.skippedCount ?? 0 });
   }
   return { content, binding, retained, invalid, due: invalid.map(row => row.suite) };
 }

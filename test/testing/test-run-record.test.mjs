@@ -20,7 +20,7 @@ import path from "node:path";
 import { defaultApplication as _aofApplication } from "aof/default-application";
 import { runBounded } from "@aof/execution/bounded-process";
 import { createTestRecord } from "@aof/work/testing/record";
-import { readTestingPlan, targetedEvidence } from "../../packages/work/src/testing/targeted.mjs";
+import { readTestingPlan, targetedEvidence, verifiedCount } from "../../packages/work/src/testing/targeted.mjs";
 
 const runTest = _aofApplication.work.commandTools.test.runTest;
 const testCommand = _aofApplication.getCommand("test");
@@ -194,6 +194,7 @@ async function plant(root, { result = "green", selected = ["test/a.test.mjs"], s
 }
 
 const summary = (out) => testCommand.cli.render(out).split("\n").at(-1);
+const rendered = (out) => testCommand.cli.render(out);
 
 const waitUntil = async (predicate, label) => {
   for (let tries = 0; tries < 500; tries += 1) {
@@ -774,4 +775,40 @@ export const testRunRecordTests = [
     }),
   })),
 
+  // A skipped case is neither evidence nor a failure, as in grade.mjs's casesThatRan (F-54-00-2).
+  ...[
+    { name: "one file with a skip counts its passes", selected: [readerA], statuses: ["passed", "passed", "skipped"], count: 2 },
+    { name: "several files with a skip in one are counted", selected: WHOLE, statuses: ["passed", "passed", "skipped"],
+      files: [[readerA, 1], [readerB, 2]], count: 2 },
+    { name: "an attribution that leaves out the skipped case counts nothing", selected: WHOLE, statuses: ["passed", "passed", "skipped"],
+      files: [[readerA, 1], [readerB, 1]], count: 0 },
+    { name: "a run of nothing but skips counts nothing", selected: [readerA], statuses: ["skipped", "skipped"], count: 0 },
+    { name: "a failure beside a skip counts nothing", selected: [readerA], statuses: ["passed", "failed", "skipped"], count: 0 },
+    { name: "a case without a status counts nothing", selected: [readerA], statuses: ["passed", null], count: 0 },
+    { name: "no cases counts nothing", selected: [readerA], statuses: [], count: 0 },
+  ].map((row) => ({
+    name: `239/04 E3 · ${row.name}`,
+    run: () => {
+      const report = { cases: row.statuses.map((status, i) => ({ name: "case " + i, status })) };
+      const observed = { stdout: (row.files ?? []).map(([file, n]) => `# file ${file} 0.01 ${n}`).join("\n") };
+      assert.equal(verifiedCount({ selected: row.selected, report, observed, projectRoot: "/repo" }), row.count);
+    },
+  })),
+  {
+    name: "239/04 E3 · a green run with a deliberate skip satisfies the evidence and names the skip",
+    run: () => withReaders(async ({ check, evidence }) => {
+      const tap = file => ({ ...observed(), stdout: [`ok - reads ${file}`, `ok - screenshots of ${file} # SKIP opt-in lane`,
+        `# file ${file} 0.01 2`].join("\n") });
+      const a = await check({ files: [readerA], fresh: true, answer: tap(readerA) });
+      assert.equal(a.recorded.verifiedCount, 1);
+      assert.equal(a.recorded.skippedCount, 1);
+      const both = await check({ files: [readerB], fresh: true, answer: tap(readerB) });
+      assert.equal(both.recorded.verifiedCount, 1);
+      const again = await check();
+      assert.deepEqual(again.reconciliation.due, [], "a repeat finds nothing due");
+      assert.deepEqual(again.reconciliation.retained.map(row => row.skipped), [1, 1]);
+      assert.match(rendered(again), /# retained test\/a\.test\.mjs from local \S+ · 1 skipped/u);
+      assert.match(await evidence(), /1 passes, 1 skipped in run/u);
+    }),
+  },
 ];

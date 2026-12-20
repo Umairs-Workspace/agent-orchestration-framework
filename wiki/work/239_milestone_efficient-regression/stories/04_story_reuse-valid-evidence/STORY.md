@@ -29,7 +29,7 @@ As a verifier, I want to see which earlier passes are still valid after an edit 
 
 - Start from a complete list of obligations. For each, show the source of any usable local or trusted CI result and what invalidated a stale result. Check test identity, inputs, dependencies, fixtures, toolchain, environment, policy and inventory.
 - Change a single reader after a red run, then a shared fixture and then the runner. Widen invalidation whenever the dependency boundary is uncertain. A Linux result cannot settle a macOS-only requirement.
-- Reconcile every obligation at acceptance. Missing, interrupted, skipped or superseded results cannot pass. Preserve current-revision proof, live observations and human approvals. Record the base, candidate, coverage and provenance in existing evidence locations.
+- Reconcile every obligation at acceptance. Missing, interrupted, skipped or superseded results cannot pass. A result of nothing but skipped cases is a skipped result. A deliberate skip beside passing cases is not: the passes count and the skip is named beside them. Preserve current-revision proof, live observations and human approvals. Record the base, candidate, coverage and provenance in existing evidence locations.
 
 ## Project trial for milestone 20 · 19 December 2026
 

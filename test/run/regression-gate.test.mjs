@@ -437,6 +437,11 @@ export const regressionGateTests = [
         ["ci-run-42-0", [ciSuites[0]], 1], ["ci-run-42-1", [ciSuites[1]], 2],
       ]);
       assert.equal(existsSync(ledger.store), false, "import does not mint local tests");
+      // 239/04 E3 · a deliberate skip is neither a pass nor a failure: the passes count and the skip is named.
+      await publish({ ...payload, suites: [payload.suites[0], { ...payload.suites[1], passed: 1, skipped: 1 }] });
+      assert.deepEqual((await read()).map(row => [row.id, row.verifiedCount, row.skippedCount]), [
+        ["ci-run-42-0", 1, 0], ["ci-run-42-1", 1, 1],
+      ]);
       await publish(payload, generateKeyPairSync("ed25519").privateKey);
       assert.deepEqual(await read(), [], "untrusted signer");
       await publish();
@@ -450,7 +455,8 @@ export const regressionGateTests = [
         { suites: [a] }, { suites: [a, b, { ...b, id: "extra", suite: "extra" }] },
         { suites: [a, { ...b, suite: a.suite }] }, { suites: [a, { ...b, id: a.id }] },
         ...[{ id: "bad|cell" }, { exit: 1 }, { complete: false }, { failed: 1 }, { skipped: 1 },
-          { passed: 1 }, { passed: 0, total: 0 }, { passed: 1.5, total: 1.5 }, { interrupted: true }]
+          { passed: 1 }, { passed: 0, total: 0 }, { passed: 1.5, total: 1.5 }, { interrupted: true },
+          { passed: 0, skipped: 2 }, { passed: 1, skipped: 1, failed: 1 }, { passed: 3, skipped: -1 }]
           .map(patch => ({ suites: [a, { ...b, ...patch }] })),
       ]) {
         await publish({ ...payload, ...change });

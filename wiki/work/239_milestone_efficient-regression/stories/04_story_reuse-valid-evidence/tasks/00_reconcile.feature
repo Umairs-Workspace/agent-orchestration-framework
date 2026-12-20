@@ -14,3 +14,10 @@ Feature: Reconcile prior local and CI passes
       When I reconcile the current inventory
       Then no invalidated pass can settle the obligation
       And only independently trusted CI evidence matching inputs, environment and inventory can count
+
+    @executable
+    Scenario: E3 · Count passes beside a deliberate skip
+      Given a suite whose run passed with one deliberately skipped case
+      When I reconcile the current inventory
+      Then its passed cases count as evidence and the skipped cases are named beside them
+      And a run of nothing but skips, or a failure beside a skip, counts nothing
