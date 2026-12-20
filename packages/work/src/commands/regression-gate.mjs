@@ -444,7 +444,9 @@ async function runRegressionGate(input, deps = {}) {
           + "Use aof test --failed for the confirming run's new reds. A further gate needs --again and the operator's recorded confirmation.",
           "regression-gate-runs-spent", 409);
       }
-      const recorded = await answers(item, { workspace: { projectRoot, config }, env });
+      // An interactive Claude Code session has no run record, so the reader is told which session
+      // runs the gate. The variable only NAMES a transcript; an approval still comes from the reader.
+      const recorded = await answers(item, { workspace: { projectRoot, config }, env, sessionId: env?.CLAUDE_CODE_SESSION_ID });
       confirmation = await confirmLaunch({ item, projectRoot, record, launches, answers: recorded,
         commit, reason: input.again, budgetMinutes: gate?.budgetMinutes, remaining: timer?.remaining() });
     }

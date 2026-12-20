@@ -177,6 +177,38 @@ function gateAnswers(token, answer, channel = "loop", at = INSTANT) {
   return reader.collectAnswers;
 }
 
+// An INTERACTIVE Claude Code session runs the gate: it has no run record, so the only way to its
+// answers is the session the harness names in CLAUDE_CODE_SESSION_ID. The lines copy the harness's
+// own shape for an AskUserQuestion answer (a `toolUseResult` with `answers` on the user line).
+const INTERACTIVE = "2cb8f034-8d9f-42d4-a490-427df9ea1346";
+const G3_QUESTION = "16 G3 · Run a third whole-tree gate for milestone 16? Both earlier reds are fixed and all 317 of their tests now pass; it takes about 20 min.";
+const session = {
+  asked: (id, question = G3_QUESTION) => ({ type: "assistant", sessionId: INTERACTIVE, timestamp: INSTANT,
+    message: { content: [{ type: "tool_use", id, name: "AskUserQuestion", input: { questions: [{ question, options: [{ label: "Run gate 3" }, { label: "Not now" }] }] } }] } }),
+  answered: (id, answer, at, question = G3_QUESTION) => ({ type: "user", sessionId: INTERACTIVE, timestamp: at, entrypoint: "claude-vscode",
+    toolUseResult: { questions: [{ question }], answers: { [question]: answer } },
+    message: { content: [{ type: "tool_result", tool_use_id: id, content: `Your questions have been answered: "${question}"="${answer}"` }] } }),
+};
+function withInteractiveGate(lines, body) {
+  return withGateFixture(async ({ run, recordPath }) => {
+    const history = recordWith([redRow(), redRow({ commit: LATER_COMMIT })]);
+    await writeFile(recordPath, history);
+    const transcript = lines.map((entry) => JSON.stringify(entry)).join("\n");
+    const reader = createExampleAnswers({ HUMAN_INPUT_TOOL_NAMES: ["AskUserQuestion"], reportDegrade: assert.fail,
+      readRuns: async () => [], isRunning: () => false, claudeProjectsDir: () => "/fixture",
+      readTranscriptTree: async (dir, sessionId) => (dir === "/fixture" && sessionId === INTERACTIVE ? transcript : null) });
+    let launches = 0;
+    const gate = (env = { CLAUDE_CODE_SESSION_ID: INTERACTIVE }) => run({ input: { again: "both reds are fixed" },
+      deps: { env, answers: reader.collectAnswers }, runSuite: async () => { launches++; return suiteResult(); } });
+    // The operator's case: the hold was already pending when the session asked.
+    await assert.rejects(gate({}), { code: "regression-gate-confirmation-missing" });
+    await body({ gate, launches: () => launches, untouched: async () => {
+      assert.equal(launches, 0, "nothing launched");
+      assert.equal(await readRecord(recordPath), history, "no row appended");
+    } });
+  }, "16");
+}
+
 // 239/05: give each request a new session and answer reader. Only the owning
 // milestone and its durable launch history survive a runtime switch.
 function withFourthLaunch(body) {
@@ -1645,6 +1677,80 @@ export const regressionGateTests = [
       assert.equal(rows.length, 4);
       assert.equal(rows.at(-1).result, "green");
     }),
+  },
+  {
+    name: "gate-interactive 1 · a tokened AskUserQuestion answer in the interactive session that runs the gate approves the third launch",
+    run: () => withInteractiveGate([session.asked("ask-g3"), session.answered("ask-g3", "Run gate 3", "2026-12-19T00:46:18.804Z")],
+      async ({ gate, launches }) => {
+        const out = await gate();
+        assert.equal(launches(), 1);
+        assert.ok(out.detail.includes("16 G3"), out.detail);
+        assert.ok(out.detail.includes("both reds are fixed"), out.detail);
+      }),
+  },
+  {
+    name: "gate-interactive 2 · assistant text, a typed message or another tool's result saying \"Run gate 3\" does not approve",
+    run: async () => {
+      await withInteractiveGate([
+      { type: "assistant", sessionId: INTERACTIVE, timestamp: LATER_INSTANT, message: { content: [{ type: "text", text: `${G3_QUESTION}\nRun gate 3` }] } },
+      { type: "user", sessionId: INTERACTIVE, timestamp: LATER_INSTANT, message: { content: "Run gate 3" } },
+      // A tool that is not a human-input tool, whose result even carries an `answers` object.
+      { type: "assistant", sessionId: INTERACTIVE, timestamp: LATER_INSTANT, message: { content: [{ type: "tool_use", id: "bash-echo", name: "Bash", input: { command: "echo" } }] } },
+      { type: "user", sessionId: INTERACTIVE, timestamp: LATER_INSTANT, toolUseResult: { stdout: "Run gate 3", answers: { [G3_QUESTION]: "Run gate 3" } },
+        message: { content: [{ type: "tool_result", tool_use_id: "bash-echo", content: "Run gate 3" }] } },
+      // A human-input answer the harness marked as an error is no answer either.
+      session.asked("ask-error"),
+      { ...session.answered("ask-error", "Run gate 3", LATER_INSTANT), message: { content: [{ type: "tool_result", tool_use_id: "ask-error", is_error: true }] } },
+      ], async ({ gate, untouched }) => {
+        await assert.rejects(gate(), { code: "regression-gate-pending" });
+        await untouched();
+      });
+      // Control: the same session's genuine answer is read, so the refusal above was the spoof's.
+      await withInteractiveGate([session.asked("ask-g3"), session.answered("ask-g3", "Run gate 3", LATER_INSTANT)],
+        async ({ gate, launches }) => { await gate(); assert.equal(launches(), 1); });
+    },
+  },
+  {
+    name: "gate-interactive 3 · an answer for another milestone's token or for G2 does not approve 16 G3",
+    run: async () => {
+      const other = "17 G3 · Run a third whole-tree gate for milestone 17?";
+      const second = "16 G2 · Run a second whole-tree gate for milestone 16?";
+      await withInteractiveGate([
+        session.asked("ask-17", other), session.answered("ask-17", "Run gate 3", LATER_INSTANT, other),
+        session.asked("ask-g2", second), session.answered("ask-g2", "Run gate 3", LATER_INSTANT, second),
+        session.asked("ask-g2b", second), session.answered("ask-g2b", "Run gate 2", LATER_INSTANT, second),
+      ], async ({ gate, untouched }) => {
+        await assert.rejects(gate(), { code: "regression-gate-pending" });
+        await untouched();
+      });
+      // Control: the same answer under this item's token approves.
+      await withInteractiveGate([session.asked("ask-g3"), session.answered("ask-g3", "Run gate 3", LATER_INSTANT)],
+        async ({ gate, launches }) => { await gate(); assert.equal(launches(), 1); });
+    },
+  },
+  ...["Reject", "Not now"].map((decline) => ({
+    name: `gate-interactive 4 · a decline ("${decline}") in the session refuses, and a later "Run gate 3" does not override it`,
+    run: () => withInteractiveGate([
+      session.asked("ask-no"), session.answered("ask-no", decline, "2026-12-19T00:40:00.000Z"),
+      session.asked("ask-yes"), session.answered("ask-yes", "Run gate 3", "2026-12-19T00:46:18.804Z"),
+    ], async ({ gate, untouched }) => {
+      await assert.rejects(gate(), { code: "regression-gate-declined" });
+      await assert.rejects(gate(), { code: "regression-gate-declined" }, "the decline is recorded and survives a retry");
+      await untouched();
+    }),
+  })),
+  {
+    name: "gate-interactive 5 · with no session id in the environment the session is not read and the request stays pending",
+    run: () => withInteractiveGate([session.asked("ask-g3"), session.answered("ask-g3", "Run gate 3", LATER_INSTANT)],
+      async ({ gate, launches, untouched }) => {
+        for (const env of [{}, { CLAUDE_CODE_SESSION_ID: "" }, { CLAUDE_SESSION_ID: INTERACTIVE }]) {
+          await assert.rejects(gate(env), { code: "regression-gate-pending" });
+        }
+        await untouched();
+        // Control: naming the session is all that changes the outcome.
+        await gate();
+        assert.equal(launches(), 1);
+      }),
   },
   {
     name: "210/03 early --again is ordinary and the count is per milestone",

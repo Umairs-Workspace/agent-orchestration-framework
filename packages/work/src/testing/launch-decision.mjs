@@ -6,6 +6,7 @@ import { isNotFinishedRow, parseRegressionRows, regressionLaunchRows, regression
 
 // Only a hold can be stored here. An approval must always come from the
 // existing operator answer reader, never from a project file or an option.
+// An environment variable may only NAME the session whose transcript that reader reads.
 async function directory(projectRoot, record) {
   return record?.decisionDirectory ? record.decisionDirectory(projectRoot) : path.join(projectRoot, ".tmp", "gate-requests");
 }

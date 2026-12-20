@@ -188,4 +188,31 @@ export const packageSeamsTests = [
       assert.deepEqual(await reader.collectAnswers({ ref: "01/00", dir: "/fixture/story" }), [record]);
     },
   },
+  {
+    name: "sbe/gate-interactive the answer collection reads a named session that has no run record, through the one reader",
+    run: async () => {
+      const question = "16 G3 · Run a third whole-tree gate for milestone 16?";
+      const transcript = [
+        { type: "assistant", message: { content: [{ type: "tool_use", id: "ask", name: "AskUserQuestion", input: { questions: [{ question }] } }] } },
+        { type: "user", sessionId: "interactive", timestamp: "2026-12-19T00:46:18.804Z", toolUseResult: { answers: { [question]: "Run gate 3" } },
+          message: { content: [{ type: "tool_result", tool_use_id: "ask" }] } },
+      ].map((entry) => JSON.stringify(entry)).join("\n");
+      const asked = [];
+      const reader = createExampleAnswers({
+        HUMAN_INPUT_TOOL_NAMES: ["AskUserQuestion"], reportDegrade: assert.fail, readRuns: async () => [], isRunning: () => false,
+        readTranscriptTree: async (dir, sessionId) => { asked.push([dir, sessionId]); return sessionId === "interactive" ? transcript : null; },
+        claudeProjectsDir: () => null,
+      });
+      const milestone = { ref: "16", dir: "/fixture/16" };
+      assert.deepEqual(await reader.collectAnswers(milestone, { projectsDir: "/projects" }), [], "no session named: nothing read");
+      assert.deepEqual(asked, []);
+      const [record] = await reader.collectAnswers(milestone, { projectsDir: "/projects", sessionId: "interactive" });
+      assert.deepEqual(asked, [["/projects", "interactive"]]);
+      assert.equal(record.token, "16 G3");
+      assert.equal(record.answer, "Run gate 3");
+      assert.equal(record.sessionId, "interactive");
+      assert.deepEqual(await reader.collectAnswers({ ref: "17", dir: "/fixture/17" }, { projectsDir: "/projects", sessionId: "interactive" }), [],
+        "another item's collection never takes this token");
+    },
+  },
 ];

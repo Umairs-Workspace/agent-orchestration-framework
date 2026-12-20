@@ -172,24 +172,28 @@ function parentOf(story) {
  * question)`, an ask on its run and `askedAt`; ordered by `at`, ties keeping the stamp's own order.
  *
  *   opts — { projectsDir } or { workspace, env, home } for the live read; { parent } to name the
- *          parent item rather than derive it from the story's folder.
+ *          parent item rather than derive it from the story's folder; { sessionId } to read one more
+ *          session live — an interactive session, which has no run record. The caller only NAMES
+ *          the session: its answers still come from this reader, under the same rules.
  */
 async function collectAnswers(story, opts = {}) {
   const items = [story, opts.parent ?? parentOf(story)].filter((item) => nonEmptyString(item?.dir));
   const dir = transcriptDirFor(opts);
   const found = [];
   const harness = (record) => ({ key: [record?.toolUseId, record?.question], record });
+  const live = async (sessionId) => {
+    try {
+      found.push(...((await readSessionAnswers(dir, sessionId)) ?? []).map(harness));
+    } catch (error) {
+      // A live read that fails answers nothing for that session, and says so; the stamps still stand.
+      reportDegrade("example-answers", error);
+    }
+  };
+  if (dir && nonEmptyString(opts.sessionId)) await live(opts.sessionId);
   for (const item of items) {
     for (const run of await readRuns(item)) {
       if (isRunning(run)) {
-        if (dir && nonEmptyString(run.sessionId)) {
-          try {
-            found.push(...((await readSessionAnswers(dir, run.sessionId)) ?? []).map(harness));
-          } catch (error) {
-            // A live read that fails answers nothing for that run, and says so; the stamps still stand.
-            reportDegrade("example-answers", error);
-          }
-        }
+        if (dir && nonEmptyString(run.sessionId)) await live(run.sessionId);
       } else if (Array.isArray(run.brief?.answers)) {
         found.push(...run.brief.answers.map(harness));
       }
