@@ -169,6 +169,26 @@
         "generatedAt": "<timestamp>"
       },
       {
+        "path": ".opencode/commands/aof/start.md",
+        "runtime": "opencode",
+        "resource": {
+          "id": "start",
+          "kind": "command"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
+        "path": ".opencode/commands/aof/generate-goal.md",
+        "runtime": "opencode",
+        "resource": {
+          "id": "generate-goal",
+          "kind": "command"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
         "path": ".opencode/commands/aof/assimilate-code.md",
         "runtime": "opencode",
         "resource": {

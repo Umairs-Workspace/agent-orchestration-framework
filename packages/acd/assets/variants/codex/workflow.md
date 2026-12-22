@@ -3008,6 +3008,12 @@ Do only this, then stop:
    the plan and its diagram for the operator to review and commit with the item.
 </process>
 
+<!-- variant:start -->
+Use the native skill $aof-start only when the operator invokes it; $ARGUMENTS is the operator text after its name. Read procedure.md in this skill directory before acting. Set the goal with the native goal tool when this session exposes one, and otherwise say that none is set. Hand work to native roles only when a launcher such as spawn_agent is exposed; without one, do each part here in turn and label every review an inline self-review. Read the phases it names from $aof-refine, $aof-build, $aof-verify, $aof-assess and $aof-review. Never start another Codex CLI or `aof work start` to do the work.
+
+<!-- variant:generate-goal -->
+Use the native skill $aof-generate-goal only when the operator invokes it; $ARGUMENTS is the operator text after its name. Read procedure.md in this skill directory before acting. Print the line with `$aof-start` in place of `/aof:start`, and set no goal yourself.
+
 <!-- variant:manual -->
 # manual
 

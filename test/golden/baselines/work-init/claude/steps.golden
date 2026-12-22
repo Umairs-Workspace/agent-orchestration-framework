@@ -15,7 +15,7 @@
       ],
       "dryRun": false,
       "summary": {
-        "created": 95,
+        "created": 97,
         "updated": 0,
         "skipped": 0,
         "drift-warning": 0,
@@ -90,6 +90,14 @@
         {
           "action": "create",
           "path": ".claude/commands/aof/assess.md"
+        },
+        {
+          "action": "create",
+          "path": ".claude/commands/aof/start.md"
+        },
+        {
+          "action": "create",
+          "path": ".claude/commands/aof/generate-goal.md"
         },
         {
           "action": "create",

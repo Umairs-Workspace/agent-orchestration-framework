@@ -17,7 +17,7 @@
       "summary": {
         "created": 0,
         "updated": 0,
-        "skipped": 238,
+        "skipped": 248,
         "drift-warning": 1,
         "deleted": 0
       },
@@ -90,6 +90,14 @@
         {
           "action": "skip",
           "path": ".claude/commands/aof/assess.md"
+        },
+        {
+          "action": "skip",
+          "path": ".claude/commands/aof/start.md"
+        },
+        {
+          "action": "skip",
+          "path": ".claude/commands/aof/generate-goal.md"
         },
         {
           "action": "skip",
@@ -330,6 +338,30 @@
         {
           "action": "skip",
           "path": ".agents/skills/aof-assess/agents/openai.yaml"
+        },
+        {
+          "action": "skip",
+          "path": ".agents/skills/aof-start/SKILL.md"
+        },
+        {
+          "action": "skip",
+          "path": ".agents/skills/aof-start/procedure.md"
+        },
+        {
+          "action": "skip",
+          "path": ".agents/skills/aof-start/agents/openai.yaml"
+        },
+        {
+          "action": "skip",
+          "path": ".agents/skills/aof-generate-goal/SKILL.md"
+        },
+        {
+          "action": "skip",
+          "path": ".agents/skills/aof-generate-goal/procedure.md"
+        },
+        {
+          "action": "skip",
+          "path": ".agents/skills/aof-generate-goal/agents/openai.yaml"
         },
         {
           "action": "skip",
@@ -670,6 +702,14 @@
         {
           "action": "skip",
           "path": ".opencode/commands/aof/assess.md"
+        },
+        {
+          "action": "skip",
+          "path": ".opencode/commands/aof/start.md"
+        },
+        {
+          "action": "skip",
+          "path": ".opencode/commands/aof/generate-goal.md"
         },
         {
           "action": "skip",

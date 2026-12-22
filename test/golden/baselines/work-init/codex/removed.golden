@@ -24,6 +24,7 @@ project/.claude/commands/aof/design-system.md
 project/.claude/commands/aof/diagram-review.md
 project/.claude/commands/aof/explain.md
 project/.claude/commands/aof/feedback.md
+project/.claude/commands/aof/generate-goal.md
 project/.claude/commands/aof/init.md
 project/.claude/commands/aof/insert-chore.md
 project/.claude/commands/aof/insert-milestone.md
@@ -43,6 +44,7 @@ project/.claude/commands/aof/repair.md
 project/.claude/commands/aof/retrospective.md
 project/.claude/commands/aof/review.md
 project/.claude/commands/aof/shatter.md
+project/.claude/commands/aof/start.md
 project/.claude/commands/aof/teach.md
 project/.claude/commands/aof/validate.md
 project/.claude/commands/aof/verify.md
@@ -76,6 +78,7 @@ project/.opencode/commands/aof/delegate.md
 project/.opencode/commands/aof/diagram-review.md
 project/.opencode/commands/aof/explain.md
 project/.opencode/commands/aof/feedback.md
+project/.opencode/commands/aof/generate-goal.md
 project/.opencode/commands/aof/init.md
 project/.opencode/commands/aof/insert-chore.md
 project/.opencode/commands/aof/insert-milestone.md
@@ -95,6 +98,7 @@ project/.opencode/commands/aof/repair.md
 project/.opencode/commands/aof/retrospective.md
 project/.opencode/commands/aof/review.md
 project/.opencode/commands/aof/shatter.md
+project/.opencode/commands/aof/start.md
 project/.opencode/commands/aof/validate.md
 project/.opencode/commands/aof/verify.md
 project/.opencode/plugins/aof-opencode-session-end.js

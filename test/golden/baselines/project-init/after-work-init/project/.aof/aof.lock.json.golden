@@ -179,6 +179,26 @@
         "generatedAt": "<timestamp>"
       },
       {
+        "path": ".claude/commands/aof/start.md",
+        "runtime": "claude",
+        "resource": {
+          "id": "start",
+          "kind": "command"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
+        "path": ".claude/commands/aof/generate-goal.md",
+        "runtime": "claude",
+        "resource": {
+          "id": "generate-goal",
+          "kind": "command"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
         "path": ".claude/commands/aof/assimilate-code.md",
         "runtime": "claude",
         "resource": {

@@ -339,6 +339,33 @@
       "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce"
     },
     {
+      "path": ".agents/skills/aof-generate-goal/SKILL.md",
+      "runtime": "codex",
+      "resource": {
+        "id": "aof-generate-goal",
+        "kind": "skill"
+      },
+      "hash": "sha256:b4d269109ba2d6e2e91b48e78a93d3cd8806e3f8901d89aa6d5bca59c48d997e"
+    },
+    {
+      "path": ".agents/skills/aof-generate-goal/agents/openai.yaml",
+      "runtime": "codex",
+      "resource": {
+        "id": "aof-generate-goal",
+        "kind": "skill"
+      },
+      "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce"
+    },
+    {
+      "path": ".agents/skills/aof-generate-goal/procedure.md",
+      "runtime": "codex",
+      "resource": {
+        "id": "aof-generate-goal",
+        "kind": "skill"
+      },
+      "hash": "sha256:1275fa531b6958819f5b4faea5d437123fffb095adae19d6d7e5d8e57f4c30bd"
+    },
+    {
       "path": ".agents/skills/aof-hyperplan/SKILL.md",
       "runtime": "codex",
       "resource": {
@@ -742,6 +769,33 @@
         "kind": "skill"
       },
       "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce"
+    },
+    {
+      "path": ".agents/skills/aof-start/SKILL.md",
+      "runtime": "codex",
+      "resource": {
+        "id": "aof-start",
+        "kind": "skill"
+      },
+      "hash": "sha256:2ece245242cf7577a7b7e0b49db68b75cdfe78a1fc320da7c37af75744cca45e"
+    },
+    {
+      "path": ".agents/skills/aof-start/agents/openai.yaml",
+      "runtime": "codex",
+      "resource": {
+        "id": "aof-start",
+        "kind": "skill"
+      },
+      "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce"
+    },
+    {
+      "path": ".agents/skills/aof-start/procedure.md",
+      "runtime": "codex",
+      "resource": {
+        "id": "aof-start",
+        "kind": "skill"
+      },
+      "hash": "sha256:1d79e0707f3b0eaf2e65116d6a3e8aeb41b9522e03e5c9df12a860a1149940ff"
     },
     {
       "path": ".agents/skills/aof-validate/SKILL.md",
@@ -1392,6 +1446,15 @@
       "hash": "sha256:4078aceb936f879f3a86c399e44e0bfba78718495e1213c50bb8d7d976661fe0"
     },
     {
+      "path": ".claude/commands/aof/generate-goal.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "generate-goal",
+        "kind": "command"
+      },
+      "hash": "sha256:76d1480e5d773257f45ae00029cfe759e57e9aaed80c02814d5ccdd125a8e959"
+    },
+    {
       "path": ".claude/commands/aof/hyperplan.md",
       "runtime": "claude",
       "resource": {
@@ -1570,6 +1633,15 @@
         "kind": "command"
       },
       "hash": "sha256:6f6f2f5ae746c44b7c37dc8cbc8f2a7f081b6b678013f8fd2b83bafe7e4eb23e"
+    },
+    {
+      "path": ".claude/commands/aof/start.md",
+      "runtime": "claude",
+      "resource": {
+        "id": "start",
+        "kind": "command"
+      },
+      "hash": "sha256:18e2bd257c49d09543c03572d71dd40eae7f953160cfadcdfb112b357543974f"
     },
     {
       "path": ".claude/commands/aof/teach.md",

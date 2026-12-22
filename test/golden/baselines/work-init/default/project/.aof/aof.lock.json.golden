@@ -181,6 +181,26 @@
         "generatedAt": "<timestamp>"
       },
       {
+        "path": ".claude/commands/aof/start.md",
+        "runtime": "claude",
+        "resource": {
+          "id": "start",
+          "kind": "command"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
+        "path": ".claude/commands/aof/generate-goal.md",
+        "runtime": "claude",
+        "resource": {
+          "id": "generate-goal",
+          "kind": "command"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
         "path": ".claude/commands/aof/assimilate-code.md",
         "runtime": "claude",
         "resource": {
@@ -796,6 +816,78 @@
         "runtime": "codex",
         "resource": {
           "id": "aof-assess",
+          "kind": "skill",
+          "artifact": "associated-file",
+          "file": "agents/openai.yaml",
+          "sourceFile": "agents/openai.yaml"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
+        "path": ".agents/skills/aof-start/SKILL.md",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-start",
+          "kind": "skill"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
+        "path": ".agents/skills/aof-start/procedure.md",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-start",
+          "kind": "skill",
+          "artifact": "associated-file",
+          "file": "procedure.md",
+          "sourceFile": "procedure.md"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
+        "path": ".agents/skills/aof-start/agents/openai.yaml",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-start",
+          "kind": "skill",
+          "artifact": "associated-file",
+          "file": "agents/openai.yaml",
+          "sourceFile": "agents/openai.yaml"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
+        "path": ".agents/skills/aof-generate-goal/SKILL.md",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-generate-goal",
+          "kind": "skill"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
+        "path": ".agents/skills/aof-generate-goal/procedure.md",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-generate-goal",
+          "kind": "skill",
+          "artifact": "associated-file",
+          "file": "procedure.md",
+          "sourceFile": "procedure.md"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
+        "path": ".agents/skills/aof-generate-goal/agents/openai.yaml",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-generate-goal",
           "kind": "skill",
           "artifact": "associated-file",
           "file": "agents/openai.yaml",
@@ -1766,6 +1858,26 @@
         "runtime": "opencode",
         "resource": {
           "id": "assess",
+          "kind": "command"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
+        "path": ".opencode/commands/aof/start.md",
+        "runtime": "opencode",
+        "resource": {
+          "id": "start",
+          "kind": "command"
+        },
+        "hash": "sha256:<hash>",
+        "generatedAt": "<timestamp>"
+      },
+      {
+        "path": ".opencode/commands/aof/generate-goal.md",
+        "runtime": "opencode",
+        "resource": {
+          "id": "generate-goal",
           "kind": "command"
         },
         "hash": "sha256:<hash>",

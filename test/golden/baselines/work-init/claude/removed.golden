@@ -35,6 +35,9 @@ project/.agents/skills/aof-explain/SKILL.md
 project/.agents/skills/aof-explain/agents/openai.yaml
 project/.agents/skills/aof-feedback/SKILL.md
 project/.agents/skills/aof-feedback/agents/openai.yaml
+project/.agents/skills/aof-generate-goal/SKILL.md
+project/.agents/skills/aof-generate-goal/agents/openai.yaml
+project/.agents/skills/aof-generate-goal/procedure.md
 project/.agents/skills/aof-init/SKILL.md
 project/.agents/skills/aof-init/agents/openai.yaml
 project/.agents/skills/aof-insert-chore/SKILL.md
@@ -78,6 +81,9 @@ project/.agents/skills/aof-review/agents/openai.yaml
 project/.agents/skills/aof-review/procedure.md
 project/.agents/skills/aof-shatter/SKILL.md
 project/.agents/skills/aof-shatter/agents/openai.yaml
+project/.agents/skills/aof-start/SKILL.md
+project/.agents/skills/aof-start/agents/openai.yaml
+project/.agents/skills/aof-start/procedure.md
 project/.agents/skills/aof-validate/SKILL.md
 project/.agents/skills/aof-validate/agents/openai.yaml
 project/.agents/skills/aof-verify/SKILL.md
@@ -119,6 +125,7 @@ project/.opencode/commands/aof/delegate.md
 project/.opencode/commands/aof/diagram-review.md
 project/.opencode/commands/aof/explain.md
 project/.opencode/commands/aof/feedback.md
+project/.opencode/commands/aof/generate-goal.md
 project/.opencode/commands/aof/init.md
 project/.opencode/commands/aof/insert-chore.md
 project/.opencode/commands/aof/insert-milestone.md
@@ -138,6 +145,7 @@ project/.opencode/commands/aof/repair.md
 project/.opencode/commands/aof/retrospective.md
 project/.opencode/commands/aof/review.md
 project/.opencode/commands/aof/shatter.md
+project/.opencode/commands/aof/start.md
 project/.opencode/commands/aof/validate.md
 project/.opencode/commands/aof/verify.md
 project/.opencode/plugins/aof-opencode-session-end.js

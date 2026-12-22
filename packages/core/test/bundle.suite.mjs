@@ -59,6 +59,7 @@ const COMMAND_IDS = [
   "diagram-review",
   "explain",
   "feedback",
+  "generate-goal",
   "init",
   "insert-chore",
   "insert-milestone",
@@ -79,6 +80,7 @@ const COMMAND_IDS = [
   "retrospective",
   "review",
   "shatter",
+  "start",
   "teach",
   "validate",
   "verify"
@@ -349,7 +351,7 @@ export const bundleTests = [
   // ====================================================================
 
   {
-    name: "bundle/source-tree: the bundle root holds the complete ACD actor set (8 agents, 40 commands, 8 templates, 3 skills, 12 hooks)",
+    name: "bundle/source-tree: the bundle root holds the complete ACD actor set (8 agents, 42 commands, 8 templates, 3 skills, 12 hooks)",
     run: async () => {
       const ids = new Set(memberIds());
       for (const id of AGENT_IDS) assert.ok(ids.has(id), `missing agent ${id}`);
@@ -359,7 +361,7 @@ export const bundleTests = [
       const byKind = (kind) => descriptorMembers().filter((m) => m.kind === kind).length;
       for (const id of HOOK_IDS) assert.ok(ids.has(id), `missing hook ${id}`);
       assert.equal(byKind("agent"), 8, "8 agents");
-      assert.equal(byKind("command"), 40, "40 commands (build-harness in 240, design-system — extraction, contributed by @aof/design-system through the practices registry since 198/01 — teach — teaching, contributed by @aof/learning through the practices registry since 179/02 — hyperplan — the Hyperagent planning delegation, contributed by @aof/integration-hyperagent since 169/01 — incl. the 4 insert-* placement twins, `promote` — the one mint, 127/02 — `archive` — the move, 127/03 — assimilate-code, delegate, observe, init, pay-debt, assess, 229/01, which replaced loop-diagram (145) — repair, 147 — explain, 150 — add-diagram, 151 — diagram-review, PR #13 — questions, 163 — prototype, 168 — manual, 179/00 — and map-tests, 190/04)");
+      assert.equal(byKind("command"), 42, "42 commands (generate-goal — prints the goal line that runs start — start — the in-session coordinator — build-harness in 240, design-system — extraction, contributed by @aof/design-system through the practices registry since 198/01 — teach — teaching, contributed by @aof/learning through the practices registry since 179/02 — hyperplan — the Hyperagent planning delegation, contributed by @aof/integration-hyperagent since 169/01 — incl. the 4 insert-* placement twins, `promote` — the one mint, 127/02 — `archive` — the move, 127/03 — assimilate-code, delegate, observe, init, pay-debt, assess, 229/01, which replaced loop-diagram (145) — repair, 147 — explain, 150 — add-diagram, 151 — diagram-review, PR #13 — questions, 163 — prototype, 168 — manual, 179/00 — and map-tests, 190/04)");
       assert.equal(byKind("skill"), 3, "3 codex delegation skills");
       assert.equal(byKind("template"), 8, "milestone/story/task/uat/spike/chore/prototype templates + the type-agnostic `shared` (OUTCOME.md)");
       assert.equal(byKind("hook"), 12, "12 hooks: 3 Codex session-presence + 3 Claude session-presence + 3 OpenCode session-presence + artifact-sync + run-heartbeat + ask-pending (136/03)");
@@ -432,7 +434,7 @@ export const bundleTests = [
   // ====================================================================
 
   {
-    name: "bundle/descriptor: one typed entry per member — every member carries id + kind; 8 agents, 40 commands, 8 templates, 3 skills, 12 hooks",
+    name: "bundle/descriptor: one typed entry per member — every member carries id + kind; 8 agents, 42 commands, 8 templates, 3 skills, 12 hooks",
     run: async () => {
       const members = descriptorMembers();
       for (const member of members) {
@@ -452,7 +454,7 @@ export const bundleTests = [
       assert.deepEqual(
         members.filter((m) => m.kind === "command").map((m) => m.id).sort(),
         [...COMMAND_IDS].sort(),
-        "40 commands declared"
+        "42 commands declared"
       );
       assert.deepEqual(
         members.filter((m) => m.kind === "hook").map((m) => m.id).sort(),
@@ -475,7 +477,7 @@ export const bundleTests = [
     name: "bundle/descriptor: every resource member (agent + command) names one or more target runtimes",
     run: async () => {
       const resourceMembers = descriptorMembers().filter((m) => m.kind === "agent" || m.kind === "command");
-      assert.equal(resourceMembers.length, 48, "48 resource members (8 agents + 40 commands)");
+      assert.equal(resourceMembers.length, 50, "50 resource members (8 agents + 42 commands)");
       for (const member of resourceMembers) {
         assert.ok(Array.isArray(member.runtimes) && member.runtimes.length >= 1, `${member.id} declares >=1 runtime`);
       }

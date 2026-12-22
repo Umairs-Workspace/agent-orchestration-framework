@@ -154,7 +154,7 @@ anything runs. `/aof:assess <ref>` then adds the steps only the item's decisions
 its reason, and draws the plan; a model only ever adds. Refine re-assesses at its close, and
 `aof work controls check` refuses a plan that is malformed or unsafe.
 
-`aof work start <ref|range>` is the one way to begin work: it assesses an item that has no plan, runs
+`aof work start <ref|range>` is the one verb that begins work on the loop: it assesses an item that has no plan, runs
 `/aof:assess` only when judgement is needed, then runs the plan on the loop (`--dry-run` shows the plan
 and starts nothing). A range `NN-MM` gets a range plan: members `depends` leaves independent and graph
 impact finds uncoupled run in parallel lanes, unknown coupling runs in sequence, a spike is followed by a
@@ -164,6 +164,14 @@ Every step is a verb you can run by hand, and the loop runs the same verbs: `aof
 <story> --lens security` (`--since <commit>` for a story built by hand), `aof work benchmark <ref>` and
 `aof work approve <ref>`. A story with no plan of its own owes the story steps its milestone's plan
 requires, whether the loop built it or you did.
+`/aof:start <ref>` completes one item in the session you are already in. It sets a session goal that the item is
+accepted, then coordinates refine, build, review and verify itself, handing the work to subagents, and launches
+no loop. When the session has no goal tool it gives you the `/goal` line to paste, and works on without one.
+`/aof:generate-goal <ref>` prints a line that sets the goal and starts the work together. The
+accept door reads the same evidence either way: a spec milestone's build, verify and approval count
+when they are recorded by hand (`aof work run-start <ref> --brief '{"phase":"verify"}'`, `aof work approve <ref>`)
+exactly as they do from the loop.
+
 `aof work stop [<ref>]` stops what was started (the first request drains, a second cancels the session in
 flight) and `aof work resume [<ref>]` picks it back up, an item or a range; `aof work run-retry` is the one
 command that re-creates a failed run's lineage, and with no ref it lists what is waiting to come back.
@@ -237,4 +245,5 @@ aof work next                    # the next item the depends graph allows
 
 Use `/aof:add-milestone` to frame the work. For an agreed spec, go straight to
 `/aof:build` and `/aof:verify`. For acceptance criteria, run `/aof:refine` first.
-`aof work start <ref>` runs the assessed plan for either method.
+`aof work start <ref>` runs the assessed plan for either method. To have
+the session you are in do the whole item, use `/aof:start <ref>`.

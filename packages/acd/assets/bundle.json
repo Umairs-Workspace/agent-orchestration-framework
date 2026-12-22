@@ -507,6 +507,56 @@
       }
     },
     {
+      "id": "start",
+      "kind": "command",
+      "file": "commands/start.md",
+      "runtimes": [
+        "claude",
+        "opencode"
+      ],
+      "commandNamespace": "aof",
+      "variants": {
+        "claude": null,
+        "opencode": null,
+        "codex": {
+          "file": "variants/codex/workflow.md",
+          "section": "start",
+          "associatedFiles": [
+            {
+              "path": "procedure.md",
+              "file": "commands/start.md",
+              "section": "start-procedure"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "generate-goal",
+      "kind": "command",
+      "file": "commands/generate-goal.md",
+      "runtimes": [
+        "claude",
+        "opencode"
+      ],
+      "commandNamespace": "aof",
+      "variants": {
+        "claude": null,
+        "opencode": null,
+        "codex": {
+          "file": "variants/codex/workflow.md",
+          "section": "generate-goal",
+          "associatedFiles": [
+            {
+              "path": "procedure.md",
+              "file": "commands/generate-goal.md",
+              "section": "generate-goal-procedure"
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "assimilate-code",
       "kind": "command",
       "file": "commands/assimilate-code.md",

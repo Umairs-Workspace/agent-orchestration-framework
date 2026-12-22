@@ -144,6 +144,7 @@ const EXCLUDED = Object.freeze({
   "hyperplan.md": "delegates planning to Hyperagent; the cut is the planner's shatter or refine, not this command's",
   "feedback.md": "captures one raw entry",
   "build-harness.md": "reviews earlier sessions for project interventions without partitioning work",
+  "generate-goal.md": "prints one line to paste; cuts nothing",
   "init.md": "installs ACD and authors a config",
   "insert-chore.md": "inserts one chore at a position and renumbers; no partition",
   "insert-milestone.md": "inserts one driver at a position and renumbers; no partition",
@@ -170,6 +171,7 @@ const EXCLUDED = Object.freeze({
   "retrospective.md": "distils one milestone's lessons",
   // 149 — reviews the operator's own build through continue's ladder and lanes; fixes nothing.
   "review.md": "reviews one story's build; cuts nothing",
+  "start.md": "completes one item in session; refine makes any cut, with its own recall",
   // 179/02 — teaching: the human writes one story's code while AOF teaches; no partition, no memory call.
   "teach.md": "teaches the operator one story's build; cuts nothing",
   "validate.md": "a structural check that spawns no agent and cuts nothing",

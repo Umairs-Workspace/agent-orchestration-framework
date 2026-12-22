@@ -99,6 +99,42 @@ export const bundleRuntimeVariantTests = [
     },
   })),
   ...['1', '2'].map(version => ({
+    name: `start/v${version} coordinates in session on every runtime: a goal, the phases' own procedures, no loop, and nothing signed for the operator`,
+    run() {
+      const outputs = renderBundleOutputs(loadBundle({ config: { version } }), { runtimes });
+      const procedure = output(outputs, '.agents/skills/aof-start/procedure.md').content;
+      assert.match(output(outputs, procedurePath('codex', 'start')).content, /Read procedure\.md/);
+      const claude = output(outputs, procedurePath('claude', 'start')).content;
+      assert.ok(claude.includes(procedure.trim()));
+      const said = procedure.replace(/\s+/gu, ' ');
+      assert.match(said, /Do not run `aof work start`, `loop`, `resume`, `refine`, `build`, `verify` or `drive`/);
+      assert.match(said, /`SetGoal` in Claude Code, `create_goal` in Codex/);
+      assert.match(said, /Never say a goal is set when it is not/);
+      assert.match(said, /has status (?:> )?done/);
+      assert.match(said, /no `aof work approve`, no skip flag, no `--gate-override`, no sign-off/);
+      assert.match(said, /Never push/);
+      // Every phase it sends the session to is one the same render installs.
+      for (const phase of ['refine', 'build', 'verify', 'assess', 'review']) {
+        assert.ok(said.includes('`' + phase + '`'));
+        for (const runtime of runtimes) assert.ok(output(outputs, procedurePath(runtime, phase)), `${runtime} installs ${phase}`);
+      }
+    },
+  })),
+  {
+    name: 'generate-goal prints one /goal line that runs start and names its end, on every runtime, and starts nothing',
+    run() {
+      const outputs = renderBundleOutputs(loadBundle({ config: { version: '2' } }), { runtimes });
+      const procedure = output(outputs, '.agents/skills/aof-generate-goal/procedure.md').content;
+      const claude = output(outputs, procedurePath('claude', 'generate-goal')).content;
+      assert.ok(claude.includes(procedure.trim()));
+      assert.match(output(outputs, procedurePath('codex', 'generate-goal')).content, /`\$aof-start` in place of `\/aof:start`/);
+      const lines = claude.split('\n').filter(line => line.trim().startsWith('/goal '));
+      assert.equal(lines.length, 1, 'the whole goal is one line');
+      assert.match(lines[0], /Use \/aof:start <ref> .* status done, or .* "Waiting on you:"/);
+      assert.match(claude, /set no goal, start no work, write no file/);
+    },
+  },
+  ...['1', '2'].map(version => ({
     name: `236/00 E4–E6 Claude and Codex carry a milestone delivery override through each intake (v${version})`,
     run() {
       const outputs = renderBundleOutputs(loadBundle({ config: { version } }), { runtimes });
@@ -341,7 +377,7 @@ export const bundleRuntimeVariantTests = [
     // is audited in wiki/prompt-audit.md by the change that ships it.
     const audit = await readFile('wiki/prompt-audit.md', 'utf8');
     const members = readDescriptor().members.filter(item => ['agent', 'command', 'skill'].includes(item.kind));
-    assert.equal(members.length, 51); // 240 adds command:build-harness. // 229/07 removes command:autonomous; 198/01 adds command:design-system (Claude Code only); PR #13 adds command:diagram-review; 168 adds the prototype command; 169/01 moves aof-prd to the Hyperagent integration's assets; 179/00 adds command:manual; 179/02 adds command:teach (Claude Code only); 190/04 adds command:map-tests
+    assert.equal(members.length, 53); // command:generate-goal prints the goal line that runs start. command:start coordinates an item in one session. 240 adds command:build-harness. // 229/07 removes command:autonomous; 198/01 adds command:design-system (Claude Code only); PR #13 adds command:diagram-review; 168 adds the prototype command; 169/01 moves aof-prd to the Hyperagent integration's assets; 179/00 adds command:manual; 179/02 adds command:teach (Claude Code only); 190/04 adds command:map-tests
     for (const member of members) {
       const row = audit.split('\n').filter(line => line.startsWith(`| ${member.kind}:${member.id} |`));
       assert.equal(row.length, 1, `exactly one decision for ${member.id}`);

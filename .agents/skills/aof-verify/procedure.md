@@ -21,6 +21,22 @@ broader coverage, why resume cannot cover it and how it fits the remaining budge
 Keep all required controls, reviews and approvals. For a full gate, check host readiness,
 expected duration and margin first. Never repeat a pending or refused launch request.
 
+When `work.regressionPreflight` is true, before a counted full launch run
+`aof test --suggest --item <ref> --json` without a base override. Use the gate's
+same checkout and `--config` throughout. Finish record writes, including recall
+feedback, before the preview and keep the checkout stable. Check host load and
+runner availability. Run only `reconciliation.due` in bounded batches with
+`aof test <files> --item <ref> --expect-content <tree> --reason "regression preflight"`.
+Set `<tree>` to the preview's `reconciliation.content`. Stop on drift or failure,
+resolve it and preview again. Use one file at a time without per-file counts.
+Even a selection covering every suite must pass first.
+Save the full named batch result with `--json`. Review every suite and case
+in `report.failures` before fixing a red batch. A log tail can omit failures.
+On `regression-gate-runner-refused`, resolve the host condition and retry the
+same command, preserving `--resume`. A `regression-gate-stale` at acceptance
+requires checking the current content and repeating preflight and the gate.
+A held launch spends no attempt. The full gate still supplies the final verdict.
+
 Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded
 delivery, ignoring today's project default. Stop on unavailable or invalid delivery.
 For `delivery: spec` follow this route only, retaining runtime, permission and ownership rules.
@@ -117,10 +133,14 @@ naming the stories that owe a code review. Report that refusal and stop, accepti
 
 **A plan's required steps at acceptance (229/03).** When the item's plan (`execution/plan.json`)
 requires a `security-review`, a `benchmark` or an `approve`, its `done` is refused `plan-step-missing`
-until that step has a passing record. The refusal names each step, the plan's reason for it and the
-remedy, `aof work start <ref>`. **`--skip-step <step> --skip-reason "<why>"` is the operator's waiver**:
+until that step has a passing record. A story with no plan of its own owes the story steps its milestone's
+plan requires. The refusal names each step, the plan's reason for it and the verb that records it, none of
+which needs a loop: `aof work drive review <story> --lens security` (with `--since <commit>` for a story
+built by hand), `aof work benchmark <ref>` and `aof work approve <ref>`. Run a missing security review or
+benchmark yourself with its verb. **`--skip-step <step> --skip-reason "<why>"` is the operator's waiver**:
 pass it through unchanged on `aof work status <ref> done`, which writes the reason into the item's record.
-An `approve` is never skipped (`step-not-skippable`): it is answered with `aof work answer`. **Never pass
+An `approve` is never skipped (`step-not-skippable`), and it is the operator's: they record it with
+`aof work approve <ref>`, never you. **Never pass
 `--skip-step` yourself**, under `--autonomous` too: set the item aside and report the refusal with its remedy.
 
 **Autonomous verification (`--autonomous`).** Run all automated and agent-run checks, including

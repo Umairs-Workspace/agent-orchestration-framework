@@ -11,7 +11,7 @@
   "frameworks": [],
   "frameworkInstallAttempts": [],
   "work": {
-    "generatedAt": "2026-12-18T22:11:38.652Z",
+    "generatedAt": "2026-12-22T23:33:22.490Z",
     "bundle": {
       "version": "0.1.0"
     },
@@ -29,7 +29,7 @@
           "kind": "workflow"
         },
         "hash": "sha256:f7d8488962ae7985e19fc8f550093daed73ae004f1b84568cd82cf87f30192a5",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/agents/aof-architect.md",
@@ -39,7 +39,7 @@
           "kind": "agent"
         },
         "hash": "sha256:06196039a21d6ed4260421a34c3d32790d11404f42cef27754c859c04f7a7323",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/agents/aof-compliance.md",
@@ -49,7 +49,7 @@
           "kind": "agent"
         },
         "hash": "sha256:20737b8c7a04c1508b607b6af358696254eea0e999019561222425152cf0d845",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/agents/aof-designer.md",
@@ -59,7 +59,7 @@
           "kind": "agent"
         },
         "hash": "sha256:a875b7dae6161dfae938e64c7a25eed978875829ada7d5376d6ad4a4281539af",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/agents/aof-developer.md",
@@ -69,7 +69,7 @@
           "kind": "agent"
         },
         "hash": "sha256:3c52048c172eeb316b2202c677e9a2724c22b5f9e8aef0b1367b0bfddaa8cdb9",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/agents/aof-product-owner.md",
@@ -79,7 +79,7 @@
           "kind": "agent"
         },
         "hash": "sha256:74db87e0e7e4e0f5f41e51d1bf9dee81f4c7b301eadeb076829017860d836385",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/agents/aof-qa.md",
@@ -89,7 +89,7 @@
           "kind": "agent"
         },
         "hash": "sha256:4b3a7b9e02022befa6852318832959bda45b05653099f8d977c2bf5f39c9f17e",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/agents/aof-researcher.md",
@@ -99,7 +99,7 @@
           "kind": "agent"
         },
         "hash": "sha256:43a33500e2b9b5b653a7096031d230017ed72dcd290e0736e8d1b5ef3b83b8de",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/agents/aof-security.md",
@@ -109,7 +109,7 @@
           "kind": "agent"
         },
         "hash": "sha256:83f200cb66d451ffb8cc8fad6b013fa39333e9eba95c57b49464ae592c9d1309",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/add-chore.md",
@@ -119,7 +119,7 @@
           "kind": "command"
         },
         "hash": "sha256:9115f52f60343bb54e79ff949a304566e657698386f24bfb52c479a62eb3afbb",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/add-diagram.md",
@@ -129,7 +129,7 @@
           "kind": "command"
         },
         "hash": "sha256:0c57924042176e549cc640b043a16b1a6a73dc8192be3bfc21a16bf55b67258d",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/add-milestone.md",
@@ -139,7 +139,7 @@
           "kind": "command"
         },
         "hash": "sha256:7be0249f2e6b96dbab2f52e2b5654cca9c83fc79f1ff8590c701cb6f320b3e5a",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/add-spike.md",
@@ -149,7 +149,7 @@
           "kind": "command"
         },
         "hash": "sha256:419298b538faba7ecb5ed2ad7782472217ddf856fb84ec7da1ca72021a2e1c12",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/add-story.md",
@@ -159,7 +159,7 @@
           "kind": "command"
         },
         "hash": "sha256:97c394d698989432a768945f21e036fe91e76b8e081cfa8c8ed39c6f03f7f514",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/add-task.md",
@@ -169,7 +169,7 @@
           "kind": "command"
         },
         "hash": "sha256:9617b4400c73f6ae8a6218a65f4915a6d84a5a64d40a48132668bbf74eb3c9be",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/add-uat.md",
@@ -179,7 +179,7 @@
           "kind": "command"
         },
         "hash": "sha256:00956e872eb590e69422e09f072daefa0a2077590540ce10835b3ae4aeef9ca7",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/assess.md",
@@ -189,7 +189,27 @@
           "kind": "command"
         },
         "hash": "sha256:2595ef4eed737b34b3c1b90584733703c626f48bfd0daf8a5ad9d37277c6c91d",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
+      },
+      {
+        "path": ".claude/commands/aof/start.md",
+        "runtime": "claude",
+        "resource": {
+          "id": "start",
+          "kind": "command"
+        },
+        "hash": "sha256:18e2bd257c49d09543c03572d71dd40eae7f953160cfadcdfb112b357543974f",
+        "generatedAt": "2026-12-22T23:33:22.490Z"
+      },
+      {
+        "path": ".claude/commands/aof/generate-goal.md",
+        "runtime": "claude",
+        "resource": {
+          "id": "generate-goal",
+          "kind": "command"
+        },
+        "hash": "sha256:76d1480e5d773257f45ae00029cfe759e57e9aaed80c02814d5ccdd125a8e959",
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/assimilate-code.md",
@@ -199,7 +219,7 @@
           "kind": "command"
         },
         "hash": "sha256:0c862c4e7f1b2385102e42eb26b82de426ee7226eb91673223f7b4a845cd5f5a",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/build.md",
@@ -208,8 +228,8 @@
           "id": "build",
           "kind": "command"
         },
-        "hash": "sha256:753b65bcdecd82930e42a23efd9f926e192bba5161ea9e4af3b8b9ab9d1e619d",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "hash": "sha256:38c69bebdd8ac66ebb2925fba60d662f78ee6def87492d6cc872d221856083ef",
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/delegate.md",
@@ -219,7 +239,7 @@
           "kind": "command"
         },
         "hash": "sha256:51f416292c95c600f5d220224b3bbb447529b7f9d731673a83136698d728aaa3",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/diagram-review.md",
@@ -229,7 +249,7 @@
           "kind": "command"
         },
         "hash": "sha256:d1380309e2a053bc88e4e64bf45c5ed0a15fb108f7ff7a99fbb763b318364cdf",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/explain.md",
@@ -239,7 +259,7 @@
           "kind": "command"
         },
         "hash": "sha256:f9a191bd41c30160546bb3f0e4d40fea51a0c2446567d21ddef48508def4e2be",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/feedback.md",
@@ -249,7 +269,7 @@
           "kind": "command"
         },
         "hash": "sha256:4078aceb936f879f3a86c399e44e0bfba78718495e1213c50bb8d7d976661fe0",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/build-harness.md",
@@ -259,7 +279,7 @@
           "kind": "command"
         },
         "hash": "sha256:ba9be3596cec68fa05d1d1da679f81d39bda76b6129fb8c4c4b739d4eef979d0",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/init.md",
@@ -269,7 +289,7 @@
           "kind": "command"
         },
         "hash": "sha256:812efa3d93f39c94d156c57b94d4653c1221fb18fd2b882ef90ddde61a58fdd0",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/insert-chore.md",
@@ -279,7 +299,7 @@
           "kind": "command"
         },
         "hash": "sha256:6585ef58ea478420c0c6450ca995b7d4154fe51d10adffa01725228cf91398d6",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/insert-milestone.md",
@@ -289,7 +309,7 @@
           "kind": "command"
         },
         "hash": "sha256:0c8761778d1f6ffcfa21bf2c98a8c2d522018c99e90291217d98001eb02dff50",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/insert-story.md",
@@ -299,7 +319,7 @@
           "kind": "command"
         },
         "hash": "sha256:847f78b7af7307aa18bbd13947fc235b4eb55976e4b9df9d4c3e9fbd8481376c",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/insert-uat.md",
@@ -309,7 +329,7 @@
           "kind": "command"
         },
         "hash": "sha256:9579e5883764da01aedbb7195731cab3ca66adc7819b212a0d7c975bd08afb2f",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/manual.md",
@@ -319,7 +339,7 @@
           "kind": "command"
         },
         "hash": "sha256:661abcc3de5d386dd0877389597e2ec1eaa7dffc75a6a2ee03e91319a89a59ff",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/map-tests.md",
@@ -329,7 +349,7 @@
           "kind": "command"
         },
         "hash": "sha256:e238fb6e4d50da1be159db2383c821b4498fe137ecf782c1eee96daef989d487",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/migrate.md",
@@ -339,7 +359,7 @@
           "kind": "command"
         },
         "hash": "sha256:68bc5e1824cc8817f6c57c486c6520c8f5126ddd9c48fdcc0f2230c41b2a83d4",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/observe.md",
@@ -349,7 +369,7 @@
           "kind": "command"
         },
         "hash": "sha256:62e93edba5afbfd6e3ceae58cb05f41fe8ba5d496203df65afe79c10d02829b0",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/pay-debt.md",
@@ -359,7 +379,7 @@
           "kind": "command"
         },
         "hash": "sha256:ad391bb1ab50582d86ea2d0f4ad2e0bc4bbf664f3fc44ef97e5ad890a6a22e22",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/promote.md",
@@ -369,7 +389,7 @@
           "kind": "command"
         },
         "hash": "sha256:ba2ff654a1aaaa317e5cc2be8bf349bfa9a1251c3841bb9877ee8f46c9066382",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/prototype.md",
@@ -379,7 +399,7 @@
           "kind": "command"
         },
         "hash": "sha256:17b22e8f73d4b67e079c2e310573a044e1ff836c8f9669ffc38adaccd4254049",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/archive.md",
@@ -389,7 +409,7 @@
           "kind": "command"
         },
         "hash": "sha256:e6c50df5b1dd47abf0853e1c269279cb2d65532d3a61d3fb1524d061c02dfb5b",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/questions.md",
@@ -399,7 +419,7 @@
           "kind": "command"
         },
         "hash": "sha256:9e5de57f82b2dac446f3819ae184e2ba4e3917675bacaf92056eb31e3656ff60",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/recent.md",
@@ -409,7 +429,7 @@
           "kind": "command"
         },
         "hash": "sha256:69cd14c73dd86da4b9c9ed069a0afbad99201cde7de994810d49bab684877119",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/refine.md",
@@ -418,8 +438,8 @@
           "id": "refine",
           "kind": "command"
         },
-        "hash": "sha256:559440b5e0fee2d376d65dc96f0349cd46503f57cafc9bc1437b5782a4ef1cd9",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "hash": "sha256:72368e087d87a082d1ad7e98820400704c678fda628a188a57d083c24f1b6a8b",
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/repair.md",
@@ -429,7 +449,7 @@
           "kind": "command"
         },
         "hash": "sha256:918d624388f480f6352ae1b2fac7d3014837a1eca088b417cc59a9e9afe39e54",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/retrospective.md",
@@ -439,7 +459,7 @@
           "kind": "command"
         },
         "hash": "sha256:8bc69d1f8a837f6fe07ca7830b8c5f06654aaf4c697aa9cbfd2a56fc017da57f",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/review.md",
@@ -449,7 +469,7 @@
           "kind": "command"
         },
         "hash": "sha256:413c8915ad3d429f7d08782549876cd44de1f4482aa4bf5718b7c29883b26148",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/shatter.md",
@@ -459,7 +479,7 @@
           "kind": "command"
         },
         "hash": "sha256:6f6f2f5ae746c44b7c37dc8cbc8f2a7f081b6b678013f8fd2b83bafe7e4eb23e",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/validate.md",
@@ -469,7 +489,7 @@
           "kind": "command"
         },
         "hash": "sha256:55ff990b0ce14cd2aa7a743719ab650f99d614900bd067dbeaad3634bfded031",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/verify.md",
@@ -478,8 +498,8 @@
           "id": "verify",
           "kind": "command"
         },
-        "hash": "sha256:50091f352d2e67427debfbff6bb44bd0bd682d68b49fad1136836d450499a1a3",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "hash": "sha256:c9ac62fc2795af0c3b87d9b6c26a5ef18187e8a8432037f8cd7e93ec8cb31bcd",
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/skills/codex-implementation/SKILL.md",
@@ -489,7 +509,7 @@
           "kind": "skill"
         },
         "hash": "sha256:84ea85edeaffaddf25c573ed9b762efee5877b602c6716fbf6c7659b31b160f8",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/skills/codex-review/SKILL.md",
@@ -499,7 +519,7 @@
           "kind": "skill"
         },
         "hash": "sha256:8c3786925f405c6314404276fca7252a6110e8dd0791bad42c952d50ab3525fd",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/skills/codex-computer-use/SKILL.md",
@@ -509,7 +529,7 @@
           "kind": "skill"
         },
         "hash": "sha256:352b7776f764d490ac118b646636fee221d0bcf7a483c0ebc0decf544576a150",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/hyperplan.md",
@@ -519,7 +539,7 @@
           "kind": "command"
         },
         "hash": "sha256:a81babb2ffe4edea38bb957ffa8d96d19612d144b555378b6b8e6d275a760e6f",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/teach.md",
@@ -529,7 +549,7 @@
           "kind": "command"
         },
         "hash": "sha256:88db7c8a8996bd8df530219c02a175e3b0b13f7f075599b1acc603b217ee6c83",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/commands/aof/design-system.md",
@@ -539,7 +559,7 @@
           "kind": "command"
         },
         "hash": "sha256:589e9b9d0bf9231e0767694852fcaa027d2fed335d677e54a547e008c43510fd",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/agents/aof-helper-light.md",
@@ -549,7 +569,7 @@
           "kind": "agent"
         },
         "hash": "sha256:0c020148181728f337104a6b272b0613d3d8016436656989a3741ae700a09900",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/agents/aof-helper-standard.md",
@@ -559,7 +579,7 @@
           "kind": "agent"
         },
         "hash": "sha256:8c41d4480f61b3b1652198d2cac1e73ae2cdf36b0b256437a1c6c6ee1e63e1bd",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/agents/aof-judge.md",
@@ -569,7 +589,7 @@
           "kind": "agent"
         },
         "hash": "sha256:2ce99538601ee1d59926107b177630f249f58580e80d26d3a6b1e172e97a3601",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".codex/aof/workflows/decision-review.md",
@@ -579,7 +599,7 @@
           "kind": "workflow"
         },
         "hash": "sha256:f7d8488962ae7985e19fc8f550093daed73ae004f1b84568cd82cf87f30192a5",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".codex/aof/workflows/workflow-contract.md",
@@ -589,7 +609,7 @@
           "kind": "workflow"
         },
         "hash": "sha256:ed32c24fc10383038b9c7c85b1bd77fbadf02da610a79e11c693c33f3c9c3c71",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".codex/aof/workflows/workflow-contract-v2.md",
@@ -599,7 +619,7 @@
           "kind": "workflow"
         },
         "hash": "sha256:73348edf3d624abb54b95e31f8265e069795c2228ed7ee2be50c3f9310e01b7d",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".codex/agents/aof-architect.toml",
@@ -609,7 +629,7 @@
           "kind": "agent"
         },
         "hash": "sha256:f68e1c45d7cb2268bac631fe560253d27ef9104e6d27e5fdc38743f97e469986",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".codex/agents/aof-compliance.toml",
@@ -619,7 +639,7 @@
           "kind": "agent"
         },
         "hash": "sha256:84fd66f5acfea6d1c4d8ea0d83df050256fcd5156c834b6c004b5548fcfdf40d",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".codex/agents/aof-designer.toml",
@@ -629,7 +649,7 @@
           "kind": "agent"
         },
         "hash": "sha256:afda35dfce6528363229e99a269637438158ae0ea8377e44c58437d2567cdb10",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".codex/agents/aof-developer.toml",
@@ -639,7 +659,7 @@
           "kind": "agent"
         },
         "hash": "sha256:64b9717f4c916dcfd6acf6d4ba96b123d60b8b82e74eb503083508b59a1d9f22",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".codex/agents/aof-product-owner.toml",
@@ -649,7 +669,7 @@
           "kind": "agent"
         },
         "hash": "sha256:f0e47b58d7a4a22ab6e201e907315bcf41e93e0a5abc3c971028c4eab3709cb4",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".codex/agents/aof-qa.toml",
@@ -659,7 +679,7 @@
           "kind": "agent"
         },
         "hash": "sha256:2110a18dc8bbbbbcf17f33bb43830c1c2bb875c175254f93b438bf7bf89b84a8",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".codex/agents/aof-researcher.toml",
@@ -669,7 +689,7 @@
           "kind": "agent"
         },
         "hash": "sha256:51791e960f1cc3e17528f8b1a4693990acec6cf3a98a10adc06f4dc50d496766",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".codex/agents/aof-security.toml",
@@ -679,7 +699,7 @@
           "kind": "agent"
         },
         "hash": "sha256:ea14a4d7901f2d7c9cb9fc28b0eaf49bfed9c635edfb21761d2a0b8768093fed",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-add-chore/SKILL.md",
@@ -689,7 +709,7 @@
           "kind": "skill"
         },
         "hash": "sha256:02071020e7d8c5bb287b4dcdcbd835c7834f9ba3ccfd0ef49d7a783da2efc548",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-add-chore/agents/openai.yaml",
@@ -702,7 +722,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-add-diagram/SKILL.md",
@@ -712,7 +732,7 @@
           "kind": "skill"
         },
         "hash": "sha256:f9c29e395164570feac336b9985ebf7340cb6701b8697c2f9baabcdcce84021b",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-add-diagram/agents/openai.yaml",
@@ -725,7 +745,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-add-milestone/SKILL.md",
@@ -735,7 +755,7 @@
           "kind": "skill"
         },
         "hash": "sha256:8420fb4dcf78893668a9f37eee86123388d31a2b2e13da5d5973fab2045afd0d",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-add-milestone/agents/openai.yaml",
@@ -748,7 +768,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-add-spike/SKILL.md",
@@ -758,7 +778,7 @@
           "kind": "skill"
         },
         "hash": "sha256:4d873d0622b685ad868d4edadf169e484bb54eb3cf087289470dc5962169849f",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-add-spike/agents/openai.yaml",
@@ -771,7 +791,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-add-story/SKILL.md",
@@ -781,7 +801,7 @@
           "kind": "skill"
         },
         "hash": "sha256:4a2a92f7e2deb5a5d86bf96bf50891062ffbe8e2174b883c1f893de5171a0c5c",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-add-story/agents/openai.yaml",
@@ -794,7 +814,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-add-task/SKILL.md",
@@ -804,7 +824,7 @@
           "kind": "skill"
         },
         "hash": "sha256:55b172ae3d50f3652f96598388d045e2737c615ee10bf861285296362c9035ae",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-add-task/agents/openai.yaml",
@@ -817,7 +837,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-add-uat/SKILL.md",
@@ -827,7 +847,7 @@
           "kind": "skill"
         },
         "hash": "sha256:12d26640dc1b052a6d8a8cb9c34685cb9a9c38f15e97ee2830643d71b67d9720",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-add-uat/agents/openai.yaml",
@@ -840,7 +860,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-assess/SKILL.md",
@@ -850,7 +870,7 @@
           "kind": "skill"
         },
         "hash": "sha256:48160a8af1886cad2c2d58edf3a2025e2f50ef42ad35e06023611877f4980fe3",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-assess/agents/openai.yaml",
@@ -863,7 +883,79 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
+      },
+      {
+        "path": ".agents/skills/aof-start/SKILL.md",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-start",
+          "kind": "skill"
+        },
+        "hash": "sha256:2ece245242cf7577a7b7e0b49db68b75cdfe78a1fc320da7c37af75744cca45e",
+        "generatedAt": "2026-12-22T23:33:22.490Z"
+      },
+      {
+        "path": ".agents/skills/aof-start/procedure.md",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-start",
+          "kind": "skill",
+          "artifact": "associated-file",
+          "file": "procedure.md",
+          "sourceFile": "procedure.md"
+        },
+        "hash": "sha256:1d79e0707f3b0eaf2e65116d6a3e8aeb41b9522e03e5c9df12a860a1149940ff",
+        "generatedAt": "2026-12-22T23:33:22.490Z"
+      },
+      {
+        "path": ".agents/skills/aof-start/agents/openai.yaml",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-start",
+          "kind": "skill",
+          "artifact": "associated-file",
+          "file": "agents/openai.yaml",
+          "sourceFile": "agents/openai.yaml"
+        },
+        "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
+        "generatedAt": "2026-12-22T23:33:22.490Z"
+      },
+      {
+        "path": ".agents/skills/aof-generate-goal/SKILL.md",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-generate-goal",
+          "kind": "skill"
+        },
+        "hash": "sha256:b4d269109ba2d6e2e91b48e78a93d3cd8806e3f8901d89aa6d5bca59c48d997e",
+        "generatedAt": "2026-12-22T23:33:22.490Z"
+      },
+      {
+        "path": ".agents/skills/aof-generate-goal/procedure.md",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-generate-goal",
+          "kind": "skill",
+          "artifact": "associated-file",
+          "file": "procedure.md",
+          "sourceFile": "procedure.md"
+        },
+        "hash": "sha256:1275fa531b6958819f5b4faea5d437123fffb095adae19d6d7e5d8e57f4c30bd",
+        "generatedAt": "2026-12-22T23:33:22.490Z"
+      },
+      {
+        "path": ".agents/skills/aof-generate-goal/agents/openai.yaml",
+        "runtime": "codex",
+        "resource": {
+          "id": "aof-generate-goal",
+          "kind": "skill",
+          "artifact": "associated-file",
+          "file": "agents/openai.yaml",
+          "sourceFile": "agents/openai.yaml"
+        },
+        "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-assimilate-code/SKILL.md",
@@ -873,7 +965,7 @@
           "kind": "skill"
         },
         "hash": "sha256:56443195dd8afb29debbd90cb138bed247d18221f1e78fdb4a161b4be551a63b",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-assimilate-code/agents/openai.yaml",
@@ -886,7 +978,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-build/SKILL.md",
@@ -896,7 +988,7 @@
           "kind": "skill"
         },
         "hash": "sha256:51b663555da1ca9dabe8191211d3f362f4a77c40f12ce1c0676701f4271a0cbc",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-build/procedure.md",
@@ -908,8 +1000,8 @@
           "file": "procedure.md",
           "sourceFile": "procedure.md"
         },
-        "hash": "sha256:ce4a73c0b40b2ac9401c647259a0d6d44602af34f0e412e1aa1734e805881d2d",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "hash": "sha256:3de9fbf7a7b57e9277ef4a54cf9b511cfaa028a0aedc7c85f7d3e23234109849",
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-build/agents/openai.yaml",
@@ -922,7 +1014,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-delegate/SKILL.md",
@@ -932,7 +1024,7 @@
           "kind": "skill"
         },
         "hash": "sha256:b181bf295b9fd0bc66096541274e9f97917b9cd480a4e88b7f017f27a2ebd455",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-delegate/procedure.md",
@@ -945,7 +1037,7 @@
           "sourceFile": "procedure.md"
         },
         "hash": "sha256:55e0d28d92767395159405562f5f7c791f0cc86481eec1a1800853419c01b7ed",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-delegate/agents/openai.yaml",
@@ -958,7 +1050,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-diagram-review/SKILL.md",
@@ -968,7 +1060,7 @@
           "kind": "skill"
         },
         "hash": "sha256:b86482af668e7e0a36a81c2ff05996c778515fcb2e37f5a93e644f6e7ff162af",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-diagram-review/agents/openai.yaml",
@@ -981,7 +1073,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-explain/SKILL.md",
@@ -991,7 +1083,7 @@
           "kind": "skill"
         },
         "hash": "sha256:3b06fa9a249ca28633287b33b9fab875abdbc17ec5947d15d8b6daca8ed03d97",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-explain/agents/openai.yaml",
@@ -1004,7 +1096,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-feedback/SKILL.md",
@@ -1014,7 +1106,7 @@
           "kind": "skill"
         },
         "hash": "sha256:40856ccb41a9c123be0aa0c13453d0e8251e8f6137a215e488653cfdeef594e7",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-feedback/agents/openai.yaml",
@@ -1027,7 +1119,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-build-harness/SKILL.md",
@@ -1037,7 +1129,7 @@
           "kind": "skill"
         },
         "hash": "sha256:ef92f709da41e1871d86ceeb30084d37db96c3b26b1a47f350f05c88b79c2285",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-build-harness/procedure.md",
@@ -1050,7 +1142,7 @@
           "sourceFile": "procedure.md"
         },
         "hash": "sha256:5880b82e0cff42717dda455e64b019c8c94bb8a5565f6d910f02fd2743d273d5",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-build-harness/agents/openai.yaml",
@@ -1063,7 +1155,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-init/SKILL.md",
@@ -1073,7 +1165,7 @@
           "kind": "skill"
         },
         "hash": "sha256:c2ecb2c4dd4c92b705b3dc6c7306ed7d7eaa953a499aa7310beb41bdb81dfac7",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-init/agents/openai.yaml",
@@ -1086,7 +1178,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-insert-chore/SKILL.md",
@@ -1096,7 +1188,7 @@
           "kind": "skill"
         },
         "hash": "sha256:a3ce92d8f3defbe2a4aa6109c4680543540471b5024f531341295485072d7148",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-insert-chore/agents/openai.yaml",
@@ -1109,7 +1201,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-insert-milestone/SKILL.md",
@@ -1119,7 +1211,7 @@
           "kind": "skill"
         },
         "hash": "sha256:0ba7174bc80dafb2de6df6ce86e8f72cdf1a45fb5a37853100df6f0633d7db5f",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-insert-milestone/agents/openai.yaml",
@@ -1132,7 +1224,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-insert-story/SKILL.md",
@@ -1142,7 +1234,7 @@
           "kind": "skill"
         },
         "hash": "sha256:59eeb90f67f5a2f3aa819bb37f64fbeb9019e4c9f7e51c27ccd31a6f70a83e3d",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-insert-story/agents/openai.yaml",
@@ -1155,7 +1247,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-insert-uat/SKILL.md",
@@ -1165,7 +1257,7 @@
           "kind": "skill"
         },
         "hash": "sha256:caa438289f7bedfecb8c157fcb30a5fe734dce335c79dd79892872fd3a34eb5d",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-insert-uat/agents/openai.yaml",
@@ -1178,7 +1270,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-manual/SKILL.md",
@@ -1188,7 +1280,7 @@
           "kind": "skill"
         },
         "hash": "sha256:36921c6c0d60e155873d0d5746ccb9c9108624acbc544110ed37092e2646a067",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-manual/procedure.md",
@@ -1201,7 +1293,7 @@
           "sourceFile": "procedure.md"
         },
         "hash": "sha256:7da31ae827e52d037455279ce95b347421cd19fe136e634fa3ac6dba14a4e857",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-manual/agents/openai.yaml",
@@ -1214,7 +1306,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-map-tests/SKILL.md",
@@ -1224,7 +1316,7 @@
           "kind": "skill"
         },
         "hash": "sha256:77bb78c165617cc17ed626eee76d2846733e4ecd2d5311441bd41434a31f3682",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-map-tests/agents/openai.yaml",
@@ -1237,7 +1329,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-migrate/SKILL.md",
@@ -1247,7 +1339,7 @@
           "kind": "skill"
         },
         "hash": "sha256:c16b6e66c61ff4fbf643a7ea5380bea835b420d32013350e6dcad7abfede6518",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-migrate/agents/openai.yaml",
@@ -1260,7 +1352,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-observe/SKILL.md",
@@ -1270,7 +1362,7 @@
           "kind": "skill"
         },
         "hash": "sha256:6efc6891a63119a37541cbafbf7a2d3442cfe4d1dc3e20932c0d22cbee964a47",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-observe/agents/openai.yaml",
@@ -1283,7 +1375,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-pay-debt/SKILL.md",
@@ -1293,7 +1385,7 @@
           "kind": "skill"
         },
         "hash": "sha256:86f4386cbb651d5271fcb050d4fb94da8f839eee5da0f4bdcbf8cde69dd5d2ed",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-pay-debt/agents/openai.yaml",
@@ -1306,7 +1398,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-promote/SKILL.md",
@@ -1316,7 +1408,7 @@
           "kind": "skill"
         },
         "hash": "sha256:44246e8962e1b9944be8c594bf666bedc5866fee62e04929a31e8cd14dd8f349",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-promote/agents/openai.yaml",
@@ -1329,7 +1421,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-prototype/SKILL.md",
@@ -1339,7 +1431,7 @@
           "kind": "skill"
         },
         "hash": "sha256:f829e8f35f386603b92ce2d93060b568787642c382d19ce22a2cb6dcadfc1e84",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-prototype/agents/openai.yaml",
@@ -1352,7 +1444,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-archive/SKILL.md",
@@ -1362,7 +1454,7 @@
           "kind": "skill"
         },
         "hash": "sha256:9dc9da6734d743c5dd615404517ee4e97c5af1298c986a89ec437dfb7916636c",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-archive/agents/openai.yaml",
@@ -1375,7 +1467,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-questions/SKILL.md",
@@ -1385,7 +1477,7 @@
           "kind": "skill"
         },
         "hash": "sha256:c53a0ba8cf75516dfa5ad13bd09b2657d967e9bb12b669b52b896759abfb0df8",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-questions/agents/openai.yaml",
@@ -1398,7 +1490,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-recent/SKILL.md",
@@ -1408,7 +1500,7 @@
           "kind": "skill"
         },
         "hash": "sha256:1163b370153288d35482c7a70b3f950bdde4f04131df19f93592d01c02c0fb54",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-recent/agents/openai.yaml",
@@ -1421,7 +1513,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-refine/SKILL.md",
@@ -1431,7 +1523,7 @@
           "kind": "skill"
         },
         "hash": "sha256:631d8b79c8ab50a44d3af536809846de7fb2c59a179694cde185f42a76c64521",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-refine/procedure.md",
@@ -1443,8 +1535,8 @@
           "file": "procedure.md",
           "sourceFile": "procedure.md"
         },
-        "hash": "sha256:b7da0426ea83a1fd03553845409312e5355649813d7273038e4fd0f6f2ba15a9",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "hash": "sha256:8bf9f23956262f77c54f14659f541925319737eb0ca0ff4a7e986e11b1bd2b27",
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-refine/agents/openai.yaml",
@@ -1457,7 +1549,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-repair/SKILL.md",
@@ -1467,7 +1559,7 @@
           "kind": "skill"
         },
         "hash": "sha256:db134d2c6843f449825c7bc4b59b95252c5dab02ae6e3af4c8409c54d8199927",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-repair/procedure.md",
@@ -1480,7 +1572,7 @@
           "sourceFile": "procedure.md"
         },
         "hash": "sha256:da078d04b8a6ae9835a5ce134e2671796f195c9193fb419aad9f19d7e4e0c390",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-repair/agents/openai.yaml",
@@ -1493,7 +1585,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-retrospective/SKILL.md",
@@ -1503,7 +1595,7 @@
           "kind": "skill"
         },
         "hash": "sha256:e735c5d23e4f3e895b6a740c7705f490ace51750611a9882c4cde09a605bcbff",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-retrospective/procedure.md",
@@ -1516,7 +1608,7 @@
           "sourceFile": "procedure.md"
         },
         "hash": "sha256:dfdddf8fac55e002571782feda3ed027761294fdd43944402d160a1c6376a635",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-retrospective/agents/openai.yaml",
@@ -1529,7 +1621,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-review/SKILL.md",
@@ -1539,7 +1631,7 @@
           "kind": "skill"
         },
         "hash": "sha256:0604bd51f8b7c5da690e718427e8c665a1f519fd62cf210a20d7c0fab0cd9264",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-review/procedure.md",
@@ -1552,7 +1644,7 @@
           "sourceFile": "procedure.md"
         },
         "hash": "sha256:683f5a35b35df308256f1c10d158b21d9357d5aaa469264f07816af64c70b938",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-review/agents/openai.yaml",
@@ -1565,7 +1657,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-shatter/SKILL.md",
@@ -1575,7 +1667,7 @@
           "kind": "skill"
         },
         "hash": "sha256:6b915fb6119712d9c403b2e3346412b5e4f5a49c530c42a6dbeb325f1f861ae9",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-shatter/agents/openai.yaml",
@@ -1588,7 +1680,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-validate/SKILL.md",
@@ -1598,7 +1690,7 @@
           "kind": "skill"
         },
         "hash": "sha256:a8ae01e7beddad844aa9e7834879eec015fde152d52f6ff518c1522cf5e9333c",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-validate/agents/openai.yaml",
@@ -1611,7 +1703,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-verify/SKILL.md",
@@ -1621,7 +1713,7 @@
           "kind": "skill"
         },
         "hash": "sha256:bda407f6820753d31201ac0896bea405d4189608d48adde9783e86dcf7de413d",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-verify/procedure.md",
@@ -1633,8 +1725,8 @@
           "file": "procedure.md",
           "sourceFile": "procedure.md"
         },
-        "hash": "sha256:f8dff88c60b8683f4e027c17197674350316f0adc7ef52c07a4fe5dc85c47b1f",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "hash": "sha256:fd5cc8571f41a2ca3330ffcdcc67ff10c3cb7d066640b684eb4c6aa9d31211a4",
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-verify/agents/openai.yaml",
@@ -1647,7 +1739,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-hyperplan/SKILL.md",
@@ -1657,7 +1749,7 @@
           "kind": "skill"
         },
         "hash": "sha256:8024dbbc6c5c59ea1bcc4ed048ec319caf4b6dce316edfc97a52b6ec5368c739",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-hyperplan/agents/openai.yaml",
@@ -1670,7 +1762,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-design-system/SKILL.md",
@@ -1680,7 +1772,7 @@
           "kind": "skill"
         },
         "hash": "sha256:062ea8254fb557f7097d3201eef642a91ee1592fde6c45572d68bf0cf8268f20",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".agents/skills/aof-design-system/agents/openai.yaml",
@@ -1693,7 +1785,7 @@
           "sourceFile": "agents/openai.yaml"
         },
         "hash": "sha256:aae6ba952986e9e477ac4ab720b161e6e508be7e6ea0ee0b8d495c1d0b3e54ce",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".codex/agents/aof-helper-light.toml",
@@ -1703,7 +1795,7 @@
           "kind": "agent"
         },
         "hash": "sha256:a96e8fdf1b3135120370e109d8d98bad5bd77c3dca57e6aff571010dd6d1e823",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".codex/agents/aof-helper-standard.toml",
@@ -1713,7 +1805,7 @@
           "kind": "agent"
         },
         "hash": "sha256:447911b4a514ac9f0b33645aed1b445ed5e2d8e4af599153f53a9730db40f3c7",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/agents/aof-architect.md",
@@ -1723,7 +1815,7 @@
           "kind": "agent"
         },
         "hash": "sha256:2ea6046a55bf673ace3a2ffaf68eca66a9d464746089bd58876b85c5ba473292",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/agents/aof-compliance.md",
@@ -1733,7 +1825,7 @@
           "kind": "agent"
         },
         "hash": "sha256:3bdffd6c39acbddb9492ff3820f5df2a064dd01026cc14b9f98164447ab543a4",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/agents/aof-designer.md",
@@ -1743,7 +1835,7 @@
           "kind": "agent"
         },
         "hash": "sha256:988154d0c27123310459a22f37320c9ee171e68979372f1c7fc9b4e1228ce61a",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/agents/aof-developer.md",
@@ -1753,7 +1845,7 @@
           "kind": "agent"
         },
         "hash": "sha256:8468b4e603d394488a55a0e5bfe673bb25e4038b19d67bca5deb9ef9ef40b4e2",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/agents/aof-product-owner.md",
@@ -1763,7 +1855,7 @@
           "kind": "agent"
         },
         "hash": "sha256:7bf6d5d08328ddedaf40cae8e436776329818ee036e47865dfb036ec41ab51bf",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/agents/aof-qa.md",
@@ -1773,7 +1865,7 @@
           "kind": "agent"
         },
         "hash": "sha256:39bf2c2aa900b3dc12232b08d19507298d12a53d08d785f49d26ee2648432b7d",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/agents/aof-researcher.md",
@@ -1783,7 +1875,7 @@
           "kind": "agent"
         },
         "hash": "sha256:8a0e8f1540c1f81aa06ec1e9ff5197a585daf0b97dc123d3cb92e100453822ab",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/agents/aof-security.md",
@@ -1793,7 +1885,7 @@
           "kind": "agent"
         },
         "hash": "sha256:ceed6dd7dc571270f4ab145bdffb472911cdf361247fe6c92277f9ec3b25a9e5",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/add-chore.md",
@@ -1803,7 +1895,7 @@
           "kind": "command"
         },
         "hash": "sha256:fdacbdba87007d754160d1134b3eeb9e897eed2faf3803b8d260d0fedddf990a",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/add-diagram.md",
@@ -1813,7 +1905,7 @@
           "kind": "command"
         },
         "hash": "sha256:abf8d2aa5d0d83e28384026871368bac6f6cf076dd94462dc2e4c8ffb6e34247",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/add-milestone.md",
@@ -1823,7 +1915,7 @@
           "kind": "command"
         },
         "hash": "sha256:6b39b9537b6fe5f32945bf40ffd6fa343f20fc82550599ffcd5e8b0c60e80dcd",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/add-spike.md",
@@ -1833,7 +1925,7 @@
           "kind": "command"
         },
         "hash": "sha256:e7db0844dbe312c31e72677a6e0801be018c1003b107204b5e2246ca8f7c2147",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/add-story.md",
@@ -1843,7 +1935,7 @@
           "kind": "command"
         },
         "hash": "sha256:2cfea442b9ab46abd3e08889c95cf027e1445412ecaef94f5b69eb536abea052",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/add-task.md",
@@ -1853,7 +1945,7 @@
           "kind": "command"
         },
         "hash": "sha256:a9b3085afee1b8cc95a32758188b790ec5891cc937969c650682bd773a6d61c3",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/add-uat.md",
@@ -1863,7 +1955,7 @@
           "kind": "command"
         },
         "hash": "sha256:a858dd8e8b5494b054615c4fe5dfee72e9ccb2d332d40659eb2231503d1dc9c2",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/assess.md",
@@ -1873,7 +1965,27 @@
           "kind": "command"
         },
         "hash": "sha256:d3c843f36360b86b2496bd1a4c58c3ec992722f97f20528fdc08f6d47dd1bb67",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
+      },
+      {
+        "path": ".opencode/commands/aof/start.md",
+        "runtime": "opencode",
+        "resource": {
+          "id": "start",
+          "kind": "command"
+        },
+        "hash": "sha256:e72e4b6ed5712ad65403a272d6b6401e7701e82c417103632679237da138fcd8",
+        "generatedAt": "2026-12-22T23:33:22.490Z"
+      },
+      {
+        "path": ".opencode/commands/aof/generate-goal.md",
+        "runtime": "opencode",
+        "resource": {
+          "id": "generate-goal",
+          "kind": "command"
+        },
+        "hash": "sha256:76dd7dc0166028950d8c53a5b39b45ca9557929f8273b5d1aa097ec4f3fae45b",
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/assimilate-code.md",
@@ -1883,7 +1995,7 @@
           "kind": "command"
         },
         "hash": "sha256:f968187e2664638321574198690886ca5c724dd4e211a70afe54a0a7d5dcaf75",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/build.md",
@@ -1892,8 +2004,8 @@
           "id": "build",
           "kind": "command"
         },
-        "hash": "sha256:65a25dea265310ba22eb63ebb8e6070e804eca3d8788bfc7f303cb0f88649332",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "hash": "sha256:bc1be72019db5fc76ebb0bc2bce43eea656497bede45651f7f3d828c8eecc033",
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/delegate.md",
@@ -1903,7 +2015,7 @@
           "kind": "command"
         },
         "hash": "sha256:2ab53ba0b76f4d2bb94d895095138fa60c13a2f4fa3d860bae3ee8a26d5f446d",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/diagram-review.md",
@@ -1913,7 +2025,7 @@
           "kind": "command"
         },
         "hash": "sha256:c0f6e86aefa95e8263fee25f2a011d7228c7942c26627aa0e04e1bcbda2f6f1b",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/explain.md",
@@ -1923,7 +2035,7 @@
           "kind": "command"
         },
         "hash": "sha256:971c15c8c2519ab16dc7f74e781c72fe6e4ab6d1cd48eb8bfb5c1d5f6f3ea929",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/feedback.md",
@@ -1933,7 +2045,7 @@
           "kind": "command"
         },
         "hash": "sha256:06a28b2c761c944505ad80afa5d03df287915c7c81badf6f4eb6e34dccfbe4fd",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/build-harness.md",
@@ -1943,7 +2055,7 @@
           "kind": "command"
         },
         "hash": "sha256:b697f8471c959a88eba766d3fc6702da76f8a4710e87c5baeb39d36e49b7b1b9",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/init.md",
@@ -1953,7 +2065,7 @@
           "kind": "command"
         },
         "hash": "sha256:2ac7690dab6ee4de24ea1d30bb9220be089d31efc8618e9f7ceb4ca9c9d052a5",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/insert-chore.md",
@@ -1963,7 +2075,7 @@
           "kind": "command"
         },
         "hash": "sha256:9e9d51f0a7863435f59093ab7d7c1be6e5d1b7e8505c0fa8a1cc9a845161c525",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/insert-milestone.md",
@@ -1973,7 +2085,7 @@
           "kind": "command"
         },
         "hash": "sha256:46b182312b1f36f08c81c97d1bc2f5b5cd4e319619635f42293f669dab4c6b30",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/insert-story.md",
@@ -1983,7 +2095,7 @@
           "kind": "command"
         },
         "hash": "sha256:7589948b00442afc30c3807b5f2bafe58b77ca26d335e4f10a2998b4bc635831",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/insert-uat.md",
@@ -1993,7 +2105,7 @@
           "kind": "command"
         },
         "hash": "sha256:38d873e2b660cb212919dc24fa40956da63524ef708dbf38e5417e4fb1730d05",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/manual.md",
@@ -2003,7 +2115,7 @@
           "kind": "command"
         },
         "hash": "sha256:00b8471def7a45113dca1671e4f6a83078be8dc0e726d64f09f8cf64cc760f10",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/map-tests.md",
@@ -2013,7 +2125,7 @@
           "kind": "command"
         },
         "hash": "sha256:38a6e9838f0c44d2428fb6be6c40b57d4d65c6e1e26980f1b53c73f3e2c33354",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/migrate.md",
@@ -2023,7 +2135,7 @@
           "kind": "command"
         },
         "hash": "sha256:f0b6346798df2c6fcbc44bf88088f8b4773f0a117396c16d35bc43f96c1d66c0",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/observe.md",
@@ -2033,7 +2145,7 @@
           "kind": "command"
         },
         "hash": "sha256:b115eddb0da9d6589dc806c7bdd8dfe7424ef624684a70f7127bb6b6069818eb",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/pay-debt.md",
@@ -2043,7 +2155,7 @@
           "kind": "command"
         },
         "hash": "sha256:8077a2251692673025ecae1c71a04b44f96c09e24448aef2ae242e1c102cec8b",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/promote.md",
@@ -2053,7 +2165,7 @@
           "kind": "command"
         },
         "hash": "sha256:f2c7b9ca015d17f21f1b6bf305fdde0c5b6eed10ba6c82cedc3c39e4dcd9f9d3",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/prototype.md",
@@ -2063,7 +2175,7 @@
           "kind": "command"
         },
         "hash": "sha256:7eade8c755c7800be37dc6be8ac05717a41c6cdd7a19486ec4fbd4a9779ab89b",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/archive.md",
@@ -2073,7 +2185,7 @@
           "kind": "command"
         },
         "hash": "sha256:c75dd3db8e714b866fbc9a583cb59451e7452580063b2024d20e628e3fccd49f",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/questions.md",
@@ -2083,7 +2195,7 @@
           "kind": "command"
         },
         "hash": "sha256:e6e6c8b5d3c86e4c4c31e111328b93fc602dc47ae940d3f0dc28cdf8d13a075c",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/recent.md",
@@ -2093,7 +2205,7 @@
           "kind": "command"
         },
         "hash": "sha256:b9e87ab9b17210e465a38f89d8b66374d225f02d8cf4a82129ad22363d2c125a",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/refine.md",
@@ -2102,8 +2214,8 @@
           "id": "refine",
           "kind": "command"
         },
-        "hash": "sha256:4a59cab82f764a787453da4e9035b7e3b4e53dbddd863efbf0137778fa5fae17",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "hash": "sha256:34a2d4a6841a9cfdd2db97ef5d78774f4c4e0dd2316a0bd26bc3a6af05804937",
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/repair.md",
@@ -2113,7 +2225,7 @@
           "kind": "command"
         },
         "hash": "sha256:b58061f61f4b9fe361d3a23e4604157f4a42cd077b386c912a2eb0180626e4ac",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/retrospective.md",
@@ -2123,7 +2235,7 @@
           "kind": "command"
         },
         "hash": "sha256:90710b07668442e44cb07e5ec2732f934cdd2bc12a5781a730cff833b10d7a3e",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/review.md",
@@ -2133,7 +2245,7 @@
           "kind": "command"
         },
         "hash": "sha256:3058e10887042edc604abe0685bc98ea04f2196eea684e3307c2bb4ca8d00efe",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/shatter.md",
@@ -2143,7 +2255,7 @@
           "kind": "command"
         },
         "hash": "sha256:695cf754c262243682e6a6cbcf22e2ad6f1a557ff3da07b48f7fc5ba8e17d13d",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/validate.md",
@@ -2153,7 +2265,7 @@
           "kind": "command"
         },
         "hash": "sha256:653bf134419aa7f78326134f1dc731bb6c2f90a8e1775e349cdec37fbd77ce50",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/verify.md",
@@ -2162,8 +2274,8 @@
           "id": "verify",
           "kind": "command"
         },
-        "hash": "sha256:d8ba5c9965a980cdfe4f7733bfb5461f3084ed29f46b5602332c744b5d0ec7f9",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "hash": "sha256:a47ac5a4a32ffff9a4aeb0489b0ada1f386550034ad3125a8a463c3b3507fb41",
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/commands/aof/hyperplan.md",
@@ -2173,7 +2285,7 @@
           "kind": "command"
         },
         "hash": "sha256:d42cddfa5f0caeeb10012052ab031e2b5eb32f9165bc8d7d3f0c7a75d57a8fec",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/agents/aof-helper-light.md",
@@ -2183,7 +2295,7 @@
           "kind": "agent"
         },
         "hash": "sha256:cba7ab89ca987d886c1f11b86c579f5f636ed84fd62a67ca0d4da43a0d963de7",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/agents/aof-helper-standard.md",
@@ -2193,7 +2305,7 @@
           "kind": "agent"
         },
         "hash": "sha256:27345e15e915b821c6e3d9e62e184b990bdd5fc8fd6f0ba59ab16b380c1db17d",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/agents/aof-judge.md",
@@ -2203,7 +2315,7 @@
           "kind": "agent"
         },
         "hash": "sha256:e21adf9de71351eb26a657aa3be44806162a1c5cf14b1ece24f146ad10ee55f2",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".codex/hooks.json",
@@ -2227,7 +2339,7 @@
             ]
           }
         },
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/plugins/aof-opencode-session-start.js",
@@ -2237,7 +2349,7 @@
           "kind": "hooks"
         },
         "hash": "sha256:28058b0d462d8b3e696102eb60c6686c0b7ca66c0d83c403055b1b130f5889f5",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/plugins/aof-opencode-session-prompt-ping.js",
@@ -2247,7 +2359,7 @@
           "kind": "hooks"
         },
         "hash": "sha256:d5fff734f0102f4080a2edea8fcbcaa8f1a1b4e7d19529d1fde4992738020d3b",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".opencode/plugins/aof-opencode-session-end.js",
@@ -2257,7 +2369,7 @@
           "kind": "hooks"
         },
         "hash": "sha256:c4b09c91e0eac67f946ec02cecb54f84d75888492b20afd04bfad12dbcc0d72e",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/chore/CHORE.md",
@@ -2268,7 +2380,7 @@
           "file": "CHORE.md"
         },
         "hash": "sha256:470e75c00c7de4e854436bc9923679ad3f1b58014ee2b26cdbafe60c245265e0",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/milestone/AOF.md",
@@ -2279,7 +2391,7 @@
           "file": "AOF.md"
         },
         "hash": "sha256:f09e49725d310a995909f621ae1c6a136496e6ef6db682b614dfbe623a69db50",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/milestone/ARCHITECTURE.md",
@@ -2290,7 +2402,7 @@
           "file": "ARCHITECTURE.md"
         },
         "hash": "sha256:fcf43ba9872408e47a9337d695e7633591de8168c5b9c0594920a6d396020f6a",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/milestone/COMPLIANCE.md",
@@ -2301,7 +2413,7 @@
           "file": "COMPLIANCE.md"
         },
         "hash": "sha256:81de7f819485c25039975065e2cbc9743cc8d3b801d29f851752e458bb4751e3",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/milestone/DECISIONS.md",
@@ -2312,7 +2424,7 @@
           "file": "DECISIONS.md"
         },
         "hash": "sha256:5850696f409674307797b33a012112d31e3182dfd421efcf1c4e4b2f6d0b929c",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/milestone/DESIGN.md",
@@ -2323,7 +2435,7 @@
           "file": "DESIGN.md"
         },
         "hash": "sha256:548c7d022b74a343c9ad17d00327620ffbd67efcc8158cf5ddc1395edf68930d",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/milestone/RESEARCH.md",
@@ -2334,7 +2446,7 @@
           "file": "RESEARCH.md"
         },
         "hash": "sha256:a76f56e561d6a52c14bd5f603c0826e4ecb69b937aae134ae08ed3432621b80a",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/milestone/SECURITY.md",
@@ -2345,7 +2457,7 @@
           "file": "SECURITY.md"
         },
         "hash": "sha256:98c5c2913643886c873a21bd1543f46595d7227638b2d1b261b2f34b6e747a14",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/milestone/SPEC.md",
@@ -2356,7 +2468,7 @@
           "file": "SPEC.md"
         },
         "hash": "sha256:745bb445c6cb8160deaeca76f57f3e9297a8e7c3b486f3fe188a220b657db277",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/milestone/STATE.md",
@@ -2367,7 +2479,7 @@
           "file": "STATE.md"
         },
         "hash": "sha256:12aba44383f24730549f5b811b836ce3f72331101c25ccace0d1405b66853856",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/milestone/UAT.md",
@@ -2378,7 +2490,7 @@
           "file": "UAT.md"
         },
         "hash": "sha256:526436fec432d377720696577b9f10597db1bfa7c79471be0b0c085698870d49",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/milestone/VERIFICATION.md",
@@ -2389,7 +2501,7 @@
           "file": "VERIFICATION.md"
         },
         "hash": "sha256:b61de279adc6b9241c0b3f3fa00d65029aadf2443c6d127f9382e2022ab532ed",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/prototype/PROTOTYPE.md",
@@ -2400,7 +2512,7 @@
           "file": "PROTOTYPE.md"
         },
         "hash": "sha256:84aa383b559f283f84e89436b84fd6aef6bf9579ad73ffd4996e1f4661dbd097",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/prototype/STATE.md",
@@ -2411,7 +2523,7 @@
           "file": "STATE.md"
         },
         "hash": "sha256:7493c7384e5447ff22bb8bfcf4ae868736f0843ac903b67dd08b392c9741258b",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/shared/OUTCOME.md",
@@ -2422,7 +2534,7 @@
           "file": "OUTCOME.md"
         },
         "hash": "sha256:f3a7df3ff797d3036a43a7d5ffd070e46e97bb4d48b9629038701262f9751ea1",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/spike/SPIKE.md",
@@ -2433,7 +2545,7 @@
           "file": "SPIKE.md"
         },
         "hash": "sha256:2ad536da4be2e5243771a559f77dc4ea9bf935614363bc848901754da6a83e4c",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/story/EXAMPLES.md",
@@ -2444,7 +2556,7 @@
           "file": "EXAMPLES.md"
         },
         "hash": "sha256:f2576d7699286a7329a3c5139df32029d5adba8fcb2925366c48b8b90a5b43eb",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/story/PLAN.md",
@@ -2455,7 +2567,7 @@
           "file": "PLAN.md"
         },
         "hash": "sha256:36f8ca8d398798e82e34254e66acc656a150ccdacb2f89f2e5e4e9fcbd942f2f",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/story/STORY.md",
@@ -2466,7 +2578,7 @@
           "file": "STORY.md"
         },
         "hash": "sha256:88259488946dbe8b344fc0d413a4c0041b2a12a259bf5b2c810d2e00f5767a6b",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/task/example.feature",
@@ -2477,7 +2589,7 @@
           "file": "example.feature"
         },
         "hash": "sha256:63197d589bbc44030907c486a652b4516273163ae618a080e07eab49e3300be8",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/uat/SESSION.md",
@@ -2488,7 +2600,7 @@
           "file": "SESSION.md"
         },
         "hash": "sha256:3ec2e4dce620e29666c06129a619a1e6906e96d30b2e9f9a5ba325d783d92d2f",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/templates/work/uat/STATE.md",
@@ -2499,7 +2611,7 @@
           "file": "STATE.md"
         },
         "hash": "sha256:2c005c3fac76b4eb3d34b863f29d5b42fcddbc4986b607bac8b12869fd12ac43",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/hooks/aof/artifact-sync-enqueue.mjs",
@@ -2509,7 +2621,7 @@
           "kind": "asset"
         },
         "hash": "sha256:b48b8f0163b8e026fee7ec7d39c236defe0a25eea5c7d1065eb6ba0978978739",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/hooks/aof/run-heartbeat-enqueue.mjs",
@@ -2519,7 +2631,7 @@
           "kind": "asset"
         },
         "hash": "sha256:fb5707878d29d382becd95d760c08996e04b0a20f5a49285b95bf2ff3c5496c0",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".claude/hooks/aof/ask-pending-enqueue.mjs",
@@ -2529,7 +2641,7 @@
           "kind": "asset"
         },
         "hash": "sha256:3a3629490e3cbae0c8a55cc3f1278dd6ef797b3c61a5ee80835d1438c4c34bbc",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/frozen-set.jsonc",
@@ -2539,7 +2651,7 @@
           "kind": "asset"
         },
         "hash": "sha256:7b15814974734db49f92fca08ff70ceb5690912ea1e35891debb9579f4c20e9e",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/triggers.jsonc",
@@ -2549,7 +2661,7 @@
           "kind": "asset"
         },
         "hash": "sha256:020891f4b50351ab0cac21fe0aae39b36ed8b3f1a39cb942ba8c93fd90903178",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/controls/plan-cascade.md",
@@ -2559,7 +2671,7 @@
           "kind": "asset"
         },
         "hash": "sha256:cd37ff79d7a1982c50918f4cf925326cd496d7eaf4431b3b99a3940a2da152dc",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/controls/build-to-green.md",
@@ -2569,7 +2681,7 @@
           "kind": "asset"
         },
         "hash": "sha256:bd8e8a5add1d1bdd625837e8b1622e42b87c074bb0a66060e0d3a8d1e4ab86f6",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/controls/mesh-assignment-reclaim.md",
@@ -2579,7 +2691,7 @@
           "kind": "asset"
         },
         "hash": "sha256:73b6b89e7615ba68460de7a9be87bde90f3aa22e0e2d92a3d54a63a8a0e322e3",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/controls/retrospective-memory-ingest.md",
@@ -2589,7 +2701,7 @@
           "kind": "asset"
         },
         "hash": "sha256:e9c18dfe9cbeb0b3b9bcc4970affd42afda921dae27e1e92d2fd6155a2cc5bb5",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/controls/review-fix-rereview.md",
@@ -2599,7 +2711,7 @@
           "kind": "asset"
         },
         "hash": "sha256:37cf305194c23cda1113820060dc8452f55426f77b58e79b3b093dacc59a1ad3",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/controls/run-resilience.md",
@@ -2609,7 +2721,7 @@
           "kind": "asset"
         },
         "hash": "sha256:3b07ff51dc7e10ba268ac21dd3f964864bfd48bfdab1b8c34bfeefb5a398e34f",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/controls/verify-triage-accept.md",
@@ -2619,7 +2731,7 @@
           "kind": "asset"
         },
         "hash": "sha256:70de33ac61b9ef051d92e6a755b864a07d4a77f794b98d1f82115e6e4770a180",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/controls/operator.md",
@@ -2629,7 +2741,7 @@
           "kind": "asset"
         },
         "hash": "sha256:ce05238b8bd0138ec48e2489bfda3a24379beeb941d801f57939365038fabb32",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/controls/product-owner.md",
@@ -2639,7 +2751,7 @@
           "kind": "asset"
         },
         "hash": "sha256:67ccc37ded58fad494749d4e84963d31dcd7724c3e41f3ef05df1ac3f6ada531",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/controls/rubric-process-exit.md",
@@ -2649,7 +2761,7 @@
           "kind": "asset"
         },
         "hash": "sha256:c5661590782610b3d187a604633c218c9896ad7b7e1e290c85da29ee1a711af0",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/controls/run-liveness.md",
@@ -2659,7 +2771,7 @@
           "kind": "asset"
         },
         "hash": "sha256:5d5d16a77db505081784eee023f227f00cc86ada67ca9e584426750c89fa89ae",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/controls/run-lifecycle-policy.md",
@@ -2669,7 +2781,7 @@
           "kind": "asset"
         },
         "hash": "sha256:68f3a9fff21c5ebc3595ba74c0bb980c941ccbfdc5550a7b8c82e6a850323d0a",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/controls/build-to-green-watcher.md",
@@ -2679,7 +2791,7 @@
           "kind": "asset"
         },
         "hash": "sha256:273e527a75b072f5c79313d32aa8199bd58fe2b2dea946b1e559498214191e9a",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/controls/review-fix-rereview-watcher.md",
@@ -2689,7 +2801,7 @@
           "kind": "asset"
         },
         "hash": "sha256:cb9f1839dcc54ecfae4ae4267a54cb6833e08f90a26145a6e4e9e3bee739abef",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/controls/plan-cascade-watcher.md",
@@ -2699,7 +2811,7 @@
           "kind": "asset"
         },
         "hash": "sha256:6e1fd8b2b1224d6ea1c83e2b402f4068c152ef59f345b9e1360483f8256bdb10",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/controls/speed-thoroughness-autonomy.md",
@@ -2709,7 +2821,7 @@
           "kind": "asset"
         },
         "hash": "sha256:b140a68671fabf11eb6caa6bead127bda43936879f4a7c05148539fa488351ff",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/controls/instrument-audit.md",
@@ -2719,7 +2831,7 @@
           "kind": "asset"
         },
         "hash": "sha256:cd72f5b9b80ab14613af860f2bf0a6c415b4af36d3d1798738369368898074ec",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/guides/delegation.md",
@@ -2729,7 +2841,7 @@
           "kind": "asset"
         },
         "hash": "sha256:24695e1932f1466c391b0e9b53e2789be559180595692b34e93bcd6451be4f5c",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/guides/reporting-bar.md",
@@ -2739,7 +2851,7 @@
           "kind": "asset"
         },
         "hash": "sha256:00502d2b3f6b4c018f5244aa6f8fb74d57ca951c4e172594da27e7ae44e48dbf",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/guides/build.md",
@@ -2749,7 +2861,7 @@
           "kind": "asset"
         },
         "hash": "sha256:44aa4404db109a5ec28b1e2efb9d1fe264e30ad8afdc370487f0cffd1a8ce65f",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/guides/structural-review.md",
@@ -2759,7 +2871,7 @@
           "kind": "asset"
         },
         "hash": "sha256:125306ee381c00aa4c3ab9a741fc087121afcd707dc92560bf1f879e1e53fab7",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/guides/behavioural-review.md",
@@ -2769,7 +2881,7 @@
           "kind": "asset"
         },
         "hash": "sha256:58a8bee3f4d97544902b550db7429ea87df367817d348420d8ceaea2938aa28f",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/guides/contract.md",
@@ -2779,7 +2891,7 @@
           "kind": "asset"
         },
         "hash": "sha256:1fadf37b8e77f1b8ade3ac7cb0c28c8ac62d120056a2852d0ff4a3997dbec884",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/guides/design.md",
@@ -2789,7 +2901,7 @@
           "kind": "asset"
         },
         "hash": "sha256:57409acdcab4ff5610f9aeb1f1504e6d561ab2024346788292947d371a2ba565",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/guides/framing.md",
@@ -2799,7 +2911,7 @@
           "kind": "asset"
         },
         "hash": "sha256:9bb933de42c8bdb05174bf88ec7000f325d70b35014cbf444fafa0a8130cb4c0",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/guides/research.md",
@@ -2809,7 +2921,7 @@
           "kind": "asset"
         },
         "hash": "sha256:582af6433ee87297e488da67fe33ffe212ddd0bc2f28a46fe7d54bc005db5856",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/guides/security.md",
@@ -2819,7 +2931,7 @@
           "kind": "asset"
         },
         "hash": "sha256:ab68bfe27bb09b0a9be5743108766e156fca709dea2f98333de86b59fc19eb75",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/guides/compliance.md",
@@ -2829,7 +2941,7 @@
           "kind": "asset"
         },
         "hash": "sha256:5781647cfa3367dd78a77be813a9830b8983e6cb4ba2b41eed33c37edf9451a2",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/guides/build-milestone.md",
@@ -2839,7 +2951,7 @@
           "kind": "asset"
         },
         "hash": "sha256:acd67b0f264ae2b449a6282003a2b88b9434261a114370fc6429e6b5db5bdd5e",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/guides/finding-triage.md",
@@ -2849,7 +2961,7 @@
           "kind": "asset"
         },
         "hash": "sha256:a9b6b2146180e58a942bf92a4c11592274a0f80169445a8ee9ff7662aa684b7f",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       },
       {
         "path": ".aof/guides/design-conformance.md",
@@ -2859,7 +2971,7 @@
           "kind": "asset"
         },
         "hash": "sha256:12bcb2b5652546ea03aef68d671fe36a370061951b4aa0c979266df30e0c5ebf",
-        "generatedAt": "2026-12-18T22:11:38.652Z"
+        "generatedAt": "2026-12-22T23:33:22.490Z"
       }
     ],
     "packages": [],
