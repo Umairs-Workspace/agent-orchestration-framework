@@ -7,7 +7,7 @@ parent: 239
 status: in-progress
 owner: product-owner
 created: 2026-12-15
-updated: 2026-12-20
+updated: 2026-12-21
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-002]
@@ -40,3 +40,9 @@ Both project configurations enable `work.regressionPreflight`. The launch derive
 ## Project trial for milestone 21 · 20 December 2026
 
 Prefer the same milestone’s latest full green gate. For a first gate, keep an isolated SPEC addition as the baseline. Compare a mixed addition against its parent. A missing or ambiguous parent requires full coverage. Accept `--expect-content` on named item runs so a changed checkout can stop the next batch without spending a launch.
+
+## Project trial for milestone 22 · 21 December 2026
+
+Preserve unfinished work when a runner declines to start, show every failing suite and recheck the tested content before acceptance.
+
+Workforce 22/R2–R4 exposed three separate costs. For projects using regression preflight, compare the checkout with the green full gate at acceptance. Allow only the owning milestone’s completion records and narrow status and assessment metadata. Keep the suite index visible after the last diagnostic. An explicit pre-launch refusal with no contrary test evidence must leave the interrupted row resumable and preserve valid named passes.

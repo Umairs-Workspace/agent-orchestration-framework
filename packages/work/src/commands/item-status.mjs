@@ -112,7 +112,7 @@ async function recordCodeReviewSkip(item, reason, now) {
 }
 
 // Core supplies configured resolution, execution, notification and transition services.
-export function createItemStatusCommand({ checkTargeted, specContent, runRecordPath, runNodeRecordPath, checkDecisions, reviewCapture, resolveItem, resolveItemExact, requireLocalCheckout, transitionItemStatus, renderWithPropagationWarnings, threadPropagationWarnings, doctorWork, headCommit, buildNotifyEnvelope, notify, readRuns = async () => [], recordReviewResult = null, codeReviewConfigured = () => false, ratchetCommand = null, contractSnapshot = null, auditItem = null }) {
+export function createItemStatusCommand({ gateChanges, checkTargeted, specContent, runRecordPath, runNodeRecordPath, checkDecisions, reviewCapture, resolveItem, resolveItemExact, requireLocalCheckout, transitionItemStatus, renderWithPropagationWarnings, threadPropagationWarnings, doctorWork, headCommit, buildNotifyEnvelope, notify, readRuns = async () => [], recordReviewResult = null, codeReviewConfigured = () => false, ratchetCommand = null, contractSnapshot = null, auditItem = null }) {
 // work:status — read or MOVE an item's lifecycle status, through the one guarded door.
 //
 // THE DEFECT THIS CLOSES (operator, 2026-08-16: "when it starts a story it doesn't mark it
@@ -305,6 +305,17 @@ async function admitThroughRegressionGate(item, input, ctx) {
     detail: detailCell(`${reason}${overrode}`),
   };
   return { gate: null, override: row };
+}
+
+// Only an admitted full run can reach this additional content check. Project
+// settings can require stronger evidence but cannot supply a missing verdict.
+async function requireTestedContent(item, workspace, gate) {
+  const changed = await gateChanges(workspace.projectRoot, item, gate.commit);
+  if (changed?.length === 0) return;
+  const why = changed == null ? "Cannot compare the checkout with the tested commit" :
+    "Changes since the green gate include " + changed.slice(0, 4).join(", ");
+  gateRefusal(item.ref, "regression-gate-stale", why + ". Repeat the preflight and " +
+    GATE_COMMAND + " on the current content.", { record: gate, changed });
 }
 
 // The override row the gate answered, appended to the record as it stands NOW: the audit that ran between the gate
@@ -815,6 +826,16 @@ const itemStatusCommand = {
         planAdmission = admitThroughPlan(item, { decision, plan: itemPlan, runs: acceptRuns, build: currentBuildRun(acceptRuns)?.runId ?? null, skip: stepSkip, projectRoot: ctx.workspace.projectRoot, gates: await rangeGates(item, itemPlan, ctx.workspace.workDir) });
       }
 
+      const checkFullGate = gateAdmission?.gate != null && gateAdmission.gate.scope !== TARGETED_SCOPE &&
+        ctx.workspace.config?.work?.regressionPreflight === true;
+      if (checkFullGate && !proof) {
+        const current = await admitThroughRegressionGate(item, input, ctx);
+        if (current.gate.line !== gateAdmission.gate.line) {
+          throw commandError("Regression evidence changed during acceptance.", "regression-gate-stale", 409);
+        }
+        await requireTestedContent(item, ctx.workspace, current.gate);
+      }
+
       // The supplied base's line goes into the story's record only now, with every refusal before the move behind
       // us, so a refused move leaves no line and a retry does not repeat it. A milestone's override row likewise, and
       // each skip's reason.
@@ -840,6 +861,7 @@ const itemStatusCommand = {
           if (JSON.stringify(gateAdmission) !== JSON.stringify(current)) {
             throw commandError("Regression evidence changed during acceptance.", "spec-check-required", 409);
           }
+          if (checkFullGate) await requireTestedContent(item, ctx.workspace, current.gate);
           await admitThroughAudit(item, ctx, auditItem);
           admitThroughPlan(item, { decision: await checkDecisions?.(ctx, item), plan: itemPlan, runs: acceptRuns,
             build: currentBuildRun(acceptRuns)?.runId ?? null, skip: null, projectRoot: ctx.workspace.projectRoot,

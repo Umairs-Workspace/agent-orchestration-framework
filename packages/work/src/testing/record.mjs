@@ -280,6 +280,47 @@ async function changedInputs(projectRoot, base, content) {
   return diff.stdout.slice(0, -1).split("\0");
 }
 
+// A rebase can preserve a green row while replacing the code it tested.
+// Compare trees, including local edits, without depending on a local run cache.
+async function gateChanges(projectRoot, item, commit) {
+  const read = async args => {
+    const result = await git(args, { cwd: projectRoot, launch: runBounded, env: process.env });
+    if (!answered(result) || result.truncated) throw new Error("Incomplete git comparison");
+    return result.stdout;
+  };
+  try {
+    if (!/^[a-f0-9]{7,64}$/u.test(commit)) return null;
+    const base = (await read(["rev-parse", "--verify", commit + "^{commit}"])).trim();
+    const { key } = await treeKey({ projectRoot });
+    if (!key) return null;
+    const files = await changedInputs(projectRoot, base, key);
+    if (!files) return (await read(["rev-parse", base + "^{tree}"])).trim() === key ? [] : null;
+    const prefix = posix(path.relative(projectRoot, item.dir)) + "/";
+    const changed = [];
+    for (const file of files) {
+      const name = file.startsWith(prefix) ? file.slice(prefix.length) : "";
+      if (/^(?:REGRESSION|VERIFICATION|RETROSPECTIVE|STATE|OUTCOME)\.md$|^FEEDBACK\.ndjson$/u.test(name) ||
+          /^(?:runs\/(?:[^/]+\/)?\d{8}T\d{9}Z-\d{4,}\.json|observability\/snapshots\/[^/]+\/(?:agents\.json|report\.md))$/u.test(name)) continue;
+      if (name === "SPEC.md" || name === "execution/plan.json") {
+        const content = async tree => {
+          const text = await read(["cat-file", "blob", tree + ":" + file]);
+          if (name === "SPEC.md") return text.replace(/^---\r?\n[\s\S]*?\r?\n---(?=\r?\n|$)/u,
+            header => header.replace(/^(?:status|updated):[^\r\n]*/gmu, ""));
+          const plan = JSON.parse(text);
+          delete plan.assessed.at;
+          delete plan.assessed.revision;
+          return JSON.stringify(plan);
+        };
+        if (await content(base) === await content(key)) continue;
+      }
+      changed.push(file);
+    }
+    return changed;
+  } catch {
+    return null;
+  }
+}
+
 // Owner evidence survives publication bookkeeping only. The complete tested
 // input, including the suite list, plan, config and decisions, must still match.
 async function itemTests(ledger, ref) {
@@ -565,5 +606,5 @@ async function openLedger({ projectRoot, launch, env, host, item } = {}) {
   return Object.freeze({ ...keyed, environment: currentEnvironment(host) });
 }
 
-return { ALL, KEY_DEADLINE_MS, RECORD_DIR, RECORD_LIMIT, WAIT_POLL_MS, acquire, decisionDirectory, changedInputs, currentEnvironment, findAnswer, findGateRun, findNewestRed, itemHistory, itemTests, openLedger, readRecordById, readAttachment, recordAnswers, recordsFor, releaseLock, resultOf, specContent, treeKey, tryLock, writeAttachment, writeRecord };
+return { ALL, KEY_DEADLINE_MS, RECORD_DIR, RECORD_LIMIT, WAIT_POLL_MS, acquire, decisionDirectory, changedInputs, gateChanges, currentEnvironment, findAnswer, findGateRun, findNewestRed, itemHistory, itemTests, openLedger, readRecordById, readAttachment, recordAnswers, recordsFor, releaseLock, resultOf, specContent, treeKey, tryLock, writeAttachment, writeRecord };
 }

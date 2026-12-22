@@ -7,7 +7,7 @@ parent: 231
 status: in-progress
 owner: product-owner
 created: 2026-12-16
-updated: 2026-12-20
+updated: 2026-12-21
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-001]
@@ -43,3 +43,9 @@ Lesson 20/R3 repeated the missed checks behind 13/R1. The agent saw a selection 
 ## Project trial for milestone 21 · 20 December 2026
 
 Validate active milestone tables that cite test files. Name the affected controls and the required `enforced by` column. Keep pending paths valid until the implementation step and preserve older invariant-only registers.
+
+## Project trial for milestone 22 · 21 December 2026
+
+Check that the current product still matches the full gate before accepting an opted-in milestone.
+
+Workforce 22/R2 traced two inherited failures to the rebase after the green gate for 21. Enforce this at the acceptance decision, including local edits and unavailable history. Keep targeted acceptance and the explicit reasoned override separate.

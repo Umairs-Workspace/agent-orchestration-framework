@@ -743,6 +743,16 @@ function renderSuggestion(out) {
   return lines.join("\n");
 }
 
+function groupFailures(failures, key) {
+  const groups = new Map();
+  for (const failure of failures) {
+    const id = key(failure);
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id).push(failure);
+  }
+  return groups;
+}
+
 function renderResult(out) {
   const lines = [];
   if (out.refusal != null) {
@@ -764,9 +774,10 @@ function renderResult(out) {
   // THE CASES IN EMITTED ORDER. Failures-only prints the failing rows; `--verbose` prints a row for
   // every case as well, so the verbose output is the same lines plus more.
   const preExisting = out.report.failures.filter((failure) => failure.preExisting === true);
+  const failuresByName = groupFailures(out.report.failures, failure => failure.case);
   for (const entry of out.report.cases) {
     if (entry.status === "failed") {
-      const failure = out.report.failures.find((item) => item.case === entry.name);
+      const failure = failuresByName.get(entry.name)?.shift();
       if (failure?.preExisting === true) continue;
       lines.push(`not ok - ${entry.name}`);
       if (failure?.message) lines.push(failure.message);
@@ -795,6 +806,13 @@ function renderResult(out) {
   }
   if (out.report.failures.some((failure) => failure.preExisting === "unmeasured")) lines.push(`# baseline unmeasured: ${out.baseline?.reason ?? "the work's base could not be run"}`);
 
+  // A long final diagnostic can push an earlier red suite out of the log tail.
+  if (out.form === "named" && out.report.failures.length) {
+    const groups = groupFailures(out.report.failures, failure => failure.file || "unattributed");
+    const index = Array.from(groups, ([file, failures]) => file + " (" + failures.length + ")" +
+      (file === "unattributed" ? " " + failures.map(f => f.case).join(", ") : ""));
+    lines.push("# Failing suites — " + index.join(" · ") + " — all cases in --json report.failures");
+  }
   lines.push(summaryLine(out));
   // EVERY RED SUMMARY ENDS WITH THE FIX ROUND (210/ADR-004) — unless a stop rule latched this run, and
   // then it ends with the hand-over instead, because the fix round would be refused.

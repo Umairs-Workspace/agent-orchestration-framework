@@ -259,6 +259,21 @@ async function preflightFixture(root, mixed) {
 
 export const testRunRecordTests = [
   {
+    name: "239/04 · named batches keep all red suites visible after long diagnostics and repeated case names",
+    run() {
+      const failures = [
+        { case: "viewer", file: readerA, message: "first diagnostic" },
+        { case: "viewer", file: readerB, message: "line\n".repeat(200) + "last diagnostic" },
+        { case: "unmapped" },
+      ];
+      const log = rendered({ form: "named", selected: WHOLE, exit: 1,
+        report: { failures, cases: failures.map(f => ({ status: "failed", name: f.case })) } });
+      assert.ok(log.includes("first diagnostic") && log.includes("last diagnostic"));
+      const tail = log.split("\n").slice(-3).join("\n");
+      for (const value of [readerA, readerB, "unmapped", "report.failures"]) assert.ok(tail.includes(value), tail);
+    },
+  },
+  {
     name: "239/04 · an isolated SPEC addition preserves bounded selection for a first gate",
     run: () => withRepo(async root => {
       const { item, config } = await preflightFixture(root, false);

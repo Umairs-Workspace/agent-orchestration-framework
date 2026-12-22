@@ -41,6 +41,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { trustedCI } from "../../packages/work/src/testing/trusted-ci.mjs";
+import { evidenceBinding, reconcile } from "../../packages/work/src/testing/evidence.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdtemp, mkdir, readFile, readdir, rm, writeFile, realpath } from "node:fs/promises";
@@ -875,6 +876,36 @@ export const regressionGateTests = [
     },
   },
   {
+    name: "239/04 · a full gate permits acceptance records but refuses a changed checkout or a rebased product",
+    run: () => withDoorFixture({}, async ({ root, ctx, recordPath, specPath, mDir }) => {
+      ctx.workspace.config.work.regressionPreflight = true;
+      const commit = async () => {
+        await git("git", ["add", "-A"], { cwd: root });
+        await git("git", ["-c", "user.email=fixture@aof.local", "-c", "user.name=fixture", "-c", "commit.gpgsign=false",
+          "commit", "-q", "-m", "test"], { cwd: root });
+        return (await git("git", ["rev-parse", "HEAD"], { cwd: root })).stdout.trim();
+      };
+      const product = path.join(root, "agent.tsx");
+      await writeFile(product, "tested");
+      const tested = await commit();
+      await writeFile(recordPath, recordWith([greenRow({ commit: tested })]));
+      const accept = () => invoke("work:status", { ref: "70", status: "done" }, ctx);
+      const stale = async () => assert.equal((await refusalOf(accept)).code, "regression-gate-stale");
+      await writeFile(product, "merged");
+      await stale();
+      await commit();
+      await stale();
+      await writeFile(product, "tested");
+      const spec = await readFile(specPath, "utf8");
+      await writeFile(specPath, spec + "\n## Testing\nRegression: full\n");
+      await stale();
+      await writeFile(specPath, spec);
+      await writeFile(path.join(mDir, "VERIFICATION.md"), "Gate passed");
+      await commit();
+      assert.equal((await accept()).moved, true);
+    }),
+  },
+  {
     name: "96/04-01 an older green row does not rescue a newer red one",
     run: () => withDoorFixture({ record: recordWith([greenRow(), redRow({ instant: LATER_INSTANT, commit: LATER_COMMIT })]) }, async ({ ctx, specPath }) => {
       const error = await refusalOf(() => invoke("work:status", { ref: "70", status: "done" }, ctx));
@@ -1441,6 +1472,69 @@ export const regressionGateTests = [
     }),
   },
   {
+    name: "2026-12-21 · a resume refused on load records nothing, and resumes once the load drops",
+    run: () => withResumeFixture(async ({ gate, program, rows, root }) => {
+      const LOAD = "the VM's load is 6.3 (1 min) and 7.9 (5 min) on 12 CPUs, above 6.0.";
+      assert.equal((await gate({ program: program.stop({ killed: 3, notStarted: 15 }) })).result, "not-finished");
+      const records = (await storedRecords(root)).length;
+      await assert.rejects(gate({ resume: true, now: LATER_INSTANT, program: program.refused(LOAD) }), (error) => {
+        assert.equal(error.code, "regression-gate-runner-refused", error.message);
+        assert.equal(error.detail.resumable, INSTANT, "the refusal names the run that can still be resumed");
+        return error.message.includes(LOAD);
+      });
+      assert.deepEqual((await rows()).map((row) => row.result), ["not-finished"], "no row is appended: nothing ran");
+      assert.equal((await storedRecords(root)).length, records, "no test record: no suite's latest run is the refusal");
+      const out = await gate({ resume: true, now: "2026-09-06T08:00:00Z", program: program.green() });
+      assert.deepEqual(program.lastFiles(), program.unfinishedFiles(), "the resume still names the 18 unfinished units");
+      assert.equal(out.result, "green");
+      const [, resumed] = await rows();
+      assert.match(resumed.detail, new RegExp(`resumed from ${INSTANT}: 18 of 230 units re-run`, "u"));
+    }),
+  },
+  {
+    name: "239/04 · a machine report contradicts an otherwise valid pre-launch refusal",
+    run: () => withResumeFixture(async ({ gate, program, rows }) => {
+      const out = await gate({ program: program.refused("busy", "", { notFinished: [], notStarted: [] }) });
+      assert.equal(out.result, "red");
+      assert.equal((await rows()).length, 1);
+    }),
+  },
+  {
+    name: "2026-12-21 · a refused line is not honoured when the TAP says something ran",
+    run: async () => {
+      for (const [extra, result] of [["ok - test/work/b.test.mjs\n", "red"], ["not ok - test/work/a.test.mjs\n", "red"],
+        ["not ok - busy also failed\n", "red"]]) {
+        await withResumeFixture(async ({ gate, program, rows }) => {
+          const out = await gate({ program: program.refused("busy", extra) });
+          assert.equal(out.result, result, extra);
+          assert.equal((await rows()).length, 1, "the run that happened is recorded");
+        });
+      }
+    },
+  },
+  {
+    name: "2026-12-21 · a gate record naming no failing case never supersedes a named green run on the same content",
+    run: async () => {
+      const config = {};
+      const environment = { platform: "linux", arch: "x64", node: 24 };
+      const content = "c".repeat(40);
+      const suite = "test/a.test.mjs";
+      const named = { id: "named", source: "test", selected: [suite], result: "green", exit: 0,
+        runner: { outcome: "exited", exitCode: 0 }, report: { ok: true, contradiction: false }, failures: [],
+        verifiedCount: 3, binding: evidenceBinding(config), environment, testedContent: content };
+      const gateRecord = (result, failures) => ({ id: `gate-${result}`, source: "gate", selected: "all", result, failures });
+      const over = (history) => reconcile({ item: { ref: "22" }, projectRoot: "/nowhere", plan: { suites: [suite] },
+        record: { itemHistory: async () => history }, config, ledger: { ok: false, content, environment } });
+      for (const [label, newest] of [["not-finished", gateRecord("not-finished", [])], ["red naming no case", gateRecord("red", [])]]) {
+        const out = await over([newest, named]);
+        assert.deepEqual(out.due, [], label);
+        assert.equal(out.retained[0]?.id, "named", `${label}: the named green run is kept`);
+      }
+      const red = await over([gateRecord("red", [{ case: "a fails", file: suite }]), named]);
+      assert.deepEqual(red.due, [suite], "a gate that names a failing case still supersedes");
+    },
+  },
+  {
     name: "190/02 E2 · a resumed unit that fails makes the combined row red",
     run: () => withResumeFixture(async ({ gate, program, rows }) => {
       await gate({ program: program.stop({ killed: 3, notStarted: 15 }) });
@@ -1907,7 +2001,7 @@ function shardedProgram() {
       const filesList = argOf(call.args, "--files");
       calls.push({ args: [...call.args], files: filesList == null ? null : (await readFile(filesList, "utf8")).split("\n").filter(Boolean) });
       const reportPath = argOf(call.args, "--report-json");
-      if (reportPath != null) await writeFile(reportPath, JSON.stringify(report), "utf8");
+      if (reportPath != null && report != null) await writeFile(reportPath, JSON.stringify(report), "utf8");
       return Object.freeze({ outcome: "exited", command: call.command, args: call.args, attempted: [call.command, ...call.args].join(" "), deadlineMs: call.deadlineMs, exitCode, signal: null, stdout, stderr, error: null });
     },
   });
@@ -1920,6 +2014,8 @@ function shardedProgram() {
     attributed: (failures) => answer({ stdout: failures.flatMap((entry) => entry.cases.map((name) => `not ok - ${name}`)).join("\n"), exitCode: 1,
       report: { ...baseReport, failures, notFinished: [], notStarted: [] } }),
     green: () => answer({ stdout: "TAP version 13\nok - all\n", exitCode: 0, report: { ...baseReport, notFinished: [], notStarted: [] } }),
+    // A runner that refuses before it plans a unit (a busy host): its own TAP point, the line, and no report.
+    refused: (reason, extra = "", report = null) => answer({ stdout: `TAP version 13\n${extra}not ok - test-gate: ${reason}\n# refused - ${reason}\n`, exitCode: 1, report }),
     red: (file) => answer({ stdout: "TAP version 13\n", stderr: `not ok - ${file}\nAssertionError: it failed\n`, exitCode: 1, report: { ...baseReport, notFinished: [], notStarted: [] } }),
     stop: ({ killed, notStarted, packedKilled = [] }) => {
       const units = packedKilled.length > 0

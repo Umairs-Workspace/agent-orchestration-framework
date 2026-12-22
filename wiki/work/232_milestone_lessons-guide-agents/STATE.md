@@ -3,7 +3,11 @@ doc: state
 ---
 # 232 · Relevant lessons reach Claude and Codex before they decide
 
-## Current status · 20 December 2026
+## Current status · 21 December 2026
+
+232/02 · Before editing a story, surface earlier build mistakes and near misses tied to files the story will change. See [trial evidence](VERIFICATION.md#project-trial-for-milestone-22). Acceptance remains open.
+
+## Previous trial · 20 December 2026
 
 232/02 · Put the fitness register check and the batch content check in the installed procedures. See [trial evidence](VERIFICATION.md#project-trial-for-milestone-21). Acceptance remains open.
 

@@ -1,6 +1,7 @@
 import { constants, link, lstat, mkdir, open, readdir, rename, unlink } from "node:fs/promises";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
+import { idForm } from "../declared-id.mjs";
 import { lessonSections, readLessonMeta, readPromotion } from "../memory-vocabulary.mjs";
 
 const invalidPath = relative => commandError(`Expected a regular project file: ${relative}`, "guardrail-path", 400);
@@ -27,7 +28,7 @@ async function projectFile(root, relative, create = false) {
 }
 
 // Keep the planner's record exception as narrow as the harness inventory.
-export const HISTORY_NAME = /^(\d+(?:-\d+)?-R\d+)(\.guidance)?(\.replays)?\.json$/u;
+export const HISTORY_NAME = new RegExp(String.raw`^(\d+(?:-\d+)?-${idForm("R").id})(\.guidance)?(\.replays)?\.json$`, "u");
 export const EVALUATION_NAME = /^\d+(?:-\d+)?\.json$/u;
 
 export function isHarnessRecord(file) {

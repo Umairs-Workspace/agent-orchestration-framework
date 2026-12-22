@@ -27,7 +27,7 @@ export async function harnessInventory(root, workDir, config, delivery) {
         const sections = lessonSections(text ?? outcomeLessons(await readText(root, dir + "/OUTCOME.md", 2 ** 21) ?? ""));
         if (text?.trim() && !sections.length) legacy.push(item.ref);
         for (const section of sections) {
-          if (!/^R\d+$/.test(section.id)) { issues.add(item.ref + " lessons"); continue; }
+          if (!section.id) { issues.add(item.ref + " lessons"); continue; }
           const promotion = readPromotion(readLessonMeta(section.body)["promoted to"]);
           lessons.push({ source: item.ref + "/" + section.id, archived: !!item.archived,
             promoted: promotion.conforms && promotion.value !== "none" });

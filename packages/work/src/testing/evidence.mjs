@@ -50,8 +50,10 @@ export async function reconcile({ item, projectRoot, plan, record, config, ledge
   const ci = await trustedCI({ ledger, ref: item.ref, suites, binding });
   const retained = [], invalid = [];
   for (const suite of suites) {
-    // Never search past the most recent observation for a more convenient pass.
-    const row = history.find(r => r.source === "gate" ? r.result !== "green" :
+    // Never search past the most recent observation for a more convenient pass. A gate record that
+    // names no failing case (a run that stopped or answered nothing) observed no suite, so it never
+    // supersedes a named run; the content and environment checks below still judge that run.
+    const row = history.find(r => r.source === "gate" ? r.result !== "green" && r.failures?.length > 0 :
       r.selected === "all" || (Array.isArray(r.selected) && r.selected.includes(suite)));
     const imported = ci.find(r => r.selected.includes(suite));
     if (imported && (!row || imported.instant > row.instant)) {

@@ -7,7 +7,7 @@ parent: 235
 status: in-progress
 owner: product-owner
 created: 2026-12-17
-updated: 2026-12-19
+updated: 2026-12-21
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-001]
@@ -36,3 +36,9 @@ Include approved guidance in recovery before reviewing more history. Identify th
 Keep delivered guidance eligible for recall until a paired replay demonstrates prevention on both runtimes.
 
 Guidance 13/R1 was delivered to both runtimes and still missed the launch decision. Report current delivery and unknown effectiveness separately. Require a complete comparison with prevention on both runtimes and no misses or false alarms before claiming protection.
+
+## Project trial for milestone 22 · 21 December 2026
+
+Keep a recurrence, a delivered warning and a demonstrated prevention distinct.
+
+Workforce 22/R1 repeated the shared-page incident. A later build brief can now retrieve 21/R1. That replay cannot establish that the original developer received or acted on the lesson.

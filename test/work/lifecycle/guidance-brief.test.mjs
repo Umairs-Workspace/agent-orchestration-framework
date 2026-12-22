@@ -22,6 +22,28 @@ const integration = body => archiveProject(async fx => {
 
 export const guidanceBriefTests = [
   {
+    name: "232/02 · a build brief finds a prior incident by story path before any rule is approved",
+    run: () => integration(async ({ write, brief, draft }) => {
+      const old = "work/02_milestone_panel";
+      await write(old + "/SPEC.md", "---\ntype: milestone\nnumber: 02\nstatus: done\n---\n");
+      await write(old + "/stories/04_story_viewers/STORY.md",
+        "---\ntype: story\nparent: 02\nnumber: 04\nstatus: done\nreads:\n  - src/archive/connector.mjs\n---\n");
+      const lesson = ["## R1 · Check access", "**Kind:** mistake · **Stage:** build",
+        "**What happened:** 02/04 broke the shared page.", "**Lesson:** Check a viewer.",
+        "**Refs:** test/shell.mjs", ""].join("\n");
+      await write(old + "/RETROSPECTIVE.md", lesson + lesson.replace("R1", "R2").replace("02/04", "02/040") +
+        lesson.replace("R1", "R3").replace("build", "refine"));
+      const result = await brief();
+      assert.deepEqual(result.matches, []);
+      assert.deepEqual(result.relatedLessons.map(row => row.source), ["02/R1"]);
+      assert.match(result.text, /advisory only[\s\S]*Check a viewer.*test\/shell.mjs/u);
+      assert.equal((await brief({ phase: "review" })).relatedLessons, undefined);
+      await draft("files: [src/archive/connector.mjs.bak]\nreads: [src/archive/connector.mjs]");
+      assert.equal((await brief()).relatedLessons, undefined);
+      assert.equal((await brief({ area: "src/archive/connector.mjs" })).relatedLessons[0].source, "02/R1");
+    }),
+  },
+  {
     name: "234/00 · a twice-resumed gate gives one result and its guidance, with no credit for an orphan",
     run: () => integration(async ({ approve, ctx, write }) => {
       const revision = await approve({ paths: ["work"], phases: ["verify"], decisions: ["launch a counted regression gate"] });

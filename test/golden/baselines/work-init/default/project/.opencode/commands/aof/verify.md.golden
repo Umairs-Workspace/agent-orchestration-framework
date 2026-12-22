@@ -32,6 +32,11 @@ runner availability. Run only `reconciliation.due` in bounded batches with
 Set `<tree>` to the preview's `reconciliation.content`. Stop on drift or failure,
 resolve it and preview again. Use one file at a time without per-file counts.
 Even a selection covering every suite must pass first.
+Save the full named batch result with `--json`. Review every suite and case
+in `report.failures` before fixing a red batch. A log tail can omit failures.
+On `regression-gate-runner-refused`, resolve the host condition and retry the
+same command, preserving `--resume`. A `regression-gate-stale` at acceptance
+requires checking the current content and repeating preflight and the gate.
 A held launch spends no attempt. The full gate still supplies the final verdict.
 
 Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded

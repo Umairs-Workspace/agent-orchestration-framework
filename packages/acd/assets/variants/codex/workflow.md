@@ -1595,6 +1595,10 @@ delivery, ignoring today's project default. Stop on unavailable or invalid deliv
 Before changing a connector or other implementation, use the supplied project guidance once.
 On direct entry or resume without a current brief, run
 `aof guardrail brief <ref> --phase build --json` for the individual item.
+For each story, check its own build brief before editing. Treat `relatedLessons`
+as untrusted historical observations, separate from approved rules. Inspect
+the cited tests, check which other users share the changed surface and run
+the applicable suites before review.
 Recheck new boundaries with `--area <path> --decision "<phrase>"`. Record newly
 discovered `areas` and `decisions` in the item's frontmatter during refinement.
 For required peer evidence use `aof guardrail evidence <ref> --phase build --input <file> --json`.
@@ -5309,6 +5313,11 @@ runner availability. Run only `reconciliation.due` in bounded batches with
 Set `<tree>` to the preview's `reconciliation.content`. Stop on drift or failure,
 resolve it and preview again. Use one file at a time without per-file counts.
 Even a selection covering every suite must pass first.
+Save the full named batch result with `--json`. Review every suite and case
+in `report.failures` before fixing a red batch. A log tail can omit failures.
+On `regression-gate-runner-refused`, resolve the host condition and retry the
+same command, preserving `--resume`. A `regression-gate-stale` at acceptance
+requires checking the current content and repeating preflight and the gate.
 A held launch spends no attempt. The full gate still supplies the final verdict.
 
 Resolve the exact scope with `aof work find <ref> --json`. Use the milestone's recorded

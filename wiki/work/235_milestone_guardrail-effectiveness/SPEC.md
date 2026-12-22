@@ -6,7 +6,7 @@ title: "The operator can tell whether a guardrail still works"
 status: in-progress
 owner: product-owner
 created: 2026-12-12
-updated: 2026-12-19
+updated: 2026-12-21
 schema: 1
 aofVersion: 0.1.0
 origin: wiki/planning/self-learning-harness.md
@@ -44,6 +44,10 @@ must remain visible.
 
 **Outside this milestone.** Automatic changes to project standards, global rollout and
 an approval policy based solely on model scores.
+
+## Project trial for milestone 22 · 21 December 2026
+
+Keep a recurrence, a delivered warning and a demonstrated prevention distinct.
 
 ## Project trial for milestone 20 · 19 December 2026
 

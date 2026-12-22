@@ -87,6 +87,10 @@ const JOBS_UNDECLARED = "regression-gate-jobs-undeclared";
 // A STOPPED GATE (160/ADR-005 §3): the driven run that launched it stopped, so the gate aborted its suite.
 // A stop is not a test result, so nothing is recorded — the repair is to run the gate again.
 const STOPPED = "regression-gate-stopped";
+// A PROGRAM THAT DECLINED TO RUN (2026-12-21, ai-workforce-platform 22): the gate program refused before
+// it ran a unit — a busy host, say — and said so on `# refused - <reason>`. Like a stop, that answers
+// nothing about the code, so nothing is recorded and a `not-finished` row stays resumable.
+const RUNNER_REFUSED = "regression-gate-runner-refused";
 // 190/ADR-005 §1 — a resume's refusals, each its own repair. The tree changed: run the gate again. The
 // newest row is not `not-finished`: there is nothing a resume could finish. The record of what finished
 // is gone: run the gate again. And the project declares no way to tell its gate program which files to
@@ -228,6 +232,7 @@ const NOT_ISOLATED_LINE = /^# not isolated - (.+?)\s*$/gm;
 // 160/ADR-006 — the units the runner killed (a stop, the budget, a unit's own limit) and the queue it left.
 const NOT_FINISHED_LINE = /^# not finished - (.+?)\s*$/gm;
 const NOT_STARTED_LINE = /^# not started: (\d+) units\s*$/m;
+const REFUSED_LINE = /^# refused - (.+?)\s*$/m;
 const SLOWEST_HEADING = /^# slowest files/;
 const LOGS_LINE = /^# logs: (.+?)\s*$/m;
 
@@ -250,9 +255,33 @@ function programReport(observed) {
     notIsolated: Object.freeze(notIsolated),
     notFinished: Object.freeze(notFinished),
     notStarted,
+    refused: REFUSED_LINE.exec(text)?.[1] ?? null,
     slowest: Object.freeze(slowest),
     logs: LOGS_LINE.exec(text)?.[1] ?? null,
   });
+}
+
+// The program's `# refused - ` line is honoured only when its TAP agrees that nothing ran: no unit killed
+// or left queued, no case passed, and no failure but the refusal's own point. A runner that printed the
+// line after running units cannot use it to erase a real red.
+async function ranNothing(printed, tap, read, reportPath) {
+  const reason = printed.refused;
+  if (!reason || printed.notFinished.length || printed.notIsolated.length || printed.notStarted > 0) return false;
+  const cases = tap?.cases ?? [];
+  const failures = tap?.failures ?? [];
+  const point = "test-gate: " + reason;
+  if (cases.length > 1 || failures.length > 1 ||
+      cases.some(entry => entry.status !== "failed" || entry.name !== point) ||
+      failures.some(failure => failure.case !== point)) return false;
+  // A fresh scratch directory cannot contain a report from a prior attempt.
+  // Even a partial checkpoint contradicts the runner's claim it never started.
+  if (reportPath) {
+    for (const file of [reportPath, reportPath + ".progress"]) {
+      try { await read(file, "utf8"); return false; }
+      catch (error) { if (error.code !== "ENOENT") return false; }
+    }
+  }
+  return true;
 }
 
 // `<mode>[ --jobs N] · <min> min[ · over budget (<B> min)]` — how the run ran and how long it took.
@@ -548,6 +577,22 @@ async function runRegressionGate(input, deps = {}) {
   }
   const runMs = clock() - started;
   const minutes = Number((runMs / 60000).toFixed(1));
+  // A PROGRAM THAT DECLINED TO RUN WRITES NO ROW AND NO RECORD: a `red` row would bury a `not-finished`
+  // one, so `--resume` would lose what finished, and a record would become every suite's latest run.
+  const printed = programReport(observed);
+  if (outcome.launched === true && outcome.runner?.outcome === "exited" &&
+      outcome.runner.exitCode > 0 && await ranNothing(printed, outcome.report, read, reportPath)) {
+    if (scratchDir != null) await scratch.remove(scratchDir);
+    await timer?.finish({ startedAt, runMs, complete: false, result: "refused" });
+    const error = commandError(
+      `The gate program for ${item.ref} refused to run: ${printed.refused} Nothing ran, so no row was written`
+        + `${resumed == null ? "" : ` and the not-finished run of ${resumed.from} can still be resumed`}. Run the gate again once that is resolved.`,
+      RUNNER_REFUSED,
+      409,
+    );
+    error.detail = { ref: item.ref, reason: printed.refused, resumable: resumed?.from ?? null };
+    throw error;
+  }
 
   // (5) THE ROW. A refusal from the run is recorded as RED rather than swallowed: the suite did not
   // answer, and "the toolchain is undeclared" is a thing the milestone's history should carry.
@@ -558,7 +603,6 @@ async function runRegressionGate(input, deps = {}) {
   const saved = await loadReport(read, reportPath, resumed?.checkpoint);
   const sharded = saved.report, progress = saved.summary;
   const failures = [...(outcome.report?.failures ?? [])];
-  const printed = programReport(observed);
   const report = progress ? { ...printed,
     notFinished: [...new Set([...printed.notFinished, ...progress.notFinished])],
     notStarted: Math.max(printed.notStarted, progress.notStarted.length), logs: progress.logs } : printed;
@@ -857,5 +901,5 @@ function displayPath(value) {
   return path.relative(process.cwd(), value) || ".";
 }
 
-return { checkTargeted, DIRTY_TREE, JOBS_INVALID, JOBS_UNDECLARED, NOTHING_TO_RESUME, RESUME_REPORT_MISSING, RESUME_TREE_CHANGED, RESUME_UNDECLARED, SETTINGS_CONFLICT, STOPPED, cleanLaunchEnv, regressionGateCommand, runRegressionGate };
+return { checkTargeted, DIRTY_TREE, JOBS_INVALID, JOBS_UNDECLARED, NOTHING_TO_RESUME, RESUME_REPORT_MISSING, RESUME_TREE_CHANGED, RESUME_UNDECLARED, RUNNER_REFUSED, SETTINGS_CONFLICT, STOPPED, cleanLaunchEnv, regressionGateCommand, runRegressionGate };
 }

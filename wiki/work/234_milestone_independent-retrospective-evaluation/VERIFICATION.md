@@ -3,6 +3,12 @@ doc: verification
 ---
 # 234 · Verification
 
+## Project trial for milestone 22
+
+**21 December 2026 · Observation only**
+
+The local Workforce evaluation preview kept 13/R1 and both recorded outcomes. The red resume at 12:46:25 UTC on 21 December came from the VM declining to start. No test failed on that attempt. The green resume completed at 14:48:03 UTC. These historical rows remain unchanged. The runner and gate now distinguish an explicit refusal before planning so it cannot create another such red row. No evaluator or counted gate ran in this preview.
+
 ## Project trial for milestone 21
 
 **20 December 2026 · Focused verification**

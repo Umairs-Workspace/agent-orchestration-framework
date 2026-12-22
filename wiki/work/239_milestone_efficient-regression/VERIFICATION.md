@@ -1,8 +1,18 @@
 ---
 doc: verification
-updated: 2026-12-20
+updated: 2026-12-21
 ---
 # 239 · Efficient regression verification
+
+## Project trial for milestone 22
+
+**21 December 2026 · Focused verification**
+
+In temporary Workforce checkouts, comparing `3880799` with the green `5b4c01d` detected changed product files including `apps/central-dashboard/src/pages/agent.tsx`. Comparing `4921da9` with the green `62e1a20` accepted the completion records. Neither replay launched a gate.
+
+The busy and quiet Workforce CLI probes and three load checks passed. The AOF fixture retained a resumable checkpoint after refusal and rejected a misleading marker alongside real test results. The named-batch test kept both failing suites visible after 200 diagnostic lines with repeated case names. A real interrupted Linux run is still needed to measure time saved.
+
+Replaying the recorded 134-suite batch from 20 December at 19:04:47.996 UTC through the text renderer produced one summary line with 28 failures in `directory-arch.test.ts` and one in `portal-arch.test.ts`. No suite was rerun.
 
 ## Project trial for milestone 21
 

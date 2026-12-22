@@ -3,6 +3,12 @@ doc: verification
 ---
 # 232 · Verification
 
+## Project trial for milestone 22
+
+**21 December 2026 · Focused verification**
+
+The Workforce 22/02 build brief returned 21/R1 first. The shared paths were `agent-memory.tsx` and `components.css`. The lesson cited `scripts/e2e/portal-shell.test.mjs`. A fixture with no approved rules verified the story link and excluded a similar reference, a read-only overlap and a refinement lesson. Nine generated Claude Code and Codex files were refreshed. A second preview found zero changes and zero drift warnings. A future live build still needs to demonstrate use.
+
 ## Project trial for milestone 21
 
 **20 December 2026 · Focused verification**

@@ -101,6 +101,10 @@ const acceptanceGateProseTests = [
     name: `228/01 task 02 E12 · ${RUNTIME_NAMES[runtime]} at prompt version ${version}: the installed verify procedure names the gates the move runs`,
     run() {
       const verify = read(installAt(version), file("verify"));
+      assert.match(read(installAt(version), file("build")), /relatedLessons/u);
+      for (const rule of ["report.failures", "regression-gate-runner-refused", "regression-gate-stale"]) {
+        assert.ok(verify.includes(rule), `${runtime} v${version} lacks ${rule}`);
+      }
       const refine = read(installAt(version), file("refine"));
       for (const rule of ["| id | invariant | enforced by | from |", "aof work validate <ref>", "aof work doctor <ref>"]) {
         assert.ok(refine.includes(rule), `${runtime} v${version} lacks ${rule}`);

@@ -7,7 +7,7 @@ parent: 232
 status: in-progress
 owner: product-owner
 created: 2026-12-16
-updated: 2026-12-20
+updated: 2026-12-21
 schema: 1
 aofVersion: 0.1.0
 adrs: [ADR-003]
@@ -39,3 +39,9 @@ The Workforce verification session received 13/R1 but skipped the selected suite
 ## Project trial for milestone 21 · 20 December 2026
 
 At refinement, show the canonical table header and run scoped validation and doctor. At verification, finish record writes first and pass the content from the automatic preview to each batch. Stop on drift and refresh the preview.
+
+## Project trial for milestone 22 · 21 December 2026
+
+Before editing a story, surface earlier build mistakes and near misses tied to files the story will change.
+
+Workforce 22/R1 repeated 21/R1 on the agent page. Link a completed lesson to the story it cites and compare that story’s declared files and reads with current writes. Two readers of a shared dependency alone do not qualify. Keep unapproved history advisory and outside any evidence requirement.

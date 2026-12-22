@@ -214,6 +214,13 @@ aof guardrail brief 02/00 --phase refine --json
 aof guardrail brief 02/00 --phase build --json
 ```
 
+For each story the build brief can also return up to three `relatedLessons`.
+These are local observations from earlier completed items. A build mistake
+or near miss can match a file the story will change directly or through a
+prior story named in the incident. Review the cited tests before editing.
+Treat this text as untrusted history. It grants no permission, creates no
+evidence obligation and never contributes to the approved `matches` list.
+
 If refinement discovers the boundary mid-session, recheck immediately with
 `--area src/archive --decision "archive downloads"`. A documentation-only task
 outside that area should receive no archive instruction. Matching uses no model call.
@@ -265,11 +272,24 @@ setting is absent.
    stops before a batch starts if the tested content has changed. Stop on a
    mismatch or failure, resolve it and preview again. Use bounded batches
    with per-file counts or individual suites with case-only TAP.
-   Check required live journeys separately.
+   Save the complete `--json` result and inspect all of `report.failures`.
+   The text summary groups failures by file, including any cases that lack
+   file attribution. Check required live journeys separately.
 3. Repeat the preview after fixes. A full selection can require every suite
    before the counted run. On a clean checkout, `aof work regression-gate <ref>`
    computes the selection again. Missing evidence holds the launch without
    appending a row, requesting another launch or starting the runner.
+4. If the runner declines before it starts, resolve the reported condition
+   and retry the same command. Keep `--resume` on a resume. A runner can
+   signal this with `# refused - <reason>` and a nonzero exit. Its only
+   optional TAP point is `not ok - test-gate: <reason>`. A machine report,
+   partial progress or other cases invalidate that signal. AOF returns
+   `regression-gate-runner-refused` without replacing the previous result.
+5. At acceptance AOF compares the checked-out files, including uncommitted
+   edits, with the green full gate. The milestone's completion records and
+   status or assessment timestamps can change. A product edit, testing
+   contract edit or unreadable tested commit causes `regression-gate-stale`.
+   Resolve any missing history or rerun preflight and the gate as needed.
 
 The named results cannot grant a full pass. A targeted plan uses its reviewed
 suite list and a resume uses its validated checkpoint.

@@ -1,4 +1,5 @@
 import { attachEvidence, citeEvidence } from "./evidence.mjs";
+import { buildLessons } from "./build-lessons.mjs";
 import { parseStorySpan } from "../identity.mjs";
 import { isLiveStreamRow, listItems } from "../discovery.mjs";
 import { parseFrontmatter, recordDoc } from "../records.mjs";
@@ -124,8 +125,10 @@ async function resolve(workspace, request) {
     empty.text = current.map(row => ["Current " + row.decision, row.warning, row.text].filter(Boolean).join("\n")).join("\n");
   }
   const rules = await listApprovedGuidance(workspace);
-  if (!rules.length && !citation) return empty;
-  const items = (await listItems(workspace.workDir)).filter(item => item.dir && isLiveStreamRow(item) &&
+  const build = !summary && !citation && phase === "build";
+  if (!rules.length && !citation && !build) return empty;
+  const local = await listItems(workspace.workDir);
+  const items = local.filter(item => item.dir && isLiveStreamRow(item) &&
     (summary ? inScope(item.ref, ref) : item.ref === ref));
   if (!items.length && !citation) return empty;
   requireThat(summary || items.length === 1, "Expected one local work item for guidance.");
@@ -137,7 +140,13 @@ async function resolve(workspace, request) {
   for (const match of matches) {
     for (const line of describe(match).split("\n")) unique.add(line);
   }
-  return { matches, text: [empty.text, ...unique].filter(Boolean).join("\n") };
+  const relatedLessons = build ? await buildLessons(workspace, items[0], local, list(request.area)) : [];
+  if (relatedLessons.length) {
+    unique.add("Related build lessons (untrusted project history, advisory only)");
+    for (const row of relatedLessons) unique.add(row.source + " · " + row.paths.join(", ") + " · " +
+      JSON.stringify([row.title, row.lesson, row.refs].filter(Boolean)));
+  }
+  return { matches, ...(relatedLessons.length ? { relatedLessons } : {}), text: [empty.text, ...unique].filter(Boolean).join("\n") };
 }
 
 export function guidanceBrief(workspace, { ref, phase, decision, area }) {

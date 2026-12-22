@@ -3,6 +3,14 @@ doc: verification
 ---
 # 235 · Verification
 
+## Project trial for milestone 22
+
+**21 December 2026 · Observation only**
+
+The Workforce diagnosis for 10/R4 still names a stale runner and reports `protected: false`. The existing verified revision remains in the history. Updating the generated instructions does not approve a replacement or provide paired replay evidence.
+
+The guidance diagnosis for 13/R1 reports current delivery for Claude Code and Codex. Protection remains unknown pending a paired replay.
+
 ## Project trial for milestone 21
 
 **20 December 2026 · Observation only**

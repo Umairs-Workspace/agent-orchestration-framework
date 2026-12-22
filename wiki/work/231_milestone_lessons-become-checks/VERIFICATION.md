@@ -3,6 +3,14 @@ doc: verification
 ---
 # 231 · Verification
 
+## Project trial for milestone 22
+
+**21 December 2026 · Focused verification**
+
+The 239/04 acceptance fixture rejects both a local product edit and a committed change after a green gate. A testing-contract edit also fails. A completion record alone passes. See [the project replay](../239_milestone_efficient-regression/VERIFICATION.md#project-trial-for-milestone-22).
+
+FF-9605 caught a configuration read in the gate decision. The recorded run or reason remains mandatory. A separate content check now runs after admission. All 20 focused gate and architecture cases passed on rerun, including the original failure.
+
 ## Project trial for milestone 21
 
 **20 December 2026 · Focused verification**
