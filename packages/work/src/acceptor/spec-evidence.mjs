@@ -8,6 +8,9 @@ const timestamp = value => nonblank(value) && Number.isFinite(Date.parse(value))
 const rows = value => Array.isArray(value) ? value : [];
 const sameBasis = (record, basis) => record?.owner === basis.owner &&
   record.revision === basis.revision && record.content === basis.content;
+// The loop declares a run's phase under `brief.loop`; a run minted by hand names it on the brief itself. Evidence
+// is judged the same whichever door minted the run.
+export const runPhase = run => run?.brief?.loop?.phase ?? run?.brief?.phase ?? null;
 const usableRun = run => run.state === "running" || completedStepRun(run);
 
 function invalid(message) {
@@ -91,7 +94,7 @@ function agentCheck(result, basis, observations, verifyRuns) {
 function humanCheck(result, basis, runs) {
   const run = runs.findLast(r => {
     const approval = r.brief?.approve;
-    return r.brief?.loop?.phase === "approve" && approval?.before === "verify" &&
+    return runPhase(r) === "approve" && approval?.before === "verify" &&
       sameBasis(approval.spec, basis) && rows(approval.spec.ids).includes(result.id);
   });
   if (!run) return `awaiting an operator answer for ${basis.owner} on the current revision`;
@@ -117,7 +120,7 @@ export function evaluateSpec({ results, owner, revision, content, runs = [], tes
     return { checks, missing: [...missing, "Provide the owner, assessed revision and tested content"], verifyRun: null };
   }
   const owned = runs.filter(r => r?.itemRef === owner && nonblank(r.runId));
-  const verifyRuns = owned.filter(r => r.brief?.loop?.phase === "verify" &&
+  const verifyRuns = owned.filter(r => runPhase(r) === "verify" &&
     r.brief.deliveryRevision === revision && usableRun(r));
   const verifyRun = verifyRuns.at(-1) ?? null;
   if (!verifyRun) missing.push(`Start a verify run for ${owner} on the assessed revision`);

@@ -5,7 +5,7 @@ import path from "node:path";
 import { commandError } from "@aof/contracts/error";
 import { writeText } from "@aof/foundation/fs";
 import { checkDeliveryPlan, readItemPlan } from "../plan-gate.mjs";
-import { specResults, evaluateSpec, renderSignOff } from "./spec-evidence.mjs";
+import { specResults, evaluateSpec, renderSignOff, runPhase } from "./spec-evidence.mjs";
 import { specPaths } from "../plan-store.mjs";
 import { specTests } from "./spec-tests.mjs";
 import { prepareSpecClose } from "./spec-close.mjs";
@@ -69,7 +69,7 @@ export function createSpecStatus({ readRuns, specContent, runRecordPath, runNode
       const file = run.node ? runNodeRecordPath(item, run.node, run.runId) : runRecordPath(item, run.runId);
       return { ...run, href: path.relative(item.dir, file).split(path.sep).join("/") };
     }).sort((a, b) => a.runId.localeCompare(b.runId));
-    const verifies = runs.filter(run => run.brief?.loop?.phase === "verify");
+    const verifies = runs.filter(run => runPhase(run) === "verify");
     const observations = [];
     if (input.observe !== undefined && (!verifies.length || verifies.at(-1).runId !== input.run)) {
       refuse("Supply --run with the current verify run id for " + item.ref + ".");

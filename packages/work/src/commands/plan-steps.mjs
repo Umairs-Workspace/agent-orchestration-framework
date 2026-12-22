@@ -89,10 +89,12 @@ export function createPlanStepCommands({ resolveItemExact, requireLocalCheckout,
       }
 
       // A direct (spec) milestone's approval is of the evidence the verify read: the loop matches it by this.
-      const spec = plan.plan.assessed?.delivery === "spec" && before === "verify"
-        ? (await invokeRegistered("work:status", { ref: item.ref, evidence: true }, ctx)).specEvidence?.approval ?? null
+      const evidence = plan.plan.assessed?.delivery === "spec" && before === "verify"
+        ? (await invokeRegistered("work:status", { ref: item.ref, evidence: true }, ctx)).specEvidence
         : null;
-      const reason = step.reason ?? null;
+      const spec = evidence?.approval ?? null;
+      // The question names each human result it approves, as the loop's does: an answer counts for no other.
+      const reason = (spec ? [step.reason, ...evidence.questions].filter(Boolean).join("\n") : step.reason) ?? null;
       const by = typeof input.as === "string" && input.as.trim() !== "" ? input.as.trim() : "you";
       const record = await recordStep(item, { phase: APPROVE, record: { approve: { before, reason, ...(spec ? { spec } : {}) } } }, ctx, now, async (run) => {
         await openRunAsk(item, run.runId, { question: `Approve ${before} for ${item.ref}?${reason == null ? "" : ` (${reason})`}`, phase: APPROVE, now });

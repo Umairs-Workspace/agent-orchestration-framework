@@ -2,6 +2,7 @@ import { readdir } from "node:fs/promises";
 import { commandError } from "@aof/contracts/error";
 import { currentRunPhase } from "@aof/contracts/legacy-run-values";
 import { heartbeatFromConfig, maxAttemptsFromConfig } from "@aof/contracts/loop-bounds";
+import { readItemPlan } from "../plan-gate.mjs";
 
 // Both forms are read by the loop. Check each independently so an ordinary
 // phase in one cannot mask coordinator fields in the other.
@@ -9,6 +10,14 @@ function declaresDecisionReview(brief) {
   return brief != null && (["decision-review", "decision-checkpoint", "decision-resolution"].includes(brief.phase)
     || ["coordinated", "decisionReview", "decisionCheckpoint", "decisionProgress", "decisionReviewResult"]
       .some(key => Object.hasOwn(brief, key)));
+}
+
+// A spec milestone's build and verify count only against the revision its plan was assessed at. The loop stamps
+// that revision on the runs it mints; a run minted by hand gets it here, read from the plan and never from the caller.
+async function withDeliveryRevision(item, brief) {
+  if (item.type !== "milestone" || !["build", "verify"].includes(currentRunPhase(brief?.loop?.phase ?? brief?.phase))) return brief;
+  const assessed = (await readItemPlan(item))?.plan?.assessed;
+  return assessed?.delivery === "spec" && assessed.revision ? { ...brief, deliveryRevision: assessed.revision } : brief;
 }
 
 // Core supplies configured resolution, execution, mesh and transition services.
@@ -87,6 +96,7 @@ const runStartCommand = {
     const driven = await resolveDrivenRun(ctx, item);
     if (driven != null) return { ...driven.record, driven: true };
 
+    const brief = await withDeliveryRevision(item, input.brief);
     const ws = ctx.workspace;
     const config = ws.config ?? {};
     // THE CONFIG GATE (ADR-004/ADR-006) — the ONE shared predicate (mesh-gate.mjs):
@@ -299,7 +309,7 @@ const runStartCommand = {
     if (!meshNodeId) {
       const { record, effects } = await transitionRunStart(
         item,
-        { sessionId, brief: input.brief ?? {}, now: input.now },
+        { sessionId, brief: brief ?? {}, now: input.now },
         seamOpts,
       );
       return threadPropagationWarnings(withSource(record), effects);
@@ -314,8 +324,8 @@ const runStartCommand = {
     const maxAttempts = maxAttemptsFromConfig(config) ?? 3;
     const edge =
       reclaimedPrior != null && shouldRetry(reclaimedPrior, maxAttempts)
-        ? { mode: "retry", runId: reclaimedPrior.runId, maxAttempts, brief: input.brief, now: nowIso, node: meshNodeId, sessionId }
-        : { sessionId, brief: input.brief ?? {}, now: nowIso, node: meshNodeId };
+        ? { mode: "retry", runId: reclaimedPrior.runId, maxAttempts, brief, now: nowIso, node: meshNodeId, sessionId }
+        : { sessionId, brief: brief ?? {}, now: nowIso, node: meshNodeId };
 
     const { record, effects } = await transitionRunStart(item, edge, seamOpts);
     return threadPropagationWarnings(withSource(record), effects);

@@ -139,7 +139,7 @@ const SECURITY = ["security-review", "SECURITY.md exists"];
 
 // 236/04 — exercise the registered application and its real filesystem, plan,
 // Git content key, ask, review and transition stores together.
-async function directExport(fx, extra = "", security = false) {
+async function directExport(fx, extra = "", security = false, { build: built = true } = {}) {
   const { ctx, items, mDir } = fx;
   const item = items["22"];
   const source = specDoc("in-review").replace("type: milestone", "type: milestone\ndelivery: spec")
@@ -152,8 +152,8 @@ async function directExport(fx, extra = "", security = false) {
     now: instant(minute),
   });
   const finish = run => runs.completeRun(item, { runId: run.runId, outcome: "done", now: instant(44) });
-  const build = await start("build", 1);
-  await finish(build);
+  const build = built ? await start("build", 1) : null;
+  if (build) await finish(build);
   const status = (options = {}) => invoke("work:status", { ref: "22", evidence: true, ...options }, ctx);
   const observe = async (run, verdict = "pass", id = "order", procedure = "Compare descending CSV") => {
     const file = path.join(fx.root, "..", "checks.json");
@@ -261,6 +261,31 @@ export const acceptPlanGateTests = [
       await rm(path.join(mDir, "DECISIONS.md"));
       await moveDone(ctx, item);
       assert.match(await recordOf(item), /Operator approval · owner/);
+    }),
+  },
+  {
+    name: "aof:start · a spec milestone is built, approved, verified and signed on runs minted by hand, with no loop",
+    run: () => withStream({ stories: {} }, async fx => {
+      const { ctx, mDir } = fx;
+      const { item, observe, finish, status, plan } = await directExport(fx, "- [ui] human | Owner checks display.\n", false, { build: false });
+      const mint = (phase, minute, extra = {}) => invoke("work:run-start", { ref: "22", brief: { phase, ...extra }, now: instant(minute) }, ctx);
+      await greenGate(mDir);
+      const build = await mint("build", 1, { deliveryRevision: "claimed by the caller" });
+      assert.equal(build.brief.deliveryRevision, plan.assessed.revision, "the plan supplies the revision, never the caller");
+      await finish(build);
+      const verify = await mint("verify", 3);
+      await observe(verify);
+      await finish(verify);
+      assert.match((await assertRefused(ctx, item, "spec-evidence-missing")).message, /\[ui\].*operator/);
+      await invoke("work:approve", { ref: "22", reject: true, as: "owner", now: instant(4) }, ctx);
+      await assertRefused(ctx, item, "spec-evidence-missing");
+      await invoke("work:approve", { ref: "22", as: "owner", now: instant(5) }, ctx);
+      assert.deepEqual((await status()).specEvidence.missing, []);
+      await moveDone(ctx, item);
+      const signed = await recordOf(item);
+      assert.match(signed, /Operator approval · owner/);
+      assert.match(signed, /19, 7/);
+      assert.ok((await runs.readRuns(item)).every(run => run.brief.loop === undefined), "no run on the record came from a loop");
     }),
   },
   {
