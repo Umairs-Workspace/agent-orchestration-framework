@@ -786,7 +786,7 @@
         "id": "aof-verify",
         "kind": "skill"
       },
-      "hash": "sha256:bc0f896da6982c2c1535c43fe331c9d4f294b81e252339de61c7feac24aa1c6b"
+      "hash": "sha256:7c742d0e7dd7198a241e801d4a7d10c1e739eabdfee3b71ff7c8370ed4cb563a"
     },
     {
       "path": ".aof/controls/build-to-green-watcher.md",
@@ -1596,7 +1596,7 @@
         "id": "verify",
         "kind": "command"
       },
-      "hash": "sha256:3e5011fe273adcbf6be4e97e6252aa2a2c46f4b7a4e1f3c7fd94cc2ff1f57be5"
+      "hash": "sha256:cfcaa0f967b5a6c200c8a9bbd94a5e347c019ecc956bf9d51660d3ed2e230c8a"
     },
     {
       "path": ".claude/hooks/aof/artifact-sync-enqueue.mjs",

@@ -8,7 +8,7 @@
 // For a chore and a spike the default plan is what replaces the `unmapped-item-type` halt.
 import path from "node:path";
 import { currentRunPhase } from "@aof/contracts/legacy-run-values";
-import { DEFAULT_PLAN_STEPS, PLAN_STEP_PHASES, STEP, defaultPlan, executionScopes, isSpecMilestone, validatePlan } from "@aof/contracts/work-plan";
+import { DEFAULT_PLAN_STEPS, PLAN_STEP_PHASES, STEP, defaultPlan, executionScopes, inheritedStoryPlan, isSpecMilestone, validatePlan } from "@aof/contracts/work-plan";
 import { commandError } from "@aof/contracts/error";
 import { codeReviewFor } from "./engine.mjs";
 
@@ -137,12 +137,22 @@ export function createPlanFacts({ readPlan = null } = {}) {
     return read?.plan != null && validatePlan(read.plan).length === 0 ? read.plan : null;
   }
 
-  // The offered item's steps, handed to the engine as a fact — only when it has a written plan, or is a
-  // chore or a spike (whose default plan replaces the `unmapped-item-type` halt), so an item with no plan
-  // decides exactly as before. A chore's or spike's `built` is a done build run on record.
+  // A story with no plan runs the story steps its milestone's plan requires, as the accept gate
+  // checks them (`inheritedStoryPlan`), so a milestone's security review reaches its stories.
+  async function storyPlan(storyDir, ref) {
+    const stories = path.dirname(storyDir);
+    if (path.basename(stories) !== "stories") return null;
+    return inheritedStoryPlan(await writtenPlan(path.dirname(stories)), { item: ref });
+  }
+
+  // The offered item's steps, handed to the engine as a fact — only when it has a written plan, inherits its
+  // milestone's story steps, or is a chore or a spike (whose default plan replaces the `unmapped-item-type`
+  // halt), so an item with no plan and nothing to inherit decides exactly as before. A chore's or spike's `built` is a done build run on record.
   async function forItem(next, { projectRoot, runStatus }) {
     if (!["milestone", "story", "chore", "spike"].includes(next.type)) return {};
-    let plan = await writtenPlan(typeof next.path === "string" ? path.resolve(projectRoot, next.path) : null);
+    const itemDir = typeof next.path === "string" ? path.resolve(projectRoot, next.path) : null;
+    let plan = await writtenPlan(itemDir);
+    if (plan == null && next.type === "story" && itemDir != null) plan = await storyPlan(itemDir, next.ref);
     const direct = isSpecMilestone(next.type, next.delivery);
     if (next.delivery && plan && direct !== isSpecMilestone(plan.type, plan.assessed?.delivery)) {
       throw commandError(`Reassess ${next.ref} before running its changed delivery method.`, "plan-changed", 409);

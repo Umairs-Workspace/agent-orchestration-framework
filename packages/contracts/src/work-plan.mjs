@@ -167,6 +167,22 @@ export function addPlanStep(plan, step) {
   return { ...plan, steps };
 }
 
+// A story with no plan of its own runs, and is accepted against, the story steps its milestone's plan
+// requires (software-factory 02 F-3, 2026-12-21). Without this a milestone built story by story enforced
+// its `security-review` on nothing: the milestone checks only its item steps, and a story with no plan
+// ran its default one. A spec milestone has no stories, so it hands nothing down; null when nothing is.
+export function inheritedStoryPlan(parent, { item }) {
+  if (!isObject(parent) || parent.type !== "milestone" || !Array.isArray(parent.steps)) return null;
+  if (isSpecMilestone(parent.type, parent.assessed?.delivery)) return null;
+  const carried = parent.steps.filter((step) => isObject(step) && step.required === true
+    && PLAN_STEP_SCOPES[step.step] === "story" && !DEFAULT_PLAN_STEPS.story.includes(step.step));
+  if (carried.length === 0) return null;
+  const own = (name) => parent.steps.find((step) => isObject(step) && step.step === name);
+  const steps = DEFAULT_PLAN_STEPS.story.map((name) => own(name) ?? planStep(name, { attempts: carried[0].budget?.attempts }));
+  const plan = { schema: PLAN_SCHEMA, item, type: "story", assessed: { at: parent.assessed?.at ?? null, stage: parent.assessed?.stage ?? null }, range: null, steps };
+  return carried.reduce((next, step) => addPlanStep(next, step), plan);
+}
+
 export const planNeedsJudgement = (type) => JUDGEMENT_TYPES.includes(type);
 
 // Every step of `prior` that `next` drops or weakens (ADR-002 §4): a step gone, made optional, moved

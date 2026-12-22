@@ -172,6 +172,8 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
   // work:run-retry — m09, m19, m21, 08/ADR-004; 229/05 folds the run sweep in — see ./commands/resume.mjs's header.
   const { runRetryCommand } = commandsResumeServices;
   const { answerCommand } = commandsResumeServices;
+  // work:approve / work:benchmark — 2026-12-21, plan steps an operator runs by hand — see @aof/work/commands/plan-steps.
+  const { approveCommand, benchmarkCommand } = commandsResumeServices;
   // work:questions — 163, the read side of work:answer — see ./commands/questions.mjs's header.
   const { questionsCommand } = commandsResumeServices;
   // work:assess — 229/ADR-002 — see ./commands/assess.mjs's header.
@@ -320,6 +322,8 @@ export function assembleCommandCore({ commandsGraphImpactServices, commandsMeshC
       regressionGateCommand,
       runRetryCommand,
       answerCommand,
+      approveCommand,
+      benchmarkCommand,
       questionsCommand,
       assessCommand,
     ]),

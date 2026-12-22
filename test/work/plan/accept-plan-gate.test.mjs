@@ -280,7 +280,7 @@ export const acceptPlanGateTests = [
       await plan(items["05"], [SECURITY]);
       await loopBuild(items["05"], 1);
       const error = await assertRefused(ctx, items["05"], "plan-step-missing");
-      for (const named of ["security-review", "SECURITY.md exists", "aof work start 22/05"]) assert.ok(error.message.includes(named), `the message names ${named}: ${error.message}`);
+      for (const named of ["security-review", "SECURITY.md exists", "aof work drive review 22/05 --lens security"]) assert.ok(error.message.includes(named), `the message names ${named}: ${error.message}`);
       assert.equal(await statusOf(items["05"]), "in-review");
     }),
   },
@@ -334,6 +334,82 @@ export const acceptPlanGateTests = [
       const moved = await moveDone(ctx, items["05"]);
       assert.equal(moved.status, "done");
       assert.equal(Object.hasOwn(moved, "planGate"), false, "the result carries no plan-gate entry");
+    }),
+  },
+
+  // ── 2026-12-21 · every step has a verb, and a story inherits its milestone's story steps ─────────
+  // software-factory 02 (F-3): a milestone built story by story required a security review that nothing
+  // enforced, and its approval could be recorded only inside a loop.
+  {
+    name: "2026-12-21 · a story with no plan owes the security review its milestone's plan requires, and a hand review clears it",
+    run: () => withStream({}, async ({ ctx, items }) => {
+      await plan(items["22"], [SECURITY]);
+      const error = await assertRefused(ctx, items["05"], "plan-step-missing");
+      assert.match(error.message, /`aof work drive review 22\/05 --lens security`/u, error.message);
+      assert.doesNotMatch(error.message, /aof work start/u, "no step needs a loop");
+      const pass = await review(items["05"], 2, null, "clean");
+      const moved = await moveDone(ctx, items["05"]);
+      assert.equal(moved.status, "done");
+      assert.deepEqual(moved.planGate.steps.map((step) => [step.step, step.run]), [["security-review", pass]]);
+    }),
+  },
+  {
+    name: "2026-12-21 · a story with its own plan keeps it, and a milestone's item steps are not handed down",
+    run: () => withStream({}, async ({ ctx, items }) => {
+      await plan(items["22"], [SECURITY, ["approve", "the operator approves the release"]]);
+      await plan(items["05"], []);
+      const moved = await moveDone(ctx, items["05"]);
+      assert.equal(moved.status, "done", "its own plan requires no security review, and approve is the milestone's");
+    }),
+  },
+  {
+    name: "2026-12-21 · aof work approve records the approval the gate reads; a Reject keeps the milestone refused",
+    run: () => withStream({ stories: { "05": "done" } }, async ({ ctx, mDir, items }) => {
+      await greenGate(mDir);
+      await plan(items["22"], [["approve", "the operator approves the release"]]);
+      const rejected = await invoke("work:approve", { ref: "22", reject: true, now: instant(3) }, ctx);
+      assert.equal(rejected.answer, "Reject");
+      const error = await assertRefused(ctx, items["22"], "plan-step-missing");
+      assert.match(error.message, /answered Reject/u);
+      const approved = await invoke("work:approve", { ref: "22", as: "operator", now: instant(4) }, ctx);
+      assert.equal(approved.answer, "Approve");
+      const moved = await moveDone(ctx, items["22"]);
+      assert.equal(moved.status, "done");
+      assert.deepEqual(moved.planGate.steps.map((step) => [step.step, step.run]), [["approve", approved.runId]]);
+      const record = (await runs.readRuns(items["22"])).find((run) => run.runId === approved.runId);
+      assert.equal(record.brief.phase, "approve", "an operator verb's run names its own phase, with no loop declaration");
+      assert.equal(record.brief.loop, undefined);
+      assert.equal(record.asks.at(-1).by, "operator");
+    }),
+  },
+  {
+    name: "2026-12-21 · aof work approve refuses an approval the plan does not ask for, and writes nothing",
+    run: () => withStream({ stories: { "05": "done" } }, async ({ ctx, items }) => {
+      await plan(items["22"], [["approve", "the operator approves the release"]]);
+      for (const input of [{ ref: "22/05" }, { ref: "22", before: "build" }]) {
+        const error = await refusalOf(() => invoke("work:approve", input, ctx));
+        assert.equal(error.code, "approve-not-required", error.message);
+      }
+      assert.deepEqual(await runs.readRuns(items["05"]), []);
+    }),
+  },
+  {
+    name: "2026-12-21 · aof work benchmark runs work.benchmark and records the result the gate reads",
+    run: () => withStream({ stories: { "05": "done" } }, async ({ ctx, mDir, items }) => {
+      await greenGate(mDir);
+      await plan(items["22"], [["benchmark", "a task scenario is tagged @benchmark"]]);
+      const unset = await refusalOf(() => invoke("work:benchmark", { ref: "22" }, ctx));
+      assert.equal(unset.code, "benchmark-unconfigured");
+      const workspace = { ...ctx.workspace, config: { ...ctx.workspace.config, work: { ...ctx.workspace.config.work, benchmark: { command: process.execPath, args: ["-e", "process.exit(3)"] } } } };
+      const failed = await invoke("work:benchmark", { ref: "22" }, { ...ctx, workspace });
+      assert.deepEqual([failed.result, failed.exitCode], ["fail", 3]);
+      await assertRefused({ ...ctx, workspace }, items["22"], "plan-step-missing");
+      workspace.config.work.benchmark.args = ["-e", "process.exit(0)"];
+      const passed = await invoke("work:benchmark", { ref: "22" }, { ...ctx, workspace });
+      assert.equal(passed.result, "pass");
+      const moved = await moveDone({ ...ctx, workspace }, items["22"]);
+      assert.equal(moved.status, "done");
+      assert.deepEqual(moved.planGate.steps.map((step) => [step.step, step.run]), [["benchmark", passed.runId]]);
     }),
   },
 
@@ -410,9 +486,9 @@ export const acceptPlanGateTests = [
       await greenGate(mDir);
       await plan(items["22"], [["approve", "the operator approves the release"]]);
       const skipped = await assertRefused(ctx, items["22"], "step-not-skippable", { skipStep: "approve", skipReason: "I approve" });
-      assert.match(skipped.message, /aof work answer/u);
+      assert.match(skipped.message, /aof work approve/u);
       const missing = await assertRefused(ctx, items["22"], "plan-step-missing");
-      assert.match(missing.message, /aof work answer/u, "the unanswered approval's own refusal names it too");
+      assert.match(missing.message, /`aof work approve 22`/u, "the unanswered approval's own refusal names it too");
       assert.doesNotMatch(missing.message, /--skip-step approve/u, "and never offers to skip it");
     }),
   },

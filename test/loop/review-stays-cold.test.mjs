@@ -1440,6 +1440,44 @@ export const independentReviewDriveTests = [
     },
   },
   {
+    name: "2026-12-21 · a security review run by hand judges the change since a commit and records the lens the gate reads",
+    async run() {
+      const fx = await reviewFixture();
+      try {
+        const base = execFileSync("git", ["rev-parse", "HEAD"], { cwd: fx.projectRoot, encoding: "utf8" }).trim();
+        writeFileSync(path.join(fx.projectRoot, "src", "app.mjs"), "export const app = 'built by hand';\n");
+        const session = reviewSession({ answer: (pass) => report(pass) });
+        const result = await reviewDriverCommand.run({ ref: "03/01", lens: "security", since: "HEAD" }, { workspace: fx.workspace, agentSessionDriverOptions: session.options });
+        assert.equal(result.review.status, "complete", JSON.stringify(result.review));
+        assert.match(session.typed.join("\n"), /^Lens: security/mu, "the session is told its lens");
+        assert.match(session.typed.join("\n"), /src\/app\.mjs/u, "and the change since the commit");
+        const [run] = await runStore.readRuns(fx.item);
+        assert.equal(run.brief.reviewResult.lens, "security");
+        assert.equal(run.brief.reviewResult.buildRunId, null, "a story built by hand has no build run to bind to");
+        assert.ok(run.brief.reviewResult.changeId.startsWith(`${base}..`), run.brief.reviewResult.changeId);
+      } finally {
+        await fx.cleanup();
+      }
+    },
+  },
+  {
+    name: "2026-12-21 · --lens and --since are a review's, a lens is code or security, and --since names a commit — each refused before any run",
+    async run() {
+      const fx = await reviewFixture();
+      try {
+        const session = reviewSession();
+        const ctx = { workspace: fx.workspace, agentSessionDriverOptions: session.options };
+        await assert.rejects(verifyDriverCommand.run({ ref: "03/01", lens: "security" }, ctx), { code: "drive-review-only" });
+        await assert.rejects(reviewDriverCommand.run({ ref: "03/01", lens: "style" }, ctx), { code: "drive-review-lens-unknown" });
+        await assert.rejects(reviewDriverCommand.run({ ref: "03/01", lens: "security", since: "no-such-commit" }, ctx), { code: "drive-review-since-unknown" });
+        assert.equal(session.fake.spawnCalls.length, 0);
+        assert.deepEqual(await runStore.readRuns(fx.item), []);
+      } finally {
+        await fx.cleanup();
+      }
+    },
+  },
+  {
     name: "222/01 task01 outline · a milestone ref given to the code-review drive is refused before any run is minted",
     async run() {
       const fx = await reviewFixture();

@@ -1310,7 +1310,6 @@ export function createStoryCycle({
 
   const BENCHMARK_PHASE = PLAN_STEP_NAMES.benchmark;
   const APPROVE_PHASE = PLAN_STEP_NAMES.approve;
-  const BENCHMARK_CAPTURE_BYTES = 16 * 1024 * 1024;
   const seconds = (ms) => `${Math.round(ms / 1000)} s`;
 
   // A step's run, minted with its own declaration and the step's record on the brief.
@@ -1337,25 +1336,17 @@ export function createStoryCycle({
       return { halt: { act: haltDecision("benchmark-failed", item.ref, benchmark.invalid != null ? "benchmark:invalid" : "benchmark:unconfigured"), details: { command: null, reason: benchmark.invalid ?? "work.benchmark is not set" } } };
     }
     await narrate(`Running ${item.ref} — benchmark: ${benchmark.line}, time limit ${seconds(benchmark.timeLimitMs)}.`);
-    const begun = new Date().toISOString();
+    // The loop runs the operator's own verb (`aof work benchmark`), lending it this loop's run identity, the
+    // lane's tree and the spawn seam, so a benchmark run by hand and one run here are the same record.
+    const { resolved, loopRunId, startedAt, declarationFor, transitionOptions = null } = options;
+    const declaration = declarationFor({ ...resolved, loopRunId, phase: BENCHMARK_PHASE, cycle: 1, startedAt });
     const spawn = ctx.spawnBenchmark ?? spawnBenchmark;
     if (typeof spawn !== "function") throw new TypeError("createStoryCycle: a benchmark needs `benchmarks.spawnBenchmark` (the bounded child-process runner)");
-    const ran = await spawn(benchmark.command, benchmark.args, {
-      cwd: worktreePath, env: process.env, stdio: ["ignore", "pipe", "pipe"], timeout: benchmark.timeLimitMs, maxBuffer: BENCHMARK_CAPTURE_BYTES,
+    const ran = await invokeRegistered("work:benchmark", { ref: item.ref, ...(typeof now === "string" ? { now } : {}) }, {
+      ...ctx, loopStep: { cwd: worktreePath, brief: runBrief(declaration), spawn, transitionOptions: transitionOptions ?? transitionOptionsFor(ctx) },
     });
-    const timedOut = ran?.error?.code === "ETIMEDOUT";
-    const exitCode = Number.isSafeInteger(ran?.status) ? ran.status : null;
-    const result = !timedOut && exitCode === 0 ? "pass" : "fail";
-    const record = await mintStepRun(item, BENCHMARK_PHASE, {
-      benchmark: {
-        command: benchmark.line, result, exitCode, timeLimitMs: benchmark.timeLimitMs, timedOut, startedAt: begun, finishedAt: new Date().toISOString(),
-        ...(ran?.signal != null && !timedOut ? { signal: ran.signal } : {}),
-        ...(ran?.error != null && !timedOut ? { error: String(ran.error.message ?? ran.error) } : {}),
-      },
-    }, ctx, options);
-    await closeStepRun(item, record, ctx, options);
-    const why = timedOut ? `still running at its time limit of ${seconds(benchmark.timeLimitMs)}, stopped` : exitCode == null ? `ended without an exit code${ran?.signal != null ? ` (${ran.signal})` : ""}` : `exit code ${exitCode}`;
-    await narrate(`Benchmark ${item.ref} — ${result}: ${benchmark.line}, ${why}, on run ${record.runId}.`);
+    const { result, timedOut, exitCode, runId } = ran;
+    await narrate(`Benchmark ${item.ref} — ${result}: ${benchmark.line}, ${ran.why}, on run ${runId}.`);
     if (result === "pass") {
       benchmarked.add(item.ref);
       return null;
@@ -1363,7 +1354,7 @@ export function createStoryCycle({
     return {
       halt: {
         act: haltDecision("benchmark-failed", item.ref, timedOut ? "benchmark:time-limit" : `benchmark:exit=${exitCode ?? "none"}`),
-        details: { command: benchmark.line, ...(timedOut ? { timeLimit: seconds(benchmark.timeLimitMs) } : { exitCode }), benchmarkRun: record.runId },
+        details: { command: benchmark.line, ...(timedOut ? { timeLimit: seconds(benchmark.timeLimitMs) } : { exitCode }), benchmarkRun: runId },
       },
     };
   }
@@ -1384,7 +1375,8 @@ export function createStoryCycle({
     const prior = (await readRuns(item))
       .filter(run => !spec || (run.brief?.approve?.spec?.owner === spec.owner &&
         run.brief.approve.spec.revision === spec.revision && run.brief.approve.spec.content === spec.content))
-      .filter((run) => run?.brief?.loop?.phase === APPROVE_PHASE && (run.brief?.approve?.before ?? "verify") === before)
+      // An approval recorded by `aof work approve` (its own brief names the phase) settles the step as the loop's does.
+      .filter((run) => (run?.brief?.loop?.phase ?? run?.brief?.phase) === APPROVE_PHASE && (run.brief?.approve?.before ?? "verify") === before)
       .sort((left, right) => (left.runId < right.runId ? -1 : left.runId > right.runId ? 1 : 0))
       .at(-1) ?? null;
     const refused = (record) => ({

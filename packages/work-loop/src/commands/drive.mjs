@@ -27,6 +27,9 @@ import { runDeadlinePolicy } from "../engine.mjs";
 import { validateNativeAssets } from "./runtime-assets.mjs";
 import { createLoopSessionStreams } from "../loop-session-stream.mjs";
 import { sessionAgentMode } from "@aof/contracts/agent-mode";
+import { CODE_LENS, SECURITY_LENS } from "../plan-steps.mjs";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 
 import { access, readFile, realpath } from "node:fs/promises";
 import os from "node:os";
@@ -627,6 +630,10 @@ export function createPhaseDrivers({
           halt: { type: "string" },
           // 222/01 — the code-review drive's pass context: the build run, change baseline and prior Blockers.
           review: { type: "string" },
+          // 2026-12-21 — the operator's own security review: the lens, and the commit the change runs from
+          // when the story has no recorded build to name it.
+          lens: { type: "string" },
+          since: { type: "string" },
           // 229/04 — the spike an assess session decides after (Go or No-go for the item it assesses).
           decide: { type: "string" },
         },
@@ -658,6 +665,14 @@ export function createPhaseDrivers({
         const reviewGiven = typeof input.review === "string" && input.review.length > 0 ? input.review : null;
         if (reviewGiven != null && phase !== "review") {
           throw commandError(`--review is the code-review drive's pass context; \`aof work drive ${phase}\` does not take it.`, "drive-review-only", 400);
+        }
+        const lensGiven = typeof input.lens === "string" && input.lens.length > 0 ? input.lens : null;
+        const sinceGiven = typeof input.since === "string" && input.since.length > 0 ? input.since : null;
+        if ((lensGiven != null || sinceGiven != null) && phase !== "review") {
+          throw commandError(`--lens and --since choose what a review judges; \`aof work drive ${phase}\` does not take them.`, "drive-review-only", 400);
+        }
+        if (lensGiven != null && ![CODE_LENS, SECURITY_LENS].includes(lensGiven)) {
+          throw commandError(`--lens ${lensGiven} is not a review lens: use ${CODE_LENS} or ${SECURITY_LENS}.`, "drive-review-lens-unknown", 400);
         }
         const inferRuntime = () => execution.resolvePhaseRuntimes(ctx.workspace.config, input.runtime, { choices: { [sessionPhaseOf(phase)]: { model: input.model ?? ctx.loopDrive?.model } }, allowUnproven: true })[sessionPhaseOf(phase)].runtime;
         const inferredRuntime = input.run != null || ctx.loopDrive?.runId != null ? null : ctx.loopDrive?.execution?.runtime ?? inferRuntime();
@@ -713,7 +728,7 @@ export function createPhaseDrivers({
 
         // 222/01 — the review's runtime is its OWN choice's: a Codex build may be reviewed on Claude,
         // and a Claude build on Codex, on the model the review selected.
-        const reviewPlan = reviewing ? await resolveReviewPlan({ ...input, lens: reviewSource?.lens, model: input.model ?? ctx.loopDrive?.model, thinking: thinkingGiven ?? undefined }, ctx, recorded) : null;
+        const reviewPlan = reviewing ? await resolveReviewPlan({ ...input, lens: lensGiven ?? reviewSource?.lens, model: input.model ?? ctx.loopDrive?.model, thinking: thinkingGiven ?? undefined }, ctx, recorded) : null;
         if (reviewing && item.type === "story" && snapshots.reviewCapture) {
           const history = (await readRuns(item)).filter(run => run.runId !== managed);
           reviewSource = await snapshots.reviewCapture.recover(item, history, reviewSource, { explicit: reviewGiven != null });
@@ -722,6 +737,18 @@ export function createPhaseDrivers({
             reviewSource.capturedChange = await change.captureReviewChange(ctx.workspace.projectRoot, reviewSource.changeBaseline, reviewSource.sealed);
             if (!reviewSource.capturedChange) throw commandError("Cannot read the recorded change. Capture a new build on the owning checkout.", "review-capture-unavailable", 409);
           }
+        }
+        // The lens joins after the recorded build is recovered: a lens is not a hand-off to check against it.
+        if (lensGiven != null) reviewSource = { ...(reviewSource ?? {}), lens: lensGiven };
+        // A story built by hand has no recorded build to name its change: `--since <commit>` names where it starts.
+        if (sinceGiven != null) {
+          if (reviewSource?.sealed) {
+            throw commandError(`${item.ref}'s recorded build already names the change it made; drop --since to review that change.`, "drive-review-since-recorded", 409);
+          }
+          const commit = await promisify(execFile)("git", ["rev-parse", "--verify", `${sinceGiven}^{commit}`], { cwd: ctx.workspace.projectRoot, windowsHide: true })
+            .then(({ stdout }) => stdout.trim(), () => null);
+          if (commit == null) throw commandError(`--since ${sinceGiven} names no commit in ${ctx.workspace.projectRoot}.`, "drive-review-since-unknown", 400);
+          reviewSource = { ...(reviewSource ?? {}), changeBaseline: commit };
         }
         const runtime = reviewing ? phaseChoiceOf(reviewPlan, "review")?.runtime ?? "claude"
           : recorded == null ? ctx.loopDrive?.execution?.runtime ?? input.runtime ?? inferredRuntime ?? inferRuntime() : recorded.execution?.runtime ?? "claude";
@@ -1072,7 +1099,7 @@ export function createPhaseDrivers({
           usage: phase === "repair"
             ? "aof work drive repair <ref> --run <id> --halt <file> [--autonomous] [--thinking LEVEL] [--model ID] [--dry-run] [--json]"
             : phase === "review"
-              ? "aof work drive review <story or task ref> [--run <id>] [--review <file>] [--thinking LEVEL] [--model ID] [--autonomous] [--dry-run] [--json]"
+              ? "aof work drive review <story or task ref> [--lens code|security] [--since <commit>] [--run <id>] [--review <file>] [--thinking LEVEL] [--model ID] [--autonomous] [--dry-run] [--json]"
               : `aof work drive ${phase} <ref> [--run <id>] [--fix <file>] [--answer <file>] [--thinking LEVEL] [--model ID] [--all] [--autonomous] [--dry-run] [--json]`,
           flags: {
             dryRun: { type: "boolean", description: "report the phase directive without starting an agent session" },
@@ -1084,6 +1111,8 @@ export function createPhaseDrivers({
             autonomous: { type: "boolean", description: "settle decisions from evidence in refine, build, verify and repair" },
             all: { type: "boolean", description: "refine only: break the item down and author every contract in this one session (/aof:refine --all)" },
             review: { type: "string", description: "review only: a JSON file holding the pass context — buildRun, changeBaseline (the tree before the build or fix) and priorBlockers" },
+            lens: { type: "string", description: "review only: the lens to judge through — code (the default) or security, the plan's security-review step" },
+            since: { type: "string", description: "review only: the commit a story built by hand started from, when it has no recorded build to name its change" },
             halt: { type: "string", description: "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>" },
             decide: { type: "string", description: "assess only: decide Go or No-go for this item after the named spike, from its Finding (/aof:assess <ref> --decide <spike>)" },
           },
@@ -1100,6 +1129,8 @@ export function createPhaseDrivers({
           ...(options.all === true ? { all: true } : {}),
           ...(typeof options.halt === "string" ? { halt: options.halt } : {}),
           ...(typeof options.review === "string" ? { review: options.review } : {}),
+          ...(typeof options.lens === "string" ? { lens: options.lens } : {}),
+          ...(typeof options.since === "string" ? { since: options.since } : {}),
           ...(typeof options.decide === "string" ? { decide: options.decide } : {}),
         }),
         render(result) {

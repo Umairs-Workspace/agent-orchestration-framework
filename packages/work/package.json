@@ -59,6 +59,7 @@
     "./commands/promote-finding-to-chore": "./src/commands/promote-finding-to-chore.mjs",
     "./insertion/scaffold": "./src/insertion/scaffold.mjs",
     "./commands/promote": "./src/commands/promote.mjs",
+    "./commands/plan-steps": "./src/commands/plan-steps.mjs",
     "./commands/insert-chore": "./src/commands/insert-chore.mjs",
     "./commands/prototype": "./src/commands/prototype.mjs",
     "./commands/insert-milestone": "./src/commands/insert-milestone.mjs",

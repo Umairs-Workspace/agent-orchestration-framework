@@ -172,10 +172,14 @@ naming the stories that owe a code review. Report that refusal and stop, accepti
 
 **A plan's required steps at acceptance (229/03).** When the item's plan (`execution/plan.json`)
 requires a `security-review`, a `benchmark` or an `approve`, its `done` is refused `plan-step-missing`
-until that step has a passing record. The refusal names each step, the plan's reason for it and the
-remedy, `aof work start <ref>`. **`--skip-step <step> --skip-reason "<why>"` is the operator's waiver**:
+until that step has a passing record. A story with no plan of its own owes the story steps its milestone's
+plan requires. The refusal names each step, the plan's reason for it and the verb that records it, none of
+which needs a loop: `aof work drive review <story> --lens security` (with `--since <commit>` for a story
+built by hand), `aof work benchmark <ref>` and `aof work approve <ref>`. Run a missing security review or
+benchmark yourself with its verb. **`--skip-step <step> --skip-reason "<why>"` is the operator's waiver**:
 pass it through unchanged on `aof work status <ref> done`, which writes the reason into the item's record.
-An `approve` is never skipped (`step-not-skippable`): it is answered with `aof work answer`. **Never pass
+An `approve` is never skipped (`step-not-skippable`), and it is the operator's: they record it with
+`aof work approve <ref>`, never you. **Never pass
 `--skip-step` yourself**, under `--autonomous` too: set the item aside and report the refusal with its remedy.
 
 **Autonomous verification (`--autonomous`).** Run all automated and agent-run checks, including

@@ -500,6 +500,47 @@ export const loopRunsTheNewStepsTests = [
       assert.equal(current.specEvidence.checks[0].actor, (await approveRuns(fx, ref))[0].asks[0].by);
     }),
   },
+  // ---- 2026-12-21 · the loop runs the operator's verbs, and a story inherits its milestone's story steps ----
+  {
+    name: "2026-12-21 — an approval recorded with aof work approve before the loop asks settles the step, and verify runs with no question",
+    run: () => withFixture({ codeReview: null }, async (fx) => {
+      await reviewedMilestone(fx, [step("refine"), step("build"), model("approve", DROPS_TABLE), step("verify")]);
+      const approved = await aof.invoke("work:approve", { ref: "03" }, fx.ctx);
+      fx.ctx.askWait = askWait(fx, { onWait: () => assert.fail("the loop asks nothing: the approval is on record") });
+      const driven = [];
+      const registry = codeReviewRegistry(fx, { overrides: { "work:drive-verify": milestoneVerify(fx, driven) } });
+      const { state } = await runLoop(fx, registry);
+      assert.deepEqual(await approveRuns(fx), [], "the loop minted no approval run of its own");
+      assert.ok((await runsOf(fx, "03")).some((run) => run.runId === approved.runId && run.brief.phase === "approve"));
+      assert.deepEqual(driven, [["verify", "03"]], `the loop ran verify on 03: ${JSON.stringify(state.act)}`);
+    }),
+  },
+  {
+    name: "2026-12-21 — aof work approve answers the question the loop is waiting on, and the loop runs verify",
+    run: () => withFixture({ codeReview: null }, async (fx) => {
+      await reviewedMilestone(fx, [step("refine"), step("build"), model("approve", DROPS_TABLE), step("verify")]);
+      let answered = null;
+      fx.ctx.askWait = askWait(fx, { onWait: async () => { answered = await aof.invoke("work:approve", { ref: "03" }, fx.ctx); } });
+      const driven = [];
+      const registry = codeReviewRegistry(fx, { overrides: { "work:drive-verify": milestoneVerify(fx, driven) } });
+      await runLoop(fx, registry);
+      const [run] = await approveRuns(fx);
+      assert.equal(answered.runId, run.runId, "the verb answered the loop's own approval run");
+      assert.equal(run.asks.at(-1).answer, "Approve");
+      assert.deepEqual(driven, [["verify", "03"]]);
+    }),
+  },
+  {
+    name: "2026-12-21 — a story with no plan runs the security review its milestone's plan requires",
+    run: () => withFixture({ codeReview: null }, async (fx) => {
+      await milestonePlan(fx, [step("refine"), step("build"), SECURITY, step("verify")]);
+      const registry = codeReviewRegistry(fx, { reviews: [[]] });
+      await runLoop(fx, registry);
+      assert.deepEqual(registry.of("work:drive-review").map(lensOf), ["security"], "the story's build is security-reviewed");
+      const [run] = await reviewRuns(fx);
+      assert.equal(run.brief.reviewResult.lens, "security");
+    }),
+  },
   // ---- task 02 · an approval waits for a person ------------------------------------------------------------
   {
     name: `${T02} E6 — the loop asks "Approve verify for 229?" with the plan's reason and its two options, and parks`,

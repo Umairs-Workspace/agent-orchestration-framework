@@ -1,7 +1,7 @@
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
 import { currentRunPhase } from "@aof/contracts/legacy-run-values";
-import { PLAN_STEPS, PLAN_STEP_SCOPES, RANGE_ANSWERS, STEP, executionScopes, requiredSteps, validatePlan } from "@aof/contracts/work-plan";
+import { PLAN_STEPS, PLAN_STEP_SCOPES, RANGE_ANSWERS, STEP, executionScopes, inheritedStoryPlan, requiredSteps, validatePlan } from "@aof/contracts/work-plan";
 import { listRangePlans, readPlan, readRangeRecord } from "./plan-store.mjs";
 import { isLiveStreamRow } from "./discovery.mjs";
 import { readWorkItemView } from "./store/work-item-store.mjs";
@@ -33,7 +33,8 @@ export const STEP_SKIP_NOT_REQUIRED = "step-skip-not-required";
 const PLAN_UNREADABLE = "plan-unreadable";
 const SKIP_HEADING = "## Plan steps skipped";
 
-const phaseOf = (run) => currentRunPhase(run?.brief?.loop?.phase) ?? null;
+// A step's run is the loop's (its declaration names the phase) or an operator verb's (its own brief does).
+const phaseOf = (run) => currentRunPhase(run?.brief?.loop?.phase ?? run?.brief?.phase) ?? null;
 const byRunId = (left, right) => (left.runId < right.runId ? -1 : left.runId > right.runId ? 1 : 0);
 const verdictOf = (run) => (run?.brief?.reviewResult?.status === "complete" ? run.brief.reviewResult : null);
 // An approve run's answer is the newest answered ask on it (229/ADR-003 §2: the approval is a loop ask).
@@ -83,9 +84,17 @@ const EVIDENCE = Object.freeze({
   }),
 });
 
+// The verb that produces each step's record, runnable by hand: the loop runs these same verbs, so a step
+// never needs a loop (2026-12-21). A security review reviews one story's change; an approval is the human's.
+const STEP_VERBS = Object.freeze({
+  [STEP.securityReview]: (ref) => `\`aof work drive review ${ref} --lens security\``,
+  [STEP.benchmark]: (ref) => `\`aof work benchmark ${ref}\``,
+  approve: (ref, step) => `\`aof work approve ${ref}${(step.before ?? "verify") === "verify" ? "" : ` --before ${step.before}`}\``,
+});
+
 const NEVER_SKIPPED = Object.freeze({
   [STEP.decisionReview]: "only a reasoned operator exception on the current decision revision can waive review",
-  approve: "an approval's record is the human's: answer it with `aof work answer`",
+  approve: "an approval's record is the human's: record it with `aof work approve`",
   refine: "a move to done already implies it",
   build: "a move to done already implies it",
   verify: "it is the move to done itself",
@@ -129,7 +138,7 @@ const stepLabel = (step) => (step.step === "approve" ? `approve (before ${step.b
 export async function readItemPlan(item) {
   if (typeof item?.dir !== "string") return null;
   const read = await readPlan(item.dir);
-  if (read == null) return null;
+  if (read == null) return item.type === "story" ? await readInheritedPlan(item) : null;
   if (read.plan == null || validatePlan(read.plan).some((finding) => finding.code === "plan-malformed")) {
     const error = commandError(
       `Acceptance refused for ${item.ref}: its plan at ${read.path} cannot be read as a plan. \`aof work controls check\` names what is wrong with it; fix it, or write it again with \`aof work assess ${item.ref}\`.`,
@@ -140,6 +149,17 @@ export async function readItemPlan(item) {
     throw error;
   }
   return read;
+}
+
+// A story with no plan of its own is accepted against the story steps its milestone's plan requires
+// (`inheritedStoryPlan`); `path` names the milestone's plan, the file that asks for them.
+async function readInheritedPlan(story) {
+  const stories = path.dirname(story.dir);
+  if (path.basename(stories) !== "stories") return null;
+  const parent = await readPlan(path.dirname(stories));
+  if (parent?.plan == null || validatePlan(parent.plan).length > 0) return null;
+  const plan = inheritedStoryPlan(parent.plan, { item: story.ref });
+  return plan == null ? null : { path: parent.path, plan, inherited: parent.plan.item };
 }
 
 // The plan's `code-review` requirement, `{ reason }`, or null: the third source of an owed code review
@@ -254,13 +274,13 @@ export function admitThroughPlan(item, { decision = null, plan = null, runs = []
   if (missing.length > 0) {
     const named = missing.map((answer) => `${stepLabel(answer)}${answer.reason == null ? "" : ` (${answer.reason})`}: ${answer.found}`).join("; ");
     const skippable = missing.filter((answer) => !Object.hasOwn(NEVER_SKIPPED, answer.step)).map((answer) => answer.step);
-    const answerable = missing.some((answer) => answer.step === "approve");
+    const verbs = [...new Set(missing.map((answer) => STEP_VERBS[answer.step](item.ref, answer)))];
     const error = commandError(
-      `Acceptance refused for ${item.ref}: its plan requires ${missing.map(stepLabel).join(", ")}, with no passing record — ${named}. Run ${missing.length === 1 ? "it" : "them"} with \`aof work start ${item.ref}\`${answerable ? ", and answer an approval with `aof work answer`" : ""}${skippable.length > 0 ? `, or accept it with ${skippable.map((step) => `--skip-step ${step}`).join(" ")} --skip-reason "<why>"` : ""}.`,
+      `Acceptance refused for ${item.ref}: its plan requires ${missing.map(stepLabel).join(", ")}, with no passing record — ${named}. Run ${verbs.join(", then ")}${skippable.length > 0 ? `, or accept it with ${skippable.map((step) => `--skip-step ${step}`).join(" ")} --skip-reason "<why>"` : ""}.`,
       PLAN_STEP_MISSING,
       409,
     );
-    error.detail = { ref: item.ref, missing };
+    error.detail = { ref: item.ref, missing, run: verbs };
     throw error;
   }
   const where = projectRoot == null ? plan.path : path.relative(path.resolve(projectRoot), plan.path).split(path.sep).join("/");

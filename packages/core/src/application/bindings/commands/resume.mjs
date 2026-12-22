@@ -1,6 +1,8 @@
 // Core assembly: construct once per application; collaborators are supplied explicitly.
 import { createReentryCommands } from "@aof/work/commands/resume";
 import { createQuestionsCommand } from "@aof/work/commands/questions";
+import { createPlanStepCommands } from "@aof/work/commands/plan-steps";
+import { spawnRubricAsync } from "@aof/execution/rubric-process";
 import { meshNodeIdOf } from "@aof/mesh/commands/gate";
 import { resolveWorkspaceId } from "@aof/mesh/workspace-identity";
 
@@ -15,6 +17,8 @@ export function assembleCommandsResume({ commandsResolveServices, runStoreServic
   const { isStale } = runStoreServices;
   const { transitionRunStart } = effectsRunTransitionsServices;
   const { transitionStaleRunsReclaimed } = effectsRunTransitionsServices;
+  const { transitionRunComplete } = effectsRunTransitionsServices;
+  const { openRunAsk, answerRunAsk } = runStoreServices;
   const { listStreamCacheFirst } = workReadServices;
 
   const { lockContextFor } = itemLockServices;
@@ -44,5 +48,8 @@ export function assembleCommandsResume({ commandsResolveServices, runStoreServic
   const { answerCommand, runRetryCommand } = createReentryCommands({ resolveItem, resolveItemExact, requireLocalCheckout, readRuns, retryReadiness, isStale, standingAsk, transitionRunStart, transitionStaleRunsReclaimed, listStreamCacheFirst, meshNodeIdOf, lockContextFor, answerAsk, loopAsksDir, askEnvFor, readExecutionOverlay, resolveScopedExecution, executionScopeRef, awaitsAnswer, resolveWorkspaceId, buildNotifyEnvelope, notify, loadCommandCore });
   const { questionsCommand } = createQuestionsCommand({ ASK_STATES, loopAsksDir, readAsks, askEnvFor, askRunStopped, runsBehindAsk, readExecutionOverlay, awaitsAnswer, executionScopeRef, resolveWorkspaceId, formatElapsed, loadWorkspace, globalMeshPaths, reportDegrade });
 
-  return { answerCommand, questionsCommand, runRetryCommand };
+  // 2026-12-21 — two plan steps as operator verbs the loop also runs: see @aof/work/commands/plan-steps's header.
+  const { approveCommand, benchmarkCommand } = createPlanStepCommands({ resolveItemExact, requireLocalCheckout, readRuns, transitionRunStart, transitionRunComplete, openRunAsk, answerRunAsk, standingAsk, meshNodeIdOf, spawnBenchmark: spawnRubricAsync, loadCommandCore });
+
+  return { answerCommand, approveCommand, benchmarkCommand, questionsCommand, runRetryCommand };
 }

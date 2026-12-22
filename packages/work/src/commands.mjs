@@ -25,6 +25,8 @@ export const WORK_COMMAND_IDS = Object.freeze([
   "work:regression-gate",
   "work:run-retry",
   "work:answer",
+  "work:approve",
+  "work:benchmark",
   "work:questions",
   "work:assess",
   "work:find",

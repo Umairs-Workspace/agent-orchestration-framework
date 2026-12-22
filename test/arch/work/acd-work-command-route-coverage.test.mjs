@@ -100,6 +100,10 @@ const BOARD_DEFERRED = new Set([
   // operator or the loop commits with the item (229/ADR-002 §1). It is an operator and loop act at the
   // terminal, like `run-retry`; the board has nothing to serve until a plan exists to read.
   "assess",
+  // 2026-12-21 — `approve` and `benchmark` are plan steps an operator runs by hand and the loop runs too:
+  // a terminal act on the item's record (the board shows the run they write), so their board face is deferred.
+  "approve",
+  "benchmark",
   "insert-milestone",
   "insert-uat",
   "insert-story",

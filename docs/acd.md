@@ -160,6 +160,10 @@ and starts nothing). A range `NN-MM` gets a range plan: members `depends` leaves
 impact finds uncoupled run in parallel lanes, unknown coupling runs in sequence, a spike is followed by a
 Go/No-go decision, and `--joint-gate` holds the whole set for one approval before any member is
 verified. The accept door refuses an item until every step its plan requires has a passing record.
+Every step is a verb you can run by hand, and the loop runs the same verbs: `aof work drive review
+<story> --lens security` (`--since <commit>` for a story built by hand), `aof work benchmark <ref>` and
+`aof work approve <ref>`. A story with no plan of its own owes the story steps its milestone's plan
+requires, whether the loop built it or you did.
 `aof work stop [<ref>]` stops what was started (the first request drains, a second cancels the session in
 flight) and `aof work resume [<ref>]` picks it back up, an item or a range; `aof work run-retry` is the one
 command that re-creates a failed run's lineage, and with no ref it lists what is waiting to come back.

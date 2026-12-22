@@ -200,6 +200,10 @@ const WORK_IDS = [
   // story 163 — work:questions, the read side of work:answer, composed beside it in the same
   // binding and BOARD_DEFERRED: the board reads the ask through work:list's overlay.
   "work:questions",
+  // 2026-12-21 — work:approve and work:benchmark, two plan steps as verbs an operator runs by hand and the
+  // loop runs too, composed beside work:answer and BOARD_DEFERRED.
+  "work:approve",
+  "work:benchmark",
   // milestone 229 / story 00 — work:assess, the mechanical half of an item's assessment (229/ADR-002 §1),
   // CLI-only and BOARD_DEFERRED: it writes a tracked file, and the board reads the plan, not the verb.
   "work:assess",
