@@ -82,6 +82,14 @@ export function sameInAofTerms(a, b) {
   return shape(a) === shape(b);
 }
 
+// How a board's text reads in AOF's terms (software-factory 02 F-14). `restyled`, the default, is
+// Linear's: its Markdown style is undone and its reflow ignored. A board that declares `markdown: exact`
+// stores the bytes it is given, so its text is taken as it stands: undoing a style it never applied
+// would strip a `\|` from a table cell, or a `\` from a Windows path, that the author wrote.
+const EXACT = Object.freeze({ restyle: text => text, same: (a, b) => a === b });
+const RESTYLED = Object.freeze({ restyle: inAofStyle, same: sameInAofTerms });
+const textOf = board => board?.markdown === "exact" ? EXACT : RESTYLED;
+
 // ── merging ───────────────────────────────────────────────────────────────────────────────────
 
 const lines = text => text === "" ? [] : text.split(/(?<=\n)/u);
@@ -215,7 +223,7 @@ async function plan(context, state, bases, ref) {
   return { local, linked, scope, keys, groups };
 }
 
-async function documentsOf(group, remote, bases) {
+async function documentsOf(group, remote, bases, board) {
   const onBoard = remote.get(group.entry.id) ?? new Map();
   const names = new Set([...group.names, ...[...onBoard.keys()].filter(name => group.task ? name === group.request.task : MARKDOWN.test(name))]);
   const rows = [];
@@ -228,6 +236,7 @@ async function documentsOf(group, remote, bases) {
       base: bases.items[group.entry.id]?.documents?.[boardName],
       rendered: bases.items[group.entry.id]?.rendered?.[boardName],
       latched: group.owner.conflict?.documents?.includes(name) === true,
+      text: textOf(board),
     });
   }
   return rows;
@@ -244,15 +253,15 @@ function setBase(bases, row, text, rendered) {
 // `pushed` and `pulled` the wiki/work base after a push and after a pull (a pull leaves a local
 // change pending); `rendered` the board base, unless the board is written and then read back.
 function resolve(row) {
-  const { local, remote, base } = row;
+  const { local, remote, base, text: { restyle, same } } = row;
   let { rendered } = row;
   const union = UNION.has(row.name);
-  if (local === undefined) return remote === undefined ? null : { restore: inAofStyle(remote), rendered: remote };
+  if (local === undefined) return remote === undefined ? null : { restore: restyle(remote), rendered: remote };
   if (remote === undefined) return { toBoard: local, pushed: local, pulled: base };
   if (rendered === undefined) {
     // The same document on both sides, or a base kept before the board's text was (219 F-08): the
     // board's text is taken as its rendering of what AOF last pushed.
-    if (sameInAofTerms(local, remote)) return { pushed: local, pulled: local, rendered: remote, settled: base !== local || row.rendered !== remote };
+    if (same(local, remote)) return { pushed: local, pulled: local, rendered: remote, settled: base !== local || row.rendered !== remote };
     if (base === undefined) return { conflict: true };
     rendered = remote;
   }
@@ -260,9 +269,9 @@ function resolve(row) {
     if (local === base) return row.rendered === rendered ? null : { pushed: local, pulled: local, rendered, settled: true };
     return { toBoard: local, pushed: local, pulled: base, rendered };
   }
-  const merged = mergeDocument(inAofStyle(rendered), local, inAofStyle(remote), { union });
+  const merged = mergeDocument(restyle(rendered), local, restyle(remote), { union });
   if (merged.conflict) return { conflict: true };
-  const theirs = local === base ? merged : mergeDocument(inAofStyle(rendered), base ?? local, inAofStyle(remote), { union });
+  const theirs = local === base ? merged : mergeDocument(restyle(rendered), base ?? local, restyle(remote), { union });
   return {
     toLocal: merged.text !== local ? merged.text : null,
     toBoard: local !== base ? merged.text : null,
@@ -312,7 +321,7 @@ async function writeGroup(board, group, rows, bases, latched) {
     for (const row of [...rows]) {
       const now = again.get(row.boardName);
       if (now === row.remote) continue;
-      const merged = row.remote === undefined ? { conflict: now !== row.merged, text: row.merged } : mergeDocument(inAofStyle(row.remote), row.merged, inAofStyle(now ?? ""), { union: UNION.has(row.name) });
+      const merged = row.remote === undefined ? { conflict: now !== row.merged, text: row.merged } : mergeDocument(row.text.restyle(row.remote), row.merged, row.text.restyle(now ?? ""), { union: UNION.has(row.name) });
       if (merged.conflict) {
         rows.splice(rows.indexOf(row), 1);
         await conflictOn(row, now ?? "", latched);
@@ -384,7 +393,7 @@ async function push(context, state, save, bases, groups, latched, written, pendi
   for (const group of groups) {
     const rows = [];
     const settled = [];
-    for (const row of await documentsOf(group, context.remote, bases)) {
+    for (const row of await documentsOf(group, context.remote, bases, board)) {
       if (row.local === undefined || row.latched) continue;
       const plan = resolve(row);
       if (plan == null) continue;
@@ -445,9 +454,9 @@ export async function syncBoardDocuments(context, { ref = null, direction, check
 
 // A document is in sync when neither side changed since the last sync: wiki/work holds its base, and
 // the board what it read back then. With no board base, the two must say the same in AOF's terms.
-function inSync({ local, remote, base, rendered }) {
+function inSync({ local, remote, base, rendered, text }) {
   if (local === undefined || remote === undefined) return false;
-  return rendered === undefined ? sameInAofTerms(local, remote) : local === base && remote === rendered;
+  return rendered === undefined ? text.same(local, remote) : local === base && remote === rendered;
 }
 
 // Every board-held document of the groups against the board's text, and every diagram a document
@@ -457,7 +466,7 @@ async function compare(context, groups, bases) {
   const differences = [];
   const files = [];
   for (const group of groups) {
-    for (const row of await documentsOf(group, remote, bases)) {
+    for (const row of await documentsOf(group, remote, bases, context.board)) {
       if (!inSync(row)) differences.push(view(row));
       else files.push(path.join(group.home, row.name));
       if (row.local === undefined) continue;
@@ -491,7 +500,7 @@ async function syncInClaim(context, state, save, { ref, direction }) {
   const pending = tasks.filter(row => row.outcome !== "verified");
   if (direction === "pull") {
     for (const group of planned.groups) {
-      for (const row of await documentsOf(group, remote, bases)) await pullRow(row, bases, latched, written);
+      for (const row of await documentsOf(group, remote, bases, board)) await pullRow(row, bases, latched, written);
     }
     await links.documents.write(bases);
     if (latched.length) {
@@ -577,7 +586,7 @@ export async function resyncBoardDocuments(context, { ref }) {
     if (!found || names.length === 0) return { ref, resynced: false, reason: "no-document-conflict" };
     const groups = await unitsOf(workspace, state, bases, found[1], found[0]);
     for (const group of groups) {
-      const rows = (await documentsOf(group, new Map(), bases)).filter(row => names.includes(row.name) && row.local !== undefined);
+      const rows = (await documentsOf(group, new Map(), bases, board)).filter(row => names.includes(row.name) && row.local !== undefined);
       if (rows.length === 0) continue;
       for (const row of rows) row.merged = row.local;
       const reply = await writeGroup({ ...board, guard: "provider" }, group, rows, bases, []);

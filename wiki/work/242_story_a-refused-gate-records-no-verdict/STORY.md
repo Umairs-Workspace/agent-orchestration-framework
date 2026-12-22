@@ -3,7 +3,7 @@ type: story
 number: 242
 slug: a-refused-gate-records-no-verdict
 title: "A gate the runner refuses to start records no verdict, and a gate naming no failure never hides a named pass"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-22
 updated: 2026-12-22

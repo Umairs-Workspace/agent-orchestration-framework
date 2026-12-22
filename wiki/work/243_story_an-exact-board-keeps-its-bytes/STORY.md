@@ -3,7 +3,7 @@ type: story
 number: 243
 slug: an-exact-board-keeps-its-bytes
 title: "A board that stores exact bytes gets its documents back byte for byte"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-22
 updated: 2026-12-22

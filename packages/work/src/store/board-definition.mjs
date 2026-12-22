@@ -100,6 +100,8 @@ export async function loadBoardDefinition(workspace, manifest) {
     access: definition.access ?? "any",
     // `board`: the board holds the item documents, and wiki/work the rest (219/ADR-007).
     documents: definition.documents ?? "repository",
+    // `exact`: the board stores a document's bytes as given, so a pull restyles nothing (F-14).
+    markdown: definition.markdown ?? "restyled",
     pollIntervalMs: definition.poll?.intervalMs,
     readItems: input => invoke(operations.readItems, input),
     readChanges: input => invoke(operations.readChanges, input),

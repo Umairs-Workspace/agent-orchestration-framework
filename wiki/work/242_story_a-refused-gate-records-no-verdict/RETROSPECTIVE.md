@@ -6,7 +6,7 @@ promotionFrom: 1
 
 ## R1 · A generic runner protocol was narrowed to one project's runner name
 
-**Kind:** mistake · **Area:** architecture · **Stage:** build · **Owner:** developer · **Raised by:** architect · **Recurs:** none · **Promoted to:** none
+**Kind:** mistake · **Area:** architecture · **Stage:** build · **Owner:** developer · **Raised by:** architect · **Promoted to:** none
 
 **What happened:** the `# refused - <reason>` line was built as a gate-program protocol any runner can
 print. A later edit to `ranNothing` made the gate honour it only when the failing TAP point is named
@@ -25,7 +25,7 @@ spelling fails at once.
 
 ## R2 · A refusal and a failure looked the same to the gate
 
-**Kind:** misunderstanding · **Area:** contract · **Stage:** build · **Owner:** architect · **Raised by:** product-owner · **Recurs:** none · **Promoted to:** none
+**Kind:** misunderstanding · **Area:** contract · **Stage:** build · **Owner:** architect · **Raised by:** product-owner · **Promoted to:** none
 
 **What happened:** a runner that declined to start said so the only way TAP allows, a failing point
 and exit 1. The gate read that as a red verdict, wrote a row that buried the resumable one, and filed

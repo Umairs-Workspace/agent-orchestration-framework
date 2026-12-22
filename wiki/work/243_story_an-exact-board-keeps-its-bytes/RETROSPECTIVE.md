@@ -6,7 +6,7 @@ promotionFrom: 1
 
 ## R1 · One provider's storage quirk was undone for every board
 
-**Kind:** mistake · **Area:** architecture · **Stage:** build · **Owner:** architect · **Raised by:** product-owner · **Recurs:** none · **Promoted to:** none
+**Kind:** mistake · **Area:** architecture · **Stage:** build · **Owner:** architect · **Raised by:** product-owner · **Promoted to:** none
 
 **What happened:** 219 F-08 measured how Linear rewrites the Markdown it stores and added
 `inAofStyle` to undo it. The function ran on every pull from every board, so a board that stores
@@ -23,7 +23,7 @@ rule is tested.
 
 ## R2 · A safe default left the reporting board unfixed
 
-**Kind:** process · **Area:** process (delivery) · **Stage:** verify · **Owner:** product-owner · **Raised by:** architect · **Recurs:** none · **Promoted to:** none
+**Kind:** mistake · **Area:** process (delivery) · **Stage:** verify · **Owner:** product-owner · **Raised by:** architect · **Promoted to:** none
 
 **What happened:** `markdown` defaults to `restyled` to keep Linear boards unchanged. The board that
 reported the defect therefore keeps losing escapes until its owner adds `markdown: exact`, and

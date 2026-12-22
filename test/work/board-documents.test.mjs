@@ -70,14 +70,14 @@ async function linearDefinition() {
 }
 
 // A scratch project whose board is the shipped Linear template over the persisted recording.
-async function boardProject(run, { restyle = false } = {}) {
+async function boardProject(run, { restyle = false, markdown } = {}) {
   const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "aof-219-06-")));
   try {
     const home = path.join(root, "home");
     mkdirSync(home);
     const boards = path.join(root, ".aof", "boards");
     mkdirSync(boards, { recursive: true });
-    writeFileSync(path.join(boards, "board.yaml"), JSON.stringify({ ...await linearDefinition(), adapter: "./shim.mjs" }, null, 2));
+    writeFileSync(path.join(boards, "board.yaml"), JSON.stringify({ ...await linearDefinition(), adapter: "./shim.mjs", ...(markdown && { markdown }) }, null, 2));
     const stateFile = path.join(boards, "linear-board.json");
     writeFileSync(path.join(boards, "shim.mjs"), `
       import { linearRecording } from ${JSON.stringify(support)};
@@ -490,6 +490,36 @@ boardDocumentsTests.push(
     assert.equal(fx.read(`${FEED}/STORY.md`), story.replace("so that no event is missed.\n", "so that no event is missed, even after a restart.\n\n- [x] Agreed with support\n"));
     assert.deepEqual(fx.ok("board", "pull", "--check", "--json").json().differences, []);
   }, { restyle: true }) },
+  // software-factory 02 F-14 (2026-12-21): a board that stores exact bytes lost the escapes a pull
+  // un-styled — `\|` in a Gherkin table cell, `\.` in a regex, a Windows path — though it served them.
+  { name: "software-factory 02 F-14 · A board that stores exact bytes restores a document byte for byte", run: () => boardProject(async fx => {
+    const escaped = "\n## Escapes\n\n| case | pattern |\n|---|---|\n| a pipe | `a \\| b` |\n| a dot | /v1\\.0/ |\n\n* The log is under C:\\Users\\aof\\logs.\n";
+    const architecture = fx.read(`${MILESTONE}/ARCHITECTURE.md`) + escaped;
+    fx.write(`${MILESTONE}/ARCHITECTURE.md`, architecture);
+    fx.publish("00");
+    fx.ok("board", "push", "00", "--json");
+    rmSync(path.join(fx.root, MILESTONE, "ARCHITECTURE.md"));
+    fx.ok("board", "pull", "00", "--json");
+    assert.equal(fx.read(`${MILESTONE}/ARCHITECTURE.md`), architecture, "every escape and the `*` bullet come back as written");
+    assert.deepEqual(fx.ok("board", "pull", "--check", "--json").json().differences, []);
+  }, { markdown: "exact" }) },
+  { name: "software-factory 02 F-14 · A teammate's edit on a board that stores exact bytes arrives as written", run: () => boardProject(async fx => {
+    fx.publish("00");
+    fx.ok("board", "push", "--json");
+    const story = fx.read(`${FEED}/STORY.md`);
+    const added = "so that no event is missed.\n\n* Paths like C:\\feed\\in and `a \\| b` stay escaped.\n";
+    fx.script(state => {
+      const issue = state.issues.find(raw => raw.title.startsWith("00/01 · "));
+      teammate(issue, { description: issue.description.replace("so that no event is missed.\n", added) }, state);
+    });
+    fx.ok("board", "pull", "--json");
+    assert.equal(fx.read(`${FEED}/STORY.md`), story.replace("so that no event is missed.\n", added));
+  }, { markdown: "exact" }) },
+  { name: "software-factory 02 F-14 · markdown is exact or restyled, and restyled when undeclared", async run() {
+    assert.equal((await customBoard("documents: board", DOCUMENT_OPERATIONS)).markdown, "restyled");
+    assert.equal((await customBoard("documents: board\nmarkdown: exact", DOCUMENT_OPERATIONS)).markdown, "exact");
+    await assert.rejects(customBoard("documents: board\nmarkdown: raw", DOCUMENT_OPERATIONS), error => error.code === "work-board-definition-invalid" && /\/markdown/u.test(error.message));
+  } },
   { name: "219/06 task02 F-08 · A base kept before the board's read-back is adopted without a write", run: () => boardProject(async fx => {
     fx.publish("00");
     fx.ok("board", "push", "--json");

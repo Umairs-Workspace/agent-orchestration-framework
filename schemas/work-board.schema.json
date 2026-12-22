@@ -55,6 +55,13 @@
         "board"
       ]
     },
+    "markdown": {
+      "description": "How a board with documents: board stores Markdown. restyled (the default, Linear's): it rewrites the style, and a pull undoes it. exact: it stores the bytes it is given, and a pull takes them as they stand.",
+      "enum": [
+        "restyled",
+        "exact"
+      ]
+    },
     "poll": {
       "type": "object",
       "additionalProperties": false,
