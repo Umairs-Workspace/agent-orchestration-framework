@@ -3,7 +3,7 @@ type: story
 number: 244
 slug: every-plan-step-is-a-verb
 title: "Every plan step is a verb an operator runs, and the loop runs the same verbs"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-22
 updated: 2026-12-22
