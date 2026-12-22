@@ -3,7 +3,7 @@ type: story
 number: 246
 slug: complete-an-item-in-session
 title: "One command completes a work item in the session you are in"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-22
 updated: 2026-12-22
