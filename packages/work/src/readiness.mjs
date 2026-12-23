@@ -70,6 +70,9 @@ function inRange(scopeRef) {
   return () => true;
 }
 
+// Whether a scope names top-level items by number: `NN` or `NN-MM`.
+const namesDrivers = (scopeRef) => /^\d+(-\d+)?$/.test(scopeRef ?? "");
+
 // The story half of a span scope: which of a driver's stories the walk may OFFER. Any other
 // scope admits every story, so an unscoped/driver-scoped walk is byte-identical to before.
 function inSpan(scopeRef) {
@@ -92,7 +95,8 @@ const ready = (item, status) => ({
 // dependencies are all `done`. A milestone is drilled into its first not-`done`
 // story; a uat session, spike, or chore is itself the actionable item (each
 // groups no stories — running/resolving/ticking it IS the work; milestone 37 /
-// ADR-001 treats spike/chore the uat way). Returns
+// ADR-001 treats spike/chore the uat way). A standalone story is offered the same way, but only
+// to a scope that names it by number or range (248). Returns
 // { state: "ready" | "blocked" | "done", ... }.
 //
 // The OPTIONAL third argument (milestone 26 / ADR-005, WIDENED milestone 27 /
@@ -131,9 +135,14 @@ export async function nextWork(workDir, scopeRef, { candidacyView, view, through
   // and moved out, whatever its status says) is ever proposed. The rule is the ONE predicate,
   // applied here rather than re-spelled: a status test standing in for it would be wrong —
   // an archived row is invisible to `next` regardless of its status.
+  //
+  // A STANDALONE STORY JOINS THE WALK WHEN A SCOPE NAMES IT (248). It is no driver (`isDriver` stays as
+  // it is, and an unscoped walk never offers one), but a scope naming it used to walk nothing and
+  // answer `done`, which the loop read as finished work.
+  const isStandaloneStory = (item) => item.type === "story" && item.parent == null;
   const drivers = items
     .filter(isLiveStreamRow)
-    .filter(isDriver)
+    .filter((item) => isDriver(item) || (namesDrivers(scopeRef) && isStandaloneStory(item)))
     .sort((a, b) => Number.parseInt(a.number, 10) - Number.parseInt(b.number, 10));
 
   // A `depends:` edge resolves over the DEPEND-TARGET set, never the driver set. Milestone 78
@@ -187,6 +196,8 @@ export async function nextWork(workDir, scopeRef, { candidacyView, view, through
     const meta = await readMeta(driver, view);
     statusCache.set(Number.parseInt(driver.number, 10), meta.status ?? null);
     if (meta.status === "done") continue;
+    // A continue walk ends at the Review gate for a standalone story as it does for a milestone's.
+    if (throughReview && meta.status === IN_REVIEW && isStandaloneStory(driver)) continue;
 
     const unmet = [];
     for (const dep of asList(meta.depends)) {
@@ -197,7 +208,7 @@ export async function nextWork(workDir, scopeRef, { candidacyView, view, through
       continue;
     }
 
-    if (driver.type === "uat" || driver.type === "spike" || driver.type === "chore") {
+    if (driver.type === "uat" || driver.type === "spike" || driver.type === "chore" || isStandaloneStory(driver)) {
       // A SPAN NAMES STORIES, so a driver grouping none admits nothing from one — otherwise
       // `32/01-03` offers driver 32 itself. Inside this branch, not beside it, so the
       // driver-type list stays written once.

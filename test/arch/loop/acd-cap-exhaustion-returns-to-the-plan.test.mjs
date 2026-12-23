@@ -189,7 +189,9 @@ export const archTests = [
         "board-conflict",
         // 229/08 appends the two plan steps that end an item, neither of which the hand-off raises.
         "benchmark-failed", "approval-refused",
-      ], "the vocabulary is 124's 12 members in the same order, then 129's 3 lane stops, 209/03's board conflict and 229/08's two plan-step stops");
+        // 248 appends the unfinished scope: a walk that ended, never a hand-off.
+        "scope-unfinished",
+      ], "the vocabulary is 124's 12 members in the same order, then 129's 3 lane stops, 209/03's board conflict, 229/08's two plan-step stops and 248's unfinished scope");
 
       // NO ACT KIND OUTSIDE `{done, drive, gate, halt}` — over every act this story's deciders
       // can mint, plus the exhausted-ready-set terminus.
@@ -337,7 +339,7 @@ export const archTests = [
       // story changed — so "the others" is a computed set rather than a list that can drift; the
       // count is pinned so a member added without a home here is noticed.
       const others = LOOP_STOPS.filter((stop) => stop !== "cap-exhausted");
-      assert.equal(others.length, 17, "seventeen other stops — 124's eleven, 129's three lane stops, 209/03's board conflict and 229/08's benchmark-failed and approval-refused");
+      assert.equal(others.length, 18, "eighteen other stops — 124's eleven, 129's three lane stops, 209/03's board conflict, 229/08's benchmark-failed and approval-refused, and 248's scope-unfinished");
       for (const stop of others) {
         assert.ok(LOOP_STOPS.includes(stop));
         // None of them is spelled at the hand-off, in either module.

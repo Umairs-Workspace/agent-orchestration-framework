@@ -13,6 +13,8 @@ import { workStopResumeTests } from "./work-stop-resume.test.mjs";
 import { continueIsBuildTests } from "./continue-is-build.test.mjs";
 // milestone 229 / story 07 — `aof:autonomous` is gone: its cascade, ceiling key and assignment phase are renamed (229/ADR-007 §2).
 import { autonomousIsGoneTests } from "./autonomous-is-gone.test.mjs";
+// story 248 — the loop builds a standalone item, and never says done while an item in its scope is not.
+import { loopStandaloneItemTests } from "./loop-standalone-item.test.mjs";
 
 export const tests = [
   ...loopRunsThePlanTests,
@@ -21,4 +23,5 @@ export const tests = [
   ...workStopResumeTests,
   ...continueIsBuildTests,
   ...autonomousIsGoneTests,
+  ...loopStandaloneItemTests,
 ];

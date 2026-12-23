@@ -49,6 +49,8 @@ const REPAIR_ROWS = Object.freeze([
   // operator's own answer, which a repair could only bypass.
   ["benchmark-failed", "repair"],
   ["approval-refused", "stop"],
+  // 248 — the stream and the item disagree about what is finished; the operator settles it.
+  ["scope-unfinished", "stop"],
 ]);
 
 export const workLoopStopSetTests = [
@@ -57,11 +59,11 @@ export const workLoopStopSetTests = [
     run() {
       assert.equal(Object.isFrozen(REPAIRABLE_STOPS), true);
       assert.equal(Object.isFrozen(OPERATOR_STOPS), true);
-      assert.deepEqual([...OPERATOR_STOPS].sort(), ["approval-refused", "board-conflict", "deadline-exhausted", "operator-interrupt", "retry-parked", "session-needs-input", "uat-gate"]);
+      assert.deepEqual([...OPERATOR_STOPS].sort(), ["approval-refused", "board-conflict", "deadline-exhausted", "operator-interrupt", "retry-parked", "scope-unfinished", "session-needs-input", "uat-gate"]);
       assert.deepEqual([...REPAIRABLE_STOPS], LOOP_STOPS.filter((stop) => !OPERATOR_STOPS.includes(stop)), "every non-operator stop, in LOOP_STOPS' order");
       assert.deepEqual([...LANE_STOPS], LOOP_STOPS.slice(12, 15), "the lane stops are LOOP_STOPS' members 13-15, in their order");
       for (const stop of LANE_STOPS) assert.ok(REPAIRABLE_STOPS.includes(stop), `${stop} is still repairable`);
-      assert.equal(LOOP_STOPS.length, 18, "LOOP_STOPS gains only 209/03's board-conflict and 229/08's benchmark-failed and approval-refused");
+      assert.equal(LOOP_STOPS.length, 19, "LOOP_STOPS gains only 209/03's board-conflict, 229/08's benchmark-failed and approval-refused, and 248's scope-unfinished");
       for (const stop of OPERATOR_STOPS) assert.ok(LOOP_STOPS.includes(stop), `${stop} is a loop stop`);
     },
   },
@@ -120,7 +122,7 @@ export const workLoopStopSetTests = [
       assert.equal(Object.isFrozen(LOOP_STOPS), true);
       // 129/01 (ADR-008 §5) — the three lane stops, APPENDED LAST: the twelve before them keep
       // their names and their order. 209/03 appends the board conflict after them.
-      assert.deepEqual(LOOP_STOPS, ["uat-gate", "dependency-blocked", "cap-exhausted", "deadline-exhausted", "progress-exhausted", "no-progress", "grade-indeterminate", "session-needs-input", "run-not-retryable", "retry-parked", "unmapped-item-type", "operator-interrupt", "lane-open-failed", "lane-merge-refused", "lane-merge-conflict", "board-conflict", "benchmark-failed", "approval-refused"]);
+      assert.deepEqual(LOOP_STOPS, ["uat-gate", "dependency-blocked", "cap-exhausted", "deadline-exhausted", "progress-exhausted", "no-progress", "grade-indeterminate", "session-needs-input", "run-not-retryable", "retry-parked", "unmapped-item-type", "operator-interrupt", "lane-open-failed", "lane-merge-refused", "lane-merge-conflict", "board-conflict", "benchmark-failed", "approval-refused", "scope-unfinished"]);
       // 102/00 — the sixth member, APPENDED LAST: the five prior codes keep their order.
       assert.deepEqual(LOOP_REFUSALS, ["loop-scope-unsupported", "loop-level-locked", "loop-level-gate", "loop-level-unknown", "loop-bound-unresolved", "loop-id-missing"]);
       assert.deepEqual(LOOP_REFUSALS.slice(0, 5), ["loop-scope-unsupported", "loop-level-locked", "loop-level-gate", "loop-level-unknown", "loop-bound-unresolved"]);
@@ -251,11 +253,12 @@ export const workLoopStopSetTests = [
   {
     name: "129/01/03 the three lane stops are the closed set's last three members, the twelve before them are unrenamed, and the refusals are untouched",
     run() {
-      assert.equal(LOOP_STOPS.length, 18);
+      assert.equal(LOOP_STOPS.length, 19);
       assert.equal(Object.isFrozen(LOOP_STOPS), true);
       assert.deepEqual(LOOP_STOPS.slice(12, 15), ["lane-open-failed", "lane-merge-refused", "lane-merge-conflict"], "members 13, 14 and 15, in that order");
       assert.equal(LOOP_STOPS[15], "board-conflict", "209/03 appends the board conflict as member 16");
-      assert.deepEqual(LOOP_STOPS.slice(16), ["benchmark-failed", "approval-refused"], "229/08 appends its two plan-step stops as members 17 and 18");
+      assert.deepEqual(LOOP_STOPS.slice(16, 18), ["benchmark-failed", "approval-refused"], "229/08 appends its two plan-step stops as members 17 and 18");
+      assert.deepEqual(LOOP_STOPS.slice(18), ["scope-unfinished"], "248 appends the unfinished scope as member 19");
       assert.deepEqual(LOOP_STOPS.slice(0, 12), [
         "uat-gate", "dependency-blocked", "cap-exhausted", "deadline-exhausted", "progress-exhausted", "no-progress",
         "grade-indeterminate", "session-needs-input", "run-not-retryable", "retry-parked", "unmapped-item-type", "operator-interrupt",

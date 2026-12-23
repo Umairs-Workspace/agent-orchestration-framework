@@ -110,6 +110,8 @@ const LOOP_STOPS_AT_130 = Object.freeze([
   // 229/08 appends a failed benchmark and a refused approval. A waiting approval parks on the one
   // `session-needs-input` halt like any ask; only the operator's Reject, once answered, is `approval-refused`.
   "benchmark-failed", "approval-refused",
+  // 248 appends the unfinished scope, which only a walk with nothing left to offer raises.
+  "scope-unfinished",
 ]);
 
 function assertRead(what, count, floor, unit = "file(s)") {

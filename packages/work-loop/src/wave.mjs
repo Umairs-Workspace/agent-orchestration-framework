@@ -901,7 +901,14 @@ export function createWaveOrchestration({
     // ---- the ask + dispatch tick ----
     async function tick() {
       const exec = stepExec();
-      let answer = await invokeRegistered("work:next", { scope: resolved.scope, throughReview: true }, ctx);
+      // `lanes` (248): a story, chore or spike with no milestone is left out of the wave and named in
+      // `primary`. This wave's running record is minted on a member's top-level item and committed before
+      // the lane is cut, so on such an item the lane would hold it and be refused as a duplicate run. The
+      // shell's own walk builds those in the main checkout once the lanes are finished. `primary` also names
+      // what that walk can still verify when a standalone item is waiting, or waited on.
+      let answer = await invokeRegistered("work:next", { scope: resolved.scope, throughReview: true, lanes: true }, ctx);
+      const primary = answer?.primary ?? [];
+      if (primary.length > 0 && answer.wave.length === 0 && answer.heldSet.length === 0) answer = { ...answer, state: "done" };
       // A level that arrived while the ask was pending — a signal, or a request the poll here reads
       // — stops the tick: nothing is dispatched after the first level (ADR-005 §4), and the halt
       // is reported at the next turn as today.
@@ -920,10 +927,16 @@ export function createWaveOrchestration({
       // on its question, every nothing-to-dispatch branch halts on the question, not its symptom. A
       // tick that can dispatch something still dispatches it; a malformed wave keeps its own halt.
       const questionFirst = () => (lanes.size === 0 && parkedLanes.length > 0 ? { halt: parkedHalt(parkedLanes, haltDecision) } : null);
+      // The lanes have nothing more to do and the main checkout does: the shell's walk takes over (248).
+      const handToPrimary = async () => {
+        await narrate("Build phase complete — the rest runs in the main checkout.");
+        return { done: true };
+      };
       if (answer?.state === "done") {
         if (lanes.size === 0) {
           const question = questionFirst();
           if (question != null) return question;
+          if (primary.length > 0) return await handToPrimary();
           await narrate("Build phase complete — every story in review.");
           return { done: true };
         }
@@ -965,6 +978,8 @@ export function createWaveOrchestration({
         if (foreign.length > 0) {
           return { halt: { act: haltDecision("lane-open-failed", foreign[0], "run-store:duplicate-run"), details: { live: foreign, remedy: "aof work dispatch --list" } } };
         }
+        // Every story a lane could take has been set aside; a standalone item is still ready (248).
+        if (primary.some((ref) => !setAside.has(ref))) return await handToPrimary();
         if (wave.hold.length > 0) {
           return { halt: { act: haltDecision("dependency-blocked", wave.hold[0], "engine:wave-empty-held"), details: { skipped: [...wave.hold] } } };
         }

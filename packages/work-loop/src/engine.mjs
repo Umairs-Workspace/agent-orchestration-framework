@@ -55,6 +55,9 @@ export const LOOP_STOPS = Object.freeze([
   // refused. The command, exit code or time limit, and the step refused, ride the halt's details.
   "benchmark-failed",
   "approval-refused",
+  // 248 — `work:next` has nothing left to offer, and an item in the scope is still not done: member 19.
+  // It used to be reported as `done`. The unfinished items and their statuses ride the act.
+  "scope-unfinished",
 ]);
 
 // THE OPERATOR'S STOPS — the halts that ARE the operator's answer, or wait on it, and so are
@@ -71,6 +74,9 @@ export const OPERATOR_STOPS = Object.freeze([
   "board-conflict",
   // 229/08 (ADR-003 §2) — a refused approval IS the operator's answer; a repair could only bypass it.
   "approval-refused",
+  // 248 — the stream and the item disagree about what is finished. A repair could clear that only by
+  // moving the item's status, which is the claim in question.
+  "scope-unfinished",
 ]);
 
 // THE REPAIRABLE STOPS — every stop that is not the operator's (2026-11-14, widening 147's three
@@ -1478,11 +1484,37 @@ function gateRoute(input, ref, gate) {
   return drive(ref, "build", input.cycle + 1, { findings: copyPlain(gate.value) });
 }
 
+// 248 — AN ITEM THAT IS ITS OWN WORK: a story, chore or spike with no milestone above it. It builds in the
+// main checkout, never in a lane.
+export const isStandaloneItem = (row) => ["story", "chore", "spike"].includes(row?.type) && /^\d+$/u.test(row.ref);
+
+// The scope's top-level items that are not `done`, for the decision below to weigh against a `done` walk.
+export function unfinishedItems(scope, rows) {
+  return rows.filter((row) => loopScopeIncludes(scope, row.ref) && !row.ref.includes("/") && row.status !== "done")
+    .map(({ ref, status }) => ({ ref, status: status ?? null }));
+}
+
+// What a halt that ends the walk says beside its code, read off the act and the answer behind it.
+export function walkHaltDetails(act, next) {
+  if (act.stop === "uat-gate") return { humanSignoff: "required", itemType: next?.type };
+  if (act.stop === "dependency-blocked") return { waitingOn: next?.waitingOn, skipped: next?.skipped };
+  if (act.stop === "unmapped-item-type") return { itemType: next?.type };
+  if (act.stop === "scope-unfinished") return { unfinished: act.unfinished.map(({ ref, status }) => `${ref} (${status ?? "no status"})`) };
+  return {};
+}
+
 export function decideLoopPhase(input = {}) {
   const { next } = input;
   const refineFirst = refineFirstDecision(input);
   if (refineFirst !== null) return refineFirst;
-  if (next?.state === "done") return { act: "done" };
+  if (next?.state === "done") {
+    // 248 — NOTHING LEFT TO OFFER IS NOT THE SAME FACT AS DONE. The shell hands in the scope's items that
+    // are not `done`; a caller that hands in none is answered as before.
+    const unfinished = Array.isArray(input.unfinished) ? input.unfinished : [];
+    return unfinished.length === 0
+      ? { act: "done" }
+      : halt("scope-unfinished", "work:next:state=done", { ref: unfinished[0].ref, unfinished: copyPlain(unfinished) });
+  }
   if (next?.state === "blocked") {
     return halt("dependency-blocked", "work:next:state=blocked", {
       ...(own(next, "ref") ? { ref: next.ref } : {}),

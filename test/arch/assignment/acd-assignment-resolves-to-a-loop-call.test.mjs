@@ -479,13 +479,13 @@ export const archTests = [
       // home. The count is pinned WITH its provenance: 63's twelve are the first twelve, unrenamed
       // and in order, and every member past them is one of 129's three — so a stop the mesh
       // needed and smuggled in would still be a red here, which is what this control is for.
-      assert.equal(LOOP_STOPS.length, 18, "the halt vocabulary is 63's twelve plus 129/01's three lane stops, 209/03's board conflict and 229/08's two plan-step stops");
+      assert.equal(LOOP_STOPS.length, 19, "the halt vocabulary is 63's twelve plus 129/01's three lane stops, 209/03's board conflict, 229/08's two plan-step stops and 248's unfinished scope");
       assert.deepEqual(LOOP_STOPS.slice(0, 12), [
         "uat-gate", "dependency-blocked", "cap-exhausted", "deadline-exhausted",
         "progress-exhausted", "no-progress", "grade-indeterminate", "session-needs-input",
         "run-not-retryable", "retry-parked", "unmapped-item-type", "operator-interrupt",
       ], "the twelve frozen before 63 are the first twelve, unrenamed and in order");
-      assert.deepEqual(LOOP_STOPS.slice(12), ["lane-open-failed", "lane-merge-refused", "lane-merge-conflict", "board-conflict", "benchmark-failed", "approval-refused"], "…and the only members past them are 129/01's three lane stops, 209/03's board conflict and 229/08's benchmark-failed and approval-refused");
+      assert.deepEqual(LOOP_STOPS.slice(12), ["lane-open-failed", "lane-merge-refused", "lane-merge-conflict", "board-conflict", "benchmark-failed", "approval-refused", "scope-unfinished"], "…and the only members past them are 129/01's three lane stops, 209/03's board conflict, 229/08's benchmark-failed and approval-refused, and 248's scope-unfinished");
       assert.ok(Object.isFrozen(LOOP_STOPS), "…and it is frozen");
       const sources = await meshSources();
       for (const { rel, code } of sources) {

@@ -649,4 +649,71 @@ export const orderWorkTests = [
         },
       ),
   },
+
+  // ============================================================================
+  // 248 — 00_a-named-standalone-story-is-offered.feature
+  // ============================================================================
+  {
+    name: "248 task00 R1 E1 [outline] a scope naming a standalone story offers it, by number and by range (3 statuses)",
+    run: async () => {
+      for (const status of ["not-started", "in-progress", "in-review"]) {
+        await withStream([{ number: "04", type: "story", slug: "alone", status }], async (work) => {
+          for (const scope of ["04", "4", "03-05"]) {
+            const next = await nextWork(work, scope);
+            assert.deepEqual([next.state, next.ref, next.type, next.status], ["ready", "04", "story", status], `${status} by ${scope}`);
+            assert.deepEqual(next.readySet.map((member) => member.ref), ["04"]);
+          }
+        });
+      }
+    },
+  },
+  {
+    name: "248 task00 R1 E2, E3 · a done standalone story answers done, and one in review does too on a walk that ends at review",
+    run: async () => {
+      await withStream([{ number: "04", type: "story", status: "done" }], async (work) => assert.deepEqual(await nextWork(work, "04"), { state: "done" }));
+      await withStream([{ number: "04", type: "story", status: "in-review" }], async (work) => assert.deepEqual(await nextWork(work, "04", { throughReview: true }), { state: "done" }));
+    },
+  },
+  {
+    name: "248 task00 R2 E4 · an unfinished dependency blocks a standalone story, and a finished one does not",
+    run: async () => {
+      for (const [status, state] of [["in-progress", "blocked"], ["done", "ready"]]) {
+        await withStream([{ number: "03", status }, { number: "04", type: "story", status: "not-started", depends: ["03"] }], async (work) => {
+          const next = await nextWork(work, "04");
+          assert.equal(next.state, state);
+          assert.equal(next.ref, "04");
+          if (state === "blocked") assert.deepEqual(next.waitingOn, ["03"]);
+        });
+      }
+    },
+  },
+  {
+    name: "248 task00 R2 E5 [outline] a standalone story another node holds is passed over, and a stale holder's is reclaimable (3 rows)",
+    run: () => withStream([{ number: "04", type: "story", status: "not-started" }], async (work) => {
+      for (const entry of [{ state: "leased-live", holder: "node-b" }, { routed: "elsewhere" }]) {
+        assert.deepEqual(await nextWork(work, "04", { candidacyView: new Map([["04", entry]]) }), { state: "done" }, "not offered, as any other passed-over item");
+      }
+      const stale = await nextWork(work, "04", { candidacyView: new Map([["04", { state: "leased-stale", holder: "node-b" }]]) });
+      assert.deepEqual([stale.state, stale.ref, stale.reclaimable, stale.leasedBy], ["ready", "04", true, "node-b"]);
+      await withStream([{ number: "03", type: "story", status: "not-started" }, { number: "04", type: "story", status: "not-started" }], async (two) => {
+        for (const [entry, skipped] of [
+          [{ state: "leased-live", holder: "node-b" }, { ref: "03", state: "leased-live", holderNode: "node-b" }],
+          [{ routed: "elsewhere" }, { ref: "03", state: "routed-elsewhere" }],
+        ]) {
+          const next = await nextWork(two, "03-04", { candidacyView: new Map([["03", entry]]) });
+          assert.equal(next.ref, "04");
+          assert.deepEqual(next.skipped, [skipped], "named beside the item that is offered");
+        }
+      });
+    }),
+  },
+  {
+    name: "248 task00 R3 E6 [outline] no scope, another item's scope, a span and free text never offer a standalone story (4 rows)",
+    run: () => withStream([{ number: "03", status: "in-progress", stories: [{ number: "01", status: "not-started" }] }, { number: "04", type: "story", status: "not-started" }], async (work) => {
+      for (const scope of [undefined, "03", "03/01-02", "some-slug"]) {
+        const next = await nextWork(work, scope);
+        assert.deepEqual(next.readySet.map((member) => member.ref), ["03/01"], String(scope));
+      }
+    }),
+  },
 ];

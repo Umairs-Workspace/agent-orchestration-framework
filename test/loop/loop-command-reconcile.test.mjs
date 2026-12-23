@@ -194,7 +194,7 @@ export const loopCommandReconcileTests = [
         assert.equal(state.state, "done");
         const build = asks.filter((a) => a.input.throughReview === true);
         assert.ok(build.length >= 2);
-        for (const ask of build) assert.deepEqual(ask.input, { scope: "07", throughReview: true });
+        for (const ask of build) assert.deepEqual(ask.input, { scope: "07", throughReview: true, lanes: true });
         const boundary = report.lines.indexOf("Build phase complete — every story in review.");
         assert.ok(boundary >= 0);
         assert.equal(report.lines.slice(0, boundary + 1).some((line) => line === "Accepted milestone 07."), false, "no Accepted milestone at the boundary");

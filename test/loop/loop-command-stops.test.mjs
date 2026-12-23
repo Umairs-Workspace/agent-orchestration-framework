@@ -1000,7 +1000,7 @@ aofVersion: 0.1.0
       // test/arch/loop/acd-loop-probe-contract (its STOPS); a loop suite that spelled it would name the
       // grade stop, which grade/01 (test/grade/grade-unconfigured-no-op) forbids of loop/loop-command-stops.
       // 229/08 appends two (benchmark-failed, approval-refused).
-      assert.equal(LOOP_STOPS.length, 18, "the vocabulary is the pinned eighteen; the literal itself lives in acd-loop-probe-contract");
+      assert.equal(LOOP_STOPS.length, 19, "the vocabulary is the pinned nineteen; the literal itself lives in acd-loop-probe-contract");
       assert.equal(LOOP_STOPS[11], "operator-interrupt");
       const fx = await loopFixture();
       try {

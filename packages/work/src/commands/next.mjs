@@ -34,9 +34,18 @@ export function createNextCommand({ nextWorkCacheFirst, listItemsCacheFirst, rea
 // `parseStorySpan` is not one of the four DISK READER symbols
 // `acd-cache-read-surface-boundary` keeps off the control side, so the edge is admitted.
 
-async function withReadyWave(result, workspace) {
+// `lanes` (248) partitions only what the loop's lanes can build, and names the rest in `primary`: a
+// story, chore or spike with no milestone above it builds in the main checkout. The ready set is whole
+// either way. Built work awaiting its verify satisfies no `depends:` yet, and only the main checkout can
+// verify it: so where the lanes are blocked and a standalone item waits, or is what is waited on,
+// `primary` names what the walk to `done` still offers.
+const STANDALONE_TYPES = new Set(["story", "chore", "spike"]);
+const isStandalone = (member) => STANDALONE_TYPES.has(member.type) && !member.ref.includes("/");
+
+async function withReadyWave(result, workspace, { lanes = false } = {}) {
   const readySet = Array.isArray(result.readySet) ? result.readySet : [];
-  const { wave, heldSet } = await partitionReadySetByDeclaredFiles(readySet, {
+  const forLanes = lanes ? readySet.filter((member) => !isStandalone(member)) : readySet;
+  const { wave, heldSet } = await partitionReadySetByDeclaredFiles(forLanes, {
     projectRoot: workspace.projectRoot,
   });
   // Dispatch needs identities, not a second copy of the checkout location. Keeping path
@@ -46,7 +55,66 @@ async function withReadyWave(result, workspace) {
     const { path: _path, ...projected } = member;
     return projected;
   };
-  return { ...result, readySet, wave: wave.map(withoutPath), heldSet: heldSet.map(withoutPath) };
+  return {
+    ...result, readySet, wave: wave.map(withoutPath), heldSet: heldSet.map(withoutPath),
+    ...(lanes ? { primary: readySet.filter(isStandalone).map((member) => member.ref) } : {}),
+  };
+}
+
+async function walk(input, ctx) {
+  const scope = scopeOf(input);
+  const ws = ctx.workspace;
+  const lanes = input.lanes === true;
+
+  // Every execution scope an active assignment holds in THIS workspace. Empty for a
+  // workspace mesh was never configured for — in which case everything below is a
+  // no-op and the envelope is byte-identical to the pre-lock one, plus an empty
+  // `skipped`.
+  const seamOptions = { globalWorkStoreOptions: ctx.globalWorkStoreOptions ?? {} };
+  const held = await readHeldScopes(ws, seamOptions);
+  const items = held.size === 0 ? [] : await listItemsCacheFirst(ws, seamOptions);
+
+  // The candidacy view is the EXISTING injected seam (m26/ADR-005, m27/ADR-004) —
+  // "being worked, just not here" is precisely what a held scope means, so the walk
+  // needs no new concept and `work.mjs` gains nothing. A ref whose execution scope is
+  // held is passed over exactly as not-actionable, and a milestone whose every
+  // remaining story is passed over is not offered for acceptance either.
+  const candidacyView = new Map();
+  for (const item of items) {
+    const holder = held.get(executionScopeRef(item.ref));
+    if (holder) candidacyView.set(item.ref, { state: "leased-live", holder: holder.holderNode });
+  }
+
+  // The raw nextWork result — its `path` (when present) is the OS-native
+  // absolute item directory; the command does not relativise or slash it.
+  const result = await nextWorkCacheFirst(ws, scope, {
+    ...seamOptions,
+    ...(candidacyView.size > 0 ? { candidacyView } : {}),
+    ...(input.throughReview ? { throughReview: true } : {}),
+  });
+  // m65 / story 01 — the set is normalised onto EVERY state this face emits, so
+  // `blocked`/`held`/`done` all say "nothing to act on" with an empty array rather than
+  // an absent key. The core leaves `done` bare (m27's candidacy contract deep-equals it);
+  // the face is where the shape is made uniform for a caller reading JSON.
+  const readySet = Array.isArray(result.readySet) ? result.readySet : [];
+  const skipped = mergeSkipped(skippedEntries(items, held, scope), result.skipped, held);
+  if (skipped.length === 0) return await withReadyWave({ ...result, readySet, skipped }, ws, { lanes });
+
+  // THE SEAM PROPERTY: whatever next hands out, the mint door accepts. The
+  // milestone-ACCEPT fallthrough inside `nextWork` is deliberately candidacy-blind
+  // (a genuinely-done milestone is not a claimable work ref), so a held milestone
+  // whose stories are all done could still arrive here — it is reported as held
+  // rather than offered, because offering it would hand out an item `run-start`
+  // would refuse a step later.
+  if (result.state === "ready" && held.has(executionScopeRef(result.ref))) {
+    return await withReadyWave({ state: "held", readySet: [], skipped }, ws, { lanes });
+  }
+  // "everything actionable is held elsewhere" is NOT "done" (ADR-010/R1.5) —
+  // reporting done over work someone else is doing is the invisible-item failure
+  // with a friendly face. `blocked` stands: a held item and a blocked item are
+  // different answers.
+  if (result.state === "done") return await withReadyWave({ state: "held", readySet: [], skipped }, ws, { lanes });
+  return await withReadyWave({ ...result, readySet, skipped }, ws, { lanes });
 }
 
 const nextCommand = {
@@ -58,63 +126,18 @@ const nextCommand = {
       scope: { type: "string" },
       now: { type: "string" },
       throughReview: { type: "boolean" },
+      lanes: { type: "boolean" },
     },
     additionalProperties: false,
   },
 
   async run(input, ctx) {
-    const scope = scopeOf(input);
-    const ws = ctx.workspace;
-
-    // Every execution scope an active assignment holds in THIS workspace. Empty for a
-    // workspace mesh was never configured for — in which case everything below is a
-    // no-op and the envelope is byte-identical to the pre-lock one, plus an empty
-    // `skipped`.
-    const seamOptions = { globalWorkStoreOptions: ctx.globalWorkStoreOptions ?? {} };
-    const held = await readHeldScopes(ws, seamOptions);
-    const items = held.size === 0 ? [] : await listItemsCacheFirst(ws, seamOptions);
-
-    // The candidacy view is the EXISTING injected seam (m26/ADR-005, m27/ADR-004) —
-    // "being worked, just not here" is precisely what a held scope means, so the walk
-    // needs no new concept and `work.mjs` gains nothing. A ref whose execution scope is
-    // held is passed over exactly as not-actionable, and a milestone whose every
-    // remaining story is passed over is not offered for acceptance either.
-    const candidacyView = new Map();
-    for (const item of items) {
-      const holder = held.get(executionScopeRef(item.ref));
-      if (holder) candidacyView.set(item.ref, { state: "leased-live", holder: holder.holderNode });
-    }
-
-    // The raw nextWork result — its `path` (when present) is the OS-native
-    // absolute item directory; the command does not relativise or slash it.
-    const result = await nextWorkCacheFirst(ws, scope, {
-      ...seamOptions,
-      ...(candidacyView.size > 0 ? { candidacyView } : {}),
-      ...(input.throughReview ? { throughReview: true } : {}),
-    });
-    // m65 / story 01 — the set is normalised onto EVERY state this face emits, so
-    // `blocked`/`held`/`done` all say "nothing to act on" with an empty array rather than
-    // an absent key. The core leaves `done` bare (m27's candidacy contract deep-equals it);
-    // the face is where the shape is made uniform for a caller reading JSON.
-    const readySet = Array.isArray(result.readySet) ? result.readySet : [];
-    const skipped = mergeSkipped(skippedEntries(items, held, scope), result.skipped, held);
-    if (skipped.length === 0) return await withReadyWave({ ...result, readySet, skipped }, ws);
-
-    // THE SEAM PROPERTY: whatever next hands out, the mint door accepts. The
-    // milestone-ACCEPT fallthrough inside `nextWork` is deliberately candidacy-blind
-    // (a genuinely-done milestone is not a claimable work ref), so a held milestone
-    // whose stories are all done could still arrive here — it is reported as held
-    // rather than offered, because offering it would hand out an item `run-start`
-    // would refuse a step later.
-    if (result.state === "ready" && held.has(executionScopeRef(result.ref))) {
-      return await withReadyWave({ state: "held", readySet: [], skipped }, ws);
-    }
-    // "everything actionable is held elsewhere" is NOT "done" (ADR-010/R1.5) —
-    // reporting done over work someone else is doing is the invisible-item failure
-    // with a friendly face. `blocked` stands: a held item and a blocked item are
-    // different answers.
-    if (result.state === "done") return await withReadyWave({ state: "held", readySet: [], skipped }, ws);
-    return await withReadyWave({ ...result, readySet, skipped }, ws);
+    const answer = await walk(input, ctx);
+    if (input.lanes !== true || answer.state !== "blocked") return answer;
+    const { readySet } = await walk({ scope: input.scope }, ctx);
+    return isStandalone(answer) || readySet.some(isStandalone)
+      ? { ...answer, primary: readySet.map((member) => member.ref) }
+      : answer;
   },
   cli: {
     // m42 wave (d) leg d1 (wave 2) — routed through the registry-derived table +

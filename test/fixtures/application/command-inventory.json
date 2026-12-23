@@ -305,6 +305,9 @@
         },
         "throughReview": {
           "type": "boolean"
+        },
+        "lanes": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false

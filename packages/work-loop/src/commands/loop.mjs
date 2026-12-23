@@ -33,6 +33,7 @@ import {
   // this shell keeps no traversal and no clock arithmetic. The summer is reached through
   // `budgetElapsedMs` in `src/loop/cycle.mjs`, the one home of every deadline site's arithmetic.
   isReviewBlockerClaim,
+  isStandaloneItem, unfinishedItems, walkHaltDetails,
   loopScopeIncludes,
   mapStoreRefusal,
   readLoopDeclaration,
@@ -642,6 +643,8 @@ export function createLoopShell({
     }
     const facts = await factsFor(next, ctx, engineExtra.rows ?? null);
     if (facts.plan?.direct) facts.built = completedBuilds?.has(next.ref) && !pendingFixes?.has(next.ref);
+    // 248 — a walk that ends at review leaves its items open on purpose, so only a full walk is checked.
+    const checked = next.state === "done" && throughReview !== true && holdVerify !== true;
     const decided = requireDecision(decideLoop({
       scope,
       level,
@@ -649,6 +652,7 @@ export function createLoopShell({
       next,
       ...(facts.tasks !== undefined ? { tasks: facts.tasks } : {}),
       ...(facts.stories !== undefined ? { stories: facts.stories } : {}),
+      ...(checked ? { unfinished: unfinishedItems(scope, await invokeRegistered("work:list", {}, ctx)) } : {}),
       ...planFacts.engineInputs(facts),
       ...engineExtra,
     }));
@@ -927,7 +931,7 @@ export function createLoopShell({
       .filter((row) => row.phase === "verify" && row.outcome === "done" && /^\d+$/u.test(row.ref))
       .map((row) => row.ref))];
     for (const ref of acceptedMilestones) {
-      await report(`Accepted milestone ${ref}.`);
+      await report(`Accepted ${report.standalone?.has(ref) ? "" : "milestone "}${ref}.`);
     }
     // 131/03 (ADR-004 §4, DESIGN §4) — A HALT THAT PARKED ASKS PRINTS THEM, whatever the stop: the
     // halt line names each parked entry in four keys and stays one line, and the ask block follows
@@ -1771,6 +1775,8 @@ export function createLoopShell({
           return state;
         }
         let act = decision.act;
+        // 248 — remembered on this body's printer so the closing account calls only a milestone a milestone.
+        if (isStandaloneItem(next)) (report.standalone ??= new Set()).add(next.ref);
 
         // A level at the tick head halts BEFORE any drive (ADR-003 §2), at the ref the tick would
         // have driven — the last driven ref when a level rose after its post-drive read, else the
@@ -1782,7 +1788,7 @@ export function createLoopShell({
           continue;
         }
         const waitingOnPark = parked.size > 0 && act.stop === "dependency-blocked" && waitsOnlyOnParked(next, parked);
-        if (parked.size && (act.act === "done" || waitingOnPark)) act = humanHalt();
+        if (parked.size && (act.act === "done" || act.stop === "scope-unfinished" || waitingOnPark)) act = humanHalt();
         if (act.act === "done" || act.act === "halt") {
           const state = endState({
             ...resolved,
@@ -1792,13 +1798,7 @@ export function createLoopShell({
             resumable: { stranded: resolved.resume.stranded, lastDeclaration: resolved.resume.lastDeclaration },
             driven,
           });
-          const details = act.stop === "uat-gate"
-            ? { humanSignoff: "required", itemType: next?.type }
-            : act.stop === "dependency-blocked"
-              ? { waitingOn: next?.waitingOn, skipped: next?.skipped }
-              : act.stop === "unmapped-item-type"
-                ? { itemType: next?.type }
-                : {};
+          const details = walkHaltDetails(act, next);
           await reportLine(report, state, waitingOnPark ? { waiting: [{ ref: next.ref, waitingOn: next.waitingOn }] } : details, parked);
           return state;
         }

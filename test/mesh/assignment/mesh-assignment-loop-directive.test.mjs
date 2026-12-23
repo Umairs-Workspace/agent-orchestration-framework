@@ -968,9 +968,9 @@ export const meshAssignmentLoopDirectiveTests = [
         "progress-exhausted", "no-progress", "grade-indeterminate", "session-needs-input",
         "run-not-retryable", "retry-parked", "unmapped-item-type", "operator-interrupt",
         "lane-open-failed", "lane-merge-refused", "lane-merge-conflict", "board-conflict",
-        "benchmark-failed", "approval-refused",
-      ], "the loop's stops are 53's twelve, member for member and in order, then 129's three lane stops, 209/03's board conflict and 229/08's two plan-step stops");
-      assert.equal(LOOP_STOPS.length, 18, "eighteen: 63 added none, 129/01 appended three, 209/03 one, 229/08 two");
+        "benchmark-failed", "approval-refused", "scope-unfinished",
+      ], "the loop's stops are 53's twelve, member for member and in order, then 129's three lane stops, 209/03's board conflict, 229/08's two plan-step stops and 248's unfinished scope");
+      assert.equal(LOOP_STOPS.length, 19, "nineteen: 63 added none, 129/01 appended three, 209/03 one, 229/08 two, 248 one");
       for (const stop of ["uat-gate", "cap-exhausted", "deadline-exhausted", "session-needs-input", "operator-interrupt"]) {
         assert.ok(LOOP_STOPS.includes(stop), `the halt named by this story's own outline (${stop}) is a member of the frozen set`);
       }

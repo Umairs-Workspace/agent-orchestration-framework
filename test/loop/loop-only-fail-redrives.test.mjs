@@ -60,6 +60,8 @@ const STOPS_FROM_129 = Object.freeze(["lane-open-failed", "lane-merge-refused", 
 const STOPS_FROM_209 = Object.freeze(["board-conflict"]);
 // 229/08 appends the two plan-step stops: a failed benchmark and a refused approval.
 const STOPS_FROM_229 = Object.freeze(["benchmark-failed", "approval-refused"]);
+// 248 appends the unfinished scope.
+const STOPS_FROM_248 = Object.freeze(["scope-unfinished"]);
 
 // A story is graded on the DELTA from a baseline the shell measures before its first drive
 // (2026-09-12): every spawn count below is that one measurement plus the grades the contract
@@ -460,10 +462,10 @@ export const loopOnlyFailRedrivesTests = [
           // that 54 adds exactly ONE, which is what is measured here.)
           assert.deepEqual(
             [...stops].sort(),
-            [...STOPS_BEFORE_54, ...STOPS_FROM_69, STOP_FROM_54, ...STOPS_FROM_129, ...STOPS_FROM_209, ...STOPS_FROM_229].sort(),
+            [...STOPS_BEFORE_54, ...STOPS_FROM_69, STOP_FROM_54, ...STOPS_FROM_129, ...STOPS_FROM_209, ...STOPS_FROM_229, ...STOPS_FROM_248].sort(),
             `${label} reports the eight, 69's three, 54's one, 129's three, 209/03's one and 229/08's two — and no other`,
           );
-          const contributedBy54 = stops.filter((stop) => !STOPS_BEFORE_54.includes(stop) && !STOPS_FROM_69.includes(stop) && !STOPS_FROM_129.includes(stop) && !STOPS_FROM_209.includes(stop) && !STOPS_FROM_229.includes(stop));
+          const contributedBy54 = stops.filter((stop) => !STOPS_BEFORE_54.includes(stop) && !STOPS_FROM_69.includes(stop) && !STOPS_FROM_129.includes(stop) && !STOPS_FROM_209.includes(stop) && !STOPS_FROM_229.includes(stop) && !STOPS_FROM_248.includes(stop));
           assert.deepEqual(contributedBy54, [STOP_FROM_54], "milestone 54 contributes exactly one member");
           assert.deepEqual([...stops], [...LOOP_STOPS], `${label} reports the closed set in full`);
         }
