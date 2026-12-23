@@ -107,18 +107,24 @@ export const completedStepRun = run => run?.state === "done";
 // here before it counts a run as either.
 export const isPlanStepRun = (run) => Object.values(EVIDENCE).some((rule) => rule.isRun(run));
 
+// Whether a milestone's plan was assessed against its delivery contract as it stands. Acceptance and the
+// regression gate both ask here, so a gate never spends a launch on a plan acceptance would send back.
+export async function deliveryPlanIsCurrent(item, plan, { config, readRuns }) {
+  const { planDelivery } = await import("./delivery-transition.mjs");
+  const expected = await planDelivery(item, plan, { config, readRuns, accepting: true });
+  if (!expected) return true;
+  const held = plan?.assessed;
+  return held?.delivery === expected.record.delivery && held.revision === expected.record.revision;
+}
+
 // The scopes whose steps an item's acceptance checks (ADR-004 §3): a story's own, a milestone's item steps,
 // and both for a type that has no stories to run the story steps on.
 // Reassessment never turns the old direct run into evidence for new stories.
 export async function checkDeliveryPlan(item, plan, workspace, readRuns) {
-  const { planDelivery } = await import("./delivery-transition.mjs");
-  const expected = await planDelivery(item, plan, { config: workspace.config, readRuns, accepting: true });
-  if (!expected) return;
-  const held = plan?.assessed;
-  if (!held || held.delivery !== expected.record.delivery || held.revision !== expected.record.revision) {
+  if (!await deliveryPlanIsCurrent(item, plan, { config: workspace.config, readRuns })) {
     throw commandError("Reassess " + item.ref + " against the current delivery contract before acceptance.", "delivery-conflict", 409);
   }
-  if (held.delivery === "acceptance-criteria") {
+  if (plan?.assessed?.delivery === "acceptance-criteria") {
     const view = await readWorkItemView(workspace);
     const stories = view.items.filter(row => row.type === "story" && row.parent === item.ref && isLiveStreamRow(row));
     const statuses = await Promise.all(stories.map(row => view.frontmatter(row)));

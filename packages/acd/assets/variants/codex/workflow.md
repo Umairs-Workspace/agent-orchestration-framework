@@ -5317,7 +5317,8 @@ Keep all required controls, reviews and approvals. For a full gate, check host r
 expected duration and margin first. Never repeat a pending or refused launch request.
 
 When `work.regressionPreflight` is true, before a counted full launch run
-`aof test --suggest --item <ref> --json` without a base override. Use the gate's
+`aof work assess <ref>` and commit any plan change. Reassessing later repeats these checks.
+Then run `aof test --suggest --item <ref> --json` without a base override. Use the gate's
 same checkout and `--config` throughout. Finish record writes, including recall
 feedback, before the preview and keep the checkout stable. Check host load and
 runner availability. Run only `reconciliation.due` in bounded batches with

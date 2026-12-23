@@ -464,6 +464,17 @@ async function runRegressionGate(input, deps = {}) {
   let confirmation = null;
   if (resumed == null) {
     if (item.type === "milestone" && config?.work?.regressionPreflight === true) {
+      // The plan first: reassessing writes it, so a suite or a launch spent before that is spent twice.
+      const { deliveryPlanIsCurrent } = await import("../plan-gate.mjs");
+      const { readPlan } = await import("../plan-store.mjs");
+      const plan = (await readPlan(item.dir))?.plan ?? null;
+      if (!await deliveryPlanIsCurrent(item, plan, { config, readRuns: runs })) {
+        const error = commandError("Gate held for " + item.ref + ". " + (plan ? "Its plan was assessed against an earlier delivery contract" : "It has no plan") +
+          ", and acceptance would refuse it. Run aof work assess " + item.ref + ", commit the plan and repeat the preflight. No launch spent.",
+          "regression-gate-plan-stale", 409);
+        error.detail = { ref: item.ref };
+        throw error;
+      }
       // Recompute the selection here, even if a preview looked like a full run.
       // A refusal spends neither a launch nor a request for another launch.
       const preview = await runTest({ suggest: true, item: item.ref }, {

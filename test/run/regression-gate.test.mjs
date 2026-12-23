@@ -44,7 +44,7 @@ import { trustedCI } from "../../packages/work/src/testing/trusted-ci.mjs";
 import { evidenceBinding, reconcile } from "../../packages/work/src/testing/evidence.mjs";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile, realpath } from "node:fs/promises";
+import { appendFile, mkdtemp, mkdir, readFile, readdir, rm, writeFile, realpath } from "node:fs/promises";
 import { runBounded } from "@aof/execution/bounded-process";
 import { createExampleAnswers } from "@aof/specification-by-example/answers";
 import { createTestRecord } from "@aof/work/testing/record";
@@ -905,6 +905,64 @@ export const regressionGateTests = [
       assert.equal((await accept()).moved, true);
     }),
   },
+  // A plan assessed at intake, then a contract edit, then the green gate: acceptance asks for a
+  // reassessment, and what that writes decides whether the gate still stands.
+  ...[
+    { label: "a contract edit, so only the stage and revision move", before: { "SPEC.md": "\nMore\n" }, moves: ["revision", "stage"] },
+    { label: "an ADR recorded after intake", before: { "ARCHITECTURE.md": "\n## ADR-002 · Two\n" }, moves: ["adrs", "judgement", "revision", "stage"] },
+    { label: "a SECURITY.md that adds a review step", before: { "SECURITY.md": "# Threats\n" }, changed: ["execution/plan.json"] },
+    { label: "a step edited after the gate", before: { "SPEC.md": "\nMore\n" }, edit: plan => { plan.steps[1].budget.attempts += 1; }, changed: ["execution/plan.json"] },
+    { label: "a delivery the tested plan did not hold", before: { "SPEC.md": "\nMore\n" }, tested: plan => { delete plan.assessed.delivery; }, changed: ["execution/plan.json"] },
+    { label: "an ADR recorded after the gate", before: { "SPEC.md": "\nMore\n" }, after: { "ARCHITECTURE.md": "\n## ADR-002 · Two\n" }, changed: ["ARCHITECTURE.md"] },
+  ].map(({ label, before, after = {}, moves, tested, edit, changed }) => ({
+    name: `239/04 · reassessing after a green gate ${changed ? "still refuses" : "keeps it"}: ${label}`,
+    run: () => withDoorFixture({ storyStatus: "done" }, async ({ root, ctx, recordPath, specPath, mDir }) => {
+      ctx.workspace.config.work.regressionPreflight = true;
+      const planPath = path.join(mDir, "execution", "plan.json");
+      const readPlan = async () => JSON.parse(await readFile(planPath, "utf8"));
+      const rewrite = async change => {
+        const plan = await readPlan();
+        change(plan);
+        await writeFile(planPath, `${JSON.stringify(plan, null, 2)}\n`);
+      };
+      const append = async files => {
+        for (const [name, text] of Object.entries(files)) await appendFile(path.join(mDir, name), text);
+      };
+      const assess = input => invoke("work:assess", { ref: "70", ...input }, ctx);
+      const accept = () => invoke("work:status", { ref: "70", status: "done" }, ctx);
+      await writeFile(specPath, (await readFile(specPath, "utf8")).replace("depends: []", "delivery: acceptance-criteria\ndepends: []"));
+      await writeFile(path.join(mDir, "ARCHITECTURE.md"), "# Architecture\n\n## ADR-001 · One\n");
+      await assess();
+      await rewrite(plan => { plan.assessed.judgement = "done"; });
+      await append(before);
+      if (tested) await rewrite(tested);
+      await git("git", ["add", "-A"], { cwd: root });
+      await git("git", ["-c", "user.email=fixture@aof.local", "-c", "user.name=fixture", "-c", "commit.gpgsign=false",
+        "commit", "-q", "-m", "tested"], { cwd: root });
+      const commit = (await git("git", ["rev-parse", "HEAD"], { cwd: root })).stdout.trim();
+      await writeFile(recordPath, recordWith([greenRow({ commit })]));
+      const first = await refusalOf(accept);
+      assert.equal(first.code, "delivery-conflict", first.message);
+
+      const held = await readPlan();
+      assert.equal(held.assessed.stage, "intake");
+      await append(after);
+      await assess();
+      if (edit) await rewrite(edit);
+      const now = await readPlan();
+      assert.equal(now.assessed.stage, "refined");
+      if (changed) {
+        const refused = await refusalOf(accept);
+        assert.equal(refused.code, "regression-gate-stale", refused.message);
+        assert.deepEqual(refused.detail.changed.map(file => path.relative(mDir, path.join(root, file)).split(path.sep).join("/")), changed);
+        return;
+      }
+      assert.deepEqual(now.steps, held.steps);
+      assert.deepEqual(Object.keys(now.assessed).filter(key => key !== "at" &&
+        JSON.stringify(now.assessed[key]) !== JSON.stringify(held.assessed[key])).sort(), moves);
+      assert.equal((await accept()).moved, true);
+    }),
+  })),
   {
     name: "96/04-01 an older green row does not rescue a newer red one",
     run: () => withDoorFixture({ record: recordWith([greenRow(), redRow({ instant: LATER_INSTANT, commit: LATER_COMMIT })]) }, async ({ ctx, specPath }) => {

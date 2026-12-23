@@ -280,6 +280,11 @@ async function changedInputs(projectRoot, base, content) {
   return diff.stdout.slice(0, -1).split("\0");
 }
 
+// What a plan says of its own assessment. The decisions these fields copy live in ARCHITECTURE.md
+// and SECURITY.md, which are compared as files, so a reassessment that only catches up with them
+// changes nothing the gate tested. The delivery method and the steps are not bookkeeping.
+const ASSESSMENT_BOOKKEEPING = Object.freeze(["at", "stage", "judgement", "adrs", "security", "revision"]);
+
 // A rebase can preserve a green row while replacing the code it tested.
 // Compare trees, including local edits, without depending on a local run cache.
 async function gateChanges(projectRoot, item, commit) {
@@ -307,8 +312,7 @@ async function gateChanges(projectRoot, item, commit) {
           if (name === "SPEC.md") return text.replace(/^---\r?\n[\s\S]*?\r?\n---(?=\r?\n|$)/u,
             header => header.replace(/^(?:status|updated):[^\r\n]*/gmu, ""));
           const plan = JSON.parse(text);
-          delete plan.assessed.at;
-          delete plan.assessed.revision;
+          for (const key of ASSESSMENT_BOOKKEEPING) delete plan.assessed[key];
           return JSON.stringify(plan);
         };
         if (await content(base) === await content(key)) continue;

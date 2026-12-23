@@ -244,12 +244,26 @@ function withReaders(body, { mapped = true } = {}) {
   });
 }
 
+// Writes the plan `aof work assess` would hold for the milestone's current contract.
+async function writeCurrentPlan(item, config) {
+  const { planDelivery } = await import("../../packages/work/src/delivery-transition.mjs");
+  const { defaultPlan } = await import("@aof/contracts/work-plan");
+  const { writePlan } = await import("@aof/work/plan-store");
+  const at = "2026-12-20T15:00:00.000Z";
+  const { record } = await planDelivery(item, null, { config, readRuns: async () => [], at });
+  const plan = defaultPlan({ item: item.ref, type: item.type, at, attempts: 3, delivery: record.delivery });
+  await writePlan(item.dir, { ...plan, assessed: { ...plan.assessed, ...record } });
+}
+
 async function preflightFixture(root, mixed) {
   const item = { type: "milestone", ref: "17", dir: path.join(root, milestoneDir), status: "in-review" };
   const parent = await git(root, ["rev-parse", "HEAD"]);
   await mkdir(item.dir, { recursive: true });
   await writeFile(path.join(item.dir, "SPEC.md"), readersSpec.split("Regression:")[0]);
-  if (mixed) await writeFile(path.join(root, "package.json"), "{}");
+  if (mixed) {
+    await writeFile(path.join(root, "package.json"), "{}");
+    await writeCurrentPlan(item, {});
+  }
   await git(root, ["add", "-A"]);
   await git(root, [...COMMIT, mixed ? "ship code with the SPEC" : "record only the SPEC"]);
   const config = { work: { regressionPreflight: true, test: { command: "node", args: ["scripts/test.mjs"],
@@ -324,6 +338,9 @@ export const testRunRecordTests = [
         selectArgs: ["{file}"], roots: ["test"], report: { format: "tap" }, deadlineMs: 900_000 } } };
       const record = records;
       let launches = 0;
+      await writeCurrentPlan(item, config);
+      await git(root, ["add", "-A"]);
+      await git(root, [...COMMIT, "assess"]);
       const gate = () => _aofApplication.work.commandTools.regressionGate.runRegressionGate({ ref: item.ref }, {
         projectRoot: root, config, record, resolve: async () => item,
         launch: async () => { launches++; return observed(); },
@@ -366,6 +383,41 @@ export const testRunRecordTests = [
       assert.equal(launches, 1);
     }, { [milestoneDir + "/SPEC.md"]: readersSpec.split("Regression:")[0] + "Regression: full\n",
       "scripts/test.mjs": "// runner\n" }),
+  },
+  {
+    name: "239/04 · a full gate is held, with nothing launched or recorded, until the milestone's plan is current",
+    run: () => withRepo(async root => {
+      const { item, config } = await preflightFixture(root, false);
+      let launches = 0;
+      const commit = async () => { await git(root, ["add", "-A"]); await git(root, [...COMMIT, "record"]); };
+      const assess = async () => { await writeCurrentPlan(item, config); await commit(); };
+      const gate = () => _aofApplication.work.commandTools.regressionGate.runRegressionGate({ ref: item.ref }, {
+        projectRoot: root, config, record: records, resolve: async () => item, runs: async () => [],
+        launch: async () => { launches++; return observed(); },
+      });
+      const held = async (code, message) => {
+        await assert.rejects(gate, error => {
+          assert.equal(error.code, code, error.message);
+          assert.match(error.message, message);
+          return true;
+        });
+        assert.equal(launches, 0);
+        assert.equal(existsSync(path.join(item.dir, "REGRESSION.md")), false);
+      };
+      await held("regression-gate-plan-stale", /has no plan.*aof work assess 17/u);
+      await assess();
+      await held("regression-gate-preflight", /suggested suites/u);
+      await writeFile(path.join(item.dir, "ARCHITECTURE.md"), "## ADR-001 · One\n");
+      await commit();
+      await held("regression-gate-plan-stale", /earlier delivery contract.*aof work assess 17/u);
+      await assess();
+      for (const file of WHOLE) {
+        await runTest({ files: [file], item: item.ref, reason: "preflight" }, { projectRoot: root, config, record: records,
+          items: async () => [item], run: async () => observed() });
+      }
+      assert.equal((await gate()).result, "green");
+      assert.equal(launches, 1);
+    }, { "scripts/test.mjs": "// runner\n" }),
   },
   {
     name: "239/04 E1 · one changed reader runs, the other retains its receipt and acceptance waits",
