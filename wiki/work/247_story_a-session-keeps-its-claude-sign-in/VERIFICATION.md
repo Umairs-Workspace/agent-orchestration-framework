@@ -18,4 +18,4 @@ Only the feature's tag, corrected to one the project declares.
 
 ## Accept decision
 
-Not accepted yet. Every scenario has evidence, `aof work validate 247` passes and no blocker finding is open. `aof work status 247 in-review` is refused because the story has no committed contract to compare its scenarios with.
+Accepted 2026-12-23. Every scenario has evidence, `aof work validate 247` passes and no blocker finding is open. The contract check measured from `b858b448`, the commit that first recorded the story, after it was built; so it does not cover the changes listed above.

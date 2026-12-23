@@ -3,10 +3,10 @@ type: story
 number: 248
 slug: the-loop-builds-a-standalone-item
 title: "The loop builds a standalone item, and never says done while an item in its scope is not"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-22
-updated: 2026-12-22
+updated: 2026-12-23
 schema: 1
 aofVersion: 0.1.0
 reads: [packages/work/src/readiness.mjs, packages/work/src/commands/next.mjs, packages/work-loop/src/engine.mjs, packages/work-loop/src/wave.mjs, packages/work-loop/src/commands/loop.mjs]

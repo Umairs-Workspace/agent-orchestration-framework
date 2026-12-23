@@ -29,4 +29,4 @@ E6 and E7 were added and E5 was reworded after the independent review. E1 to E4 
 
 ## Accept decision
 
-Not accepted yet. Every scenario has evidence, `aof work validate 248` passes and no blocker finding is open. `aof work status 248 in-review` is refused because the story has no committed contract to compare its scenarios with.
+Accepted 2026-12-23. Every scenario has evidence, `aof work validate 248` passes and no blocker finding is open. The contract check measured from `aca09042`, the commit that first recorded the story, after it was built; so it does not cover the changes listed above.

@@ -3,10 +3,10 @@ type: story
 number: 247
 slug: a-session-keeps-its-claude-sign-in
 title: "A session AOF starts keeps the Claude sign-in it was given"
-status: in-progress
+status: done
 owner: product-owner
 created: 2026-12-22
-updated: 2026-12-22
+updated: 2026-12-23
 schema: 1
 aofVersion: 0.1.0
 reads: [packages/execution/src/session-model.mjs, packages/execution/src/session-driver.mjs, packages/execution/src/conversation-session.mjs, packages/execution/src/model-ask.mjs]
