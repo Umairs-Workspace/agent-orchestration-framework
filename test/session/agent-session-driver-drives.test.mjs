@@ -43,7 +43,7 @@ import {
   OTEL_RESOURCE_ATTRIBUTES_ENV_KEY,
   OTEL_TELEMETRY_ENV_KEY,
 } from "@aof/execution/otel-attribution";
-import { createFakeWhich, createFakePtySpawn } from "../support/mesh-worker-terminal-fixture.mjs";
+import { argvWithoutSessionId, createFakeWhich, createFakePtySpawn } from "../support/mesh-worker-terminal-fixture.mjs";
 const openSessionScreen = _aofSessions.terminalSessionScreen.openSessionScreen;
 
 const BRIEF = { itemRef: "53/00", worktreeCwd: "/tmp/wt", task: "the session driver gets a home", command: "/aof:verify 53/00" };
@@ -203,7 +203,7 @@ export const agentSessionDriverDrivesTests = [
       // pairs the driver appends (the stable-prefix flag of 70/01 plus the two
       // session-instruction pairs) — asserted as a deep equality rather than by fishing
       // for tokens.
-      assert.deepEqual(args, ["--permission-mode", "auto", "--exclude-dynamic-system-prompt-sections", "--append-system-prompt", WORKER_SESSION_INSTRUCTION]);
+      assert.deepEqual(argvWithoutSessionId(args), ["--permission-mode", "auto", "--exclude-dynamic-system-prompt-sections", "--append-system-prompt", WORKER_SESSION_INSTRUCTION]);
       assert.equal(args.filter((a) => a === "--append-system-prompt").length, 1, "exactly one --append-system-prompt (two flags would override each other in claude's CLI)");
       // ELEMENT-BY-ELEMENT, never a substring of the stringified argv: the token
       // "--append-system-prompt" itself contains the characters "-p"

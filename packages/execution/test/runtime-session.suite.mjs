@@ -5,7 +5,7 @@ import path from "node:path";
 import { createRuntimeSession, createClaudeSessionAdapter } from "../src/runtime-session.mjs";
 import { defaultSessionDriver } from "aof/session-services";
 import { PHASE_BRIEF_MAX_CHARS } from "@aof/work/phase-brief";
-import { createFakePtySpawn, createFakeWhich } from "../../../test/support/mesh-worker-terminal-fixture.mjs";
+import { argvWithoutSessionId, createFakePtySpawn, createFakeWhich } from "../../../test/support/mesh-worker-terminal-fixture.mjs";
 
 const contextText = "bounded phase context";
 const brief = { itemRef: "154/00", worktreeCwd: "/tmp/aof-runtime-fixture", command: "/aof:build 154/00 --solo",
@@ -32,7 +32,7 @@ async function claudeFixture(kind, neutral) {
   const result = neutral ? runtime.drive(brief, options) : defaultSessionDriver.agentSessionDriver.driveInteractiveClaudeSession(brief, options);
   const settled = await result;
   assert.ok(pty.ptys[0].killed, "owned PTY is cleaned up");
-  return { settled, input: pty.ptys[0].writes, argv: pty.spawnCalls[0].args };
+  return { settled, input: pty.ptys[0].writes, argv: argvWithoutSessionId(pty.spawnCalls[0].args) };
 }
 
 export const runtimeSessionTests = [

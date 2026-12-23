@@ -44,7 +44,7 @@ const defaultSpawnRuntime = _aofSessions.agentSessionDriver.defaultSpawnRuntime;
 const buildDriverCommand = _aofSessions.agentSessionDriver.buildDriverCommand;
 const sinkDefaultSpawnRuntime = _aofApplication.mesh.worker.defaultSpawnRuntime;
 const sinkBuildDriverCommand = _aofApplication.mesh.worker.buildDriverCommand;
-import { createFakeWhich, createFakePtySpawn } from "../support/mesh-worker-terminal-fixture.mjs";
+import { argvWithoutSessionId, createFakeWhich, createFakePtySpawn } from "../support/mesh-worker-terminal-fixture.mjs";
 
 const CODEX_ARGV_HEAD = ["app-server", "--listen", "stdio://"];
 
@@ -220,7 +220,7 @@ export const agentSessionDriverRuntimeDispatchTests = [
       const ptyViaDriver = await settles(defaultSpawnRuntime(brief("/tmp/wt"), { driver: "claude", ptySpawn: a.spawn, which: createFakeWhich(["claude"]), watchTranscriptSessionId: async () => null, commandDelayMs: 0 }));
       const ptyViaSink = await settles(sinkDefaultSpawnRuntime(brief("/tmp/wt"), { driver: "claude", ptySpawn: b.spawn, which: createFakeWhich(["claude"]), watchTranscriptSessionId: async () => null, commandDelayMs: 0 }));
       assert.deepEqual(ptyViaDriver.value, ptyViaSink.value, "and so does the PTY lane");
-      assert.deepEqual(a.spawnCalls[0].args, b.spawnCalls[0].args, "over a deep-equal launch argv");
+      assert.deepEqual(argvWithoutSessionId(a.spawnCalls[0].args), argvWithoutSessionId(b.spawnCalls[0].args), "over a deep-equal launch argv, but for each drive's own session id");
     }),
   },
 ];

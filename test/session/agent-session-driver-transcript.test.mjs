@@ -561,6 +561,69 @@ export const agentSessionDriverTranscriptTests = [
       assert.equal(await defaultWatchTranscriptSessionId({ cwd, env, maxWaitMs: 60 }), null, "every tick's fs fault degrades to `nothing new this tick`");
     }),
   },
+  {
+    name: "251 the watch given a session id waits for that transcript and passes over every other new one",
+    run: async () => withTranscriptTree(async ({ env, cwd, dir }) => {
+      await mkdir(dir, { recursive: true });
+      const watch = defaultWatchTranscriptSessionId({ cwd, env, maxWaitMs: 60_000, sessionId: "mine" });
+      await writeFile(path.join(dir, "another.jsonl"), "{}\n", "utf8");
+      assert.deepEqual(await settledWithin(watch, 700), { settled: false }, "another session's transcript is not this session's");
+      await writeFile(path.join(dir, "mine.jsonl"), "{}\n", "utf8");
+      assert.equal(await settledOrFail(watch), "mine");
+    }),
+  },
+  {
+    name: "251 sessions started together in one folder each report the id they were launched with",
+    run: async () => withTranscriptTree(async ({ env, cwd, dir }) => {
+      await mkdir(dir, { recursive: true });
+      const launched = [];
+      const ids = [];
+      const drive = () => {
+        let captured;
+        const ready = new Promise((resolve) => { captured = resolve; });
+        let exit = null;
+        const { spawn, spawnCalls } = createFakePtySpawn({ onWrite: ({ emitExit }) => { exit ??= emitExit; } });
+        const result = driveInteractiveClaudeSession(
+          { itemRef: "251", worktreeCwd: cwd, task: "demo", command: "/aof:review 251" },
+          { ptySpawn: spawn, which: createFakeWhich(["claude"]), env, commandDelayMs: 0,
+            watchTranscriptCompletion: async () => null, onSessionIdCaptured: captured },
+        );
+        return { result, ready, spawnCalls, exit: () => exit(0) };
+      };
+      const drives = [drive(), drive(), drive()];
+      // Every watch has taken its first look before any session writes, as when several really start together.
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      for (const { spawnCalls } of drives) {
+        const { args } = spawnCalls[0];
+        assert.equal(args.filter((arg) => arg === "--session-id").length, 1);
+        launched.push(args[args.indexOf("--session-id") + 1]);
+      }
+      assert.equal(new Set(launched).size, 3, "every drive chooses a new id");
+      for (const id of launched) await writeFile(path.join(dir, `${id}.jsonl`), "{}\n", "utf8");
+      for (const { ready, exit, result } of drives) {
+        await settledOrFail(ready, "the session id");
+        exit();
+        ids.push((await settledOrFail(result, "the drive")).sessionId);
+      }
+      assert.deepEqual(ids, launched);
+    }),
+  },
+  {
+    name: "251 a resumed session keeps its own id and is launched with no --session-id",
+    run: async () => withTranscriptTree(async ({ env, cwd, dir }) => {
+      await mkdir(dir, { recursive: true });
+      await writeFile(path.join(dir, "sess-old.jsonl"), "{}\n", "utf8");
+      const { spawn, spawnCalls } = createFakePtySpawn({ onWrite: ({ emitExit }) => emitExit(0) });
+      const result = await driveInteractiveClaudeSession(
+        { itemRef: "251", worktreeCwd: cwd, task: "demo", command: "/aof:review 251" },
+        { ptySpawn: spawn, which: createFakeWhich(["claude"]), env, commandDelayMs: 0,
+          resumeSessionId: "sess-old", watchTranscriptCompletion: async () => null },
+      );
+      assert.equal(result.sessionId, "sess-old");
+      assert.deepEqual(spawnCalls[0].args.slice(-2), ["--resume", "sess-old"]);
+      assert.equal(spawnCalls[0].args.includes("--session-id"), false);
+    }),
+  },
 
   // ── the completion watch: the last-record mapping ─────────────────────────────────
   {

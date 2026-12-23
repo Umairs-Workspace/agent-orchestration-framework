@@ -160,7 +160,7 @@ const sinkNamespace = Object.freeze({
 });
 
 const loadWorkspace = _aofWorkspace.work.loadWorkspace;
-import { createFakeWhich, createFakePtySpawn } from "../support/mesh-worker-terminal-fixture.mjs";
+import { argvWithoutSessionId, createFakeWhich, createFakePtySpawn } from "../support/mesh-worker-terminal-fixture.mjs";
 import { withMeshWorkerExecFixture, markRepoPublished, seedNodeWorkspaceMembership, createStatusRecorder, scriptedPushExec } from "../support/mesh-worker-exec-fixture.mjs";
 import { registeredSuitePaths, registrationSurface } from "../support/registration/registration-surface.mjs";
 
@@ -610,7 +610,7 @@ export const agentSessionDriverDoorTests = [
       assert.equal(viaDriver.spawnCalls.length, 1, "the driver's door records exactly one spawn call");
       assert.equal(viaSink.spawnCalls.length, 1, "the sink's door records exactly one spawn call");
       assert.equal(viaDriver.spawnCalls[0].bin, viaSink.spawnCalls[0].bin, "same resolved bin");
-      assert.deepEqual(viaDriver.spawnCalls[0].args, viaSink.spawnCalls[0].args, "deep-equal argv");
+      assert.deepEqual(argvWithoutSessionId(viaDriver.spawnCalls[0].args), argvWithoutSessionId(viaSink.spawnCalls[0].args), "deep-equal argv, but for each drive's own session id");
       assert.deepEqual(viaDriver.ptys[0].writes, viaSink.ptys[0].writes, "the same single write");
       assert.equal(viaDriver.ptys[0].writes.length, 1, "exactly one write, from both");
       assert.deepEqual(viaDriver.result, viaSink.result, "the same { outcome, sessionId, failureReason } shape");

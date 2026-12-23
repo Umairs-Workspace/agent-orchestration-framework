@@ -45,7 +45,10 @@ export const meshWorkerDriverInteractivePtyTests = [
       // before the appended session instruction. buildArgs() (empty) + the
       // permission-mode pair + the stable-prefix flag + exactly one
       // --append-system-prompt pair.
-      assert.equal(spawnCalls[0].args.length, 5, "the spawned argv is buildArgs() (empty) + the --permission-mode auto pair + the stable-prefix flag + exactly one --append-system-prompt pair");
+      // Chore 251: a fresh drive then names the session id it chose.
+      assert.equal(spawnCalls[0].args.length, 7, "the spawned argv is buildArgs() (empty) + the --permission-mode auto pair + the stable-prefix flag + exactly one --append-system-prompt pair + the --session-id pair");
+      assert.equal(spawnCalls[0].args[5], "--session-id");
+      assert.match(spawnCalls[0].args[6], /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
       assert.equal(spawnCalls[0].args[2], "--exclude-dynamic-system-prompt-sections", "the stable-prefix flag follows the permission-mode pair");
       assert.equal(spawnCalls[0].args[3], "--append-system-prompt", "the --append-system-prompt token follows the stable-prefix flag");
       assert.equal(typeof spawnCalls[0].args[4], "string", "the appended system-prompt instruction is a string arg");

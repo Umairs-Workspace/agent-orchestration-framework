@@ -129,7 +129,9 @@ function buildDriverCommand(driver, brief) {
 // snapshots that directory's existing `*.jsonl` basenames BEFORE the session can write
 // one (the directory may not yet exist — treated as an empty snapshot, never a throw),
 // then watches for the FIRST NEW `*.jsonl` basename to appear; that basename, minus its
-// extension, NAMES the session (`defaultWatchTranscriptSessionId` below). The watch is
+// extension, NAMES the session (`defaultWatchTranscriptSessionId` below). Since chore 251 the
+// driver chooses the id (`--session-id`) and waits for that transcript only: the file still
+// proves the directive was accepted, but no longer names the session. The watch is
 // abort-aware (a caller aborts it once this invocation's own outcome is known — see
 // `driveInteractiveClaudeSession`'s `finish` below) and bounded by a max wait, so a
 // transcript that never appears degrades to a null sessionId, never a crash, never an
@@ -215,7 +217,7 @@ const WORKER_SESSION_INSTRUCTION = `${NEEDS_INPUT_INSTRUCTION}
 
 ${DIRECTIVE_COMPLETE_INSTRUCTION}`;
 
-// defaultWatchTranscriptSessionId({ cwd, env, signal, maxWaitMs }) => Promise<string|null>
+// defaultWatchTranscriptSessionId({ cwd, env, signal, maxWaitMs, sessionId }) => Promise<string|null>
 // — the REAL production transcript-dir watch (ADR-013 amendment). Registers its
 // `signal`-abort listener SYNCHRONOUSLY, before any async fs call ever runs, so a
 // caller that aborts immediately after kicking this off (the common case: the driven
@@ -227,10 +229,13 @@ ${DIRECTIVE_COMPLETE_INSTRUCTION}`;
 // production constant below) — it exists purely so a hermetic, real-fs test can prove
 // the deadline-degrade path fast, without waiting out the real 10-minute production
 // bound; production callers never pass it.
+// Chore 251: with `sessionId` (the id the driver launched claude with) it resolves only when THAT
+// session's transcript exists. Without one it takes the first new transcript in the folder, which
+// can be another session's when several start together, so every driven launch passes its id.
 const WATCH_TRANSCRIPT_POLL_MS = 200;
 const WATCH_TRANSCRIPT_MAX_WAIT_MS = 10 * 60 * 1000;
 
-async function defaultWatchTranscriptSessionId({ cwd, env, signal, maxWaitMs = WATCH_TRANSCRIPT_MAX_WAIT_MS } = {}) {
+async function defaultWatchTranscriptSessionId({ cwd, env, signal, maxWaitMs = WATCH_TRANSCRIPT_MAX_WAIT_MS, sessionId = null } = {}) {
   const dir = claudeProjectsDir({ cwd, env });
   return new Promise((resolve) => {
     let settled = false;
@@ -270,7 +275,12 @@ async function defaultWatchTranscriptSessionId({ cwd, env, signal, maxWaitMs = W
         .catch(() => [] /* dir absent or unreadable — nothing new this tick, never a throw */)
         .then((jsonlNames) => {
           if (settled) return;
-          if (existing == null) {
+          if (sessionId != null) {
+            if (jsonlNames.includes(`${sessionId}.jsonl`)) {
+              finish(sessionId);
+              return;
+            }
+          } else if (existing == null) {
             existing = new Set(jsonlNames);
           } else {
             const fresh = jsonlNames.find((name) => !existing.has(name));
@@ -826,6 +836,10 @@ function resolveInteractiveDriverLaunch(driver, options = {}) {
   // launch (permission mode, worker instruction, env) is deliberately identical.
   if (typeof options.resumeSessionId === "string" && options.resumeSessionId.length > 0) {
     args.push("--resume", options.resumeSessionId);
+  } else if (typeof options.newSessionId === "string" && options.newSessionId.length > 0) {
+    // Chore 251: a fresh session runs under the id its driver chose, so sessions started together in
+    // one folder are told apart. claude refuses the flag beside `--resume`, which carries its own id.
+    args.push("--session-id", options.newSessionId);
   }
   const sessionEnv = provider.buildEnv(options.terminalSessionId ?? randomUUID(), env);
   // A WORKER session must NEVER attach to a human's IDE (measured live
@@ -921,7 +935,8 @@ async function driveInteractiveClaudeSession(brief, options = {}) {
   const drivenAt = new Date().toISOString();
   const ptySpawn = options.ptySpawn ?? defaultPtySpawn;
   const watchTranscriptSessionId = options.watchTranscriptSessionId ?? defaultWatchTranscriptSessionId;
-  const launch = resolveInteractiveDriverLaunch(options.driver, options);
+  const newSessionId = randomUUID();
+  const launch = resolveInteractiveDriverLaunch(options.driver, { ...options, newSessionId });
   // 63/02 — a refused unattended launch (ADR-005 §2) carries no program, argv or env, so it
   // must never reach the spawn below. It joins the unresolvable-runtime answer at the SAME
   // never-throw coded outcome; the two stay distinguishable at the seam that produced them.
@@ -1105,6 +1120,7 @@ async function driveInteractiveClaudeSession(brief, options = {}) {
       cwd: brief.worktreeCwd,
       env: launch.env ?? process.env,
       signal: watchController.signal,
+      sessionId: newSessionId,
     });
   } catch (error) {
     reportDegrade("session-id-watch-unavailable", error);

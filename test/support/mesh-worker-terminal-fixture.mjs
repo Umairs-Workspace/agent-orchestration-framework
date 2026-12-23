@@ -15,6 +15,17 @@ export function createFakeWhich(presentBins = ["claude"]) {
   return (bin) => (presentBins.includes(bin) ? `/fake/bin/${bin}` : null);
 }
 
+// argvWithoutSessionId(args) — a fresh launch's argv less its closing `--session-id <uuid>` pair (chore
+// 251). The id is new for every drive, so two launches are compared on everything else. An argv that
+// does not end in exactly one such pair throws.
+export function argvWithoutSessionId(args) {
+  const at = args.length - 2;
+  if (args.indexOf("--session-id") !== at || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(args[at + 1])) {
+    throw new Error(`a fresh launch must end in one --session-id <uuid>: ${JSON.stringify(args.slice(-4))}`);
+  }
+  return args.slice(0, at);
+}
+
 // The BRACKETED PASTE control sequences milestone 70 / story 06 wraps the directive
 // body in. Spelled here rather than imported: the producer keeps them module-private on
 // purpose (its export set is a frozen seventeen, FF-7002), and a double that imported its
