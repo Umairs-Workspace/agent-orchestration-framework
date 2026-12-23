@@ -191,6 +191,18 @@ export const warmStartLocalDriveTests = [
     },
   },
   {
+    name: "247 task00 R1 E1 a driven session's launch env carries the sign-in and the provider choice, and still no parent session identity",
+    run: async () => {
+      const signIn = { CLAUDE_CODE_OAUTH_TOKEN: "given", CLAUDE_CODE_USE_BEDROCK: "1", CLAUDE_CODE_USE_VERTEX: "1", CLAUDE_CODE_USE_FOUNDRY: "1" };
+      const launch = resolveInteractiveDriverLaunch("claude", {
+        env: { PATH: process.env.PATH, ...signIn, CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "parent", CLAUDE_CODE_MESSAGING_TOKEN: "secret" },
+        which: createFakeWhich(["claude"]),
+      });
+      for (const [key, value] of Object.entries(signIn)) assert.equal(launch.env[key], value, `${key} reaches the session`);
+      for (const key of ["CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_MESSAGING_TOKEN"]) assert.equal(key in launch.env, false, `${key} does not`);
+    },
+  },
+  {
     name: "70/06 D2 the scrub cannot eat what aof sets for itself — the 1-hour cache window survives it",
     run: async () => {
       const launch = resolveInteractiveDriverLaunch("claude", {

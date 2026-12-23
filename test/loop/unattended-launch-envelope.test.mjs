@@ -714,6 +714,16 @@ export const unattendedLaunchEnvelopeTests = [
     }),
   },
   {
+    name: "247 task00 R1 E1 — an unattended run receives the sign-in and the provider choice, and still no parent session identity",
+    run: async () => tempDir(async (dir) => {
+      const { declaredLaunch } = await installedWorkspace(dir);
+      const signIn = { CLAUDE_CODE_OAUTH_TOKEN: "given", CLAUDE_CODE_USE_BEDROCK: "1", CLAUDE_CODE_USE_VERTEX: "1", CLAUDE_CODE_USE_FOUNDRY: "1" };
+      const launch = resolveUnattended(declaredLaunch, unattendedRequest(declaredLaunch), { env: { ...launchEnv(), ...signIn } });
+      for (const [key, value] of Object.entries(signIn)) assert.equal(launch.env[key], value, key);
+      for (const key of PARENT_SESSION_KEYS) assert.equal(key in launch.env, false, key);
+    }),
+  },
+  {
     name: "63/02 task01 — an unresolvable runtime still answers with nothing, and that is distinguishable from a refusal",
     run: async () => tempDir(async (dir) => {
       const { declaredLaunch } = await installedWorkspace(dir);

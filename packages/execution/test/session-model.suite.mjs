@@ -14,6 +14,7 @@ import {
   configuredCodeReview,
   DEFAULT_EFFORT,
   EFFORT_SPELLINGS,
+  isSessionAttachmentKey,
   normalizeEffort,
   parseSessionChoices,
   resolveSessionLaunch,
@@ -25,6 +26,8 @@ import {
   SESSION_MODEL_CONFIG_PATH,
   THINKING_UNKNOWN_LEVEL,
 } from "@aof/execution/session-model";
+import { conversationEnvironment } from "../src/conversation-session.mjs";
+import { modelAskEnvironment } from "../src/model-ask.mjs";
 
 // Story 141 superseded 70/01's "absence is silence" for the EFFORT half only: an unrouted phase now
 // launches at the default effort. The model half is unchanged, so an unrouted phase still resolves
@@ -364,6 +367,28 @@ export const sessionModelTests = [
       assert.match(sessionTableLine({ ...sessions, review: table.review }), /; code-review opus \(--model\) at high \(--model\)\.$/u);
       assert.deepEqual(configuredCodeReview({ work: { agents: { codeReview: {} } } }), {});
       assert.equal(configuredCodeReview({ work: { agents: {} } }), undefined);
+    },
+  },
+  // ═══════════ 247 — the sign-in reaches the session, and a parent session's identity does not ═══════════
+  {
+    name: "247 task00 R1 E1 [outline] the sign-in and the provider choice reach a board conversation and a model call (4 rows)",
+    run: () => {
+      for (const key of ["CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY"]) {
+        const env = { PATH: "/bin", [key]: "given", CLAUDECODE: "1" };
+        assert.equal(isSessionAttachmentKey(key), false, `${key} is a sign-in choice, not an attachment`);
+        assert.deepEqual(conversationEnvironment(env), { PATH: "/bin", [key]: "given" }, `${key}: board conversation`);
+        assert.equal(modelAskEnvironment(env)[key], "given", `${key}: model call`);
+      }
+    },
+  },
+  {
+    name: "247 task00 R2 E2, E3 · a parent session's identity, a near-miss name and an unknown CLAUDE_CODE_ name are still removed",
+    run: () => {
+      for (const key of [
+        "CLAUDECODE", "CLAUDE_PID", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_ENTRYPOINT",
+        "CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_SSE_PORT", "CLAUDE_CODE_EFFORT_LEVEL",
+        "CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR", "CLAUDE_CODE_USE_BEDROCK_X", "CLAUDE_CODE_SOMETHING_NEW",
+      ]) assert.equal(isSessionAttachmentKey(key), true, `${key} is removed`);
     },
   },
 ];
