@@ -161,8 +161,8 @@ impact finds uncoupled run in parallel lanes, unknown coupling runs in sequence,
 Go/No-go decision, and `--joint-gate` holds the whole set for one approval before any member is
 verified. The accept door refuses an item until every step its plan requires has a passing record.
 Every step is a verb you can run by hand, and the loop runs the same verbs: `aof work drive review
-<story> --lens security` (`--since <commit>` for a story built by hand), `aof work benchmark <ref>` and
-`aof work approve <ref>`. A story with no plan of its own owes the story steps its milestone's plan
+<story> --lens security` (`--since <commit>` when no recorded build names the change, or the recorded
+change is stale), `aof work benchmark <ref>` and `aof work approve <ref>`. A story with no plan of its own owes the story steps its milestone's plan
 requires, whether the loop built it or you did.
 `/aof:start <ref>` completes one item in the session you are already in. It sets a session goal that the item is
 accepted, then coordinates refine, build, review and verify itself, handing the work to subagents, and launches

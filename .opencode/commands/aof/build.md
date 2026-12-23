@@ -507,6 +507,12 @@ Dispatch on the item's `type` — or, when the ref was a `NN/MM-PP` span, on the
      returns without completing its run turns the `duplicate-run` guard from a backstop into a wall
      for the next phase on that story. That is this command's terminus: `done` belongs to
      `aof:verify`, and the lifecycle refuses it from here anyway.
+     **A required security review is recorded now, not at acceptance.** When the story's plan or its
+     milestone's (`execution/plan.json`) requires `security-review`, close the build's run, then run
+     `aof work drive review <ref> --lens security` in the checkout that holds the build, before another
+     story changes its files. Your own security lens records nothing acceptance reads. A Blocker goes back
+     as a fix under a new `build` run, reviewed again the same way. Under a driving shell the run is still
+     open: the loop runs this review itself, and a lone `aof work drive build` names it in the hand-back.
      **Under a driving shell** (`aof work loop` / `aof work drive` / the mesh worker — the session
      carries `AOF_RUN_ID`), both verbs answer "driven by the shell … nothing written" and exit 0:
      the shell minted this run before the session and settles it when the session ends. That

@@ -2220,6 +2220,12 @@ Dispatch on the item's `type` — or, when the ref was a `NN/MM-PP` span, on the
      returns without completing its run turns the `duplicate-run` guard from a backstop into a wall
      for the next phase on that story. That is this command's terminus: `done` belongs to
      `$aof-verify`, and the lifecycle refuses it from here anyway.
+     **A required security review is recorded now, not at acceptance.** When the story's plan or its
+     milestone's (`execution/plan.json`) requires `security-review`, close the build's run, then run
+     `aof work drive review <ref> --lens security` in the checkout that holds the build, before another
+     story changes its files. Your own security lens records nothing acceptance reads. A Blocker goes back
+     as a fix under a new `build` run, reviewed again the same way. Under a driving shell the run is still
+     open: the loop runs this review itself, and a lone `aof work drive build` names it in the hand-back.
      **Under a driving shell** (`aof work loop` / `aof work drive` / the mesh worker — the session
      carries `AOF_RUN_ID`), both verbs answer "driven by the shell … nothing written" and exit 0:
      the shell minted this run before the session and settles it when the session ends. That
@@ -4042,7 +4048,7 @@ An explicitly configured role setting must be passed by its native launcher or r
 
 <process>
 **Mint this phase's run before the first agent is spawned, and complete it at the close.**
-`aof work run-start <ref> --json` is this phase's first act on the item; `aof work run-complete <ref>
+`aof work run-start <ref> --brief '{"phase":"refine"}' --json` is this phase's first act on the item; `aof work run-complete <ref>
 --outcome done` is its last. The **spike / chore decline below mints nothing** — refine is a strict
 no-op on disk for those two types, and a run record is a write.
 
@@ -4902,7 +4908,7 @@ fresh session that did not build the change. The shell owns the run, the status 
 </loop_owned>
 
 <process>
-1. **Mint the run before anything else** — `aof work run-start <ref> --json`, exactly as build's
+1. **Mint the run before anything else** — `aof work run-start <ref> --brief '{"phase":"review"}' --json`, exactly as build's
    story lane does at its step 2. A `duplicate-run` refusal means a run on this story is still open
    from a phase that died; the mint reclaims a stale one.
 2. **Run the story's tests first.** Read the file named in `work.test.instructions` before running anything. Choose the suites
@@ -5426,8 +5432,9 @@ naming the stories that owe a code review. Report that refusal and stop, accepti
 requires a `security-review`, a `benchmark` or an `approve`, its `done` is refused `plan-step-missing`
 until that step has a passing record. A story with no plan of its own owes the story steps its milestone's
 plan requires. The refusal names each step, the plan's reason for it and the verb that records it, none of
-which needs a loop: `aof work drive review <story> --lens security` (with `--since <commit>` for a story
-built by hand), `aof work benchmark <ref>` and `aof work approve <ref>`. Run a missing security review or
+which needs a loop: `aof work drive review <story> --lens security` (add `--since <commit>`,
+the commit the story was started from, when no recorded build names its change or the recorded change is
+stale), `aof work benchmark <ref>` and `aof work approve <ref>`. Run a missing security review or
 benchmark yourself with its verb. **`--skip-step <step> --skip-reason "<why>"` is the operator's waiver**:
 pass it through unchanged on `aof work status <ref> done`, which writes the reason into the item's record.
 An `approve` is never skipped (`step-not-skippable`), and it is the operator's: they record it with

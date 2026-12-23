@@ -124,6 +124,10 @@ Where `build` suggests handing a large milestone to the loop, carry on here.
 and `aof work run-complete <story> --outcome done`. That is the code review acceptance looks for. A Blocker
 goes back to a builder instead, inside `build`'s review-round bound.
 
+**Then its security review, before the next story starts.** When the plan requires `security-review`, run
+`aof work drive review <story> --lens security` as soon as the story's build and review runs are closed. A
+lens a subagent performed records nothing acceptance reads, and a later story can change the same files.
+
 **The spec route.** `build` and `verify` send a spec milestone that has no loop run to `aof work start`. Here
 you mint those runs, and the rest of their spec instructions stand:
 1. Settle `## Acceptance` as `refine` says and write the choices you can already see in `DECISIONS.md`, then

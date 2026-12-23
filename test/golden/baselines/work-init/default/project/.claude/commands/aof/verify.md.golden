@@ -171,8 +171,9 @@ naming the stories that owe a code review. Report that refusal and stop, accepti
 requires a `security-review`, a `benchmark` or an `approve`, its `done` is refused `plan-step-missing`
 until that step has a passing record. A story with no plan of its own owes the story steps its milestone's
 plan requires. The refusal names each step, the plan's reason for it and the verb that records it, none of
-which needs a loop: `aof work drive review <story> --lens security` (with `--since <commit>` for a story
-built by hand), `aof work benchmark <ref>` and `aof work approve <ref>`. Run a missing security review or
+which needs a loop: `aof work drive review <story> --lens security` (add `--since <commit>`,
+the commit the story was started from, when no recorded build names its change or the recorded change is
+stale), `aof work benchmark <ref>` and `aof work approve <ref>`. Run a missing security review or
 benchmark yourself with its verb. **`--skip-step <step> --skip-reason "<why>"` is the operator's waiver**:
 pass it through unchanged on `aof work status <ref> done`, which writes the reason into the item's record.
 An `approve` is never skipped (`step-not-skippable`), and it is the operator's: they record it with

@@ -80,7 +80,7 @@ fresh session that did not build the change. The shell owns the run, the status 
 </loop_owned>
 
 <process>
-1. **Mint the run before anything else** — `aof work run-start <ref> --json`, exactly as build's
+1. **Mint the run before anything else** — `aof work run-start <ref> --brief '{"phase":"review"}' --json`, exactly as build's
    story lane does at its step 2. A `duplicate-run` refusal means a run on this story is still open
    from a phase that died; the mint reclaims a stale one.
 2. **Run the story's tests first.** Read the file named in `work.test.instructions` before running anything. Choose the suites

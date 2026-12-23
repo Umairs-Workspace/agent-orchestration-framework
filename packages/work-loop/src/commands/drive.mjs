@@ -731,7 +731,8 @@ export function createPhaseDrivers({
         const reviewPlan = reviewing ? await resolveReviewPlan({ ...input, lens: lensGiven ?? reviewSource?.lens, model: input.model ?? ctx.loopDrive?.model, thinking: thinkingGiven ?? undefined }, ctx, recorded) : null;
         if (reviewing && item.type === "story" && snapshots.reviewCapture) {
           const history = (await readRuns(item)).filter(run => run.runId !== managed);
-          reviewSource = await snapshots.reviewCapture.recover(item, history, reviewSource, { explicit: reviewGiven != null });
+          // Only the security lens takes `--since` over a recorded build: acceptance binds a code review to the build's own change.
+          reviewSource = await snapshots.reviewCapture.recover(item, history, reviewSource, { explicit: reviewGiven != null, since: sinceGiven != null && lensGiven === SECURITY_LENS });
           if (reviewSource?.sealed) {
             const { change } = await reviewKit();
             reviewSource.capturedChange = await change.captureReviewChange(ctx.workspace.projectRoot, reviewSource.changeBaseline, reviewSource.sealed);
@@ -740,7 +741,8 @@ export function createPhaseDrivers({
         }
         // The lens joins after the recorded build is recovered: a lens is not a hand-off to check against it.
         if (lensGiven != null) reviewSource = { ...(reviewSource ?? {}), lens: lensGiven };
-        // A story built by hand has no recorded build to name its change: `--since <commit>` names where it starts.
+        // `--since <commit>` names where the change starts when no recorded build can: none is recorded, or the
+        // recorded one kept no change or a stale one (chore 249).
         if (sinceGiven != null) {
           if (reviewSource?.sealed) {
             throw commandError(`${item.ref}'s recorded build already names the change it made; drop --since to review that change.`, "drive-review-since-recorded", 409);
@@ -748,7 +750,12 @@ export function createPhaseDrivers({
           const commit = await promisify(execFile)("git", ["rev-parse", "--verify", `${sinceGiven}^{commit}`], { cwd: ctx.workspace.projectRoot, windowsHide: true })
             .then(({ stdout }) => stdout.trim(), () => null);
           if (commit == null) throw commandError(`--since ${sinceGiven} names no commit in ${ctx.workspace.projectRoot}.`, "drive-review-since-unknown", 400);
-          reviewSource = { ...(reviewSource ?? {}), changeBaseline: commit };
+          const { change } = await reviewKit();
+          const capturedChange = await change.captureReviewChange(ctx.workspace.projectRoot, commit);
+          if (!capturedChange) throw commandError(`The change since ${sinceGiven} cannot be read in ${ctx.workspace.projectRoot}.`, "review-capture-unavailable", 409);
+          // A clean verdict over no change would be evidence of nothing.
+          if (capturedChange.files === "") throw commandError(`Nothing has changed since ${sinceGiven}; name the commit ${item.ref} was started from.`, "drive-review-since-empty", 400);
+          reviewSource = { ...(reviewSource ?? {}), changeBaseline: commit, capturedChange };
         }
         const runtime = reviewing ? phaseChoiceOf(reviewPlan, "review")?.runtime ?? "claude"
           : recorded == null ? ctx.loopDrive?.execution?.runtime ?? input.runtime ?? inferredRuntime ?? inferRuntime() : recorded.execution?.runtime ?? "claude";
@@ -1112,7 +1119,7 @@ export function createPhaseDrivers({
             all: { type: "boolean", description: "refine only: break the item down and author every contract in this one session (/aof:refine --all)" },
             review: { type: "string", description: "review only: a JSON file holding the pass context — buildRun, changeBaseline (the tree before the build or fix) and priorBlockers" },
             lens: { type: "string", description: "review only: the lens to judge through — code (the default) or security, the plan's security-review step" },
-            since: { type: "string", description: "review only: the commit a story built by hand started from, when it has no recorded build to name its change" },
+            since: { type: "string", description: "review only: the commit the story's change starts from, when no recorded build names it — a story built by hand, or, with --lens security, a build whose recorded change is missing or stale" },
             halt: { type: "string", description: "repair only: the hand-over file the loop wrote for the halt (loop-repairs/<runId>.json under the aof home), typed to the session as /aof:repair <ref> <file>" },
             decide: { type: "string", description: "assess only: decide Go or No-go for this item after the named spike, from its Finding (/aof:assess <ref> --decide <spike>)" },
           },

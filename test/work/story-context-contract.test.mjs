@@ -333,7 +333,7 @@ const reviewCommandTests = [
     name: "149/02 E9 · a green story is reviewed, and a clean review moves it to in-review",
     async run() {
       const text = await reviewText();
-      const mint = text.indexOf("**Mint the run before anything else** — `aof work run-start <ref> --json`");
+      const mint = text.indexOf("**Mint the run before anything else** — `aof work run-start <ref> --brief '{\"phase\":\"review\"}' --json`");
       const tests = text.indexOf("**Run the story's tests first.** Read the file named in `work.test.instructions`");
       const ladder = text.indexOf("**Walk the gate ladder**");
       const lanes = text.indexOf("**Run the review lanes**");

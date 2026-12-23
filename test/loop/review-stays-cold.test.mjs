@@ -2036,3 +2036,113 @@ independentReviewDriveTests.push({
     } finally { await fx.cleanup(); }
   },
 });
+
+// chore 249 — a required security review can be recorded whatever the build left behind, so a waiver stays the
+// exception. Each row is a build acceptance counts and the driver could not review.
+async function securityOwed(fx) {
+  const steps = ["refine", "build", "security-review", "verify"].map(step => ({ step, required: true,
+    source: step === "security-review" ? "signal" : "default", reason: step === "security-review" ? "the milestone holds SECURITY.md" : null, budget: { attempts: 3 } }));
+  const dir = path.join(fx.item.dir, "execution");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, "plan.json"), JSON.stringify({ schema: 1, item: fx.item.ref, type: "story",
+    assessed: { at: "2026-12-12T00:00:00.000Z", stage: "refined", judgement: "done" }, range: null, steps }));
+  const { CLEAN_RATCHET } = await import("../support/work/ratchet-fixture.mjs");
+  return () => _aofApplication.invoke("work:status", { ref: fx.item.ref, status: "done" }, { ...fx.ctx, workspace: fx.workspace, ...CLEAN_RATCHET });
+}
+
+for (const [left, arrange] of [
+  ["a run that named no phase", (item, app) => recordedBuild(item, () => writeFileSync(app, "round(1.5)"), {})],
+  ["a build whose files a later story changed", async (item, app) => {
+    const build = await recordedBuild(item, () => writeFileSync(app, "round(1.5)"));
+    writeFileSync(app, "round(1.5) // and a later story");
+    return build;
+  }],
+  ["a build that failed after the change was made", async (item, app) => {
+    await recordedBuild(item, () => writeFileSync(app, "round(1.5)"));
+    const { runId } = await runStore.startRun(item, { brief: { phase: "build" } });
+    return await runStore.completeRun(item, { runId, outcome: "failed" });
+  }],
+]) {
+  independentReviewDriveTests.push({
+    name: "249 · --since reviews the security of a story left with " + left + ", and acceptance takes the verdict",
+    async run() {
+      const fx = await reviewFixture();
+      try {
+        const { item, workspace, projectRoot: root } = fx;
+        const accept = await securityOwed(fx);
+        const base = git(root, "rev-parse", "HEAD");
+        const build = await arrange(item, path.join(root, "src/app.mjs"));
+        const session = reviewSession({ answer: pass => report(pass) });
+        const drive = input => reviewDriverCommand.run({ ref: item.ref, lens: "security", ...input }, { workspace, agentSessionDriverOptions: session.options });
+        await assert.rejects(accept, { code: "plan-step-missing" });
+        await assert.rejects(drive({}), error => error.code === "review-capture-unavailable" && /--lens security --since <commit>/u.test(error.message));
+        // Acceptance binds a code review to the build's own change, so the flag cannot stand in for one.
+        await assert.rejects(drive({ lens: "code", since: base }), { code: "review-capture-unavailable" });
+        assert.equal(session.fake.spawnCalls.length, 0);
+        const { review } = await drive({ since: base });
+        assert.equal(review.verdict, "clean", JSON.stringify(review));
+        assert.deepEqual([review.lens, review.buildRunId], ["security", build.runId], "bound to the build acceptance reads");
+        assert.ok(review.changeId.startsWith(base + ".."), review.changeId);
+        assert.match(session.typed[0], /round\(1\.5\)/u, "the reviewer is shown the change");
+        const accepted = await accept();
+        assert.equal(accepted.status, "done");
+        assert.deepEqual(accepted.planGate.steps.map(step => [step.step, step.run]), [["security-review", review.reviewRunId]]);
+      } finally { await fx.cleanup(); }
+    },
+  });
+}
+
+independentReviewDriveTests.push({
+  name: "249 · --since stays refused over a build that names its change, a build still running, and an empty change",
+  async run() {
+    const fx = await reviewFixture();
+    try {
+      const { item, workspace, projectRoot: root } = fx;
+      const session = reviewSession({ answer: pass => report(pass) });
+      const drive = since => reviewDriverCommand.run({ ref: item.ref, lens: "security", since }, { workspace, agentSessionDriverOptions: session.options });
+      git(root, "add", "-A");
+      git(root, "commit", "-qm", "clean", "--allow-empty");
+      await assert.rejects(drive("HEAD"), { code: "drive-review-since-empty" });
+      const running = await runStore.startRun(item, { brief: { phase: "build" } });
+      await assert.rejects(drive("HEAD"), /complete the current build/u);
+      writeFileSync(path.join(root, "src/app.mjs"), "built");
+      await runStore.completeRun(item, { runId: running.runId, outcome: "done" });
+      await assert.rejects(drive("HEAD"), { code: "drive-review-since-recorded" });
+      assert.equal(session.fake.spawnCalls.length, 0);
+      assert.equal((await runStore.readRuns(item)).length, 1, "no refusal minted a run");
+    } finally { await fx.cleanup(); }
+  },
+}, {
+  name: "249 · a security review recorded at the story's build survives a later story changing the same files",
+  async run() {
+    const fx = await reviewFixture();
+    try {
+      const { item, workspace, projectRoot: root } = fx;
+      const accept = await securityOwed(fx);
+      const app = path.join(root, "src/app.mjs");
+      await recordedBuild(item, () => writeFileSync(app, "round(1.5)"));
+      const session = reviewSession({ answer: pass => report(pass) });
+      const { review } = await reviewDriverCommand.run({ ref: item.ref, lens: "security" }, { workspace, agentSessionDriverOptions: session.options });
+      writeFileSync(app, "a later story");
+      assert.equal((await accept()).planGate.steps[0].run, review.reviewRunId);
+    } finally { await fx.cleanup(); }
+  },
+}, {
+  name: "249 · run-start says when a story's run names no phase, and stays quiet when it does",
+  async run() {
+    const fx = await reviewFixture();
+    try {
+      const { item, workspace } = fx;
+      const start = input => _aofApplication.invoke("work:run-start", { ref: item.ref, ...input }, { ...fx.ctx, workspace });
+      const unphased = await start({});
+      assert.equal(unphased.phaseWarning.code, "run-phase-missing");
+      assert.match(unphased.phaseWarning.message, /03\/01's build[\s\S]*"phase":"build"/u);
+      assert.match(_aofApplication.getCommand("work:run-start").cli.render(unphased), /names no phase/u);
+      const stored = await runStore.readRun(item, unphased.runId);
+      assert.equal(Object.hasOwn(stored, "phaseWarning"), false, "it is said, never recorded");
+      assert.equal(stored.brief.capture, undefined, "a hand build's run closes before the code exists, so it is never captured");
+      await runStore.completeRun(item, { runId: unphased.runId, outcome: "done" });
+      assert.equal((await start({ brief: { phase: "refine" } })).phaseWarning, undefined);
+    } finally { await fx.cleanup(); }
+  },
+});

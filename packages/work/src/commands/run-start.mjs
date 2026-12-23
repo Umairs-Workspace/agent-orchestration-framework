@@ -20,6 +20,15 @@ async function withDeliveryRevision(item, brief) {
   return assessed?.delivery === "spec" && assessed.revision ? { ...brief, deliveryRevision: assessed.revision } : brief;
 }
 
+// A story's run with no phase reads as its build (`currentBuildRun`) but keeps no record of the change, so a
+// later review has nothing to judge (chore 249). It is not captured instead: `aof:manual` and `aof:teach` close
+// such a run before the operator writes a line, and an empty change would review clean.
+function phaseWarning(item, brief) {
+  if (item.type !== "story" || (brief?.loop?.phase ?? brief?.phase) != null) return null;
+  return { code: "run-phase-missing", message: "This run names no phase, so acceptance counts it as " + item.ref
+    + "'s build, and it keeps no record of what changed. An agent's run should name one: --brief '{\"phase\":\"build\"}' (or refine, review, verify). A build you write yourself needs none." };
+}
+
 // Core supplies configured resolution, execution, mesh and transition services.
 export function createRunStartCommand({ checkDecisions, resolveItemExact, requireLocalCheckout, resolveDrivenRun, listStreamCacheFirst, localItemsOnly, reportReachThroughSkips, readRuns, runsDir, shouldRetry, isNodeStale, resolveStalenessSeconds, readPresenceRecord, meshNodeIdOf, transitionRunStart, transitionStaleRunsReclaimed, renderWithPropagationWarnings, threadPropagationWarnings, lockContextFor, resolveSessionIdFromLiveStore, resolveWorkspaceId }) {
 // work:run-start — mint a new run for an item, ALREADY in `running` (19/ADR-001:
@@ -132,7 +141,8 @@ const runStartCommand = {
     }
     // The envelope key exists only when a rung answered — an absent key NAMES no rung,
     // which is exactly what a mint that resolved no id has to say.
-    const withSource = (record) => (sessionSource == null ? record : { ...record, sessionSource });
+    const unphased = phaseWarning(item, brief);
+    const withSource = (record) => ({ ...record, ...(sessionSource == null ? {} : { sessionSource }), ...(unphased == null ? {} : { phaseWarning: unphased }) });
 
     // (0) Restart-time reclaim (20/ADR-004), fleet-widened under mesh (26/ADR-006): a
     // run orphaned by a crash leaves a stale `running` record that would wedge a
@@ -360,7 +370,7 @@ const runStartCommand = {
     render: (result) =>
       result.driven === true
         ? `Run ${result.runId} for ${result.itemRef} is already minted by the shell driving this session — state ${result.state}; nothing written.`
-        : renderWithPropagationWarnings(`Started run ${result.runId} for ${result.itemRef} — state running.`, result),
+        : renderWithPropagationWarnings(`Started run ${result.runId} for ${result.itemRef} — state running.${result.phaseWarning == null ? "" : `\n${result.phaseWarning.message}`}`, result),
 
     // No path in the result (records carry refs) — passes through unchanged.
     json: (result) => result,

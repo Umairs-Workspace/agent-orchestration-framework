@@ -130,7 +130,10 @@ export function createReviewCapture({ treeKey, git, reportDegrade }) {
 
   const current = (item, build) => currentAt(item, build, null);
 
-  async function recover(item, runs, supplied, { explicit = false } = {}) {
+  // `since` — the operator names where the change starts (a security review's `--since`, chore 249). It stands in
+  // for a finished build whose own change is missing or stale: the review is bound to that build, and nothing is sealed.
+  // A build that still names its change is answered as ever, and the caller refuses the flag.
+  async function recover(item, runs, supplied, { explicit = false, since = false } = {}) {
     const build = currentBuildRun(runs);
     const refuse = reason => { throw commandError("Cannot review " + item.ref + ": " + reason, "review-capture-unavailable", 409); };
     if (!build) {
@@ -141,7 +144,11 @@ export function createReviewCapture({ treeKey, git, reportDegrade }) {
     }
     const c = build.brief?.capture;
     if (build.state === "running" || build.state === "queued") refuse("complete the current build first.");
-    if (!await current(item, build)) refuse("the recorded change is unavailable or stale. Use the owning checkout or capture a new build with aof work drive build " + item.ref + ".");
+    if (!await current(item, build)) {
+      if (since && !supplied) return { buildRun: build, changeBaseline: null, priorBlockers: Array.isArray(c?.blockers) ? c.blockers : [] };
+      refuse("the recorded change is unavailable or stale. Use the owning checkout or capture a new build with aof work drive build " + item.ref
+        + ". A security review can name the commit the change starts from instead: aof work drive review " + item.ref + " --lens security --since <commit>.");
+    }
     if (supplied && (supplied.buildRun?.runId !== build.runId || (supplied.buildRun.node ?? null) !== build.node
       || supplied.changeBaseline !== c.baseline || (supplied.buildRun.itemRef != null && supplied.buildRun.itemRef !== item.ref))) {
       refuse("handoff does not match the current build and change. Run aof work drive review " + item.ref + " without --review.");

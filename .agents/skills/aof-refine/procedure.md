@@ -114,7 +114,7 @@ With `--thinking <level>`, stop before minting or editing. Set the reasoning eff
 
 <process>
 **Mint this phase's run before any other work starts, and complete it at the close.**
-`aof work run-start <ref> --json` is this phase's first act on the item; `aof work run-complete <ref>
+`aof work run-start <ref> --brief '{"phase":"refine"}' --json` is this phase's first act on the item; `aof work run-complete <ref>
 --outcome done` is its last. The **spike / chore decline below mints nothing** — refine is a strict
 no-op on disk for those two types, and a run record is a write.
 
