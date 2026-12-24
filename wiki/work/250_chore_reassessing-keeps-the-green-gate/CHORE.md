@@ -3,7 +3,7 @@ type: chore
 number: 250
 slug: reassessing-keeps-the-green-gate
 title: "Reassessing a milestone no longer wastes its green gate"
-status: in-progress
+status: done
 owner: developer
 created: 2026-12-23
 updated: 2026-12-23
