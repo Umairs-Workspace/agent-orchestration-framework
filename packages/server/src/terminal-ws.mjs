@@ -1,6 +1,6 @@
-import { createNodePtyLoader, createTerminalSpawn } from "@aof/execution/pty";
+import { createNodePtyLoader, createTerminalSpawn } from "@aof/agent-gateway/pty";
 import { WebSocketServer } from "ws";
-export { createTerminalSpawn } from "@aof/execution/pty";
+export { createTerminalSpawn } from "@aof/agent-gateway/pty";
 
 // Application services enter through explicit ports; constructing a transport binds no listener.
 export function createTerminalWebSocket({ loadWorkspace, ensureWorktreeTrusted, resolveProvider, PROVIDER_IDS, registerSession, unregisterSession, resolveHeadroomLaunch, isPackaged, reportDegrade }) {

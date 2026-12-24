@@ -12,7 +12,7 @@ function costLine(entry) {
 }
 
 // Core supplies configured services; constructing command definitions performs no I/O.
-export function createMeshIdentityCommands({ publishNodeRecord, readNodeRecord, readNodeRecords, nodeRecordPath, deriveNodeId, assembleDescriptor, sidecarPathFor, writeSidecarPatch, readSidecar, sanitizeHostname, packageVersionString, readPresenceRecord, resolveStalenessSeconds, isNodeStale, mergePresence, readRegistry, isControlNode, loadDeclarations, readCostSnapshots }) {
+export function createMeshIdentityCommands({ publishNodeRecord, readNodeRecord, readNodeRecords, nodeRecordPath, deriveNodeId, assembleDescriptor, sidecarPathFor, writeSidecarPatch, readSidecar, sanitizeHostname, packageVersionString, readPresenceRecord, resolveStalenessSeconds, isNodeStale, mergePresence, readRegistry, isControlNode, loadDeclarations, readCostSnapshots, gatewayServiceStatus }) {
 async function resolveInstallSalt(sidecarPath, config) {
   return resolveNodeInstallSalt(sidecarPath, config, { writePatch: writeSidecarPatch });
 }
@@ -483,6 +483,10 @@ const meshStatusCommand = {
     // the [assign ▸] affordance off this ONE data command. It never gates the
     // render itself — a pure fact a face reads.
     result.isControlNode = isControlNode(ws.config ?? {});
+
+    // Whether the desktop app should run the agent gateway service on this node. The app reads it here
+    // because this is its one data command; it answers from the machine's config and never fails the read.
+    if (typeof gatewayServiceStatus === "function") result.agentGateway = await gatewayServiceStatus();
 
     // 167/ADR-001 — what THIS node's daemons cost: each one's snapshot, its age, its share of a
     // core against the budget for its state, and its top causes. Appended after isControlNode, present on every node, empty

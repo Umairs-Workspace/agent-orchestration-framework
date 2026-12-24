@@ -56,6 +56,7 @@ const PRINTERS = {
   // do. Their machine face is the start's probe (`--dry-run`/`--json`), which never launches. Both report
   // closures live in this one binding; the cores they hand them to default to NO_PRINT.
   "application/bindings/commands/start.mjs": "cli.launch body — `aof work start`'s and `aof work resume`'s report lines while they drive",
+  "../../mesh/src/commands/gateway.mjs": "cli.launch body — the agent gateway service's announce lines",
 
   // (3) Interactive + long-lived-server prints that are not a command document.
   "prompt.mjs": "interactive prompting — the question IS the output, and it is not a document",
@@ -79,7 +80,9 @@ const PRINTERS = {
 // joined the route table, and a ceiling that may only fall is the point.
 // 229/04-05: 11 → 12, the argued edit again — the start and resume launch bodies join category (2) on the
 // loop shell's own terms (one binding, two launch reporters). It may only fall from here.
-const PRINTER_CEILING = 12;
+// agent gateway: 12 → 13, the argued edit again — `aof mesh gateway --serve` is a launch body on category (2)'s own terms,
+// and its machine face is the probe.
+const PRINTER_CEILING = 13;
 
 function stripComments(source) {
   return source.replace(/\/\/[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "");

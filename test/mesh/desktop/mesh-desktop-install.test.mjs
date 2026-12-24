@@ -1,7 +1,7 @@
 
 import { defaultApplication as _aofApplication } from "aof/default-application";
 // Traceability wiring for milestone 36 / story 03, task
-// 01_install-placement.feature — `aof mesh desktop install` places the app +
+// 01_install-placement.feature — `aof app install` places the app +
 // WebView2 bootstrapper at $HOME/.aof/bin idempotently, refusing failures calmly.
 //
 // Exercises the core placement logic directly (installDesktopApp,
@@ -19,7 +19,7 @@ const WEBVIEW2_BOOTSTRAPPER = _aofApplication.mesh.commandTools.mesh.desktop.WEB
 const runPreflight = _aofApplication.mesh.commandTools.mesh.desktopPreflight.runPreflight;
 const PREFLIGHT_CHECKS = _aofApplication.mesh.commandTools.mesh.desktopPreflight.PREFLIGHT_CHECKS;
 // m42 wave (d) leg d1 (wave-3 tail) — the CLI face is the registered
-// mesh:desktop-install command through the ONE generic face (the retired
+// app:install command through the ONE generic face (the retired
 // meshDesktopCommand nested face's tests now drive runCommandFace with the
 // verb's declared flags — full face fidelity, no spawn).
 const getCommand = _aofApplication.getCommand;
@@ -250,7 +250,7 @@ export const meshDesktopInstallTests = [
       });
     },
   },
-  // CLI-face envelope proof: `aof mesh desktop install --json` refusal shape
+  // CLI-face envelope proof: `aof app install --json` refusal shape
   // (the { ok:false, error, code } single envelope, install's own coded refusal
   // reaching the generic face, not just the core function). The plain (non-json)
   // face contract is the thrown coded error — the face propagates it to
@@ -260,7 +260,7 @@ export const meshDesktopInstallTests = [
     name: "mesh-desktop-install/01 the routed face renders install's refusal as a single { ok:false, error, code } --json envelope, and a thrown one-sentence coded error otherwise",
     async run() {
       await withMeshDesktopFixture(async ({ installDir }) => {
-        const command = getCommand("mesh:desktop-install");
+        const command = getCommand("app:install");
         const { logs } = await captureConsole(() =>
           runCommandFace(command, ["--install-dir", installDir, "--json"]),
         );
@@ -294,7 +294,7 @@ export const meshDesktopInstallTests = [
           ? ["--app-artifact", await seedBundle(artifactsDir)]
           : ["--app-artifact", appArtifactPath, "--bootstrapper-artifact", bootstrapperArtifactPath];
         const { logs } = await captureConsole(() =>
-          runCommandFace(getCommand("mesh:desktop-install"), ["--install-dir", installDir, ...artifacts, "--json"]),
+          runCommandFace(getCommand("app:install"), ["--install-dir", installDir, ...artifacts, "--json"]),
         );
         assert.equal(logs.length, 1);
         const parsed = JSON.parse(logs[0]);
@@ -516,12 +516,12 @@ export const meshDesktopInstallTests = [
         };
 
         const installed = await invoke(
-          "mesh:desktop-install",
+          "app:install",
           { installDir, appArtifact: appArtifactPath, bootstrapperArtifact: bootstrapperArtifactPath },
           { ...failing, platform: "win32" },
         );
         const launched = await invoke(
-          "mesh:desktop-run",
+          "app:run",
           { installDir },
           { ...failing, platform: "win32", spawnFn: () => ({ pid: 1, on() {}, unref() {} }) },
         );
@@ -532,8 +532,8 @@ export const meshDesktopInstallTests = [
           "both --json envelopes carry the same preflight list",
         );
         assert.deepEqual(
-          getCommand("mesh:desktop-install").cli.render(installed).split("\n").filter((line) => line.startsWith("  ")),
-          getCommand("mesh:desktop-run").cli.render(launched).split("\n").filter((line) => line.startsWith("  ")),
+          getCommand("app:install").cli.render(installed).split("\n").filter((line) => line.startsWith("  ")),
+          getCommand("app:run").cli.render(launched).split("\n").filter((line) => line.startsWith("  ")),
           "both renders carry the same check lines",
         );
         assert.ok(installed.preflight.every((entry) => entry.status === "fail"), "every check failed");
@@ -592,7 +592,7 @@ export const meshDesktopInstallTests = [
       let storeOpens = 0;
       await assert.rejects(
         invoke(
-          "mesh:desktop-install",
+          "app:install",
           {},
           {
             claudeFn: async () => { claudeCalls += 1; return { stdout: "{}", stderr: "", code: 0 }; },
@@ -626,7 +626,7 @@ export const meshDesktopInstallTests = [
     async run() {
       await withMeshDesktopFixture(async ({ installDir, artifactsDir }) => {
         const bundle = await seedBundle(artifactsDir);
-        const result = await invoke("mesh:desktop-install", { installDir, appArtifact: bundle }, { ...preflightProbes(), platform: "darwin" });
+        const result = await invoke("app:install", { installDir, appArtifact: bundle }, { ...preflightProbes(), platform: "darwin" });
         assert.equal(result.ok, true);
         assert.equal(result.appPath, path.join(installDir, BUNDLE));
         const inner = path.join(installDir, BUNDLE, ...INNER);
@@ -652,7 +652,7 @@ export const meshDesktopInstallTests = [
           return { stdout: "", stderr: "", code: 1 };
         };
         const { installDir: _ignored, ...ctx } = { ...preflightProbes(), platform: "darwin", runner };
-        await invoke("mesh:desktop-install", { installDir, appArtifact: await seedBundle(artifactsDir) }, ctx);
+        await invoke("app:install", { installDir, appArtifact: await seedBundle(artifactsDir) }, ctx);
         assert.ok(asked.includes(`xattr -p com.apple.quarantine ${path.join(installDir, BUNDLE)}`), `xattr was asked about the placed bundle: ${asked.join(" | ")}`);
       }, { seedArtifacts: false });
     },
@@ -668,7 +668,7 @@ export const meshDesktopInstallTests = [
         await writeFile(path.join(hollow, "Contents", "Info.plist"), "<plist/>", "utf8");
         const before = (await readdir(installDir)).sort();
         await assert.rejects(
-          invoke("mesh:desktop-install", { installDir, appArtifact: hollow }, { ...preflightProbes(), platform: "darwin" }),
+          invoke("app:install", { installDir, appArtifact: hollow }, { ...preflightProbes(), platform: "darwin" }),
           (error) => error.code === "app-artifact-missing",
         );
         assert.deepEqual((await readdir(installDir)).sort(), before, "the install dir holds exactly what it held before");
@@ -682,7 +682,7 @@ export const meshDesktopInstallTests = [
     async run() {
       await withMeshDesktopFixture(async ({ installDir, appArtifactPath }) => {
         await assert.rejects(
-          invoke("mesh:desktop-install", { installDir, appArtifact: appArtifactPath }, { platform: "win32", ...preflightProbes() }),
+          invoke("app:install", { installDir, appArtifact: appArtifactPath }, { platform: "win32", ...preflightProbes() }),
           (error) => error.code === "bootstrapper-artifact-missing",
         );
       });
@@ -737,6 +737,28 @@ export const meshDesktopInstallTests = [
     },
   },
 
+  // With no artifact named, the app `install-local --desktop` already placed is the one installed.
+  {
+    name: "mesh-desktop-install/04 with no artifact named, install keeps the app already in place and still registers what it was asked to",
+    async run() {
+      await withMeshDesktopFixture(async ({ installDir, artifactsDir }) => {
+        const written = [];
+        const files = { read: async () => null, write: async (file) => { written.push(file); }, remove: async () => {} };
+        const ctx = { ...preflightProbes(), platform: "darwin", home: path.join(installDir, "home"), env: { PATH: "/bin" }, files };
+        await assert.rejects(invoke("app:install", { installDir }, ctx), { code: "app-artifact-missing" });
+
+        await invoke("app:install", { installDir, appArtifact: await seedBundle(artifactsDir) }, ctx);
+        const before = (await readdir(installDir)).sort();
+        const result = await invoke("app:install", { installDir, autostart: true }, ctx);
+        assert.deepEqual([result.ok, result.placed, result.alreadyPlaced], [true, false, true]);
+        assert.equal(result.appPath, path.join(installDir, BUNDLE));
+        assert.deepEqual((await readdir(installDir)).sort(), before, "nothing was copied or backed up");
+        assert.equal(written.length, 1, "login start was registered");
+        assert.match(getCommand("app:install").cli.render(result), /^The desktop app is already in /);
+      }, { seedArtifacts: false });
+    },
+  },
+
   // Scenario: --dry-run on darwin names the bundle it would place and places nothing
   {
     name: "175/02 task00 --dry-run on darwin names the bundle it would place and places nothing",
@@ -744,7 +766,7 @@ export const meshDesktopInstallTests = [
       await withMeshDesktopFixture(async ({ installDir, artifactsDir }) => {
         const bundle = await seedBundle(artifactsDir);
         const before = (await readdir(installDir)).sort();
-        const result = await invoke("mesh:desktop-install", { installDir, appArtifact: bundle, dryRun: true }, { ...preflightProbes(), platform: "darwin" });
+        const result = await invoke("app:install", { installDir, appArtifact: bundle, dryRun: true }, { ...preflightProbes(), platform: "darwin" });
         assert.equal(result.dryRun, true);
         assert.equal(result.appPath, path.join(installDir, BUNDLE));
         assert.deepEqual((await readdir(installDir)).sort(), before, "the install dir is unchanged");

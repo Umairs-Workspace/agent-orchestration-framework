@@ -2,6 +2,7 @@
 import { createMeshIdentityCommands } from "@aof/mesh/commands/identity";
 import { deriveNodeId, assembleDescriptor, sidecarPathFor, writeSidecarPatch, readSidecar, sanitizeHostname } from "@aof/mesh/node-identity";
 import { packageVersionString } from "../../../../asset-base.mjs";
+import { gatewayServiceStatus } from "../../../agent-gateway.mjs";
 
 export function assembleCommandsMeshIdentity({ meshStoreServices, meshPresenceServices, meshRegistryServices, provideMeshDeclarations }) {
   // Core composition for mesh-owned commands.
@@ -19,7 +20,7 @@ export function assembleCommandsMeshIdentity({ meshStoreServices, meshPresenceSe
   const { readRegistry } = meshRegistryServices;
   const { isControlNode } = meshRegistryServices;
 
-  const { resolveInstallSalt, meshIdentityCommand, keyedByOldId, meshStatusCommand } = createMeshIdentityCommands({ publishNodeRecord, readNodeRecord, readNodeRecords, nodeRecordPath, deriveNodeId, assembleDescriptor, sidecarPathFor, writeSidecarPatch, readSidecar, sanitizeHostname, packageVersionString, readPresenceRecord, resolveStalenessSeconds, isNodeStale, mergePresence, readRegistry, isControlNode, loadDeclarations: () => provideMeshDeclarations(), readCostSnapshots });
+  const { resolveInstallSalt, meshIdentityCommand, keyedByOldId, meshStatusCommand } = createMeshIdentityCommands({ publishNodeRecord, readNodeRecord, readNodeRecords, nodeRecordPath, deriveNodeId, assembleDescriptor, sidecarPathFor, writeSidecarPatch, readSidecar, sanitizeHostname, packageVersionString, readPresenceRecord, resolveStalenessSeconds, isNodeStale, mergePresence, readRegistry, isControlNode, loadDeclarations: () => provideMeshDeclarations(), readCostSnapshots, gatewayServiceStatus });
 
   return { resolveInstallSalt, meshIdentityCommand, keyedByOldId, meshStatusCommand };
 }

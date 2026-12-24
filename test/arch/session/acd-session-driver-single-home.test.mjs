@@ -69,7 +69,8 @@ const MOVED = Object.freeze([
 // decoration.
 // 142: imports/re-exports move to the composition adapter; measured implementation: 1871.
 // 154/07: native launch preparation stays in core; the measured sink falls to 1870.
-const SINK_CEILING = 1870;
+// Agent gateway: the sink calls no driver name, so its inward-import notes left; it falls to 1855.
+const SINK_CEILING = 1855;
 const SINK_FLOOR = 1500;
 
 function setDelta(actual, expected) {
@@ -344,7 +345,8 @@ export const archTests = [
     run: async () => {
       const source = stripComments(await readFile(adapterPath, "utf8"));
       const implementation = stripComments(await readFile(sinkPath, "utf8"));
-      assert.match(source, /const\s*\{[^}]*driveInteractiveClaudeSession[^}]*\}\s*= agentSessionDriverServices/u, "the sink receives the shared driver explicitly");
+      assert.match(source, /runtimeSessionServices\.drive\(brief/u, "the sink starts sessions at the runtime door");
+      assert.doesNotMatch(implementation, /driveInteractiveClaudeSession|defaultSpawnRuntime/u, "the sink never calls the driver past the runtime door");
       for (const name of MOVED) {
         const definition = new RegExp(`(?:export\\s+)?(?:async\\s+)?(?:function|const|let|class)\\s+${name}\\b`, "u");
         assert.doesNotMatch(source + "\n" + implementation, definition, `${name} was copied back into the sink`);
@@ -429,7 +431,7 @@ export const archTests = [
       // stable-prefix flag are built in exactly one place; a second module carrying any
       // of them is a second (unmanaged) claude launch builder.
       const realFiles = await readRuntimeFiles(root);
-      const implementationPath = path.join(root, "packages/execution/src/session-driver.mjs");
+      const implementationPath = path.join(root, "packages/agent-gateway/src/session-driver.mjs");
       assert.ok(realFiles.some(file => file.path === implementationPath), "the launch implementation is scanned");
       const offenders = findOffenders(realFiles, implementationPath);
       assert.deepEqual(offenders, [], "no module outside resolveInteractiveDriverLaunch's home assembles a claude launch argv (permission-mode / append-system-prompt / stable-prefix)");
@@ -446,7 +448,7 @@ export const archTests = [
     name: "arch/221 FF-22101 (acd-session-driver-single-home, extended): the native advisor's argv is spelled once, in the session launch seam, and only an autonomous refine or continue on a Claude session reaches it",
     run: async () => {
       const realFiles = await readRuntimeFiles(root);
-      const implementationPath = path.join(root, "packages/execution/src/session-driver.mjs");
+      const implementationPath = path.join(root, "packages/agent-gateway/src/session-driver.mjs");
       const driver = stripComments(readFileSync(implementationPath, "utf8"));
       const spelled = driver.match(/"--advisor"/gu) ?? [];
       assert.equal(spelled.length, 1, "the seam spells the flag exactly once, beside --model and --effort");

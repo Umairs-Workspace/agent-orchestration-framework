@@ -17,7 +17,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile, readFile } from "node:fs/promises";
 import { importSpecifiers } from "../../support/module-family.mjs";
 import { nativePhaseFixture } from "../../../packages/work-loop/test/runtime/phases.suite.mjs";
-import { reviewFrame, finishFrames } from "../../../packages/execution/test/codex-app-server.suite.mjs";
+import { reviewFrame, finishFrames } from "../../../packages/agent-gateway/test/codex-app-server.suite.mjs";
 import os from "node:os";
 import path from "node:path";
 import { existsSync } from "node:fs";

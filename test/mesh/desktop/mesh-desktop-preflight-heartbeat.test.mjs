@@ -116,17 +116,17 @@ export const meshDesktopPreflightHeartbeatTests = [
         const seams = probes({ workspaces: { ok: true, workspaces: [{ projectRoot: "/ws/a" }], skipped: [] } });
 
         const installed = await invoke(
-          "mesh:desktop-install",
+          "app:install",
           { installDir, appArtifact: appArtifactPath, bootstrapperArtifact: bootstrapperArtifactPath },
           { ...seams, platform: "win32" },
         );
         const launched = await invoke(
-          "mesh:desktop-run",
+          "app:run",
           { installDir },
           { ...seams, platform: "win32", spawnFn: () => ({ pid: 1, on() {}, unref() {} }) },
         );
 
-        for (const [face, result] of [["mesh:desktop-install", installed], ["mesh:desktop-run", launched]]) {
+        for (const [face, result] of [["app:install", installed], ["app:run", launched]]) {
           const envelope = getCommand(face).cli.json(result);
           assert.equal(envelope.ok, true, `${face}: the envelope reports success`);
           assert.ok(Array.isArray(envelope.preflight), `${face}: the envelope carries preflight as a LIST`);
@@ -157,8 +157,8 @@ export const meshDesktopPreflightHeartbeatTests = [
         await seedInstalledApp(installDir);
 
         for (const [face, input, extra] of [
-          ["mesh:desktop-install", { installDir, appArtifact: appArtifactPath, bootstrapperArtifact: bootstrapperArtifactPath }, { platform: "win32" }],
-          ["mesh:desktop-run", { installDir }, { platform: "win32", spawnFn: () => ({ pid: 1, on() {}, unref() {} }) }],
+          ["app:install", { installDir, appArtifact: appArtifactPath, bootstrapperArtifact: bootstrapperArtifactPath }, { platform: "win32" }],
+          ["app:run", { installDir }, { platform: "win32", spawnFn: () => ({ pid: 1, on() {}, unref() {} }) }],
         ]) {
           const settingsCalls = [];
           const hookFileCalls = [];
@@ -533,7 +533,7 @@ export const meshDesktopPreflightHeartbeatTests = [
 
   // DEFECT (126/06 review): "fails closed" was ONE call wide. A throw from the registration
   // search or from an injected `hookFileFn` escaped `runPreflight` into the face — and on
-  // `mesh:desktop-run` that lands AFTER the app has been spawned detached, enveloping a launch
+  // `app:run` that lands AFTER the app has been spawned detached, enveloping a launch
   // that succeeded as a refusal.
   {
     name: "126/06 task00 fails closed AT THE VERB — a throw from any probe becomes a reported FAIL, never an escaping error behind an app that is already running",
@@ -552,7 +552,7 @@ export const meshDesktopPreflightHeartbeatTests = [
       await withMeshDesktopFixture(async ({ installDir }) => {
         await seedInstalledApp(installDir);
         const launched = await invoke(
-          "mesh:desktop-run",
+          "app:run",
           { installDir },
           {
             ...probes({
@@ -849,7 +849,7 @@ export const meshDesktopPreflightMacosTests = [
       const preflight = await runPreflight(darwinProbes({ runner, files: fakeFiles() }));
       const daemon = find(preflight, "daemon-claude-authenticated");
       assert.equal(daemon.status, "skip");
-      assert.ok(daemon.message.includes("aof mesh desktop install --autostart"), daemon.message);
+      assert.ok(daemon.message.includes("aof app install --autostart"), daemon.message);
       assert.equal(runner.calls.filter((call) => call.line === "claude auth status" && call.env != null).length, 0);
       assert.ok(renderPreflight([daemon])[0].trim().startsWith("--"), "rendered --, never ok");
     },
@@ -1000,8 +1000,8 @@ meshDesktopPreflightMacosTests.push(
   ...[
     ["darwin", true, "with the LaunchAgent's PATH, HOME, USER and LOGNAME"],
     ["darwin", false, "not at all, and board-access shows --"],
-    ["win32", null, "with the environment mesh desktop run was started in"],
-    ["linux", null, "with the environment mesh desktop run was started in"],
+    ["win32", null, "with the environment aof app run was started in"],
+    ["linux", null, "with the environment aof app run was started in"],
   ].map(([platform, registered, environment]) => ({
     name: `209/04 [outline] on ${platform}${registered == null ? "" : registered ? " with a LaunchAgent" : " without a LaunchAgent"} the probe runs ${environment}`,
     async run() {
@@ -1015,7 +1015,7 @@ meshDesktopPreflightMacosTests.push(
         assert.deepEqual(Object.keys(probe.env).sort(), ["HOME", "LOGNAME", "PATH", "USER"]);
       } else {
         assert.equal(probe.env, undefined, "the current environment is inherited");
-        assert.match(entry.message, /the environment `mesh desktop run` was started from/);
+        assert.match(entry.message, /the environment `aof app run` was started from/);
       }
     },
   })),

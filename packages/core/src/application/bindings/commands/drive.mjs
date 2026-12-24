@@ -34,7 +34,6 @@ import { runBounded } from "@aof/execution/bounded-process";
 export function assembleCommandsDrive({ checkDecisions, commandsAssess, meshLauncherLockServices, commandsRunRetryServices, runtimeSessionServices, loopAskServices, agentSessionDriverServices, claudeTrustServices, degradeServices, runStoreServices, loopAskRequestServices, runHeartbeatConsumptionServices, effectsRunTransitionsServices, runSessionCaptureServices, commandsResolveServices, workObserveServices, runSpendIngestServices, meshStoreServices, meshTerminalRelayBridgeServices, meshSessionServices, commandsMeshSessionServices }) {
   // Core composition; @aof/work-loop owns the implementation.
 
-  const { driveInteractiveClaudeSession } = agentSessionDriverServices;
   const { INTERACTIVE_COMMAND_READY_DELAY_MS } = agentSessionDriverServices;
   const { ensureWorktreeTrusted, ensureRepositoryApproved, repositoryRootOf, readRepositoryApprovals } = claudeTrustServices;
 
@@ -65,7 +64,7 @@ export function assembleCommandsDrive({ checkDecisions, commandsAssess, meshLaun
     runtimeSession: runtimeSessionServices,
     nativeAsks: loopAskServices,
     execution: { managedCodexAssets, resolveExecution, resolveExecutionResume, validateExecutionEnvelope, resolvePhaseRuntimes, nativeAdvisorFor, codeReviewSetting },
-    sessionDriver: { driveInteractiveClaudeSession, INTERACTIVE_COMMAND_READY_DELAY_MS },
+    sessionDriver: { INTERACTIVE_COMMAND_READY_DELAY_MS },
     trust: { ensureWorktreeTrusted, ensureRepositoryApproved, repositoryRootOf, readRepositoryApprovals },
     briefCompiler: { compileBriefForItem, guidanceBrief },
     sessions: { normalizeEffort, resolveSessionLaunch, THINKING_UNKNOWN_LEVEL, thinkingUnknownLevelMessage },

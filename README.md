@@ -463,7 +463,7 @@ aof packages add gsd                  # declare a managed framework pack (e.g. G
 Two optional applications live under `apps/`; the CLI (`packages/core`, installed as `aof`) works without either.
 
 - **`apps/ui`** (`@aof/ui`) — the React/Vite front-end behind `aof work ui`, `aof mesh ui` and `aof assets ui`: one bundle, the surface chosen by URL path, talking to the backend only over HTTP/WebSocket. `yarn ui:build` builds `apps/ui/dist` (what a source checkout serves; installed payloads and release archives carry it as `ui/dist/` beside the launcher, resolved through the core asset seam); `yarn ui:dev` runs Vite on `127.0.0.1:4177`.
-- **`apps/desktop`** (`@aof/desktop`) — the Tauri mesh desktop supervisor and its pure Rust core. See [apps/desktop/README.md](apps/desktop/README.md) for prerequisites and the `yarn workspace @aof/desktop test | check | build` scripts.
+- **`apps/desktop`** (`@aof/desktop`) — the Tauri desktop app and its pure Rust core. See [apps/desktop/README.md](apps/desktop/README.md) for prerequisites and the `yarn workspace @aof/desktop test | check | build` scripts.
 
 ## Tests
 

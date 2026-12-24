@@ -78,7 +78,7 @@ COPY . /work/
 ENV YARN_ENABLE_TELEMETRY=0 YARN_ENABLE_SCRIPTS=false
 RUN node ${YARN} install --immutable --mode=skip-build \\
  && node ${YARN} rebuild node-pty \\
- && node -e "require('node:module').createRequire(require('node:path').resolve('packages/execution/package.json'))('node-pty'); console.log('node-pty loads')"
+ && node -e "require('node:module').createRequire(require('node:path').resolve('packages/agent-gateway/package.json'))('node-pty'); console.log('node-pty loads')"
 `;
 
 function ensureImage() {

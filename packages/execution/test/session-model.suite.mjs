@@ -14,7 +14,6 @@ import {
   configuredCodeReview,
   DEFAULT_EFFORT,
   EFFORT_SPELLINGS,
-  isSessionAttachmentKey,
   normalizeEffort,
   parseSessionChoices,
   resolveSessionLaunch,
@@ -26,8 +25,9 @@ import {
   SESSION_MODEL_CONFIG_PATH,
   THINKING_UNKNOWN_LEVEL,
 } from "@aof/execution/session-model";
-import { conversationEnvironment } from "../src/conversation-session.mjs";
-import { modelAskEnvironment } from "../src/model-ask.mjs";
+import { isSessionAttachmentKey } from "@aof/agent-gateway/session-attachment";
+import { conversationEnvironment } from "@aof/agent-gateway/conversation-session";
+import { modelAskEnvironment } from "@aof/agent-gateway/model-ask";
 
 // Story 141 superseded 70/01's "absence is silence" for the EFFORT half only: an unrouted phase now
 // launches at the default effort. The model half is unchanged, so an unrouted phase still resolves

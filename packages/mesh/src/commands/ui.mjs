@@ -38,7 +38,7 @@ export function createMeshUiCommands({ serveMeshUi, meshUiProbe, DEFAULT_MESH_UI
 //   m42 wave (d) leg d1 (wave-3 tail, part 2) — the launcher seam's first riders:
 //   mesh:ui (probe run + cli.launch fleet-server body; the retired cli.mjs
 //   meshUiCommand/MESH_UI_FLAGS face) and the desktop verbs as plain three-word
-//   routes (mesh:desktop-install / mesh:desktop-run — one-shot, NOT launcher
+//   routes (app:install / app:run — one-shot, NOT launcher
 //   verbs; the no-verb/unknown-verb shim stays in cli.mjs's meshCommand).
 //   mesh:serve (above) gained its route + cli.launch daemon body in the same
 //   change — the route table now carries every registered mesh verb.

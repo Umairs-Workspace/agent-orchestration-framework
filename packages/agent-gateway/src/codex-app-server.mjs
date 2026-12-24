@@ -1,9 +1,8 @@
 import { spawn, execFile } from "node:child_process";
 import path from "node:path";
 import { processAwakeClock } from "@aof/foundation/awake-clock";
-import { resolveExecution, validateExecutionEnvelope } from "./runtime-selection.mjs";
 import { CODEX_PROFILE, isSupportedCodexVersion, CODEX_RESULT_SCHEMA, CODEX_AUTO_REVIEW, CODEX_REVIEW_METHODS, parseCodexPhaseResult, permissionReply, validPermissionRequest, nativeReview, nativeQuestion, nativeUsage } from "./codex-protocol-profile.mjs";
-import { normalizeCodexActivity, reducePermissionReviews } from "./runtime-events.mjs";
+import { normalizeCodexActivity, reducePermissionReviews } from "./codex-events.mjs";
 import { selectCodexExecutable } from "./codex-executable.mjs";
 import { armSessionDeadline, PHASE_COMPLETION_CONTRACT } from "./runtime-session.mjs";
 import { codexProcessEnvironment } from "./codex-process-environment.mjs";
@@ -52,7 +51,12 @@ async function terminateOwned(child) {
 }
 
 // One owned server per operation. Native review owns grants; AOF never widens the sandbox.
-export function createCodexAppServerAdapter({ spawnChild = spawn, readVersion = probeVersion, selectExecutable = selectCodexExecutable, terminate = terminateOwned, composePhaseBriefInput = null } = {}) {
+// Which model and effort a phase runs with is the caller's policy, not this adapter's: the two
+// resolvers are supplied (in AOF, from `@aof/execution/runtime-selection`), never imported.
+export function createCodexAppServerAdapter({ spawnChild = spawn, readVersion = probeVersion, selectExecutable = selectCodexExecutable, terminate = terminateOwned, composePhaseBriefInput = null, resolveExecution, validateExecutionEnvelope } = {}) {
+  for (const [name, value] of Object.entries({ resolveExecution, validateExecutionEnvelope })) {
+    if (typeof value !== "function") throw new TypeError(`createCodexAppServerAdapter: ${name} is required`);
+  }
   async function operate(brief, options, readOnly = false, selectedExecutable = null) {
     let child, sessionId = null, turnId = null, cliVersion = null, execution = null, terminal = null;
     let closed = false, finishing = false, finalText = null, queued = 0, sequence = 0, partial = "", discarding = false;

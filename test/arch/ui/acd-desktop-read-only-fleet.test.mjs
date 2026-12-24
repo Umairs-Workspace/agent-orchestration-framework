@@ -84,7 +84,8 @@ async function collectRustFiles(dir) {
 // `#[cfg(test)]` and to end with it.
 // 229/05 (ADR-006 §1, §4) — the supervisor relaunches through the lifecycle verbs and stops through `aof work stop`, so
 // `work resume`, `work start` and `work stop` join the roster beside `work loop`. A mutation verb is still refused.
-const SPAWN_ROSTER = ["mesh status", "mesh serve", "mesh ui", "work loop", "work resume", "work start", "work stop"];
+// `mesh gateway` is the agent gateway service: local process supervision, as `mesh ui` is.
+const SPAWN_ROSTER = ["mesh status", "mesh serve", "mesh ui", "mesh gateway", "work loop", "work resume", "work start", "work stop"];
 
 // An argv literal's first two elements, tolerating the `"mesh".to_string(), "serve"`
 // form the owned `SupervisedChild` requires.

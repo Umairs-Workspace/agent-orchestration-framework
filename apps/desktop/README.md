@@ -1,8 +1,8 @@
 # @aof/desktop
 
-The aof mesh desktop supervisor: a Tauri v2 shell (`crates/app`) over a pure Rust core
+The AOF desktop app: a Tauri v2 shell (`crates/app`) over a pure Rust core
 (`crates/core`), with a small static frontend (`ui/`, tray + status window). It supervises the
-installed `aof` daemons (`mesh serve --serve`, `mesh ui`) as children and consumes the installed
+installed `aof` daemons (`mesh serve --serve`, `mesh ui`, `mesh gateway --serve`) as children and consumes the installed
 AOF process and HTTP API — it carries no mesh logic of its own. Not part of the CLI-only
 distribution; the CLI works without it.
 
@@ -27,6 +27,8 @@ native GUI toolchain.
 | `yarn workspace @aof/desktop build` | Release build of the shell. |
 | `node scripts/install-local.mjs --desktop` | Release build **and** place it in the install dir: `aof-mesh-desktop.exe` on Windows, an ad-hoc-signed `aof-mesh-desktop.app` (menu bar only, from the committed `crates/app/Info.plist`) on macOS. |
 
-Start or restart it through the CLI (`aof mesh desktop run`), never by launching daemons by hand.
+Then `aof app install` registers it to start at login (`--no-autostart` to not), `aof app run` starts
+it and opens its window, and `aof app stop` stops it. Never launch its daemons by hand. The window and the tray menu both
+show whether the agent gateway is running.
 The per-node setup, deploy, restart and verification steps, including the macOS single-node
 setup, live in `.claude/rules/build-deploy-restart.md`.

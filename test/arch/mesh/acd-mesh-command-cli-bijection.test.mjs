@@ -37,12 +37,12 @@ const cliPath = path.join(repoRoot, "packages", "core", "bin", "aof.mjs");
 const CLI_MJS = path.join(repoRoot, "packages", "core", "src", "cli.mjs");
 
 // The mesh-surface subcommands DERIVED from the registry — every mesh:* command's op
-// segment. (NOT a hard-coded literal: a new mesh:* command is covered with no edit.
+// segment, and every app:* command by its whole id (`aof app` runs the mesh's daemons). (NOT a hard-coded literal: a new mesh:* command is covered with no edit.
 // work:*/graph:*/import:* are non-mesh and correctly excluded.)
 const subcommands = () =>
   listCommands()
-    .filter((command) => command.id.startsWith("mesh:"))
-    .map((command) => command.id.slice("mesh:".length))
+    .filter(({ id }) => id.startsWith("mesh:") || id.startsWith("app:"))
+    .map(({ id }) => (id.startsWith("mesh:") ? id.slice("mesh:".length) : id))
     .sort();
 
 function stripComments(source) {
@@ -148,6 +148,9 @@ function argsFor(sub) {
     // `--serve` face is a SEPARATE CLI-only path (meshServeDaemonCommand), never routed
     // through the registered bijection-probed run.
     case "serve": return ["mesh", "serve", "--json"];
+    // mesh:gateway without --serve is a probe: it asks the machine's gateway endpoint whether anything
+    // answers, starts nothing, and exits 0 either way.
+    case "gateway": return ["mesh", "gateway", "--json"];
     // m42 wave (a) — mesh:logs, the durable-log reader: an absent log is
     // absent-not-error, so the bare fixture run exits 0 with { entries: [] }.
     case "logs": return ["mesh", "logs", "--json"];
@@ -174,22 +177,22 @@ function argsFor(sub) {
     // m42 wave (d) leg d1 (wave-3 tail, part 2) — the launcher seam + the desktop
     // three-word routes. ui: --json is the NON-BLOCKING probe by FACE POLICY (the
     // seam's probe rule — --json never launches), so the spawn returns with the
-    // would-serve document — exit 0 + parseable. desktop-install: no artifacts
+    // would-serve document — exit 0 + parseable. app:install: no artifacts
     // supplied ⇒ { ok:false, code:"app-artifact-missing" } — exit 1 + parseable.
-    // desktop-run: nothing installed in the hermetic AOF_GLOBAL_HOME's bin ⇒
+    // app:run: nothing installed in the hermetic AOF_GLOBAL_HOME's bin ⇒
     // { ok:false, code:"desktop-not-installed" } — exit 1 + parseable; no real
     // app is ever launched by this probe.
     case "ui": return ["mesh", "ui", "--json"];
-    case "desktop-install": return ["mesh", "desktop", "install", "--json"];
-    case "desktop-run": return ["mesh", "desktop", "run", "--json"];
-    // desktop-stop: probed with --dry-run BY NECESSITY. This verb's effect is
+    case "app:install": return ["app", "install", "--json"];
+    case "app:run": return ["app", "run", "--json"];
+    // app:stop: probed with --dry-run BY NECESSITY. This verb's effect is
     // machine-wide — it finds the supervisor by process NAME, so a hermetic
     // AOF_GLOBAL_HOME does not contain it — and a bare probe would terminate the
     // operator's running desktop app every time this suite ran. `--dry-run`
     // reports what it would stop and kills nothing, so the probe stays honest
     // (exit 0 + parseable) without acting. Same rule as `ui`'s non-blocking
     // --json probe: a bijection probe must never perform the act it names.
-    case "desktop-stop": return ["mesh", "desktop", "stop", "--dry-run", "--json"];
+    case "app:stop": return ["app", "stop", "--dry-run", "--json"];
     // milestone 191 / story 02 (ADR-003) — the session verbs' three-word routes. session-start:
     // the fixture has no local project by that name in the hermetic global store, so the run
     // refuses { ok:false, code:"session-project-unknown" } BEFORE any relay is touched — exit 1 +
@@ -223,7 +226,7 @@ export const archTests = [
   {
     name: "arch/mesh-bijection: every registered mesh:* command carries a non-null cli adapter (argv + render functions)",
     run: async () => {
-      const meshCommands = listCommands().filter((command) => command.id.startsWith("mesh:"));
+      const meshCommands = listCommands().filter(({ id }) => id.startsWith("mesh:") || id.startsWith("app:"));
       // RED-until-commands: vacuously true with zero mesh:* commands (the verbs land
       // in stories 01/02); each mesh:* command must carry a cli adapter when it lands.
       for (const command of meshCommands) {
@@ -244,7 +247,7 @@ export const archTests = [
       // rides the three-word ["mesh","repo","publish"] — never inferred from the
       // id's op segment), resolved through the derived table to itself.
       const routes = deriveRouteTable(listCommands());
-      for (const command of listCommands().filter((entry) => entry.id.startsWith("mesh:"))) {
+      for (const command of listCommands().filter(({ id }) => id.startsWith("mesh:") || id.startsWith("app:"))) {
         const sub = command.id.slice("mesh:".length);
         const route = command.cli?.route;
         const routed = Array.isArray(route) && route.length > 0 && routes.get(route.join(" ")) === command;

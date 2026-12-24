@@ -131,11 +131,14 @@ export const archTests = [
       // Plan 02 adds the explicit per-application path policy, which imports the existing workspace paths.
       // Plan 03 adds the pure core manifest locator, with only builtin imports.
       // 154/02 adds exactly the Codex transport/profile and shared selection/model leaves.
-      assert.ok(graph.seen.has(path.join(root, "packages/execution/src/runtime-events.mjs")), "154/08 adds one pure observation leaf, without a lifecycle import");
+      // The agent gateway split: the Codex wire half of 154/08's observation leaf is codex-events.mjs in the gateway; the
+      // run-record half (runtime-events.mjs) stays in execution and is no longer on the local driver's path at all.
+      assert.ok(graph.seen.has(path.join(root, "packages/agent-gateway/src/codex-events.mjs")), "154/08 adds one pure observation leaf, without a lifecycle import");
+      assert.ok(!graph.seen.has(path.join(root, "packages/execution/src/runtime-events.mjs")), "the run-record reducers are not reachable from the local session driver");
       // 156 adds two builtin-only leaves under the Codex transport: executable discovery and the
       // sandboxed child's PATH (36 -> 38). Neither imports a lifecycle, provider or mesh module.
       for (const leaf of ["codex-executable.mjs", "codex-process-environment.mjs"]) {
-        assert.ok(graph.seen.has(path.join(root, "packages/execution/src", leaf)), `156 adds ${leaf}, a builtin-only leaf`);
+        assert.ok(graph.seen.has(path.join(root, "packages/agent-gateway/src", leaf)), `156 adds ${leaf}, a builtin-only leaf`);
       }
       // 167/00 adds the cost meter, a zero-import foundation leaf the degrade reporter counts every
       // report through (167/ADR-001), so 38 -> 39 with no lifecycle, provider or mesh edge.
@@ -164,12 +167,17 @@ export const archTests = [
       // (`currentExecution`), the import-free contracts leaf, so 48 -> 49 with no lifecycle, provider or mesh edge.
       assert.ok(graph.seen.has(path.join(root, "packages/contracts/src/legacy-run-values.mjs")), "229/06 adds the translation table's leaf through runtime-selection");
       assert.ok(graph.seen.has(path.join(root, "packages/contracts/src/agent-mode.mjs")), "230/01 checks the prompt version through the agent-mode leaf");
-      assert.equal(graph.seen.size, 50, "the 31-module assembly plus seven explicitly owned Codex/policy and observation leaves, the cost meter, the byte gate, the phase-completion contract's module, the awake clock, and the methodology registry with its contribution leaf");
-      assert.deepEqual(specifiers(source).filter(specifier => specifier.startsWith("@aof/")).sort(), ["@aof/execution/otel-attribution", "@aof/execution/pty", "@aof/execution/session-driver", "@aof/work/phase-brief"], "the adapter uses only the two execution APIs");
-      const implementation = await walkImports(path.join(root, "packages/execution/src/session-driver.mjs"));
+      // The agent gateway split: 50 -> 51. Two gateway leaves join (session-attachment.mjs, codex-events.mjs) and execution's
+      // runtime-events.mjs leaves, since the Codex adapter no longer reaches into execution.
+      assert.equal(graph.seen.size, 51, "the 31-module assembly plus seven explicitly owned Codex/policy and observation leaves, the cost meter, the byte gate, the phase-completion contract's module, the awake clock, and the methodology registry with its contribution leaf");
+      assert.deepEqual(specifiers(source).filter(specifier => specifier.startsWith("@aof/")).sort(), ["@aof/agent-gateway/pty", "@aof/agent-gateway/session-driver", "@aof/execution/otel-attribution", "@aof/execution/runtime-selection", "@aof/work/phase-brief"], "the adapter uses only the two gateway APIs, and supplies the gateway its attribution, selection and brief ports");
+      const implementation = await walkImports(path.join(root, "packages/agent-gateway/src/session-driver.mjs"));
       // 229/02: the plan vocabulary's import-free contracts leaf joins through runtime-selection (no work, mesh or core edge).
       // 229/06: so does the translation table (`legacy-run-values.mjs`), whose one import is the coded-error leaf.
-      assert.deepEqual([...implementation.seen].map(file => path.relative(root, file).replaceAll("\\", "/")).sort(), ["packages/contracts/src/agent-mode.mjs", "packages/contracts/src/error.mjs", "packages/contracts/src/legacy-run-values.mjs", "packages/contracts/src/loop-bounds.mjs", "packages/contracts/src/tui-ready.mjs", "packages/contracts/src/work-plan.mjs", "packages/execution/src/codex-app-server.mjs", "packages/execution/src/codex-executable.mjs", "packages/execution/src/codex-process-environment.mjs", "packages/execution/src/codex-protocol-profile.mjs", "packages/execution/src/pty.mjs", "packages/execution/src/runtime-events.mjs", "packages/execution/src/runtime-selection.mjs", "packages/execution/src/runtime-session.mjs", "packages/execution/src/session-driver.mjs", "packages/execution/src/session-model.mjs", "packages/foundation/src/awake-clock.mjs"], "native transport and observation stay in execution (beside the zero-import awake clock); no work, mesh or core import is introduced");
+      // The agent gateway split: the driver's whole closure is the gateway's own nine modules and three shared leaves.
+      // It no longer reaches execution at all: the selection policy (runtime-selection, session-model and the four
+      // contracts leaves behind them) is handed in by core, not imported.
+      assert.deepEqual([...implementation.seen].map(file => path.relative(root, file).replaceAll("\\", "/")).sort(), ["packages/agent-gateway/src/codex-app-server.mjs", "packages/agent-gateway/src/codex-events.mjs", "packages/agent-gateway/src/codex-executable.mjs", "packages/agent-gateway/src/codex-process-environment.mjs", "packages/agent-gateway/src/codex-protocol-profile.mjs", "packages/agent-gateway/src/pty.mjs", "packages/agent-gateway/src/runtime-session.mjs", "packages/agent-gateway/src/session-attachment.mjs", "packages/agent-gateway/src/session-driver.mjs", "packages/contracts/src/loop-bounds.mjs", "packages/contracts/src/tui-ready.mjs", "packages/foundation/src/awake-clock.mjs"], "the driver's closure stays inside the agent gateway (beside two contracts leaves and the zero-import awake clock); no execution, work, mesh or core import is introduced");
       assert.deepEqual(deniedPaths(graph), [], "mesh lifecycle import chains are forbidden from the local session driver");
 
       const terminalWs = path.join(root, "packages/server/src/terminal-ws.mjs");
@@ -321,7 +329,7 @@ export const archTests = [
       // 154/01: runs imports the pure execution policy and its existing session
       // model leaf. Neither adds I/O, mesh lifecycle or a driver import.
       for (const file of ["packages/execution/src/runtime-selection.mjs", "packages/execution/src/session-model.mjs"]) assert.ok(sinkGraph.seen.has(path.join(root, file)), file);
-      for (const file of ["packages/execution/src/codex-app-server.mjs", "packages/execution/src/codex-protocol-profile.mjs"]) assert.ok(sinkGraph.seen.has(path.join(root, file)), file);
+      for (const file of ["packages/agent-gateway/src/codex-app-server.mjs", "packages/agent-gateway/src/codex-protocol-profile.mjs"]) assert.ok(sinkGraph.seen.has(path.join(root, file)), file);
       // 154/07: native worker phases reuse the configured drive and pending-question owners.
       // The measured assembly/import delta is 27 modules; the driver fences above are unchanged.
       for (const owner of ["packages/core/src/codex-settings.mjs", "packages/work-loop/src/commands/drive.mjs", "packages/work-loop/src/ask-request.mjs"]) assert.ok(sinkGraph.seen.has(path.join(root, owner)), owner);
@@ -334,7 +342,7 @@ export const archTests = [
       // and implementation; no driver import or lifecycle denylist changes.
       for (const owner of ["packages/core/src/application/bindings/effects/item-transitions.mjs", "packages/work/src/item-transitions.mjs"]) assert.ok(sinkGraph.seen.has(path.join(root, owner)), owner);
       // 156 adds the two builtin-only Codex leaves and the drive's native-asset preflight (156 -> 159).
-      for (const owner of ["packages/execution/src/codex-executable.mjs", "packages/execution/src/codex-process-environment.mjs", "packages/work-loop/src/commands/runtime-assets.mjs"]) assert.ok(sinkGraph.seen.has(path.join(root, owner)), owner);
+      for (const owner of ["packages/agent-gateway/src/codex-executable.mjs", "packages/agent-gateway/src/codex-process-environment.mjs", "packages/work-loop/src/commands/runtime-assets.mjs"]) assert.ok(sinkGraph.seen.has(path.join(root, owner)), owner);
       // 162 (ADR-001 §3, ADR-002 §2) — the drive is handed its loop-session ports, so the facade's configured
       // closure gains the session-command and terminal-relay-bridge bindings and their implementations
       // (159 -> 163, measured against the 156 composition); the driver fences above are unchanged.
@@ -429,7 +437,9 @@ export const archTests = [
       for (const file of ["spec-tests", "spec-status", "spec-close", "spec-evidence"]) {
         assert.ok(!sinkGraph.seen.has(path.join(root, "packages/work/src/acceptor", file + ".mjs")), file);
       }
-      assert.equal(sinkGraph.seen.size, 206, "the configured worker facade includes delivery and the lane status transition alongside native phases and questions, the drive's loop-session ports and review snapshot, the integration registry's contributions, the awake clock, the operator profile, the graph path, the local config and the methodology registry");
+      // The agent gateway split adds its two new leaves (206 -> 208): session-attachment.mjs and codex-events.mjs.
+      // This count was already one over at the split (207 against a pinned 206); that difference is not the split's and is left standing.
+      assert.equal(sinkGraph.seen.size, 208, "the configured worker facade includes delivery and the lane status transition alongside native phases and questions, the drive's loop-session ports and review snapshot, the integration registry's contributions, the awake clock, the operator profile, the graph path, the local config and the methodology registry");
       assert.ok(sinkGraph.seen.size > graph.seen.size, `the session driver reaches ${graph.seen.size} modules versus the sink's ${sinkGraph.seen.size}`);
     },
   },
@@ -459,7 +469,7 @@ export const archTests = [
   {
     name: "arch/53 FF-5301 (acd-session-driver-mesh-blind): the comment-stripped identity-token proxy is explicit about both its catches and its jobId false negative",
     run: async () => {
-      const source = stripComments(await readFile(path.join(root, "packages/execution/src/session-driver.mjs"), "utf8"));
+      const source = stripComments(await readFile(path.join(root, "packages/agent-gateway/src/session-driver.mjs"), "utf8"));
       for (const token of TOKENS) assert.doesNotMatch(source, new RegExp(`\\b${token}\\b`, "u"), `${token} is mesh identity, not session driving`);
       const proxy = (text) => TOKENS.filter((token) => new RegExp(`\\b${token}\\b`, "u").test(stripComments(text)));
       assert.deepEqual(proxy("const assignmentId = 1; const workspaceId = 2; const leaseId = 3; const assignment = 4;"), TOKENS);

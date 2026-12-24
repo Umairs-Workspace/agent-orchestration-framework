@@ -9,26 +9,14 @@
     "./spend": "./src/spend.mjs",
     "./heartbeats": "./src/heartbeats.mjs",
     "./session-capture": "./src/session-capture.mjs",
-    "./providers": "./src/providers.mjs",
     "./terminal-sessions": "./src/terminal-sessions.mjs",
-    "./pty": "./src/pty.mjs",
-    "./session-driver": "./src/session-driver.mjs",
-    "./runtime-session": "./src/runtime-session.mjs",
     "./runtime-selection": "./src/runtime-selection.mjs",
-    "./codex-app-server": "./src/codex-app-server.mjs",
-    "./codex-protocol-profile": "./src/codex-protocol-profile.mjs",
-    "./terminal/screen": "./src/terminal/screen.mjs",
-    "./terminal/session-screen": "./src/terminal/session-screen.mjs",
-    "./claude-trust": "./src/claude-trust.mjs",
-    "./terminal/claude-screens": "./src/terminal/claude-screens.mjs",
     "./worktrees": "./src/worktrees.mjs",
     "./bounded-process": "./src/bounded-process.mjs",
     "./rubric-process": "./src/rubric-process.mjs",
     "./run-transitions": "./src/run-transitions.mjs",
     "./reconcile": "./src/reconcile.mjs",
     "./session-model": "./src/session-model.mjs",
-    "./conversation-session": "./src/conversation-session.mjs",
-    "./model-ask": "./src/model-ask.mjs",
     "./otel-attribution": "./src/otel-attribution.mjs",
     "./svg-rasterizer": "./src/svg-rasterizer.mjs",
     "./journal-queries": "./src/journal-queries.mjs",
@@ -41,9 +29,8 @@
     "test": "node ../../scripts/test-workspace.mjs @aof/execution"
   },
   "dependencies": {
+    "@aof/agent-gateway": "workspace:*",
     "@aof/contracts": "workspace:*",
-    "@aof/foundation": "workspace:*",
-    "@xterm/headless": "6.0.0",
-    "node-pty": "1.1.0"
+    "@aof/foundation": "workspace:*"
   }
 }

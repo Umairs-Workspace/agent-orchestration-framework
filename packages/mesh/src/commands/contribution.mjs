@@ -2,7 +2,7 @@
 
 
 // Core supplies configured services; constructing command definitions performs no I/O.
-export function createMeshContribution({ meshIdentityCommand, meshStatusCommand, meshHeartbeatCommand, meshRelayCommand, meshInviteCommand, meshJoinCommand, meshRevokeCommand, meshServeCommand, meshLogsCommand, meshTerminalResumeCommand, meshSessionStartCommand, meshSessionListCommand, meshSessionEndCommand, meshAssignCommand, meshRecoverPushCommand, meshRekeyCommand, meshRepoPublishCommand, meshUiCommand, meshDesktopInstallCommand, meshDesktopRunCommand, meshDesktopStopCommand }) {
+export function createMeshContribution({ meshIdentityCommand, meshStatusCommand, meshHeartbeatCommand, meshRelayCommand, meshInviteCommand, meshJoinCommand, meshRevokeCommand, meshServeCommand, meshGatewayCommand, meshLogsCommand, meshTerminalResumeCommand, meshSessionStartCommand, meshSessionListCommand, meshSessionEndCommand, meshAssignCommand, meshRecoverPushCommand, meshRekeyCommand, meshRepoPublishCommand, meshUiCommand, appInstallCommand, appRunCommand, appStopCommand }) {
 // The mesh feature owns its complete command surface; core only assembles this contribution.
 
 const meshContribution = Object.freeze({
@@ -16,6 +16,7 @@ const meshContribution = Object.freeze({
     meshJoinCommand,
     meshRevokeCommand,
     meshServeCommand,
+    meshGatewayCommand,
     meshLogsCommand,
     meshTerminalResumeCommand,
     meshSessionStartCommand,
@@ -26,9 +27,9 @@ const meshContribution = Object.freeze({
     meshRekeyCommand,
     meshRepoPublishCommand,
     meshUiCommand,
-    meshDesktopInstallCommand,
-    meshDesktopRunCommand,
-    meshDesktopStopCommand,
+    appInstallCommand,
+    appRunCommand,
+    appStopCommand,
   ]),
 });
 

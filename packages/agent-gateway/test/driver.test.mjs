@@ -3,8 +3,8 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } fr
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { createSessionDriver } from "@aof/execution/session-driver";
-import { createNodePtyLoader, createTerminalSpawn, ensureSpawnHelperExecutable, releasePtyAfterTreeTermination } from "@aof/execution/pty";
+import { createSessionDriver } from "@aof/agent-gateway/session-driver";
+import { createNodePtyLoader, createTerminalSpawn, ensureSpawnHelperExecutable, releasePtyAfterTreeTermination } from "@aof/agent-gateway/pty";
 
 test("confirmed tree termination releases ConPTY without enumerating dead/reused PIDs", async () => {
   const original = () => { throw Error("must not enumerate dead console"); };
@@ -32,6 +32,7 @@ test("session driver composes without I/O and uses supplied launch and transcrip
       loadNodePty: async () => { loads++; return { spawn: (...args) => { calls.push(args); return handle; } }; },
       openSessionScreen: assert.fail, ensureWorktreeTrusted: assert.fail,
       buildOtelResourceAttributes: assert.fail, composePhaseBriefInput: assert.fail,
+      resolveExecution: assert.fail, validateExecutionEnvelope: assert.fail,
       OTEL_RESOURCE_ATTRIBUTES_ENV_KEY: "fixture-resource", OTEL_TELEMETRY_ENV_KEY: "fixture-telemetry",
     },
   });
@@ -111,7 +112,7 @@ test("221/01 the launch seam spells --advisor once, beside --model and --effort,
     reportDegrade: assert.fail,
     transcripts: { claudeProjectsDir: assert.fail, readLastAssistantTurn: assert.fail, NEEDS_INPUT_SENTINEL: "s", HUMAN_INPUT_TOOL_NAMES: [] },
     launch: { resolveProvider: () => provider, loadNodePty: assert.fail, openSessionScreen: assert.fail, ensureWorktreeTrusted: assert.fail,
-      buildOtelResourceAttributes: assert.fail, composePhaseBriefInput: assert.fail, OTEL_RESOURCE_ATTRIBUTES_ENV_KEY: "r", OTEL_TELEMETRY_ENV_KEY: "t" },
+      buildOtelResourceAttributes: assert.fail, composePhaseBriefInput: assert.fail, resolveExecution: assert.fail, validateExecutionEnvelope: assert.fail, OTEL_RESOURCE_ATTRIBUTES_ENV_KEY: "r", OTEL_TELEMETRY_ENV_KEY: "t" },
   });
   const session = { model: "claude-opus-4-8", effort: "high" };
   const launch = options => driver.resolveInteractiveDriverLaunch("claude", { env: {}, session, ...options }).args;

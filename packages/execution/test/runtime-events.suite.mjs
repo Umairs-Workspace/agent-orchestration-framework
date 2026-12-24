@@ -4,9 +4,9 @@ import path from "node:path";
 import os from "node:os";
 import { runStore as store } from "./support/run-store.mjs";
 import { resolveExecution } from "../src/runtime-selection.mjs";
-import { normalizeCodexActivity } from "../src/runtime-events.mjs";
-import { codexFixture, reviewFrame, finishFrames } from "./codex-app-server.suite.mjs";
-import { createRuntimeSession } from "../src/runtime-session.mjs";
+import { normalizeCodexActivity } from "@aof/agent-gateway/codex-events";
+import { codexFixture, reviewFrame, finishFrames } from "../../agent-gateway/test/codex-app-server.suite.mjs";
+import { createRuntimeSession } from "@aof/agent-gateway/runtime-session";
 
 const execution = resolveExecution({}, { runtime: "codex", capabilities: { codex: { models: [{ id: "native", model: "native", isDefault: true,
   defaultReasoningEffort: "low", supportedReasoningEfforts: ["low", "medium", "high", "xhigh", "ultra"].map(reasoningEffort => ({ reasoningEffort })) }] } } });

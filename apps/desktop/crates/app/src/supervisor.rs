@@ -11,7 +11,7 @@
 // `cargo test`-covered. This module only turns those decisions into real OS effects:
 // spawn/wait/kill, a timer, a Job Object, a channel. Fleet data still flows through
 // exactly one command — `aof mesh status --json` (ADR-004 d1-2) — and the only other
-// `aof` spawns are LOCAL supervision (ADR-004 d3): the {serve, ui} daemons, the
+// `aof` spawns are LOCAL supervision (ADR-004 d3): the {serve, ui, gateway} daemons, the
 // supplied `work loop` declarations (126/ADR-006), and — since 130/ADR-004 — a
 // declaration's own `--stop`, the request a Stop on its row makes before the tree kill
 // (`taskkill`, the one non-`aof` spawn, the ladder's last rung). No bare-PATH /
@@ -37,7 +37,7 @@ use mesh_desktop_core::status::{parse_status, MeshStatus};
 use mesh_desktop_core::supervision::{
     attaches, classify_exit, is_reserved_id, jittered_backoff_ms, notice_after_start, reconcile, stop_argv,
     stop_refusal_notice, stop_step, CleanExitReason, JitterSource, LiveController, StandingNotice, StopStep,
-    SupervisedChild, MESH_SERVE_ID, MESH_UI_ID, STOP_GRACE_MS,
+    SupervisedChild, AGENT_GATEWAY_ID, MESH_SERVE_ID, MESH_UI_ID, STOP_GRACE_MS,
 };
 
 use tauri::AppHandle;
@@ -148,6 +148,10 @@ impl SupervisorState {
     pub fn ui_signal(&self) -> &'static str {
         self.signal(MESH_UI_ID)
     }
+    /// The local agent-gateway ramp signal, by its reserved id.
+    pub fn gateway_signal(&self) -> &'static str {
+        self.signal(AGENT_GATEWAY_ID)
+    }
     /// The footer's one notice, as the IPC view-model's plain-string `notice`: a standing exit
     /// notice, else the guard's overrun notice (167/ADR-006 — the exit notice outranks it). An
     /// overrun is never shown over the error footer: without a status read there is no budget it
@@ -163,6 +167,7 @@ impl Default for SupervisorState {
         let mut signals = BTreeMap::new();
         signals.insert(MESH_SERVE_ID.to_string(), "stopped");
         signals.insert(MESH_UI_ID.to_string(), "stopped");
+        signals.insert(AGENT_GATEWAY_ID.to_string(), "stopped");
         SupervisorState {
             last_good_status: None,
             is_control_node: false,
@@ -608,25 +613,29 @@ async fn engine_main(
     mut rx: UnboundedReceiver<SupervisorCommand>,
 ) {
 
-    // The two mesh daemons are the supervised set's two STATICALLY SEEDED members
+    // The daemons are the supervised set's STATICALLY SEEDED members
     // (126/ADR-005 §7): they are not supplied, because `mesh status` — the command the
     // supplied rows are read through — is one of them, and a set that included the
     // process the set is read through has a bootstrap with no base case. `mesh ui` runs
     // on every node (started immediately, per SPEC/RESEARCH §3); `mesh serve --serve`
     // only on a control node (started by the poll's role latch once `isControlNode` is
-    // confirmed). Declarations are created and retired by the reconcile, never here.
+    // confirmed), and `mesh gateway --serve` once the same poll answers that this node wants
+    // it. Declarations are created and retired by the reconcile, never here.
     let controllers: Controllers = Arc::new(Mutex::new(HashMap::new()));
     let ui = Arc::new(ChildController::new(SupervisedChild::mesh_ui()));
     let server = Arc::new(ChildController::new(SupervisedChild::mesh_serve()));
+    let gateway = Arc::new(ChildController::new(SupervisedChild::agent_gateway()));
     ui.desired.store(true, Ordering::SeqCst);
     {
         let mut map = controllers.lock().unwrap();
         map.insert(ui.spec.id.clone(), ui.clone());
         map.insert(server.spec.id.clone(), server.clone());
+        map.insert(gateway.spec.id.clone(), gateway.clone());
     }
 
     tokio::spawn(supervise_child(app.clone(), install_dir.clone(), job.clone(), ui.clone(), shared.clone()));
     tokio::spawn(supervise_child(app.clone(), install_dir.clone(), job.clone(), server.clone(), shared.clone()));
+    tokio::spawn(supervise_child(app.clone(), install_dir.clone(), job.clone(), gateway.clone(), shared.clone()));
     tokio::spawn(poll_loop(
         app.clone(),
         install_dir.clone(),
@@ -766,6 +775,7 @@ async fn poll_loop(
 
         // Read the role decision out of the SAME locked update — no second lock (one
         // poll feeds both the render state and the isControlNode role, ADR-004 d1-2).
+        let wants_gateway = parsed.as_ref().is_some_and(|status| status.wants_agent_gateway());
         let is_control = {
             let mut g = shared.lock().unwrap();
             let prior = if g.ever_populated { PriorGoodFrame::Populated } else { PriorGoodFrame::None };
@@ -803,6 +813,18 @@ async fn poll_loop(
                 if !server.held() {
                     server.hold();
                     server.set_desired(true);
+                }
+            }
+        }
+
+        // The gateway's latch, on the server latch's own terms: started once, then held. Turning it
+        // off in the config takes effect at the app's next start; Stop in the window is immediate.
+        if wants_gateway {
+            let gateway = controllers.lock().unwrap().get(AGENT_GATEWAY_ID).cloned();
+            if let Some(gateway) = gateway {
+                if !gateway.held() {
+                    gateway.hold();
+                    gateway.set_desired(true);
                 }
             }
         }

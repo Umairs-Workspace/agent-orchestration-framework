@@ -24,6 +24,7 @@ const invoke = _aofApplication.invoke;
 const listCommands = _aofApplication.listCommands;
 const runCommandFace = _aofApplication.cli.runCommandFace;
 import { withMeshDesktopFixture } from "../../support/mesh-desktop-fixture.mjs";
+import { LOGIN_START_FLAG, SHOW_WINDOW_MARKER } from "@aof/mesh/commands/desktop-layout";
 import { parseLaunchAgent, readLaunchAgentPath, renderLaunchAgent } from "@aof/mesh/commands/desktop-launch-agent";
 
 // 175/02 — a file seam over a map, standing in for `~/Library/LaunchAgents`.
@@ -56,6 +57,9 @@ async function seedBundle(dir) {
   await chmod(inner, 0o755);
   return path.join(dir, "aof-mesh-desktop.app");
 }
+
+// What the Run value holds: the installed exe, quoted, and the flag that starts it in the tray.
+const runValue = (installDir) => `"${path.join(installDir, DESKTOP_APP_EXE)}" --at-login`;
 
 // `reg`'s own sentence for "no such value" — the ONE stderr text that makes a non-zero
 // exit a success, and only for a delete.
@@ -162,12 +166,12 @@ export const meshDesktopAutostartTests = [
         assert.deepEqual(Object.keys(registry.state()), [AUTOSTART_VALUE_NAME], "under the current user's Run key, one value of ours");
         assert.equal(
           registry.state()[AUTOSTART_VALUE_NAME],
-          path.join(installDir, DESKTOP_APP_EXE),
-          "its data is the absolute path of aof-mesh-desktop.exe in that install dir",
+          runValue(installDir),
+          "its data starts aof-mesh-desktop.exe in that install dir, by absolute path, as a login start",
         );
         assert.equal(result.key, AUTOSTART_RUN_KEY, "the render names the key");
         assert.equal(result.valueName, AUTOSTART_VALUE_NAME);
-        assert.equal(result.data, path.join(installDir, DESKTOP_APP_EXE), "and names the path");
+        assert.equal(result.data, runValue(installDir), "and names the path");
 
         // NON-INTERACTIVE: without `/f`, `reg add` on an existing value PROMPTS and hangs
         // a CLI with no console to answer it — the one failure a fake runner cannot show,
@@ -181,7 +185,7 @@ export const meshDesktopAutostartTests = [
     name: "126/04 task00 every prior state of the key, under each flag — writing twice is one entry and two successes; removing an absent value is a success",
     async run() {
       await withMeshDesktopFixture(async ({ installDir }) => {
-        const current = path.join(installDir, DESKTOP_APP_EXE);
+        const current = runValue(installDir);
         const former = path.join(path.dirname(installDir), "former-bin", DESKTOP_APP_EXE);
 
         const cases = [
@@ -234,9 +238,9 @@ export const meshDesktopAutostartTests = [
           const registry = makeFakeRegistry();
           await applyAutostart({ action: "write", platform: "win32", installDir: dir, runner: registry.runner });
           const data = registry.state()[AUTOSTART_VALUE_NAME];
-          assert.equal(data, path.join(dir, DESKTOP_APP_EXE), `${source}: the data is that directory's exe as an absolute path`);
+          assert.equal(data, runValue(dir), `${source}: the data is that directory's exe as an absolute path`);
           assert.notEqual(data, DESKTOP_APP_EXE, `${source}: never the bare exe name`);
-          assert.ok(path.isAbsolute(data), `${source}: never a path relative to anything`);
+          assert.ok(path.isAbsolute(data.slice(1)), `${source}: never a path relative to anything`);
 
           // A second run against the same dir writes the same data and leaves one entry.
           await applyAutostart({ action: "write", platform: "win32", installDir: dir, runner: registry.runner });
@@ -269,7 +273,7 @@ export const meshDesktopAutostartTests = [
         ]) {
           await assert.rejects(
             invoke(
-              "mesh:desktop-install",
+              "app:install",
               { installDir, autostart: true, noAutostart: true, ...artifacts },
               { runner: registry.runner, platform: "win32", ...inertPreflightCtx() },
             ),
@@ -281,7 +285,7 @@ export const meshDesktopAutostartTests = [
       });
 
       // An undeclared flag is the face's own loud `unknown-flag`, before the run.
-      const command = getCommand("mesh:desktop-install");
+      const command = getCommand("app:install");
       assert.equal(command.cli.spec.flags.autostart.type, "boolean", "`--autostart` is a declared boolean");
       assert.equal(command.cli.spec.flags.noAutostart.type, "boolean", "and `--no-autostart` is its own declared boolean — the face has no `--no-` negation");
       assert.equal(command.cli.spec.flags.autostrt, undefined, "`--autostrt` is undeclared, so the face refuses it at the spec-parse");
@@ -289,19 +293,19 @@ export const meshDesktopAutostartTests = [
   },
 
   {
-    name: "126/04 task00 no fifth command — the `mesh:desktop-*` ids are exactly install, run and stop, and the machine face is one document carrying dryRun and the autostart result",
+    name: "126/04 task00 no fifth command — the `app:*` ids are exactly install, run and stop, and the machine face is one document carrying dryRun and the autostart result",
     async run() {
       const ids = listCommands()
         .map((command) => command.id)
-        .filter((id) => id.startsWith("mesh:desktop"))
+        .filter((id) => id.startsWith("app:"))
         .sort();
-      assert.deepEqual(ids, ["mesh:desktop-install", "mesh:desktop-run", "mesh:desktop-stop"], "exactly install, run and stop — the act is a flag, not a fifth door");
+      assert.deepEqual(ids, ["app:install", "app:run", "app:stop"], "exactly install, run and stop — the act is a flag, not a fifth door");
 
       await withMeshDesktopFixture(async ({ installDir, appArtifactPath, bootstrapperArtifactPath }) => {
         const registry = makeFakeRegistry();
-        const command = getCommand("mesh:desktop-install");
+        const command = getCommand("app:install");
         const result = await invoke(
-          "mesh:desktop-install",
+          "app:install",
           { installDir, appArtifact: appArtifactPath, bootstrapperArtifact: bootstrapperArtifactPath, autostart: true, dryRun: true },
           { runner: registry.runner, platform: "win32", ...inertPreflightCtx() },
         );
@@ -387,7 +391,7 @@ export const meshDesktopAutostartTests = [
 
         await assert.rejects(
           invoke(
-            "mesh:desktop-install",
+            "app:install",
             { installDir, appArtifact: appArtifactPath, bootstrapperArtifact: bootstrapperArtifactPath, autostart: true },
             { runner: failing, platform: "win32", ...inertPreflightCtx() },
           ),
@@ -407,11 +411,11 @@ export const meshDesktopAutostartTests = [
     name: "126/04 task01 --dry-run reports the act and performs none of it, on both flags and both faces",
     async run() {
       await withMeshDesktopFixture(async ({ installDir, appArtifactPath, bootstrapperArtifactPath }) => {
-        const command = getCommand("mesh:desktop-install");
+        const command = getCommand("app:install");
         for (const flag of ["autostart", "noAutostart"]) {
           const registry = makeFakeRegistry();
           const result = await invoke(
-            "mesh:desktop-install",
+            "app:install",
             { installDir, appArtifact: appArtifactPath, bootstrapperArtifact: bootstrapperArtifactPath, [flag]: true, dryRun: true },
             { runner: registry.runner, platform: "win32", ...inertPreflightCtx() },
           );
@@ -438,10 +442,10 @@ export const meshDesktopAutostartTests = [
         const { readdir } = await import("node:fs/promises");
         const before = (await readdir(installDir)).sort();
         const registry = makeFakeRegistry();
-        const command = getCommand("mesh:desktop-install");
+        const command = getCommand("app:install");
 
         const result = await invoke(
-          "mesh:desktop-install",
+          "app:install",
           { installDir, appArtifact: appArtifactPath, bootstrapperArtifact: bootstrapperArtifactPath, autostart: true, dryRun: true },
           { runner: registry.runner, platform: "win32", ...inertPreflightCtx() },
         );
@@ -453,7 +457,7 @@ export const meshDesktopAutostartTests = [
 
         // `--no-autostart --dry-run` names instead the value that would be removed.
         const removal = await invoke(
-          "mesh:desktop-install",
+          "app:install",
           { installDir, appArtifact: appArtifactPath, bootstrapperArtifact: bootstrapperArtifactPath, noAutostart: true, dryRun: true },
           { runner: registry.runner, platform: "win32", ...inertPreflightCtx() },
         );
@@ -461,7 +465,7 @@ export const meshDesktopAutostartTests = [
 
         // `--dry-run` with NEITHER flag still names what would be installed and touches nothing.
         const neither = await invoke(
-          "mesh:desktop-install",
+          "app:install",
           { installDir, appArtifact: appArtifactPath, bootstrapperArtifact: bootstrapperArtifactPath, dryRun: true },
           { runner: registry.runner, platform: "win32", ...inertPreflightCtx() },
         );
@@ -473,7 +477,7 @@ export const meshDesktopAutostartTests = [
         // what it would install has nothing to report.
         await assert.rejects(
           invoke(
-            "mesh:desktop-install",
+            "app:install",
             { installDir, appArtifact: path.join(installDir, "absent.exe"), bootstrapperArtifact: bootstrapperArtifactPath, dryRun: true },
             { runner: registry.runner, platform: "win32", ...inertPreflightCtx() },
           ),
@@ -486,13 +490,13 @@ export const meshDesktopAutostartTests = [
   {
     name: "126/04 task01 the bijection probe performs no act — the artifact refusal fires before any registry path, and no preflight probe runs behind it",
     async run() {
-      // The gate spawns `aof mesh desktop install --json` with no artifact.
+      // The gate spawns `aof app install --json` with no artifact.
       const registry = makeFakeRegistry();
       let claudeCalls = 0;
       let workspaceCalls = 0;
       await assert.rejects(
         invoke(
-          "mesh:desktop-install",
+          "app:install",
           {},
           {
             runner: registry.runner,
@@ -559,7 +563,7 @@ export const meshDesktopAutostartTests = [
           const registry = makeFakeRegistry();
           await assert.rejects(
             invoke(
-              "mesh:desktop-install",
+              "app:install",
               { installDir, appArtifact: appArtifactPath, bootstrapperArtifact: bootstrapperArtifactPath, [flag]: true },
               { runner: registry.runner, platform: "linux", ...inertPreflightCtx() },
             ),
@@ -596,7 +600,7 @@ export const meshDesktopAutostartTests = [
         const registry = makeFakeRegistry();
         await assert.rejects(
           invoke(
-            "mesh:desktop-install",
+            "app:install",
             { installDir, appArtifact: appArtifactPath, bootstrapperArtifact: bootstrapperArtifactPath, autostart: true },
             { runner: registry.runner, platform: "linux", ...inertPreflightCtx() },
           ),
@@ -613,7 +617,7 @@ export const meshDesktopAutostartTests = [
       // The flag contradiction is the refusal that needs NO platform injection, so it
       // drives the whole face — the same `refuse()` shape every other coded refusal in
       // this module uses, and the same envelope the platform refusal takes.
-      const command = getCommand("mesh:desktop-install");
+      const command = getCommand("app:install");
       const { logs } = await captureConsole(async () => {
         await runCommandFace(command, ["--autostart", "--no-autostart", "--json"], {});
       });
@@ -641,7 +645,7 @@ export const meshDesktopAutostartTests = [
         const runner = makeAnsweringRunner({ stdout: "", stderr: "", code: 0 });
         const PATH = "/Users/u/.nvm/versions/node/v24.14.1/bin:/usr/bin:/bin";
         const result = await invoke(
-          "mesh:desktop-install",
+          "app:install",
           { installDir, appArtifact: bundle, autostart: true },
           { platform: "darwin", home, env: { PATH }, files: files.seam, runner: runner.runner, ...inertPreflightCtx() },
         );
@@ -649,7 +653,7 @@ export const meshDesktopAutostartTests = [
         const plist = parseLaunchAgent(files.read(plistPath));
         assert.ok(plist, "the plist was written and parses");
         assert.equal(plist.Label, "com.aof.mesh.desktop");
-        assert.deepEqual(plist.ProgramArguments, [path.join(installDir, "aof-mesh-desktop.app", "Contents", "MacOS", "AOF Desktop")]);
+        assert.deepEqual(plist.ProgramArguments, [path.join(installDir, "aof-mesh-desktop.app", "Contents", "MacOS", "AOF Desktop"), "--at-login"]);
         assert.equal(plist.RunAtLoad, true);
         assert.equal(plist.LimitLoadToSessionType, "Aqua");
         assert.equal(plist.ProcessType, "Interactive");
@@ -667,7 +671,7 @@ export const meshDesktopAutostartTests = [
     async run() {
       await withMeshDesktopFixture(async ({ installDir, home, artifactsDir }) => {
         const result = await invoke(
-          "mesh:desktop-install",
+          "app:install",
           { installDir, appArtifact: await seedBundle(artifactsDir), noAutostart: true },
           { platform: "darwin", home, env: { PATH: "/usr/bin" }, files: makeFakeFiles().seam, runner: inertDarwinRunner, ...inertPreflightCtx() },
         );
@@ -685,7 +689,7 @@ export const meshDesktopAutostartTests = [
         const { readdir } = await import("node:fs/promises");
         const before = (await readdir(installDir)).sort();
         await assert.rejects(
-          invoke("mesh:desktop-install", { installDir, appArtifact: await seedBundle(artifactsDir), autostart: true }, { platform: "linux", ...inertPreflightCtx() }),
+          invoke("app:install", { installDir, appArtifact: await seedBundle(artifactsDir), autostart: true }, { platform: "linux", ...inertPreflightCtx() }),
           (error) => {
             assert.equal(error.code, "autostart-unsupported-platform");
             assert.ok(error.message.includes("`linux`"), error.message);
@@ -715,7 +719,7 @@ export const meshDesktopAutostartTests = [
           const files = makeFakeFiles();
           if (row.before !== "absent") {
             const priorPath = row.before === "old" ? "/usr/bin:/bin" : current;
-            files.seed(plistPath, renderLaunchAgent({ label: "com.aof.mesh.desktop", executable, path: priorPath }));
+            files.seed(plistPath, renderLaunchAgent({ label: "com.aof.mesh.desktop", executable, args: ["--at-login"], path: priorPath }));
           }
           const result = await applyAutostart({
             action: row.flag === "autostart" ? "write" : "remove",
@@ -737,7 +741,7 @@ export const meshDesktopAutostartTests = [
       await withMeshDesktopFixture(async ({ installDir, home, artifactsDir }) => {
         const files = makeFakeFiles();
         const result = await invoke(
-          "mesh:desktop-install",
+          "app:install",
           { installDir, appArtifact: await seedBundle(artifactsDir), autostart: true, dryRun: true },
           { platform: "darwin", home, env: { PATH: "/usr/bin" }, files: files.seam, runner: inertDarwinRunner, ...inertPreflightCtx() },
         );
@@ -747,6 +751,24 @@ export const meshDesktopAutostartTests = [
         assert.equal(files.read(plistPath), null, "no plist exists");
         assert.equal(files.writes(), 0, "and nothing was written");
       }, { seedArtifacts: false });
+    },
+  },
+
+  // The CLI writes the flag and the marker, and the app reads them: one spelling on each side.
+  {
+    name: "login start · the app reads the flag and the marker the CLI writes, and its window is created hidden",
+    async run() {
+      const { readFile } = await import("node:fs/promises");
+      const app = new URL("../../../apps/desktop/crates/", import.meta.url);
+      const launch = await readFile(new URL("core/src/launch.rs", app), "utf8");
+      assert.ok(launch.includes(`LOGIN_START_FLAG: &str = "${LOGIN_START_FLAG}"`), "the flag");
+      assert.ok(launch.includes(`SHOW_WINDOW_MARKER: &str = "${SHOW_WINDOW_MARKER}"`), "the marker");
+      // macOS has its own window list, which replaces the shared one.
+      for (const config of ["tauri.conf.json", "tauri.macos.conf.json"]) {
+        const { app: { windows } } = JSON.parse(await readFile(new URL(`app/${config}`, app), "utf8"));
+        assert.deepEqual(windows.map((w) => w.visible), [false], `${config}: a login start never flashes the window`);
+      }
+      assert.match(await readFile(new URL("app/src/main.rs", app), "utf8"), /^#!\[cfg_attr\(not\(debug_assertions\), windows_subsystem = "windows"\)\]$/m, "no console window on Windows");
     },
   },
 

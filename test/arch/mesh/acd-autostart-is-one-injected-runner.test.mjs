@@ -133,10 +133,10 @@ export const archTests = [
       assert.match(applyBody, /admitAutostartPlatform\(options\.platform\)/, "the act is handed the platform it was given");
 
       // A FLAG on the existing verb, not a fifth door.
-      const ids = listCommands().map((command) => command.id).filter((id) => id.startsWith("mesh:desktop")).sort();
-      assert.deepEqual(ids, ["mesh:desktop-install", "mesh:desktop-run", "mesh:desktop-stop"], "no fifth mesh:desktop-* command");
+      const ids = listCommands().map((command) => command.id).filter((id) => id.startsWith("app:")).sort();
+      assert.deepEqual(ids, ["app:install", "app:run", "app:stop"], "no fifth app:* command");
 
-      const install = getCommand("mesh:desktop-install");
+      const install = getCommand("app:install");
       for (const flag of ["autostart", "noAutostart", "dryRun"]) {
         assert.equal(install.cli.spec.flags[flag]?.type, "boolean", `\`${flag}\` is a DECLARED boolean — the face has no \`--no-\` negation`);
       }
@@ -301,7 +301,7 @@ export const archTests = [
       );
 
       // IT FAILS CLOSED AT THE VERB, not one call wide. `126/06` wrapped exactly one call,
-      // so a throw from anywhere else escaped into the face — and on `mesh:desktop-run`
+      // so a throw from anywhere else escaped into the face — and on `app:run`
       // that lands AFTER the app has been spawned detached.
       const runBody = functionBody(preflightRegion, "async function runPreflight");
       assert.ok(runBody != null, "runPreflight's region was found");

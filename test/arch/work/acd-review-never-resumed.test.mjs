@@ -29,8 +29,10 @@ function reviewWithTrust(events, { lane, trusted = false }) {
       },
       readRepositoryApprovals: async () => ({ trusted }),
     },
-    agentSessionDriverServices: {
-      async driveInteractiveClaudeSession(brief, { ptySpawn, env }) {
+    agentSessionDriverServices: {},
+    runtimeSessionServices: {
+      async drive(brief, { runtime, ptySpawn, env }) {
+        assert.equal(runtime, "claude");
         events.push("launch");
         const pty = await ptySpawn("claude", [], { cwd: brief.worktreeCwd, env });
         pty.write(brief.command);

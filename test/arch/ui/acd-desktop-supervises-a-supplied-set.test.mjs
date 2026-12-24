@@ -24,7 +24,7 @@
 //      makes joins the Job Object, and the working directory comes from the child's own
 //      `cwd` and from nowhere else (task 02).
 //   6. ONE poll interval and no second cadence: the role latch still starts the server
-//      once, a declaration row never does, and the UI daemon is still started immediately.
+//      once (and the agent gateway, off its own answer), a declaration row never does, and the UI daemon is still started immediately.
 //   7. ADR-005 §6 (AMENDED) — a reconcile runs only on an ANSWER. `ok: false` and a
 //      missing `declarations` key both leave the supervised set alone, because an
 //      unreadable store read as "this node declares nothing" would stop everything.
@@ -420,8 +420,10 @@ export const archTests = [
       // never by a declaration row, which the reconcile could not name anyway (the reserved
       // ids are its blind spot) but which is asserted here as the shell's property too.
       const latchStarts = [...poll.matchAll(/set_desired\(true\)/g)];
-      assert.equal(latchStarts.length, 1, "the poll starts exactly one child, once");
+      assert.equal(latchStarts.length, 2, "the poll starts exactly two children, once each: the server and the agent gateway");
       assert.match(poll, /if !server\.held\(\)[\s\S]{0,120}server\.hold\(\)/, "and it latches, so a manual Stop is never overridden by the next poll");
+      // The agent gateway latches the same way, off its own answer in the same document and never off the role.
+      assert.match(poll, /if wants_gateway \{[\s\S]{0,120}AGENT_GATEWAY_ID[\s\S]{0,80}if let Some\(gateway\)[\s\S]{0,60}if !gateway\.held\(\)[\s\S]{0,60}gateway\.hold\(\)/, "the gateway latches on its own answer");
 
       // The UI daemon is still started immediately, at engine start, off no poll at all.
       const engine = functionBody(supervisor, "engine_main");

@@ -71,7 +71,7 @@ body {
 /* ---- Control bar (LOCAL process health) ---- */
 .controlbar {
   flex:none; background:var(--layer); border-bottom:1px solid var(--stroke);
-  display:flex; align-items:center; gap:13px; padding:10px 14px;
+  display:flex; flex-wrap:wrap; align-items:center; gap:10px 13px; padding:10px 14px;
 }
 .proc { display:flex; align-items:center; gap:8px; }
 .proc-label { font-size:12px; white-space:nowrap; color:var(--text-2); }

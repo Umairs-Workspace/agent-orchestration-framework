@@ -9,7 +9,7 @@
 // Every binding the registry spread for a suite is spread here — including both of the two
 // that four suites in this tree export, which a one-binding-per-file index would halve.
 
-// milestone 36 / story 03 — the `aof mesh desktop install|run` CLI-only nested verbs (ADR-003):
+// milestone 36 / story 03 — the `aof app install|run` CLI-only nested verbs (ADR-003):
 // verb dispatch + --json single-envelope + no mesh:* id (task 00); the staged-then-swap idempotent
 // install into $HOME/.aof/bin + WebView2 bootstrapper placed file + friendly-refusal matrix (task 01);
 // co-located discovery + detached launch + not-installed refusal (task 02). Node-side @executable;
@@ -17,7 +17,7 @@
 import { meshDesktopDispatchTests } from "./mesh-desktop-dispatch.test.mjs";
 import { meshDesktopInstallTests } from "./mesh-desktop-install.test.mjs";
 import { meshDesktopRunTests } from "./mesh-desktop-run.test.mjs";
-// TECH_DEBT 20(b) — `aof mesh desktop stop`, the programmatic exit the supervisor
+// TECH_DEBT 20(b) — `aof app stop`, the programmatic exit the supervisor
 // never had. Both process seams are injected, so this suite never enumerates or
 // terminates a real process (it runs beside a live supervisor on the control node).
 import { meshDesktopStopTests } from "./mesh-desktop-stop.test.mjs";

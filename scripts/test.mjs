@@ -2,6 +2,7 @@ import { tests as ownedCoreTests } from "../packages/core/test/index.mjs";
 import { tests as ownedDiagramsTests } from "../packages/diagrams/test/index.mjs";
 import { tests as ownedDiagramsUiTests } from "../packages/diagrams-ui/test/index.mjs";
 import { tests as ownedExecutionTests } from "../packages/execution/test/index.mjs";
+import { tests as ownedAgentGatewayTests } from "../packages/agent-gateway/test/index.mjs";
 import { tests as ownedIntegrationHyperagentTests } from "../packages/integration-hyperagent/test/index.mjs";
 import { tests as ownedIntegrationNotionTests } from "../packages/integration-notion/test/index.mjs";
 import { tests as ownedMeshTests } from "../packages/mesh/test/index.mjs";
@@ -43,6 +44,7 @@ import { tests as archCommandTests } from "../test/arch/command/index.mjs";
 import { tests as archDiagramsTests } from "../test/arch/diagrams/index.mjs";
 import { tests as archExamplesTests } from "../test/arch/examples/index.mjs";
 import { tests as archGradeTests } from "../test/arch/grade/index.mjs";
+import { tests as archGatewayTests } from "../test/arch/gateway/index.mjs";
 import { tests as archGraphTests } from "../test/arch/graph/index.mjs";
 import { tests as archLoopTests } from "../test/arch/loop/index.mjs";
 import { tests as archMemoryTests } from "../test/arch/memory/index.mjs";
@@ -108,6 +110,7 @@ export const tests = [
   ...ownedDiagramsTests,
   ...ownedDiagramsUiTests,
   ...ownedExecutionTests,
+  ...ownedAgentGatewayTests,
   ...ownedIntegrationHyperagentTests,
   ...ownedIntegrationNotionTests,
   ...ownedMeshTests,
@@ -128,6 +131,7 @@ export const tests = [
   ...archDiagramsTests,
   ...archExamplesTests,
   ...archGradeTests,
+  ...archGatewayTests,
   ...archGraphTests,
   ...archLoopTests,
   ...archMemoryTests,

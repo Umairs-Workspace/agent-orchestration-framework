@@ -22,12 +22,9 @@ import { defaultWorkspace as _aofWorkspace } from "aof/workspace-services";
 //      OTHER observes agreement, or it observes drift. The reference check catches a
 //      duplicated-then-drifted definition structurally; this one runs over the real
 //      driver, on the payload the driver actually spawned.
-//   3. TWO of the seventeen are consumed INWARD by the sink's own remaining handler
-//      code — `defaultSpawnRuntime` is `createMeshWorkerExecutionHandler`'s
-//      `spawnRuntime` default, and `driveInteractiveClaudeSession` is
-//      `createMeshWorkerTerminalResumeHandler`'s `spawnRuntime` default — so the sink
-//      carries an `import` of both AS
-//      WELL AS the `export … from` line, a re-export binding no local name (ADR-010 §17a).
+//   3. NONE of the seventeen is consumed INWARD by the sink's own remaining handler code.
+//      Two were, as the handlers' `spawnRuntime` defaults (ADR-010 §17a); both now default
+//      to `driveSession`, which starts every session at the runtime door.
 //      That count is NOT typed into a lane below: VERIFICATION F-01 was a third inward
 //      consumer the story's own hand-count missed, so the inward set is DERIVED from the
 //      sink's body and the sites that evaluate at construction are constructed for real.
@@ -691,8 +688,8 @@ export const agentSessionDriverDoorTests = [
 
       assert.deepEqual(
         consumedInward.sort(),
-        ["defaultSpawnRuntime", "driveInteractiveClaudeSession"],
-        "the sink consumes exactly the two remaining ADR-015 §2 inward names",
+        [],
+        "the sink consumes no driver name inward: it drives through the runtime door",
       );
       const unbound = consumedInward.filter((name) => !imported.includes(name));
       assert.deepEqual(
@@ -701,11 +698,9 @@ export const agentSessionDriverDoorTests = [
         `every re-exported name the sink's own body still uses must ALSO be imported back, or it is a ReferenceError at that site: ${unbound.join(", ")} used but not imported`,
       );
 
-      // The derivation is a FLOOR too: a body-scan that stopped scanning would report a
-      // perfect empty set. The two remaining consumers are the known minimum.
-      for (const name of ["defaultSpawnRuntime", "driveInteractiveClaudeSession"]) {
-        assert.ok(consumedInward.includes(name), `${name} is a known inward consumer and the derivation must find it`);
-      }
+      // The derivation needs a FLOOR: a body-scan that stopped scanning would report a perfect
+      // empty set. The scanned body must still hold the one way the sink starts a session.
+      assert.match(body, /const driveSession = \([^)]*\) => runtimeSessionServices\.drive\(/u, "the worker's sessions start at the runtime door");
     },
   },
   {
@@ -871,7 +866,7 @@ export const agentSessionDriverDoorTests = [
       const naming = [];
       for (const rel of testFiles) {
         const source = await readFile(path.join(repoRoot, rel), "utf8");
-        if (source.includes("agent-session-driver") || source.includes("packages/execution/src/session-driver") || source.includes('"packages", "execution", "src", "session-driver.mjs"') || /_aofSessions\.agentSessionDriver\./u.test(source)) naming.push(rel);
+        if (source.includes("agent-session-driver") || source.includes("packages/agent-gateway/src/session-driver") || source.includes('"packages", "agent-gateway", "src", "session-driver.mjs"') || /_aofSessions\.agentSessionDriver\./u.test(source)) naming.push(rel);
       }
       assert.ok(testFiles.length > 300, `the test tree was actually walked (non-vacuous): ${testFiles.length} files`);
       assert.deepEqual(naming.sort(), NAMES_THE_NEW_MODULE, "the closed ADR-015 §2 allowlist includes every later driver consumer by name and reason");
@@ -884,7 +879,7 @@ export const agentSessionDriverDoorTests = [
       const named = [];
       for (const member of suites) {
         const source = await readFile(path.join(repoRoot, member.rel), "utf8");
-        const hits = (source.match(/agent-session-driver|packages\/execution\/src\/session-driver|"packages", "execution", "src", "session-driver\.mjs"|_aofSessions\.agentSessionDriver\./g) ?? []).length;
+        const hits = (source.match(/agent-session-driver|packages\/agent-gateway\/src\/session-driver|"packages", "agent-gateway", "src", "session-driver\.mjs"|_aofSessions\.agentSessionDriver\./g) ?? []).length;
         (hits === 0 ? zeroMention : named).push(member.rel);
       }
       // DERIVED, WITH A FLOOR. The property is per member — each suite in the zero-mention class
@@ -892,7 +887,7 @@ export const agentSessionDriverDoorTests = [
       // census the same walk produced, which is what the retyped 44 and 48 were standing in for.
       for (const rel of zeroMention) {
         const source = await readFile(path.join(repoRoot, rel), "utf8");
-        assert.equal((source.match(/agent-session-driver|packages\/execution\/src\/session-driver|"packages", "execution", "src", "session-driver\.mjs"|_aofSessions\.agentSessionDriver\./g) ?? []).length, 0, `${rel} names the driver zero times`);
+        assert.equal((source.match(/agent-session-driver|packages\/agent-gateway\/src\/session-driver|"packages", "agent-gateway", "src", "session-driver\.mjs"|_aofSessions\.agentSessionDriver\./g) ?? []).length, 0, `${rel} names the driver zero times`);
       }
       assert.equal(zeroMention.length + named.length, suites.length, "the two classes partition the census exhaustively");
       assert.ok(zeroMention.length >= 44, `at least 44 census suites name the new module zero times (got ${zeroMention.length})`);

@@ -50,7 +50,7 @@ const WAVE = "packages/work-loop/src/wave.mjs";
 
 // The modules a lane drive must never run inside the loop's process (ADR-005 §5).
 export const DRIVER_MODULES = Object.freeze(["agent-session-driver.mjs", "session-driver.mjs", "pty.mjs", "claude-trust.mjs"]);
-export const DRIVER_PACKAGES = Object.freeze(["node-pty", "@aof/execution/session-driver", "@aof/execution/pty", "@aof/execution/claude-trust"]);
+export const DRIVER_PACKAGES = Object.freeze(["node-pty", "@aof/agent-gateway/session-driver", "@aof/agent-gateway/pty", "@aof/agent-gateway/claude-trust"]);
 // The modules that own the partition (ADR-001 §3, 71/ADR-006).
 export const PARTITION_MODULES = Object.freeze(["ready-wave.mjs", "story-contract.mjs"]);
 

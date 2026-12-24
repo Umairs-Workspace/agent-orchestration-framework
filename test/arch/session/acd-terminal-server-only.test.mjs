@@ -52,12 +52,14 @@ export const archTests = [
   {
     name: "arch/ADR-003: native terminal and WebSocket dependencies belong to runtime owners",
     run: async () => {
+      const gateway = await readJson("packages/agent-gateway/package.json");
       const execution = await readJson("packages/execution/package.json");
       const server = await readJson("packages/server/package.json");
       const ui = await readJson("apps/ui/package.json");
       const uiDeps = { ...ui.dependencies, ...ui.devDependencies };
 
-      assert.ok(execution.dependencies["node-pty"], "execution owns the native terminal runtime");
+      assert.ok(gateway.dependencies["node-pty"], "the agent gateway owns the native terminal runtime");
+      assert.ok(!execution.dependencies["node-pty"], "execution reaches a PTY only through the agent gateway");
       assert.ok(server.dependencies["ws"], "server owns the WebSocket runtime");
       assert.ok(!uiDeps["node-pty"], "apps/ui/package.json does NOT depend on node-pty");
       assert.ok(!uiDeps["ws"], "apps/ui/package.json does NOT depend on ws");

@@ -21,20 +21,25 @@
 // (acd-desktop-read-only-fleet). "Open web UI" launches a browser at the running UI's
 // local URL — not an `aof` spawn.
 
+// A windowed program, so Windows opens no console beside it: closing that console would end the app.
+// A debug build keeps its console for its output.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod cpu_sample;
 mod supervisor;
 
 use mesh_desktop_core::icon::{icon_state, AppSupervisionState, FleetSummary, ServerProcessState};
+use mesh_desktop_core::launch::{opens_window, SHOW_WINDOW_MARKER};
 use mesh_desktop_core::read_only_inventory::{window_affordance_inventory, ALLOWED_MESH_VERBS};
 use mesh_desktop_core::tray_menu::{
-    menu_needs_replacing, tray_menu, FleetHeaderSummary, MenuItem as CoreMenuItem, MenuItemId,
+    menu_needs_replacing, tray_menu, FleetHeaderSummary, GatewayState, MenuItem as CoreMenuItem, MenuItemId,
     MenuItemKind, Role, ServerState, UiState, WindowVisibility,
 };
 use mesh_desktop_core::view_model::node_rows;
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use mesh_desktop_core::supervision::{MESH_SERVE_ID, MESH_UI_ID};
+use mesh_desktop_core::supervision::{AGENT_GATEWAY_ID, MESH_SERVE_ID, MESH_UI_ID};
 use supervisor::{Reaper, SharedState, SupervisorCommand, SupervisorState};
 use tauri::menu::{Menu, MenuItem as TauriMenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -86,6 +91,7 @@ struct IpcViewModel {
     render_state: &'static str,
     server_state: &'static str,
     ui_state: &'static str,
+    gateway_state: &'static str,
     ui_url: String,
     /// The last named clean-exit-1 reason surfaced to the operator (ui-build-missing /
     /// EADDRINUSE / launcher-already-running), or `None` — so the "surface the message"
@@ -131,6 +137,7 @@ fn get_view_model(state: State<AppState>) -> IpcViewModel {
         render_state: g.render_state.as_str(),
         server_state: g.server_signal(),
         ui_state: g.ui_signal(),
+        gateway_state: g.gateway_signal(),
         ui_url: g.ui_url.clone(),
         notice: g.notice(),
         loops,
@@ -149,7 +156,7 @@ fn stop_loop(state: State<AppState>, id: String) {
 }
 
 /// IPC command: start the LOCAL Mesh server (`aof mesh serve --serve`) on THIS machine
-/// — routed to the engine's real spawn. Local supervision only ({status, serve, ui}
+/// — routed to the engine's real spawn. Local supervision only ({status, serve, ui, gateway}
 /// allow-list, ADR-004 d3); never a fleet mutation.
 #[tauri::command]
 fn start_mesh_server(state: State<AppState>) {
@@ -174,6 +181,19 @@ fn start_mesh_ui(state: State<AppState>) {
 #[tauri::command]
 fn stop_mesh_ui(state: State<AppState>) {
     let _ = state.tx.send(SupervisorCommand::Stop(MESH_UI_ID.to_string()));
+}
+
+/// IPC command: start the LOCAL agent gateway (`aof mesh gateway --serve`) — local supervision only.
+#[tauri::command]
+fn start_agent_gateway(state: State<AppState>) {
+    debug_assert!(ALLOWED_MESH_VERBS.contains(&"gateway"));
+    let _ = state.tx.send(SupervisorCommand::Start(AGENT_GATEWAY_ID.to_string()));
+}
+
+/// IPC command: stop the LOCAL agent gateway, and with it the sessions it started.
+#[tauri::command]
+fn stop_agent_gateway(state: State<AppState>) {
+    let _ = state.tx.send(SupervisorCommand::Stop(AGENT_GATEWAY_ID.to_string()));
 }
 
 /// IPC command: open the RUNNING `aof mesh ui` at its real local URL in the default
@@ -238,6 +258,23 @@ fn hide_to_tray(app: AppHandle, state: State<AppState>) {
     }
 }
 
+/// Bring the main window back: a second start, a click on the tray icon or on the app itself.
+fn show_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+        if let Some(state) = app.try_state::<AppState>() {
+            state
+                .shared
+                .lock()
+                .expect("supervisor state mutex poisoned")
+                .window_visible = true;
+            supervisor::refresh_tray(app, &state.shared);
+        }
+    }
+}
+
 /// Show/Hide the main window and reflect the new visibility in the state + tray label.
 fn do_toggle_window(app: &AppHandle, shared: &SharedState) {
     if let Some(window) = app.get_webview_window("main") {
@@ -272,7 +309,7 @@ fn tray_menu_items(s: &SupervisorState) -> Vec<CoreMenuItem> {
         None => FleetHeaderSummary::Loading,
     };
 
-    tray_menu(role, server, ui, window, fleet)
+    tray_menu(role, server, ui, GatewayState::from_signal(s.gateway_signal()), window, fleet)
 }
 
 /// Build the native tray menu from the core's descriptor — this function only translates
@@ -283,8 +320,9 @@ fn build_tray_menu(app: &AppHandle, items: &[CoreMenuItem]) -> tauri::Result<Men
     for item in items {
         match item.kind {
             MenuItemKind::Header => {
-                // A disabled emphasis first item (DESIGN §Surface 2 region 1 "quiet").
-                let header = TauriMenuItem::with_id(app, "header", &item.label, false, None::<&str>)?;
+                // A disabled line (DESIGN §Surface 2 region 1 "quiet"): the fleet's, then the gateway's.
+                let id = if item.id == MenuItemId::GatewayStatus { "gateway-status" } else { "header" };
+                let header = TauriMenuItem::with_id(app, id, &item.label, false, None::<&str>)?;
                 builder.append(&header)?;
             }
             MenuItemKind::Action => {
@@ -378,24 +416,12 @@ pub fn rebuild_tray(app: &AppHandle, shared: &SharedState) {
 fn main() {
     tauri::Builder::default()
         // Single-instance guard (registered FIRST, per the plugin's ordering rule): a
-        // second `aof mesh desktop run` fires this callback IN THE FIRST instance
+        // second `aof app run` fires this callback IN THE FIRST instance
         // (then exits) instead of standing up a duplicate tray + a duplicate
         // supervisor tree. The first instance responds by un-hiding + focusing its
         // window — the ambient-tray "there is only ever one of me" contract.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
-                if let Some(state) = app.try_state::<AppState>() {
-                    state
-                        .shared
-                        .lock()
-                        .expect("supervisor state mutex poisoned")
-                        .window_visible = true;
-                    supervisor::refresh_tray(app, &state.shared);
-                }
-            }
+            show_window(app);
         }))
         .invoke_handler(tauri::generate_handler![
             get_view_model,
@@ -403,6 +429,8 @@ fn main() {
             stop_mesh_server,
             start_mesh_ui,
             stop_mesh_ui,
+            start_agent_gateway,
+            stop_agent_gateway,
             stop_loop,
             open_web_ui,
             toggle_window,
@@ -441,10 +469,17 @@ fn main() {
 
             let shared: SharedState = Arc::new(Mutex::new(SupervisorState::default()));
             if let Some(window) = app.get_webview_window("main") {
+                // The window is created hidden, so a login start never flashes it.
+                let asked_for = std::fs::remove_file(install_dir.join(SHOW_WINDOW_MARKER)).is_ok();
+                let opens = opens_window(std::env::args_os().map(|arg| arg.to_string_lossy().into_owned()), asked_for);
+                if opens {
+                    let _ = window.show();
+                    let _ = window.set_focus();
+                }
                 shared
                     .lock()
                     .expect("supervisor state mutex poisoned")
-                    .window_visible = window.is_visible().unwrap_or(true);
+                    .window_visible = opens;
             }
 
             // Start the LIVE supervisor engine: the `mesh status --json` poll, the
@@ -453,7 +488,7 @@ fn main() {
             let (tx, reaper) = supervisor::spawn_engine(handle.clone(), install_dir, shared.clone());
             app.manage(AppState { shared: shared.clone(), tx, reaper });
 
-            // A terminate request is a Quit (175/ADR-001 §4): `aof mesh desktop stop` sends
+            // A terminate request is a Quit (175/ADR-001 §4): `aof app stop` sends
             // SIGTERM, and it takes the same `app.exit(0)` the tray's Quit takes, so the reap
             // runs on `RunEvent::Exit` either way.
             #[cfg(unix)]
@@ -549,20 +584,7 @@ fn main() {
                         ..
                     } = event
                     {
-                        let app = tray.app_handle();
-                        if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.unminimize();
-                            let _ = window.show();
-                            let _ = window.set_focus();
-                            if let Some(state) = app.try_state::<AppState>() {
-                                state
-                                    .shared
-                                    .lock()
-                                    .expect("supervisor state mutex poisoned")
-                                    .window_visible = true;
-                                supervisor::refresh_tray(app, &state.shared);
-                            }
-                        }
+                        show_window(tray.app_handle());
                     }
                 })
                 .build(app)?;
@@ -577,7 +599,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building the aof mesh desktop app")
+        .expect("error while building the AOF desktop app")
         .run(|app, event| match event {
             // Ambient residency, the exit half (RESEARCH §1): an IMPLICIT exit (all
             // windows gone) is prevented so the app stays resident in the tray. An
@@ -590,6 +612,9 @@ fn main() {
             // all: tao's `applicationWillTerminate` arrives as `RunEvent::Exit` directly.
             #[cfg(not(target_os = "macos"))]
             RunEvent::ExitRequested { code: None, api, .. } => api.prevent_exit(),
+            // Opening the running app from Finder or Spotlight, or by `aof app run`, shows its window.
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen { .. } => show_window(app),
             // Every exit path ends here — Quit, a SIGTERM, an OS quit — so the reap runs here:
             // the supervised process groups are taken down before the process goes (ADR-001).
             RunEvent::Exit => {

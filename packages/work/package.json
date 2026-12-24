@@ -144,6 +144,7 @@
     "test": "node ../../scripts/test-workspace.mjs @aof/work"
   },
   "dependencies": {
+    "@aof/agent-gateway": "workspace:*",
     "@aof/contracts": "workspace:*",
     "@aof/foundation": "workspace:*",
     "ajv": "^8.20.0",

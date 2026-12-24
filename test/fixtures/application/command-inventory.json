@@ -2975,6 +2975,33 @@
     }
   },
   {
+    "id": "mesh:gateway",
+    "input": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "mesh",
+        "gateway"
+      ],
+      "spec": {
+        "usage": "aof mesh gateway [--serve] [--workspace <path|id>] [--json]",
+        "flags": {
+          "serve": {
+            "type": "boolean",
+            "description": "run the agent gateway service in the foreground"
+          },
+          "workspace": {
+            "type": "string",
+            "description": "target workspace: a path, or a registered workspace id"
+          }
+        }
+      }
+    }
+  },
+  {
     "id": "mesh:logs",
     "input": {
       "type": "object",
@@ -3384,7 +3411,7 @@
     }
   },
   {
-    "id": "mesh:desktop-install",
+    "id": "app:install",
     "input": {
       "type": "object",
       "properties": {
@@ -3411,17 +3438,16 @@
     },
     "cli": {
       "route": [
-        "mesh",
-        "desktop",
+        "app",
         "install"
       ],
       "spec": {
-        "usage": "aof mesh desktop install [--app-artifact <path>] [--bootstrapper-artifact <path>] [--install-dir <dir>] [--autostart|--no-autostart] [--dry-run] [--json]",
+        "usage": "aof app install [--app-artifact <path>] [--bootstrapper-artifact <path>] [--install-dir <dir>] [--autostart|--no-autostart] [--dry-run] [--json]",
         "workspace": false,
         "flags": {
           "appArtifact": {
             "type": "string",
-            "description": "path to the packaged desktop app artifact"
+            "description": "path to the packaged desktop app; left out, the app already in place is used"
           },
           "bootstrapperArtifact": {
             "type": "string",
@@ -3433,11 +3459,11 @@
           },
           "autostart": {
             "type": "boolean",
-            "description": "register the app to start at this account's login"
+            "description": "start the app when this account logs in (the default for its own install)"
           },
           "noAutostart": {
             "type": "boolean",
-            "description": "remove the login autostart entry"
+            "description": "do not start the app at login, and remove the entry if there is one"
           },
           "dryRun": {
             "type": "boolean",
@@ -3448,7 +3474,7 @@
     }
   },
   {
-    "id": "mesh:desktop-run",
+    "id": "app:run",
     "input": {
       "type": "object",
       "properties": {
@@ -3460,12 +3486,11 @@
     },
     "cli": {
       "route": [
-        "mesh",
-        "desktop",
+        "app",
         "run"
       ],
       "spec": {
-        "usage": "aof mesh desktop run [--install-dir <dir>] [--json]",
+        "usage": "aof app run [--install-dir <dir>] [--json]",
         "workspace": false,
         "flags": {
           "installDir": {
@@ -3477,7 +3502,7 @@
     }
   },
   {
-    "id": "mesh:desktop-stop",
+    "id": "app:stop",
     "input": {
       "type": "object",
       "properties": {
@@ -3489,12 +3514,11 @@
     },
     "cli": {
       "route": [
-        "mesh",
-        "desktop",
+        "app",
         "stop"
       ],
       "spec": {
-        "usage": "aof mesh desktop stop [--dry-run] [--json]",
+        "usage": "aof app stop [--dry-run] [--json]",
         "workspace": false,
         "flags": {
           "dryRun": {

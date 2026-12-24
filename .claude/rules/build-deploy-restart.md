@@ -22,7 +22,9 @@ node scripts/install-local.mjs        # payload file-copy — NO SEA build (~sec
 ## Restart = restart the desktop app
 
 `aof-mesh-desktop.exe` supervises both daemons — `aof.exe mesh serve --serve` and `aof.exe mesh ui`
-run as its children and die with it. Do not start daemons by hand from an agent shell; relaunch the
+run as its children and die with it. It also runs the agent gateway, `aof mesh gateway --serve`, on
+every node (`"agentGateway": { "service": false }` in `~/.aof/aof.config.json` turns it off; an app
+built before the gateway needs a `--desktop` install to run it). Do not start daemons by hand from an agent shell; relaunch the
 supervisor and let it spawn them in its own environment (a hand-spawned daemon inherits the wrong
 cwd/env — workspace identity is still partly cwd-derived, TECH_DEBT item 4).
 
@@ -30,7 +32,7 @@ The restart flow (operator, 2026-07-27): QUIT the desktop app (its own UI — a 
 `Stop-Process -Force`), then relaunch through the CLI verb:
 
 ```
-aof mesh desktop run
+aof app run
 ```
 
 Agents: only do this when the operator explicitly asks for a restart; otherwise install and hand
@@ -53,7 +55,7 @@ On each node:
 aof mesh rekey --from <duplicate> --to <canonical>            # 2. preview: read it
 aof mesh rekey --from <duplicate> --to <canonical> --apply    # 3. apply exactly that plan
 aof mesh rekey --from <duplicate> --to <canonical>            # 4. must say "Nothing names <duplicate>"
-aof mesh desktop run                                          # 5. relaunch
+aof app run                                                   # 5. relaunch
 ```
 
 - A **blocker** refuses the whole apply before its first write: an assignment still running, a
@@ -231,14 +233,16 @@ tile. Only x86_64 is verified; arm64 builds the same way but is unmeasured (175 
      `127.0.0.1` on the same port, so the relay never starts and a `/session start` never opens.
      Changing the URL's port does not help, because the stream port moves with it. The Windows
      control's LAN address is why it can keep its `mesh.relay.url`.
-4. **Install the app and register login autostart**, from a shell whose PATH resolves `claude`.
+4. **Register the app to start at login**, from a shell whose PATH resolves `claude`. Step 2 placed
+   the app, so `install` finds it there; registering login start is what it does by default.
    The LaunchAgent captures THIS shell's PATH, and the daemons spawn `claude` by name:
    ```
-   aof mesh desktop install --app-artifact ~/.aof/bin/aof-mesh-desktop.app --autostart
+   aof app install
    ```
    This writes `~/Library/LaunchAgents/com.aof.mesh.desktop.plist` (`RunAtLoad`, Aqua session,
-   `KeepAlive` false). It starts nothing.
-5. **Start it:** `aof mesh desktop run`. With the LaunchAgent registered, launchd starts it, in
+   `KeepAlive` false). It starts nothing. A login start goes straight to the menu bar, with no
+   window; `aof app run` opens the window.
+5. **Start it:** `aof app run`. With the LaunchAgent registered, launchd starts it, in
    the login session.
 
 Read the preflight both verbs print. On every platform it includes `control-relay-loopback`,
@@ -261,7 +265,7 @@ Drop `--skip-ui` when `apps/ui/` changed. Then restart. Modules load once at dae
 ### Restart: the one restart that is legal over SSH
 
 ```
-aof mesh desktop stop && aof mesh desktop run
+aof app stop && aof app run
 ```
 
 - `stop` sends the app a SIGTERM (a graceful Quit that reaps both daemons' process groups). It
@@ -301,8 +305,7 @@ aof mesh desktop stop && aof mesh desktop run
 - **A Node version bump makes the captured PATH stale.** The plist still names the old nvm
   `bin`, so `claude` and `node` stop resolving for the daemons. `daemon-claude-authenticated`
   turns FAIL while your terminal's `claude-authenticated` stays ok. The fix is to re-run
-  `aof mesh desktop install --app-artifact ~/.aof/bin/aof-mesh-desktop.app --autostart` from the
-  new shell, then restart.
+  `aof app install` from the new shell, then restart.
 - **The process name is `AOF Desktop`** (the bundle's executable, so Login Items shows that
   name), 11 characters, inside macOS's 16-character `MAXCOMLEN`. That is why
   `pgrep -x 'AOF Desktop'` finds it. A name over 16 characters would silently stop matching.
@@ -317,7 +320,7 @@ aof mesh desktop stop && aof mesh desktop run
   ```
   pgrep -fl "aof mesh"              # the orphaned daemons
   kill -TERM <pid> ...              # SIGTERM each: they shut down cleanly on it
-  aof mesh desktop run
+  aof app run
   ```
   This is a recovery, not part of the restart. A pty session that ignores its daemon's shutdown
   can outlive even a clean Quit's SIGKILL rung. `pgrep -fl "aof mesh"` finds it the same way.

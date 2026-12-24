@@ -3,9 +3,9 @@ import test from "node:test";
 import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
-import { createScreenModel } from "@aof/execution/terminal/screen";
-import { createSessionScreens } from "@aof/execution/terminal/session-screen";
-import { createClaudeTrust } from "@aof/execution/claude-trust";
+import { createScreenModel } from "@aof/agent-gateway/terminal/screen";
+import { createSessionScreens } from "@aof/agent-gateway/terminal/session-screen";
+import { createClaudeTrust } from "@aof/agent-gateway/claude-trust";
 
 test("screen loading remains memoized per loader across service instances and disposal drains writes", async () => {
   const events = [];

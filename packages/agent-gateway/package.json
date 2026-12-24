@@ -1,0 +1,35 @@
+{
+  "name": "@aof/agent-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./runtime-session": "./src/runtime-session.mjs",
+    "./session-driver": "./src/session-driver.mjs",
+    "./codex-app-server": "./src/codex-app-server.mjs",
+    "./codex-protocol-profile": "./src/codex-protocol-profile.mjs",
+    "./codex-events": "./src/codex-events.mjs",
+    "./conversation-session": "./src/conversation-session.mjs",
+    "./model-ask": "./src/model-ask.mjs",
+    "./session-attachment": "./src/session-attachment.mjs",
+    "./providers": "./src/providers.mjs",
+    "./pty": "./src/pty.mjs",
+    "./claude-trust": "./src/claude-trust.mjs",
+    "./claude-transcripts": "./src/claude-transcripts.mjs",
+    "./terminal/screen": "./src/terminal/screen.mjs",
+    "./terminal/session-screen": "./src/terminal/session-screen.mjs",
+    "./terminal/claude-screens": "./src/terminal/claude-screens.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node ../../scripts/test-workspace.mjs @aof/agent-gateway"
+  },
+  "dependencies": {
+    "@aof/contracts": "workspace:*",
+    "@aof/foundation": "workspace:*",
+    "@xterm/headless": "6.0.0",
+    "node-pty": "1.1.0"
+  }
+}

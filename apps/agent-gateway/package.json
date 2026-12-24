@@ -1,0 +1,23 @@
+{
+  "name": "@aof/agent-gateway-service",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The local gRPC service over @aof/agent-gateway: starts and drives claude and codex for other programs on this machine.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.mjs",
+    "./listen": "./src/listen.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node ../../scripts/test-workspace.mjs @aof/agent-gateway-service"
+  },
+  "dependencies": {
+    "@aof/agent-gateway": "workspace:*",
+    "@aof/agent-gateway-client": "workspace:*",
+    "@aof/execution": "workspace:*",
+    "@grpc/grpc-js": "1.14.7"
+  }
+}

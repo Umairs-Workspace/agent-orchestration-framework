@@ -31,7 +31,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { defaultApplication as application } from "aof/default-application";
-import { MODEL_ASK, askModel } from "@aof/execution/model-ask";
+import { MODEL_ASK, askModel } from "@aof/agent-gateway/model-ask";
 import { readMemoryConfig } from "@aof/knowledge/memory-config";
 import { buildPickRequest, pickAnnouncement } from "@aof/knowledge/memory/recall-pick";
 import { listItems } from "@aof/work/discovery";

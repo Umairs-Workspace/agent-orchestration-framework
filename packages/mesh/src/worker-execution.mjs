@@ -7,7 +7,7 @@ import { loopBoundsFromConfig } from "@aof/contracts/loop-bounds"; import { curr
 
 
 // Configured runtime services are supplied by core. Construction starts no I/O or timers.
-export function createWorkerExecutionServices({ settleStrandedRuns, nativeExecution, findWork, listItems, loadWorkspace, readRuns, buildRunAttribution, captureSessionIdOnRecord, transitionRunComplete, transitionRunStart, reportAssignmentSettled, reportTerminalResumeRefused, createMeshParkResume, directivePhase, readWorkerAsk, addWorktree, reuseWorktreeOnBranch, removeWorktree, meshWorktreesRoot, meshWorktreePath, meshItemBranchName, localBranchExists, remoteBranchExists, adoptRemoteBranch, ensureCommitAvailable, advanceBranchToBase, commitWorktreeChanges, resolveRefInWorktree, worktreeWorkDir, resolveWorkspaceId, defaultResolveWorkspaceCloneUrl, defaultSpawnRuntime, driveInteractiveClaudeSession, compileBriefForItem, guidanceBrief, reportDegrade, consumeHeartbeatQueue, readConsumedHeartbeatAt, composeDirectiveLaunchOptions, readDirectiveCommand, readDirectiveLaunch, admitWorkspaceRepo, resolveScopedCheckout, meshCheckoutPath, meshCheckoutsRoot, buildAskpassShim, redactCredentialFromText }) {
+export function createWorkerExecutionServices({ settleStrandedRuns, nativeExecution, findWork, listItems, loadWorkspace, readRuns, buildRunAttribution, captureSessionIdOnRecord, transitionRunComplete, transitionRunStart, reportAssignmentSettled, reportTerminalResumeRefused, createMeshParkResume, directivePhase, readWorkerAsk, addWorktree, reuseWorktreeOnBranch, removeWorktree, meshWorktreesRoot, meshWorktreePath, meshItemBranchName, localBranchExists, remoteBranchExists, adoptRemoteBranch, ensureCommitAvailable, advanceBranchToBase, commitWorktreeChanges, resolveRefInWorktree, worktreeWorkDir, resolveWorkspaceId, defaultResolveWorkspaceCloneUrl, driveSession, compileBriefForItem, guidanceBrief, reportDegrade, consumeHeartbeatQueue, readConsumedHeartbeatAt, composeDirectiveLaunchOptions, readDirectiveCommand, readDirectiveLaunch, admitWorkspaceRepo, resolveScopedCheckout, meshCheckoutPath, meshCheckoutsRoot, buildAskpassShim, redactCredentialFromText }) {
 // src/mesh/worker-execution.mjs — the worker's ACCEPTED-DIRECTIVE handler (milestone
 // 35 / story 02, ADR-004; tasks 00-03). This is the handler `client.onDirective(...)`
 // registers (worker-stream-client.mjs, story 01): given a PARSED `{ kind:"directive",
@@ -134,20 +134,9 @@ export function createWorkerExecutionServices({ settleStrandedRuns, nativeExecut
 // re-exported further down, and a re-export binds no local name (ADR-010 §17a).
 // milestone 53 / story 00 (ADR-001) — the session driver moved to its own module and
 // is re-exported below, so every one of this file's 49 dependents keeps the import
-// line it already had. THREE of the moved names are also consumed INWARD by handler
-// code that STAYED here — `defaultSpawnRuntime` is createMeshWorkerExecutionHandler's
-// `spawnRuntime` default (:1097), and `driveInteractiveClaudeSession` is
-// createMeshWorkerTerminalResumeHandler's `spawnRuntime` default (:2028) — and an
-// `export … from` line binds no LOCAL name, so
-// every one of those sites would be a ReferenceError without this import (ADR-010 §17a).
-//
-// VERIFICATION F-01 (53/00) — the third name was MISSING here on first delivery while the
-// story's own census counted two, so `createMeshWorkerTerminalResumeHandler` threw
-// `ReferenceError: driveInteractiveClaudeSession is not defined` at CONSTRUCTION unless the
-// caller injected `spawnRuntime` — which the production wiring at mesh-launcher.mjs:1402
-// does not. The census is no longer hand-counted: the door suite DERIVES the inward set from
-// this file's own body and requires this clause to cover it (F-02), so a fourth inward
-// consumer is caught by construction rather than by a name someone remembered to add.
+// line it already had. No handler here calls a moved name: both `spawnRuntime` defaults are the
+// injected `driveSession`, which starts every session at the runtime door, so the choice of how
+// a session is reached is made in one place. The door suite holds that.
 // milestone 70 / story 00 (ADR-001/002) — the PHASE BRIEF reader, shared by this handler
 // and the local drive command, so both spawn seams hand the compiled brief to the driver
 // BY VALUE on the `brief` bag's additive `context` key.
@@ -433,10 +422,6 @@ async function pushWorktreeBranch(projectRoot, worktreePath, branch, options = {
 // was re-exported from here "so every existing importer is untouched" — it rides this
 // line now as the SEVENTEENTH member of the moved set (ADR-010 §18), which keeps the
 // driver's own importers from needing this file at all.
-//
-// `defaultSpawnRuntime` and `driveInteractiveClaudeSession` are ALSO
-// imported at the top of this file: a re-export binds no local name, and the handler code
-// below consumes both inward (ADR-010 §17a; the second was VERIFICATION F-01).
 
 // ------------------------------------------------------- the orchestration ----
 
@@ -656,7 +641,7 @@ function createMeshWorkerExecutionHandler(options = {}) {
     // running+needs-input, uses the durable path too because applying it releases
     // capacity; it is never published while the PTY is alive.
     sendEffectStep,
-    spawnRuntime: spawnSelectedRuntime = defaultSpawnRuntime,
+    spawnRuntime: spawnSelectedRuntime = driveSession,
     now = () => new Date().toISOString(),
     exec,
     driver,
@@ -678,8 +663,8 @@ function createMeshWorkerExecutionHandler(options = {}) {
     // omits it and gets an immediate next-tick write (the pre-fix timing).
     commandDelayMs,
     // milestone 38 / story 05 (ADR-013) — forwarded VERBATIM into spawnRuntime's own
-    // options object (below) so a test can drive the REAL defaultSpawnRuntime /
-    // driveInteractiveClaudeSession through this ONE handler entry point (the SAME
+    // options object (below) so a test can drive the REAL runtime door and
+    // Claude driver through this ONE handler entry point (the SAME
     // "test through the real production seam, only the leaf spawn/PATH-lookup is
     // faked" discipline every other collaborator here keeps).
     ptySpawn,
@@ -1552,7 +1537,7 @@ function createMeshWorkerTerminalInputHandler(options = {}) {
 // no-op, never a second session.
 function createMeshWorkerTerminalResumeHandler(options = {}) {
   const { loadWs, globalWorkStoreOptions, onLog, onOutputChunk, onSessionEnd, sendAssignmentStatus, sendTerminalResumeRefusal, sendEffectStep } = options;
-  const spawnRuntime = options.spawnRuntime ?? driveInteractiveClaudeSession;
+  const spawnRuntime = options.spawnRuntime ?? driveSession;
   const readRunRecords = options.readRuns ?? readRuns;
   const findWorkRecords = options.findWork ?? findWork;
   // Claim synchronously, before the first await. The live-PTY registry is filled

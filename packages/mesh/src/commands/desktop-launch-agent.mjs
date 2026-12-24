@@ -6,7 +6,7 @@
 // array of strings and one nested dict — so it is rendered by hand rather than through a
 // plist library, and read back by a reader of exactly that subset.
 
-// renderLaunchAgent({ label, executable, path }) -> the plist XML.
+// renderLaunchAgent({ label, executable, args, path }) -> the plist XML.
 //   RunAtLoad + LimitLoadToSessionType Aqua: start at login, inside the GUI session, where
 //     the login keychain (and so `claude`'s credentials) is unlocked (RESEARCH P1, P4);
 //   KeepAlive false: Quit stays quit, as with the Windows Run key;
@@ -14,7 +14,7 @@
 //     `/usr/bin:/bin:/usr/sbin:/sbin` and `claude` is spawned by name;
 //   AssociatedBundleIdentifiers: the label, which is the app's bundle id (ADR-004 §1), so
 //     Login Items names the job by the app ("AOF Desktop"), not by its executable (175/F-05).
-export function renderLaunchAgent({ label, executable, path }) {
+export function renderLaunchAgent({ label, executable, args = [], path }) {
   const string = (value) => `<string>${escapeXml(value)}</string>`;
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -25,7 +25,7 @@ export function renderLaunchAgent({ label, executable, path }) {
     `  ${string(label)}`,
     "  <key>ProgramArguments</key>",
     "  <array>",
-    `    ${string(executable)}`,
+    ...[executable, ...args].map((value) => `    ${string(value)}`),
     "  </array>",
     "  <key>AssociatedBundleIdentifiers</key>",
     "  <array>",

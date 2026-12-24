@@ -46,7 +46,7 @@ const resolveInteractiveDriverLaunch = _aofSessions.agentSessionDriver.resolveIn
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const COMPILER_SOURCE = path.join(repoRoot, "packages", "core", "src", "frozen-set.mjs");
-const SEAM_SOURCE = path.join(repoRoot, "packages", "execution", "src", "session-driver.mjs");
+const SEAM_SOURCE = path.join(repoRoot, "packages", "agent-gateway", "src", "session-driver.mjs");
 const DELIVERED_PIN_SOURCE = path.join(repoRoot, "test", "arch", "bundle", "acd-frozen-set-compiled.test.mjs");
 
 const ENVELOPE_POINT = "the worker launch envelope";

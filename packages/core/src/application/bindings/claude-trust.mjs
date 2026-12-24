@@ -1,5 +1,5 @@
 // Core assembly: construct once per application; collaborators are supplied explicitly.
-import { createClaudeTrust } from "@aof/execution/claude-trust";
+import { createClaudeTrust } from "@aof/agent-gateway/claude-trust";
 
 export function assembleClaudeTrust({ degradeServices }) {
   // Core composition; execution owns claude-trust.

@@ -11,8 +11,8 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 //  A. THE SHIMS STAY SHIMS: `repo` and `desktop` dispatch in meshCommand only as
 //     no-verb/unknown-verb refusal shims (refusals a route cannot express) and
 //     register NO bare `mesh:repo` / `mesh:desktop` id — their inner verbs are
-//     the three-word-routed commands (mesh:repo-publish, mesh:desktop-install,
-//     mesh:desktop-run).
+//     the three-word-routed commands (mesh:repo-publish, app:install,
+//     app:run).
 //  B. THE SEAM SHAPE: every registered command declaring `cli.launch` also keeps
 //     a runnable PROBE — a real run() plus the cli.spec/json faces — because the
 //     probe IS the verb's --json face. (That the probe returns without blocking
@@ -88,9 +88,9 @@ export const archTests = [
         );
       }
       // The inner verbs ARE registered (the shims guard real, routed commands).
-      for (const id of ["repo-publish", "desktop-install", "desktop-run"]) {
-        assert.ok(registry.has(id), `mesh:${id} is a registered three-word-routed command`);
-      }
+      assert.ok(registry.has("repo-publish"), "mesh:repo-publish is a registered three-word-routed command");
+      // `desktop` is the old name of `aof app`: its shim points there and has no command of its own.
+      assert.deepEqual([...registry].filter((id) => id.startsWith("desktop")), []);
     },
   },
   {
@@ -98,7 +98,7 @@ export const archTests = [
     run: async () => {
       const launchers = listCommands().filter((c) => typeof c.cli?.launch === "function");
       const ids = launchers.map((c) => c.id);
-      for (const id of ["mesh:ui", "mesh:serve", "graph:serve", "work:ui", "assets:ui"]) {
+      for (const id of ["mesh:ui", "mesh:serve", "mesh:gateway", "graph:serve", "work:ui", "assets:ui"]) {
         assert.ok(ids.includes(id), `${id} declares cli.launch (the seam is armed, not vacuous)`);
       }
       for (const command of launchers) {

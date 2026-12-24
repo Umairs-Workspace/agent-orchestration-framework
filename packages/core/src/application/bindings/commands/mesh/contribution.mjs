@@ -1,7 +1,7 @@
 // Core assembly: construct once per application; collaborators are supplied explicitly.
 import { createMeshContribution } from "@aof/mesh/commands";
 
-export function assembleCommandsMeshContribution({ commandsMeshIdentityServices, commandsMeshHeartbeatServices, commandsMeshRelayServices, commandsMeshInviteServices, commandsMeshJoinServices, commandsMeshRevokeServices, commandsMeshServeServices, commandsMeshLogsServices, commandsMeshTerminalResumeServices, commandsMeshSessionVerbsServices, commandsMeshAssignServices, commandsMeshRecoverPushServices, commandsMeshRekeyServices, commandsMeshRepoServices, commandsMeshUiServices, commandsMeshDesktopServices }) {
+export function assembleCommandsMeshContribution({ commandsMeshIdentityServices, commandsMeshHeartbeatServices, commandsMeshRelayServices, commandsMeshInviteServices, commandsMeshJoinServices, commandsMeshRevokeServices, commandsMeshServeServices, commandsMeshGatewayServices, commandsMeshLogsServices, commandsMeshTerminalResumeServices, commandsMeshSessionVerbsServices, commandsMeshAssignServices, commandsMeshRecoverPushServices, commandsMeshRekeyServices, commandsMeshRepoServices, commandsMeshUiServices, commandsMeshDesktopServices }) {
   // Core composition for mesh-owned commands.
 
   const { meshIdentityCommand } = commandsMeshIdentityServices;
@@ -12,6 +12,7 @@ export function assembleCommandsMeshContribution({ commandsMeshIdentityServices,
   const { meshJoinCommand } = commandsMeshJoinServices;
   const { meshRevokeCommand } = commandsMeshRevokeServices;
   const { meshServeCommand } = commandsMeshServeServices;
+  const { meshGatewayCommand } = commandsMeshGatewayServices;
   const { meshLogsCommand } = commandsMeshLogsServices;
   const { meshTerminalResumeCommand } = commandsMeshTerminalResumeServices;
   const { meshSessionStartCommand, meshSessionListCommand, meshSessionEndCommand } = commandsMeshSessionVerbsServices;
@@ -20,11 +21,11 @@ export function assembleCommandsMeshContribution({ commandsMeshIdentityServices,
   const { meshRekeyCommand } = commandsMeshRekeyServices;
   const { meshRepoPublishCommand } = commandsMeshRepoServices;
   const { meshUiCommand } = commandsMeshUiServices;
-  const { meshDesktopInstallCommand } = commandsMeshDesktopServices;
-  const { meshDesktopRunCommand } = commandsMeshDesktopServices;
-  const { meshDesktopStopCommand } = commandsMeshDesktopServices;
+  const { appInstallCommand } = commandsMeshDesktopServices;
+  const { appRunCommand } = commandsMeshDesktopServices;
+  const { appStopCommand } = commandsMeshDesktopServices;
 
-  const { meshContribution } = createMeshContribution({ meshIdentityCommand, meshStatusCommand, meshHeartbeatCommand, meshRelayCommand, meshInviteCommand, meshJoinCommand, meshRevokeCommand, meshServeCommand, meshLogsCommand, meshTerminalResumeCommand, meshSessionStartCommand, meshSessionListCommand, meshSessionEndCommand, meshAssignCommand, meshRecoverPushCommand, meshRekeyCommand, meshRepoPublishCommand, meshUiCommand, meshDesktopInstallCommand, meshDesktopRunCommand, meshDesktopStopCommand });
+  const { meshContribution } = createMeshContribution({ meshIdentityCommand, meshStatusCommand, meshHeartbeatCommand, meshRelayCommand, meshInviteCommand, meshJoinCommand, meshRevokeCommand, meshServeCommand, meshGatewayCommand, meshLogsCommand, meshTerminalResumeCommand, meshSessionStartCommand, meshSessionListCommand, meshSessionEndCommand, meshAssignCommand, meshRecoverPushCommand, meshRekeyCommand, meshRepoPublishCommand, meshUiCommand, appInstallCommand, appRunCommand, appStopCommand });
 
   return { meshContribution };
 }

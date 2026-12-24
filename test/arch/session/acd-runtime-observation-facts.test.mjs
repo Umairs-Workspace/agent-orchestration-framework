@@ -16,7 +16,10 @@ export const archTests = [{ name: "arch/154 FF-15406 — runtime observation pre
   const source = await readFile(new URL("../../../packages/execution/src/runtime-events.mjs", import.meta.url), "utf8");
   assert.ok(source.includes("costUsd: null"), "plant site is present in actual source");
   const planted = source.replace("costUsd: null", "costUsd: 0"); assert.notEqual(planted, source);
-  const mutation = await import(`data:text/javascript;base64,${Buffer.from(planted).toString("base64")}`);
+  // The module borrows the review reducer from the agent gateway; a data: URL resolves no bare specifier, so the copy names it by URL.
+  const gateway = "@aof/agent-gateway/codex-events";
+  assert.ok(planted.includes(JSON.stringify(gateway)), "the one import of the actual source was read");
+  const mutation = await import(`data:text/javascript;base64,${Buffer.from(planted.replace(JSON.stringify(gateway), JSON.stringify(import.meta.resolve(gateway)))).toString("base64")}`);
   assert.throws(() => facts(mutation.reduceRuntimeObservation), /FF-15406/);
   const driver = await readFile(new URL("../../../packages/work-loop/src/commands/drive.mjs", import.meta.url), "utf8");
   assert.match(driver, /onUsage: async value => \{ await runs\.recordRuntimeEvent/u, "native usage must reach the existing run writer");

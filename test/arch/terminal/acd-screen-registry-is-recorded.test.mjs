@@ -19,7 +19,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CLAUDE_SCREENS } from "@aof/execution/terminal/claude-screens";
+import { CLAUDE_SCREENS } from "@aof/agent-gateway/terminal/claude-screens";
 const readConsentMenu = _aofSessions.terminalSessionScreen.readConsentMenu;
 const createScreen = _aofSessions.terminalScreen.createScreen;
 

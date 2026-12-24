@@ -322,6 +322,7 @@ mod tests {
             // exactly as today.
             ("the mesh server", SupervisedChild::mesh_serve(), None),
             ("the mesh web UI", SupervisedChild::mesh_ui(), None),
+            ("the agent gateway", SupervisedChild::agent_gateway(), None),
             // Declaration rows.
             (
                 "a declaration in this repo",

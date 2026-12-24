@@ -130,7 +130,7 @@ async function launch(brief, choice, { ctx, recorded, item, sessionDriver, execu
   const { signal, ptySpawn, which, watchTranscriptSessionId, watchTranscriptCompletion,
     commandDelayMs = sessionDriver.INTERACTIVE_COMMAND_READY_DELAY_MS } = ctx.agentSessionDriverOptions ?? {};
   if (runtime === "claude") {
-    return sessionDriver.driveInteractiveClaudeSession(brief, { env, signal, deadlinePolicy, ptySpawn, which,
+    return runtimeSession.drive(brief, { runtime, env, signal, deadlinePolicy, ptySpawn, which,
       watchTranscriptSessionId, watchTranscriptCompletion, commandDelayMs, session: { model, effort } });
   }
   const codex = await runtimeSession.inspectCapabilities(runtime, { cwd: brief.worktreeCwd, env, signal });

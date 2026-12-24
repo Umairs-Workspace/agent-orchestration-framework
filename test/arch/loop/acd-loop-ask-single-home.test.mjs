@@ -20,7 +20,7 @@ import { defaultSessionDriver as _aofSessions } from "aof/session-services";
 // Fixture: `answerAsk` refuses `answer-control-chars`, `answer-empty` and, on a second answer,
 // `ask-already-answered`. NON-VACUOUS: the sweep finds the home and at least three importers.
 //
-// FF-13102, structural then fixture. `readLastAssistantTurn` is defined in `packages/core/src/work/observe.mjs`
+// FF-13102, structural then fixture. `readLastAssistantTurn` is defined in `packages/agent-gateway/src/claude-transcripts.mjs`, handed on by `observe.mjs`
 // and imported by name by the driver; `ask.mjs` reaches it through `readAskQuestion`, imported
 // from `observe.mjs` by resolved specifier, and walks no transcript itself (task 00 ruling 2). No
 // other runtime module both `JSON.parse`s and reads `stop_reason`. 154/02 retires the driver's
@@ -76,9 +76,10 @@ const STATE_WORDS = Object.freeze(["waiting", "parked", "answered"]);
 // The calls whose answer is an ask record — a binding of one is an ask record by construction.
 const ASK_READS_RE = /\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:await\s+)?(?:readAsk|readAsks|answerAsk|openAsk|parkAsk)\s*\(/gu;
 
+const TRANSCRIPTS = "packages/agent-gateway/src/claude-transcripts.mjs";
 const OBSERVE = "packages/work/src/observe.mjs";
 const OBSERVE_ADAPTER = "packages/core/src/application/bindings/work/observe.mjs";
-const DRIVER = "packages/execution/src/session-driver.mjs";
+const DRIVER = "packages/agent-gateway/src/session-driver.mjs";
 const ASK = "packages/core/src/application/bindings/loop/ask.mjs";
 const DRIVER_EXPORTS = 17; // 53/FF-5302
 const FOUR_LABELS = Object.freeze(["Decision needed:", "Options:", "I would pick:", "What the answer changes:"]);
@@ -353,14 +354,14 @@ export const archTests = [
     },
   },
   {
-    name: "arch/131 FF-13102 (acd-loop-ask-single-home): one reader of the question — readLastAssistantTurn is defined in observe.mjs and imported by the driver, and ask.mjs reads its question through observe.mjs and walks no transcript",
+    name: "arch/131 FF-13102 (acd-loop-ask-single-home): one reader of the question — readLastAssistantTurn is defined in claude-transcripts.mjs and reaches the driver through observe.mjs, and ask.mjs reads its question through observe.mjs and walks no transcript",
     run: async () => {
       const units = await srcUnits();
       assertRead("the src/** sweep", units.length, 150);
       const observe = unitOf(units, OBSERVE);
-      assert.match(observe.code, /\basync\s+function\s+readLastAssistantTurn\s*\(/u, "readLastAssistantTurn is defined in packages/core/src/work/observe.mjs");
+      assert.match(observe.code, /const\s*\{[^}]*\breadLastAssistantTurn\b[^}]*\}\s*=\s*createClaudeTranscripts\(/u, "the observer hands on the transcript package's reader");
       const definers = units.filter(({ code }) => /\bfunction\s+readLastAssistantTurn\s*\(/u.test(code)).map(({ rel }) => rel);
-      assert.deepEqual(definers, [OBSERVE], `readLastAssistantTurn is defined once — in: ${definers.join(", ")}`);
+      assert.deepEqual(definers, [TRANSCRIPTS], `readLastAssistantTurn is defined once — in: ${definers.join(", ")}`);
 
       const adapterPath = "packages/core/src/application/bindings/agent-session-driver.mjs";
       const driver = unitOf(units, adapterPath);
@@ -387,7 +388,7 @@ export const archTests = [
       const driver = unitOf(units, DRIVER);
       assert.match(driver.code, /function\s+defaultSpawnRuntime\s*\(/u, "the legacy dispatch was actually read");
       assert.doesNotMatch(driver.code, /\bJSON\s*\.\s*parse\s*\(/u, "154/02 removes the old Codex stdout parser");
-      const scanners = entries => entries.filter(({ rel, code }) => rel !== OBSERVE
+      const scanners = entries => entries.filter(({ rel, code }) => rel !== TRANSCRIPTS
         && /\bJSON\s*\.\s*parse\s*\(/u.test(code) && /stop_reason/u.test(code)).map(({ rel }) => rel);
       assert.deepEqual(scanners(units), [], "the transcript has one reader; no runtime module receives a parser exemption");
       const planted = units.map(unit => unit.rel === DRIVER

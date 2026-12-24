@@ -14,11 +14,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { conversationLaunchArgs } from "@aof/execution/conversation-session";
+import { conversationLaunchArgs } from "@aof/agent-gateway/conversation-session";
 import { functionBody, matchedParenSpan, stripComments } from "../../support/source-slice.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const MODULE = "packages/execution/src/conversation-session.mjs";
+const MODULE = "packages/agent-gateway/src/conversation-session.mjs";
 const BYPASS = ["--dangerously-skip-permissions", "--allow-dangerously-skip-permissions", "bypassPermissions"];
 
 // What, in the module's code, would let the conversation bypass permissions or reach a shell.

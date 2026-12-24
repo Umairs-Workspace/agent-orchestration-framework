@@ -52,7 +52,7 @@ export const PREFLIGHT_SEAMS = Object.freeze([
 
 // Core supplies configured services; constructing command definitions performs no I/O.
 export function createMeshDesktopPreflightCommands({ readBuildInfo, resolveNodeWorkspaces, readSidecar, globalMeshPaths, workspacePaths, AOF_HOOK_MARKER, CLAUDE_SETTINGS_RELPATH, claudeHookDeclarations, claudeSettingsPath, loopbackRelayUrl, isControlNode, boardAccess }) {
-// The `mesh desktop` PREFLIGHT — the FOUR checks `install` and `run` REPORT and never
+// The `aof app` PREFLIGHT — the FOUR checks `install` and `run` REPORT and never
 // repair (ADR-007 §4, AMENDED twice: 126/06 appended the fourth, and 126/06's post-hoc
 // review moved the whole preflight out of `desktop.mjs` into this module).
 //
@@ -351,11 +351,11 @@ async function defaultWorkspaceConfigFn(projectRoot) {
 // 209/04 (ADR-004). A signed-in terminal says nothing about the account a daemon runs as, so the
 // probe is the installed aof's own read-only `work board access`, started in each board
 // workspace under the daemons' environment: the LaunchAgent's PATH and per-user variables on a
-// Mac, the environment `mesh desktop run` itself was started from elsewhere (the supervisor
+// Mac, the environment `aof app run` itself was started from elsewhere (the supervisor
 // inherits it). The provider's credential command stays in the project adapter; this check
 // knows only the verb's answer. A workspace that keeps its tracking in files is never probed.
 const BOARD_ACCESS = "board-access";
-// A hung sign-in or board read must not hold `mesh desktop run`: the probe is ended at this bound
+// A hung sign-in or board read must not hold `aof app run`: the probe is ended at this bound
 // and reported as a failure naming it.
 const BOARD_PROBE_TIMEOUT_MS = 60_000;
 const BOARD_STAGES = Object.freeze({ definition: "its board definition did not load", "sign-in": "sign-in failed", board: "the board refused the read" });
@@ -369,12 +369,12 @@ function selectsBoard(config) {
 }
 
 async function daemonEnvironment({ platform, files, layout, home, user }) {
-  if (platform !== "darwin") return { env: null, where: "the environment `mesh desktop run` was started from" };
+  if (platform !== "darwin") return { env: null, where: "the environment `aof app run` was started from" };
   const xml = await files.read(layout.launchAgent);
-  if (xml == null) return { skip: "No login LaunchAgent is registered, so there is no daemon environment to probe — `aof mesh desktop install --autostart` registers one." };
+  if (xml == null) return { skip: "No login LaunchAgent is registered, so there is no daemon environment to probe — `aof app install --autostart` registers one." };
   const { readLaunchAgentPath } = await import("./desktop-launch-agent.mjs");
   const PATH = readLaunchAgentPath(xml);
-  if (PATH == null) return { fail: `The LaunchAgent ${layout.launchAgent} carries no PATH this check can read — re-run \`aof mesh desktop install --autostart\`.` };
+  if (PATH == null) return { fail: `The LaunchAgent ${layout.launchAgent} carries no PATH this check can read — re-run \`aof app install --autostart\`.` };
   return { env: { PATH, HOME: home, USER: user, LOGNAME: user }, where: `the LaunchAgent's environment (PATH ${PATH})` };
 }
 
@@ -766,19 +766,19 @@ async function checkDaemonClaudeAuthenticated({ runner, files, plistPath, home, 
   const code = "daemon-claude-authenticated";
   const xml = await files.read(plistPath);
   if (xml == null) {
-    return check(code, "skip", "No login LaunchAgent is registered, so there is no daemon environment to probe — `aof mesh desktop install --autostart` registers one.");
+    return check(code, "skip", "No login LaunchAgent is registered, so there is no daemon environment to probe — `aof app install --autostart` registers one.");
   }
   // Loaded here, on the one path that reads a plist, as the autostart act loads its render: an
   // eager import would put the module on every verb's load path (FF-16004's ceiling).
   const { readLaunchAgentPath } = await import("./desktop-launch-agent.mjs");
   const PATH = readLaunchAgentPath(xml);
   if (PATH == null) {
-    return check(code, "fail", `The LaunchAgent ${plistPath} carries no PATH this check can read, so launchd hands the app its own minimal one — re-run \`aof mesh desktop install --autostart\`.`);
+    return check(code, "fail", `The LaunchAgent ${plistPath} carries no PATH this check can read, so launchd hands the app its own minimal one — re-run \`aof app install --autostart\`.`);
   }
   return await checkClaudeAuthenticated(runner, {
     code,
     where: `the LaunchAgent's PATH (${PATH})`,
-    remedy: "re-run `aof mesh desktop install --autostart` from a shell where `claude` resolves",
+    remedy: "re-run `aof app install --autostart` from a shell where `claude` resolves",
     loggedOut: "The `claude` on the LaunchAgent's PATH is logged out — run `claude` once interactively to sign in.",
     env: { PATH, HOME: home, USER: user, LOGNAME: user },
   });
@@ -815,7 +815,7 @@ async function runDarwinChecks({ runner, files, layout, home, user }) {
 
 // FAILS CLOSED AT THE VERB, not one call wide. `126/06` wrapped exactly one call
 // (`settingsFn`), so a throw from the registration search or from an injected `hookFileFn`
-// escaped `runPreflight` into the face — and on `mesh:desktop-run` that lands AFTER the
+// escaped `runPreflight` into the face — and on `app:run` that lands AFTER the
 // app has been spawned detached, enveloping a launch that succeeded as a refusal. Every
 // check is run inside this, so the worst a broken probe can do is report itself.
 async function guarded(code, run) {

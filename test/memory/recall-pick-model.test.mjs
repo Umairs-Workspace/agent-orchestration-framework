@@ -6,7 +6,7 @@
 //
 // Every case runs the REAL CLI in a scratch project with its own global home, over an index built
 // by `aof memory ingest`, against a STAND-IN `claude` named through `AOF_RECALL_PICK_EXECUTABLE`
-// (packages/execution/test/fixtures/claude-stand-in.mjs). The stand-in logs how it was started and
+// (packages/agent-gateway/test/fixtures/claude-stand-in.mjs). The stand-in logs how it was started and
 // what it was sent, and answers as each scenario says. No case starts the real `claude`.
 //
 // RANK IS THE RANKER'S: "the record ranked 3rd" is the third record of an unpicked
@@ -23,7 +23,7 @@ import { spawnCliSync } from "../support/cli-spawn.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const cliPath = path.join(repoRoot, "packages", "core", "bin", "aof.mjs");
-export const STAND_IN = path.join(repoRoot, "packages", "execution", "test", "fixtures", "claude-stand-in.mjs");
+export const STAND_IN = path.join(repoRoot, "packages", "agent-gateway", "test", "fixtures", "claude-stand-in.mjs");
 export const PICK_EXECUTABLE = "AOF_RECALL_PICK_EXECUTABLE";
 
 const QUERY = "worktree junction";

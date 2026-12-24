@@ -1,0 +1,29 @@
+{
+  "name": "@aof/agent-gateway-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./connection": "./src/connection.mjs",
+    "./contract": "./src/contract.mjs",
+    "./client": "./src/client.mjs",
+    "./runtime-adapter": "./src/runtime-adapter.mjs"
+  },
+  "files": [
+    "src",
+    "proto",
+    "schema"
+  ],
+  "scripts": {
+    "generate": "node ./generate-contract.mjs",
+    "test": "node ../../scripts/test-workspace.mjs @aof/agent-gateway-client"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0",
+    "protobufjs": "7.6.6"
+  }
+}

@@ -27,7 +27,7 @@ import os from "node:os";
 import path from "node:path";
 import { codexExecutables } from "./codex-executable.mjs";
 import { codexProcessEnvironment } from "./codex-process-environment.mjs";
-import { isSessionAttachmentKey } from "./session-model.mjs";
+import { isSessionAttachmentKey } from "./session-attachment.mjs";
 
 // What an ask can come to. `answered` carries `text`; `failed` carries a `reason`.
 export const MODEL_ASK = Object.freeze({ answered: "answered", timeout: "timeout", failed: "failed", unreadable: "unreadable" });

@@ -89,13 +89,13 @@ Feature: Command spine — one route table, one face, one envelope
 
   Scenario: the desktop verbs ride three-word routes with the one envelope
     Given a work stream with milestone "03" titled "Board"
-    When I run `mesh desktop install --json`
+    When I run `app install --json`
     Then the command should fail
     And the JSON error envelope should carry code "app-artifact-missing"
 
   Scenario: the desktop no-verb shim still owns the refusal a route cannot express
     Given a work stream with milestone "03" titled "Board"
-    When I run `mesh desktop --json`
+    When I run `app --json`
     Then the command should fail
     And the JSON error envelope should carry code "invalid-input"
 

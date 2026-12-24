@@ -36,7 +36,7 @@ import { createRegressionGateCommand } from "@aof/work/commands/regression-gate"
 import { createTestRecord } from "@aof/work/testing/record";
 import { publishJson, readResume, resumeUnits, startCheckpoint } from "../../scripts/test-checkpoint.mjs";
 import { gateResult } from "@aof/work/regression-record";
-import { createClaudeTrust } from "@aof/execution/claude-trust";
+import { createClaudeTrust } from "@aof/agent-gateway/claude-trust";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 

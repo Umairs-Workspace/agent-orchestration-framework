@@ -29,7 +29,7 @@ export function createMeshLogsCommands({ readMeshLog, meshLogPath, openGlobalWor
 // fallback to be an EXPLICIT, REPORTED degrade rather than a silent one, and a report with
 // no reader is a report only a file has seen. One entry, and without it the requirement is
 // decorative.
-const KNOWN_PROCS = ["mesh-serve", "mesh-ui", "degrade"];
+const KNOWN_PROCS = ["mesh-serve", "mesh-ui", "mesh-gateway", "degrade"];
 
 const meshLogsCommand = {
   id: "mesh:logs",

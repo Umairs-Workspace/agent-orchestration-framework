@@ -23,7 +23,7 @@ export async function applicationConstructionDetails(repoRoot) {
     // composition file, rather than in an assemble binding. Follow that source
     // owner so injected runtime ports retain their real adapter dependencies.
     for (const match of source.matchAll(/const\s+(\w+)\s*=\s*createRuntimeSession\s*\(/g)) {
-      assert.match(source, /import\s*\{\s*createRuntimeSession\b[^}]*\}\s*from\s*['"]@aof\/execution\/runtime-session['"]/u);
+      assert.match(source, /import\s*\{\s*createRuntimeSession\b[^}]*\}\s*from\s*['"]@aof\/agent-gateway\/runtime-session['"]/u);
       assert.ok(!instances.has(match[1]), `${rel}: native service has one construction`);
       const span = matchedParenSpan(source, source.indexOf('(', match.index));
       assert.ok(span, `${rel}: native adapter construction can be read`);

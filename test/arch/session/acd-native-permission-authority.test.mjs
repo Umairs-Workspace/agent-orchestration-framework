@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { importSpecifiers } from "../../support/module-family.mjs";
-import { codexFixture } from "../../../packages/execution/test/codex-app-server.suite.mjs";
+import { codexFixture } from "../../../packages/agent-gateway/test/codex-app-server.suite.mjs";
 
 export async function mutatedAdapter(anchor, replacement) {
-  const url = new URL("../../../packages/execution/src/codex-app-server.mjs", import.meta.url);
+  const url = new URL("../../../packages/agent-gateway/src/codex-app-server.mjs", import.meta.url);
   const original = await readFile(url, "utf8");
   assert.equal(original.split(anchor).length, 2, "mutation changes exactly one production site");
   let source = original.replace(anchor, replacement);

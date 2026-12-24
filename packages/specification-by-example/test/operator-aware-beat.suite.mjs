@@ -443,7 +443,7 @@ const recommendationTests = [
   {
     name: "examples/193-04 03 the loop's general instruction is left as it is",
     run: () => {
-      const driver = readFileSync(path.join(repoRoot, "packages", "execution", "src", "session-driver.mjs"), "utf8");
+      const driver = readFileSync(path.join(repoRoot, "packages", "agent-gateway", "src", "session-driver.mjs"), "utf8");
       const at = driver.indexOf("\"Decision needed:\", \"Options:\", \"I would pick:\" and \"What the answer changes:\"");
       assert.ok(at >= 0, "the instruction names the four labels");
       assert.ok(!driver.includes("Background:"), "and no Background: line");

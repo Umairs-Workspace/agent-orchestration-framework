@@ -8,13 +8,13 @@ import { fileURLToPath } from "node:url";
 import { defaultApplication as app } from "aof/default-application";
 import { defaultWorkspace } from "aof/workspace-services";
 import { assembleCommandsDrive } from "../../../packages/core/src/application/bindings/commands/drive.mjs";
-import { createRuntimeSession } from "../../../packages/execution/src/runtime-session.mjs";
+import { createRuntimeSession } from "../../../packages/agent-gateway/src/runtime-session.mjs";
 import { createRunSessionCapture } from "../../../packages/execution/src/session-capture.mjs";
 import { createRunSpendIngest } from "../../../packages/execution/src/spend.mjs";
 import { resolveExecution, resolveExecutionResume } from "../../../packages/execution/src/runtime-selection.mjs";
-import { CODEX_PROFILE, isSupportedCodexVersion } from "../../../packages/execution/src/codex-protocol-profile.mjs";
+import { CODEX_PROFILE, isSupportedCodexVersion } from "../../../packages/agent-gateway/src/codex-protocol-profile.mjs";
 import { buildNoProgressRoundsFromConfig, progressMaxResetsFromConfig } from "../../../packages/contracts/src/loop-bounds.mjs";
-import { codexFixture, reviewFrame, finishFrames } from "../../../packages/execution/test/codex-app-server.suite.mjs";
+import { codexFixture, reviewFrame, finishFrames } from "../../../packages/agent-gateway/test/codex-app-server.suite.mjs";
 import { runCli } from "../../integration/support/cli-context.mjs";
 import { createFakePtySpawn, createFakeWhich } from "../mesh-worker-terminal-fixture.mjs";
 import { withLaneRepo, replaceStatus, git, collector } from "../loop/lane-fixture.mjs";
@@ -96,7 +96,7 @@ function driversFor(fx, globalDir, probes, version, autoReview = false) {
   const runs = app.execution.runs;
   return assembleCommandsDrive({
     runtimeSessionServices: native, loopAskServices: app.loop.ask,
-    agentSessionDriverServices: { driveInteractiveClaudeSession: app.mesh.worker.driveInteractiveClaudeSession },
+    agentSessionDriverServices: {},
     claudeTrustServices: { ensureWorktreeTrusted: forbidden }, degradeServices: { reportDegrade: (scope, error) => {
       if (scope !== "drive-spend-unavailable" || error?.message !== "transcript-unavailable-or-no-usage") throw error;
     } },

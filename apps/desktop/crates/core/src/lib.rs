@@ -38,11 +38,13 @@
 //!   the budget `mesh status --json` hands over; shown and logged, never acted on (ADR-006).
 //!
 //! Milestone 175 · story 00:
+//! - [`launch`] — whether a start opens the window: a login start goes straight to the tray.
 //! - [`reap`] — the reap ladder off Windows: SIGTERM each supervised process group, a 5 s grace,
 //!   SIGKILL the survivors; and the stop ladder's last rung as a group kill (ADR-001 §2-§3).
 
 pub mod guard;
 pub mod icon;
+pub mod launch;
 pub mod poll;
 pub mod reap;
 pub mod read_only_inventory;

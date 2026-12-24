@@ -19,7 +19,7 @@
 //   with no subscriber and no turn in flight ends `idleMs` later. An ended session is never resumed:
 //   the next delivery starts a fresh one.
 import { execFile, spawn } from "node:child_process";
-import { isSessionAttachmentKey } from "./session-model.mjs";
+import { isSessionAttachmentKey } from "./session-attachment.mjs";
 
 // 172/00 Q1 (the operator, 2026-10-27): a session outlives its last subscriber by ten minutes.
 export const CONVERSATION_IDLE_MS = 10 * 60 * 1000;

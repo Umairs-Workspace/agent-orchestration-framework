@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { codexFixture } from "../../../packages/execution/test/codex-app-server.suite.mjs";
+import { codexFixture } from "../../../packages/agent-gateway/test/codex-app-server.suite.mjs";
 import { importSpecifiers } from "../../support/module-family.mjs";
 
 async function assertDeclined(adapterFactory) {
@@ -14,7 +14,7 @@ async function assertDeclined(adapterFactory) {
 }
 export const archTests = [{ name: "arch/154 FF-15403 — the actual permission path refuses approvals and a deliberate bypass turns it red", async run() {
   await assertDeclined();
-  const url = new URL("../../../packages/execution/src/codex-app-server.mjs", import.meta.url);
+  const url = new URL("../../../packages/agent-gateway/src/codex-app-server.mjs", import.meta.url);
   const original = await readFile(url, "utf8");
   const anchor = "const reply = permissionReply(method);";
   assert.equal(original.split(anchor).length, 2, "exactly one production permission decision was read");

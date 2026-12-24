@@ -10,7 +10,7 @@ import { defaultFoundation as _aofFoundation } from "aof/foundation-services";
 import assert from "node:assert/strict";
 const driveInteractiveClaudeSession = _aofSessions.agentSessionDriver.driveInteractiveClaudeSession;
 const openSessionScreen = _aofSessions.terminalSessionScreen.openSessionScreen;
-import { CLAUDE_SCREENS } from "@aof/execution/terminal/claude-screens";
+import { CLAUDE_SCREENS } from "@aof/agent-gateway/terminal/claude-screens";
 const reportDegrade = _aofFoundation.degrade.reportDegrade;
 import { createFakeWhich } from "../support/mesh-worker-terminal-fixture.mjs";
 import { captureDegrades } from "./screen-model.test.mjs";

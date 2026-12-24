@@ -45,7 +45,7 @@ const FLEET_STATUS = {
       presence: { activeRuns: [], aofVersion: '1.9.3', heartbeatAt: '2026-07-09T16:57:00Z' } },
   ],
 };
-const LOCAL_STATE = { meshServer: 'running', meshWebUi: 'running', aofVersion: '1.9.3' };
+const LOCAL_STATE = { meshServer: 'running', meshWebUi: 'running', agentGateway: 'running', aofVersion: '1.9.3' };
 // The loop-row fixture (130/DESIGN §Conformance) — rendered ONLY when `?loops=<signal>` names a
 // ramp word, so the 36 mock (no loop bar) is byte-identical by default and the second bar can be
 // screenshotted at all. A fixture is not a second data path: under Tauri `loops` is the view model's.
@@ -125,6 +125,10 @@ function renderControlBar(view, local) {
   const webUiUp = local.meshWebUi === 'running';
   parts.push(`<button class="open-web-ui" data-action="open-web-ui"${webUiUp ? '' : ' disabled'} title="Open web UI in browser">
     <span class="arrow">&#8599;</span>Open web UI</button>`);
+  // The gateway runs on every node. An app that reports no state for it has none to control.
+  if (local.agentGateway) {
+    parts.push(procControlHTML('Agent gateway', local.agentGateway, false, 'gateway'));
+  }
   parts.push(`<div class="identity">
     <span class="lead">this machine</span>
     <span class="role">${view.isControlNode ? 'control node' : 'worker node'}</span>
@@ -334,6 +338,8 @@ function wireControlBarActions(invoke) {
       invoke(running ? 'stop_mesh_server' : 'start_mesh_server');
     } else if (action === 'ui') {
       invoke(running ? 'stop_mesh_ui' : 'start_mesh_ui');
+    } else if (action === 'gateway') {
+      invoke(running ? 'stop_agent_gateway' : 'start_agent_gateway');
     } else if (action === 'open-web-ui') {
       invoke('open_web_ui');
     } else if (action === 'loop-stop') {
@@ -393,6 +399,7 @@ async function render() {
       const local = {
         meshServer: ipcModel.server_state || 'stopped',
         meshWebUi: ipcModel.ui_state || 'stopped',
+        agentGateway: ipcModel.gateway_state || 'stopped',
         aofVersion: thisNode && thisNode.version ? thisNode.version.replace(/^v/, '') : '',
       };
       renderControlBar(view, local);

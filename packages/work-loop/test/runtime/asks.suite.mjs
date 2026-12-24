@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { defaultApplication as a } from "aof/default-application";
 import { nativePhaseFixture } from "./phases.suite.mjs";
 import { createDiscordReplies } from "../../../messaging/src/replies.mjs";
-import { codexFixture } from "../../../execution/test/codex-app-server.suite.mjs";
+import { codexFixture } from "../../../agent-gateway/test/codex-app-server.suite.mjs";
 
 async function pending(f, token = "154/06 Q1") {
   const run = await f.mint();

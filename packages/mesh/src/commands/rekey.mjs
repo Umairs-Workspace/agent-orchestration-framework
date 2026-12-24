@@ -58,9 +58,9 @@ function render(result) {
   lines.push(...renderStores(result), "");
   if (result.applied) {
     lines.push(`Recorded the plan and every losing record in ${result.record}.`);
-    lines.push("Restart this node: quit the desktop app, then run `aof mesh desktop run`.");
+    lines.push("Restart this node: quit the desktop app, then run `aof app run`.");
   } else {
-    lines.push("Nothing was written. Quit the desktop app, then add --apply to move it, and restart this node with `aof mesh desktop run`.");
+    lines.push("Nothing was written. Quit the desktop app, then add --apply to move it, and restart this node with `aof app run`.");
   }
   lines.push(ORDER(result.from));
   return lines.join("\n");

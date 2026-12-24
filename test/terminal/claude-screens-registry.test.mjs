@@ -18,7 +18,7 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // 215 outline at the end.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { CLAUDE_SCREENS } from "@aof/execution/terminal/claude-screens";
+import { CLAUDE_SCREENS } from "@aof/agent-gateway/terminal/claude-screens";
 const openSessionScreen = _aofSessions.terminalSessionScreen.openSessionScreen;
 const readConsentMenu = _aofSessions.terminalSessionScreen.readConsentMenu;
 const createScreen = _aofSessions.terminalScreen.createScreen;

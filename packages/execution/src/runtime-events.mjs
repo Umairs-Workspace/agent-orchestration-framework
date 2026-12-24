@@ -1,3 +1,6 @@
+// The review reducer and the activity normaliser are Codex wire facts and live with the adapter.
+import { reducePermissionReviews } from "@aof/agent-gateway/codex-events";
+
 // Metadata only. Codex cache/reasoning are subsets of input/output, never extra buckets.
 const named = value => typeof value === "string" && value.length > 0;
 const count = value => Number.isSafeInteger(value) && value >= 0;
@@ -7,30 +10,6 @@ const empty = () => Object.fromEntries(Object.keys(fields).map(key => [key, null
 const error = () => Object.assign(new Error("Native observation requires attributable metadata"), { code: "runtime-observation-invalid", status: 400 });
 const latestAt = (a, b) => a == null || Date.parse(b) > Date.parse(a) ? b : a;
 
-// Observation state is not a permission cache. Only native terminal facts carry decisions.
-export function reducePermissionReviews(reviews = [], event) {
-  if (!named(event.reviewId) || !["inProgress", "approved", "denied", "timedOut", "aborted"].includes(event.status)
-    || !["command", "execve", "writeStdin", "applyPatch", "networkAccess", "mcpToolCall", "requestPermissions"].includes(event.actionType)
-    || (event.targetItemId !== null && !named(event.targetItemId)) || !count(event.startedAtMs)
-    || (event.status !== "inProgress" && (!count(event.completedAtMs) || event.completedAtMs < event.startedAtMs || event.decisionSource !== "agent"))) throw error();
-  const row = Object.fromEntries(["reviewId", "targetItemId", "actionType", "status", "startedAtMs", "completedAtMs", "decisionSource"]
-    .filter(key => Object.hasOwn(event, key)).map(key => [key, event[key]]));
-  const prior = reviews.find(value => value.reviewId === row.reviewId);
-  if (prior) {
-    if (["targetItemId", "actionType", "startedAtMs"].some(key => prior[key] !== row[key])) throw error();
-    if (row.status === "inProgress" && prior.startObserved) return reviews;
-    if (prior.status !== "inProgress" || prior.observationState !== "pending") {
-      const same = Object.keys(row).every(key => prior[key] === row[key]);
-      if (!same) throw error();
-      return reviews;
-    }
-    if (row.status === "inProgress") return reviews;
-  }
-  const observationState = row.status === "inProgress" ? "pending" : "observed-completion";
-  return [...reviews.filter(value => value.reviewId !== row.reviewId), { ...row, observationState,
-    startObserved: prior?.startObserved ?? row.status === "inProgress" }];
-}
-
 export function settleRuntimeReviews(record, outcome) {
   const prior = record.brief?.runtimeObservation;
   if (record.execution?.runtime !== "codex" || !prior?.turns?.some(turn => turn.reviews?.some(row => row.observationState === "pending"))) return record.brief;
@@ -39,17 +18,6 @@ export function settleRuntimeReviews(record, outcome) {
     ...(turn.reviews == null ? {} : { activity: null, reviews: turn.reviews.map(row => row.observationState === "pending"
       ? { ...row, observationState: outcome === "cancelled" ? "interrupted" : "unknown" } : row) }),
   })) } };
-}
-
-export function normalizeCodexActivity(method, params, sessionId, turnId, at) {
-  if (!named(sessionId) || !named(turnId) || params?.threadId !== sessionId || params.turnId !== turnId) return null;
-  let kind = null;
-  if (method === "item/agentMessage/delta" && named(params.delta)) kind = "text";
-  if (["item/started", "item/completed"].includes(method)) {
-    if (params.item?.type === "agentMessage" && named(params.item.text)) kind = "text";
-    if (["commandExecution", "fileChange", "mcpToolCall", "dynamicToolCall", "webSearch", "imageView"].includes(params.item?.type)) kind = "tool";
-  }
-  return kind == null ? null : { kind, sessionId, turnId, at };
 }
 
 // Pure reduction, loaned history. The run store remains the sole disk writer.

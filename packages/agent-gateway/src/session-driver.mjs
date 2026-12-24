@@ -8,7 +8,7 @@ import { BRACKETED_PASTE_END, BRACKETED_PASTE_START, PASTE_SUBMIT_SETTLE_MS } fr
 import { createTerminalSpawn, releasePtyAfterTreeTermination } from "./pty.mjs";
 import { createCodexAppServerAdapter, codexServerCommand } from "./codex-app-server.mjs";
 import { armSessionDeadline, PHASE_COMPLETION_CONTRACT } from "./runtime-session.mjs";
-import { isSessionAttachmentKey } from "./session-model.mjs";
+import { isSessionAttachmentKey } from "./session-attachment.mjs";
 
 // Execution owns the driver. Core supplies transcript readers, launch policy, screen
 // observation and diagnostics; this module imports no application or transport layer.
@@ -17,11 +17,11 @@ export function createSessionDriver({ transcripts, launch, reportDegrade }) {
   const { claudeProjectsDir, readLastAssistantTurn, NEEDS_INPUT_SENTINEL, HUMAN_INPUT_TOOL_NAMES } = transcripts;
   // 136/ADR-004 — optional: a pending question the transcript cannot show yet (see readPendingAsk).
   const readPendingAsk = typeof transcripts.readPendingAsk === "function" ? transcripts.readPendingAsk : null;
-  const { resolveProvider, loadNodePty, openSessionScreen, ensureWorktreeTrusted, buildOtelResourceAttributes, OTEL_RESOURCE_ATTRIBUTES_ENV_KEY, OTEL_TELEMETRY_ENV_KEY, composePhaseBriefInput } = launch;
-  for (const [name, value] of Object.entries({ claudeProjectsDir, readLastAssistantTurn, resolveProvider, loadNodePty, openSessionScreen, ensureWorktreeTrusted, buildOtelResourceAttributes, composePhaseBriefInput, reportDegrade })) {
+  const { resolveProvider, loadNodePty, openSessionScreen, ensureWorktreeTrusted, buildOtelResourceAttributes, OTEL_RESOURCE_ATTRIBUTES_ENV_KEY, OTEL_TELEMETRY_ENV_KEY, composePhaseBriefInput, resolveExecution, validateExecutionEnvelope } = launch;
+  for (const [name, value] of Object.entries({ claudeProjectsDir, readLastAssistantTurn, resolveProvider, loadNodePty, openSessionScreen, ensureWorktreeTrusted, buildOtelResourceAttributes, composePhaseBriefInput, resolveExecution, validateExecutionEnvelope, reportDegrade })) {
     if (typeof value !== "function") throw new TypeError(`createSessionDriver: ${name} is required`);
   }
-  const codexAdapter = createCodexAppServerAdapter({ composePhaseBriefInput });
+  const codexAdapter = createCodexAppServerAdapter({ composePhaseBriefInput, resolveExecution, validateExecutionEnvelope });
 
 // src/agent-session-driver.mjs — THE SESSION DRIVER, given a home (milestone 53 /
 // story 00, ADR-001). Everything here was `src/mesh/worker-execution.mjs:835-1851`

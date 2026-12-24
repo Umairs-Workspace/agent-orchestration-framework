@@ -1,5 +1,5 @@
 // Core assembly: construct once per application; collaborators are supplied explicitly.
-import { createTerminalProviders } from "@aof/execution/providers";
+import { createTerminalProviders } from "@aof/agent-gateway/providers";
 
 export function assembleTerminalProviders({ degradeServices }) {
   // Core composition; @aof/execution owns terminal services.

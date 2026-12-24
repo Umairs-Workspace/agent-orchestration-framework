@@ -157,7 +157,7 @@ function bumpMtimeSync(file) {
 // family; the driver's outcome is a mapping over it, and the rows at the foot of this block are
 // the delivered mapping read through the driver's own watch, unchanged.
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const DRIVER_SOURCE = path.join(repoRoot, "packages", "execution", "src", "session-driver.mjs");
+const DRIVER_SOURCE = path.join(repoRoot, "packages", "agent-gateway", "src", "session-driver.mjs");
 
 const textBlock = (text) => ({ type: "text", text });
 const toolBlock = (name, input = {}) => ({ type: "tool_use", name, input });
@@ -407,7 +407,7 @@ function readerAndProducerTests() {
         const files = await readRuntimeFiles(repoRoot);
         assert.ok(files.length > 100 && files.some(file => file.path === DRIVER_SOURCE), "the runtime sweep includes the driver implementation");
         for (const { path: file, rel } of files) {
-          if (rel === "packages/work/src/observe.mjs" || rel === "packages/execution/src/session-driver.mjs") continue;
+          if (rel === "packages/agent-gateway/src/claude-transcripts.mjs" || rel === "packages/agent-gateway/src/session-driver.mjs") continue;
           assert.equal(occurrences(stripLikeTheDriverControl(await readFile(file, "utf8")), "stop_reason"), 0, `${rel} reads no stop_reason`);
         }
         assert.equal(Object.keys(driverModule).length, 17, "the driver's export set is still the frozen seventeen");

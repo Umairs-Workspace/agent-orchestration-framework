@@ -5,7 +5,7 @@ import { lstat, readFile, realpath } from "node:fs/promises";
 import { hashContent, matchesGuidanceHash, readLock, writeLock } from "./lock.mjs";
 import { runtimeAssetRoot } from "./model.mjs";
 import { writeText } from "@aof/foundation/fs";
-import { CODEX_PROFILE } from "@aof/execution/codex-protocol-profile";
+import { CODEX_PROFILE } from "@aof/agent-gateway/codex-protocol-profile";
 
 const START = "<!-- aof-managed:begin -->";
 const END = "<!-- aof-managed:end -->";

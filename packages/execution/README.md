@@ -1,9 +1,13 @@
 # @aof/execution
 
 Owns run persistence, lifecycle transitions, transcript spend ingestion, heartbeat queues
-and session attribution, terminal provider resolution and the live terminal-session registry.
-It also owns screen observation, consent recognition and workspace trust updates.
-Core assembles these services and supplies application policy.
+and session attribution, runtime and model selection, worktree operations, bounded processes and
+the live terminal-session registry. Core assembles these services and supplies application policy.
+
+Starting and driving `claude` and `codex` is not here. The session driver, the Codex adapter, the
+PTY loader, screen reading, provider resolution and folder trust live in `@aof/agent-gateway`, which
+this package depends on for one pure function (the Codex review reducer) and which imports nothing
+from this package.
 
 - `createRunStore({ reportDegrade, getAnswerTokens, readSessionAnswers })` owns run records
   and composes its own transcript settlement service. Answer definitions and transcript
@@ -14,22 +18,8 @@ Core assembles these services and supplies application policy.
   and diagnostic functions.
 - `createRunSessionCapture` waits for both session attribution persistence and the caller's
   capture hook before returning the hook's result.
-- `createTerminalProviders({ reportDegrade })` owns provider metadata, binary lookup and
-  launch arguments/environment, preserving the injectable PATH resolver.
 - `createTerminalSessions({ reportDegrade })` owns live-session records and best-effort
   pruning. It inspects process liveness without signalling or terminating sessions.
-- `createSessionDriver({ transcripts, launch, reportDegrade })` owns local agent-session
-  execution, transcript watching, completion detection, launch arguments and PTY lifecycle.
-  Core supplies transcript readers, screen observation, attribution, phase-brief and trust policy.
-- `createNodePtyLoader({ isPackaged })` owns lazy native loading: the packaged branch resolves
-  beside the executable, while development uses a dynamic import. `createTerminalSpawn(loader)`
-  is the shared spawn factory used by local sessions and the terminal WebSocket adapter.
-- `createScreenModel({ reportDegrade })` supplies bounded screen models. Lazy headless-terminal
-  loads and failures are cached once per loader across service instances.
-- `createSessionScreens({ createScreen, reportDegrade })` supplies queued screen observation,
-  frozen completion evidence and consent-menu reading; `CLAUDE_SCREENS` supplies recognition rules.
-- `createClaudeTrust({ reportDegrade })` supplies canonical project keys and conservative trust
-  updates, preserving unrelated settings and retaining the injectable home directory.
 - `createWorktreeOperations({ reportDegrade, prepareWorktree, identityArgs, mergeMessage })`
   supplies commit availability, branch lookup/adoption, materialization, safe branch advancement
   and worktree listing. Callers supply paths and preparation/merge policy. `defaultGitExec`,
@@ -41,8 +31,7 @@ Core assembles these services and supplies application policy.
   Audit, loop and declared-toolchain callers retain their own command and policy decisions.
 
 Factories perform no I/O. The package imports public contracts and foundation APIs, Node
-builtins and its own modules, and lazily loads its pinned `node-pty` and `@xterm/headless`
-dependencies. It imports no
+builtins, its own modules and `@aof/agent-gateway/codex-events`. It imports no
 core, work, mesh, WebSocket transport or command registry code.
 Record shapes, paths, refusal behavior and spending calculations remain unchanged.
 

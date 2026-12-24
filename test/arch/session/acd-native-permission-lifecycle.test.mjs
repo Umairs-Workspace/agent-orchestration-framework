@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { codexFixture, reviewFrame, finishFrames } from "../../../packages/execution/test/codex-app-server.suite.mjs";
+import { codexFixture, reviewFrame, finishFrames } from "../../../packages/agent-gateway/test/codex-app-server.suite.mjs";
 import { mutatedAdapter } from "./acd-native-permission-authority.test.mjs";
 
 async function lifecycle(adapterFactory) {

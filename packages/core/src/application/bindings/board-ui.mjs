@@ -4,7 +4,7 @@ import path from "node:path";
 import { createBoardApi } from "@aof/server/board-ui";
 import { resolveCacheStalenessSeconds } from "@aof/mesh/cache-policy";
 import { processCostMeter, requestClient } from "@aof/foundation/cost-meter";
-import { CONVERSATION_UNAVAILABLE, createConversations } from "@aof/execution/conversation-session";
+import { CONVERSATION_UNAVAILABLE, createConversations } from "@aof/agent-gateway/conversation-session";
 import { resolveSessionLaunch } from "@aof/execution/session-model";
 
 // 172/ADR-001 §5 — the one test seam: a stand-in session that speaks stream-json, launched instead of

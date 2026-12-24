@@ -11,16 +11,17 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-/// The two RESERVED ids of the statically seeded mesh daemons (126/ADR-005 §7). They
+/// The RESERVED ids of the three statically seeded daemons (126/ADR-005 §7). They
 /// are seeded, never supplied: a supplied row carrying one of them is not a
 /// declaration, and a seeded daemon never has a row. The reconcile is blind to them
 /// in BOTH directions.
 pub const MESH_SERVE_ID: &str = "mesh-serve";
 pub const MESH_UI_ID: &str = "mesh-ui";
+pub const AGENT_GATEWAY_ID: &str = "mesh-gateway";
 
-/// True when `id` names one of the two seeded daemons.
+/// True when `id` names one of the seeded daemons.
 pub fn is_reserved_id(id: &str) -> bool {
-    id == MESH_SERVE_ID || id == MESH_UI_ID
+    id == MESH_SERVE_ID || id == MESH_UI_ID || id == AGENT_GATEWAY_ID
 }
 
 /// The admitted argv prefixes for a SUPPLIED row (126/ADR-006 contract-beat §5). A
@@ -44,7 +45,7 @@ pub fn admitted_declaration_argv(argv: &[String]) -> bool {
 /// tail (the resolved `aof` path itself comes from `resolve.rs`) and an optional
 /// working directory. OWNED, because a row from the poll has owned strings.
 ///
-/// `cwd` is `None` for the two seeded daemons and `Some(..)` for every declaration —
+/// `cwd` is `None` for the seeded daemons and `Some(..)` for every declaration —
 /// without it a login-autostarted supervisor would hand a declaration the app's own
 /// launch directory (TECH_DEBT item 4's measured `C:\WINDOWS\system32` shape), and
 /// workspace identity is still partly cwd-derived (126/ADR-005 §5).
@@ -73,10 +74,20 @@ impl SupervisedChild {
             cwd: None,
         }
     }
+    /// The agent gateway service: it starts and drives claude and codex for programs on this
+    /// machine. It runs on every node whose status answers that it is wanted.
+    pub fn agent_gateway() -> Self {
+        SupervisedChild {
+            id: AGENT_GATEWAY_ID.to_string(),
+            label: "aof mesh gateway --serve".to_string(),
+            argv: vec!["mesh".to_string(), "gateway".to_string(), "--serve".to_string()],
+            cwd: None,
+        }
+    }
 }
 
 /// The supervised set is COMPOSED, never matched (126/ADR-006 §1, superseding
-/// 36/ADR-002 d1's `match` in the open): the two statically seeded daemons first, then
+/// 36/ADR-002 d1's `match` in the open): the statically seeded daemons first, then
 /// the rows the poll supplied, in row order.
 ///
 /// The daemons are not themselves supplied because `mesh status` — the command the
@@ -84,7 +95,7 @@ impl SupervisedChild {
 /// is read through has a bootstrap with no base case (126/ADR-005 §7). The role latch
 /// in the shell remains that base case; nothing here reads a role.
 pub fn compose_supervised_set(declarations: &[SupervisedChild]) -> Vec<SupervisedChild> {
-    let mut set = vec![SupervisedChild::mesh_serve(), SupervisedChild::mesh_ui()];
+    let mut set = vec![SupervisedChild::mesh_serve(), SupervisedChild::mesh_ui(), SupervisedChild::agent_gateway()];
     set.extend(declarations.iter().cloned());
     set
 }
@@ -282,7 +293,7 @@ impl Plan {
 ///   property: aof still says run it, so starting it is right, whether or not it
 ///   exited 0
 ///
-/// The two reserved daemon ids are named in NEITHER direction.
+/// The reserved daemon ids are named in NEITHER direction.
 pub fn reconcile(rows: &[SupervisedChild], live: &[LiveController]) -> Plan {
     let declared: BTreeSet<&str> = rows
         .iter()
@@ -534,7 +545,7 @@ mod tests {
     // ── 126/03 task 00 — a child carries an id, owned strings and an optional cwd.
 
     #[test]
-    fn the_two_daemon_constructors_return_owned_children_with_reserved_ids_and_no_cwd() {
+    fn the_daemon_constructors_return_owned_children_with_reserved_ids_and_no_cwd() {
         let serve = SupervisedChild::mesh_serve();
         assert_eq!(serve.id, "mesh-serve", "its reserved id");
         assert_eq!(serve.label, "aof mesh serve --serve", "its existing label");
@@ -546,6 +557,11 @@ mod tests {
         assert_eq!(ui.label, "aof mesh ui", "its existing label");
         assert_eq!(ui.argv, vec!["mesh", "ui"], "its existing argv");
         assert_eq!(ui.cwd, None);
+
+        let gateway = SupervisedChild::agent_gateway();
+        assert_eq!(gateway.id, "mesh-gateway", "its reserved id");
+        assert_eq!(gateway.argv, vec!["mesh", "gateway", "--serve"]);
+        assert_eq!(gateway.cwd, None);
     }
 
     #[test]
@@ -563,21 +579,22 @@ mod tests {
         let rows = vec![declaration("a"), declaration("b"), declaration("c")];
         let set = compose_supervised_set(&rows);
 
-        assert_eq!(set.len(), 5, "the two seeded daemons plus the three supplied rows");
+        assert_eq!(set.len(), 6, "the three seeded daemons plus the three supplied rows");
         assert_eq!(set[0], SupervisedChild::mesh_serve(), "the daemons come first");
         assert_eq!(set[1], SupervisedChild::mesh_ui());
+        assert_eq!(set[2], SupervisedChild::agent_gateway());
         assert_eq!(
-            set[2..].iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),
+            set[3..].iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),
             vec!["a", "b", "c"],
             "the three declarations follow, in row order"
         );
     }
 
     #[test]
-    fn composing_no_rows_still_yields_the_two_seeded_daemons() {
+    fn composing_no_rows_still_yields_the_seeded_daemons() {
         let set = compose_supervised_set(&[]);
-        assert_eq!(set.len(), 2);
-        assert!(set.iter().all(|c| is_reserved_id(&c.id)), "both members are reserved daemons");
+        assert_eq!(set.len(), 3);
+        assert!(set.iter().all(|c| is_reserved_id(&c.id)), "every member is a reserved daemon");
     }
 
     // ── 126/03 task 01 — the reconcile is a pure plan.
@@ -738,6 +755,7 @@ mod tests {
         let daemons = vec![
             controller(MESH_SERVE_ID, true, true),
             controller(MESH_UI_ID, true, false),
+            controller(AGENT_GATEWAY_ID, true, true),
         ];
 
         // A tick supplying one declaration row.
@@ -759,7 +777,7 @@ mod tests {
 
         // The two daemon ids are in the live set unchanged after both ticks, named by
         // neither plan.
-        for id in [MESH_SERVE_ID, MESH_UI_ID] {
+        for id in [MESH_SERVE_ID, MESH_UI_ID, AGENT_GATEWAY_ID] {
             assert!(after_first.contains(&id.to_string()), "{id} survives the first tick");
             assert!(after_second.contains(&id.to_string()), "{id} survives the second tick");
             assert!(!first.ids().contains(&id.to_string()), "{id} is named by neither plan (first)");
@@ -970,7 +988,8 @@ mod tests {
             "the scope is never inspected"
         );
         assert_eq!(stop_argv(&SupervisedChild::mesh_serve()), None, "a reserved id");
-        assert_eq!(stop_argv(&SupervisedChild::mesh_ui()), None, "the other reserved id");
+        assert_eq!(stop_argv(&SupervisedChild::mesh_ui()), None, "another reserved id");
+        assert_eq!(stop_argv(&SupervisedChild::agent_gateway()), None, "the gateway is a daemon, not a declaration");
         assert_eq!(
             stop_argv(&declaration_with_argv(MESH_UI_ID, &["work", "loop", "129"])),
             None,

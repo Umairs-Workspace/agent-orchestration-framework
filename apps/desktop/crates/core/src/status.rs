@@ -212,6 +212,10 @@ pub struct MeshStatus {
     /// that emits none, or a block of an unexpected shape, never fails the fleet poll it rides.
     #[serde(default)]
     pub cost: Option<serde_json::Value>,
+    /// The ADDITIVE `agentGateway` key: whether this node should run the agent gateway service.
+    /// Read through [`MeshStatus::wants_agent_gateway`]; an older aof emits none, and has no such verb.
+    #[serde(default)]
+    pub agent_gateway: Option<serde_json::Value>,
 }
 
 /// The `cost` block as the desktop guard reads it (167/ADR-006): the budget it was handed, and
@@ -308,6 +312,12 @@ impl MeshStatus {
     /// superseded that, and the set is composed rather than matched.
     pub fn is_control_node(&self) -> bool {
         self.is_control_node
+    }
+
+    /// Whether to run the agent gateway service here. Only an explicit yes starts it, so an aof
+    /// without the verb is never asked to run it, and an unreadable setting starts nothing.
+    pub fn wants_agent_gateway(&self) -> bool {
+        self.agent_gateway.as_ref().and_then(|gateway| gateway.get("service")).and_then(|service| service.as_bool()) == Some(true)
     }
 }
 
@@ -726,7 +736,7 @@ mod tests {
         assert!(children.is_empty(), "both rows were dropped at the parse");
 
         let set = crate::supervision::compose_supervised_set(&children);
-        assert_eq!(set.len(), 2, "the set is exactly the two seeded daemons");
+        assert_eq!(set.len(), 3, "the set is exactly the three seeded daemons");
         assert!(set.iter().all(|c| crate::supervision::is_reserved_id(&c.id)));
     }
 
@@ -761,5 +771,15 @@ mod tests {
         .unwrap();
         assert!(ordinary.declarations_answered());
         assert_eq!(ordinary.declaration_children().len(), 1);
+    }
+
+    // The gateway starts on an explicit yes only: an older aof has no such verb to run.
+    #[test]
+    fn the_agent_gateway_is_wanted_only_on_an_explicit_yes() {
+        let wants = |extra: &str| parse_status(&format!(r#"{{"nodes":[],"isControlNode":false{extra}}}"#)).unwrap().wants_agent_gateway();
+        assert!(wants(r#","agentGateway":{"service":true}"#));
+        for extra in ["", r#","agentGateway":{"service":false,"error":"x"}"#, r#","agentGateway":null"#, r#","agentGateway":{"service":"true"}"#, r#","agentGateway":7"#] {
+            assert!(!wants(extra), "{extra}");
+        }
     }
 }

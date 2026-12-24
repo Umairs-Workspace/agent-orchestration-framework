@@ -3,6 +3,9 @@ import path from "node:path";
 import { codexExecutables, desktopLocations, editorExecutables, selectCodexExecutable } from "../src/codex-executable.mjs";
 import { createCodexAppServerAdapter } from "../src/codex-app-server.mjs";
 import { codexFixture } from "./codex-app-server.suite.mjs";
+import { resolveExecution, validateExecutionEnvelope } from "@aof/execution/runtime-selection";
+// The adapter takes its two selection resolvers from its caller; these suites hand it AOF's own.
+const selection = { resolveExecution, validateExecutionEnvelope };
 
 const error = code => Object.assign(new Error("SECRET_DIAGNOSTIC"), { code });
 const candidates = async function* () { yield "old"; yield "broken"; yield "working"; };
@@ -17,7 +20,7 @@ const discovered = deps => options => codexExecutables(options, { platform: "win
 export const codexDiscoveryTests = [
   { name: "Codex operation deadline cancels discovery without starting a server", async run() {
     let aborted = false, launches = 0;
-    const adapter = createCodexAppServerAdapter({ selectExecutable: async ({ signal }) => {
+    const adapter = createCodexAppServerAdapter({ ...selection, selectExecutable: async ({ signal }) => {
       await new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
       aborted = true; throw error("abort");
     }, spawnChild: () => { launches++; throw Error("must not launch"); } });
@@ -26,7 +29,7 @@ export const codexDiscoveryTests = [
   } },
   { name: "Codex never retries another installation after a phase turn has started", async run() {
     const probes = [codexFixture(), codexFixture({ scenario: "unknown-request" })]; let at = 0;
-    const adapter = createCodexAppServerAdapter({ readVersion,
+    const adapter = createCodexAppServerAdapter({ ...selection, readVersion,
       selectExecutable: (options, deps) => selectCodexExecutable(options, { ...deps, candidates }),
       spawnChild: () => probes[at++].child, terminate: async child => child.kill(),
     });
@@ -114,7 +117,7 @@ export const codexDiscoveryTests = [
   ...[false, true].map(drive => ({ name: "Codex adapter reuses its real read-only handshake for candidate fallback " + (drive ? "before a phase" : "during preflight"), async run() {
     const probes = [codexFixture({ scenario: "initialization-error" }), codexFixture(), ...(drive ? [codexFixture()] : [])];
     const launched = []; let at = 0, live = 0;
-    const adapter = createCodexAppServerAdapter({ readVersion,
+    const adapter = createCodexAppServerAdapter({ ...selection, readVersion,
       selectExecutable: (options, deps) => selectCodexExecutable(options, { ...deps, candidates }),
       spawnChild: executable => { launched.push(executable); return probes[at++].child; }, terminate: async child => child.kill(),
     });
@@ -129,7 +132,7 @@ export const codexDiscoveryTests = [
     for (const p of probes) assert.ok(p.child.stdin.destroyed && p.child.stdout.destroyed && p.child.stderr.destroyed);
   } })),
   { name: "Codex preflight reports safe source diagnostics without subprocess output", async run() {
-    const adapter = createCodexAppServerAdapter({ selectExecutable: async () => { throw Object.assign(error("runtime_discovery_failed"), {
+    const adapter = createCodexAppServerAdapter({ ...selection, selectExecutable: async () => { throw Object.assign(error("runtime_discovery_failed"), {
       detectedVersions: ["0.130.0", "SECRET"], discoveryIssues: [{ source: "desktop", code: "discovery_timeout", message: "SECRET" }, { source: "SECRET", code: "discovery_failed" }],
       probeIssues: [{ code: "probe_failed", version: "0.163.0", stderr: "SECRET" }, { code: "SECRET" }],
     }); } });

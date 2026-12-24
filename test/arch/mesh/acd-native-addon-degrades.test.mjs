@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const srcRoot = path.join(repoRoot, "packages", "core", "src");
 const terminalWsPath = path.join(repoRoot, "packages/server/src/terminal-ws.mjs");
-const ptyPath = path.join(repoRoot, "packages/execution/src/pty.mjs");
+const ptyPath = path.join(repoRoot, "packages/agent-gateway/src/pty.mjs");
 
 function stripComments(source) {
   return source
@@ -98,7 +98,7 @@ export const archTests = [
         const code = stripComments(await readFile(file, "utf8"));
         if (/node-pty/.test(code)) referencing.push(path.relative(repoRoot, file).split(path.sep).join("/"));
       }
-      assert.deepEqual(referencing, ["packages/execution/src/pty.mjs"], "only the execution loader references node-pty across runtime sources");
+      assert.deepEqual(referencing, ["packages/agent-gateway/src/pty.mjs"], "only the execution loader references node-pty across runtime sources");
 
       const code = stripComments(await readFile(ptyPath, "utf8"));
       // Both branches present: the SEA createRequire path and the dev dynamic

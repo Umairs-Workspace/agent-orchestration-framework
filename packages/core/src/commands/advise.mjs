@@ -25,7 +25,7 @@ async function executableFor(runtime, env, allowStandIn = true) {
   const standIn = allowStandIn && env[STAND_IN[runtime]];
   if (standIn) return /\.m?js$/u.test(standIn) ? { command: process.execPath, args: [path.resolve(standIn)] } : { command: standIn, args: [] };
   if (runtime === "codex") return undefined; // askCodexAdvisor discovers its own executable
-  const { createTerminalProviders } = await import("@aof/execution/providers");
+  const { createTerminalProviders } = await import("@aof/agent-gateway/providers");
   const bin = createTerminalProviders({ reportDegrade: () => {} }).resolveProvider("claude").resolveBinaryPath(env);
   return bin && !SHELL_SHIM.test(bin) ? { command: bin, args: [] } : null;
 }
@@ -33,7 +33,7 @@ async function executableFor(runtime, env, allowStandIn = true) {
 // A retrospective always needs an independent process, even on the same runtime.
 // Only provider discovery is shared with the interactive advisor.
 export async function evaluateRetrospective(request) {
-  const { askEvaluator } = await import("@aof/execution/model-ask");
+  const { askEvaluator } = await import("@aof/agent-gateway/model-ask");
   const executable = await executableFor(request.runtime, request.env, false);
   return askEvaluator({ ...request, executable });
 }
@@ -70,7 +70,7 @@ export const workAdviseCommand = {
     if (!brief.trim() || Buffer.byteLength(brief) > limit) {
       throw invalid("Supply the question, competing readings and evidence on stdin (up to 32 KiB).");
     }
-    const { askClaudeAdvisor, askCodexAdvisor } = await import("@aof/execution/model-ask");
+    const { askClaudeAdvisor, askCodexAdvisor } = await import("@aof/agent-gateway/model-ask");
     const executable = await executableFor(advisor.runtime, env);
     return (advisor.runtime === "claude" ? askClaudeAdvisor : askCodexAdvisor)({ ...advisor, input: brief, env, executable });
   },

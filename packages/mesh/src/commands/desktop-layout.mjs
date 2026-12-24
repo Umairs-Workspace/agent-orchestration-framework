@@ -14,6 +14,11 @@ export const WEBVIEW2_BOOTSTRAPPER = "MicrosoftEdgeWebview2Setup.exe";
 // Windows login autostart: one value under the per-user Run key (126/ADR-007).
 export const AUTOSTART_RUN_KEY = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 export const AUTOSTART_VALUE_NAME = "aof-mesh-desktop";
+// What login starts the app with, so it goes straight to the tray, and the file `run` leaves in the
+// install directory to ask for the window when it starts the app through that same login entry (macOS).
+// The app reads both: `apps/desktop/crates/core/src/launch.rs`.
+export const LOGIN_START_FLAG = "--at-login";
+export const SHOW_WINDOW_MARKER = ".show-window-on-start";
 
 // macOS: an `.app` bundle (175/ADR-002 §1). The inner executable is named "AOF Desktop"
 // because Login Items names an ad-hoc-signed app's LaunchAgent by its executable
@@ -79,4 +84,13 @@ export function desktopLayout({ platform, installDir, home }) {
 // The inner executable of a bundle at `bundlePath` — where macOS looks for it.
 export function bundleExecutable(bundlePath) {
   return path.join(bundlePath, "Contents", "MacOS", DESKTOP_BUNDLE_EXECUTABLE);
+}
+
+// `aof app install` registers login start unless told not to. This is the command line's default and
+// not the command's: a caller of the command states what it wants. It holds only for this account's own
+// install, because login hands the app no environment, so a copy placed elsewhere would run against
+// `~/.aof` all the same. Where login start does not exist, the default asks for nothing.
+export function loginStartByDefault({ installDir, platform, env = process.env, home = os.homedir() } = {}) {
+  if (platform !== "win32" && platform !== "darwin") return false;
+  return resolveDesktopInstallDir({ installDir, env }) === path.join(home, ".aof", "bin");
 }

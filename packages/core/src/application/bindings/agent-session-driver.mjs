@@ -1,12 +1,13 @@
 // Core assembly: construct once per application; collaborators are supplied explicitly.
-import { createSessionDriver } from "@aof/execution/session-driver";
-import { createNodePtyLoader } from "@aof/execution/pty";
+import { createSessionDriver } from "@aof/agent-gateway/session-driver";
+import { createNodePtyLoader } from "@aof/agent-gateway/pty";
 import { isPackaged } from "../../asset-base.mjs";
 import { buildOtelResourceAttributes, OTEL_RESOURCE_ATTRIBUTES_ENV_KEY, OTEL_TELEMETRY_ENV_KEY } from "@aof/execution/otel-attribution";
 import { composePhaseBriefInput } from "@aof/work/phase-brief";
+import { resolveExecution, validateExecutionEnvelope } from "@aof/execution/runtime-selection";
 
 export function assembleAgentSessionDriver({ claudeTrustServices, workObserveServices, terminalProvidersServices, degradeServices, terminalSessionScreenServices }) {
-  // Core composition; execution owns the local session driver.
+  // Core composition; the agent gateway owns the local session driver.
 
   const { ensureWorktreeTrusted: trustWorktree } = claudeTrustServices;
   const { claudeProjectsDir } = workObserveServices;
@@ -19,7 +20,7 @@ export function assembleAgentSessionDriver({ claudeTrustServices, workObserveSer
 
   const implementation = createSessionDriver({
     transcripts: { claudeProjectsDir, readLastAssistantTurn, readPendingAsk, NEEDS_INPUT_SENTINEL: inputSentinel, HUMAN_INPUT_TOOL_NAMES: inputToolNames },
-    launch: { resolveProvider, loadNodePty: createNodePtyLoader({ isPackaged, reportDegrade }), openSessionScreen, ensureWorktreeTrusted: trustWorktree, buildOtelResourceAttributes, OTEL_RESOURCE_ATTRIBUTES_ENV_KEY, OTEL_TELEMETRY_ENV_KEY, composePhaseBriefInput },
+    launch: { resolveProvider, loadNodePty: createNodePtyLoader({ isPackaged, reportDegrade }), openSessionScreen, ensureWorktreeTrusted: trustWorktree, buildOtelResourceAttributes, OTEL_RESOURCE_ATTRIBUTES_ENV_KEY, OTEL_TELEMETRY_ENV_KEY, composePhaseBriefInput, resolveExecution, validateExecutionEnvelope },
     reportDegrade,
   });
 

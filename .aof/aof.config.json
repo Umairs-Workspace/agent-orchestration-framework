@@ -58,6 +58,7 @@
       "roots": [
         "test",
         "apps/ui/test",
+        "packages/agent-gateway/test",
         "packages/core/test",
         "packages/diagrams-ui/test",
         "packages/diagrams/test",

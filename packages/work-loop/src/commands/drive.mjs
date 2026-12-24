@@ -57,7 +57,7 @@ export function createPhaseDrivers({
   snapshots = {},
   loopSession = null
 }) {
-  const { driveInteractiveClaudeSession, INTERACTIVE_COMMAND_READY_DELAY_MS } = sessionDriver;
+  const { INTERACTIVE_COMMAND_READY_DELAY_MS } = sessionDriver;
   const { ensureWorktreeTrusted, ensureRepositoryApproved, repositoryRootOf, readRepositoryApprovals } = trust;
 
   // 215 — the lane's trust: the worktree's own entry, as since F24 (Q4), then, only when this person's
@@ -1029,8 +1029,9 @@ export function createPhaseDrivers({
         let cancel = null;
         try {
           cancel = lentRunId == null ? null : await armStdinCancel(ctx.stdin ?? process.stdin, baseOptions.onPtyLive);
-          result = await driveInteractiveClaudeSession(brief, {
+          result = await runtimeSession.drive(brief, {
             ...driverOptions,
+            runtime: "claude",
             autonomous,
             ...(cancel == null ? {} : { onPtyLive: cancel.onPtyLive, signal: cancel.signal }),
           });

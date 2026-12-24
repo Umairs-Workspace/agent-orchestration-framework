@@ -2,7 +2,8 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // Fitness function: acd-recall-pick-is-injected — FF-20102 (201/ADR-002 §3).
 //
 // THE INVARIANT — knowledge starts no model. The pick's contract leaf, the memory seam and its
-// routed door import no `node:child_process` and nothing from `@aof/execution`. The pick reaches a
+// routed door import no `node:child_process` and nothing from `@aof/agent-gateway` (where the model
+// ask lives since the gateway was split out) or `@aof/execution`. The pick reaches a
 // process only through the `pickRecords` capability core injects, the way `record-recall` reaches
 // the ledger through `recordRecall`.
 //
@@ -39,14 +40,14 @@ export function startsAModelFailures(rel, source) {
   const failures = [];
   for (const specifier of importedSpecifiers(stripComments(source))) {
     if (/^(?:node:)?child_process$/u.test(specifier)) failures.push(`${rel} imports ${specifier}: knowledge starts no process for the pick (ADR-002 §3)`);
-    if (/^@aof\/execution(?:\/|$)/u.test(specifier)) failures.push(`${rel} imports ${specifier}: the model call is execution's, reached only through the injected picker (ADR-002 §3)`);
+    if (/^@aof\/(?:agent-gateway|execution)(?:\/|$)/u.test(specifier)) failures.push(`${rel} imports ${specifier}: the model call is the agent gateway's, reached only through the injected picker (ADR-002 §3)`);
   }
   return failures;
 }
 
 export const archTests = [
   {
-    name: "arch/201 FF-20102: knowledge starts no model — the pick's leaf, the seam and its door import no child_process and nothing from @aof/execution",
+    name: "arch/201 FF-20102: knowledge starts no model — the pick's leaf, the seam and its door import no child_process and nothing from @aof/agent-gateway or @aof/execution",
     run: async () => {
       for (const rel of PICK_PATH) {
         const source = await readFile(path.join(repoRoot, rel), "utf8");
@@ -61,16 +62,18 @@ export const archTests = [
     },
   },
   {
-    name: "arch/201 FF-20102 (red probes): a child_process import, an @aof/execution import, a dynamic import and a require each fire; a comment does not",
+    name: "arch/201 FF-20102 (red probes): a child_process import, an @aof/agent-gateway import, an @aof/execution import, a dynamic import and a require each fire; a comment does not",
     run: () => {
       const fires = (source, pattern) => assert.ok(startsAModelFailures("probe.mjs", source).some((failure) => pattern.test(failure)), `${JSON.stringify(source)} fires ${pattern}`);
       fires(`import { spawn } from "node:child_process";`, /imports node:child_process/u);
       fires(`import { execFile } from "child_process";`, /imports child_process/u);
-      fires(`import { askModel } from "@aof/execution/model-ask";`, /imports @aof\/execution\/model-ask/u);
-      fires(`const { askModel } = await import("@aof/execution/model-ask");`, /imports @aof\/execution\/model-ask/u);
+      fires(`import { askModel } from "@aof/agent-gateway/model-ask";`, /imports @aof\/agent-gateway\/model-ask/u);
+      fires(`import { createRunStore } from "@aof/execution/runs";`, /imports @aof\/execution\/runs/u);
+      fires(`const { askModel } = await import("@aof/agent-gateway/model-ask");`, /imports @aof\/agent-gateway\/model-ask/u);
       fires(`const cp = require("node:child_process");`, /imports node:child_process/u);
       assert.deepEqual(startsAModelFailures("probe.mjs", `// import { spawn } from "node:child_process";\nimport path from "node:path";`), []);
       assert.deepEqual(startsAModelFailures("probe.mjs", `import { x } from "@aof/execution-notes";`), [], "a package that only shares the prefix is not execution");
+      assert.deepEqual(startsAModelFailures("probe.mjs", `import { x } from "@aof/agent-gateway-notes";`), [], "a package that only shares the prefix is not the gateway");
     },
   },
   {

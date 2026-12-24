@@ -37,6 +37,33 @@ pub enum UiState {
     Stopped,
 }
 
+/// The local agent gateway's state, in the words the window's own control uses.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GatewayState {
+    Running,
+    Restarting,
+    Stopped,
+}
+
+impl GatewayState {
+    /// From the supervisor's signal for the child. Anything it does not know is not running.
+    pub fn from_signal(signal: &str) -> Self {
+        match signal {
+            "running" => GatewayState::Running,
+            "restarting" => GatewayState::Restarting,
+            _ => GatewayState::Stopped,
+        }
+    }
+
+    fn menu_text(self) -> &'static str {
+        match self {
+            GatewayState::Running => "Agent gateway: running",
+            GatewayState::Restarting => "Agent gateway: restarting",
+            GatewayState::Stopped => "Agent gateway: stopped",
+        }
+    }
+}
+
 /// The main window's current visibility (drives the Show/Hide label).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowVisibility {
@@ -82,6 +109,7 @@ pub enum MenuItemKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuItemId {
     Header,
+    GatewayStatus,
     ServerControl,
     OpenWebUi,
     WindowToggle,
@@ -99,22 +127,31 @@ pub struct MenuItem {
 }
 
 /// Build the ordered tray menu (DESIGN §Surface 2 "Layout regions, in order"):
-/// header (non-interactive) → \[Start/Stop mesh, control role only\] → Open web UI →
+/// header (non-interactive) → agent gateway state (non-interactive) → \[Start/Stop mesh, control role only\] → Open web UI →
 /// Show/Hide window → separator → Quit (always last).
 pub fn tray_menu(
     role: Role,
     server: ServerState,
     ui: UiState,
+    gateway: GatewayState,
     window: WindowVisibility,
     fleet: FleetHeaderSummary,
 ) -> Vec<MenuItem> {
-    let mut items = Vec::with_capacity(6);
+    let mut items = Vec::with_capacity(7);
 
     // 1. Header — non-interactive fleet-presence roll-up.
     items.push(MenuItem {
         id: MenuItemId::Header,
         kind: MenuItemKind::Header,
         label: fleet.header_text(),
+        enabled: false,
+    });
+
+    // The gateway's state, on every node: a readout like the header. Its start/stop is in the window.
+    items.push(MenuItem {
+        id: MenuItemId::GatewayStatus,
+        kind: MenuItemKind::Header,
+        label: gateway.menu_text().to_string(),
         enabled: false,
     });
 
@@ -187,6 +224,7 @@ mod tests {
             Role::Control,
             ServerState::Running,
             UiState::Running,
+            GatewayState::Running,
             window,
             FleetHeaderSummary::Populated { online: 1, stale: 0 },
         )
@@ -213,6 +251,7 @@ mod tests {
             Role::Control,
             ServerState::Stopped,
             UiState::Running,
+            GatewayState::Running,
             WindowVisibility::Hidden,
             FleetHeaderSummary::Populated { online: 1, stale: 0 },
         );
@@ -227,12 +266,14 @@ mod tests {
             Role::Control,
             ServerState::Running,
             UiState::Running,
+            GatewayState::Running,
             WindowVisibility::Visible,
             FleetHeaderSummary::Populated { online: 3, stale: 1 },
         );
 
         let expected: Vec<(MenuItemKind, &str, bool)> = vec![
             (MenuItemKind::Header, "3 online \u{b7} 1 stale", false),
+            (MenuItemKind::Header, "Agent gateway: running", false),
             (MenuItemKind::Action, "Stop mesh", true),
             (MenuItemKind::Action, "Open web UI", true),
             (MenuItemKind::Action, "Hide window", true),
@@ -272,6 +313,7 @@ mod tests {
                 Role::Control,
                 ServerState::Running,
                 UiState::Running,
+                GatewayState::Running,
                 WindowVisibility::Visible,
                 summary,
             );
@@ -295,6 +337,7 @@ mod tests {
                 Role::Control,
                 server,
                 UiState::Running,
+                GatewayState::Running,
                 WindowVisibility::Visible,
                 FleetHeaderSummary::Populated { online: 1, stale: 0 },
             );
@@ -315,6 +358,7 @@ mod tests {
             // API still requires a value; Stopped models "no server running here."
             ServerState::Stopped,
             UiState::Running,
+            GatewayState::Running,
             WindowVisibility::Visible,
             FleetHeaderSummary::Populated { online: 2, stale: 0 },
         );
@@ -331,12 +375,13 @@ mod tests {
             ids,
             vec![
                 MenuItemId::Header,
+                MenuItemId::GatewayStatus,
                 MenuItemId::OpenWebUi,
                 MenuItemId::WindowToggle,
                 MenuItemId::Separator,
                 MenuItemId::Quit,
             ],
-            "the menu still contains, in order, header, Open web UI, Hide window, separator, Quit"
+            "the menu still contains, in order, header, agent gateway, Open web UI, Hide window, separator, Quit"
         );
         assert_eq!(items.last().unwrap().id, MenuItemId::Quit);
         assert_eq!(items[items.len() - 2].kind, MenuItemKind::Separator);
@@ -351,6 +396,7 @@ mod tests {
                 Role::Control,
                 ServerState::Running,
                 ui,
+                GatewayState::Running,
                 WindowVisibility::Visible,
                 FleetHeaderSummary::Populated { online: 1, stale: 0 },
             );
@@ -372,6 +418,7 @@ mod tests {
                 Role::Control,
                 ServerState::Running,
                 UiState::Running,
+                GatewayState::Running,
                 visibility,
                 FleetHeaderSummary::Populated { online: 1, stale: 0 },
             );
@@ -395,6 +442,7 @@ mod tests {
                 role,
                 server,
                 ui,
+                GatewayState::Running,
                 WindowVisibility::Visible,
                 FleetHeaderSummary::Populated { online: 1, stale: 0 },
             );
@@ -412,5 +460,35 @@ mod tests {
                 .collect();
             assert_eq!(quit_positions, vec![items.len() - 1], "Quit is never rendered above any other action item");
         }
+    }
+
+    // The gateway's line is on every node, says the supervisor's own word, and is never clickable.
+    // A change of state replaces the menu, so the line cannot go stale.
+    #[test]
+    fn the_agent_gateway_state_is_on_every_menu() {
+        let menu = |role, signal| {
+            tray_menu(
+                role,
+                ServerState::Running,
+                UiState::Running,
+                GatewayState::from_signal(signal),
+                WindowVisibility::Visible,
+                FleetHeaderSummary::Loading,
+            )
+        };
+        for role in [Role::Control, Role::Worker] {
+            for (signal, label) in [
+                ("running", "Agent gateway: running"),
+                ("restarting", "Agent gateway: restarting"),
+                ("stopped", "Agent gateway: stopped"),
+                ("a word it does not know", "Agent gateway: stopped"),
+            ] {
+                let items = menu(role, signal);
+                let lines: Vec<_> = items.iter().filter(|i| i.id == MenuItemId::GatewayStatus).collect();
+                assert_eq!(lines.len(), 1);
+                assert_eq!((lines[0].label.as_str(), lines[0].enabled), (label, false));
+            }
+        }
+        assert!(menu_needs_replacing(Some(&menu(Role::Control, "running")), &menu(Role::Control, "stopped")));
     }
 }

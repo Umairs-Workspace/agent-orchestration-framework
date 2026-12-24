@@ -9,7 +9,7 @@ export function assembleCommandsMeshDesktop({ commandsMeshDesktopPreflightServic
   const { renderPreflight } = commandsMeshDesktopPreflightServices;
   const { runPreflight } = commandsMeshDesktopPreflightServices;
 
-  const { DESKTOP_APP_EXE, WEBVIEW2_BOOTSTRAPPER, resolveDesktopInstallDir, installDesktopApp, discoverDesktopApp, launchDesktopApp, desktopProcessName, parseTasklistPids, parsePgrepPids, findDesktopProcesses, stopDesktopApp, AUTOSTART_RUN_KEY, AUTOSTART_VALUE_NAME, resolveAutostartAction, applyAutostart, renderAutostart, meshDesktopInstallCommand, meshDesktopRunCommand, meshDesktopStopCommand } = createMeshDesktopCommands({ defaultRunner, preflightSeams, renderPreflight, runPreflight });
+  const { DESKTOP_APP_EXE, WEBVIEW2_BOOTSTRAPPER, resolveDesktopInstallDir, installDesktopApp, discoverDesktopApp, launchDesktopApp, desktopProcessName, parseTasklistPids, parsePgrepPids, findDesktopProcesses, stopDesktopApp, AUTOSTART_RUN_KEY, AUTOSTART_VALUE_NAME, resolveAutostartAction, applyAutostart, renderAutostart, appInstallCommand, appRunCommand, appStopCommand } = createMeshDesktopCommands({ defaultRunner, preflightSeams, renderPreflight, runPreflight });
 
-  return { DESKTOP_APP_EXE, WEBVIEW2_BOOTSTRAPPER, resolveDesktopInstallDir, installDesktopApp, discoverDesktopApp, launchDesktopApp, desktopProcessName, parseTasklistPids, parsePgrepPids, findDesktopProcesses, stopDesktopApp, AUTOSTART_RUN_KEY, AUTOSTART_VALUE_NAME, resolveAutostartAction, applyAutostart, renderAutostart, meshDesktopInstallCommand, meshDesktopRunCommand, meshDesktopStopCommand };
+  return { DESKTOP_APP_EXE, WEBVIEW2_BOOTSTRAPPER, resolveDesktopInstallDir, installDesktopApp, discoverDesktopApp, launchDesktopApp, desktopProcessName, parseTasklistPids, parsePgrepPids, findDesktopProcesses, stopDesktopApp, AUTOSTART_RUN_KEY, AUTOSTART_VALUE_NAME, resolveAutostartAction, applyAutostart, renderAutostart, appInstallCommand, appRunCommand, appStopCommand };
 }

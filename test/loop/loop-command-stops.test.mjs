@@ -2647,7 +2647,7 @@ function pendingAskHookTests() {
         const hook = JSON.parse(await readFile(path.join(assets, "hooks", "claude-ask-pending.json"), "utf8"));
         assert.deepEqual([hook.event, hook.matcher, hook.claude.args[0]], ["PreToolUse", "AskUserQuestion", "${CLAUDE_PROJECT_DIR}/.claude/hooks/aof/ask-pending-enqueue.mjs"]);
         assert.ok(_aofSessions.workObserve.HUMAN_INPUT_TOOL_NAMES.includes(hook.matcher), "the matcher is a human-input tool");
-        const reader = await readFile(path.join(repoRoot, "packages", "work", "src", "observe.mjs"), "utf8");
+        const reader = await readFile(path.join(repoRoot, "packages", "agent-gateway", "src", "claude-transcripts.mjs"), "utf8");
         const writer = await readFile(HOOK, "utf8");
         for (const source of [reader, writer]) assert.ok(source.includes(".asks-pending.ndjson"), "the writer and the reader name one file");
       },

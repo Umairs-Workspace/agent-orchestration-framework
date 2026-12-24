@@ -1,7 +1,7 @@
 
 import { defaultApplication as _aofApplication } from "aof/default-application";
 // Traceability wiring for milestone 36 / story 03, task 02_run-launch.feature —
-// `aof mesh desktop run` discovers the installed app and launches it detached,
+// `aof app run` discovers the installed app and launches it detached,
 // refusing calmly when it is not installed.
 //
 // Exercises discoverDesktopApp/launchDesktopApp directly (packages/core/src/commands/mesh-
@@ -10,13 +10,13 @@ import { defaultApplication as _aofApplication } from "aof/default-application";
 // injected-exec-closure idiom) — no real Tauri app is started, no window opens
 // (the story's RESOLVED developer-amigo note).
 import assert from "node:assert/strict";
-import { chmod, mkdir, writeFile } from "node:fs/promises";
+import { access, chmod, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 const discoverDesktopApp = _aofApplication.mesh.commandTools.mesh.desktop.discoverDesktopApp;
 const launchDesktopApp = _aofApplication.mesh.commandTools.mesh.desktop.launchDesktopApp;
 const DESKTOP_APP_EXE = _aofApplication.mesh.commandTools.mesh.desktop.DESKTOP_APP_EXE;
 // m42 wave (d) leg d1 (wave-3 tail) — the CLI face is the registered
-// mesh:desktop-run command through the ONE generic face. The success envelope is
+// app:run command through the ONE generic face. The success envelope is
 // asserted at the core+adapter level (invoke with an injected spawnFn — the face
 // cannot inject a fake spawn, and a face-level success would launch a REAL
 // process); the refusal path drives runCommandFace whole (it refuses before any
@@ -64,6 +64,8 @@ async function withDarwinInstall(fn) {
     return await fn(fixture);
   }, { seedArtifacts: false });
 }
+
+const exists = (file) => access(file).then(() => true, () => false);
 
 async function captureConsole(run) {
   const logs = [];
@@ -152,7 +154,7 @@ export const meshDesktopRunTests = [
   // Scenario: run before install is a calm, actionable refusal that names the
   // install verb, never a crash.
   {
-    name: "mesh-desktop-run/02 run before install refuses calmly, names `aof mesh desktop install`, launches nothing",
+    name: "mesh-desktop-run/02 run before install refuses calmly, names `aof app install`, launches nothing",
     async run() {
       await withMeshDesktopFixture(async ({ installDir }) => {
         const { spawnFn, calls } = makeFixtureSpawn();
@@ -160,7 +162,7 @@ export const meshDesktopRunTests = [
           () => launchDesktopApp({ platform: "win32", installDir, spawnFn }),
           (error) => {
             assert.equal(error.code, "desktop-not-installed");
-            assert.match(error.message, /aof mesh desktop install/, "names the install verb");
+            assert.match(error.message, /aof app install/, "names the install verb");
             return true;
           },
         );
@@ -186,7 +188,7 @@ export const meshDesktopRunTests = [
       await withMeshDesktopFixture(async ({ installDir }) => {
         await assert.rejects(() => discoverDesktopApp({ platform: "win32", installDir }), (error) => {
           assert.equal(error.code, "desktop-not-installed");
-          assert.match(error.message, /aof mesh desktop install/);
+          assert.match(error.message, /aof app install/);
           return true;
         });
       }, { seedAofBinary: false, seedArtifacts: false });
@@ -196,7 +198,7 @@ export const meshDesktopRunTests = [
       await withMeshDesktopFixture(async ({ installDir }) => {
         await assert.rejects(() => discoverDesktopApp({ platform: "win32", installDir }), (error) => {
           assert.equal(error.code, "desktop-not-installed");
-          assert.match(error.message, /aof mesh desktop install/);
+          assert.match(error.message, /aof app install/);
           return true;
         });
       }, { seedArtifacts: false });
@@ -210,7 +212,7 @@ export const meshDesktopRunTests = [
         await mkdir(path.join(installDir, DESKTOP_APP_EXE), { recursive: true });
         await assert.rejects(() => discoverDesktopApp({ platform: "win32", installDir }), (error) => {
           assert.equal(error.code, "desktop-not-runnable");
-          assert.match(error.message, /re-run `aof mesh desktop install`/i, "a re-install hint");
+          assert.match(error.message, /re-run `aof app install`/i, "a re-install hint");
           return true;
         });
       });
@@ -232,7 +234,7 @@ export const meshDesktopRunTests = [
       });
     },
   },
-  // Command+adapter proof: mesh:desktop-run's registered run (an injected fake
+  // Command+adapter proof: app:run's registered run (an injected fake
   // spawn — no real process) returns the launch report, and its cli.json adapter
   // shapes the single { ok:true, ... } envelope the face prints under --json.
   {
@@ -241,8 +243,8 @@ export const meshDesktopRunTests = [
       await withMeshDesktopFixture(async ({ installDir }) => {
         await seedInstalledApp(installDir);
         const { spawnFn, calls } = makeFixtureSpawn();
-        const command = getCommand("mesh:desktop-run");
-        const result = await invoke("mesh:desktop-run", { installDir }, { platform: "win32", spawnFn, ...inertPreflightCtx() });
+        const command = getCommand("app:run");
+        const result = await invoke("app:run", { installDir }, { platform: "win32", spawnFn, ...inertPreflightCtx() });
         assert.equal(calls.length, 1, "the injected spawn ran exactly once");
         const parsed = command.cli.json(result);
         assert.equal(parsed.ok, true);
@@ -250,7 +252,7 @@ export const meshDesktopRunTests = [
       });
     },
   },
-  // CLI-face refusal proof: `aof mesh desktop run --json` (not installed) is the
+  // CLI-face refusal proof: `aof app run --json` (not installed) is the
   // single { ok:false, error, code } envelope through the REAL routed face —
   // the refusal fires at discovery, before any spawn, so the whole face runs.
   // The plain face contract is the thrown coded error (bin/aof.mjs prints
@@ -259,13 +261,13 @@ export const meshDesktopRunTests = [
     name: "mesh-desktop-run/02 the routed face's not-installed refusal is the single { ok:false, error, code } envelope, and a thrown one-sentence coded error otherwise",
     async run() {
       await withMeshDesktopFixture(async ({ installDir }) => {
-        const command = getCommand("mesh:desktop-run");
+        const command = getCommand("app:run");
         const { logs } = await captureConsole(() => runCommandFace(command, ["--install-dir", installDir, "--json"]));
         assert.equal(logs.length, 1);
         const parsed = JSON.parse(logs[0]);
         assert.equal(parsed.ok, false);
         assert.equal(parsed.code, "desktop-not-installed");
-        assert.match(parsed.error, /aof mesh desktop install/);
+        assert.match(parsed.error, /aof app install/);
 
         await assert.rejects(
           () => runCommandFace(command, ["--install-dir", installDir]),
@@ -296,6 +298,8 @@ export const meshDesktopRunTests = [
         assert.ok(launchd.asked.includes("launchctl kickstart gui/501/com.aof.mesh.desktop"), launchd.asked.join(" | "));
         assert.equal(calls.length, 0, "spawnFn was never called");
         assert.equal(result.launch, "launchd", "the answer names the launch as launchd");
+        assert.equal(launchd.asked.at(-1), `open ${path.join(installDir, "aof-mesh-desktop.app")}`, "the running app is opened, which shows its window");
+        assert.equal(await exists(path.join(installDir, ".show-window-on-start")), false, "nothing is left for the next login to read");
       });
     },
   },
@@ -314,6 +318,21 @@ export const meshDesktopRunTests = [
         assert.ok(launchd.asked.includes(`launchctl bootstrap gui/501 ${plist}`), launchd.asked.join(" | "));
         assert.equal(calls.length, 0, "spawnFn was never called");
         assert.equal(result.launch, "launchd");
+        assert.equal(await exists(path.join(installDir, ".show-window-on-start")), true, "the start asks for the window");
+      });
+    },
+  },
+
+  {
+    name: "login start · a start launchd refuses leaves no request for the window behind",
+    async run() {
+      await withDarwinInstall(async ({ installDir, home }) => {
+        const plist = path.join(home, "Library", "LaunchAgents", "com.aof.mesh.desktop.plist");
+        await mkdir(path.dirname(plist), { recursive: true });
+        await writeFile(plist, "<plist/>", "utf8");
+        const runner = async (_file, [verb]) => ({ stdout: "", stderr: "", code: verb === "print" ? 113 : 5 });
+        await assert.rejects(launchDesktopApp({ platform: "darwin", installDir, home, uid: 501, runner, env: {} }), { code: "desktop-run-launchd-failed" });
+        assert.equal(await exists(path.join(installDir, ".show-window-on-start")), false);
       });
     },
   },
@@ -372,7 +391,7 @@ export const meshDesktopRunTests = [
           }),
           (error) => {
             assert.equal(error.code, "desktop-run-needs-gui-session");
-            assert.match(error.message, /aof mesh desktop install --autostart/, "the message names the way in from SSH");
+            assert.match(error.message, /aof app install --autostart/, "the message names the way in from SSH");
             return true;
           },
         );
@@ -404,7 +423,7 @@ export const meshDesktopRunTests = [
         await seedInstalledApp(installDir);
         const launchd = makeFakeLaunchd({ loaded: true });
         const { spawnFn, calls } = makeFixtureSpawn();
-        const result = await invoke("mesh:desktop-run", { installDir }, { platform: "win32", home, runner: launchd.runner, spawnFn, ...inertPreflightCtx() });
+        const result = await invoke("app:run", { installDir }, { platform: "win32", home, runner: launchd.runner, spawnFn, ...inertPreflightCtx() });
         assert.equal(calls.length, 1);
         assert.equal(calls[0].command, path.join(installDir, DESKTOP_APP_EXE));
         assert.deepEqual(launchd.asked, [], "no launchctl command");

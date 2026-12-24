@@ -13,16 +13,16 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { nativePhaseFixture, installV2Review } from "../../packages/work-loop/test/runtime/phases.suite.mjs";
-import { codexFixture } from "../../packages/execution/test/codex-app-server.suite.mjs";
+import { codexFixture } from "../../packages/agent-gateway/test/codex-app-server.suite.mjs";
 import { resolveExecution } from "../../packages/execution/src/runtime-selection.mjs";
 import { executionForPhase } from "../../packages/contracts/src/loop-bounds.mjs";
 import { composeReviewInput, REVIEW_DIFF_CHARS, reviewResultPath, settleReviewResult, validateReviewResult } from "../../packages/work-loop/src/review-result.mjs";
-import { CODEX_PROFILE } from "../../packages/execution/src/codex-protocol-profile.mjs";
+import { CODEX_PROFILE } from "../../packages/agent-gateway/src/codex-protocol-profile.mjs";
 import { loadBundle, renderBundleOutputsWithConfig } from "../../packages/core/src/work/bundle.mjs";
 import { readDecisionRevision } from "../../packages/work/src/decision-review.mjs";
 import { decisionSubject } from "../../packages/work/src/plan-store.mjs";
 import { checkReport, REPORT_BYTES } from "../../packages/work-loop/src/decision-review/report.mjs";
-import { finishFrames } from "../../packages/execution/test/codex-app-server.suite.mjs";
+import { finishFrames } from "../../packages/agent-gateway/test/codex-app-server.suite.mjs";
 
 const BUILD = { runId: "build-run", sessionId: "build-session", node: "node-a" };
 

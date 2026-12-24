@@ -133,7 +133,7 @@ export const archTests = [
   {
     name: "arch/70 FF-7001 (acd-phase-brief-single-bag): the driver still takes (brief, options) and reads the additive brief.context — no rival context/payload/digest parameter",
     run: async () => {
-      const driver = await readFile(path.join(root, "packages/execution/src/session-driver.mjs"), "utf8");
+      const driver = await readFile(path.join(root, "packages/agent-gateway/src/session-driver.mjs"), "utf8");
       assert.match(driver, /driveInteractiveClaudeSession\s*\(\s*brief\s*,\s*options\s*=\s*\{\s*\}\)/u, "the driver's signature stays (brief, options) — the brief bag is the one context carrier");
       assert.match(driver, /brief\.context/u, "the driver reads the additive brief.context key");
       assert.doesNotMatch(driver, /driveInteractiveClaudeSession\s*\(\s*(?:context|payload|digest)\b/u, "no rival-named first parameter was introduced");

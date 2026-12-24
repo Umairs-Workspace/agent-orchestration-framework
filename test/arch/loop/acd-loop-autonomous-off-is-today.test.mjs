@@ -30,7 +30,7 @@ export const archTests = [{
       import { registerHooks } from "node:module";
       registerHooks({ load(url, ctx, next) {
         const mod = next(url, ctx);
-        if (!url.endsWith("/packages/execution/src/session-driver.mjs")) return mod;
+        if (!url.endsWith("/packages/agent-gateway/src/session-driver.mjs")) return mod;
         return { ...mod, source: String(mod.source).replace("running autonomously on a worker", "running differently on a worker") };
       } });
       const { defaultSessionDriver } = await import("aof/session-services");

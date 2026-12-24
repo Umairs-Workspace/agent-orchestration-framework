@@ -1,16 +1,16 @@
 //! Story 02 · task 02 — the read-only window WIRE inventory
 //! (ARCHITECTURE 36/DESIGN §Non-negotiable framing · §Review notes "read-only over
 //! the fleet", ADR-004 decision 3: the spawnable `aof mesh` allow-list is EXACTLY
-//! {status, serve, ui}).
+//! {status, serve, ui, gateway}).
 //!
 //! This module is the SOURCE-LEVEL control/IPC inventory the window's affordances
 //! and render path are drawn from — a fixed list a harness enumerates, not a
 //! rendered screenshot (that's task 03's `@uat`). Arms `acd-desktop-read-only-fleet`
 //! and exercises `acd-desktop-single-data-path`.
 
-/// The full spawnable-verb allow-list (ADR-004 d3) — EXACTLY these three, never a
+/// The full spawnable-verb allow-list (ADR-004 d3) — EXACTLY these four, never a
 /// mutating verb.
-pub const ALLOWED_MESH_VERBS: [&str; 3] = ["status", "serve", "ui"];
+pub const ALLOWED_MESH_VERBS: [&str; 4] = ["status", "serve", "ui", "gateway"];
 
 /// The mesh-mutating verbs that must NEVER be reachable from any window affordance
 /// (DESIGN §Review notes read-only rail).
@@ -20,7 +20,7 @@ pub const FORBIDDEN_MUTATION_VERBS: [&str; 5] = ["assign", "issue", "revoke", "i
 /// surface; the only allowed writes are LOCAL process lifecycle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WriteKind {
-    /// Spawns `aof mesh serve`/`aof mesh ui` on THIS machine — process lifecycle,
+    /// Spawns `aof mesh serve`/`aof mesh ui`/`aof mesh gateway` on THIS machine — process lifecycle,
     /// never a fleet mutation.
     LocalProcessLifecycle,
     /// Issues the ONE read poll (`aof mesh status --json`) — a fleet-data READ, not
@@ -40,7 +40,7 @@ pub struct WindowAffordance {
 
 /// The window's full affordance inventory (DESIGN §Surface 1 control bar — "the only
 /// controls are the local process toggles"). This is the FIXED list the harness
-/// enumerates: two local process toggles (Mesh server, Mesh web UI), the Open-web-UI
+/// enumerates: three local process toggles (Mesh server, Mesh web UI, Agent gateway), the Open-web-UI
 /// launch (not a mesh spawn — it opens a browser URL), and the render/poll path
 /// itself (`mesh status`, a read, not a control). NO assign/route/dispatch entry
 /// exists in this list — that is the structural proof of read-only.
@@ -54,6 +54,11 @@ pub fn window_affordance_inventory() -> Vec<WindowAffordance> {
         WindowAffordance {
             name: "Mesh web UI toggle",
             spawns_verb: Some("ui"),
+            write_kind: Some(WriteKind::LocalProcessLifecycle),
+        },
+        WindowAffordance {
+            name: "Agent gateway toggle",
+            spawns_verb: Some("gateway"),
             write_kind: Some(WriteKind::LocalProcessLifecycle),
         },
         WindowAffordance {
@@ -123,12 +128,12 @@ mod tests {
     fn only_write_controls_are_local_process_toggles() {
         let inventory = window_affordance_inventory();
         let writes = write_controls(&inventory);
-        assert_eq!(writes.len(), 2, "exactly the two local process toggles are write controls");
+        assert_eq!(writes.len(), 3, "exactly the three local process toggles are write controls");
         for w in &writes {
             assert_eq!(w.write_kind, Some(WriteKind::LocalProcessLifecycle), "starting/stopping a local process is local supervision, never a fleet mutation");
             assert!(
-                matches!(w.spawns_verb, Some("serve") | Some("ui")),
-                "each write control spawns only serve/ui (start/stop the supervised process on THIS machine)"
+                matches!(w.spawns_verb, Some("serve") | Some("ui") | Some("gateway")),
+                "each write control spawns only serve/ui/gateway (start/stop the supervised process on THIS machine)"
             );
         }
         assert!(
@@ -160,10 +165,10 @@ mod tests {
     #[test]
     fn local_process_toggle_spawns_are_lifecycle_not_mutation_or_data_read() {
         let inventory = window_affordance_inventory();
-        for (name, verb) in [("Mesh server toggle", "serve"), ("Mesh web UI toggle", "ui")] {
+        for (name, verb) in [("Mesh server toggle", "serve"), ("Mesh web UI toggle", "ui"), ("Agent gateway toggle", "gateway")] {
             let affordance = inventory.iter().find(|a| a.name == name).expect("toggle present");
             assert_eq!(affordance.spawns_verb, Some(verb));
-            assert!(ALLOWED_MESH_VERBS.contains(&verb), "the verb is a LOCAL process-lifecycle spawn allowed by the {{status,serve,ui}} allow-list");
+            assert!(ALLOWED_MESH_VERBS.contains(&verb), "the verb is a LOCAL process-lifecycle spawn allowed by the {{status,serve,ui,gateway}} allow-list");
             assert_eq!(affordance.write_kind, Some(WriteKind::LocalProcessLifecycle), "neither a fleet-data read nor a fleet mutation");
             assert_ne!(
                 affordance.write_kind,

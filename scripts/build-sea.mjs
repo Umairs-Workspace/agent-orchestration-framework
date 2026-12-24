@@ -204,7 +204,7 @@ export function assertSafeOutDir(outDir, { repoRoot: root = repoRoot, cwd = proc
 function ptyPrebuildDir() {
   const platform = process.platform;
   const arch = process.arch;
-  const dir = path.join(dependencyDirectory(repoRoot, '@aof/execution', 'node-pty'), "prebuilds", `${platform}-${arch}`);
+  const dir = path.join(dependencyDirectory(repoRoot, '@aof/agent-gateway', 'node-pty'), "prebuilds", `${platform}-${arch}`);
   if (!existsSync(dir)) {
     throw new Error(
       `No node-pty prebuild for ${platform}-${arch} at ${dir}. ` +
@@ -380,7 +380,7 @@ async function main() {
     // the module id at all. Copy its runtime files and target prebuild next to
     // the binary; the prebuilds/ subdir above is kept
     // for direct addon inspection/verification too.
-    const nodePtyPkgDir = dependencyDirectory(repoRoot, '@aof/execution', 'node-pty');
+    const nodePtyPkgDir = dependencyDirectory(repoRoot, '@aof/agent-gateway', 'node-pty');
     const sidecarModuleDir = path.join(outDir, "node_modules", "node-pty");
     mkdirSync(path.dirname(sidecarModuleDir), { recursive: true });
     mkdirSync(sidecarModuleDir, { recursive: true });

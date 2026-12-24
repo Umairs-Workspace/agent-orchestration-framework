@@ -1,8 +1,8 @@
 import { createApplication } from "../src/application/assemble.mjs";
 import { createBaseServices } from "../src/application/base.mjs";
-import { createRuntimeSession } from "@aof/execution/runtime-session";
+import { createRuntimeSession } from "@aof/agent-gateway/runtime-session";
 import { resolveExecution } from "@aof/execution/runtime-selection";
-import { codexFixture } from "../../execution/test/codex-app-server.suite.mjs";
+import { codexFixture } from "../../agent-gateway/test/codex-app-server.suite.mjs";
 import { withMeshWorkerExecFixture, markRepoPublished, seedNodeWorkspaceMembership, createStatusRecorder, scriptedPushExec } from "../../../test/support/mesh-worker-exec-fixture.mjs";
 import { assembleAssignmentRecord, insertAssignment } from "@aof/mesh/assignment-record";
 import { setAssignmentPhase } from "@aof/mesh/assignment-directive";

@@ -2672,7 +2672,7 @@ function singleNodeControlTests() {
           platform: "win32",
         };
         const result = await _aofApplication.invoke(
-          "mesh:desktop-install",
+          "app:install",
           { installDir, appArtifact: appArtifactPath, bootstrapperArtifact: bootstrapperArtifactPath, dryRun: true },
           seams,
         );
@@ -2681,7 +2681,7 @@ function singleNodeControlTests() {
         assert.equal(rows.length, 1, "the preflight prints one control-relay-loopback row");
         assert.equal(rows[0].status, row.result, `the row reads ${row.result}: ${rows[0].message}`);
         assert.ok(row.says(rows[0].message), `its line ${row.saysWhat}: ${rows[0].message}`);
-        const printed = _aofApplication.getCommand("mesh:desktop-install").cli.render(result);
+        const printed = _aofApplication.getCommand("app:install").cli.render(result);
         const text = Array.isArray(printed) ? printed.join("\n") : String(printed);
         assert.ok(text.includes(`control-relay-loopback — ${rows[0].message}`), "…and it is the line the verb prints");
       }),

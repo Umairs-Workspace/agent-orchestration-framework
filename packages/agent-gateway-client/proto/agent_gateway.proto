@@ -1,0 +1,190 @@
+// The agent gateway contract: start a coding-agent CLI on this machine, follow it, answer it, stop it.
+// This file is the schema of record. Other languages generate from it; Node uses the descriptor in
+// src/contract.generated.mjs (`yarn workspace @aof/agent-gateway-client generate`).
+//
+// It names no caller's vocabulary. What one runtime needs beyond the common fields travels in the
+// `*_json` fields, which the gateway hands to that runtime's adapter.
+syntax = "proto3";
+
+package agentgateway.v1;
+
+service AgentGateway {
+  // The contract version this gateway speaks and the runtimes it can start.
+  rpc GetInfo(GetInfoRequest) returns (GetInfoResponse);
+  // The installed CLI's own catalogue (version, models), read live.
+  rpc InspectRuntime(InspectRuntimeRequest) returns (InspectRuntimeResponse);
+  // Whether a native session can be resumed from this machine.
+  rpc CanResume(CanResumeRequest) returns (CanResumeResponse);
+  // One session, from start to result. The first message is `start`; the last event is `result`.
+  // A session belongs to its call: if the call ends early, the gateway stops the session.
+  rpc RunSession(stream ClientMessage) returns (stream SessionEvent);
+}
+
+message GetInfoRequest {}
+message GetInfoResponse {
+  uint32 contract_major = 1;
+  uint32 contract_minor = 2;
+  string build = 3;
+  repeated RuntimeInfo runtimes = 4;
+}
+message RuntimeInfo {
+  string runtime = 1;
+  string capabilities_json = 2;
+}
+
+message InspectRuntimeRequest {
+  string runtime = 1;
+  string cwd = 2;
+  map<string, string> env = 3;
+  string runtime_options_json = 4;
+}
+message InspectRuntimeResponse {
+  string capabilities_json = 1;
+}
+
+message CanResumeRequest {
+  string runtime = 1;
+  string session_id = 2;
+  string cwd = 3;
+  map<string, string> env = 4;
+  string runtime_options_json = 5;
+}
+message CanResumeResponse {
+  bool resumable = 1;
+}
+
+message ClientMessage {
+  oneof message {
+    StartSession start = 1;
+    Ack ack = 2;
+    Input input = 3;
+    Cancel cancel = 4;
+    Terminate terminate = 5;
+  }
+}
+
+message StartSession {
+  string runtime = 1;
+  string cwd = 2;
+  // The whole first message, already composed. Absent on a resume that types nothing.
+  optional string prompt = 3;
+  // The session's complete environment. The gateway adds none of its own.
+  map<string, string> env = 4;
+  optional string model = 5;
+  optional string effort = 6;
+  optional string advisor_model = 7;
+  // A native session id to resume instead of starting fresh.
+  optional string resume_session_id = 8;
+  // No person is watching: the session must not stop for a routine question.
+  bool autonomous = 9;
+  optional uint32 command_delay_ms = 10;
+  Deadlines deadlines = 11;
+  // The client can answer `liveness_query`. When false, the gateway uses only what it sees itself.
+  bool reports_liveness = 12;
+  // A caller's name for this session, for the gateway's own diagnostics.
+  string label = 13;
+  string runtime_options_json = 14;
+}
+
+message Deadlines {
+  optional double start_to_close_ms = 1;
+  optional double startup_grace_ms = 2;
+  optional double heartbeat_ms = 3;
+  // A limit over every attempt at the same work, and what earlier attempts already used of it.
+  optional double schedule_to_close_ms = 4;
+  optional double spent_ms = 5;
+}
+
+// Answers an event whose `ack_required` is true. The session waits for it.
+message Ack {
+  uint64 sequence = 1;
+  // Set when the client could not record the event. The gateway treats the event as not delivered.
+  optional string error = 2;
+  // The answer to a `liveness_query`: when the client last saw the session work, as an ISO instant.
+  optional string value = 3;
+}
+// Terminal input, as typed.
+message Input {
+  bytes data = 1;
+}
+// Stop the session. Its result is `failed` with reason `cancelled` or `abort`.
+message Cancel {}
+// End the process without naming a reason. The result is whatever its exit says.
+message Terminate {}
+
+message SessionEvent {
+  uint64 sequence = 1;
+  bool ack_required = 2;
+  oneof event {
+    Started started = 3;
+    Identified identified = 4;
+    Output output = 5;
+    Question question = 6;
+    TurnStarted turn_started = 7;
+    Activity activity = 8;
+    Usage usage = 9;
+    WaitingForInput waiting_for_input = 10;
+    LivenessQuery liveness_query = 11;
+    Lifecycle lifecycle = 12;
+    Diagnostic diagnostic = 13;
+    OutputEnded output_ended = 14;
+    SessionResult result = 15;
+  }
+}
+
+message Started {
+  optional uint32 pid = 1;
+  // True when the session is a terminal, so `input` reaches it.
+  bool accepts_input = 2;
+}
+message Identified {
+  string session_id = 1;
+}
+message Output {
+  bytes data = 1;
+  optional string session_id = 2;
+}
+message Question {
+  string text = 1;
+  optional string token = 2;
+  // The runtime's own question, when it has more than text.
+  optional string native_json = 3;
+}
+message TurnStarted {
+  string native_json = 1;
+}
+message Activity {
+  string native_json = 1;
+}
+message Usage {
+  string native_json = 1;
+}
+message WaitingForInput {
+  bool pending = 1;
+}
+message LivenessQuery {}
+// A step of ending the session: stop requested, process gone, exit confirmed.
+message Lifecycle {
+  string phase = 1;
+  string detail_json = 2;
+}
+// Something degraded. The session carries on, or its result says otherwise.
+message Diagnostic {
+  string code = 1;
+  string message = 2;
+  string context_json = 3;
+}
+message OutputEnded {
+  optional string session_id = 1;
+}
+message SessionResult {
+  // "done", "failed" or "needs-input".
+  string outcome = 1;
+  optional string failure_reason = 2;
+  optional string session_id = 3;
+  // Absent when the runtime does not say; false means nothing ran.
+  optional bool process_started = 4;
+  Question question = 5;
+  // The runtime's remaining result fields.
+  string details_json = 6;
+}

@@ -221,7 +221,7 @@ export const meshRekeyVerbTests = [
         const result = rekey("--from", "a1", "--to", "c9", "--apply");
         assert.equal(result.status, 0, result.stderr);
         const lines = result.stdout.trim().split("\n");
-        assert.match(lines.at(-2), /^Restart this node: quit the desktop app, then run `aof mesh desktop run`\.$/);
+        assert.match(lines.at(-2), /^Restart this node: quit the desktop app, then run `aof app run`\.$/);
         assert.match(lines.at(-1), /^Rekey every worker before the control node/);
       });
     },

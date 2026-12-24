@@ -10,7 +10,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { conversationLaunchArgs, createConversations, readStreamJsonLine } from "../src/conversation-session.mjs";
-import { isSessionAttachmentKey, resolveSessionLaunch } from "../src/session-model.mjs";
+import { isSessionAttachmentKey } from "../src/session-attachment.mjs";
+import { resolveSessionLaunch } from "@aof/execution/session-model";
 
 const STAND_IN = fileURLToPath(new URL("./fixtures/stand-in-claude.mjs", import.meta.url));
 const TOOLS = ["Read", "Grep", "Glob", "Write", "Bash(aof diagram scene:*)"];
@@ -286,9 +287,9 @@ const launchTests = [
       const seenEnv = (await log()).find((entry) => entry.start).start.env;
       assert.ok(seenEnv.includes("PATH") && !seenEnv.includes("CLAUDECODE") && !seenEnv.includes("CLAUDE_CODE_SSE_PORT"), "the child's own environment");
     }, { baseEnv, launch: () => resolveSessionLaunch(config, "refine") });
-    // The loop's session driver scrubs its spawn with the same predicate, imported from session-model.mjs.
+    // The loop's session driver scrubs its spawn with the same predicate, imported from session-attachment.mjs.
     const driver = await readFile(new URL("../src/session-driver.mjs", import.meta.url), "utf8");
-    assert.match(driver, /import \{ isSessionAttachmentKey \} from "\.\/session-model\.mjs";/u);
+    assert.match(driver, /import \{ isSessionAttachmentKey \} from "\.\/session-attachment\.mjs";/u);
     assert.doesNotMatch(driver, /const isSessionAttachmentKey\s*=/u, "the driver carries no copy of its own");
     assert.ok(["CLAUDECODE", "CLAUDE_CODE_SSE_PORT", "VSCODE_PID", "TERM_PROGRAM"].every(isSessionAttachmentKey));
     assert.ok(!isSessionAttachmentKey("PATH"));

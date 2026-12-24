@@ -39,7 +39,7 @@ import { pathToFileURL } from "node:url";
 // call site and its LITERAL startTerminalRelaySubscriber/terminalInputPush
 // keys). publishRepoToMesh / assignWork+withdrawWork / recoverPush /
 // meshDesktopCommand — likewise retired: mesh:repo-publish / mesh:assign /
-// mesh:recover-push / mesh:desktop-install / mesh:desktop-run are registered
+// mesh:recover-push / app:install / app:run are registered
 // Commands riding the route table.
 // milestone 38 / story 00 (ADR-002) — `aof session start|ping|end`, the
 // assistant-agnostic session-presence CLI seam. A CLI-only TOP-LEVEL command (the
@@ -143,6 +143,11 @@ export async function run(argv) {
 
   if (command === "graph") {
     await graphCommand(rest);
+    return;
+  }
+
+  if (command === "app") {
+    refuseNested(appRefusal(firstWord(rest)), rest);
     return;
   }
 
@@ -356,6 +361,30 @@ async function diagramCommand(args) {
 // repo/desktop shims below already used this idiom.
 const MESH_USAGE = `aof mesh — the mesh node face (routing only; verbs arrive with later stories).\n\nUsage:\n  aof mesh            show this usage\n  aof mesh --json     the usage envelope as JSON`;
 
+const APP_VERBS = Object.freeze({
+  install: "install the desktop app and start it at login",
+  run: "start the installed desktop app",
+  stop: "stop the running desktop app and everything it runs",
+});
+
+const firstWord = (args) => args.find((token) => typeof token === "string" && !token.startsWith("--"));
+
+// `aof app` with no verb, or one it does not have. The verbs themselves are registered commands.
+function appRefusal(verb) {
+  if (verb !== undefined) return { message: `Unknown app command "${verb}". Use one of: ${Object.keys(APP_VERBS).join(", ")}.`, code: "unknown-subcommand" };
+  const usage = Object.entries(APP_VERBS).map(([name, does]) => `  aof app ${name.padEnd(9)} ${does}`);
+  return { message: `\`aof app\` needs a command.\n\nUsage:\n${usage.join("\n")}`, code: "invalid-input" };
+}
+
+function refuseNested({ message, code }, args) {
+  if (args.some((token) => token === "--json" || (typeof token === "string" && token.startsWith("--json=")))) {
+    console.log(JSON.stringify({ ok: false, error: message, code }, null, 2));
+  } else {
+    console.error(message);
+  }
+  process.exitCode = 1;
+}
+
 async function meshCommand(args) {
   const sub = args.find((token) => typeof token === "string" && !token.startsWith("--"));
   const asJson = args.some((token) => token === "--json" || (typeof token === "string" && token.startsWith("--json=")));
@@ -391,22 +420,12 @@ async function meshCommand(args) {
     process.exitCode = 1;
     return;
   }
-  // `aof mesh desktop install|run` — MIGRATED (mesh:desktop-install /
-  // mesh:desktop-run, three-word routes). This shim owns ONLY the refusals the
-  // route table cannot express: no verb, or an unknown inner verb (the repo-shim
-  // precedent; the refusal bytes are the retired meshDesktopCommand face's own).
+  // `aof mesh desktop` moved to `aof app`: the app runs more than the mesh. The old words refuse and
+  // name the new command, and are no alias.
   if (subcommand === "desktop") {
-    const verb = rest.find((token) => typeof token === "string" && !token.startsWith("--"));
-    const asJson = rest.some((token) => token === "--json" || (typeof token === "string" && token.startsWith("--json=")));
-    const refusal = verb === undefined
-      ? { message: "`aof mesh desktop` needs a verb.\n\nUsage:\n  aof mesh desktop install   install the desktop app\n  aof mesh desktop run       launch the installed desktop app\n  aof mesh desktop stop      stop the running desktop app and its supervised daemons", code: "invalid-input" }
-      : { message: `Unknown mesh desktop verb "${verb}".`, code: "unknown-subcommand" };
-    if (asJson) {
-      console.log(JSON.stringify({ ok: false, error: refusal.message, code: refusal.code }, null, 2));
-    } else {
-      console.error(refusal.message);
-    }
-    process.exitCode = 1;
+    const verb = firstWord(rest);
+    const now = Object.hasOwn(APP_VERBS, verb ?? "") ? `aof app ${verb}` : "aof app";
+    refuseNested({ message: `\`aof mesh desktop\` is now \`aof app\`. Run \`${now}\`.`, code: "command-moved" }, rest);
     return;
   }
 
@@ -524,8 +543,8 @@ async function notionIntegrationCommand(args) {
 // the launcher seam): the `--serve` daemon body is mesh:serve's cli.launch
 // (src/commands/mesh-serve.mjs); the route table carries both spellings and
 // the face's probe rule keeps `--json` non-blocking.
-// meshDesktopCommand — RETIRED (same change): mesh:desktop-install /
-// mesh:desktop-run are registered three-word routes (commands/mesh-desktop.mjs);
+// meshDesktopCommand — RETIRED (same change): app:install /
+// app:run are registered three-word routes (commands/mesh-desktop.mjs);
 // only the no-verb/unknown-verb shim remains in meshCommand.
 
 // workOrchestratorCommand / workDelegationCommand / workDelegationModelCommand —
@@ -672,10 +691,11 @@ const HELP_FAMILY_TITLES = Object.freeze({
   memory: "Memory",
   diagram: "Diagram",
   "design-system": "Design system",
+  app: "App",
   mesh: "Mesh",
   import: "Import",
 });
-const HELP_FAMILY_ORDER = ["usage", "project", "assets", "packages", "work", "planning", "graph", "memory", "diagram", "design-system", "mesh", "import"];
+const HELP_FAMILY_ORDER = ["usage", "project", "assets", "packages", "work", "planning", "graph", "memory", "diagram", "design-system", "app", "mesh", "import"];
 const HELP_USAGE_WORD_ORDER = ["init", "migrate"];
 
 // ASYNC, because the registry it derives from is now a dynamic import (72/ADR-005 §1). It is not

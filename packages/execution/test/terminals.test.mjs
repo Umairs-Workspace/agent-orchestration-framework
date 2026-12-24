@@ -3,7 +3,7 @@ import test from "node:test";
 import { mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
-import { createTerminalProviders } from "@aof/execution/providers";
+import { createTerminalProviders } from "@aof/agent-gateway/providers";
 import { createTerminalSessions } from "@aof/execution/terminal-sessions";
 
 test("provider composition preserves launch metadata and caller-owned argument/environment values", () => {

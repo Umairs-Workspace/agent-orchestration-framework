@@ -91,8 +91,8 @@ HASH="$(
   } | sha256sum | cut -d' ' -f1
 )"
 PREV="$(cat "$STAMP" 2>/dev/null || echo none)"
-# Resolve from execution's actual install, not an assumed root-hoisted copy.
-PTY_DIR="$(cd "$DST" && node -e "const {createRequire}=require('node:module'); const path=require('node:path'); try { console.log(path.dirname(createRequire(path.resolve('packages/execution/package.json')).resolve('node-pty/package.json'))); } catch {}")"
+# Resolve from the agent gateway's actual install, not an assumed root-hoisted copy.
+PTY_DIR="$(cd "$DST" && node -e "const {createRequire}=require('node:module'); const path=require('node:path'); try { console.log(path.dirname(createRequire(path.resolve('packages/agent-gateway/package.json')).resolve('node-pty/package.json'))); } catch {}")"
 PTY="$PTY_DIR/build/Release/pty.node"
 if [ "$HASH" != "$PREV" ] || [ ! -f "$PTY" ]; then
   echo "  lockfile changed (or node-pty absent) — reinstalling natively"
@@ -104,7 +104,7 @@ if [ "$HASH" != "$PREV" ] || [ ! -f "$PTY" ]; then
     echo "  Yarn install failed — the stamp is left as it was, so the next deploy retries" >&2
     exit 1
   fi
-  PTY_DIR="$(node -e "const {createRequire}=require('node:module'); const path=require('node:path'); console.log(path.dirname(createRequire(path.resolve('packages/execution/package.json')).resolve('node-pty/package.json')))")"
+  PTY_DIR="$(node -e "const {createRequire}=require('node:module'); const path=require('node:path'); console.log(path.dirname(createRequire(path.resolve('packages/agent-gateway/package.json')).resolve('node-pty/package.json')))")"
   PTY="$PTY_DIR/build/Release/pty.node"
   if [ ! -f "$PTY" ]; then
     echo "  building node-pty from source (no linux-x64 prebuild ships)"
@@ -118,7 +118,7 @@ fi
 
 # 3. report what the distro ACTUALLY runs now, read from the distro itself.
 cd "$DST" || exit 1
-echo "  node-pty : $(node -e "require('node:module').createRequire(require('node:path').resolve('packages/execution/package.json'))('node-pty'); process.stdout.write('loads OK')" 2>&1 | tail -1)"
+echo "  node-pty : $(node -e "require('node:module').createRequire(require('node:path').resolve('packages/agent-gateway/package.json'))('node-pty'); process.stdout.write('loads OK')" 2>&1 | tail -1)"
 echo "  aof      : $(command -v aof || echo "NOT LINKED — link the aof package in $DST/packages/core")"
 echo "  version  : $(node packages/core/bin/aof.mjs --version 2>&1 | head -1)"
 echo

@@ -140,7 +140,7 @@ export function createClaudeSessionAdapter({ driveInteractiveClaudeSession, clau
       let output = "";
       const result = await driveInteractiveClaudeSession(brief, {
         ...options,
-        driver: "claude",
+        driver: options.driver ?? "claude",
         onSessionIdCaptured: async id => {
           await options.onIdentity?.(id);
           await options.onSessionIdCaptured?.(id);

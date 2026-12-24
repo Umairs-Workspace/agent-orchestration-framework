@@ -1,7 +1,7 @@
 // Fitness function: acd-recall-pick-launch — FF-20103 (201/ADR-004 §2–§4).
 //
 // THE INVARIANT — the pick's launch has one builder. The argv of the pick's `claude` call is built
-// only in `packages/execution/src/model-ask.mjs`. It never carries `--bare` or a permission
+// only in `packages/agent-gateway/src/model-ask.mjs`. It never carries `--bare` or a permission
 // bypass, and always carries the no-tools and no-session flags. The child's environment passes
 // through `isSessionAttachmentKey`, and its working directory is never the project root. The
 // launch then turns the child's auto-memory off, because a `claude` with it on creates a project
@@ -28,13 +28,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { archiveProject } from "../../support/archive-guidance.mjs";
 import { createGuardrailCommand } from "@aof/work/guardrails";
-import { askEvaluator, modelAskArgs, modelAskEnvironment } from "@aof/execution/model-ask";
-import { isSessionAttachmentKey } from "@aof/execution/session-model";
+import { askEvaluator, modelAskArgs, modelAskEnvironment } from "@aof/agent-gateway/model-ask";
+import { isSessionAttachmentKey } from "@aof/agent-gateway/session-attachment";
 import { readRuntimeFiles } from "../../support/read-src-files.mjs";
 import { functionBody, matchedParenSpan, stripComments } from "../../support/source-slice.mjs";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
-const MODULE = "packages/execution/src/model-ask.mjs";
+const MODULE = "packages/agent-gateway/src/model-ask.mjs";
 const BINDING = "packages/core/src/application/bindings/commands/work/memory.mjs";
 const NEVER = ["--bare", "--dangerously-skip-permissions", "--allow-dangerously-skip-permissions", "bypassPermissions", "--system-prompt", "--append-system-prompt"];
 // The flags that make the call one answer with no tools and no trace.
@@ -225,8 +225,8 @@ export const archTests = [
       // THE COMPOSITION builds no argv and starts no process of its own.
       const binding = stripComments(await readFile(path.join(repoRoot, BINDING), "utf8"));
       assert.match(binding, /\bawait askModel\(\{/u, "the binding asks through askModel (non-vacuity)");
-      assert.match(binding, /await import\("@aof\/execution\/model-ask"\)/u, "…and loads the launcher only when a pick is made, so no other verb pays for it (160/FF-16004)");
-      assert.doesNotMatch(binding, /\bfrom\s+["']@aof\/execution\/model-ask["']/u);
+      assert.match(binding, /await import\("@aof\/agent-gateway\/model-ask"\)/u, "…and loads the launcher only when a pick is made, so no other verb pays for it (160/FF-16004)");
+      assert.doesNotMatch(binding, /\bfrom\s+["']@aof\/agent-gateway\/model-ask["']/u);
       assert.doesNotMatch(binding, /child_process|\bspawn\(|\bexecFile\(/u, "the binding starts no process itself");
       assert.doesNotMatch(binding, /["'`]--[a-z]/u, "the binding spells no launch flag");
       assert.doesNotMatch(binding, /process\.cwd\(\)|\bcwd\b/u, "the binding hands the ask no working directory: the ask makes its own");

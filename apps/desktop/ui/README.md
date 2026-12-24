@@ -47,7 +47,7 @@ screenshot/mock-authoring surface for `@uat`, not a runtime asset the packaged a
   handlers currently flip in-memory state as placeholders for this real engine.
 - **Ambient residency** (story 01 task 02, `@manual`) — the real `prevent_close`+`hide` window-event wiring
   (hide-to-tray on close) and the real default-browser launch for "Open web UI".
-- **CLI verbs** (story 03) — `aof mesh desktop install` / `aof mesh desktop run`.
+- **CLI verbs** (story 03) — `aof app install` / `aof app run`.
 - **`crates/app`'s real tray/window run** is scaffolded and builds (`cargo build --manifest-path
   crates/app/Cargo.toml`), deliberately EXCLUDED from the `apps/desktop/` Cargo workspace so `cargo test` at
   the workspace root stays core-only/fast — see `../Cargo.toml`.

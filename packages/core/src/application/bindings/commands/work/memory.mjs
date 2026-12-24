@@ -59,7 +59,7 @@ export function assembleCommandsWorkMemory({ workMemoryServices, commandsResolve
     if (!executable) return { code: PICK_MISS.unavailable, model };
     // The launcher is loaded here, when a pick is made, and by no other verb: every `aof` command
     // loads this binding, and only a block recall starts a process (160/FF-16004).
-    const { MODEL_ASK, askModel } = await import("@aof/execution/model-ask");
+    const { MODEL_ASK, askModel } = await import("@aof/agent-gateway/model-ask");
     const asked = await askModel({ executable, model, instruction: PICK_INSTRUCTION, input: renderPickRequest(request), timeoutMs, reportDegrade: degradeServices?.reportDegrade });
     return asked.outcome === MODEL_ASK.answered ? { answer: asked.text, model } : { code: ASK_MISSES[asked.outcome] ?? PICK_MISS.failed, model };
   };

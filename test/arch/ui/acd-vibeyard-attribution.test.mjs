@@ -33,8 +33,8 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 // obligation being repaired, not housekeeping.
 const ADAPTED_FILES = [
   "packages/server/src/terminal-ws.mjs",
-  "packages/execution/src/pty.mjs",
-  "packages/execution/src/providers.mjs",
+  "packages/agent-gateway/src/pty.mjs",
+  "packages/agent-gateway/src/providers.mjs",
   "apps/ui/src/terminal/TerminalControl.tsx",
   "apps/ui/src/terminal/state-ramp.mjs",
   "apps/ui/src/terminal/geometry.mjs",

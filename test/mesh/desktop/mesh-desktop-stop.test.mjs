@@ -1,5 +1,5 @@
 import { defaultApplication as _aofApplication } from "aof/default-application";
-// `aof mesh desktop stop` — the programmatic exit the supervisor never had
+// `aof app stop` — the programmatic exit the supervisor never had
 // (TECH_DEBT 20(b), raised again by the m46 deploy on 2026-08-09 when the tray
 // menu's Quit — the ONLY graceful exit — was unreachable and the operator had no
 // fallback at all).
@@ -173,13 +173,13 @@ export const meshDesktopStopTests = [
   },
 
   {
-    name: "mesh-desktop-stop: the verb is REGISTERED and routed as a three-word route, so `aof mesh desktop stop` reaches it rather than the unknown-verb shim",
+    name: "mesh-desktop-stop: the verb is REGISTERED and routed as a three-word route, so `aof app stop` reaches it rather than the unknown-verb shim",
     run: () => {
-      const command = getCommand("mesh:desktop-stop");
-      assert.ok(command, "mesh:desktop-stop is in the registry");
-      assert.deepEqual(command.cli.route, ["mesh", "desktop", "stop"]);
+      const command = getCommand("app:stop");
+      assert.ok(command, "app:stop is in the registry");
+      assert.deepEqual(command.cli.route, ["app", "stop"]);
       assert.equal(command.cli.spec.workspace, false, "stopping the app is not workspace-scoped");
-      assert.match(command.cli.spec.usage, /aof mesh desktop stop/);
+      assert.match(command.cli.spec.usage, /aof app stop/);
       assert.ok(command.cli.spec.flags.dryRun, "--dry-run is part of the contract, not a test affordance: the bijection probe depends on it");
     },
   },
@@ -187,7 +187,7 @@ export const meshDesktopStopTests = [
   {
     name: "mesh-desktop-stop: the rendered line tells the operator the daemons went with it, and the already-stopped line never claims a kill",
     run: () => {
-      const { render } = getCommand("mesh:desktop-stop").cli;
+      const { render } = getCommand("app:stop").cli;
       assert.match(render({ ok: true, stopped: [23496], alreadyStopped: false }), /Stopped the desktop app \(pid 23496\)/);
       assert.match(render({ ok: true, stopped: [23496], alreadyStopped: false }), /daemons are reaped/);
       assert.equal(render({ ok: true, stopped: [], alreadyStopped: true }), "The desktop app is not running.");

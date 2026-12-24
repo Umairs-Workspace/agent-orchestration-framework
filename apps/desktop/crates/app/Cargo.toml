@@ -8,7 +8,7 @@ publish = false
 [dependencies]
 mesh-desktop-core = { path = "../core" }
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
-# Single-instance guard (ambient-tray discipline): a SECOND `aof mesh desktop run`
+# Single-instance guard (ambient-tray discipline): a SECOND `aof app run`
 # must NOT spawn a duplicate supervisor (two tray icons + two `mesh serve`/`mesh ui`
 # child trees = wasted memory) — it hands off to the FIRST instance, which shows +
 # focuses its window. Registered as the FIRST plugin (plugin-ordering requirement).

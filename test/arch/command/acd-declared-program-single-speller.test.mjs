@@ -293,7 +293,7 @@ export const archTests = [
       assert.ok(keyPattern("work.test.command").test(contract), "…and the contract does carry the key, so the exclusion is doing work");
       const suite = await readFile(path.join(repoRoot, "test", "work", "work-toolchain-declaration.test.mjs"), "utf8");
       assert.ok(keyPattern("work.test.command").test(suite), "…as does the behavioural suite");
-      for (const module of modules) assert.match(module.rel, /^(?:src\/|apps\/ui\/src\/|packages\/[^/]+\/(?:src|bin)\/|packages\/core\/assets\/)/u, `the walk stayed inside runtime source: ${module.rel}`);
+      for (const module of modules) assert.match(module.rel, /^(?:src\/|apps\/ui\/src\/|apps\/agent-gateway\/src\/|packages\/[^/]+\/(?:src|bin)\/|packages\/core\/assets\/)/u, `the walk stayed inside runtime source: ${module.rel}`);
     },
   },
 

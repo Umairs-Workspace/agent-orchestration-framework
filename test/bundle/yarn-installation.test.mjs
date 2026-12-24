@@ -39,7 +39,7 @@ export const yarnInstallationTests = [
     assert.deepEqual(importSpecifiers(dependencyRules).map(entry => entry.specifier), ['./identity.mjs'],
       'dependency rules use only the zero-import identity grammar');
     assert.deepEqual(computedDynamicImports(dependencyRules), [], 'dependency rules cannot hide an impure import');
-    for (const name of ['contracts', 'effects', 'foundation', 'work', 'work-graph', 'work-loop', 'execution', 'mesh', 'integration-notion', 'messaging', 'knowledge', 'server', 'specification-by-example', 'learning', 'diagrams']) {
+    for (const name of ['contracts', 'effects', 'foundation', 'work', 'work-graph', 'work-loop', 'agent-gateway', 'agent-gateway-client', 'execution', 'mesh', 'integration-notion', 'messaging', 'knowledge', 'server', 'specification-by-example', 'learning', 'diagrams']) {
       const report = await familyPurity(root, `packages/${name}/src`);
       assert.ok(report.scanned > 0 && report.bytesRead > 0, `${name}: runtime source was scanned`);
       // Plan 01 keeps domain I/O in its owner; these are exact file-level ports, never package-wide permissions.
@@ -83,7 +83,7 @@ export const yarnInstallationTests = [
         'board-ui.mjs': ['node:path'],
         'board-serve.mjs': ['node:fs', 'node:path'],
         'setup-ui.mjs': ['node:http', 'node:fs/promises', 'node:path'],
-        'terminal-ws.mjs': ['@aof/execution/pty', 'ws'],
+        'terminal-ws.mjs': ['@aof/agent-gateway/pty', 'ws'],
       } : name === 'knowledge' ? {
         'import/source.mjs': ['node:fs', 'node:child_process', '@aof/foundation/git-args'],
         'import/store.mjs': ['node:path', 'node:fs', 'node:fs/promises'],
@@ -152,6 +152,37 @@ export const yarnInstallationTests = [
         'cli.mjs': ['node:child_process', 'node:path', 'node:os', 'node:fs'],
         'sync-work.mjs': ['node:path', 'node:fs/promises'],
         'notion-sync-work.mjs': ['node:fs'],
+        } : name === 'agent-gateway' ? {
+        // @aof/agent-gateway: the modules that start and drive claude and codex, split out of @aof/execution.
+        // This list is its whole reach outside itself: three @aof leaves (loop bounds, the TUI ready gate and the
+        // awake clock) and no execution, work, mesh, server or core import. It may shrink; a new @aof entry is a decision.
+        'providers.mjs': ['node:path', 'node:fs'],
+        // node:fs + node:path restore spawn-helper's execute bit, which Yarn's cache strips (2026-11-10).
+        'pty.mjs': ['node:fs', 'node:module', 'node:path', 'node-pty'],
+        'session-driver.mjs': ['node:path', 'node:child_process', 'node:fs/promises', 'node:crypto', '@aof/contracts/loop-bounds', '@aof/contracts/tui-ready', '@aof/foundation/awake-clock'],
+        'codex-app-server.mjs': ['node:child_process', 'node:path', '@aof/foundation/awake-clock'],
+        // 172/ADR-001: the architect's headless conversation spawns one stream-json claude per diagram and ends its tree.
+        'conversation-session.mjs': ['node:child_process'],
+        // 201/ADR-004 §4: the one-shot model ask starts its one child in a temp directory of its own.
+        'model-ask.mjs': ['node:child_process', 'node:fs/promises', 'node:os', 'node:path'],
+        // 156: Windows Codex discovery (package bin, Store install) and the sandboxed child's PATH.
+        'codex-executable.mjs': ['node:fs', 'node:fs/promises', 'node:child_process', 'node:module', 'node:path'],
+        'codex-process-environment.mjs': ['node:fs', 'node:path'],
+        // 154/ADR-001: the session adapter owns native availability and bounded ANSI decoding.
+        'runtime-session.mjs': ['node:fs/promises', 'node:path', 'node:util', '@aof/contracts/loop-bounds'],
+        'screen.mjs': ['@xterm/headless'],
+        'session-screen.mjs': ['@aof/contracts/loop-bounds', '@aof/contracts/tui-ready'],
+        'claude-screens.mjs': ['@aof/contracts/loop-bounds'],
+        // Read by the service and, unchanged, by @aof/work's observer: the gateway loads no work module for it.
+        'claude-transcripts.mjs': ['node:fs/promises', 'node:os', 'node:path'],
+        'claude-trust.mjs': ['node:os', 'node:path', 'node:fs/promises', 'node:crypto'],
+        } : name === 'agent-gateway-client' ? {
+        // @aof/agent-gateway-client: how a program reaches the gateway. No @aof import at all, so another
+        // repository can take it as it is; it opens a connection and never starts a process.
+        'client.mjs': ['node:fs/promises'],
+        'connection.mjs': ['node:os', 'node:path'],
+        'contract.mjs': ['@grpc/grpc-js', '@grpc/proto-loader'],
+        'runtime-adapter.mjs': ['node:events'],
         } : name === 'execution' ? {
         // 198 F-07: a page is served from its own folder on a loopback port for its render (`serveFolder`).
         "svg-rasterizer.mjs": ["node:child_process","node:fs","node:fs/promises","node:http","node:os","node:path","node:url","@aof/contracts/error"],
@@ -161,29 +192,13 @@ export const yarnInstallationTests = [
         'runs.mjs': ['node:path', 'node:fs/promises', 'node:fs', '@aof/foundation/fs', '@aof/contracts/claim-provenance', '@aof/contracts/freshness'],
         'spend.mjs': ['node:fs/promises', 'node:path'],
         'heartbeats.mjs': ['node:fs/promises', 'node:path'],
-        'providers.mjs': ['node:path', 'node:fs'],
         'terminal-sessions.mjs': ['node:fs/promises', 'node:path'],
-        // node:fs + node:path restore spawn-helper's execute bit, which Yarn's cache strips (2026-11-10).
-        'pty.mjs': ['node:fs', 'node:module', 'node:path', 'node-pty'],
-        'session-driver.mjs': ['node:path', 'node:child_process', 'node:fs/promises', 'node:crypto', '@aof/contracts/loop-bounds', '@aof/contracts/tui-ready', '@aof/foundation/awake-clock'],
-        'codex-app-server.mjs': ['node:child_process', 'node:path', '@aof/contracts/loop-bounds', '@aof/foundation/awake-clock'],
-        // 172/ADR-001: the architect's headless conversation spawns one stream-json claude per diagram and ends its tree.
-        'conversation-session.mjs': ['node:child_process'],
-        // 201/ADR-004 §4: the one-shot model ask starts its one child in a temp directory of its own.
-        'model-ask.mjs': ['node:child_process', 'node:fs/promises', 'node:os', 'node:path'],
-        // 156: Windows Codex discovery (package bin, Store install) and the sandboxed child's PATH.
-        'codex-executable.mjs': ['node:fs', 'node:fs/promises', 'node:child_process', 'node:module', 'node:path'],
-        'codex-process-environment.mjs': ['node:fs', 'node:path'],
         // 229/02: a plan step's session reads the step -> phase map from the plan vocabulary's one home.
         'runtime-selection.mjs': ['@aof/contracts/loop-bounds', '@aof/contracts/work-plan', '@aof/contracts/agent-mode', '@aof/contracts/legacy-run-values'],
-        // 154/ADR-001: the session adapter owns native availability and bounded ANSI decoding.
-        'runtime-session.mjs': ['node:fs/promises', 'node:path', 'node:util'],
-        'screen.mjs': ['@xterm/headless'],
-        'session-screen.mjs': ['@aof/contracts/loop-bounds', '@aof/contracts/tui-ready'],
-        'claude-screens.mjs': ['@aof/contracts/loop-bounds'],
-        'claude-trust.mjs': ['node:os', 'node:path', 'node:fs/promises', 'node:crypto'],
         'worktrees.mjs': ['node:child_process', '@aof/foundation/git-args'],
         'bounded-process.mjs': ['node:child_process', 'node:fs', 'node:path', '@aof/foundation/awake-clock'],
+        // The review reducer is a Codex wire fact; the run-record reducers borrow it from the adapter's package.
+        'runtime-events.mjs': ['@aof/agent-gateway/codex-events'],
       } : name === 'mesh' ? {
         // 208: these tracking consumers receive the selected workspace view.
         'effects.mjs': ['@aof/work/store/work-item-store'],
@@ -223,6 +238,7 @@ export const yarnInstallationTests = [
         'commands/desktop-layout.mjs': ["node:os","node:path"],
         'commands/face-shared.mjs': ["@aof/contracts/error"],
         'commands/gate.mjs': [],
+        'commands/gateway.mjs': [],
         'commands/heartbeat.mjs': ["node:os"],
         'commands/identity.mjs': ["node:os","node:crypto","@aof/foundation/cost-meter"],
         'commands/invite.mjs': ["node:crypto"],
@@ -442,7 +458,7 @@ export const yarnInstallationTests = [
         'importers.mjs': ['node:path', 'node:fs/promises', 'node:module'],
         // 190/00: the test record keys the working tree in a throwaway index under the temp dir, names its lock by a digest, and writes its store.
         'record.mjs': ['node:crypto', 'node:fs/promises', 'node:os', 'node:path'],
-        'observe.mjs': ['node:fs', 'node:fs/promises', 'node:os', 'node:path', '@aof/contracts/error', '@aof/contracts/legacy-run-values'],
+        'observe.mjs': ['node:fs', 'node:fs/promises', 'node:os', 'node:path', '@aof/agent-gateway/claude-transcripts', '@aof/contracts/error', '@aof/contracts/legacy-run-values'],
         'debt.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs'],
         'artifacts.mjs': ['node:crypto', '@aof/contracts/decision-record'],
         'doctor/index.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/decision-record', '@aof/contracts/legacy-run-values', '@aof/contracts/work-plan'],
@@ -524,7 +540,7 @@ export const yarnInstallationTests = [
       }
       assert.ok(computedDynamicImports('await import(variableName)').length > 0);
       const manifest = JSON.parse(readFileSync(path.join(root, 'packages', name, 'package.json'), 'utf8'));
-      assert.deepEqual(Object.keys(manifest.dependencies ?? {}), name === 'server' ? ['@aof/execution', 'ws'] : name === 'knowledge' ? ['@aof/contracts', '@aof/foundation', '@aof/work'] : name === 'messaging' ? ['@aof/contracts', '@aof/foundation', '@inquirer/prompts', 'ws'] : name === 'execution' ? ['@aof/contracts', '@aof/foundation', '@xterm/headless', 'node-pty'] : name === 'mesh' ? ['@aof/contracts', '@aof/execution', '@aof/foundation', '@aof/server', '@aof/work', '@aof/work-loop', 'ws'] : name === 'work' ? ['@aof/contracts', '@aof/foundation', 'ajv', 'js-yaml', 'picomatch'] : name === 'work-loop' ? ['@aof/contracts', '@aof/foundation'] : name === 'work-graph' ? ['@aof/contracts', '@aof/foundation', '@aof/work'] : name === 'specification-by-example' ? ['@aof/contracts', '@aof/work'] : name === 'learning' ? ['@aof/contracts'] : name === 'diagrams' ? ['@aof/contracts', '@aof/foundation', '@aof/work'] : [], `${name}: only declared lower-level dependencies`);
+      assert.deepEqual(Object.keys(manifest.dependencies ?? {}), name === 'server' ? ['@aof/agent-gateway', 'ws'] : name === 'knowledge' ? ['@aof/contracts', '@aof/foundation', '@aof/work'] : name === 'messaging' ? ['@aof/contracts', '@aof/foundation', '@inquirer/prompts', 'ws'] : name === 'agent-gateway' ? ['@aof/contracts', '@aof/foundation', '@xterm/headless', 'node-pty'] : name === 'agent-gateway-client' ? ['@grpc/grpc-js', '@grpc/proto-loader'] : name === 'execution' ? ['@aof/agent-gateway', '@aof/contracts', '@aof/foundation'] : name === 'mesh' ? ['@aof/contracts', '@aof/execution', '@aof/foundation', '@aof/server', '@aof/work', '@aof/work-loop', 'ws'] : name === 'work' ? ['@aof/agent-gateway', '@aof/contracts', '@aof/foundation', 'ajv', 'js-yaml', 'picomatch'] : name === 'work-loop' ? ['@aof/contracts', '@aof/foundation'] : name === 'work-graph' ? ['@aof/contracts', '@aof/foundation', '@aof/work'] : name === 'specification-by-example' ? ['@aof/contracts', '@aof/work'] : name === 'learning' ? ['@aof/contracts'] : name === 'diagrams' ? ['@aof/contracts', '@aof/foundation', '@aof/work'] : [], `${name}: only declared lower-level dependencies`);
       for (const target of Object.values(manifest.exports)) {
         assert.ok(target.startsWith('./src/') && !target.includes('..', 2));
         assert.ok(report.family.files.includes(`packages/${name}/${target.slice(2)}`), 'export points to scanned runtime source');

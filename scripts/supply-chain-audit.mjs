@@ -17,6 +17,15 @@ const allowedInstallScripts = new Set([
   "node-pty"
 ]);
 
+// REVIEWED scripts that stay DISABLED. Listing one here only accepts that the package ships it: Yarn
+// runs no install script unless `dependenciesMeta` marks it built, and none of these is. The script's
+// bytes must hash to the reviewed digest, so a release that changes it fails until it is read again.
+//   protobufjs `scripts/postinstall.js` (through @grpc/grpc-js -> @grpc/proto-loader, the agent gateway)
+//   reads its own and the parent package.json and prints a version-scheme warning. No network, no writes.
+const reviewedDisabledScripts = new Map([
+  ["protobufjs", { command: "node scripts/postinstall", file: "scripts/postinstall.js", sha256: "5af8463b97ee8e309b4a2111f9479bacdf0c180de0ca0155527679b1fc6d9e6c" }],
+]);
+
 const knownBadVersions = new Map([
   ["axios", new Set(["1.14.1", "0.30.4"])],
   ["plain-crypto-js", new Set(["4.2.1"])],
@@ -89,7 +98,7 @@ export async function auditSupplyChain(repoRoot) {
   function auditScripts(pkg, location, workspace = false) {
     const hasScripts = ['preinstall', 'install', 'postinstall'].some(key => pkg.scripts?.[key]) ||
       existsSync(path.join(repoRoot, location, 'binding.gyp'));
-    if (hasScripts && (workspace || !allowedInstallScripts.has(pkg.name))) {
+    if (hasScripts && (workspace || !(allowedInstallScripts.has(pkg.name) || isReviewedDisabledScript(repoRoot, pkg, location)))) {
       diagnostics.push(error('UNAPPROVED_INSTALL_SCRIPT', location, `${pkg.name}@${pkg.version} has an unapproved install lifecycle script.`));
     }
   }
@@ -181,6 +190,14 @@ function isKnownCompromisedVersion(name, version) {
   return false;
 }
 
+
+function isReviewedDisabledScript(root, pkg, location) {
+  const reviewed = reviewedDisabledScripts.get(pkg.name);
+  if (!reviewed || pkg.scripts?.postinstall !== reviewed.command || pkg.scripts?.preinstall || pkg.scripts?.install) return false;
+  if (existsSync(path.join(root, location, "binding.gyp"))) return false;
+  const file = path.join(root, location, reviewed.file);
+  return existsSync(file) && createHash("sha256").update(readFileSync(file)).digest("hex") === reviewed.sha256;
+}
 
 function isReviewedCollision(root, filePath) {
   const segments = path.relative(root, filePath).split(path.sep);

@@ -14,7 +14,7 @@ export const archTests = [
       const [hook, consumer, driver, reclaim] = await Promise.all([
         readFile(path.join(root, "packages/core/assets/hooks/run-heartbeat-enqueue.mjs"), "utf8"),
         readFile(path.join(root, "packages/execution/src/heartbeats.mjs"), "utf8"),
-        readFile(path.join(root, "packages/execution/src/session-driver.mjs"), "utf8"),
+        readFile(path.join(root, "packages/agent-gateway/src/session-driver.mjs"), "utf8"),
         readFile(path.join(root, "packages/mesh/src/assignment-reclaim.mjs"), "utf8"),
       ]);
       assert.doesNotMatch(hook, /from\s+["'][^"']*src\//u);

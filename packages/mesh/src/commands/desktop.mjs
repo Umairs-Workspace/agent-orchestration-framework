@@ -8,9 +8,12 @@ import {
   AUTOSTART_VALUE_NAME,
   DESKTOP_APP_EXE,
   LAUNCH_AGENT_LABEL,
+  SHOW_WINDOW_MARKER,
   WEBVIEW2_BOOTSTRAPPER,
   bundleExecutable,
   desktopLayout,
+  LOGIN_START_FLAG,
+  loginStartByDefault,
   resolveDesktopInstallDir,
 } from "./desktop-layout.mjs";
 // The names live in the layout module (175/ADR-002 §5); these re-exports keep the binding's
@@ -19,10 +22,10 @@ export { AUTOSTART_RUN_KEY, AUTOSTART_VALUE_NAME, DESKTOP_APP_EXE, WEBVIEW2_BOOT
 
 // Core supplies configured services; constructing command definitions performs no I/O.
 export function createMeshDesktopCommands({ defaultRunner, preflightSeams, renderPreflight, runPreflight }) {
-// `aof mesh desktop install` / `aof mesh desktop run` — install and launch the
+// `aof app install` / `aof app run` — install and launch the
 // Tauri desktop supervisor alongside the m28 `aof` SEA binary (milestone 36 /
 // story 03, ADR-003). Registered Commands since m42 wave (d) leg d1's wave-3
-// tail: mesh:desktop-install / mesh:desktop-run ride THREE-WORD routes through
+// tail: app:install / app:run ride their own routes through
 // the registry-derived route table + the ONE generic face (the
 // mesh:repo-publish precedent — ADR-003's original "doesn't fit the
 // single-positional meshVerbCli shape" rationale died with meshVerbCli). The
@@ -113,12 +116,15 @@ async function isWritableDir(dir) {
   }
 }
 
-// The fixture/production app-artifact source resolver — mirrors the story's
-// "a fixture desktop-app artifact to place" Background: production has no built
-// Tauri bundle to reach for yet (the Rust subtree lands in stories 00-02), so
-// callers (tests today, the real packaging step later) always supply explicit
-// source paths; a caller that omits them gets the coded "artifact is missing"
-// refusal, never a silent no-op.
+// With no artifact named, the app already in the install dir (placed there by
+// `scripts/install-local.mjs --desktop`) is the one being installed: nothing is copied, and the
+// rest of the verb still applies. With none there either, the caller's "artifact is missing" refusal.
+async function alreadyPlaced(options, layout) {
+  const named = [options.appArtifactPath, options.bootstrapperArtifactPath].some((value) => typeof value === "string" && value.length > 0);
+  if (named || !(await isExecutableFile(layout.executable))) return null;
+  return { ok: true, ...(options.dryRun === true ? { dryRun: true } : {}), installDir: layout.installDir, appPath: layout.placed, placed: false, alreadyPlaced: true };
+}
+
 function requireArtifactSource(value, code, message) {
   if (typeof value !== "string" || value.length === 0) {
     throw refuse(code, message);
@@ -144,6 +150,8 @@ function requireArtifactSource(value, code, message) {
 // directory against its own owner on every OS/filesystem, notably Windows).
 async function installDesktopApp(options = {}) {
   const layout = layoutFor(options);
+  const inPlace = await alreadyPlaced(options, layout);
+  if (inPlace != null) return inPlace;
   if (layout.platform === "darwin") return await installDesktopBundle(options, layout);
   const installDir = layout.installDir;
   const checkWritable = typeof options.isWritableDirFn === "function" ? options.isWritableDirFn : isWritableDir;
@@ -242,7 +250,7 @@ async function installDesktopApp(options = {}) {
       if (isLockedFileFault(error)) {
         throw refuse(
           "desktop-app-running",
-          `${appPath} is locked by the running desktop app. Stop it with \`aof mesh desktop stop\` and re-run this install.`,
+          `${appPath} is locked by the running desktop app. Stop it with \`aof app stop\` and re-run this install.`,
         );
       }
       throw refuse(
@@ -391,14 +399,14 @@ async function discoverDesktopApp(options = {}) {
   } catch {
     throw refuse(
       "desktop-not-installed",
-      "The desktop app is not installed. Run `aof mesh desktop install` first.",
+      "The desktop app is not installed. Run `aof app install` first.",
     );
   }
 
   if (!stats.isFile()) {
     throw refuse(
       "desktop-not-runnable",
-      "The installed desktop app is not runnable (it may be corrupt). Re-run `aof mesh desktop install` to repair it.",
+      "The installed desktop app is not runnable (it may be corrupt). Re-run `aof app install` to repair it.",
     );
   }
 
@@ -412,7 +420,7 @@ async function discoverDesktopApp(options = {}) {
     if (!executable) {
       throw refuse(
         "desktop-not-runnable",
-        "The installed desktop app is not runnable (it may be corrupt). Re-run `aof mesh desktop install` to repair it.",
+        "The installed desktop app is not runnable (it may be corrupt). Re-run `aof app install` to repair it.",
       );
     }
   }
@@ -427,12 +435,12 @@ async function discoverDesktopBundle({ placed, executable }) {
   try {
     stats = await stat(placed);
   } catch {
-    throw refuse("desktop-not-installed", "The desktop app is not installed. Run `aof mesh desktop install` first.");
+    throw refuse("desktop-not-installed", "The desktop app is not installed. Run `aof app install` first.");
   }
   if (!stats.isDirectory() || !(await isExecutableFile(executable))) {
     throw refuse(
       "desktop-not-runnable",
-      "The installed desktop app is not runnable (it may be corrupt). Re-run `aof mesh desktop install` to repair it.",
+      "The installed desktop app is not runnable (it may be corrupt). Re-run `aof app install` to repair it.",
     );
   }
   return executable;
@@ -458,7 +466,7 @@ async function launchDesktopApp(options = {}) {
     if (typeof env.SSH_CONNECTION === "string" && env.SSH_CONNECTION.length > 0) {
       throw refuse(
         "desktop-run-needs-gui-session",
-        "This is an SSH session, and an app started from it would run outside your login session, where `claude` is signed out. Register the app once from the Mac with `aof mesh desktop install --autostart`, and `run` will start it through launchd from here.",
+        "This is an SSH session, and an app started from it would run outside your login session, where `claude` is signed out. Register the app once from the Mac with `aof app install --autostart`, and `run` will start it through launchd from here.",
       );
     }
   }
@@ -489,6 +497,10 @@ async function launchDesktopApp(options = {}) {
 // start the stale copy (175/F-08). A running job, or a loaded one whose plist is gone, is
 // kickstarted. launchd starts the job inside the login session even when asked from SSH. Every
 // `launchctl` goes through the one injected runner.
+//
+// The LaunchAgent starts the app quietly, as login does, and `run` is a person asking for the app. So
+// a start leaves the marker that asks for the window, and an app already running is opened, which
+// shows it. Neither can fail the launch.
 async function launchThroughLaunchd(options, layout) {
   const run = typeof options.runner === "function" ? options.runner : defaultRunner();
   const uid = options.uid ?? process.getuid?.();
@@ -506,8 +518,12 @@ async function launchThroughLaunchd(options, layout) {
   } else if (loaded) argv = ["kickstart", service];
   else return null;
 
+  const marker = path.join(layout.installDir, SHOW_WINDOW_MARKER);
+  if (!running) await writeFile(marker, "", "utf8").catch(() => {});
   const answer = await run("launchctl", argv);
+  if (running) await run("open", [layout.placed]).catch(() => {});
   if (answer?.code !== 0) {
+    await rm(marker, { force: true }).catch(() => {});
     const said = typeof answer?.stderr === "string" ? answer.stderr.trim() : "";
     throw refuse(
       "desktop-run-launchd-failed",
@@ -689,7 +705,7 @@ async function awaitExit(pids, run, options = {}) {
 // `HKCU\…\Run` is the ordinary surface that meets it.
 //
 // WHY IT IS A FLAG ON `install` AND NOT A FIFTH VERB. The act is part of installing; a
-// separate `aof mesh desktop autostart` would be a second door to one act.
+// separate `aof app autostart` would be a second door to one act.
 // ─────────────────────────────────────────────────────────────────────────────
 
 // The Run key and the ONE value name this verb owns. A Run value under any other name
@@ -752,7 +768,8 @@ async function applyAutostart(options = {}) {
   if (options.platform === "darwin") return await applyLaunchAgent(options);
 
   const installDir = options.installDir;
-  const data = path.join(installDir, DESKTOP_APP_EXE);
+  // A command line, so the path is quoted: a user name with a space in it would split it.
+  const data = `"${path.join(installDir, DESKTOP_APP_EXE)}" ${LOGIN_START_FLAG}`;
   const shape = {
     action,
     key: AUTOSTART_RUN_KEY,
@@ -819,7 +836,7 @@ async function applyLaunchAgent(options) {
     }
     // Loaded here, on the one path that renders a plist, so no other verb pays for the module.
     const { renderLaunchAgent } = await import("./desktop-launch-agent.mjs");
-    const xml = renderLaunchAgent({ label: LAUNCH_AGENT_LABEL, executable: layout.executable, path: shape.path });
+    const xml = renderLaunchAgent({ label: LAUNCH_AGENT_LABEL, executable: layout.executable, args: [LOGIN_START_FLAG], path: shape.path });
     if (prior === xml) return { ...shape, dryRun: false, changed: false };
     await files.write(layout.launchAgent, xml);
     return { ...shape, dryRun: false, changed: true };
@@ -901,22 +918,22 @@ function renderLaunchAgentAutostart(autostart) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// The registered Commands: `aof mesh desktop install` / `aof mesh desktop run`
+// The registered Commands: `aof app install` / `aof app run`
 // (m42 wave (d) leg d1, wave-3 tail — formerly the CLI-only meshDesktopCommand
 // nested face, retired with its local parser/envelope). NOT launcher verbs:
 // install copies files and returns; run spawns the app DETACHED and returns —
-// so both are plain class A three-word routes (the mesh:repo-publish
+// so both are plain class A routes (the mesh:repo-publish
 // precedent), and their --json probes stay hermetic in the bijection gate (no
 // installed app in an isolated AOF_GLOBAL_HOME ⇒ a coded refusal, never a real
-// launch). The no-verb/unknown-verb SHIM stays in cli.mjs's meshCommand (the
+// launch). The no-verb/unknown-verb SHIM stays in cli.mjs's appRefusal (the
 // repo-shim precedent — refusals a route cannot express). The retired face's
 // ctx seams survive on run(input, ctx): env / spawnFn / artifact paths are
 // injectable by the white-box tests through invoke(), with the input flags
 // taking precedence exactly as the face's options did.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const meshDesktopInstallCommand = {
-  id: "mesh:desktop-install",
+const appInstallCommand = {
+  id: "app:install",
   input: {
     type: "object",
     properties: {
@@ -978,30 +995,30 @@ const meshDesktopInstallCommand = {
   },
 
   cli: {
-    route: ["mesh", "desktop", "install"],
+    route: ["app", "install"],
     spec: {
       usage:
-        "aof mesh desktop install [--app-artifact <path>] [--bootstrapper-artifact <path>] [--install-dir <dir>] [--autostart|--no-autostart] [--dry-run] [--json]",
+        "aof app install [--app-artifact <path>] [--bootstrapper-artifact <path>] [--install-dir <dir>] [--autostart|--no-autostart] [--dry-run] [--json]",
       workspace: false,
       flags: {
-        appArtifact: { type: "string", description: "path to the packaged desktop app artifact" },
+        appArtifact: { type: "string", description: "path to the packaged desktop app; left out, the app already in place is used" },
         bootstrapperArtifact: { type: "string", description: "path to the WebView2 bootstrapper artifact" },
         installDir: { type: "string", description: "override the per-user install dir" },
         // Two DECLARED booleans, because the face has no `--no-` negation: `--no-autostart`
         // camelCases to `noAutostart`, and the pair is a contradiction the verb refuses.
-        autostart: { type: "boolean", description: "register the app to start at this account's login" },
-        noAutostart: { type: "boolean", description: "remove the login autostart entry" },
+        autostart: { type: "boolean", description: "start the app when this account logs in (the default for its own install)" },
+        noAutostart: { type: "boolean", description: "do not start the app at login, and remove the entry if there is one" },
         dryRun: { type: "boolean", description: "report what would be installed and registered, and change nothing" },
       },
     },
 
     argv: (positionals, options) => {
-      guardMeshPositionals("desktop install", positionals);
+      guardMeshPositionals("app install", positionals);
       return {
         ...(options.installDir !== undefined ? { installDir: options.installDir } : {}),
         ...(options.appArtifact !== undefined ? { appArtifact: options.appArtifact } : {}),
         ...(options.bootstrapperArtifact !== undefined ? { bootstrapperArtifact: options.bootstrapperArtifact } : {}),
-        ...(options.autostart ? { autostart: true } : {}),
+        ...(options.autostart || (!options.noAutostart && loginStartByDefault({ installDir: options.installDir, platform: process.platform })) ? { autostart: true } : {}),
         ...(options.noAutostart ? { noAutostart: true } : {}),
         ...(options.dryRun ? { dryRun: true } : {}),
       };
@@ -1010,9 +1027,11 @@ const meshDesktopInstallCommand = {
     render: (result) => {
       const lines = [];
       lines.push(
-        result.dryRun
-          ? `Would install the desktop app into ${result.installDir}. Nothing was changed — drop --dry-run to do it.`
-          : `Installed the desktop app into ${result.installDir}.`,
+        result.alreadyPlaced
+          ? `The desktop app is already in ${result.installDir}.`
+          : result.dryRun
+            ? `Would install the desktop app into ${result.installDir}. Nothing was changed — drop --dry-run to do it.`
+            : `Installed the desktop app into ${result.installDir}.`,
       );
       if (result.autostart) lines.push(renderAutostart(result.autostart));
       lines.push("Preflight:", ...renderPreflight(result.preflight));
@@ -1023,8 +1042,8 @@ const meshDesktopInstallCommand = {
   },
 };
 
-const meshDesktopRunCommand = {
-  id: "mesh:desktop-run",
+const appRunCommand = {
+  id: "app:run",
   input: {
     type: "object",
     properties: {
@@ -1057,9 +1076,9 @@ const meshDesktopRunCommand = {
   },
 
   cli: {
-    route: ["mesh", "desktop", "run"],
+    route: ["app", "run"],
     spec: {
-      usage: "aof mesh desktop run [--install-dir <dir>] [--json]",
+      usage: "aof app run [--install-dir <dir>] [--json]",
       workspace: false,
       flags: {
         installDir: { type: "string", description: "override the per-user install dir" },
@@ -1067,7 +1086,7 @@ const meshDesktopRunCommand = {
     },
 
     argv: (positionals, options) => {
-      guardMeshPositionals("desktop run", positionals);
+      guardMeshPositionals("app run", positionals);
       return {
         ...(options.installDir !== undefined ? { installDir: options.installDir } : {}),
       };
@@ -1086,8 +1105,8 @@ const meshDesktopRunCommand = {
   },
 };
 
-const meshDesktopStopCommand = {
-  id: "mesh:desktop-stop",
+const appStopCommand = {
+  id: "app:stop",
   input: {
     type: "object",
     properties: {
@@ -1112,9 +1131,9 @@ const meshDesktopStopCommand = {
   },
 
   cli: {
-    route: ["mesh", "desktop", "stop"],
+    route: ["app", "stop"],
     spec: {
-      usage: "aof mesh desktop stop [--dry-run] [--json]",
+      usage: "aof app stop [--dry-run] [--json]",
       workspace: false,
       flags: {
         dryRun: { type: "boolean", description: "report what would be stopped and terminate nothing" },
@@ -1122,7 +1141,7 @@ const meshDesktopStopCommand = {
     },
 
     argv: (positionals, options) => {
-      guardMeshPositionals("desktop stop", positionals);
+      guardMeshPositionals("app stop", positionals);
       return {
         ...(options.dryRun ? { dryRun: true } : {}),
       };
@@ -1140,5 +1159,5 @@ const meshDesktopStopCommand = {
   },
 };
 
-return { DESKTOP_APP_EXE, WEBVIEW2_BOOTSTRAPPER, resolveDesktopInstallDir, installDesktopApp, discoverDesktopApp, launchDesktopApp, desktopProcessName, parseTasklistPids, parsePgrepPids, findDesktopProcesses, stopDesktopApp, AUTOSTART_RUN_KEY, AUTOSTART_VALUE_NAME, resolveAutostartAction, applyAutostart, renderAutostart, meshDesktopInstallCommand, meshDesktopRunCommand, meshDesktopStopCommand };
+return { DESKTOP_APP_EXE, WEBVIEW2_BOOTSTRAPPER, resolveDesktopInstallDir, installDesktopApp, discoverDesktopApp, launchDesktopApp, desktopProcessName, parseTasklistPids, parsePgrepPids, findDesktopProcesses, stopDesktopApp, AUTOSTART_RUN_KEY, AUTOSTART_VALUE_NAME, resolveAutostartAction, applyAutostart, renderAutostart, appInstallCommand, appRunCommand, appStopCommand };
 }

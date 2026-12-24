@@ -1,5 +1,5 @@
 // Core assembly: construct once per application; collaborators are supplied explicitly.
-import { createSessionScreens } from "@aof/execution/terminal/session-screen";
+import { createSessionScreens } from "@aof/agent-gateway/terminal/session-screen";
 
 export function assembleTerminalSessionScreen({ degradeServices, terminalScreenServices }) {
   // Core composition; execution owns terminal/session-screen.

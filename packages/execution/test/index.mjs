@@ -1,12 +1,6 @@
 import { runtimeEventsTests } from "./runtime-events.suite.mjs";
 import { sessionModelTests } from "./session-model.suite.mjs";
-import { conversationSessionTests } from "./conversation-session.suite.mjs";
-// milestone 201 / story 01 — the one-shot model ask (ADR-004): its launch, its outcomes and its time limit.
-import { modelAskTests } from "./model-ask.suite.mjs";
-import { runtimeSessionTests } from "./runtime-session.suite.mjs";
 import { runtimeSelectionTests } from "./runtime-selection.suite.mjs";
-import { codexDiscoveryTests } from "./codex-discovery.suite.mjs";
-import { codexAppServerTests } from "./codex-app-server.suite.mjs";
 import { diagramRasterizeTests } from "./diagram-rasterize.suite.mjs";
 import { terminalSessionsTests } from "./terminal-sessions.suite.mjs";
 import { runFailureClassificationTests } from "./run-failure-classification.suite.mjs";
@@ -18,12 +12,8 @@ import { runStoreStateMachineTests } from "./run-store-state-machine.suite.mjs";
 
 export const tests = [
   ...runtimeEventsTests,
-  ...runtimeSessionTests,
   ...runtimeSelectionTests,
-  ...codexAppServerTests,
-  ...codexDiscoveryTests,
   ...sessionModelTests,
-  ...conversationSessionTests,
   ...diagramRasterizeTests,
   ...terminalSessionsTests,
   ...runFailureClassificationTests,
@@ -32,5 +22,4 @@ export const tests = [
   ...runStoreDerivedLogTests,
   ...runStoreSpendTests,
   ...runStoreStateMachineTests,
-  ...modelAskTests,
 ];

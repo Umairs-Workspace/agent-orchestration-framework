@@ -10,6 +10,9 @@ import { createRuntimeSession } from "../src/runtime-session.mjs";
 import { codexExecutables, selectCodexExecutable } from "../src/codex-executable.mjs";
 import { codexProcessEnvironment } from "../src/codex-process-environment.mjs";
 import { CODEX_PROFILE } from "../src/codex-protocol-profile.mjs";
+import { resolveExecution, validateExecutionEnvelope } from "@aof/execution/runtime-selection";
+// The adapter takes its two selection resolvers from its caller; these suites hand it AOF's own.
+const selection = { resolveExecution, validateExecutionEnvelope };
 
 const fixture = JSON.parse(await readFile(new URL("./fixtures/codex-app-server-v1.json", import.meta.url), "utf8"));
 const secret = "FIXTURE_CREDENTIAL_MUST_NOT_APPEAR";
@@ -81,7 +84,7 @@ export function codexFixture({ scenario = "complete", delivery = "ordinary", ver
       });
     }
   });
-  const adapter = adapterFactory({ selectExecutable: async () => ({ bin: "codex.exe", cliVersion: version }), readVersion: async () => version, spawnChild: (bin, args, options) => { children.push({ bin, args, options }); return child; }, terminate: async owned => { assert.equal(owned, child); owned.kill(); }, composePhaseBriefInput: (command, context) => `${command}\n${context?.text ?? ""}` });
+  const adapter = adapterFactory({ ...selection, selectExecutable: async () => ({ bin: "codex.exe", cliVersion: version }), readVersion: async () => version, spawnChild: (bin, args, options) => { children.push({ bin, args, options }); return child; }, terminate: async owned => { assert.equal(owned, child); owned.kill(); }, composePhaseBriefInput: (command, context) => `${command}\n${context?.text ?? ""}` });
   const brief = { worktreeCwd: path.resolve(".tmp"), itemRef: "154/02", phase: "build", procedure: "aof-build", arguments: ["154/02", "--solo"], command: "$aof-build 154/02 --solo", context: { text: "BOUNDED_CONTEXT" } };
   const options = { requestTimeoutMs: 100, timeoutMs: 1000, closeMs: 20, interruptMs: 20 };
   return { adapter, brief, options, calls, events, children, child, fixture: wire };
@@ -272,7 +275,7 @@ export const codexAppServerTests = [
   } },
   { name: "156 Codex preflight reports missing or incompatible executables without leaking subprocess diagnostics", async run() {
     for (const code of ["runtime_unavailable", "unsupported_profile"]) {
-      const adapter = createCodexAppServerAdapter({ selectExecutable: async () => { throw Object.assign(new Error(secret), {code,detectedVersions:["0.130.0",secret]}); } });
+      const adapter = createCodexAppServerAdapter({ ...selection, selectExecutable: async () => { throw Object.assign(new Error(secret), {code,detectedVersions:["0.130.0",secret]}); } });
       await assert.rejects(adapter.inspectCapabilities({cwd:path.resolve(".tmp")}), error => error.code === code && !error.message.includes(secret) && (code !== "unsupported_profile" || (error.message.includes("0.130.0") && error.message.includes("Required: Codex CLI 0.160.0 or newer."))));
     }
   } },

@@ -1,0 +1,26 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://aof.local/schemas/agent-gateway-connection.schema.json",
+  "title": "Agent gateway connection",
+  "description": "How a program reaches the agent gateway on this machine. The macos and windows profiles are built in and chosen by operating system (Linux uses macos); write one out only to change it.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "mode": { "enum": ["integrated", "grpc"], "default": "integrated", "description": "integrated runs sessions inside the calling program; grpc sends them to the gateway service." },
+    "module": { "type": "string", "pattern": "^(~[\\\\/]|\\.{1,2}[\\\\/]|/|[A-Za-z]:[\\\\/])", "description": "For integrated: the module that provides the runtimes, as a path. A relative path starts at this file's folder; the extension may be left out. Left out, the calling program uses its own." },
+    "service": { "type": "boolean", "default": true, "description": "Whether the desktop app runs the gateway service on this machine." },
+    "use": { "type": "string", "pattern": "\\S", "description": "Force a profile by name instead of choosing by operating system." },
+    "connectTimeoutMs": { "type": "integer", "minimum": 1, "default": 2000 },
+    "profiles": { "type": "object", "additionalProperties": { "$ref": "#/definitions/profile" } }
+  },
+  "definitions": {
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": { "type": "string", "pattern": "^(unix://(~[\\\\/]|/|[A-Za-z]:[\\\\/]).*|http://(127\\.0\\.0\\.1|\\[::1\\]|localhost):[0-9]{1,5}/?)$" },
+        "tokenFile": { "type": "string", "pattern": "\\S", "description": "Required when the endpoint is a port." }
+      }
+    }
+  }
+}

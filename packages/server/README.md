@@ -15,7 +15,7 @@ legacy root source, work implementations or configuration policy.
 | `static-serve` | Direct pure APIs for MIME types, safe paths, app-shell fallback and loopback admission. |
 
 Constructing a transport binds no listener. Server functions retain their existing explicit startup
-and shutdown contracts. Native PTY loading stays deferred through `@aof/execution/pty`; importing
+and shutdown contracts. Native PTY loading stays deferred through `@aof/agent-gateway/pty`; importing
 the server package does not load the native addon. `ws` is the package's only third-party dependency.
 
 Core currently composes these services through compatibility modules. Final application assembly

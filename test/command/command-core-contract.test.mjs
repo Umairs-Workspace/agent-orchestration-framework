@@ -459,7 +459,7 @@ export const commandCoreContractTests = [
       assert.ok(inventory.length >= 62, "all owned native files were discovered");
       assert.ok(inventory.reduce((n, unit) => n + unit.minimum, 0) >= 246);
       assert.deepEqual(new Set(inventory.map(unit => unit.owner)), new Set([
-        "@aof/contracts", "@aof/effects", "@aof/execution", "@aof/foundation", "@aof/integration-notion",
+        "@aof/agent-gateway", "@aof/agent-gateway-client", "@aof/agent-gateway-service", "@aof/contracts", "@aof/effects", "@aof/execution", "@aof/foundation", "@aof/integration-notion",
         "@aof/knowledge", "@aof/mesh", "@aof/messaging", "@aof/server", "@aof/ui",
         "@aof/work-graph", "@aof/work-loop", "@aof/work", "aof",
       ]));

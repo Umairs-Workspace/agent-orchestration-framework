@@ -2,7 +2,7 @@
 import { createTerminalWebSocket } from "@aof/server/terminal-ws";
 import { resolveHeadroomLaunch } from "../../headroom.mjs";
 import { isPackaged } from "../../asset-base.mjs";
-import * as api0 from "@aof/execution/pty";
+import * as api0 from "@aof/agent-gateway/pty";
 
 export function assembleTerminalWs({ workServices, claudeTrustServices, terminalProvidersServices, terminalSessionsServices, degradeServices }) {
   // Core composition for server-owned transports.

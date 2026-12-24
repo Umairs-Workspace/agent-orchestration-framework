@@ -50,6 +50,7 @@
     "./commands/identity": "./src/commands/identity.mjs",
     "./commands/invite": "./src/commands/invite.mjs",
     "./commands/join": "./src/commands/join.mjs",
+    "./commands/gateway": "./src/commands/gateway.mjs",
     "./commands/logs": "./src/commands/logs.mjs",
     "./commands/recover-push": "./src/commands/recover-push.mjs",
     "./commands/rekey": "./src/commands/rekey.mjs",

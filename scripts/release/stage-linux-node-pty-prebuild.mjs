@@ -35,7 +35,7 @@ function main() {
   }
 
   const arch = process.arch;
-  const nodePtyDir = dependencyDirectory(repoRoot, '@aof/execution', 'node-pty');
+  const nodePtyDir = dependencyDirectory(repoRoot, '@aof/agent-gateway', 'node-pty');
   const compiledPath = path.join(nodePtyDir, "build", "Release", "pty.node");
 
   if (!existsSync(compiledPath)) {
