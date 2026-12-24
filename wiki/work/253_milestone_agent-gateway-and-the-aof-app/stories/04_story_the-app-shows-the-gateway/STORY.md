@@ -4,7 +4,7 @@ number: 04
 slug: the-app-shows-the-gateway
 title: "The app shows the gateway"
 parent: 253
-status: in-progress
+status: in-review
 owner: product-owner
 created: 2026-12-24
 updated: 2026-12-24

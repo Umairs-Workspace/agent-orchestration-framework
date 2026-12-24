@@ -4,7 +4,7 @@ number: 00
 slug: one-gateway-runs-the-agents
 title: "One gateway runs the agents"
 parent: 253
-status: in-progress
+status: in-review
 owner: product-owner
 created: 2026-12-24
 updated: 2026-12-24

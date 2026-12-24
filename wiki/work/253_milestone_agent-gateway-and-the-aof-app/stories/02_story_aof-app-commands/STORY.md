@@ -4,7 +4,7 @@ number: 02
 slug: aof-app-commands
 title: "The app has its own commands"
 parent: 253
-status: in-progress
+status: in-review
 owner: product-owner
 created: 2026-12-24
 updated: 2026-12-24

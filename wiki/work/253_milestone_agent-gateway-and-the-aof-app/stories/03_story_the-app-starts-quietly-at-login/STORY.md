@@ -4,7 +4,7 @@ number: 03
 slug: the-app-starts-quietly-at-login
 title: "The app starts quietly at login"
 parent: 253
-status: in-progress
+status: in-review
 owner: product-owner
 created: 2026-12-24
 updated: 2026-12-24
