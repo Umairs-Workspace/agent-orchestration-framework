@@ -595,12 +595,40 @@ async function acquire(ledger, selection, {
   }
 }
 
-// Keep operator holds outside the tested tree and common to all worktrees.
-async function decisionDirectory(projectRoot) {
+// The git common dir of `projectRoot`, or null when git cannot name one.
+async function commonDirectory(projectRoot) {
   const found = await git(["rev-parse", "--path-format=absolute", "--git-common-dir"],
     { cwd: projectRoot, launch: runBounded, env: process.env });
-  if (!answered(found) || !path.isAbsolute(found.stdout.trim())) return path.join(projectRoot, ".tmp", "gate-requests");
-  return path.join(found.stdout.trim(), "aof", "gate-requests");
+  const dir = String(found.stdout ?? "").trim();
+  return answered(found) && path.isAbsolute(dir) ? dir : null;
+}
+
+// Keep operator holds outside the tested tree and common to all worktrees.
+async function decisionDirectory(projectRoot) {
+  const common = await commonDirectory(projectRoot);
+  return common == null ? path.join(projectRoot, ".tmp", "gate-requests") : path.join(common, "aof", "gate-requests");
+}
+
+// The output of a gate run that failed without saying what failed. It sits beside the records, so
+// keeping it neither dirties the tested tree nor changes a content key, and it outlives the worktree
+// the gate ran in. Output can hold secrets: the file is the user's alone, and only `name` — relative
+// to the clone, with no home directory in it — is fit for a committed row. Throws when it cannot write.
+const GATE_OUTPUT_LIMIT = 20;
+
+async function keepGateOutput(projectRoot, { instant, commit, text }) {
+  const common = await commonDirectory(projectRoot);
+  if (common == null) throw new Error("git named no common directory to keep it in");
+  const dir = path.join(common, "aof", "gate-output");
+  await mkdir(dir, { recursive: true });
+  const file = path.join(dir, `${compactInstant(instant)}-${commit.slice(0, 7)}-${process.pid}.log`);
+  await writeFile(file, text, { encoding: "utf8", flag: "wx", mode: 0o600 });
+  try {
+    const names = (await readdir(dir)).filter((name) => name.endsWith(".log")).sort();
+    for (const name of names.slice(0, -GATE_OUTPUT_LIMIT)) await unlink(path.join(dir, name));
+  } catch (error) {
+    reportDegrade("gate-output-prune", error);
+  }
+  return Object.freeze({ file, name: posix(path.relative(path.dirname(common), file)) });
 }
 
 // The one entry `runTest` needs: the key, the store and the environment, bundled.
@@ -610,5 +638,5 @@ async function openLedger({ projectRoot, launch, env, host, item } = {}) {
   return Object.freeze({ ...keyed, environment: currentEnvironment(host) });
 }
 
-return { ALL, KEY_DEADLINE_MS, RECORD_DIR, RECORD_LIMIT, WAIT_POLL_MS, acquire, decisionDirectory, changedInputs, gateChanges, currentEnvironment, findAnswer, findGateRun, findNewestRed, itemHistory, itemTests, openLedger, readRecordById, readAttachment, recordAnswers, recordsFor, releaseLock, resultOf, specContent, treeKey, tryLock, writeAttachment, writeRecord };
+return { ALL, KEY_DEADLINE_MS, RECORD_DIR, RECORD_LIMIT, WAIT_POLL_MS, acquire, decisionDirectory, changedInputs, gateChanges, currentEnvironment, findAnswer, findGateRun, findNewestRed, itemHistory, itemTests, keepGateOutput, openLedger, readRecordById, readAttachment, recordAnswers, recordsFor, releaseLock, resultOf, specContent, treeKey, tryLock, writeAttachment, writeRecord };
 }

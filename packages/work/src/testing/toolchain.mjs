@@ -661,6 +661,7 @@ function toolchainReport(observed) {
     attempted: observed.attempted,
     deadlineMs: observed.deadlineMs,
     exitCode: observed.exitCode ?? null,
+    signal: observed.signal ?? null,
     stdout: observed.stdout ?? "",
     stderr: observed.stderr ?? "",
   };

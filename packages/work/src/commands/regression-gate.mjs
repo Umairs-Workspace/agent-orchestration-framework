@@ -295,18 +295,71 @@ function runLine({ mode, jobs, minutes, budgetMinutes, overBudget }) {
 // The detail cell, composed in ONE place and in ONE order: what failed, then what did not finish, then
 // what is not isolated, then the run line — so a red row still leads with its failures, the units that ran
 // out of time are named apart from them, and a green row is never empty.
-function rowDetail({ red, outcome, failures, unfinished, notIsolated, run, resumed = null, confirmation = null }) {
+function rowDetail({ red, outcome, failures, unfinished, notIsolated, run, ended, output = null, resumed = null, confirmation = null }) {
   const parts = [];
   if (outcome.launched === false) parts.push(NO_LAUNCH_DETAIL);
   // 190/ADR-005 §3 — a resumed run's row says what it resumed and how much of it ran again, first,
   // so the accept door's reader sees a combined row as one.
   if (resumed != null) parts.push(`resumed from ${resumed.from}: ${resumed.rerun} of ${resumed.total} units re-run`);
   if (confirmation != null) parts.push(`confirmed ${confirmation.token}: ${confirmation.reason}`);
-  if (red) parts.push(failureDetail(outcome, failures));
+  if (red) parts.push(failureDetail(outcome, failures, ended));
   if (unfinished != null) parts.push(unfinished);
+  // A red row already says how the run ended, and an expired deadline is among the unfinished.
+  if (output != null && !red && outcome.runner?.outcome !== "deadline-expired") parts.push(`the runner ${ended}`);
   if (notIsolated.length > 0) parts.push(`not isolated: ${notIsolated.join(", ")}`);
+  if (output?.name != null) parts.push(`output: ${output.name}`);
+  else if (output?.error != null) parts.push("output not saved");
   if (run != null) parts.push(runLine(run));
   return parts.length === 0 ? null : detailCell(parts.join(" · "));
+}
+
+// ── THE OUTPUT OF A RUN THAT NAMED NOTHING ───────────────────────────────────────────────────
+//
+// A non-zero run whose report names neither a failing case nor an unfinished unit is explained only by
+// what its runner printed, and launching it again to watch costs one of the gate's two launches. So the
+// captured streams are kept whole in a local file, and the command prints the end of each. The row names
+// the file and never quotes it: the row is committed, and output can hold secrets.
+const TAIL_LINES = 20;
+
+function lastLines(text) {
+  const kept = String(text ?? "").trimEnd();
+  return Object.freeze(kept === "" ? [] : kept.split(/\r?\n/).slice(-TAIL_LINES));
+}
+
+function howEnded(outcome, observed) {
+  if (outcome.runner?.outcome === "not-started") return "could not be started";
+  if (observed?.signal != null) return `was killed by ${observed.signal}`;
+  return `exited ${outcome.runner?.exitCode ?? "with no verdict"}`;
+}
+
+// A file that cannot be saved is reported and costs neither the row nor the verdict.
+async function keepOutput({ observed, ended, record, projectRoot, commit, instant }) {
+  const tail = Object.freeze({ stdout: lastLines(observed.stdout), stderr: lastLines(observed.stderr) });
+  const none = { file: null, name: null, error: null, tail };
+  if (record?.keepGateOutput == null) return Object.freeze(none);
+  const text = [
+    `# regression gate @ ${commit} · ${instant} · the runner ${ended}`,
+    `# ${observed.message ?? observed.attempted ?? ""}`,
+    "# ── stdout ──", observed.stdout ?? "",
+    "# ── stderr ──", observed.stderr ?? "",
+  ].join("\n");
+  try {
+    return Object.freeze({ ...none, ...await record.keepGateOutput(projectRoot, { instant, commit, text }) });
+  } catch (error) {
+    reportDegrade("regression-gate-output", error);
+    return Object.freeze({ ...none, error: error?.message ?? String(error) });
+  }
+}
+
+function outputLines(output) {
+  if (output == null) return "";
+  const lines = [];
+  if (output.file != null) lines.push(`Output: ${output.file}`);
+  else if (output.error != null) lines.push(`The runner's output could not be saved: ${output.error}`);
+  for (const stream of ["stdout", "stderr"]) {
+    if (output.tail[stream].length > 0) lines.push(`# last lines of ${stream}:`, ...output.tail[stream]);
+  }
+  return lines.map((line) => `\n${line}`).join("");
 }
 
 // ── THE BODY ─────────────────────────────────────────────────────────────────────────────────
@@ -652,12 +705,16 @@ async function runRegressionGate(input, deps = {}) {
       overBudget: budgetMinutes != null && minutes > budgetMinutes,
     })
     : null;
+  const instant = gateInstant(input?.now);
+  const ended = howEnded(outcome, observed);
+  const unnamed = observed != null && outcome.refusal == null && outcome.exit !== 0 && failures.length === 0 && report.notFinished.length === 0;
+  const output = unnamed ? await keepOutput({ observed, ended, record, projectRoot, commit, instant }) : null;
   const row = {
     commit,
-    instant: gateInstant(input?.now),
+    instant,
     scope: scopeCell({ scope: outcome.scope, widened: outcome.widened ?? [] }),
     result,
-    detail: rowDetail({ red, outcome, failures, unfinished, notIsolated: report.notIsolated, run, resumed, confirmation }),
+    detail: rowDetail({ red, outcome, failures, unfinished, notIsolated: report.notIsolated, run, ended, output, resumed, confirmation }),
   };
 
   // (6) THE APPEND — read-modify-write through the atomic seam. A malformed existing document stops
@@ -733,6 +790,7 @@ async function runRegressionGate(input, deps = {}) {
     notFinished: report.notFinished,
     slowest: report.slowest,
     logs: report.logs,
+    output,
     exit: green ? 0 : 1,
   });
 }
@@ -825,10 +883,10 @@ function attributedGateFailures(failures, report) {
   });
 }
 
-function failureDetail(outcome, failures) {
+function failureDetail(outcome, failures, ended) {
   if (outcome.refusal != null) return `${outcome.refusal.code}: ${outcome.refusal.message}`;
   if (failures.length > 0) return failures.map((failure) => failure.case).join(", ");
-  return `the runner exited ${outcome.runner?.exitCode ?? "with no verdict"} and enumerated no failure`;
+  return `the runner ${ended} and enumerated no failure`;
 }
 
 // ── THE COMMAND ──────────────────────────────────────────────────────────────────────────────
@@ -900,6 +958,7 @@ const regressionGateCommand = {
         + `${result.detail == null ? "" : `\n${result.detail}`}`
         + `${result.slowest.length === 0 ? "" : `\n${result.slowest.join("\n")}`}`
         + `${result.logs == null ? "" : `\nLogs: ${result.logs}`}`
+        + outputLines(result.output)
         + verificationLine(result.verification)
         + `\nAppended to ${displayPath(result.path)}.`,
 

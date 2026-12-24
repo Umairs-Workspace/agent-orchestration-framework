@@ -1959,6 +1959,107 @@ export const regressionGateTests = [
     }, "17"),
   },
 
+  // ═══ A gate that names no failure keeps what its runner printed ═══════════════════════════════
+  //
+  // Over the real temp repository, so "the tested tree is not dirtied" is git's own answer. The planted
+  // connection string stands for the secrets a runner can print: the local file holds it, the committed row never does.
+  {
+    name: "gate-output 1 · a red gate that names no failing case keeps the whole output, prints its path and tail, and the row names the file (2 rows)",
+    run: async () => {
+      for (const [how, stdout] of [
+        ["a TAP report", ["TAP version 13", ...Array.from({ length: 60 }, (_, at) => `ok - case ${at}`), ""].join("\n")],
+        ["output that is not TAP", ["starting", ...Array.from({ length: 60 }, (_, at) => `step ${at}`), ""].join("\n")],
+      ]) {
+        await withResumeFixture(async ({ root, gate, rows }) => {
+          const stderr = `connecting to ${SECRET}\nworker 3 crashed\n`;
+          const out = await gate({ config: config144(), program: programStub({ exitCode: 1, stdout, stderr }).launch });
+          const [name] = await keptOutputs(root);
+          const file = path.join(root, ".git", "aof", "gate-output", name);
+          const kept = await readFile(file, "utf8");
+          assert.ok(kept.includes(stdout) && kept.includes(stderr), `${how}: both streams are kept whole`);
+
+          const text = regressionGateCommand.cli.render(out);
+          assert.ok(text.includes(file), `${how}: the command prints the file's path`);
+          assert.ok(text.includes("worker 3 crashed") && text.includes(stdout.trimEnd().split("\n").at(-1)), `${how}: and the last lines of each stream`);
+          assert.equal(text.includes(stdout.split("\n")[1] + "\n"), false, `${how}: but not the whole output`);
+
+          const [row] = await rows();
+          assert.equal(row.result, "red");
+          assert.equal(out.exit, 1);
+          assert.equal(row.detail, `the runner exited 1 and enumerated no failure · output: .git/aof/gate-output/${name} · serial · 1.0 min`);
+          assert.equal((await readFile(out.path, "utf8")).includes(SECRET), false, `${how}: the committed record carries no raw output`);
+          assert.equal(await gitIn(root, ["status", "--porcelain", "-uall"]), "?? wiki/work/190_milestone_gate/REGRESSION.md", `${how}: only the row is in the tree`);
+        });
+      }
+    },
+  },
+  {
+    name: "gate-output 2 · the row says how the run ended — a signal, a deadline, a runner that never started, a crash before its report, units never started (5 rows)",
+    run: async () => {
+      for (const [how, program, config, result, start] of [
+        ["a signal", { exitCode: null, signal: "SIGKILL" }, config144(), "red", "the runner was killed by SIGKILL and enumerated no failure"],
+        ["the deadline", { outcome: "deadline-expired", signal: "SIGKILL" }, config144(), "not-finished", "not finished: the gate's own 1-minute deadline expired"],
+        ["never started", { outcome: "not-started", stdout: "" }, config144(), "red", "the runner could not be started and enumerated no failure"],
+        ["no report written", { exitCode: 7 }, resumeConfig(), "red", "the runner exited 7 and enumerated no failure"],
+        ["units never started", null, resumeConfig(), "not-finished", "not finished: incomplete runner report, 2 units not started · the runner exited 1"],
+      ]) {
+        await withResumeFixture(async ({ root, gate, rows, program: sharded }) => {
+          await gate({ config, program: program == null ? sharded.stop({ killed: 0, notStarted: 2 }) : programStub(program).launch });
+          const [name] = await keptOutputs(root);
+          const [row] = await rows();
+          assert.equal(row.result, result, how);
+          assert.ok(row.detail.startsWith(`${start} · output: .git/aof/gate-output/${name} · `), `${how}: ${row.detail}`);
+        });
+      }
+    },
+  },
+  {
+    name: "gate-output 3 · a gate that names its failing case, or its unfinished unit, writes today's row and keeps no output (2 rows)",
+    run: async () => {
+      for (const [stdout, result, detail] of [
+        ["TAP version 13\nnot ok - work/x: 01 refuses\n", "red", "work/x: 01 refuses · serial · 1.0 min"],
+        ["TAP version 13\n# not finished - integration lifecycle\n", "not-finished", "not finished: integration lifecycle · serial · 1.0 min"],
+      ]) {
+        await withResumeFixture(async ({ root, gate, rows }) => {
+          const out = await gate({ config: config144(), program: programStub({ exitCode: 1, stdout }).launch });
+          const [row] = await rows();
+          assert.equal(row.result, result);
+          assert.equal(row.detail, detail);
+          assert.deepEqual(await keptOutputs(root), []);
+          assert.doesNotMatch(regressionGateCommand.cli.render(out), /output/iu);
+        });
+      }
+    },
+  },
+  {
+    name: "gate-output 4 · an output file that cannot be written costs neither the row nor the verdict, and the tail is still printed",
+    run: () => withResumeFixture(async ({ root, gate, rows }) => {
+      await mkdir(path.join(root, ".git", "aof"), { recursive: true });
+      await writeFile(path.join(root, ".git", "aof", "gate-output"), "a file where the directory goes", "utf8");
+      const out = await gate({ config: config144(), program: programStub({ exitCode: 1, stderr: "worker 3 crashed\n" }).launch });
+      const [row] = await rows();
+      assert.equal(row.result, "red");
+      assert.equal(out.exit, 1);
+      assert.equal(row.detail, "the runner exited 1 and enumerated no failure · output not saved · serial · 1.0 min");
+      const text = regressionGateCommand.cli.render(out);
+      assert.match(text, /could not be saved/u, "the command says so");
+      assert.match(text, /worker 3 crashed/u, "and still prints the tail");
+      assert.equal((await storedRecords(root)).filter((entry) => entry.source === "gate").length, 1, "the test record is still written");
+    }),
+  },
+  {
+    name: "gate-output 5 · the store keeps the newest 20 outputs",
+    run: () => withResumeFixture(async ({ root, gate }) => {
+      const store = path.join(root, ".git", "aof", "gate-output");
+      await mkdir(store, { recursive: true });
+      for (let at = 10; at < 32; at += 1) await writeFile(path.join(store, `202001${at}T000000Z-aaaaaaa-1.log`), "old", "utf8");
+      await gate({ config: config144(), program: programStub({ exitCode: 1 }).launch });
+      const names = await keptOutputs(root);
+      assert.equal(names.length, 20);
+      assert.match(names.at(-1), /^20260904T112233Z-/u, "the run just made is kept");
+      assert.equal(names[0], "20200113T000000Z-aaaaaaa-1.log", "and the oldest went");
+    }),
+  },
 ];
 
 // ── 144's fixture ──────────────────────────────────────────────────────────────
@@ -1973,7 +2074,7 @@ const config144 = (gate) => ({ work: { test: gate === undefined ? { ...TEST_144 
 
 // The bounded spawn, as a spy behind the REAL `launchRunner`: it records the declared command and
 // the argument vector the shipped code composed, and answers in the seam's own envelope.
-function programStub({ exitCode = 0, stdout = "TAP version 13\n", stderr = "", outcome = "exited" } = {}) {
+function programStub({ exitCode = 0, signal = null, stdout = "TAP version 13\n", stderr = "", outcome = "exited" } = {}) {
   const launched = [];
   const calls = [];
   const launch = (toolchain, files, options) => launchRunner(toolchain, files, {
@@ -1981,7 +2082,7 @@ function programStub({ exitCode = 0, stdout = "TAP version 13\n", stderr = "", o
     launch: async (call) => {
       launched.push([toolchain.command, ...call.args].join(" "));
       calls.push(call);
-      return Object.freeze({ outcome, command: call.command, args: call.args, attempted: [call.command, ...call.args].join(" "), deadlineMs: call.deadlineMs, exitCode: outcome === "exited" ? exitCode : null, signal: null, stdout, stderr, error: null });
+      return Object.freeze({ outcome, command: call.command, args: call.args, attempted: [call.command, ...call.args].join(" "), deadlineMs: call.deadlineMs, exitCode: outcome === "exited" ? exitCode : null, signal, stdout, stderr, error: null });
     },
   });
   return { launched, calls, launch };
@@ -2047,6 +2148,12 @@ async function storedRecords(root) {
   return Promise.all(names.map(async (name) => JSON.parse(await readFile(path.join(store, name), "utf8"))));
 }
 
+const SECRET = "postgres://app:hunter2@db.invalid/app";
+async function keptOutputs(root) {
+  const store = path.join(root, ".git", "aof", "gate-output");
+  return existsSync(store) ? (await readdir(store)).sort() : [];
+}
+
 // The fake sharded program. Each answer is a plan: what it prints, what it exits, and the machine report
 // it writes where `--report-json` points. It records every argv it was handed.
 function shardedProgram() {
@@ -2098,9 +2205,9 @@ async function withResumeFixture(body) {
   const item = { ref: "190", dir: itemDir, type: "milestone" };
   const program = shardedProgram();
   const scratch = { make: () => mkdtemp(path.join(os.tmpdir(), "aof-190-02-scratch-")), remove: (dir) => rm(dir, { recursive: true, force: true }) };
-  const gate = ({ resume = false, now = INSTANT, program: launch }) => runRegressionGate({ ref: "190", now, ...(resume ? { resume: true } : {}) }, {
+  const gate = ({ resume = false, now = INSTANT, program: launch, config = resumeConfig() }) => runRegressionGate({ ref: "190", now, ...(resume ? { resume: true } : {}) }, {
     projectRoot: root,
-    config: resumeConfig(),
+    config,
     resolve: async (ref) => (ref === "190" ? item : null),
     runSuite: (input, deps) => runTest(input, { ...deps, walk: async () => [] }),
     launch,
