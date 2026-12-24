@@ -110,6 +110,28 @@ wiki/work/11_milestone_graphify-codebase-intelligence/
 
 The unit of independence is the **story** — boundaries follow real coupling so stories build in parallel. A `depends:` graph orders the work; `aof work next` walks it.
 
+### Keep Codex history tidy
+
+AOF names new Codex threads by item and phase, for example `AOF · 405/05 · Review`.
+Once a run finishes successfully, AOF archives its thread automatically. Build and
+fix threads stay available until the item is done. A pending question, a failed
+run or an extra turn outside AOF keeps the thread out of cleanup.
+
+Run these commands from the project whose history you want to clean up.
+
+```sh
+aof sessions cleanup          # preview eligible threads and skipped entries
+aof sessions cleanup --apply  # recheck and archive eligible threads
+```
+
+Both commands accept `--json`. Cleanup checks the project's saved Codex thread
+and turn IDs. It skips chats it cannot match and never deletes history. You can
+restore archived chats in Codex. Rerun cleanup after an interruption or archive
+warning. An `unavailable` result means the current Codex installation could not
+read that thread. Use the checkout and Codex profile that ran the work. Projects
+without saved run records cannot recover matches from titles alone. An external
+agent gateway must support thread cleanup for AOF to archive its sessions.
+
 ### Build the harness from earlier sessions
 
 Run `/aof:build-harness` in Claude Code or `$aof-build-harness` in Codex.

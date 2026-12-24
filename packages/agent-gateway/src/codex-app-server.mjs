@@ -11,6 +11,42 @@ const named = value => typeof value === "string" && value.trim().length > 0;
 const positive = (value, fallback) => Number.isSafeInteger(value) && value > 0 ? value : fallback;
 const failure = code => Object.assign(new Error(code), { code });
 
+function phaseTitle(brief) {
+  const phase = named(brief.task) ? brief.task : brief.phase ?? "build";
+  return `AOF · ${brief.itemRef} · ${phase.charAt(0).toUpperCase()}${phase.slice(1)}`;
+}
+
+// The ledger nominates an ID. Check the server's independent metadata and *all*
+// turn identities before touching it. A user may have continued an old AOF chat.
+async function cleanupThread(request, candidate, { apply, cwd }) {
+  const { threadId, itemRef, turnIds } = candidate;
+  let thread;
+  try {
+    ({ thread } = await request("thread/read", { threadId, includeTurns: false }));
+  } catch (error) {
+    // Run metadata can outlive a local rollout or come from another machine.
+    if (error.code === "protocol_rpc_error") return "unavailable";
+    throw error;
+  }
+  if (thread?.id !== threadId || thread.ephemeral || thread.parentThreadId || thread.forkedFromId) return "skipped";
+  const parts = thread.path?.split(/[\\/]/u) ?? [];
+  if (parts.includes("archived_sessions")) return "already-archived";
+  const roots = [cwd, ...(candidate.worktrees ?? [])];
+  if (!named(thread.cwd) || !roots.some(root => path.relative(root, thread.cwd) === "")
+      || !parts.includes("sessions") || !["notLoaded", "idle"].includes(thread.status?.type)
+      || !thread.preview?.startsWith(`{"itemRef":${JSON.stringify(itemRef)},"phase":"`)) return "skipped";
+  const page = await request("thread/turns/list", {
+    threadId, itemsView: "notLoaded", limit: turnIds.length + 1,
+  });
+  const expected = new Set(turnIds);
+  if (page.nextCursor != null || !Array.isArray(page.data) || !expected.size
+      || page.data.some(turn => turn.status !== "completed" || !expected.delete(turn.id))
+      || expected.size) return "skipped";
+  if (apply !== true) return "eligible";
+  await request("thread/archive", { threadId });
+  return "archived";
+}
+
 // The notifications this adapter reads (anything else is discarded by name in `frame`), and the
 // subset it needs IN FULL to settle a run: turn identity, completion, usage and native review.
 const CONSUMED_NOTIFICATIONS = Object.freeze(["turn/started", "turn/completed", "thread/tokenUsage/updated",
@@ -57,7 +93,7 @@ export function createCodexAppServerAdapter({ spawnChild = spawn, readVersion = 
   for (const [name, value] of Object.entries({ resolveExecution, validateExecutionEnvelope })) {
     if (typeof value !== "function") throw new TypeError(`createCodexAppServerAdapter: ${name} is required`);
   }
-  async function operate(brief, options, readOnly = false, selectedExecutable = null) {
+  async function operate(brief, options, operation = "drive", selectedExecutable = null) {
     let child, sessionId = null, turnId = null, cliVersion = null, execution = null, terminal = null;
     let closed = false, finishing = false, finalText = null, queued = 0, sequence = 0, partial = "", discarding = false;
     let events = Promise.resolve();
@@ -98,7 +134,9 @@ export function createCodexAppServerAdapter({ spawnChild = spawn, readVersion = 
       return new Promise((resolve, reject) => {
         const id = ++sequence;
         // 2026-11-12 — awake time: a request in flight across a host suspend is not a protocol timeout.
-        const timer = awakeClock.setTimeout(() => { pending.delete(id); reject(failure("protocol_timeout")); if (!finishing) fail("protocol_timeout"); }, ms);
+        // A name is advisory. Keep its response ID until the turn settles even
+        // when the server never acknowledges it, without a fatal RPC deadline.
+        const timer = method === "thread/name/set" ? { clear() {} } : awakeClock.setTimeout(() => { pending.delete(id); reject(failure("protocol_timeout")); if (!finishing) fail("protocol_timeout"); }, ms);
         pending.set(id, { resolve, reject, timer });
         try { write({ id, method, params }); } catch (error) { pending.delete(id); timer.clear(); reject(error); }
       });
@@ -224,7 +262,8 @@ export function createCodexAppServerAdapter({ spawnChild = spawn, readVersion = 
       if (!named(brief.worktreeCwd) || !path.isAbsolute(brief.worktreeCwd)) throw failure("invalid_worktree");
       const selected = selectedExecutable ?? await selectExecutable({ codexBin: options.codexBin, cwd: brief.worktreeCwd, env: options.env, signal: selectionSignal }, {
         readVersion,
-        probeExecutable: async candidate => {
+        // Local history maintenance needs no model catalog or inference capability.
+        probeExecutable: operation === "cleanup" ? undefined : async candidate => {
           // Reuse the owned transport for a read-only handshake. No thread, turn,
           // persistence callbacks or permission decisions occur during selection.
           const probe = await operate({ worktreeCwd: brief.worktreeCwd }, {
@@ -237,7 +276,7 @@ export function createCodexAppServerAdapter({ spawnChild = spawn, readVersion = 
       });
       if (terminal) return { ...terminal, sessionId, processStarted: false };
       // The successful probe already owns and has closed this catalog connection.
-      if (readOnly === "catalog" && selected.probe) return selected.probe;
+      if (operation === "catalog" && selected.probe) return selected.probe;
       executable = selected.bin;
       const command = codexServerCommand(selected.bin);
       cliVersion = selected.cliVersion;
@@ -255,11 +294,21 @@ export function createCodexAppServerAdapter({ spawnChild = spawn, readVersion = 
       const init = await request("initialize", { clientInfo: { name: "aof", version: "0.1.0" }, capabilities: { experimentalApi: true } });
       if (!named(init?.userAgent)) throw failure("protocol_initialization_invalid");
       write({ method: "initialized", params: {} });
-      if (readOnly === "catalog") {
+      if (operation === "catalog") {
         const catalog = await request("model/list", { limit: 100, includeHidden: false });
         if (!Array.isArray(catalog?.data) || catalog.nextCursor != null) throw failure("runtime_capabilities_unavailable");
         settle({ outcome: "done", models: catalog.data });
-      } else if (readOnly) {
+      } else if (operation === "cleanup") {
+        const results = [];
+        for (const candidate of options.candidates) {
+          if (terminal) break;
+          let status;
+          try { status = await cleanupThread(request, candidate, options); }
+          catch { status = "failed"; }
+          results.push({ threadId: candidate.threadId, itemRef: candidate.itemRef, status });
+        }
+        settle({ outcome: "done", results });
+      } else if (operation === "resume-check") {
         const result = await request("thread/read", { threadId: options.resumeSessionId, includeTurns: false });
         settle({ outcome: result?.thread?.id === options.resumeSessionId ? "done" : "failed", ...(result?.thread?.id === options.resumeSessionId ? {} : { failureReason: "resume_unavailable" }) });
       } else {
@@ -300,6 +349,11 @@ export function createCodexAppServerAdapter({ spawnChild = spawn, readVersion = 
         const started = await request("turn/start", { threadId: sessionId, cwd: brief.worktreeCwd, model: choice.model, effort: choice.effort, input: [{ type: "text", text, text_elements: [] }], outputSchema: CODEX_RESULT_SCHEMA });
         if (!named(started?.turn?.id) || (turnId && started.turn.id !== turnId)) throw failure("protocol_identity_mismatch");
         turnId = started.turn.id;
+        // Naming must never hold up the turn or overwrite a user's title on resume.
+        if (!resumed && named(brief.itemRef)) {
+          request("thread/name/set", { threadId: sessionId, name: phaseTitle(brief) })
+            .catch(() => cleanupWarnings.push("thread_name_failed"));
+        }
         await persist(options.onTurnStarted, { sessionId, turnId, ...CODEX_AUTO_REVIEW });
         releaseTurn();
         await settled; await events;
@@ -357,6 +411,12 @@ export function createCodexAppServerAdapter({ spawnChild = spawn, readVersion = 
     compatibility: "live-probed", minimumCliVersion: CODEX_PROFILE.minimumVersion, nativeIdentity: true, resume: true, usage: true,
     questions: true, structuredQuestionFallback: true, nativeQuestions: "runtime-dependent" }),
     drive: (brief, options = {}) => operate(brief, options),
+    async cleanupThreads(candidates, options = {}) {
+      if (!candidates.length) return [];
+      const result = await operate({ worktreeCwd: options.cwd }, { ...options, candidates }, "cleanup");
+      if (result.outcome !== "done") throw failure(result.failureReason);
+      return result.results;
+    },
     async inspectCapabilities(options = {}) {
       const result = await operate({ worktreeCwd: options.cwd }, options, "catalog");
       if (result.outcome !== "done") {
@@ -377,6 +437,6 @@ export function createCodexAppServerAdapter({ spawnChild = spawn, readVersion = 
     },
     async canResume(sessionId, options = {}) {
       if (!named(sessionId)) return false;
-      return (await operate({ worktreeCwd: options.cwd }, { ...options, resumeSessionId: sessionId }, true)).outcome === "done";
+      return (await operate({ worktreeCwd: options.cwd }, { ...options, resumeSessionId: sessionId }, "resume-check")).outcome === "done";
     } });
 }

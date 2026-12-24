@@ -18,7 +18,7 @@ export function createSessionDriverServices({ degrade }) {
   const terminalScreen = assembleTerminalScreen({ degradeServices: degrade });
   const terminalSessionScreen = assembleTerminalSessionScreen({ degradeServices: degrade, terminalScreenServices: terminalScreen });
   const agentSessionDriver = assembleAgentSessionDriver({ claudeTrustServices: claudeTrust, workObserveServices: workObserve, terminalProvidersServices: terminalProviders, degradeServices: degrade, terminalSessionScreenServices: terminalSessionScreen });
-  const runtimeSession = createRuntimeSession({ adapters: placeRuntimes({ composePrompt: composePhaseBriefInput, reportDegrade: degrade.reportDegrade, local: {
+  const adapters = placeRuntimes({ composePrompt: composePhaseBriefInput, reportDegrade: degrade.reportDegrade, local: {
     codex: createCodexAppServerAdapter({ composePhaseBriefInput, resolveExecution, validateExecutionEnvelope }),
     claude: createClaudeSessionAdapter({
       driveInteractiveClaudeSession: agentSessionDriver.driveInteractiveClaudeSession,
@@ -26,6 +26,7 @@ export function createSessionDriverServices({ degrade }) {
       readAskQuestion: workObserve.readAskQuestion,
       readPendingAsk: workObserve.readPendingAsk,
     }),
-  } }) });
-  return { claudeTrust, workObserve, terminalProviders, terminalScreen, terminalSessionScreen, agentSessionDriver, runtimeSession };
+  } });
+  const runtimeSession = createRuntimeSession({ adapters });
+  return { claudeTrust, workObserve, terminalProviders, terminalScreen, terminalSessionScreen, agentSessionDriver, runtimeSession, cleanupThreads: adapters.codex.cleanupThreads };
 }

@@ -52,6 +52,13 @@ export function codexFixture({ scenario = "complete", delivery = "ordinary", ver
           if (scenario === "initialization-error") emit({ id: request.id, error: { code: -1, message: secret } });
           else reply(request, wire.initialize);
         } else if (request.method === "model/list") reply(request, { data: models, nextCursor: null });
+        else if (request.method === "thread/name/set" || request.method === "thread/archive") {
+          if (scenario === "name-timeout" && request.method === "thread/name/set") return;
+          if (scenario === "cleanup-error") emit({ id: request.id, error: { code: -1, message: secret } });
+          else reply(request, {});
+        } else if (request.method === "thread/turns/list") {
+          reply(request, { data: wire.turns ?? [{ id: wire.nativeTurnId, status: "completed" }], nextCursor: wire.cursor });
+        } else if (request.method === "thread/read" && wire.thread) reply(request, { thread: wire.thread });
         else if (["thread/start", "thread/resume", "thread/read"].includes(request.method)) {
           if (acknowledgement === "rejected") emit({ id: request.id, error: { code: -1, message: secret } });
           else reply(request, { thread: { id: scenario === "missing-identity" ? "" : wire.nativeThreadId }, ...acknowledgement });
@@ -95,6 +102,43 @@ function released(probe) {
   assert.equal(probe.children.length, 1);
 }
 export const codexAppServerTests = [
+  { name: "252 names fresh Codex threads once and preserves resumed titles and outcomes", async run() {
+    for (const scenario of ["complete", "cleanup-error", "name-timeout", "resume"]) {
+      const p = codexFixture({ scenario });
+      const result = await p.adapter.drive(p.brief, { ...p.options, execution: resolveExecution({}, {
+        runtime: "codex", capabilities: { codex: { models: fixture.models } },
+      }), ...(scenario === "resume" ? { resumeSessionId: fixture.nativeThreadId } : {}) });
+      assert.equal(result.outcome, "done", JSON.stringify(result));
+      assert.deepEqual(p.calls.filter(c => c.method === "thread/name/set").map(c => c.params),
+        scenario === "resume" ? [] : [{ threadId: fixture.nativeThreadId, name: "AOF · 154/02 · Build" }]);
+      assert.ok(!p.calls.some(c => c.method === "thread/archive"));
+      released(p);
+    }
+  } },
+  { name: "252 checks persisted Codex turns before archiving and tolerates repeated cleanup", async run() {
+    const threadId = fixture.nativeThreadId, itemRef = "154/02";
+    const candidate = { threadId, itemRef, turnIds: [fixture.nativeTurnId] };
+    const original = { id: threadId, cwd: path.resolve(".tmp"), preview: JSON.stringify({ itemRef, phase: "review", procedure: "aof-review" }),
+      path: "/home/test/.codex/sessions/2026/12/session.jsonl", status: { type: "notLoaded" } };
+    for (const [expected, fields, extra = {}] of [
+      ["eligible", {}], ["archived", {}], ["already-archived", { path: "C:\\Codex\\archived_sessions\\log.jsonl" }],
+      ["skipped", { status: { type: "active" } }], ["skipped", { id: "different" }],
+      ["skipped", { preview: "personal chat" }], ["skipped", { forkedFromId: "parent" }],
+      ["skipped", { cwd: path.resolve("other-project") }], ["unavailable", {}, { thread: null }],
+      ["skipped", {}, { turns: [{ id: fixture.nativeTurnId, status: "inProgress" }] }],
+      ["skipped", {}, { turns: [{ id: fixture.nativeTurnId, status: "completed" }, { id: "human", status: "completed" }] }],
+      ["skipped", {}, { cursor: "more" }], ["failed", {}],
+    ]) {
+      const p = codexFixture({ scenario: expected === "failed" ? "cleanup-error" : "complete",
+        ...(expected === "unavailable" ? { acknowledgement: "rejected" } : {}),
+        nativeIdentity: { thread: { ...original, ...fields }, ...extra } });
+      const rows = await p.adapter.cleanupThreads([candidate], { ...p.options, cwd: p.brief.worktreeCwd, apply: expected !== "eligible" });
+      assert.deepEqual(rows, [{ threadId, itemRef, status: expected }]);
+      assert.equal(p.calls.some(c => c.method === "thread/archive"), ["failed", "archived"].includes(expected));
+      assert.ok(!p.calls.some(c => ["thread/start", "thread/resume", "turn/start", "thread/delete"].includes(c.method)));
+      released(p);
+    }
+  } },
   { name: "406 only activity on the driven Codex turn extends a session beyond its first checkpoint", async run() {
     for (const ownTurn of [true, false]) {
       let completion;

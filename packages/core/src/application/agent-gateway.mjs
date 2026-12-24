@@ -68,6 +68,11 @@ export function placeRuntimes({ local, composePrompt, reportDegrade, readSetting
       return adapter.drive(brief, options);
     },
     canResume: async (sessionId, options) => (await place(runtime)).canResume(sessionId, options),
+    ...(local[runtime].cleanupThreads ? { async cleanupThreads(candidates, options) {
+      const adapter = await place(runtime);
+      if (!adapter.cleanupThreads) throw new Error("The configured agent gateway does not support Codex thread cleanup.");
+      return adapter.cleanupThreads(candidates, options);
+    } } : {}),
     ...(local[runtime].inspectCapabilities ? { inspectCapabilities: async (options) => (await place(runtime)).inspectCapabilities(options) } : {}),
   });
   return Object.fromEntries(Object.keys(local).map((runtime) => [runtime, adapterFor(runtime)]));
