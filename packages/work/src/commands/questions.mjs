@@ -1,12 +1,15 @@
 import { readdir, readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { heartbeatFromConfig } from "@aof/contracts/loop-bounds";
+import { approvalBefore, questionIsHeard } from "./plan-steps.mjs";
 
 // work:questions — the READ side of `work:answer` (163). A loop that stops a lane to ask leaves its
 // question in an ask file, and nothing printed it: `aof work run-retry` names the ref without the
 // question, and `aof work list --json` carries it as one buried field. This verb prints every
-// question waiting on the operator in full, with the line that answers it, from the ask files and
-// the local mesh store alone — no daemon round-trip, so it answers when the portal is stale.
+// question waiting on the operator in full, with the line that answers it, from the ask files, the
+// local mesh store and this checkout's run records — no daemon round-trip, so it answers when the
+// portal is stale.
 //
 // It READS ONLY. The answer stays `work:answer`'s one write, and clearing a stale ask stays the
 // loop's sweep. It spells no ask path, segment or state word of its own (FF-13101): the asks come
@@ -17,9 +20,12 @@ import path from "node:path";
 // LATEST ask on a ref (the one `answerAsk` writes), only while it is waiting or parked, and only
 // while the run behind it is still running. A local ask outranks a worker's on the same ref, as it
 // does on the board.
+//
+// An approval needs no loop to receive it, so one whose loop stopped is still listed when only its run
+// record is left (a merged branch carries the record and never the ask file). `aof work approve` settles it.
 
 // Core supplies the ask store, the loop's liveness reads, the mesh overlay and the form's clock.
-export function createQuestionsCommand({ ASK_STATES, loopAsksDir, readAsks, askEnvFor, askRunStopped, runsBehindAsk, readExecutionOverlay, awaitsAnswer, executionScopeRef, resolveWorkspaceId, formatElapsed, loadWorkspace, globalMeshPaths, reportDegrade }) {
+export function createQuestionsCommand({ ASK_STATES, loopAsksDir, readAsks, askEnvFor, askRunStopped, runsBehindAsk, readExecutionOverlay, awaitsAnswer, executionScopeRef, resolveWorkspaceId, formatElapsed, loadWorkspace, globalMeshPaths, reportDegrade, listStreamCacheFirst, readRuns, standingAsk, liveOwnerHolds, meshNodeIdOf }) {
   const OPEN = new Set([ASK_STATES.waiting, ASK_STATES.parked]);
   const LIVENESS = Object.freeze({ live: "live", stale: "stale", unknown: "unknown" });
 
@@ -147,6 +153,26 @@ export function createQuestionsCommand({ ASK_STATES, loopAsksDir, readAsks, askE
     };
   }
 
+  // The approvals a stopped loop left on this checkout's run records, with no ask file behind them.
+  async function leftApprovals(ctx, { workspace, nowMs, asked, storeOptions }) {
+    const node = meshNodeIdOf(ctx.workspace.config) ?? null;
+    const stalenessMs = heartbeatFromConfig(ctx.workspace);
+    const rows = [];
+    for (const entry of await listStreamCacheFirst(ctx.workspace, { globalWorkStoreOptions: storeOptions })) {
+      if (!entry.dir || entry.status === "done" || asked.has(entry.ref)) continue;
+      const run = (await readRuns(entry)).filter((record) => approvalBefore(record) != null && standingAsk(record) != null).at(-1);
+      if (run == null || questionIsHeard(run, { file: null, node, stalenessMs, nowMs, liveOwnerHolds })) continue;
+      const ask = standingAsk(run);
+      const before = approvalBefore(run);
+      rows.push({
+        ...localRow({ ...ask, ref: entry.ref, runId: run.runId, phase: "approve", state: ask.parkedAt == null ? ASK_STATES.waiting : ASK_STATES.parked }, { liveness: LIVENESS.stale, workspace, nowMs }),
+        answer: `aof work approve ${entry.ref}${before === "verify" ? "" : ` --before ${before}`}`,
+        resume: null,
+      });
+    }
+    return rows;
+  }
+
   const questionsCommand = {
     id: "work:questions",
     input: {
@@ -196,6 +222,9 @@ export function createQuestionsCommand({ ASK_STATES, loopAsksDir, readAsks, askE
         rows.push(workerRow(ref, execution, { workspace: workspaceOf(currentId, naming), nowMs }));
       }
 
+      const asked = new Set(rows.filter((row) => row.workspace.id === currentId).map((row) => row.ref));
+      rows.push(...await leftApprovals(ctx, { workspace: workspaceOf(currentId, naming), nowMs, asked, storeOptions }));
+
       return rows.sort((a, b) => ordinal(a.askedAt, b.askedAt) || ordinal(a.runId, b.runId) || ordinal(a.ref, b.ref));
     },
 
@@ -239,7 +268,7 @@ export function createQuestionsCommand({ ASK_STATES, loopAsksDir, readAsks, askE
             lines.push(row.workspace.root != null ? `  answer from the checkout: ${row.workspace.root}` : "  no checkout of this workspace is known on this machine");
           }
           if (row.answer != null) lines.push(`  answer: ${row.answer}`);
-          if (row.liveness === LIVENESS.stale) lines.push(`  ${row.resume} clears it — an answer would not reach it.`);
+          if (row.liveness === LIVENESS.stale && row.answer == null) lines.push(`  ${row.resume} clears it — an answer would not reach it.`);
           else if (row.resume != null) lines.push(`  once it is answered, the loop resumes with: ${row.resume}`);
           return lines.join("\n");
         });

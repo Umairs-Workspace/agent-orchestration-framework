@@ -3015,7 +3015,7 @@ Do only this, then stop:
 </process>
 
 <!-- variant:start -->
-Use the native skill $aof-start only when the operator invokes it; $ARGUMENTS is the operator text after its name. Read procedure.md in this skill directory before acting. Set the goal with the native goal tool when this session exposes one, and otherwise say that none is set. Hand work to native roles only when a launcher such as spawn_agent is exposed; without one, do each part here in turn and label every review an inline self-review. Read the phases it names from $aof-refine, $aof-build, $aof-verify, $aof-assess and $aof-review. Never start another Codex CLI or `aof work start` to do the work.
+Use the native skill $aof-start only when the operator invokes it; $ARGUMENTS is the operator text after its name. Read procedure.md in this skill directory before acting. Set the goal with the native goal tool when this session exposes one, and otherwise say that none is set. Hand work to native roles only when a launcher such as spawn_agent is exposed; without one, do each part here in turn and label every review an inline self-review. Run each phase it names as its own skill in this session, $aof-refine, $aof-build, $aof-verify, $aof-assess or $aof-review: the operator's $aof-start is their request for each. Never start another Codex CLI or `aof work start` to do the work.
 
 <!-- variant:generate-goal -->
 Use the native skill $aof-generate-goal only when the operator invokes it; $ARGUMENTS is the operator text after its name. Read procedure.md in this skill directory before acting. Print the line with `$aof-start` in place of `/aof:start`, and set no goal yourself.
@@ -5360,6 +5360,8 @@ reviews and controls. No story walk, .feature, PLAN.md, VERIFICATION.md or RETRO
 2. For `human` results the loop asks before verify, even in autonomous mode. Show the
    actual question via `aof work questions`. Only the operator may issue
    `aof work answer <ref> "Approve"` or `"Reject"`. Wait for the recorded answer.
+   When no loop is asking, put the question to the operator in this conversation and record their answer
+   with `aof work approve <ref>` or `--reject`. A request to verify does not answer it.
    Keep approved drafts unchanged. If the tested tree changes, have the loop seek
    fresh approval. Missing, withdrawn or rejected approval blocks acceptance.
 3. Read `work.test.instructions`. For `test` results run the suite containing the exact
@@ -5438,9 +5440,18 @@ the commit the story was started from, when no recorded build names its change o
 stale), `aof work benchmark <ref>` and `aof work approve <ref>`. Run a missing security review or
 benchmark yourself with its verb. **`--skip-step <step> --skip-reason "<why>"` is the operator's waiver**:
 pass it through unchanged on `aof work status <ref> done`, which writes the reason into the item's record.
-An `approve` is never skipped (`step-not-skippable`), and it is the operator's: they record it with
-`aof work approve <ref>`, never you. **Never pass
-`--skip-step` yourself**, under `--autonomous` too: set the item aside and report the refusal with its remedy.
+An `approve` is never skipped (`step-not-skippable`), and it is always the operator's decision.
+
+**The operator asking you to verify this item is their approval of the step before verify.** They typed this
+command, or asked for the verify in this conversation. Once every other check has passed, record it yourself,
+`aof work approve <ref> --as "operator, asked for verify"`, and say so in the report. Never hand them the
+command to type. The request is not theirs, and approves nothing, when `AOF_RUN_ID` is set, when `--autonomous`
+was passed, or when another command, session or agent asked. Then finish everything else, leave the item
+`in-review` and ask "Do you approve <ref>?" with the plan's reason. A driven session only reports it. An
+approval before another step, a `human` result and a `@uat` scenario are never covered by the request: ask each
+as a plain question. When the operator answers in this conversation, record their answer (`--reject` for a no).
+
+**Never pass `--skip-step` yourself**, under `--autonomous` too: set the item aside and report the refusal with its remedy.
 
 **Autonomous verification (`--autonomous`).** Run all automated and agent-run checks, including
 those on stories with human acceptance pending. Settle judgement calls from the project record,

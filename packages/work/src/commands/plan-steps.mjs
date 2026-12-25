@@ -9,7 +9,7 @@
 // run identity (`ctx.loopStep`) the way it lends a drive its run; its approval waits on a question that
 // `aof work approve` answers, and an approval recorded before the loop asks settles the step outright.
 import { commandError } from "@aof/contracts/error";
-import { benchmarkFromConfig } from "@aof/contracts/loop-bounds";
+import { benchmarkFromConfig, heartbeatFromConfig } from "@aof/contracts/loop-bounds";
 import { STEP } from "@aof/contracts/work-plan";
 import { readItemPlan } from "../plan-gate.mjs";
 
@@ -20,8 +20,20 @@ const CAPTURE_BYTES = 16 * 1024 * 1024;
 const seconds = (ms) => `${Math.round(ms / 1000)} s`;
 const phaseOf = (run) => run?.brief?.loop?.phase ?? run?.brief?.phase ?? null;
 
-// Core supplies resolution, the run store's transitions and asks, and the bounded child-process runner.
-export function createPlanStepCommands({ resolveItemExact, requireLocalCheckout, readRuns, transitionRunStart, transitionRunComplete, openRunAsk, answerRunAsk, standingAsk, meshNodeIdOf, spawnBenchmark, loadCommandCore }) {
+// The step a run's approval stands before, or null for a run that is not an approval still running.
+export const approvalBefore = (run) => (run?.state === "running" && phaseOf(run) === APPROVE ? run.brief?.approve?.before ?? "verify" : null);
+
+// Whether a loop can still hear the answer to this run's question. A question that was parked, or whose run
+// has gone silent, was given up (`liveOwnerHolds`). So was one this node asked with no ask file left here:
+// the file is the only thing its loop listens to. A run record is committed, so it can reach a checkout
+// where nothing listens at all.
+export function questionIsHeard(run, { file, node, stalenessMs, nowMs, liveOwnerHolds }) {
+  return liveOwnerHolds(run, { stalenessMs, nowMs }) && (file != null || (run.node ?? null) !== node);
+}
+
+// Core supplies resolution, the run store's transitions and asks, the loop's ask files and liveness rule,
+// the worker overlay, and the bounded child-process runner.
+export function createPlanStepCommands({ resolveItemExact, requireLocalCheckout, readRuns, transitionRunStart, transitionRunComplete, openRunAsk, answerRunAsk, standingAsk, liveOwnerHolds, loopAsksDir, askEnvFor, readAsk, clearAsk, readExecutionOverlay, resolveScopedExecution, awaitsAnswer, meshNodeIdOf, spawnBenchmark, loadCommandCore }) {
   async function invokeRegistered(id, input, ctx) {
     if (typeof ctx?.invokeRegistered === "function") return await ctx.invokeRegistered(id, input, ctx);
     const { invoke } = await loadCommandCore();
@@ -70,6 +82,12 @@ export function createPlanStepCommands({ resolveItemExact, requireLocalCheckout,
     },
 
     async run(input, ctx) {
+      // An approval is a person's. A session may record one it was given, so a driven session, which no
+      // person is talking to, is refused here and not only told so in its prompt.
+      const env = askEnvFor(ctx);
+      if (ctx.loopDrive || env.AOF_RUN_ID || env.AOF_LOOP_RUN_ID || env.AOF_LOOP_RESULT_FILE) {
+        throw commandError("Only the operator can approve a step. This session was started by a loop: leave the approval open and report it.", "approve-operator", 409);
+      }
       const item = await itemOf(input, ctx);
       const before = typeof input.before === "string" && input.before.trim() !== "" ? input.before.trim() : "verify";
       const plan = await readItemPlan(item);
@@ -80,12 +98,24 @@ export function createPlanStepCommands({ resolveItemExact, requireLocalCheckout,
       const answer = input.reject === true ? ANSWERS.reject : ANSWERS.approve;
       const now = typeof input.now === "string" ? input.now : new Date().toISOString();
 
-      // A loop waiting on this approval hears it the way it hears any answer: through its own question.
-      const waiting = (await readRuns(item)).filter((run) => run.state === "running" && phaseOf(run) === APPROVE
-        && (run.brief?.approve?.before ?? "verify") === before && standingAsk(run) != null).at(-1);
-      if (waiting != null) {
-        await invokeRegistered("work:answer", { ref: item.ref, text: answer, ...(input.as ? { as: input.as } : {}) }, ctx);
-        return Object.freeze({ ref: item.ref, before, answer, runId: waiting.runId, recorded: "answered the loop's question" });
+      const by = typeof input.as === "string" && input.as.trim() !== "" ? input.as.trim() : "you";
+      const waiting = (await readRuns(item)).filter((run) => approvalBefore(run) === before && standingAsk(run) != null);
+      const asksDir = loopAsksDir(askEnvFor(ctx));
+      if (waiting.length > 0) {
+        const newest = waiting.at(-1);
+        const node = meshNodeIdOf(ctx.workspace.config) ?? null;
+        const file = await readAsk(asksDir, newest.runId);
+        const stalenessMs = heartbeatFromConfig(ctx.workspace);
+        const heard = questionIsHeard(newest, { file, node, stalenessMs, nowMs: Date.parse(now), liveOwnerHolds });
+        const worker = resolveScopedExecution(await readExecutionOverlay(ctx.workspace, { globalWorkStoreOptions: ctx.globalWorkStoreOptions ?? {} }), item.ref)?.execution ?? null;
+        // A loop still waiting on this approval hears it the way it hears any answer: through its own question.
+        if (awaitsAnswer(worker) || (heard && file != null)) {
+          await invokeRegistered("work:answer", { ref: item.ref, text: answer, ...(input.as ? { as: input.as } : {}) }, ctx);
+          return Object.freeze({ ref: item.ref, before, answer, runId: newest.runId, recorded: "answered the loop's question" });
+        }
+        if (heard) {
+          throw commandError(`A loop on node ${newest.node ?? "unknown"} is asking for this approval, last seen ${newest.heartbeatAt ?? newest.updatedAt}. Approve ${item.ref} there, or run this again once that loop has been silent for ${seconds(stalenessMs)}.`, "approve-asked-elsewhere", 409);
+        }
       }
 
       // A direct (spec) milestone's approval is of the evidence the verify read: the loop matches it by this.
@@ -95,7 +125,19 @@ export function createPlanStepCommands({ resolveItemExact, requireLocalCheckout,
       const spec = evidence?.approval ?? null;
       // The question names each human result it approves, as the loop's does: an answer counts for no other.
       const reason = (spec ? [step.reason, ...evidence.questions].filter(Boolean).join("\n") : step.reason) ?? null;
-      const by = typeof input.as === "string" && input.as.trim() !== "" ? input.as.trim() : "you";
+
+      // A question its loop left behind is settled here, on the loop's own run, so a resume reads the same
+      // answer. One asked about other evidence approves nothing now: it is closed, and the approval is new.
+      const options = { trackingWorkspace: ctx.workspace };
+      const sameEvidence = (run) => spec == null || ["owner", "revision", "content"].every((key) => run.brief?.approve?.spec?.[key] === spec[key]);
+      const left = waiting.filter(sameEvidence).at(-1) ?? null;
+      for (const run of waiting) {
+        if (run === left) await answerRunAsk(item, run.runId, { answer, by, now });
+        await transitionRunComplete(item, { runId: run.runId, outcome: run === left ? "done" : "cancelled", now }, options);
+        await clearAsk(asksDir, run.runId);
+      }
+      if (left != null) return Object.freeze({ ref: item.ref, before, answer, runId: left.runId, recorded: "answered the question a stopped loop left" });
+
       const record = await recordStep(item, { phase: APPROVE, record: { approve: { before, reason, ...(spec ? { spec } : {}) } } }, ctx, now, async (run) => {
         await openRunAsk(item, run.runId, { question: `Approve ${before} for ${item.ref}?${reason == null ? "" : ` (${reason})`}`, phase: APPROVE, now });
         await answerRunAsk(item, run.runId, { answer, by, now });

@@ -9,24 +9,32 @@ aof-runtime: claude
 <!-- variant:start-procedure -->
 <objective>
 Take one work item from wherever it stands to **accepted**, in this session, without stopping between
-phases. You are the coordinator: you set the goal, choose the next step, hand the work to subagents,
-check what comes back and write the record. The subagents write the contracts and the code, and judge them.
+phases. You are the coordinator: you set the goal, choose the next step, run that phase's own command, hand
+the work to subagents, check what comes back and write the record. The subagents write the contracts and the
+code, and judge them.
 
 `aof work start` reaches the same end by launching a new session for every phase. **This command never
-does.** Do not run `aof work start`, `loop`, `resume`, `refine`, `build`, `verify` or `drive`, and do not
-start another assistant from the shell. The rest of the `aof` CLI is the record, the gates and the test
-runner, and you use it exactly as each phase says. Two verbs are the exception, because an acceptance gate
-takes no other evidence: `aof work drive review <ref> --lens security` when the plan requires a security
+does.** From the terminal, do not run `aof work start`, `loop`, `resume`, `refine`, `build`, `verify` or
+`drive`, and do not start another assistant. That covers those terminal verbs only: the session commands
+`aof:refine`, `aof:build` and `aof:verify` run here, and they are how the work is done. The rest of the `aof`
+CLI is the record, the gates and the test runner, and you use it exactly as each phase says. Two verbs are
+the exception, because an acceptance gate takes no other evidence: `aof work drive review <ref> --lens security` when the plan requires a security
 review, and `aof work drive decision-review <owner>` when a decision review is owed. Say so when you run one.
 </objective>
 
-<where>
-**Each phase has one home, and it is not this file.** Read the phase's own command when you reach it, and
-again if the conversation has been compacted since: `refine`, `build`, `verify`, `assess` and `review`,
-installed at `.claude/commands/aof/<phase>.md`, `.opencode/commands/aof/<phase>.md`, or
-`.agents/skills/aof-<phase>/` (its `procedure.md` when it has one, else its `SKILL.md`). Follow it as
-written. This file holds only what differs.
-</where>
+<phases>
+**Run each phase's own command, in this session.** When a phase is next, invoke `aof:refine`, `aof:build`,
+`aof:verify`, `aof:assess` or `aof:review` with the item's ref, as the operator would: `/aof:verify <ref>` in
+Claude Code (through its Skill tool) and in OpenCode, `$aof-verify <ref>` in Codex. Never do a phase from
+memory, from this file, or by picking steps out of its command file. If the conversation is compacted while a
+phase is unfinished, invoke its command again.
+
+Only when this session has no way to invoke a command, open its installed file and carry out the whole of it
+with the same arguments: `.claude/commands/aof/<phase>.md`, `.opencode/commands/aof/<phase>.md`, or
+`.agents/skills/aof-<phase>/` (`SKILL.md`, then its `procedure.md` when it has one).
+
+This file holds only what differs from those commands when they run under it.
+</phases>
 
 <process>
 For: "$ARGUMENTS"
@@ -37,12 +45,12 @@ For: "$ARGUMENTS"
    - An item already `done` needs no goal. Say so and stop.
    - `AOF_RUN_ID` is set, or a loop is running on the item (`aof work run-status <ref> --json`): another
      coordinator owns it. Say which, and stop.
-   - A backlog item is promoted first, as `build` step 0 says. Use the ref it mints from here on.
+   - A backlog item is promoted first, as `aof:build` step 0 says. Use the ref it mints from here on.
    - `git status --short`. Uncommitted changes that are not this item's are the operator's: never commit or
      discard them. The regression gate needs a clean tree, so name them now, not at the end.
 
 2. **Know the plan.** `aof work assess <ref> --json`. When it answers `"judgement": "needed"`, add the steps
-   the decisions call for as step 2 of `assess` describes, and skip its drawing.
+   the decisions call for by running `aof:assess <ref>`, and skip its drawing.
 
 3. **Set the goal, before any work.** Running this command is the operator's request for it. The condition,
    with the ref filled in:
@@ -67,19 +75,19 @@ For: "$ARGUMENTS"
    Then carry on, held to the same condition either way. Never say a goal is set when it is not.
 
 4. **Walk to accepted.** Take the next step from the record, never from memory: `aof work next <ref>
-   --through-review --json` for a milestone, the item's own status otherwise. Do it, then ask again.
+   --through-review --json` for a milestone, the item's own status otherwise. Run its command, then ask again.
 
    | The item | The step |
    | --- | --- |
-   | Milestone on `acceptance-criteria`, not broken down, or with stories that have no contract | `refine <ref> --all` |
-   | Milestone with stories to build | `build`, one wave at a time, until every story is `in-review` |
-   | Story | its contract through `refine` if it has none, then `build`'s story lane |
-   | Everything built and reviewed | `verify` each story, then the milestone |
+   | Milestone on `acceptance-criteria`, not broken down, or with stories that have no contract | `aof:refine <ref> --all --autonomous` |
+   | Milestone with stories to build | `aof:build <ref> --autonomous`, one wave at a time, until every story is `in-review` |
+   | Story | `aof:refine <ref> --autonomous` if it has no contract, then `aof:build <ref> --autonomous` |
+   | Everything built and reviewed | `aof:verify <ref> --autonomous` for each story, then the milestone |
    | Milestone on `spec` | the spec route below |
-   | Chore, spike | do what its record asks, then `verify`. Neither is refined |
+   | Chore, spike | do what its record asks, then `aof:verify <ref> --autonomous`. Neither is refined |
    | UAT session | every check an agent can run, then wait on the operator for the rest |
 
-   A verify that sends a story back to `in-progress` makes `build` the next step again. A phase's hand-back
+   A verify that sends a story back to `in-progress` makes `aof:build` the next step again. A phase's hand-back
    ("Next: `aof:verify <ref>`") is your cue to take that step, not a place to stop.
 
 5. **Finish.** When the status verb accepts the item, run `aof work find <ref> --json` so the goal's evidence
@@ -114,9 +122,9 @@ otherwise the ones each phase's command names for that work.
 </delegation>
 
 <differences>
-**No phase stops for approval of its own work.** Run each as its `--autonomous` flag describes: settle
+**No phase stops for approval of its own work.** That is why refine, build and verify take `--autonomous`: settle
 questions from the record, the code and research, and write each decision in `DECISIONS.md` with its evidence.
-Where `build` suggests handing a large milestone to the loop, carry on here.
+Where `aof:build` suggests handing a large milestone to the loop, carry on here.
 
 **Record each story's review.** Close the build's run first. Then mint the review its own,
 `aof work run-start <story> --brief '{"phase":"review"}' --json`, run the lenses, and close it with
@@ -128,18 +136,17 @@ goes back to a builder instead, inside `build`'s review-round bound.
 `aof work drive review <story> --lens security` as soon as the story's build and review runs are closed. A
 lens a subagent performed records nothing acceptance reads, and a later story can change the same files.
 
-**The spec route.** `build` and `verify` send a spec milestone that has no loop run to `aof work start`. Here
-you mint those runs, and the rest of their spec instructions stand:
-1. Settle `## Acceptance` as `refine` says and write the choices you can already see in `DECISIONS.md`, then
-   `aof work assess <ref>`. A change to either after step 2 leaves the build tied to an old revision, and
-   acceptance refuses it.
-2. `aof work run-start <ref> --brief '{"phase":"build"}' --json`. Hand out the build, review it, then
-   `aof work run-complete <ref> --outcome done`.
-3. Finish `OUTCOME.md` and `STATE.md` and commit. A later edit makes the evidence stale.
-4. `aof work run-start <ref> --brief '{"phase":"verify"}' --json`. Run the named tests, submit the
-   observations with `--observe`, and complete the run.
-5. Run the regression gate. If a result needs a human, wait for `aof work approve <ref>`. Then
-   `aof work status <ref> done`.
+**The spec route.** `aof:build` and `aof:verify` send a spec milestone that has no loop run to `aof work start`.
+Here you mint that run first, and the command works under it. The rest of their spec instructions stand:
+1. Run `aof:refine <ref> --autonomous` to settle `## Acceptance`, write the choices you can already see in
+   `DECISIONS.md`, then `aof work assess <ref>`. A change to either after step 2 leaves the build tied to an
+   old revision, and acceptance refuses it.
+2. `aof work run-start <ref> --brief '{"phase":"build"}' --json`, then `aof:build <ref> --autonomous`. When it is
+   built and reviewed, `aof work run-complete <ref> --outcome done`.
+3. `aof work run-start <ref> --brief '{"phase":"verify"}' --json`, then `aof:verify <ref> --autonomous`, which
+   takes it to accepted. Commit the records it drafts before it collects proof: a later edit makes the evidence
+   stale. Complete the run once its observations are submitted, before its regression gate. If a result needs a
+   human, ask the operator, as `<waiting>` says.
 
 **Commits.** The regression gate runs on a clean tree, so commit this item's own work as you go: the contracts,
 then each story once it is reviewed, then the records. On the default branch, make a branch first. Never push.
@@ -154,16 +161,18 @@ approval, an action that cannot be undone, a contradiction the record cannot set
 record, code or research answers, or a bound a gate enforces (a review stalled at its cap, `test-fix-stopped`).
 Finish everything else on the item first, then ask once, for all of it together.
 
-End that message as the goal's condition says: "Waiting on you:", then each thing needed with the exact command
-or answer. Never answer for them: no `aof work approve`, no skip flag, no `--gate-override`, no sign-off in
-their name. When they reply, set the goal again if it has ended, and go back to step 4.
+End that message as the goal's condition says: "Waiting on you:", then each thing needed with the exact answer or
+command. Ask for an approval or a judgement as a plain question, never as a command to type. Never answer for
+them: no `aof work approve` until they have said yes in this conversation, no skip flag, no `--gate-override`,
+no sign-off in their name. When they reply, record what they said (`aof work approve <ref>`, or `--reject` for a
+no), set the goal again if it has ended, and go back to step 4.
 
 **After an interruption**, running this command again is the way back in. `aof work run-retry` comes first, as
 `build` says; the record holds the rest.
 </waiting>
 
 <output>
-First, the message of step 3, before any phase file is read.
+First, the message of step 3, before any phase command is run.
 
 While it runs, one or two lines as each story or phase closes: what closed, what is next.
 

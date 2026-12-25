@@ -28,6 +28,7 @@ const git = promisify(execFile);
 const loadWorkspace = _aofWorkspace.work.loadWorkspace;
 const invoke = _aofApplication.invoke;
 const runs = _aofApplication.execution.runs;
+const asks = _aofApplication.loop.askRequest;
 
 const LOOP = "c0de0000-0000-4000-8000-000000000229";
 const COMMIT = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
@@ -111,6 +112,22 @@ async function approval(item, minute, answer) {
   if (answer != null) await runs.answerRunAsk(item, run.runId, { answer, by: "operator", now: instant(minute) });
   await runs.completeRun(item, { runId: run.runId, outcome: "done", now: instant(minute) });
   return run.runId;
+}
+
+// An approval whose loop never heard an answer: its run is still running, with the question standing.
+async function leftApproval(item, minute, { parked = false, node } = {}) {
+  const run = await runs.startRun(item, { brief: { loop: { loopRunId: LOOP, scope: "22", phase: "approve" }, approve: { before: "verify", reason: "release" } }, node, now: instant(minute) });
+  await runs.openRunAsk(item, run.runId, { question: `Approve verify for ${item.ref}?`, phase: null, now: instant(minute) });
+  if (parked) await runs.parkRunAsk(item, run.runId, { now: instant(minute + 1) });
+  return run.runId;
+}
+
+// The ask file that run's loop listens to, for item 22.
+async function askFile(ctx, runId, minute) {
+  const dir = asks.loopAsksDir(_aofApplication.loop.ask.askEnvFor(ctx));
+  const { site } = _aofApplication.loop.ask.askContext({ ctx });
+  await asks.openAsk(dir, { runId, ref: "22", workspaceId: site.workspaceId, scope: "22", question: "Approve?", now: () => new Date(instant(minute)) });
+  return dir;
 }
 
 async function refusalOf(fn) {
@@ -405,6 +422,70 @@ export const acceptPlanGateTests = [
       assert.equal(record.brief.phase, "approve", "an operator verb's run names its own phase, with no loop declaration");
       assert.equal(record.brief.loop, undefined);
       assert.equal(record.asks.at(-1).by, "operator");
+    }),
+  },
+  {
+    name: "254 · aof work approve settles an approval a stopped loop left on a merged run record, and aof work questions lists it",
+    run: () => withStream({ stories: { "05": "done" } }, async ({ ctx, mDir, items }) => {
+      await greenGate(mDir);
+      await plan(items["22"], [["approve", "the operator approves the release"]]);
+      const left = await leftApproval(items["22"], 3, { parked: true });
+      const [row, ...others] = await invoke("work:questions", { now: instant(5) }, ctx);
+      assert.deepEqual(others, []);
+      assert.deepEqual([row.ref, row.runId, row.phase, row.liveness, row.answer, row.resume], ["22", left, "approve", "stale", "aof work approve 22", null]);
+      const approved = await invoke("work:approve", { ref: "22", as: "operator", now: instant(6) }, ctx);
+      assert.deepEqual([approved.answer, approved.runId], ["Approve", left], "the loop's own run carries the answer, so a resume reads it too");
+      const [record, ...more] = await runs.readRuns(items["22"]);
+      assert.deepEqual([record.state, record.outcome, record.asks.at(-1).answer, record.asks.at(-1).by, more.length], ["done", "done", "Approve", "operator", 0]);
+      assert.deepEqual(await invoke("work:questions", { now: instant(7) }, ctx), []);
+      assert.equal((await moveDone(ctx, items["22"])).status, "done");
+    }),
+  },
+  {
+    name: "254 · a parked ask file left by a stopped loop is settled and cleared, not answered into",
+    run: () => withStream({ stories: { "05": "done" } }, async ({ ctx, mDir, items }) => {
+      await greenGate(mDir);
+      await plan(items["22"], [["approve", "the operator approves the release"]]);
+      const left = await leftApproval(items["22"], 3, { parked: true });
+      const dir = await askFile(ctx, left, 3);
+      await asks.parkAsk(dir, left, { now: () => new Date(instant(4)) });
+      await invoke("work:approve", { ref: "22", now: instant(6) }, ctx);
+      assert.equal(await asks.readAsk(dir, left), null);
+      assert.equal((await moveDone(ctx, items["22"])).status, "done");
+    }),
+  },
+  {
+    name: "254 · an approval a live loop is still asking goes through its question, and one asked on another node is left to it",
+    run: () => withStream({ stories: { "05": "done" } }, async ({ ctx, items }) => {
+      await plan(items["22"], [["approve", "the operator approves the release"]]);
+      const live = await leftApproval(items["22"], 3);
+      const dir = await askFile(ctx, live, 3);
+      const answered = await invoke("work:approve", { ref: "22", now: instant(3) }, ctx);
+      assert.equal(answered.recorded, "answered the loop's question");
+      assert.equal((await asks.readAsk(dir, live)).answer, "Approve");
+      assert.equal((await runs.readRuns(items["22"]))[0].state, "running", "the loop settles its own run");
+
+      await plan(items["05"], [["approve", "the operator approves the story"]]);
+      const away = await leftApproval(items["05"], 4, { node: "node-away" });
+      const error = await refusalOf(() => invoke("work:approve", { ref: "22/05", now: instant(4) }, ctx));
+      assert.equal(error.code, "approve-asked-elsewhere", error.message);
+      assert.match(error.message, /node-away/u);
+      const late = await invoke("work:approve", { ref: "22/05", now: "2026-12-14T10:00:00.000Z" }, ctx);
+      assert.equal(late.runId, away, "a loop silent past the threshold has gone");
+    }),
+  },
+  {
+    name: "254 · a session a loop started cannot approve, and nothing is written",
+    run: () => withStream({ stories: { "05": "done" } }, async ({ ctx, items }) => {
+      await plan(items["22"], [["approve", "the operator approves the release"]]);
+      const { env } = ctx.globalWorkStoreOptions;
+      const driven = [{ ...ctx, loopDrive: true }, ...["AOF_RUN_ID", "AOF_LOOP_RUN_ID", "AOF_LOOP_RESULT_FILE"]
+        .map((key) => ({ ...ctx, globalWorkStoreOptions: { env: { ...env, [key]: "r-1" } } }))];
+      for (const session of driven) {
+        const error = await refusalOf(() => invoke("work:approve", { ref: "22" }, session));
+        assert.equal(error.code, "approve-operator", error.message);
+      }
+      assert.deepEqual(await runs.readRuns(items["22"]), []);
     }),
   },
   {

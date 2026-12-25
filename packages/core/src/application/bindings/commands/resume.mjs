@@ -26,11 +26,13 @@ export function assembleCommandsResume({ commandsResolveServices, runStoreServic
   const { answerAsk } = loopAskRequestServices;
   const { loopAsksDir } = loopAskRequestServices;
   const { readAsks } = loopAskRequestServices;
+  const { readAsk, clearAsk } = loopAskRequestServices;
   const { askEnvFor } = loopAskServices;
   const { askRunStopped } = loopAskServices;
   const { formatElapsed } = loopAskServices;
   const { runsBehindAsk } = loopAskServices;
   const { standingAsk } = loopAskServices;
+  const { liveOwnerHolds } = loopAskServices;
   const { readExecutionOverlay } = boardMeshExecutionServices;
   const { resolveScopedExecution } = boardMeshExecutionServices;
   const { executionScopeRef } = boardMeshExecutionServices;
@@ -46,10 +48,10 @@ export function assembleCommandsResume({ commandsResolveServices, runStoreServic
   const loadCommandCore = () => provideCommandCore();
 
   const { answerCommand, runRetryCommand } = createReentryCommands({ resolveItem, resolveItemExact, requireLocalCheckout, readRuns, retryReadiness, isStale, standingAsk, transitionRunStart, transitionStaleRunsReclaimed, listStreamCacheFirst, meshNodeIdOf, lockContextFor, answerAsk, loopAsksDir, askEnvFor, readExecutionOverlay, resolveScopedExecution, executionScopeRef, awaitsAnswer, resolveWorkspaceId, buildNotifyEnvelope, notify, loadCommandCore });
-  const { questionsCommand } = createQuestionsCommand({ ASK_STATES, loopAsksDir, readAsks, askEnvFor, askRunStopped, runsBehindAsk, readExecutionOverlay, awaitsAnswer, executionScopeRef, resolveWorkspaceId, formatElapsed, loadWorkspace, globalMeshPaths, reportDegrade });
+  const { questionsCommand } = createQuestionsCommand({ ASK_STATES, loopAsksDir, readAsks, askEnvFor, askRunStopped, runsBehindAsk, readExecutionOverlay, awaitsAnswer, executionScopeRef, resolveWorkspaceId, formatElapsed, loadWorkspace, globalMeshPaths, reportDegrade, listStreamCacheFirst, readRuns, standingAsk, liveOwnerHolds, meshNodeIdOf });
 
   // 2026-12-21 — two plan steps as operator verbs the loop also runs: see @aof/work/commands/plan-steps's header.
-  const { approveCommand, benchmarkCommand } = createPlanStepCommands({ resolveItemExact, requireLocalCheckout, readRuns, transitionRunStart, transitionRunComplete, openRunAsk, answerRunAsk, standingAsk, meshNodeIdOf, spawnBenchmark: spawnRubricAsync, loadCommandCore });
+  const { approveCommand, benchmarkCommand } = createPlanStepCommands({ resolveItemExact, requireLocalCheckout, readRuns, transitionRunStart, transitionRunComplete, openRunAsk, answerRunAsk, standingAsk, liveOwnerHolds, loopAsksDir, askEnvFor, readAsk, clearAsk, readExecutionOverlay, resolveScopedExecution, awaitsAnswer, meshNodeIdOf, spawnBenchmark: spawnRubricAsync, loadCommandCore });
 
   return { answerCommand, approveCommand, benchmarkCommand, questionsCommand, runRetryCommand };
 }

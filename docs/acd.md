@@ -165,8 +165,11 @@ Every step is a verb you can run by hand, and the loop runs the same verbs: `aof
 change is stale), `aof work benchmark <ref>` and `aof work approve <ref>`. A story with no plan of its own owes the story steps its milestone's plan
 requires, whether the loop built it or you did.
 `/aof:start <ref>` completes one item in the session you are already in. It sets a session goal that the item is
-accepted, then coordinates refine, build, review and verify itself, handing the work to subagents, and launches
-no loop. When the session has no goal tool it gives you the `/goal` line to paste, and works on without one.
+accepted, then runs `/aof:refine`, `/aof:build` and `/aof:verify` itself, handing the work to subagents, and
+launches no loop. When the session has no goal tool it gives you the `/goal` line to paste, and works on without one.
+When you ask a session to verify an item, it runs `/aof:verify`. If the plan wants your approval before verify,
+your request is that approval, and the session records it once the checks pass. A session a loop started is
+refused (`approve-operator`), and a judgement only you can make is asked as a question.
 `/aof:generate-goal <ref>` prints a line that sets the goal and starts the work together. The
 accept door reads the same evidence either way: a spec milestone's build, verify and approval count
 when they are recorded by hand (`aof work run-start <ref> --brief '{"phase":"verify"}'`, `aof work approve <ref>`)

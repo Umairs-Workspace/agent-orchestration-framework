@@ -429,6 +429,8 @@ export const yarnInstallationTests = [
         'commands/item-status.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/foundation/fs'],
         'commands/continue.mjs': ['@aof/contracts/error'],
         'commands/resume.mjs': ['@aof/contracts/error', '@aof/contracts/loop-bounds'],
+        'commands/plan-steps.mjs': ['@aof/contracts/error', '@aof/contracts/loop-bounds', '@aof/contracts/work-plan'],
+        'commands/questions.mjs': ['node:fs/promises', 'node:fs', 'node:path', '@aof/contracts/loop-bounds'],
         // 152: the promote candidate list reads the backlog record docs it ranks.
         'promote/candidates.mjs': ['node:path', 'node:fs/promises'],
         'commands/regression-gate.mjs': ['node:fs/promises', 'node:path', '@aof/contracts/error', '@aof/foundation/fs'],

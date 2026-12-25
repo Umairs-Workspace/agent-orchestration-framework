@@ -1,6 +1,6 @@
 ---
 name: "aof-verify"
-description: "Verify and accept a work item. For spec milestones publish evidence-based sign-off and OUTCOME. For acceptance-criteria run scenario checks, record findings, sign off and capture lessons."
+description: "Verify and accept a work item. Run this command whenever the operator asks for an item to be verified; never do its checks by hand. For spec milestones publish evidence-based sign-off and OUTCOME. For acceptance-criteria run scenario checks, record findings, sign off and capture lessons."
 ---
 
 <!-- aof-generated: true; aof-runtime: codex -->

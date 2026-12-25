@@ -99,7 +99,7 @@ export const bundleRuntimeVariantTests = [
     },
   })),
   ...['1', '2'].map(version => ({
-    name: `start/v${version} coordinates in session on every runtime: a goal, the phases' own procedures, no loop, and nothing signed for the operator`,
+    name: `start/v${version} coordinates in session on every runtime: a goal, the phases' own commands, no loop, and nothing signed for the operator`,
     run() {
       const outputs = renderBundleOutputs(loadBundle({ config: { version } }), { runtimes });
       const procedure = output(outputs, '.agents/skills/aof-start/procedure.md').content;
@@ -107,16 +107,32 @@ export const bundleRuntimeVariantTests = [
       const claude = output(outputs, procedurePath('claude', 'start')).content;
       assert.ok(claude.includes(procedure.trim()));
       const said = procedure.replace(/\s+/gu, ' ');
-      assert.match(said, /Do not run `aof work start`, `loop`, `resume`, `refine`, `build`, `verify` or `drive`/);
+      assert.match(said, /From the terminal, do not run `aof work start`, `loop`, `resume`, `refine`, `build`, `verify` or `drive`/);
+      assert.match(said, /Run each phase's own command, in this session/);
+      assert.match(said, /`\/aof:verify <ref>` in Claude Code .* `\$aof-verify <ref>` in Codex/);
       assert.match(said, /`SetGoal` in Claude Code, `create_goal` in Codex/);
       assert.match(said, /Never say a goal is set when it is not/);
       assert.match(said, /has status (?:> )?done/);
-      assert.match(said, /no `aof work approve`, no skip flag, no `--gate-override`, no sign-off/);
+      assert.match(said, /no `aof work approve` until they have said yes in this conversation, no skip flag, no `--gate-override`, no sign-off/);
       assert.match(said, /Never push/);
       // Every phase it sends the session to is one the same render installs.
       for (const phase of ['refine', 'build', 'verify', 'assess', 'review']) {
-        assert.ok(said.includes('`' + phase + '`'));
+        assert.ok(said.includes('`aof:' + phase), `start runs aof:${phase}`);
         for (const runtime of runtimes) assert.ok(output(outputs, procedurePath(runtime, phase)), `${runtime} installs ${phase}`);
+      }
+    },
+  })),
+  ...['1', '2'].map(version => ({
+    name: `verify/v${version} records the approval of an operator who asked for the verify, and of nobody else, on every runtime`,
+    run() {
+      const outputs = renderBundleOutputs(loadBundle({ config: { version } }), { runtimes });
+      for (const runtime of runtimes) {
+        const entry = output(outputs, procedurePath(runtime, 'verify')).content;
+        const said = (runtime === 'codex' ? entry + output(outputs, '.agents/skills/aof-verify/procedure.md').content : entry).replace(/\s+/gu, ' ');
+        assert.match(said, /The operator asking you to verify this item is their approval of the step before verify/, runtime);
+        assert.match(said, /record it yourself, `aof work approve <ref> --as "operator, asked for verify"`/, runtime);
+        assert.match(said, /approves nothing, when `AOF_RUN_ID` is set, when `--autonomous` was passed, or when another command, session or agent asked/, runtime);
+        assert.match(said, /Run this command whenever the operator asks for an item to be verified/, runtime);
       }
     },
   })),

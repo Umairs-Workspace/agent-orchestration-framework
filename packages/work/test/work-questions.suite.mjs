@@ -28,6 +28,11 @@ function commandOver({ asks = [], running = new Set(), overlay = new Map() } = {
     loadWorkspace: async () => { throw new Error("no other checkout in this suite"); },
     globalMeshPaths: () => ({ workspacesRoot: "/no-such-descriptors" }),
     reportDegrade: () => {},
+    listStreamCacheFirst: async () => [],
+    readRuns: async () => [],
+    standingAsk: () => null,
+    liveOwnerHolds: () => false,
+    meshNodeIdOf: () => null,
   });
   return questionsCommand;
 }
