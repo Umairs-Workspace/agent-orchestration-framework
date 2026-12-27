@@ -4,7 +4,7 @@ number: 02
 slug: aof-app-commands
 title: "The app has its own commands"
 parent: 253
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-24
 updated: 2026-12-24
@@ -22,7 +22,7 @@ As an AOF user, I want `aof app install`, `run` and `stop`, so that the app's co
 
 ## Tasks
 
-- [ ] `tasks/00_install-run-stop.feature` — Install, run and stop the app
+- [x] `tasks/00_install-run-stop.feature` — Install, run and stop the app
 
 ## Notes
 

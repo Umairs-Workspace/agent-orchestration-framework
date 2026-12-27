@@ -4,7 +4,7 @@ number: 05
 slug: the-gateway-stays-small
 title: "The gateway stays small"
 parent: 253
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-24
 updated: 2026-12-24
@@ -22,7 +22,7 @@ As the maintainer, I want any growth of the gateway to be a deliberate change, s
 
 ## Tasks
 
-- [ ] `tasks/00_hold-the-boundary.feature` — Hold the gateway to a named list
+- [x] `tasks/00_hold-the-boundary.feature` — Hold the gateway to a named list
 
 ## Notes
 

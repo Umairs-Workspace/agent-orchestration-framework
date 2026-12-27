@@ -55,11 +55,11 @@ Out of scope:
 Written after the build, from commit `d4421854`.
 
 - [ ] `00_story_one-gateway-runs-the-agents` — One gateway runs the agents.
-- [ ] `01_story_choose-where-sessions-run` — Choose where sessions run.
-- [ ] `02_story_aof-app-commands` — The app has its own commands.
+- [x] `01_story_choose-where-sessions-run` — Choose where sessions run.
+- [x] `02_story_aof-app-commands` — The app has its own commands.
 - [ ] `03_story_the-app-starts-quietly-at-login` — The app starts quietly at login.
 - [ ] `04_story_the-app-shows-the-gateway` — The app shows the gateway.
-- [ ] `05_story_the-gateway-stays-small` — The gateway stays small.
+- [x] `05_story_the-gateway-stays-small` — The gateway stays small.
 
 ## Dependencies
 

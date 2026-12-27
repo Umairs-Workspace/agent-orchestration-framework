@@ -6,7 +6,8 @@ doc: state
 ## Progress
 
 Built before it was refined, at the operator's request, and pushed to `feature/prompt-version-2` as
-`d4421854`. The six stories were then written from that commit and are in review. None is accepted.
+`d4421854`. The six stories were then written from that commit. 01, 02 and 05 were accepted on
+2026-12-24. 00, 03 and 04 are in review, waiting for the checks left open below.
 
 ## Notes & decisions in flight
 
@@ -18,12 +19,13 @@ Built before it was refined, at the operator's request, and pushed to `feature/p
 
 ## Verification
 
-Automated checks ran before `d4421854` was committed. The desktop, architecture and mesh suites had
-eight failures, and all eight were there before this work. The tests each story names were rerun on
-`2abddfbe` on 2026-12-24 and all passed.
+Evidence and findings are in `VERIFICATION.md`. Before `d4421854` was committed, the desktop,
+architecture and mesh suites had eight failures, all there before this work. The regression gate will
+meet any that remain. Checks:
 
-- [x] `@executable`: the tests each story names pass on `2abddfbe`
-- [ ] 00: a signed-in `claude` and a signed-in `codex` each complete a session through the service
+- [x] 00: a signed-in `claude` completes a session through the service
+- [ ] 00: a signed-in `codex` completes a session through the service
 - [ ] 00: the gateway runs on Windows
 - [ ] 03: a real login on macOS, and on Windows
-- [ ] 04: the built app shows the gateway on macOS, and on Windows
+- [ ] 04: the window's gateway control, and the tray menu, on macOS and on Windows
+- [ ] 253: the full regression gate, once 00, 03 and 04 are accepted

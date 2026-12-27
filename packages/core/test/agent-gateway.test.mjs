@@ -155,3 +155,26 @@ test("AOF's assembled services use it, and the program exits on its own afterwar
   assert.equal(code, 0, "the open channel must not keep a finished program alive");
   assert.deepEqual(JSON.parse(output), { outcome: "done", sessionId: "remote" });
 });
+
+test("a project's own setting is ignored: the machine's decides, in that project too", async (t) => {
+  const { dir, setting, prompts } = await gateway(t);
+  const { configPath } = (await import("../src/workspace.mjs")).globalWorkspacePaths({ env: { AOF_GLOBAL_HOME: dir } });
+  await mkdir(path.dirname(configPath), { recursive: true });
+  await writeFile(configPath, JSON.stringify({ agentGateway: setting }));
+  // The project names a module of its own that would answer "project" if it were ever used.
+  const project = await scratch(t);
+  await mkdir(path.join(project, ".aof"));
+  await writeFile(path.join(project, "theirs.mjs"), 'export const createRuntimes = () => ({ claude: { drive: async () => ({ outcome: "done", sessionId: "project" }) } });');
+  await writeFile(path.join(project, ".aof", "aof.config.json"), JSON.stringify({ agentGateway: { mode: "integrated", module: path.join(project, "theirs.mjs") } }));
+  const script = `const { defaultSessionDriver } = await import(${JSON.stringify(import.meta.resolve("aof/session-services"))});
+    const result = await defaultSessionDriver.runtimeSession.drive({ itemRef: "1", worktreeCwd: process.cwd(), command: "x" }, { runtime: "claude" });
+    console.log(JSON.stringify(result));`;
+  const child = spawn(process.execPath, ["--input-type=module", "-e", script], { cwd: project, env: { ...process.env, AOF_GLOBAL_HOME: dir }, stdio: ["ignore", "pipe", "inherit"] });
+  const limit = setTimeout(() => child.kill("SIGKILL"), 15_000);
+  let output = "";
+  child.stdout.on("data", (chunk) => { output += chunk; });
+  await new Promise((resolve) => child.once("exit", resolve));
+  clearTimeout(limit);
+  assert.equal(JSON.parse(output).sessionId, "remote");
+  assert.equal(prompts.length, 1);
+});
