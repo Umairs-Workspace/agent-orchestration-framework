@@ -693,9 +693,10 @@ const HELP_FAMILY_TITLES = Object.freeze({
   "design-system": "Design system",
   app: "App",
   mesh: "Mesh",
+  cloud: "Cloud",
   import: "Import",
 });
-const HELP_FAMILY_ORDER = ["usage", "project", "assets", "packages", "work", "planning", "graph", "memory", "diagram", "design-system", "app", "mesh", "import"];
+const HELP_FAMILY_ORDER = ["usage", "project", "assets", "packages", "work", "planning", "graph", "memory", "diagram", "design-system", "app", "mesh", "cloud", "import"];
 const HELP_USAGE_WORD_ORDER = ["init", "migrate"];
 
 // ASYNC, because the registry it derives from is now a dynamic import (72/ADR-005 §1). It is not

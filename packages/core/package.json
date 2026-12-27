@@ -41,6 +41,7 @@
     "@aof/agent-gateway": "workspace:*",
     "@aof/agent-gateway-client": "workspace:*",
     "@aof/agent-gateway-service": "workspace:*",
+    "@aof/cloud": "workspace:*",
     "@aof/contracts": "workspace:*",
     "@aof/design-system": "workspace:*",
     "@aof/diagrams": "workspace:*",

@@ -59,6 +59,7 @@ in the item's STATE feedback.
 | ACD command prose and runtime rendering | `test/work/lifecycle/map-tests-command.test.mjs`, `test/loop/autonomous-shell-out-prompt.test.mjs`, `test/arch/bundle/`, `test/golden/work-init.test.mjs`, `packages/core/test/bundle-runtime-variants.suite.mjs` (its prompt audit pins the words each high-risk command must keep) |
 | Learning commands | the owning `.suite.mjs` files in `packages/learning/test/` |
 | Regression gate and checkpoints | `test/run/regression-gate.test.mjs` and `test/testing/test-sharded-report.test.mjs` |
+| `aof cloud` | the native files in `packages/cloud/test/`, `test/arch/cloud/`, and `yarn workspace @aof/cloud test:container`. The last needs Docker and the runner does not collect it, so run it yourself for any change to `packages/cloud/src` |
 | Work lifecycle, gates and records | the relevant suites under `test/work/lifecycle/`, `test/work/gate/`, `test/work/record/` and `packages/work/test/` |
 | Work-stream placement and templates | `test/golden/work-stream.test.mjs` and `test/work/stream/` |
 | Golden baselines and fixtures | `test/golden/work-stream.test.mjs` reads `test/golden/baselines/work-stream-*` and its fixtures through `test/golden/work-stream.lane.mjs`. `test/golden/golden-harness.test.mjs` exercises the runner and file adapter. `test/arch/testing/acd-golden-baselines-eol-pinned.test.mjs` and `test/arch/work/acd-work-stream-golden-boundary.test.mjs` are the path controls |

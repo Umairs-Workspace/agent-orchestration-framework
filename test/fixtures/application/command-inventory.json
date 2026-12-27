@@ -3938,6 +3938,195 @@
     }
   },
   {
+    "id": "cloud:check",
+    "input": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "cloud",
+        "check"
+      ],
+      "spec": {
+        "usage": "aof cloud check [--json]",
+        "workspace": false,
+        "flags": {}
+      }
+    }
+  },
+  {
+    "id": "cloud:run",
+    "input": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hours": {
+          "type": "number"
+        },
+        "vcpu": {
+          "type": "number"
+        },
+        "waitMinutes": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "ref"
+      ],
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "cloud",
+        "run"
+      ],
+      "spec": {
+        "usage": "aof cloud run <ref> [--hours <n>] [--vcpu <n>] [--wait-for-vm <minutes>] [--json]",
+        "flags": {
+          "hours": {
+            "type": "string",
+            "description": "stop after this many hours (default 4, at most 12)"
+          },
+          "vcpu": {
+            "type": "string",
+            "description": "the VM's size (default 4)"
+          },
+          "waitForVm": {
+            "type": "string",
+            "description": "when the pool is full, wait this many minutes for a VM"
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "cloud:status",
+    "input": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "cloud",
+        "status"
+      ],
+      "spec": {
+        "usage": "aof cloud status [<run>] [--json]",
+        "workspace": false,
+        "flags": {}
+      }
+    }
+  },
+  {
+    "id": "cloud:logs",
+    "input": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lines": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "run"
+      ],
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "cloud",
+        "logs"
+      ],
+      "spec": {
+        "usage": "aof cloud logs <run> [--lines <n>] [--json]",
+        "workspace": false,
+        "flags": {
+          "lines": {
+            "type": "string",
+            "description": "how many of the last lines to show (default 40)"
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "cloud:stop",
+    "input": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "run"
+      ],
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "cloud",
+        "stop"
+      ],
+      "spec": {
+        "usage": "aof cloud stop <run> [--json]",
+        "workspace": false,
+        "flags": {}
+      }
+    }
+  },
+  {
+    "id": "cloud:collect",
+    "input": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pr": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "run"
+      ],
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "cloud",
+        "collect"
+      ],
+      "spec": {
+        "usage": "aof cloud collect <run> [--pr] [--json]",
+        "workspace": false,
+        "flags": {
+          "pr": {
+            "type": "boolean",
+            "description": "push the branch to the project's GitHub repository and open a draft pull request"
+          }
+        }
+      }
+    }
+  },
+  {
     "id": "work:ui",
     "input": {
       "type": "object",

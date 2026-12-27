@@ -3,5 +3,6 @@
 import { runYarn, repoRoot } from './yarn.mjs';
 console.log('prepare-worktree: yarn install --immutable in ' + repoRoot);
 // Skip lifecycle execution even for reviewed exceptions during ordinary preparation.
-// Release Linux native compilation is an explicit `yarn rebuild node-pty` step.
-process.exit(runYarn(['install', '--immutable', '--mode=skip-build']));
+// Linux native compilation is an explicit step: `yarn rebuild node-pty`, or `--native` here, which a cloud VM uses.
+const installed = runYarn(['install', '--immutable', '--mode=skip-build']);
+process.exit(installed || !process.argv.includes('--native') ? installed : runYarn(['rebuild', 'node-pty']));

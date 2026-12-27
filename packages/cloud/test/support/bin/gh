@@ -1,0 +1,4 @@
+#!/bin/bash
+# A stand-in gh: it keeps what it was asked and answers like `gh pr create`.
+{ printf '%s\n' "$@"; cat; } > "$GH_SAID"
+echo "https://github.com/o/app/pull/7"

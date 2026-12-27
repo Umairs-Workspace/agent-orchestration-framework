@@ -44,6 +44,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@aof/cloud@workspace:*, @aof/cloud@workspace:packages/cloud":
+  version: 0.0.0-use.local
+  resolution: "@aof/cloud@workspace:packages/cloud"
+  dependencies:
+    "@aof/contracts": "workspace:*"
+    "@aof/work": "workspace:*"
+  languageName: unknown
+  linkType: soft
+
 "@aof/contracts@workspace:*, @aof/contracts@workspace:packages/contracts":
   version: 0.0.0-use.local
   resolution: "@aof/contracts@workspace:packages/contracts"
@@ -172,6 +181,7 @@ __metadata:
     "@aof/agent-gateway": "workspace:*"
     "@aof/agent-gateway-client": "workspace:*"
     "@aof/agent-gateway-service": "workspace:*"
+    "@aof/cloud": "workspace:*"
     "@aof/contracts": "workspace:*"
     "@aof/design-system": "workspace:*"
     "@aof/diagrams": "workspace:*"
@@ -2796,6 +2806,7 @@ __metadata:
     "@aof/agent-gateway": "workspace:*"
     "@aof/agent-gateway-client": "workspace:*"
     "@aof/agent-gateway-service": "workspace:*"
+    "@aof/cloud": "workspace:*"
     "@aof/contracts": "workspace:*"
     "@aof/design-system": "workspace:*"
     "@aof/diagrams": "workspace:*"

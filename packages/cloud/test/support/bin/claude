@@ -1,0 +1,5 @@
+#!/bin/bash
+# A stand-in Claude Code: it answers only with the token the test calls good.
+[ "$1" = "--version" ] && { echo "9.9.9 (Claude Code)"; exit 0; }
+[ "$CLAUDE_CODE_OAUTH_TOKEN" = "$(cat "$HOME/good-token")" ] || { echo "Invalid bearer token" >&2; exit 1; }
+echo AOF_CLOUD_OK

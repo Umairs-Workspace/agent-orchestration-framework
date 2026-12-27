@@ -40,6 +40,7 @@ import { pathToFileURL } from "node:url";
 import { tests as archAssignmentTests } from "../test/arch/assignment/index.mjs";
 import { tests as archAuditTests } from "../test/arch/audit/index.mjs";
 import { tests as archBundleTests } from "../test/arch/bundle/index.mjs";
+import { tests as archCloudTests } from "../test/arch/cloud/index.mjs";
 import { tests as archCommandTests } from "../test/arch/command/index.mjs";
 import { tests as archDiagramsTests } from "../test/arch/diagrams/index.mjs";
 import { tests as archExamplesTests } from "../test/arch/examples/index.mjs";
@@ -127,6 +128,7 @@ export const tests = [
   ...archAssignmentTests,
   ...archAuditTests,
   ...archBundleTests,
+  ...archCloudTests,
   ...archCommandTests,
   ...archDiagramsTests,
   ...archExamplesTests,

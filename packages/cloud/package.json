@@ -1,0 +1,20 @@
+{
+  "name": "@aof/cloud",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./commands": "./src/commands.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node ../../scripts/test-workspace.mjs @aof/cloud",
+    "test:container": "node --test test/container/cloud-run.container.mjs"
+  },
+  "dependencies": {
+    "@aof/contracts": "workspace:*",
+    "@aof/work": "workspace:*"
+  }
+}

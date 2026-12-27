@@ -1,5 +1,181 @@
 [
   {
+    "file": "packages/cloud/src/check.mjs",
+    "kind": "child-process",
+    "expression": "exec(command)",
+    "digest": "ff03a3dd4334714f8c9e3c99d6efc335d8d7d5dedf253b0c8195a8b5d37bdf72",
+    "sourceDigest": "5775c7ac6aa54d292f6dbccea47e7db4675ab4c6a89b91a36e49dd2d0c466dfc",
+    "reason": "Reads aof's own commit with git, and runs the token command that the machine's own config declares (never a project's)."
+  },
+  {
+    "file": "packages/cloud/src/check.mjs",
+    "kind": "child-process",
+    "expression": "exec([\"git\", \"-C\", aofSource, ...args])",
+    "digest": "7184dd63415da22e4711444b2b5a27082cc78f3458ac906ddaa9bcee63f86ef0",
+    "sourceDigest": "5775c7ac6aa54d292f6dbccea47e7db4675ab4c6a89b91a36e49dd2d0c466dfc",
+    "reason": "Reads aof's own commit with git, and runs the token command that the machine's own config declares (never a project's)."
+  },
+  {
+    "file": "packages/cloud/src/collect.mjs",
+    "kind": "child-process",
+    "expression": "exec([\"git\", \"-c\", \"core.hooksPath=/dev/null\", ...args], { cwd: record.projectRoot, timeoutMs: 15 * 60_000, ...options })",
+    "digest": "355671ebbd85512e6188d68f9f90079d754cd4df555968b8dc93dd52692a9c10",
+    "sourceDigest": "6a43005c5678979e92b7cd74eac85e36c26692bd1950d1643117dba8a44739e7",
+    "reason": "aof cloud collect: git with hooks off reads fetched objects and writes refs and commits, and gh opens the draft. What came back is never checked out or run."
+  },
+  {
+    "file": "packages/cloud/src/collect.mjs",
+    "kind": "child-process",
+    "expression": "exec([\"git\", \"remote\", \"get-url\", \"origin\"], { cwd })",
+    "digest": "bed70b8cbe9fdb8cc16bc1493c039190cd8ae90daadbef5b99a7ef498709476a",
+    "sourceDigest": "6a43005c5678979e92b7cd74eac85e36c26692bd1950d1643117dba8a44739e7",
+    "reason": "aof cloud collect: git with hooks off reads fetched objects and writes refs and commits, and gh opens the draft. What came back is never checked out or run."
+  },
+  {
+    "file": "packages/cloud/src/collect.mjs",
+    "kind": "child-process",
+    "expression": "exec(argv, { cwd, ...options })",
+    "digest": "66318136cb97fe63f0dccf264315aea041e716ca2d3d0d69be622b0a8f801a97",
+    "sourceDigest": "6a43005c5678979e92b7cd74eac85e36c26692bd1950d1643117dba8a44739e7",
+    "reason": "aof cloud collect: git with hooks off reads fetched objects and writes refs and commits, and gh opens the draft. What came back is never checked out or run."
+  },
+  {
+    "file": "packages/cloud/src/exec.mjs",
+    "kind": "child-process",
+    "expression": "spawn(program, args, { cwd, env, stdio: [\"pipe\", \"pipe\", \"pipe\"], windowsHide: true })",
+    "digest": "162a052be4859aab3779b1022dd664098685a77880f07897a552deb52a425c0b",
+    "sourceDigest": "8c7eb7fa2aff4015d4e622a5de0a7271c479ef4a5fe250deef9c12a84be84d93",
+    "reason": "The one process starter of the operator's side: an argument list and no shell. It loads no module."
+  },
+  {
+    "file": "packages/cloud/src/pool.mjs",
+    "kind": "child-process",
+    "expression": "exec(fill(commands[verb], values), options)",
+    "digest": "69f307a9d5927a92cfd25e11f7aab052bf9b2ee27a1ce59e88842efc8f37e263",
+    "sourceDigest": "0fd11c32a936ae8299ba11d91c41e35bfabb5bb6d0f312793dd836c4b71ab3f8",
+    "reason": "Runs a pool command that the machine's own config declares (~/.aof/aof.config.json, never a project's), as an argument list."
+  },
+  {
+    "file": "packages/cloud/src/run.mjs",
+    "kind": "child-process",
+    "expression": "exec([\"git\", \"-C\", workspace.projectRoot, ...args])",
+    "digest": "4409985660e928be25d71913d33d9595357f6eae92c764977ec80355ff7a6ff2",
+    "sourceDigest": "51851c6d43779f8d1419a4f3fe3381df9c136816769bcd867e6699e5949963ba",
+    "reason": "aof cloud run: git reads the project by fixed words, and `claude --version` names the version the VM needs. Nothing it reads is run."
+  },
+  {
+    "file": "packages/cloud/src/run.mjs",
+    "kind": "child-process",
+    "expression": "exec([\"claude\", \"--version\"])",
+    "digest": "70bae46f610f4d4fbedc4ae7b57bc807a46dea6b5772cae2bdd38a9a37f75d86",
+    "sourceDigest": "51851c6d43779f8d1419a4f3fe3381df9c136816769bcd867e6699e5949963ba",
+    "reason": "aof cloud run: git reads the project by fixed words, and `claude --version` names the version the VM needs. Nothing it reads is run."
+  },
+  {
+    "file": "packages/cloud/src/ssh.mjs",
+    "kind": "child-process",
+    "expression": "exec([\"ssh\", ...options, destination, command], settings)",
+    "digest": "6531a1fae30ace6faf7dd5e0f0ee5167ae43c3d31ddac11977cb63ab30e7ddb1",
+    "sourceDigest": "3eac8ce66a8af8fbf467f36a13a00cef7ecff2b46714759aa4c03974d5ef793f",
+    "reason": "ssh and git over ssh to the run's own VM, with no agent and no forwarded variable; arguments to the remote shell are quoted."
+  },
+  {
+    "file": "packages/cloud/src/ssh.mjs",
+    "kind": "child-process",
+    "expression": "exec([\"git\", \"-c\", \"core.hooksPath=/dev/null\", ...args], { cwd, timeoutMs, env: { ...process.env, GIT_SSH_COMMAND: [\"ssh\", ...options].map(quote).join(\" \") } })",
+    "digest": "697f94c968f7c66bd4cfb3554f96a62917a64e746c39c4f380341c3106f03ef0",
+    "sourceDigest": "3eac8ce66a8af8fbf467f36a13a00cef7ecff2b46714759aa4c03974d5ef793f",
+    "reason": "ssh and git over ssh to the run's own VM, with no agent and no forwarded variable; arguments to the remote shell are quoted."
+  },
+  {
+    "file": "packages/cloud/src/vm/launch.mjs",
+    "kind": "child-process",
+    "expression": "spawn(process.execPath, [fileURLToPath(new URL(\"./supervisor.mjs\", import.meta.url))], { detached: true, cwd: runDir, env, stdio: [\"pipe\", out, out, \"ipc\"] })",
+    "digest": "96315fe00fa84e96fed32d2b8206f50294309376de0ed109f4f3a01872b315ee",
+    "sourceDigest": "e0ef910626717ceb1536277cb33315c1a763cb7638a25bb2f643906f1bd2fb6c",
+    "reason": "On the VM: starts this package's own supervisor, by its path beside this file, so that it outlives the SSH connection."
+  },
+  {
+    "file": "packages/cloud/src/vm/save.mjs",
+    "kind": "child-process",
+    "expression": "exec([\"git\", \"-c\", \"core.hooksPath=/dev/null\", \"-c\", \"gc.auto=0\", ...args], { cwd: projectDir, timeoutMs: GIT_TIMEOUT_MS, ...options, env: { ...env, GIT_TERMINAL_PROMPT: \"0\", ...IDENTITY, ...options.env } })",
+    "digest": "b6814e4e59100d28f6cac6004a0310cfbc744c0168eddf69eee0dadeaaba54bd",
+    "sourceDigest": "2e3621b932f8b92b8e7e3550da32eed004e3e91d23da3d0f73b162a611a59561",
+    "reason": "On the VM: the git commands of a save, by fixed words. test/arch/cloud holds them to ones that cannot move HEAD, an index or a branch."
+  },
+  {
+    "file": "packages/cloud/src/vm/supervisor.mjs",
+    "kind": "child-process",
+    "expression": "exec([\"aof\", ...args], { cwd: run.projectDir, env: { ...process.env, PATH: jobPath } })",
+    "digest": "040c7f5a0fc72979536783c5a0dcdaeec484fe11fb93edecc628bd9ffed3a273",
+    "sourceDigest": "2dcdfb9e21286748537e60b6267455d13cad381c0be552c7dbd49d3568166bcf",
+    "reason": "On the VM: starts aof, claude, ssh-agent and the declared keep-awake command, as argument lists. The secrets go by environment or standard input."
+  },
+  {
+    "file": "packages/cloud/src/vm/supervisor.mjs",
+    "kind": "child-process",
+    "expression": "exec(fill(run.keepAwake, { minutes: String(minutes) }))",
+    "digest": "f5d97ee4e3c82e67017987ab632c2b4d9c8c06676d72232673a828666b180afe",
+    "sourceDigest": "2dcdfb9e21286748537e60b6267455d13cad381c0be552c7dbd49d3568166bcf",
+    "reason": "On the VM: starts aof, claude, ssh-agent and the declared keep-awake command, as argument lists. The secrets go by environment or standard input."
+  },
+  {
+    "file": "packages/cloud/src/vm/supervisor.mjs",
+    "kind": "child-process",
+    "expression": "spawn(\"ssh-agent\", [\"-D\", \"-a\", agentSocket], { stdio: \"ignore\" })",
+    "digest": "a53d1301d829779dc1f923c26fb2390445bc324bf750883c3906f35f0c6c87b2",
+    "sourceDigest": "2dcdfb9e21286748537e60b6267455d13cad381c0be552c7dbd49d3568166bcf",
+    "reason": "On the VM: starts aof, claude, ssh-agent and the declared keep-awake command, as argument lists. The secrets go by environment or standard input."
+  },
+  {
+    "file": "packages/cloud/src/vm/supervisor.mjs",
+    "kind": "child-process",
+    "expression": "exec([\"ssh-add\", \"-q\", \"-\"], { env: gitEnv, input: pushKey })",
+    "digest": "e82f6b4c6efcbc6ea3efcad830ab12768b9ba5a5f7af1c1da540bef85752f19a",
+    "sourceDigest": "2dcdfb9e21286748537e60b6267455d13cad381c0be552c7dbd49d3568166bcf",
+    "reason": "On the VM: starts aof, claude, ssh-agent and the declared keep-awake command, as argument lists. The secrets go by environment or standard input."
+  },
+  {
+    "file": "packages/cloud/src/vm/supervisor.mjs",
+    "kind": "child-process",
+    "expression": "exec([\"claude\", \"-p\", `Reply with exactly: ${SIGN_IN_WORD}`], { cwd: run.runDir, env: jobEnv, timeoutMs: 3 * MINUTE })",
+    "digest": "8e73b16eb68b186cfd71a1dfa565d7511b0bba0202b556ca56cec705389d4359",
+    "sourceDigest": "2dcdfb9e21286748537e60b6267455d13cad381c0be552c7dbd49d3568166bcf",
+    "reason": "On the VM: starts aof, claude, ssh-agent and the declared keep-awake command, as argument lists. The secrets go by environment or standard input."
+  },
+  {
+    "file": "packages/cloud/src/vm/supervisor.mjs",
+    "kind": "child-process",
+    "expression": "spawn(program, args, { cwd: run.projectDir, env: jobEnv, detached: true, stdio: [\"ignore\", out, out] })",
+    "digest": "5e61b522ab9676aa06f4f8bb673e7b00a768d399a259dc478a7e456ad2a3afac",
+    "sourceDigest": "2dcdfb9e21286748537e60b6267455d13cad381c0be552c7dbd49d3568166bcf",
+    "reason": "On the VM: starts aof, claude, ssh-agent and the declared keep-awake command, as argument lists. The secrets go by environment or standard input."
+  },
+  {
+    "file": "packages/cloud/src/work-repository.mjs",
+    "kind": "child-process",
+    "expression": "exec(argv, options)",
+    "digest": "a3537c4c69845bff358442829b46c27986476bc3f35215ed8e49aa57224a8af7",
+    "sourceDigest": "a6bca420776b9e1a47aa2acc452ff1ac9a1310e2cb0700c9a8f8faeb1839b256",
+    "reason": "git, gh and the key commands that the machine's own config declares, as argument lists. No secret is a word of one."
+  },
+  {
+    "file": "packages/cloud/src/work-repository.mjs",
+    "kind": "child-process",
+    "expression": "exec([...gitWords, ...args], { ...options, env: { ...process.env, GIT_TERMINAL_PROMPT: \"0\", ...options.env } })",
+    "digest": "5bed98256771a7383ac22a2d1db4efad9a4f4233f688e6b8c372d408488ebaaf",
+    "sourceDigest": "a6bca420776b9e1a47aa2acc452ff1ac9a1310e2cb0700c9a8f8faeb1839b256",
+    "reason": "git, gh and the key commands that the machine's own config declares, as argument lists. No secret is a word of one."
+  },
+  {
+    "file": "packages/cloud/src/work-repository.mjs",
+    "kind": "child-process",
+    "expression": "exec([\"gh\", \"api\", \"-X\", \"DELETE\", `repos/${github}/keys/${id}`])",
+    "digest": "d06b7045487fe2396aa818425fff778317408527d4a94d2bdd1a26bd532b0dcb",
+    "sourceDigest": "a6bca420776b9e1a47aa2acc452ff1ac9a1310e2cb0700c9a8f8faeb1839b256",
+    "reason": "git, gh and the key commands that the machine's own config declares, as argument lists. No secret is a word of one."
+  },
+  {
     "file": "packages/core/bin/aof.mjs",
     "kind": "computed-import",
     "expression": "import(pathToFileURL(testBundle).href)",

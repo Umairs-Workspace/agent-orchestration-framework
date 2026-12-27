@@ -1,0 +1,7 @@
+#!/bin/bash
+# A stand-in Claude Code: it knows its version, answers only with the dummy token, and works by running the
+# script that the test's project carries.
+[ "$1" = "--version" ] && { echo "${STAND_IN_CLAUDE_VERSION:-0.0.0} (Claude Code)"; exit 0; }
+[ "$CLAUDE_CODE_OAUTH_TOKEN" = "dummy-token-for-tests-only" ] || { echo "Invalid bearer token" >&2; exit 1; }
+[ "$1" = "-p" ] && { echo "AOF_CLOUD_OK"; exit 0; }
+[ -f claude-job.sh ] && . ./claude-job.sh

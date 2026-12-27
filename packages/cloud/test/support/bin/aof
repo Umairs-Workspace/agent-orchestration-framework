@@ -1,0 +1,9 @@
+#!/bin/bash
+# A stand-in aof. "work start" runs the job the test wrote; the item's status is a file.
+# These stand-ins are files of the repository, not written per test: macOS scans every new program before it runs.
+case "$1 $2" in
+  "work start") . "$HOME/job.sh" ;;
+  "work stop") echo x >> "$HOME/stops"; echo '{}' ;;
+  "work find") echo "[{\"ref\":\"$3\",\"status\":\"$(cat "$HOME/item-status")\"}]" ;;
+  "work questions") cat "$HOME/questions.json" ;;
+esac

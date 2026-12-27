@@ -39,7 +39,7 @@ export const yarnInstallationTests = [
     assert.deepEqual(importSpecifiers(dependencyRules).map(entry => entry.specifier), ['./identity.mjs'],
       'dependency rules use only the zero-import identity grammar');
     assert.deepEqual(computedDynamicImports(dependencyRules), [], 'dependency rules cannot hide an impure import');
-    for (const name of ['contracts', 'effects', 'foundation', 'work', 'work-graph', 'work-loop', 'agent-gateway', 'agent-gateway-client', 'execution', 'mesh', 'integration-notion', 'messaging', 'knowledge', 'server', 'specification-by-example', 'learning', 'diagrams']) {
+    for (const name of ['contracts', 'effects', 'foundation', 'work', 'work-graph', 'work-loop', 'agent-gateway', 'agent-gateway-client', 'execution', 'mesh', 'integration-notion', 'messaging', 'cloud', 'knowledge', 'server', 'specification-by-example', 'learning', 'diagrams']) {
       const report = await familyPurity(root, `packages/${name}/src`);
       assert.ok(report.scanned > 0 && report.bytesRead > 0, `${name}: runtime source was scanned`);
       // Plan 01 keeps domain I/O in its owner; these are exact file-level ports, never package-wide permissions.
@@ -140,6 +140,26 @@ export const yarnInstallationTests = [
         'commands/graph-fetch.mjs': ['node:fs', 'node:path', '@aof/contracts/error'],
         'commands/graph-publish.mjs': ['node:fs', 'node:path', '@aof/contracts/error'],
         'commands/graph-prune.mjs': ['@aof/contracts/error'],
+      } : name === 'cloud' ? {
+        // aof cloud: every process start is in exec.mjs, or on the VM in the launcher and the supervisor.
+        'check.mjs': ['@aof/contracts/error', 'node:fs/promises', 'node:path'],
+        'collect.mjs': ['@aof/contracts/error'],
+        'commands.mjs': [],
+        'exec.mjs': ['node:child_process'],
+        'find-token.mjs': [],
+        'observe.mjs': ['@aof/contracts/error', 'node:fs/promises', 'node:path'],
+        'pool.mjs': ['@aof/contracts/error'],
+        // The two builtins are in the scripts it sends for the VM's own Node to run.
+        'prepare.mjs': ['@aof/contracts/error', 'node:fs', 'node:sqlite'],
+        'push-key.mjs': ['node:crypto'],
+        'records.mjs': ['@aof/contracts/error', 'node:fs/promises', 'node:path'],
+        'run.mjs': ['@aof/contracts/error', '@aof/work/store/work-item-store', '@aof/work/testing/toolchain', 'node:crypto', 'node:path', 'node:timers/promises'],
+        'settings.mjs': ['@aof/contracts/error', 'node:fs/promises'],
+        'ssh.mjs': ['@aof/contracts/error'],
+        'vm/launch.mjs': ['node:child_process', 'node:fs', 'node:path', 'node:url'],
+        'vm/save.mjs': ['@aof/work/testing/record', 'node:crypto', 'node:fs/promises', 'node:os', 'node:path'],
+        'vm/supervisor.mjs': ['node:child_process', 'node:fs', 'node:fs/promises', 'node:os', 'node:path', 'node:timers/promises'],
+        'work-repository.mjs': ['@aof/contracts/error'],
       } : name === 'messaging' ? {
         'secret.mjs': ['node:crypto', 'node:fs/promises', 'node:path'],
         'ask-messages.mjs': ['node:fs/promises', 'node:path', '@aof/foundation/fs'],

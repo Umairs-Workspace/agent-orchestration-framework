@@ -1,0 +1,7 @@
+#!/bin/bash
+# The pool VM's own command, as far as a run uses it: hold for <n>m, or 0 to release.
+case "${1:-}" in
+  0) rm -f /var/lib/runner/hold-until ;;
+  *[0-9]m) echo "$(( $(date -u +%s) + ${1%m} * 60 ))" > /var/lib/runner/hold-until ;;
+  *) exit 2 ;;
+esac
