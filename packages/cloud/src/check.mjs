@@ -1,4 +1,4 @@
-// `aof cloud check`: is this machine ready to start a cloud run? It creates nothing.
+// `aof cloud vm check`: is this machine ready to start a run on a pool VM? It creates nothing.
 import { access, constants } from "node:fs/promises";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";

@@ -19,6 +19,15 @@ function endTree(child) {
   });
 }
 
+// Hands this terminal to a program until it ends. → { code, signal }, and one that a signal ended has no code.
+export function lendTerminal([program, ...args], { cwd, env = process.env } = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(program, args, { cwd, env, stdio: "inherit" });
+    child.on("error", () => resolve({ code: 127, signal: null }));
+    child.on("close", (code, signal) => resolve({ code, signal }));
+  });
+}
+
 export function exec([program, ...args], { cwd, env = process.env, input = "", timeoutMs = DEFAULT_TIMEOUT_MS, onStdout = null } = {}) {
   return new Promise((resolve) => {
     const child = spawn(program, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });

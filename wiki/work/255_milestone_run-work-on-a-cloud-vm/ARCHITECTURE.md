@@ -329,6 +329,9 @@ The word is `vm` and not `aws`, because the pool is a set of declared commands a
 
 **Consequences.** `aof cloud run` and `aof cloud check` refuse and name the two new commands.
 
+**Changed while building 255/05.** `aof cloud vm run` takes `--again` too. An item with a run in Claude's cloud is not started on a VM by accident, and nothing
+can collect such a run before 255/06, so without it the item could never go to a VM.
+
 ## ADR-009: In Claude's cloud, the session does the work and aof prepares and follows it
 
 **Status:** Accepted. **Date:** 2026-12-28, at `aof:refine 255/05`. The operator left the design to that session.
@@ -380,7 +383,7 @@ start or a separate session for each step uses a VM.
 
 ## Fitness functions
 
-Built on 2026-12-27. Each file also runs its check on the real source with a violation planted in it, and fails
+Built on 2026-12-27, and FF-06 on 2026-12-28. Each file also runs its check on the real source with a violation planted in it, and fails
 if the check stays quiet.
 
 | id | invariant | enforced by (arch-test) | from |
@@ -390,4 +393,4 @@ if the check stays quiet.
 | FF-03 | A VM is destroyed only when this machine holds its work, when its end was confirmed, or after a failed setup, and never with force | `test/arch/cloud/acd-cloud-destroys-after-push.test.mjs` | ADR-003 |
 | FF-04 | Neither secret reaches an argument list, a file or a log | `test/arch/cloud/acd-cloud-secrets-stay-in-memory.test.mjs` | ADR-007 |
 | FF-05 | A save covers every worktree and never moves HEAD, the index or a branch the loop uses | `test/arch/cloud/acd-cloud-saves-leave-the-loop-alone.test.mjs` | ADR-004 |
-| FF-06 | The code for Claude's cloud uses no pool, push key, Claude token or work repository | `test/arch/cloud/acd-cloud-claude-route-holds-no-secret.test.mjs` (pending) | ADR-009 |
+| FF-06 | The code for Claude's cloud uses no pool, push key, Claude token or work repository | `test/arch/cloud/acd-cloud-claude-route-holds-no-secret.test.mjs` | ADR-009 |

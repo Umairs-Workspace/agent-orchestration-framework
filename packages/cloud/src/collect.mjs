@@ -4,9 +4,10 @@ import { commandError } from "@aof/contracts/error";
 import { readToken } from "./check.mjs";
 import { said } from "./exec.mjs";
 import { commitsHoldToken } from "./find-token.mjs";
+import { GITHUB_GIT, githubSlug, githubUrl, PUSH } from "./github.mjs";
 import { askVm, machineOf, readRuns } from "./observe.mjs";
 import { HOME } from "./prepare.mjs";
-import { GITHUB_GIT } from "./work-repository.mjs";
+import { refSlug } from "./project.mjs";
 import { branchPrefix, HEAD_TRAILER, IDENTITY, SAVED } from "./vm/save.mjs";
 
 // Files that run by themselves, or decide what may.
@@ -18,7 +19,6 @@ const RISKY = Object.freeze([
 ]);
 export const riskyChanges = (files) => RISKY.map(([kind, pattern]) => ({ kind, files: files.filter((file) => pattern.test(file)) })).filter((row) => row.files.length);
 
-const refSlug = (ref) => String(ref).replace(/[^A-Za-z0-9]+/gu, "-");
 const refuse = (message, code) => { throw commandError(message, code, 409); };
 
 export async function collectRun(context, run, { pr = false } = {}) {
@@ -220,16 +220,14 @@ async function removeBranches({ workRepository, record, isHere }) {
   if (branches.length) await ask(["push", "--quiet", "--no-verify", ...branches.map(([commit, name]) => `--force-with-lease=${name}:${commit}`), workRepository.url, ...branches.map(([, name]) => `:${name}`)]);
 }
 
-export const githubSlug = (url) => /github\.com[/:]([^/\s]+\/[^/\s]+?)(\.git)?\/?$/u.exec(url)?.[1] ?? null;
-
 // A draft, with the operator's own sign-in. Nothing else here reaches the project's repository.
 async function publish({ context: { exec }, record, result, tip }) {
   const cwd = record.projectRoot;
   const origin = (await exec(["git", "remote", "get-url", "origin"], { cwd })).stdout.trim();
   const slug = githubSlug(origin) ?? refuse("The project's origin is not on GitHub, so no pull request was opened. The branch is here.", "cloud-not-published");
-  const url = `https://github.com/${slug}.git`;
+  const url = githubUrl(slug);
   const run = async (argv, options) => { const done = await exec(argv, { cwd, ...options }); if (done.code !== 0) refuse(`Branch ${result.branch} is here, but it was not published: ${said(done)}`, "cloud-not-published"); return done.stdout.trim(); };
-  await run([...GITHUB_GIT, "-c", "core.hooksPath=/dev/null", "push", "--no-verify", url, `${tip}:refs/heads/${result.branch}`], { timeoutMs: 15 * 60_000 });
+  await run([...GITHUB_GIT, "-c", "core.hooksPath=/dev/null", ...PUSH, url, `${tip}:refs/heads/${result.branch}`], { timeoutMs: 15 * 60_000 });
   const based = (await run([...GITHUB_GIT, "ls-remote", "--heads", url, `refs/heads/${record.branch}`])) !== "";
   const body = [`Work on ${record.ref} from cloud run ${record.run}. Result: ${result.result}.${result.reason ? ` ${result.reason}` : ""}`,
     "An agent wrote this with nobody present. It has not been reviewed.",

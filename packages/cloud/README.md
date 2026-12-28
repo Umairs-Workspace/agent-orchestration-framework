@@ -1,20 +1,41 @@
 # @aof/cloud
 
-`aof cloud` gives one work item to a fresh cloud VM, lets it work with nobody present, and brings the branch
-back. The reasons for how it works are in the milestone's `ARCHITECTURE.md`
+`aof cloud` gives one work item to a machine in the cloud and lets it work with nobody present. There are two places,
+and the command names the one you want: a session in Claude's own cloud, or a fresh VM from your own pool. The reasons for how it works are in the milestone's `ARCHITECTURE.md`
 (`wiki/work/**/255_milestone_run-work-on-a-cloud-vm/`).
 
 | Command | What it does |
 | --- | --- |
-| `aof cloud check` | Says whether this machine is ready. Creates nothing. |
-| `aof cloud run <ref>` | Creates a VM, prepares it, starts the item and returns. `--hours` (4, at most 12), `--vcpu` (4), `--wait-for-vm <minutes>`. |
-| `aof cloud status [<run>]` | What each run is doing, or how it ended. Works after the VM has gone. |
-| `aof cloud logs <run>` | The end of the loop's log, as last pushed. |
+| `aof cloud claude check` | Says whether this project can be worked on in Claude's cloud. Creates nothing. |
+| `aof cloud claude run <ref>` | Pushes the last commit to a new branch, `aof/claude/<ref>-<run>`, and starts a Claude cloud session on it in your terminal. `--again` starts another one for an item that already has a run. |
+| `aof cloud vm check` | Says whether this machine is ready for runs on a pool VM. Creates nothing. |
+| `aof cloud vm run <ref>` | Creates a VM, prepares it, starts the item and returns. `--hours` (4, at most 12), `--vcpu` (4), `--wait-for-vm <minutes>`. `--again` starts it although the item has a run in Claude's cloud. |
+| `aof cloud status [<run>]` | What each run is doing, or how it ended, in either place. Works after the VM has gone. |
+| `aof cloud logs <run>` | VM only, like the next two. The end of the loop's log, as last pushed. |
 | `aof cloud stop <run>` | Asks the run to finish its step, save and end. |
 | `aof cloud collect <run>` | Makes the branch `aof/cloud/<ref>-<run>`, names risky changes, then removes the push key, the VM and the run's own branches from GitHub. It does that only when this machine has everything the VM had; otherwise it says what is left and how to go on, and can be run again. `--pr` also opens a draft pull request. |
 
-All of them take `--json`. A run ends as `done`, `needs-you`, `stopped`, `failed` (setup failed, no work was
+All of them take `--json`. `aof cloud check` and `aof cloud run`, the names from before there were two places, start nothing and
+name the new ones. A run on a VM ends as `done`, `needs-you`, `stopped`, `failed` (setup failed, no work was
 started) or `lost` (the VM went away or stopped before the end; its last save is kept).
+
+## A run in Claude's cloud
+
+It needs no `cloud` key, no pool and no token of ours: only Claude Code signed in with a claude.ai account, `gh` signed in with an account that can push,
+and a project on GitHub with `.claude/commands/aof` committed. `aof cloud claude check` looks at each of them.
+
+- Start it in a terminal of your own. Claude starts a cloud session only from one, so a script cannot.
+- The session gets the last commit. The item must be committed, and other files that are not are named as not sent.
+- Your branch, index and files stay as they are.
+- The [Claude GitHub App](https://github.com/apps/claude) must cover the repository, and aof cannot see whether it does. Where it does not, Claude may
+  upload your folder instead, with changes to tracked files that are not committed.
+- The machine is an *environment* of your Claude account. Choose your own default with `/remote-env` in Claude Code, or set
+  `remote.defaultEnvironmentId` in a project's `.claude/settings.json`. The check says which one applies.
+- The session is asked for a first commit that says what its machine is missing. That commit names the session, and then `aof cloud status`
+  shows the link. Read, steer and stop the session there: `logs`, `stop` and `collect` only work on a VM.
+- A run stays in the list, and its item counts as started, until it is collected. aof cannot collect one from Claude's cloud yet. `--again` starts the item
+  again all the same, there or on a VM.
+- When `claude` ends with an error, the run is recorded as failed and its branch is removed, unless somebody has added to it.
 
 ## When a VM is kept
 
@@ -28,7 +49,7 @@ started) or `lost` (the VM went away or stopped before the end; its last save is
 
 Files that `.gitignore` leaves out are never saved, and `collect` does not mention them. They go with the VM.
 
-## Setting up a machine
+## Setting up a machine for VMs
 
 Add a `cloud` key to the machine's own config, `~/.aof/aof.config.json`. A project's config is never read for it,
 because these commands run with your sign-ins.
@@ -61,9 +82,9 @@ because these commands run with your sign-ins.
   `{ "ok": false, "code": "cap" | "leased" | "not-found" | "bad-request", "error": "..." }`. `ssh` is a destination,
   or a list of SSH options that ends with one.
 
-Then run `aof cloud check`.
+Then run `aof cloud vm check`.
 
-## What a run needs
+## What a run on a VM needs
 
 - The item and its folder are committed. The VM gets the last commit, and nothing that is not committed.
 - aof runs from a git checkout. The VM gets that checkout's last commit too.

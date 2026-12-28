@@ -3,8 +3,10 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
+import { readClaudeRun } from "./claude/status.mjs";
 import { said } from "./exec.mjs";
 import { HOME } from "./prepare.mjs";
+import { isRunning, placeOf } from "./records.mjs";
 import { openMachine } from "./ssh.mjs";
 import { branchPrefix } from "./vm/save.mjs";
 
@@ -14,8 +16,6 @@ const ENDINGS = ["done", "needs-you", "stopped"];
 const QUIET_MS = 10 * 60_000;
 
 export const machineOf = ({ setting, records, exec }, record) => openMachine({ ssh: setting.pool.ssh, vm: record.vm, knownHosts: records.knownHosts(record.run), exec });
-
-const isRunning = (pid) => { try { process.kill(pid, 0); return true; } catch (error) { return error.code === "EPERM"; } };
 
 // Where a run's VM is: "up", "standing" (there, but not running), "gone", or null when the pool did not say.
 // A VM that is not running, or whose lease has run out, still has its disk. Only the pool can say that it has gone.
@@ -94,7 +94,7 @@ export async function openCache({ cloudRoot, workRepository }) {
 
 export async function readRuns(context, runs = null) {
   const { pool, records, workRepository } = context;
-  const wanted = runs ? await Promise.all(runs.map((run) => records.read(run))) : (await records.list()).filter((record) => !record.collectedAt);
+  const wanted = runs ? await Promise.all(runs.map((run) => records.read(run))) : (await records.list()).filter((record) => !record.collectedAt && placeOf(record) === "vm");
   const cache = await openCache(context);
   const [branchesOf, asked, keys] = await Promise.all([
     cache.refresh(wanted.map((record) => record.run)),
@@ -117,13 +117,38 @@ export async function readRuns(context, runs = null) {
     // Any run's key can write to this run's branches, so every commit seen here is held against what is collected.
     const news = Object.entries(branches).filter(([name, commit]) => !seenAs(record, name).includes(commit));
     if (news.length) await records.write({ ...record, seen: { ...record.seen, ...Object.fromEntries(news.map(([name, commit]) => [name, [...seenAs(record, name), commit]])) } });
-    return { run: record.run, ref: record.ref, project: record.project, ...judged, startedAt: record.startedAt, until: status?.until ?? null, itemStatus: status?.itemStatus ?? null, doing: judged.state === "ended" ? null : status?.doing || null,
+    return { run: record.run, ref: record.ref, project: record.project, where: "vm", ...judged, startedAt: record.startedAt, until: status?.until ?? null, itemStatus: status?.itemStatus ?? null, doing: judged.state === "ended" ? null : status?.doing || null,
       savedAt: status?.work?.savedAt ?? null, confirmed: status?.work?.confirmed ?? false, problems: status?.work?.problems ?? [], fetchBy: status?.work?.fetchBy ?? null, branches, place, vm, heldToken: status?.heldToken === true || record.heldToken === true, collectedAt: record.collectedAt ?? null };
   }));
   const live = new Set(rows.filter((row) => row.state !== "ended").map((row) => row.run));
+  const over = (keys ?? []).filter((key) => !live.has(key.run) && (runs == null || runs.includes(key.run)));
+  return { runs: rows, leftoverKeys: await markOwn(records, over), ...(asked.error ? { poolProblem: asked.error } : {}) };
+}
+
+async function markOwn(records, keys) {
   const mine = new Set((await records.list()).map((record) => record.run));
-  const leftoverKeys = (keys ?? []).filter((key) => !live.has(key.run) && (runs == null || runs.includes(key.run))).map((key) => ({ ...key, here: mine.has(key.run) }));
-  return { runs: rows, leftoverKeys, ...(asked.error ? { poolProblem: asked.error } : {}) };
+  return keys.map((key) => ({ ...key, here: mine.has(key.run) }));
+}
+
+// Every run, or one, wherever it is. `open` reaches the pool, and a machine that only uses Claude's cloud has none.
+export async function listRuns({ near, open }, run = null) {
+  const wanted = run ? [await near.records.read(run)] : (await near.records.list()).filter((record) => !record.collectedAt);
+  const there = wanted.filter((record) => placeOf(record) === "claude");
+  async function onVms() {
+    if (there.length < wanted.length) {
+      return open().then((context) => readRuns(context, run ? [run] : null)).catch((error) => {
+        if (there.length === 0) throw error;
+        return { runs: [], leftoverKeys: [], poolProblem: `The runs on pool VMs could not be read: ${error.message}` };
+      });
+    }
+    // No VM to ask about, and perhaps no pool either. A push key that an old run left behind is still worth a line.
+    if (run) return { runs: [], leftoverKeys: [] };
+    try { return { runs: [], leftoverKeys: await markOwn(near.records, await (await open()).workRepository.listKeys()) }; } catch (error) {
+      return { runs: [], leftoverKeys: [], ...(error.code === "cloud-not-configured" ? {} : { poolProblem: `Push keys that old runs left behind could not be looked for: ${error.message}` }) };
+    }
+  }
+  const [vms, claude] = await Promise.all([onVms(), Promise.all(there.map((record) => readClaudeRun(near, record)))]);
+  return { ...vms, runs: [...vms.runs, ...claude].sort((a, b) => a.startedAt.localeCompare(b.startedAt)) };
 }
 
 export async function readLog(context, run, lines) {

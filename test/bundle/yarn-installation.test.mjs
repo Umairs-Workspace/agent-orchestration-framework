@@ -141,21 +141,28 @@ export const yarnInstallationTests = [
         'commands/graph-publish.mjs': ['node:fs', 'node:path', '@aof/contracts/error'],
         'commands/graph-prune.mjs': ['@aof/contracts/error'],
       } : name === 'cloud' ? {
-        // aof cloud: every process start is in exec.mjs, or on the VM in the launcher and the supervisor.
+        // aof cloud: every process start is in exec.mjs, or on the VM in the launcher, the supervisor and the hand-over.
         'check.mjs': ['@aof/contracts/error', 'node:fs/promises', 'node:path'],
+        'claude/check.mjs': ['node:fs/promises', 'node:os', 'node:path'],
+        'claude/message.mjs': [],
+        'claude/start.mjs': ['@aof/contracts/error'],
+        'claude/status.mjs': ['@aof/contracts/error', 'node:fs/promises'],
         'collect.mjs': ['@aof/contracts/error'],
-        'commands.mjs': [],
+        'commands.mjs': ['@aof/contracts/error', 'node:util'],
         'exec.mjs': ['node:child_process'],
         'find-token.mjs': [],
+        'github.mjs': [],
         'observe.mjs': ['@aof/contracts/error', 'node:fs/promises', 'node:path'],
         'pool.mjs': ['@aof/contracts/error'],
         // The two builtins are in the scripts it sends for the VM's own Node to run.
         'prepare.mjs': ['@aof/contracts/error', 'node:fs', 'node:sqlite'],
+        'project.mjs': ['@aof/contracts/error', '@aof/work/store/work-item-store', 'node:path'],
         'push-key.mjs': ['node:crypto'],
-        'records.mjs': ['@aof/contracts/error', 'node:fs/promises', 'node:path'],
-        'run.mjs': ['@aof/contracts/error', '@aof/work/store/work-item-store', '@aof/work/testing/toolchain', 'node:crypto', 'node:path', 'node:timers/promises'],
+        'records.mjs': ['@aof/contracts/error', 'node:crypto', 'node:fs/promises', 'node:path'],
+        'run.mjs': ['@aof/contracts/error', '@aof/work/testing/toolchain', 'node:timers/promises'],
         'settings.mjs': ['@aof/contracts/error', 'node:fs/promises'],
         'ssh.mjs': ['@aof/contracts/error'],
+        'vm/hand-over.mjs': ['node:child_process', 'node:fs/promises', 'node:path', 'node:url'],
         'vm/launch.mjs': ['node:child_process', 'node:fs', 'node:path', 'node:url'],
         'vm/save.mjs': ['@aof/work/testing/record', 'node:crypto', 'node:fs/promises', 'node:os', 'node:path'],
         'vm/supervisor.mjs': ['node:child_process', 'node:fs', 'node:fs/promises', 'node:os', 'node:path', 'node:timers/promises'],
@@ -562,7 +569,7 @@ export const yarnInstallationTests = [
       }
       assert.ok(computedDynamicImports('await import(variableName)').length > 0);
       const manifest = JSON.parse(readFileSync(path.join(root, 'packages', name, 'package.json'), 'utf8'));
-      assert.deepEqual(Object.keys(manifest.dependencies ?? {}), name === 'server' ? ['@aof/agent-gateway', 'ws'] : name === 'knowledge' ? ['@aof/contracts', '@aof/foundation', '@aof/work'] : name === 'messaging' ? ['@aof/contracts', '@aof/foundation', '@inquirer/prompts', 'ws'] : name === 'agent-gateway' ? ['@aof/contracts', '@aof/foundation', '@xterm/headless', 'node-pty'] : name === 'agent-gateway-client' ? ['@grpc/grpc-js', '@grpc/proto-loader'] : name === 'execution' ? ['@aof/agent-gateway', '@aof/contracts', '@aof/foundation'] : name === 'mesh' ? ['@aof/contracts', '@aof/execution', '@aof/foundation', '@aof/server', '@aof/work', '@aof/work-loop', 'ws'] : name === 'work' ? ['@aof/agent-gateway', '@aof/contracts', '@aof/foundation', 'ajv', 'js-yaml', 'picomatch'] : name === 'work-loop' ? ['@aof/contracts', '@aof/foundation'] : name === 'work-graph' ? ['@aof/contracts', '@aof/foundation', '@aof/work'] : name === 'specification-by-example' ? ['@aof/contracts', '@aof/work'] : name === 'learning' ? ['@aof/contracts'] : name === 'diagrams' ? ['@aof/contracts', '@aof/foundation', '@aof/work'] : [], `${name}: only declared lower-level dependencies`);
+      assert.deepEqual(Object.keys(manifest.dependencies ?? {}), name === 'server' ? ['@aof/agent-gateway', 'ws'] : name === 'knowledge' ? ['@aof/contracts', '@aof/foundation', '@aof/work'] : name === 'cloud' ? ['@aof/contracts', '@aof/work'] : name === 'messaging' ? ['@aof/contracts', '@aof/foundation', '@inquirer/prompts', 'ws'] : name === 'agent-gateway' ? ['@aof/contracts', '@aof/foundation', '@xterm/headless', 'node-pty'] : name === 'agent-gateway-client' ? ['@grpc/grpc-js', '@grpc/proto-loader'] : name === 'execution' ? ['@aof/agent-gateway', '@aof/contracts', '@aof/foundation'] : name === 'mesh' ? ['@aof/contracts', '@aof/execution', '@aof/foundation', '@aof/server', '@aof/work', '@aof/work-loop', 'ws'] : name === 'work' ? ['@aof/agent-gateway', '@aof/contracts', '@aof/foundation', 'ajv', 'js-yaml', 'picomatch'] : name === 'work-loop' ? ['@aof/contracts', '@aof/foundation'] : name === 'work-graph' ? ['@aof/contracts', '@aof/foundation', '@aof/work'] : name === 'specification-by-example' ? ['@aof/contracts', '@aof/work'] : name === 'learning' ? ['@aof/contracts'] : name === 'diagrams' ? ['@aof/contracts', '@aof/foundation', '@aof/work'] : [], `${name}: only declared lower-level dependencies`);
       for (const target of Object.values(manifest.exports)) {
         assert.ok(target.startsWith('./src/') && !target.includes('..', 2));
         assert.ok(report.family.files.includes(`packages/${name}/${target.slice(2)}`), 'export points to scanned runtime source');

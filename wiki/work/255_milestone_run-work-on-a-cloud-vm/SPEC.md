@@ -23,7 +23,7 @@ There are two places to run an item, and aof keeps both:
 
 | | Claude's cloud | A pool VM |
 |---|---|---|
-| Command (ADR-008) | `aof cloud claude run <ref>` | `aof cloud vm run <ref>`, today `aof cloud run <ref>` |
+| Command (ADR-008) | `aof cloud claude run <ref>` | `aof cloud vm run <ref>` |
 | Cost | The Claude plan's limits. No charge for the machine | The VM by the hour, and the Claude plan's limits |
 | Secrets on the machine | None of ours | A Claude token and a push key |
 | Size and network | Fixed: about 4 CPUs and 16 GB. No access to a private network | Chosen for each run. Inside our own network |
@@ -85,11 +85,12 @@ Improving the VM route:
 ## Testing
 
 Regression: targeted
-Rationale: The change is one new package and its five controls. The rest of the product meets it in four places: the list of commands, the assembled application, the installed package and the source folder budget. Each of those has a suite.
+Rationale: The change is one new package and its six controls. The rest of the product meets it in four places: the list of commands, the assembled application, the installed package and the source folder budget. Each of those has a suite.
 The package's own tests are native `node:test` files, which `aof test` does not select, and its container suite needs Docker. Both are run
 directly, with `yarn workspace @aof/cloud test:linux` and `yarn workspace @aof/cloud test:container`, as is `packages/core/test/application.test.mjs`.
 VERIFICATION.md records them.
 
+- Suite: test/arch/cloud/acd-cloud-claude-route-holds-no-secret.test.mjs
 - Suite: test/arch/cloud/acd-cloud-config-is-machine-only.test.mjs
 - Suite: test/arch/cloud/acd-cloud-destroys-after-push.test.mjs
 - Suite: test/arch/cloud/acd-cloud-pool-is-declared.test.mjs

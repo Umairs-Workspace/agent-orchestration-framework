@@ -12,7 +12,7 @@ const isObject = (value) => value != null && typeof value === "object" && !Array
 
 export async function readCloudSetting(configPath) {
   const invalid = (what) => commandError(`${configPath}: ${what}`, "cloud-config-invalid", 400);
-  const missing = () => commandError(`This machine is not set up for cloud runs. Add a "cloud" key to ${configPath}; packages/cloud/README.md shows one.`, "cloud-not-configured", 409);
+  const missing = () => commandError(`This machine is not set up for runs on a pool VM. Add a "cloud" key to ${configPath}; packages/cloud/README.md shows one.`, "cloud-not-configured", 409);
   let text;
   try { text = await readFile(configPath, "utf8"); } catch (error) { if (error.code === "ENOENT") throw missing(); throw error; }
   let cloud;

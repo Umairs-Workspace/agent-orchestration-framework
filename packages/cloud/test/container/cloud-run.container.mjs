@@ -75,8 +75,8 @@ describe("a cloud run", { concurrency: 2, timeout: 25 * MINUTE }, () => {
   });
 
   test("it finishes an item with nobody there, and the work comes back", async () => {
-    const { run, vm } = await world.verb("run", { ref: "01" });
-    assert.equal((await world.verb("run", { ref: "01" })).run, run, "the same item is not started twice");
+    const { run, vm } = await world.verb("vm run", { ref: "01" });
+    assert.equal((await world.verb("vm run", { ref: "01" })).run, run, "the same item is not started twice");
     const row = await ended(run);
     assert.deepEqual([row.result, row.itemStatus, row.confirmed], ["done", "done", true], row.reason);
     const result = await world.verb("collect", { run });
@@ -89,7 +89,7 @@ describe("a cloud run", { concurrency: 2, timeout: 25 * MINUTE }, () => {
   });
 
   test("a VM that dies half way is a lost run: at most one save is missing at first, and none once the VM is started again", async () => {
-    const { run, vm } = await world.verb("run", { ref: "02" });
+    const { run, vm } = await world.verb("vm run", { ref: "02" });
     await until(async () => (await statusOf(run)).branches["lane-lane"], "a lane was saved");
     // Just before the next save, when the most is at stake.
     await sleep(SAVE_MS * 0.85);
@@ -114,7 +114,7 @@ describe("a cloud run", { concurrency: 2, timeout: 25 * MINUTE }, () => {
   });
 
   test("a run whose pushes stop arriving is stopped by hand, and its last work is fetched from the VM", async () => {
-    const { run, vm } = await world.verb("run", { ref: "03" });
+    const { run, vm } = await world.verb("vm run", { ref: "03" });
     await until(async () => (await statusOf(run)).branches["lane-lane"], "it was working");
     await world.host(`grep -v 'aof-cloud:${run}$' .ssh/authorized_keys > keys.new; cat keys.new > .ssh/authorized_keys`);
     await must(["docker", "exec", "-u", "ubuntu", await world.container(vm), "bash", "-c", "echo last > /home/ubuntu/work/app/last.txt"]);
@@ -130,7 +130,7 @@ describe("a cloud run", { concurrency: 2, timeout: 25 * MINUTE }, () => {
   test("a project whose own preparation fails starts nothing and leaves nothing", async () => {
     const config = { work: { worktree: { prepare: { command: "sh", args: ["-c", "echo no such registry >&2; exit 4"], deadlineMs: 60_000 } } } };
     const before = (await world.keys()).length;
-    const error = await world.verb("run", { ref: "02" }, config).then(assert.fail, (caught) => caught);
+    const error = await world.verb("vm run", { ref: "02" }, config).then(assert.fail, (caught) => caught);
     if (error.code === "ERR_ASSERTION") throw error;
     assert.deepEqual([error.detail.step, error.detail.result], ["project-prepare", "failed"]);
     assert.match(error.message, /no such registry[\s\S]*The VM and the push key are gone/u);

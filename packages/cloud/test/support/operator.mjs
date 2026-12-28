@@ -5,7 +5,7 @@ import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCloudCommands } from "../../src/commands.mjs";
-import { exec as realExec } from "../../src/exec.mjs";
+import { exec as realExec, lendTerminal } from "../../src/exec.mjs";
 import { holderFor } from "../../src/pool.mjs";
 import { createRecords } from "../../src/records.mjs";
 import { handOver } from "../../src/vm/hand-over.mjs";
@@ -33,6 +33,8 @@ export async function operator(t, { pool = {}, status = "not-started" } = {}) {
   await mkdir(item, { recursive: true });
   await writeFile(path.join(item, "CHORE.md"), `---\ntype: chore\ntitle: Tidy up\nstatus: ${status}\n---\n\n# Tidy up\n`);
   await writeFile(path.join(project, "a.txt"), "one\n");
+  await mkdir(path.join(project, ".claude/commands/aof"), { recursive: true });
+  await writeFile(path.join(project, ".claude/commands/aof/start.md"), "Start the item.\n");
   await git(project, "init", "-q", "-b", "main");
   await git(project, "add", "-A");
   await git(project, "commit", "-qm", "first");
@@ -55,8 +57,15 @@ export async function operator(t, { pool = {}, status = "not-started" } = {}) {
   await configure(TOKEN);
   // GitHub is a folder here, and `gh` and `claude` are stand-ins.
   const vmHome = at("vm-home");
-  const world = { VM_HOME: vmHome, PATH: `${here("./bin")}${path.delimiter}${process.env.PATH}`, GH_SAID: at("gh-said"), GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.${origin}.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/o/app.git" };
+  const claudeWorld = at("claude-world");
+  await mkdir(path.join(claudeWorld, "home"), { recursive: true });
+  const claude = (name, text) => writeFile(path.join(claudeWorld, name), text);
+  await Promise.all([claude("help", "  --cloud [description|session_id|url]  Create a cloud session\n"), claude("auth.json", JSON.stringify({ loggedIn: true, authMethod: "claude.ai", email: "someone@example.invalid" })), claude("session.sh", ""), claude("may-push", "true\n"), claude("said", "")]);
+  const world = { VM_HOME: vmHome, CLAUDE_WORLD: claudeWorld, PATH: `${here("./bin")}${path.delimiter}${process.env.PATH}`, GH_SAID: at("gh-said"), GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: `url.${origin}.insteadOf`, GIT_CONFIG_VALUE_0: "https://github.com/o/app.git" };
+  const absent = new Set();
+  let onLend = null;
   const exec = async (argv, options = {}) => {
+    if (absent.has(argv[0])) return { code: 127, stdout: "", stderr: `${argv[0]} is not installed` };
     if (argv[0] === "test-keys") { const stdout = askKeys(...argv.slice(1)); return keyAnswerLost && argv[1] === "add" ? { code: 1, stdout: "", stderr: "connection reset" } : { code: 0, stdout, stderr: "" }; }
     if (argv[1] === here("./scripted-pool.mjs")) {
       if (argv.includes("destroy")) await onDestroy?.();
@@ -75,11 +84,13 @@ export async function operator(t, { pool = {}, status = "not-started" } = {}) {
   const said = [];
   let onDestroy = null;
   let poolAway = false;
-  const commands = createCloudCommands({ configPath, cloudRoot, aofSource: project, exec, log: (line) => said.push(line) });
+  let atTerminal = true;
+  const lend = async (argv, options) => (await onLend?.()) ?? lendTerminal(argv, { ...options, env: { ...process.env, ...world } });
+  const commands = createCloudCommands({ configPath, cloudRoot, aofSource: project, exec, lend, hasTerminal: () => atTerminal, claudeHome: path.join(claudeWorld, "home"), log: (line) => said.push(line) });
   const records = createRecords(cloudRoot);
   const base = await git(project, "rev-parse", "HEAD");
   const verb = async (name, input = {}, config = {}) => {
-    const command = commands.find((entry) => entry.id === `cloud:${name}`);
+    const command = commands.find((entry) => entry.id === `cloud:${name.replace(" ", "-")}`);
     const result = await command.run(input, { workspace: { projectRoot: project, workDir: path.join(project, "wiki/work"), config } });
     return Object.assign(result, { text: command.cli.render(result) });
   };
@@ -87,6 +98,11 @@ export async function operator(t, { pool = {}, status = "not-started" } = {}) {
   return {
     project, item, remote, origin, base, holder, records, said, verb, pool: scripted.state, ghSaid: () => readFile(at("gh-said"), "utf8"),
     keys: async () => keys,
+    // The operator's Claude Code: what it answers, what it does with a session, and how it was started.
+    claude, uninstall: (program) => absent.add(program), noTerminal: () => { atTerminal = false; }, onLend: (action) => { onLend = action; },
+    forgetPool: () => rm(configPath),
+    async claudeCalls() { const [, ...calls] = (await readFile(path.join(claudeWorld, "said"), "utf8")).split(/^call\n/mu); return calls.map((call) => { const [cwd, words, ...message] = call.trimEnd().split("\n"); return { cwd, words: Number(words), message: message.join("\n") }; }); },
+    branches: async () => (await git(origin, "for-each-ref", "--format=%(refname:short)", "refs/heads/aof/")).split("\n").filter(Boolean),
     onDestroy: (action) => { onDestroy = action; },
     poolIsAwayOnce: () => { poolAway = true; },
     replaceToken: () => configure("dummy-second-token-for-tests"),

@@ -21,7 +21,7 @@ async function machine(t, { pool = {}, edit = () => {} } = {}) {
   edit(cloud, scripted);
   const configPath = path.join(scripted.dir, "aof.config.json");
   await writeFile(configPath, JSON.stringify({ cloud }));
-  const check = createCloudCommands({ configPath, cloudRoot: path.join(scripted.dir, "cloud"), aofSource: source }).find((command) => command.id === "cloud:check");
+  const check = createCloudCommands({ configPath, cloudRoot: path.join(scripted.dir, "cloud"), aofSource: source }).find((command) => command.id === "cloud:vm-check");
   return { ...scripted, check, result: await check.run({}, {}) };
 }
 const failed = (result) => result.checks.filter((row) => !row.ok).map((row) => row.id);

@@ -3,10 +3,8 @@
 // declares its address and its key commands.
 import { commandError } from "@aof/contracts/error";
 import { exec as defaultExec, said } from "./exec.mjs";
+import { GITHUB_GIT, githubUrl } from "./github.mjs";
 import { fill } from "./pool.mjs";
-
-// Git with the operator's own GitHub sign-in, whatever helper their git is set to use.
-export const GITHUB_GIT = Object.freeze(["git", "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential"]);
 
 const KEY_TITLE = "aof-cloud:";
 export const keyTitle = (run) => `${KEY_TITLE}${run}`;
@@ -14,7 +12,7 @@ export const runOfKey = (title) => (title.startsWith(KEY_TITLE) ? title.slice(KE
 
 export function createWorkRepository(setting, { exec = defaultExec } = {}) {
   const github = typeof setting === "string" ? setting : null;
-  const url = github ? `https://github.com/${github}.git` : setting.url;
+  const url = github ? githubUrl(github) : setting.url;
 
   async function run(argv, what, options) {
     const result = await exec(argv, options);

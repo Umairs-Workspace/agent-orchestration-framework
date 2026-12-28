@@ -1,0 +1,313 @@
+{
+  "runId": "20261228T210658109Z-0001",
+  "itemRef": "255/05",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "f453ddbf-a131-49fa-90bd-9a43bc2fa117",
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "255/05",
+      "node": "node-6eb3",
+      "buildRunId": "20261228T210658109Z-0001",
+      "baseline": "5c8556aa9134bbb44f20bc4076b47de6d776ce16",
+      "work": "wiki/work",
+      "tasks": "wiki/work/255_milestone_run-work-on-a-cloud-vm/stories/05_story_start-in-claudes-cloud/tasks",
+      "declared": [
+        {
+          "path": "packages/cloud/src/commands.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/run.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/check.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/observe.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/collect.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/records.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/settings.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/work-repository.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/github.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/project.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/claude/check.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/claude/start.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/claude/message.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/README.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/claude.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/check.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/run.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/settings.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/collect.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/support/operator.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/support/bin/claude",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/container/world.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/container/cloud-run.container.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/test/application.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/cloud/index.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/cloud/support.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/cloud/acd-cloud-claude-route-holds-no-secret.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/cloud/acd-cloud-config-is-machine-only.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/cloud/acd-cloud-destroys-after-push.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/testing/acd-source-directory-budget.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/yarn-installation.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "scripts/workspace-runtime-audit.json",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        ".agents/skills/aof-start/procedure.md",
+        ".aof/aof.apply-journal.json",
+        ".aof/aof.lock.json",
+        ".claude/commands/aof/start.md",
+        ".opencode/commands/aof/start.md",
+        "packages/acd/assets/commands/start.md",
+        "packages/acd/assets/manifest.json",
+        "packages/cloud/README.md",
+        "packages/cloud/scripts/test-linux.sh",
+        "packages/cloud/src/check.mjs",
+        "packages/cloud/src/claude/check.mjs",
+        "packages/cloud/src/claude/message.mjs",
+        "packages/cloud/src/claude/start.mjs",
+        "packages/cloud/src/claude/status.mjs",
+        "packages/cloud/src/collect.mjs",
+        "packages/cloud/src/commands.mjs",
+        "packages/cloud/src/exec.mjs",
+        "packages/cloud/src/github.mjs",
+        "packages/cloud/src/observe.mjs",
+        "packages/cloud/src/project.mjs",
+        "packages/cloud/src/records.mjs",
+        "packages/cloud/src/run.mjs",
+        "packages/cloud/src/settings.mjs",
+        "packages/cloud/src/work-repository.mjs",
+        "packages/cloud/test/check.test.mjs",
+        "packages/cloud/test/claude-check.test.mjs",
+        "packages/cloud/test/claude.test.mjs",
+        "packages/cloud/test/container/cloud-run.container.mjs",
+        "packages/cloud/test/container/world.mjs",
+        "packages/cloud/test/exec.test.mjs",
+        "packages/cloud/test/run.test.mjs",
+        "packages/cloud/test/settings.test.mjs",
+        "packages/cloud/test/support/bin/claude",
+        "packages/cloud/test/support/bin/gh",
+        "packages/cloud/test/support/operator.mjs",
+        "packages/core/test/application.test.mjs",
+        "packages/core/test/bundle-runtime-variants.suite.mjs",
+        "scripts/workspace-runtime-audit.json",
+        "test/arch/cloud/acd-cloud-claude-route-holds-no-secret.test.mjs",
+        "test/arch/cloud/index.mjs",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-start/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/start.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/start.md.golden",
+        "wiki/work/255_milestone_run-work-on-a-cloud-vm/stories/05_story_start-in-claudes-cloud/tasks/00_name-the-place.feature",
+        "wiki/work/255_milestone_run-work-on-a-cloud-vm/stories/05_story_start-in-claudes-cloud/tasks/01_check-first.feature",
+        "wiki/work/255_milestone_run-work-on-a-cloud-vm/stories/05_story_start-in-claudes-cloud/tasks/02_start-a-session.feature"
+      ],
+      "blockers": [],
+      "after": "029f34f8bc6b885fc753492e930d1d0830fdaec3",
+      "paths": [
+        ".agents/skills/aof-start/procedure.md",
+        ".aof/aof.apply-journal.json",
+        ".aof/aof.lock.json",
+        ".claude/commands/aof/start.md",
+        ".opencode/commands/aof/start.md",
+        "packages/acd/assets/commands/start.md",
+        "packages/acd/assets/manifest.json",
+        "packages/cloud/README.md",
+        "packages/cloud/scripts/test-linux.sh",
+        "packages/cloud/src/check.mjs",
+        "packages/cloud/src/claude/check.mjs",
+        "packages/cloud/src/claude/message.mjs",
+        "packages/cloud/src/claude/start.mjs",
+        "packages/cloud/src/claude/status.mjs",
+        "packages/cloud/src/collect.mjs",
+        "packages/cloud/src/commands.mjs",
+        "packages/cloud/src/exec.mjs",
+        "packages/cloud/src/github.mjs",
+        "packages/cloud/src/observe.mjs",
+        "packages/cloud/src/project.mjs",
+        "packages/cloud/src/records.mjs",
+        "packages/cloud/src/run.mjs",
+        "packages/cloud/src/settings.mjs",
+        "packages/cloud/src/work-repository.mjs",
+        "packages/cloud/test/check.test.mjs",
+        "packages/cloud/test/claude-check.test.mjs",
+        "packages/cloud/test/claude.test.mjs",
+        "packages/cloud/test/container/cloud-run.container.mjs",
+        "packages/cloud/test/container/world.mjs",
+        "packages/cloud/test/exec.test.mjs",
+        "packages/cloud/test/run.test.mjs",
+        "packages/cloud/test/settings.test.mjs",
+        "packages/cloud/test/support/bin/claude",
+        "packages/cloud/test/support/bin/gh",
+        "packages/cloud/test/support/operator.mjs",
+        "packages/core/test/application.test.mjs",
+        "packages/core/test/bundle-runtime-variants.suite.mjs",
+        "scripts/workspace-runtime-audit.json",
+        "test/arch/cloud/acd-cloud-claude-route-holds-no-secret.test.mjs",
+        "test/arch/cloud/index.mjs",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "test/golden/baselines/work-init/default/project/.agents/skills/aof-start/procedure.md.golden",
+        "test/golden/baselines/work-init/default/project/.claude/commands/aof/start.md.golden",
+        "test/golden/baselines/work-init/default/project/.opencode/commands/aof/start.md.golden"
+      ]
+    }
+  },
+  "createdAt": "2026-12-28T21:06:58.109Z",
+  "updatedAt": "2026-12-28T21:46:52.481Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-6eb3",
+  "resumeAfter": null,
+  "spend": {
+    "model": "claude-haiku-5-5|claude-opus-5-6",
+    "effort": "high",
+    "tokens": {
+      "input": 137,
+      "output": 164564,
+      "cacheRead": 12115741,
+      "cacheCreate": 978285
+    },
+    "costUsd": 9.77216205,
+    "costSource": "priced",
+    "priceTable": "price-table-2026-08-v1",
+    "turns": 69,
+    "toolCalls": 205,
+    "exitReason": "final_output"
+  },
+  "asks": []
+}

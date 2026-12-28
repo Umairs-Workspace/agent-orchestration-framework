@@ -95,7 +95,7 @@ export async function createWorld({ project: fill = async () => {}, pace = {} } 
     keys: async () => JSON.parse(await must(keys("list"))),
     container: async (vm) => must(["docker", "ps", "-aq", "--filter", `label=aof.cloud.pool=${label}`, "--filter", `label=aof.cloud.vm=${vm.id}`]),
     async verb(name, input = {}, override = null) {
-      const command = commands.find((entry) => entry.id === `cloud:${name}`);
+      const command = commands.find((entry) => entry.id === `cloud:${name.replace(" ", "-")}`);
       const config = override ?? {};
       const result = await command.run(input, { workspace: { projectRoot: project, workDir: path.join(project, "wiki/work"), config } });
       return Object.assign(result, { text: command.cli.render(result) });

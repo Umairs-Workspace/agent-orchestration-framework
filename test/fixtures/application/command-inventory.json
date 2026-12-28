@@ -3941,7 +3941,12 @@
     "id": "cloud:check",
     "input": {
       "type": "object",
-      "properties": {},
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
       "additionalProperties": false
     },
     "cli": {
@@ -3950,7 +3955,7 @@
         "check"
       ],
       "spec": {
-        "usage": "aof cloud check [--json]",
+        "usage": "aof cloud check   (say where: aof cloud claude check, or aof cloud vm check) [--json]",
         "workspace": false,
         "flags": {}
       }
@@ -3958,6 +3963,104 @@
   },
   {
     "id": "cloud:run",
+    "input": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "cloud",
+        "run"
+      ],
+      "spec": {
+        "usage": "aof cloud run   (say where: aof cloud claude run <ref>, or aof cloud vm run <ref>) [--json]",
+        "workspace": false,
+        "flags": {}
+      }
+    }
+  },
+  {
+    "id": "cloud:claude-check",
+    "input": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "cloud",
+        "claude",
+        "check"
+      ],
+      "spec": {
+        "usage": "aof cloud claude check [--json]",
+        "flags": {}
+      }
+    }
+  },
+  {
+    "id": "cloud:claude-run",
+    "input": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "again": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ref"
+      ],
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "cloud",
+        "claude",
+        "run"
+      ],
+      "spec": {
+        "usage": "aof cloud claude run <ref> [--again] [--json]",
+        "flags": {
+          "again": {
+            "type": "boolean",
+            "description": "start a new run, although the item has one that is not collected"
+          }
+        }
+      }
+    }
+  },
+  {
+    "id": "cloud:vm-check",
+    "input": {
+      "type": "object",
+      "properties": {},
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "cloud",
+        "vm",
+        "check"
+      ],
+      "spec": {
+        "usage": "aof cloud vm check [--json]",
+        "workspace": false,
+        "flags": {}
+      }
+    }
+  },
+  {
+    "id": "cloud:vm-run",
     "input": {
       "type": "object",
       "properties": {
@@ -3973,6 +4076,9 @@
         },
         "waitMinutes": {
           "type": "number"
+        },
+        "again": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -3983,10 +4089,11 @@
     "cli": {
       "route": [
         "cloud",
+        "vm",
         "run"
       ],
       "spec": {
-        "usage": "aof cloud run <ref> [--hours <n>] [--vcpu <n>] [--wait-for-vm <minutes>] [--json]",
+        "usage": "aof cloud vm run <ref> [--hours <n>] [--vcpu <n>] [--wait-for-vm <minutes>] [--again] [--json]",
         "flags": {
           "hours": {
             "type": "string",
@@ -3999,6 +4106,10 @@
           "waitForVm": {
             "type": "string",
             "description": "when the pool is full, wait this many minutes for a VM"
+          },
+          "again": {
+            "type": "boolean",
+            "description": "start it, although the item has a run in Claude's cloud"
           }
         }
       }

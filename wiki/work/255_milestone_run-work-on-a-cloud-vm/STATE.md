@@ -11,21 +11,31 @@ improved.
 
 - **00 to 04** are the VM route, built in commit `223e8783` and accepted on 2026-12-28. Reviews that day found ways to lose work, and all of them were
   fixed first. VERIFICATION.md has the findings.
-- **05** has its contract, and ADR-009 is settled. Next: `aof:build 255/05`. **06 and 07** have no contract yet.
+- **05** is built and reviewed. Left before acceptance: its `@manual` scenario, one real session started from the operator's own terminal. **06 and 07**
+  have no contract yet.
 - **08 and 09** improve the VM route.
 
-**Built.** `packages/cloud` holds the six commands `aof cloud check | run | status | logs | stop | collect`, with
+**Built.** `packages/cloud` holds `aof cloud claude check | run`, `aof cloud vm check | run`, and `status | logs | stop | collect` for any run, with
 `collect --pr`. Its `README.md` shows the config a machine needs. `ARCHITECTURE.md` says where the build changed the
-design, under "Changed while building". The five controls are in `test/arch/cloud/`.
+design, under "Changed while building". The six controls are in `test/arch/cloud/`.
 
 | Part | Where |
 |---|---|
 | The operator's side | `packages/cloud/src/`: `run`, `observe` (status, logs, stop), `collect`, `pool`, `work-repository`, `prepare` |
+| Claude's cloud | `packages/cloud/src/claude/`: `check`, `start`, `message`, `status` |
 | The VM's side | `packages/cloud/src/vm/`: `launch`, `supervisor`, `save`, `hand-over` |
-| Tests without machines | `packages/cloud/test/`, 96 cases, `yarn workspace @aof/cloud test:linux` |
+| Tests without machines | `packages/cloud/test/`, 134 cases, `yarn workspace @aof/cloud test:linux` |
 | Tests in containers | `packages/cloud/test/container/`, 5 cases, `yarn workspace @aof/cloud test:container` |
 
 ## Notes & decisions in flight
+
+**Built at 255/05** (2026-12-28).
+
+- A `claude` that was left with Ctrl+C or a signal is not a failed start, and its branch stays: a session may be at work. Only an error of its own is one.
+- Work on the run's branch says more than how the command ended. `status` calls such a run started, whatever the exit code was.
+- A session asked to work on a branch it was not started on may be refused the push by Claude's own git proxy. The `@manual` scenario shows it.
+- **For 255/06:** two starts of one item within the seconds of the check both pass; `status` moves its copy of the branch (`refs/aof/claude/<run>`) also when the
+  session has rewritten it; and a failed start stays in the list until something can collect it.
 
 **Asked at refine 255/05** (2026-12-28). *A real attack surface?* No new one: the route adds no secret and uses the operator's own `claude` and `gh` sign-ins, and
 FF-06 holds it to that. *Regulated or personal data?* None. The code graph is older than `packages/cloud`, so the boundary was drawn from the source.
@@ -89,6 +99,12 @@ VERIFICATION.md has the evidence of 2026-12-28. What only the first build measur
 | What `aof cloud` adds to every other `aof` command | 2 modules loaded. The rest load when a cloud command runs |
 
 ## Feedback (for retro)
+
+- 2026-12-28, build 255/05: `yarn-installation`'s import check stops at its first failure, the one in `drive.mjs`. Behind it, the cloud package had been failing
+  too since it was built: three rows were missing from the allow-list. They were found by running the check for that package alone, and are fixed.
+- 2026-12-28, build 255/05: a backlog item was accepted by `aof cloud run`, although its refusal was written. The view answers a backlog item by its name.
+- 2026-12-28, build 255/05: red here and on a clean copy of `b1e2a271`, with the same messages: `acd-source-directory-budget` (`packages/work/src/guardrails`,
+  `packages/core/src/application` and `test/loop/plan`, one file over each), `yarn-installation` (`drive.mjs`), and two cases of `application-assembly`.
 
 - 2026-12-28, verify: two suites in this milestone's test plan are red for reasons outside it. `packages/work/src/guardrails` is one file over its limit, and
   `packages/work-loop/src/commands/drive.mjs` imports two Node modules its allow-list does not name.

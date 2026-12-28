@@ -50,6 +50,6 @@ test("a project's own cloud key is never read", async (t) => {
   await mkdir(path.join(dir, ".aof"));
   await writeFile(path.join(dir, ".aof", "aof.config.json"), JSON.stringify({ cloud: good() }));
   const { createCloudCommands } = await import("../src/commands.mjs");
-  const check = createCloudCommands({ configPath: path.join(dir, "machine.json"), cloudRoot: dir }).find((command) => command.id === "cloud:check");
+  const check = createCloudCommands({ configPath: path.join(dir, "machine.json"), cloudRoot: dir }).find((command) => command.id === "cloud:vm-check");
   await assert.rejects(check.run({}, { workspace: { projectRoot: dir } }), { code: "cloud-not-configured" });
 });
