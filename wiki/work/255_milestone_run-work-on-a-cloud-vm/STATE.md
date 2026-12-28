@@ -1,13 +1,18 @@
 ---
 doc: state
 ---
-# Run a work item on a cloud VM — State
+# 255 · Run a work item in the cloud — State
 
 ## Progress
 
-Framed on 2026-12-27. The operator approved the approach the same day and chose to build it inline first, from
-HANDOVER.md. Steps 1 to 5 of that list are built and work against containers. Step 6, the live run on a pool VM, waits
-for the operator's list below. Numbering and refining this milestone come later, from what was built.
+Framed on 2026-12-27, and the VM route was built inline the same day from HANDOVER.md. On 2026-12-28 the operator promoted it as 255,
+asked for the finished VM work to be written up as stories, and for Claude's own cloud to be added beside it. The VM route is kept and
+improved.
+
+- **00 to 04** are the VM route as built, in commit `223e8783`. They are `in-progress` until this
+  milestone is committed, because review needs a commit that holds their contracts. Then `in-review`, then `aof:verify`.
+- **05 to 07** are Claude's cloud. They have no contract yet. Next: settle ADR-008 and ADR-009, then `aof:refine 255/05`.
+- **08 and 09** improve the VM route.
 
 **Built.** `packages/cloud` holds the six commands `aof cloud check | run | status | logs | stop | collect`, with
 `collect --pr`. Its `README.md` shows the config a machine needs. `ARCHITECTURE.md` says where the build changed the
@@ -22,38 +27,37 @@ design, under "Changed while building". The five controls are in `test/arch/clou
 
 ## Notes & decisions in flight
 
-**Proposed split**, to settle at refine:
+**Claude's own cloud, by hand** (2026-12-28).
 
-1. **Lease a VM and give it back.** The declared pool commands, the caps, and a check that says whether
-   this machine is ready to use the pool.
-2. **Get the machine ready.** Send the project and aof, install what is missing, prove the Claude
-   sign-in, and fail in minutes when something is wrong.
-3. **Run the item.** The job that survives a closed laptop, with status, logs and stop.
-4. **Save as it goes.** Constant commits and pushes, across every worktree.
-5. **Bring the work home.** Collect, check, clean up, and open a draft pull request when asked.
+| | software-factory 05 | voice-vox-core 019 |
+|---|---|---|
+| Setup script | 34 s, all of it passed | Passed except for cloning voice-vox-web, which the GitHub App did not cover yet |
+| Machine | Docker, Postgres and a second signed-in `claude` worked | Docker worked: 14 Temporal tests and 5 Postgres tests passed |
+| Result | Built and reviewed. Not accepted: its live check and the pages are the operator's | Started, and refining at 15:24 UTC |
 
-All five make the first usable version. A local Docker container can stand in for the pool, so
-every automated check runs without AWS. The live check uses software-factory's milestone 05 on a real pool VM.
+A Claude cloud session needs no long-lived Claude token, no AWS or Tailscale access and no deploy key.
 
-**The first live run** (decided 2026-12-27). It is software-factory's milestone 05, item-stages, and its work is pushed
-to software-factory itself. The first run is one hour long, to prove the VM, Claude, the saves and `collect` on real
-work. A longer one follows. It should end as `needs-you`, because some of the milestone's checks need the operator.
-software-factory left its Linear board for files the same day: with the board link, every `aof` command on a VM stopped
-at the missing Linear sign-in. A project whose board needs credentials still can't run on a VM.
+**The first live VM run** (255/08). It needs a new item: software-factory's 05, chosen on 2026-12-27, went to Claude's cloud instead. What was
+decided then still holds. The run pushes to the project's own repository. The first is one hour long, to prove the VM, Claude, the saves
+and `collect` on real work, and a longer one follows. A project whose board needs a sign-in, such as Linear, can't run on a VM: every
+`aof` command there stops at the missing sign-in.
 
 **Before it** (the operator's):
 
-- Allow deploy keys in the `Umairs-Workspace` organisation, and turn Actions off for software-factory during a run.
-- Make a Claude token used only for VMs, put it in the keychain as `aof-cloud-claude`, and cancel the one made for
-  spike 245.
+- Choose the item, and turn Actions off for its repository during a run.
+- Make a Claude token used only for VMs, put it in the keychain as `aof-cloud-claude`, and stop using the one made for
+  spike 245. It cannot be cancelled (255/09).
 - Sign in to AWS again. `aof cloud check` ran the real pool's `list` and got "sign-in has expired".
-- Put `tailscale` on the PATH. The app is installed and the command is not.
-- Narrow the Tailscale grants, so a tagged VM cannot open connections to the laptop or the VPCs. The
-  October notes (`docs/runbooks/earshot-box.md`) say every device can reach every other. The live policy
-  has not been checked.
 - Decide on the `oauth` mode for the pool's Tailscale key. Until then a reusable key is in every VM's
   startup data, where the agent can read it.
-- For the milestone: approve its mocks, and see its `[link]` check pass on the laptop.
+
+**Done for it:**
+
+- The `Umairs-Workspace` organisation allows deploy keys.
+- `tailscale` is on this Mac's PATH.
+- The tailnet policy lets only `autogroup:member` devices open connections (`grants`), and `acls` is empty. Checked
+  from this laptop on 2026-12-28: no tagged device and no AWS address may connect to it, and it still reaches both VPCs.
+  A VM sits in the dev VPC, so it can still reach what accepts the whole VPC there, such as the internal load balancers.
 
 **Answered by the build:**
 
@@ -63,6 +67,9 @@ at the missing Linear sign-in. A project whose board needs credentials still can
 
 **Still open:**
 
+- Deploy keys are for now (255/09). The operator would rather use a GitHub App (2026-12-28). An app token lasts one hour, so a VM
+  working alone needs something to renew it without holding the app's private key. aof already mints such tokens for
+  mesh clones (`packages/mesh/src/clone-credential-provider.mjs`). Settle it with ADR-004.
 - No run has used a real Claude, GitHub or the real pool. The containers have a stand-in Claude, a bare
   repository over SSH and a Docker pool.
 - An aof story whose tests start a terminal needs `node-pty` compiled in its checkout on Linux.
@@ -93,3 +100,6 @@ Measured on 2026-12-27, with containers on this Mac (x86_64, Docker, Node 20 ima
 
 The architecture, bundle and command suites were run on this work and on the last commit. Every failure that remains is
 also in the last commit, or comes from running the suites in a copied tree without the built UI.
+
+Run again on 2026-12-28, on the same source: the 52 cases that need no machine, and the ten cases of the five controls, all pass. One case each
+in `pool` and `collect` failed when seven files ran at once on a busy Mac, and passed when run alone. The five container cases were not run again.

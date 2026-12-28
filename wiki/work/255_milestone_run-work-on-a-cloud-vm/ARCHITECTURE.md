@@ -1,9 +1,11 @@
 ---
 doc: architecture
 ---
-# Run a work item on a cloud VM — Architecture Decisions
+# 255 · Run a work item in the cloud — Architecture Decisions
 
-The operator approved this approach on 2026-12-27, with one change: the VM commits and pushes its own work
+ADR-001 to ADR-007 are about the pool VM. ADR-008 and ADR-009 add Claude's own cloud beside it.
+
+The operator approved the VM approach on 2026-12-27, with one change: the VM commits and pushes its own work
 throughout, so losing a VM never loses the work (ADR-004). The private work repository in ADR-004 is how that
 change is met, and the operator has not confirmed that part yet.
 
@@ -256,7 +258,8 @@ this approach and asked for the pushes, so the pool's handover should record the
 - The machine config names a command that prints the token, such as a keychain lookup. It never holds the token.
 - The token goes over SSH on stdin and lives only in the supervisor's environment. The push key goes the same way
   into `ssh-agent`. Neither is ever an argument, a file or a log line.
-- Use a token made only for VMs, so it can be cancelled alone.
+- Use a token made only for VMs. *Corrected on 2026-12-28:* this said "so it can be cancelled alone", but a `claude setup-token`
+  token lasts a year and Anthropic documents no way to cancel one. 255/09 looks for something better.
 - SSH runs without agent forwarding. No AWS, mesh or project-repository credential is sent, and no variable from
   the operator's environment.
 - The supervisor searches every commit and log for the token before pushing it (ADR-004). `collect` searches again,
@@ -268,6 +271,53 @@ VM-only token, a key that opens one repository and is removed afterwards, the ne
 lives for one run.
 
 **Consequences.** A restarted VM has no token, so an interrupted run cannot continue by itself.
+
+## ADR-008: The command names the place
+
+**Status:** Proposed. The operator asked for "something like `aof cloud claude ...`" on 2026-12-28. The VM half is a suggestion.
+**Date:** 2026-12-28
+
+**Context.** `aof cloud run` means a pool VM today, and nobody has used it for real yet. There are now two places to run an item.
+
+**Decision proposed.**
+
+| Command | Does |
+|---|---|
+| `aof cloud claude check`, `aof cloud claude run <ref>` | The same two steps in Claude's cloud |
+| `aof cloud vm check`, `aof cloud vm run <ref>` | The same two steps on a pool VM |
+| `aof cloud status`, `logs`, `stop`, `collect` | For any run. The run's record says where it is |
+
+The word is `vm` and not `aws`, because the pool is a set of declared commands and could be any provider's (ADR-002, FF-01).
+
+**Alternatives considered.**
+- *`aof cloud run --on claude`.* A flag that is easy to leave out would send work to the wrong place.
+- *Leave `aof cloud run` as the VM and add only `aof cloud claude`.* No rename, but the plain name would mean the place used least.
+
+**Consequences.** `aof cloud run` and `aof cloud check` refuse and name the two new commands.
+
+## ADR-009: In Claude's cloud, the session does the work and aof prepares and follows it
+
+**Status:** Proposed. **Date:** 2026-12-28
+
+**Context.** Two items were started by hand: software-factory's 05 and voice-vox-core's 019. Both used one session with `/aof:start`.
+Claude's GitHub App does the pushing, so no key or token of ours is on the machine.
+
+**Decision proposed.** aof uses only the documented `claude` command: `claude --cloud "<message>"` to start, on the branch that is
+checked out and pushed, and `claude -p "<message>" --cloud <session>` to send a message. Progress comes from the branch. The pool,
+the push key, the saver and the supervisor (ADR-002 to ADR-006) are not used there.
+
+**What limits it**, from Anthropic's documentation on 2026-12-28 and the two sessions:
+- An environment is created and edited on the website only.
+- No command lists sessions, reads a status or stops one.
+- A session with more than one repository does not load the repositories' hooks. The session starts with one, and the setup script or
+  the agent clones the others.
+- The machine can be reclaimed when idle, so work that is not pushed can be lost. How long a session may run is not documented.
+- It has no access to a private network, and no keychain or tunnel of the operator's. software-factory 05's live check stayed on the Mac.
+
+**Not tried:** the whole loop, `aof work start`, inside a cloud session. A second `claude` started from the shell there was signed in, so it
+may work.
+
+**Consequences.** A project that needs our network, a bigger machine or a separate session for each step uses a VM.
 
 ## Fitness functions
 

@@ -1,5 +1,7 @@
 # Handover: build `aof cloud`
 
+> Kept as the record of what was asked for. Steps 1 to 5 were built on 2026-12-27. The milestone is now 255: read SPEC.md and STATE.md.
+
 You are building `aof cloud`: hand one work item to a fresh cloud VM, let it work with nobody present, and get the
 branch back. Work in `/Users/umairbutt/Source/umair/agent-orchestration-framework`, on the operator's Mac.
 

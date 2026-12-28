@@ -2,7 +2,7 @@
 
 `aof cloud` gives one work item to a fresh cloud VM, lets it work with nobody present, and brings the branch
 back. The reasons for how it works are in the milestone's `ARCHITECTURE.md`
-(`wiki/work/**/milestone_run-work-on-a-cloud-vm/`).
+(`wiki/work/**/255_milestone_run-work-on-a-cloud-vm/`).
 
 | Command | What it does |
 | --- | --- |
