@@ -4,7 +4,7 @@ number: 02
 slug: run-the-item-alone
 title: "Run the item with nobody there"
 parent: 255
-status: in-progress
+status: in-review
 owner: product-owner
 created: 2026-12-28
 updated: 2026-12-28

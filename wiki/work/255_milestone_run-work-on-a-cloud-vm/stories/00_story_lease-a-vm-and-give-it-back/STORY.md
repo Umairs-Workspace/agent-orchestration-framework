@@ -4,7 +4,7 @@ number: 00
 slug: lease-a-vm-and-give-it-back
 title: "Lease a VM and give it back"
 parent: 255
-status: in-progress
+status: in-review
 owner: product-owner
 created: 2026-12-28
 updated: 2026-12-28

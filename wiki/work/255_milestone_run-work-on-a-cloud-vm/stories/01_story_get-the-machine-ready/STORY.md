@@ -4,7 +4,7 @@ number: 01
 slug: get-the-machine-ready
 title: "Get the machine ready"
 parent: 255
-status: in-progress
+status: in-review
 owner: product-owner
 created: 2026-12-28
 updated: 2026-12-28

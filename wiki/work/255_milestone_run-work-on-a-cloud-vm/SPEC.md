@@ -23,7 +23,7 @@ There are two places to run an item, and aof keeps both:
 
 | | Claude's cloud | A pool VM |
 |---|---|---|
-| Command (ADR-008, proposed) | `aof cloud claude run <ref>` | `aof cloud vm run <ref>`, today `aof cloud run <ref>` |
+| Command (ADR-008) | `aof cloud claude run <ref>` | `aof cloud vm run <ref>`, today `aof cloud run <ref>` |
 | Cost | The Claude plan's limits. No charge for the machine | The VM by the hour, and the Claude plan's limits |
 | Secrets on the machine | None of ours | A Claude token and a push key |
 | Size and network | Fixed: about 4 CPUs and 16 GB. No access to a private network | Chosen for each run. Inside our own network |

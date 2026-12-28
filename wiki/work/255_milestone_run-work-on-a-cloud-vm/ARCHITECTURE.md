@@ -274,12 +274,12 @@ lives for one run.
 
 ## ADR-008: The command names the place
 
-**Status:** Proposed. The operator asked for "something like `aof cloud claude ...`" on 2026-12-28. The VM half is a suggestion.
+**Status:** Accepted by the operator on 2026-12-28.
 **Date:** 2026-12-28
 
 **Context.** `aof cloud run` means a pool VM today, and nobody has used it for real yet. There are now two places to run an item.
 
-**Decision proposed.**
+**Decision.**
 
 | Command | Does |
 |---|---|

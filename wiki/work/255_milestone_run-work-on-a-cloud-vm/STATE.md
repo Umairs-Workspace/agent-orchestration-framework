@@ -9,9 +9,8 @@ Framed on 2026-12-27, and the VM route was built inline the same day from HANDOV
 asked for the finished VM work to be written up as stories, and for Claude's own cloud to be added beside it. The VM route is kept and
 improved.
 
-- **00 to 04** are the VM route as built, in commit `223e8783`. They are `in-progress` until this
-  milestone is committed, because review needs a commit that holds their contracts. Then `in-review`, then `aof:verify`.
-- **05 to 07** are Claude's cloud. They have no contract yet. Next: settle ADR-008 and ADR-009, then `aof:refine 255/05`.
+- **00 to 04** are the VM route as built, in commit `223e8783`. They are `in-review`. Next: `aof:verify`.
+- **05 to 07** are Claude's cloud. They have no contract yet. Next: `aof:refine 255/05`, which settles ADR-009.
 - **08 and 09** improve the VM route.
 
 **Built.** `packages/cloud` holds the six commands `aof cloud check | run | status | logs | stop | collect`, with
