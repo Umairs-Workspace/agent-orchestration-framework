@@ -1,7 +1,7 @@
 // Saving is what a lost VM's work depends on, so every case here ends by reading the work repository
 // and nothing else.
 import assert from "node:assert/strict";
-import { readFile, rm, stat, writeFile, mkdir } from "node:fs/promises";
+import { chmod, readFile, rm, stat, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { describe, test } from "node:test";
 import { exec } from "../src/exec.mjs";
@@ -198,5 +198,131 @@ test("confirmed only when the work repository holds exactly what is here now", a
   assert.equal((await saver.confirm()).ok, true);
   await git(remote, "update-ref", "-d", `refs/heads/aof/cloud/${RUN}/main`);
   assert.equal((await saver.confirm()).ok, false);
+});
+
+test("a repository inside the work is named, for as long as a save would lose what is in it", async (t) => {
+  const { root, saver, show } = await project(t);
+  await put(root, "gen/x.txt", "x\n");
+  await git(path.join(root, "gen"), "init", "-q");
+  await put(root, "hours.txt", "hours\n");
+  const empty = await saver.save();
+  assert.match(empty.unsaved.join(), /gen/u);
+  assert.equal(await show("main", "hours.txt"), "hours", "the rest is saved");
+  await git(path.join(root, "gen"), "add", "-A"); await git(path.join(root, "gen"), "commit", "-qm", "inner");
+  const committed = await saver.save();
+  assert.equal(committed.ok, false);
+  assert.match(committed.unsaved.join(), /gen is a git repository of its own/u);
+  assert.equal((await saver.confirm()).ok, false);
+});
+
+test("a submodule that was sent and not touched is no problem, and one that was changed is", async (t) => {
+  const { root, remote } = await project(t);
+  await put(root, "dep/x.txt", "x\n");
+  const dep = path.join(root, "dep");
+  await git(dep, "init", "-q"); await git(dep, "add", "-A"); await git(dep, "commit", "-qm", "dep");
+  await git(root, "add", "dep"); await git(root, "commit", "-qm", "with a submodule");
+  const saver = createSaver({ projectDir: root, run: RUN, remote, token: TOKEN, base: await git(root, "rev-parse", "HEAD") });
+  assert.deepEqual((await saver.save()).unsaved, []);
+  await put(root, "dep/x.txt", "changed\n");
+  assert.match((await saver.save()).unsaved.join(), /dep is a submodule with changes/u);
+});
+
+test("one file that cannot be read does not stop the rest", async (t) => {
+  const { root, saver, show } = await project(t);
+  await put(root, "locked.txt", "x\n"); await chmod(path.join(root, "locked.txt"), 0o000);
+  await put(root, "a.txt", "two\n");
+  assert.match((await saver.save()).unsaved.join(), /locked\.txt/u);
+  assert.equal(await show("main", "a.txt"), "two");
+});
+
+test("work that is saved here and could not be sent is not called unsaved", async (t) => {
+  const { root, saver, remote } = await project(t);
+  await put(root, "a.txt", "two\n");
+  await exec(["mv", remote, `${remote}.away`]);
+  const outcome = await saver.save();
+  assert.deepEqual([outcome.ok, outcome.unsaved], [false, []]);
+});
+
+test("a folder git cannot open is named", async (t) => {
+  const { root, saver, show } = await project(t);
+  await put(root, "data/x.txt", "x\n"); await chmod(path.join(root, "data"), 0o000);
+  await put(root, "a.txt", "two\n");
+  const { unsaved } = await saver.save();
+  await chmod(path.join(root, "data"), 0o755);
+  assert.match(unsaved.join(), /data/u);
+  assert.equal(await show("main", "a.txt"), "two");
+});
+
+test("work that was put aside with git stash is saved, every time it was", async (t) => {
+  const { root, saver, branches, show } = await project(t);
+  for (const text of ["first", "second"]) { await put(root, "a.txt", `${text}\n`); await put(root, "new.txt", `${text}\n`); await git(root, "stash", "push", "-q", "--include-untracked"); }
+  const outcome = await saver.save();
+  assert.deepEqual([outcome.ok, outcome.unsaved], [true, []]);
+  const stashes = (await branches()).filter((name) => name.startsWith("lane-stash-"));
+  assert.deepEqual((await Promise.all(stashes.map((name) => show(name, "a.txt")))).sort(), ["first", "second"]);
+  assert.deepEqual((await saver.save()).pushed, []);
+});
+
+const POINTER = "version https://git-lfs.github.com/spec/v1\noid sha256:0000\nsize 5\n";
+test("a file kept by Git LFS is named by every saver, wherever this run left it", async (t) => {
+  const { root, remote, lane } = await project(t);
+  await put(root, "sent.bin", POINTER);
+  await git(root, "add", "-A"); await git(root, "commit", "-qm", "lfs");
+  const base = await git(root, "rev-parse", "HEAD");
+  const saver = createSaver({ projectDir: root, run: RUN, remote, token: TOKEN, base });
+  // One that was sent is the operator's own, and a file with its content in it is not a pointer.
+  await put(root, ".gitattributes", "*.bin filter=lfs\n"); await put(root, "whole.bin", "content\n");
+  assert.deepEqual((await saver.save()).unsaved, []);
+  await put(root, "stashed.bin", POINTER.replace("0000", "1111")); await git(root, "stash", "push", "-q", "--include-untracked");
+  const at = await lane("253-09");
+  await put(at, "laned.bin", POINTER.replace("0000", "2222")); await git(at, "add", "-A"); await git(at, "commit", "-qm", "lane");
+  await saver.save();
+  await git(root, "worktree", "remove", "--force", at);
+  for (const who of [saver, createSaver({ projectDir: root, run: RUN, remote, token: TOKEN, base })]) {
+    const { unsaved } = await who.save();
+    assert.equal(unsaved.length, 2, unsaved.join("\n"));
+    assert.match(unsaved.join("\n"), /laned\.bin is kept by Git LFS[\s\S]*stashed\.bin is kept by Git LFS/u);
+  }
+});
+
+test("a pointer that was sent and only moved is still the operator's own", async (t) => {
+  const { root, remote } = await project(t);
+  await put(root, "sent.bin", POINTER);
+  await git(root, "add", "-A"); await git(root, "commit", "-qm", "lfs");
+  const saver = createSaver({ projectDir: root, run: RUN, remote, token: TOKEN, base: await git(root, "rev-parse", "HEAD") });
+  await git(root, "mv", "sent.bin", "moved.bin");
+  assert.deepEqual((await saver.save()).unsaved, []);
+});
+
+test("a repository inside a lane is named for as long as the lane is there to copy it from", async (t) => {
+  const { root, saver, lane } = await project(t);
+  const at = await lane("253-09");
+  await put(at, "inner/x.txt", "x\n"); await git(path.join(at, "inner"), "init", "-q"); await git(path.join(at, "inner"), "add", "-A"); await git(path.join(at, "inner"), "commit", "-qm", "inner");
+  assert.match((await saver.save()).unsaved.join(), /inner is a git repository of its own/u);
+  await git(root, "worktree", "remove", "--force", at);
+  assert.deepEqual((await saver.save()).unsaved, []);
+});
+
+test("many small files are read together", async (t) => {
+  const { root, remote, base } = await project(t);
+  let reads = 0;
+  const saver = createSaver({ projectDir: root, run: RUN, remote, token: TOKEN, base, exec: (argv, options) => { reads += argv.includes("cat-file") ? 1 : 0; return exec(argv, options); } });
+  await Promise.all(Array.from({ length: 60 }, (_, at) => put(root, `many/${at}.txt`, `${at}\n`)));
+  await put(root, "many/kept.bin", POINTER);
+  assert.match((await saver.save()).unsaved.join("\n"), /^main: many\/kept\.bin is kept by Git LFS[^\n]*$/u);
+  assert.ok(reads <= 2, `${reads} reads`);
+});
+
+test("two savers at once cannot drop each other's save", async (t) => {
+  const { root, saver, base, remote } = await project(t);
+  await saver.save();
+  const other = createSaver({ projectDir: root, run: RUN, remote, token: TOKEN, base });
+  await put(root, "a.txt", "two\n");
+  await Promise.all([saver.save({ send: false }), other.save({ send: false })]);
+  const kept = (await saver.heads()).main;
+  await put(root, "a.txt", "three\n");
+  await saver.save();
+  await git(root, "merge-base", "--is-ancestor", kept, (await saver.heads()).main);
+  assert.equal((await saver.confirm()).ok, true);
 });
 });

@@ -24,3 +24,21 @@ Feature: Prove the machine before the item starts
     Given a token that Claude refuses
     When the machine is proven
     Then the run ends before the item starts
+
+  @executable @bug @finding-F-11
+  Scenario: A push key whose answer was lost is removed
+    Given a push key that was added although its answer never came
+    When the setup fails
+    Then no push key of that run is left
+
+  @executable @bug @finding-F-18
+  Scenario: Nothing starts without the operator's word
+    Given a machine that is ready, and a connection that broke before the operator's machine heard so
+    When the wait for its word is over
+    Then no work has started
+
+  @executable @bug @finding-F-26
+  Scenario: A key list that cannot be read is not an empty one
+    Given a list of push keys that cannot be read
+    When a run is cleaned up
+    Then the operator is told that the key was not removed, and can try again

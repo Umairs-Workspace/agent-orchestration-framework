@@ -1,0 +1,4 @@
+#!/bin/bash
+# A stand-in ssh: the VM is a folder. With no such folder, or one marked as down, nobody answers.
+[ -d "$VM_HOME" ] && [ ! -e "$VM_HOME/down" ] || { echo "ssh: connect to host test-vm port 22: Operation timed out" >&2; exit 255; }
+cd "$VM_HOME" && HOME="$VM_HOME" exec bash -c "${@: -1}"

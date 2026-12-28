@@ -1,0 +1,112 @@
+---
+doc: verification
+---
+# 255 · Run a work item in the cloud — Verification
+
+## Verification evidence
+
+All of this ran on 2026-12-28, on the source as accepted.
+
+### 00 to 04 — the cases that need no machine
+
+- **`yarn workspace @aof/cloud test:linux`**: the 11 files of `packages/cloud/test/` in a Linux container, Node 24.14.1: 96 passed, 0 failed, 30 s.
+  Linux is what a VM runs.
+
+| Suite | Cases | verifies → |
+|---|---|---|
+| `check`, `settings` | 6 | `00/tasks/00` |
+| `pool` | 7 | `00/tasks/01` |
+| `run`, `push-key` | 11 | `01/tasks/00`, `01/tasks/01` |
+| `supervisor`, `exec` | 7 | `02/tasks/00`, `02/tasks/01` |
+| `supervisor-secrets` | 4 | `01/tasks/01`, `02/tasks/02`, `03/tasks/01` |
+| `supervisor-keeps` | 5 | `01/tasks/01`, `02/tasks/00`, `02/tasks/02` |
+| `save` | 23 | `03/tasks/00`, `03/tasks/01` |
+| `collect` | 33 | `02/tasks/01`, `04/tasks/00`, `04/tasks/01`, `04/tasks/02` |
+
+- On this Mac nine of the 11 files passed as well. In `supervisor` and `supervisor-keeps` three cases each ran out of time. macOS was holding back every
+  new program: `node -e 1` alone took 149 s.
+
+### 01 to 04 — real machines, as far as containers are real
+
+- **`yarn workspace @aof/cloud test:container`**: 5 passed, 0 failed, 227 s. SSH, git, the installed aof, its loop and the pool's rules are real. Claude is a
+  stand-in, and the pool is Docker. `verifies → 01/tasks/01, 02/tasks/01, 03/tasks/00, 04/tasks/00, 04/tasks/01`
+
+| Measured | Result |
+|---|---|
+| Preparing a machine with nothing on it, beside another | 133 s |
+| Preparing it again | 3 s |
+| Work lost when a VM is killed just before a save, saving every 10 s | 12.0 s in the main checkout and in a lane |
+| The same, once that VM was started again and collected | 1.0 s and 1.0 s |
+
+### 00 to 04 — the controls and the rest of the product
+
+- **`aof test … --item 255`** on the five files of `test/arch/cloud/` and `test/command/command-core-contract.test.mjs`: passed.
+  `node --test packages/core/test/application.test.mjs`: 4 passed.
+- `test/arch/testing/acd-source-directory-budget.test.mjs` and `test/bundle/yarn-installation.test.mjs` fail, each for one cause that a clean copy of commit
+  `2a80ee46` has too: `packages/work/src/guardrails` holds 11 files with a limit of 10, and `packages/work-loop/src/commands/drive.mjs` imports
+  `node:child_process` and `node:util`. Neither is in this milestone's code. Both have to be settled before 255 itself can be accepted.
+
+## Fitness functions
+
+| id | enforced by | result | red probe |
+|---|---|---|---|
+| FF-01 | `test/arch/cloud/acd-cloud-pool-is-declared.test.mjs` | GREEN | Wrote `runner-hold` into the supervisor in place of the declared command: "vm/supervisor.mjs:… names runner-hold" |
+| FF-02 | `test/arch/cloud/acd-cloud-config-is-machine-only.test.mjs` | GREEN | 3 plants. Read the `cloud` key from the project's config in `run.mjs`: "run.mjs: reads a "cloud" key" |
+| FF-03 | `test/arch/cloud/acd-cloud-destroys-after-push.test.mjs` | GREEN | 31 plants, the reviewer's among them. Trusted a confirmed log without asking the VM: "collect.mjs: calls work safe because row.confirmed". Added `-Force`: "pool.mjs: uses -Force" |
+| FF-04 | `test/arch/cloud/acd-cloud-secrets-stay-in-memory.test.mjs` | GREEN | 4 plants. Gave the push key to `ssh-add` as an argument: "vm/supervisor.mjs: exec() is given pushKey" |
+| FF-05 | `test/arch/cloud/acd-cloud-saves-leave-the-loop-alone.test.mjs` | GREEN | 5 plants. Wrote a save to a branch: "writes refs/heads/${name}". Dropped `--no-optional-locks`: "lets git status write an index" |
+
+## Findings
+
+F-01 to F-15 come from an independent review of stories 00 to 04 on 2026-12-28. The reviewer demonstrated F-01 to F-04 with scripts. F-16 and
+F-17 turned up while those were being fixed. F-18 to F-29 come from a second independent review, of the fixes, and F-30 to
+F-32 from a third look by the same reviewer, and F-33 to F-35 from a fourth. F-36 is from the container suite. No earlier finding in the stream has the same cause.
+
+| id | observed | type | severity | triage | routed-to | status |
+|---|---|---|---|---|---|---|
+| F-01 | `collect` destroyed a VM whose saves were failing, and said its work had been fetched | defect | high | blocker | 255/04, 255/03 | closed |
+| F-02 | A VM that was stopped, stopping or pending, or whose lease had run out, counted as gone and was destroyed with work that was never pushed | defect | high | blocker | 255/04, 255/02 | closed |
+| F-03 | A second `collect` kept the old branch, left out the later work and destroyed the VM | defect | high | blocker | 255/04 | closed |
+| F-04 | A second `collect` replaced work fetched from the VM with older work from the work repository | defect | high | blocker | 255/04 | closed |
+| F-05 | A run whose work held the Claude token gave up its VM at once, while its status promised 12 hours. The promise could also outlast the lease | defect | high | blocker | 255/02 | closed |
+| F-06 | The supervisor died silently when it could not write its status | defect | high | blocker | 255/02 | closed |
+| F-07 | A git repository inside the work was saved as an empty pointer, and reported as saved | defect | high | blocker | 255/03 | closed |
+| F-08 | `run` did not check that the work repository is private and has Actions off. Only `check` did | defect | medium | blocker | 255/01 | closed |
+| F-09 | `collect --pr` pushed a changed CI workflow, which GitHub runs, before anybody had seen its name | defect | medium | blocker | 255/04 | closed |
+| F-10 | The job can use the push key through the agent's socket. The scenario and ADR-007 said it could not | design-gap | medium | the claim is corrected, and what limits the risk is written down | ADR-007, 255/02 | closed |
+| F-11 | A push key whose id was never recorded was never removed | defect | medium | blocker | 255/01, 255/04 | closed |
+| F-12 | Another run can write this run's log, and a log that said "ended" was enough to destroy a VM that was at work | defect | high | blocker | 255/04 | closed |
+| F-13 | A command that ran out of time left what it had started running, and its caller waited for that | defect | medium | blocker | 255/02 | closed |
+| F-14 | Part of the token could reach the status when a line was cut. Terminal codes from a VM were printed. A branch named `constructor` broke `status`. Risky files in an unmerged lane were not named | defect | low | fixed with the rest | 255/02, 255/04 | closed |
+| F-15 | A run was called failed just after it had started. A moved item passed as committed. Ctrl+C did nothing while waiting for a VM | defect | low | fixed with the rest | 255/01, 255/02 | closed |
+| F-16 | One file that git could not read stopped the whole checkout from being saved | defect | high | blocker | 255/03 | closed |
+| F-17 | The container suite started five machines at once, and all five cases ran out of time | test-gap | low | two at a time | 255/01 | closed |
+| F-18 | When the connection broke at the last step of set-up, the run was recorded as failed while the VM started the work. `collect` then destroyed that VM without asking it | defect | high | blocker | 255/04, 255/01 | closed |
+| F-19 | A log that said `failed` was enough to destroy a VM that was at work: F-12 by another way | defect | high | blocker | 255/04 | closed |
+| F-20 | Stashed work and a folder git could not open were neither saved nor named. A file kept by Git LFS was saved as a pointer | defect | high | blocker | 255/03 | closed |
+| F-21 | `run` on a full pool let the pool destroy a stopped VM that held uncollected work | defect | high | blocker | 255/01, ADR-003 | closed |
+| F-22 | One unanswered question to the pool made `collect` trust the log about a VM that was up | defect | high | blocker | 255/04 | closed |
+| F-23 | Two hand-overs at once could leave a run that no later `collect` accepted | defect | medium | blocker | 255/03, 255/02 | closed |
+| F-24 | `collect --pr` could publish the older branch and not mention the later work | defect | medium | blocker | 255/04 | closed |
+| F-25 | A run without a readable status was `running` for ever. `collect` said to stop a run that `stop` called ended | defect | low | fixed with the rest | 255/02 | closed |
+| F-26 | A key list that could not be read counted as empty, so a key could be left behind | defect | medium | fixed with the rest | 255/01 | closed |
+| F-27 | Terminal codes still reached the terminal through a refusal. Once the token was replaced, nothing kept work that held the old one from being published | defect | medium | fixed with the rest | 255/04 | closed |
+| F-28 | The control for ADR-003 passed with six of the reviewer's seven violations planted | test-gap | high | blocker | FF-03 | closed |
+| F-29 | Smaller points: a failing `ps` read as "nothing runs", the lease counted from before the wait for a VM, a VM's new address was dropped, and a timeout could end a stranger's process | defect | low | fixed with the rest | 255/01, 255/02 | closed |
+| F-30 | The warning about a Git LFS file in a stash or a removed lane was forgotten by the next saver, and the VM was destroyed. A file with its real content in it was taken for a pointer, and the advice was to remove it | defect | high | blocker | 255/03, 255/04 | closed |
+| F-31 | When only the VM knew that its work had held the token, a later `collect --pr` published it | defect | high | blocker | 255/04 | closed |
+| F-32 | A stash of new files was shown as "0 files changed", and its risky files were not named | defect | medium | fixed with the rest | 255/04 | closed |
+| F-33 | When the hand-over was the first to find the token in the work, nothing remembered it. Once the token was replaced, `collect --pr` published the old one | defect | high | blocker | 255/04 | closed |
+| F-34 | A save that had failed for a moment was reported with the advice to destroy the VM, though running `collect` again brings the work home | defect | high | blocker | 255/04 | closed |
+| F-35 | Smaller points: one `git` started for each small changed file, a Git LFS pointer named when it had only moved, a repository named after its lane had gone, and a go that could arrive as the VM gave up waiting | defect | low | fixed with the rest | 255/03, 255/02 | closed |
+| F-36 | Two container cases failed because macOS held back the `node` of the stand-in pool for more than two minutes. `aof cloud` said the VM was still there and to run it again | test-gap | low | the stand-in pool answers inside the suite | 255/01 | closed |
+
+Every finding is closed by a fix with its own scenario, except these. F-10 was a wrong claim, now corrected in ADR-007 and in 02's scenario. F-17
+and F-36 were in the container suite. F-28 was in control FF-03, which now fails on all the planted violations. F-29 and part of F-35 have
+no scenario of their own.
+
+## Accept decision
+
+- **255/00 to 255/04: accepted**, 2026-12-28, at the operator's request to verify them. Every scenario has passing evidence, and the last review
+  found no way for `aof` itself to destroy the only copy of work.
+- **255: open.** 05 to 07 are not refined yet, and 08 and 09 are not started. No run has used a real pool VM, a real Claude or GitHub: that is 08.

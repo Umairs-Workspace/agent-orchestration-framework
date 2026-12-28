@@ -107,6 +107,20 @@ someone else: a stopped VM loses its holder. At the cap, refuse and say who hold
 first, waits for SSH, and exits 3 with no JSON when that times out. So a failed setup also looks for a VM
 by its holder and releases it.
 
+**Changed after review (2026-12-28).** "Confirmed" was decided from the run's log, and a VM that was stopped, or whose lease had
+run out, counted as gone. Both destroyed work that existed nowhere else. The rule is now this: *a VM goes only when this machine holds
+every commit the VM has, or when the pool no longer lists it.*
+- While the VM is up, `collect` asks it over SSH (`vm/hand-over.mjs`). It answers from its own processes and repository, makes a last save if
+  nothing looks after the run any more, and names its commits. `collect` fetches what is missing and checks that each one arrived.
+- A VM that is up and cannot be reached is kept. So is one that stopped without a confirmed end. The operator is told how to go on.
+- A pool that does not answer removes nothing.
+- A run recorded as `failed` may have begun, when the connection broke at the last step. The VM now starts the item only once the
+  operator's machine has said go, and `collect` treats a set-up as failed only when no work can have started.
+- *A full pool.* This decision had `create` destroy the longest-stopped VM after saying so. A stopped VM may now be holding work on purpose, so
+  `run` refuses while one of this machine's uncollected runs has a stopped VM.
+- A stopped VM whose log says it ended confirmed is destroyed on the log's word. Any run's key can write a log, so another run could forge that.
+  It would have to do so in the time between that VM stopping and `collect`.
+
 **Consequences.** Nothing leaks between projects. Each run pays for boot and setup until the image includes
 them (ADR-005).
 
@@ -167,6 +181,17 @@ and a credential to do it. Pushing to the project itself is a poor fit:
 - *When the last push never arrived, `collect` fetches from the VM over SSH.* If it cannot, the VM and its key stay.
 - *`cloud.workRepo` may also be `{ url, addKey, listKeys, removeKey }`*, for a host that is not GitHub. The container
   tests use it.
+
+**Changed after review (2026-12-28).**
+- *What `collect` fetches only moves forward.* It lands in `refs/aof/cloud-incoming/<run>/` first. The branch follows later work until the
+  operator checks it out or changes it. After that, later work comes on a branch beside it.
+- *A save tells what it could not take in* (`unsaved`) from what it could not send. A git repository inside the work, a file or folder git cannot
+  read, and a file kept by Git LFS are named, and the rest is saved. Such a run is never confirmed, so its VM waits for the operator.
+- *Stashes are saved*, each as a lane. *Files that `.gitignore` leaves out are not*, and go with the VM.
+- *`run` refuses an unfit work repository*, as `check` does. Before, only `check` looked.
+- *A push key is removed by its title*, so one whose answer was lost goes too.
+- *`collect --pr` does not publish a changed CI workflow the first time.* GitHub runs it as soon as it is pushed. It names the files, and
+  publishes when it is run again.
 
 **Alternatives considered.**
 - *Push straight to the project.* One step fewer, with the three problems above. `cloud.workRepo` could name the
@@ -243,6 +268,10 @@ look quiet. It also stops after 12 hours unless held. `aof work start` exits 0 e
 five minutes apart, so the time limit is a real one. When the pool cannot be asked, `status` says `unknown`. It says
 `lost` only when the pool answers and the VM is not there.
 
+**Changed after review (2026-12-28).** The 12-hour wait never goes past the lease, and work that holds the Claude token gets the same
+wait. A status that cannot be written is logged, and the run goes on. A VM whose supervisor has died is recognised when it is asked,
+and `collect` can then fetch from it.
+
 **Consequences.** `status` reads the work repository first, so it answers after the VM has gone. It names the time
 by which work must be fetched only when the final push failed.
 
@@ -264,6 +293,11 @@ this approach and asked for the pushes, so the pool's handover should record the
   the operator's environment.
 - The supervisor searches every commit and log for the token before pushing it (ADR-004). `collect` searches again,
   and refuses `--pr` if it finds one.
+
+**Changed after review (2026-12-28).** This decision and its test said the job has no way to the push key. That was wrong. The job runs as the
+same user as the supervisor, so it can find the agent's socket and push with the key, though it can't read the key. It is only not told of it. A
+second user would not help while the first can use `sudo`. What limits it is that the key opens one repository with Actions off,
+that `collect` refuses a rewritten branch, and that no VM is destroyed on a log's word while it is up.
 
 **What this does not prevent.** The agent can read its own token and has open internet access. Text it reads
 could trick it into sending the token out, or into writing rubbish to the work repository. The limits on that are the
@@ -328,6 +362,6 @@ if the check stays quiet.
 |---|---|---|---|
 | FF-01 | No source file under `packages/` names AWS, EC2 or a particular pool in cloud code | `test/arch/cloud/acd-cloud-pool-is-declared.test.mjs` | ADR-002 |
 | FF-02 | The `cloud` key is read from the machine's config only | `test/arch/cloud/acd-cloud-config-is-machine-only.test.mjs` | ADR-002 |
-| FF-03 | A VM is destroyed only after its work is confirmed pushed, or after a failed setup, and never with force | `test/arch/cloud/acd-cloud-destroys-after-push.test.mjs` | ADR-003 |
+| FF-03 | A VM is destroyed only when this machine holds its work, when its end was confirmed, or after a failed setup, and never with force | `test/arch/cloud/acd-cloud-destroys-after-push.test.mjs` | ADR-003 |
 | FF-04 | Neither secret reaches an argument list, a file or a log | `test/arch/cloud/acd-cloud-secrets-stay-in-memory.test.mjs` | ADR-007 |
 | FF-05 | A save covers every worktree and never moves HEAD, the index or a branch the loop uses | `test/arch/cloud/acd-cloud-saves-leave-the-loop-alone.test.mjs` | ADR-004 |

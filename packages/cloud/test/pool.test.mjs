@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createPool, holderFor } from "../src/pool.mjs";
+import { exec as realExec } from "../src/exec.mjs";
+import { createPool as createRealPool, holderFor } from "../src/pool.mjs";
+import { askScriptedPool } from "./support/scripted-pool.mjs";
 import { scriptedPool, vm } from "./support/fixtures.mjs";
 
 const holder = "aof:app:253-01:1227-1542-k3f9";
+
+// The scripted pool answers in this process: macOS can hold a new `node` back for minutes.
+const createPool = (commands) => createRealPool(commands, { exec: async (argv, options) => (argv[1]?.endsWith("scripted-pool.mjs") ? askScriptedPool(argv.slice(2)) : realExec(argv, options)) });
 
 test("a holder names the project, the item and the run, in the letters the pool allows", () => {
   assert.equal(holderFor({ project: "app", ref: "253/01", run: "1227-1542-k3f9" }), holder);

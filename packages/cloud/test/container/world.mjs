@@ -7,7 +7,9 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { createCloudCommands } from "../../src/commands.mjs";
-import { exec, said } from "../../src/exec.mjs";
+import { exec as realExec, said } from "../../src/exec.mjs";
+import { askPool } from "./docker-pool.mjs";
+import { askKeys } from "./git-host-keys.mjs";
 
 export const IMAGE = "aof-cloud-test-vm";
 export const TOKEN = "dummy-token-for-tests-only";
@@ -17,6 +19,14 @@ const repo = path.resolve(here, "../../../..");
 
 // One tree is one commit, so a machine prepared for it is still prepared for it next time.
 const WHEN = "2026-01-01T00:00:00Z";
+
+// The pool and the key commands answer in this process. Everything else is a real program.
+let keyHost = null;
+function exec(argv, options) {
+  if (argv[0] === "docker-pool") return askPool(argv.slice(1));
+  if (argv[0] === "git-host-keys") return askKeys(keyHost, argv.slice(1));
+  return realExec(argv, options);
+}
 
 export async function must(argv, options) {
   const result = await exec(argv, { timeoutMs: 15 * 60_000, ...options });
@@ -65,8 +75,9 @@ export async function createWorld({ project: fill = async () => {}, pace = {} } 
   const poolConfig = at("pool.json");
   const writePool = (fields = {}) => writeFile(poolConfig, JSON.stringify({ pool: label, image: IMAGE, authorizedKey, identity: at("id"), gitHostPort: port, claudeVersion: CLAUDE_VERSION, ...fields }));
   await writePool();
-  const pool = (...words) => [process.execPath, path.join(here, "docker-pool.mjs"), poolConfig, ...words];
-  const keys = (...words) => [process.execPath, path.join(here, "git-host-keys.mjs"), ...words, "--", ...hostWords, `ssh://ubuntu@127.0.0.1:${port}`];
+  const pool = (...words) => ["docker-pool", poolConfig, ...words];
+  keyHost = [...hostWords, `ssh://ubuntu@127.0.0.1:${port}`];
+  const keys = (...words) => ["git-host-keys", ...words];
   await writeFile(at("aof.config.json"), JSON.stringify({ cloud: {
     workRepo: { url: `ssh://ubuntu@127.0.0.1:${port}/home/ubuntu/work.git`, addKey: keys("add", "{title}", "{key}"), listKeys: keys("list"), removeKey: keys("remove", "{id}") },
     claudeToken: ["echo", TOKEN],
@@ -76,7 +87,7 @@ export async function createWorld({ project: fill = async () => {}, pace = {} } 
   const steps = [];
   let last = Date.now();
   const log = (line) => { steps.push([line, Date.now() - last]); last = Date.now(); if (process.env.SHOW_STEPS) console.error(`${new Date().toISOString().slice(11, 19)} ${line}`); };
-  const commands = createCloudCommands({ configPath: at("aof.config.json"), cloudRoot: at("cloud"), aofSource: at("aof"), log, pace });
+  const commands = createCloudCommands({ configPath: at("aof.config.json"), cloudRoot: at("cloud"), aofSource: at("aof"), exec, log, pace });
   const containers = async () => (await must(["docker", "ps", "-aq", "--filter", `label=aof.cloud.pool=${label}`])).split("\n").filter(Boolean);
   return {
     dir, project, aof: at("aof"), git, steps, writePool, containers, sshWords, host: (command) => must(["docker", "exec", "-u", "ubuntu", "-e", "HOME=/home/ubuntu", box, "bash", "-c", `cd ~ && ${command}`]), poolCommand: async (...words) => JSON.parse(await must(pool(...words))),

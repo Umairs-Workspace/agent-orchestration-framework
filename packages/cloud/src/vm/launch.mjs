@@ -9,7 +9,8 @@ export async function launch(payload, { env = process.env } = {}) {
   const { runDir } = JSON.parse(payload);
   mkdirSync(path.join(runDir, "log"), { recursive: true });
   const out = openSync(path.join(runDir, "log", "supervisor.txt"), "a");
-  const child = spawn(process.execPath, [fileURLToPath(new URL("./supervisor.mjs", import.meta.url))], { detached: true, cwd: runDir, env, stdio: ["pipe", out, out, "ipc"] });
+  // The run's folder is there for whoever asks this machine whether that run is still looked after.
+  const child = spawn(process.execPath, [fileURLToPath(new URL("./supervisor.mjs", import.meta.url)), runDir], { detached: true, cwd: runDir, env, stdio: ["pipe", out, out, "ipc"] });
   closeSync(out);
   child.stdin.end(payload);
   const answer = await new Promise((resolve) => {

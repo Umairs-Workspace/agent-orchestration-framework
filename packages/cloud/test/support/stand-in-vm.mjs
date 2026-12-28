@@ -10,6 +10,7 @@ import { createPushKey } from "../../src/push-key.mjs";
 import { launch } from "../../src/vm/launch.mjs";
 
 export const TOKEN = "dummy-token-for-tests-only";
+const handOverScript = fileURLToPath(new URL("../../src/vm/hand-over.mjs", import.meta.url));
 const standIns = fileURLToPath(new URL("./bin/", import.meta.url));
 
 const git = async (cwd, ...args) => {
@@ -18,7 +19,7 @@ const git = async (cwd, ...args) => {
   return result.stdout.trim();
 };
 
-export async function standInVm(t, { job, itemStatus = "in-progress", questions = [], goodToken = TOKEN, pace = {}, hours = 1 } = {}) {
+export async function standInVm(t, { job, itemStatus = "in-progress", questions = [], goodToken = TOKEN, pace = {}, hours = 1, leaseUntil = null } = {}) {
   const home = await mkdtemp(path.join(os.tmpdir(), "acv-"));
   const started = [];
   // The supervisor goes first: it is still writing here for a moment after its result is pushed.
@@ -43,18 +44,20 @@ export async function standInVm(t, { job, itemStatus = "in-progress", questions 
   await git(projectDir, "commit", "-qm", "first");
 
   const run = "1227-1542-k3f9";
-  const payload = { run, ref: "253/01", project: "app", home, runDir, projectDir, remote, base: await git(projectDir, "rev-parse", "HEAD"), hostKeys: [], hours, keepAwake: [path.join(bin, "runner-hold"), "{minutes}m"],
+  const payload = { run, ref: "253/01", project: "app", home, runDir, projectDir, remote, base: await git(projectDir, "rev-parse", "HEAD"), hostKeys: [], hours, leaseUntil: leaseUntil ?? new Date(Date.now() + 86_400_000).toISOString(), keepAwake: [path.join(bin, "runner-hold"), "{minutes}m"],
     token: TOKEN, pushKey: createPushKey("test").privateKey, pace: { tickMs: 50, saveMs: 1_500, sessionsMs: 1_500, holdMs: 500, stopMs: 1_000, retryMs: 1_500, keepMs: 60_000, ...pace } };
   const branch = (name) => `refs/heads/aof/cloud/${run}/${name}`;
   const status = async () => { const { code, stdout } = await exec(["git", "show", `${branch("log")}:status.json`], { cwd: remote }); return code === 0 ? JSON.parse(stdout) : null; };
   const read = (name) => readFile(path.join(home, name), "utf8").catch(() => "");
   return {
     home, projectDir, remote, runDir, payload, status, read,
-    async launch() {
+    async launch({ go = true } = {}) {
       const answer = await launch(JSON.stringify(payload), { env: { ...process.env, HOME: home } });
       started.push(answer.pid);
+      if (answer.ok && go) await writeFile(path.join(runDir, "go"), "");
       return answer;
     },
+    handOver: async (token = null) => JSON.parse((await exec([process.execPath, handOverScript, runDir, projectDir], { input: JSON.stringify({ run, ref: payload.ref, base: payload.base, token }) })).stdout),
     show: async (name, file) => (await exec(["git", "show", `${branch(name)}:${file}`], { cwd: remote })).stdout,
     files: async (name) => (await exec(["git", "ls-tree", "-r", "--name-only", branch(name)], { cwd: remote })).stdout,
     async until(test, what, ms = 40_000) {

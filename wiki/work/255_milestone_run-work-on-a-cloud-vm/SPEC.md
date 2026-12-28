@@ -59,11 +59,11 @@ Out of scope:
 
 The VM route, written after the build from commit `223e8783`:
 
-- [ ] `00_story_lease-a-vm-and-give-it-back` — Lease a VM and give it back.
-- [ ] `01_story_get-the-machine-ready` — Get the machine ready.
-- [ ] `02_story_run-the-item-alone` — Run the item with nobody there.
-- [ ] `03_story_save-as-it-goes` — Save the work as it goes.
-- [ ] `04_story_bring-the-work-home` — Bring the work home.
+- [x] `00_story_lease-a-vm-and-give-it-back` — Lease a VM and give it back.
+- [x] `01_story_get-the-machine-ready` — Get the machine ready.
+- [x] `02_story_run-the-item-alone` — Run the item with nobody there.
+- [x] `03_story_save-as-it-goes` — Save the work as it goes.
+- [x] `04_story_bring-the-work-home` — Bring the work home.
 
 Claude's cloud, to be refined next:
 
@@ -81,3 +81,20 @@ Improving the VM route:
 - Spike 245, and stories 247 and 248: an unattended run works on a fresh Linux machine.
 - Story 246: `/aof:start` completes an item in one session.
 - The VM pool in voice-vox-infra: `docs/handover/aof-vm-pool.md` there.
+
+## Testing
+
+Regression: targeted
+Rationale: The change is one new package and its five controls. The rest of the product meets it in four places: the list of commands, the assembled application, the installed package and the source folder budget. Each of those has a suite.
+The package's own tests are native `node:test` files, which `aof test` does not select, and its container suite needs Docker. Both are run
+directly, with `yarn workspace @aof/cloud test:linux` and `yarn workspace @aof/cloud test:container`, as is `packages/core/test/application.test.mjs`.
+VERIFICATION.md records them.
+
+- Suite: test/arch/cloud/acd-cloud-config-is-machine-only.test.mjs
+- Suite: test/arch/cloud/acd-cloud-destroys-after-push.test.mjs
+- Suite: test/arch/cloud/acd-cloud-pool-is-declared.test.mjs
+- Suite: test/arch/cloud/acd-cloud-saves-leave-the-loop-alone.test.mjs
+- Suite: test/arch/cloud/acd-cloud-secrets-stay-in-memory.test.mjs
+- Suite: test/arch/testing/acd-source-directory-budget.test.mjs
+- Suite: test/command/command-core-contract.test.mjs
+- Suite: test/bundle/yarn-installation.test.mjs

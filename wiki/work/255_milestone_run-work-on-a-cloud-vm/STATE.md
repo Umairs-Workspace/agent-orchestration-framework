@@ -9,7 +9,8 @@ Framed on 2026-12-27, and the VM route was built inline the same day from HANDOV
 asked for the finished VM work to be written up as stories, and for Claude's own cloud to be added beside it. The VM route is kept and
 improved.
 
-- **00 to 04** are the VM route as built, in commit `223e8783`. They are `in-review`. Next: `aof:verify`.
+- **00 to 04** are the VM route, built in commit `223e8783` and accepted on 2026-12-28. Reviews that day found ways to lose work, and all of them were
+  fixed first. VERIFICATION.md has the findings.
 - **05 to 07** are Claude's cloud. They have no contract yet. Next: `aof:refine 255/05`, which settles ADR-009.
 - **08 and 09** improve the VM route.
 
@@ -20,8 +21,8 @@ design, under "Changed while building". The five controls are in `test/arch/clou
 | Part | Where |
 |---|---|
 | The operator's side | `packages/cloud/src/`: `run`, `observe` (status, logs, stop), `collect`, `pool`, `work-repository`, `prepare` |
-| The VM's side | `packages/cloud/src/vm/`: `launch`, `supervisor`, `save` |
-| Tests without machines | `packages/cloud/test/`, 52 cases |
+| The VM's side | `packages/cloud/src/vm/`: `launch`, `supervisor`, `save`, `hand-over` |
+| Tests without machines | `packages/cloud/test/`, 96 cases, `yarn workspace @aof/cloud test:linux` |
 | Tests in containers | `packages/cloud/test/container/`, 5 cases, `yarn workspace @aof/cloud test:container` |
 
 ## Notes & decisions in flight
@@ -71,31 +72,21 @@ and `collect` on real work, and a longer one follows. A project whose board need
 - An aof story whose tests start a terminal needs `node-pty` compiled in its checkout on Linux.
   `scripts/prepare-worktree.mjs` leaves that out on purpose, so pick a live story that does not need it, or decide
   whether a VM should compile it.
-- A VM whose supervisor dies stays `running`, with "last reported N minutes ago", until its keep-awake ends
-  (90 minutes) and it stops. Then it is `lost`. Nothing ends it sooner.
-- On this Mac, macOS holds back new `node` processes for up to a minute when many start. The two supervisor suites take
-  about a minute here and seconds on Linux, close to the runner's 90-second limit for one file.
+- A VM whose supervisor dies says "last reported N minutes ago" for ten minutes. After that `status` asks the VM, and calls the run `lost`.
+- On this Mac, macOS can hold back a new `node` for minutes when many start. The supervisor suites then run out of time. On Linux they take seconds.
 
 ## Verification
 
-Measured on 2026-12-27, with containers on this Mac (x86_64, Docker, Node 20 image):
+VERIFICATION.md has the evidence of 2026-12-28. What only the first build measured, on 2026-12-27:
 
 | What | Result |
 |---|---|
-| Preparing a machine with nothing on it | 52 to 75 s alone. With four others beside it, 114 s, and 287 s when the Mac was also busy with other tests |
-| Preparing it again | 2 to 4 s |
-| A run with nobody present | `aof work start --autonomous` finished a chore. The run was `done`, and its commit and its uncommitted file both came back. The VM and the key were gone. Claude was a stand-in that ran a script |
-| Work lost when a VM is killed just before a save, saving every 2 minutes | 105.7 s in the main checkout and 105.7 s in a lane. `status` said `lost` |
-| The same, saving every 10 s | 9.3 s and 9.3 s, and 13.3 s and 13.3 s on the busy Mac |
-| A push key that stops working in the middle | The run ended `stopped`, and `collect` fetched the last work from the VM over SSH |
-| A project whose own preparation fails | `failed` at `project-prepare`, with no VM and no key left |
+| Work lost when a VM is killed just before a save, saving every 2 minutes | 105.7 s in the main checkout and 105.7 s in a lane |
 | The real Claude Code (2.1.358) with a made-up token | It installed in about 13 s and refused the token (401). The run `failed` at `claude-sign-in`, with no VM and no key left |
-| The token | In no commit of the work repository after a run |
-| The five controls | Pass on the source, and fail on each of the 20 violations planted in it |
 | What `aof cloud` adds to every other `aof` command | 2 modules loaded. The rest load when a cloud command runs |
 
-The architecture, bundle and command suites were run on this work and on the last commit. Every failure that remains is
-also in the last commit, or comes from running the suites in a copied tree without the built UI.
+## Feedback (for retro)
 
-Run again on 2026-12-28, on the same source: the 52 cases that need no machine, and the ten cases of the five controls, all pass. One case each
-in `pool` and `collect` failed when seven files ran at once on a busy Mac, and passed when run alone. The five container cases were not run again.
+- 2026-12-28, verify: two suites in this milestone's test plan are red for reasons outside it. `packages/work/src/guardrails` is one file over its limit, and
+  `packages/work-loop/src/commands/drive.mjs` imports two Node modules its allow-list does not name.
+- 2026-12-28, verify: `yarn workspace @aof/cloud test` gives the whole package 90 seconds, which is too short on this Mac. `test:linux` is not held to that.

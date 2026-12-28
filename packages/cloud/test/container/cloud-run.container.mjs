@@ -52,7 +52,8 @@ before(async () => {
 }, { timeout: 5 * MINUTE });
 after(() => world?.close());
 
-describe("a cloud run", { concurrency: 5, timeout: 12 * MINUTE }, () => {
+// Each case sets up a machine of its own, which takes all the processor there is. More than two at once and they all time out.
+describe("a cloud run", { concurrency: 2, timeout: 25 * MINUTE }, () => {
   test("a fresh machine is prepared, and preparing it again finds everything there", async () => {
     const { vm } = await world.poolCommand("create", "-Holder", "prepare", "-Image", IMAGE);
     const machine = openMachine({ ssh: [...world.sshWords, "ssh://ubuntu@{name}"], vm, knownHosts: path.join(world.dir, "known_hosts") });
@@ -87,7 +88,7 @@ describe("a cloud run", { concurrency: 5, timeout: 12 * MINUTE }, () => {
     assert.equal(kept, "0", "the token is nowhere in the work repository");
   });
 
-  test("a VM that dies half way is a lost run, and at most one save of work goes with it, lanes included", async () => {
+  test("a VM that dies half way is a lost run: at most one save is missing at first, and none once the VM is started again", async () => {
     const { run, vm } = await world.verb("run", { ref: "02" });
     await until(async () => (await statusOf(run)).branches["lane-lane"], "a lane was saved");
     // Just before the next save, when the most is at stake.
@@ -100,7 +101,16 @@ describe("a cloud run", { concurrency: 5, timeout: 12 * MINUTE }, () => {
     const lost = [await last(result.branch), await last(result.lanes[0].ref)];
     console.log(`lost with a save every ${SAVE_MS / 1000} s: main ${lost[0].toFixed(1)} s, lane ${lost[1].toFixed(1)} s`);
     for (const seconds of lost) assert.ok(seconds >= 0 && seconds < SAVE_MS / 1000 + 8, `${seconds} s of work was lost`);
-    await gone(run, vm, result.notes);
+    // The VM's disk still has the rest, so it is not destroyed. Started again, it gives that up too.
+    assert.match(result.notes.join("\n"), /has stopped, and may hold work/u);
+    const box = await world.container(vm);
+    assert.notEqual(box, "", "the VM was kept");
+    await must(["docker", "start", box]);
+    const whole = await until(async () => { const again = await world.verb("collect", { run }).catch(() => null); return again?.notes.some((note) => /fetched from the VM/u.test(note)) ? again : null; }, "the VM gave up the rest");
+    const rest = [await last(whole.branch), await last(whole.lanes[0].ref)];
+    console.log(`lost once it was started again: main ${rest[0].toFixed(1)} s, lane ${rest[1].toFixed(1)} s`);
+    for (const seconds of rest) assert.ok(seconds < 3, `${seconds} s of work was lost`);
+    await gone(run, vm, whole.notes);
   });
 
   test("a run whose pushes stop arriving is stopped by hand, and its last work is fetched from the VM", async () => {

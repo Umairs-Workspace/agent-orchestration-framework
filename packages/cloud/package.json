@@ -11,7 +11,8 @@
   ],
   "scripts": {
     "test": "node ../../scripts/test-workspace.mjs @aof/cloud",
-    "test:container": "node --test test/container/cloud-run.container.mjs"
+    "test:container": "node --test test/container/cloud-run.container.mjs",
+    "test:linux": "scripts/test-linux.sh"
   },
   "dependencies": {
     "@aof/contracts": "workspace:*",

@@ -4,7 +4,7 @@ number: 00
 slug: lease-a-vm-and-give-it-back
 title: "Lease a VM and give it back"
 parent: 255
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-28
 updated: 2026-12-28
@@ -12,7 +12,7 @@ schema: 1
 aofVersion: 0.1.0
 depends: []
 reads: [wiki/work/255_milestone_run-work-on-a-cloud-vm/ARCHITECTURE.md#adr-002, wiki/work/255_milestone_run-work-on-a-cloud-vm/ARCHITECTURE.md#adr-003]
-files: [packages/cloud/src/pool.mjs, packages/cloud/src/settings.mjs, packages/cloud/src/check.mjs, packages/cloud/src/exec.mjs, packages/cloud/src/commands.mjs, packages/cloud/src/find-token.mjs, packages/cloud/README.md, packages/cloud/package.json, packages/cloud/test/pool.test.mjs, packages/cloud/test/settings.test.mjs, packages/cloud/test/check.test.mjs, packages/cloud/test/container/docker-pool.mjs, test/arch/cloud/acd-cloud-pool-is-declared.test.mjs, test/arch/cloud/acd-cloud-config-is-machine-only.test.mjs, test/arch/cloud/support.mjs, test/arch/cloud/index.mjs]
+files: [packages/cloud/src/pool.mjs, packages/cloud/src/settings.mjs, packages/cloud/src/check.mjs, packages/cloud/src/exec.mjs, packages/cloud/src/commands.mjs, packages/cloud/src/find-token.mjs, packages/cloud/README.md, packages/cloud/package.json, packages/cloud/test/pool.test.mjs, packages/cloud/test/settings.test.mjs, packages/cloud/test/check.test.mjs, packages/cloud/test/exec.test.mjs, packages/cloud/test/container/docker-pool.mjs, test/arch/cloud/acd-cloud-pool-is-declared.test.mjs, test/arch/cloud/acd-cloud-config-is-machine-only.test.mjs, test/arch/cloud/support.mjs, test/arch/cloud/index.mjs]
 ---
 # 255/00 · Lease a VM and give it back
 

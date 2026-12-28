@@ -29,7 +29,7 @@ describe("the supervisor and its two secrets", { concurrency: 3 }, () => {
     assert.equal(await inLog.show("log", "loop.txt"), "[token removed]\n");
   });
 
-  test("the job gets the Claude token and no way to the push key; neither is in a process's arguments", async (t) => {
+  test("the job is given the Claude token and is not told of the push key; neither is in a process's arguments", async (t) => {
     const vm = await standInVm(t, { job: `env > "$HOME/job-env"; ps -axww -o command > "$HOME/processes"; printf done > "$HOME/item-status"` });
     await vm.launch();
     await ended(vm);
@@ -40,5 +40,12 @@ describe("the supervisor and its two secrets", { concurrency: 3 }, () => {
     assert.ok(processes.includes("supervisor.mjs") && !processes.includes(TOKEN) && !processes.includes("PRIVATE KEY"));
     const kept = await exec(["grep", "-rlE", `${TOKEN}|PRIVATE KEY`, vm.runDir]);
     assert.equal(kept.stdout, "");
+  });
+
+  test("a line that is cut short does not leave half a token in the status", async (t) => {
+    const vm = await standInVm(t, { job: `printf '%0280d%s\\n' 0 "$CLAUDE_CODE_OAUTH_TOKEN"; sleep 4; exit 0` });
+    await vm.launch();
+    const status = await ended(vm);
+    assert.ok(!JSON.stringify(status).includes(TOKEN.slice(0, 8)), status.doing);
   });
 });

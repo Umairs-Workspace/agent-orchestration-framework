@@ -1,5 +1,6 @@
 // `aof cloud ...`: the verbs. Each is a thin face over the module that does the work, and loads it only when it runs:
 // every `aof` command loads this file.
+import { stripVTControlCharacters } from "node:util";
 import { DEFAULT_HOURS, MAX_HOURS, readCloudSetting } from "./settings.mjs";
 
 const LOG_LINES = 40;
@@ -7,6 +8,8 @@ const count = (number, noun) => `${number} ${noun}${number === 1 ? "" : "s"}`;
 const text = { type: "string", minLength: 1 };
 // Setting up takes minutes, so it says where it is. Standard output stays the answer alone.
 const progress = (line) => process.stderr.write(`${line}\n`);
+// File names, reasons and logs come from a VM. None of them may move the cursor over what aof says about them.
+const plain = (shown) => stripVTControlCharacters(shown).replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/gu, "");
 
 export function createCloudCommands({ configPath, cloudRoot, aofSource = null, exec = null, log = progress, pace = {} }) {
   // Every verb starts here, so a machine that is not set up says so before anything else happens.
@@ -14,7 +17,7 @@ export function createCloudCommands({ configPath, cloudRoot, aofSource = null, e
     const setting = await readCloudSetting(configPath);
     const [own, { createPool }, { createWorkRepository }, { createRecords }] = await Promise.all([import("./exec.mjs"), import("./pool.mjs"), import("./work-repository.mjs"), import("./records.mjs")]);
     const start = exec ?? own.exec;
-    return { setting, pool: createPool(setting.pool, { exec: start }), workRepository: createWorkRepository(setting.workRepo, { exec: start }), records: createRecords(cloudRoot), aofSource, cloudRoot, exec: start, log, pace };
+    return { setting, pool: createPool(setting.pool, { exec: start }), workRepository: createWorkRepository(setting.workRepo, { exec: start }), records: createRecords(cloudRoot), aofSource, cloudRoot, exec: start, log: (line) => log(plain(line)), pace };
   }
 
   // `takes` maps each input to its JSON type; `required` names the positional, if the verb needs one.
@@ -22,8 +25,9 @@ export function createCloudCommands({ configPath, cloudRoot, aofSource = null, e
     return {
       id: `cloud:${name}`,
       input: { type: "object", properties: takes, ...(required ? { required: [required] } : {}), additionalProperties: false },
-      run,
-      cli: { route: ["cloud", name], spec: { usage: `aof cloud ${name} ${usage}[--json]`, ...(workspace ? {} : { workspace: false }), flags }, argv, json: (result) => result, render, exit },
+      // A refusal is printed too, and may name a VM's files.
+      run: async (...given) => { try { return await run(...given); } catch (error) { error.message = plain(error.message); throw error; } },
+      cli: { route: ["cloud", name], spec: { usage: `aof cloud ${name} ${usage}[--json]`, ...(workspace ? {} : { workspace: false }), flags }, argv, json: (result) => result, render: (result) => plain(render(result)), exit },
     };
   }
   const runArgument = (positionals) => ({ run: positionals[0] ?? "" });
@@ -117,7 +121,7 @@ function renderRun(row) {
   if (row.doing) lines.push(`  ${row.doing}`);
   if (row.savedAt) lines.push(`  Last saved ${new Date(row.savedAt).toLocaleString()}`);
   lines.push(...row.problems.map((problem) => `  ${problem}`));
-  if (row.fetchBy && row.vmIsUp) lines.push(`  The last push failed. The VM keeps the work until ${new Date(row.fetchBy).toLocaleString()}.`);
+  if (row.fetchBy && row.place === "up") lines.push(`  The last push failed. The VM keeps the work until ${new Date(row.fetchBy).toLocaleString()}.`);
   if (row.collectedAt) lines.push(`  Collected ${new Date(row.collectedAt).toLocaleString()}`);
   else if (row.state === "ended") lines.push(`  aof cloud collect ${row.run}`);
   return lines.join("\n");
@@ -128,7 +132,7 @@ function renderCollected(result) {
     `Run ${result.run} (${result.ref}): ${result.result}.${result.reason ? ` ${result.reason}` : ""}`,
     ...(result.branch ? [`Branch ${result.branch}: ${count(result.commits, "commit")}, ${count(result.files, "file")} changed. Nobody has reviewed it.`] : []),
     ...result.risky.map(({ kind, files }) => `Check before running anything: ${kind} (${files.join(", ")})`),
-    ...result.lanes.map((lane) => `A lane was not merged: ${lane.name}, ${count(lane.files, "file")} changed. It is at ${lane.ref}`),
+    ...result.lanes.map((lane) => `A lane was not merged: ${lane.name}, ${count(lane.files, "file")} changed. It is at ${lane.ref}${lane.stash ? `. It was stashed: \`git stash apply ${lane.ref}\` brings it back` : ""}${lane.risky.map(({ kind, files }) => `\n  Check before running anything: ${kind} (${files.join(", ")})`).join("")}`),
     ...result.notes,
     ...(result.pr ? [`Draft pull request: ${result.pr}`] : []),
   ].join("\n");

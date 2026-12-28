@@ -28,22 +28,69 @@ export function createSaver({ projectDir, run, remote, token, base, env = proces
   const searched = new Set([base]);
   let last = { ok: false };
 
-  const call = (args, options = {}) => exec(["git", "-c", "core.hooksPath=/dev/null", "-c", "gc.auto=0", ...args], { cwd: projectDir, timeoutMs: GIT_TIMEOUT_MS, ...options, env: { ...env, GIT_TERMINAL_PROMPT: "0", ...IDENTITY, ...options.env } });
+  const call = (args, options = {}) => exec(["git", "--no-optional-locks", "-c", "core.hooksPath=/dev/null", "-c", "gc.auto=0", "-c", "add.ignoreErrors=true", ...args], { cwd: projectDir, timeoutMs: GIT_TIMEOUT_MS, ...options, env: { ...env, GIT_TERMINAL_PROMPT: "0", LC_ALL: "C", ...IDENTITY, ...options.env } });
   async function git(args, options) {
     const result = await call(args, options);
     if (result.code !== 0) throw new Error(`git ${args[0]}: ${said(result)}`);
     return result.stdout.trim();
   }
+  // One file that git cannot read must not cost the rest of the tree: git adds what it can and exits 1. A folder it
+  // cannot open is only a warning to it, and it exits 0.
+  let skipped = [];
   const { treeKey } = createTestRecord({
     runBounded: async ({ args, cwd, env: extra }) => {
-      const { code, stdout } = await call(args, { cwd, env: extra });
-      return { outcome: "exited", exitCode: code, stdout };
+      const { code, stdout, stderr } = await call(args, { cwd, env: extra });
+      const partly = args[0] === "add" && code === 1;
+      if (args[0] === "add") skipped = stderr.split("\n").filter((line) => /^error: |could not open directory/u.test(line)).map((line) => line.replace(/^(error|warning): /u, ""));
+      if (partly && skipped.length === 0) skipped = [stderr.trim() || "git could not add everything"];
+      return { outcome: "exited", exitCode: partly ? 0 : code, stdout };
     },
   });
+  // → { tree, skipped }: what git would commit now, and what it could not take in.
   async function treeOf(dir, extra = {}) {
+    skipped = [];
     const answer = await treeKey({ projectRoot: dir, env: { ...env, ...extra } });
     if (!answer.ok) throw new Error(answer.reason);
-    return answer.key;
+    return { tree: answer.key, skipped };
+  }
+  // What a save has only a pointer to: a commit of a repository inside the work, and a file kept by Git LFS. Neither
+  // is sent from here. It is read from the save itself, so it is said again by whoever looks next. What the operator
+  // sent holds its own pointers, and those are theirs. → [{ inside, problem }]; `inside` is a repository's.
+  const pointers = new Map();
+  async function pointersIn(commit) {
+    if (pointers.has(commit)) return pointers.get(commit);
+    const found = [];
+    const small = [];
+    // A stash keeps new files in a commit beside its own.
+    const beside = (await call(["rev-parse", "--verify", "--quiet", `${commit}^3`])).stdout.trim();
+    for (const at of [commit, beside].filter(Boolean)) {
+      const rows = (await git(["diff", "--raw", "--no-abbrev", "--no-renames", "--diff-filter=d", "-z", base, at])).split("\0");
+      for (let row = 0; row + 1 < rows.length; row += 2) {
+        const [, mode, , blob] = rows[row].split(" ");
+        if (mode === "160000") found.push({ inside: true, problem: `${rows[row + 1]} is a git repository of its own, and a save has only the name of its commit` });
+        else small.push([blob, rows[row + 1]]);
+      }
+    }
+    // A pointer is a few lines long. Only what is that short is read, and all of it by one git.
+    const sizes = small.length ? (await git(["cat-file", "--batch-check=%(objectsize)"], { input: small.map(([blob]) => `${blob}\n`).join("") })).split("\n") : [];
+    const short = small.filter((_, at) => Number(sizes[at]) < 1024);
+    const texts = short.length ? await git(["cat-file", "--batch"], { input: short.map(([blob]) => `${blob}\n`).join("") }) : "";
+    const lfs = new Set([...texts.matchAll(/^([0-9a-f]{40,64}) blob \d+\nversion https:\/\/git-lfs\.github\.com\/spec\//gmu)].map(([, blob]) => blob));
+    // One that was sent and has only moved is still the operator's.
+    const sent = lfs.size ? await git(["ls-tree", "-r", base]) : "";
+    for (const [blob, name] of short) if (lfs.has(blob) && !sent.includes(` ${blob}\t`)) found.push({ inside: false, problem: `${name} is kept by Git LFS, and a save has only a pointer to it` });
+    pointers.set(commit, found);
+    return found;
+  }
+  // A submodule that was sent is fine for as long as nothing in it has changed. A commit in it changes its pointer.
+  async function changedInside(dir) {
+    const changed = [];
+    for (const row of (await git(["ls-tree", "-r", "-z", base])).split("\0")) {
+      const inside = row.startsWith("160000 ") ? path.join(dir, row.slice(row.indexOf("\t") + 1)) : null;
+      if (inside == null || !await stat(path.join(inside, ".git")).then(() => true, () => false)) continue;
+      if (await git(["status", "--porcelain"], { cwd: inside }) !== "") changed.push(`${inside} is a submodule with changes, and a save cannot carry them`);
+    }
+    return changed;
   }
   const isAncestor = async (older, newer) => (await call(["merge-base", "--is-ancestor", older, newer])).code === 0;
 
@@ -67,7 +114,7 @@ export function createSaver({ projectDir, run, remote, token, base, env = proces
     return lanes.get(dir);
   }
 
-  // What there is to save now: the main checkout, each linked worktree, and any branch whose worktree has
+  // What there is to save now: the main checkout, each linked worktree, each stash, and any branch whose worktree has
   // gone while it still holds commits that no save has.
   async function sources(problems) {
     const main = await realpath(projectDir);
@@ -91,6 +138,12 @@ export function createSaver({ projectDir, run, remote, token, base, env = proces
       if (living.has(ref)) continue;
       if (await git(["rev-list", "--max-count=1", commit, "--not", ...known]) !== "") found.push({ name: `lane-${slug(ref.slice("refs/heads/".length))}`, commit });
     }
+    // Work that was put aside is on no branch and in no worktree. The newest is refs/stash, and its log has the others.
+    if ((await call(["rev-parse", "--verify", "--quiet", "refs/stash"])).code === 0) {
+      for (const commit of (await git(["log", "--walk-reflogs", "--format=%H", "refs/stash", "--"])).split("\n").filter(Boolean)) {
+        if (await git(["rev-list", "--max-count=1", commit, "--not", ...known]) !== "") found.push({ name: `lane-stash-${commit.slice(0, 10)}`, commit });
+      }
+    }
     return found;
   }
 
@@ -108,7 +161,8 @@ export function createSaver({ projectDir, run, remote, token, base, env = proces
       commit = await git(["commit-tree", tree, ...kept.flatMap((parent) => ["-p", parent]), "-m", `aof cloud: save ${run} ${name}`, ...(head ? ["-m", `${HEAD_TRAILER}: ${head}`] : [])]);
     }
     if (name.includes(token) || await holdsToken(commit)) return { secret: true };
-    await git(["update-ref", `${SAVED}${name}`, commit]);
+    // Only from what it was built on. Two savers would otherwise leave a save that does not hold the other's.
+    await git(["update-ref", `${SAVED}${name}`, commit, previous ?? ""]);
     return { commit };
   }
 
@@ -136,23 +190,32 @@ export function createSaver({ projectDir, run, remote, token, base, env = proces
   }
 
   return Object.freeze({
-    // → { ok, pushed: [names], problems: [text], secret }. It never throws: the work carries on.
-    async save() {
-      const problems = [];
+    // → { ok, pushed: [names], problems: [text], unsaved: [text], secret }. It never throws: the work carries on.
+    // `unsaved` is the part of `problems` that no commit holds. The rest is saved here and has only not been sent.
+    async save({ send = true } = {}) {
+      const unsaved = [];
+      const unsent = [];
       let secret = false;
       let pushed = [];
       try {
-        for (const { name, dir, commit } of await sources(problems)) {
+        const found = await sources(unsaved);
+        for (const { name, dir, commit } of found) {
           try {
             const head = commit ?? await git(["rev-parse", "--verify", "HEAD"], { cwd: dir });
-            const saved = await record(name, commit ? await git(["rev-parse", `${commit}^{tree}`]) : await treeOf(dir), head);
-            if (saved?.secret) { secret = true; problems.push(`${name === "main" ? name : "a lane"} holds the Claude token, so it was not pushed`); }
-          } catch (error) { problems.push(`${name} could not be saved: ${error.message}`); }
+            const { tree, skipped: left } = commit ? { tree: await git(["rev-parse", `${commit}^{tree}`]), skipped: [] } : await treeOf(dir);
+            const saved = await record(name, tree, head);
+            for (const problem of left) unsaved.push(`${name}: ${problem}`);
+            if (dir) unsaved.push(...await changedInside(dir));
+            if (saved?.secret) { secret = true; unsaved.push(`${name === "main" ? name : "a lane"} holds the Claude token, so nothing in it since its last save has left the VM`); }
+          } catch (error) { unsaved.push(`${name} could not be saved: ${error.message}`); }
         }
-        pushed = await push([...(await savedRefs()).keys()].filter((name) => name !== "log"), problems);
-      } catch (error) { problems.push(`nothing could be saved: ${error.message}`); }
-      const clean = problems.map((problem) => problem.replaceAll(token, REMOVED));
-      last = { ok: clean.length === 0, pushed, problems: clean, secret };
+        // A repository inside a lane went with that lane's folder. Git LFS keeps its files elsewhere, so they are still here.
+        const gone = (name) => !name.startsWith("lane-stash-") && !found.some((source) => source.name === name && source.dir);
+        for (const [name, commit] of await savedRefs()) if (name !== "log") for (const { inside, problem } of await pointersIn(commit)) if (!(inside && gone(name))) unsaved.push(`${name}: ${problem}`);
+      } catch (error) { unsaved.push(`nothing could be saved: ${error.message}`); }
+      try { if (send) pushed = await push([...(await savedRefs()).keys()].filter((name) => name !== "log"), unsent); } catch (error) { unsent.push(`nothing could be pushed: ${error.message}`); }
+      const clean = (problems) => problems.map((problem) => problem.replaceAll(token, REMOVED));
+      last = { ok: unsaved.length + unsent.length === 0, pushed, problems: clean([...unsaved, ...unsent]), unsaved: clean(unsaved), secret };
       return last;
     },
 
@@ -161,8 +224,9 @@ export function createSaver({ projectDir, run, remote, token, base, env = proces
       const problems = [];
       let redacted = false;
       let pushed = [];
-      const copy = await mkdtemp(path.join(os.tmpdir(), "aof-cloud-log-"));
+      let copy = null;
       try {
+        copy = await mkdtemp(path.join(os.tmpdir(), "aof-cloud-log-"));
         for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
           if (!entry.isFile()) continue;
           const file = path.join(entry.parentPath, entry.name);
@@ -174,11 +238,14 @@ export function createSaver({ projectDir, run, remote, token, base, env = proces
           await writeFile(target, clean);
         }
         const gitDir = await git(["rev-parse", "--path-format=absolute", "--git-dir"]);
-        await record("log", await treeOf(copy, { GIT_DIR: gitDir, GIT_WORK_TREE: copy }), null);
+        await record("log", (await treeOf(copy, { GIT_DIR: gitDir, GIT_WORK_TREE: copy })).tree, null);
         pushed = await push(["log"], problems);
-      } catch (error) { problems.push(`the log could not be saved: ${error.message}`); } finally { await rm(copy, { recursive: true, force: true }); }
+      } catch (error) { problems.push(`the log could not be saved: ${error.message}`); } finally { if (copy) await rm(copy, { recursive: true, force: true }).catch(() => {}); }
       return { ok: problems.length === 0, pushed, problems: problems.map((problem) => problem.replaceAll(token, REMOVED)), redacted };
     },
+
+    // Every commit this VM has saved, by branch name.
+    heads: async () => Object.fromEntries(await savedRefs()),
 
     // Is the last save, whole, in the work repository? Read from there, not remembered.
     async confirm() {

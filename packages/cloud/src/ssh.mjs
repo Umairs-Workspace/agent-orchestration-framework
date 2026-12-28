@@ -27,6 +27,7 @@ export function openMachine({ ssh, vm, knownHosts, exec = defaultExec }) {
   return Object.freeze({
     call,
     run,
+    destination,
     // The ref is this machine's mailbox there. An image may come with an older, unrelated one, so it is replaced.
     push: (cwd, commit, dir) => git(cwd, ["push", "--quiet", "--no-verify", `${origin}${dir}`, `+${commit}:refs/aof/cloud/sent`]),
     fetch: (cwd, dir, refspec) => git(cwd, ["-c", "fetch.fsckObjects=true", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", `${origin}${dir}`, refspec]),

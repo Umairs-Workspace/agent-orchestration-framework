@@ -24,6 +24,11 @@ export function createWorkRepository(setting, { exec = defaultExec } = {}) {
   const gh = async (args, what) => run(["gh", "api", ...args], what);
   const json = (text) => { try { return JSON.parse(text.trim() || "[]"); } catch { return []; } };
 
+  // GitHub's come one to a line, page after page. A declared command prints one list, and prints it when it is empty too.
+  function keysIn(text) {
+    try { return github ? text.split("\n").filter(Boolean).map((line) => JSON.parse(line)) : JSON.parse(text); } catch { throw commandError("The list of push keys could not be read.", "cloud-work-repository", 409); }
+  }
+
   // Reads and writes from this machine use the operator's sign-in, and never ask for one.
   const gitWords = github ? GITHUB_GIT : ["git"];
 
@@ -34,12 +39,18 @@ export function createWorkRepository(setting, { exec = defaultExec } = {}) {
     git: (args, options = {}) => exec([...gitWords, ...args], { ...options, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", ...options.env } }),
     // The host's own SSH keys, so the VM does not have to trust the first answer it gets.
     hostKeys: async () => (github ? json(await gh(["meta", "--jq", ".ssh_keys"], "read GitHub's host keys")).map((key) => `github.com ${key}`) : []),
-    addKey: async (runId, publicKey) => (github
-      ? String(json(await gh([`repos/${github}/keys`, "-f", `title=${keyTitle(runId)}`, "-f", `key=${publicKey}`, "-F", "read_only=false"], `add a deploy key to ${github}`)).id)
-      : (await run(fill(setting.addKey, { title: keyTitle(runId), key: publicKey }), "add a push key")).trim() || keyTitle(runId)),
-    listKeys: async () => json(github
-      ? await gh([`repos/${github}/keys?per_page=100`], `list the deploy keys of ${github}`)
+    async addKey(runId, publicKey) {
+      if (github) await gh([`repos/${github}/keys`, "-f", `title=${keyTitle(runId)}`, "-f", `key=${publicKey}`, "-F", "read_only=false"], `add a deploy key to ${github}`);
+      else await run(fill(setting.addKey, { title: keyTitle(runId), key: publicKey }), "add a push key");
+    },
+    // An answer that cannot be read is an error: "no keys" would leave one behind that still works.
+    listKeys: async () => keysIn(github
+      ? await gh([`repos/${github}/keys?per_page=100`, "--paginate", "--jq", ".[] | {id, title} | tojson"], `list the deploy keys of ${github}`)
       : await run(setting.listKeys, "list the push keys")).map(({ id, title }) => ({ id: String(id), run: runOfKey(title) })).filter((key) => key.run != null),
+    // By its title, not by an id somebody remembered: an answer that was lost must not leave a key behind.
+    async removeKeysOf(runId) {
+      for (const key of await this.listKeys()) if (key.run === runId) await this.removeKey(key.id);
+    },
     async removeKey(id) {
       if (!github) { await run(fill(setting.removeKey, { id }), "remove the push key"); return; }
       const result = await exec(["gh", "api", "-X", "DELETE", `repos/${github}/keys/${id}`]);

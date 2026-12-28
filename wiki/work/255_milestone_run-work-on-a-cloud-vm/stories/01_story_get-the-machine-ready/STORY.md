@@ -4,7 +4,7 @@ number: 01
 slug: get-the-machine-ready
 title: "Get the machine ready"
 parent: 255
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-28
 updated: 2026-12-28
@@ -12,7 +12,7 @@ schema: 1
 aofVersion: 0.1.0
 depends: [255/00]
 reads: [wiki/work/255_milestone_run-work-on-a-cloud-vm/ARCHITECTURE.md#adr-005, wiki/work/255_milestone_run-work-on-a-cloud-vm/ARCHITECTURE.md#adr-007]
-files: [packages/cloud/src/run.mjs, packages/cloud/src/prepare.mjs, packages/cloud/src/push-key.mjs, packages/cloud/src/ssh.mjs, packages/cloud/test/run.test.mjs, packages/cloud/test/push-key.test.mjs, .node-version]
+files: [packages/cloud/src/run.mjs, packages/cloud/src/prepare.mjs, packages/cloud/src/push-key.mjs, packages/cloud/src/ssh.mjs, packages/cloud/test/run.test.mjs, packages/cloud/test/push-key.test.mjs, packages/cloud/test/container/cloud-run.container.mjs, packages/cloud/test/container/world.mjs, .node-version]
 ---
 # 255/01 · Get the machine ready
 

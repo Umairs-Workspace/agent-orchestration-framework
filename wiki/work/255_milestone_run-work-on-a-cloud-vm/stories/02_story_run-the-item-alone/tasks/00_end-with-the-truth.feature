@@ -24,3 +24,15 @@ Feature: Report the result from the item, not the exit code
     Given a run that reaches its time limit
     When the limit passes
     Then the loop is stopped and its work is saved
+
+  @executable @bug @finding-F-06
+  Scenario: Losing the log folder does not end the run
+    Given a VM on which the status cannot be written for a while
+    When the loop ends
+    Then the run still reports its result, with the work saved
+
+  @executable @bug @finding-F-13
+  Scenario: A command that runs out of time ends whole
+    Given a command that started another one
+    When its time is up
+    Then both have ended
