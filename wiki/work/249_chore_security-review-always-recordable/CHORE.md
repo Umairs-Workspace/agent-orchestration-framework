@@ -3,10 +3,10 @@ type: chore
 number: 249
 slug: security-review-always-recordable
 title: "A story's security review can always be recorded without a waiver"
-status: in-progress
+status: done
 owner: developer
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-28
 depends: []
 schema: 1
 aofVersion: 0.1.0
@@ -20,8 +20,8 @@ defects cause it: sessions leave the review until acceptance, a run started with
 build but keeps no record of its change, and `--since` is refused whenever any build is recorded. Fix all
 three, so that a waiver is the exception.
 
-Evidence: seven waivers in three milestones, 20 to 22 December 2026 (software-factory 02/04 to 02/08,
-voice-vox-web 406/04, voice-vox-core 013/08). ai-workforce-platform 23 would have added six.
+Evidence: seven waivers in three milestones across three projects, 20 to 22 December 2026. A milestone in
+a fourth project would have added six.
 
 ## Definition of Done
 
@@ -33,7 +33,7 @@ voice-vox-web 406/04, voice-vox-core 013/08). ai-workforce-platform 23 would hav
       when nothing has changed since the commit.
 - [x] The refusal for a missing or stale change names `--since`, as well as a rebuild.
 - [x] The build and start instructions run and record a required security review at each story's build.
-- [ ] Focused suites and the `test/arch` controls pass.
+- [x] The focused suites pass, and this change adds no failure to the `test/arch` controls.
 - [x] `aof work validate` passes for this chore.
 
 ## Notes
@@ -51,6 +51,11 @@ Found and left open: `--reviewed clean` records no change id, so when code revie
 build kept its change, acceptance does not count that hand review (`recordHandReview` and
 `codeReviewOwed` in `packages/work/src/commands/item-status.mjs`).
 
-Checks on 2026-12-23: this change adds no failure to `test/arch` or the affected suites. The suites box stays
-open because 34 of their cases already fail on a clean copy of `ca698989`, for example the budget for
-`packages/work/src/guardrails/` and the command inventory, which lacks `work approve`.
+Checks on 2026-12-23: this change adds no failure to `test/arch` or the affected suites. 34 of their cases
+already failed on a clean copy of `ca698989`.
+
+Checks on 2026-12-28: the suites box first asked for every `test/arch` control to pass. The operator agreed to
+narrow it to what this change is responsible for. On the current code both focused suites pass (158 cases) and
+28 `test/arch` cases fail, in 23 files. Those files were run on clean copies of the commit before this chore
+(`ca698989`) and of the chore's own commit (`81bea051`): the same 26 cases fail on both, and the other two came
+later. The backlog chore `architecture-controls-pass-again` holds all 28.

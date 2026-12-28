@@ -3,10 +3,10 @@ type: chore
 number: 251
 slug: sessions-started-together-keep-their-own-id
 title: "Sessions started together keep their own session ID"
-status: in-progress
+status: done
 owner: developer
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-28
 depends: []
 schema: 1
 aofVersion: 0.1.0
@@ -20,7 +20,7 @@ sessions started there together, they all recorded the same ID. AOF ends a sessi
 under its recorded ID says the work is finished, so the others were stopped early. AOF now chooses the ID
 and gives it to Claude with `--session-id`.
 
-Evidence: on 23 December 2026, three security reviews for ai-workforce-platform 23 recorded one ID
+Evidence: on 23 December 2026, three security reviews in another project recorded one ID
 between them and had to be restarted one at a time.
 
 ## Definition of Done
