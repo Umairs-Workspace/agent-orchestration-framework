@@ -4,15 +4,15 @@ number: 05
 slug: start-in-claudes-cloud
 title: "Start an item in Claude's cloud"
 parent: 255
-status: not-started
+status: in-progress
 owner: product-owner
 created: 2026-12-28
 updated: 2026-12-28
 schema: 1
 aofVersion: 0.1.0
 depends: []
-reads: [wiki/work/255_milestone_run-work-on-a-cloud-vm/ARCHITECTURE.md#adr-008, wiki/work/255_milestone_run-work-on-a-cloud-vm/ARCHITECTURE.md#adr-009]
-files: []
+reads: [wiki/work/255_milestone_run-work-on-a-cloud-vm/ARCHITECTURE.md#adr-008, wiki/work/255_milestone_run-work-on-a-cloud-vm/ARCHITECTURE.md#adr-009, packages/cloud/src/exec.mjs, packages/cloud/src/pool.mjs, packages/cloud/test/support/fixtures.mjs]
+files: [packages/cloud/src/commands.mjs, packages/cloud/src/run.mjs, packages/cloud/src/check.mjs, packages/cloud/src/observe.mjs, packages/cloud/src/collect.mjs, packages/cloud/src/records.mjs, packages/cloud/src/settings.mjs, packages/cloud/src/work-repository.mjs, packages/cloud/src/github.mjs, packages/cloud/src/project.mjs, packages/cloud/src/claude/check.mjs, packages/cloud/src/claude/start.mjs, packages/cloud/src/claude/message.mjs, packages/cloud/README.md, packages/cloud/test/claude.test.mjs, packages/cloud/test/check.test.mjs, packages/cloud/test/run.test.mjs, packages/cloud/test/settings.test.mjs, packages/cloud/test/collect.test.mjs, packages/cloud/test/support/operator.mjs, packages/cloud/test/support/bin/claude, packages/cloud/test/container/world.mjs, packages/cloud/test/container/cloud-run.container.mjs, packages/core/test/application.test.mjs, test/fixtures/application/command-inventory.json, test/arch/cloud/index.mjs, test/arch/cloud/support.mjs, test/arch/cloud/acd-cloud-claude-route-holds-no-secret.test.mjs, test/arch/cloud/acd-cloud-config-is-machine-only.test.mjs, test/arch/cloud/acd-cloud-destroys-after-push.test.mjs, test/arch/testing/acd-source-directory-budget.test.mjs, test/bundle/yarn-installation.test.mjs, scripts/workspace-runtime-audit.json]
 ---
 # 255/05 · Start an item in Claude's cloud
 
@@ -22,23 +22,18 @@ As an operator, I want `aof cloud claude run <ref>` to start an item in a Claude
 
 ## Tasks
 
-To be written at `aof:refine 255/05`.
+- [ ] `tasks/00_name-the-place.feature` — The command names the place
+- [ ] `tasks/01_check-first.feature` — Check before a Claude cloud run
+- [ ] `tasks/02_start-a-session.feature` — Start an item in a Claude cloud session
 
 ## Notes
 
-What it does, from the two sessions started by hand (software-factory 05 and voice-vox-core 019):
+From the two sessions started by hand (software-factory 05 and voice-vox-core 019). A repository the GitHub App did not cover is what stopped 019.
 
-1. Check first: the item is committed, the Claude GitHub App covers this repository and every other one the project needs, and
-   the environment is chosen. A missing repository is what stopped 019.
-2. Create the branch and push it.
-3. Start the session with `claude --cloud`, on that branch, with a standard first message: `/aof:start <ref>`, push after
-   every commit, never to `main`, check the machine first, and what cannot be done there.
-4. Record the session, so 255/06 can find it, and print its link.
+The three open questions, answered at refine:
 
-This story also gives the VM commands their place in the name (ADR-008).
+- *A slash command as the first message* does not matter. The message is plain words, and the session runs aof's command itself.
+- *An environment for each repository* is possible: Claude reads `remote.defaultEnvironmentId` from a repository's own settings too.
+- *Which repositories the GitHub App covers* cannot be seen with the operator's `gh`. The check says so and where to look.
 
-To find out at refine:
-
-- Whether a slash command works as the first message from the terminal. It does on the website.
-- Whether each repository can have its own default environment. `/remote-env` sets one default.
-- Whether aof can see which repositories the GitHub App covers. The operator's `gh` lists the App but not its repositories.
+Older scenarios of 255/00 name `aof cloud check`. ADR-008 renames it, and they stay as they were accepted.

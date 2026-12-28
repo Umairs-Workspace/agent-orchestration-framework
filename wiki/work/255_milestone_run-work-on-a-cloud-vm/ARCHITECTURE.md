@@ -331,27 +331,52 @@ The word is `vm` and not `aws`, because the pool is a set of declared commands a
 
 ## ADR-009: In Claude's cloud, the session does the work and aof prepares and follows it
 
-**Status:** Proposed. **Date:** 2026-12-28
+**Status:** Accepted. **Date:** 2026-12-28, at `aof:refine 255/05`. The operator left the design to that session.
 
 **Context.** Two items were started by hand: software-factory's 05 and voice-vox-core's 019. Both used one session with `/aof:start`.
 Claude's GitHub App does the pushing, so no key or token of ours is on the machine.
 
-**Decision proposed.** aof uses only the documented `claude` command: `claude --cloud "<message>"` to start, on the branch that is
-checked out and pushed, and `claude -p "<message>" --cloud <session>` to send a message. Progress comes from the branch. The pool,
-the push key, the saver and the supervisor (ADR-002 to ADR-006) are not used there.
+**Decision.** aof uses only the documented `claude` command. The pool, the push key, the saver and the supervisor (ADR-002 to ADR-006) are not
+used there.
 
-**What limits it**, from Anthropic's documentation on 2026-12-28 and the two sessions:
-- An environment is created and edited on the website only.
-- No command lists sessions, reads a status or stops one.
-- A session with more than one repository does not load the repositories' hooks. The session starts with one, and the setup script or
-  the agent clones the others.
+1. *A branch for each run.* aof pushes the operator's last commit to a new branch, `aof/claude/<ref>-<run>`, on the project's own GitHub
+   repository. The operator's checkout and branch stay as they are.
+2. *The start needs the operator's terminal.* `claude --cloud "<message>"` refuses to run without one. aof hands over its own, in the operator's
+   checkout, and refuses before it pushes anything when it has none.
+3. *The first message is plain words.* It names the run's branch as the one to work on and push to, whatever the session was started on. It asks for
+   a first commit that says the machine was checked and what is missing, then for aof's start command on the item, a push after every
+   commit, and no push to any other branch.
+4. *The branch says which session it is.* Claude Code adds a `Claude-Session: <link>` line to each commit it makes in its cloud, so nothing has
+   to be read from the terminal. The early first commit makes the session known within minutes, and a silent start visible (255/06).
+5. *The environment is Claude's own setting.* `remote.defaultEnvironmentId` is read from any settings file, a repository's own included, so each
+   repository can have its environment. aof reports which one applies, and has no setting for it.
+
+**What was found out**, on 2026-12-28 with Claude Code 2.1.358 and from Anthropic's documentation:
+
+- Without a terminal: "--cloud requires an interactive terminal", exit 1.
+- In a folder Claude has not been told to trust, it first asks "Trust this folder?". A new worktree would ask every time. That is why the start
+  runs in the operator's own checkout.
+- The commits of both sessions carry `Claude-Session`.
+- When the current branch is not on GitHub, the session starts from an older pushed commit or the default branch, and says so. Hence point 3.
+- When the Claude GitHub App does not cover a repository, `claude --cloud` may upload the checkout, with uncommitted changes to tracked files.
+- An environment is created and edited on the website only. No command lists sessions, reads a status or stops one.
+- A session with more than one repository does not load the repositories' hooks. The session starts with one, and the setup script or the agent
+  clones the others.
 - The machine can be reclaimed when idle, so work that is not pushed can be lost. How long a session may run is not documented.
-- It has no access to a private network, and no keychain or tunnel of the operator's. software-factory 05's live check stayed on the Mac.
+- It has no access to a private network, and no keychain or tunnel of the operator's.
 
-**Not tried:** the whole loop, `aof work start`, inside a cloud session. A second `claude` started from the shell there was signed in, so it
-may work.
+**Not known yet**, and found out by the story's `@manual` scenario: whether `claude --cloud` returns to the shell by itself. Nothing in the
+decision depends on it, because aof writes the run's record before it hands over the terminal.
 
-**Consequences.** A project that needs our network, a bigger machine or a separate session for each step uses a VM.
+**Alternatives considered.**
+- *A pretended terminal, so that a script can start one*, as aof does for its workers (m38/ADR-013). Anthropic refuses scripts on purpose. It would break with any change to the screen, and
+  would have to answer the trust question for the operator.
+- *A scheduled task started through Anthropic's API.* It needs no terminal, and is the way to unattended starts. It takes an environment and a token
+  of its own, and starting from a schedule is out of this milestone's scope.
+- *Switch the operator's checkout to the run's branch, or use a worktree.* The first disturbs their work and the second asks for trust each time.
+
+**Consequences.** Nobody can start a Claude cloud run while away from a terminal. A project that needs our network, a bigger machine, an unattended
+start or a separate session for each step uses a VM.
 
 ## Fitness functions
 
@@ -365,3 +390,4 @@ if the check stays quiet.
 | FF-03 | A VM is destroyed only when this machine holds its work, when its end was confirmed, or after a failed setup, and never with force | `test/arch/cloud/acd-cloud-destroys-after-push.test.mjs` | ADR-003 |
 | FF-04 | Neither secret reaches an argument list, a file or a log | `test/arch/cloud/acd-cloud-secrets-stay-in-memory.test.mjs` | ADR-007 |
 | FF-05 | A save covers every worktree and never moves HEAD, the index or a branch the loop uses | `test/arch/cloud/acd-cloud-saves-leave-the-loop-alone.test.mjs` | ADR-004 |
+| FF-06 | The code for Claude's cloud uses no pool, push key, Claude token or work repository | `test/arch/cloud/acd-cloud-claude-route-holds-no-secret.test.mjs` (pending) | ADR-009 |

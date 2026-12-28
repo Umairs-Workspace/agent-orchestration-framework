@@ -11,7 +11,7 @@ improved.
 
 - **00 to 04** are the VM route, built in commit `223e8783` and accepted on 2026-12-28. Reviews that day found ways to lose work, and all of them were
   fixed first. VERIFICATION.md has the findings.
-- **05 to 07** are Claude's cloud. They have no contract yet. Next: `aof:refine 255/05`, which settles ADR-009.
+- **05** has its contract, and ADR-009 is settled. Next: `aof:build 255/05`. **06 and 07** have no contract yet.
 - **08 and 09** improve the VM route.
 
 **Built.** `packages/cloud` holds the six commands `aof cloud check | run | status | logs | stop | collect`, with
@@ -26,6 +26,9 @@ design, under "Changed while building". The five controls are in `test/arch/clou
 | Tests in containers | `packages/cloud/test/container/`, 5 cases, `yarn workspace @aof/cloud test:container` |
 
 ## Notes & decisions in flight
+
+**Asked at refine 255/05** (2026-12-28). *A real attack surface?* No new one: the route adds no secret and uses the operator's own `claude` and `gh` sign-ins, and
+FF-06 holds it to that. *Regulated or personal data?* None. The code graph is older than `packages/cloud`, so the boundary was drawn from the source.
 
 **Claude's own cloud, by hand** (2026-12-28).
 
