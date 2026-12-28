@@ -31,5 +31,4 @@ To be written at `aof:refine 255/09`.
   (`packages/mesh/src/clone-credential-provider.mjs`).
 - **The Claude token.** `claude setup-token` makes one that lasts a year, and Anthropic documents no way to cancel it. ADR-007
   relied on cancelling it.
-- **The pool's Tailscale key** is reusable and is in every VM's startup data, where the agent can read it. Changing that is the pool
-  owner's, in voice-vox-infra.
+- **The pool's own network key** is its owner's to change, in voice-vox-infra.

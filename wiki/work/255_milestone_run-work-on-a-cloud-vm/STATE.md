@@ -47,16 +47,13 @@ and `collect` on real work, and a longer one follows. A project whose board need
 - Make a Claude token used only for VMs, put it in the keychain as `aof-cloud-claude`, and stop using the one made for
   spike 245. It cannot be cancelled (255/09).
 - Sign in to AWS again. `aof cloud check` ran the real pool's `list` and got "sign-in has expired".
-- Decide on the `oauth` mode for the pool's Tailscale key. Until then a reusable key is in every VM's
-  startup data, where the agent can read it.
+- Settle the pool's own network key with its owner, in voice-vox-infra.
 
 **Done for it:**
 
 - The `Umairs-Workspace` organisation allows deploy keys.
-- `tailscale` is on this Mac's PATH.
-- The tailnet policy lets only `autogroup:member` devices open connections (`grants`), and `acls` is empty. Checked
-  from this laptop on 2026-12-28: no tagged device and no AWS address may connect to it, and it still reaches both VPCs.
-  A VM sits in the dev VPC, so it can still reach what accepts the whole VPC there, such as the internal load balancers.
+- This Mac has the tools the pool needs, and its network rules were narrowed and checked on 2026-12-28. The details are the pool
+  owner's, and are not kept in this public repository.
 
 **Answered by the build:**
 

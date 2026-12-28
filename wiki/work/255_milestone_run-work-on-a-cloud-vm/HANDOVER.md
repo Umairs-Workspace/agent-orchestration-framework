@@ -105,8 +105,7 @@ Steps 1 to 5 need none of this. Ask early, so nothing waits on it.
 - [ ] A Claude token used only for VMs, saved in the macOS keychain. The one from spike 245 should be cancelled.
 - [ ] AWS sign-in: `yarn env:aws aws sso login` in voice-vox-infra. It had expired on 2026-12-27.
 - [ ] The `tailscale` command on the PATH.
-- [ ] Tailscale grants narrowed, so a VM cannot reach the laptop or the VPCs. `docs/runbooks/earshot-box.md` in
-      voice-vox-infra has the change.
+- [ ] The pool's network rules narrowed, as its owner's runbook in voice-vox-infra says.
 
 ## Done when
 
