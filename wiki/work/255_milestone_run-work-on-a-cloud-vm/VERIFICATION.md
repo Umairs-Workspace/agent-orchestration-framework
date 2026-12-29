@@ -38,6 +38,22 @@ All of this ran on 2026-12-28, on the source as accepted.
 | Work lost when a VM is killed just before a save, saving every 10 s | 12.0 s in the main checkout and in a lane |
 | The same, once that VM was started again and collected | 1.0 s and 1.0 s |
 
+### 05 — a real session in Claude's cloud
+
+On 2026-12-28 and 29 the operator ran `aof cloud claude run <ref>` in their own terminal, on a documentation chore in a private repository that the
+Claude GitHub App covers. `verifies → 05/tasks/02, the @manual scenario`
+
+| Looked at | Result |
+|---|---|
+| The start | The run's branch was pushed, and `claude --cloud` printed the session's link and returned to the shell by itself |
+| The operator's checkout | Unchanged: the same commit, nothing modified |
+| Which branch the session worked on | It had been started from an older pushed commit, and switched to the run's branch as the message says |
+| The first two hours | Nothing was pushed. The session was waiting for the operator's consent (F-37) |
+| The first commit | About half a minute after the operator had answered, "machine checked", with what was missing and a `Claude-Session` line |
+| Pushing to the run's branch | Allowed. No other branch was made |
+| `aof cloud status` | Shows the session's link |
+| The work | The session put aof on the machine itself and accepted the item two minutes after the answer, in 4 commits, each with the link |
+
 ### 00 to 04 — the controls and the rest of the product
 
 - **`aof test … --item 255`** on the five files of `test/arch/cloud/` and `test/command/command-core-contract.test.mjs`: passed.
@@ -100,6 +116,8 @@ F-32 from a third look by the same reviewer, and F-33 to F-35 from a fourth. F-3
 | F-34 | A save that had failed for a moment was reported with the advice to destroy the VM, though running `collect` again brings the work home | defect | high | blocker | 255/04 | closed |
 | F-35 | Smaller points: one `git` started for each small changed file, a Git LFS pointer named when it had only moved, a repository named after its lane had gone, and a go that could arrive as the VM gave up waiting | defect | low | fixed with the rest | 255/03, 255/02 | closed |
 | F-36 | Two container cases failed because macOS held back the `node` of the stand-in pool for more than two minutes. `aof cloud` said the VM was still there and to run it again | test-gap | low | the stand-in pool answers inside the suite | 255/01 | closed |
+| F-37 | The session called `get_environment` and `add_repo`, tools of Claude's cloud that ask the operator for consent, and waited two hours for the answer. Nothing told the operator | defect | high | the first message says not to call them. Showing a silent run is 255/06 | 255/05, 255/06 | closed in 05, not yet seen in a second real run |
+| F-38 | With no default environment set, Claude picked one made for another project, so this repository's setup script never ran. The check said only that Claude picks one | defect | low | the check and the README say so. Setting it is 255/07 | 255/05, 255/07 | closed |
 
 Every finding is closed by a fix with its own scenario, except these. F-10 was a wrong claim, now corrected in ADR-007 and in 02's scenario. F-17
 and F-36 were in the container suite. F-28 was in control FF-03, which now fails on all the planted violations. F-29 and part of F-35 have

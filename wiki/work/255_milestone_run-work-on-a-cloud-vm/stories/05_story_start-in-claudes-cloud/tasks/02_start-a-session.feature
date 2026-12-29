@@ -16,6 +16,7 @@ Feature: Start an item in a Claude cloud session
     Then it names the run's branch as the only one to work on and push to
     And it asks for a first commit that says what the machine is missing, before the work
     And it asks for aof's start command on the item, and a push after every commit
+    And it says to call no tool that waits for the operator's consent
 
   @executable
   Scenario Outline: What cannot be started pushes nothing

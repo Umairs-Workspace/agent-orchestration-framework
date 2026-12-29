@@ -11,8 +11,7 @@ improved.
 
 - **00 to 04** are the VM route, built in commit `223e8783` and accepted on 2026-12-28. Reviews that day found ways to lose work, and all of them were
   fixed first. VERIFICATION.md has the findings.
-- **05** is built and reviewed. Left before acceptance: its `@manual` scenario, one real session started from the operator's own terminal. **06 and 07**
-  have no contract yet.
+- **05** is built and reviewed, and its `@manual` scenario passed with one real session. It is ready to be verified. **06 and 07** have no contract yet.
 - **08 and 09** improve the VM route.
 
 **Built.** `packages/cloud` holds `aof cloud claude check | run`, `aof cloud vm check | run`, and `status | logs | stop | collect` for any run, with
@@ -33,8 +32,8 @@ design, under "Changed while building". The six controls are in `test/arch/cloud
 
 - A `claude` that was left with Ctrl+C or a signal is not a failed start, and its branch stays: a session may be at work. Only an error of its own is one.
 - Work on the run's branch says more than how the command ended. `status` calls such a run started, whatever the exit code was.
-- A session asked to work on a branch it was not started on may be refused the push by Claude's own git proxy. The `@manual` scenario shows it.
-- **For 255/06:** two starts of one item within the seconds of the check both pass; `status` moves its copy of the branch (`refs/aof/claude/<run>`) also when the
+- A session may push to the run's branch although it was started on another one. The `@manual` scenario showed it.
+- **For 255/06:** a session that waits for the operator's consent looks the same as one at work: "started", with no new commit (F-37). Also, two starts of one item within the seconds of the check both pass; `status` moves its copy of the branch (`refs/aof/claude/<run>`) also when the
   session has rewritten it; and a failed start stays in the list until something can collect it.
 
 **Asked at refine 255/05** (2026-12-28). *A real attack surface?* No new one: the route adds no secret and uses the operator's own `claude` and `gh` sign-ins, and

@@ -53,6 +53,9 @@ describe("starting an item in Claude's cloud", { concurrency: 4 }, () => {
     assert.ok(message.indexOf("make a first commit that says so") < message.indexOf("/aof:start 01"), "the machine comes before the work");
     assert.match(message, /After every commit, push: `git push origin HEAD:refs\/heads\/aof\/claude\/01-/u);
     assert.match(message, /Claude-Session: /u);
+    const consent = message.indexOf("asks the operator for consent");
+    assert.ok(consent > 0 && consent < message.indexOf("1. The branch."), "said before anything is asked for");
+    assert.match(message, /`claude-code-remote`[^.]*do not call them/u);
   });
 
   const cases = [

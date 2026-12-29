@@ -30,7 +30,10 @@ and a project on GitHub with `.claude/commands/aof` committed. `aof cloud claude
 - The [Claude GitHub App](https://github.com/apps/claude) must cover the repository, and aof cannot see whether it does. Where it does not, Claude may
   upload your folder instead, with changes to tracked files that are not committed.
 - The machine is an *environment* of your Claude account. Choose your own default with `/remote-env` in Claude Code, or set
-  `remote.defaultEnvironmentId` in a project's `.claude/settings.json`. The check says which one applies.
+  `remote.defaultEnvironmentId` in a project's `.claude/settings.json`. The check says which one applies. With none set, Claude picks one, and
+  it may be made for another project, with that project's setup script and allowed sites.
+- Some tools of Claude's cloud ask for your consent, and the session waits until you answer. It is told not to call them. When a run shows no new
+  commit for a long time, open its session, or look for it at [claude.ai/code](https://claude.ai/code): a question may be waiting.
 - The session is asked for a first commit that says what its machine is missing. That commit names the session, and then `aof cloud status`
   shows the link. Read, steer and stop the session there: `logs`, `stop` and `collect` only work on a VM.
 - A run stays in the list, and its item counts as started, until it is collected. aof cannot collect one from Claude's cloud yet. `--again` starts the item

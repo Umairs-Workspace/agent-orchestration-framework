@@ -46,7 +46,7 @@ async function environment({ dir, claudeHome }) {
     // Claude Code ignores a self-hosted environment that a repository names.
     if (typeof id === "string" && id !== "" && !(at < 2 && id.startsWith("ccpool_"))) return `${id}: ${whose}`;
   }
-  return "none is set, so Claude picks one. Choose yours with `/remote-env` in Claude Code";
+  return "none is set, so Claude picks one, which may be made for another project. Choose yours with `/remote-env` in Claude Code";
 }
 
 // → { ok, checks: [{ id, ok, detail }] }. `ok` is null for what aof can only report.

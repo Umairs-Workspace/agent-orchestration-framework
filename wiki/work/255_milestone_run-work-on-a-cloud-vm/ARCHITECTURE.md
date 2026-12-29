@@ -368,8 +368,13 @@ used there.
 - The machine can be reclaimed when idle, so work that is not pushed can be lost. How long a session may run is not documented.
 - It has no access to a private network, and no keychain or tunnel of the operator's.
 
-**Not known yet**, and found out by the story's `@manual` scenario: whether `claude --cloud` returns to the shell by itself. Nothing in the
-decision depends on it, because aof writes the run's record before it hands over the terminal.
+**Found out by the story's `@manual` scenario**, on 2026-12-28: `claude --cloud` prints the session's link and returns to the shell by itself, and
+the session goes on without it. Nothing in the decision depends on it, because aof writes the run's record before it hands over the terminal.
+
+That run also stopped for the operator's consent, because the session called `get_environment` and `add_repo`, tools of Claude's own cloud. The first
+message now says not to call them. Anthropic documents no way for a start from the terminal to refuse such questions instead of waiting: the cloud
+ignores `dontAsk` and `bypassPermissions` from settings files. A repository's allow and deny rules are read there, but whether they cover these
+tools is not documented and has not been tried.
 
 **Alternatives considered.**
 - *A pretended terminal, so that a script can start one*, as aof does for its workers (m38/ADR-013). Anthropic refuses scripts on purpose. It would break with any change to the screen, and
