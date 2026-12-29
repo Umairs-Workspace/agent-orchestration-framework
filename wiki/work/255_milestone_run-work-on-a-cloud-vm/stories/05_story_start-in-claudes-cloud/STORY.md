@@ -4,10 +4,10 @@ number: 05
 slug: start-in-claudes-cloud
 title: "Start an item in Claude's cloud"
 parent: 255
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 schema: 1
 aofVersion: 0.1.0
 depends: []

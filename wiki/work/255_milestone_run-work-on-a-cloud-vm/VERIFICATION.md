@@ -5,7 +5,7 @@ doc: verification
 
 ## Verification evidence
 
-All of this ran on 2026-12-28, on the source as accepted.
+All of this ran on 2026-12-28, on the source as accepted. What was run for 05 is of 2026-12-28 and 29.
 
 ### 00 to 04 — the cases that need no machine
 
@@ -37,6 +37,17 @@ All of this ran on 2026-12-28, on the source as accepted.
 | Preparing it again | 3 s |
 | Work lost when a VM is killed just before a save, saving every 10 s | 12.0 s in the main checkout and in a lane |
 | The same, once that VM was started again and collected | 1.0 s and 1.0 s |
+
+### 05 — the cases that need no session
+
+- **`yarn workspace @aof/cloud test:linux`** on commit `fecd63ab`: 134 passed, 0 failed, 55 and 79 in two containers side by side. `claude` and `claude-check` hold the
+  scenarios of `05/tasks/01` and `05/tasks/02`, and `claude`, `check` and `run` those of `05/tasks/00`. `verifies → 05/tasks/00, 05/tasks/01, 05/tasks/02`
+- **`yarn workspace @aof/cloud test:container`**: 5 passed, 0 failed, on `a5af8d19`. The VM route kept working under its new names. Later changes touch only the
+  message, the check's text and the README of the Claude route.
+- **`aof test … --item 255`** on the six files of `test/arch/cloud/` and `command-core-contract`: passed. `packages/core/test/application.test.mjs`: 4 passed.
+- `acd-source-directory-budget` is red for three folders outside this milestone, with the same messages on a clean copy of `fecd63ab`. `packages/cloud` is within its limits.
+- Three independent reviews at build, structural, behavioural and craft, found no blocker. Their findings were fixed with tests before the story went to
+  `in-review`, and what is left for 255/06 is in STATE.md.
 
 ### 05 — a real session in Claude's cloud
 
@@ -71,12 +82,13 @@ Claude GitHub App covers. `verifies → 05/tasks/02, the @manual scenario`
 | FF-03 | `test/arch/cloud/acd-cloud-destroys-after-push.test.mjs` | GREEN | 31 plants, the reviewer's among them. Trusted a confirmed log without asking the VM: "collect.mjs: calls work safe because row.confirmed". Added `-Force`: "pool.mjs: uses -Force" |
 | FF-04 | `test/arch/cloud/acd-cloud-secrets-stay-in-memory.test.mjs` | GREEN | 4 plants. Gave the push key to `ssh-add` as an argument: "vm/supervisor.mjs: exec() is given pushKey" |
 | FF-05 | `test/arch/cloud/acd-cloud-saves-leave-the-loop-alone.test.mjs` | GREEN | 5 plants. Wrote a save to a branch: "writes refs/heads/${name}". Dropped `--no-optional-locks`: "lets git status write an index" |
+| FF-06 | `test/arch/cloud/acd-cloud-claude-route-holds-no-secret.test.mjs` | GREEN | 8 plants. Loaded the pool in `claude/start.mjs`: "claude/start.mjs: loads pool.mjs". Gave `claude` a token: "names CLAUDE_CODE_OAUTH_TOKEN" |
 
 ## Findings
 
 F-01 to F-15 come from an independent review of stories 00 to 04 on 2026-12-28. The reviewer demonstrated F-01 to F-04 with scripts. F-16 and
 F-17 turned up while those were being fixed. F-18 to F-29 come from a second independent review, of the fixes, and F-30 to
-F-32 from a third look by the same reviewer, and F-33 to F-35 from a fourth. F-36 is from the container suite. No earlier finding in the stream has the same cause.
+F-32 from a third look by the same reviewer, and F-33 to F-35 from a fourth. F-36 is from the container suite, and F-37 and F-38 from the real session of 05. No earlier finding in the stream has the same cause.
 
 | id | observed | type | severity | triage | routed-to | status |
 |---|---|---|---|---|---|---|
@@ -120,11 +132,13 @@ F-32 from a third look by the same reviewer, and F-33 to F-35 from a fourth. F-3
 | F-38 | With no default environment set, Claude picked one made for another project, so this repository's setup script never ran. The check said only that Claude picks one | defect | low | the check and the README say so. Setting it is 255/07 | 255/05, 255/07 | closed |
 
 Every finding is closed by a fix with its own scenario, except these. F-10 was a wrong claim, now corrected in ADR-007 and in 02's scenario. F-17
-and F-36 were in the container suite. F-28 was in control FF-03, which now fails on all the planted violations. F-29 and part of F-35 have
+and F-36 were in the container suite. F-28 was in control FF-03, which now fails on all the planted violations. F-37 rests on what the session is told, and only another real run can show that it works. F-29 and part of F-35 have
 no scenario of their own.
 
 ## Accept decision
 
 - **255/00 to 255/04: accepted**, 2026-12-28, at the operator's request to verify them. Every scenario has passing evidence, and the last review
   found no way for `aof` itself to destroy the only copy of work.
-- **255: open.** 05 to 07 are not refined yet, and 08 and 09 are not started. No run has used a real pool VM, a real Claude or GitHub: that is 08.
+- **255/05: accepted**, 2026-12-29, at the operator's request to verify it. Every scenario has passing evidence, the real session among them. The operator chose
+  not to wait for a second real run after the fix for F-37.
+- **255: open.** 06 and 07 are not refined yet, and 08 and 09 are not started. No VM run has used the real pool, a real Claude or GitHub: that is 08.

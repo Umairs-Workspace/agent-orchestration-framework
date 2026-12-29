@@ -11,7 +11,7 @@ improved.
 
 - **00 to 04** are the VM route, built in commit `223e8783` and accepted on 2026-12-28. Reviews that day found ways to lose work, and all of them were
   fixed first. VERIFICATION.md has the findings.
-- **05** is built and reviewed, and its `@manual` scenario passed with one real session. It is ready to be verified. **06 and 07** have no contract yet.
+- **05** is accepted, on 2026-12-29, after one real session. **06 and 07** have no contract yet.
 - **08 and 09** improve the VM route.
 
 **Built.** `packages/cloud` holds `aof cloud claude check | run`, `aof cloud vm check | run`, and `status | logs | stop | collect` for any run, with

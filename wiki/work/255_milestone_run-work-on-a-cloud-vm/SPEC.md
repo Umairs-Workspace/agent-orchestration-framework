@@ -67,7 +67,7 @@ The VM route, written after the build from commit `223e8783`:
 
 Claude's cloud, to be refined next:
 
-- [ ] `05_story_start-in-claudes-cloud` — Start an item in Claude's cloud.
+- [x] `05_story_start-in-claudes-cloud` — Start an item in Claude's cloud.
 - [ ] `06_story_follow-a-claude-cloud-run` — Follow a Claude cloud run and bring it home.
 - [ ] `07_story_set-up-a-repository-for-claudes-cloud` — Set up a repository for Claude's cloud once.
 
