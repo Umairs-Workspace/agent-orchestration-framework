@@ -11,7 +11,7 @@ improved.
 
 - **00 to 04** are the VM route, built in commit `223e8783` and accepted on 2026-12-28. Reviews that day found ways to lose work, and all of them were
   fixed first. VERIFICATION.md has the findings.
-- **05** is accepted, on 2026-12-29, after one real session. **06 and 07** have no contract yet.
+- **05** is accepted, on 2026-12-29, after one real session. **06** has its contract since the same day (ADR-010). **07** has none yet.
 - **08 and 09** improve the VM route.
 
 **Built.** `packages/cloud` holds `aof cloud claude check | run`, `aof cloud vm check | run`, and `status | logs | stop | collect` for any run, with
@@ -35,6 +35,12 @@ design, under "Changed while building". The six controls are in `test/arch/cloud
 - A session may push to the run's branch although it was started on another one. The `@manual` scenario showed it.
 - **For 255/06:** a session that waits for the operator's consent looks the same as one at work: "started", with no new commit (F-37). Also, two starts of one item within the seconds of the check both pass; `status` moves its copy of the branch (`refs/aof/claude/<run>`) also when the
   session has rewritten it; and a failed start stays in the list until something can collect it.
+
+**Asked at refine 255/06** (2026-12-29). *A real attack surface?* No new one: it reads a branch that the operator's own session wrote, runs nothing of it, and sends only what the
+operator typed. *Regulated or personal data?* None. Defaults taken: quiet after 20 minutes without a first commit and 60 without a new one, a push asked for every 30 minutes, and
+`collect` refuses a run at work and takes a quiet one. Two starts of one item within the same seconds stay possible, and both are listed.
+
+**For 255/07:** a `Notification` hook in the repository could show a waiting consent question at once. Claude Code documents the hook, and nobody has tried it in the cloud.
 
 **Asked at refine 255/05** (2026-12-28). *A real attack surface?* No new one: the route adds no secret and uses the operator's own `claude` and `gh` sign-ins, and
 FF-06 holds it to that. *Regulated or personal data?* None. The code graph is older than `packages/cloud`, so the boundary was drawn from the source.

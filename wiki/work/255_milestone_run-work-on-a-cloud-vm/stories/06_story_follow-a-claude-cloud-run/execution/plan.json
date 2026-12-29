@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "item": "255/06",
+  "type": "story",
+  "assessed": {
+    "at": "2026-12-29T14:00:27.491Z",
+    "stage": "intake",
+    "judgement": "done",
+    "adrs": [
+      "ADR-001",
+      "ADR-002",
+      "ADR-003",
+      "ADR-004",
+      "ADR-005",
+      "ADR-006",
+      "ADR-007",
+      "ADR-008",
+      "ADR-009",
+      "ADR-010"
+    ],
+    "security": false
+  },
+  "range": null,
+  "steps": [
+    {
+      "step": "refine",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "build",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "security-review",
+      "required": true,
+      "source": "model",
+      "reason": "ADR-010 trusts what a run's branch says: a commit names the session that gets the operator's messages, and what an agent with open internet access wrote is shown, brought into the operator's repository and published. It also removes a branch from the project's own GitHub repository.",
+      "budget": {
+        "attempts": 3
+      }
+    },
+    {
+      "step": "verify",
+      "required": true,
+      "source": "default",
+      "reason": null,
+      "budget": {
+        "attempts": 3
+      }
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "runId": "20261229T135018734Z-0000",
+  "itemRef": "255/06",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "f453ddbf-a131-49fa-90bd-9a43bc2fa117",
+  "brief": {
+    "phase": "refine"
+  },
+  "createdAt": "2026-12-29T13:50:18.734Z",
+  "updatedAt": "2026-12-29T13:55:01.006Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-6eb3",
+  "resumeAfter": null,
+  "spend": {
+    "model": "claude-haiku-5-5|claude-opus-5-6",
+    "effort": "high",
+    "tokens": {
+      "input": 253,
+      "output": 235719,
+      "cacheRead": 21319173,
+      "cacheCreate": 1515332
+    },
+    "costUsd": 15.6147909,
+    "costSource": "priced",
+    "priceTable": "price-table-2026-08-v1",
+    "turns": 124,
+    "toolCalls": 293,
+    "exitReason": "final_output"
+  },
+  "asks": []
+}

@@ -3,7 +3,7 @@ doc: architecture
 ---
 # 255 · Run a work item in the cloud — Architecture Decisions
 
-ADR-001 to ADR-007 are about the pool VM. ADR-008 and ADR-009 add Claude's own cloud beside it.
+ADR-001 to ADR-007 are about the pool VM. ADR-008 to ADR-010 add Claude's own cloud beside it.
 
 The operator approved the VM approach on 2026-12-27, with one change: the VM commits and pushes its own work
 throughout, so losing a VM never loses the work (ADR-004). The private work repository in ADR-004 is how that
@@ -385,6 +385,44 @@ tools is not documented and has not been tried.
 
 **Consequences.** Nobody can start a Claude cloud run while away from a terminal. A project that needs our network, a bigger machine, an unattended
 start or a separate session for each step uses a VM.
+
+## ADR-010: A Claude run is judged by its branch alone
+
+**Status:** Accepted. **Date:** 2026-12-29, at `aof:refine 255/06`
+
+**Context.** Anthropic documents no command that lists cloud sessions, reads what one is doing, or stops one. A message can be sent to a session, and the
+reply is not returned. Two sessions have stood still with nobody told: 019 waited for access to a repository, and the first real run of 255/05
+waited two hours for consent (F-37). What aof does see is the run's branch on GitHub.
+
+**Decision.**
+
+1. *The words are those of ADR-006.* `done` is the item's own status on the branch. `needs-you` and `stopped` are what the session says of itself, in the
+   line `Aof-Cloud: needs-you` or `Aof-Cloud: stopped` of its newest commit, with the question above it. Any later commit means that it is at work again. The first
+   message asks for that commit, because questions in the session's chat never reach the branch.
+2. *Silence is a state of its own, `quiet`.* It means 20 minutes with no first commit, or 60 with no new one. The first message asks for a push at least every 30
+   minutes, so 60 is two missed. aof says how long it has been quiet and that a question may be waiting, and gives the link. It never calls such a run failed or lost.
+3. *aof sends a message only when the operator does.* `aof cloud claude send <run> "<message>"` queues one with `claude -p --cloud <session>`. `status` never sends any.
+4. *`stop` is a request.* It is a message that asks the session to save, push and say `Aof-Cloud: stopped`. A session that waits for consent does not read
+   it, and aof says so. When Claude answers that the session is archived, the run is over.
+5. *`collect` refuses a run that is at work and takes a quiet one*, because the operator is the only one who can know that a quiet session is over. It fetches the branch into
+   `refs/aof/claude/<run>`, checks and names what is risky, and makes the local branch `aof/claude/<ref>-<run>`. The branch on GitHub goes last, with a lease on a commit
+   that this machine holds, and stays while an open pull request uses it. Nothing can be lost by that: a session that goes on puts its branch back with its next push, and `collect` can be run again.
+6. *`--pr` opens the draft from the run's own branch*, which then stays on GitHub.
+7. *A branch that was rewritten is not refused, unlike a VM's (ADR-004).* No key of ours can write to it, and a session may tidy its commits. The earlier commits are kept
+   under a ref of their own and named.
+
+What both places need to bring work home (what is risky, placing the branch, opening the draft) moves to one module that knows no VM, or FF-06 cannot hold.
+
+**Alternatives considered.**
+- *Read the session through the tools a Claude session has for it.* They are not documented for scripts, each look would cost plan usage, and the answer would be a model's.
+- *Tell a waiting session from a busy one with a hook in the repository.* Claude Code has a `Notification` hook for permission questions, and a session with one repository loads
+  that repository's hooks. This could show a question at once instead of after an hour. Nobody has tried it in the cloud, and it belongs to what a repository needs: 255/07.
+- *Send a quiet session a message to wake it.* It does not help one that waits for consent, and spends the operator's plan without being asked.
+
+**Consequences.** A session that is one hour into a single long step looks quiet. One that ignores its first message is only ever `running`, `quiet` or `done`. A changed CI
+workflow has already run by the time `collect` names it, because the session pushes to the project itself. `collect` says so.
+
+**Overturned if** Anthropic documents a way to read a session's state.
 
 ## Fitness functions
 
