@@ -332,14 +332,18 @@ export async function workTreeStatDigest(workDir, { reportDegrade } = {}) {
 // ADR-003 says.
 let treeWatches = null;
 
-export function createWorkTreeWatches({ watch = fsWatch, now = () => Date.now(), safetyMs = 5 * 60 * 1000, meter = null, reportDegrade } = {}) {
+export function createWorkTreeWatches({ watch = fsWatch, now = () => Date.now(), safetyMs = 5 * 60 * 1000, meter = null, reportDegrade, platform = process.platform } = {}) {
   treeWatches?.close();
+  // Told of EVERY event under a watched tree, the ones a walk ignores included, and with a null name
+  // when a watch is lost: a memo of anything else in the tree (the run records) is dropped by it.
+  const listeners = new Set();
   const entries = new Map(); // resolved workDir → { watcher, dirty, last, walkedAt, flight }
   const failed = new Set();
   const drop = (key, error) => {
     const entry = entries.get(key);
     entries.delete(key);
     entry?.watcher?.close();
+    for (const listener of listeners) listener(key, "lost", null);
     if (!failed.has(key)) {
       failed.add(key);
       reportDegrade?.("work-tree-watch-unavailable", error, { path: key });
@@ -348,8 +352,9 @@ export function createWorkTreeWatches({ watch = fsWatch, now = () => Date.now(),
   const arm = (key) => {
     const entry = { watcher: null, dirty: true, last: null, walkedAt: 0, flight: null };
     try {
-      entry.watcher = watch(key, { recursive: true }, (_event, name) => {
-        if (!recordEventIgnored(name)) entry.dirty = true;
+      entry.watcher = watch(key, { recursive: true }, (event, name) => {
+        if (!recordEventIgnored(name, event, platform)) entry.dirty = true;
+        for (const listener of listeners) listener(key, event, name == null ? null : String(name));
       });
       entry.watcher.on?.("error", (error) => { if (entries.get(key) === entry) drop(key, error); });
       entries.set(key, entry);
@@ -379,6 +384,17 @@ export function createWorkTreeWatches({ watch = fsWatch, now = () => Date.now(),
       }
     },
     held: () => [...entries.keys()],
+    watching: (workDir) => entries.has(path.resolve(workDir)),
+    // settled(workDir) — whether the next stat walk of this tree would be answered from memory: it is
+    // watched, its last walk was complete, and nothing has moved in it since.
+    settled(workDir) {
+      const entry = entries.get(path.resolve(workDir));
+      return entry != null && !entry.dirty && entry.flight == null && entry.last != null && now() - entry.walkedAt < safetyMs;
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
     close() {
       for (const entry of entries.values()) {
         entry.watcher?.close();
@@ -393,11 +409,14 @@ export function createWorkTreeWatches({ watch = fsWatch, now = () => Date.now(),
 
 // An event names nothing a walk would see when its file has an extension other than a record doc's: a
 // run record, a log, a lock. A folder, a record doc or an event with no name is a change (01/R1: the
-// tree's shape is part of the memo's key).
-function recordEventIgnored(name) {
+// tree's shape is part of the memo's key). On Windows a write to any file ALSO raises a "change" on the
+// folder that holds it, so a run's heartbeat used to cost a whole walk; a folder made, moved or removed
+// raises "rename" there, so a folder's "change" says nothing a walk would see.
+function recordEventIgnored(name, event, platform) {
   if (name == null) return false;
   const ext = path.extname(String(name)).toLowerCase();
-  return ext !== "" && ext !== ".md" && ext !== ".feature";
+  if (ext === "") return platform === "win32" && event === "change";
+  return ext !== ".md" && ext !== ".feature";
 }
 
 // statWorkTree(workDir) → { digest, shape, complete } — the gate over the one walk. The `statFile`

@@ -63,7 +63,10 @@ export const archTests = [
       const pass = bodyOf(code, "syncTickWorkspaces");
       assert.ok(pass, "syncTickWorkspaces is found");
       assert.match(pass, /\bsyncWorkspace\b/, "through the publisher's one sync pass");
-      assert.match(code, /await\s+capturePropagation\s*\(\s*\)/, "the start-up call runs the same pass before the first tick (driver 2)");
+      // 167/ADR-010 — both drivers go through `propagate`, which joins a pass already running.
+      assert.match(code, /const\s+propagate\s*=[^;]*\bcapturePropagation\s*\(\s*\)/, "propagate runs that pass");
+      assert.match(code, /await\s+propagate\s*\(\s*\)/, "the start-up call runs the same pass before the first tick (driver 2)");
+      assert.match(code, /propagationTicker\.start\([^;]*\bpropagate\s*\(\s*\)/, "and so does every tick (driver 1)");
     },
   },
   {

@@ -7,7 +7,7 @@ export function assembleCacheRead({ globalWorkStoreServices, workspaceServices, 
   const projectionStore = globalWorkStoreServices;
   const { globalMeshPaths } = workspaceServices;
   const { reportDegrade } = degradeServices;
-  const { sharedProjectionStore, readStreamedItemRow, readWorkerDoc, readWorkerDocMembers, readWorkerRuns, readWorkerItems, readCachedProvenance, readCachedWorkFacts, readCachedActiveRunIds, readCachedItemRows, applyCachedProvenance, mergeWorkerItems } = createCacheReader({ projectionStore, globalMeshPaths, reportDegrade });
+  const { sharedProjectionStore, storeChangeProbe, readStreamedItemRow, readWorkerDoc, readWorkerDocMembers, readWorkerRuns, readWorkerItems, readCachedProvenance, readCachedWorkFacts, readCachedActiveRunIds, readCachedItemRows, applyCachedProvenance, mergeWorkerItems } = createCacheReader({ projectionStore, globalMeshPaths, reportDegrade });
 
-  return { sharedProjectionStore, readStreamedItemRow, readWorkerDoc, readWorkerDocMembers, readWorkerRuns, readWorkerItems, readCachedProvenance, readCachedWorkFacts, readCachedActiveRunIds, readCachedItemRows, applyCachedProvenance, mergeWorkerItems };
+  return { sharedProjectionStore, storeChangeProbe, readStreamedItemRow, readWorkerDoc, readWorkerDocMembers, readWorkerRuns, readWorkerItems, readCachedProvenance, readCachedWorkFacts, readCachedActiveRunIds, readCachedItemRows, applyCachedProvenance, mergeWorkerItems };
 }

@@ -16,7 +16,7 @@ import { createWorkItemObservations, resolveWorkItemStore } from "@aof/work/stor
 
 
 // Configured runtime services are supplied by core. Construction starts no I/O or timers.
-export function createMeshLauncher({ globalMeshPaths, readNodeRecords, forgetNodeWorkspace, deriveNodeId, sidecarPathFor, readSidecar, packageVersionString, assemblePresenceRecord, readActiveLoops, readActiveRuns, readStoreActivity, readLiveSessions, publishPresenceRecord, publishCostSnapshot, resolveNodeWorkspaces, resolveWorkspaceProjectRoot, listItems, loadWorkspace, listItemsCacheFirst, localItemsOnly, reportReachThroughSkips, readCachedActiveRunIds, sharedProjectionStore, syncWorkspace, MESH_WORKSPACE_UNCONFIGURED_CODE, readWorkspaceProjectionItems, readWorkspaceContentRecords, restoreRefusedResumeReservation, confirmArtifactSyncBatch, createArtifactSyncState, forgetArtifactSyncAssignment, prepareArtifactSyncBatch, resolveWorkspaceId, readBuildInfo, buildInfoString, createWorkerStreamClient, createWorkerWsTransport, startControlStreamServer, buildDirectiveFrame, DEFAULT_HEARTBEAT_WINDOW_SECONDS, createMeshWorkerExecutionHandler, createMeshRecoveryPushHandler, createMeshWorkerWithdrawHandler, createMeshWorkerTerminalInputHandler, createMeshWorkerTerminalResumeHandler, settleStrandedRunRecords, listActiveWorktrees, listStrandedWorktreeAssignments, checkoutRootForWorktree, meshCheckoutPath, workerHasRepo, resolveCloneUrl, ensureWorktreeTrusted, INTERACTIVE_COMMAND_READY_DELAY_MS, createMeshWorkerSessionSpawnHandler, runRecoveryPushDispatchTick, runResyncDispatchTick, createEnrollmentHttpHandler, relayMode, readRegistry, verifyCredential, readMeshLauncherLockStatus, createTerminalRelayPushTransport, loopbackRelayUrl, startTerminalIngress, publishTerminalIngress, withdrawTerminalIngress, buildTerminalFrameEnvelope, buildTerminalEndEnvelope, createTerminalMirrorSubscriberTransport, startTerminalMirrorSubscriber, createTerminalInputRouter, runControlDispatchReclaimTick, resolveCloneCredentialProvider, resolveWriteCredentialProvider, reportDegrade, openEffectsJournal, drainOutbox, applyEffectAck, reportAssignmentSettled, loadNotifications, loadMessagingBot }) {
+export function createMeshLauncher({ globalMeshPaths, readNodeRecords, forgetNodeWorkspace, deriveNodeId, sidecarPathFor, readSidecar, packageVersionString, assemblePresenceRecord, readActiveLoops, readActiveRuns, readStoreActivity, readLiveSessions, publishPresenceRecord, publishCostSnapshot, resolveNodeWorkspaces, resolveWorkspaceProjectRoot, listItems, loadWorkspace, listItemsCacheFirst, localItemsOnly, reportReachThroughSkips, readCachedActiveRunIds, sharedProjectionStore, storeChangeProbe, syncWorkspace, MESH_WORKSPACE_UNCONFIGURED_CODE, readWorkspaceProjectionItems, readWorkspaceContentRecords, restoreRefusedResumeReservation, confirmArtifactSyncBatch, createArtifactSyncState, forgetArtifactSyncAssignment, prepareArtifactSyncBatch, resolveWorkspaceId, readBuildInfo, buildInfoString, createWorkerStreamClient, createWorkerWsTransport, startControlStreamServer, buildDirectiveFrame, DEFAULT_HEARTBEAT_WINDOW_SECONDS, createMeshWorkerExecutionHandler, createMeshRecoveryPushHandler, createMeshWorkerWithdrawHandler, createMeshWorkerTerminalInputHandler, createMeshWorkerTerminalResumeHandler, settleStrandedRunRecords, listActiveWorktrees, listStrandedWorktreeAssignments, checkoutRootForWorktree, meshCheckoutPath, workerHasRepo, resolveCloneUrl, ensureWorktreeTrusted, INTERACTIVE_COMMAND_READY_DELAY_MS, createMeshWorkerSessionSpawnHandler, runRecoveryPushDispatchTick, runResyncDispatchTick, createEnrollmentHttpHandler, relayMode, readRegistry, verifyCredential, readMeshLauncherLockStatus, createTerminalRelayPushTransport, loopbackRelayUrl, startTerminalIngress, publishTerminalIngress, withdrawTerminalIngress, buildTerminalFrameEnvelope, buildTerminalEndEnvelope, createTerminalMirrorSubscriberTransport, startTerminalMirrorSubscriber, createTerminalInputRouter, runControlDispatchReclaimTick, resolveCloneCredentialProvider, resolveWriteCredentialProvider, reportDegrade, openEffectsJournal, drainOutbox, applyEffectAck, reportAssignmentSettled, loadNotifications, loadMessagingBot }) {
 // src/mesh/launcher.mjs — the per-node presence and global propagation daemon (milestone 33 / story 01,
 // ADR-003). The coordination launcher (F-3201): with the ws@8 broker eliminated
 // (ADR-002), this is the per-node process the fabric-native model needs — it publishes
@@ -482,7 +482,13 @@ async function assembleActiveRunsAndSubsumedWorkspaces(workspaces, listItemsFn, 
       // behaves exactly as it did.
       const items = await listItemsFn(workspace.workDir, workspace);
       const local = localItemsOnly(items);
-      reportReachThroughSkips("mesh launcher aggregation", local.skipped);
+      // A daemon's tick asks the same question every few seconds: the refs this machine holds no
+      // checkout for are said when they CHANGE, not once a tick.
+      const said = cacheOptions?.saidSkips;
+      const key = workspace.workspaceId ?? workspace.workDir;
+      const refs = local.skipped.join("\0");
+      if (said == null || (said.get(key) ?? "") !== refs) reportReachThroughSkips("mesh launcher aggregation", local.skipped);
+      said?.set(key, refs);
       enumerated.push({ workspace, local });
     } catch (error) {
       // absence-is-benign — this workspace's runs are skipped, not fatal.
@@ -681,6 +687,140 @@ function createFaultLedger(tickMs) {
   };
 }
 
+// The longest a daemon goes without a full tick. Everything a quiet tick skips is guarded by a signal
+// except a config file edited by hand, which this bound picks up.
+const QUIET_TICK_CEILING_MS = 60 * 1000;
+
+// createTickMemory() — what one propagation tick leaves for the next (167/ADR-010). A tick resolves
+// every registered workspace, reads each one's rows out of the store and asks each for changes, and on
+// a node with 16 of them that is ~400 ms of CPU to learn that nothing moved. So a tick that ENDED
+// CLEAN is remembered, and the next one is QUIET while four things hold:
+//   · nothing was committed to the projection since (`storeChangeProbe`);
+//   · every tree it covered is watched and has not moved (`observations.settled`);
+//   · each of their folders is still there;
+//   · it is younger than QUIET_TICK_CEILING_MS, and no backed-off fault has come due.
+// A quiet tick still reads this node's runs, loops and sessions and publishes its presence, over the
+// items the last full tick listed. Anything that cannot be known is a full tick, never a quiet one.
+function createTickMemory({ observations, probe, nowMs, monotonicMs = () => performance.now() }) {
+  const listed = new Map();
+  let running = null;
+  let clean = null; // { tickSet, version, watched, until, dueAt }
+  let quiet = false;
+  return {
+    saidSkips: new Map(),
+    async list(workDir, read) {
+      if (quiet && listed.has(workDir)) return listed.get(workDir);
+      const items = await read();
+      listed.set(workDir, items);
+      return items;
+    },
+    // This node's running-run rows: a quiet tick re-reads only each loop's own heartbeat off disk.
+    runningRows: () => (quiet ? running : null),
+    keepRunningRows(rows) { running = rows; },
+    // begin() → the remembered tick set when this tick is quiet, else null. The version is read BEFORE
+    // the tick reads anything, so a commit made while it runs belongs to the next tick.
+    async begin() {
+      const version = await probe.version();
+      quiet = clean != null && version != null && version === clean.version
+        && monotonicMs() < clean.until && nowMs() < clean.dueAt && observations.settled(clean.watched)
+        && await everyFolderStands(clean.tickSet);
+      if (quiet) return clean.tickSet;
+      clean = null;
+      running = null;
+      listed.clear();
+      this.version = version;
+      return null;
+    },
+    end({ tickSet, watched, dueAt }) {
+      clean = this.version == null ? null : { tickSet, version: this.version, watched, dueAt, until: monotonicMs() + QUIET_TICK_CEILING_MS };
+    },
+    openStore: probe.openStore,
+    close: () => probe.close(),
+  };
+}
+
+// createDrainStores(options) — one held projection handle per control drain. Each drain asks the store
+// "is there anything for me?" on every tick, and the answer is almost always no, so opening and closing
+// it cost more than asking. One handle EACH, so no drain's transaction meets another's, and none is the
+// change probe's, which cannot see a commit made on its own handle. `openStore(name)` is the opener a
+// drain is handed: the store it answers is closed by its last user once the handle has been dropped —
+// after a failed drain, or at the daemon's stop, from when each drain opens and closes its own again.
+function createDrainStores(options) {
+  const held = new Map();
+  let closed = false;
+  const settle = (entry) => { if (entry.dropped && entry.users === 0) entry.batch.close(); };
+  const drop = (name) => {
+    const entry = held.get(name);
+    if (entry == null) return;
+    held.delete(name);
+    entry.dropped = true;
+    settle(entry);
+  };
+  return {
+    openStore: (name) => async (storeOptions) => {
+      if (!held.has(name) || closed) {
+        const fresh = { batch: sharedProjectionStore(options), users: 0, dropped: closed };
+        if (!closed) held.set(name, fresh);
+        return await lend(fresh, storeOptions);
+      }
+      return await lend(held.get(name), storeOptions);
+    },
+    drop,
+    close() {
+      closed = true;
+      for (const name of [...held.keys()]) drop(name);
+    },
+  };
+
+  async function lend(entry, storeOptions) {
+    entry.users += 1;
+    let lent = true;
+    const giveBack = () => {
+      if (!lent) return;
+      lent = false;
+      entry.users -= 1;
+      settle(entry);
+    };
+    try {
+      return { ...(await entry.batch.openStore(storeOptions)), close: giveBack };
+    } catch (error) {
+      giveBack();
+      throw error;
+    }
+  }
+}
+
+// A watch follows a folder that is renamed away without saying so, and that registration is owed its
+// removal on the next tick, so a quiet tick asks each folder whether it is still there.
+async function everyFolderStands(tickSet) {
+  const standing = await Promise.all(tickSet.workspaces.map(({ workDir }) => stat(workDir).then(info => info.isDirectory(), () => false)));
+  return standing.every(Boolean);
+}
+
+// cleanTick(tickSet, results, ledger, nowMs) → { watched, dueAt } | null — whether a tick left nothing
+// owed: every workspace answered "unchanged" or does not propagate, or is held back by a permanent
+// fault, whose next attempt is the earliest the daemon must look again.
+async function cleanTick(tickSet, results, ledger, nowMs, notPropagating) {
+  if (!tickSet.registryResult.ok) return null;
+  let dueAt = Infinity;
+  const held = id => {
+    const entry = id ? ledger.holding(id, nowMs) : null;
+    if (entry != null) dueAt = Math.min(dueAt, entry.nextAt);
+    return entry != null;
+  };
+  if (!tickSet.remaining.every(skip => held(skip.workspaceId))) return null;
+  const answered = new Map(results.map(result => [result.workspaceId, result]));
+  const watched = [];
+  for (const entry of tickSet.workspaces) {
+    const result = answered.get(entry.workspaceId);
+    if (result?.skipped) continue;
+    const unchanged = result != null && result.changed === false && !(result.held?.length > 0);
+    if (!unchanged && !(result == null && held(entry.workspaceId))) return null;
+    if (!notPropagating.has(path.resolve(entry.workDir))) watched.push(await tickSet.workspaceFor(entry));
+  }
+  return { watched, dueAt };
+}
+
 // syncTickWorkspaces(ws, nodeId, options, warningsSink, tick) — 164/ADR-004 drivers 1 and 2: the ONE
 // sync pass (story 00's `syncWorkspace`, through the publisher seam) over every workspace this
 // tick covers, sharing the tick's one projection-store handle for its reads. It REPLACES the
@@ -832,7 +972,9 @@ async function settleUnresolvableRegistrations(remaining, nodeId, options, warni
   }
 }
 
-async function assemblePresenceForTick(ws, nodeId, options, tickSet, openStore) {
+// `memory` is the propagation tick's own (`createTickMemory`): the items each work dir last listed,
+// answered again on a quiet tick, and the skips already said. A caller with none lists every time.
+async function assemblePresenceForTick(ws, nodeId, options, tickSet, openStore, memory = null) {
   // Every store-backed read in this tick is handed the SAME opener (see above). A caller that
   // injected its own `openStore` still gets it — `sharedProjectionStore` wraps it rather than
   // replacing it — so the hermetic-test seam is unchanged. The workspace set is the tick's one
@@ -855,6 +997,7 @@ async function assemblePresenceForTick(ws, nodeId, options, tickSet, openStore) 
     // 167/ADR-008 — whose rows are this node's own runs, and the meter the read is counted on.
     nodeId,
     costMeter: options?.costMeter ?? processCostMeter,
+    ...(memory ? { saidSkips: memory.saidSkips, runningRows: memory.runningRows(), onRunningRows: memory.keepRunningRows } : {}),
   };
   // The read is handed the workspace AS THE REGISTRY RESOLVED IT — its own project root and its
   // registered id, pinned the way a loaded config pins it. A bare `{ workDir, workspaceId }` entry
@@ -862,9 +1005,10 @@ async function assemblePresenceForTick(ws, nodeId, options, tickSet, openStore) 
   // with a pinned id it looked up rows nobody writes, and counted its cost under that id
   // (measured by 167/04's soak: `work-read-cache-unavailable` under a hash, not `ws-soak-167`).
   const readWorkspace = (_workDir, workspace) => tickSet.workspaceFor(workspace);
-  const listItemsFn = typeof options?.listItems === "function"
+  const listItemsNow = typeof options?.listItems === "function"
     ? options.listItems
     : async (workDir, workspace) => listItemsCacheFirst(await readWorkspace(workDir, workspace), cacheOptions);
+  const listItemsFn = memory == null ? listItemsNow : (workDir, workspace) => memory.list(workDir, () => listItemsNow(workDir, workspace));
   const { activeRuns, workspacesWithRuns, loops } = await assembleActiveRunsAndSubsumedWorkspaces(workspaces, listItemsFn, cacheOptions);
 
   // sessions is the union of this node's LIVE session records (ADR-001/002), stored
@@ -1106,7 +1250,23 @@ async function startLauncher(ws, options = {}) {
     : null;
   // The work dirs a sync pass skipped as not propagating: never armed again in this daemon.
   const notPropagating = new Set();
+  // 167/ADR-010 — a daemon that watches its trees remembers its last clean tick.
+  const tickMemory = workTreeWatches == null ? null : createTickMemory({
+    observations: workTreeWatches,
+    probe: storeChangeProbe({ globalWorkStoreOptions: options?.globalWorkStoreOptions ?? {}, ...(options?.openStore ? { openStore: options.openStore } : {}) }),
+    nowMs: () => Date.parse(resolveNow(options)),
+    ...(typeof options.workTreeWatch?.now === "function" ? { monotonicMs: options.workTreeWatch.now } : {}),
+  });
+  const drainStores = tickMemory == null ? null : createDrainStores(options?.openStore ? { openStore: options.openStore } : {});
   const capturePropagation = async () => {
+    const remembered = await tickMemory?.begin();
+    if (remembered != null) {
+      const nextRecord = await assemblePresenceForTick(ws, nodeId, options, remembered, tickMemory.openStore, tickMemory);
+      await publishPresenceRecord(ws, nodeId, nextRecord);
+      record = nextRecord;
+      (options?.costMeter ?? processCostMeter).count("sync-pass", { code: "quiet" });
+      return [];
+    }
     const shared = sharedProjectionStore(options?.openStore ? { openStore: options.openStore } : {});
     try {
       const tickSet = await resolveTickWorkspaces(ws, nodeId, options, shared.openStore);
@@ -1119,15 +1279,24 @@ async function startLauncher(ws, options = {}) {
           .map(entry => tickSet.workspaceFor(entry).catch(() => null)));
         await workTreeWatches.arm(observed.filter(Boolean));
       }
-      const nextRecord = await assemblePresenceForTick(ws, nodeId, options, tickSet, shared.openStore);
+      const nextRecord = await assemblePresenceForTick(ws, nodeId, options, tickSet, shared.openStore, tickMemory);
       await publishPresenceRecord(ws, nodeId, nextRecord);
       record = nextRecord;
-      return await syncTickWorkspaces(ws, nodeId, options, launcherWarnings, { tickSet, openStore: shared.openStore, ledger: faultLedger, watches: workTreeWatches, notPropagating });
+      const results = await syncTickWorkspaces(ws, nodeId, options, launcherWarnings, { tickSet, openStore: shared.openStore, ledger: faultLedger, watches: workTreeWatches, notPropagating });
+      if (tickMemory != null) {
+        const clean = await cleanTick(tickSet, results, faultLedger, Date.parse(resolveNow(options)), notPropagating);
+        if (clean != null) tickMemory.end({ tickSet, ...clean });
+      }
+      return results;
     } finally {
       shared.close();
     }
   };
-  await capturePropagation();
+  // One pass at a time: a tick that fires while the last is still running joins it. Overlapping passes
+  // read the same trees twice, and a slow machine is exactly where they would pile up.
+  let propagating = null;
+  const propagate = () => (propagating ??= capturePropagation().finally(() => { propagating = null; }));
+  await propagate();
 
   // milestone 34 / story 04 (ADR-007) — the live-stream daemon, hosted ADDITIVELY on
   // the SAME launcher: a "control" node starts the always-on stream server; a
@@ -1906,7 +2075,7 @@ async function startLauncher(ws, options = {}) {
 
   const propagationTicker = typeof options?.propagationTicker === "object" && options.propagationTicker != null ? options.propagationTicker : intervalTicker();
   // The tick's settled promise is handed back to the ticker, so an injected one can await a tick.
-  const propagationHandle = propagationTicker.start(propagationSeconds, () => capturePropagation().catch((error) => {
+  const propagationHandle = propagationTicker.start(propagationSeconds, () => propagate().catch((error) => {
     emitWarning(launcherWarnings, { code: error?.code ?? "global-work-propagation-failed", message: error?.message ?? "Global work propagation failed.", path: null }, options);
   }));
 
@@ -1992,6 +2161,7 @@ async function startLauncher(ws, options = {}) {
         workspaceId,
         now: resolveNow(options),
         storeOptions,
+        openStore: drainStores?.openStore("dispatch"),
         buildDirectiveFrame,
         resolveDispatchCommit: options?.resolveControlDispatchCommit,
         dispatchedIds: dispatchedAssignmentIds,
@@ -2002,6 +2172,7 @@ async function startLauncher(ws, options = {}) {
         onDispatchLog: (entry) => emitWarning(launcherWarnings, { code: entry.code ?? "mesh-dispatch", message: entry.message ?? "", path: null, level: entry.level ?? "info" }, options),
       }));
       controlDispatchReclaimInFlight = dispatchReclaimTick.catch((error) => {
+        drainStores?.drop("dispatch");
         emitWarning(launcherWarnings, { code: error?.code ?? "control-dispatch-reclaim-tick-failed", message: error?.message ?? "The control dispatch/reclaim tick failed.", path: null }, options);
       });
       return Promise.all([
@@ -2014,8 +2185,10 @@ async function startLauncher(ws, options = {}) {
         runRecoveryPushDispatchTick(streamServer, {
           now: resolveNow(options),
           storeOptions,
+          openStore: drainStores?.openStore("recovery-push"),
           mintWriteCredential: controlMintWriteCredential,
         }).catch((error) => {
+          drainStores?.drop("recovery-push");
           emitWarning(launcherWarnings, { code: error?.code ?? "control-recovery-push-tick-failed", message: error?.message ?? "The control recovery-push dispatch tick failed.", path: null }, options);
         }),
         // m43 / story 04 — drain any operator-requested RESYNCs on the SAME control tick,
@@ -2026,7 +2199,9 @@ async function startLauncher(ws, options = {}) {
         runResyncDispatchTick(streamServer, {
           now: resolveNow(options),
           storeOptions,
+          openStore: drainStores?.openStore("resync"),
         }).catch((error) => {
+          drainStores?.drop("resync");
           emitWarning(launcherWarnings, { code: error?.code ?? "control-resync-tick-failed", message: error?.message ?? "The control resync dispatch tick failed.", path: null }, options);
         }),
       ]);
@@ -2342,6 +2517,8 @@ async function startLauncher(ws, options = {}) {
   // transport, when either was started/constructed above.
   const stop = () => {
     const observationsClosed = workTreeWatches?.close();
+    tickMemory?.close();
+    drainStores?.close();
     peerPollTicker.stop(peerPollHandle);
     propagationTicker.stop(propagationHandle);
     if (streamSyncHandle != null) streamSyncTicker.stop(streamSyncHandle);

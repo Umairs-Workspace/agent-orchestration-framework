@@ -23,7 +23,7 @@ import { EventEmitter } from "node:events";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { createCostMeter } from "@aof/foundation/cost-meter";
+import { createCostMeter, processCostMeter } from "@aof/foundation/cost-meter";
 import { fileURLToPath } from "node:url";
 import { spawnCliSync } from "../../support/cli-spawn.mjs";
 
@@ -32,6 +32,7 @@ const startLauncher = _aofApplication.mesh.launcher.startLauncher;
 const openGlobalWorkProjectionStore = _aofApplication.mesh.store.openGlobalWorkProjectionStore;
 const syncWorkspace = _aofApplication.mesh.globalWorkPublisher.syncWorkspace;
 const publishNodeRecord = _aofHooks.meshStore.publishNodeRecord;
+const { requestResync, readResync } = _aofApplication.mesh.resync;
 
 const NODE = "node-7297";
 const AOF = { id: "ws-aof", dir: "aof", milestone: "164", story: "00" };
@@ -480,19 +481,198 @@ async function startWatched(fx, { fake = fakeWatch(), spy = degradeSpy(), ...ext
 }
 const unavailableNaming = (spy, dir) => spy.lines.filter((line) => line.code === "work-tree-watch-unavailable" && line.path === dir);
 
+const heartbeatOf = (fx) => JSON.parse(readFileSync(path.join(fx.home, "mesh", "presence", `${NODE}.json`), "utf8")).heartbeatAt;
+
+// 167/ADR-010 — a tick after a clean one is quiet until something it would have read has moved.
+const quietTicks = (meter) => meter.total("sync-pass", { code: "quiet" });
+const quietTickTests = [
+  {
+    name: "167/ADR-010 the control drains keep one store handle each: an idle tick opens none, a request is still seen, and stopping closes them all",
+    run: () => withMesh(async (fx) => {
+      const open = new Set();
+      let opened = 0;
+      const openStore = async (options) => {
+        const store = await openGlobalWorkProjectionStore(options);
+        opened += 1;
+        open.add(store);
+        const listed = store.db.prepare.bind(store.db);
+        return Object.assign(store, { breakOnce() { store.db.prepare = () => { store.db.prepare = listed; throw new Error("database disk image is malformed"); }; }, close: ((close) => () => { open.delete(store); close(); })(store.close) });
+      };
+      const drains = manualTicker();
+      const { tick, stop, warnings } = await startWatched(fx, {
+        openStore,
+        controlDispatchReclaimTicker: drains,
+        startControlStreamServer: async () => ({ stop() {}, updatePeers() {}, directiveTargets: new Map(), dispatchDirective: () => ({ sent: true }) }),
+      });
+      await tick();
+      await drains.fire();
+      const settled = opened;
+      await drains.fire();
+      await drains.fire();
+      assert.equal(opened, settled, "a later drain opens nothing");
+
+      const request = async (itemRef) => {
+        const store = await openGlobalWorkProjectionStore({ env: fx.env });
+        try { return requestResync(store, { workspaceId: AOF.id, itemRef, targetNodeId: "node-away", now: "2026-10-21T09:00:00.000Z" }); } finally { store.close(); }
+      };
+      const stateOf = async (itemRef) => {
+        const store = await openGlobalWorkProjectionStore({ env: fx.env });
+        try { return readResync(store, AOF.id, itemRef)?.state; } finally { store.close(); }
+      };
+      await request("164");
+      await drains.fire();
+      assert.equal(await stateOf("164"), "failed", "a request another process made is drained on the next tick");
+
+      // A handle that has gone bad is dropped, so one fault does not become every later tick's.
+      for (const store of open) store.breakOnce();
+      await drains.fire();
+      assert.ok(warnings().some((warning) => /malformed/.test(warning.message)), "the drain failed (non-vacuous)");
+      await request("164/00");
+      await drains.fire();
+      assert.equal(await stateOf("164/00"), "failed", "and the tick after it works again");
+
+      await stop();
+      assert.equal(open.size, 0, "stopping leaves no handle open");
+    }),
+  },
+  {
+    name: "167/ADR-010 a commit to the store by anyone else makes the next tick a full one: a workspace registered between ticks is synced and watched",
+    run: () => withMesh(async (fx) => {
+      const { tick, meter, fake } = await startWatched(fx);
+      await tick();
+      assert.ok(quietTicks(meter) > 0, "the daemon is quiet (non-vacuous)");
+      const LATE = { id: "ws-late", dir: "late", milestone: "03", story: "00" };
+      await writeWorkspace(fx, LATE);
+      await register(fx, LATE);
+      const before = quietTicks(meter);
+      await tick();
+      assert.equal(quietTicks(meter), before, "the tick after the commit is not quiet");
+      assert.ok(fake.held().includes(workDirOf(fx, LATE)), "the new workspace is watched");
+      assert.equal(row(fx, LATE, `${LATE.milestone}/${LATE.story}`)?.status, "not-started", "and in the store");
+    }),
+  },
+  {
+    name: "167/ADR-010 a run another process records as running is in this node's presence on the next tick",
+    run: () => withMesh(async (fx) => {
+      const { tick, meter } = await startWatched(fx);
+      await tick();
+      assert.ok(quietTicks(meter) > 0, "the daemon is quiet (non-vacuous)");
+      const store = await openGlobalWorkProjectionStore({ env: fx.env });
+      try {
+        store.db.prepare("INSERT INTO work_item_runs (workspace_id, ref, run_id, record_json, node_id, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+          .run(AOF.id, `${AOF.milestone}/${AOF.story}`, "run-1", JSON.stringify({ runId: "run-1", state: "running", itemRef: `${AOF.milestone}/${AOF.story}`, brief: {} }), NODE, "2026-10-20T09:00:00.000Z");
+      } finally { store.close(); }
+      const activeRuns = () => JSON.parse(readFileSync(path.join(fx.home, "mesh", "presence", `${NODE}.json`), "utf8")).activeRuns;
+      await tick();
+      assert.deepEqual(activeRuns(), ["run-1"]);
+      await tick();
+      await tick();
+      assert.deepEqual(activeRuns(), ["run-1"], "and a quiet tick keeps it");
+    }),
+  },
+  {
+    name: "167/ADR-010 a quiet spell ends after a minute, whatever the signals say",
+    run: () => withMesh(async (fx) => {
+      let ms = 0;
+      const fake = fakeWatch();
+      const spy = degradeSpy();
+      const { tick, meter } = await startWatched(fx, { fake, spy, workTreeWatch: { watch: fake.watch, reportDegrade: spy.reportDegrade, now: () => ms } });
+      const passes = () => meter.total("sync-pass", { workspaceId: AOF.id });
+      ms = 59_999;
+      const before = passes();
+      await tick();
+      assert.equal(passes(), before, "59.999 s after the full tick it is still quiet");
+      ms = 60_000;
+      await tick();
+      assert.equal(passes(), before + 1, "at a minute every workspace is asked again");
+    }),
+  },
+  {
+    name: "167/ADR-010 a pass that fails is never remembered as clean",
+    run: () => withMesh(async (fx) => {
+      let failing = true;
+      const { tick, meter } = await startWatched(fx, { syncWorkspace: async (workspace, ctx) => {
+        if (failing && path.basename(workspace.projectRoot) === AOF.dir) throw dbLocked();
+        return await syncWorkspace(workspace, ctx);
+      } });
+      await tick();
+      await tick();
+      assert.equal(quietTicks(meter), 0, "a transient failure is retried on every tick");
+      failing = false;
+      await tick(); // lands aof's rows, so it is a commit
+      await tick(); // reads the store it left, and ends clean
+      await tick();
+      assert.equal(quietTicks(meter), 1, "and the daemon is quiet once it has succeeded");
+    }),
+  },
+  {
+    name: "167/ADR-010 a tick that fires while a pass is running joins it",
+    run: () => withMesh(async (fx) => {
+      let release = null;
+      let running = 0;
+      let most = 0;
+      let passes = 0;
+      const { tick } = await fx.start({ syncWorkspace: async (workspace, ctx) => {
+        if (release != null && path.basename(workspace.projectRoot) === AOF.dir) {
+          passes += 1; running += 1; most = Math.max(most, running);
+          await release.promise;
+          running -= 1;
+        }
+        return await syncWorkspace(workspace, ctx);
+      } });
+      release = Promise.withResolvers();
+      const ticks = [tick(), tick(), tick()];
+      await until(() => running > 0, "a pass to be running");
+      release.resolve();
+      await Promise.all(ticks);
+      assert.deepEqual({ passes, most }, { passes: 1, most: 1 });
+      await tick();
+      assert.equal(passes, 2, "and the next tick runs its own");
+    }),
+  },
+  {
+    name: "167/ADR-010 refs with no local checkout are reported when they change, not on every tick",
+    run: () => withMesh(async (fx) => {
+      const { tick, fake, meter } = await startWatched(fx);
+      const remote = async (ref) => {
+        const store = await openGlobalWorkProjectionStore({ env: fx.env });
+        try {
+          store.db.prepare("INSERT INTO work_items (workspace_id, ref, type, slug, status, title, parent, source_path, node_id, updated_at) VALUES (?, ?, 'milestone', ?, 'not-started', ?, NULL, ?, 'node-elsewhere', '2026-10-20T09:00:00.000Z')").run(AOF.id, ref, `m${ref}`, `Milestone ${ref}`, `remote/${ref}/SPEC.md`);
+        } finally { store.close(); }
+      };
+      const said = () => processCostMeter.total("degrade", { code: "work-read-no-local-checkout" });
+      const fullTick = async () => { fake.fire(workDirOf(fx, AOF), null); const before = quietTicks(meter); await tick(); assert.equal(quietTicks(meter), before, "a full tick"); };
+      const before = said();
+      await remote("900");
+      for (let index = 0; index < 3; index += 1) await fullTick();
+      assert.equal(said() - before, 1, "three full ticks say it once");
+      await remote("901");
+      await fullTick();
+      assert.equal(said() - before, 2, "a new one is said");
+    }),
+  },
+];
+
 const watchedTreeTests = [
   {
-    name: "167/07 E1 · ten idle ticks walk nothing, and every tick still syncs",
+    name: "167/07 E1 · ten idle ticks walk nothing, and each still publishes this node's presence",
     run: () => withMesh(async (fx) => {
-      const { tick, walks, meter, fake } = await startWatched(fx);
+      const clock = testClock();
+      const { tick, walks, meter, fake } = await startWatched(fx, { now: clock.now });
       assert.deepEqual(fake.held(), [workDirOf(fx, AOF), workDirOf(fx, TEST_REPO)].sort(), "both synced trees are watched");
       assert.equal(fake.options(workDirOf(fx, AOF)).recursive, true, "each watch is recursive");
       assert.ok(walks({ code: "first" }) >= 2, "each watched tree took its first walk (non-vacuous)");
       const before = walks();
       const passes = meter.total("sync-pass", { workspaceId: AOF.id });
-      for (let index = 0; index < 10; index += 1) await tick();
+      const quiet = meter.total("sync-pass", { code: "quiet" });
+      for (let index = 1; index <= 10; index += 1) {
+        clock.at(T0 + index * 1000);
+        await tick();
+        assert.equal(heartbeatOf(fx), clock.now(), `tick ${index} published a fresh heartbeat`);
+      }
       assert.equal(walks(), before, "no stat-walk over ten idle ticks");
-      assert.equal(meter.total("sync-pass", { workspaceId: AOF.id }), passes + 10, "every tick still ran aof's pass");
+      assert.equal(meter.total("sync-pass", { code: "quiet" }), quiet + 10, "all ten were quiet (167/ADR-010)");
+      assert.equal(meter.total("sync-pass", { workspaceId: AOF.id }), passes, "and none re-ran a workspace's pass");
       assert.equal(row(fx, AOF, `${AOF.milestone}/${AOF.story}`)?.status, "not-started", "and the store still answers aof's items");
     }),
   },
@@ -592,6 +772,7 @@ const watchedTreeTests = [
       const held = fake.held();
       assert.equal(held.length, 2, "two watches held (non-vacuous)");
       failing = true;
+      fake.fire(workDirOf(fx, AOF), null); // a quiet tick opens no store, so something has to have moved
       await tick();
       assert.ok(warnings().some((warning) => /registered workspaces could not be read/.test(warning.message)), "the registry read failed (non-vacuous)");
       assert.deepEqual(fake.held(), held);
@@ -650,6 +831,7 @@ export const meshLauncherSyncsEveryWorkspaceTests = [
   ...permanentFaultTests,
   ...goneRegistrationTests,
   ...watchedTreeTests,
+  ...quietTickTests,
   // ================================ task 00 · R1 — every registered workspace, every tick
   {
     name: "164/01 E1 · a hand edit in a workspace the daemon was not launched from lands within one tick",

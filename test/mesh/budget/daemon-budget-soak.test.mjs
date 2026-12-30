@@ -3,8 +3,8 @@
 //   .../04_story_the-budget-is-proven-by-a-soak-test/tasks/01_the-soak-runs-in-the-gate.feature (@executable)
 //
 // ONE soak per run of this suite (`soakOnce`): the real `mesh serve --serve` and `mesh ui` over a
-// generated 1,800-doc project with the three motivating faults planted, a 15 s warm-up, 30 s idle
-// and 30 s with a viewer polling — about 90 s. Every case below reads that one run; E3 alone is
+// generated 1,800-doc project and 12 small ones, with the three motivating faults planted, 45 s to settle, 30 s idle
+// and 30 s with a viewer polling — about two minutes. Every case below reads that one run; E3 alone is
 // judged over a recorded phase, so its red is proven without making production code slow.
 //
 // The threshold has ONE home (FF-16702): each phase is judged with the meter's own `judge` against
@@ -90,6 +90,8 @@ export const daemonBudgetSoakTests = [
     async run() {
       const result = await measured();
       assert.ok(result.docs >= 1800, `a tree as large as aof's (${result.docs} docs)`);
+      assert.equal(result.neighbourIds.length, 12);
+      for (const workspaceId of result.neighbourIds) assert.ok(result.syncedIds.includes(workspaceId), `beside ${workspaceId}, which it syncs too`);
       for (const daemon of ["serve", "ui"]) {
         const verdict = judgePhase(daemon, "idle", result.phases.idle[daemon], "idle");
         assert.ok(verdict.ok, verdict.message);

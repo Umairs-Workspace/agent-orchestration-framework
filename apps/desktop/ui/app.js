@@ -310,11 +310,22 @@ function normalizeIpcView(ipcModel) {
 // The window reflects the LIVE supervisor: re-fetch the Rust-authoritative view-model
 // on the same cadence the poll refreshes it (the "refreshed 3s ago" footer idiom), so
 // the fleet + local-process signals stay current without a second data path.
-let _tauriPolling = false;
+let _tauriPolling = null;
+let _shown = true;
 function startTauriPolling() {
-  if (_tauriPolling) return;
-  _tauriPolling = true;
-  setInterval(() => { render(); }, 3000);
+  if (_tauriPolling != null || !_shown) return;
+  _tauriPolling = setInterval(() => { render(); }, 3000);
+}
+
+// A hidden window draws nothing (167/ADR-011): the web view keeps running a page's timers and
+// animations while its window is hidden, so the shell says which it is. Shown again, it renders at once.
+function setShown(shown) {
+  if (shown === _shown) return;
+  _shown = shown;
+  document.documentElement.classList.toggle('asleep', !shown);
+  if (shown) { render(); return; }
+  clearInterval(_tauriPolling);
+  _tauriPolling = null;
 }
 
 // Wire the control-bar buttons to the LOCAL-supervisor IPC commands (start/stop the
@@ -393,6 +404,7 @@ async function render() {
     startTauriPolling();
     try {
       const ipcModel = await invoke('get_view_model');
+      setShown(ipcModel.window_visible !== false);
       const view = normalizeIpcView(ipcModel);
       const state = ['populated', 'empty', 'loading', 'error'].includes(ipcModel.render_state) ? ipcModel.render_state : 'populated';
       const thisNode = view.nodes.find((n) => n.thisNode);
@@ -435,6 +447,6 @@ async function render() {
 }
 
 // Expose the pure view-model for reuse/testing (story 02's status-render-model unit).
-window.MeshView = { mapStatusToView, presenceOf, currentWork, aofVersionOf, roleOf, normalizeIpcView, tauriInvoke, loopRowHTML, renderLoopBar };
+window.MeshView = { mapStatusToView, presenceOf, currentWork, aofVersionOf, roleOf, normalizeIpcView, tauriInvoke, loopRowHTML, renderLoopBar, setShown };
 
 render();

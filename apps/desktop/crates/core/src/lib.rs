@@ -45,6 +45,7 @@
 pub mod guard;
 pub mod icon;
 pub mod launch;
+pub mod node_status;
 pub mod poll;
 pub mod reap;
 pub mod read_only_inventory;

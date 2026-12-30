@@ -392,7 +392,7 @@ const meshStatusCommand = {
     const fabricPeers = Array.isArray(ctx?.fabricPeers)
       ? ctx.fabricPeers
       : config?.mesh?.fabric != null
-        ? await resolvePeers(config, { roster: nodeRecords })
+        ? await (ctx?.resolvePeers ?? resolvePeers)(config, { roster: nodeRecords })
         : [];
     const fabricById = new Map();
     for (const peer of fabricPeers) {

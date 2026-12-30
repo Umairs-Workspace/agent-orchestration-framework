@@ -1012,15 +1012,17 @@ async function readWorkspaceProjectionItems(workspace) {
     }
     const doc = record?.recordDocument ?? recordDoc(item);
     if (!doc) continue;
-    const sourcePath = normalizeSourcePath(path.join(item.dir, doc));
     const { metadata: meta, fault } = record ?? { metadata: {}, fault: { code: "work-item-missing", message: "The item disappeared from the selected snapshot." } };
-    if (fault?.kind === "unparseable") {
+    if (fault == null) {
+      rows.push(projectedRow(item, meta, doc));
+      continue;
+    }
+    const sourcePath = normalizeSourcePath(path.join(item.dir, doc));
+    if (fault.kind === "unparseable") {
       const error = globalStoreError(`Record doc has no parseable frontmatter: ${sourcePath}`, "frontmatter-unparseable", 422);
       errors.push({ ref: item.ref, sourcePath, message: error.message, code: error.code });
-    } else if (fault != null) {
-      errors.push({ ref: item.ref, sourcePath, message: fault.message, code: fault.code ?? "projection-read-failed" });
     } else {
-      rows.push(projectedRow(item, meta, doc));
+      errors.push({ ref: item.ref, sourcePath, message: fault.message, code: fault.code ?? "projection-read-failed" });
     }
   }
   return { rows, errors, authoritative: true };

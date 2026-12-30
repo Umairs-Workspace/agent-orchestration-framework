@@ -2,17 +2,19 @@
 //
 //   `packages/work/src/discovery.mjs` is the only file in `packages/work/src` or `packages/mesh/src`
 //   that walks a tree with a recursive `readdir` or calls `watch` from `node:fs`; `mesh serve` is
-//   the only caller that arms work-tree watches.
+//   the only caller that arms work-tree watches, but for the status `mesh ui` answers its desktop
+//   app (`node-status.mjs`, 167/ADR-011), which observes the trees whose run records it remembers.
 //
 // An idle daemon tick walks nothing because the ONE walk is gated by the ONE watch set. A second
 // recursive walk in the daemon's packages would bypass the gate and put the stat-walk cost back on
 // every tick, uncounted; a second watch would be a second answer to "has this tree changed". And a
 // second caller arming watches would hold handles on trees the serving daemon does not sync.
 //
-// Three claims over the sources:
+// Four claims over the sources:
 //   1. discovery.mjs itself walks recursively and watches (non-vacuous: the sweep has something to protect).
 //   2. No other `.mjs` under `packages/work/src` or `packages/mesh/src` does either.
 //   3. Of the package sources, only `packages/mesh/src/commands/serve.mjs` passes `workTreeWatch`.
+//   4. Only `packages/mesh/src/node-status.mjs` calls `observeWorkTree`, and only `mesh ui` opens it.
 // Self-check: the detectors trip on planted sources, and stay quiet on a comment.
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
@@ -23,6 +25,8 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."
 const WALKER = "packages/work/src/discovery.mjs";
 const SERVE = "packages/mesh/src/commands/serve.mjs";
 const LAUNCHER = "packages/mesh/src/launcher.mjs";
+const NODE_STATUS = "packages/mesh/src/node-status.mjs";
+const NODE_STATUS_CALLERS = ["packages/core/src/application/bindings/commands/mesh/ui.mjs", "packages/mesh/src/commands/ui.mjs"];
 
 function stripComments(source) {
   return source.replace(/(^|[^:"'`\\])\/\/[^\n]*/g, "$1").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -90,6 +94,20 @@ export const archTests = [
         if (armsWatches(await readFile(file, "utf8"))) offenders.push(rel(file));
       }
       assert.deepEqual(offenders, [], "only `mesh serve` passes workTreeWatch to startLauncher");
+    },
+  },
+  {
+    name: "arch/167 FF-16706 (acd-one-work-tree-walker): only the node status mesh ui answers observes a tree for its run records",
+    async run() {
+      const observers = [];
+      const openers = [];
+      for (const file of await packageSources()) {
+        const code = stripComments(await readFile(file, "utf8"));
+        if (/\bobserveWorkTree\b/.test(code) && !rel(file).startsWith("packages/work/src/store/")) observers.push(rel(file));
+        if (/\bopenNodeStatus\b/.test(code) && rel(file) !== NODE_STATUS) openers.push(rel(file));
+      }
+      assert.deepEqual(observers, [NODE_STATUS]);
+      assert.deepEqual(openers.sort(), NODE_STATUS_CALLERS);
     },
   },
   {

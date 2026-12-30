@@ -254,6 +254,15 @@ pub struct Declarations {
     pub ok: bool,
     #[serde(default)]
     pub rows: Vec<serde_json::Value>,
+    /// Whether the document carried the key at all: true for any that did, and false in the default
+    /// an absent key reads as. A daemon still reading its records leaves the key out (167/ADR-011),
+    /// which is worth asking again soon; a store that would not open is not.
+    #[serde(skip, default = "present")]
+    pub present: bool,
+}
+
+fn present() -> bool {
+    true
 }
 
 impl MeshStatus {
@@ -304,6 +313,12 @@ impl MeshStatus {
     /// supervisor must change nothing that tick rather than stopping what it cannot see.
     pub fn declarations_answered(&self) -> bool {
         self.declarations.ok
+    }
+
+    /// Whether the document carried a `declarations` key, answered or not — what the poll's cadence
+    /// reads, and never the reconcile.
+    pub fn declarations_present(&self) -> bool {
+        self.declarations.present
     }
 
     /// `isControlNode`, exposed as the role signal the shell's role latch (36/ADR-002
@@ -756,11 +771,13 @@ mod tests {
         .unwrap();
         assert!(!unreadable.declarations_answered(), "ok: false is NOT an answer — the resolver could not say");
         assert!(unreadable.declaration_children().is_empty(), "and it carries no rows either way");
+        assert!(unreadable.declarations_present(), "though the question was put and came back");
 
         // An older aof emits no `declarations` key at all. That is likewise not an answer,
         // and the default must fail CLOSED.
         let older = parse_status(&doc_with(None)).unwrap();
         assert!(!older.declarations_answered(), "an absent key is not an answer");
+        assert!(!older.declarations_present());
         assert_fleet_document_intact(&older);
 
         // A document that answered AND carries rows is the ordinary case.

@@ -69,7 +69,7 @@ const FLEET_DIR = "apps/ui/src/fleet";
 const FLEET_FETCH = 'fetch("/api/mesh/loop-stop"';
 const FORBIDDEN_UI_TOKENS = /work-loops|work\/loops|loops-/u; // FF-5202's forbidden set, the loop registry's names
 const UI_SERVE = "packages/mesh/src/ui-serve.mjs";
-const ROUTE_TABLE = Object.freeze(["/api/mesh/assign", "/api/mesh/board-url", "/api/mesh/loop-stop", "/api/mesh/session", "/api/mesh/session-outcome", "/api/mesh/status"]);
+const ROUTE_TABLE = Object.freeze(["/api/mesh/assign", "/api/mesh/board-url", "/api/mesh/loop-stop", "/api/mesh/node-status", "/api/mesh/session", "/api/mesh/session-outcome", "/api/mesh/status"]);
 const CITED_CAPTURED_PRODUCER = "test/arch/session/acd-captured-producer-fixture.test.mjs";
 const CITED_CAPTURED_PRODUCER_INDEX = "test/arch/session/index.mjs";
 

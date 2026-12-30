@@ -57,7 +57,8 @@ function stripComments(source) {
 // milestone 130 / story 03 (ADR-005 §4) — the WRITE list grows to THREE by name: `loop-stop`,
 // in assign's exact shape, after TECH_DEBT item 44's hoist ("do this BEFORE a fourth write
 // route is added" — and this is the one it was written for). The read list does not move.
-const READ_ROUTES = Object.freeze(["board-url", "session-outcome", "status"]);
+// `node-status` joined at 167/ADR-011: the desktop app's own question, answered to it alone.
+const READ_ROUTES = Object.freeze(["board-url", "node-status", "session-outcome", "status"]);
 const WRITE_ROUTES = Object.freeze(["assign", "session", "loop-stop"]);
 
 // THE CAPTURE IS THE WHOLE STRING LITERAL, NOT A NAME-SHAPE (review fix, 2026-08-14).
@@ -502,8 +503,8 @@ export const archTests = [
       const declared = declaredMeshRoutes(source);
       assert.deepEqual(
         declared,
-        ["assign", "board-url", "loop-stop", "session", "session-outcome", "status"],
-        "the real fleet face declares exactly the THREE READ routes (board-url, session-outcome, status) and the THREE named write routes (assign, session, loop-stop) — no seventh /api/mesh/* route exists"
+        ["assign", "board-url", "loop-stop", "node-status", "session", "session-outcome", "status"],
+        "the real fleet face declares exactly the FOUR READ routes (board-url, node-status, session-outcome, status) and the THREE named write routes (assign, session, loop-stop) — no eighth /api/mesh/* route exists"
       );
       // m50/ADR-008: the two halves of the bound, stated SEPARATELY, because the story's
       // acceptance criterion is about the second one specifically. A read route joining the
@@ -539,6 +540,7 @@ export const archTests = [
         // is here rather than merely in the list above so the enumeration is exercised
         // through the same detector every refused name is.
         { route: "session-outcome", allowed: true },
+        { route: "node-status", allowed: true },
         // 130/ADR-005 §4 — the third write route, ALLOWED because it is enumerated by name.
         { route: "loop-stop", allowed: true },
         { route: "route", allowed: false },
