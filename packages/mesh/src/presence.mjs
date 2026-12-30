@@ -222,19 +222,24 @@ async function readStoreActivity(nodeId, workspaces, options = {}) {
 
   const openStore = options.openStore ?? openGlobalWorkProjectionStore;
   const storeOptions = options.globalWorkStoreOptions ?? {};
-  let rows = [];
-  let store;
-  try {
-    store = await openStore({ ...storeOptions, paths: storeOptions.paths ?? globalMeshPaths(storeOptions) });
-  } catch {
-    return out;
-  }
-  try {
-    rows = readNodeRunningRuns(store, nodeId, wanted.map((workspace) => workspace.workspaceId));
-  } catch {
-    rows = [];
-  } finally {
-    store.close?.();
+  // `options.runningRows` are the rows a caller already holds for a store it KNOWS is unchanged (the
+  // daemon's quiet tick, 167/ADR-010); `options.onRunningRows` hands it the ones read here.
+  let rows = options.runningRows ?? null;
+  if (rows == null) {
+    let store;
+    try {
+      store = await openStore({ ...storeOptions, paths: storeOptions.paths ?? globalMeshPaths(storeOptions) });
+    } catch {
+      return out;
+    }
+    try {
+      rows = readNodeRunningRuns(store, nodeId, wanted.map((workspace) => workspace.workspaceId));
+      options.onRunningRows?.(rows);
+    } catch {
+      rows = [];
+    } finally {
+      store.close?.();
+    }
   }
 
   const stopRequestFor = options.stopRequestFor ?? readStopRequestFor;

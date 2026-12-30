@@ -25,7 +25,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use mesh_desktop_core::guard::{degrade_log_line, footer_notice, GuardEvent, OverrunWatch};
-use mesh_desktop_core::poll::FleetDataCommand;
+use mesh_desktop_core::node_status::{self, NodeStatusKeys, Reply};
+use mesh_desktop_core::poll::{AnsweredBy, Cadence, FleetDataCommand};
 #[cfg(unix)]
 use mesh_desktop_core::reap::{last_rung_kill, GroupSignal, ReapPlan, ReapStep, Signal, REAP_GRACE_MS};
 use mesh_desktop_core::status::CostView;
@@ -69,10 +70,11 @@ use tokio::sync::Notify;
 /// known without a second data path.
 pub const MESH_UI_URL: &str = "http://127.0.0.1:4181/fleet?scope=global";
 
-/// How often the single fleet-data poll re-issues `aof mesh status --json` (DESIGN
-/// §Footer "refreshed Ns ago"). One poll feeds BOTH the fleet view and the
-/// `isControlNode` role decision (ADR-004 d1-2 / ADR-002 d1) — no second cadence.
-const POLL_INTERVAL: Duration = Duration::from_secs(3);
+/// The port in `MESH_UI_URL`, which the poll asks for this node's status (167/ADR-011).
+const MESH_UI_PORT: u16 = 4181;
+const NODE_STATUS_CONNECT: Duration = Duration::from_secs(1);
+const NODE_STATUS_READ: Duration = Duration::from_secs(15);
+const NODE_STATUS_MAX_BYTES: u64 = 32 * 1024 * 1024;
 
 /// `CREATE_NO_WINDOW` — keep the supervised `aof`/Node children from flashing a
 /// console window on the operator's desktop (they are ambient background processes).
@@ -111,6 +113,9 @@ pub struct SupervisorState {
     /// Whether any supervised daemon is in overrun: one more input to the tray's `degraded`.
     pub daemon_overrun: bool,
     pub window_visible: bool,
+    /// Wakes the poll when the window is shown, so it never opens on an answer a hidden window's
+    /// slower cadence left old.
+    pub poll_wake: Arc<Notify>,
     pub ui_url: String,
 }
 
@@ -179,6 +184,7 @@ impl Default for SupervisorState {
             overrun_notice: None,
             daemon_overrun: false,
             window_visible: true,
+            poll_wake: Arc::new(Notify::new()),
             ui_url: MESH_UI_URL.to_string(),
         }
     }
@@ -294,6 +300,9 @@ struct ChildController {
     /// The running child's process id, 0 when there is none — what the guard samples the OS's
     /// CPU time by (167/ADR-006). It is read, never acted on.
     pid: AtomicU32,
+    /// The key pair the running `mesh ui` was started with, and when: what the poll asks it by
+    /// (167/ADR-011). `None` on every other child, and while there is none running.
+    status_keys: Mutex<Option<(NodeStatusKeys, Instant)>>,
     notify: Notify,
 }
 
@@ -308,6 +317,7 @@ impl ChildController {
             stop_outcome: Mutex::new(None),
             attached: AtomicBool::new(false),
             pid: AtomicU32::new(0),
+            status_keys: Mutex::new(None),
             notify: Notify::new(),
         }
     }
@@ -720,8 +730,76 @@ fn apply_plan(
     // `plan.retain` is the steady state and is deliberately not acted on.
 }
 
-/// The single fleet-data poll (ADR-004 d1-2): re-issue `aof mesh status --json` once
-/// per cadence tick, feeding `last_good_status` + `render_state` (keep-last-good on a
+/// A random word from the operating system's own source, by way of the standard library's hash keys.
+fn random_u64() -> u64 {
+    use std::hash::{BuildHasher, Hasher};
+    let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
+    hasher.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+    hasher.finish()
+}
+
+/// Ask the running `mesh ui` for the status document (167/ADR-011). Blocking, on its own thread.
+fn ask_daemon(keys: &NodeStatusKeys, started: Instant, declarations: bool) -> Reply {
+    use std::io::{Read, Write};
+    let address = std::net::SocketAddr::from(([127, 0, 0, 1], MESH_UI_PORT));
+    let Ok(mut stream) = std::net::TcpStream::connect_timeout(&address, NODE_STATUS_CONNECT) else {
+        return node_status::not_listening(started.elapsed().as_millis() as u64);
+    };
+    let _ = stream.set_read_timeout(Some(NODE_STATUS_READ));
+    let _ = stream.set_write_timeout(Some(NODE_STATUS_CONNECT));
+    let mut reply = Vec::new();
+    let read = stream
+        .write_all(node_status::request(keys, MESH_UI_PORT, declarations).as_bytes())
+        .and_then(|_| stream.take(NODE_STATUS_MAX_BYTES).read_to_end(&mut reply));
+    match read {
+        Ok(_) => node_status::read_reply(keys, &reply).map_or(Reply::Unanswered, Reply::Document),
+        Err(_) => Reply::Unanswered,
+    }
+}
+
+/// One fleet-data read: the running `mesh ui` answers it, else an `aof` started for it does. `None`
+/// while that daemon is still starting, which is neither an answer nor a failure.
+async fn read_status(command: &FleetDataCommand, install_dir: &Path, controllers: &Controllers) -> Option<(AnsweredBy, Option<MeshStatus>)> {
+    let ui = controllers.lock().unwrap().get(MESH_UI_ID).cloned();
+    let asked = ui.filter(|ctl| ctl.pid().is_some()).and_then(|ctl| ctl.status_keys.lock().unwrap().clone());
+    if let Some((keys, started)) = asked {
+        let declarations = command.carries_declarations();
+        let reply = tokio::task::spawn_blocking(move || ask_daemon(&keys, started, declarations)).await;
+        match reply.unwrap_or(Reply::Unanswered) {
+            Reply::Document(text) => {
+                if let Ok(status) = parse_status(&text) {
+                    return Some((AnsweredBy::Loopback, Some(status)));
+                }
+            }
+            Reply::Starting => return None,
+            Reply::Unanswered => {}
+        }
+    }
+
+    let resolved = resolve(install_dir);
+    let spawn = form_argv_spawn(&resolved, &command.argv, None);
+    let mut cmd = Command::new(&spawn.program);
+    cmd.args(&spawn.args);
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+    let parsed = match cmd.output().await {
+        Ok(out) if out.status.success() => parse_status(&String::from_utf8_lossy(&out.stdout)).ok(),
+        _ => None,
+    };
+    Some((AnsweredBy::Spawn, parsed))
+}
+
+/// Wait out the cadence, or until the window is shown.
+async fn wait_for_next_poll(cadence: &Cadence, shared: &SharedState) {
+    let (visible, wake) = {
+        let g = shared.lock().unwrap();
+        (g.window_visible, g.poll_wake.clone())
+    };
+    let _ = tokio::time::timeout(Duration::from_millis(cadence.wait_ms(visible)), wake.notified()).await;
+}
+
+/// The single fleet-data poll (ADR-004 d1-2): re-issue `mesh status --json` once
+/// per cadence step, feeding `last_good_status` + `render_state` (keep-last-good on a
 /// miss) and latching the control-node server start off the SAME poll's `isControlNode`.
 async fn poll_loop(
     app: AppHandle,
@@ -730,32 +808,24 @@ async fn poll_loop(
     shared: SharedState,
     controllers: Controllers,
 ) {
-    let mut interval = tokio::time::interval(POLL_INTERVAL);
-    let mut tick: u32 = 0;
+    let clock = Instant::now();
+    let now_ms = || clock.elapsed().as_millis() as u64;
+    let mut cadence = Cadence::new(now_ms());
     // 167/ADR-006 — the guard rides this same tick: one OS sample per daemon, judged against the
     // budget the poll's own status read hands it. It shows and logs; it never acts.
     let mut watch = OverrunWatch::new();
     let sampler = OsCpuSampler;
     loop {
-        interval.tick().await;
-        tick = tick.saturating_add(1);
-
-        // ONE interval, ONE command, two freshnesses (126/ADR-005 §2): the declarations
-        // answer rides every tenth tick of this same poll as a FLAG on the same verb —
+        // ONE cadence, ONE command, two freshnesses (126/ADR-005 §2): the declarations
+        // answer rides a poll that was due anyway as a FLAG on the same verb —
         // never a second cadence and never a second data-bearing command.
-        let command = FleetDataCommand::for_tick(tick);
-
-        let resolved = resolve(&install_dir);
-        let spawn = form_argv_spawn(&resolved, &command.argv, None);
-        let mut cmd = Command::new(&spawn.program);
-        cmd.args(&spawn.args);
-        #[cfg(windows)]
-        cmd.creation_flags(CREATE_NO_WINDOW);
-
-        let parsed: Option<MeshStatus> = match cmd.output().await {
-            Ok(out) if out.status.success() => parse_status(&String::from_utf8_lossy(&out.stdout)).ok(),
-            _ => None,
+        let command = cadence.command(now_ms());
+        let Some((by, parsed)) = read_status(&command, &install_dir, &controllers).await else {
+            wait_for_next_poll(&cadence, &shared).await;
+            continue;
         };
+        let returned = parsed.as_ref().is_some_and(|status| status.declarations_present());
+        cadence.settle(&command, by, parsed.is_some(), returned, now_ms());
 
         // Read the supplied rows out of the SAME parsed document, before it is moved
         // into `last_good_status` — one poll, one parse, one answer.
@@ -834,6 +904,7 @@ async fn poll_loop(
         }
 
         refresh_tray(&app, &shared);
+        wait_for_next_poll(&cadence, &shared).await;
     }
 }
 
@@ -1017,6 +1088,11 @@ async fn supervise_child(
         cmd.stderr(std::process::Stdio::piped());
         #[cfg(windows)]
         cmd.creation_flags(CREATE_NO_WINDOW);
+        // The daemon that answers the poll is told how this app will know it, afresh on every start.
+        let status_keys = (id == MESH_UI_ID).then(|| NodeStatusKeys::new(random_u64));
+        if let Some(keys) = &status_keys {
+            cmd.env(node_status::KEYS_ENV, keys.env_value());
+        }
         // Each supervised child leads its own process group, so a group signal reaches
         // everything it starts (175/ADR-001 §1). The Windows arm is the Job Object.
         #[cfg(unix)]
@@ -1038,6 +1114,7 @@ async fn supervise_child(
         assign_to_job(&job, &child);
         let spawned_pid = child.id();
         ctl.set_pid(spawned_pid);
+        *ctl.status_keys.lock().unwrap() = status_keys.map(|keys| (keys, Instant::now()));
         attempt = 0;
         set_signal(&shared, &id, "running");
         // A successful (re)start clears only THIS child's notice — the reason is stale

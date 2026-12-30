@@ -5,7 +5,7 @@
 //! A daemon that burns a core may stop writing its own cost snapshot (ADR-001), so the sample is
 //! the operating system's cumulative CPU time for the child, never the daemon's own report. This
 //! module is pure: no OS call, no clock, no I/O. The shell (`apps/desktop/crates/app`) feeds it a
-//! reading per daemon on each 3 s poll tick, and turns what it answers into the tray state, the
+//! reading per daemon on each poll, and turns what it answers into the tray state, the
 //! footer's one notice and one degrade-log line per transition.
 //!
 //! It holds NO budget number (FF-16702): the budget arrives with the `cost` block of

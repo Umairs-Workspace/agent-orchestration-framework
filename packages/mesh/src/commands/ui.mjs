@@ -4,7 +4,7 @@ import { startCostSnapshots } from "@aof/foundation/cost-meter";
 
 
 // Core supplies configured services; constructing command definitions performs no I/O.
-export function createMeshUiCommands({ serveMeshUi, meshUiProbe, DEFAULT_MESH_UI_PORT, createTerminalMirrorSubscriberTransport, startTerminalMirrorSubscriber, createTerminalRelayPushTransport, readBuildInfo, buildInfoString, createMeshLogSink, loadWorkspace, resolveNodeIdentity, publishCostSnapshot, reportDegrade = () => {} }) {
+export function createMeshUiCommands({ serveMeshUi, meshUiProbe, DEFAULT_MESH_UI_PORT, createTerminalMirrorSubscriberTransport, startTerminalMirrorSubscriber, createTerminalRelayPushTransport, readBuildInfo, buildInfoString, createMeshLogSink, loadWorkspace, resolveNodeIdentity, publishCostSnapshot, openNodeStatus, reportDegrade = () => {} }) {
 // mesh:ui — the fleet mission-control web surface as a REGISTERED launcher-seam
 // command (m42 wave (d) leg d1, wave-3 tail; formerly cli.mjs's CLI-only
 // meshUiCommand + MESH_UI_FLAGS, both retired). `aof mesh ui` is a long-lived
@@ -91,6 +91,16 @@ async function startUiCostWriter(workspace, { ticker } = {}) {
   }
 }
 
+// 167/ADR-011 — the desktop app hands the `mesh ui` it starts one key pair, `<ask>.<answer>`, and then
+// asks it for this node's status. The variable is taken out of the environment, so no child inherits it.
+const NODE_STATUS_KEYS_ENV = "AOF_NODE_STATUS_KEYS";
+async function nodeStatusForDesktop({ projectDir, configPath }) {
+  const keys = /^([0-9a-f]{32,})\.([0-9a-f]{32,})$/.exec(process.env[NODE_STATUS_KEYS_ENV] ?? "");
+  delete process.env[NODE_STATUS_KEYS_ENV];
+  if (keys == null || typeof openNodeStatus !== "function") return null;
+  return { ask: keys[1], answer: keys[2], ...(await openNodeStatus({ projectDir, configPath })) };
+}
+
 async function runFleetUi(input) {
   const { port, projectDir, scope, configPath } = input;
 
@@ -103,6 +113,7 @@ async function runFleetUi(input) {
     config = undefined;
   }
 
+  const nodeStatus = await nodeStatusForDesktop({ projectDir, configPath });
   let session;
   try {
     session = await serveMeshUi({
@@ -111,6 +122,7 @@ async function runFleetUi(input) {
       scope,
       startTerminalRelaySubscriber: (mirror) => startTerminalMirrorSubscriber({ transport: createTerminalMirrorSubscriberTransport(config), mirror }),
       terminalInputPush: createTerminalRelayPushTransport(config),
+      nodeStatus,
     });
   } catch (error) {
     if (error.code === "ui-build-missing") {
@@ -152,7 +164,7 @@ async function runFleetUi(input) {
   await new Promise((resolve) => {
     const shutdown = () => {
       server.close(() => {
-        Promise.resolve(costWriter?.stop()).finally(resolve);
+        Promise.allSettled([costWriter?.stop(), nodeStatus?.close()]).then(resolve);
       });
     };
     process.once("SIGINT", shutdown);

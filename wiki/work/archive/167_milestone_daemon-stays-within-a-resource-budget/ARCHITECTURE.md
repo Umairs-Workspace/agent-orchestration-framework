@@ -437,6 +437,94 @@ It also surfaced m22/ADR-004, which does not bear on this.
 
 ---
 
+## ADR-010: A tick after a clean one is quiet until something it would read has moved
+
+**Status:** Accepted
+**Date:** 2026-12-30
+**Amends:** ADR-009. An unchanged watched tree cost no walk; now a tick that would find nothing also
+opens no workspace and reads no rows.
+
+**Context.** On a node with 16 synced workspaces and `mesh.propagation` at 5 s, `mesh serve` still
+held 14% of a core over six days and 42% at the moment it was sampled. A profile of the tick, run
+standalone over a copy of that node's store, put 360–690 ms of CPU in every one: resolving every
+registered workspace, reading each one's rows and building its listing, to learn that nothing had
+changed. In 40 s the store took no commit at all. The soak has one large tree and a 15 s tick, so it
+could not show this. Two smaller costs were found beside it. On Windows a write to any file also raises
+`change` on its folder, so each run heartbeat named a folder and cost a whole walk. And the refs with
+no local checkout were reported on every tick, 99,000 times.
+
+**Decision.**
+- **A tick that ends clean is remembered.** Clean means the registry answered and every workspace was
+  unchanged, does not propagate, or is held back by a permanent fault. A transient failure is never
+  clean, so it is retried on every tick as before.
+- **The next tick is quiet while** no other connection has committed to the store (SQLite's
+  `data_version`, on one held handle, read before the tick reads anything), every tree it covers is
+  watched and settled, every folder still stands, no held-back fault has come due, and the full tick is
+  under 60 s old. The last is for what no signal covers: a config file edited by hand.
+- **A quiet tick still publishes presence**, with a fresh heartbeat, this node's sessions and each
+  running loop's own heartbeat, over the items and run rows the last full tick read.
+- **Anything unknown is a full tick.** A tree that cannot be watched, a polled board, or a version that
+  cannot be read all are.
+- **One pass at a time.** A tick that fires while a pass runs joins it.
+- **On Windows a folder's `change` is not an edit.** A folder made, moved or removed raises `rename`.
+- **Refs with no local checkout are reported when they change.**
+- **Each control drain keeps one store handle.** Dispatch, recovery push and resync each opened and
+  closed the store on every tick to find nothing waiting. One handle each, never shared, so no drain's
+  transaction meets another's; a failed drain's handle is dropped and its last user closes it.
+- **The soak syncs 12 more workspaces on a 5 s tick**, and its idle phase starts 45 s in, after the
+  planted faults' first retries (5, 10, 20 s), so it measures a settled daemon.
+
+**Measured** (the same standalone tick over the same store, side by side): 359–688 ms of CPU a tick
+before, 15–63 ms after; 10.3% of a core against 1.5%. The soak, one run of each: 2.5% idle before, which
+fails its 2% limit, and 0.8% after.
+
+---
+
+## ADR-011: The desktop asks the `mesh ui` it supervises for this node's status, and starts an `aof` only when that daemon cannot answer
+
+**Status:** Accepted
+**Date:** 2026-12-30
+**Closes:** the OUTCOME gap "The supervisor's status poll is unmeasured".
+
+**Context.** Measured on a loaded Windows node, one spawned `aof mesh status --json` takes 6.6 s and
+13 CPU-seconds, about 90% of it loading modules; the answer itself takes about 50 ms. The poll ran on a
+3 s `tokio` interval, which by default makes up missed ticks at once, so an `aof` was always running.
+The poll that carries `--declarations` reads every run record on the node, one after another: with 6,164
+of them it had not finished after 80 s.
+
+**Decision.**
+- **The running daemon answers.** `mesh ui` serves `GET /api/mesh/node-status[?declarations=1]` by
+  running the `mesh:status` command itself, over the directory the desktop started it in. It is still
+  one data command (36/ADR-004); the process is what differs.
+- **Each knows the other by a key pair.** Declarations name commands the desktop will run, so it takes
+  them only from the process it started. Every start hands `mesh ui` a fresh `<ask>.<answer>` in
+  `AOF_NODE_STATUS_KEYS`. The request shows `ask`, the reply must show `answer`, and a server nobody
+  handed a key answers 404.
+- **The spawn is the fallback**: for an older `aof`, another program on the port, or a failed read. A
+  daemon under 45 s old that is not listening yet is waited for instead.
+- **The daemon remembers run records and listings**, each dropped by the tree's own watch, and re-read
+  within the hour regardless. Only this reader observes a tree outside `mesh serve` (FF-16706), and only
+  once the desktop has asked. The one-shot CLI reads everything, as before.
+- **A slow declarations read leaves the key out** after 2 s. The supervisor reads that as "change
+  nothing" (126/ADR-005 §6) and asks again 3 s later.
+- **The wait starts when a poll ends.** 3 s with the window shown, 15 s hidden; 15 s and 30 s when it
+  has to spawn. Declarations are due 30 s after the last answer, 2 minutes when spawned. Showing the
+  window polls at once.
+- **A hidden window draws nothing.** The web view runs a page's timers and animations while its window
+  is hidden, so the shell tells the page, which stops both.
+
+**Measured** in one warm process over that node's data: 15–50 ms of CPU a status, 16–60 ms with
+declarations when nothing moved, about 450 ms when a tree had, and one first read of about 16 s.
+
+**Alternatives considered.**
+- *Only slow the poll down.* Rejected: each one still costs 13 CPU-seconds.
+- *Serve it without keys, as `/api/mesh/status` is.* Rejected: whatever held port 4181 could name
+  commands for the desktop to run.
+- *Read declarations from the projection.* Rejected by TECH_DEBT item 19: disk is the authority for a
+  local run.
+
+---
+
 ## Fitness functions
 
 | id | invariant | enforced by (arch-test) | from |
@@ -446,4 +534,4 @@ It also surfaced m22/ADR-004, which does not bear on this.
 | FF-16703 | Every interval poll in `apps/ui/src` is scheduled through `apps/ui/src/lib/poll-cadence.mjs` (clock re-render ticks exempt) | `test/arch/ui/acd-ui-polls-through-one-cadence.test.mjs` | ADR-004 |
 | FF-16704 | The desktop guard (`guard.rs` and its app-crate caller) has no path to stop, restart or kill a child | `test/arch/ui/acd-desktop-guard-never-kills.test.mjs` | ADR-006 |
 | FF-16705 | The presence tick reads running runs and loops from `work_item_runs`: no function on its path calls `readRuns` or reads an item's `runs/` folder, and the `publish-run` reactor of `run.started` and `run.completed` writes the run row | `test/arch/mesh/acd-presence-reads-runs-from-the-store.test.mjs` | ADR-008 |
-| FF-16706 | `packages/work/src/discovery.mjs` is the only file in `packages/work/src` or `packages/mesh/src` that walks a tree with a recursive `readdir` or calls `watch` from `node:fs`; `mesh serve` is the only caller that arms work-tree watches | `test/arch/mesh/acd-one-work-tree-walker.test.mjs` | ADR-009 |
+| FF-16706 | `packages/work/src/discovery.mjs` is the only file in `packages/work/src` or `packages/mesh/src` that walks a tree with a recursive `readdir` or calls `watch` from `node:fs`; `mesh serve` is the only caller that arms work-tree watches, and the node status `mesh ui` answers is the only other reader that observes one | `test/arch/mesh/acd-one-work-tree-walker.test.mjs` | ADR-009, ADR-011 |

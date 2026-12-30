@@ -21,6 +21,6 @@ What a daemon spends its time on is named by cause and workspace in `aof mesh st
 The guard is proven only in `cargo test` (m167/F-08).
 
 ### The supervisor's status poll is unmeasured
-- **Status:** open
+- **Status:** closed
 - **Discharge condition:** the cost of the desktop's 3-second `mesh status --json` spawn is measured, and it is either under budget or moved into a daemon.
-It was named at refine and left out of scope.
+Measured 2026-12-30 at 13 CPU-seconds a spawn, and moved into `mesh ui` (ADR-011). It was named at refine and left out of scope.

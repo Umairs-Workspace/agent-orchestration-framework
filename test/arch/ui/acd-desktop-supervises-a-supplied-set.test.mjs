@@ -38,6 +38,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir, stat } from "node:fs/promises";
 import path from "node:path";
+import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -395,26 +396,26 @@ export const archTests = [
     },
   },
   {
-    name: "arch/126 FF-12606: ONE poll interval and no second cadence — the role latch still starts the server once, a declaration row never does, and the UI daemon is still started immediately",
+    name: "arch/126 FF-12606: ONE poll cadence and no second — the role latch still starts the server once, a declaration row never does, and the UI daemon is still started immediately",
     run: async () => {
       if (!(await dirExists(DESKTOP_DIR))) return;
       const sources = await rustSources();
       const supervisor = sources.get(path.relative(repoRoot, SHELL_SUPERVISOR));
 
-      // ONE interval. A second `tokio::time::interval` is the second cadence 36/ADR-004
-      // forbids and 126/ADR-005 §2 gets the same effect without.
-      const intervals = [...supervisor.matchAll(/tokio::time::interval\(/g)];
-      assert.equal(intervals.length, 1, `the shell constructs exactly one poll interval, found ${intervals.length}`);
+      // ONE cadence, the core's (`poll.rs`), waited out after each poll ENDS. A second is what
+      // 36/ADR-004 forbids and 126/ADR-005 §2 gets the same effect without; and an `interval` of any
+      // kind queues the ticks a slow answer missed and runs them back to back (167/ADR-011).
+      const cadences = [...supervisor.matchAll(/\bCadence::new\(/g)];
+      assert.equal(cadences.length, 1, `the shell constructs exactly one poll cadence, found ${cadences.length}`);
       for (const [file, source] of sources) {
-        if (file === path.relative(repoRoot, SHELL_SUPERVISOR)) continue;
-        assert.doesNotMatch(source, /tokio::time::interval\(/, `${file} constructs no second interval`);
+        assert.doesNotMatch(source, /tokio::time::interval\(/, `${file} constructs no interval`);
       }
 
-      // The flag rides that ONE interval's tick rather than a loop of its own.
+      // The flag rides a poll of that ONE cadence rather than a loop of its own.
       const poll = functionBody(supervisor, "poll_loop");
       assert.ok(poll.length > 0, "the poll loop was found");
-      assert.match(poll, /FleetDataCommand::for_tick\(tick\)/, "the declarations flag is a per-tick decision on the existing cadence");
-      assert.match(poll, /interval\.tick\(\)\.await/, "and it rides that interval's tick");
+      assert.match(poll, /cadence\.command\(/, "the declarations flag is the cadence's decision about the poll that is due");
+      assert.equal([...poll.matchAll(/wait_for_next_poll\(&cadence/g)].length, 2, "and every way round the loop waits the cadence out");
 
       // The server is started once by the ROLE LATCH, and by nothing else — in particular
       // never by a declaration row, which the reconcile could not name anyway (the reserved
@@ -434,6 +435,47 @@ export const archTests = [
       );
       assert.match(engine, /SupervisedChild::mesh_ui\(\)/, "from the seeded daemon, not from a supplied row");
       assert.match(engine, /SupervisedChild::mesh_serve\(\)/, "and the server is seeded too, never supplied");
+    },
+  },
+  {
+    name: "arch/167 ADR-011: a hidden window's page neither refreshes nor animates, and draws at once when shown again",
+    run: async () => {
+      if (!(await dirExists(DESKTOP_DIR))) return;
+      const page = await readFile(path.join(DESKTOP_DIR, "ui", "app.js"), "utf8");
+      const model = { window_visible: false, nodes: [], loops: [], render_state: "empty" };
+      let asked = 0;
+      const timers = new Set();
+      const classes = new Set();
+      const element = () => new Proxy({ parentElement: null, dataset: {}, style: {}, classList: { add() {}, remove() {}, toggle() {} } }, {
+        get: (target, key) => (key in target ? target[key] : key === "querySelectorAll" ? () => [] : key === "querySelector" ? () => null : () => {}),
+        set: (target, key, value) => { target[key] = value; return true; },
+      });
+      const root = Object.assign(element(), { classList: { toggle: (name, on) => { if (on) classes.add(name); else classes.delete(name); } } });
+      const window = { __TAURI_INTERNALS__: { invoke: async () => { asked += 1; return { ...model }; } } };
+      const settle = async () => { for (let turn = 0; turn < 20; turn += 1) await Promise.resolve(); };
+      vm.runInNewContext(page, {
+        window, URLSearchParams, console, location: { search: "" }, navigator: { platform: "Win32" },
+        document: { documentElement: root, getElementById: element, querySelector: element, querySelectorAll: () => [], addEventListener() {} },
+        setInterval: (tick) => { const timer = { tick }; timers.add(timer); return timer; },
+        clearInterval: (timer) => timers.delete(timer),
+      });
+      await settle();
+      assert.deepEqual([asked, timers.size, [...classes]], [1, 0, ["asleep"]], "a page loaded for a hidden window asks once and stops");
+
+      model.window_visible = true;
+      window.MeshView.setShown(true);
+      await settle();
+      assert.deepEqual([asked, timers.size, [...classes]], [2, 1, []], "shown, it draws at once and refreshes again");
+      window.MeshView.setShown(false);
+      assert.deepEqual([timers.size, [...classes]], [0, ["asleep"]], "hidden, it stops");
+
+      const css = await readFile(path.join(DESKTOP_DIR, "ui", "styles.css"), "utf8");
+      assert.match(css, /:root\.asleep \*[^{]*\{\s*animation:\s*none/, "and `asleep` stops every animation");
+
+      // Every way the shell hides or shows the window goes through the one note that tells the page.
+      const main = (await rustSources()).get(path.join("apps", "desktop", "crates", "app", "src", "main.rs"));
+      assert.equal([...main.matchAll(/\.window_visible\s*=(?!=)/g)].length, 2, "set at start, and in note_window_visible");
+      assert.equal([...main.matchAll(/\bnote_window_visible\(/g)].length, 5, "its definition and the four handlers");
     },
   },
   {

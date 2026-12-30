@@ -95,7 +95,8 @@ async function realSource() {
 // below accepts EITHER form per branch (the inline guard, or the call) and, whenever a branch
 // relies on the call, requires the helper to exist and to carry the guard itself.
 const WRITE_ROUTES = Object.freeze(["/api/mesh/assign", "/api/mesh/session", "/api/mesh/loop-stop"]);
-const READ_ROUTES = Object.freeze(["/api/mesh/board-url", "/api/mesh/session-outcome", "/api/mesh/status"]);
+// `node-status` joined at 167/ADR-011: the desktop app's own question, a GET like the others.
+const READ_ROUTES = Object.freeze(["/api/mesh/board-url", "/api/mesh/node-status", "/api/mesh/session-outcome", "/api/mesh/status"]);
 const ADMISSION_HELPER = "admitWriteRequest";
 
 // routeBranchBody(source, route) — the BRACE-BALANCED body of `if (pathname === "…") {`.
@@ -256,7 +257,7 @@ export const archTests = [
         if (pathname === "/api/mesh/assign") { if (request.method !== "POST") return; }
         if (pathname === "/api/mesh/session") { if (request.method !== "POST") return; }
         if (pathname === "/api/mesh/loop-stop") { if (request.method !== "POST") return; }
-        if (pathname === "/api/mesh/session-outcome") { if (request.method !== "GET" && request.method !== "HEAD") return; }
+        if (pathname === "/api/mesh/session-outcome") { if (request.method !== "GET" && request.method !== "HEAD") return; } if (pathname === "/api/mesh/node-status") { if (request.method !== "GET" && request.method !== "HEAD") return; }
       `);
       const planted = stripComments(`
         if (pathname === "/api/mesh/status") { if (request.method !== "GET" && request.method !== "HEAD") return; }
@@ -264,7 +265,7 @@ export const archTests = [
         if (pathname === "/api/mesh/assign") { if (request.method !== "POST") return; }
         if (pathname === "/api/mesh/session") { if (request.method !== "POST") return; }
         if (pathname === "/api/mesh/loop-stop") { if (request.method !== "POST") return; }
-        if (pathname === "/api/mesh/session-outcome") { if (request.method !== "GET" && request.method !== "HEAD") return; }
+        if (pathname === "/api/mesh/session-outcome") { if (request.method !== "GET" && request.method !== "HEAD") return; } if (pathname === "/api/mesh/node-status") { if (request.method !== "GET" && request.method !== "HEAD") return; }
         if (pathname === "/api/mesh/route") { sendJson(response, 200, { ok: true }); }
       `);
       assert.notEqual(planted, clean, "the plant actually differs from the clean synthesized shape");
@@ -283,7 +284,7 @@ export const archTests = [
           if (pathname === "/api/mesh/assign") { if (request.method !== "POST") return; }
           if (pathname === "/api/mesh/session") { if (request.method !== "POST") return; }
           if (pathname === "/api/mesh/loop-stop") { if (request.method !== "POST") return; }
-          if (pathname === "/api/mesh/session-outcome") { if (request.method !== "GET" && request.method !== "HEAD") return; }
+          if (pathname === "/api/mesh/session-outcome") { if (request.method !== "GET" && request.method !== "HEAD") return; } if (pathname === "/api/mesh/node-status") { if (request.method !== "GET" && request.method !== "HEAD") return; }
           if (pathname === "${name}") { sendJson(response, 200, { ok: true }); }
         `);
         assert.notEqual(oddNamePlant, clean, "the plant actually differs from the clean synthesized shape");
@@ -302,7 +303,7 @@ export const archTests = [
         if (pathname === "/api/mesh/assign") { const result = await assignWork(workspace, ref, nodeId, ctx); }
         if (pathname === "/api/mesh/session") { if (request.method !== "POST") return; }
         if (pathname === "/api/mesh/loop-stop") { if (request.method !== "POST") return; }
-        if (pathname === "/api/mesh/session-outcome") { if (request.method !== "GET" && request.method !== "HEAD") return; }
+        if (pathname === "/api/mesh/session-outcome") { if (request.method !== "GET" && request.method !== "HEAD") return; } if (pathname === "/api/mesh/node-status") { if (request.method !== "GET" && request.method !== "HEAD") return; }
       `);
       assert.notEqual(ungatedPlant, clean, "the plant actually differs from the clean synthesized shape");
       assert.ok(routeTableProblems(ungatedPlant).length > 0, "self-check: an ungated (no POST-only guard) assign route trips the detector");
@@ -316,7 +317,7 @@ export const archTests = [
         if (pathname === "/api/mesh/assign") { if (request.method !== "POST") return; }
         if (pathname === "/api/mesh/session") { await terminalInputPush.push(envelope); }
         if (pathname === "/api/mesh/loop-stop") { if (request.method !== "POST") return; }
-        if (pathname === "/api/mesh/session-outcome") { if (request.method !== "GET" && request.method !== "HEAD") return; }
+        if (pathname === "/api/mesh/session-outcome") { if (request.method !== "GET" && request.method !== "HEAD") return; } if (pathname === "/api/mesh/node-status") { if (request.method !== "GET" && request.method !== "HEAD") return; }
       `);
       assert.notEqual(ungatedSession, clean, "the plant actually differs from the clean synthesized shape");
       assert.ok(
@@ -337,7 +338,7 @@ export const archTests = [
         if (pathname === "/api/mesh/assign") { if (!admitWriteRequest(request, response)) return; }
         if (pathname === "/api/mesh/session") { if (!admitWriteRequest(request, response)) return; }
         if (pathname === "/api/mesh/loop-stop") { if (!admitWriteRequest(request, response)) return; }
-        if (pathname === "/api/mesh/session-outcome") { if (request.method !== "GET" && request.method !== "HEAD") return; }
+        if (pathname === "/api/mesh/session-outcome") { if (request.method !== "GET" && request.method !== "HEAD") return; } if (pathname === "/api/mesh/node-status") { if (request.method !== "GET" && request.method !== "HEAD") return; }
       `);
       assert.deepEqual(routeTableProblems(hoisted), [], "self-check: the hoisted shape — a CALL per branch and a helper that carries the guard — stays quiet");
       // (a) a branch that stops calling the helper is ungated, whatever the others do.
