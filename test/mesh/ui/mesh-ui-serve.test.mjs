@@ -224,6 +224,48 @@ const fleetCostTests = [
       assert.equal(await unresolved.startUiCostWriter({}, { ticker }), null, "a node whose id cannot be resolved writes nothing, and the server still serves");
     },
   },
+  // 167/ADR-011 — the desktop app's own question of the server it started.
+  {
+    name: "167/ADR-011 · node-status is answered only to a request that shows the ask, and the answer shows the other half",
+    async run() {
+      const { repo, globalStoreOptions } = await makeRepo();
+      const root = await makeRepoRootWithDist();
+      const servers = [];
+      try {
+        const start = async (nodeStatus) => {
+          const { server, url } = await serveMeshUi({ projectDir: repo, port: 0, repoRoot: root, globalStoreOptions, nodeStatus });
+          servers.push(server);
+          return (query = "", init = {}) => fetch(new URL(`/api/mesh/node-status${query}`, url), init);
+        };
+        const reads = [];
+        const ask = await start({ ask: "a1", answer: "b2", read: async (input) => { reads.push(input); return { nodes: [] }; } });
+        const shown = { headers: { "X-AOF-Node-Status-Ask": "a1" } };
+        const answered = await ask("", shown);
+        assert.deepEqual([answered.status, answered.headers.get("x-aof-node-status-answer"), await answered.json()], [200, "b2", { nodes: [] }]);
+        await (await ask("?declarations=1", shown)).arrayBuffer();
+        assert.deepEqual(reads, [{ declarations: false }, { declarations: true }]);
+        for (const init of [{}, { headers: { "X-AOF-Node-Status-Ask": "b2" } }]) {
+          const refused = await ask("", init);
+          assert.deepEqual([refused.status, refused.headers.get("x-aof-node-status-answer"), (await refused.json()).code], [404, null, "not-found"]);
+        }
+        const posted = await ask("", { ...shown, method: "POST" });
+        assert.deepEqual([posted.status, posted.headers.get("allow")], [405, "GET, HEAD"]);
+        await posted.arrayBuffer();
+        assert.equal(reads.length, 2, "nothing refused was read");
+
+        const failing = await start({ ask: "a1", answer: "b2", read: async () => { throw Object.assign(new Error("config is not JSON"), { code: "config-invalid" }); } });
+        const failed = await failing("", shown);
+        assert.deepEqual([failed.status, failed.headers.get("x-aof-node-status-answer"), (await failed.json()).code], [500, null, "config-invalid"]);
+
+        const byHand = await start(undefined);
+        assert.equal((await byHand("", { headers: { "X-AOF-Node-Status-Ask": "undefined" } })).status, 404, "a server nobody handed a key answers no one");
+      } finally {
+        for (const server of servers) await closeServer(server);
+        await rm(repo, { recursive: true, force: true });
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+  },
   // 167/02 (ADR-004) — the fleet's polled status route answers conditionally.
   // Traceability: 167_milestone_daemon-stays-within-a-resource-budget/stories/02_story_an-idle-view-costs-almost-nothing/
   //   tasks/00_the-polled-routes-answer-304.feature (E1, the /api/mesh/status rows, and an error carries no tag).
@@ -913,13 +955,13 @@ export const meshUiServeTests = [
 
   // ══ Scenario: the enumerations name six routes and three write routes ══
   {
-    name: "loop-stop-route/02 the enumerations name six routes and three write routes — read-only + write-isolation name /api/mesh/loop-stop with the write set exactly assign, session, loop-stop; single-mutation-route + board-link-resolved assert the helper CALL, not the inline guard text",
+    name: "loop-stop-route/02 the enumerations name seven routes and three write routes — read-only + write-isolation name /api/mesh/loop-stop with the write set exactly assign, session, loop-stop; single-mutation-route + board-link-resolved assert the helper CALL, not the inline guard text",
     async run() {
       const readOnly = await readFile(path.join(repoRoot, "test", "arch", "mesh", "acd-mesh-ui-read-only.test.mjs"), "utf8");
       assert.match(readOnly, /"\/api\/mesh\/loop-stop"/, "the read-only route table names /api/mesh/loop-stop");
       const writeIsolation = await readFile(path.join(repoRoot, "test", "arch", "mesh", "acd-mesh-ui-write-isolation.test.mjs"), "utf8");
       assert.match(writeIsolation, /WRITE_ROUTES = Object\.freeze\(\["assign", "session", "loop-stop"\]\)/, "the write allowlist is exactly assign, session, loop-stop");
-      assert.match(writeIsolation, /READ_ROUTES = Object\.freeze\(\["board-url", "session-outcome", "status"\]\)/, "…and the read set did not move");
+      assert.match(writeIsolation, /READ_ROUTES = Object\.freeze\(\["board-url", "node-status", "session-outcome", "status"\]\)/, "…and the read set is those four (node-status by 167/ADR-011)");
       const singleMutation = await readFile(path.join(repoRoot, "test", "arch", "ui", "acd-fleet-face-single-mutation-route.test.mjs"), "utf8");
       assert.match(singleMutation, /WRITE_ROUTES = Object\.freeze\(\["\/api\/mesh\/assign", "\/api\/mesh\/session", "\/api\/mesh\/loop-stop"\]\)/, "single-mutation-route enumerates the three");
       assert.match(singleMutation, /const ADMISSION_HELPER = "admitWriteRequest";/, "…and names the admission helper it looks for");

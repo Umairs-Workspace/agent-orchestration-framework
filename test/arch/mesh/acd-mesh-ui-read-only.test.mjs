@@ -115,8 +115,8 @@ export const archTests = [
       const uniqueRoutes = [...new Set(declaredApiRoutes)].sort();
       assert.deepEqual(
         uniqueRoutes,
-        ["/api/mesh/assign", "/api/mesh/board-url", "/api/mesh/loop-stop", "/api/mesh/session", "/api/mesh/session-outcome", "/api/mesh/status"].sort(),
-        "the route table is exactly the THREE GET routes (board-url, session-outcome, status) plus the THREE named POST write routes (assign, session, loop-stop) — no seventh /api/mesh/* route exists (130/ADR-005 §4 adds the third write route by NAME)"
+        ["/api/mesh/assign", "/api/mesh/board-url", "/api/mesh/loop-stop", "/api/mesh/node-status", "/api/mesh/session", "/api/mesh/session-outcome", "/api/mesh/status"].sort(),
+        "the route table is exactly the FOUR GET routes (board-url, node-status (167/ADR-011), session-outcome, status) plus the THREE named POST write routes (assign, session, loop-stop) — no eighth /api/mesh/* route exists (130/ADR-005 §4 adds the third write route by NAME)"
       );
 
       // The two READ routes still guard themselves to GET/HEAD (a write method
@@ -194,7 +194,7 @@ export const archTests = [
       const plantedUnique = [...new Set(plantedRoutes)].sort();
       assert.notDeepEqual(
         plantedUnique,
-        ["/api/mesh/assign", "/api/mesh/board-url", "/api/mesh/loop-stop", "/api/mesh/session", "/api/mesh/session-outcome", "/api/mesh/status"].sort(),
+        ["/api/mesh/assign", "/api/mesh/board-url", "/api/mesh/loop-stop", "/api/mesh/node-status", "/api/mesh/session", "/api/mesh/session-outcome", "/api/mesh/status"].sort(),
         "self-check: the detector FIRES on a planted UNENUMERATED route (/api/mesh/issue) beside the sanctioned set — the broken half"
       );
       assert.ok(
@@ -219,7 +219,7 @@ export const archTests = [
         assert.ok(oddRoutes.includes(name), `self-check: the detector SEES a planted "${name}" — a name-shape capture would not`);
         assert.notDeepEqual(
           [...new Set(oddRoutes)].sort(),
-          ["/api/mesh/assign", "/api/mesh/board-url", "/api/mesh/loop-stop", "/api/mesh/session", "/api/mesh/session-outcome", "/api/mesh/status"].sort(),
+          ["/api/mesh/assign", "/api/mesh/board-url", "/api/mesh/loop-stop", "/api/mesh/node-status", "/api/mesh/session", "/api/mesh/session-outcome", "/api/mesh/status"].sort(),
           `self-check: the route table FIRES on a planted "${name}" beside the sanctioned set`
         );
       }

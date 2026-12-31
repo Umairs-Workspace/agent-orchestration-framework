@@ -6,24 +6,30 @@ import { readItemMeta, recordDoc, parseFrontmatter } from "../records.mjs";
 // One file-watch set serves all retained workspace observations. Releasing one
 // handle must not close another workspace's watcher or reset its remembered walk.
 let observations = null;
-function observeFiles(workDir, options) {
+// The one process-wide watch over a work tree's files, shared by everything here that observes it.
+export function observeFiles(workDir, options) {
   const state = observations ??= { watches: createWorkTreeWatches(options), refs: new Map() };
   const key = path.resolve(workDir);
   state.refs.set(key, (state.refs.get(key) ?? 0) + 1);
   state.watches.arm([key]);
   let disposed = false;
-  return { dispose() {
-    if (disposed) return;
-    disposed = true;
-    const count = state.refs.get(key) - 1;
-    if (count > 0) state.refs.set(key, count);
-    else state.refs.delete(key);
-    state.watches.retain(state.refs.keys());
-    if (state.refs.size === 0) {
-      state.watches.close();
-      if (observations === state) observations = null;
-    }
-  } };
+  return {
+    settled: () => !disposed && state.watches.settled(key),
+    watched: () => !disposed && state.watches.watching(key),
+    subscribe: listener => state.watches.subscribe((dir, event, name) => { if (dir === key) listener(event, name); }),
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      const count = state.refs.get(key) - 1;
+      if (count > 0) state.refs.set(key, count);
+      else state.refs.delete(key);
+      state.watches.retain(state.refs.keys());
+      if (state.refs.size === 0) {
+        state.watches.close();
+        if (observations === state) observations = null;
+      }
+    },
+  };
 }
 
 export function createFileWorkItemStore(workDir) {
@@ -56,7 +62,8 @@ export function createFileWorkItemStore(workDir) {
         };
       }
       const homeOf = item => path.relative(workDir, item.dir).replaceAll("\\", "/");
-      const byHome = new Map(source.items.map(item => [homeOf(item), item]));
+      const homes = new Map(source.items.map(item => [item, homeOf(item)]));
+      const byHome = new Map(source.items.map(item => [homes.get(item), item]));
       const byRef = new Map();
       for (const item of source.items) {
         const matches = byRef.get(item.ref) ?? [];
@@ -76,7 +83,7 @@ export function createFileWorkItemStore(workDir) {
           type: item.type,
           slug: item.slug,
           parent: item.parent,
-          documentHome: homeOf(item),
+          documentHome: homes.get(item),
           ...(item.backlog !== undefined ? { backlog: item.backlog } : {}),
           ...(item.archived === true ? { archived: true } : {}),
         })),

@@ -70,6 +70,7 @@
     "./control-stream-server": "./src/control-stream-server.mjs",
     "./worker-stream-client": "./src/worker-stream-client.mjs",
     "./ui-serve": "./src/ui-serve.mjs",
+    "./node-status": "./src/node-status.mjs",
     "./assignment-transitions": "./src/assignment-transitions.mjs",
     "./artifact-sync": "./src/artifact-sync.mjs",
     "./node-identity": "./src/node-identity.mjs",

@@ -4,6 +4,8 @@ import { heartbeatFromConfig, scheduleToCloseFromConfig } from "@aof/contracts/l
 import { argvFor } from "@aof/work-loop/argv";
 
 
+const RUN_READS_AT_ONCE = 16;
+
 // Core supplies configured services and deferred application loaders. Construction is inert.
 export function createSupervisedDeclarations({ resolveNodeWorkspaces, isRunning, isStale, readRuns, retryReadiness, resolveAttemptCeiling, listItems, loadWorkspace, STOP_STATES, loopResumesDir, loopStopsDir, readResumeRequest, readStopRequest, loopStartsDir, readStartRequests, resolveWorkspaceId, loadCommandRegistry }) {
 // THE DECLARATIONS PRODUCER (126/02, ADR-005 §2, §5-§8) — which declarations should be running on
@@ -130,13 +132,23 @@ async function supervisedDeclarations(ws, localId, nowIso, ctx) {
     // request unread.
     : [{ workspaceId: resolveWorkspaceId(ws), workDir: ws.workDir, projectRoot: ws.projectRoot }];
 
+  // A daemon that asks again and again brings its run memory (`node-status.mjs`); a one-shot command
+  // reads every record, as it always has.
+  const runMemory = ctx?.runMemory ?? null;
+  runMemory?.retain(members.map((member) => member.workDir));
+
   const workspaces = [];
   for (const member of members) {
     const memberWorkspace = member.projectRoot === ws.projectRoot ? ws : await loadWorkspace(member.projectRoot ?? member.workDir);
     const selected = memberWorkspace.workDir === member.workDir ? memberWorkspace : { ...memberWorkspace, workDir: member.workDir };
+    const list = async () => listItems(member.workDir, { view: await readWorkItemView(selected) });
+    const listed = await (runMemory ? runMemory.list(selected, list) : list());
     const items = [];
-    for (const item of await listItems(member.workDir, { view: await readWorkItemView(selected) })) {
-      items.push({ ref: item.ref, runs: await readRuns(item) });
+    // A few at a time: one after another, thousands of small reads spend their time waiting.
+    for (let from = 0; from < listed.length; from += RUN_READS_AT_ONCE) {
+      items.push(...await Promise.all(listed.slice(from, from + RUN_READS_AT_ONCE).map(async (item) => (
+        { ref: item.ref, runs: await (runMemory ? runMemory.readRuns(member.workDir, item) : readRuns(item)) }
+      ))));
     }
     // EACH MEMBER'S OWN COMPUTE CEILING (2026-09-11) — a declaration is measured for relaunch
     // against `scheduleToClose` from the config of the workspace it lives in, which is the config

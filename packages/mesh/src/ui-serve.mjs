@@ -36,6 +36,7 @@ export function createMeshUiServer({ assetPath, serveBoard, queryGlobalMeshStatu
 // FORBIDS (ADR-004; ADR-003 disjoint `/api/mesh` namespace). So the fleet face
 // owns its own thin server whose surface is exactly: the static bundle,
 // GET /api/mesh/status, GET /api/mesh/board-url, GET /api/mesh/session-outcome,
+// GET /api/mesh/node-status (answered only to the desktop app that started it),
 // POST /api/mesh/assign, POST /api/mesh/session and POST /api/mesh/loop-stop (the
 // THREE named write carve-outs, below), and a clean not-found for everything else.
 //
@@ -273,6 +274,9 @@ async function serveMeshUi({
   // to. Its null-ness is the face's "no relay is configured" fact, which the session
   // route answers as a coded 503 rather than a 200 for a session that can never spawn.
   terminalInputPush = null,
+  // 167/ADR-011 — `{ ask, answer, read({ declarations }) }`: this node's own `mesh status`, for the
+  // desktop app that started this server. Null (a server started by hand) and the route is a 404.
+  nodeStatus = null,
 } = {}) {
   const dist = repoRoot ? meshUiDist(path.resolve(repoRoot)) : assetPath("ui", "dist");
   const boardServers = new Map();
@@ -891,6 +895,30 @@ async function serveMeshUi({
         code: null,
         at: null,
       });
+      return;
+    }
+
+    // 167/ADR-011 — GET /api/mesh/node-status[?declarations=1]: the document `aof mesh status --json`
+    // prints, for the desktop app that supervises this process. Its declarations name commands that app
+    // will RUN, so the two know each other by a key pair made when it started this server: the request
+    // carries `ask`, the answer carries `answer`, and neither a page nor a process that merely holds the
+    // port can stand in for either. Without the key it is the same 404 as a route that does not exist.
+    if (pathname === "/api/mesh/node-status") {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        sendMethodNotAllowed(response, "GET, HEAD");
+        return;
+      }
+      if (nodeStatus == null || request.headers["x-aof-node-status-ask"] !== nodeStatus.ask) {
+        sendApiError(response, 404, "Mesh API route not found.", "not-found");
+        return;
+      }
+      try {
+        const body = await nodeStatus.read({ declarations: requestUrl.searchParams.get("declarations") === "1" });
+        response.setHeader("X-AOF-Node-Status-Answer", nodeStatus.answer);
+        sendJson(response, 200, body);
+      } catch (error) {
+        sendApiError(response, error.status ?? 500, error.message, error.code ?? "node-status-failed");
+      }
       return;
     }
 

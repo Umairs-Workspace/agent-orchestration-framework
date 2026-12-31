@@ -187,3 +187,7 @@ body {
 .footer { height:30px; flex:none; border-top:1px solid var(--stroke); background:var(--titlebar); display:flex; align-items:center; gap:7px; padding:0 16px; }
 .foot-glyph { color:var(--text-3); font-size:12px; line-height:1; }
 #footer-text { font-size:12px; color:var(--text-3); }
+
+/* Nothing moves in a hidden window, nor for someone who asked for less motion (167/ADR-011). */
+:root.asleep *, :root.asleep *::before, :root.asleep *::after { animation:none !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; } }

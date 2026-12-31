@@ -132,6 +132,31 @@ function sharedProjectionStore(options = {}) {
   };
 }
 
+// storeChangeProbe(options) — "has ANYTHING been committed to the projection since I last asked?", for a
+// daemon that would otherwise re-read an unchanged store on every tick. `version()` is SQLite's own
+// `data_version`: it moves when any OTHER connection commits, this process's included, so it is only
+// meaningful on one held handle. The probe holds that handle until `close()`. It reads no row, and it
+// answers null when it cannot answer, which a caller must read as "it may have changed".
+function storeChangeProbe(options = {}) {
+  const storeOptions = options.globalWorkStoreOptions ?? {};
+  const batch = sharedProjectionStore(options);
+  return {
+    // The held handle, for the reads a caller still makes while nothing has changed.
+    openStore: batch.openStore,
+    async version() {
+      try {
+        const store = await batch.openStore({ ...storeOptions, paths: storeOptions.paths ?? globalMeshPaths(storeOptions) });
+        return store.db.prepare("PRAGMA data_version").get()?.data_version ?? null;
+      } catch (error) {
+        reportDegrade("board-worker-stream", error);
+        batch.close();
+        return null;
+      }
+    },
+    close: () => batch.close(),
+  };
+}
+
 // readStreamedItemRow(workspace, ref, options) — THE streamed-existence rule (the
 // m42 rethink, operator-forced after the third read command shipped with the same
 // disease): for a streamed item the LOCAL filesystem is not the truth for ANY
@@ -439,5 +464,5 @@ function mergeWorkerItems(rows, workerRows) {
   return out;
 }
 
-return { sharedProjectionStore, readStreamedItemRow, readWorkerDoc, readWorkerDocMembers, readWorkerRuns, readWorkerItems, readCachedProvenance, readCachedWorkFacts, readCachedActiveRunIds, readCachedItemRows, applyCachedProvenance, mergeWorkerItems };
+return { sharedProjectionStore, storeChangeProbe, readStreamedItemRow, readWorkerDoc, readWorkerDocMembers, readWorkerRuns, readWorkerItems, readCachedProvenance, readCachedWorkFacts, readCachedActiveRunIds, readCachedItemRows, applyCachedProvenance, mergeWorkerItems };
 }

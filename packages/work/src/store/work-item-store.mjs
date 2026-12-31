@@ -2,6 +2,9 @@ import { commandError } from "@aof/contracts/error";
 import path from "node:path";
 import { createFileWorkItemStore } from "./file-store.mjs";
 
+// A work tree's FILES, watched whichever provider holds its items: run records live on disk either way.
+export { observeFiles as observeWorkTree } from "./file-store.mjs";
+
 const stores = new WeakMap();
 
 // Workspace identity scopes the provider. A test or embedding application can
@@ -136,6 +139,13 @@ export function createWorkItemObservations(options = {}) {
         if (entries.get(key) !== entry) await dispose(entry);
       }
     },
+    // settled(workspaces) — whether every one is observed and none has moved since it was last read. A
+    // provider whose observation cannot say so (a polled board) is never settled.
+    settled(workspaces) {
+      return [...workspaces].every(workspace => entries.get(keyOf(workspace))?.handle?.settled?.() === true);
+    },
+    // The observation held for one workspace, or null.
+    observation: workspace => entries.get(keyOf(workspace))?.handle ?? null,
     retain(workspaces) {
       const keep = new Set([...workspaces].map(keyOf));
       const pending = [];

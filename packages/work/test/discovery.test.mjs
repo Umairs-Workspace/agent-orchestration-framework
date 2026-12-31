@@ -303,20 +303,20 @@ function fakeTreeWatch() {
       armed.set(dir, listener);
       return emitter;
     },
-    fire: (dir, name) => armed.get(path.resolve(dir))('change', name),
+    fire: (dir, name, event = 'change') => armed.get(path.resolve(dir))(event, name),
   };
 }
-async function watchedTree(run) {
+async function watchedTree(run, options = {}) {
   return generatedTree(async (root) => {
     const fake = fakeTreeWatch();
     const clock = { ms: Date.parse('2026-10-22T09:00:00.000Z') };
     const meter = createCostMeter();
-    const watches = createWorkTreeWatches({ watch: fake.watch, now: () => clock.ms, meter });
+    const watches = createWorkTreeWatches({ watch: fake.watch, now: () => clock.ms, meter, ...options });
     try {
       watches.retain([root]);
       await workTreeStatDigest(root); // armed and walked once
       assert.equal(meter.total('stat-walk', { code: 'first' }), 1, 'the first walk is counted (non-vacuous)');
-      await run({ root, fake, clock, meter, walks: (labels) => meter.total('stat-walk', labels) });
+      await run({ root, fake, clock, meter, watches, walks: (labels) => meter.total('stat-walk', labels) });
     } finally {
       watches.close();
     }
@@ -333,12 +333,45 @@ for (const [example, event, write, walks] of [
 ]) {
   test(`167/07 ${example ? `${example} · ` : ''}which events make the tree dirty — ${event}: ${walks ? 'walks the tree' : 'does not walk'}`, () => watchedTree(async ({ root, fake, walks: count }) => {
     const before = count();
-    fake.fire(root, await write(root));
+    // A folder made is a `rename` on every platform (measured on Windows, 2026-12-30).
+    fake.fire(root, await write(root), example === 'E4' ? 'rename' : 'change');
     await workTreeStatDigest(root);
     assert.equal(count() - before, walks ? 1 : 0);
     if (walks) assert.equal(count({ code: 'changed' }), 1, 'labelled changed');
   }));
 }
+
+// 167/ADR-010 — Windows raises `change` on the folder of every file written, so a run's heartbeat named
+// two folders beside its JSON and each cost a whole walk.
+for (const [platform, walks] of [['win32', 0], ['linux', 1]]) {
+  test(`167/ADR-010 a folder's own \`change\` ${walks ? 'still walks the tree' : 'walks nothing'} on ${platform}`, () => watchedTree(async ({ root, fake, watches, walks: count }) => {
+    assert.equal(watches.settled(root), true, 'a watched tree is settled after its walk');
+    const before = count();
+    fake.fire(root, path.join('07_milestone_m07', 'runs'));
+    assert.equal(watches.settled(root), walks === 0);
+    await workTreeStatDigest(root);
+    assert.equal(count() - before, walks);
+  }, { platform }));
+}
+
+test('167/ADR-010 a tree is unsettled once anything a walk would see moves, its safety walk is due, or its watch is lost', () => watchedTree(async ({ root, fake, clock, watches }) => {
+  const heard = [];
+  const stop = watches.subscribe((dir, event, name) => heard.push([path.resolve(dir) === path.resolve(root), event, name]));
+  fake.fire(root, path.join('07_milestone_m07', 'runs', 'r.json'));
+  assert.equal(watches.settled(root), true, 'a run record is nothing a walk sees');
+  assert.deepEqual(heard, [[true, 'change', path.join('07_milestone_m07', 'runs', 'r.json')]], 'but a subscriber is told of it');
+  fake.fire(root, path.join('07_milestone_m07', 'SPEC.md'));
+  assert.equal(watches.settled(root), false, 'an edited doc');
+  await workTreeStatDigest(root);
+  assert.equal(watches.settled(root), true);
+  clock.ms += 5 * 60 * 1000;
+  assert.equal(watches.settled(root), false, 'the safety walk is due');
+  stop();
+  heard.length = 0;
+  fake.fire(root, null);
+  assert.deepEqual(heard, [], 'an ended subscription hears nothing');
+  assert.equal(watches.settled(path.join(root, 'elsewhere')), false, 'a tree nobody watches is never settled');
+}));
 
 test('167/07 E6 · an event during a walk makes the next ask walk again', () => watchedTree(async ({ root, fake, walks }) => {
   const doc = storyDoc(root, '04', '05');

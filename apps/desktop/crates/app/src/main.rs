@@ -102,6 +102,8 @@ struct IpcViewModel {
     /// map (130/ADR-004 §1) — the LOCAL ramp again, never fleet presence. Empty when
     /// there are none, and `app.js` renders no bar for an empty list.
     loops: Vec<IpcLoopRow>,
+    /// Whether the window is shown: a page loaded for a hidden window learns here not to draw.
+    window_visible: bool,
 }
 
 /// IPC command: the WebView's ONLY way to obtain fleet data — reads the last-polled
@@ -141,6 +143,7 @@ fn get_view_model(state: State<AppState>) -> IpcViewModel {
         ui_url: g.ui_url.clone(),
         notice: g.notice(),
         loops,
+        window_visible: g.window_visible,
     }
 }
 
@@ -249,13 +252,24 @@ fn toggle_maximize_window(app: AppHandle) {
 fn hide_to_tray(app: AppHandle, state: State<AppState>) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.hide();
-        state
-            .shared
-            .lock()
-            .expect("supervisor state mutex poisoned")
-            .window_visible = false;
+        note_window_visible(&window, &state.shared, false);
         supervisor::refresh_tray(&app, &state.shared);
     }
+}
+
+/// Record whether the window is shown, and tell what depends on it: the page stops drawing while it is
+/// hidden, because the web view keeps running its animations and timers there, and the poll slows down
+/// until it is shown again (167/ADR-011).
+fn note_window_visible(window: &tauri::WebviewWindow, shared: &SharedState, visible: bool) {
+    let wake = {
+        let mut g = shared.lock().expect("supervisor state mutex poisoned");
+        g.window_visible = visible;
+        g.poll_wake.clone()
+    };
+    if visible {
+        wake.notify_one();
+    }
+    let _ = window.eval(if visible { "window.MeshView?.setShown(true)" } else { "window.MeshView?.setShown(false)" });
 }
 
 /// Bring the main window back: a second start, a click on the tray icon or on the app itself.
@@ -265,11 +279,7 @@ fn show_window(app: &AppHandle) {
         let _ = window.show();
         let _ = window.set_focus();
         if let Some(state) = app.try_state::<AppState>() {
-            state
-                .shared
-                .lock()
-                .expect("supervisor state mutex poisoned")
-                .window_visible = true;
+            note_window_visible(&window, &state.shared, true);
             supervisor::refresh_tray(app, &state.shared);
         }
     }
@@ -278,17 +288,14 @@ fn show_window(app: &AppHandle) {
 /// Show/Hide the main window and reflect the new visibility in the state + tray label.
 fn do_toggle_window(app: &AppHandle, shared: &SharedState) {
     if let Some(window) = app.get_webview_window("main") {
-        {
-            let mut g = shared.lock().expect("supervisor state mutex poisoned");
-            if g.window_visible {
-                let _ = window.hide();
-                g.window_visible = false;
-            } else {
-                let _ = window.show();
-                let _ = window.set_focus();
-                g.window_visible = true;
-            }
+        let shown = shared.lock().expect("supervisor state mutex poisoned").window_visible;
+        if shown {
+            let _ = window.hide();
+        } else {
+            let _ = window.show();
+            let _ = window.set_focus();
         }
+        note_window_visible(&window, shared, !shown);
         supervisor::refresh_tray(app, shared);
     }
 }
@@ -446,12 +453,8 @@ fn main() {
                 api.prevent_close();
                 let _ = window.hide();
                 let app = window.app_handle();
-                if let Some(state) = app.try_state::<AppState>() {
-                    state
-                        .shared
-                        .lock()
-                        .expect("supervisor state mutex poisoned")
-                        .window_visible = false;
+                if let (Some(state), Some(webview)) = (app.try_state::<AppState>(), app.get_webview_window(window.label())) {
+                    note_window_visible(&webview, &state.shared, false);
                     supervisor::refresh_tray(app, &state.shared);
                 }
             }

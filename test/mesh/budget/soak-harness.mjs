@@ -94,6 +94,16 @@ async function register(home, { workspaceId, projectRoot }) {
   }
 }
 
+// The workspaces whose items the daemon has put in the store.
+async function syncedWorkspaces(home) {
+  const store = await openGlobalWorkProjectionStore({ env: { AOF_GLOBAL_HOME: home } });
+  try {
+    return store.db.prepare("SELECT DISTINCT workspace_id AS id FROM work_items").all().map((row) => row.id);
+  } finally {
+    store.close();
+  }
+}
+
 // The conflict: the id the first sync pass will mint for this tree (`workspace-changed:<id>:<digest>`,
 // 164/ADR-003) already names a different fact in the journal.
 async function plantConflict(home, workDir) {
@@ -214,7 +224,11 @@ async function startViewer(uiPort) {
 // runSoak(options) → what the suite asserts on. Every daemon it starts is stopped before it returns
 // or throws, and its directory is removed.
 // `serveNodeArgs` is a diagnosis door (a profiler's flags for `mesh serve`); the suite passes none.
-export async function runSoak({ docs = 1800, gone = 5, warmupMs = 15_000, phaseMs = 30_000, serveNodeArgs = [], viewerPhase: withViewer = true } = {}) {
+// `neighbours` are the other workspaces this node syncs, and the tick is 5 s: a node with 16 of them at
+// that cadence held 14% of a core while a soak of one tree at 15 s was green (167/ADR-010).
+// The planted faults are retried after 5, 10, 20 and 40 s and ever more rarely after that (167/ADR-005),
+// so the idle phase starts once the third retry is behind it: it measures a daemon that has settled.
+export async function runSoak({ docs = 1800, gone = 5, neighbours = 12, warmupMs = 15_000, settleMs = 45_000, phaseMs = 30_000, serveNodeArgs = [], viewerPhase: withViewer = true } = {}) {
   const tmp = await realpath(await mkdtemp(path.join(os.tmpdir(), "aof-soak-")));
   const home = path.join(tmp, "home");
   const projectRoot = path.join(tmp, "soak");
@@ -224,9 +238,19 @@ export async function runSoak({ docs = 1800, gone = 5, warmupMs = 15_000, phaseM
     const written = await generateTree(workDir, docs);
     const [uiPort, controlPort] = [await freePort(), await freePort()];
     await mkdir(path.join(projectRoot, ".aof"), { recursive: true });
-    const mesh = { enabled: true, nodeId: SOAK_NODE, workspaceId: SOAK_WORKSPACE, fabric: "direct", address: "127.0.0.1", relay: { url: `ws://127.0.0.1:${controlPort}/ws/relay`, controlNode: SOAK_NODE } };
+    const mesh = { enabled: true, nodeId: SOAK_NODE, workspaceId: SOAK_WORKSPACE, fabric: "direct", address: "127.0.0.1", sync: { cadenceSeconds: 5 }, relay: { url: `ws://127.0.0.1:${controlPort}/ws/relay`, controlNode: SOAK_NODE } };
     await writeFile(path.join(projectRoot, ".aof", "aof.config.json"), `${JSON.stringify({ name: "soak", work: { dir: "./wiki/work" }, mesh }, null, 2)}\n`, "utf8");
     await register(home, { workspaceId: SOAK_WORKSPACE, projectRoot });
+    const neighbourIds = [];
+    for (let index = 0; index < neighbours; index += 1) {
+      const workspaceId = `ws-soak-near-${index}`;
+      const root = path.join(tmp, `near-${index}`);
+      neighbourIds.push(workspaceId);
+      await generateTree(path.join(root, "wiki", "work"), 60);
+      await mkdir(path.join(root, ".aof"), { recursive: true });
+      await writeFile(path.join(root, ".aof", "aof.config.json"), `${JSON.stringify({ name: `near-${index}`, work: { dir: "./wiki/work" }, mesh: { enabled: true, workspaceId } }, null, 2)}\n`, "utf8");
+      await register(home, { workspaceId, projectRoot: root });
+    }
     const goneIds = [];
     for (let index = 0; index < gone; index += 1) {
       const workspaceId = `ws-soak-gone-${index}`;
@@ -236,6 +260,7 @@ export async function runSoak({ docs = 1800, gone = 5, warmupMs = 15_000, phaseM
     await plantConflict(home, workDir);
 
     const env = childEnv(home);
+    const startedAt = Date.now();
     daemons.push(startDaemon("mesh serve", ["mesh", "serve", "--serve"], { cwd: projectRoot, env, nodeArgs: serveNodeArgs }));
     daemons.push(startDaemon("mesh ui", ["mesh", "ui", "--port", String(uiPort)], { cwd: projectRoot, env }));
 
@@ -243,6 +268,7 @@ export async function runSoak({ docs = 1800, gone = 5, warmupMs = 15_000, phaseM
     await waitFor(() => readSnapshot(home, "serve") && readSnapshot(home, "ui"), "both daemons' first cost snapshots", warmupMs + 45_000, daemons);
     const listening = { control: await canConnect(controlPort), ui: await canConnect(uiPort) };
 
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, startedAt + settleMs - Date.now())));
     const timeoutMs = phaseMs + 45_000;
     const idle = await measurePhase(home, daemons, phaseMs, { timeoutMs });
     const viewer = withViewer ? await startViewer(uiPort) : { requests: {}, boardOrigin: null, stop() {} };
@@ -263,6 +289,8 @@ export async function runSoak({ docs = 1800, gone = 5, warmupMs = 15_000, phaseM
       docs: written,
       workspaceId: SOAK_WORKSPACE,
       goneIds,
+      neighbourIds,
+      syncedIds: await syncedWorkspaces(home),
       ports: { ui: uiPort, control: controlPort },
       listening,
       pids: Object.fromEntries(daemons.map((daemon) => [daemon.name, daemon.pid])),
