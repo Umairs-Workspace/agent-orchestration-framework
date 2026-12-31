@@ -138,7 +138,7 @@
         "id": "aof-archive",
         "kind": "skill"
       },
-      "hash": "sha256:9dc9da6734d743c5dd615404517ee4e97c5af1298c986a89ec437dfb7916636c"
+      "hash": "sha256:ea966ffa215f532041b2b318938d420e5e11bc3a8cd1225b0415a3449335eec0"
     },
     {
       "path": ".agents/skills/aof-archive/agents/openai.yaml",
@@ -1362,7 +1362,7 @@
         "id": "archive",
         "kind": "command"
       },
-      "hash": "sha256:e6c50df5b1dd47abf0853e1c269279cb2d65532d3a61d3fb1524d061c02dfb5b"
+      "hash": "sha256:a87697c007d10b78cdd3f7488ef9fd7eed5597ea00ec6381ddecc24655cf7a93"
     },
     {
       "path": ".claude/commands/aof/assess.md",

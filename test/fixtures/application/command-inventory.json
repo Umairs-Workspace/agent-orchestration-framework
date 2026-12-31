@@ -5846,7 +5846,7 @@
         "archive"
       ],
       "spec": {
-        "usage": "aof work archive <NN> | --done [--yes] [--json]",
+        "usage": "aof work archive <NN|folder> | --done [--yes] [--json]",
         "flags": {
           "done": {
             "type": "boolean",

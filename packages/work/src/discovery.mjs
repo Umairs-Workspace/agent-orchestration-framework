@@ -114,6 +114,27 @@ export async function listItems(workDir, { view } = {}) {
   return items;
 }
 
+// THE FOLDERS THE ENUMERATOR DROPS, JUDGED BY WHAT THEY HOLD (chore 256). A project that adopted aof
+// part-way has older folders whose names are not `NN_type_slug`. They are not items (they have no
+// type and no ref, so no scheduling reader sees them), but they can still be aof's work: `SPEC.md`
+// means aof work, and `AOF.md` means aof imported it. This lists every such directory directly under
+// `root`, in name order; `record` is the file that says so, or null when the folder holds neither.
+// `status` is that file's own frontmatter status, null when it states none.
+const CONTENT_RECORDS = Object.freeze(["AOF.md", "SPEC.md"]);
+export async function listFoldersByContent(root) {
+  const folders = [];
+  for (const entry of await readWorkDirectory(root)) {
+    if (!entry.isDirectory() || entry.name.startsWith(".") || ITEM_RE.test(entry.name)) continue;
+    if (entry.name === BACKLOG_ROOT || entry.name === ARCHIVE_ROOT) continue;
+    const dir = path.join(root, entry.name);
+    const files = (await readWorkDirectory(dir)).filter((child) => child.isFile()).map((child) => child.name);
+    const record = CONTENT_RECORDS.find((name) => files.includes(name)) ?? null;
+    const status = record == null ? null : parseFrontmatter(await readFile(path.join(dir, record), "utf8")).status ?? null;
+    folders.push({ name: entry.name, dir, record, status });
+  }
+  return folders.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
 // THE ONE LIVE-ROW PREDICATE (127/ADR-002 §1) — the only place `number` and `archived` are
 // read together as a SCHEDULING question. Defined over ENUMERATOR rows, which always carry
 // `number` (null for a backlog row): a row is live when it has a number and is not archived.

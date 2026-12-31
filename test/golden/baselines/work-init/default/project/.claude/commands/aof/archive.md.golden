@@ -1,7 +1,7 @@
 ---
 aof-generated: true
 description: Archive an accepted driver — move its folder, name verbatim, under archive/ so the root of the work tree reads as what is live. One verb moves; nothing is renumbered and every reader that resolves by ref still answers.
-argument-hint: "<NN> | --done"
+argument-hint: "<NN|folder> | --done"
 aof-invocation: /aof:archive
 aof-runtime: claude
 ---
@@ -20,15 +20,19 @@ prose links that cross the archive line are adjusted so each still resolves to w
 Read `.aof/aof.config.json` → `work.dir`. Resolve the ref with `aof work find "<ref>" --json` — never
 hand-glob `**/*.md`. A row answering `archived: true` is already under `archive/` and needs no move; a
 row answering `number: null` is in the backlog — it has no number yet and is `aof work promote`'s,
-not this verb's.
+not this verb's. A folder whose name is not `NN_type_slug` has no row at all: pass its exact folder name
+to the verb, which decides by what the folder holds.
 </config>
 
 <process>
 For: "$ARGUMENTS"
 1. **Resolve the form.** `<NN>` names ONE top-level driver by number — a milestone, chore, spike, uat
-   or standalone story at the stream root. `--done` names the SET: every top-level driver at the root
-   whose status is `done`. The two are one verb and refuse each other's flags.
-2. **The move is MECHANICAL — the CLI, never by hand.** Run `aof work archive <NN> --json` or
+   or standalone story at the stream root. `<folder>` names a root folder whose name is not
+   `NN_type_slug`, exactly as it is on disk (`1-300-old-planning`): it is archived when it holds
+   `SPEC.md` (aof work) or `AOF.md` (aof imported it), whatever status it states. `--done` names the
+   SET: every top-level driver at the root whose status is `done`, and every such folder whose
+   `AOF.md` or `SPEC.md` says so. The forms are one verb and refuse each other's flags.
+2. **The move is MECHANICAL — the CLI, never by hand.** Run `aof work archive <NN|folder> --json` or
    `aof work archive --done --json`. The verb resolves the row, refuses anything that is not a done
    top-level driver, renames the folder under `archive/` and rewrites only the relative links that
    cross the line. **Never** move the folder yourself, edit a link, or decide which items are done —
@@ -44,10 +48,12 @@ For: "$ARGUMENTS"
    `aof:verify <NN>`. `archive-not-a-driver` says the story moves with its milestone — archive the
    milestone. `archive-backlog-ref` means the row has no number: `aof work promote <slug>` is the
    door for a backlog row. `archive-already-archived` names where the folder already is.
-   `archive-destination-exists` names a hand-made collision under `archive/`. A refusal is never
+   `archive-not-aof-folder` means the named folder holds neither `SPEC.md` nor `AOF.md`, so it is not
+   aof's to move; never add one of those files to get past it. `archive-destination-exists` names a hand-made collision under `archive/`. A refusal is never
    reached around by editing the tree — that is the one thing this verb exists to prevent.
 5. **Report from the envelope.** `archived` lists each moved driver as `{ ref, type, slug, name, from,
-   to }`; `rewritten` lists each file whose crossing links changed, with the count. Read them rather
+   to }` (a folder archived by its name has that name as `ref`, and a null `type` and `slug`);
+   `rewritten` lists each file whose crossing links changed, with the count. Read them rather
    than re-deriving them, then confirm `aof work validate` is green afterwards — `find <NN>`,
    `read <NN>`, `depends` and `validate` all still answer for an archived item, and `next`, `loop` and
    the default listings no longer offer it.

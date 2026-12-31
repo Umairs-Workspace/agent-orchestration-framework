@@ -1,7 +1,7 @@
 import { resolveWorkItemStore } from "../store/work-item-store.mjs";
 import path from "node:path";
 import { existsSync } from "node:fs";
-import { findWork, listItems, isLiveStreamRow } from "../discovery.mjs";
+import { findWork, listItems, isLiveStreamRow, listFoldersByContent } from "../discovery.mjs";
 import { ARCHIVE_ROOT } from "../identity.mjs";
 import { commandError } from "@aof/contracts/error";
 
@@ -39,11 +39,17 @@ export function createFileArchiveCommand({ transitionStreamArchived }) {
 // [seam: lock → move → event]. For `--done`: select → the gate → every candidate's destination →
 // [seam over the whole set].
 //
+// A FOLDER WHOSE NAME IS NOT `NN_type_slug` IS JUDGED BY WHAT IT HOLDS (chore 256). It is named by
+// its exact folder name. `SPEC.md` means aof work and `AOF.md` means aof imported it: either one is
+// enough, whatever status it states, because naming the folder is the operator's decision. A folder
+// with neither is refused (`archive-not-aof-folder`). `--done` takes only those whose record says
+// `done`, since nobody named them.
+//
 // FF-12705 holds the never-renumbers half structurally: this module imports neither
 // `src/work/reindex.mjs` nor `src/commands/insert-shared.mjs`, writes no `number:` line, and
 // calls the seam, never the engine.
 
-const USAGE = "aof work archive <NN> | --done [--yes] [--json]";
+const USAGE = "aof work archive <NN|folder> | --done [--yes] [--json]";
 const slash = (value) => String(value).replaceAll("\\", "/");
 const relOf = (workDir, dir) => slash(path.relative(workDir, dir));
 
@@ -112,6 +118,29 @@ async function resolveDriver(workDir, arg) {
   return row;
 }
 
+// resolveFolderByContent(workDir, arg) — the root folder of exactly that name which the enumerator
+// drops, or null when there is none and `arg` is an item ref for `resolveDriver` to answer.
+async function resolveFolderByContent(workDir, arg) {
+  const name = arg.replace(/[\\/]+$/, "");
+  const named = (folder) => folder.name === name;
+  const folder = (await listFoldersByContent(workDir)).find(named);
+  if (folder == null) {
+    const moved = (await listFoldersByContent(path.join(workDir, ARCHIVE_ROOT))).find(named);
+    if (moved == null) return null;
+    throw commandError(`"${name}" is already archived at ${relOf(workDir, moved.dir)}.`, "archive-already-archived", 409);
+  }
+  if (folder.record == null) {
+    throw commandError(
+      `"${name}" holds no SPEC.md or AOF.md, so aof neither created nor imported it — it is not archived.`,
+      "archive-not-aof-folder",
+      409,
+    );
+  }
+  const row = { ref: name, type: null, dir: folder.dir };
+  refuseIfDestinationTaken(workDir, row);
+  return row;
+}
+
 // A driver is checked on its OWN status only: a done milestone's stories move with it whatever
 // they say (the accept door already refuses a milestone `done` over an undone story — 96/ADR-008).
 function refuseUnlessDone(row) {
@@ -141,7 +170,8 @@ function refuseIfDestinationTaken(workDir, row) {
 // selectDoneDrivers(workDir) — `--done`'s selection: every top-level driver AT THE STREAM ROOT
 // (never a backlog row, never a row already under `archive/`) whose status is `done`, in number
 // order. The status is read from each record doc once, through the same `findWork` rows the
-// listing uses — over the ONE enumeration (`view.items`), so the tree is walked once.
+// listing uses — over the ONE enumeration (`view.items`), so the tree is walked once. Folders that
+// are aof's by content follow, in name order, when their record says `done`.
 async function selectDoneDrivers(workDir) {
   const items = await listItems(workDir);
   const roots = items
@@ -153,6 +183,9 @@ async function selectDoneDrivers(workDir) {
     const rows = await findWork(workDir, item.ref, { view: { items } });
     const row = rows.find((candidate) => candidate.parent == null && candidate.dir === item.dir);
     if (row != null && row.status === "done") selected.push(row);
+  }
+  for (const folder of await listFoldersByContent(workDir)) {
+    if (folder.status === "done") selected.push({ ref: folder.name, type: null, dir: folder.dir });
   }
   return selected;
 }
@@ -178,7 +211,7 @@ async function runArchive(ctx, { ref: rawRef, done = false, yes = false } = {}) 
     const candidates = await selectDoneDrivers(workDir);
     if (candidates.length === 0) return { archived: [], rewritten: [] };
     if (!yes) {
-      const listed = candidates.map((row) => `${row.ref} (${nameOf(row)})`).join(", ");
+      const listed = candidates.map((row) => (row.ref === nameOf(row) ? row.ref : `${row.ref} (${nameOf(row)})`)).join(", ");
       const error = commandError(
         `--done would archive ${candidates.length} driver(s): ${listed} — re-run with --yes to confirm.`,
         "archive-confirm-required",
@@ -190,7 +223,7 @@ async function runArchive(ctx, { ref: rawRef, done = false, yes = false } = {}) 
     for (const row of candidates) refuseIfDestinationTaken(workDir, row);
     names = candidates.map(nameOf);
   } else {
-    names = [nameOf(await resolveDriver(workDir, arg))];
+    names = [nameOf((await resolveFolderByContent(workDir, arg)) ?? (await resolveDriver(workDir, arg)))];
   }
 
   // THE SEAM — lock → move → `stream.archived` → publish. The envelope is the engine's own, plus

@@ -5,7 +5,7 @@ description: "Archive an accepted driver — move its folder, name verbatim, und
 
 <!-- aof-generated: true; aof-runtime: codex -->
 
-Arguments: <NN> | --done
+Arguments: <NN|folder> | --done
 
 Use the native skill $aof-archive; $ARGUMENTS is the operator text after its name.
 

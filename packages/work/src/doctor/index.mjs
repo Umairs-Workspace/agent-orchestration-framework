@@ -1,6 +1,7 @@
 import path from "node:path";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { readWorkItemView } from "../store/work-item-store.mjs";
+import { listFoldersByContent } from "../discovery.mjs";
 import { lessonSource } from "../memory-accounting.mjs";
 import { isDriver, isDependTarget, siblingDependencyNumber } from "../dependencies.mjs";
 import { ITEM_RE, BACKLOG_ITEM_RE, BACKLOG_ROOT, ARCHIVE_ROOT, BOARD_KEY_FILE, RECORD_DOC_BY_TYPE } from "../identity.mjs";
@@ -672,10 +673,12 @@ async function buildSnapshot(workDir, { cache = null, selfNode = null, projectRo
 
   // The archive, listed exactly as the root is: its entries, and each archived milestone's
   // `stories/`. `readDirSafe` answers `[]` for an absent root, so a project with no archive
-  // carries empty listings here.
+  // carries empty listings here. A folder archived by content (chore 256: it holds SPEC.md or
+  // AOF.md) was put there by the verb under a name that is not an item's, so it is no orphan.
   const archiveDir = path.join(workDir, ARCHIVE_ROOT);
+  const archivedByContent = new Set((await listFoldersByContent(archiveDir)).filter((folder) => folder.record != null).map((folder) => folder.name));
   const archiveEntries = (await readDirSafe(archiveDir))
-    .filter((entry) => entry.isDirectory())
+    .filter((entry) => entry.isDirectory() && !archivedByContent.has(entry.name))
     .map((entry) => entry.name);
   const archiveStoryEntries = await milestoneStoryListings(archiveDir, archiveEntries);
 

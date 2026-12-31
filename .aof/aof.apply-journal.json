@@ -788,7 +788,7 @@
         "id": "aof-archive",
         "kind": "skill"
       },
-      "hash": "sha256:9dc9da6734d743c5dd615404517ee4e97c5af1298c986a89ec437dfb7916636c"
+      "hash": "sha256:ea966ffa215f532041b2b318938d420e5e11bc3a8cd1225b0415a3449335eec0"
     },
     {
       "path": ".agents/skills/aof-archive/agents/openai.yaml",

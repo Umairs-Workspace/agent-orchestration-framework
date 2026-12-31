@@ -506,7 +506,7 @@ export const workArchiveIsAMoveTests = [
 
   // Scenario Outline: every refusal is coded, names what it found, and lands before any write
   ...[
-    { precondition: "nothing changed", argv: [], code: "archive-missing-ref", names: ["aof work archive <NN> | --done"] },
+    { precondition: "nothing changed", argv: [], code: "archive-missing-ref", names: ["aof work archive <NN|folder> | --done"] },
     { precondition: "nothing changed", argv: ["12", "--done"], code: "archive-both-forms", names: ["12", "--done", "two forms of one verb"] },
     { precondition: "nothing changed", argv: ["99"], code: "archive-not-found", names: ["99"] },
     { precondition: "nothing changed", argv: ["12/00"], code: "archive-not-a-driver", names: ["12/00", "moves with its milestone"] },
@@ -536,6 +536,88 @@ export const workArchiveIsAMoveTests = [
         assertIdentical(before, await snapshot(work), "a refused archive leaves the work dir byte-identical");
       })),
   })),
+
+  // ============================================================================
+  // chore 256 — a folder whose name is not NN_type_slug is judged by what it holds
+  // ============================================================================
+  ...[
+    { holds: "AOF.md", folder: "1-300-old-planning", doc: "---\ndoc: digest\nstatus: done\nimported: true\n---\n# Old\n" },
+    { holds: "AOF.md stating another status", folder: "326-old-spike", doc: "---\nstatus: not-started\nimported: true\n---\n# Old\n" },
+    { holds: "SPEC.md with no frontmatter", folder: "325-old-feature", file: "SPEC.md", doc: "# 325 · Old\n" },
+  ].map((row) => ({
+    name: `work/archive-is-a-move: 256 a folder holding ${row.holds} archives by its exact name, and its links still resolve`,
+    run: () =>
+      withHome((home) => withFixture(async ({ root, work, workspace }) => {
+        const file = row.file ?? "AOF.md";
+        await plantFolder(work, row.folder, { [file]: `${row.doc}\n[alpha](../10_milestone_alpha/SPEC.md)\n` });
+        await writeFile(path.join(work, "ROADMAP.md"), `[old](${row.folder}/${file})\n`, "utf8");
+        const { status, doc } = archiveJson(root, [row.folder], home);
+        assert.equal(status, 0, JSON.stringify(doc));
+        const { from, to, ...identity } = doc.archived[0];
+        assert.deepEqual(identity, { ref: row.folder, type: null, slug: null, name: row.folder });
+        assert.ok(slash(to).endsWith(`archive/${row.folder}`));
+        assert.ok(!existsSync(path.join(work, row.folder)), "the root no longer holds it");
+        assert.match(await readFile(path.join(work, "archive", row.folder, file), "utf8"), /\]\(\.\.\/\.\.\/10_milestone_alpha\/SPEC\.md\)/);
+        assert.equal(await readFile(path.join(work, "ROADMAP.md"), "utf8"), `[old](archive/${row.folder}/${file})\n`);
+        const findings = await doctorWork(work, workspace.config, undefined, { now: Date.parse("2026-09-11T00:00:00Z"), projectRoot: root });
+        assert.ok(!findings.some((finding) => finding.code === "orphan-folder" && slash(finding.path).includes(row.folder)), "doctor does not call it an orphan");
+
+        const again = archiveJson(root, [row.folder], home);
+        assert.equal(again.doc.code, "archive-already-archived");
+      })),
+  })),
+  {
+    name: "work/archive-is-a-move: 256 a folder holding neither SPEC.md nor AOF.md is refused, and so is a taken destination, before any write",
+    run: () =>
+      withHome((home) => withFixture(async ({ root, work }) => {
+        await plantFolder(work, "300-notes", { "README.md": "# notes\n", "docs/SPEC.md": "# nested, so not this folder's\n" });
+        await plantFolder(work, "301-taken", { "AOF.md": "---\nimported: true\n---\n" });
+        await plantFolder(work, "archive/301-taken", { "AOF.md": "---\nimported: true\n---\n" });
+        const before = await snapshot(work);
+        const refused = archiveJson(root, ["300-notes"], home);
+        assert.equal(refused.status, 1);
+        assert.equal(refused.doc.code, "archive-not-aof-folder");
+        assert.match(refused.doc.error, /300-notes.*SPEC\.md or AOF\.md/);
+        assert.equal(archiveJson(root, ["301-taken"], home).doc.code, "archive-destination-exists");
+        assert.equal(archiveJson(root, ["302-absent"], home).doc.code, "archive-not-found");
+        assertIdentical(before, await snapshot(work), "a refused archive leaves the work dir byte-identical");
+      })),
+  },
+  {
+    name: "work/archive-is-a-move: 256 --done lists and moves the folders whose record says done, after the numbered drivers",
+    run: () =>
+      withHome((home) => withFixture(async ({ root, work }) => {
+        await plantFolder(work, "1-300-old-planning", { "AOF.md": "---\nstatus: done\nimported: true\n---\n" });
+        await plantFolder(work, "326-old-spike", { "AOF.md": "---\nstatus: not-started\nimported: true\n---\n" });
+        await plantFolder(work, "325-old-feature", { "SPEC.md": "# no status\n" });
+        const listed = await refusal(async () => archive(await loadWorkspace(root), { done: true }));
+        assert.equal(listed.code, "archive-confirm-required");
+        assert.deepEqual(refsOf(listed.detail.candidates), ["12", "13", "1-300-old-planning"]);
+        const { status, doc } = archiveJson(root, ["--done", "--yes"], home);
+        assert.equal(status, 0, JSON.stringify(doc));
+        assert.deepEqual(refsOf(doc.archived), ["12", "13", "1-300-old-planning"]);
+        assert.ok(existsSync(path.join(work, "326-old-spike")) && existsSync(path.join(work, "325-old-feature")), "the others stay");
+      })),
+  },
+  {
+    name: "work/archive-is-a-move: 256 an imported digest is indexed by memory after its folder is archived, under the same name",
+    run: () =>
+      withHome((home) => withFixture(async ({ root, work }) => {
+        await plantFolder(work, "1-300-old-planning", { "AOF.md": "---\nstatus: done\nimported: true\n---\n# Old\n\n## Zanzibar lesson\n\nThe zanzibar cutover needed a rehearsal.\n" });
+        const configFile = path.join(root, ".aof", "aof.config.json");
+        await writeFile(configFile, JSON.stringify({ ...JSON.parse(await readFile(configFile, "utf8")), memory: { backend: "local" } }), "utf8");
+        const cite = () => {
+          const index = runCli(root, ["memory", "reindex", "--json"], { home });
+          assert.equal(index.status, 0, index.stderr + index.stdout);
+          const recalled = runCli(root, ["memory", "recall", "zanzibar cutover rehearsal", "--json"], { home });
+          assert.equal(recalled.status, 0, recalled.stderr + recalled.stdout);
+          return slash(recalled.stdout);
+        };
+        assert.match(cite(), /1-300-old-planning\/AOF\.md/);
+        assert.equal(archiveJson(root, ["1-300-old-planning"], home).status, 0);
+        assert.match(cite(), /archive\/1-300-old-planning\/AOF\.md/);
+      })),
+  },
 
   // Scenario Outline: the verb answers every top-level driver type, and only a top-level driver
   ...[
@@ -631,7 +713,7 @@ export const workArchiveIsAMoveTests = [
         const { status, doc } = archiveJson(root, ["12", "--at", "3"], home);
         assert.equal(status, 1);
         assert.equal(doc.code, "unknown-flag");
-        assert.ok(doc.error.includes("aof work archive <NN> | --done [--yes] [--json]"), doc.error);
+        assert.ok(doc.error.includes("aof work archive <NN|folder> | --done [--yes] [--json]"), doc.error);
       })),
   },
 
@@ -1023,7 +1105,7 @@ export const workArchiveIsAMoveTests = [
           assert.ok(specifier.startsWith("node:") || ["./discovery.mjs", "./identity.mjs"].includes(specifier), `the engine imports node:* and work readers at most (${specifier})`);
         }
         const fromWork = [...stripComments(engine).matchAll(/import\s*\{([^}]*)\}\s*from\s*"\.\/(?:discovery|identity)\.mjs"/g)].map(match => match[1]).join(",");
-        assert.deepEqual(fromWork.split(",").map((name) => name.trim()).filter(Boolean).sort(), ["ARCHIVE_ROOT", "isLiveStreamRow", "listItems"], "…and from work.mjs only its readers (and the one predicate)");
+        assert.deepEqual(fromWork.split(",").map((name) => name.trim()).filter(Boolean).sort(), ["ARCHIVE_ROOT", "isLiveStreamRow", "listFoldersByContent", "listItems"], "…and from work.mjs only its readers (and the one predicate)");
 
         // An unwritable journal: a FILE where the global home's directory should be.
         const blocker = path.join(root, "not-a-dir");
@@ -1180,6 +1262,14 @@ export const workArchiveIsAMoveTests = [
     },
   },
 ];
+
+async function plantFolder(work, folder, files) {
+  for (const [file, text] of Object.entries(files)) {
+    const target = path.join(work, ...folder.split("/"), ...file.split("/"));
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, text, "utf8");
+  }
+}
 
 // The archive fixture's rows, planted into an item-lock fixture's (mesh-configured) work dir.
 async function plantArchiveRows(work) {

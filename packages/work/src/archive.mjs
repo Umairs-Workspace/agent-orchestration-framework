@@ -1,6 +1,6 @@
 import path from "node:path";
 import { mkdir, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
-import { listItems, isLiveStreamRow } from "./discovery.mjs";
+import { listItems, isLiveStreamRow, listFoldersByContent } from "./discovery.mjs";
 import { ARCHIVE_ROOT } from "./identity.mjs";
 
 // `aof work archive` engine — milestone 127 / ADR-004, story 03. `reindex.mjs`'s twin: the
@@ -208,10 +208,20 @@ function liveDrivers(items) {
     .sort((a, b) => Number(a.number) - Number(b.number));
 }
 
+// archivableFolders(workDir) — the root folders that are aof's by CONTENT, not by name (chore 256).
+// Such a folder has no number or type, so its folder name is the only ref it can answer to.
+async function archivableFolders(workDir) {
+  return (await listFoldersByContent(workDir))
+    .filter((folder) => folder.record != null)
+    .map(({ name, dir }) => ({ ref: name, type: null, slug: null, name, dir }));
+}
+
 // archiveItems(workDir, { names }) — move the named root folders under `archive/`, then rewrite
 // the crossing links. `names` are FOLDER NAMES at the stream root (`12_milestone_theta`); each
 // must be a LIVE top-level row of the enumerator, whose row supplies `{ ref, type, slug, dir }` —
-// the engine matches no folder name itself — and they move in number order.
+// the engine matches no folder name itself — and they move in number order. A folder that is aof's
+// by content moves the same way, after the numbered ones, with its name as `ref` and a null `type`
+// and `slug`.
 //
 // Pre-flight (every check before the first rename): each name is a live driver at the root and
 // its destination `archive/<name>` does not exist. The face has already made the STATUS decisions
@@ -222,10 +232,10 @@ function liveDrivers(items) {
 // its `path` work-dir-relative and forward-slashed at the file's NEW location, ordered by path.
 export async function archiveItems(workDir, { names = [] } = {}) {
   const wanted = new Set((Array.isArray(names) ? names : [names]).map((name) => String(name)));
-  const drivers = liveDrivers(await listItems(workDir));
+  const drivers = [...liveDrivers(await listItems(workDir)), ...(await archivableFolders(workDir))];
   for (const name of wanted) {
     if (!drivers.some((item) => item.name === name)) {
-      throw archiveError(`"${name}" is not a live top-level item folder at the stream root.`, "archive-source-missing", 404);
+      throw archiveError(`"${name}" is not a live top-level item folder at the stream root, nor a folder there holding SPEC.md or AOF.md.`, "archive-source-missing", 404);
     }
   }
   const moving = [];
@@ -276,7 +286,8 @@ async function exists(target) {
 
 // refsMovedByArchive(workDir, { names }) — every ref the move TOUCHES: each named driver and each
 // of its stories, read from the enumerator's rows (the seam's item-lock guard consumes this — the
-// guard must read the identical selection the engine moves, never a second derivation).
+// guard must read the identical selection the engine moves, never a second derivation). A folder
+// that moves by content is no item, so nothing can hold a lock on it and it contributes no ref.
 export async function refsMovedByArchive(workDir, { names = [] } = {}) {
   const wanted = new Set((Array.isArray(names) ? names : [names]).map((name) => String(name)));
   const items = await listItems(workDir);
