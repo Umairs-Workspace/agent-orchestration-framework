@@ -142,11 +142,15 @@ export const yarnInstallationTests = [
         'commands/graph-prune.mjs': ['@aof/contracts/error'],
       } : name === 'cloud' ? {
         // aof cloud: every process start is in exec.mjs, or on the VM in the launcher, the supervisor and the hand-over.
+        'bring-home.mjs': ['@aof/contracts/error'],
         'check.mjs': ['@aof/contracts/error', 'node:fs/promises', 'node:path'],
         'claude/check.mjs': ['node:fs/promises', 'node:os', 'node:path'],
+        'claude/collect.mjs': ['@aof/contracts/error'],
         'claude/message.mjs': [],
-        'claude/start.mjs': ['@aof/contracts/error'],
-        'claude/status.mjs': ['@aof/contracts/error', 'node:fs/promises'],
+        'claude/send.mjs': ['@aof/contracts/error'],
+        'claude/start.mjs': ['@aof/contracts/error', 'node:path'],
+        // The item's folder and its status, read from the run's branch by the work package's own rules.
+        'claude/status.mjs': ['@aof/contracts/error', '@aof/work/identity', '@aof/work/lifecycle', '@aof/work/records', 'node:fs/promises'],
         'collect.mjs': ['@aof/contracts/error'],
         'commands.mjs': ['@aof/contracts/error', 'node:util'],
         'exec.mjs': ['node:child_process'],

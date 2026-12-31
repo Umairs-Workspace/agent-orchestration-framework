@@ -1,0 +1,93 @@
+{
+  "runId": "20261229T144507290Z-0002",
+  "itemRef": "255/06",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "2233ef85-a2da-404e-8e6d-72b778bbc55d",
+  "brief": {
+    "phase": "review",
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "findings",
+      "ref": "255/06",
+      "buildRunId": "20261229T140548133Z-0001",
+      "changeId": "e2052f6ff024784e3898c537b8ee7fd09bf1f322..af515a5f59103809898c325d57b31cae988f053b",
+      "reviewRunId": "20261229T144507290Z-0002",
+      "findings": [
+        {
+          "severity": "important",
+          "summary": "A CI workflow that the session pushed and later removed or rewrote away is never named. Risky files are taken from the net diff base..tip only, but in Claude's cloud every push reaches the project's own GitHub repository, so such a workflow may already have run there with the repository's CI rights. collect then reports no risk, --pr skips the read-it-first refusal, and a plain collect deletes the branch from GitHub. The net diff is enough for a VM run, whose work is not pushed to the project first. Here the files changed by each commit in base..tip, and in the kept earlier commits, matter too.",
+          "lens": "security",
+          "file": "packages/cloud/src/claude/collect.mjs",
+          "line": 45,
+          "evidence": "Ran the snapshot's collect against the package's own operator() harness, from a scratch test outside the repository. (1) Commit 1 adds .github/workflows/leak.yml, commit 2 deletes it and marks the item done: `collect` returns risky [] and prints no CI line and no 'GitHub may have run' note, and the branch is gone from GitHub. (2) The same history with --pr opens the draft on the first call, with no refusal and no 'Changes to check first' in the body. (3) A commit with the workflow, seen by status and then rewritten away: risky [], only the earlier ref is named, not the workflow. Contract: tasks/02_bring-it-home.feature, 'The work comes home and the run is over' and 'A changed CI workflow is read before it is published'."
+        },
+        {
+          "severity": "nit",
+          "summary": "With --pr, the session's question (free text from a commit message) is passed as the reason and goes unquoted into the body of a pull request opened with the operator's own sign-in. Mentions, links and closing words such as 'Fixes #12' in it act as if the operator wrote them. The terminal output quotes the same text; the pull request body does not mark it as the session's words.",
+          "lens": "security",
+          "file": "packages/cloud/src/claude/collect.mjs",
+          "line": 78,
+          "evidence": "Same scratch harness: a newest commit 'Fixes #12\\n@octocat see [here](https://example.invalid)\\n\\nAof-Cloud: needs-you', then `collect --pr`. The body given to `gh pr create --body-file -` begins 'Work on 01 from cloud run <run>. Result: needs-you. Fixes #12\\n@octocat see [here](https://example.invalid)'. It is put there by openDraft, packages/cloud/src/bring-home.mjs:51."
+        }
+      ],
+      "blockers": [],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-29T14:45:07.290Z",
+  "updatedAt": "2026-12-29T14:48:09.584Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": {
+    "model": "claude-opus-5-6",
+    "effort": "high",
+    "tokens": {
+      "input": 18,
+      "output": 14251,
+      "cacheRead": 947872,
+      "cacheCreate": 144680
+    },
+    "costUsd": 1.0407305999999998,
+    "costSource": "priced",
+    "priceTable": "price-table-2026-08-v1",
+    "turns": 9,
+    "toolCalls": 22,
+    "exitReason": "final_output"
+  },
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "claude",
+    "runtimeSource": "default",
+    "transport": "pty",
+    "profile": "claude-pty-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": null,
+        "modelSource": null,
+        "effort": "high",
+        "effortSource": "work.agents.session.effort.refine"
+      },
+      "build": {
+        "model": null,
+        "modelSource": null,
+        "effort": "high",
+        "effortSource": "work.agents.session.effort.build"
+      },
+      "verify": {
+        "model": null,
+        "modelSource": null,
+        "effort": "high",
+        "effortSource": "work.agents.session.effort.verify"
+      }
+    },
+    "roles": {}
+  }
+}

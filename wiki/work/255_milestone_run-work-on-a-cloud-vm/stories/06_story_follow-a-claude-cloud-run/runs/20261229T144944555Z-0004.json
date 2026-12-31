@@ -1,0 +1,85 @@
+{
+  "runId": "20261229T144944555Z-0004",
+  "itemRef": "255/06",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "1b9873e8-936f-479c-aeef-1d883e81eb83",
+  "brief": {
+    "phase": "review",
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "findings",
+      "ref": "255/06",
+      "buildRunId": "20261229T144850531Z-0003",
+      "changeId": "7130c44d768f54112a32f02873aa0dd6c7472676..238ca1446feee833e2dd167c48fbfe370eb4224d",
+      "reviewRunId": "20261229T144944555Z-0004",
+      "findings": [
+        {
+          "severity": "important",
+          "summary": "A file name chosen by the session can still put live Markdown (\"Fixes #12\", an @mention, a link) into the draft pull request, in the operator's name. The change indents the session's question to prevent exactly this, but the \"Changes to check first\" list in the same body wraps raw file names in single backticks, and a git file name may hold a backtick and newlines. The unescaped list was there before this change; the change leaves it open beside the new control, and now also feeds it names of CI files that a later commit took out, which the pull request's own diff does not show.",
+          "lens": "security",
+          "file": "packages/cloud/src/bring-home.mjs",
+          "line": 55,
+          "evidence": "Ran a probe on the test harness (operator.mjs): the session commits a file named \".github/workflows/a`\\n\\nFixes #12\\n\\n@octocat please merge `...\", then a commit with the item done, and `collect --pr` is run twice (the first refuses and names the file, as designed). The body given to `gh pr create` then has \"- CI: `.github/workflows/a`\", a blank line, \"Fixes #12\" at column 0, a blank line, \"@octocat please merge\". The fetch with fetch.fsckObjects=true accepted the name. From the code, a name under .aof/ or .claude/hooks/ takes the same path without the CI refusal. What GitHub does with the text was not tried live."
+        }
+      ],
+      "blockers": [],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-29T14:49:44.555Z",
+  "updatedAt": "2026-12-29T15:00:49.328Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": {
+    "model": "claude-opus-5-6",
+    "effort": "high",
+    "tokens": {
+      "input": 18,
+      "output": 10287,
+      "cacheRead": 714447,
+      "cacheCreate": 97272
+    },
+    "costUsd": 0.7334631,
+    "costSource": "priced",
+    "priceTable": "price-table-2026-08-v1",
+    "turns": 8,
+    "toolCalls": 12,
+    "exitReason": "final_output"
+  },
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "claude",
+    "runtimeSource": "default",
+    "transport": "pty",
+    "profile": "claude-pty-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": null,
+        "modelSource": null,
+        "effort": "high",
+        "effortSource": "work.agents.session.effort.refine"
+      },
+      "build": {
+        "model": null,
+        "modelSource": null,
+        "effort": "high",
+        "effortSource": "work.agents.session.effort.build"
+      },
+      "verify": {
+        "model": null,
+        "modelSource": null,
+        "effort": "high",
+        "effortSource": "work.agents.session.effort.verify"
+      }
+    },
+    "roles": {}
+  }
+}

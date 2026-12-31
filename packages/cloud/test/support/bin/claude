@@ -1,11 +1,13 @@
 #!/bin/bash
 # A stand-in Claude Code: on a VM it answers only with the token the test calls good. For the operator ($CLAUDE_WORLD
-# is set) it says how it is signed in, and for `--cloud` it writes down how it was started and ends as the test says.
+# is set) it says how it is signed in, for `--cloud` it writes down how it was started and ends as the test says, and for
+# `-p` it writes down what it was asked to send where, and answers as the test says.
 [ "$1" = "--version" ] && { echo "9.9.9 (Claude Code)"; exit 0; }
 if [ -n "$CLAUDE_WORLD" ]; then
   case "$1" in
     --help) cat "$CLAUDE_WORLD/help" ;;
     auth) cat "$CLAUDE_WORLD/auth.json" ;;
+    -p) { echo "send"; printf '%s\n' "$*"; cat; echo; } >> "$CLAUDE_WORLD/sent"; . "$CLAUDE_WORLD/reply.sh" ;;
     --cloud) { echo "call"; pwd; printf '%s\n' "$#" "$2"; } >> "$CLAUDE_WORLD/said"; . "$CLAUDE_WORLD/session.sh" ;;
   esac
   exit

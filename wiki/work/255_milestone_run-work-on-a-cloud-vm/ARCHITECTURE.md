@@ -433,7 +433,7 @@ if the check stays quiet.
 |---|---|---|---|
 | FF-01 | No source file under `packages/` names AWS, EC2 or a particular pool in cloud code | `test/arch/cloud/acd-cloud-pool-is-declared.test.mjs` | ADR-002 |
 | FF-02 | The `cloud` key is read from the machine's config only | `test/arch/cloud/acd-cloud-config-is-machine-only.test.mjs` | ADR-002 |
-| FF-03 | A VM is destroyed only when this machine holds its work, when its end was confirmed, or after a failed setup, and never with force | `test/arch/cloud/acd-cloud-destroys-after-push.test.mjs` | ADR-003 |
+| FF-03 | A VM is destroyed only when this machine holds its work, when its end was confirmed, or after a failed setup, and never with force. A Claude run's branch leaves GitHub only when this machine holds its commit | `test/arch/cloud/acd-cloud-destroys-after-push.test.mjs` | ADR-003, ADR-010 |
 | FF-04 | Neither secret reaches an argument list, a file or a log | `test/arch/cloud/acd-cloud-secrets-stay-in-memory.test.mjs` | ADR-007 |
 | FF-05 | A save covers every worktree and never moves HEAD, the index or a branch the loop uses | `test/arch/cloud/acd-cloud-saves-leave-the-loop-alone.test.mjs` | ADR-004 |
 | FF-06 | The code for Claude's cloud uses no pool, push key, Claude token or work repository | `test/arch/cloud/acd-cloud-claude-route-holds-no-secret.test.mjs` | ADR-009 |

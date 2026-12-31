@@ -4094,6 +4094,38 @@
     }
   },
   {
+    "id": "cloud:claude-send",
+    "input": {
+      "type": "object",
+      "properties": {
+        "run": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "run"
+      ],
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "cloud",
+        "claude",
+        "send"
+      ],
+      "spec": {
+        "usage": "aof cloud claude send <run> \"<message>\" [--json]",
+        "workspace": false,
+        "flags": {},
+        "unknownFlagMessage": "A message cannot start with two dashes. Put a word in front of them."
+      }
+    }
+  },
+  {
     "id": "cloud:vm-check",
     "input": {
       "type": "object",
@@ -4285,7 +4317,7 @@
         "flags": {
           "pr": {
             "type": "boolean",
-            "description": "push the branch to the project's GitHub repository and open a draft pull request"
+            "description": "open a draft pull request from the branch, on the project's GitHub repository"
           }
         }
       }

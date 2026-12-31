@@ -1,5 +1,21 @@
 [
   {
+    "file": "packages/cloud/src/bring-home.mjs",
+    "kind": "child-process",
+    "expression": "exec([\"gh\", \"pr\", \"list\", \"--repo\", slug, \"--head\", branch, \"--state\", \"open\", \"--json\", \"url,isCrossRepository\"], { cwd })",
+    "digest": "d6a19a7923338769ca8fe37c189213b612f640d1e6e01f067768967db0c6b3c7",
+    "sourceDigest": "313f987d1bbf469cdceae52c6fbd8e4485e2c7511a2ba02d05e55a17792e8108",
+    "reason": "aof cloud collect: `gh` lists the open pull requests of the run's branch and opens a draft, by fixed words and with the operator's sign-in. What came back is never checked out or run."
+  },
+  {
+    "file": "packages/cloud/src/bring-home.mjs",
+    "kind": "child-process",
+    "expression": "exec([\"gh\", \"pr\", \"create\", \"--draft\", \"--repo\", slug, \"--head\", result.head ?? result.branch, ...(based ? [\"--base\", record.branch] : []), \"--title\", `${record.ref}: ${record.title}`, \"--body-file\", \"-\"], { cwd: record.projectRoot, input: body })",
+    "digest": "243e261cbd2dcff3257eb984e1e55f8634e9b5ba705e0e605d64814e74e9361b",
+    "sourceDigest": "313f987d1bbf469cdceae52c6fbd8e4485e2c7511a2ba02d05e55a17792e8108",
+    "reason": "aof cloud collect: `gh` lists the open pull requests of the run's branch and opens a draft, by fixed words and with the operator's sign-in. What came back is never checked out or run."
+  },
+  {
     "file": "packages/cloud/src/check.mjs",
     "kind": "child-process",
     "expression": "exec(command)",
@@ -20,7 +36,7 @@
     "kind": "child-process",
     "expression": "exec([\"claude\", \"--version\"])",
     "digest": "70bae46f610f4d4fbedc4ae7b57bc807a46dea6b5772cae2bdd38a9a37f75d86",
-    "sourceDigest": "44d2ae009c3999e06ffd646d584e78ef6bb29d0517187552c7b2d302e05e8640",
+    "sourceDigest": "3474244234d4e74f82e53fb873a0e2d1878d3b0faaa612ede57e5c539340147b",
     "reason": "aof cloud claude check: asks `claude` for its version, its options and how it is signed in, and `gh` whether the operator can push. It starts no session."
   },
   {
@@ -28,7 +44,7 @@
     "kind": "child-process",
     "expression": "exec([\"claude\", \"--help\"])",
     "digest": "665d5eb0bb9418ccc734a572a5456005737e378c4b098ded9abeb6f0a6ced764",
-    "sourceDigest": "44d2ae009c3999e06ffd646d584e78ef6bb29d0517187552c7b2d302e05e8640",
+    "sourceDigest": "3474244234d4e74f82e53fb873a0e2d1878d3b0faaa612ede57e5c539340147b",
     "reason": "aof cloud claude check: asks `claude` for its version, its options and how it is signed in, and `gh` whether the operator can push. It starts no session."
   },
   {
@@ -36,7 +52,7 @@
     "kind": "child-process",
     "expression": "exec([\"claude\", \"auth\", \"status\"])",
     "digest": "927cb95355d789f26169bdd74df74966937b0a29650222f68a3d2a22f950747d",
-    "sourceDigest": "44d2ae009c3999e06ffd646d584e78ef6bb29d0517187552c7b2d302e05e8640",
+    "sourceDigest": "3474244234d4e74f82e53fb873a0e2d1878d3b0faaa612ede57e5c539340147b",
     "reason": "aof cloud claude check: asks `claude` for its version, its options and how it is signed in, and `gh` whether the operator can push. It starts no session."
   },
   {
@@ -44,15 +60,23 @@
     "kind": "child-process",
     "expression": "exec([\"gh\", \"api\", `repos/${repo}`, \"--jq\", \".permissions.push\"])",
     "digest": "c9d9d33e132e3a7018c4333b4fd1facb9155e0173acaec3ca346b22c2a1c50a1",
-    "sourceDigest": "44d2ae009c3999e06ffd646d584e78ef6bb29d0517187552c7b2d302e05e8640",
+    "sourceDigest": "3474244234d4e74f82e53fb873a0e2d1878d3b0faaa612ede57e5c539340147b",
     "reason": "aof cloud claude check: asks `claude` for its version, its options and how it is signed in, and `gh` whether the operator can push. It starts no session."
+  },
+  {
+    "file": "packages/cloud/src/claude/send.mjs",
+    "kind": "child-process",
+    "expression": "exec([\"claude\", \"-p\", \"--cloud\", session, \"--output-format\", \"json\"], { input: message })",
+    "digest": "cde6156455c2acd956d0f44eb736892d1c161234e97883d7be9406b54ad6a3ff",
+    "sourceDigest": "5690f383fe5b033ac60718adeb62ee3988396c9cea0580003d9ead34750b4559",
+    "reason": "aof cloud claude send and stop: `claude -p --cloud` queues the operator's message, on standard input, in the session that the run's own commits name. It starts no session and does not wait for a reply."
   },
   {
     "file": "packages/cloud/src/collect.mjs",
     "kind": "child-process",
     "expression": "exec([\"git\", \"-c\", \"core.hooksPath=/dev/null\", ...args], { cwd: record.projectRoot, timeoutMs: 15 * 60_000, ...options })",
     "digest": "355671ebbd85512e6188d68f9f90079d754cd4df555968b8dc93dd52692a9c10",
-    "sourceDigest": "2e303061356370067990a2f54a39f5d0f01aa9c9faa99fb0e039177419e24ab2",
+    "sourceDigest": "180fcb1dde4f409c4022b4a7feb16ae4c590f660c709d263e3a47da8fd4da3ea",
     "reason": "aof cloud collect: git with hooks off reads fetched objects and writes refs and commits, and gh opens the draft. What came back is never checked out or run."
   },
   {
@@ -60,15 +84,7 @@
     "kind": "child-process",
     "expression": "exec([\"git\", \"remote\", \"get-url\", \"origin\"], { cwd })",
     "digest": "bed70b8cbe9fdb8cc16bc1493c039190cd8ae90daadbef5b99a7ef498709476a",
-    "sourceDigest": "2e303061356370067990a2f54a39f5d0f01aa9c9faa99fb0e039177419e24ab2",
-    "reason": "aof cloud collect: git with hooks off reads fetched objects and writes refs and commits, and gh opens the draft. What came back is never checked out or run."
-  },
-  {
-    "file": "packages/cloud/src/collect.mjs",
-    "kind": "child-process",
-    "expression": "exec(argv, { cwd, ...options })",
-    "digest": "66318136cb97fe63f0dccf264315aea041e716ca2d3d0d69be622b0a8f801a97",
-    "sourceDigest": "2e303061356370067990a2f54a39f5d0f01aa9c9faa99fb0e039177419e24ab2",
+    "sourceDigest": "180fcb1dde4f409c4022b4a7feb16ae4c590f660c709d263e3a47da8fd4da3ea",
     "reason": "aof cloud collect: git with hooks off reads fetched objects and writes refs and commits, and gh opens the draft. What came back is never checked out or run."
   },
   {
@@ -100,7 +116,7 @@
     "kind": "child-process",
     "expression": "exec([...GITHUB_GIT, \"-c\", \"core.hooksPath=/dev/null\", ...args], { cwd, timeoutMs: 15 * 60_000, env: { ...process.env, GIT_TERMINAL_PROMPT: \"0\", LC_ALL: \"C\" } })",
     "digest": "df5a2a0fccbc76ccd7aec76cadc42c55cf6232eaaccb5a52d7210a74b28b2ee3",
-    "sourceDigest": "9a0f4f05dbe9c27d8f338b121eb6e9f5f3a0366d7123031af6dc621bf3041f5c",
+    "sourceDigest": "6c1558dbece34190e85a2194bee9b97102fe17ebe635809b28e6a4214cc30823",
     "reason": "git on the project's own GitHub repository, with the operator's `gh` sign-in, by fixed words and with hooks off."
   },
   {

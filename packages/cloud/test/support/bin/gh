@@ -1,5 +1,6 @@
 #!/bin/bash
-# A stand-in gh: `gh api` says whether the operator may push. Otherwise it keeps what it was asked, and answers like `gh pr create`.
+# A stand-in gh: `gh api` says whether the operator may push, and `gh pr list` which pull requests are open. Otherwise it keeps what it was asked, and answers like `gh pr create`.
 [ "$1" = api ] && { [ "$*" = "api repos/o/app --jq .permissions.push" ] && cat "$CLAUDE_WORLD/may-push"; exit; }
+[ "$1 $2" = "pr list" ] && { cat "$CLAUDE_WORLD/pulls"; exit; }
 { printf '%s\n' "$@"; cat; } > "$GH_SAID"
 echo "https://github.com/o/app/pull/7"

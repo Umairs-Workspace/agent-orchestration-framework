@@ -28,16 +28,19 @@ export function createRecords(cloudRoot) {
   async function read(run) {
     try { return JSON.parse(await readFile(fileOf(run), "utf8")); } catch (error) { if (error.code === "ENOENT") unknown(run); throw error; }
   }
+  async function write(record) {
+    await mkdir(dir, { recursive: true });
+    const file = fileOf(record.run);
+    await writeFile(`${file}.${process.pid}`, `${JSON.stringify(record, null, 2)}\n`);
+    await rename(`${file}.${process.pid}`, file);
+    return record;
+  }
   return Object.freeze({
     read,
+    write,
+    // Another terminal may have written to it since it was read, so only these fields change.
+    update: async (run, fields) => write({ ...await read(run), ...fields }),
     knownHosts: (run) => fileOf(run).replace(/json$/u, "known_hosts"),
-    async write(record) {
-      await mkdir(dir, { recursive: true });
-      const file = fileOf(record.run);
-      await writeFile(`${file}.${process.pid}`, `${JSON.stringify(record, null, 2)}\n`);
-      await rename(`${file}.${process.pid}`, file);
-      return record;
-    },
     async list() {
       const names = await readdir(dir).catch((error) => { if (error.code === "ENOENT") return []; throw error; });
       const records = await Promise.all(names.filter((name) => name.endsWith(".json")).map((name) => read(name.slice(0, -5))));

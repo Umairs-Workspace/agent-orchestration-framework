@@ -29,22 +29,21 @@ export function createCloudCommands({ configPath, cloudRoot, aofSource = null, e
     const [base, { createPool }, { createWorkRepository }] = await Promise.all([near(), import("./pool.mjs"), import("./work-repository.mjs")]);
     return { ...base, setting, pool: createPool(setting.pool, { exec: base.exec }), workRepository: createWorkRepository(setting.workRepo, { exec: base.exec }), aofSource, cloudRoot, pace };
   }
-  // For a verb that only works on a VM.
-  async function openFor(run, name) {
+  // For a verb that works on any run: each place has its own way. Only a run on a VM needs the pool.
+  async function wherever(run, { claude, vm }) {
     const [base, { placeOf }] = await Promise.all([near(), import("./records.mjs")]);
     const record = await base.records.read(run);
-    if (placeOf(record) === "claude") await (await import("./claude/status.mjs")).refuseOnClaude(base, record, name);
-    return open();
+    return placeOf(record) === "claude" ? claude(base, record) : vm(await open());
   }
 
   // `takes` maps each input to its JSON type; `required` names the positional, if the verb needs one.
-  function verb(name, { usage, takes = {}, required = null, flags = {}, workspace = false, argv, run, render, exit = () => 0 }) {
+  function verb(name, { usage, takes = {}, required = null, flags = {}, unknownFlagMessage = null, workspace = false, argv, run, render, exit = () => 0 }) {
     return {
       id: `cloud:${name.replace(" ", "-")}`,
       input: { type: "object", properties: takes, ...(required ? { required: [required] } : {}), additionalProperties: false },
       // A refusal is printed too, and may name a VM's files.
       run: async (...given) => { try { return await run(...given); } catch (error) { error.message = plain(error.message); throw error; } },
-      cli: { route: ["cloud", ...name.split(" ")], spec: { usage: `aof cloud ${name} ${usage}[--json]`, ...(workspace ? {} : { workspace: false }), flags }, argv, json: (result) => result, render: (result) => plain(render(result)), exit },
+      cli: { route: ["cloud", ...name.split(" ")], spec: { usage: `aof cloud ${name} ${usage}[--json]`, ...(workspace ? {} : { workspace: false }), flags, ...(unknownFlagMessage ? { unknownFlagMessage } : {}) }, argv, json: (result) => result, render: (result) => plain(render(result)), exit },
     };
   }
   const runArgument = (positionals) => ({ run: positionals[0] ?? "" });
@@ -94,6 +93,17 @@ export function createCloudCommands({ configPath, cloudRoot, aofSource = null, e
           ...(result.leftBehind.length ? [notSent(result.leftBehind)] : []),
           "The link to its session shows here once its first commit is pushed:",
           `  aof cloud status ${result.run}`].join("\n")),
+    }),
+
+    verb("claude send", {
+      usage: "<run> \"<message>\" ",
+      // An empty message is refused in words, by the module that sends it.
+      takes: { run: text, message: { type: "string" } },
+      required: "run",
+      unknownFlagMessage: "A message cannot start with two dashes. Put a word in front of them.",
+      argv: ([run = "", ...words]) => ({ run, message: words.join(" ") }),
+      run: async ({ run, message = "" }) => (await import("./claude/send.mjs")).sendToClaudeRun(await near(), run, message),
+      render: ({ run, session }) => `The message is queued in the session of run ${run}. aof does not wait for the reply. Read it there: ${session}`,
     }),
 
     verb("vm check", {
@@ -151,7 +161,10 @@ export function createCloudCommands({ configPath, cloudRoot, aofSource = null, e
       required: "run",
       flags: { lines: { type: "string", description: `how many of the last lines to show (default ${LOG_LINES})` } },
       argv: (positionals, options) => ({ ...runArgument(positionals), ...(options.lines == null ? {} : { lines: Number(options.lines) }) }),
-      run: async ({ run, lines = LOG_LINES }) => (await import("./observe.mjs")).readLog(await openFor(run, "logs"), run, lines),
+      run: ({ run, lines = LOG_LINES }) => wherever(run, {
+        claude: async (base, record) => (await import("./claude/status.mjs")).readClaudeLog(base, record, lines),
+        vm: async (context) => (await import("./observe.mjs")).readLog(context, run, lines),
+      }),
       render: ({ lines }) => lines.join("\n"),
     }),
 
@@ -160,17 +173,25 @@ export function createCloudCommands({ configPath, cloudRoot, aofSource = null, e
       takes: { run: text },
       required: "run",
       argv: runArgument,
-      run: async ({ run }) => (await import("./observe.mjs")).stopRun(await openFor(run, "stop"), run),
-      render: ({ run, asked, result }) => (asked ? `Run ${run} was asked to stop. It finishes its step, saves and ends.\n  aof cloud status ${run}` : `Run ${run} has already ended: ${result}.`),
+      run: ({ run }) => wherever(run, {
+        claude: async (base, record) => (await import("./claude/send.mjs")).stopClaudeRun(base, record),
+        vm: async (context) => (await import("./observe.mjs")).stopRun(context, run),
+      }),
+      render: ({ run, where, asked, result, session }) => (where === "claude" ? (asked
+        ? `The session of run ${run} was asked to push what it has and stop. One that waits for your consent does not read this. End it there: ${session}\n  aof cloud status ${run}`
+        : `Run ${run} has already ended: ${result}.\n  aof cloud collect ${run}`) : asked ? `Run ${run} was asked to stop. It finishes its step, saves and ends.\n  aof cloud status ${run}` : `Run ${run} has already ended: ${result}.`),
     }),
 
     verb("collect", {
       usage: "<run> [--pr] ",
       takes: { run: text, pr: { type: "boolean" } },
       required: "run",
-      flags: { pr: { type: "boolean", description: "push the branch to the project's GitHub repository and open a draft pull request" } },
+      flags: { pr: { type: "boolean", description: "open a draft pull request from the branch, on the project's GitHub repository" } },
       argv: (positionals, options) => ({ ...runArgument(positionals), ...(options.pr === true ? { pr: true } : {}) }),
-      run: async ({ run, pr }) => (await import("./collect.mjs")).collectRun(await openFor(run, "collect"), run, { pr }),
+      run: ({ run, pr }) => wherever(run, {
+        claude: async (base, record) => (await import("./claude/collect.mjs")).collectClaudeRun(base, record, { pr }),
+        vm: async (context) => (await import("./collect.mjs")).collectRun(context, run, { pr }),
+      }),
       render: renderCollected,
     }),
   ];
@@ -178,7 +199,7 @@ export function createCloudCommands({ configPath, cloudRoot, aofSource = null, e
 
 function renderRun(row) {
   const lines = [`${row.run}  ${row.ref}  ${row.result ?? row.state}${row.itemStatus ? `  (item ${row.itemStatus})` : ""}  ${PLACES[row.where]}`];
-  if (row.where === "claude") return [...lines, ...(row.branch ? [`  Branch ${row.branch}`] : []), ...(row.session ? [`  ${row.session}`] : []), ...(row.reason ? [`  ${row.reason}`] : [])].join("\n");
+  if (row.where === "claude") return [...lines, ...renderOnClaude(row).map((line) => `  ${line}`)].join("\n");
   if (row.reason) lines.push(`  ${row.reason}`);
   if (row.doing) lines.push(`  ${row.doing}`);
   if (row.savedAt) lines.push(`  Last saved ${new Date(row.savedAt).toLocaleString()}`);
@@ -189,13 +210,33 @@ function renderRun(row) {
   return lines.join("\n");
 }
 
+const quoted = (words) => words.split("\n").map((line) => `  > ${line}`);
+
+function renderOnClaude(row) {
+  const collect = `aof cloud collect ${row.run}`;
+  const lines = [
+    ...(row.branch ? [`Branch ${row.branch}`] : []),
+    ...(row.session ? [row.session] : []),
+    ...(row.lastCommit && !row.collectedAt ? [`Last commit ${row.lastCommit.ago}: ${row.lastCommit.subject}`] : []),
+    ...(row.reason ? [row.reason] : []),
+    ...(row.question ? ["It asks:", ...quoted(row.question)] : []),
+  ];
+  if (row.collectedAt) return [...lines, `Collected ${new Date(row.collectedAt).toLocaleString()}`, ...(row.more ? [`It has pushed more since: ${collect}`] : [])];
+  if (row.state === "quiet" && !row.session) lines.push("Look for it at https://claude.ai/code");
+  if (row.result === "needs-you" && !row.archived) lines.push(`Answer it: aof cloud claude send ${row.run} "<answer>"`);
+  if (row.state === "quiet") lines.push(`Once you know that its session is over: ${collect}`);
+  else if (row.state === "ended" || row.onGithub === false) lines.push(collect);
+  return lines;
+}
+
 function renderCollected(result) {
   return [
     `Run ${result.run} (${result.ref}): ${result.result}.${result.reason ? ` ${result.reason}` : ""}`,
+    ...(result.question ? ["It asks:", ...quoted(result.question)] : []),
     ...(result.branch ? [`Branch ${result.branch}: ${count(result.commits, "commit")}, ${count(result.files, "file")} changed. Nobody has reviewed it.`] : []),
     ...result.risky.map(({ kind, files }) => `Check before running anything: ${kind} (${files.join(", ")})`),
     ...result.lanes.map((lane) => `A lane was not merged: ${lane.name}, ${count(lane.files, "file")} changed. It is at ${lane.ref}${lane.stash ? `. It was stashed: \`git stash apply ${lane.ref}\` brings it back` : ""}${lane.risky.map(({ kind, files }) => `\n  Check before running anything: ${kind} (${files.join(", ")})`).join("")}`),
     ...result.notes,
-    ...(result.pr ? [`Draft pull request: ${result.pr}`] : []),
+    ...(result.pr ? [`${result.prWasOpen ? "There is a pull request already" : "Draft pull request"}: ${result.pr}`] : []),
   ].join("\n");
 }

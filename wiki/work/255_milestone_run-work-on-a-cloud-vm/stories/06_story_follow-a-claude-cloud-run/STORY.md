@@ -4,7 +4,7 @@ number: 06
 slug: follow-a-claude-cloud-run
 title: "Follow a Claude cloud run and bring it home"
 parent: 255
-status: in-progress
+status: in-review
 owner: product-owner
 created: 2026-12-28
 updated: 2026-12-29
@@ -22,9 +22,9 @@ As an operator, I want to see whether a Claude cloud run is moving, stuck or fin
 
 ## Tasks
 
-- [ ] `tasks/00_see-how-it-goes.feature` — See how a Claude cloud run is going
-- [ ] `tasks/01_say-something.feature` — Send a Claude cloud run a message
-- [ ] `tasks/02_bring-it-home.feature` — Bring a Claude cloud run home
+- [x] `tasks/00_see-how-it-goes.feature` — See how a Claude cloud run is going
+- [x] `tasks/01_say-something.feature` — Send a Claude cloud run a message
+- [x] `tasks/02_bring-it-home.feature` — Bring a Claude cloud run home
 
 ## Notes
 

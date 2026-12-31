@@ -1,0 +1,85 @@
+{
+  "runId": "20261229T150305667Z-0006",
+  "itemRef": "255/06",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "bcd835ae-8c3e-435a-a456-3447377b9357",
+  "brief": {
+    "phase": "review",
+    "reviewResult": {
+      "status": "complete",
+      "verdict": "findings",
+      "ref": "255/06",
+      "buildRunId": "20261229T150146477Z-0005",
+      "changeId": "cdd748d27cf6d0f21365c1f1e811d95d65f99596..9af9520ae60799c1a2ad55f5ee9c297649d03803",
+      "reviewRunId": "20261229T150305667Z-0006",
+      "findings": [
+        {
+          "severity": "nit",
+          "summary": "A VM run whose status.json gives a reason that is not a string makes `collect --pr` throw a bare TypeError after the branch was already pushed, and every retry does the same. The reason used to be interpolated, which took any value. The harm is limited to that run getting no pull request.",
+          "lens": "security",
+          "file": "packages/cloud/src/bring-home.mjs",
+          "line": 50,
+          "evidence": "Called openDraft with result.reason = 42 and stubbed exec/git: \"TypeError: text.split is not a function\". judgeRun in packages/cloud/src/observe.mjs passes status.reason from the run's pushed status.json through unchecked, and publish in packages/cloud/src/collect.mjs pushes the branch before it calls openDraft."
+        }
+      ],
+      "blockers": [],
+      "lens": "security"
+    }
+  },
+  "createdAt": "2026-12-29T15:03:05.667Z",
+  "updatedAt": "2026-12-29T15:31:35.982Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": null,
+  "resumeAfter": null,
+  "spend": {
+    "model": "claude-opus-5-6",
+    "effort": "high",
+    "tokens": {
+      "input": 24,
+      "output": 9073,
+      "cacheRead": 1033474,
+      "cacheCreate": 98617
+    },
+    "costUsd": 0.81602295,
+    "costSource": "priced",
+    "priceTable": "price-table-2026-08-v1",
+    "turns": 11,
+    "toolCalls": 22,
+    "exitReason": "final_output"
+  },
+  "asks": [],
+  "execution": {
+    "version": 1,
+    "runtime": "claude",
+    "runtimeSource": "default",
+    "transport": "pty",
+    "profile": "claude-pty-v1",
+    "profileVersion": 1,
+    "phases": {
+      "refine": {
+        "model": null,
+        "modelSource": null,
+        "effort": "high",
+        "effortSource": "work.agents.session.effort.refine"
+      },
+      "build": {
+        "model": null,
+        "modelSource": null,
+        "effort": "high",
+        "effortSource": "work.agents.session.effort.build"
+      },
+      "verify": {
+        "model": null,
+        "modelSource": null,
+        "effort": "high",
+        "effortSource": "work.agents.session.effort.verify"
+      }
+    },
+    "roles": {}
+  }
+}

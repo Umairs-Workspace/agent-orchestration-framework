@@ -5,15 +5,9 @@ import { describe, test } from "node:test";
 import { createCloudCommands } from "../src/commands.mjs";
 import { githubSlug } from "../src/github.mjs";
 import { refSlug } from "../src/project.mjs";
-import { git, operator, RUN } from "./support/operator.mjs";
+import { commitThere, git, operator, RUN, SESSION } from "./support/operator.mjs";
 
-const SESSION = "https://claude.ai/code/session_01AbCdEf";
 const start = (at, input = {}) => at.verb("claude run", { ref: "01", ...input });
-// What a session does on GitHub: a commit on the run's branch.
-async function commitThere(at, branch, message) {
-  const tree = await git(at.origin, "rev-parse", `${branch}^{tree}`);
-  await git(at.origin, "update-ref", `refs/heads/${branch}`, await git(at.origin, "commit-tree", tree, "-p", branch, "-m", message));
-}
 const checkout = async (at) => [await git(at.project, "rev-parse", "HEAD"), await git(at.project, "symbolic-ref", "HEAD"), await git(at.project, "status", "--porcelain"), await git(at.project, "ls-files", "-s"), await git(at.project, "for-each-ref")];
 
 describe("the names", () => {
@@ -171,7 +165,7 @@ describe("starting an item in Claude's cloud", { concurrency: 4 }, () => {
     assert.equal(existing, true);
     await commitThere(at, (await at.branches())[0], `more\n\nClaude-Session: ${SESSION}`);
     const { runs: [row], text } = await at.verb("status", { run });
-    assert.deepEqual([row.state, row.result, row.session], ["started", null, SESSION]);
+    assert.deepEqual([row.state, row.result, row.session], ["running", null, SESSION]);
     assert.ok(text.includes(SESSION));
   });
 
@@ -230,7 +224,7 @@ describe("following a run in Claude's cloud", { concurrency: 4 }, () => {
     assert.ok(text.includes(`  Branch ${branch}\n  ${SESSION}`) && !text.includes("No commit"));
     // Once known it stays known, although the branch has gone.
     await git(at.origin, "update-ref", "-d", `refs/heads/${branch}`);
-    assert.match((await at.verb("status", { run })).text, /session_01AbCdEf\n {2}Its branch is not on GitHub any more/u);
+    assert.match((await at.verb("status", { run })).text, /session_01AbCdEf\n[\s\S]*Its branch is not on GitHub any more/u);
   });
 
   test("only a link to a session is taken from a commit, and only from the run's own", async (t) => {
@@ -265,15 +259,5 @@ describe("following a run in Claude's cloud", { concurrency: 4 }, () => {
     await start(at);
     await at.verb("status");
     assert.equal((await at.pool()).calls, undefined);
-  });
-
-  test("what only works on a VM says so and gives the session, or claude.ai/code", async (t) => {
-    const at = await operator(t);
-    await at.forgetPool();
-    const { run, branch } = await start(at);
-    for (const verb of ["logs", "stop", "collect"]) await assert.rejects(at.verb(verb, { run }), (error) => error.code === "cloud-run-on-claude" && error.message.endsWith("Open it at https://claude.ai/code."));
-    await commitThere(at, branch, `first\n\nClaude-Session: ${SESSION}`);
-    for (const verb of ["logs", "stop", "collect"]) await assert.rejects(at.verb(verb, { run }), (error) => error.message.endsWith(`Open it at ${SESSION}.`));
-    assert.deepEqual(await at.branches(), [branch]);
   });
 });

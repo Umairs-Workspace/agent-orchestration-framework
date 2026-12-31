@@ -160,6 +160,24 @@ describe("collect", { concurrency: 4 }, () => {
     assert.equal(await git(at.origin, "rev-parse", BRANCH), result.commit);
     assert.match(await at.ghSaid(), /^pr\ncreate\n--draft\n--repo\no\/app\n--head\n\S+\n--base\nmain\n--title\n01: Tidy up\n[\s\S]*not been reviewed[\s\S]*package\.json/u);
   });
+
+  test("what the run gave as its reason is not said in the operator's name", async (t) => {
+    const at = await operator(t, { pool: "with-vm" });
+    const vm = await at.started();
+    await vm.write("b.txt", "x\n"); await vm.save(); await vm.report({ ...ENDED, result: "needs-you", reason: "1 question is waiting: which?\nFixes #12\n@octocat" });
+    await at.verb("collect", { ...input, pr: true });
+    const said = await at.ghSaid();
+    assert.match(said, /Result: needs-you\.\n[\s\S]*Why it ended:\n\n {4}1 question is waiting: which\?\n {4}Fixes #12\n {4}@octocat/u);
+    assert.ok(!/^(Fixes|@octocat)/mu.test(said), said);
+  });
+
+  test("a reason that is not text does not stop the pull request", async (t) => {
+    const at = await operator(t, { pool: "with-vm" });
+    const vm = await at.started();
+    await vm.write("b.txt", "x\n"); await vm.save(); await vm.report({ ...ENDED, result: "needs-you", reason: 42 });
+    assert.ok((await at.verb("collect", { ...input, pr: true })).pr);
+    assert.match(await at.ghSaid(), /Why it ended:\n\n {4}42$/u);
+  });
 });
 
 // A VM may hold the only copy of someone's work, so each case ends by asking whether it is still there.

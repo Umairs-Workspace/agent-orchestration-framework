@@ -1,0 +1,194 @@
+{
+  "runId": "20261229T150146477Z-0005",
+  "itemRef": "255/06",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": "e26f2570-79ad-472e-807a-e2479a4e4743",
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "255/06",
+      "node": "node-6eb3",
+      "buildRunId": "20261229T150146477Z-0005",
+      "baseline": "cdd748d27cf6d0f21365c1f1e811d95d65f99596",
+      "work": "wiki/work",
+      "tasks": "wiki/work/255_milestone_run-work-on-a-cloud-vm/stories/06_story_follow-a-claude-cloud-run/tasks",
+      "declared": [
+        {
+          "path": "packages/cloud/src/commands.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/observe.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/collect.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/bring-home.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/records.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/github.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/claude/status.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/claude/message.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/claude/start.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/claude/send.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/claude/collect.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/README.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/claude.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/claude-follow.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/claude-collect.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/collect.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/support/operator.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/support/bin/claude",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/support/bin/gh",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/test/application.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/cloud/acd-cloud-claude-route-holds-no-secret.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/cloud/acd-cloud-destroys-after-push.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/testing/acd-source-directory-budget.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/yarn-installation.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "scripts/workspace-runtime-audit.json",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/cloud/src/bring-home.mjs",
+        "packages/cloud/test/claude-collect.test.mjs",
+        "packages/cloud/test/collect.test.mjs",
+        "scripts/workspace-runtime-audit.json",
+        "wiki/work/255_milestone_run-work-on-a-cloud-vm/stories/06_story_follow-a-claude-cloud-run/tasks/00_see-how-it-goes.feature",
+        "wiki/work/255_milestone_run-work-on-a-cloud-vm/stories/06_story_follow-a-claude-cloud-run/tasks/01_say-something.feature",
+        "wiki/work/255_milestone_run-work-on-a-cloud-vm/stories/06_story_follow-a-claude-cloud-run/tasks/02_bring-it-home.feature"
+      ],
+      "blockers": [],
+      "after": "9af9520ae60799c1a2ad55f5ee9c297649d03803",
+      "paths": [
+        "packages/cloud/src/bring-home.mjs",
+        "packages/cloud/test/claude-collect.test.mjs",
+        "packages/cloud/test/collect.test.mjs",
+        "scripts/workspace-runtime-audit.json"
+      ]
+    }
+  },
+  "createdAt": "2026-12-29T15:01:46.477Z",
+  "updatedAt": "2026-12-29T15:03:01.596Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-6eb3",
+  "resumeAfter": null,
+  "spend": {
+    "model": "claude-haiku-5-5|claude-opus-5-6",
+    "effort": "high",
+    "tokens": {
+      "input": 137,
+      "output": 181974,
+      "cacheRead": 13082043,
+      "cacheCreate": 999396
+    },
+    "costUsd": 10.402368899999999,
+    "costSource": "priced",
+    "priceTable": "price-table-2026-08-v1",
+    "turns": 70,
+    "toolCalls": 204,
+    "exitReason": "final_output"
+  },
+  "asks": []
+}

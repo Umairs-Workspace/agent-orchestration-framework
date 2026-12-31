@@ -1,23 +1,15 @@
 // `aof cloud collect <run>`: bring the work home, then remove the key, the VM and the run's branches (ADR-004). What comes back is
 // a stranger's code until someone has read it: it is fetched, checked and named, and never run or merged.
 import { commandError } from "@aof/contracts/error";
+import { openDraft, placeBranch, riskyChanges } from "./bring-home.mjs";
 import { readToken } from "./check.mjs";
 import { said } from "./exec.mjs";
 import { commitsHoldToken } from "./find-token.mjs";
-import { GITHUB_GIT, githubSlug, githubUrl, PUSH } from "./github.mjs";
+import { createGithubGit, githubSlug, githubUrl, PUSH } from "./github.mjs";
 import { askVm, machineOf, readRuns } from "./observe.mjs";
 import { HOME } from "./prepare.mjs";
 import { refSlug } from "./project.mjs";
 import { branchPrefix, HEAD_TRAILER, IDENTITY, SAVED } from "./vm/save.mjs";
-
-// Files that run by themselves, or decide what may.
-const RISKY = Object.freeze([
-  ["CI", /^(\.github\/(workflows|actions)\/|\.gitlab-ci\.yml$|\.circleci\/|azure-pipelines|Jenkinsfile$)/u],
-  ["hooks", /^(\.githooks\/|\.husky\/|\.pre-commit-config|\.(claude|codex|opencode)\/(hooks|plugins?)\/|\.claude\/settings)/u],
-  ["controls", /^\.aof\//u],
-  ["install scripts", /(^|\/)(package\.json|\.npmrc|\.yarnrc\.yml|\.mcp\.json|install\.(sh|ps1)|Makefile|setup\.py|build\.rs)$|^\.yarn\//u],
-]);
-export const riskyChanges = (files) => RISKY.map(([kind, pattern]) => ({ kind, files: files.filter((file) => pattern.test(file)) })).filter((row) => row.files.length);
 
 const refuse = (message, code) => { throw commandError(message, code, 409); };
 
@@ -85,7 +77,7 @@ export async function collectRun(context, run, { pr = false } = {}) {
     return /^[0-9a-f]{40,64}$/u.test(named) && await isAncestor(named, commit) ? named : commit;
   };
   const treeOf = (commit) => git(["rev-parse", `${commit}^{tree}`]);
-  const changes = async (commit) => (await git(["diff", "--name-only", "-z", record.base, commit])).split("\0").filter(Boolean);
+  const changes = async (commit) => (await git(["diff", "--name-only", "--no-renames", "-z", record.base, commit])).split("\0").filter(Boolean);
   const head = await headOf(main);
   const tree = await treeOf(main);
   // Dated by the save it comes from, so that collecting the same work again makes the same commit.
@@ -174,24 +166,6 @@ async function holdsEverything({ context, record, row, token, takeIn, isHere }) 
   return { safe: false, heldToken, notes: [...notes, `The VM has work that no save could take in: ${vm.unsaved.join("; ")}. Put that right there and run this again (\`ssh ${destination}\`). Only if you cannot: copy what you need of it from there, destroy the VM with the pool's own command, and then run this again.${row.fetchBy ? ` The VM is kept until ${row.fetchBy}.` : ""}`] };
 }
 
-// The branch the operator gets. It follows the run for as long as it is only ours. Once they have worked on it or
-// checked it out, it is theirs, and later work comes on a branch of its own.
-async function placeBranch({ git, call, isAncestor, name, work, before, notes }) {
-  const at = async (branch) => (await call(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`])).stdout.trim();
-  const own = await at(name);
-  if (own === "") { await git(["update-ref", `refs/heads/${name}`, work, ""]); return { branch: name, tip: work }; }
-  if (await isAncestor(work, own)) return { branch: name, tip: own };
-  const checkedOut = (await git(["worktree", "list", "--porcelain"])).split("\n").includes(`branch refs/heads/${name}`);
-  if (!checkedOut && work !== before && (own === before || await isAncestor(own, work))) { await git(["update-ref", `refs/heads/${name}`, work, own]); return { branch: name, tip: work }; }
-  const later = `${name}-${work.slice(0, 7)}`;
-  const placed = await at(later);
-  // The same work as last time, and it went on their branch then: what differs is what they did to it.
-  if (placed === "" && work === before) return { branch: name, tip: own };
-  if (placed === "") await git(["update-ref", `refs/heads/${later}`, work, ""]);
-  notes.push(`Branch ${name} is in use, so it was left as it is. The run's later work is on ${later}.`);
-  return { branch: later, tip: placed || work };
-}
-
 // The VM goes only when its work is safe elsewhere (or it never had any), and the push key with it, because the
 // VM may still be trying to push. The run's branches go last, when nothing can push to them any more, because the
 // work repository may be the project's own.
@@ -220,17 +194,12 @@ async function removeBranches({ workRepository, record, isHere }) {
   if (branches.length) await ask(["push", "--quiet", "--no-verify", ...branches.map(([commit, name]) => `--force-with-lease=${name}:${commit}`), workRepository.url, ...branches.map(([, name]) => `:${name}`)]);
 }
 
-// A draft, with the operator's own sign-in. Nothing else here reaches the project's repository.
+// The branch goes to the project's own repository, with the operator's sign-in. Nothing else here reaches that.
 async function publish({ context: { exec }, record, result, tip }) {
   const cwd = record.projectRoot;
-  const origin = (await exec(["git", "remote", "get-url", "origin"], { cwd })).stdout.trim();
-  const slug = githubSlug(origin) ?? refuse("The project's origin is not on GitHub, so no pull request was opened. The branch is here.", "cloud-not-published");
-  const url = githubUrl(slug);
-  const run = async (argv, options) => { const done = await exec(argv, { cwd, ...options }); if (done.code !== 0) refuse(`Branch ${result.branch} is here, but it was not published: ${said(done)}`, "cloud-not-published"); return done.stdout.trim(); };
-  await run([...GITHUB_GIT, "-c", "core.hooksPath=/dev/null", ...PUSH, url, `${tip}:refs/heads/${result.branch}`], { timeoutMs: 15 * 60_000 });
-  const based = (await run([...GITHUB_GIT, "ls-remote", "--heads", url, `refs/heads/${record.branch}`])) !== "";
-  const body = [`Work on ${record.ref} from cloud run ${record.run}. Result: ${result.result}.${result.reason ? ` ${result.reason}` : ""}`,
-    "An agent wrote this with nobody present. It has not been reviewed.",
-    ...(result.risky.length ? [`Changes to check first:\n\n${result.risky.map((entry) => `- ${entry.kind}: ${entry.files.map((file) => `\`${file}\``).join(", ")}`).join("\n")}`] : [])].join("\n\n");
-  return run(["gh", "pr", "create", "--draft", "--repo", slug, "--head", result.branch, ...(based ? ["--base", record.branch] : []), "--title", `${record.ref}: ${record.title}`, "--body-file", "-"], { input: body });
+  const slug = githubSlug((await exec(["git", "remote", "get-url", "origin"], { cwd })).stdout.trim()) ?? refuse("The project's origin is not on GitHub, so no pull request was opened. The branch is here.", "cloud-not-published");
+  const git = createGithubGit({ exec, cwd });
+  const pushed = await git([...PUSH, githubUrl(slug), `${tip}:refs/heads/${result.branch}`]);
+  if (pushed.code !== 0) refuse(`Branch ${result.branch} is here, but it was not published: ${said(pushed)}`, "cloud-not-published");
+  return openDraft({ exec, git, slug, record, result });
 }

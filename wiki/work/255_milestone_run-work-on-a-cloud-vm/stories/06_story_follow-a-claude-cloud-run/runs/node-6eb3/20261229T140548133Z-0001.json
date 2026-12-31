@@ -1,0 +1,221 @@
+{
+  "runId": "20261229T140548133Z-0001",
+  "itemRef": "255/06",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "255/06",
+      "node": "node-6eb3",
+      "buildRunId": "20261229T140548133Z-0001",
+      "baseline": "e2052f6ff024784e3898c537b8ee7fd09bf1f322",
+      "work": "wiki/work",
+      "tasks": "wiki/work/255_milestone_run-work-on-a-cloud-vm/stories/06_story_follow-a-claude-cloud-run/tasks",
+      "declared": [
+        {
+          "path": "packages/cloud/src/commands.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/observe.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/collect.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/bring-home.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/records.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/github.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/claude/status.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/claude/message.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/claude/start.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/claude/send.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/src/claude/collect.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/README.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/claude.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/claude-follow.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/claude-collect.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/collect.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/support/operator.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/support/bin/claude",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/cloud/test/support/bin/gh",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/test/application.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/fixtures/application/command-inventory.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/cloud/acd-cloud-claude-route-holds-no-secret.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/cloud/acd-cloud-destroys-after-push.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/testing/acd-source-directory-budget.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/bundle/yarn-installation.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "scripts/workspace-runtime-audit.json",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/cloud/README.md",
+        "packages/cloud/scripts/test-linux.sh",
+        "packages/cloud/src/bring-home.mjs",
+        "packages/cloud/src/claude/collect.mjs",
+        "packages/cloud/src/claude/message.mjs",
+        "packages/cloud/src/claude/send.mjs",
+        "packages/cloud/src/claude/start.mjs",
+        "packages/cloud/src/claude/status.mjs",
+        "packages/cloud/src/collect.mjs",
+        "packages/cloud/src/commands.mjs",
+        "packages/cloud/src/github.mjs",
+        "packages/cloud/src/records.mjs",
+        "packages/cloud/test/claude-collect.test.mjs",
+        "packages/cloud/test/claude-follow.test.mjs",
+        "packages/cloud/test/claude.test.mjs",
+        "packages/cloud/test/support/bin/claude",
+        "packages/cloud/test/support/bin/gh",
+        "packages/cloud/test/support/operator.mjs",
+        "packages/core/test/application.test.mjs",
+        "scripts/workspace-runtime-audit.json",
+        "test/arch/cloud/acd-cloud-claude-route-holds-no-secret.test.mjs",
+        "test/arch/cloud/acd-cloud-destroys-after-push.test.mjs",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "wiki/work/255_milestone_run-work-on-a-cloud-vm/stories/06_story_follow-a-claude-cloud-run/tasks/00_see-how-it-goes.feature",
+        "wiki/work/255_milestone_run-work-on-a-cloud-vm/stories/06_story_follow-a-claude-cloud-run/tasks/01_say-something.feature",
+        "wiki/work/255_milestone_run-work-on-a-cloud-vm/stories/06_story_follow-a-claude-cloud-run/tasks/02_bring-it-home.feature"
+      ],
+      "blockers": [],
+      "after": "af515a5f59103809898c325d57b31cae988f053b",
+      "paths": [
+        "packages/cloud/README.md",
+        "packages/cloud/scripts/test-linux.sh",
+        "packages/cloud/src/bring-home.mjs",
+        "packages/cloud/src/claude/collect.mjs",
+        "packages/cloud/src/claude/message.mjs",
+        "packages/cloud/src/claude/send.mjs",
+        "packages/cloud/src/claude/start.mjs",
+        "packages/cloud/src/claude/status.mjs",
+        "packages/cloud/src/collect.mjs",
+        "packages/cloud/src/commands.mjs",
+        "packages/cloud/src/github.mjs",
+        "packages/cloud/src/records.mjs",
+        "packages/cloud/test/claude-collect.test.mjs",
+        "packages/cloud/test/claude-follow.test.mjs",
+        "packages/cloud/test/claude.test.mjs",
+        "packages/cloud/test/support/bin/claude",
+        "packages/cloud/test/support/bin/gh",
+        "packages/cloud/test/support/operator.mjs",
+        "packages/core/test/application.test.mjs",
+        "scripts/workspace-runtime-audit.json",
+        "test/arch/cloud/acd-cloud-claude-route-holds-no-secret.test.mjs",
+        "test/arch/cloud/acd-cloud-destroys-after-push.test.mjs",
+        "test/arch/testing/acd-source-directory-budget.test.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/fixtures/application/command-inventory.json"
+      ]
+    }
+  },
+  "createdAt": "2026-12-29T14:05:48.133Z",
+  "updatedAt": "2026-12-29T14:45:01.111Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-6eb3",
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

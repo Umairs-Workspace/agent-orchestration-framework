@@ -8,12 +8,13 @@ and the command names the one you want: a session in Claude's own cloud, or a fr
 | --- | --- |
 | `aof cloud claude check` | Says whether this project can be worked on in Claude's cloud. Creates nothing. |
 | `aof cloud claude run <ref>` | Pushes the last commit to a new branch, `aof/claude/<ref>-<run>`, and starts a Claude cloud session on it in your terminal. `--again` starts another one for an item that already has a run. |
+| `aof cloud claude send <run> "<message>"` | Queues a message in the run's session, and does not wait for the reply. The message cannot start with `--`. |
 | `aof cloud vm check` | Says whether this machine is ready for runs on a pool VM. Creates nothing. |
 | `aof cloud vm run <ref>` | Creates a VM, prepares it, starts the item and returns. `--hours` (4, at most 12), `--vcpu` (4), `--wait-for-vm <minutes>`. `--again` starts it although the item has a run in Claude's cloud. |
 | `aof cloud status [<run>]` | What each run is doing, or how it ended, in either place. Works after the VM has gone. |
-| `aof cloud logs <run>` | VM only, like the next two. The end of the loop's log, as last pushed. |
-| `aof cloud stop <run>` | Asks the run to finish its step, save and end. |
-| `aof cloud collect <run>` | Makes the branch `aof/cloud/<ref>-<run>`, names risky changes, then removes the push key, the VM and the run's own branches from GitHub. It does that only when this machine has everything the VM had; otherwise it says what is left and how to go on, and can be run again. `--pr` also opens a draft pull request. |
+| `aof cloud logs <run>` | The end of the loop's log, as last pushed. In Claude's cloud it is what the session wrote in its commits. `--lines <n>` (40). |
+| `aof cloud stop <run>` | Asks the run to finish its step, save and end. In Claude's cloud this is a message to the session. |
+| `aof cloud collect <run>` | For a run in Claude's cloud, see below. For one on a VM: makes the branch `aof/cloud/<ref>-<run>`, names risky changes, then removes the push key, the VM and the run's own branches from GitHub. It does that only when this machine has everything the VM had; otherwise it says what is left and how to go on, and can be run again. `--pr` also opens a draft pull request. |
 
 All of them take `--json`. `aof cloud check` and `aof cloud run`, the names from before there were two places, start nothing and
 name the new ones. A run on a VM ends as `done`, `needs-you`, `stopped`, `failed` (setup failed, no work was
@@ -32,13 +33,41 @@ and a project on GitHub with `.claude/commands/aof` committed. `aof cloud claude
 - The machine is an *environment* of your Claude account. Choose your own default with `/remote-env` in Claude Code, or set
   `remote.defaultEnvironmentId` in a project's `.claude/settings.json`. The check says which one applies. With none set, Claude picks one, and
   it may be made for another project, with that project's setup script and allowed sites.
-- Some tools of Claude's cloud ask for your consent, and the session waits until you answer. It is told not to call them. When a run shows no new
-  commit for a long time, open its session, or look for it at [claude.ai/code](https://claude.ai/code): a question may be waiting.
-- The session is asked for a first commit that says what its machine is missing. That commit names the session, and then `aof cloud status`
-  shows the link. Read, steer and stop the session there: `logs`, `stop` and `collect` only work on a VM.
-- A run stays in the list, and its item counts as started, until it is collected. aof cannot collect one from Claude's cloud yet. `--again` starts the item
-  again all the same, there or on a VM.
+- Some tools of Claude's cloud ask for your consent, and the session waits until you answer. It is told not to call them.
+- The session is asked for a first commit that says what its machine is missing. That commit names the session, and from then on `aof cloud status`
+  shows the link and `aof cloud claude send` works. Until then, look for it at [claude.ai/code](https://claude.ai/code).
+- A run stays in the list, and its item counts as started, until it is collected. `--again` starts the item again all the same, there or on a VM.
 - When `claude` ends with an error, the run is recorded as failed and its branch is removed, unless somebody has added to it.
+
+### How it is going
+
+Anthropic offers no way to ask what a session is doing, so aof reads the run's branch on GitHub and nothing else. Looking sends nothing.
+
+| `aof cloud status` says | What it means |
+| --- | --- |
+| `started` | It has no commit yet, and was started less than 20 minutes ago. |
+| `running` | Its newest commit is less than an hour old. |
+| `quiet` | No first commit for 20 minutes, or no new one for an hour. A question may be waiting, or one step takes long. Look at the session. |
+| `needs-you` | Its newest commit says so, with the question. Answer it with `aof cloud claude send`. Its next commit makes it `running` again. |
+| `stopped` | Its newest commit says so, or Claude answered that the session is archived (a question that was asked before that is still shown as `needs-you`). |
+| `done` | The item is done on the branch. |
+| `failed` | It was never started. |
+| `unknown` | The branch could not be read, and what this machine saw of it last is too old to go by. |
+
+`aof cloud stop` only asks: the session is told to push what it has and do no more. One that waits for your consent does not read that. End it on its page.
+
+### Bringing it home
+
+`aof cloud collect` makes the local branch `aof/claude/<ref>-<run>`, names risky changes, and then removes the branch from GitHub. Your own branch, index and files stay as they are.
+
+- It refuses a run that is `started` or `running`, and takes a `quiet` one, because only you can know that its session is over. When that goes on after all, its
+  next push puts the branch back, and `collect` brings what is new.
+- The branch stays on GitHub while an open pull request uses it, when `gh` cannot say whether one does, and when a commit arrives in the meantime.
+- `--pr` opens a draft from the run's branch, which then stays there. Commits of your own on the local branch are not in it.
+- A session can rewrite what it pushed. Commits that aof had seen before are kept under `refs/aof/claude/`, and `collect` names them.
+- Once you have worked on the local branch it is yours. Later work comes on another one beside it.
+- The session pushes to the project itself, so GitHub may have run a changed CI workflow before you see it. `collect` names such files, also when a later commit
+  took them out again. It cannot name what was pushed and rewritten away between two looks at the run.
 
 ## When a VM is kept
 
@@ -98,7 +127,8 @@ Then run `aof cloud vm check`.
 
 Treat the branch as a stranger's code until you have read it. An agent with open internet access wrote it alone.
 `collect` names changes to files that run by themselves, and never switches branch, merges or runs anything. With `--pr` it
-does not publish a changed CI workflow until it has named the files once, because GitHub runs them as soon as they are pushed.
+opens no pull request with a changed CI workflow until it has named the files once. Work from a VM is not pushed to the project before that either, because GitHub
+runs such files as soon as they are pushed.
 
 ## Tests
 

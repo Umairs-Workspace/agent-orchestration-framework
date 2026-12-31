@@ -11,7 +11,7 @@ improved.
 
 - **00 to 04** are the VM route, built in commit `223e8783` and accepted on 2026-12-28. Reviews that day found ways to lose work, and all of them were
   fixed first. VERIFICATION.md has the findings.
-- **05** is accepted, on 2026-12-29, after one real session. **06** has its contract since the same day (ADR-010). **07** has none yet.
+- **05** is accepted, on 2026-12-29, after one real session. **06** is built and reviewed since the same day (ADR-010). All of it is verified but the `@manual` run: the first try, on 2026-12-30, ended with a question, because its environment had no `aof` (F-40). **07** has none yet.
 - **08 and 09** improve the VM route.
 
 **Built.** `packages/cloud` holds `aof cloud claude check | run`, `aof cloud vm check | run`, and `status | logs | stop | collect` for any run, with
@@ -21,12 +21,23 @@ design, under "Changed while building". The six controls are in `test/arch/cloud
 | Part | Where |
 |---|---|
 | The operator's side | `packages/cloud/src/`: `run`, `observe` (status, logs, stop), `collect`, `pool`, `work-repository`, `prepare` |
-| Claude's cloud | `packages/cloud/src/claude/`: `check`, `start`, `message`, `status` |
+| Claude's cloud | `packages/cloud/src/claude/`: `check`, `start`, `message`, `status` (what a run is, and its log), `send` (a message, and `stop`), `collect` |
+| Both places | `packages/cloud/src/bring-home.mjs`: what is risky, placing the branch, the draft pull request |
 | The VM's side | `packages/cloud/src/vm/`: `launch`, `supervisor`, `save`, `hand-over` |
-| Tests without machines | `packages/cloud/test/`, 134 cases, `yarn workspace @aof/cloud test:linux` |
+| Tests without machines | `packages/cloud/test/`, 190 cases, `yarn workspace @aof/cloud test:linux` |
 | Tests in containers | `packages/cloud/test/container/`, 5 cases, `yarn workspace @aof/cloud test:container` |
 
 ## Notes & decisions in flight
+
+**Built at 255/06** (2026-12-29).
+
+- A run that was collected once is not refused as `running` when its session goes on: "later work can be collected too" would otherwise wait an hour.
+- `collect` takes a run whose branch has gone from GitHub in any state, because nothing more can arrive there.
+- `collect --pr` after a plain `collect` puts the run's branch back on GitHub first, only if there is none.
+- Only the run's own line of commits is read. A merge of the main branch brings commits with other sessions' links.
+- A link must look like a session (`session_` or `cse_`). `claude --cloud` takes any other text as the start of a new session.
+- The record now holds the project's work folder. A run started before this has none, and `wiki/work` is taken for it.
+- `claude` answers a refused message with `is archived` in its words, and the build goes by that. It was read in Claude Code 2.1.358, and no archived session was tried.
 
 **Built at 255/05** (2026-12-28).
 
@@ -105,6 +116,19 @@ VERIFICATION.md has the evidence of 2026-12-28. What only the first build measur
 
 ## Feedback (for retro)
 
+- 2026-12-29, build 255/06: red here and before it, and not the cloud package's: `acd-source-directory-budget` (6 cases, all `packages/work/src/guardrails`) and
+  `yarn-installation/extracted kernels ...` (`drive.mjs`). The cloud rows of both were run alone and are green.
+  Also `arch/FF-16801 (acd-record-doc-map-one-home)`, for `decision-challenges.mjs` and `guardrails/evaluation-packet.mjs` in the work package.
+- 2026-12-29, build 255/06: the story's `files:` leave out `packages/cloud/scripts/test-linux.sh`, which names each suite, and `packages/cloud/src/collect.mjs` is missing from its `reads:`.
+- 2026-12-29, review 255/06: three independent reviewers, no Blocker. Two of them found that `--pr` checked the operator's local branch for risky files and published the run's own.
+  Both VM and Claude `collect` missed a workflow that was moved away, because git shows a moved file under its new name only. All of it is fixed.
+- 2026-12-29, security review 255/06: no Blocker, two findings, both fixed. A CI workflow that was pushed and later taken out was never named, although GitHub may have run it. And the
+  session's question went into the pull request as the operator's own words.
+- 2026-12-29, second security review 255/06: no Blocker, one finding, fixed. A file's name can hold a line break and a backtick, so it could still put a mention or a "Fixes #12" of the session's into
+  the draft pull request. The reason a VM run gives had the same hole. All text that is not aof's own is now indented there, and a name is always shown on one line.
+- 2026-12-29, third security review 255/06: no Blocker, one Nit, fixed at verify (F-39). `openDraft` in `packages/cloud/src/bring-home.mjs` splits the reason into lines, so a VM run whose `status.json` gives a reason that is
+  not text ends `collect --pr` in a bare TypeError, after the branch was pushed. aof's own supervisor always writes text.
+- 2026-12-29, build 255/06: `aof` takes any argument that starts with `--` for an option, so a message cannot start with one. The refusal says so.
 - 2026-12-28, build 255/05: `yarn-installation`'s import check stops at its first failure, the one in `drive.mjs`. Behind it, the cloud package had been failing
   too since it was built: three rows were missing from the allow-list. They were found by running the check for that package alone, and are fixed.
 - 2026-12-28, build 255/05: a backlog item was accepted by `aof cloud run`, although its refusal was written. The view answers a backlog item by its name.

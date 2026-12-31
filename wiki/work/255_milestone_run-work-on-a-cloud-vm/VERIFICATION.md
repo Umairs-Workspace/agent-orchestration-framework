@@ -5,7 +5,7 @@ doc: verification
 
 ## Verification evidence
 
-All of this ran on 2026-12-28, on the source as accepted. What was run for 05 is of 2026-12-28 and 29.
+All of this ran on 2026-12-28, on the source as accepted. What was run for 05 is of 2026-12-28 and 29, and for 06 of 2026-12-29.
 
 ### 00 to 04 — the cases that need no machine
 
@@ -65,6 +65,43 @@ Claude GitHub App covers. `verifies → 05/tasks/02, the @manual scenario`
 | `aof cloud status` | Shows the session's link |
 | The work | The session put aof on the machine itself and accepted the item two minutes after the answer, in 4 commits, each with the link |
 
+### 06 — the cases that need no session
+
+All of this ran on the working tree over commit `f634b9b0`, with the fix for F-39 in it.
+
+- **`yarn workspace @aof/cloud test:linux`**: 190 passed, 0 failed, 34 s. A bare repository stands in for GitHub, and scripts for `claude` and `gh`.
+
+| Suite | verifies → |
+|---|---|
+| `claude-follow` | `06/tasks/00`, `06/tasks/01` |
+| `claude-collect` | `06/tasks/02`, and one whole run from start to collected work |
+| `claude`, `collect` | that 05 and the VM's `collect` still hold, now that both places share `bring-home.mjs` |
+
+- Each scenario and each row of its Examples was traced to a case by reading both. None is missing.
+- **`yarn workspace @aof/cloud test:container`**: 5 passed, 0 failed, 157 s. The VM route still works.
+- **`aof test … --item 255`** on the six files of `test/arch/cloud/` and `command-core-contract`: passed. `packages/core/test/application.test.mjs`: 4 passed.
+- **The security review** the plan asks for: run `20261229T171236924Z-0007`, over the whole change since `f634b9b0`: clean, no findings.
+- **On a real run, looking only**: `aof cloud status` and `aof cloud logs` read the finished run of 05 from GitHub, as `done`, with its link and its commits.
+- Three suites are red, with the same messages on a clean copy of `f634b9b0`: `acd-source-directory-budget` (`packages/work/src/guardrails`, `packages/core/src/application`),
+  `yarn-installation` (`drive.mjs`) and `acd-record-doc-map-one-home` (two files of `packages/work`). None names the cloud package. The import check of `yarn-installation` stops at its first failure, so
+  it was run for the cloud package alone: it passed, and failed once an undeclared import was planted.
+
+### 06 — a real session in Claude's cloud
+
+On 2026-12-30 the operator started `aof cloud claude run` in their own terminal, on a documentation chore in the private repository that 05 used. Nobody answered anything in
+the session. `verifies → 06/tasks/02, the @manual scenario`: **not passed yet**. The run ended as `needs-you` and not as `done` (F-40), and it is not collected.
+
+| Looked at | Result |
+|---|---|
+| `aof cloud status` | `started`, `running` 48 seconds later with the session's link, and `needs-you` after 7 minutes with the whole question |
+| `aof cloud claude send` | Queued 8 seconds after the first commit was seen. The next commit did what it asked, and says that it did so because of a message |
+| Consent (F-37) | The session did not call the tools that ask for it, and never waited |
+| The first message | It pushed to the run's branch only, rewrote nothing, and asked its question in a last commit with `Aof-Cloud: needs-you` |
+| The item | The work is finished. It could not be accepted, because the machine has no `aof` |
+| `aof cloud collect` | Not run yet |
+
+It needs another run, in an environment with the repository's setup script.
+
 ### 00 to 04 — the controls and the rest of the product
 
 - **`aof test … --item 255`** on the five files of `test/arch/cloud/` and `test/command/command-core-contract.test.mjs`: passed.
@@ -79,16 +116,17 @@ Claude GitHub App covers. `verifies → 05/tasks/02, the @manual scenario`
 |---|---|---|---|
 | FF-01 | `test/arch/cloud/acd-cloud-pool-is-declared.test.mjs` | GREEN | Wrote `runner-hold` into the supervisor in place of the declared command: "vm/supervisor.mjs:… names runner-hold" |
 | FF-02 | `test/arch/cloud/acd-cloud-config-is-machine-only.test.mjs` | GREEN | 3 plants. Read the `cloud` key from the project's config in `run.mjs`: "run.mjs: reads a "cloud" key" |
-| FF-03 | `test/arch/cloud/acd-cloud-destroys-after-push.test.mjs` | GREEN | 31 plants, the reviewer's among them. Trusted a confirmed log without asking the VM: "collect.mjs: calls work safe because row.confirmed". Added `-Force`: "pool.mjs: uses -Force" |
+| FF-03 | `test/arch/cloud/acd-cloud-destroys-after-push.test.mjs` | GREEN | 31 plants, the reviewer's among them. Trusted a confirmed log without asking the VM: "collect.mjs: calls work safe because row.confirmed". Added `-Force`: "pool.mjs: uses -Force". Ten more plants at 06, for the branch of a Claude run, among them a removal without the check of its commit and one before the work is here |
 | FF-04 | `test/arch/cloud/acd-cloud-secrets-stay-in-memory.test.mjs` | GREEN | 4 plants. Gave the push key to `ssh-add` as an argument: "vm/supervisor.mjs: exec() is given pushKey" |
 | FF-05 | `test/arch/cloud/acd-cloud-saves-leave-the-loop-alone.test.mjs` | GREEN | 5 plants. Wrote a save to a branch: "writes refs/heads/${name}". Dropped `--no-optional-locks`: "lets git status write an index" |
-| FF-06 | `test/arch/cloud/acd-cloud-claude-route-holds-no-secret.test.mjs` | GREEN | 8 plants. Loaded the pool in `claude/start.mjs`: "claude/start.mjs: loads pool.mjs". Gave `claude` a token: "names CLAUDE_CODE_OAUTH_TOKEN" |
+| FF-06 | `test/arch/cloud/acd-cloud-claude-route-holds-no-secret.test.mjs` | GREEN | 8 plants. Loaded the pool in `claude/start.mjs`: "claude/start.mjs: loads pool.mjs". Gave `claude` a token: "names CLAUDE_CODE_OAUTH_TOKEN". Five more plants at 06. Opened the pool for `claude send`: ""claude send" opens the pool" |
 
 ## Findings
 
 F-01 to F-15 come from an independent review of stories 00 to 04 on 2026-12-28. The reviewer demonstrated F-01 to F-04 with scripts. F-16 and
 F-17 turned up while those were being fixed. F-18 to F-29 come from a second independent review, of the fixes, and F-30 to
-F-32 from a third look by the same reviewer, and F-33 to F-35 from a fourth. F-36 is from the container suite, and F-37 and F-38 from the real session of 05. No earlier finding in the stream has the same cause.
+F-32 from a third look by the same reviewer, and F-33 to F-35 from a fourth. F-36 is from the container suite, F-37 and F-38 are from the real session of 05, and F-39 is from the third security review of 06. What the
+other reviews of 06 found was fixed during its build, and is in STATE.md. No earlier finding in the stream has the same cause.
 
 | id | observed | type | severity | triage | routed-to | status |
 |---|---|---|---|---|---|---|
@@ -128,11 +166,13 @@ F-32 from a third look by the same reviewer, and F-33 to F-35 from a fourth. F-3
 | F-34 | A save that had failed for a moment was reported with the advice to destroy the VM, though running `collect` again brings the work home | defect | high | blocker | 255/04 | closed |
 | F-35 | Smaller points: one `git` started for each small changed file, a Git LFS pointer named when it had only moved, a repository named after its lane had gone, and a go that could arrive as the VM gave up waiting | defect | low | fixed with the rest | 255/03, 255/02 | closed |
 | F-36 | Two container cases failed because macOS held back the `node` of the stand-in pool for more than two minutes. `aof cloud` said the VM was still there and to run it again | test-gap | low | the stand-in pool answers inside the suite | 255/01 | closed |
-| F-37 | The session called `get_environment` and `add_repo`, tools of Claude's cloud that ask the operator for consent, and waited two hours for the answer. Nothing told the operator | defect | high | the first message says not to call them. Showing a silent run is 255/06 | 255/05, 255/06 | closed in 05, not yet seen in a second real run |
+| F-37 | The session called `get_environment` and `add_repo`, tools of Claude's cloud that ask the operator for consent, and waited two hours for the answer. Nothing told the operator | defect | high | the first message says not to call them. Showing a silent run is 255/06 | 255/05, 255/06 | closed, and seen in the second real run on 2026-12-30: no wait for consent |
 | F-38 | With no default environment set, Claude picked one made for another project, so this repository's setup script never ran. The check said only that Claude picks one | defect | low | the check and the README say so. Setting it is 255/07 | 255/05, 255/07 | closed |
+| F-39 | A VM run whose status gives a reason that is not text ended `collect --pr` in a bare TypeError, after its branch was pushed | defect | low | fixed at verify, with a case that failed before it | 255/06 | closed |
+| F-40 | The second real run could not accept its item. No default environment was set, so Claude picked one made for another project, and `aof` was not on the machine. `aof cloud claude check` said so only as a note. The same cause as 255/F-38, where the session could still install aof | defect | medium | not a blocker for 06, whose commands showed it as it was. Setting the environment is 255/07. The `@manual` scenario waits for a run in the right one | 255/07 | open |
 
 Every finding is closed by a fix with its own scenario, except these. F-10 was a wrong claim, now corrected in ADR-007 and in 02's scenario. F-17
-and F-36 were in the container suite. F-28 was in control FF-03, which now fails on all the planted violations. F-37 rests on what the session is told, and only another real run can show that it works. F-29 and part of F-35 have
+and F-36 were in the container suite. F-28 was in control FF-03, which now fails on all the planted violations. F-37 rests on what the session is told, and the second real run showed that it works. F-40 is open. F-29 and part of F-35 have
 no scenario of their own.
 
 ## Accept decision
@@ -141,4 +181,5 @@ no scenario of their own.
   found no way for `aof` itself to destroy the only copy of work.
 - **255/05: accepted**, 2026-12-29, at the operator's request to verify it. Every scenario has passing evidence, the real session among them. The operator chose
   not to wait for a second real run after the fix for F-37.
-- **255: open.** 06 and 07 are not refined yet, and 08 and 09 are not started. No VM run has used the real pool, a real Claude or GitHub: that is 08.
+- **255/06: not accepted yet**, 2026-12-30. Every `@executable` scenario has passing evidence. The real run of 2026-12-30 ended with a question (F-40), so the `@manual` scenario has not passed.
+- **255: open.** 07 is not refined yet, and 08 and 09 are not started. No VM run has used the real pool, a real Claude or GitHub: that is 08.
