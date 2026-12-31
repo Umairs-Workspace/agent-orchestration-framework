@@ -109,7 +109,8 @@ export const bundleRuntimeVariantTests = [
       const said = procedure.replace(/\s+/gu, ' ');
       assert.match(said, /From the terminal, do not run `aof work start`, `loop`, `resume`, `refine`, `build`, `verify` or `drive`/);
       assert.match(said, /Run each phase's own command, in this session/);
-      assert.match(said, /`\/aof:verify <ref>` in Claude Code .* `\$aof-verify <ref>` in Codex/);
+      assert.match(said, /through the Skill tool in Claude Code, as a slash command in OpenCode, as `\$aof-verify <ref>` in Codex/);
+      assert.doesNotMatch(procedure, /\/aof:/, 'the Codex copy names no Claude command');
       assert.match(said, /`SetGoal` in Claude Code, `create_goal` in Codex/);
       assert.match(said, /Never say a goal is set when it is not/);
       assert.match(said, /has status (?:> )?done/);

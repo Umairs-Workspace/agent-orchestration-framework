@@ -41,8 +41,8 @@ Code that breaks a rule, or a rule that needs a new exception:
 - [ ] `work/acd-work-root-one-enumerator`: `packages/agent-gateway/src/codex-app-server.mjs` names a work root as
       a literal (new since `81bea051`).
 - [ ] `audit/acd-comment-stripper-order`: the comment stripper in `test/work/lifecycle/guidance-brief.test.mjs`.
-- [ ] `command/acd-bundle-runtime-variants`: the Codex copies of `aof-start` and `aof-generate-goal` name
-      Claude commands.
+- [ ] `command/acd-bundle-runtime-variants`: the Codex copy of `aof-generate-goal` names Claude commands.
+      (`aof-start` did too, from chore 254, and was fixed when 254 was verified.)
 - [ ] `command/acd-registry-cites-never-explains`: a `command-core.mjs` entry without its citation.
 
 Counts, inventories and source patterns that no longer match the code:

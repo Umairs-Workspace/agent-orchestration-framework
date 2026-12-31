@@ -795,7 +795,7 @@
         "id": "aof-start",
         "kind": "skill"
       },
-      "hash": "sha256:474b832ffd372bc9190a026d6137aaaa8872218910336b88a1ccce51eaa345c1"
+      "hash": "sha256:6b71116d62b2374a7d7723f5a3d51da2d3be561d8ddadf7e8960158904e2c320"
     },
     {
       "path": ".agents/skills/aof-validate/SKILL.md",
@@ -1641,7 +1641,7 @@
         "id": "start",
         "kind": "command"
       },
-      "hash": "sha256:c9a8f6ada1fe4e66c46babab34ff6b8ba5c4aa199cf02a821e2f9631be78dbb3"
+      "hash": "sha256:864f3ea463f618988b7e6042e0fcc820ce54cdde191fdf3c2db7d98d73632b78"
     },
     {
       "path": ".claude/commands/aof/teach.md",

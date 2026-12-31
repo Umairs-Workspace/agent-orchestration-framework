@@ -15,8 +15,8 @@ review, and `aof work drive decision-review <owner>` when a decision review is o
 
 <phases>
 **Run each phase's own command, in this session.** When a phase is next, invoke `aof:refine`, `aof:build`,
-`aof:verify`, `aof:assess` or `aof:review` with the item's ref, as the operator would: `/aof:verify <ref>` in
-Claude Code (through its Skill tool) and in OpenCode, `$aof-verify <ref>` in Codex. Never do a phase from
+`aof:verify`, `aof:assess` or `aof:review` with the item's ref, as the operator would: through the Skill
+tool in Claude Code, as a slash command in OpenCode, as `$aof-verify <ref>` in Codex. Never do a phase from
 memory, from this file, or by picking steps out of its command file. If the conversation is compacted while a
 phase is unfinished, invoke its command again.
 

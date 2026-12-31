@@ -3,10 +3,10 @@ type: chore
 number: 254
 slug: start-runs-phase-commands-and-approve-recovers
 title: "Start runs the phase commands, and approve recovers from a stopped loop"
-status: in-review
+status: done
 owner: developer
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-28
 depends: []
 schema: 1
 aofVersion: 0.1.0
@@ -50,10 +50,24 @@ and all of them also fail on a clean copy of `fc84195a`. The 85/00 check that fa
 check on what each package may import still fails, now only for `work-loop`'s `drive.mjs`, which this chore
 does not touch.
 
-Not checked: a live session running the new `/aof:start` or `/aof:verify` text.
+Not checked: a live session running the new `/aof:start` text.
 
 `aof work stop` still leaves the question open, on purpose: `aof work resume` picks it up again.
 
 The operator decided on 25 December 2026 that a session asked to verify an item must go through the verify
 command. Recording the approval there follows from that decision and is the session's reading of it. An
 `--autonomous` verify, one run by another command, and a judgement only a person can make are not covered.
+
+### Verified on 28 December 2026
+
+- The four new cases fail on `fc84195a` and pass on a clean copy of `b1e2a271` (39 of 39 in their suite).
+- **One regression found and fixed.** The new wording put `/aof:verify` into the Codex copy of `aof-start`.
+  The control that forbids it (FF-15405) was already red for `aof-generate-goal`, so a comparison by case name
+  missed it. The sentence no longer spells the command that way, and the suite that pins it now refuses it.
+- The failure messages of the 23 architecture files listed in the backlog chore
+  `architecture-controls-pass-again` were compared before and after this chore. That was the only difference.
+- Still red, and the same before this chore: `aof-generate-goal` in FF-15405, the `drive.mjs` imports in
+  `yarn-installation`, and `autonomous-shell-out` b01.
+- The operator ran `/aof:verify 254`, so the new verify text has now run in a live session. This chore's plan
+  asks for no approval, so recording one was not exercised there. A session a loop started was refused by
+  `aof work approve 254`.
