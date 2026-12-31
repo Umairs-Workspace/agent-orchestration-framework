@@ -16,6 +16,9 @@ import { commandError } from "@aof/contracts/error";
 // file that is also ignored keeps its WORKING-TREE content, as any tracked file does. Ignored untracked files
 // stay out. A second recipe here would be a second producer of the same key (190/ADR-001 §2).
 //
+// ONE THING RE-PINS A SNAPSHOT: `aof work rescope`, the story owner's approval that named tasks left the story.
+// It narrows the pinned base and never takes a new one (`narrow`, below).
+//
 // THE GIT PORT AND THE KEY ARE INJECTED (`execFileAsync` and `treeKey`, supplied by core's composition, as
 // the ratchet command's port is). This module owns the commit, the ref and its name, and holds no process of
 // its own.
@@ -32,6 +35,7 @@ export function snapshotRefName(itemRef) {
 const NOT_A_CHECKOUT = "not-a-git-checkout";
 export const GIT_UNAVAILABLE = "ratchet-git-unavailable";
 const NO_HEAD = "no-head-commit";
+const NO_REPOSITORY = /not a git repository/iu;
 const GIT_TIMEOUT_MS = 30_000;
 
 async function taskFeatures(dir) {
@@ -52,28 +56,33 @@ async function taskFeatures(dir) {
 
 // THE ONE READ OF A STORY'S SNAPSHOT: the commit its ref names, or null when there is none. The port is
 // whatever `gitOutput(projectRoot, args)` the caller already holds (the ratchet command's, or this module's
-// own), so the recipe is written once. `rev-parse --verify --quiet` exits non-zero for an absent ref, which is
-// the answer "none yet", returned as null for the caller to branch on.
+// own), so the recipe is written once. `rev-parse --verify --quiet` exits 1 for an absent ref, which is the answer
+// "none yet", returned as null for the caller to branch on, as a project with no repository is. Any other failure
+// is refused: read as "none", it would let `--base` replace a pin nobody saw.
 export async function readSnapshotCommit(gitOutput, projectRoot, itemRef) {
   if (typeof itemRef !== "string" || itemRef.trim() === "") return null;
   try {
     const commit = (await gitOutput(projectRoot, ["rev-parse", "--verify", "--quiet", `${snapshotRefName(itemRef)}^{commit}`])).trim();
     return commit === "" ? null : commit;
-  } catch {
-    return null;
+  } catch (error) {
+    if (error?.code === 1 || NO_REPOSITORY.test(String(error?.stderr ?? ""))) return null;
+    const text = String(error?.stderr ?? "").trim() || String(error?.message ?? error);
+    throw commandError(`Git could not say whether ${itemRef} has a pinned contract, so the contract ratchet cannot run: ${text}`, GIT_UNAVAILABLE, 409);
   }
 }
 
 export function createContractSnapshot({ execFileAsync, treeKey, env = {} }) {
   if (typeof treeKey !== "function") throw new TypeError("createContractSnapshot: treeKey is required");
-  async function git(projectRoot, args, extraEnv = null) {
-    const { stdout } = await execFileAsync("git", args, {
+  async function git(projectRoot, args, extraEnv = null, input = null) {
+    const running = execFileAsync("git", args, {
       cwd: projectRoot,
       encoding: "utf8",
       timeout: GIT_TIMEOUT_MS,
       windowsHide: true,
       ...(extraEnv == null ? {} : { env: { ...env, ...extraEnv } }),
     });
+    if (input != null) running.child.stdin.end(input);
+    const { stdout } = await running;
     return stdout;
   }
 
@@ -102,7 +111,7 @@ export function createContractSnapshot({ execFileAsync, treeKey, env = {} }) {
     try {
       return (await git(projectRoot, ["rev-parse", "--is-inside-work-tree"])).trim() === "true";
     } catch (error) {
-      if (/not a git repository/iu.test(String(error?.stderr ?? ""))) return false;
+      if (NO_REPOSITORY.test(String(error?.stderr ?? ""))) return false;
       const text = String(error?.stderr ?? "").trim() || String(error?.message ?? error);
       throw commandError(`Git could not be asked about ${projectRoot}, so the contract ratchet cannot run: ${text}`, GIT_UNAVAILABLE, 409);
     }
@@ -150,11 +159,60 @@ export function createContractSnapshot({ execFileAsync, treeKey, env = {} }) {
     return { pinned: true, ref: name, commit, tree, parent: head };
   }
 
+  // The tree of `treeish` without the files in `paths` (each a list of path segments), or null when nothing is
+  // left in it. Only the trees on the way to a removed file are rewritten, from git's own listing, so everything
+  // else keeps the object it had and no index is involved.
+  async function treeWithout(projectRoot, treeish, paths) {
+    const listed = (await git(projectRoot, ["ls-tree", "-z", "--full-tree", treeish])).split("\0").filter(Boolean);
+    const kept = [];
+    const met = new Set();
+    for (const row of listed) {
+      const tab = row.indexOf("\t");
+      const name = row.slice(tab + 1);
+      const inside = paths.filter((segments) => segments[0] === name);
+      if (inside.length === 0) {
+        kept.push(row);
+        continue;
+      }
+      met.add(name);
+      if (inside.some((segments) => segments.length === 1)) continue;
+      const [mode, , object] = row.slice(0, tab).split(" ");
+      const tree = await treeWithout(projectRoot, object, inside.map((segments) => segments.slice(1)));
+      if (tree != null) kept.push(`${mode} tree ${tree}\t${name}`);
+    }
+    const absent = paths.find((segments) => !met.has(segments[0]));
+    if (absent != null) throw new Error(`The contract base holds no ${absent.join("/")}.`);
+    if (kept.length === 0) return null;
+    return (await git(projectRoot, ["mktree", "-z"], null, `${kept.join("\0")}\0`)).trim();
+  }
+
+  // THE OWNER'S RE-SCOPE: replace the story's base with the SAME base less the task files its owner approved
+  // leaving. It is cut from `base` and never from the working tree, so anything else the build weakened still
+  // measures as weakened. The new commit's parent is the base it replaces, which keeps that base reachable, and
+  // its message is the approval. `pinned` is the pin the owner was shown (null for none): one that moved since is
+  // refused before anything is written. `record` runs before the ref moves, so a base is never re-pinned unrecorded.
+  async function narrow({ projectRoot, ref, base, pinned, without, message, record }) {
+    const name = snapshotRefName(ref);
+    if (await read(projectRoot, ref) !== pinned) {
+      throw commandError(`${ref}'s pinned contract changed while this was being approved, so nothing was approved. Run it again.`, "rescope-changed", 409);
+    }
+    // The tree is the repository's, and the project may be a folder inside it.
+    const prefix = (await git(projectRoot, ["rev-parse", "--show-prefix"])).trim();
+    const tree = await treeWithout(projectRoot, base, without.map((file) => `${prefix}${file}`.split("/")));
+    const commit = (await git(projectRoot, [
+      ...await identityArgs(projectRoot), "commit-tree", tree, "-p", base, "-m", message,
+    ])).trim();
+    await record(commit);
+    // Bound to that same pin ("" when there was none), so a pin that moved meanwhile is not overwritten.
+    await git(projectRoot, ["update-ref", name, commit, pinned ?? ""]);
+    return { ref: name, commit, replaced: base };
+  }
+
   // Drop the ref once the story is accepted. Idempotent: a story with no snapshot has nothing to drop.
   async function drop(projectRoot, itemRef) {
     const name = snapshotRefName(itemRef);
-    if (await read(projectRoot, itemRef) == null) return { dropped: false, reason: "no-snapshot" };
     try {
+      if (await read(projectRoot, itemRef) == null) return { dropped: false, reason: "no-snapshot" };
       await git(projectRoot, ["update-ref", "-d", name]);
       return { dropped: true, ref: name };
     } catch (error) {
@@ -193,5 +251,5 @@ export function createContractSnapshot({ execFileAsync, treeKey, env = {} }) {
     return { moved, conflicts: pending.map(({ from, to }) => ({ from, to })) };
   }
 
-  return Object.freeze({ read, take, drop, inCheckout, headCommit, rekey });
+  return Object.freeze({ read, take, narrow, drop, inCheckout, headCommit, rekey });
 }

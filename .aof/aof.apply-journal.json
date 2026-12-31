@@ -374,7 +374,7 @@
         "file": "procedure.md",
         "sourceFile": "procedure.md"
       },
-      "hash": "sha256:7d8ff257f8a0ee727d7ebce117e95c6547a43bb699da7a130378167f983517e6"
+      "hash": "sha256:02c1d0bf43c6a6f51afeb71a20dad758eb10583a377cb6529a40160fe14e039c"
     },
     {
       "path": ".agents/skills/aof-build/agents/openai.yaml",

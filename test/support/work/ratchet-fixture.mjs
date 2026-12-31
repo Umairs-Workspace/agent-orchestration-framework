@@ -10,6 +10,17 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promi
 import os from "node:os";
 import path from "node:path";
 
+// The story owner at a terminal (`packages/work/src/owner-approval.mjs`): it records what it was shown and types
+// what the case says. The session keys are blanked beside it, because these suites are often run by an agent,
+// whose approval is refused.
+export const SESSION_KEYS = ["CLAUDECODE", "AI_AGENT", "CODEX_THREAD_ID", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED", "OPENCODE", "AOF_RUN_ID", "AOF_LOOP_RUN_ID", "AOF_LOOP_RESULT_FILE"];
+export const NOBODY = Object.fromEntries(SESSION_KEYS.map((key) => [key, ""]));
+export const owner = (typed) => {
+  const shown = [];
+  return { interactive: true, shown, say: (text) => shown.push(text), ask: async (question) => { shown.push(question); return typed; } };
+};
+export const ownerContext = (fx, terminal, env = {}) => ({ ...fx.ctx, ownerTerminal: terminal, globalWorkStoreOptions: { env: { ...fx.env, ...NOBODY, ...env } } });
+
 export const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 export const gitOk = (cwd, ...args) => {
   try {
@@ -38,10 +49,10 @@ const storyDoc = (milestone, number, status) => `---\ntype: story\nnumber: ${Num
 
 // `stories` maps a story number to { status, features: { "tasks/01_x.feature": text } }. Everything is
 // committed on `main`, so HEAD exists and a snapshot has a parent; `git` below plants what a build does.
-// `commit: false` leaves the repository with no commit yet (an unborn HEAD).
-export async function ratchetRepo({ milestone = "9", stories = {}, architecture = null, commit = true } = {}) {
+// `inside: true` makes the project a folder inside the repository. `commit: false` leaves the repository with no commit yet (an unborn HEAD).
+export async function ratchetRepo({ milestone = "9", stories = {}, architecture = null, commit = true, inside = false } = {}) {
   const tmp = await realpath(await mkdtemp(path.join(os.tmpdir(), "aof-ratchet-repo-")));
-  const root = path.join(tmp, "repo");
+  const root = inside ? path.join(tmp, "repo", "app") : path.join(tmp, "repo");
   const home = path.join(tmp, "home");
   const workDir = path.join(root, "wiki", "work");
   const milestoneDir = path.join(workDir, `${milestone}_milestone_fixture`);
@@ -67,7 +78,7 @@ export async function ratchetRepo({ milestone = "9", stories = {}, architecture 
       await writeFile(path.join(root, file), text);
     }
   }
-  git(root, "init", "-q", "-b", "main");
+  git(inside ? path.join(tmp, "repo") : root, "init", "-q", "-b", "main");
   git(root, "config", "user.name", "fixture");
   git(root, "config", "user.email", "fixture@example.com");
   if (commit) {

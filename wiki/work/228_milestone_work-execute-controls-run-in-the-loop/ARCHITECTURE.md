@@ -74,6 +74,24 @@ the decision above did not consider. The operator settled each in session 30b176
    re-keys a snapshot: it moves an existing one to the story's new ref and never creates one. The
    `run.started` reactor stays the only writer of a new snapshot (FF-22801).
 
+6. *The owner can re-scope a story once its build has started (amended 2026-12-31, story 257).* A story
+   whose owner moved tasks out of it read the same as a build that deleted them, and the only way through was
+   `--base` on every move. `aof work rescope <ref> --to <where> --reason "<why>"` records the owner's approval
+   and narrows the pinned base. The new base is the old one less the approved task files, never the working
+   tree, so any other weakening is still refused. The approval is the story's ref typed at a terminal, with no
+   flag for it, and an agent's or a loop's session is refused. `work:rescope` is the only caller that narrows a
+   snapshot (FF-22801).
+7. *`--base` over a pinned snapshot is the owner's too (amended 2026-12-31, story 257).* With a reason alone,
+   an agent refused by amendment 6 could name a commit that already held the shrink and pass. The move now takes
+   the same approval: an agent's or a loop's session is refused (`ratchet-base-owner`), and the owner reads both
+   contracts and what the pinned one refuses, then types the story's ref. One module holds the approval,
+   `packages/work/src/owner-approval.mjs`. A `--base` where nothing is pinned needs neither, as before.
+   In both, what the owner approved is measured again after they answer, and anything that changed is refused.
+8. *A base that does not hold the story is refused (amended 2026-12-31, story 257).* A renumber moves the pin's
+   name but not the tree inside it, so a renumbered story measured against nothing and any shrink passed. The
+   story's folder is now found in the base without its numbers. A pin that does not hold the folder, or that git
+   cannot read, refuses the move.
+
 The Invariant reads accordingly. The move of a story to `in-review` or `done` cannot succeed without
 a ratchet result whose legs are clean, discharged or unclassified, unless the project has no git
 history to measure against (FF-22801).
@@ -358,7 +376,7 @@ someone edited by hand, and `aof work update` names each one.
 
 | id | invariant | enforced by (arch-test) | from |
 |---|---|---|---|
-| FF-22801 | A story's move to `in-review` or `done` reaches the ratchet in the status verb and cannot succeed on an undischarged fired leg or an unresolved base. Only the `run.started` reactor writes `refs/aof/ratchet/`. | `test/arch/work/acd-in-review-runs-the-ratchet.test.mjs`, registered in `test/arch/work/index.mjs` | ADR-001 |
+| FF-22801 | A story's move to `in-review` or `done` reaches the ratchet in the status verb and cannot succeed on an undischarged fired leg or an unresolved base. Only the `run.started` reactor takes a snapshot under `refs/aof/ratchet/`, and only `work:rescope`, on the owner's approval at a terminal, narrows one (story 257). A `--base` replaces a pinned snapshot only on that same approval. | `test/arch/work/acd-in-review-runs-the-ratchet.test.mjs`, registered in `test/arch/work/index.mjs` | ADR-001 |
 | FF-22802 | The move to `done` reaches the `@uat` sign-off reader for a story and the scoped audit for a milestone. The sign-off grammar has one home. | `test/arch/work/acd-acceptance-gates-in-the-status-verb.test.mjs`, registered in `test/arch/work/index.mjs` | ADR-002 |
 | FF-22803 | The stale-run scan's ask exemption depends on the item not being `done`. The run-start sweep reaches `done` items that hold a `running` run. | `test/arch/run/acd-run-reclaim-stale-only.test.mjs`, its five FF-22803 legs, registered in `test/arch/run/index.mjs`. Amended at verify: the planned `acd-parked-run-on-done-item-reclaimable.test.mjs` was never created, and the legs extend the stale-only control instead | ADR-003 |
 | FF-22804 | The phase-to-loop table has one exported home in the work-loop package, and every id in it resolves to a `kind: loop` registry record. | `test/arch/loop/acd-phase-loop-ids-one-home.test.mjs`, registered in `test/arch/loop/index.mjs`. Supersedes the `SHELL_LOOP_ID` check in `test/arch/mesh/acd-shell-loop-id-is-declared.test.mjs` | ADR-004 |

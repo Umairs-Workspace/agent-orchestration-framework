@@ -80,6 +80,8 @@ export const workRatchetTests = [
         { message: "Command failed: git rev-parse", killed: true, signal: "SIGTERM" },
       ]) {
         const snapshot = failingGit(failure);
+        // Nor does it read as "nothing is pinned", which would let a --base through with no owner (257).
+        await assert.rejects(snapshot.read("/p", STORY), { code: "ratchet-git-unavailable" });
         await assert.rejects(snapshot.inCheckout("/p"), (error) => error.code === "ratchet-git-unavailable" && error.message.includes(failure.stderr?.trim() ?? failure.message));
         // …and the reactor's `take` does not read that failure as "skip": it surfaces, so the run's effect fails loudly.
         const itemDir = await mkdtemp(path.join(os.tmpdir(), "aof-snapshot-story-"));
@@ -498,7 +500,7 @@ export const workRatchetTests = [
         if (args[0] === "diff") return "test/a.test.mjs\0";
         if (args[0] === "ls-files") return "";
         if (args[0] === "show") {
-          const file = args[1].split(":").slice(1).join(":");
+          const file = args[1].split(":").slice(1).join(":").replace(/^\.\//u, "");
           // Only the MILESTONE carries a register, as in the real tree — the walk
           // climbs past the story folder, and the ref it yields is that milestone's.
           if (file.endsWith("ARCHITECTURE.md")) {

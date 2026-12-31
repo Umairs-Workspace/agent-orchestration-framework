@@ -237,7 +237,7 @@
         "id": "aof-build",
         "kind": "skill"
       },
-      "hash": "sha256:a5b01fc1ca18f959b8277efb9adf60e602a28be6babca1fdbfdadb85118e6c0f"
+      "hash": "sha256:a7ed2d473dfbb9f7fd8b8fa026db2078469b42fe27f4c4185a001f1fb9eef596"
     },
     {
       "path": ".agents/skills/aof-delegate/SKILL.md",
@@ -1398,7 +1398,7 @@
         "id": "build",
         "kind": "command"
       },
-      "hash": "sha256:555b6f4cb3bc2f1af34992c019c315d11db1a7017b9f21c7025750b94ab6f18c"
+      "hash": "sha256:da285a24bba1b50909bf7d2f538265e3fcfeff0d143da3a1471b1931d8b2ab2b"
     },
     {
       "path": ".claude/commands/aof/delegate.md",

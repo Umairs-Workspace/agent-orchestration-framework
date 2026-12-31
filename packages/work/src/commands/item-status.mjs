@@ -10,6 +10,8 @@ import { appendRecordLine, readItemMeta } from "../records.mjs";
 import { checkDeliveryPlan, admitThroughPlan, checkStepSkip, planCodeReview, rangeGates, readItemPlan, recordStepSkip, waivedSteps } from "../plan-gate.mjs";
 import { readWorkItemView } from "../store/work-item-store.mjs";
 import { writeText } from "@aof/foundation/fs";
+import { line, ownerTerminal, typedApproval } from "../owner-approval.mjs";
+import { RATCHET_CODES } from "../ratchet.mjs";
 import {
   COMMIT_UNKNOWN,
   GATE_COMMAND,
@@ -112,7 +114,7 @@ async function recordCodeReviewSkip(item, reason, now) {
 }
 
 // Core supplies configured resolution, execution, notification and transition services.
-export function createItemStatusCommand({ gateChanges, checkTargeted, specContent, runRecordPath, runNodeRecordPath, checkDecisions, reviewCapture, resolveItem, resolveItemExact, requireLocalCheckout, transitionItemStatus, renderWithPropagationWarnings, threadPropagationWarnings, doctorWork, headCommit, buildNotifyEnvelope, notify, readRuns = async () => [], recordReviewResult = null, codeReviewConfigured = () => false, ratchetCommand = null, contractSnapshot = null, auditItem = null }) {
+export function createItemStatusCommand({ gateChanges, checkTargeted, specContent, runRecordPath, runNodeRecordPath, checkDecisions, reviewCapture, resolveItem, resolveItemExact, requireLocalCheckout, transitionItemStatus, renderWithPropagationWarnings, threadPropagationWarnings, doctorWork, headCommit, buildNotifyEnvelope, notify, readRuns = async () => [], recordReviewResult = null, codeReviewConfigured = () => false, ratchetCommand = null, contractSnapshot = null, auditItem = null, askEnvFor = null }) {
 // work:status — read or MOVE an item's lifecycle status, through the one guarded door.
 //
 // THE DEFECT THIS CLOSES (operator, 2026-08-16: "when it starts a story it doesn't mark it
@@ -412,6 +414,9 @@ async function recordHandReview(item, toStatus, verdict, ctx) {
 // the result as `ratchet.unclassified`, and review reads it there. Only a FIRED leg refuses.
 const RATCHET_BASE_REASON_REQUIRED = "ratchet-base-reason-required";
 const RATCHET_BASE_UNRESOLVED = "ratchet-base-unresolved";
+const RATCHET_BASE_OWNER = "ratchet-base-owner";
+const RATCHET_BASE_CANCELLED = "ratchet-base-cancelled";
+const RATCHET_BASE_CHANGED = "ratchet-base-changed";
 const BASE_HEADING = "## Ratchet base supplied";
 
 function firedFindings(legs) {
@@ -428,7 +433,7 @@ function ratchetRefusal(item, result, toStatus) {
   const first = fired[0];
   const named = fired.map((finding) => `${finding.code}: ${findingNames(finding).join(", ") || "(no path)"}`).join("; ");
   const error = commandError(
-    `${toStatus === "done" ? "Acceptance" : "Review"} refused for ${item.ref}: the build weakened its own contract against its base ${result.base.commit} (${result.base.source}) — ${named}. Restore what it removed, or cite the ADR that authorises the change, then move it again.`,
+    `${toStatus === "done" ? "Acceptance" : "Review"} refused for ${item.ref}: the build weakened its own contract against its base ${result.base.commit} (${result.base.source}) — ${named}. Restore what it removed, or cite the ADR that authorises the change, then move it again.${fired.some((finding) => finding.code === RATCHET_CODES.CONTRACT_SHRANK) ? ` If the story's owner moved tasks out of it, they approve that once, in their own terminal: aof work rescope ${item.ref} --to <where> --reason "<why>". An agent cannot approve it.` : ""}`,
     first.code,
     409,
   );
@@ -436,8 +441,10 @@ function ratchetRefusal(item, result, toStatus) {
   throw error;
 }
 
-// A supplied base that would REPLACE a pinned snapshot is the operator's call and carries a reason, as the
-// gate override and the code-review skip do; where no base resolves, supplying one needs none.
+// A supplied base that would REPLACE a pinned snapshot is the story owner's call: it carries a reason, as the
+// gate override and the code-review skip do, and the owner types the story's ref to approve it. An agent's or a
+// loop's session is refused (`../owner-approval.mjs`), or `--base HEAD` would be its way round `aof work rescope`.
+// Where nothing is pinned, supplying one needs neither.
 function baseReasonRefusal(item, base) {
   const error = commandError(
     `--base ${base} would replace the contract snapshot pinned for ${item.ref}, and no reason was given. Say why with --base-reason "<why>": it is written into the story's record so review and acceptance can see it.`,
@@ -448,9 +455,29 @@ function baseReasonRefusal(item, base) {
   throw error;
 }
 
+// What the owner reads before they approve: both contracts, and what the pinned one refuses that this base does not.
+async function approveSuppliedBase(terminal, item, { commit, pinned, supplied, given, reason, toStatus }) {
+  const size = (result) => {
+    const count = result.legs?.find((leg) => leg.id === "contract")?.before?.total;
+    return count == null ? "" : `, ${count} executable scenario${count === 1 ? "" : "s"} and example rows`;
+  };
+  const set = firedFindings(pinned.legs ?? []);
+  await typedApproval(terminal, item.ref, [
+    `Move ${item.ref} ${line(item.title)} to ${toStatus} against a contract other than the one pinned when its build started`,
+    "",
+    `Pinned: ${commit}${size(pinned)}`,
+    `Instead: ${supplied.base.commit}${size(supplied)} (given as ${line(given)})`,
+    `Why: ${line(reason)}`,
+    ...(pinned.ok !== true ? [`The pinned contract cannot be measured: ${line(pinned.why ?? pinned.code)}.`] : set.length === 0 ? ["The pinned contract refuses nothing in this build."] : [
+      "What the pinned contract refuses, and this base lets through:",
+      ...set.map((finding) => `  ${finding.code}: ${findingNames(finding).map(line).join(", ") || "(no path)"}`),
+    ]),
+  ], { code: RATCHET_BASE_CANCELLED, cancelled: `Cancelled. ${item.ref} did not move, and its pinned contract is unchanged.` });
+}
+
 async function recordSuppliedBase(item, base, reason, now) {
   const day = (typeof now === "string" && now.length >= 10 ? now : new Date().toISOString()).slice(0, 10);
-  await appendRecordLine(item, BASE_HEADING, `- ${day} · base ${base.commit} (supplied as ${base.given}) · ${reason.replace(/\s+/gu, " ")}`);
+  await appendRecordLine(item, BASE_HEADING, `- ${day} · base ${base.commit} (supplied as ${base.given}) · ${reason.replace(/\s+/gu, " ")}${base.approved ? " · approved by the owner at a terminal" : ""}`);
   return { base: base.commit, reason, day };
 }
 
@@ -581,9 +608,15 @@ async function admitThroughRatchet(item, input, ctx, toStatus) {
   }
   if (asked && given === "") throw commandError("--base needs a commit.", "ratchet-base-invalid", 400);
   const pinned = asked ? await contractSnapshot.read(ctx.workspace.projectRoot, item.ref) : null;
+  const terminal = pinned == null ? null : await ownerTerminal(ctx, askEnvFor(ctx), {
+    act: `replace the contract pinned for ${item.ref} with --base`,
+    instead: "Restore what the build removed, or give the owner this command to run in their own terminal.",
+    code: RATCHET_BASE_OWNER,
+  });
   if (pinned != null && reason === "") baseReasonRefusal(item, given);
 
-  const result = await ratchetCommand.run({ ref: item.ref, ...(asked ? { base: given } : {}) }, ctx);
+  const measure = () => ratchetCommand.run({ ref: item.ref, ...(asked ? { base: given } : {}) }, ctx);
+  const result = await measure();
   // NO GIT HISTORY, NO RATCHET. A project that is not a git work tree, and a repository whose branch has no
   // commit yet, have nothing to measure a contract against: no base can exist and no `--base <commit>` could be
   // named, so the move is admitted and the result says the ratchet did not run, and why. Any OTHER git failure is
@@ -599,7 +632,7 @@ async function admitThroughRatchet(item, input, ctx, toStatus) {
   if (result.ok !== true) {
     const why = asked
       ? `the supplied base "${given}" does not name a commit`
-      : "it has no contract snapshot and no commit at which its record reads in-progress";
+      : result.why ?? "it has no contract snapshot and no commit at which its record reads in-progress";
     const error = commandError(
       `${toStatus === "done" ? "Acceptance" : "Review"} refused for ${item.ref}: no base commit could be resolved for its contract (${why}). Name one with \`aof work status ${item.ref} ${toStatus} --base <commit>\`, a commit whose task features match the contract you agreed to.`,
       RATCHET_BASE_UNRESOLVED,
@@ -609,13 +642,24 @@ async function admitThroughRatchet(item, input, ctx, toStatus) {
     throw error;
   }
   if (firedFindings(result.legs).length > 0) ratchetRefusal(item, result, toStatus);
+  // Run by the caller once every check before the move has passed, so the owner is never asked for a move that is
+  // refused anyway. The question can stand for minutes while a session works in the same tree, so what they approved
+  // is measured again after they answer.
+  const approve = terminal == null ? null : async () => {
+    await approveSuppliedBase(terminal, item, { commit: pinned, pinned: await ratchetCommand.run({ ref: item.ref }, ctx), supplied: result, given, reason, toStatus });
+    const same = await recordedStatus(item, ctx.workspace) === "in-progress"
+      && await contractSnapshot.read(ctx.workspace.projectRoot, item.ref) === pinned
+      && JSON.stringify(await measure()) === JSON.stringify(result);
+    if (!same) throw commandError(`${item.ref} changed while this was being approved, so it did not move. Run it again.`, RATCHET_BASE_CHANGED, 409);
+  };
   // The supplied base's record line is written by the caller, once the move is certain (see `run`).
-  const supplied = asked && reason !== "" ? { base: { commit: result.base.commit, given }, reason } : null;
+  const supplied = asked && reason !== "" ? { base: { commit: result.base.commit, given, approved: terminal != null }, reason } : null;
   return {
     base: result.base,
     legs: result.legs.map((leg) => ({ id: leg.id, disposition: leg.disposition })),
     unclassified: result.legs.flatMap((leg) => leg.findings.filter((finding) => finding.disposition === "unclassified")),
     ...(supplied == null ? {} : { pendingRecord: supplied }),
+    ...(approve == null ? {} : { approve }),
   };
 }
 
@@ -652,7 +696,7 @@ const itemStatusCommand = {
       // `in-review`. The door then reads one kind of pass whichever way the review ran.
       reviewed: { type: "string" },
       // 228/ADR-001 §3 — a story's move to `in-review` or `done` runs the ratchet; `base` names the commit it
-      // measures against (recorded as `supplied`), and `baseReason` is what replacing a pinned snapshot costs.
+      // measures against (recorded as `supplied`), and `baseReason` is why it replaces a pinned snapshot, which only the owner can approve.
       base: { type: "string" },
       baseReason: { type: "string" },
       // `now` (ISO-8601 UTC-Z) is an INJECTED clock (the established white-box test
@@ -758,6 +802,14 @@ const itemStatusCommand = {
       if ((!(toStatus === "in-review" || toStatus === "done") || item.type !== "story") && (Object.hasOwn(input, "base") || Object.hasOwn(input, "baseReason"))) {
         throw commandError(`--base and --base-reason apply to a story's move to in-review or done, and ${item.ref} was asked to move to ${toStatus}.`, "ratchet-base-scope", 400);
       }
+      const approveBase = async () => {
+        if (ratchetAdmission?.approve == null) return;
+        const { approve, ...admitted } = ratchetAdmission;
+        await approve();
+        ratchetAdmission = admitted;
+      };
+      // Before the first write, which for a hand review is its own record.
+      if (Object.hasOwn(input, "reviewed")) await approveBase();
       if (Object.hasOwn(input, "reviewed")) await recordHandReview(item, toStatus, input.reviewed, ctx);
 
       // ADR-007 — acceptance is the ONE place an artifact budget binds. The ordinary
@@ -836,6 +888,7 @@ const itemStatusCommand = {
         await requireTestedContent(item, ctx.workspace, current.gate);
       }
 
+      await approveBase();
       // The supplied base's line goes into the story's record only now, with every refusal before the move behind
       // us, so a refused move leaves no line and a retry does not repeat it. A milestone's override row likewise, and
       // each skip's reason.
@@ -997,7 +1050,7 @@ const itemStatusCommand = {
         },
         baseReason: {
           type: "string",
-          description: "why --base replaces the story's pinned contract snapshot; written into the story's record",
+          description: "why --base replaces the story's pinned contract, which only the owner can approve, at a terminal; written into the story's record",
         },
       },
     },

@@ -13,12 +13,15 @@ export function assembleCommandsRatchet({ commandsResolveServices }) {
   const { resolveItemExact } = commandsResolveServices;
   const execFileAsync = promisify(execFile);
 
-  const { observeRatchet, ratchetCommand, resolveRatchetBase } = createRatchetCommand({ requireLocalCheckout, resolveItemExact, execFileAsync });
+  const { featureTextsAtBase, featureTextsAtHead, featureTextsUnder, gitOutput, itemPathAtBase, observeRatchet, ratchetCommand, recordPathOf, resolveRatchetBase } = createRatchetCommand({ requireLocalCheckout, resolveItemExact, execFileAsync });
 
   // 228/ADR-001 — the contract snapshot rides the same git port, so the status verb reads and drops the
   // refs the run.started reactor writes through one recipe. Its tree is the one content key (FF-19004).
   const { treeKey, specContent } = createTestRecord({ runBounded });
   const contractSnapshot = createContractSnapshot({ execFileAsync, treeKey, env: process.env });
 
-  return { observeRatchet, ratchetCommand, resolveRatchetBase, contractSnapshot, specContent };
+  // What `aof work rescope` reads a story's contract through, so the owner approves exactly what the ratchet measures.
+  const contractReaders = { featureTextsAtBase, featureTextsAtHead, featureTextsUnder, gitOutput, itemPathAtBase, recordPathOf, resolveRatchetBase };
+
+  return { contractReaders, observeRatchet, ratchetCommand, resolveRatchetBase, contractSnapshot, specContent };
 }

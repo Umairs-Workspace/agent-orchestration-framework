@@ -684,16 +684,16 @@
     "kind": "child-process",
     "expression": "execFileAsync(\"git\", args, {\n    cwd: projectRoot,\n    encoding: \"utf8\",\n    timeout: 15_000,\n    windowsHide: true,\n  })",
     "digest": "244d055982bc51489a82f947fb274788a3ebc5d7bce1b8db9c8b3919874de893",
-    "sourceDigest": "aab90415b78e0358dcb9710e59d5fb54d5a90050546f7ba25fabcaca6e6d0021",
-    "reason": "Bounded Git reader obtains historical comparisons as data."
+    "sourceDigest": "4dafbdfeb2ec8639943b974fd17b5eb368c52ea05fd2d06df014721c2fe48c30",
+    "reason": "Bounded Git reader obtains historical comparisons as data. 257 re-reviewed: the factory also returns its readers for `aof work rescope`; the call is byte-identical (same digest)."
   },
   {
     "file": "packages/work/src/contract-snapshot.mjs",
     "kind": "child-process",
     "expression": "execFileAsync(\"git\", args, {\n      cwd: projectRoot,\n      encoding: \"utf8\",\n      timeout: GIT_TIMEOUT_MS,\n      windowsHide: true,\n      ...(extraEnv == null ? {} : { env: { ...env, ...extraEnv } }),\n    })",
     "digest": "b39a69897dbe4f683b64e8239424ebd0417238f90126fb2a9af12d544cfea2d1",
-    "sourceDigest": "bdcea6de0118bc0eda72dcd23e0d5d577a49fb607ab95c373a807fbb41c58f14",
-    "reason": "228/ADR-001: bounded Git port, injected by core, that commits a story's working tree (its tree is the one content key, treeKey, FF-19004) as a commit object under refs/aof/ratchet/ (commit-tree, update-ref) and reads, re-keys or drops that ref; the operator's own index and branch are never touched. Same call shape and bounds as the ratchet command's reader."
+    "sourceDigest": "aea6ccbd71e015b7081d10e1b19a5373b5a8d678b153f080d8050b2e80c3687b",
+    "reason": "228/ADR-001: bounded Git port, injected by core, that commits a story's working tree (its tree is the one content key, treeKey, FF-19004) as a commit object under refs/aof/ratchet/ (commit-tree, update-ref) and reads, re-keys or drops that ref; the operator's own index and branch are never touched. Same call shape and bounds as the ratchet command's reader. 257 re-reviewed: `aof work rescope` cuts a narrower tree from the pinned one (ls-tree, mktree on standard input) and moves the ref to it; the call is byte-identical (same digest)."
   },
   {
     "file": "packages/work/src/store/board-definition.mjs",

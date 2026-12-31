@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { commandError } from "@aof/contracts/error";
-import { readSnapshotCommit } from "../contract-snapshot.mjs";
+import { GIT_UNAVAILABLE, readSnapshotCommit } from "../contract-snapshot.mjs";
 import { idForm } from "../declared-id.mjs";
 import { RECORD_DOC_BY_TYPE } from "../identity.mjs";
 import { evaluateRatchet, RATCHET_CODES } from "../ratchet.mjs";
@@ -40,14 +40,22 @@ function recordName(item) {
   return RECORD_DOC_BY_TYPE[item.type] ?? null;
 }
 
+// The item's record doc as git names it, or null for a type that has none.
+function recordPathOf(projectRoot, item) {
+  const name = recordName(item);
+  return name == null ? null : repoPath(projectRoot, path.join(item.dir, name));
+}
+
 function frontmatterStatus(text) {
   const match = /^---\s*\r?\n([\s\S]*?)\r?\n---/u.exec(String(text ?? ""));
   return /^status:\s*in-progress\s*$/mu.test(match?.[1] ?? "") ? "in-progress" : null;
 }
 
+// `./`: a path in a commit is read from the repository's root unless it says otherwise, and the project may be a
+// folder inside the repository. Every other path here is already relative to the project.
 async function gitFile(gitOutput, projectRoot, commit, file) {
   try {
-    return await gitOutput(projectRoot, ["show", `${commit}:${file}`]);
+    return await gitOutput(projectRoot, ["show", `${commit}:./${file}`]);
   } catch {
     return null;
   }
@@ -67,7 +75,7 @@ async function resolveRatchetBase({ projectRoot, recordPath, suppliedBase, itemR
   }
 
   const pinned = await readSnapshotCommit(gitOutput, projectRoot, itemRef);
-  if (pinned != null) return { commit: pinned, source: "resolved" };
+  if (pinned != null) return { commit: pinned, source: "resolved", pinned: true };
 
   try {
     const shallow = (await gitOutput(projectRoot, ["rev-parse", "--is-shallow-repository"])).trim();
@@ -92,13 +100,31 @@ async function resolveRatchetBase({ projectRoot, recordPath, suppliedBase, itemR
   return null;
 }
 
-async function treeFiles(gitOutput, projectRoot, commit, prefix) {
+// A base that cannot be read is refused, never taken for an empty one: against an empty contract nothing shrinks.
+// A path the base does not hold is no failure; git lists nothing for it.
+function unreadableBase(commit, error) {
+  const text = String(error?.stderr ?? "").trim() || String(error?.message ?? error);
+  return commandError(`Git could not read the contract base ${commit}, so the contract ratchet cannot run: ${text}`, GIT_UNAVAILABLE, 409);
+}
+
+async function treeFiles(gitOutput, projectRoot, commit, prefix, kind = []) {
   try {
-    const output = await gitOutput(projectRoot, ["ls-tree", "-r", "--name-only", "-z", commit, "--", prefix]);
+    const output = await gitOutput(projectRoot, ["ls-tree", "-r", ...kind, "--name-only", "-z", commit, "--", prefix]);
     return output.split("\0").filter(Boolean);
-  } catch {
-    return [];
+  } catch (error) {
+    throw unreadableBase(commit, error);
   }
+}
+
+// WHERE THE STORY STOOD AT THE BASE. A renumber or an insert renames the story's folder, or its milestone's, after
+// the base was taken, and `stream.reindexed` moves the pin's name but not the tree inside it. So a folder is matched
+// without its numbers, which are all a reindex changes. Null when the base holds no such folder, or more than one.
+async function itemPathAtBase(gitOutput, projectRoot, commit, itemPath, workPath) {
+  const unnumbered = (value) => value.split("/").map((segment) => segment.replace(/^\d+_/u, "")).join("/");
+  const folders = await treeFiles(gitOutput, projectRoot, commit, `${workPath}/`, ["-d"]);
+  if (folders.includes(itemPath)) return itemPath;
+  const matches = folders.filter((folder) => unnumbered(folder) === unnumbered(itemPath));
+  return matches.length === 1 ? matches[0] : null;
 }
 
 async function walkFiles(root, relative = "") {
@@ -128,17 +154,22 @@ async function readHeadText(projectRoot, file) {
 async function featureTextsAtBase(gitOutput, projectRoot, commit, itemPath) {
   const taskPrefix = `${itemPath}/tasks`;
   const files = (await treeFiles(gitOutput, projectRoot, commit, taskPrefix)).filter((file) => file.endsWith(".feature"));
-  const entries = await Promise.all(files.map(async (file) => [file.slice(itemPath.length + 1), await gitFile(gitOutput, projectRoot, commit, file)]));
-  return Object.fromEntries(entries.filter(([, text]) => text != null));
+  const entries = await Promise.all(files.map(async (file) => {
+    const text = await gitFile(gitOutput, projectRoot, commit, file);
+    if (text == null) throw unreadableBase(commit, new Error(`${file} is in it and could not be read`));
+    return [file.slice(itemPath.length + 1), text];
+  }));
+  return Object.fromEntries(entries);
+}
+
+// Every task feature under a folder, by its path in it. An item's own are under `tasks/`; a milestone's are its stories'.
+async function featureTextsUnder(dir) {
+  const files = (await walkFiles(dir)).filter((file) => file.endsWith(".feature"));
+  return Object.fromEntries(await Promise.all(files.map(async (file) => [file.split(path.sep).join("/"), await readFile(path.join(dir, file), "utf8")])));
 }
 
 async function featureTextsAtHead(projectRoot, itemDir) {
-  const files = (await walkFiles(path.join(itemDir, "tasks"))).filter((file) => file.endsWith(".feature"));
-  const entries = await Promise.all(files.map(async (file) => {
-    const absolute = path.join(itemDir, "tasks", file);
-    return [`tasks/${file.split(path.sep).join("/")}`, await readFile(absolute, "utf8")];
-  }));
-  return Object.fromEntries(entries);
+  return Object.fromEntries(Object.entries(await featureTextsUnder(path.join(itemDir, "tasks"))).map(([file, text]) => [`tasks/${file}`, text]));
 }
 
 function isTestPath(file) {
@@ -147,7 +178,7 @@ function isTestPath(file) {
 }
 
 async function changedPaths(gitOutput, projectRoot, baseCommit) {
-  const tracked = await gitOutput(projectRoot, ["diff", "--name-only", "-z", baseCommit, "--"]);
+  const tracked = await gitOutput(projectRoot, ["diff", "--relative", "--name-only", "-z", baseCommit, "--"]);
   const untracked = await gitOutput(projectRoot, ["ls-files", "--others", "--exclude-standard", "-z"]);
   return [...new Set(`${tracked}${untracked}`.split("\0").filter(Boolean))];
 }
@@ -192,7 +223,11 @@ async function baseArchitecture(gitOutput, projectRoot, baseCommit, itemDir, wor
 async function observeRatchet(workspace, item, resolvedBase, { gitOutput = defaultGitOutput } = {}) {
   const projectRoot = workspace.projectRoot;
   const itemPath = repoPath(projectRoot, item.dir);
-  const baseFeatures = await featureTextsAtBase(gitOutput, projectRoot, resolvedBase.commit, itemPath);
+  const found = await itemPathAtBase(gitOutput, projectRoot, resolvedBase.commit, itemPath, repoPath(projectRoot, workspace.workDir));
+  // A pin is taken only when the story holds tasks, so one without the story's folder is not this story's contract.
+  if (found == null && resolvedBase.pinned) return { storyMissing: true };
+  const basePath = found ?? itemPath;
+  const baseFeatures = await featureTextsAtBase(gitOutput, projectRoot, resolvedBase.commit, basePath);
   const headFeatures = await featureTextsAtHead(projectRoot, item.dir);
   const paths = (await changedPaths(gitOutput, projectRoot, resolvedBase.commit)).filter(isTestPath);
   const baseFiles = {};
@@ -210,7 +245,7 @@ async function observeRatchet(workspace, item, resolvedBase, { gitOutput = defau
   }
   for (const [file, text] of Object.entries(baseFeatures)) citationsByPath[file] = adrIdsOnly(text);
 
-  const register = await baseArchitecture(gitOutput, projectRoot, resolvedBase.commit, item.dir, workspace.workDir);
+  const register = await baseArchitecture(gitOutput, projectRoot, resolvedBase.commit, path.join(projectRoot, basePath), workspace.workDir);
   return {
     baseCommit: resolvedBase.commit,
     baseSource: resolvedBase.source,
@@ -240,13 +275,13 @@ const ratchetCommand = {
     const resolvedItem = await resolveItemExact(ctx, ref);
     if (resolvedItem == null) throw commandError(`No work item matches "${ref}".`, "ref-not-found", 404);
     const item = requireLocalCheckout(resolvedItem, ref);
-    const name = recordName(item);
-    if (name == null) throw commandError(`Work item "${ref}" has no ratchet record.`, "unsupported-work-type", 400);
+    const recordPath = recordPathOf(ctx.workspace.projectRoot, item);
+    if (recordPath == null) throw commandError(`Work item "${ref}" has no ratchet record.`, "unsupported-work-type", 400);
 
     const gitOutput = ctx.gitOutput ?? defaultGitOutput;
     const resolvedBase = await resolveRatchetBase({
       projectRoot: ctx.workspace.projectRoot,
-      recordPath: repoPath(ctx.workspace.projectRoot, path.join(item.dir, name)),
+      recordPath,
       suppliedBase: input.base,
       itemRef: item.ref,
     }, { gitOutput });
@@ -255,6 +290,9 @@ const ratchetCommand = {
     const observation = ctx.observeRatchet
       ? await ctx.observeRatchet(ctx.workspace, item, resolvedBase)
       : await observeRatchet(ctx.workspace, item, resolvedBase, { gitOutput });
+    if (observation.storyMissing) {
+      return { ref: item.ref, ok: false, code: RATCHET_CODES.BASE_UNRESOLVED, why: `its pinned contract ${resolvedBase.commit} does not hold this story's folder`, base: null, legs: [] };
+    }
     return { ref: item.ref, ...evaluateRatchet(observation) };
   },
 
@@ -284,5 +322,5 @@ const ratchetCommand = {
   },
 };
 
-return { observeRatchet, ratchetCommand, resolveRatchetBase };
+return { featureTextsAtBase, featureTextsAtHead, featureTextsUnder, gitOutput: defaultGitOutput, itemPathAtBase, observeRatchet, ratchetCommand, recordPathOf, resolveRatchetBase };
 }

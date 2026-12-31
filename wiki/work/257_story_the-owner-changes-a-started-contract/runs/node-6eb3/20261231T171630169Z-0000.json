@@ -1,0 +1,171 @@
+{
+  "runId": "20261231T171630169Z-0000",
+  "itemRef": "257",
+  "state": "done",
+  "attempt": 1,
+  "outcome": "done",
+  "sessionId": null,
+  "brief": {
+    "phase": "build",
+    "capture": {
+      "version": 1,
+      "ref": "257",
+      "node": "node-6eb3",
+      "buildRunId": "20261231T171630169Z-0000",
+      "baseline": "ae87f749a0041f7bb1cf3fe99c2717a714f709f2",
+      "work": "wiki/work",
+      "tasks": "wiki/work/257_story_the-owner-changes-a-started-contract/tasks",
+      "declared": [
+        {
+          "path": "packages/work/src/owner-approval.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/rescope.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/contract-snapshot.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/ratchet.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands/item-status.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/src/commands.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/work/package.json",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/assemble.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/command-core.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/item-status.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/ratchet.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/core/src/application/bindings/commands/resume.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/commands/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/commands/build.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/variants/codex/workflow.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "packages/acd/assets/v2/variants/codex/workflow.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "docs/acd.md",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/gate/work-rescope.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/work/work-item-status-lifecycle.test.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/support/work/ratchet-fixture.mjs",
+          "directory": false,
+          "anchor": null
+        },
+        {
+          "path": "test/arch/work/acd-in-review-runs-the-ratchet.test.mjs",
+          "directory": false,
+          "anchor": null
+        }
+      ],
+      "scope": [
+        "packages/core/src/application/bindings/commands/ratchet.mjs",
+        "packages/work/src/commands/item-status.mjs",
+        "packages/work/src/commands/ratchet.mjs",
+        "packages/work/src/commands/rescope.mjs",
+        "packages/work/src/contract-snapshot.mjs",
+        "packages/work/src/records.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "test/support/work/ratchet-fixture.mjs",
+        "test/work/gate/work-ratchet.test.mjs",
+        "test/work/gate/work-rescope.test.mjs",
+        "test/work/work-item-status-lifecycle.test.mjs",
+        "wiki/work/257_story_the-owner-changes-a-started-contract/tasks/00_the-owner-approves-tasks-leaving.feature",
+        "wiki/work/257_story_the-owner-changes-a-started-contract/tasks/01_base-over-a-pinned-contract-is-the-owners.feature"
+      ],
+      "blockers": [],
+      "after": "ab046adc43e5440ad6f4b5ec83259b96c1449614",
+      "paths": [
+        "packages/core/src/application/bindings/commands/ratchet.mjs",
+        "packages/work/src/commands/item-status.mjs",
+        "packages/work/src/commands/ratchet.mjs",
+        "packages/work/src/commands/rescope.mjs",
+        "packages/work/src/contract-snapshot.mjs",
+        "packages/work/src/records.mjs",
+        "test/bundle/yarn-installation.test.mjs",
+        "test/fixtures/application/command-inventory.json",
+        "test/support/work/ratchet-fixture.mjs",
+        "test/work/gate/work-ratchet.test.mjs",
+        "test/work/gate/work-rescope.test.mjs",
+        "test/work/work-item-status-lifecycle.test.mjs",
+        "wiki/work/257_story_the-owner-changes-a-started-contract/tasks/00_the-owner-approves-tasks-leaving.feature",
+        "wiki/work/257_story_the-owner-changes-a-started-contract/tasks/01_base-over-a-pinned-contract-is-the-owners.feature"
+      ]
+    }
+  },
+  "createdAt": "2026-12-31T17:16:30.169Z",
+  "updatedAt": "2026-12-31T18:10:31.708Z",
+  "failureReason": null,
+  "heartbeatAt": null,
+  "retryOf": null,
+  "reclaimedAt": null,
+  "node": "node-6eb3",
+  "resumeAfter": null,
+  "spend": null,
+  "asks": []
+}

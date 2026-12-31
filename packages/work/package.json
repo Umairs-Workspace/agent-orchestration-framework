@@ -102,6 +102,7 @@
     "./commands/feedback": "./src/commands/feedback.mjs",
     "./commands/counters": "./src/commands/counters.mjs",
     "./commands/ratchet": "./src/commands/ratchet.mjs",
+    "./commands/rescope": "./src/commands/rescope.mjs",
     "./commands/audit": "./src/commands/audit.mjs",
     "./commands/run-start": "./src/commands/run-start.mjs",
     "./commands/run-complete": "./src/commands/run-complete.mjs",

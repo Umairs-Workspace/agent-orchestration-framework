@@ -231,6 +231,9 @@ const WORK_IDS = [
   // git/tree observation boundary around a pure engine; unresolved history is a
   // coded no-result and the verb is CLI-only.
   "work:ratchet",
+  // story 257 — work:rescope, the story owner's approval that tasks left it. CLI-only and BOARD_DEFERRED: it is
+  // typed at a terminal, which a served route does not have.
+  "work:rescope",
   // milestone 57 / story 04 — the read-only escape/intervention counter face.
   "work:counters",
   // milestone 59 / story 04 — work:audit, the INSTRUMENT lane and `work:doctor`'s sibling on this

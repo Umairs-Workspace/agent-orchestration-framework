@@ -546,7 +546,8 @@ republish. (This session remains the single writer of milestone SPEC/STATE **pro
   an expected outcome, not a surprise. It means the build shrank or weakened its own contract — restore the
   scenario or test it names, or cite the ADR that authorises the change, and move it again. A story's
   `in-progress → done` runs the same gate. `--base` and `--base-reason` are the operator's, never a way past a
-  refusal.
+  refusal. When the story's owner moved tasks out of it, stop and give them this to run in their own terminal, since
+  only they can approve it: `aof work rescope <ref> --to <where> --reason "<why>"`.
   `done` is set later, at `aof:verify`.
 - **Milestone** — `aof work run-start <NN> --brief '{"phase":"build"}' --json` **once, by the session walking the milestone, in its
   own checkout before any fan-out**, closed by `aof work run-complete <NN> --outcome done` at the walk's end (the

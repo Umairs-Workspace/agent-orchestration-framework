@@ -104,6 +104,9 @@ const BOARD_DEFERRED = new Set([
   // a terminal act on the item's record (the board shows the run they write), so their board face is deferred.
   "approve",
   "benchmark",
+  // story 257: `rescope` is the story owner's approval, typed at a terminal. A served route has no terminal and
+  // cannot tell the owner from an agent that calls it, so it must never have one.
+  "rescope",
   "insert-milestone",
   "insert-uat",
   "insert-story",

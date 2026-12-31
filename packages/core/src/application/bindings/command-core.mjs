@@ -174,6 +174,8 @@ export function assembleCommandCore({ cloudCommands, sessionsCleanupCommand, com
   const { answerCommand } = commandsResumeServices;
   // work:approve / work:benchmark — 2026-12-21, plan steps an operator runs by hand — see @aof/work/commands/plan-steps.
   const { approveCommand, benchmarkCommand } = commandsResumeServices;
+  // work:rescope — story 257, the story owner's approval that tasks left it — see @aof/work/commands/rescope.
+  const { rescopeCommand } = commandsResumeServices;
   // work:questions — 163, the read side of work:answer — see ./commands/questions.mjs's header.
   const { questionsCommand } = commandsResumeServices;
   // work:assess — 229/ADR-002 — see ./commands/assess.mjs's header.
@@ -279,6 +281,7 @@ export function assembleCommandCore({ cloudCommands, sessionsCleanupCommand, com
     createWorkContribution([
       gradeCommand,
       ratchetCommand,
+      rescopeCommand,
       countersCommand,
     ]),
     createKnowledgeContribution([

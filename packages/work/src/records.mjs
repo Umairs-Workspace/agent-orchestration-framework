@@ -73,11 +73,15 @@ export function recordDoc(item) {
 // branch is a pure type→filename map, so the folder is not needed to answer this.
 // Appends `line` under `heading` in the item's own record doc, starting the heading when it is not
 // there yet — the one shape every reasoned waiver the status verb records takes (a code-review skip, a
-// supplied ratchet base, a plan step skip).
+// supplied ratchet base, a plan step skip). The line goes to the end of its own section, whatever follows it.
 export async function appendRecordLine(item, heading, line) {
   const target = path.join(item.dir, recordDoc(item));
   const body = (await readFile(target, "utf8")).replace(/\s*$/u, "");
-  await writeText(target, body.includes(`\n${heading}\n`) ? `${body}\n${line}\n` : `${body}\n\n${heading}\n\n${line}\n`);
+  const start = body.indexOf(`\n${heading}\n`);
+  if (start < 0) return await writeText(target, `${body}\n\n${heading}\n\n${line}\n`);
+  const next = body.indexOf("\n## ", start + heading.length + 1);
+  const section = next < 0 ? body : body.slice(0, next).replace(/\s*$/u, "");
+  await writeText(target, `${section}\n${line}\n${next < 0 ? "" : body.slice(next)}${next < 0 ? "" : "\n"}`);
 }
 
 export function typeHasRecordDoc(type) {

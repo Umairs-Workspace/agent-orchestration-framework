@@ -170,6 +170,10 @@ launches no loop. When the session has no goal tool it gives you the `/goal` lin
 When you ask a session to verify an item, it runs `/aof:verify`. If the plan wants your approval before verify,
 your request is that approval, and the session records it once the checks pass. A session a loop started is
 refused (`approve-operator`), and a judgement only you can make is asked as a question.
+Once a story's build has started, a task that leaves the story is refused at review, because a build that deleted it
+looks the same. When you moved it yourself, approve that once in your own terminal: `aof work rescope <ref> --to
+<where> --reason "<why>"`. It shows what is leaving and asks you to type the story's ref. Moving the story with `--base` instead asks for the same approval. An agent's session
+is refused both.
 `/aof:generate-goal <ref>` prints a line that sets the goal and starts the work together. The
 accept door reads the same evidence either way: a spec milestone's build, verify and approval count
 when they are recorded by hand (`aof work run-start <ref> --brief '{"phase":"verify"}'`, `aof work approve <ref>`)

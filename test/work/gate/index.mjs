@@ -58,6 +58,8 @@ import { contractParsesTests } from "./work-validate-contract-parses.test.mjs";
 // milestone 57 / story 03 — the pure contract-integrity ratchet (tasks
 // 00–04) and FF-5705's command-boundary purity/registration checks.
 import { workRatchetTests } from "./work-ratchet.test.mjs";
+// story 257 — the owner's approval that tasks left a story after its build had started.
+import { workRescopeTests } from "./work-rescope.test.mjs";
 // milestone 57 / story 04 — finding-escape + intervention counters (tasks
 // 00–02), with a read-only observation-boundary/registration fitness suite.
 
@@ -77,6 +79,8 @@ export const tests = [
   ...contractParsesTests,
   // milestone 57 / story 03 — contract-integrity ratchet (tasks 00–04) + FF-5705
   ...workRatchetTests,
+  // story 257 — the owner's re-scope of a pinned contract
+  ...workRescopeTests,
   // milestone 57 / story 04 — escape/intervention counters (tasks 00–02)
   // story 137 — validate holds an AOF.md record doc to the template (task 02).
   ...workValidateDigestTemplateTests,

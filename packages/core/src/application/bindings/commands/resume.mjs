@@ -2,11 +2,12 @@
 import { createReentryCommands } from "@aof/work/commands/resume";
 import { createQuestionsCommand } from "@aof/work/commands/questions";
 import { createPlanStepCommands } from "@aof/work/commands/plan-steps";
+import { createRescopeCommand } from "@aof/work/commands/rescope";
 import { spawnRubricAsync } from "@aof/execution/rubric-process";
 import { meshNodeIdOf } from "@aof/mesh/commands/gate";
 import { resolveWorkspaceId } from "@aof/mesh/workspace-identity";
 
-export function assembleCommandsResume({ commandsResolveServices, runStoreServices, effectsRunTransitionsServices, workReadServices, itemLockServices, loopAskRequestServices, loopAskServices, boardMeshExecutionServices, notifyNotifyServices, workServices, workspaceServices, degradeServices, provideCommandCore }) {
+export function assembleCommandsResume({ commandsResolveServices, commandsRatchetServices, runStoreServices, effectsRunTransitionsServices, workReadServices, itemLockServices, loopAskRequestServices, loopAskServices, boardMeshExecutionServices, notifyNotifyServices, workServices, workspaceServices, degradeServices, provideCommandCore }) {
   // Core composition for work-owned resume commands, and the read side of `work:answer` (163).
 
   const { resolveItem } = commandsResolveServices;
@@ -53,5 +54,9 @@ export function assembleCommandsResume({ commandsResolveServices, runStoreServic
   // 2026-12-21 — two plan steps as operator verbs the loop also runs: see @aof/work/commands/plan-steps's header.
   const { approveCommand, benchmarkCommand } = createPlanStepCommands({ resolveItemExact, requireLocalCheckout, readRuns, transitionRunStart, transitionRunComplete, openRunAsk, answerRunAsk, standingAsk, liveOwnerHolds, loopAsksDir, askEnvFor, readAsk, clearAsk, readExecutionOverlay, resolveScopedExecution, awaitsAnswer, meshNodeIdOf, spawnBenchmark: spawnRubricAsync, loadCommandCore });
 
-  return { answerCommand, approveCommand, benchmarkCommand, questionsCommand, runRetryCommand };
+  // Story 257 — the owner's approval that tasks left a story: see @aof/work/commands/rescope's header.
+  const { contractReaders, contractSnapshot, ratchetCommand } = commandsRatchetServices;
+  const { rescopeCommand } = createRescopeCommand({ resolveItemExact, requireLocalCheckout, ratchetCommand, contractSnapshot, askEnvFor, ...contractReaders });
+
+  return { answerCommand, approveCommand, benchmarkCommand, questionsCommand, rescopeCommand, runRetryCommand };
 }

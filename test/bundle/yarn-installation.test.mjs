@@ -421,6 +421,9 @@ export const yarnInstallationTests = [
         'local-change.mjs': ['node:crypto', 'node:path'],
         'commands/counters.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error'],
         'commands/ratchet.mjs': ['node:path', 'node:fs/promises', '@aof/contracts/error'],
+        // 257: the owner's re-scope asks at a terminal and starts no process; the snapshot service moves the ref.
+        'commands/rescope.mjs': ['node:fs', 'node:path', '@aof/contracts/error'],
+        'owner-approval.mjs': ['@aof/contracts/error'],
         // 228/ADR-001: the contract snapshot builds its commit in a throwaway index kept in a temp directory.
         'decision-challenges.mjs': ['@aof/contracts/error'],
         'decision-review.mjs': ['node:crypto', 'node:fs/promises', 'node:path', '@aof/contracts/decision-record', '@aof/contracts/legacy-run-values'],

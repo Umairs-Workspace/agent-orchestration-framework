@@ -42,7 +42,7 @@ import { itemStatusEdges, ITEM_STATUS_EDGES } from "@aof/work/lifecycle";
 const transitionRunStart = _aofApplication.execution.transitions.transitionRunStart;
 const invoke = _aofApplication.invoke;
 import { plantAuditorRecord } from "../support/work/auditor-record-fixture.mjs";
-import { CLEAN_RATCHET, featureText, git as repoGit, gitOk, ratchetRepo, refusal } from "../support/work/ratchet-fixture.mjs";
+import { CLEAN_RATCHET, featureText, git as repoGit, gitOk, owner, ownerContext, ratchetRepo, refusal, SESSION_KEYS } from "../support/work/ratchet-fixture.mjs";
 
 // A multi-key record doc with `status` and `updated` as INTERIOR keys, so "only these two
 // lines change" is exercised against neighbours on both sides.
@@ -175,6 +175,14 @@ async function withDoorRepo({ architecture = null, feature = featureText({ scena
   }
 }
 const refusedMove = async (fx, ref, extra = {}) => await refusal(fx.invoke("work:status", { ref, status: "in-review", ...extra }));
+// The story's owner at a terminal, who alone may replace a pinned contract with --base (story 257).
+const byOwner = (fx, input, terminal = owner("9/01"), { env = {}, loopDrive } = {}) =>
+  _aofApplication.invoke("work:status", { ref: "9/01", ...input }, { ...ownerContext(fx, terminal, env), ...(loopDrive ? { loopDrive } : {}) });
+const commitAll = (fx) => {
+  repoGit(fx.root, "add", "-A");
+  repoGit(fx.root, "commit", "-q", "-m", "refine amended the contract");
+  return repoGit(fx.root, "rev-parse", "HEAD");
+};
 const doorCase = (name, options, body) => ({ name: `228/00 task 01 ${name}`, run: () => withDoorRepo(options, body) });
 
 const ratchetDoorTests = [
@@ -258,7 +266,7 @@ const ratchetDoorTests = [
     repoGit(fx.root, "add", "-A");
     repoGit(fx.root, "commit", "-q", "-m", "refine amended the contract");
     const D = repoGit(fx.root, "rev-parse", "HEAD");
-    const moved = await fx.invoke("work:status", { ref: "9/01", status: "in-review", base: D, baseReason: "contract amended by refine" });
+    const moved = await byOwner(fx, { status: "in-review", base: D, baseReason: "contract amended by refine" });
     assert.equal(await fx.storyStatus("01"), "in-review", "the story is in-review");
     assert.deepEqual(moved.ratchet.base, { commit: D, source: "supplied" });
     const record = await fx.read("wiki/work/9_milestone_fixture/stories/01_story_s01/STORY.md");
@@ -274,10 +282,10 @@ const ratchetDoorTests = [
     await fx.invoke("work:run-complete", { ref: "9/01", outcome: "done" });
     const before = await fx.read(story);
     // A hand review's close with no running run is refused AFTER the ratchet admitted the base.
-    const error = await refusedMove(fx, "9/01", { base: D, baseReason: "contract amended by refine", reviewed: "clean" });
+    const error = await refusal(byOwner(fx, { status: "in-review", base: D, baseReason: "contract amended by refine", reviewed: "clean" }));
     assert.equal(error.code, "code-review-run-missing");
     assert.equal(await fx.read(story), before, "the refused move wrote no base line");
-    await fx.invoke("work:status", { ref: "9/01", status: "in-review", base: D, baseReason: "contract amended by refine" });
+    await byOwner(fx, { status: "in-review", base: D, baseReason: "contract amended by refine" });
     assert.equal((await fx.read(story)).split("## Ratchet base supplied").length - 1, 1, "the retry wrote it once");
   }),
   // ── 228/ADR-001, amended at build ─────────────────────────────────────────────────────────────────────────
@@ -315,10 +323,10 @@ const ratchetDoorTests = [
     repoGit(fx.root, "add", "-A");
     repoGit(fx.root, "commit", "-q", "-m", "refine amended the contract");
     const D = repoGit(fx.root, "rev-parse", "HEAD");
-    const error = await refusal(fx.invoke("work:status", { ref: "9/01", status: "done", base: D }));
+    const error = await refusal(byOwner(fx, { status: "done", base: D }));
     assert.equal(error.code, "ratchet-base-reason-required");
     assert.equal(await fx.storyStatus("01"), "in-progress");
-    await fx.invoke("work:status", { ref: "9/01", status: "done", base: D, baseReason: "contract amended by refine" });
+    await byOwner(fx, { status: "done", base: D, baseReason: "contract amended by refine" });
     assert.equal(await fx.storyStatus("01"), "done");
     assert.equal((await fx.read("wiki/work/9_milestone_fixture/stories/01_story_s01/STORY.md")).split("## Ratchet base supplied").length - 1, 1);
     assert.equal(fx.snapshot("9-01"), null);
@@ -366,11 +374,67 @@ const ratchetDoorTests = [
     repoGit(fx.root, "commit", "-q", "-m", "refine amended the contract");
     const D = repoGit(fx.root, "rev-parse", "HEAD");
     const before = await fx.read("wiki/work/9_milestone_fixture/stories/01_story_s01/STORY.md");
-    const error = await refusedMove(fx, "9/01", { base: D });
+    const error = await refusal(byOwner(fx, { status: "in-review", base: D }));
     assert.equal(error.code, "ratchet-base-reason-required");
     assert.match(error.message, /--base-reason/u, "the message names --base-reason");
     assert.equal(await fx.storyStatus("01"), "in-progress", "the story is still in-progress");
     assert.equal(await fx.read("wiki/work/9_milestone_fixture/stories/01_story_s01/STORY.md"), before, "nothing was written");
+  }),
+  // ── 257 · --base over a pinned contract is the story owner's ─────────────────────────────────────────────
+  doorCase("257 · an agent's or a loop's session cannot replace a pinned contract with --base, and nor can a shell with no terminal", {}, async (fx) => {
+    await fx.write(X_FEATURE, featureText({ scenarios: 4, name: "x" }));
+    const story = "wiki/work/9_milestone_fixture/stories/01_story_s01/STORY.md";
+    const D = commitAll(fx);
+    const before = [fx.snapshot("9-01"), await fx.read(story)];
+    for (const status of ["in-review", "done"]) {
+      for (const session of [...SESSION_KEYS.map((key) => ({ env: { [key]: "1" } })), { loopDrive: true }, { interactive: false }]) {
+        const terminal = { ...owner("9/01"), interactive: session.interactive ?? true };
+        for (const reason of [{}, { baseReason: "contract amended by refine" }]) {
+          const error = await refusal(byOwner(fx, { status, base: D, ...reason }, terminal, session));
+          assert.equal(error.code, "ratchet-base-owner", `${status} ${JSON.stringify(session)}: ${error.message}`);
+        }
+        assert.deepEqual(terminal.shown, [], "nothing was asked");
+      }
+    }
+    assert.deepEqual([fx.snapshot("9-01"), await fx.read(story)], before, "nothing was written");
+  }),
+  doorCase("257 · the owner is shown what the pinned contract refuses, and anything but the story's ref cancels", {}, async (fx) => {
+    await fx.write(X_FEATURE, featureText({ scenarios: 4, name: "x" }));
+    const story = "wiki/work/9_milestone_fixture/stories/01_story_s01/STORY.md";
+    const pinned = fx.snapshot("9-01");
+    const D = commitAll(fx);
+    const input = { status: "in-review", base: D, baseReason: "contract amended by refine" };
+    const before = await fx.read(story);
+    for (const typed of ["", "y", "9/02"]) assert.equal((await refusal(byOwner(fx, input, owner(typed)))).code, "ratchet-base-cancelled");
+    assert.equal(await fx.read(story), before, "a cancelled move wrote nothing");
+    const terminal = owner("9/01");
+    // A base that would refuse the move anyway is refused before the owner is asked.
+    assert.equal((await refusal(byOwner(fx, { ...input, base: pinned }, terminal))).code, "ratchet-contract-shrank");
+    assert.deepEqual(terminal.shown, []);
+    await byOwner(fx, input, terminal);
+    const shown = terminal.shown.join("\n");
+    for (const seen of [`Pinned: ${pinned}, 5 executable`, `Instead: ${D}, 4 executable`, "Why: contract amended by refine", "ratchet-contract-shrank: tasks/01_x.feature", "Type 9/01"]) assert.ok(shown.includes(seen), `the owner saw: ${seen}\n${shown}`);
+    assert.match(await fx.read(story), /contract amended by refine · approved by the owner at a terminal/u);
+  }),
+  doorCase("257 · what changed while the owner was reading is not approved, and nothing is written", {}, async (fx) => {
+    await fx.write(X_FEATURE, featureText({ scenarios: 4, name: "x" }));
+    const story = "wiki/work/9_milestone_fixture/stories/01_story_s01/STORY.md";
+    const D = commitAll(fx);
+    const before = await fx.read(story);
+    const terminal = owner("9/01");
+    const ask = async (question) => { await fx.write(X_FEATURE, featureText({ scenarios: 2, name: "x" })); return terminal.ask(question); };
+    const error = await refusal(byOwner(fx, { status: "in-review", base: D, baseReason: "contract amended by refine" }, { ...terminal, ask }));
+    assert.equal(error.code, "ratchet-base-changed");
+    assert.equal(await fx.read(story), before);
+  }),
+  doorCase("257 · the owner is not asked for a move that another check refuses", {
+    extra: { "tasks/02_look.feature": featureText({ tag: "@uat", name: "look" }) },
+  }, async (fx) => {
+    await fx.write(X_FEATURE, featureText({ scenarios: 4, name: "x" }));
+    const D = commitAll(fx);
+    const terminal = owner("9/01");
+    assert.equal((await refusal(byOwner(fx, { status: "done", base: D, baseReason: "contract amended by refine" }, terminal))).code, "uat-unsigned");
+    assert.deepEqual(terminal.shown, []);
   }),
 ];
 

@@ -617,6 +617,60 @@
     }
   },
   {
+    "id": "work:rescope",
+    "input": {
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string"
+        },
+        "task": {
+          "type": [
+            "array",
+            "string"
+          ]
+        },
+        "to": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "now": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "ref"
+      ],
+      "additionalProperties": false
+    },
+    "cli": {
+      "route": [
+        "work",
+        "rescope"
+      ],
+      "spec": {
+        "usage": "aof work rescope <ref> --to <where> --reason \"<why>\" [--task <task>]... [--json]",
+        "flags": {
+          "to": {
+            "type": "string",
+            "description": "where the tasks went: a work ref, or words when they went nowhere in this project"
+          },
+          "reason": {
+            "type": "string",
+            "description": "why they left the story; written into its record"
+          },
+          "task": {
+            "type": "string",
+            "repeatable": true,
+            "description": "repeatable: approve only this task leaving (its number or file); by default, every task that has left and is found there"
+          }
+        }
+      }
+    }
+  },
+  {
     "id": "work:counters",
     "input": {
       "type": "object",
@@ -2472,7 +2526,7 @@
           },
           "baseReason": {
             "type": "string",
-            "description": "why --base replaces the story's pinned contract snapshot; written into the story's record"
+            "description": "why --base replaces the story's pinned contract, which only the owner can approve, at a terminal; written into the story's record"
           }
         }
       }

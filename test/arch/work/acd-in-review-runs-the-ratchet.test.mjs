@@ -3,7 +3,10 @@
 //   "The move of a story to `in-review` or `done` cannot succeed without a ratchet result whose legs are clean,
 //    discharged or unclassified, unless the project has no git history to measure against. The snapshot is
 //    written only by the `run.started` reactor; the `stream.reindexed` reactor alone re-keys one, moving an
-//    existing snapshot to a story's new ref and never creating one." (ADR-001 as amended at build: an unclassified finding is
+//    existing snapshot to a story's new ref and never creating one. `work:rescope` alone narrows one, on the owner's
+//    approval at a terminal, and cuts the new base from the old and never from the working tree (story 257).
+//    A `--base` replaces a pinned snapshot only on that same approval, and an agent's session is refused."
+//    (ADR-001 as amended at build: an unclassified finding is
 //    reported on the result, never refused; the `in-progress → done` edge skips review and runs the same door.)
 //
 // ── WHY BOTH HALVES ARE EXERCISED, NOT READ ──────────────────────────────────────────────────────────────
@@ -30,7 +33,7 @@ const leg = (disposition, findings = []) => ({ id: "contract", disposition, find
 const fired = leg("fired", [{ code: "ratchet-contract-shrank", disposition: "fired", paths: ["tasks/00_x.feature"] }]);
 const discharged = leg("discharged", [{ code: "ratchet-contract-shrank", disposition: "discharged", paths: ["tasks/00_x.feature"], authority: "ADR-001" }]);
 
-function verb({ answer, wired = true, status = "in-progress", type = "story", checkout = true, head = "c".repeat(40) }) {
+function verb({ answer, wired = true, status = "in-progress", type = "story", checkout = true, head = "c".repeat(40), pinned = null, env = {} }) {
   const item = { ref: "01/00", dir: root, type, status };
   const calls = [];
   const { itemStatusCommand } = createItemStatusCommand({
@@ -41,10 +44,11 @@ function verb({ answer, wired = true, status = "in-progress", type = "story", ch
     transitionItemStatus: async (_item, input) => { calls.push("transition"); return { record: { ref: item.ref, status: input.toStatus }, effects: [] }; },
     ...(wired ? {
       ratchetCommand: { run: async () => { calls.push("ratchet"); return answer; } },
-      contractSnapshot: { read: async () => null, drop: async () => ({ dropped: false }), inCheckout: async () => checkout, headCommit: async () => head },
+      askEnvFor: () => env,
+      contractSnapshot: { read: async () => pinned, drop: async () => ({ dropped: false }), inCheckout: async () => checkout, headCommit: async () => head },
     } : {}),
   });
-  return { calls, run: (input) => itemStatusCommand.run({ ref: item.ref, status: "in-review", ...input }, { workspace: { workDir: root, projectRoot: root, config: {} } }) };
+  return { calls, run: (input, ctx = {}) => itemStatusCommand.run({ ref: item.ref, status: "in-review", ...input }, { workspace: { workDir: root, projectRoot: root, config: {} }, ...ctx }) };
 }
 
 async function sourceFiles(directory) {
@@ -104,6 +108,18 @@ export const archTests = [
         // A fired leg beside an unclassified one still refuses.
         const both = verb({ answer: { ok: true, base, legs: [fired, leg("unclassified", [{ code: "ratchet-unclassified", disposition: "unclassified", path: "test/a.test.mjs" }])] } });
         await assert.rejects(both.run({ status: to }), (error) => error.code === "ratchet-contract-shrank");
+
+        // `--base` over a pinned contract is the owner's: an agent's session is refused before anything runs, even
+        // with a base that would admit the move, and only the story's ref typed at a terminal lets it through.
+        const clean = { ok: true, base: { ...base, source: "supplied" }, legs: [leg("clear")] };
+        const asked = { status: to, base: "HEAD", baseReason: "why" };
+        const typing = (typed) => ({ ownerTerminal: { interactive: true, say: () => {}, ask: async () => typed } });
+        const agent = verb({ answer: clean, pinned: base.commit, env: { CLAUDECODE: "1" } });
+        await assert.rejects(agent.run(asked, typing("01/00")), (error) => error.code === "ratchet-base-owner", where);
+        assert.deepEqual(agent.calls, [], `${where}: an agent's --base ran nothing`);
+        const cancelled = verb({ answer: clean, pinned: base.commit });
+        await assert.rejects(cancelled.run(asked, typing("yes")), (error) => error.code === "ratchet-base-cancelled", where);
+        assert.ok(!cancelled.calls.includes("transition"));
       }
 
       // The gate is the story's edges out of in-progress: an acceptance from in-review, and a milestone, are not asked.
@@ -146,6 +162,7 @@ export const archTests = [
       const homes = new Set();
       const takers = new Set();
       const rekeyers = new Set();
+      const narrowers = new Set();
       for (const pkg of await readdir(packages)) {
         const src = path.join(packages, pkg, "src");
         let files;
@@ -161,17 +178,21 @@ export const archTests = [
           if (/refs\/aof\/ratchet/u.test(code)) homes.add(rel);
           if (/\bcontractSnapshot\s*\.\s*take\s*\(/u.test(code)) takers.add(rel);
           if (/\bcontractSnapshot\s*\.\s*rekey\s*\(/u.test(code)) rekeyers.add(rel);
+          if (/\bcontractSnapshot\s*\.\s*narrow\s*\(/u.test(code)) narrowers.add(rel);
         }
       }
       assert.deepEqual([...homes].sort(), ["packages/work/src/contract-snapshot.mjs"], "the refs/aof/ratchet namespace is named in one module");
       assert.deepEqual([...takers].sort(), ["packages/work/src/effects.mjs"], "the reactor is the one caller that takes a snapshot");
       assert.deepEqual([...rekeyers].sort(), ["packages/work/src/effects.mjs"], "the stream.reindexed reactor is the one caller that re-keys a snapshot");
+      assert.deepEqual([...narrowers], ["packages/work/src/commands/rescope.mjs"], "the owner's re-scope is the one caller that narrows a snapshot");
       const effectsSource = stripComments(await readFile(path.join(packages, "work", "src", "effects.mjs"), "utf8"));
       assert.match(effectsSource, /"stream\.reindexed":[\s\S]*?remapRunRecordRefs/u, "…and it does so from the stream.reindexed cascade");
       const recipe = await readFile(path.join(packages, "work", "src", "contract-snapshot.mjs"), "utf8");
       assert.match(recipe, /await treeKey\(\{ projectRoot \}\)/u, "the tree is the one content key (FF-19004), built in a throwaway index, never the operator's");
       assert.doesNotMatch(stripComments(recipe), /GIT_INDEX_FILE|"write-tree"/u, "…and the module spells no second recipe for it");
       assert.match(recipe, /"update-ref", name, commit, ""/u, "the ref is created only where none exists");
+      assert.equal(stripComments(recipe).match(/treeKey\(\{/gu).length, 1, "only `take` reads the working tree: a narrowed base comes from the base it replaces");
+      assert.match(recipe, /await record\(commit\);\s*(?:\/\/[^\n]*\s*)*await git\(projectRoot, \["update-ref", name, commit, pinned \?\? ""\]\)/u, "…and is recorded before the ref moves, against the pin it saw");
       assert.match(recipe, /"update-ref", snapshotRefName\(move\.to\), move\.commit, ""/u, "a re-key creates the new ref only where none exists");
       assert.match(recipe, /"update-ref", "-d", snapshotRefName\(move\.from\), move\.commit/u, "…and deletes the old one against the commit it moved");
     },
