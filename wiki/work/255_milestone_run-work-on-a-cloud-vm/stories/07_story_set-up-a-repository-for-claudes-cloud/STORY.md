@@ -7,7 +7,7 @@ parent: 255
 status: not-started
 owner: product-owner
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2027-01-01
 schema: 1
 aofVersion: 0.1.0
 depends: []
@@ -37,3 +37,8 @@ To be written at `aof:refine 255/07`.
   and a stray file in the checkout.
 - What was learnt: a setup script always exits 0, and is cached only when it ends within about five minutes. Docker is installed but must be
   started in the session. .NET is not there. The user is root.
+- **The project names its environment in aof's config** (agreed by the operator, 2027-01-01). aof already copies `settings.claude` of `.aof/aof.config.json` into `.claude/settings.json`, so
+  `settings.claude.remote.defaultEnvironmentId` works today, and nothing tells anyone. Setup asks for the environment's ID and saves it there. The cloud README names that key in place of editing `.claude/settings.json`,
+  which aof generates. `/remote-env` sets the operator's own default, which then counts for every project.
+- **`aof cloud claude check` and `run` refuse a project that names no environment**, and say how to set one (agreed by the operator, 2027-01-01). Today it is a note, and the run starts with the operator's default or with one that
+  Claude picks. That put a real run on a machine without `aof` (m255/F-40). A project that already uses Claude's cloud has to set its ID once, so the refusal has to give the exact lines.
