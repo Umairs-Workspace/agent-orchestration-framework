@@ -86,10 +86,13 @@ All of this ran on the working tree over commit `f634b9b0`, with the fix for F-3
   `yarn-installation` (`drive.mjs`) and `acd-record-doc-map-one-home` (two files of `packages/work`). None names the cloud package. The import check of `yarn-installation` stops at its first failure, so
   it was run for the cloud package alone: it passed, and failed once an undeclared import was planted.
 
+- **Again on commit `5d21329b`**, 2027-01-01, after the story was committed and another branch merged: `test:linux` 190 passed, `test:container` 5 passed, and the controls, the
+  command contract and `application.test.mjs` passed. `packages/cloud` is as it was reviewed.
+
 ### 06 — a real session in Claude's cloud
 
 On 2026-12-30 the operator started `aof cloud claude run` in their own terminal, on a documentation chore in the private repository that 05 used. Nobody answered anything in
-the session. `verifies → 06/tasks/02, the @manual scenario`: **not passed yet**. The run ended as `needs-you` and not as `done` (F-40), and it is not collected.
+the session. `verifies → 06/tasks/02, the @manual scenario`: **not passed yet**. The run ended as `needs-you` and not as `done` (F-40).
 
 | Looked at | Result |
 |---|---|
@@ -98,9 +101,24 @@ the session. `verifies → 06/tasks/02, the @manual scenario`: **not passed yet*
 | Consent (F-37) | The session did not call the tools that ask for it, and never waited |
 | The first message | It pushed to the run's branch only, rewrote nothing, and asked its question in a last commit with `Aof-Cloud: needs-you` |
 | The item | The work is finished. It could not be accepted, because the machine has no `aof` |
-| `aof cloud collect` | Not run yet |
+| `aof cloud collect` | On 2027-01-01: 4 commits on the local branch, the question shown, the run's branch gone from GitHub, and the operator's commit, branch, index and files unchanged |
 
-It needs another run, in an environment with the repository's setup script.
+A second try on 2027-01-01, in the repository's own environment: **not passed either**, and again nobody answered anything. `aof` and every tool but a running Docker were there. The message was queued
+after the first commit, and the next commit followed it. Seven minutes after that first commit the run was `needs-you`: two boxes of the chore could not both be met, because the whole work
+stream had to be valid, no other file could change, and an older item names a file that has moved. That was a mistake in the chore, which was written for this check, and not in `aof cloud`. It is corrected, and a
+scratch clone of the run's work was accepted with the corrected box.
+
+**The third run, on 2027-01-01: passed.** Run `0101-0108-8038`, the same chore with the corrected box, in the same environment. Nobody answered a question.
+
+| Looked at | Result |
+|---|---|
+| `aof cloud status` | `started`, `running` within about a minute, and `done` after 7 and a half minutes |
+| The message | Sent once with `aof cloud claude send`, 11 seconds after the first commit was seen. The next commit follows it and says why |
+| The item | Written, reviewed by the session and accepted with aof, in 4 commits that each name the session |
+| `aof cloud collect` | 4 commits on the local branch. The run's branch is gone from GitHub, and the operator's commit, branch, index and files are unchanged |
+| After it | The run is not listed any more, and `aof cloud status <run>` still says `done`, and when it was collected |
+
+The second run was collected as well, as `needs-you`, with the same result.
 
 ### 00 to 04 — the controls and the rest of the product
 
@@ -181,5 +199,5 @@ no scenario of their own.
   found no way for `aof` itself to destroy the only copy of work.
 - **255/05: accepted**, 2026-12-29, at the operator's request to verify it. Every scenario has passing evidence, the real session among them. The operator chose
   not to wait for a second real run after the fix for F-37.
-- **255/06: not accepted yet**, 2026-12-30. Every `@executable` scenario has passing evidence. The real run of 2026-12-30 ended with a question (F-40), so the `@manual` scenario has not passed.
+- **255/06: accepted**, 2027-01-01, at the operator's request to verify it. Every `@executable` scenario has passing evidence. Two real runs ended with a question, for a wrong environment (F-40) and for a mistake in the chore they were given. The third went from start to end without one, and was brought home.
 - **255: open.** 07 is not refined yet, and 08 and 09 are not started. No VM run has used the real pool, a real Claude or GitHub: that is 08.

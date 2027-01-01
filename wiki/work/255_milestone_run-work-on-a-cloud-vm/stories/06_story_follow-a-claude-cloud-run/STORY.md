@@ -4,10 +4,10 @@ number: 06
 slug: follow-a-claude-cloud-run
 title: "Follow a Claude cloud run and bring it home"
 parent: 255
-status: in-review
+status: done
 owner: product-owner
 created: 2026-12-28
-updated: 2026-12-29
+updated: 2027-01-01
 schema: 1
 aofVersion: 0.1.0
 depends: [255/05]

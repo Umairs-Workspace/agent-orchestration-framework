@@ -22,15 +22,15 @@ The VM commands name their place too, and the old names say what to type instead
 ## Gaps
 
 ### A session that waits for the operator
-- **Status:** open
+- **Status:** discharged
 - **Discharge condition:** 255/06 shows a run that has gone silent.
 `status` shows "started" both for a session at work and for one that waits for an answer.
 
 ### A second real run, with the message that forbids tools that ask for consent
-- **Status:** open
+- **Status:** discharged
 - **Discharge condition:** a real run has gone from start to end without a question.
 
 ### Bringing the work home
-- **Status:** open
+- **Status:** discharged
 - **Discharge condition:** 255/06 has delivered it.
 `logs`, `stop` and `collect` say that they work on a VM only.

@@ -11,7 +11,7 @@ improved.
 
 - **00 to 04** are the VM route, built in commit `223e8783` and accepted on 2026-12-28. Reviews that day found ways to lose work, and all of them were
   fixed first. VERIFICATION.md has the findings.
-- **05** is accepted, on 2026-12-29, after one real session. **06** is built and reviewed since the same day (ADR-010). All of it is verified but the `@manual` run: the first try, on 2026-12-30, ended with a question, because its environment had no `aof` (F-40). **07** has none yet.
+- **05** is accepted, on 2026-12-29, after one real session. **06** is accepted, on 2027-01-01, after three real runs. **07** has none yet.
 - **08 and 09** improve the VM route.
 
 **Built.** `packages/cloud` holds `aof cloud claude check | run`, `aof cloud vm check | run`, and `status | logs | stop | collect` for any run, with
@@ -115,6 +115,8 @@ VERIFICATION.md has the evidence of 2026-12-28. What only the first build measur
 | What `aof cloud` adds to every other `aof` command | 2 modules loaded. The rest load when a cloud command runs |
 
 ## Feedback (for retro)
+
+- 2027-01-01, verify 255/06: the chore for the real run was checked with `aof work validate 07` only, while its last box asked for the whole stream, which was red before it. It cost a real run. Try an item's own checks before giving it away.
 
 - 2026-12-29, build 255/06: red here and before it, and not the cloud package's: `acd-source-directory-budget` (6 cases, all `packages/work/src/guardrails`) and
   `yarn-installation/extracted kernels ...` (`drive.mjs`). The cloud rows of both were run alone and are green.
